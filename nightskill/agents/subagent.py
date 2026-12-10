@@ -155,7 +155,11 @@ def _ctx(state: ExplorerState, role: str = "explorer") -> CallContext:
 
 
 def _tools(state: ExplorerState) -> list[str]:
-    return state["group"].get("tools") or []
+    tools = list(state["group"].get("tools") or [])
+    # Web apps can also move by URL: a link's href or a route is often the shortest way to a page.
+    if (state.get("app_spec") or {}).get("kind") == "web" and "open_url" not in tools:
+        tools.append("open_url")
+    return tools
 
 
 async def _group_cost(group_id: str) -> float:
@@ -247,7 +251,9 @@ async def observe(state: ExplorerState, config: RunnableConfig) -> dict[str, Any
 def _is_dangerous(el: Element | None, objective: str) -> bool:
     if el is None:
         return False
-    label = f"{el.name} {el.value or ''}"
+    # On the web the link target says what a vague label hides ("Account" -> /logout).
+    href = el.attrs.get("href", "").replace("/", " ").replace("-", " ").replace("_", " ")
+    label = f"{el.name} {el.value or ''} {href}"
     m = DANGER_RX.search(label)
     return bool(m) and m.group(0).lower() not in objective.lower()
 
@@ -259,6 +265,9 @@ def _to_action(item: dict[str, Any], snap: Snapshot) -> tuple[Action | None, Ele
         return (Action(kind="key", keys=keys), None, None) if keys else (None, None, "key needs keys")
     if tool == "scroll":
         return Action(kind="scroll", delta=-3 if (item.get("text") or "").lower() == "up" else 3), None, None
+    if tool == "open_url":
+        target = (item.get("text") or "").strip()
+        return (Action(kind="navigate", text=target), None, None) if target else (None, None, "open_url needs a path")
     el = snap.by_id(item.get("element_id") or "") if item.get("element_id") else None
     if el is None and item.get("selector"):
         from nightskill.drivers.base import resolve_selector
@@ -479,7 +488,8 @@ async def _apply_decision(state: ExplorerState, rt: Runtime, d: ExplorerDecision
             if err or action is None:
                 continue
             keys = (p.keys or "").lower().replace(" ", "")
-            if (el is not None and el.id in danger_ids) or _is_dangerous(el, objective) or keys in DANGER_KEYS:
+            nav_danger = action.kind == "navigate" and bool(DANGER_RX.search(re.sub(r"[/_-]", " ", action.text or "")))
+            if (el is not None and el.id in danger_ids) or _is_dangerous(el, objective) or keys in DANGER_KEYS or nav_danger:
                 await l3.write(kind="note", text=f"Skipped dangerous action: {action.describe()}", **common)
                 continue
             # The plan is a deliberate sequence (for example 9 - 4 = then 6 * 3 =), so repeated or already

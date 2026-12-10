@@ -145,3 +145,49 @@ def test_codegen_prompt_shows_repair_failures():
     out = render("codegen", app="t", title="T", tool_hint="", knowledge="", skills="", screens="", edges="",
                  only="t_count", app_prefix="t", failures="- t_count: steps [read texts] failed with: got 0 occurrences")
     assert "got 0 occurrences" in out and "do not repeat" in out
+
+
+def _todo_tools():
+    add = S.ToolSpec.model_validate({
+        "name": "todo_add", "description": "Use to add a task.", "returns": "items",
+        "params": [{"name": "title", "type": "string", "description": "title"}],
+        "steps": [{"op": "type", "role": "textbox", "name": "New task", "css": '[data-testid="new-task"]', "text": "{title}"},
+                  {"op": "click", "role": "button", "name": "Add"}, {"op": "read", "source": "items"}],
+        "tests": [{"args": [{"name": "title", "value": "Test task 1"}], "expect_contains": "Test task 1"}],
+        "evidence": [1],
+    })
+    delete = S.ToolSpec.model_validate({
+        "name": "todo_delete", "description": "Use to delete a task.", "returns": "items",
+        "params": [{"name": "title", "type": "string", "description": "title"}],
+        "steps": [{"op": "click", "role": "button", "name": "Delete {title}"}, {"op": "read", "source": "items"}],
+        "tests": [{"args": [{"name": "title", "value": "Verify two"}], "expect_contains": "Verify one",
+                   "setup": [{"tool": "todo_add", "args": [{"name": "title", "value": "Verify one"}]},
+                             {"tool": "todo_add", "args": [{"name": "title", "value": "Verify two"}]}]}],
+        "evidence": [1],
+    })
+    return add, delete
+
+
+def test_tests_set_up_their_own_data():
+    add, delete = _todo_tools()
+    app = {"name": "todo", "title": "Todo", "kind": "web", "url": "http://todoapp/"}
+    d = R.render_server(app, [add, delete], run_id="run-gen")
+    code = (d / "tests" / "test_todo_tools.py").read_text()
+    compile(code, "t.py", "exec")
+    body = code.split("async def test_todo_delete_1")[1]
+    assert body.index("'Verify one'") < body.index("'Verify two'") < body.index('call_tool("todo_delete"')
+    # A setup may only use tools that ship.
+    assert S.setup_problem(delete, {"todo_delete": delete}) == "test setup uses todo_add, which is not a verified tool"
+    assert S.setup_problem(delete, {"todo_add": add, "todo_delete": delete}) is None
+
+
+def test_runtime_passes_the_web_selector(monkeypatch):
+    from nightskill.runtime import ns_runtime as rt
+
+    sent = []
+    monkeypatch.setattr(rt, "_act", lambda action: sent.append(action) or {"ok": True})
+    monkeypatch.setattr(rt, "snapshot", lambda: {"elements": [], "texts": []})
+    add, _ = _todo_tools()
+    rt.run_steps([s.model_dump() for s in add.steps[:2]], {"title": "Milk"})
+    assert sent[0]["selector"]["css"] == '[data-testid="new-task"]' and sent[0]["text"] == "Milk"
+    assert "css" not in sent[1]["selector"]

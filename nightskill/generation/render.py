@@ -66,10 +66,13 @@ def render_server(app: dict[str, Any], tools: list[ToolSpec], run_id: str) -> Pa
     cases = []
     for t in tools:
         for i, case in enumerate(t.tests[:2]):
-            from nightskill.generation.specs import test_args
+            from nightskill.generation.specs import TestCase, test_args
 
+            by_name = {x.name: x for x in tools}
+            setup = [{"tool": c.tool, "args": test_args(by_name[c.tool], TestCase(args=c.args))}
+                     for c in case.setup if c.tool in by_name]
             cases.append({
-                "test_name": f"{t.name}_{i + 1}", "tool": t.name, "args": test_args(t, case),
+                "test_name": f"{t.name}_{i + 1}", "tool": t.name, "args": test_args(t, case), "setup": setup,
                 "contains": case.expect_contains, "equals": case.expect_equals,
             })
     (d / "tests" / f"test_{app['name'].replace('-', '_')}_tools.py").write_text(

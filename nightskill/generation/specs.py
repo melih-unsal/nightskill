@@ -18,6 +18,7 @@ class Step(BaseModel):
     clear: bool = False
     seconds: float | None = None
     source: Literal["text0", "texts", "element", "items", "window"] | None = None
+    css: str | None = Field(default=None, description="web only: stable selector shown on the screen (#id, [data-testid=...])")
 
 
 class Param(BaseModel):
@@ -31,8 +32,16 @@ class ArgValue(BaseModel):
     value: str
 
 
+class SetupCall(BaseModel):
+    """Another tool of the same set, called first to create what the test needs (a task to delete)."""
+
+    tool: str
+    args: list[ArgValue] = Field(default_factory=list)
+
+
 class TestCase(BaseModel):
     args: list[ArgValue]
+    setup: list[SetupCall] = Field(default_factory=list)
     expect_contains: str | None = None
     expect_equals: str | None = None
 
@@ -69,6 +78,17 @@ def test_args(spec: ToolSpec, case: TestCase) -> dict[str, Any]:
     return {a.name: coerce(a.value, types.get(a.name, "string")) for a in case.args if a.name in types}
 
 
+def setup_problem(spec: ToolSpec, available: dict[str, "ToolSpec"]) -> str | None:
+    """A test may only set up state with tools that are shipped too."""
+    for case in spec.tests:
+        for call in case.setup:
+            if call.tool == spec.name:
+                return "a test cannot set itself up"
+            if call.tool not in available:
+                return f"test setup uses {call.tool}, which is not a verified tool"
+    return None
+
+
 def clean_name(name: str, prefix: str) -> str:
     n = re.sub(r"[^a-z0-9_]+", "_", name.lower()).strip("_")
     if not n.startswith(prefix + "_"):
@@ -101,7 +121,7 @@ def validate_spec(spec: ToolSpec, allowed_evidence: set[int]) -> str | None:
             return f"read of a {st.role} returns its label, not a result: read the text, label or document instead"
         if st.op == "click_each_char" and st.param not in params:
             return f"click_each_char uses unknown param {st.param}"
-        for field in (st.name, st.text, st.keys):
+        for field in (st.name, st.text, st.keys, st.css):
             for ph in re.findall(r"\{(\w+)\}", field or ""):
                 if ph not in params:
                     return f"placeholder {{{ph}}} is not a parameter"

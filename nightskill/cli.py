@@ -36,6 +36,12 @@ def _api() -> str:
     return os.environ.get("NIGHTSKILL_API_URL", get_settings().api_url).rstrip("/")
 
 
+def _usd(value: Any) -> str:
+    """$0.50, but $0.004 for budgets below a cent (they are useful for quick checks)."""
+    v = float(value or 0)
+    return f"${v:.2f}" if v >= 0.01 or v == 0 else f"${v:.4f}"
+
+
 def _req(method: str, path: str, **kw: Any) -> Any:
     try:
         r = httpx.request(method, f"{_api()}{path}", timeout=30, **kw)
@@ -150,7 +156,7 @@ def learn(
     """Start a learning run and open the live control room."""
     run = _req("POST", "/api/runs", json={"app": app_name, "budget_usd": budget, "goal": goal})
     console.print(f"Started run [bold]{run['id']}[/bold] for [bold]{app_name}[/bold] "
-                  f"(budget ${float(run['budget_usd']):.2f}).")
+                  f"(budget {_usd(run['budget_usd'])}).")
     ui = os.environ.get("NIGHTSKILL_UI_URL", get_settings().ui_url).rstrip("/")
     _open(f"{ui}/live/{run['id']}", no_browser)
     if follow:
@@ -162,7 +168,7 @@ def _follow(run_id: str) -> None:
     while True:
         d = _req("GET", f"/api/runs/{run_id}")
         r = d["run"]
-        line = (f"{r['status']:<8} cost ${float(r['cost_usd']):.4f} / ${float(r['budget_usd']):.2f}  groups "
+        line = (f"{r['status']:<8} cost ${float(r['cost_usd']):.4f} / {_usd(r['budget_usd'])}  groups "
                 + ", ".join(f"{g['title'][:24]}:{g['status']}" for g in d["groups"]))
         if line != last:
             console.print(line)
@@ -178,7 +184,7 @@ def runs(limit: int = 15) -> None:
     t = Table("id", "app", "status", "cost", "budget", "created")
     for r in _req("GET", "/api/runs", params={"limit": limit}):
         t.add_row(r["id"], r["app"], r["status"] + (f" ({r['pause_reason']})" if r.get("pause_reason") else ""),
-                  f"${float(r['cost_usd']):.4f}", f"${float(r['budget_usd']):.2f}", str(r["created_at"])[:19])
+                  f"${float(r['cost_usd']):.4f}", f"{_usd(r['budget_usd'])}", str(r["created_at"])[:19])
     console.print(t)
 
 
@@ -188,7 +194,7 @@ def status(run_id: str) -> None:
     d = _req("GET", f"/api/runs/{run_id}")
     r = d["run"]
     console.print(f"[bold]{r['id']}[/bold] {r['app']} {r['status']} cost ${float(r['cost_usd']):.4f} "
-                  f"/ ${float(r['budget_usd']):.2f} control={d['control']['mode']} alive={d['alive']}")
+                  f"/ {_usd(r['budget_usd'])} control={d['control']['mode']} alive={d['alive']}")
     t = Table("group", "title", "status", "steps", "cost", "depends")
     for g in d["groups"]:
         t.add_row(g["id"], g["title"], g["status"], str(g.get("steps") or 0), f"${float(g.get('cost_usd') or 0):.4f}",
@@ -235,7 +241,7 @@ def speed(run_id: str, value: float) -> None:
 def budget(run_id: str, usd: float, resume_run: bool = typer.Option(True, "--resume/--no-resume")) -> None:
     """Raise the budget of a run (and resume it)."""
     _req("POST", f"/api/runs/{run_id}/budget", json={"budget_usd": usd, "resume": resume_run})
-    console.print(f"{run_id}: budget ${usd:.2f}")
+    console.print(f"{run_id}: budget {_usd(usd)}")
 
 
 @app.command()
@@ -335,6 +341,10 @@ def test_outputs(
             task, expect = e2e_case(app_name, first)
             res = asyncio.run(claude_e2e(app_name, server_dir, sandbox_url, task, expect))
             console.print(f"e2e: {res['status']} {res.get('reason', '')}")
+            if res.get("task"):
+                console.print(f"  task:   {res['task']}\n  expect: {res.get('expected')}\n  answer: {res.get('answer', '')[:300]}")
+            if res.get("claude_cost_usd") is not None:
+                console.print(f"  claude cost: ${float(res['claude_cost_usd']):.4f}")
             ok = ok and res["status"] != "failed"
     raise typer.Exit(0 if ok else 1)
 

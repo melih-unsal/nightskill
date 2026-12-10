@@ -52,7 +52,10 @@ ACTIONABLE_ROLES = {
 
 TEXT_ROLES = {"label", "status bar", "heading", "paragraph", "static", "statictext", "text", "caption", "terminal"}
 
-ActionKind = Literal["click", "double_click", "type", "key", "select", "scroll", "click_xy", "focus", "wait"]
+ActionKind = Literal["click", "double_click", "type", "key", "select", "scroll", "click_xy", "focus", "wait", "navigate"]
+
+# Web element hints shown to the agent, in this order (see BrowserDriver).
+WEB_HINTS = ("css", "href", "placeholder", "type", "options", "context", "expanded", "required")
 
 
 class Element(BaseModel):
@@ -66,6 +69,9 @@ class Element(BaseModel):
     path: str = ""  # structural path, stable across snapshots of the same screen
     window: str = ""
     source: Literal["accessibility", "vision"] = "accessibility"
+    # Web only: what the HTML says beyond the accessibility tree. css is a stable unique selector
+    # (data-testid, #id, name), href the link target, context the row or form the element sits in.
+    attrs: dict[str, str] = Field(default_factory=dict)
 
     @property
     def center(self) -> tuple[int, int] | None:
@@ -75,7 +81,10 @@ class Element(BaseModel):
         return x + w // 2, y + h // 2
 
     def selector(self) -> dict[str, Any]:
-        return {"role": self.role, "name": self.name, "path": self.path, "window": self.window}
+        sel = {"role": self.role, "name": self.name, "path": self.path, "window": self.window}
+        if self.attrs.get("css"):
+            sel["css"] = self.attrs["css"]
+        return sel
 
     def label(self) -> str:
         name = self.name or (self.value or "")[:40]
@@ -91,6 +100,20 @@ class Element(BaseModel):
         flags = [s for s in self.states if s in ("checked", "selected", "focused", "expanded", "insensitive", "editable")]
         if flags:
             parts.append("[" + ",".join(flags) + "]")
+        for key in WEB_HINTS:
+            v = self.attrs.get(key)
+            if not v or (key == "placeholder" and v == self.name):
+                continue
+            if key == "css":
+                parts.append(v)
+            elif key == "context":
+                parts.append(f"in {v[:50]!r}")
+            elif key == "href":
+                parts.append(f"href={v[:60]}" + (" (leaves the app)" if self.attrs.get("external") else ""))
+            elif key in ("required",):
+                parts.append(key)
+            else:
+                parts.append(f"{key}={v[:60]}")
         return " ".join(parts)
 
 
@@ -103,6 +126,7 @@ class Snapshot(BaseModel):
     texts: list[str] = Field(default_factory=list)  # visible static text (labels, displays)
     screen: tuple[int, int] = (1280, 800)
     platform: str = "linux"  # linux | windows | macos | web
+    url: str = ""  # web: the page address
     ts: float = Field(default_factory=time.time)
     error: str | None = None
 
@@ -128,6 +152,11 @@ class Snapshot(BaseModel):
             lines.append("platform: macOS (shortcuts use cmd, for example cmd+s)")
         elif self.platform == "windows":
             lines.append("platform: Windows")
+        elif self.platform == "web":
+            if self.url:
+                lines.append(f"url: {self.url}")
+            lines.append("web hints: #id or [data-testid] = stable selector, in '...' = the row or form it belongs to, "
+                         "href = where a link goes (open_url opens it)")
         if len(self.windows) > 1:
             lines.append("open windows: " + ", ".join(repr(w) for w in self.windows))
         if self.texts:
@@ -147,6 +176,7 @@ class Action(BaseModel):
     selector: dict[str, Any] | None = None  # role/name/path/window; resolved by the driver
     text: str | None = None  # for type / select
     keys: str | None = None  # for key, xdotool syntax, e.g. "ctrl+s", "Escape"
+    # for navigate (web): a path or URL of the same site, in `text`
     x: int | None = None  # for click_xy
     y: int | None = None
     clear: bool = False  # for type: replace current content
@@ -159,7 +189,7 @@ class Action(BaseModel):
             target = f"{self.selector.get('role')}|{self.selector.get('name')}|{self.selector.get('path')}"
         elif self.x is not None:
             target = f"xy:{self.x // 20},{self.y // 20}"
-        arg = self.text if self.kind in ("type", "select") else self.keys or ""
+        arg = self.text if self.kind in ("type", "select", "navigate") else self.keys or ""
         return f"{self.kind}:{target}:{arg or ''}"
 
     def describe(self) -> str:
@@ -172,6 +202,8 @@ class Action(BaseModel):
             return f"press {self.keys}"
         if self.kind == "click_xy":
             return f"click at ({self.x},{self.y})"
+        if self.kind == "navigate":
+            return f"open {self.text}"
         return f"{self.kind} {target}".strip()
 
 
@@ -213,6 +245,11 @@ def resolve_selector(elements: list[Element], selector: dict[str, Any]) -> Eleme
     if not selector:
         return None
     role, name, path = selector.get("role"), selector.get("name"), selector.get("path")
+    css = selector.get("css")
+    if css:  # web: a stable selector beats position and text
+        same = [e for e in elements if e.attrs.get("css") == css]
+        if len(same) == 1:
+            return same[0]
     if path:
         for e in elements:
             if e.path == path and e.role == role and (not name or e.name == name):

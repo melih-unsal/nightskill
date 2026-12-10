@@ -29,10 +29,16 @@ knowledge items (L2#id) that support it in `evidence`. Never guess control names
   needs the role and the name of that control, exactly as on the screen; an unnamed document area is role "text"
   with name "" (empty string).
 Start tools from a known state: clear first when the app keeps old input (e.g. click 'AC' on a calculator).
+Web apps: when the screen shows a stable selector next to a control (#new-todo, [data-testid="add"]), copy it into
+`css` as well as role and name. Do not invent selectors, and leave css empty when none is shown. Controls inside a
+list row are named after their row (for example button 'Delete {title}'): use the name with the parameter.
 
 ## Tests
 Give 1 or 2 tests per tool: args as name/value pairs (values as strings) and the expected output: expect_contains
 (a substring of the read result) or expect_equals. Use simple safe values (2 and 3, "Test task 1", "hello world").
+Every test starts from a fresh, empty app. When a tool needs existing data (a task to mark done or delete, a document
+with text to search), list `setup` calls to other tools of this answer that create it, with their args. A test of
+"delete" adds two tasks in setup, deletes one, and expects the other in the result.
 
 ## Names
 Tool names are snake_case and start with "{{ app_prefix }}_", for example {{ app_prefix }}_add. Descriptions say when to

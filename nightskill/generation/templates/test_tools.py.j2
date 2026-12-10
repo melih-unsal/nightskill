@@ -37,6 +37,9 @@ def check(output: str, contains: str | None, equals: str | None) -> bool:
 async def test_{{ case.test_name }}():
     rt.reset_app(server.APP)
     async with Client(server.mcp) as client:
+{% for s in case.setup %}
+        await client.call_tool("{{ s.tool }}", {{ s.args | py }})  # setup
+{% endfor %}
         result = await client.call_tool("{{ case.tool }}", {{ case.args | py }})
     output = result.data if result.data is not None else (result.content[0].text if result.content else "")
     assert check(str(output), {{ case.contains | py }}, {{ case.equals | py }}), f"got {output!r}"

@@ -1,9 +1,20 @@
-"""BrowserDriver: Playwright for web apps, using an accessibility snapshot of the DOM.
+"""BrowserDriver: Playwright for web apps, reading the DOM, not only an accessibility view.
 
 The browser runs headed inside the sandbox display, so the control room shows
 it like any other window. A small in-page script computes role, accessible
-name, state and bounding box for every interactive or text element and tags
-each one with `data-ns-id`, so actions target elements, not pixels.
+name, state and bounding box for every interactive or text element, and adds
+what only HTML knows:
+
+- a stable unique selector (data-testid and friends, a non generated #id, name)
+- the link target (href, and whether it leaves the app's origin)
+- the row, list item or form the element sits in ("Delete" in row "Buy milk")
+- placeholder, input type, required, aria-expanded, the options of a select
+- the page URL, which is part of the screen identity (routes, #/filters)
+
+Actions find their element by that stable selector first, then by ARIA role
+and name (Playwright's get_by_role), then by the id of the last snapshot. So
+generated tools keep working when the page re-renders. Links that leave the
+app are never followed, and `navigate` only opens pages of the same site.
 """
 
 from __future__ import annotations
@@ -50,6 +61,48 @@ SNAPSHOT_JS = r"""
     }
     return parts.join('/');
   };
+  const unique = (sel) => { try { return document.querySelectorAll(sel).length === 1; } catch (e) { return false; } };
+  const stableSelector = (el) => {
+    const tag = el.tagName.toLowerCase();
+    for (const a of ['data-testid', 'data-test', 'data-cy', 'data-qa']) {
+      const v = el.getAttribute(a); if (v && unique(`[${a}="${CSS.escape(v)}"]`)) return `[${a}="${CSS.escape(v)}"]`;
+    }
+    // Generated ids (react-select-3, ember123, uuids) change between page loads: skip them.
+    if (el.id && !/\d{3,}|[0-9a-f]{8}-|^:|^(ember|react|mui|radix|headlessui)/i.test(el.id) && unique('#' + CSS.escape(el.id))) return '#' + CSS.escape(el.id);
+    const nm = el.getAttribute('name'); if (nm && unique(`${tag}[name="${CSS.escape(nm)}"]`)) return `${tag}[name="${CSS.escape(nm)}"]`;
+    const al = el.getAttribute('aria-label'); if (al && unique(`${tag}[aria-label="${CSS.escape(al)}"]`)) return `${tag}[aria-label="${CSS.escape(al)}"]`;
+    return '';
+  };
+  const contextOf = (el) => {
+    const row = el.closest('li, tr, [role=row], [role=listitem], article');
+    if (row && row !== el) { const t = textOf(row); if (t) return t.slice(0, 60); }
+    const form = el.closest('form, fieldset, [role=dialog], dialog');
+    if (form && form !== el) {
+      const lg = form.querySelector('legend, h1, h2, h3, [role=heading]');
+      return (form.getAttribute('aria-label') || (lg && textOf(lg)) || form.id || '').slice(0, 60);
+    }
+    return '';
+  };
+  const hintsOf = (el, role) => {
+    const h = {};
+    const css = stableSelector(el); if (css) h.css = css;
+    if (el.tagName === 'A' && el.getAttribute('href')) {
+      const raw = el.getAttribute('href');
+      try {
+        const u = new URL(el.href, location.href);
+        if (u.origin !== location.origin) { h.href = u.href.slice(0, 120); h.external = '1'; }
+        else h.href = (u.pathname + u.search + u.hash).slice(0, 120);
+      } catch (e) { h.href = raw.slice(0, 120); }
+      if (el.getAttribute('target') === '_blank') h.external = '1';
+    }
+    const ph = el.getAttribute('placeholder'); if (ph) h.placeholder = ph.slice(0, 60);
+    if (el.tagName === 'INPUT') { const t = (el.getAttribute('type') || 'text').toLowerCase(); if (!['text','checkbox','radio','button','submit'].includes(t)) h.type = t; }
+    if (el.required || el.getAttribute('aria-required') === 'true') h.required = '1';
+    const ex = el.getAttribute('aria-expanded'); if (ex) h.expanded = ex;
+    if (el.tagName === 'SELECT') h.options = Array.from(el.options).slice(0, 12).map(o => textOf(o)).join(' | ');
+    const ctx = contextOf(el); if (ctx && ctx !== nameOf(el)) h.context = ctx;
+    return h;
+  };
   const offX = window.screenX + Math.max(0, (outerWidth - innerWidth) / 2);
   const offY = window.screenY + Math.max(0, outerHeight - innerHeight);
   const out = []; const texts = [];
@@ -81,11 +134,15 @@ SNAPSHOT_JS = r"""
     if (role === 'listitem') actions = ['double_click'];
     n += 1; const id = 'e' + n; el.setAttribute('data-ns-id', id);
     out.push({id, role, name: name.slice(0, 120), value: (el.value !== undefined && typeof el.value === 'string') ? el.value : null,
-      states, actions, path: pathOf(el), bbox: [Math.round(r.left + offX), Math.round(r.top + offY), Math.round(r.width), Math.round(r.height)]});
+      states, actions, path: pathOf(el), attrs: hintsOf(el, role),
+      bbox: [Math.round(r.left + offX), Math.round(r.top + offY), Math.round(r.width), Math.round(r.height)]});
   }
   return {title: document.title, url: location.href, elements: out, texts: texts.slice(0, 40)};
 }
 """
+
+
+ARIA_ROLES = {"button", "link", "textbox", "checkbox", "radio", "combobox", "tab", "menuitem", "option", "switch", "listitem"}
 
 
 class BrowserDriver(UIDriver):
@@ -119,6 +176,7 @@ class BrowserDriver(UIDriver):
             await self._context.close()
         self._context = await self._browser.new_context(no_viewport=True)
         self.page = await self._context.new_page()
+        self._last = []  # element ids belong to the page that was snapshotted
         await self.page.goto(self.app["url"], wait_until="domcontentloaded")
         await self.page.wait_for_timeout(500)
 
@@ -147,11 +205,39 @@ class BrowserDriver(UIDriver):
             snap.error = f"snapshot failed: {exc}"
             return snap
         snap.window_title = data.get("title") or data.get("url", "")
+        snap.url = data.get("url", "")
         snap.windows = [snap.window_title]
         snap.elements = [Element(window=snap.window_title, **e) for e in data["elements"]]
         snap.texts = data.get("texts", [])
         self._last = snap.elements
         return snap
+
+    async def _locator(self, action: Action) -> tuple[Any, Element | None]:
+        """Stable selector, then ARIA role + name, then the id of the last snapshot."""
+        page = self.page
+        sel = action.selector or {}
+        if not self._last:
+            await self.snapshot()
+        css = sel.get("css")
+        if css:
+            loc = page.locator(css)
+            if await loc.count() == 1:
+                return loc, next((e for e in self._last if e.attrs.get("css") == css), None)
+        el = await self._resolve(action)
+        if el is not None:
+            loc = page.locator(f'[data-ns-id="{el.id}"]')
+            if await loc.count() == 0:  # the page re-rendered since the snapshot: tag the elements again
+                await self.snapshot()
+                el = await self._resolve(action)
+                loc = page.locator(f'[data-ns-id="{el.id}"]') if el is not None else None
+            if loc is not None and el is not None:
+                return loc, el
+        role, name = sel.get("role"), sel.get("name")
+        if role in ARIA_ROLES and name:
+            loc = page.get_by_role(role, name=name, exact=True)
+            if await loc.count() == 1:
+                return loc, None
+        return None, None
 
     async def _resolve(self, action: Action) -> Element | None:
         el = resolve_selector(self._last, action.selector or {}) if action.selector else None
@@ -183,10 +269,14 @@ class BrowserDriver(UIDriver):
             if action.kind == "scroll":
                 await page.mouse.wheel(0, 120 * (action.delta or 3))
                 return ActionResult(ok=True)
-            el = await self._resolve(action)
-            if el is None:
+            if action.kind == "navigate":
+                return await self._navigate(action.text or "")
+            loc, el = await self._locator(action)
+            if loc is None:
                 return ActionResult(ok=False, error="element not found in the current page")
-            loc = page.locator(f'[data-ns-id="{el.id}"]')
+            if el is not None and el.attrs.get("external") and action.kind in ("click", "double_click") \
+                    and not self.app.get("allow_external_links"):
+                return ActionResult(ok=False, error=f"link leaves the app ({el.attrs.get('href')}): not followed", target=el)
             if action.kind == "click" or action.kind == "focus":
                 await loc.click(timeout=4000)
             elif action.kind == "double_click":
@@ -199,9 +289,22 @@ class BrowserDriver(UIDriver):
             elif action.kind == "select":
                 await loc.select_option(label=action.text, timeout=4000)
             await page.wait_for_timeout(300)
-            return ActionResult(ok=True, target=el, point=el.center)
+            return ActionResult(ok=True, target=el, point=el.center if el is not None else None)
         except Exception as exc:  # noqa: BLE001
             return ActionResult(ok=False, error=f"{type(exc).__name__}: {str(exc)[:300]}")
+
+    async def _navigate(self, target: str) -> ActionResult:
+        """Open a page of the same site (a link's href, a route). Other origins are refused."""
+        from urllib.parse import urljoin, urlparse
+
+        base = self.page.url or self.app["url"]
+        url = urljoin(base, target.strip())
+        if urlparse(url).netloc != urlparse(self.app["url"]).netloc:
+            return ActionResult(ok=False, error=f"{url} is not part of the app ({self.app['url']})")
+        await self.page.goto(url, wait_until="domcontentloaded")
+        await self.page.wait_for_timeout(400)
+        self._last = []
+        return ActionResult(ok=True)
 
     def _to_viewport(self, x: int, y: int) -> tuple[int, int]:
         # Screen to viewport: the inverse of the offset used in SNAPSHOT_JS. Approximate

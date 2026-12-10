@@ -28,6 +28,9 @@ TOOLS: dict[str, ToolSpec] = {
         ToolSpec("key", "action", "keys", "Press keys, xdotool syntax: Return, Escape, Tab, ctrl+s, alt+f (cmd+s on macOS)."),
         ToolSpec("select", "action", "element_id, text", "Choose an option of a combo box by its visible text."),
         ToolSpec("scroll", "action", "text (up|down)", "Scroll the focused area."),
+        ToolSpec("open_url", "action", "text (path of this site)",
+                 "Web apps only: open a page of this site by path, for example the href of a link (/settings, #/active). "
+                 "Links marked 'leaves the app' are never followed."),
         ToolSpec(
             "look_at_screen",
             "perception",

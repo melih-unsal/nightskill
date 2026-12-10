@@ -16,7 +16,7 @@ from nightskill.db.engine import get_engine
 from nightskill.db.tables import cost_entries, memory_l2, memory_l3, runs, skills
 from nightskill.events import emit
 from nightskill.generation import render as R
-from nightskill.generation.specs import CodegenOutput, ToolSpec, clean_name, validate_spec
+from nightskill.generation.specs import CodegenOutput, ToolSpec, clean_name, setup_problem, validate_spec
 from nightskill.generation.testing import claude_e2e, e2e_case, run_pytest
 from nightskill.log import get_logger
 from nightskill.memory.l2 import consolidate_all
@@ -140,6 +140,13 @@ async def generate_for_run(run_id: str, app_name: str, only: list[str] | None = 
             rejected[t.name] = "no test case"
         else:
             candidates.append(t)
+    # Tests may set up state with other tools of this answer (add a task before deleting it).
+    pool_names = {t.name: t for t in candidates} | kept
+    for t in list(candidates):
+        problem = setup_problem(t, pool_names)
+        if problem:
+            rejected[t.name] = problem
+            candidates.remove(t)
 
     status: dict[str, str] = {}
     reasons: dict[str, str] = dict(rejected)
@@ -160,6 +167,13 @@ async def generate_for_run(run_id: str, app_name: str, only: list[str] | None = 
                     msgs = [v["message"] for v in mine.values() if not v["passed"]]
                     general = test_results.get("__error__") or test_results.get("__timeout__")
                     reasons[t.name] = (msgs[0] if msgs else (general or {}).get("message", "test did not run"))[:600]
+            # A test whose setup tool failed proves nothing about the tool itself.
+            for t in candidates:
+                needs = {c.tool for case in t.tests for c in case.setup}
+                broken = [n for n in needs if n not in kept and status.get(n) != "verified"]
+                if status[t.name] == "verified" and broken:
+                    status[t.name] = "failed"
+                    reasons[t.name] = f"its test setup uses {', '.join(broken)}, which failed"
             new_verified = [t for t in candidates if status[t.name] == "verified"]
             verified = list({**kept, **{t.name: t for t in new_verified}}.values())
             # The shipped server and test suite only contain verified tools.

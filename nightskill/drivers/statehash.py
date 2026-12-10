@@ -56,12 +56,23 @@ def structure(snapshot: Snapshot) -> dict:
             continue
         sig.append(f"{e.role}:{normalize_text(e.name)}")
     windows = sorted(normalize_title(w) for w in snapshot.windows)
-    return {
+    out = {
         "window": normalize_title(snapshot.window_title),
         "windows": windows,
         "elements": sorted(set(sig)),
         "items": _bucket(item_count),
     }
+    if snapshot.url:
+        out["route"] = normalize_route(snapshot.url)
+    return out
+
+
+def normalize_route(url: str) -> str:
+    """Web screens are also told apart by route: path and #fragment, ids folded, query dropped."""
+    from urllib.parse import urlparse
+
+    u = urlparse(url)
+    return _DIGITS.sub("#", (u.path or "/") + (f"#{u.fragment}" if u.fragment else "")).lower()
 
 
 def state_hash(snapshot: Snapshot) -> str:

@@ -80,7 +80,10 @@ def _fmt(value: Any) -> str:
 
 
 def _selector(step: dict[str, Any], params: dict[str, Any]) -> dict[str, Any]:
-    return {"role": step.get("role"), "name": _fill(step.get("name"), params) or ""}
+    sel = {"role": step.get("role"), "name": _fill(step.get("name"), params) or ""}
+    if step.get("css"):  # web: stable selector, survives re-renders and renamed labels
+        sel["css"] = _fill(step["css"], params)
+    return sel
 
 
 def _read(step: dict[str, Any], params: dict[str, Any]) -> str:
