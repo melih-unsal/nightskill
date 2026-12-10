@@ -1,0 +1,246 @@
+"""Generation pipeline: verified knowledge -> tool specs -> FastMCP server + Agent Skills -> tests -> report."""
+
+from __future__ import annotations
+
+import json
+from datetime import datetime, timezone
+from typing import Any
+
+from langchain_core.messages import HumanMessage, SystemMessage
+from sqlalchemy import and_, desc, or_, select, update
+from sqlalchemy.dialects.postgresql import insert as pg_insert
+
+from nightskill.agents import graph_store
+from nightskill.config import get_app, get_settings
+from nightskill.db.engine import get_engine
+from nightskill.db.tables import cost_entries, memory_l2, memory_l3, runs, skills
+from nightskill.events import emit
+from nightskill.generation import render as R
+from nightskill.generation.specs import CodegenOutput, ToolSpec, clean_name, validate_spec
+from nightskill.generation.testing import claude_e2e, e2e_case, run_pytest
+from nightskill.log import get_logger
+from nightskill.memory.l2 import consolidate_all
+from nightskill.models.llm import CallContext, invoke
+from nightskill.prompts import render
+from nightskill.sandbox.pool import get_pool
+
+log = get_logger(__name__)
+
+
+async def _knowledge(app: str) -> tuple[str, set[int], list[dict[str, Any]]]:
+    s = get_settings()
+    async with get_engine().connect() as conn:
+        rows = await conn.execute(
+            select(memory_l2)
+            .where(and_(or_(memory_l2.c.app == app, memory_l2.c.app.is_(None)), memory_l2.c.status == "active",
+                        memory_l2.c.confidence >= s.gen_min_confidence))
+            .order_by(desc(memory_l2.c.confidence * memory_l2.c.support))
+            .limit(60)
+        )
+        items = [dict(r._mapping) for r in rows]
+    text = "\n".join(f"L2#{i['id']} [{i['kind']}, conf {i['confidence']:.2f}, support {i['support']}] {i['title']}: {i['text']}"
+                     for i in items)
+    return text or "(no confident knowledge yet)", {i["id"] for i in items}, items
+
+
+async def _skill_candidates(app: str) -> str:
+    async with get_engine().connect() as conn:
+        rows = await conn.execute(
+            select(memory_l3.c.id, memory_l3.c.text).where(and_(memory_l3.c.app == app, memory_l3.c.kind == "skill"))
+            .order_by(desc(memory_l3.c.id)).limit(25)
+        )
+        return "\n".join(f"- L3#{r.id}: {r.text[:400]}" for r in rows)
+
+
+async def _screens_and_edges(app: str) -> tuple[str, str]:
+    states = await graph_store.all_states(app)
+    edges = await graph_store.all_edges(app)
+    screens = []
+    for s in sorted(states, key=lambda x: -x["visits"])[:14]:
+        els = "; ".join(e for e in (s["elements"] or [])[:60])
+        screens.append(f"### {s['name'] or s['window']} (window '{s['window']}')\n{els}")
+    ed = []
+    for e in edges[:120]:
+        if e["dangerous"]:
+            ed.append(f"- DANGEROUS (never use): {e['description'][:160]}")
+        else:
+            ed.append(f"- {e['description'][:200]}")
+    return "\n\n".join(screens) or "(none)", "\n".join(ed) or "(none)"
+
+
+async def _save_skill_rows(app: str, run_id: str, tools: list[ToolSpec], status: dict[str, str], reasons: dict[str, str]) -> None:
+    async with get_engine().begin() as conn:
+        for t in tools:
+            stmt = pg_insert(skills).values(
+                app=app, name=t.name, description=t.description, spec=t.model_dump(), status=status.get(t.name, "candidate"),
+                reason=reasons.get(t.name), run_id=run_id, source_l2=t.evidence,
+            ).on_conflict_do_update(
+                index_elements=[skills.c.app, skills.c.name],
+                set_={"description": t.description, "spec": t.model_dump(), "status": status.get(t.name, "candidate"),
+                      "reason": reasons.get(t.name), "run_id": run_id, "source_l2": t.evidence},
+            )
+            await conn.execute(stmt)
+
+
+async def _existing_verified(app: str) -> list[ToolSpec]:
+    path = R.out_dir(app) / "mcp_server" / "tool_specs.json"
+    if not path.exists():
+        return []
+    return [ToolSpec.model_validate(v) for v in json.loads(path.read_text()).values()]
+
+
+async def generate_for_run(run_id: str, app_name: str, only: list[str] | None = None, e2e: bool | None = None) -> dict[str, Any]:
+    app = get_app(app_name)
+    prefix = app_name.replace("-", "_")
+    await emit(run_id, "generation", {"phase": "consolidating"})
+    await consolidate_all(app=app_name)
+    knowledge, allowed, l2_items = await _knowledge(app_name)
+    screens, edges = await _screens_and_edges(app_name)
+
+    await emit(run_id, "generation", {"phase": "codegen", "knowledge_items": len(allowed)})
+    prompt = render(
+        "codegen", app=app_name, title=app.get("title", app_name), tool_hint=app.get("tool_hint", ""), knowledge=knowledge,
+        skills=await _skill_candidates(app_name), screens=screens, edges=edges, only=", ".join(only or []), app_prefix=prefix,
+    )
+    _, parsed = await invoke(
+        CallContext(role="codegen", run_id=run_id, agent_id="codegen", tags=["generate"]),
+        [SystemMessage(content="You write precise tool specifications grounded only in the evidence given."),
+         HumanMessage(content=prompt)],
+        schema=CodegenOutput,
+    )
+    specs = parsed.tools if parsed else []
+    candidates: list[ToolSpec] = []
+    rejected: dict[str, str] = {}
+    for t in specs[:6]:
+        t.name = clean_name(t.name, prefix)
+        reason = validate_spec(t, allowed)
+        if reason:
+            rejected[t.name] = reason
+        elif not t.tests:
+            rejected[t.name] = "no test case"
+        else:
+            candidates.append(t)
+
+    status: dict[str, str] = {}
+    reasons: dict[str, str] = dict(rejected)
+    test_results: dict[str, Any] = {}
+    e2e_result: dict[str, Any] = {"status": "skipped", "reason": "no verified tool"}
+    server_dir = None
+    if candidates:
+        await emit(run_id, "generation", {"phase": "testing", "tools": [t.name for t in candidates]})
+        async with get_pool().acquire(run_id=run_id, agent_id="verifier") as (slot, driver):
+            server_dir = R.render_server(app, candidates, run_id)
+            test_results = await run_pytest(server_dir, slot.api_url)
+            for t in candidates:
+                mine = {k: v for k, v in test_results.items() if k.startswith(f"test_{t.name}_")}
+                if mine and all(v["passed"] for v in mine.values()):
+                    status[t.name] = "verified"
+                else:
+                    status[t.name] = "failed"
+                    msgs = [v["message"] for v in mine.values() if not v["passed"]]
+                    general = test_results.get("__error__") or test_results.get("__timeout__")
+                    reasons[t.name] = (msgs[0] if msgs else (general or {}).get("message", "test did not run"))[:600]
+            verified = [t for t in candidates if status[t.name] == "verified"]
+            if only:  # repair round: keep earlier verified tools too
+                keep = {t.name: t for t in await _existing_verified(app_name)}
+                keep.update({t.name: t for t in verified})
+                verified = list(keep.values())
+                for t in verified:
+                    status.setdefault(t.name, "verified")
+            # The shipped server and test suite only contain verified tools.
+            server_dir = R.render_server(app, verified, run_id) if verified else server_dir
+            if verified and (e2e if e2e is not None else True):
+                task, expect = e2e_case(app_name, verified[0])
+                e2e_result = await claude_e2e(app_name, server_dir, slot.api_url, task, expect)
+    else:
+        verified = []
+
+    warnings = [e["description"] for e in await graph_store.all_edges(app_name) if e["dangerous"]][:5]
+    all_tools = candidates + [t for t in specs if t.name in rejected]
+    R.render_skills(app, [t for t in candidates if status.get(t.name) == "verified"] or [], status, run_id, warnings)
+    await _save_skill_rows(app_name, run_id, all_tools, {**status, **{k: "failed" for k in rejected}}, reasons)
+    # Verified tools confirm the knowledge they were built on (feeds L0 promotion).
+    evidence = {e for t in candidates if status.get(t.name) == "verified" for e in t.evidence}
+    if evidence:
+        async with get_engine().begin() as conn:
+            await conn.execute(update(memory_l2).where(memory_l2.c.id.in_(evidence))
+                               .values(confirm_count=memory_l2.c.confirm_count + 1))
+
+    graph = await graph_store.export_graph(app_name)
+    (R.out_dir(app_name) / "app_graph.json").write_text(json.dumps(graph, indent=2, default=str))
+    tools_out = [
+        {"name": t.name, "status": status.get(t.name) or ("failed" if t.name in rejected else "candidate"),
+         "reason": reasons.get(t.name, ""), "description": t.description, "params": [p.model_dump() for p in t.params],
+         "evidence": t.evidence}
+        for t in all_tools
+    ]
+    report = await write_report(run_id, app, tools_out, l2_items, graph, e2e_result, test_results)
+    result = {
+        "tools": tools_out,
+        "verified": sum(1 for t in tools_out if t["status"] == "verified"),
+        "failed": sum(1 for t in tools_out if t["status"] == "failed"),
+        "e2e": e2e_result,
+        "output_dir": str(R.out_dir(app_name)),
+        "report": str(report),
+    }
+    await emit(run_id, "generation", {"phase": "done", **{k: v for k, v in result.items() if k != "tools"},
+                                      "tools": [{"name": t["name"], "status": t["status"]} for t in tools_out]})
+    log.info("generation_done", run_id=run_id, app=app_name, verified=result["verified"], failed=result["failed"],
+             e2e=e2e_result.get("status"))
+    return result
+
+
+async def write_report(run_id: str, app: dict[str, Any], tools: list[dict[str, Any]], l2_items: list[dict[str, Any]],
+                       graph: dict[str, Any], e2e: dict[str, Any], tests: dict[str, Any]) -> Any:
+    from sqlalchemy import func
+
+    async with get_engine().connect() as conn:
+        run = (await conn.execute(select(runs).where(runs.c.id == run_id))).first()
+        by_role = (await conn.execute(
+            select(cost_entries.c.role, cost_entries.c.model_id, func.count(), func.sum(cost_entries.c.input_tokens),
+                   func.sum(cost_entries.c.output_tokens), func.sum(cost_entries.c.cost_usd))
+            .where(cost_entries.c.run_id == run_id).group_by(cost_entries.c.role, cost_entries.c.model_id)
+        )).all()
+    verified = [t for t in tools if t["status"] == "verified"]
+    failed = [t for t in tools if t["status"] != "verified"]
+    lines = [
+        f"# nightskill report: {app.get('title', app['name'])}",
+        "",
+        f"- Run: `{run_id}`  ",
+        f"- Generated: {datetime.now(timezone.utc).isoformat(timespec='seconds')}  ",
+        f"- Run cost: ${(run.cost_usd if run else 0):.4f} (budget ${(run.budget_usd if run else 0):.2f})  ",
+        f"- App graph: {len(graph['states'])} screens, {len(graph['edges'])} actions "
+        f"({sum(1 for e in graph['edges'] if e['dangerous'])} marked dangerous)",
+        "",
+        "## Verified tools",
+        "",
+    ]
+    if verified:
+        lines += ["| Tool | Parameters | Description |", "|---|---|---|"]
+        for t in verified:
+            params = ", ".join(f"{p['name']}: {p['type']}" for p in t["params"]) or "-"
+            lines.append(f"| `{t['name']}` | {params} | {t['description']} |")
+    else:
+        lines.append("None yet.")
+    lines += ["", "## Skipped or failed", ""]
+    lines += [f"- `{t['name']}`: {t['reason'] or t['status']}" for t in failed] or ["Nothing was skipped."]
+    danger = [e["description"] for e in graph["edges"] if e["dangerous"]]
+    if danger:
+        lines += ["", "Dangerous actions seen and avoided:", ""] + [f"- {d}" for d in danger[:12]]
+    lines += ["", "## End-to-end test with Claude Code", ""]
+    if e2e.get("status") == "skipped":
+        lines.append(f"Skipped: {e2e.get('reason')}.")
+    else:
+        lines.append(f"Status: **{e2e.get('status')}**. Task: {e2e.get('task')}")
+        lines.append(f"Expected `{e2e.get('expected')}`, answer: {str(e2e.get('answer', ''))[:300]!r}")
+    lines += ["", "## What was learned (confidence >= threshold)", ""]
+    for i in l2_items[:25]:
+        lines.append(f"- **{i['title']}** ({i['kind']}, confidence {i['confidence']:.2f}, support {i['support']}): {i['text']}")
+    lines += ["", "## Cost breakdown", "", "| Role | Model | Calls | Input tokens | Output tokens | USD |", "|---|---|---|---|---|---|"]
+    for role, model, n, tin, tout, usd in by_role:
+        lines.append(f"| {role} | {model} | {n} | {tin or 0} | {tout or 0} | {usd or 0:.5f} |")
+    lines += ["", "## Generated test results", ""]
+    lines += [f"- {k}: {'passed' if v['passed'] else 'FAILED ' + v['message'][:200]}" for k, v in tests.items()] or ["No tests ran."]
+    path = R.out_dir(app["name"]) / "report.md"
+    path.write_text("\n".join(lines) + "\n")
+    return path

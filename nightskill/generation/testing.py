@@ -1,0 +1,110 @@
+"""Testing generated tools.
+
+1. The generated pytest file runs against a fresh sandbox slot (subprocess,
+   JUnit XML parsed per test): this is what marks a tool verified.
+2. Optional end-to-end test with the `claude` CLI, headless, with the generated
+   MCP server configured. Skipped cleanly when `claude` is not installed.
+"""
+
+from __future__ import annotations
+
+import asyncio
+import json
+import os
+import shutil
+import sys
+import tempfile
+import xml.etree.ElementTree as ET
+from pathlib import Path
+from typing import Any
+
+from nightskill.log import get_logger
+
+log = get_logger(__name__)
+
+
+async def run_pytest(server_dir: Path, sandbox_url: str, timeout: float = 900) -> dict[str, dict[str, Any]]:
+    """Returns {test_name: {"passed": bool, "message": str}}."""
+    tests = server_dir / "tests"
+    with tempfile.TemporaryDirectory() as tmp:
+        junit = Path(tmp) / "junit.xml"
+        env = {**os.environ, "NIGHTSKILL_SANDBOX_URL": sandbox_url, "PYTHONDONTWRITEBYTECODE": "1"}
+        proc = await asyncio.create_subprocess_exec(
+            sys.executable, "-m", "pytest", "-q", "-p", "no:cacheprovider", f"--junitxml={junit}", str(tests),
+            cwd=str(tests), env=env, stdout=asyncio.subprocess.PIPE, stderr=asyncio.subprocess.STDOUT,
+        )
+        try:
+            out, _ = await asyncio.wait_for(proc.communicate(), timeout=timeout)
+        except TimeoutError:
+            proc.kill()
+            return {"__timeout__": {"passed": False, "message": f"pytest timed out after {timeout}s"}}
+        log.info("generated_tests_ran", returncode=proc.returncode, tail=out.decode(errors="ignore")[-600:])
+        if not junit.exists():
+            return {"__error__": {"passed": False, "message": out.decode(errors="ignore")[-1500:]}}
+        results: dict[str, dict[str, Any]] = {}
+        for case in ET.parse(junit).getroot().iter("testcase"):
+            name = case.get("name", "")
+            failure = case.find("failure")
+            error = case.find("error")
+            bad = failure if failure is not None else error
+            results[name] = {
+                "passed": bad is None and case.find("skipped") is None,
+                "message": (bad.get("message") or bad.text or "")[:800] if bad is not None else "",
+            }
+        return results
+
+
+def e2e_case(app_name: str, spec: Any) -> tuple[str, str]:
+    """The headless Claude task for one verified tool and the text its answer must contain."""
+    from nightskill.generation.specs import ToolSpec, test_args
+
+    t = spec if isinstance(spec, ToolSpec) else ToolSpec.model_validate(spec)
+    case = t.tests[0]
+    expect = case.expect_equals or case.expect_contains or ""
+    task = (f"Use the nightskill-{app_name} MCP tools to do this: {t.description} "
+            f"Arguments: {json.dumps(test_args(t, case))}. Reply with the result only.")
+    return task, expect
+
+
+async def claude_e2e(app_name: str, server_dir: Path, sandbox_url: str, task: str, expect: str,
+                     timeout: float = 240, max_budget_usd: float = 0.15) -> dict[str, Any]:
+    """Run `claude -p` headless with the generated server and check the answer."""
+    claude = shutil.which("claude")
+    if not claude:
+        return {"status": "skipped", "reason": "the `claude` CLI is not installed on this machine"}
+    server_name = f"nightskill-{app_name}"
+    cfg = {"mcpServers": {server_name: {
+        "command": sys.executable, "args": [str(server_dir / "server.py")], "env": {"NIGHTSKILL_SANDBOX_URL": sandbox_url},
+    }}}
+    with tempfile.TemporaryDirectory() as tmp:
+        cfg_path = Path(tmp) / "mcp.json"
+        cfg_path.write_text(json.dumps(cfg))
+        cmd = [
+            claude, "-p", task, "--mcp-config", str(cfg_path), "--strict-mcp-config",
+            "--allowedTools", f"mcp__{server_name}__*", "--output-format", "json", "--model", "haiku",
+            "--max-budget-usd", str(max_budget_usd),
+        ]
+        env = {k: v for k, v in os.environ.items() if k not in ("ANTHROPIC_API_KEY",)}  # use the CLI's own login
+        proc = await asyncio.create_subprocess_exec(*cmd, cwd=tmp, env=env, stdout=asyncio.subprocess.PIPE,
+                                                    stderr=asyncio.subprocess.PIPE)
+        try:
+            out, err = await asyncio.wait_for(proc.communicate(), timeout=timeout)
+        except TimeoutError:
+            proc.kill()
+            return {"status": "failed", "reason": f"claude timed out after {timeout}s", "task": task}
+    text = out.decode(errors="ignore")
+    try:
+        data = json.loads(text)
+        answer = str(data.get("result", ""))
+        cost = data.get("total_cost_usd")
+    except json.JSONDecodeError:
+        answer, cost = text[-2000:], None
+    ok = proc.returncode == 0 and expect.lower() in answer.lower()
+    return {
+        "status": "passed" if ok else "failed",
+        "task": task,
+        "expected": expect,
+        "answer": answer[:1000],
+        "claude_cost_usd": cost,
+        "reason": "" if ok else (err.decode(errors="ignore")[-500:] or "expected value not found in the answer"),
+    }

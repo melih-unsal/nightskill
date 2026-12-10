@@ -1,0 +1,112 @@
+"""Tool specifications produced by the codegen model from verified knowledge."""
+
+from __future__ import annotations
+
+import re
+from typing import Any, Literal
+
+from pydantic import BaseModel, Field
+
+
+class Step(BaseModel):
+    op: Literal["click", "double_click", "type", "key", "click_each_char", "select", "read", "wait"]
+    role: str | None = None
+    name: str | None = None
+    text: str | None = None
+    keys: str | None = None
+    param: str | None = None
+    clear: bool = False
+    seconds: float | None = None
+    source: Literal["text0", "texts", "element", "items", "window"] | None = None
+
+
+class Param(BaseModel):
+    name: str
+    type: Literal["string", "number", "integer"]
+    description: str
+
+
+class ArgValue(BaseModel):
+    name: str
+    value: str
+
+
+class TestCase(BaseModel):
+    args: list[ArgValue]
+    expect_contains: str | None = None
+    expect_equals: str | None = None
+
+
+class ToolSpec(BaseModel):
+    name: str
+    description: str
+    params: list[Param] = Field(default_factory=list)
+    steps: list[Step]
+    returns: str = Field(description="what the tool returns")
+    tests: list[TestCase] = Field(default_factory=list)
+    evidence: list[int] = Field(default_factory=list, description="L2 ids that support the tool")
+    confidence: float = 0.8
+
+
+class CodegenOutput(BaseModel):
+    tools: list[ToolSpec]
+
+
+PY_TYPES = {"string": "str", "number": "float", "integer": "int"}
+
+
+def coerce(value: str, type_: str) -> Any:
+    if type_ == "integer":
+        return int(float(value))
+    if type_ == "number":
+        f = float(value)
+        return int(f) if f.is_integer() else f
+    return value
+
+
+def test_args(spec: ToolSpec, case: TestCase) -> dict[str, Any]:
+    types = {p.name: p.type for p in spec.params}
+    return {a.name: coerce(a.value, types.get(a.name, "string")) for a in case.args if a.name in types}
+
+
+def clean_name(name: str, prefix: str) -> str:
+    n = re.sub(r"[^a-z0-9_]+", "_", name.lower()).strip("_")
+    if not n.startswith(prefix + "_"):
+        n = f"{prefix}_{n}"
+    return n[:60]
+
+
+def validate_spec(spec: ToolSpec, allowed_evidence: set[int]) -> str | None:
+    """Static checks before a spec is rendered. Returns a reason when rejected."""
+    if not spec.steps:
+        return "no steps"
+    if not any(e in allowed_evidence for e in spec.evidence):
+        return "no supporting evidence from confident knowledge"
+    params = {p.name for p in spec.params}
+    for st in spec.steps:
+        if st.op in ("click", "double_click", "type", "select") and not st.role:
+            return f"step {st.op} has no role"
+        if st.op == "click_each_char" and st.param not in params:
+            return f"click_each_char uses unknown param {st.param}"
+        for field in (st.name, st.text, st.keys):
+            for ph in re.findall(r"\{(\w+)\}", field or ""):
+                if ph not in params:
+                    return f"placeholder {{{ph}}} is not a parameter"
+    for p in spec.params:
+        if not p.name.isidentifier():
+            return f"bad parameter name {p.name}"
+    return None
+
+
+def expectation_met(output: str, case: TestCase) -> bool:
+    out = (output or "").strip()
+    if case.expect_equals is not None:
+        if out == case.expect_equals.strip():
+            return True
+        try:
+            return abs(float(out.replace(",", ".")) - float(case.expect_equals)) < 1e-9
+        except ValueError:
+            return False
+    if case.expect_contains is not None:
+        return case.expect_contains.strip().lower() in out.lower()
+    return bool(out)

@@ -1,0 +1,105 @@
+"""Render tool specs into the output layout (deterministic templates, no LLM)."""
+
+from __future__ import annotations
+
+import json
+import re
+import shutil
+from datetime import datetime, timezone
+from pathlib import Path
+from typing import Any
+
+from jinja2 import Environment, FileSystemLoader, StrictUndefined
+
+from nightskill import __version__
+from nightskill.config import get_settings
+from nightskill.generation.specs import PY_TYPES, ToolSpec
+
+TEMPLATES = Path(__file__).parent / "templates"
+_env = Environment(loader=FileSystemLoader(TEMPLATES), undefined=StrictUndefined, trim_blocks=True, lstrip_blocks=True,
+                   keep_trailing_newline=True)
+
+
+def out_dir(app: str) -> Path:
+    d = get_settings().outputs_dir / app
+    d.mkdir(parents=True, exist_ok=True)
+    return d
+
+
+def app_runtime_spec(app: dict[str, Any]) -> dict[str, Any]:
+    keys = ("name", "title", "kind", "launch", "process", "atspi_name", "wm_class", "url", "reset", "startup_timeout")
+    return {k: app[k] for k in keys if k in app and app[k] not in (None, "")}
+
+
+def step_text(step: dict[str, Any]) -> str:
+    op = step["op"]
+    target = f"{step.get('role')} '{step.get('name')}'" if step.get("role") else ""
+    if op == "type":
+        return f"Type `{step.get('text')}` into {target}" + (" (replacing its content)" if step.get("clear") else "")
+    if op == "key":
+        return f"Press `{step.get('keys')}`"
+    if op == "click_each_char":
+        return f"For each character of `{step.get('param')}`, click the {step.get('role')} with that character"
+    if op == "read":
+        return f"Read the result ({step.get('source') or 'text0'}{' of ' + target if target else ''})"
+    if op == "wait":
+        return f"Wait {step.get('seconds') or 0.5} s"
+    if op == "select":
+        return f"Choose `{step.get('text')}` in {target}"
+    return f"{op.replace('_', ' ').capitalize()} {target}"
+
+
+def render_server(app: dict[str, Any], tools: list[ToolSpec], run_id: str) -> Path:
+    d = out_dir(app["name"]) / "mcp_server"
+    (d / "tests").mkdir(parents=True, exist_ok=True)
+    spec_map = {t.name: t.model_dump() for t in tools}
+    (d / "tool_specs.json").write_text(json.dumps(spec_map, indent=2))
+    shutil.copy(Path(__file__).resolve().parent.parent / "runtime" / "ns_runtime.py", d / "ns_runtime.py")
+    date = datetime.now(timezone.utc).strftime("%Y-%m-%d")
+    server = _env.get_template("server.py.j2").render(
+        app=app, app_json=json.dumps(app_runtime_spec(app)), tools=tools, py_types=PY_TYPES, run_id=run_id,
+        date=date, version=__version__,
+    )
+    (d / "server.py").write_text(server)
+    (d / "requirements.txt").write_text("fastmcp>=2.10\nhttpx>=0.27\npytest>=8\npytest-asyncio>=0.23\n")
+    cases = []
+    for t in tools:
+        for i, case in enumerate(t.tests[:2]):
+            from nightskill.generation.specs import test_args
+
+            cases.append({
+                "test_name": f"{t.name}_{i + 1}", "tool": t.name, "args": test_args(t, case),
+                "contains": case.expect_contains, "equals": case.expect_equals,
+            })
+    (d / "tests" / f"test_{app['name'].replace('-', '_')}_tools.py").write_text(
+        _env.get_template("test_tools.py.j2").render(app=app, cases=cases)
+    )
+    (d / "tests" / "pytest.ini").write_text("[pytest]\nasyncio_mode = auto\nasyncio_default_test_loop_scope = session\n")
+    return d
+
+
+def skill_dir_name(tool_name: str) -> str:
+    return re.sub(r"[^a-z0-9]+", "-", tool_name.lower()).strip("-")[:64]
+
+
+def render_skills(app: dict[str, Any], tools: list[ToolSpec], status: dict[str, str], run_id: str,
+                  warnings: list[str]) -> list[Path]:
+    root = out_dir(app["name"]) / "skills"
+    if root.exists():
+        shutil.rmtree(root)
+    paths = []
+    date = datetime.now(timezone.utc).strftime("%Y-%m-%d")
+    for t in tools:
+        name = skill_dir_name(t.name)
+        d = root / name
+        d.mkdir(parents=True, exist_ok=True)
+        desc = f"{t.description.rstrip('.')}. Works on {app.get('title', app['name'])}; returns {t.returns.rstrip('.')}."
+        content = _env.get_template("SKILL.md.j2").render(
+            skill_name=name, description=desc.replace("\n", " ")[:1000], title=t.name.replace("_", " ").title(), t=t,
+            app=app, run_id=run_id, date=date, status=status.get(t.name, "candidate"),
+            steps=[step_text(s.model_dump()) for s in t.steps], evidence=", ".join(f"L2#{e}" for e in t.evidence) or "-",
+            warnings=warnings[:3],
+        )
+        (d / "SKILL.md").write_text(content)
+        paths.append(d)
+    return paths

@@ -1,0 +1,93 @@
+"""Specs -> FastMCP server + Agent Skills (no sandbox needed)."""
+
+import importlib.util
+import json
+import sys
+
+from fastmcp import Client
+
+from nightskill.generation import render as R
+from nightskill.generation import specs as S
+
+APP = {"name": "calculator", "title": "Calculator", "kind": "desktop", "launch": "galculator", "process": "galculator"}
+
+
+def multiply() -> S.ToolSpec:
+    return S.ToolSpec(
+        name="calculator_multiply",
+        description="Multiply two numbers with the calculator.",
+        params=[S.Param(name="a", type="number", description="first"), S.Param(name="b", type="number", description="second")],
+        steps=[
+            S.Step(op="key", keys="Escape"),
+            S.Step(op="click_each_char", role="push button", param="a"),
+            S.Step(op="click", role="push button", name="*"),
+            S.Step(op="click_each_char", role="push button", param="b"),
+            S.Step(op="click", role="push button", name="="),
+            S.Step(op="read", source="text0"),
+        ],
+        returns="the product as shown on the display",
+        tests=[S.TestCase(args=[S.ArgValue(name="a", value="6"), S.ArgValue(name="b", value="7")], expect_equals="42")],
+        evidence=[1],
+    )
+
+
+def test_validation_rejects_unsupported_or_broken_specs():
+    good = multiply()
+    assert S.validate_spec(good, {1}) is None
+    assert "evidence" in S.validate_spec(good, {2})
+    bad = good.model_copy(update={"steps": [S.Step(op="click", name="=")]})
+    assert "no role" in S.validate_spec(bad, {1})
+    bad = good.model_copy(update={"steps": [S.Step(op="type", role="text", text="{missing}")]})
+    assert "placeholder" in S.validate_spec(bad, {1})
+
+
+def test_names_args_and_expectations():
+    assert S.clean_name("Multiply Numbers!", "calculator") == "calculator_multiply_numbers"
+    assert S.test_args(multiply(), multiply().tests[0]) == {"a": 6, "b": 7}
+    assert S.expectation_met("42", multiply().tests[0])
+    assert S.expectation_met("42.0", multiply().tests[0])
+    assert not S.expectation_met("41", multiply().tests[0])
+
+
+async def test_rendered_server_exposes_the_tools(tmp_path, monkeypatch):
+    d = R.render_server(APP, [multiply()], run_id="run-gen")
+    for f in ("server.py", "ns_runtime.py", "tool_specs.json", "requirements.txt", "tests/test_calculator_tools.py"):
+        assert (d / f).exists(), f
+    compile((d / "server.py").read_text(), "server.py", "exec")
+    compile((d / "tests" / "test_calculator_tools.py").read_text(), "t.py", "exec")
+    spec = importlib.util.spec_from_file_location("gen_server", d / "server.py")
+    mod = importlib.util.module_from_spec(spec)
+    sys.modules["gen_server"] = mod
+    spec.loader.exec_module(mod)
+
+    seen = {}
+    monkeypatch.setattr(mod.rt, "run_tool", lambda app, s, args: seen.update(app=app, spec=s, args=args) or "42")
+    async with Client(mod.mcp) as client:
+        tools = await client.list_tools()
+        assert [t.name for t in tools] == ["calculator_multiply"]
+        assert set(tools[0].input_schema["properties"]) == {"a", "b"}
+        res = await client.call_tool("calculator_multiply", {"a": 6, "b": 7})
+    assert res.data == "42"
+    assert seen["args"] == {"a": 6, "b": 7} and seen["app"]["process"] == "galculator"
+    assert json.loads((d / "tool_specs.json").read_text())["calculator_multiply"]["steps"][2]["name"] == "*"
+
+
+def test_skills_follow_the_agent_skills_format():
+    paths = R.render_skills(APP, [multiply()], {"calculator_multiply": "verified"}, "run-gen", ["Never press Delete all"])
+    text = (paths[0] / "SKILL.md").read_text()
+    assert paths[0].name == "calculator-multiply"
+    head = text.split("---")[1]
+    assert "name: calculator-multiply" in head and "description:" in head
+    assert "Never press Delete all" in text
+    assert "Click the push button '*'" in text or "push button '*'" in text
+
+
+def test_install_only_copies_on_request(tmp_path, monkeypatch):
+    from nightskill.generation.install import install
+
+    R.render_skills(APP, [multiply()], {"calculator_multiply": "verified"}, "run-gen", [])
+    target = tmp_path / ".claude" / "skills"
+    (tmp_path / ".claude").mkdir()
+    res = install("calculator", target)
+    assert (target / "nightskill-calculator-calculator-multiply" / "SKILL.md").exists()
+    assert len(res["installed"]) == 1
