@@ -1,0 +1,133 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="1200" height="760" viewBox="0 0 1200 760" font-family="Inter, Segoe UI, Helvetica, Arial, sans-serif">
+  <defs>
+    <marker id="arrow" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse">
+      <path d="M0 0 L10 5 L0 10 z" fill="#8b95b0"/>
+    </marker>
+    <linearGradient id="bg" x1="0" y1="0" x2="0" y2="1">
+      <stop offset="0" stop-color="#0b1020"/>
+      <stop offset="1" stop-color="#070b16"/>
+    </linearGradient>
+    <style>
+      .zone { fill: #0e1526; stroke: #1f2a44; stroke-width: 1.5; }
+      .zt { fill: #8b95b0; font-size: 13px; font-weight: 600; letter-spacing: 0.08em; }
+      .box { stroke-width: 1.5; }
+      .t { fill: #e5e9f5; font-size: 15px; font-weight: 600; }
+      .s { fill: #a3acc6; font-size: 12px; }
+      .edge { stroke: #8b95b0; stroke-width: 1.6; fill: none; marker-end: url(#arrow); }
+      .dash { stroke-dasharray: 5 4; }
+      .el { fill: #8b95b0; font-size: 11px; }
+    </style>
+  </defs>
+  <rect width="1200" height="760" rx="20" fill="url(#bg)"/>
+  <text x="40" y="48" fill="#e5e9f5" font-size="24" font-weight="800">nightskill architecture</text>
+  <text x="40" y="72" fill="#8b95b0" font-size="13">docker compose up: every box below is a container or a module inside one</text>
+
+  <!-- User zone -->
+  <rect class="zone" x="30" y="95" width="250" height="300" rx="14"/>
+  <text class="zt" x="48" y="120">YOU</text>
+  <rect class="box" x="48" y="135" width="214" height="70" rx="10" fill="#1a1440" stroke="#8b5cf6"/>
+  <text class="t" x="62" y="164">Control room UI</text>
+  <text class="s" x="62" y="184">React, live noVNC, overlays</text>
+  <rect class="box" x="48" y="220" width="214" height="70" rx="10" fill="#1a1440" stroke="#8b5cf6"/>
+  <text class="t" x="62" y="249">nightskill CLI</text>
+  <text class="s" x="62" y="269">learn, pause, resume, step</text>
+  <rect class="box" x="48" y="305" width="214" height="70" rx="10" fill="#1a1440" stroke="#8b5cf6"/>
+  <text class="t" x="62" y="334">Claude Code</text>
+  <text class="s" x="62" y="354">uses the generated skills</text>
+
+  <!-- Core zone -->
+  <rect class="zone" x="310" y="95" width="560" height="420" rx="14"/>
+  <text class="zt" x="328" y="120">NIGHTSKILL CORE</text>
+  <rect class="box" x="328" y="135" width="250" height="70" rx="10" fill="#0f2233" stroke="#22d3ee"/>
+  <text class="t" x="342" y="164">API (FastAPI)</text>
+  <text class="s" x="342" y="184">REST + WebSocket events</text>
+  <rect class="box" x="600" y="135" width="250" height="70" rx="10" fill="#0f2233" stroke="#22d3ee"/>
+  <text class="t" x="614" y="164">TaskQueue</text>
+  <text class="s" x="614" y="184">Hatchet (default) or Celery</text>
+  <rect class="box" x="328" y="225" width="522" height="110" rx="10" fill="#0f2233" stroke="#22d3ee"/>
+  <text class="t" x="342" y="254">Worker: orchestrator (LangGraph)</text>
+  <text class="s" x="342" y="274">plan task groups, tools, budgets, dependencies, replans</text>
+  <g>
+    <rect x="342" y="288" width="150" height="34" rx="8" fill="#12304a" stroke="#22d3ee"/>
+    <text class="s" x="356" y="310">explorer agent A</text>
+    <rect x="504" y="288" width="150" height="34" rx="8" fill="#12304a" stroke="#22d3ee"/>
+    <text class="s" x="518" y="310">explorer agent B</text>
+    <rect x="666" y="288" width="170" height="34" rx="8" fill="#12304a" stroke="#22d3ee"/>
+    <text class="s" x="680" y="310">dreaming jobs (L3 to L2)</text>
+  </g>
+  <rect class="box" x="328" y="355" width="250" height="70" rx="10" fill="#0f2233" stroke="#22d3ee"/>
+  <text class="t" x="342" y="384">ModelRouter</text>
+  <text class="s" x="342" y="404">PROVIDER.TIER, fallback, budgets</text>
+  <rect class="box" x="600" y="355" width="250" height="70" rx="10" fill="#0f2233" stroke="#22d3ee"/>
+  <text class="t" x="614" y="384">Generator</text>
+  <text class="s" x="614" y="404">skills, MCP server, tests, report</text>
+  <rect class="box" x="328" y="435" width="522" height="64" rx="10" fill="#0f2233" stroke="#22d3ee"/>
+  <text class="t" x="342" y="462">Memory: L0 rules, L1 working set, L2 inferences, L3 raw</text>
+  <text class="s" x="342" y="482">pgvector + ripgrep markdown mirror, token budgets, thresholds</text>
+
+  <!-- Sandbox zone -->
+  <rect class="zone" x="900" y="95" width="270" height="300" rx="14"/>
+  <text class="zt" x="918" y="120">SANDBOX DESKTOP</text>
+  <rect class="box" x="918" y="135" width="234" height="70" rx="10" fill="#1d2a12" stroke="#84cc16"/>
+  <text class="t" x="932" y="164">slot 1 and slot 2</text>
+  <text class="s" x="932" y="184">Xvfb, openbox, AT-SPI, noVNC</text>
+  <rect class="box" x="918" y="220" width="234" height="70" rx="10" fill="#1d2a12" stroke="#84cc16"/>
+  <text class="t" x="932" y="249">UI driver daemon</text>
+  <text class="s" x="932" y="269">act, snapshot, vision fallback</text>
+  <rect class="box" x="918" y="305" width="234" height="70" rx="10" fill="#1d2a12" stroke="#84cc16"/>
+  <text class="t" x="932" y="334">Apps</text>
+  <text class="s" x="932" y="354">galculator, mousepad, Tasks web</text>
+
+  <!-- Models zone -->
+  <rect class="zone" x="30" y="545" width="530" height="185" rx="14"/>
+  <text class="zt" x="48" y="570">MODELS</text>
+  <rect class="box" x="48" y="585" width="150" height="58" rx="10" fill="#2a1630" stroke="#f472b6"/>
+  <text class="t" x="62" y="611">Anthropic</text>
+  <text class="s" x="62" y="629">Haiku, Sonnet, Opus</text>
+  <rect class="box" x="210" y="585" width="150" height="58" rx="10" fill="#2a1630" stroke="#f472b6"/>
+  <text class="t" x="224" y="611">OpenAI, Gemini</text>
+  <text class="s" x="224" y="629">optional keys</text>
+  <rect class="box" x="372" y="585" width="170" height="58" rx="10" fill="#2a1630" stroke="#f472b6"/>
+  <text class="t" x="386" y="611">Ollama, vLLM</text>
+  <text class="s" x="386" y="629">local profiles</text>
+  <rect class="box" x="48" y="655" width="494" height="58" rx="10" fill="#2a1630" stroke="#f472b6"/>
+  <text class="t" x="62" y="681">Embeddings</text>
+  <text class="s" x="62" y="699">Qwen3-Embedding-0.6B (local, default) or Voyage</text>
+
+  <!-- Storage + observability zone -->
+  <rect class="zone" x="590" y="545" width="580" height="185" rx="14"/>
+  <text class="zt" x="608" y="570">STORAGE AND OBSERVABILITY</text>
+  <rect class="box" x="608" y="585" width="170" height="58" rx="10" fill="#2b2210" stroke="#fbbf24"/>
+  <text class="t" x="622" y="611">Langfuse</text>
+  <text class="s" x="622" y="629">traces, cost per call</text>
+  <rect class="box" x="790" y="585" width="170" height="58" rx="10" fill="#2b2210" stroke="#fbbf24"/>
+  <text class="t" x="804" y="611">Redis</text>
+  <text class="s" x="804" y="629">events, control state</text>
+  <rect class="box" x="972" y="585" width="180" height="58" rx="10" fill="#2b2210" stroke="#fbbf24"/>
+  <text class="t" x="986" y="611">outputs/&lt;app&gt;</text>
+  <text class="s" x="986" y="629">skills, MCP, report</text>
+  <rect class="box" x="608" y="655" width="260" height="58" rx="10" fill="#2b2210" stroke="#fbbf24"/>
+  <text class="t" x="622" y="681">Postgres</text>
+  <text class="s" x="622" y="699">pgvector memory, checkpoints, events</text>
+  <rect class="box" x="880" y="655" width="272" height="58" rx="10" fill="#2b2210" stroke="#fbbf24"/>
+  <text class="t" x="894" y="681">Alloy, Loki, Grafana</text>
+  <text class="s" x="894" y="699">JSON logs, dashboard</text>
+
+  <!-- Edges -->
+  <path class="edge" d="M262 170 H326"/>
+  <path class="edge" d="M262 255 C295 255 300 190 326 185"/>
+  <path class="edge" d="M578 170 H598"/>
+  <path class="edge" d="M725 205 V223"/>
+  <path class="edge" d="M836 300 C880 300 885 255 916 255"/>
+  <path class="edge dash" d="M155 375 V528 H1120 V583"/>
+  <text class="el" x="880" y="522">Claude Code loads the skills and MCP server</text>
+  <path class="edge" d="M453 425 V583" />
+  <text class="el" x="460" y="540">LLM calls</text>
+  <path class="edge" d="M650 499 V583"/>
+  <text class="el" x="656" y="545">traces</text>
+  <path class="edge" d="M575 499 V684 H606"/>
+  <path class="edge" d="M850 390 C930 420 1050 520 1060 583"/>
+  <text class="el" x="955" y="470">writes</text>
+  <path class="edge dash" d="M1140 133 C1140 60 190 60 155 133"/>
+  <text class="el" x="540" y="62">live desktop stream (noVNC) in the UI</text>
+</svg>

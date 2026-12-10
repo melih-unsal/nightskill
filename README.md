@@ -1,3 +1,458 @@
-# nightskill
+<p align="center">
+  <img src="docs/banner.svg" alt="nightskill: your agents learn any app overnight, while you sleep" width="100%">
+</p>
 
-Your agents learn any app overnight, while you sleep.
+<p align="center">
+  <a href="LICENSE"><img alt="License: Apache 2.0" src="https://img.shields.io/badge/license-Apache%202.0-8b5cf6"></a>
+  <img alt="Python 3.12" src="https://img.shields.io/badge/python-3.12-22d3ee">
+  <img alt="LangGraph" src="https://img.shields.io/badge/agents-LangGraph-34d399">
+  <img alt="MCP" src="https://img.shields.io/badge/output-MCP%20%2B%20Agent%20Skills-f472b6">
+  <img alt="docker compose up" src="https://img.shields.io/badge/setup-docker%20compose%20up-fbbf24">
+  <img alt="Local models" src="https://img.shields.io/badge/local%20models-Ollama%20%7C%20vLLM-60a5fa">
+</p>
+
+<h3 align="center">Your agents learn any app overnight, while you sleep.</h3>
+
+<p align="center">
+  Point nightskill at a desktop or web application. A team of agents explores it in a sandbox desktop,
+  remembers what works, and turns that knowledge into <b>verified Agent Skills</b> and a ready to use
+  <b>MCP server</b> for Claude Code or any MCP client. You watch it happen live, and you can pause it at any time.
+</p>
+
+<p align="center">
+  <img src="docs/demo.gif" alt="Demo: the control room while agents learn a calculator (placeholder, record your own with the Live page)" width="90%">
+</p>
+
+---
+
+## Contents
+
+- [Why](#why)
+- [Quick start](#quick-start)
+- [How it works](#how-it-works)
+- [The control room](#the-control-room)
+- [Memory: L3, L2, L1, L0](#memory-l3-l2-l1-l0)
+- [What you get: outputs](#what-you-get-outputs)
+- [Use the skills in Claude Code](#use-the-skills-in-claude-code)
+- [Model providers](#model-providers)
+- [Local models](#local-models)
+- [Cost control](#cost-control)
+- [Observability](#observability)
+- [Configuration](#configuration)
+- [Command line](#command-line)
+- [Development](#development)
+- [Roadmap](#roadmap)
+- [Contributing](#contributing)
+- [License](#license)
+
+## Why
+
+Computer use agents are slow and expensive because they rediscover the same app every time.
+nightskill does the discovery once, overnight, and writes the result down as code that is tested
+against the real app:
+
+- **Cheap by design.** Agents read the accessibility tree, not screenshots. A screen is hashed by its
+  structure, and the model is only called for screens it has not seen. Vision is a fallback that the
+  agent picks only when the accessibility tree is not enough, and every vision call is logged.
+- **Verified, not guessed.** A tool is only shipped when its generated test passes against a fresh
+  instance of the app. Everything else is reported as a candidate or as failed, with the reason.
+- **You stay in control.** Every run can be paused, stepped one action at a time, resumed (even after a
+  restart) or stopped, from the UI or the command line. Each run has a USD budget and pauses itself when
+  it is reached.
+
+## Quick start
+
+Requirements: Docker with Compose v2, about 8 GB of free RAM, and one model provider (an API key or a local model).
+
+```bash
+git clone https://github.com/melihunsal/nightskill.git
+cd nightskill
+cp .env.example .env        # add one key, for example ANTHROPIC_API_KEY=...
+docker compose up
+```
+
+When everything is healthy, the API prints where to go:
+
+```
++----------------------------------------------------+
+|               nightskill 0.1.0 is up               |
++----------------------------------------------------+
+| Control room (UI):        http://localhost:5173    |
+| API:                      http://localhost:8000    |
+| Langfuse (traces, cost):  http://localhost:3000    |
+| Grafana (logs):           http://localhost:3001    |
+| Hatchet (queue):          http://localhost:8888    |
++----------------------------------------------------+
+```
+
+Then start a run, from the UI (Runs page, "Start learning") or from a terminal:
+
+```bash
+pip install -e .                       # or: docker compose exec api nightskill learn calculator
+nightskill learn calculator            # opens the live control room in your browser
+```
+
+Three apps are ready to learn: `calculator` (galculator), `texteditor` (mousepad) and `todo` (a small
+task manager web app). LibreOffice Calc is available as a stretch target: set `INSTALL_LIBREOFFICE=true`
+in `.env` and rebuild the desktop image. Add your own app in [`config/apps.yaml`](config/apps.yaml).
+
+Logins: Langfuse `admin@nightskill.local` / `nightskill`, Grafana is open read only (admin / `nightskill`).
+
+## How it works
+
+```mermaid
+flowchart LR
+    classDef you fill:#1a1440,stroke:#8b5cf6,color:#e5e9f5
+    classDef core fill:#0f2233,stroke:#22d3ee,color:#e5e9f5
+    classDef box fill:#1d2a12,stroke:#84cc16,color:#e5e9f5
+    classDef store fill:#2b2210,stroke:#fbbf24,color:#e5e9f5
+    classDef model fill:#2a1630,stroke:#f472b6,color:#e5e9f5
+
+    subgraph YOU["You"]
+        UI["Control room<br/>React + noVNC"]:::you
+        CLI["nightskill CLI"]:::you
+        CC["Claude Code<br/>or any MCP client"]:::you
+    end
+    subgraph CORE["nightskill"]
+        API["API<br/>REST + WebSocket"]:::core
+        Q["TaskQueue<br/>Hatchet or Celery"]:::core
+        ORCH["Orchestrator<br/>task list planner"]:::core
+        A1["Explorer A"]:::core
+        A2["Explorer B"]:::core
+        DREAM["Dreaming jobs<br/>L3 to L2"]:::core
+        GEN["Generator<br/>skills, MCP, tests"]:::core
+        ROUTER["ModelRouter<br/>PROVIDER.TIER"]:::core
+    end
+    subgraph SANDBOX["Sandbox desktop"]
+        S1["Slot 1<br/>Xvfb + AT-SPI"]:::box
+        S2["Slot 2<br/>Xvfb + AT-SPI"]:::box
+    end
+    subgraph DATA["Storage and observability"]
+        PG[("Postgres<br/>pgvector")]:::store
+        LF["Langfuse"]:::store
+        LOKI["Loki + Grafana"]:::store
+        OUT["outputs/&lt;app&gt;"]:::store
+    end
+    subgraph MODELS["Models"]
+        CLOUD["Anthropic / OpenAI / Gemini"]:::model
+        LOCAL["Ollama / vLLM"]:::model
+    end
+
+    UI <--> API
+    CLI --> API
+    API --> Q --> ORCH
+    ORCH --> A1 & A2
+    A1 --> S1
+    A2 --> S2
+    A1 & A2 --> PG
+    Q --> DREAM --> PG
+    ORCH --> GEN --> OUT
+    OUT --> CC
+    A1 & A2 & ORCH & DREAM & GEN --> ROUTER --> CLOUD & LOCAL
+    ROUTER -. traces and cost .-> LF
+    CORE -. JSON logs .-> LOKI
+    S1 & S2 -. live view .-> UI
+```
+
+A static version of this picture lives in [`docs/architecture.svg`](docs/architecture.svg).
+
+**The orchestrator is a task list planner, not a ReAct loop.** It reads the app goal, the L0 rules,
+the relevant L2 memory and what earlier groups found, and writes a short list of *task groups*. Each group
+has an objective, the tools it may use, a step and USD budget, and dependencies on other groups.
+Independent groups run in parallel (`NIGHTSKILL_MAX_PARALLEL_AGENTS`, default 2), each on its own sandbox
+slot. After a round it replans, and after generation it plans a repair round for tools whose tests failed.
+
+**Each explorer is a LangGraph loop:** `observe -> decide -> act`.
+
+- `observe` takes an accessibility snapshot, hashes the screen structure (content such as the display
+  value is ignored, so `0` and `42` are the same screen), records the effect of the last action and
+  stores the transition in the app graph. No model call.
+- `decide` uses, in this order: the rest of its plan for this screen, its own earlier plan for a screen it
+  came back to, the known app graph to navigate to the nearest screen with untried actions, and only then
+  the model. The model sees a compact text view of the screen, its L1 memory, the L0 rules and seven
+  worked examples ([`nightskill/prompts/explorer.v1.md`](nightskill/prompts/explorer.v1.md)).
+- `act` is the safe point where pause, step and stop take effect. Actions whose name or effect looks
+  destructive (Quit, Delete all, Log out, Buy, ctrl+q ...) are never executed, only recorded as warnings.
+
+```mermaid
+sequenceDiagram
+    autonumber
+    actor You
+    participant UI as Control room
+    participant API
+    participant W as Worker (orchestrator)
+    participant E as Explorer
+    participant D as Desktop slot
+    participant M as Model (SMALL tier)
+    participant MEM as Memory
+
+    You->>UI: Start learning "calculator"
+    UI->>API: POST /api/runs
+    API->>W: enqueue learn_run (Hatchet)
+    W->>MEM: load L0 + L1 for the goal
+    W->>M: plan task groups
+    M-->>W: groups, tools, budgets, dependencies
+    par each independent group
+        W->>E: run group on a free slot
+        loop until objective, budget or nothing left
+            E->>D: accessibility snapshot
+            alt new screen
+                E->>M: decide (screen, L1, L0)
+                M-->>E: plan of actions, warnings, skill ideas
+            else known screen
+                E->>E: reuse plan or navigate (free)
+            end
+            E->>D: act (click, type, key)
+            E->>MEM: write L3 (action, effect, screenshot)
+            E-->>UI: live events over WebSocket
+        end
+    end
+    W->>MEM: dreaming: L3 to L2 (async jobs)
+    W->>M: generate tool specs from confident L2
+    W->>D: run generated tests on a fresh slot
+    W-->>UI: verified tools, report, cost
+```
+
+## The control room
+
+Six pages, all live over a WebSocket:
+
+| Page | What it shows |
+| --- | --- |
+| **Live** | The desktop of every slot (noVNC) with a box drawn over the element each agent is acting on, the plan with the status of every task group, the activity feed, the L1 working memory of the selected agent, player controls (pause, resume, step, stop, speed) and a live cost counter that turns into a "budget reached" dialog. |
+| **Timeline** | Replay of a run: a scrubber over every step with the screenshot, the action box, the decision and the effect. |
+| **Memory** | L0 rules (approve, edit, demote, reject), L1 retrieval playground (vector search and ripgrep), L2 inferences with their L3 evidence and screenshots, raw L3. |
+| **Learned** | The app graph, the generated tools and skills with status and reason, the report, the MCP server code and a button to install the skills into Claude Code. |
+| **Cost** | Spend by model, role, agent, task group and run, vision calls, every call with a link to its Langfuse trace, and a cross check against Langfuse. |
+| **Settings** | Provider status, the model of every role (change it from the UI), limits and memory thresholds. |
+
+## Memory: L3, L2, L1, L0
+
+```mermaid
+flowchart TB
+    classDef l3 fill:#1f2937,stroke:#9ca3af,color:#f3f4f6
+    classDef l2 fill:#0f2233,stroke:#22d3ee,color:#e5e9f5
+    classDef l1 fill:#1a1440,stroke:#8b5cf6,color:#e5e9f5
+    classDef l0 fill:#2b2210,stroke:#fbbf24,color:#fef3c7
+
+    L3["L3 raw<br/>every action, effect, screen, screenshot<br/>Postgres + runs/&lt;id&gt;/l3.jsonl"]:::l3
+    L2["L2 inferences<br/>facts, procedures, warnings, UI patterns<br/>pgvector + markdown mirror, each with L3 references"]:::l2
+    L1["L1 working memory<br/>per agent, rebuilt per screen<br/>vector search + ripgrep, token budget"]:::l1
+    L0["L0 rules<br/>short, cross-app, always in the prompt<br/>versioned file data/memory/L0.md"]:::l0
+    P(["agent prompt"])
+
+    L3 -- "dreaming jobs (TaskQueue, async, parallel)" --> L2
+    L2 -- "retrieve within L1_MAX_TOKENS" --> L1
+    L2 -- "seen L0_MIN_OCCURRENCES times,<br/>confidence over L0_MIN_CONFIDENCE,<br/>auto or user approval" --> L0
+    L1 --> P
+    L0 --> P
+```
+
+- **L3** is the raw log. It is never summarised in place.
+- **L2** is produced by background *dreaming* jobs. Each job claims a disjoint batch of L3 rows, so
+  several can run in parallel while agents keep working. Every inference keeps references to the L3 rows
+  that support it, and similar inferences are merged (their support grows instead of duplicating).
+  L2 is stored in pgvector and mirrored as markdown under `data/memory/l2/` so agents can grep it.
+- **L1** is built per agent and per screen from L2 by vector search plus exact ripgrep search, ranked and
+  packed into a token budget (`L1_MAX_TOKENS`).
+- **L0** holds a handful of rules that every agent sees. Items come from L2 entries that were seen often
+  (`L0_MIN_OCCURRENCES`) with high confidence (`L0_MIN_CONFIDENCE`); above
+  `L0_AUTO_APPROVE_CONFIDENCE` they are approved automatically, otherwise they wait for you on the Memory
+  page. Every change writes a new version of `data/memory/L0.md`.
+
+Embeddings: by default a local open source model, **Qwen3-Embedding-0.6B** (1024 dimensions, via fastembed,
+no API key, multilingual and strong on retrieval benchmarks for its size). Anthropic has no embedding model
+of its own and recommends Voyage AI, so `NIGHTSKILL_EMBEDDING_PROVIDER=voyage` with `VOYAGE_API_KEY`
+switches to `voyage-4-lite`. The vector store is **pgvector**: Postgres is already needed for runs,
+checkpoints and the app graph, L2 lookups join with L3 references and filters in one transaction, the data
+is small (thousands of items, not millions), and it is one service less to run than Qdrant.
+
+## What you get: outputs
+
+```
+outputs/calculator/
+├── report.md                  # what was learned, coverage, cost, verified and failed tools with reasons
+├── app_graph.json             # screens and transitions, dangerous actions marked
+├── skills/
+│   └── calculator-multiply/
+│       └── SKILL.md           # Agent Skills format: name, description, steps, warnings
+└── mcp_server/
+    ├── server.py              # FastMCP server with the verified tools only
+    ├── ns_runtime.py          # tiny runtime that drives the app through the sandbox daemon
+    ├── tool_specs.json
+    ├── requirements.txt
+    └── tests/test_calculator_tools.py
+```
+
+Tools are generated only from L2 knowledge above `GEN_MIN_CONFIDENCE` and must cite it as evidence.
+Every tool gets a test that runs against a fresh sandbox slot; only tools whose tests pass are put in
+`server.py` and get a skill. Run the tests yourself:
+
+```bash
+nightskill test calculator           # generated pytest suite against http://localhost:7001
+nightskill test calculator --e2e     # plus a headless Claude Code check (skipped if `claude` is missing)
+```
+
+## Use the skills in Claude Code
+
+Skills are **never installed automatically**. When you want them:
+
+```bash
+nightskill install-skills calculator      # asks first, copies to ~/.claude/skills/
+```
+
+or press "Install skills into Claude Code" on the Learned page. To use the MCP server:
+
+```bash
+claude mcp add nightskill-calculator -e NIGHTSKILL_SANDBOX_URL=http://localhost:7001 \
+  -- python outputs/calculator/mcp_server/server.py
+```
+
+The tools drive the app in the sandbox desktop, so keep `docker compose up` running (or run the
+desktop service alone with `docker compose up desktop`).
+
+## Model providers
+
+Every role (orchestrator, explorer, memory consolidator, L0 promoter, codegen, verifier, vision fallback)
+asks for a model by alias, `PROVIDER.TIER`, in [`config/models.yaml`](config/models.yaml). Providers
+without a key are disabled and never crash a run: a role that asks for one falls back to an enabled
+provider with the same tier, and the fallback is logged and shown in Settings.
+
+| Provider | Enabled by | SMALL | MEDIUM | LARGE |
+| --- | --- | --- | --- | --- |
+| Anthropic | `ANTHROPIC_API_KEY` | `claude-haiku-5-5` | `claude-sonnet-5-5` | `claude-opus-5-5` |
+| OpenAI | `OPENAI_API_KEY` | `gpt-6-luna` | `gpt-6.2-sol` | `gpt-6.2-astra` |
+| Google Gemini | `GOOGLE_API_KEY` | `gemini-3.5-flash-lite` | `gemini-3.8-flash` | `gemini-4-carbon` |
+| Ollama | `OLLAMA_BASE_URL` | `qwen3:4b` | `qwen3:14b` | `qwen3:32b` |
+| vLLM | `VLLM_BASE_URL` | `Qwen/Qwen3-4B-Instruct-2507` | same | same |
+
+The shipped profile is the **budget profile**: every role uses `ANTHROPIC.SMALL` with low effort. For
+better plans and code, route the planner and the code generator to a bigger tier, without editing files:
+
+```bash
+NIGHTSKILL_ROLE_ORCHESTRATOR=ANTHROPIC.MEDIUM
+NIGHTSKILL_ROLE_CODEGEN=ANTHROPIC.MEDIUM
+NIGHTSKILL_MODEL_ANTHROPIC_SMALL=claude-haiku-5-5     # swap the model behind an alias
+NIGHTSKILL_DISABLED_PROVIDERS=openai,gemini            # ignore keys that are in your shell
+```
+
+or change them on the Settings page. The vision fallback needs a model that accepts images.
+
+## Local models
+
+```bash
+# Ollama (CPU or GPU). Pulls the models listed in OLLAMA_PULL_MODELS on first start.
+echo "OLLAMA_BASE_URL=http://ollama:11434/v1" >> .env
+docker compose --profile ollama up
+
+# vLLM (NVIDIA GPU and the NVIDIA container toolkit)
+echo "VLLM_BASE_URL=http://vllm:8000/v1" >> .env
+docker compose --profile vllm up
+```
+
+Then point roles at them, for example `NIGHTSKILL_ROLE_EXPLORER=OLLAMA.SMALL`. Local calls are traced and
+counted like cloud calls, at zero cost. Small local models plan less well; a good split is a local model
+for the explorer and the memory jobs, and a cloud model for planning and code generation.
+
+## Cost control
+
+- `NIGHTSKILL_MAX_RUN_USD` (default `0.50`): budget of one run. When it is reached the run pauses itself at
+  the next safe point and the UI asks you to raise the budget or stop. `nightskill budget <run> 1.00`
+  does the same from a terminal.
+- `NIGHTSKILL_GLOBAL_MAX_USD` (default `4.50`): hard cap over all runs.
+- Each task group gets a share of the remaining run budget and a step budget.
+- Every model call writes a cost entry (tokens in, out, cache read and write, USD) linked to its Langfuse
+  trace. The Cost page shows the totals by model, role, agent, group and run.
+
+## Observability
+
+- **Langfuse** (self hosted, `http://localhost:3000`): one session per run, one trace per model call,
+  tagged with role, model alias and task group, with explicit token usage and cost.
+- **Loki and Grafana** (`http://localhost:3001`): every service logs JSON through structlog with `run_id`,
+  `agent_id`, `group_id` and `trace_id`. Alloy ships the container logs to Loki. The provisioned
+  "nightskill" dashboard shows model calls, cost, vision usage, warnings and errors per run.
+- **Hatchet** (`http://localhost:8888`): queue dashboard for runs, dreaming and generation jobs.
+
+`nightskill hello` makes one tiny traced call and prints its Langfuse link: a quick end to end check.
+
+## Configuration
+
+Everything is documented in [`.env.example`](.env.example). The most useful knobs:
+
+| Variable | Default | Meaning |
+| --- | --- | --- |
+| `NIGHTSKILL_QUEUE_BACKEND` | `hatchet` | `hatchet` or `celery` (both behind the same `TaskQueue`) |
+| `NIGHTSKILL_MAX_PARALLEL_AGENTS` | `2` | explorers running at the same time |
+| `NIGHTSKILL_DESKTOP_SLOTS` | `2` | desktops in the sandbox container |
+| `NIGHTSKILL_MAX_RUN_USD` | `0.50` | budget per run |
+| `L0_MIN_OCCURRENCES` | `3` | times an L2 item must be seen to become an L0 candidate |
+| `L0_MIN_CONFIDENCE` | `0.8` | confidence an L2 item needs to become an L0 candidate |
+| `L1_MAX_TOKENS` | `600` | token budget of each agent's L1 |
+| `NIGHTSKILL_EMBEDDING_PROVIDER` | `local` | `local` (Qwen3-Embedding-0.6B) or `voyage` |
+
+Apps live in [`config/apps.yaml`](config/apps.yaml): how to launch and reset them, the learning goal and
+hints for naming tools. Prompts are versioned files in [`nightskill/prompts/`](nightskill/prompts); select
+another version with `NIGHTSKILL_PROMPT_<NAME>=v2`.
+
+## Command line
+
+```text
+nightskill learn APP [--budget USD] [--follow]   start a run and open the live page
+nightskill runs | status RUN | cost [RUN]        inspect runs and spend
+nightskill pause | resume | step | stop RUN      control a run (resume also works after a restart)
+nightskill speed RUN 2 | budget RUN 1.00         playback speed, raise the budget
+nightskill generate RUN                          re-run generation for a run
+nightskill test APP [--e2e]                      run the generated tests on this machine
+nightskill install-skills APP                    copy skills into ~/.claude/skills (asks first)
+nightskill memory l0 | search Q | grep P | promote | approve ID | reject ID
+nightskill providers | doctor | hello            check providers, services and tracing
+```
+
+The CLI talks to the API over HTTP, so it works the same on the host and inside the containers
+(`docker compose exec api nightskill runs`).
+
+## Development
+
+```bash
+uv venv && uv pip install -e ".[server,sandbox,dev]"
+docker compose up -d postgres redis desktop todoapp      # services the tests use
+pytest                                                   # unit + database tests
+NIGHTSKILL_RUN_LLM_TESTS=1 pytest -m llm                 # one real, very cheap model call
+cd frontend && npm install && npm test                   # UI smoke tests
+```
+
+Project layout:
+
+```
+nightskill/
+├── agents/        orchestrator, explorer sub-agent, tools, app graph, runs
+├── drivers/       UIDriver, AT-SPI, browser, remote, vision fallback, state hashing
+├── memory/        L3, L2 dreaming, L1 retrieval, L0 promotion, embeddings
+├── generation/    tool specs, FastMCP + SKILL.md rendering, test runner, install
+├── models/        ModelRouter, pricing, traced LLM calls with budgets
+├── queue/         TaskQueue: Hatchet, Celery, inline
+├── sandbox/       per slot driver daemon and the slot pool
+├── api/ cli.py    FastAPI backend and the command line
+└── prompts/       versioned prompt files
+frontend/          React control room
+docker/            images and service configuration
+```
+
+## Roadmap
+
+- Windows (UI Automation) and macOS (Accessibility API) drivers: the interfaces and stubs are in
+  `nightskill/drivers/`.
+- Learning from a recorded human demonstration, as a seed for the planner.
+- Skill versioning: re-learn an app after an update and diff the tools.
+- More apps out of the box (LibreOffice suite, GIMP, Thunderbird).
+- Sharing learned skills between users, signed and with their test reports.
+
+## Contributing
+
+Contributions are welcome. Read [CONTRIBUTING.md](CONTRIBUTING.md) for the setup, the test commands and
+the conventions. A good first contribution is a new app in `config/apps.yaml` with a short report of what
+nightskill learned about it.
+
+## License
+
+Apache License 2.0. See [LICENSE](LICENSE).
