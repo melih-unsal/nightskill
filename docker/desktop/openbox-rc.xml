@@ -1,0 +1,33 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<openbox_config xmlns="http://openbox.org/3.4/rc">
+  <focus>
+    <focusNew>yes</focusNew>
+    <followMouse>no</followMouse>
+  </focus>
+  <placement>
+    <policy>Smart</policy>
+    <center>yes</center>
+  </placement>
+  <theme>
+    <name>Clearlooks</name>
+    <titleLayout>NLIMC</titleLayout>
+    <keepBorder>yes</keepBorder>
+    <font place="ActiveWindow"><name>DejaVu Sans</name><size>10</size><weight>bold</weight></font>
+    <font place="InactiveWindow"><name>DejaVu Sans</name><size>10</size></font>
+  </theme>
+  <desktops><number>1</number></desktops>
+  <margins><top>0</top><bottom>30</bottom><left>0</left><right>0</right></margins>
+  <keyboard>
+    <!-- No global shortcuts: every key press must reach the app being learned. -->
+  </keyboard>
+  <mouse>
+    <context name="Client"><mousebind button="Left" action="Press"><action name="Focus"/><action name="Raise"/></mousebind></context>
+    <context name="Titlebar"><mousebind button="Left" action="Drag"><action name="Move"/></mousebind></context>
+  </mouse>
+  <applications>
+    <application class="*" type="normal"><position force="no"><x>center</x><y>center</y></position></application>
+    <application class="Chromium*"><maximized>yes</maximized></application>
+    <application class="chromium*"><maximized>yes</maximized></application>
+    <application class="Mousepad"><size><width>900</width><height>620</height></size></application>
+  </applications>
+</openbox_config>

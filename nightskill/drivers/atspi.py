@@ -1,0 +1,415 @@
+"""LinuxAtspiDriver: AT-SPI2 accessibility tree + xdotool input + mss screenshots.
+
+Runs inside the sandbox desktop (one daemon process per display), where the
+AT-SPI bus of that display is reachable. AT-SPI calls are blocking D-Bus calls,
+so they all run on one dedicated thread.
+"""
+
+from __future__ import annotations
+
+import asyncio
+import io
+import os
+import shlex
+import subprocess
+import time
+from concurrent.futures import ThreadPoolExecutor
+from typing import Any
+
+from nightskill.drivers.base import (
+    ACTIONABLE_ROLES,
+    TEXT_ROLES,
+    Action,
+    ActionResult,
+    Element,
+    Snapshot,
+    UIDriver,
+    resolve_selector,
+)
+
+MAX_NODES = 3000
+MAX_DEPTH = 40
+CLICK_ACTION_NAMES = ("click", "press", "activate", "jump", "toggle", "open")
+
+
+def _run(cmd: str | list[str], timeout: float = 10.0, check: bool = False) -> subprocess.CompletedProcess:
+    args = shlex.split(cmd) if isinstance(cmd, str) else cmd
+    return subprocess.run(args, capture_output=True, text=True, timeout=timeout, check=check)
+
+
+def xdotool(*args: str) -> str:
+    return _run(["xdotool", *args]).stdout.strip()
+
+
+def take_screenshot_png() -> bytes:
+    import mss
+    from PIL import Image
+
+    with mss.mss() as sct:
+        mon = sct.monitors[0]
+        raw = sct.grab(mon)
+        img = Image.frombytes("RGB", raw.size, raw.bgra, "raw", "BGRX")
+        buf = io.BytesIO()
+        img.save(buf, format="PNG", optimize=True)
+        return buf.getvalue()
+
+
+class LinuxAtspiDriver(UIDriver):
+    name = "atspi"
+
+    def __init__(self) -> None:
+        self._pool = ThreadPoolExecutor(max_workers=1, thread_name_prefix="atspi")
+        self.app: dict[str, Any] = {}
+        self.proc: subprocess.Popen | None = None
+        self._last: list[tuple[Element, Any]] = []  # elements of the last snapshot with their accessibles
+        self._last_ts = 0.0
+        self._click_mode = os.environ.get("NIGHTSKILL_CLICK_MODE", "mouse")  # mouse | action
+
+    async def _call(self, fn, *args):  # noqa: ANN001, ANN202
+        return await asyncio.get_running_loop().run_in_executor(self._pool, fn, *args)
+
+    # Lifecycle -------------------------------------------------------------
+    async def launch(self, app: dict[str, Any]) -> None:
+        self.app = app
+        await self._call(self._launch_sync)
+
+    def _launch_sync(self) -> None:
+        self._last, self._last_ts = [], 0.0
+        cmd = self.app["launch"]
+        env = {**os.environ, "GTK_MODULES": "gail:atk-bridge", "NO_AT_BRIDGE": "0", "GTK_A11Y": "atspi"}
+        self.proc = subprocess.Popen(
+            ["bash", "-lc", cmd],
+            env=env,
+            cwd=os.environ.get("HOME", "/tmp"),
+            stdout=subprocess.DEVNULL,
+            stderr=subprocess.DEVNULL,
+            start_new_session=True,
+        )
+        deadline = time.time() + float(self.app.get("startup_timeout", 20))
+        while time.time() < deadline:
+            if self._find_app() is not None and self._frames():
+                time.sleep(0.6)
+                self._raise_window()
+                return
+            time.sleep(0.3)
+        raise RuntimeError(f"App '{self.app.get('name')}' did not appear on the accessibility bus")
+
+    async def reset(self, hard: bool = False) -> None:
+        await self._call(self._reset_sync)
+
+    def _reset_sync(self) -> None:
+        process = self.app.get("process")
+        if process:
+            _run(["pkill", "-x", process])
+        if self.proc and self.proc.poll() is None:
+            try:
+                os.killpg(self.proc.pid, 15)
+            except ProcessLookupError:
+                pass
+        time.sleep(0.8)
+        if self.app.get("reset"):
+            _run(["bash", "-lc", self.app["reset"]], timeout=30)
+        self._launch_sync()
+
+    async def close(self) -> None:
+        process = self.app.get("process")
+        if process:
+            await self._call(_run, ["pkill", "-x", process])
+
+    # Accessibility tree ----------------------------------------------------
+    def _registry(self):  # noqa: ANN202
+        import pyatspi
+
+        return pyatspi
+
+    def _find_app(self):  # noqa: ANN202
+        pyatspi = self._registry()
+        desktop = pyatspi.Registry.getDesktop(0)
+        want = (self.app.get("atspi_name") or self.app.get("process") or "").lower()
+        for i in range(desktop.childCount):
+            try:
+                a = desktop.getChildAtIndex(i)
+            except Exception:  # noqa: BLE001
+                continue
+            if a is not None and a.name and want and want in a.name.lower():
+                return a
+        return None
+
+    def _frames(self) -> list[Any]:
+        app = self._find_app()
+        if app is None:
+            return []
+        frames = []
+        for i in range(app.childCount):
+            try:
+                w = app.getChildAtIndex(i)
+            except Exception:  # noqa: BLE001
+                continue
+            if w is None:
+                continue
+            try:
+                states = w.getState()
+                import pyatspi
+
+                if states.contains(pyatspi.STATE_SHOWING) or w.getRoleName() in ("frame", "dialog", "window", "alert"):
+                    frames.append(w)
+            except Exception:  # noqa: BLE001
+                frames.append(w)
+        return frames
+
+    def _raise_window(self) -> None:
+        wm_class = self.app.get("wm_class") or self.app.get("process")
+        if wm_class:
+            ids = xdotool("search", "--onlyvisible", "--class", wm_class).split()
+            if ids:
+                xdotool("windowactivate", ids[-1])
+
+    async def snapshot(self) -> Snapshot:
+        return await self._call(self._snapshot_sync)
+
+    def _snapshot_sync(self) -> Snapshot:
+        import pyatspi
+
+        w, h = _screen_size()
+        snap = Snapshot(app=self.app.get("name", ""), driver=self.name, screen=(w, h))
+        frames = self._frames()
+        if not frames:
+            snap.error = "application window not found on the accessibility bus"
+            self._last = []
+            return snap
+        pairs: list[tuple[Element, Any]] = []
+        texts: list[str] = []
+        counter = 0
+        active_title = ""
+        for fi, frame in enumerate(frames):
+            title = frame.name or ""
+            snap.windows.append(title)
+            try:
+                if frame.getState().contains(pyatspi.STATE_ACTIVE):
+                    active_title = title
+            except Exception:  # noqa: BLE001
+                pass
+            stack = [(frame, f"{fi}", 0)]
+            seen = 0
+            while stack and seen < MAX_NODES:
+                acc, path, depth = stack.pop()
+                seen += 1
+                try:
+                    role = acc.getRoleName()
+                    state_set = acc.getState()
+                    showing = state_set.contains(pyatspi.STATE_SHOWING)
+                except Exception:  # noqa: BLE001
+                    continue
+                if depth > 0 and not showing:
+                    continue
+                name = (acc.name or "").strip()
+                if not name and role in ACTIONABLE_ROLES:
+                    name = _labelled_by(acc)
+                el = self._element(acc, role, name, state_set, path, title, w, h)
+                if el is not None:
+                    if el.actions:
+                        counter += 1
+                        el.id = f"e{counter}"
+                        pairs.append((el, acc))
+                    elif role in TEXT_ROLES and (el.value or name):
+                        txt = el.value or name
+                        if txt not in texts:
+                            texts.append(txt)
+                if depth < MAX_DEPTH:
+                    try:
+                        n = acc.childCount
+                    except Exception:  # noqa: BLE001
+                        n = 0
+                    # Large tables and lists: cap children so a 10k row view cannot blow up the snapshot.
+                    for ci in reversed(range(min(n, 200))):
+                        try:
+                            child = acc.getChildAtIndex(ci)
+                        except Exception:  # noqa: BLE001
+                            continue
+                        if child is not None:
+                            stack.append((child, f"{path}.{ci}", depth + 1))
+        snap.window_title = active_title or (snap.windows[-1] if snap.windows else "")
+        snap.elements = [p[0] for p in pairs]
+        snap.texts = texts[:40]
+        self._last, self._last_ts = pairs, time.time()
+        return snap
+
+    def _element(self, acc, role, name, state_set, path, window, sw, sh) -> Element | None:  # noqa: ANN001, PLR0913
+        import pyatspi
+
+        states = []
+        for st, label in (
+            (pyatspi.STATE_FOCUSED, "focused"),
+            (pyatspi.STATE_CHECKED, "checked"),
+            (pyatspi.STATE_SELECTED, "selected"),
+            (pyatspi.STATE_EXPANDED, "expanded"),
+            (pyatspi.STATE_EDITABLE, "editable"),
+        ):
+            if state_set.contains(st):
+                states.append(label)
+        if not state_set.contains(pyatspi.STATE_SENSITIVE):
+            states.append("insensitive")
+        bbox = None
+        try:
+            comp = acc.queryComponent()
+            ext = comp.getExtents(pyatspi.DESKTOP_COORDS)
+            if ext.width > 0 and ext.height > 0 and ext.x < sw and ext.y < sh and ext.x + ext.width > 0:
+                bbox = (int(ext.x), int(ext.y), int(ext.width), int(ext.height))
+        except Exception:  # noqa: BLE001
+            pass
+        value = None
+        try:
+            ti = acc.queryText()
+            if ti.characterCount:
+                value = ti.getText(0, min(ti.characterCount, 400)).strip() or None
+        except Exception:  # noqa: BLE001
+            pass
+        actions: list[str] = []
+        if role in ACTIONABLE_ROLES and bbox is not None:
+            if role in ("text", "entry", "password text", "textbox") and "editable" in states:
+                actions = ["type", "click"]
+            elif role in ("text",) and "editable" not in states:
+                actions = []
+            elif role in ("combo box",):
+                actions = ["click", "select"]
+            else:
+                actions = ["click"]
+        if not actions and not (role in TEXT_ROLES and (value or name)):
+            return None
+        if role == "text" and "editable" not in states and not (value or name):
+            return None
+        return Element(
+            id="",
+            role=role,
+            name=name,
+            value=value,
+            states=states,
+            bbox=bbox,
+            actions=actions,
+            path=path,
+            window=window,
+        )
+
+    # Actions --------------------------------------------------------------
+    async def act(self, action: Action) -> ActionResult:
+        return await self._call(self._act_sync, action)
+
+    def _resolve(self, action: Action) -> tuple[Element | None, Any]:
+        # Coordinates must come from the screen as it is now: refresh a stale tree.
+        if not self._last or time.time() - self._last_ts > 1.0:
+            self._snapshot_sync()
+        el = None
+        if action.selector:
+            el = resolve_selector([p[0] for p in self._last], action.selector)
+        if el is None and action.element_id:
+            el = next((p[0] for p in self._last if p[0].id == action.element_id), None)
+        if el is None:
+            # The screen may have changed since the agent's snapshot: refresh once.
+            self._snapshot_sync()
+            if action.selector:
+                el = resolve_selector([p[0] for p in self._last], action.selector)
+        if el is None:
+            return None, None
+        acc = next((p[1] for p in self._last if p[0] is el), None)
+        return el, acc
+
+    def _act_sync(self, action: Action) -> ActionResult:
+        try:
+            if action.kind == "key":
+                self._raise_window()
+                xdotool("key", "--clearmodifiers", *(action.keys or "").split())
+                time.sleep(0.25)
+                return ActionResult(ok=True)
+            if action.kind == "click_xy":
+                xdotool("mousemove", str(action.x), str(action.y))
+                time.sleep(0.12)
+                xdotool("click", "1")
+                time.sleep(0.25)
+                return ActionResult(ok=True, point=(action.x or 0, action.y or 0))
+            if action.kind == "type" and not action.selector and not action.element_id and action.x is not None:
+                xdotool("mousemove", str(action.x), str(action.y))
+                xdotool("click", "1")
+                time.sleep(0.15)
+                xdotool("type", "--delay", "25", "--", action.text or "")
+                return ActionResult(ok=True, point=(action.x, action.y or 0))
+            if action.kind == "wait":
+                time.sleep(min(float(action.text or 1), 5))
+                return ActionResult(ok=True)
+            if action.kind == "scroll":
+                button = "5" if action.delta >= 0 else "4"
+                xdotool("click", "--repeat", str(max(1, abs(action.delta) or 3)), button)
+                return ActionResult(ok=True)
+            el, acc = self._resolve(action)
+            if el is None:
+                return ActionResult(ok=False, error="element not found in the current screen")
+            point = el.center
+            if action.kind in ("click", "double_click", "focus", "select"):
+                self._click(el, acc, double=action.kind == "double_click")
+                if action.kind == "select" and action.text:
+                    time.sleep(0.4)
+                    self._snapshot_sync()
+                    opt = resolve_selector([p[0] for p in self._last], {"role": "menu item", "name": action.text})
+                    if opt is None:
+                        return ActionResult(ok=False, error=f"option {action.text!r} not found", target=el, point=point)
+                    oacc = next(p[1] for p in self._last if p[0] is opt)
+                    self._click(opt, oacc)
+                time.sleep(0.3)
+                return ActionResult(ok=True, target=el, point=point)
+            if action.kind == "type":
+                self._click(el, acc)
+                time.sleep(0.15)
+                if action.clear:
+                    xdotool("key", "--clearmodifiers", "ctrl+a")
+                    xdotool("key", "BackSpace")
+                xdotool("type", "--delay", "25", "--", action.text or "")
+                time.sleep(0.2)
+                return ActionResult(ok=True, target=el, point=point)
+            return ActionResult(ok=False, error=f"unsupported action {action.kind}")
+        except Exception as exc:  # noqa: BLE001
+            return ActionResult(ok=False, error=f"{type(exc).__name__}: {exc}")
+
+    def _click(self, el: Element, acc: Any, double: bool = False) -> None:
+        center = el.center
+        if self._click_mode == "mouse" and center is not None:
+            xdotool("mousemove", str(center[0]), str(center[1]))
+            time.sleep(0.12)
+            xdotool("click", "--repeat", "2" if double else "1", "1")
+            return
+        try:
+            ai = acc.queryAction()
+            for i in range(ai.nActions):
+                if ai.getName(i).lower() in CLICK_ACTION_NAMES:
+                    ai.doAction(i)
+                    return
+            if ai.nActions:
+                ai.doAction(0)
+                return
+        except Exception:  # noqa: BLE001
+            pass
+        if center is not None:
+            xdotool("mousemove", str(center[0]), str(center[1]))
+            xdotool("click", "1")
+
+    async def screenshot(self) -> bytes:
+        return await self._call(take_screenshot_png)
+
+
+def _labelled_by(acc: Any) -> str:
+    """Name of the label that describes an unnamed control (AT-SPI LABELLED_BY relation)."""
+    try:
+        import pyatspi
+
+        for rel in acc.getRelationSet():
+            if rel.getRelationType() == pyatspi.RELATION_LABELLED_BY and rel.getNTargets():
+                target = rel.getTarget(0)
+                return (target.name or "").strip().rstrip(":")
+    except Exception:  # noqa: BLE001
+        pass
+    return ""
+
+
+def _screen_size() -> tuple[int, int]:
+    out = xdotool("getdisplaygeometry").split()
+    if len(out) == 2:
+        return int(out[0]), int(out[1])
+    return 1280, 800

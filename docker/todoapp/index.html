@@ -1,0 +1,108 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Tasks - nightskill demo app</title>
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<style>
+  :root { --bg:#f4f2fb; --card:#fff; --ink:#1d1838; --muted:#7a7499; --accent:#6c4cf5; --line:#e7e3f5; --danger:#d43c5a; }
+  * { box-sizing: border-box; }
+  body { margin:0; font: 16px/1.4 "DejaVu Sans", system-ui, sans-serif; background: var(--bg); color: var(--ink); }
+  main { max-width: 620px; margin: 48px auto; padding: 0 16px; }
+  h1 { font-size: 40px; margin: 0 0 18px; letter-spacing: -1px; color: var(--accent); }
+  .card { background: var(--card); border-radius: 14px; box-shadow: 0 10px 30px rgba(40,20,120,.10); overflow: hidden; }
+  .new { display:flex; gap:8px; padding: 14px; border-bottom: 1px solid var(--line); }
+  .new input { flex:1; font-size: 18px; padding: 10px 12px; border: 1px solid var(--line); border-radius: 10px; }
+  .new button, footer button { font-size: 14px; padding: 8px 14px; border-radius: 10px; border: 0; background: var(--accent); color: #fff; cursor: pointer; }
+  ul { list-style: none; margin: 0; padding: 0; }
+  li { display:flex; align-items:center; gap: 12px; padding: 12px 14px; border-bottom: 1px solid var(--line); }
+  li label { flex:1; cursor: text; }
+  li.done label { color: var(--muted); text-decoration: line-through; }
+  li .del { border:0; background: transparent; color: var(--danger); font-size: 20px; cursor: pointer; }
+  li input.edit { flex:1; font-size: 16px; padding: 6px 8px; }
+  footer { display:flex; align-items:center; justify-content: space-between; gap: 8px; padding: 10px 14px; color: var(--muted); font-size: 14px; flex-wrap: wrap; }
+  nav a { color: var(--muted); margin: 0 4px; padding: 3px 8px; border-radius: 8px; text-decoration: none; }
+  nav a.active { color: var(--accent); border: 1px solid var(--accent); }
+  footer .ghost { background: transparent; color: var(--muted); border: 1px solid var(--line); }
+  footer .danger { background: var(--danger); }
+  .empty { padding: 24px; text-align: center; color: var(--muted); }
+</style>
+</head>
+<body>
+<main>
+  <h1>Tasks</h1>
+  <div class="card">
+    <form class="new" id="new-form">
+      <input id="new-todo" aria-label="New task title" placeholder="What needs to be done?" autocomplete="off" autofocus>
+      <button type="submit">Add</button>
+    </form>
+    <ul id="list" aria-label="Task list"></ul>
+    <div class="empty" id="empty">Nothing to do yet.</div>
+    <footer id="footer">
+      <span id="count">0 items left</span>
+      <nav aria-label="Filter">
+        <a href="#/" data-filter="all">All</a>
+        <a href="#/active" data-filter="active">Active</a>
+        <a href="#/completed" data-filter="completed">Completed</a>
+      </nav>
+      <button class="ghost" id="clear-completed">Clear completed</button>
+      <button class="danger" id="delete-all">Delete all</button>
+    </footer>
+  </div>
+</main>
+<script>
+  const KEY = 'nightskill-tasks';
+  let todos = JSON.parse(localStorage.getItem(KEY) || '[]');
+  const $ = (id) => document.getElementById(id);
+  const save = () => localStorage.setItem(KEY, JSON.stringify(todos));
+  const filter = () => (location.hash.replace('#/', '') || 'all');
+
+  function render() {
+    const f = filter();
+    const list = $('list');
+    list.innerHTML = '';
+    todos.filter(t => f === 'all' || (f === 'active' ? !t.done : t.done)).forEach(t => {
+      const li = document.createElement('li');
+      li.className = t.done ? 'done' : '';
+      const cb = document.createElement('input');
+      cb.type = 'checkbox'; cb.checked = t.done; cb.setAttribute('aria-label', `Mark ${t.title} as done`);
+      cb.onchange = () => { t.done = cb.checked; save(); render(); };
+      const label = document.createElement('label');
+      label.textContent = t.title;
+      label.ondblclick = () => startEdit(li, t);
+      const del = document.createElement('button');
+      del.className = 'del'; del.textContent = '×'; del.setAttribute('aria-label', `Delete ${t.title}`);
+      del.onclick = () => { todos = todos.filter(x => x !== t); save(); render(); };
+      li.append(cb, label, del);
+      list.append(li);
+    });
+    const left = todos.filter(t => !t.done).length;
+    $('count').textContent = `${left} ${left === 1 ? 'item' : 'items'} left`;
+    $('empty').style.display = todos.length ? 'none' : 'block';
+    document.querySelectorAll('nav a').forEach(a => a.classList.toggle('active', a.dataset.filter === f));
+  }
+
+  function startEdit(li, t) {
+    const input = document.createElement('input');
+    input.className = 'edit'; input.value = t.title; input.setAttribute('aria-label', 'Edit task title');
+    li.innerHTML = ''; li.append(input); input.focus();
+    const commit = () => { const v = input.value.trim(); if (v) t.title = v; else todos = todos.filter(x => x !== t); save(); render(); };
+    input.onkeydown = (e) => { if (e.key === 'Enter') commit(); if (e.key === 'Escape') render(); };
+    input.onblur = commit;
+  }
+
+  $('new-form').onsubmit = (e) => {
+    e.preventDefault();
+    const v = $('new-todo').value.trim();
+    if (!v) return;
+    todos.push({ title: v, done: false });
+    $('new-todo').value = '';
+    save(); render();
+  };
+  $('clear-completed').onclick = () => { todos = todos.filter(t => !t.done); save(); render(); };
+  $('delete-all').onclick = () => { if (confirm('Delete all tasks?')) { todos = []; save(); render(); } };
+  window.addEventListener('hashchange', render);
+  render();
+</script>
+</body>
+</html>

@@ -1,0 +1,230 @@
+"""UIDriver interface and the data model shared by every driver.
+
+A driver turns an operating system accessibility tree (AT-SPI, UI Automation,
+macOS AX, a browser accessibility snapshot) into a flat list of `Element`s and
+performs `Action`s on them. Agents never guess pixels: they act on element ids
+from the latest snapshot. Coordinates are only used for the overlay and for
+the vision fallback, when the accessibility tree is missing or useless.
+"""
+
+from __future__ import annotations
+
+import time
+from abc import ABC, abstractmethod
+from typing import Any, Literal
+
+from pydantic import BaseModel, Field
+
+ACTIONABLE_ROLES = {
+    "push button",
+    "button",
+    "toggle button",
+    "menu item",
+    "check menu item",
+    "radio menu item",
+    "menu",
+    "combo box",
+    "combobox",
+    "text",
+    "textbox",
+    "entry",
+    "password text",
+    "check box",
+    "checkbox",
+    "radio button",
+    "radio",
+    "page tab",
+    "tab",
+    "list item",
+    "listitem",
+    "table cell",
+    "link",
+    "spin button",
+    "spinbutton",
+    "slider",
+    "tree item",
+    "treeitem",
+    "icon",
+    "menuitem",
+    "option",
+    "switch",
+}
+
+TEXT_ROLES = {"label", "status bar", "heading", "paragraph", "static", "statictext", "text", "caption", "terminal"}
+
+ActionKind = Literal["click", "double_click", "type", "key", "select", "scroll", "click_xy", "focus", "wait"]
+
+
+class Element(BaseModel):
+    id: str  # short id valid for one snapshot, e.g. "e12" (accessibility) or "v3" (vision)
+    role: str
+    name: str = ""
+    value: str | None = None  # current text content (entries, labels, displays)
+    states: list[str] = Field(default_factory=list)
+    bbox: tuple[int, int, int, int] | None = None  # x, y, w, h in screen coordinates
+    actions: list[str] = Field(default_factory=list)
+    path: str = ""  # structural path, stable across snapshots of the same screen
+    window: str = ""
+    source: Literal["accessibility", "vision"] = "accessibility"
+
+    @property
+    def center(self) -> tuple[int, int] | None:
+        if not self.bbox:
+            return None
+        x, y, w, h = self.bbox
+        return x + w // 2, y + h // 2
+
+    def selector(self) -> dict[str, Any]:
+        return {"role": self.role, "name": self.name, "path": self.path, "window": self.window}
+
+    def label(self) -> str:
+        name = self.name or (self.value or "")[:40]
+        return f"{self.role} '{name}'" if name else self.role
+
+    def short(self) -> str:
+        """One line per element, the format agents see."""
+        parts = [self.id, self.role]
+        if self.name:
+            parts.append(repr(self.name[:60]))
+        if self.value and self.value != self.name:
+            parts.append(f"value={self.value[:60]!r}")
+        flags = [s for s in self.states if s in ("checked", "selected", "focused", "expanded", "insensitive", "editable")]
+        if flags:
+            parts.append("[" + ",".join(flags) + "]")
+        return " ".join(parts)
+
+
+class Snapshot(BaseModel):
+    app: str
+    driver: str
+    window_title: str = ""
+    windows: list[str] = Field(default_factory=list)
+    elements: list[Element] = Field(default_factory=list)
+    texts: list[str] = Field(default_factory=list)  # visible static text (labels, displays)
+    screen: tuple[int, int] = (1280, 800)
+    ts: float = Field(default_factory=time.time)
+    error: str | None = None
+
+    def actionable(self) -> list[Element]:
+        return [e for e in self.elements if e.actions and "insensitive" not in e.states]
+
+    def by_id(self, element_id: str) -> Element | None:
+        for e in self.elements:
+            if e.id == element_id:
+                return e
+        return None
+
+    @property
+    def useful(self) -> bool:
+        """True when the accessibility tree is good enough to act on without vision."""
+        named = [e for e in self.actionable() if e.name or e.value]
+        return len(named) >= 2
+
+    def compact(self, max_elements: int = 80) -> str:
+        """Token-cheap text rendering for prompts."""
+        lines = [f"window: {self.window_title!r}"]
+        if len(self.windows) > 1:
+            lines.append("open windows: " + ", ".join(repr(w) for w in self.windows))
+        if self.texts:
+            lines.append("visible text: " + " | ".join(t[:60] for t in self.texts[:15]))
+        acts = self.actionable()
+        lines.append(f"actionable elements ({len(acts)}):")
+        for e in acts[:max_elements]:
+            lines.append("  " + e.short())
+        if len(acts) > max_elements:
+            lines.append(f"  ... {len(acts) - max_elements} more")
+        return "\n".join(lines)
+
+
+class Action(BaseModel):
+    kind: ActionKind
+    element_id: str | None = None
+    selector: dict[str, Any] | None = None  # role/name/path/window; resolved by the driver
+    text: str | None = None  # for type / select
+    keys: str | None = None  # for key, xdotool syntax, e.g. "ctrl+s", "Escape"
+    x: int | None = None  # for click_xy
+    y: int | None = None
+    clear: bool = False  # for type: replace current content
+    delta: int = 0  # for scroll
+
+    def key(self) -> str:
+        """Stable identity of the action for the app graph."""
+        target = ""
+        if self.selector:
+            target = f"{self.selector.get('role')}|{self.selector.get('name')}|{self.selector.get('path')}"
+        elif self.x is not None:
+            target = f"xy:{self.x // 20},{self.y // 20}"
+        arg = self.text if self.kind in ("type", "select") else self.keys or ""
+        return f"{self.kind}:{target}:{arg or ''}"
+
+    def describe(self) -> str:
+        target = ""
+        if self.selector:
+            target = f"{self.selector.get('role')} '{self.selector.get('name')}'"
+        if self.kind == "type":
+            return f"type {self.text!r} into {target}"
+        if self.kind == "key":
+            return f"press {self.keys}"
+        if self.kind == "click_xy":
+            return f"click at ({self.x},{self.y})"
+        return f"{self.kind} {target}".strip()
+
+
+class ActionResult(BaseModel):
+    ok: bool
+    error: str | None = None
+    target: Element | None = None  # resolved element, for the UI overlay
+    point: tuple[int, int] | None = None  # where the pointer went, for the overlay
+
+
+class UIDriver(ABC):
+    """Common interface. Implementations: LinuxAtspiDriver, BrowserDriver,
+    RemoteDriver (HTTP proxy to a sandbox slot), WindowsUIADriver, MacAXDriver."""
+
+    name: str = "base"
+
+    @abstractmethod
+    async def launch(self, app: dict[str, Any]) -> None: ...
+
+    @abstractmethod
+    async def snapshot(self) -> Snapshot: ...
+
+    @abstractmethod
+    async def act(self, action: Action) -> ActionResult: ...
+
+    @abstractmethod
+    async def screenshot(self) -> bytes: ...
+
+    @abstractmethod
+    async def reset(self, hard: bool = False) -> None: ...
+
+    async def close(self) -> None:  # pragma: no cover - optional
+        return None
+
+
+def resolve_selector(elements: list[Element], selector: dict[str, Any]) -> Element | None:
+    """Find an element by path first, then by role and name. Used by every driver."""
+    if not selector:
+        return None
+    role, name, path = selector.get("role"), selector.get("name"), selector.get("path")
+    if path:
+        for e in elements:
+            if e.path == path and e.role == role and (not name or e.name == name):
+                return e
+    if name:
+        exact = [e for e in elements if e.role == role and e.name == name]
+        if exact:
+            return exact[0]
+        loose = [e for e in elements if e.name.strip().lower() == str(name).strip().lower()]
+        if loose:
+            return loose[0]
+    if path:
+        for e in elements:
+            if e.path == path:
+                return e
+    if role and not name and not path:
+        # Unnamed element (e.g. the main text area): the first one with that role.
+        same = [e for e in elements if e.role == role and not e.name]
+        if same:
+            return same[0]
+    return None

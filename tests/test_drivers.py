@@ -1,0 +1,74 @@
+from nightskill.drivers.base import Action, Element, Snapshot, resolve_selector
+from nightskill.drivers.statehash import describe_effect, effect_text, state_hash, volatile_view
+
+
+def calc(display: str, extra: list[Element] | None = None, title: str = "Calculator") -> Snapshot:
+    els = [Element(id=f"e{i}", role="push button", name=n, actions=["click"], path=f"0.1.{i}") for i, n in enumerate("0123456789+=")]
+    els.append(Element(id="d", role="label", name="", value=display, path="0.0"))
+    return Snapshot(app="calculator", driver="atspi", window_title=title, windows=[title], elements=els + (extra or []), texts=[display])
+
+
+def test_hash_ignores_volatile_content():
+    assert state_hash(calc("0")) == state_hash(calc("12345"))
+
+
+def test_hash_changes_with_structure():
+    dialog = [Element(id="x", role="push button", name="Close", actions=["click"], path="1.0")]
+    assert state_hash(calc("0")) != state_hash(calc("0", dialog))
+    assert state_hash(calc("0")) != state_hash(calc("0", title="Preferences"))
+
+
+def test_editor_titles_with_file_names_hash_the_same():
+    a = Snapshot(app="te", driver="atspi", window_title="notes.txt - Mousepad", windows=["notes.txt - Mousepad"])
+    b = Snapshot(app="te", driver="atspi", window_title="*Untitled 1 - Mousepad", windows=["*Untitled 1 - Mousepad"])
+    assert state_hash(a) == state_hash(b)
+
+
+def test_list_items_do_not_explode_the_graph():
+    def todo(n: int) -> Snapshot:
+        items = []
+        for i in range(n):
+            items.append(Element(id=f"i{i}", role="list item", name=f"task {i}", actions=["click"], path=f"0.2.{i}"))
+            items.append(Element(id=f"c{i}", role="checkbox", name=f"Mark task {i} as done", actions=["click"], path=f"0.2.{i}.0"))
+        return Snapshot(app="todo", driver="browser", window_title="Tasks", windows=["Tasks"], elements=items)
+
+    assert state_hash(todo(2)) == state_hash(todo(7))
+    assert state_hash(todo(0)) != state_hash(todo(3))
+
+
+def test_effect_description():
+    eff = describe_effect(volatile_view(calc("7")), volatile_view(calc("21")))
+    assert "'7' -> '21'" in effect_text(eff)
+    assert effect_text(describe_effect({}, {})) == "no visible change"
+
+
+def test_selector_resolution_order():
+    els = [
+        Element(id="a", role="push button", name="7", path="0.1"),
+        Element(id="b", role="push button", name="7", path="0.2"),
+        Element(id="c", role="text", name="", path="0.3"),
+        Element(id="d", role="menu item", name="Save As…", path="0.4"),
+    ]
+    assert resolve_selector(els, {"role": "push button", "name": "7", "path": "0.2"}).id == "b"
+    assert resolve_selector(els, {"role": "push button", "name": "7", "path": "9.9"}).id == "a"
+    assert resolve_selector(els, {"role": "menu", "name": "save as…"}).id == "d"
+    assert resolve_selector(els, {"role": "text"}).id == "c"
+    assert resolve_selector(els, {"role": "slider", "name": "nope"}) is None
+
+
+def test_action_key_is_stable_and_described():
+    a = Action(kind="click", selector={"role": "push button", "name": "7", "path": "0.1"})
+    assert a.key() == "click:push button|7|0.1:"
+    assert Action(kind="type", text="hi", selector={"role": "text", "name": ""}).describe() == "type 'hi' into text ''"
+    assert Action(kind="key", keys="ctrl+s").describe() == "press ctrl+s"
+
+
+def test_snapshot_usefulness_drives_vision_fallback():
+    assert calc("0").useful
+    canvas = Snapshot(app="x", driver="atspi", elements=[Element(id="e0", role="canvas", actions=["click"])])
+    assert not canvas.useful
+
+
+def test_compact_rendering_is_bounded():
+    text = calc("0").compact(max_elements=5)
+    assert "actionable elements (12)" in text and "... 7 more" in text

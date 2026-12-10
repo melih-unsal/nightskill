@@ -1,0 +1,45 @@
+# nightskill sandbox desktop: Xvfb + openbox + tint2 + AT-SPI + x11vnc + noVNC.
+# Runs N independent "slots" (one X display, D-Bus session and AT-SPI bus each)
+# so parallel sub-agents never share an app instance.
+FROM debian:bookworm-slim
+
+ARG INSTALL_LIBREOFFICE=false
+ENV DEBIAN_FRONTEND=noninteractive \
+    LANG=C.UTF-8 \
+    PLAYWRIGHT_BROWSERS_PATH=/ms-playwright \
+    PYTHONUNBUFFERED=1
+
+RUN apt-get update && apt-get install -y --no-install-recommends \
+      xvfb x11vnc novnc python3-websockify openbox tint2 hsetroot \
+      dbus dbus-x11 at-spi2-core libatk-adaptor libgail-common \
+      python3 python3-venv python3-pip python3-gi python3-pyatspi gir1.2-atspi-2.0 \
+      xdotool x11-utils x11-xserver-utils xauth procps psmisc curl ca-certificates libatomic1 \
+      libglib2.0-bin dconf-gsettings-backend dconf-cli \
+      fonts-dejavu-core fonts-noto-core fonts-noto-color-emoji \
+      galculator mousepad \
+    && if [ "$INSTALL_LIBREOFFICE" = "true" ]; then apt-get install -y --no-install-recommends libreoffice-calc libreoffice-gtk3; fi \
+    && rm -rf /var/lib/apt/lists/*
+
+# The venv sees the system pyatspi (it is only packaged by the distribution).
+RUN python3 -m venv --system-site-packages /opt/venv \
+    && /opt/venv/bin/pip install --no-cache-dir \
+       "fastapi>=0.115" "uvicorn>=0.30" "mss>=9" "pillow>=10" "playwright>=1.45" "pydantic>=2.8" \
+    && /opt/venv/bin/playwright install --with-deps chromium \
+    && rm -rf /var/lib/apt/lists/*
+
+RUN useradd -m -s /bin/bash sandbox
+COPY docker/desktop/openbox-rc.xml /etc/xdg/openbox/rc.xml
+COPY docker/desktop/tint2rc /etc/xdg/tint2/tint2rc
+COPY docker/desktop/start.sh docker/desktop/slot.sh /opt/desktop/
+COPY nightskill/__init__.py /opt/nightskill/nightskill/__init__.py
+COPY nightskill/drivers /opt/nightskill/nightskill/drivers
+COPY nightskill/sandbox /opt/nightskill/nightskill/sandbox
+RUN chmod +x /opt/desktop/*.sh && mkdir -p /tmp/.X11-unix && chmod 1777 /tmp/.X11-unix
+
+ENV PYTHONPATH=/opt/nightskill DESKTOP_SLOTS=2 SCREEN=1280x800
+USER sandbox
+WORKDIR /home/sandbox
+EXPOSE 6081 6082 6083 6084 7001 7002 7003 7004
+HEALTHCHECK --interval=10s --timeout=5s --start-period=40s --retries=5 \
+  CMD for i in $(seq 1 $DESKTOP_SLOTS); do curl -fs http://localhost:$((7000+i))/health >/dev/null || exit 1; done
+ENTRYPOINT ["/opt/desktop/start.sh"]
