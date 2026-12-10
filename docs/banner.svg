@@ -29,10 +29,13 @@
   <g transform="translate(150 150)">
     <path d="M30 -78 A82 82 0 1 0 78 64 A66 66 0 0 1 30 -78 Z" fill="url(#moon)" filter="url(#moonglow)"/>
     <circle cx="44" cy="-40" r="4" fill="#fde68a"/>
-    <!-- ay dede: profile face, eye closed in calm sleep, a knowing smile -->
+    <!-- ay dede: profile face, wide awake, a confident look toward the name and a knowing smile -->
+    <path d="M-48 -5 Q-39 -14 -28 -7 Q-38 0 -48 -5 Z" fill="#f5f3ff"/>
+    <circle cx="-33.5" cy="-7" r="3.6" fill="#0b1020"/>
+    <circle cx="-32.3" cy="-8.3" r="1.1" fill="#ffffff"/>
     <g stroke="#0b1020" stroke-linecap="round" fill="none">
-      <path d="M-49 -19 Q-40 -25 -30 -20" stroke-width="2.4" opacity="0.85"/>
-      <path d="M-49 -6 Q-40 2 -30 -6" stroke-width="3"/>
+      <path d="M-49 -5.5 Q-39 -14.5 -27 -7.5" stroke-width="3"/>
+      <path d="M-51 -21 Q-41 -28 -28 -22" stroke-width="2.6"/>
       <path d="M-44 24 Q-34 31 -23 22" stroke-width="2.8"/>
       <path d="M-23 22 l3 -2" stroke-width="2.4"/>
     </g>
