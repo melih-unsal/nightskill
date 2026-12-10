@@ -1,0 +1,109 @@
+import { render, screen, waitFor } from "@testing-library/react";
+import { MemoryRouter } from "react-router-dom";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+import App from "./App";
+import { graphToMermaid } from "./pages/Learned";
+import { buildFrames } from "./pages/Timeline";
+import { describeEvent } from "./pages/Live";
+
+vi.mock("./components/Mermaid", () => ({ default: ({ chart }: { chart: string }) => <pre data-testid="mermaid">{chart}</pre> }));
+
+const run = { id: "calc-1", app: "calculator", goal: "g", status: "running", budget_usd: 0.5, cost_usd: 0.0123, created_at: "2026-01-01T00:00:00Z", summary: {} };
+const event = (type: string, payload: Record<string, unknown>, agent = "explorer-1") => ({ run_id: "calc-1", type, agent_id: agent, payload, ts: "2026-01-01T00:00:01Z" });
+
+const routes: Record<string, unknown> = {
+  "/api/health": { ok: true, providers: ["anthropic"] },
+  "/api/runs": [run],
+  "/api/overview": { runs: 1, l3: 10, l2: 4, skills: 2, verified_skills: 1 },
+  "/api/apps": [{ name: "calculator", title: "Calculator", kind: "desktop", goal: "" }],
+  "/api/runs/calc-1": {
+    run, alive: true, control: { mode: "running", step_seq: 0, speed: 1 },
+    groups: [{ id: "calc-1-g1", key: "g1", title: "Basic arithmetic", objective: "Learn + - * /", tools: ["click"], budget: { max_steps: 20 }, depends_on: [], status: "running", steps: 3, cost_usd: 0.001, result: {} }],
+    slots: [{ name: "slot1", index: 1, api_url: "http://x:7001", vnc_url: "http://x:6081/vnc.html?view_only=true" }],
+  },
+  "/api/runs/calc-1/events": [
+    event("observe", { step: 1, state_hash: "abc", window: "Calculator", screenshot: "runs/calc-1/shots/a.png", elements: 30, perception: "accessibility", slot: "slot1" }),
+    event("action", { step: 1, describe: "click button '7'", ok: true, target: { bbox: [10, 10, 40, 30], name: "7" }, slot: "slot1" }),
+  ],
+  "/api/runs/calc-1/l1": { "explorer-1": event("l1", { query: "calculator", used_tokens: 100, budget_tokens: 1200, items: [{ id: 3, title: "Digits", text: "Buttons 0-9 type digits", confidence: 0.9, via: "vector" }] }) },
+  "/api/memory/l0": [{ id: 1, text: "Never delete user data", scope: "cross_app", status: "approved", confidence: 0.95, occurrences: 5, source_l2: [], approved_by: "seed" }],
+  "/api/memory/l2": [{ id: 3, app: "calculator", kind: "fact", title: "Digits", text: "Buttons 0-9 type digits", confidence: 0.9, support: 2, use_count: 1 }],
+  "/api/apps/calculator/graph": { app: "calculator", states: [{ id: "abc", name: "Main", window: "Calculator", visits: 3 }], edges: [] },
+  "/api/apps/calculator/skills": [{ id: 1, name: "calc_compute", status: "verified", description: "Computes", spec: { params: [{ name: "expression", type: "string" }], evidence: [3] } }],
+  "/api/apps/calculator/outputs": { exists: true, path: "/outputs/calculator", files: ["report.md"], report: "# Report\n\n- one", server: "print(1)" },
+  "/api/cost": { total_usd: 0.01, calls: 3, vision_calls: 0, all_time_usd: 0.01, global_max_usd: 4.5, langfuse_url: "http://lf", by_model: [{ key: "claude-haiku-5-5", calls: 3, input_tokens: 10, output_tokens: 5, cache_read_tokens: 0, cost_usd: 0.01 }], by_role: [], by_agent: [], by_group: [], by_run: [], by_alias: [], entries: [] },
+  "/api/settings": {
+    providers: [{ name: "anthropic", kind: "anthropic", enabled: true, reason: "API key found", tiers: { SMALL: "claude-haiku-5-5", MEDIUM: "claude-sonnet-5-5", LARGE: "claude-opus-5-5" } }],
+    roles: [{ role: "explorer", configured: "ANTHROPIC.SMALL", model_id: "claude-haiku-5-5", params: { effort: "low" } }],
+    settings: { max_parallel_agents: 2 }, pricing: {}, queue_backend: "hatchet",
+    embedding: { provider: "local", model: "Qwen/Qwen3-Embedding-0.6B", dim: 1024 }, urls: { langfuse: "l", grafana: "g", api: "a" },
+  },
+};
+
+beforeEach(() => {
+  vi.stubGlobal("fetch", vi.fn(async (input: string) => {
+    const path = String(input).split("?")[0];
+    const body = routes[path];
+    return { ok: body !== undefined, status: body === undefined ? 404 : 200, statusText: "x", json: async () => body ?? { detail: "nf" } };
+  }));
+});
+afterEach(() => vi.unstubAllGlobals());
+
+const at = (path: string) => render(<MemoryRouter initialEntries={[path]}><App /></MemoryRouter>);
+
+describe("pages render", () => {
+  it("runs", async () => {
+    at("/");
+    expect(await screen.findByText("Learn an app overnight")).toBeInTheDocument();
+    expect(await screen.findByText("calc-1")).toBeInTheDocument();
+  });
+  it("live with plan, controls, slot and L1", async () => {
+    at("/live/calc-1");
+    expect(await screen.findByText(/Basic arithmetic/)).toBeInTheDocument();
+    expect(screen.getByRole("toolbar", { name: "Run controls" })).toBeInTheDocument();
+    expect(screen.getByTitle("desktop slot1")).toBeInTheDocument();
+    expect(await screen.findByText("Digits")).toBeInTheDocument();
+    expect(screen.getByText("$0.0123")).toBeInTheDocument();
+  });
+  it("timeline", async () => {
+    at("/timeline/calc-1");
+    expect(await screen.findByLabelText("Scrub")).toBeInTheDocument();
+    expect(screen.getByAltText("screen at this step")).toHaveAttribute("src", "/api/files/runs/calc-1/shots/a.png");
+  });
+  it("memory", async () => {
+    at("/memory");
+    expect(await screen.findByText("Never delete user data")).toBeInTheDocument();
+    expect(screen.getByTestId("mermaid").textContent).toContain("L3");
+  });
+  it("learned", async () => {
+    at("/learned/calculator");
+    expect(await screen.findByText("calc_compute")).toBeInTheDocument();
+    expect(screen.getByText("Install skills into Claude Code")).toBeInTheDocument();
+  });
+  it("cost", async () => {
+    at("/cost");
+    expect(await screen.findByText("By model")).toBeInTheDocument();
+    await waitFor(() => expect(screen.getAllByText("claude-haiku-5-5").length).toBeGreaterThan(0));
+  });
+  it("settings", async () => {
+    at("/settings");
+    expect(await screen.findByText("Model providers")).toBeInTheDocument();
+    expect(screen.getByLabelText("model for explorer")).toHaveValue("ANTHROPIC.SMALL");
+  });
+});
+
+describe("helpers", () => {
+  it("builds replay frames per observe", () => {
+    const frames = buildFrames(routes["/api/runs/calc-1/events"] as any, null);
+    expect(frames).toHaveLength(1);
+    expect(frames[0].after[0].type).toBe("action");
+  });
+  it("turns the app graph into mermaid", () => {
+    const m = graphToMermaid({ states: [{ id: "a", name: "Main", visits: 1 }, { id: "b", name: "Menu", visits: 1 }], edges: [{ from: "a", to: "b", description: "open menu" }, { from: "a", to: "?", dangerous: true, description: "Delete all" }] });
+    expect(m).toContain('s0 -- "open menu" --> s1');
+    expect(m).toContain("⚠");
+  });
+  it("describes events", () => {
+    expect(describeEvent(event("action", { describe: "click '7'", ok: true }) as any)).toContain("click '7'");
+  });
+});

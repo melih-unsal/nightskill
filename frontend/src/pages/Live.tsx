@@ -1,0 +1,246 @@
+import { useCallback, useEffect, useMemo, useState } from "react";
+import { Link, useNavigate, useParams } from "react-router-dom";
+import { api, usd, shortTime, type NsEvent, type Run, type RunDetail } from "../api";
+import PlayerControls from "../components/PlayerControls";
+import ScreenOverlay, { boxFromTarget, type Box } from "../components/ScreenOverlay";
+import StatusBadge from "../components/StatusBadge";
+import { useEvents } from "../ws";
+
+const FEED_TYPES = new Set(["decision", "action", "observe", "vision", "plan", "group_status", "group_result", "budget_reached",
+  "run_status", "control", "generation", "l2", "l0", "agent_paused", "run_resumed"]);
+
+export function describeEvent(e: NsEvent): string {
+  const p = e.payload ?? {};
+  switch (e.type) {
+    case "action": return `${p.ok === false ? "✗" : "→"} ${p.describe}${p.reason ? `  (${p.reason})` : ""}${p.error ? `  ${p.error}` : ""}`;
+    case "observe": return `${p.new_state ? "new screen" : "screen"} "${p.window}" [${p.state_hash}] ${p.elements} elements${p.perception !== "accessibility" ? ` via ${p.perception}` : ""}${p.effect ? `  effect: ${p.effect}` : ""}`;
+    case "decision": return `${p.state ?? ""}: ${(p.plan ?? []).join("; ")}`;
+    case "vision": return `vision ${p.mode}: ${p.summary ?? p.description ?? ""}`;
+    case "plan": return `plan v${p.iteration}: ${(p.groups ?? []).length} groups${p.done ? " (done)" : ""}. ${p.rationale ?? ""}`;
+    case "group_status": return `group ${e.group_id} ${p.status}${p.slot ? ` on ${p.slot}` : ""}`;
+    case "group_result": return `group ${e.group_id} finished: ${p.summary ?? ""}`;
+    case "budget_reached": return `budget reached: ${usd(p.cost_usd)} of ${usd(p.budget_usd, 2)}, run paused`;
+    case "run_status": return `run ${p.status}${p.pause_reason ? ` (${p.pause_reason})` : ""}`;
+    case "control": return `control: ${p.mode}${p.reason ? ` (${p.reason})` : ""}${p.speed ? ` speed ${p.speed}x` : ""}`;
+    case "generation": return `generation: ${p.phase}${p.verified !== undefined ? `, ${p.verified} verified, ${p.failed} failed` : ""}`;
+    case "l2": return `dreaming: ${p.created ?? 0} new, ${p.merged ?? 0} merged L2 items`;
+    case "l0": return `L0: ${JSON.stringify(p).slice(0, 120)}`;
+    default: return JSON.stringify(p).slice(0, 160);
+  }
+}
+
+export default function Live() {
+  const { runId } = useParams();
+  const nav = useNavigate();
+  const [detail, setDetail] = useState<RunDetail | null>(null);
+  const [events, setEvents] = useState<NsEvent[]>([]);
+  const [l1, setL1] = useState<Record<string, NsEvent>>({});
+  const [agent, setAgent] = useState<string | null>(null);
+  const [budgetOpen, setBudgetOpen] = useState(false);
+  const [newBudget, setNewBudget] = useState("");
+  const [error, setError] = useState<string | null>(null);
+
+  // No run in the URL: jump to the latest run.
+  useEffect(() => {
+    if (runId) return;
+    api.get<Run[]>("/api/runs?limit=5").then((rs) => {
+      const r = rs.find((x) => ["running", "paused", "queued"].includes(x.status)) ?? rs[0];
+      if (r) nav(`/live/${r.id}`, { replace: true });
+    }).catch(() => undefined);
+  }, [runId, nav]);
+
+  const load = useCallback(() => {
+    if (!runId) return;
+    api.get<RunDetail>(`/api/runs/${runId}`).then((d) => {
+      setDetail(d);
+      if (d.run.status === "paused" && d.run.pause_reason === "budget") setBudgetOpen(true);
+    }).catch((e) => setError(e.message));
+  }, [runId]);
+
+  useEffect(() => {
+    if (!runId) return;
+    load();
+    api.get<NsEvent[]>(`/api/runs/${runId}/events?tail=300`).then(setEvents).catch(() => undefined);
+    api.get<Record<string, NsEvent>>(`/api/runs/${runId}/l1`).then(setL1).catch(() => undefined);
+  }, [runId, load]);
+
+  const connected = useEvents(runId ?? undefined, (e) => {
+    setEvents((prev) => [...prev.slice(-400), e]);
+    if (e.type === "l1" && e.agent_id) setL1((prev) => ({ ...prev, [e.agent_id!]: e }));
+    if (e.type === "cost" && e.payload.run_cost_usd != null) {
+      setDetail((d) => (d ? { ...d, run: { ...d.run, cost_usd: e.payload.run_cost_usd } } : d));
+    }
+    if (e.type === "budget_reached") setBudgetOpen(true);
+    if (["run_status", "group_status", "plan", "control", "slot", "group_result", "budget"].includes(e.type)) load();
+  });
+
+  const screen = detail?.screen ?? [1280, 800];
+
+  // Which agent is on which slot, and the latest action box per slot.
+  const slotState = useMemo(() => {
+    const bySlot: Record<string, { agent?: string; boxes: Box[]; last?: string; group?: string }> = {};
+    for (const e of events) {
+      const slot = e.payload?.slot;
+      if (!slot) continue;
+      const s = (bySlot[slot] ??= { boxes: [] });
+      if (e.type === "group_status" && e.payload.status === "running") {
+        s.agent = e.agent_id ?? undefined;
+        s.group = e.group_id ?? undefined;
+      }
+      if (e.type === "slot" && e.payload.action === "release") {
+        s.agent = undefined;
+        s.boxes = [];
+      }
+      if (e.type === "action") {
+        s.agent = e.agent_id ?? s.agent;
+        const b = boxFromTarget(e.payload.target, e.payload.point);
+        s.boxes = b ? [b] : [];
+        s.last = e.payload.describe;
+      }
+    }
+    return bySlot;
+  }, [events]);
+
+  const agents = useMemo(() => Array.from(new Set(events.map((e) => e.agent_id).filter(Boolean))) as string[], [events]);
+  const selected = agent ?? Object.keys(l1)[0] ?? null;
+  const feed = events.filter((e) => FEED_TYPES.has(e.type) && (!agent || e.agent_id === agent || !e.agent_id)).slice(-120).reverse();
+
+  if (!runId) return <div className="page"><p className="muted">No runs yet. <Link to="/">Start one.</Link></p></div>;
+  if (!detail) return <div className="page"><p className="muted">{error ?? "Loading..."}</p></div>;
+  const { run, groups, control } = detail;
+  const pct = Math.min(100, (run.cost_usd / Math.max(run.budget_usd, 1e-9)) * 100);
+
+  const raise = async () => {
+    await api.post(`/api/runs/${run.id}/budget`, { budget_usd: Number(newBudget), resume: true });
+    setBudgetOpen(false);
+    load();
+  };
+
+  return (
+    <div className="page live">
+      <div className="live-head card">
+        <div>
+          <h1>{run.app} <StatusBadge status={run.status} /></h1>
+          <div className="muted small">
+            {run.id} · <span className={`dot ${connected ? "ok" : "bad"}`} /> {connected ? "live" : "reconnecting"} · control {control.mode}
+            {run.pause_reason ? ` (${run.pause_reason})` : ""} · <Link to={`/timeline/${run.id}`}>replay</Link> · <Link to={`/learned/${run.app}`}>learned</Link>
+          </div>
+        </div>
+        <PlayerControls runId={run.id} mode={control.mode} speed={control.speed} status={run.status} onChange={load} />
+        <div className="costbox" title="Spend of this run against its budget">
+          <div className="value">{usd(run.cost_usd)}</div>
+          <div className="meter"><div style={{ width: `${pct}%` }} className={pct > 90 ? "hot" : ""} /></div>
+          <div className="muted small">of {usd(run.budget_usd, 2)} budget</div>
+        </div>
+      </div>
+
+      <div className="slots">
+        {detail.slots.map((s) => {
+          const st = slotState[s.name];
+          return (
+            <div key={s.name} className="slot card">
+              <div className="slot-head">
+                <strong>{s.name}</strong>
+                <span className="muted small">{st?.agent ? `${st.agent}` : "idle"}</span>
+                <a className="small" href={s.vnc_url.replace("view_only=true", "view_only=false")} target="_blank" rel="noreferrer">open</a>
+              </div>
+              <div className="screen" style={{ aspectRatio: `${screen[0]} / ${screen[1]}` }}>
+                <iframe title={`desktop ${s.name}`} src={s.vnc_url} />
+                <ScreenOverlay boxes={st?.boxes ?? []} screen={screen} />
+              </div>
+              <div className="muted small ellipsis">{st?.last ?? " "}</div>
+            </div>
+          );
+        })}
+      </div>
+
+      <div className="live-grid">
+        <section className="card">
+          <h2>Plan</h2>
+          {run.summary?.rationale && <p className="muted small">{run.summary.rationale}</p>}
+          <ol className="groups">
+            {groups.map((g) => (
+              <li key={g.id} className={`group s-${g.status}`}>
+                <div className="row">
+                  <strong>{g.key}. {g.title}</strong>
+                  <StatusBadge status={g.status} />
+                </div>
+                <div className="muted small">{g.objective}</div>
+                <div className="small">
+                  tools: {g.tools.join(", ")} · steps {g.steps}/{g.budget?.max_steps ?? "?"} · {usd(g.cost_usd)}
+                  {g.depends_on?.length ? ` · after ${g.depends_on.join(", ")}` : ""}
+                  {g.agent_id ? ` · ${g.agent_id}` : ""}
+                </div>
+                {g.result?.summary && <div className="small result">{g.result.summary}</div>}
+              </li>
+            ))}
+            {!groups.length && <li className="muted">The orchestrator is planning...</li>}
+          </ol>
+        </section>
+
+        <section className="card">
+          <div className="row">
+            <h2>Activity</h2>
+            <select aria-label="Agent filter" value={agent ?? ""} onChange={(e) => setAgent(e.target.value || null)}>
+              <option value="">all agents</option>
+              {agents.map((a) => <option key={a} value={a}>{a}</option>)}
+            </select>
+          </div>
+          <ul className="feed">
+            {feed.map((e, i) => (
+              <li key={e.id ?? `${e.ts}-${i}`} className={`ev ev-${e.type}`}>
+                <span className="muted small">{shortTime(e.ts)}</span> <span className="tag">{e.type}</span>{" "}
+                {e.agent_id && <span className="agent">{e.agent_id}</span>} {describeEvent(e)}
+              </li>
+            ))}
+          </ul>
+        </section>
+
+        <section className="card">
+          <div className="row">
+            <h2>L1 working memory</h2>
+            <select aria-label="L1 agent" value={selected ?? ""} onChange={(e) => setAgent(e.target.value || null)}>
+              {Object.keys(l1).map((a) => <option key={a} value={a}>{a}</option>)}
+            </select>
+          </div>
+          {selected && l1[selected] ? (
+            <>
+              <div className="muted small">
+                query “{l1[selected].payload.query}” · {l1[selected].payload.used_tokens}/{l1[selected].payload.budget_tokens} tokens
+              </div>
+              <ul className="l1">
+                {(l1[selected].payload.items ?? []).map((it: any) => (
+                  <li key={it.id}>
+                    <Link to={`/memory?l2=${it.id}`}>L2#{it.id}</Link> <span className="tag">{it.via}</span>{" "}
+                    <strong>{it.title}</strong> <span className="muted small">conf {Number(it.confidence).toFixed(2)}</span>
+                    <div className="small">{it.text}</div>
+                  </li>
+                ))}
+              </ul>
+            </>
+          ) : (
+            <p className="muted small">No memory loaded yet. Agents load L1 from L2 when they meet a new screen.</p>
+          )}
+        </section>
+      </div>
+
+      {budgetOpen && (
+        <div className="modal" role="dialog" aria-label="Budget reached">
+          <div className="card">
+            <h2>Budget reached</h2>
+            <p>
+              This run spent {usd(run.cost_usd)} of its {usd(run.budget_usd, 2)} budget and is paused. Raise the budget to continue,
+              or stop the run.
+            </p>
+            <div className="row">
+              <input aria-label="New budget" placeholder={(run.budget_usd * 2).toFixed(2)} value={newBudget} onChange={(e) => setNewBudget(e.target.value)} />
+              <button className="btn primary" disabled={!Number(newBudget) || Number(newBudget) <= run.cost_usd} onClick={raise}>Raise and resume</button>
+              <button className="btn" onClick={() => setBudgetOpen(false)}>Later</button>
+              <button className="btn danger" onClick={async () => { await api.post(`/api/runs/${run.id}/control`, { action: "stop" }); setBudgetOpen(false); load(); }}>Stop run</button>
+            </div>
+          </div>
+        </div>
+      )}
+    </div>
+  );
+}

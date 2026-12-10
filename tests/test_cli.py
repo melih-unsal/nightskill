@@ -1,0 +1,39 @@
+from typer.testing import CliRunner
+
+from nightskill import cli
+
+runner = CliRunner()
+
+
+def test_help_lists_the_main_commands():
+    out = runner.invoke(cli.app, ["--help"]).output
+    for cmd in ("learn", "pause", "resume", "step", "stop", "providers", "install-skills", "hello", "test", "doctor"):
+        assert cmd in out
+
+
+def test_version_and_apps():
+    assert runner.invoke(cli.app, ["version"]).output.strip() == "0.1.0"
+    assert "calculator" in runner.invoke(cli.app, ["apps"]).output
+
+
+def test_learn_posts_a_run_and_opens_the_live_page(monkeypatch):
+    sent, opened = [], []
+    monkeypatch.setattr(cli, "_req", lambda m, p, **kw: sent.append((m, p, kw)) or {"id": "calc-1", "budget_usd": 0.5})
+    monkeypatch.setattr(cli.webbrowser, "open", lambda url, new=0: opened.append(url))
+    monkeypatch.setattr(cli.Path, "exists", lambda self: False)  # not inside a container
+    monkeypatch.delenv("NIGHTSKILL_NO_BROWSER", raising=False)
+    res = runner.invoke(cli.app, ["learn", "calculator", "--budget", "0.2"])
+    assert res.exit_code == 0, res.output
+    assert sent[0][:2] == ("POST", "/api/runs") and sent[0][2]["json"]["budget_usd"] == 0.2
+    assert opened == ["http://localhost:5173/live/calc-1"]
+
+
+def test_unreachable_api_gives_a_helpful_error(monkeypatch):
+    monkeypatch.setenv("NIGHTSKILL_API_URL", "http://127.0.0.1:9")
+    res = runner.invoke(cli.app, ["runs"])
+    assert res.exit_code == 2 and "docker compose up" in res.output
+
+
+def test_install_skills_asks_first(tmp_path):
+    res = runner.invoke(cli.app, ["install-skills", "calculator", "--target", str(tmp_path / "skills")], input="n\n")
+    assert res.exit_code == 1 and not (tmp_path / "skills").exists()

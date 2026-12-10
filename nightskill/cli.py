@@ -1,0 +1,405 @@
+"""The `nightskill` command line.
+
+Most commands talk to the API over HTTP, so they work the same from the host
+and from inside a container (`docker compose exec api nightskill ...`).
+`serve`, `worker`, `hello`, `test` and `install-skills` run locally.
+"""
+
+from __future__ import annotations
+
+import asyncio
+import json
+import os
+import sys
+import time
+import webbrowser
+from pathlib import Path
+from typing import Any, Optional
+
+import httpx
+import typer
+from rich.console import Console
+from rich.table import Table
+
+from nightskill import __version__
+from nightskill.config import get_settings
+
+# Never print local variables in tracebacks: they can hold API keys.
+app = typer.Typer(help="nightskill: your agents learn any app overnight, while you sleep.", no_args_is_help=True,
+                  add_completion=False, pretty_exceptions_show_locals=False)
+memory_app = typer.Typer(help="Inspect and maintain the hierarchical memory.", no_args_is_help=True)
+app.add_typer(memory_app, name="memory")
+console = Console()
+
+
+def _api() -> str:
+    return os.environ.get("NIGHTSKILL_API_URL", get_settings().api_url).rstrip("/")
+
+
+def _req(method: str, path: str, **kw: Any) -> Any:
+    try:
+        r = httpx.request(method, f"{_api()}{path}", timeout=30, **kw)
+    except httpx.HTTPError as exc:
+        console.print(f"[red]Cannot reach the nightskill API at {_api()}[/red] ({exc.__class__.__name__}).")
+        console.print("Start the stack with [bold]docker compose up[/bold] (or set NIGHTSKILL_API_URL).")
+        raise typer.Exit(2) from exc
+    if r.status_code >= 400:
+        try:
+            detail = r.json().get("detail", r.text)
+        except ValueError:
+            detail = r.text
+        console.print(f"[red]{r.status_code}[/red] {detail}")
+        raise typer.Exit(1)
+    return r.json()
+
+
+def _open(url: str, no_browser: bool) -> None:
+    console.print(f"Live view: [bold cyan]{url}[/bold cyan]")
+    if no_browser or os.environ.get("NIGHTSKILL_NO_BROWSER") or Path("/.dockerenv").exists():
+        return
+    try:
+        webbrowser.open(url, new=2)
+    except Exception:  # noqa: BLE001
+        pass
+
+
+# Services ----------------------------------------------------------------------
+
+
+@app.command()
+def version() -> None:
+    """Print the version."""
+    console.print(__version__)
+
+
+@app.command()
+def serve(host: str = "0.0.0.0", port: int = 8000) -> None:
+    """Run the API (REST + WebSocket)."""
+    import uvicorn
+
+    uvicorn.run("nightskill.api.main:app", host=host, port=port, log_level="warning", proxy_headers=True)
+
+
+@app.command()
+def worker() -> None:
+    """Run the background worker (learning runs, dreaming jobs, generation)."""
+    from nightskill.worker.main import main
+
+    main()
+
+
+# Runs ----------------------------------------------------------------------------
+
+
+@app.command()
+def apps() -> None:
+    """List the apps nightskill knows how to launch (config/apps.yaml)."""
+    from nightskill.config import load_apps_config
+
+    t = Table("name", "title", "kind", "goal")
+    for name, a in load_apps_config().items():
+        t.add_row(name, a.get("title", ""), a.get("kind", "desktop"), (a.get("goal") or "")[:70])
+    console.print(t)
+
+
+@app.command()
+def learn(
+    app_name: str = typer.Argument(..., metavar="APP", help="App name from config/apps.yaml, e.g. calculator"),
+    budget: Optional[float] = typer.Option(None, help="USD budget for this run (default NIGHTSKILL_MAX_RUN_USD)"),
+    goal: Optional[str] = typer.Option(None, help="Override the learning goal"),
+    no_browser: bool = typer.Option(False, "--no-browser", help="Do not open the control room"),
+    follow: bool = typer.Option(False, "--follow", "-f", help="Print progress until the run ends"),
+) -> None:
+    """Start a learning run and open the live control room."""
+    run = _req("POST", "/api/runs", json={"app": app_name, "budget_usd": budget, "goal": goal})
+    console.print(f"Started run [bold]{run['id']}[/bold] for [bold]{app_name}[/bold] "
+                  f"(budget ${float(run['budget_usd']):.2f}).")
+    ui = os.environ.get("NIGHTSKILL_UI_URL", get_settings().ui_url).rstrip("/")
+    _open(f"{ui}/live/{run['id']}", no_browser)
+    if follow:
+        _follow(run["id"])
+
+
+def _follow(run_id: str) -> None:
+    last = None
+    while True:
+        d = _req("GET", f"/api/runs/{run_id}")
+        r = d["run"]
+        line = (f"{r['status']:<8} cost ${float(r['cost_usd']):.4f} / ${float(r['budget_usd']):.2f}  groups "
+                + ", ".join(f"{g['title'][:24]}:{g['status']}" for g in d["groups"]))
+        if line != last:
+            console.print(line)
+            last = line
+        if r["status"] in ("done", "failed", "stopped"):
+            return
+        time.sleep(3)
+
+
+@app.command()
+def runs(limit: int = 15) -> None:
+    """List recent runs."""
+    t = Table("id", "app", "status", "cost", "budget", "created")
+    for r in _req("GET", "/api/runs", params={"limit": limit}):
+        t.add_row(r["id"], r["app"], r["status"] + (f" ({r['pause_reason']})" if r.get("pause_reason") else ""),
+                  f"${float(r['cost_usd']):.4f}", f"${float(r['budget_usd']):.2f}", str(r["created_at"])[:19])
+    console.print(t)
+
+
+@app.command()
+def status(run_id: str) -> None:
+    """Show a run with its task groups."""
+    d = _req("GET", f"/api/runs/{run_id}")
+    r = d["run"]
+    console.print(f"[bold]{r['id']}[/bold] {r['app']} {r['status']} cost ${float(r['cost_usd']):.4f} "
+                  f"/ ${float(r['budget_usd']):.2f} control={d['control']['mode']} alive={d['alive']}")
+    t = Table("group", "title", "status", "steps", "cost", "depends")
+    for g in d["groups"]:
+        t.add_row(g["id"], g["title"], g["status"], str(g.get("steps") or 0), f"${float(g.get('cost_usd') or 0):.4f}",
+                  ",".join(g.get("depends_on") or []))
+    console.print(t)
+
+
+def _control(run_id: str, action: str, **extra: Any) -> None:
+    st = _req("POST", f"/api/runs/{run_id}/control", json={"action": action, **extra})
+    console.print(f"{run_id}: mode={st['mode']} speed={st['speed']}")
+
+
+@app.command()
+def pause(run_id: str) -> None:
+    """Pause a run at the next safe point."""
+    _control(run_id, "pause")
+
+
+@app.command()
+def resume(run_id: str) -> None:
+    """Resume a paused run (also after a restart: it continues from the last checkpoint)."""
+    _control(run_id, "resume")
+
+
+@app.command()
+def step(run_id: str) -> None:
+    """Let a paused run execute exactly one more action."""
+    _control(run_id, "step")
+
+
+@app.command()
+def stop(run_id: str) -> None:
+    """Stop a run for good."""
+    _control(run_id, "stop")
+
+
+@app.command()
+def speed(run_id: str, value: float) -> None:
+    """Set the playback speed of a run (0.25 .. 4)."""
+    _control(run_id, "speed", speed=value)
+
+
+@app.command()
+def budget(run_id: str, usd: float, resume_run: bool = typer.Option(True, "--resume/--no-resume")) -> None:
+    """Raise the budget of a run (and resume it)."""
+    _req("POST", f"/api/runs/{run_id}/budget", json={"budget_usd": usd, "resume": resume_run})
+    console.print(f"{run_id}: budget ${usd:.2f}")
+
+
+@app.command()
+def generate(run_id: str) -> None:
+    """Re-run generation (skills, MCP server, tests, report) for a run."""
+    console.print(_req("POST", f"/api/runs/{run_id}/generate"))
+
+
+@app.command()
+def cost(run_id: Optional[str] = typer.Argument(None)) -> None:
+    """Show spend, by model and by role."""
+    d = _req("GET", "/api/cost", params={"run_id": run_id} if run_id else None)
+    console.print(f"Total ${d['total_usd']:.4f} in {d['calls']} calls ({d['vision_calls']} vision). "
+                  f"All time ${d['all_time_usd']:.4f} of ${d['global_max_usd']:.2f} global cap.")
+    for key in ("by_model", "by_role"):
+        t = Table(key.replace("by_", ""), "calls", "input", "output", "cost")
+        for r in d[key]:
+            t.add_row(str(r["key"]), str(r["calls"]), str(r["input_tokens"]), str(r["output_tokens"]),
+                      f"${float(r['cost_usd'] or 0):.5f}")
+        console.print(t)
+
+
+@app.command()
+def providers() -> None:
+    """Show which model providers are enabled and which model each role uses."""
+    from nightskill.models.router import get_router
+
+    router = get_router(reload=True)
+    t = Table("provider", "enabled", "reason", "SMALL", "MEDIUM", "LARGE")
+    for p in router.all_provider_status():
+        tiers = p.get("tiers", {})
+        t.add_row(p["name"], "yes" if p["enabled"] else "no", p.get("reason", ""), tiers.get("SMALL", ""),
+                  tiers.get("MEDIUM", ""), tiers.get("LARGE", ""))
+    console.print(t)
+    t = Table("role", "configured", "resolved", "model id", "fallback")
+    for r in router.role_table():
+        t.add_row(r["role"], r["configured"], r.get("alias") or "-", r.get("model_id") or r.get("error", ""),
+                  r.get("fallback_from") or "")
+    console.print(t)
+
+
+@app.command()
+def hello() -> None:
+    """One tiny traced model call: checks the key, the router and Langfuse."""
+    from langchain_core.messages import HumanMessage
+
+    from nightskill.log import configure_logging
+    from nightskill.models.llm import CallContext, invoke
+    from nightskill.observability import langfuse_client as lfc
+
+    configure_logging("cli")
+
+    async def _go() -> tuple[str, str | None]:
+        from nightskill.db.engine import init_db
+
+        persist = True
+        try:
+            await init_db()
+        except Exception:  # noqa: BLE001 - works without a database too
+            persist = False
+        raw, _ = await invoke(CallContext(role="state_labeler", tags=["hello"], persist=persist),
+                              [HumanMessage("Say hello to nightskill in five words.")], max_tokens=30)
+        lfc.flush()
+        return str(raw.content), raw.response_metadata["nightskill"]
+
+    text, meta = asyncio.run(_go())
+    console.print(f"[green]{text}[/green]")
+    console.print(f"model {meta['model']}, cost ${meta['cost_usd']:.6f}")
+    if meta.get("trace_url"):
+        console.print(f"Langfuse trace: {meta['trace_url']}")
+
+
+@app.command("test")
+def test_outputs(
+    app_name: str = typer.Argument(..., metavar="APP"),
+    sandbox_url: str = typer.Option("http://localhost:7001", help="Sandbox slot daemon to test against"),
+    e2e: bool = typer.Option(False, "--e2e", help="Also run the headless `claude` CLI end-to-end test"),
+) -> None:
+    """Run the generated tests of an app (and optionally the Claude Code e2e test) on this machine."""
+    from nightskill.generation.testing import claude_e2e, e2e_case, run_pytest
+
+    server_dir = get_settings().outputs_dir / app_name / "mcp_server"
+    if not (server_dir / "server.py").exists():
+        console.print(f"[red]No generated MCP server at {server_dir}[/red]")
+        raise typer.Exit(1)
+    results = asyncio.run(run_pytest(server_dir, sandbox_url))
+    ok = all(v["passed"] for v in results.values()) and bool(results)
+    for name, v in sorted(results.items()):
+        console.print(("[green]PASS[/green] " if v["passed"] else "[red]FAIL[/red] ") + name
+                      + ("" if v["passed"] else f"  {v['message'][:200]}"))
+    if e2e:
+        specs = json.loads((server_dir / "tool_specs.json").read_text())
+        first = next((s for s in specs.values() if s.get("tests")), None)
+        if first is None:
+            console.print("No tool with a test case for the e2e test.")
+        else:
+            task, expect = e2e_case(app_name, first)
+            res = asyncio.run(claude_e2e(app_name, server_dir, sandbox_url, task, expect))
+            console.print(f"e2e: {res['status']} {res.get('reason', '')}")
+            ok = ok and res["status"] != "failed"
+    raise typer.Exit(0 if ok else 1)
+
+
+@app.command("install-skills")
+def install_skills(
+    app_name: str = typer.Argument(..., metavar="APP"),
+    target: Optional[Path] = typer.Option(None, help="Destination (default ~/.claude/skills)"),
+    yes: bool = typer.Option(False, "--yes", "-y", help="Do not ask for confirmation"),
+) -> None:
+    """Copy the generated skills of APP into your Claude Code skills folder (only when you ask)."""
+    from nightskill.generation.install import claude_skills_dir, install
+
+    dest = target or claude_skills_dir()
+    if not yes and not typer.confirm(f"Copy the {app_name} skills into {dest}?"):
+        raise typer.Exit(1)
+    try:
+        res = install(app_name, dest)
+    except FileNotFoundError as exc:
+        console.print(f"[red]{exc}[/red]")
+        raise typer.Exit(1) from exc
+    for p in res["installed"]:
+        console.print(f"installed {p}")
+
+
+@app.command()
+def doctor() -> None:
+    """Check every service the stack needs."""
+    s = get_settings()
+    checks = [
+        ("API", f"{_api()}/api/health"),
+        ("UI", s.ui_url),
+        ("Langfuse", f"{s.langfuse_public_url}/api/public/health"),
+        ("Grafana", f"{s.grafana_url}/api/health"),
+        ("Sandbox slot 1", "http://localhost:7001/health"),
+        ("Sandbox slot 2", "http://localhost:7002/health"),
+    ]
+    bad = 0
+    for name, url in checks:
+        try:
+            ok = httpx.get(url, timeout=4).status_code < 400
+        except httpx.HTTPError:
+            ok = False
+        bad += not ok
+        console.print(("[green]ok  [/green] " if ok else "[red]down[/red] ") + f"{name:<16} {url}")
+    providers()
+    raise typer.Exit(1 if bad else 0)
+
+
+# Memory ------------------------------------------------------------------------------
+
+
+@memory_app.command("l0")
+def memory_l0() -> None:
+    """Show the L0 items (always-in-prompt rules)."""
+    t = Table("id", "status", "scope", "conf", "text")
+    for i in _req("GET", "/api/memory/l0"):
+        t.add_row(str(i["id"]), i["status"], i.get("scope") or "*", f"{float(i.get('confidence') or 0):.2f}", i["text"][:90])
+    console.print(t)
+
+
+@memory_app.command("search")
+def memory_search(query: str, app_name: Optional[str] = typer.Option(None, "--app")) -> None:
+    """Vector search over L2."""
+    for i in _req("GET", "/api/memory/search", params={"q": query, **({"app": app_name} if app_name else {})}):
+        console.print(f"[bold]L2#{i['id']}[/bold] ({i.get('score', 0):.2f}) {i['title']}: {i['text'][:160]}")
+
+
+@memory_app.command("grep")
+def memory_grep(pattern: str, app_name: Optional[str] = typer.Option(None, "--app")) -> None:
+    """Exact text search (ripgrep) over the L2 markdown mirror."""
+    for i in _req("GET", "/api/memory/grep", params={"pattern": pattern, **({"app": app_name} if app_name else {})}):
+        console.print(f"[bold]L2#{i['id']}[/bold] {i['title']}: {i.get('text', '')[:160]}")
+
+
+@memory_app.command("consolidate")
+def memory_consolidate(run_id: Optional[str] = typer.Argument(None)) -> None:
+    """Queue an L2 dreaming job (L3 -> L2)."""
+    console.print(_req("POST", "/api/memory/consolidate", params={"run_id": run_id} if run_id else None))
+
+
+@memory_app.command("promote")
+def memory_promote() -> None:
+    """Queue an L0 promotion job (L2 -> L0 candidates)."""
+    console.print(_req("POST", "/api/memory/promote"))
+
+
+@memory_app.command("approve")
+def memory_approve(item_id: int) -> None:
+    """Approve an L0 candidate."""
+    console.print(_req("POST", f"/api/memory/l0/{item_id}", json={"status": "approved"})["status"])
+
+
+@memory_app.command("reject")
+def memory_reject(item_id: int) -> None:
+    """Reject (or demote) an L0 item."""
+    console.print(_req("POST", f"/api/memory/l0/{item_id}", json={"status": "rejected"})["status"])
+
+
+def main() -> None:  # pragma: no cover
+    app()
+
+
+if __name__ == "__main__":  # pragma: no cover
+    sys.exit(main())
