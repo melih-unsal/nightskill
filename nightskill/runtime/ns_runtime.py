@@ -84,6 +84,8 @@ def _selector(step: dict[str, Any], params: dict[str, Any]) -> dict[str, Any]:
 
 
 def _read(step: dict[str, Any], params: dict[str, Any]) -> str:
+    # Counters and labels update a moment after the input that changed them (search results, totals).
+    time.sleep(float(os.environ.get("NIGHTSKILL_READ_SETTLE", "0.4")))
     snap = snapshot()
     source = step.get("source") or "text0"
     if source == "text0":

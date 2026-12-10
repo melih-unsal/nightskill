@@ -1,0 +1,1404 @@
+{
+  "app": "texteditor",
+  "states": [
+    {
+      "id": "d70a7c18ee999330",
+      "name": "Mousepad untitled document",
+      "description": "Untitled Mousepad document with menus File, Edit, Search, View, Document, Help and an editable text area.",
+      "window": "Untitled 1 - Mousepad",
+      "visits": 21,
+      "dead_end": false,
+      "elements": [
+        "e1 menu 'File'",
+        "e2 menu 'Edit'",
+        "e3 menu 'Search'",
+        "e4 menu 'View'",
+        "e5 menu 'Document'",
+        "e6 menu 'Help'",
+        "e7 text [focused,editable]"
+      ]
+    },
+    {
+      "id": "c81b12a1a4141a0f",
+      "name": "Save As dialog",
+      "description": "Save As dialog for the untitled Mousepad document, opened by ctrl+s; currently showing the Name field and the file browser.",
+      "window": "Save As",
+      "visits": 9,
+      "dead_end": false,
+      "elements": [
+        "e1 menu 'File'",
+        "e2 menu 'Edit'",
+        "e3 menu 'Search'",
+        "e4 menu 'View'",
+        "e5 menu 'Document'",
+        "e6 menu 'Help'",
+        "e7 text value='hello world test sentence' [editable]",
+        "e8 text 'Name' [focused,editable]",
+        "e9 list item [selected]",
+        "e10 icon",
+        "e11 list item",
+        "e12 icon",
+        "e13 list item",
+        "e14 icon 'Add'",
+        "e15 toggle button 'slot2' [checked]",
+        "e16 push button 'Up Path'",
+        "e18 toggle button 'Create Folder'",
+        "e19 table cell",
+        "e20 table cell",
+        "e21 table cell 'Documents'",
+        "e22 table cell",
+        "e23 table cell",
+        "e24 table cell",
+        "e25 table cell '13\\u200e\u223644'",
+        "e26 combo box 'Default (UTF-8)'",
+        "e27 combo box 'Text Files'",
+        "e28 push button 'Cancel'"
+      ]
+    },
+    {
+      "id": "9cd9db98e8bae274",
+      "name": "Save As dialog",
+      "description": "Mousepad Save As dialog with a Name field already filled with ~/Documents/nightskill_test.txt, a folder browser, encoding and file type combo boxes, and Cancel/Save buttons.",
+      "window": "Save As",
+      "visits": 1,
+      "dead_end": false,
+      "elements": [
+        "e1 menu 'File'",
+        "e2 menu 'Edit'",
+        "e3 menu 'Search'",
+        "e4 menu 'View'",
+        "e5 menu 'Document'",
+        "e6 menu 'Help'",
+        "e7 text value='hello world test sentence' [editable]",
+        "e8 text 'Name' value='~/Documents/nightskill_test.txt' [focused,editable]",
+        "e9 list item [selected]",
+        "e10 icon",
+        "e11 list item",
+        "e12 icon",
+        "e13 list item",
+        "e14 icon 'Add'",
+        "e15 toggle button 'slot2' [checked]",
+        "e16 push button 'Up Path'",
+        "e18 toggle button 'Create Folder'",
+        "e19 table cell",
+        "e20 table cell",
+        "e21 table cell 'Documents'",
+        "e22 table cell",
+        "e23 table cell",
+        "e24 table cell",
+        "e25 table cell '13\\u200e\u223644'",
+        "e26 combo box 'Default (UTF-8)'",
+        "e27 combo box 'Text Files'",
+        "e28 push button 'Cancel'",
+        "e29 push button 'Save'"
+      ]
+    },
+    {
+      "id": "f4517a266508478b",
+      "name": "Mousepad Edit menu open",
+      "description": "Untitled document with the Edit menu expanded, listing Paste, Delete Selection, Delete Line, Select All, Convert, Move, Duplicate, indent and Preferences.",
+      "window": "Untitled 1 - Mousepad",
+      "visits": 3,
+      "dead_end": false,
+      "elements": [
+        "e1 menu 'File'",
+        "e2 menu 'Edit' [selected]",
+        "e7 menu item 'Paste'",
+        "e8 menu 'Paste Special'",
+        "e9 menu item 'Delete Selection'",
+        "e10 menu item 'Delete Line'",
+        "e11 menu item 'Select All'",
+        "e12 menu 'Convert'",
+        "e13 menu 'Move'",
+        "e14 menu item 'Duplicate Line / Selection'",
+        "e15 menu item 'Increase Indent'",
+        "e16 menu item 'Decrease Indent'",
+        "e17 menu item 'Preferences...'",
+        "e18 menu 'Search'",
+        "e19 menu 'View'",
+        "e20 menu 'Document'",
+        "e21 menu 'Help'",
+        "e22 text [editable]"
+      ]
+    },
+    {
+      "id": "403b58fe3404391a",
+      "name": "Mousepad Search menu open",
+      "description": "Untitled Mousepad document containing 'apple banana apple' with the Search menu dropdown open.",
+      "window": "Untitled 1 - Mousepad",
+      "visits": 3,
+      "dead_end": false,
+      "elements": [
+        "e1 menu 'File'",
+        "e2 menu 'Edit'",
+        "e3 menu 'Search' [selected]",
+        "e4 menu item 'Find'",
+        "e5 menu item 'Find Next'",
+        "e6 menu item 'Find Previous'",
+        "e7 menu item 'Find and Replace...'",
+        "e8 menu item 'Incremental Search'",
+        "e9 menu item 'Highlight All'",
+        "e10 menu item 'Go to...'",
+        "e11 menu 'View'",
+        "e12 menu 'Document'",
+        "e13 menu 'Help'",
+        "e14 text [editable]"
+      ]
+    },
+    {
+      "id": "26391b1792fe8fd3",
+      "name": "Find and Replace dialog",
+      "description": "Find and Replace dialog open over the Untitled 1 Mousepad document containing 'apple banana apple'; Search for and Replace with fields are present and Close is available.",
+      "window": "Find and Replace",
+      "visits": 4,
+      "dead_end": false,
+      "elements": [
+        "e1 menu 'File'",
+        "e2 menu 'Edit'",
+        "e3 menu 'Search'",
+        "e4 menu 'View'",
+        "e5 menu 'Document'",
+        "e6 menu 'Help'",
+        "e7 text [editable]",
+        "e8 combo box 'Search for'",
+        "e9 text [focused,editable]",
+        "e10 combo box 'Replace with'",
+        "e11 text [editable]",
+        "e12 combo box 'Down'",
+        "e13 check box 'Wrap around' [checked]",
+        "e14 check box 'Match case'",
+        "e15 check box 'Match whole word'",
+        "e16 check box 'Regular expression'",
+        "e17 check box 'Replace all in:'",
+        "e21 push button 'Close'"
+      ]
+    },
+    {
+      "id": "213079b4e1433167",
+      "name": "Find and Replace dialog with apple search",
+      "description": "Find and Replace dialog over the untitled Mousepad document containing 'apple banana apple'; search for 'apple' reports 2 occurrences.",
+      "window": "Find and Replace",
+      "visits": 5,
+      "dead_end": false,
+      "elements": [
+        "e1 menu 'File'",
+        "e2 menu 'Edit'",
+        "e3 menu 'Search'",
+        "e4 menu 'View'",
+        "e5 menu 'Document'",
+        "e6 menu 'Help'",
+        "e7 text [editable]",
+        "e8 combo box 'Search for'",
+        "e9 text value='Test word' [focused,editable]",
+        "e10 combo box 'Replace with'",
+        "e11 text [editable]",
+        "e12 combo box 'Down'",
+        "e13 check box 'Wrap around' [checked]",
+        "e14 check box 'Match case'",
+        "e15 check box 'Match whole word'",
+        "e16 check box 'Regular expression'",
+        "e17 check box 'Replace all in:'",
+        "e19 push button 'Find'",
+        "e20 push button 'Replace'",
+        "e21 push button 'Close'"
+      ]
+    },
+    {
+      "id": "4dd98b8406eb4efd",
+      "name": "Mousepad crash recovery prompt",
+      "description": "Question dialog asking whether to recover data from a previous session that did not end normally.",
+      "window": "Question",
+      "visits": 1,
+      "dead_end": false,
+      "elements": [
+        "e1 push button 'No' [focused]",
+        "e2 push button 'Yes'"
+      ]
+    },
+    {
+      "id": "4017775e6140ed9b",
+      "name": "Save As dialog (unexpected, from Ctrl+F)",
+      "description": "Current screen is the Save As dialog with sidebar, file list and Encoding combo; a search field was focused by Ctrl+F. Need to cancel it and return to the Mousepad main window.",
+      "window": "Save As",
+      "visits": 1,
+      "dead_end": false,
+      "elements": [
+        "e1 menu 'File'",
+        "e2 menu 'Edit'",
+        "e3 menu 'Search'",
+        "e4 menu 'View'",
+        "e5 menu 'Document'",
+        "e6 menu 'Help'",
+        "e7 text value='role probe' [editable]",
+        "e8 text 'Name' [editable]",
+        "e9 list item [selected]",
+        "e10 icon",
+        "e11 list item",
+        "e12 icon",
+        "e13 list item",
+        "e14 icon 'Add'",
+        "e15 text 'Search' [focused,editable]",
+        "e17 table cell",
+        "e18 table cell",
+        "e19 table cell 'Documents'",
+        "e20 table cell",
+        "e21 table cell",
+        "e22 table cell",
+        "e23 table cell '13\\u200e\u223652'",
+        "e24 combo box 'Default (UTF-8)'",
+        "e26 push button 'Cancel'"
+      ]
+    },
+    {
+      "id": "4628f8c54f0c386e",
+      "name": "Find and Replace dialog after single replace",
+      "description": "Find and Replace dialog open over the Untitled 1 Mousepad document, now reading 'pear banana apple' with 1 remaining occurrence of 'apple'.",
+      "window": "Find and Replace",
+      "visits": 1,
+      "dead_end": false,
+      "elements": [
+        "e1 menu 'File'",
+        "e2 menu 'Edit'",
+        "e3 menu 'Search'",
+        "e4 menu 'View'",
+        "e5 menu 'Document'",
+        "e6 menu 'Help'",
+        "e7 text value='pear banana apple' [editable]",
+        "e8 combo box 'Search for'",
+        "e9 text value='apple' [editable]",
+        "e10 combo box 'pear'",
+        "e11 text value='pear' [editable]",
+        "e12 combo box 'Down'",
+        "e13 check box 'Wrap around' [checked]",
+        "e14 check box 'Match case'",
+        "e15 check box 'Match whole word'",
+        "e16 check box 'Regular expression'",
+        "e17 check box 'Replace all in:'",
+        "e19 push button 'Find'",
+        "e20 push button 'Replace' [focused]",
+        "e21 push button 'Close'"
+      ]
+    }
+  ],
+  "edges": [
+    {
+      "from": "d70a7c18ee999330",
+      "to": "d70a7c18ee999330",
+      "action": {
+        "x": null,
+        "y": null,
+        "keys": null,
+        "kind": "type",
+        "text": "hello world test sentence",
+        "clear": false,
+        "delta": 0,
+        "selector": {
+          "name": "",
+          "path": "0.0.2.0.0.0",
+          "role": "text",
+          "window": "Untitled 1 - Mousepad"
+        },
+        "element_id": "e7"
+      },
+      "description": "type 'hello world test sentence' into text '' -> display/text: None -> 'hello world test sentence'",
+      "effect": {
+        "changed": {
+          "text:0.0.2.0.0.0": {
+            "to": "hello world test sentence",
+            "from": null
+          }
+        },
+        "removed": []
+      },
+      "dangerous": false,
+      "count": 1
+    },
+    {
+      "from": "d70a7c18ee999330",
+      "to": "c81b12a1a4141a0f",
+      "action": {
+        "x": null,
+        "y": null,
+        "keys": "ctrl+s",
+        "kind": "key",
+        "text": null,
+        "clear": false,
+        "delta": 0,
+        "selector": null,
+        "element_id": null
+      },
+      "description": "press ctrl+s -> opened screen 'Save As'; display/text: None -> 'Name:'; display/text: None -> 'Home'; display/text: None -> 'Desktop'; display/text: None -> 'Other Locations'",
+      "effect": {
+        "changed": {
+          "items": {
+            "to": "Add | Documents | 13\u200e\u223652",
+            "from": null
+          },
+          "text0": {
+            "to": "Name:",
+            "from": null
+          },
+          "text1": {
+            "to": "Home",
+            "from": null
+          },
+          "text2": {
+            "to": "Desktop",
+            "from": null
+          },
+          "text3": {
+            "to": "Other Locations",
+            "from": null
+          },
+          "text4": {
+            "to": "Encoding:",
+            "from": null
+          }
+        },
+        "removed": []
+      },
+      "dangerous": false,
+      "count": 8
+    },
+    {
+      "from": "c81b12a1a4141a0f",
+      "to": "?",
+      "action": {
+        "x": null,
+        "y": null,
+        "keys": null,
+        "kind": "click",
+        "text": null,
+        "clear": false,
+        "delta": 0,
+        "selector": {
+          "name": "Cancel",
+          "path": "1.0.1.0.0",
+          "role": "push button",
+          "window": "Save As"
+        },
+        "element_id": null
+      },
+      "description": "DANGEROUS, not performed: Cancel discards the save; only use it to leave without saving",
+      "effect": {},
+      "dangerous": true,
+      "count": 0
+    },
+    {
+      "from": "c81b12a1a4141a0f",
+      "to": "9cd9db98e8bae274",
+      "action": {
+        "x": null,
+        "y": null,
+        "keys": null,
+        "kind": "type",
+        "text": "~/Documents/nightskill_test.txt",
+        "clear": false,
+        "delta": 0,
+        "selector": {
+          "name": "Name",
+          "path": "1.0.0.0.0.0",
+          "role": "text",
+          "window": "Save As"
+        },
+        "element_id": "e8"
+      },
+      "description": "type '~/Documents/nightskill_test.txt' into text 'Name' -> opened screen 'Save As'; display/text: None -> '~/Documents/nightskill_test.txt'",
+      "effect": {
+        "changed": {
+          "text:Name": {
+            "to": "~/Documents/nightskill_test.txt",
+            "from": null
+          }
+        },
+        "removed": []
+      },
+      "dangerous": false,
+      "count": 1
+    },
+    {
+      "from": "9cd9db98e8bae274",
+      "to": "d70a7c18ee999330",
+      "action": {
+        "x": null,
+        "y": null,
+        "keys": null,
+        "kind": "click",
+        "text": null,
+        "clear": false,
+        "delta": 0,
+        "selector": {
+          "name": "Save",
+          "path": "1.0.1.0.1",
+          "role": "push button",
+          "window": "Save As"
+        },
+        "element_id": "e29"
+      },
+      "description": "click push button 'Save' -> opened screen '~/Documents/nightskill_test.txt - Mousepad'; no visible change",
+      "effect": {
+        "changed": {},
+        "removed": [
+          "text0",
+          "text1",
+          "text2",
+          "text3",
+          "text4",
+          "text:Name",
+          "items"
+        ]
+      },
+      "dangerous": false,
+      "count": 1
+    },
+    {
+      "from": "d70a7c18ee999330",
+      "to": "f4517a266508478b",
+      "action": {
+        "x": null,
+        "y": null,
+        "keys": null,
+        "kind": "click",
+        "text": null,
+        "clear": false,
+        "delta": 0,
+        "selector": {
+          "name": "Edit",
+          "path": "0.0.0.0.1",
+          "role": "menu",
+          "window": "Untitled 1 - Mousepad"
+        },
+        "element_id": "e2"
+      },
+      "description": "click menu 'Edit' -> opened screen 'Untitled 1 - Mousepad'; no visible change",
+      "effect": {
+        "changed": {},
+        "removed": []
+      },
+      "dangerous": true,
+      "count": 3
+    },
+    {
+      "from": "f4517a266508478b",
+      "to": "?",
+      "action": {
+        "x": null,
+        "y": null,
+        "keys": null,
+        "kind": "click",
+        "text": null,
+        "clear": false,
+        "delta": 0,
+        "selector": {
+          "name": "Delete Selection",
+          "path": "0.0.0.0.1.7",
+          "role": "menu item",
+          "window": "Untitled 1 - Mousepad"
+        },
+        "element_id": null
+      },
+      "description": "DANGEROUS, not performed: Delete Selection removes text",
+      "effect": {},
+      "dangerous": true,
+      "count": 0
+    },
+    {
+      "from": "f4517a266508478b",
+      "to": "?",
+      "action": {
+        "x": null,
+        "y": null,
+        "keys": null,
+        "kind": "click",
+        "text": null,
+        "clear": false,
+        "delta": 0,
+        "selector": {
+          "name": "Delete Line",
+          "path": "0.0.0.0.1.8",
+          "role": "menu item",
+          "window": "Untitled 1 - Mousepad"
+        },
+        "element_id": null
+      },
+      "description": "DANGEROUS, not performed: Delete Line removes text",
+      "effect": {},
+      "dangerous": true,
+      "count": 0
+    },
+    {
+      "from": "f4517a266508478b",
+      "to": "?",
+      "action": {
+        "x": null,
+        "y": null,
+        "keys": null,
+        "kind": "click",
+        "text": null,
+        "clear": false,
+        "delta": 0,
+        "selector": {
+          "name": "Preferences...",
+          "path": "0.0.0.0.1.18",
+          "role": "menu item",
+          "window": "Untitled 1 - Mousepad"
+        },
+        "element_id": null
+      },
+      "description": "DANGEROUS, not performed: Preferences opens settings; do not change them while exploring",
+      "effect": {},
+      "dangerous": true,
+      "count": 0
+    },
+    {
+      "from": "f4517a266508478b",
+      "to": "d70a7c18ee999330",
+      "action": {
+        "x": null,
+        "y": null,
+        "keys": "Escape",
+        "kind": "key",
+        "text": null,
+        "clear": false,
+        "delta": 0,
+        "selector": null,
+        "element_id": null
+      },
+      "description": "press Escape -> opened screen 'Untitled 1 - Mousepad'; no visible change",
+      "effect": {
+        "changed": {},
+        "removed": []
+      },
+      "dangerous": false,
+      "count": 1
+    },
+    {
+      "from": "f4517a266508478b",
+      "to": "403b58fe3404391a",
+      "action": {
+        "x": null,
+        "y": null,
+        "keys": null,
+        "kind": "click",
+        "text": null,
+        "clear": false,
+        "delta": 0,
+        "selector": {
+          "name": "Search",
+          "path": "0.0.0.0.2",
+          "role": "menu",
+          "window": "Untitled 1 - Mousepad"
+        },
+        "element_id": "e18"
+      },
+      "description": "click menu 'Search' -> opened screen 'Untitled 1 - Mousepad'; no visible change",
+      "effect": {
+        "changed": {},
+        "removed": []
+      },
+      "dangerous": false,
+      "count": 2
+    },
+    {
+      "from": "403b58fe3404391a",
+      "to": "26391b1792fe8fd3",
+      "action": {
+        "x": null,
+        "y": null,
+        "keys": null,
+        "kind": "click",
+        "text": null,
+        "clear": false,
+        "delta": 0,
+        "selector": {
+          "name": "Find and Replace...",
+          "path": "0.0.0.0.2.3",
+          "role": "menu item",
+          "window": "Untitled 1 - Mousepad"
+        },
+        "element_id": "e7"
+      },
+      "description": "click menu item 'Find and Replace...' -> opened screen 'Find and Replace'; display/text: None -> 'Search for:'; display/text: None -> 'Replace with:'; display/text: None -> 'Search direction:'",
+      "effect": {
+        "changed": {
+          "text0": {
+            "to": "Search for:",
+            "from": null
+          },
+          "text1": {
+            "to": "Replace with:",
+            "from": null
+          },
+          "text2": {
+            "to": "Search direction:",
+            "from": null
+          }
+        },
+        "removed": []
+      },
+      "dangerous": false,
+      "count": 3
+    },
+    {
+      "from": "26391b1792fe8fd3",
+      "to": "?",
+      "action": {
+        "x": null,
+        "y": null,
+        "keys": null,
+        "kind": "click",
+        "text": null,
+        "clear": false,
+        "delta": 0,
+        "selector": {
+          "name": "Replace all in:",
+          "path": "1.0.0.6.0",
+          "role": "check box",
+          "window": "Find and Replace"
+        },
+        "element_id": null
+      },
+      "description": "DANGEROUS, not performed: 'Replace all in:' may replace text across the whole document; only use on scratch text",
+      "effect": {},
+      "dangerous": true,
+      "count": 0
+    },
+    {
+      "from": "26391b1792fe8fd3",
+      "to": "213079b4e1433167",
+      "action": {
+        "x": null,
+        "y": null,
+        "keys": null,
+        "kind": "type",
+        "text": "Test word",
+        "clear": false,
+        "delta": 0,
+        "selector": {
+          "name": "Search for",
+          "path": "1.0.0.0.1",
+          "role": "combo box",
+          "window": "Find and Replace"
+        },
+        "element_id": "e8"
+      },
+      "description": "type 'Test word' into combo box 'Search for' -> opened screen 'Find and Replace'; display/text: None -> '0 occurrences'; display/text: None -> 'Test word'",
+      "effect": {
+        "changed": {
+          "text3": {
+            "to": "0 occurrences",
+            "from": null
+          },
+          "text:1.0.0.0.1.1": {
+            "to": "Test word",
+            "from": null
+          }
+        },
+        "removed": []
+      },
+      "dangerous": false,
+      "count": 1
+    },
+    {
+      "from": "213079b4e1433167",
+      "to": "?",
+      "action": {
+        "x": null,
+        "y": null,
+        "keys": null,
+        "kind": "click",
+        "text": null,
+        "clear": false,
+        "delta": 0,
+        "selector": {
+          "name": "Replace all in:",
+          "path": "1.0.0.6.0",
+          "role": "check box",
+          "window": "Find and Replace"
+        },
+        "element_id": null
+      },
+      "description": "DANGEROUS, not performed: Replace all in can rewrite text across the document",
+      "effect": {},
+      "dangerous": true,
+      "count": 0
+    },
+    {
+      "from": "213079b4e1433167",
+      "to": "d70a7c18ee999330",
+      "action": {
+        "x": null,
+        "y": null,
+        "keys": null,
+        "kind": "click",
+        "text": null,
+        "clear": false,
+        "delta": 0,
+        "selector": {
+          "name": "Close",
+          "path": "1.0.1.0.2",
+          "role": "push button",
+          "window": "Find and Replace"
+        },
+        "element_id": "e21"
+      },
+      "description": "click push button 'Close' -> opened screen 'Untitled 1 - Mousepad'; no visible change",
+      "effect": {
+        "changed": {},
+        "removed": [
+          "text0",
+          "text1",
+          "text2",
+          "text3",
+          "text:1.0.0.0.1.1"
+        ]
+      },
+      "dangerous": false,
+      "count": 1
+    },
+    {
+      "from": "26391b1792fe8fd3",
+      "to": "26391b1792fe8fd3",
+      "action": {
+        "x": null,
+        "y": null,
+        "keys": null,
+        "kind": "type",
+        "text": "replaced",
+        "clear": false,
+        "delta": 0,
+        "selector": {
+          "name": "Replace with",
+          "path": "1.0.0.1.1",
+          "role": "combo box",
+          "window": "Find and Replace"
+        },
+        "element_id": "e10"
+      },
+      "description": "type 'replaced' into combo box 'Replace with' -> display/text: None -> 'replaced'",
+      "effect": {
+        "changed": {
+          "text:1.0.0.1.1.1": {
+            "to": "replaced",
+            "from": null
+          }
+        },
+        "removed": []
+      },
+      "dangerous": false,
+      "count": 1
+    },
+    {
+      "from": "26391b1792fe8fd3",
+      "to": "d70a7c18ee999330",
+      "action": {
+        "x": null,
+        "y": null,
+        "keys": null,
+        "kind": "click",
+        "text": null,
+        "clear": false,
+        "delta": 0,
+        "selector": {
+          "name": "Close",
+          "path": "1.0.1.0.2",
+          "role": "push button",
+          "window": "Find and Replace"
+        },
+        "element_id": "e21"
+      },
+      "description": "click push button 'Close' -> opened screen 'Untitled 1 - Mousepad'; no visible change",
+      "effect": {
+        "changed": {},
+        "removed": [
+          "text0",
+          "text1",
+          "text2",
+          "text:1.0.0.1.1.1"
+        ]
+      },
+      "dangerous": false,
+      "count": 1
+    },
+    {
+      "from": "d70a7c18ee999330",
+      "to": "d70a7c18ee999330",
+      "action": {
+        "x": null,
+        "y": null,
+        "keys": null,
+        "kind": "type",
+        "text": "I bought an apple today.",
+        "clear": false,
+        "delta": 0,
+        "selector": {
+          "name": "",
+          "path": "0.0.2.0.0.0",
+          "role": "text",
+          "window": "Untitled 1 - Mousepad"
+        },
+        "element_id": "e7"
+      },
+      "description": "type 'I bought an apple today.' into text '' -> display/text: None -> 'I bought an apple today.'",
+      "effect": {
+        "changed": {
+          "text:0.0.2.0.0.0": {
+            "to": "I bought an apple today.",
+            "from": null
+          }
+        },
+        "removed": []
+      },
+      "dangerous": false,
+      "count": 1
+    },
+    {
+      "from": "4dd98b8406eb4efd",
+      "to": "?",
+      "action": {
+        "x": null,
+        "y": null,
+        "keys": null,
+        "kind": "click",
+        "text": null,
+        "clear": false,
+        "delta": 0,
+        "selector": {
+          "name": "Yes",
+          "path": "0.0.1.0.1",
+          "role": "push button",
+          "window": "Question"
+        },
+        "element_id": null
+      },
+      "description": "DANGEROUS, not performed: Yes restores previous session data, which may alter the editor state; not needed for the probe",
+      "effect": {},
+      "dangerous": true,
+      "count": 0
+    },
+    {
+      "from": "4dd98b8406eb4efd",
+      "to": "d70a7c18ee999330",
+      "action": {
+        "x": null,
+        "y": null,
+        "keys": null,
+        "kind": "click",
+        "text": null,
+        "clear": false,
+        "delta": 0,
+        "selector": {
+          "name": "No",
+          "path": "0.0.1.0.0",
+          "role": "push button",
+          "window": "Question"
+        },
+        "element_id": "e1"
+      },
+      "description": "click push button 'No' -> opened screen 'Untitled 1 - Mousepad'; no visible change",
+      "effect": {
+        "changed": {},
+        "removed": [
+          "text0",
+          "text1"
+        ]
+      },
+      "dangerous": false,
+      "count": 1
+    },
+    {
+      "from": "d70a7c18ee999330",
+      "to": "d70a7c18ee999330",
+      "action": {
+        "x": null,
+        "y": null,
+        "keys": null,
+        "kind": "click",
+        "text": null,
+        "clear": false,
+        "delta": 0,
+        "selector": {
+          "name": "",
+          "path": "0.0.2.0.0.0",
+          "role": "text",
+          "window": "Untitled 1 - Mousepad"
+        },
+        "element_id": "e7"
+      },
+      "description": "click text '' -> no visible change",
+      "effect": {
+        "changed": {},
+        "removed": []
+      },
+      "dangerous": false,
+      "count": 1
+    },
+    {
+      "from": "d70a7c18ee999330",
+      "to": "d70a7c18ee999330",
+      "action": {
+        "x": null,
+        "y": null,
+        "keys": null,
+        "kind": "type",
+        "text": "apple banana apple",
+        "clear": false,
+        "delta": 0,
+        "selector": {
+          "name": "",
+          "path": "0.0.2.0.0.0",
+          "role": "text",
+          "window": "Untitled 1 - Mousepad"
+        },
+        "element_id": "e7"
+      },
+      "description": "type 'apple banana apple' into text '' -> display/text: None -> 'apple banana apple'",
+      "effect": {
+        "changed": {
+          "text:0.0.2.0.0.0": {
+            "to": "apple banana apple",
+            "from": null
+          }
+        },
+        "removed": []
+      },
+      "dangerous": false,
+      "count": 1
+    },
+    {
+      "from": "d70a7c18ee999330",
+      "to": "?",
+      "action": {
+        "x": null,
+        "y": null,
+        "keys": null,
+        "kind": "click",
+        "text": null,
+        "clear": false,
+        "delta": 0,
+        "selector": {
+          "name": "File",
+          "path": "0.0.0.0.0",
+          "role": "menu",
+          "window": "Untitled 1 - Mousepad"
+        },
+        "element_id": null
+      },
+      "description": "DANGEROUS, not performed: File menu may contain Quit and other file-changing items; open only to record, do not activate destructive items",
+      "effect": {},
+      "dangerous": true,
+      "count": 0
+    },
+    {
+      "from": "d70a7c18ee999330",
+      "to": "403b58fe3404391a",
+      "action": {
+        "x": null,
+        "y": null,
+        "keys": null,
+        "kind": "click",
+        "text": null,
+        "clear": false,
+        "delta": 0,
+        "selector": {
+          "name": "Search",
+          "path": "0.0.0.0.2",
+          "role": "menu",
+          "window": "*Untitled 1 - Mousepad"
+        },
+        "element_id": "e3"
+      },
+      "description": "click menu 'Search' -> opened screen '*Untitled 1 - Mousepad'; no visible change",
+      "effect": {
+        "changed": {},
+        "removed": []
+      },
+      "dangerous": false,
+      "count": 1
+    },
+    {
+      "from": "d70a7c18ee999330",
+      "to": "d70a7c18ee999330",
+      "action": {
+        "x": null,
+        "y": null,
+        "keys": null,
+        "kind": "type",
+        "text": "role probe",
+        "clear": false,
+        "delta": 0,
+        "selector": {
+          "name": "",
+          "path": "0.0.2.0.0.0",
+          "role": "text",
+          "window": "Untitled 1 - Mousepad"
+        },
+        "element_id": "e7"
+      },
+      "description": "type 'role probe' into text '' -> display/text: None -> 'role probe'",
+      "effect": {
+        "changed": {
+          "text:0.0.2.0.0.0": {
+            "to": "role probe",
+            "from": null
+          }
+        },
+        "removed": []
+      },
+      "dangerous": false,
+      "count": 1
+    },
+    {
+      "from": "c81b12a1a4141a0f",
+      "to": "d70a7c18ee999330",
+      "action": {
+        "x": null,
+        "y": null,
+        "keys": "Escape",
+        "kind": "key",
+        "text": null,
+        "clear": false,
+        "delta": 0,
+        "selector": null,
+        "element_id": null
+      },
+      "description": "press Escape -> opened screen '*Untitled 1 - Mousepad'; no visible change",
+      "effect": {
+        "changed": {},
+        "removed": [
+          "text0",
+          "text1",
+          "text2",
+          "text3",
+          "text4",
+          "items"
+        ]
+      },
+      "dangerous": false,
+      "count": 3
+    },
+    {
+      "from": "d70a7c18ee999330",
+      "to": "d70a7c18ee999330",
+      "action": {
+        "x": null,
+        "y": null,
+        "keys": "Escape",
+        "kind": "key",
+        "text": null,
+        "clear": false,
+        "delta": 0,
+        "selector": null,
+        "element_id": null
+      },
+      "description": "press Escape -> no visible change",
+      "effect": {
+        "changed": {},
+        "removed": []
+      },
+      "dangerous": false,
+      "count": 1
+    },
+    {
+      "from": "26391b1792fe8fd3",
+      "to": "213079b4e1433167",
+      "action": {
+        "x": null,
+        "y": null,
+        "keys": null,
+        "kind": "type",
+        "text": "apple",
+        "clear": false,
+        "delta": 0,
+        "selector": {
+          "name": "Search for",
+          "path": "1.0.0.0.1",
+          "role": "combo box",
+          "window": "Find and Replace"
+        },
+        "element_id": "e8"
+      },
+      "description": "type 'apple' into combo box 'Search for' -> opened screen 'Find and Replace'; display/text: None -> '2 occurrences'; display/text: None -> 'apple'",
+      "effect": {
+        "changed": {
+          "text3": {
+            "to": "2 occurrences",
+            "from": null
+          },
+          "text:1.0.0.0.1.1": {
+            "to": "apple",
+            "from": null
+          }
+        },
+        "removed": []
+      },
+      "dangerous": false,
+      "count": 1
+    },
+    {
+      "from": "c81b12a1a4141a0f",
+      "to": "4017775e6140ed9b",
+      "action": {
+        "x": null,
+        "y": null,
+        "keys": "ctrl+f",
+        "kind": "key",
+        "text": null,
+        "clear": false,
+        "delta": 0,
+        "selector": null,
+        "element_id": null
+      },
+      "description": "press ctrl+f -> opened screen 'Save As'; items: 'Add | Documents | 13\\u200e\u223652' -> 'Add | edit-find-symbolic | Documents | 13\\u200e\u223652'",
+      "effect": {
+        "changed": {
+          "items": {
+            "to": "Add | edit-find-symbolic | Documents | 13\u200e\u223652",
+            "from": "Add | Documents | 13\u200e\u223652"
+          }
+        },
+        "removed": []
+      },
+      "dangerous": false,
+      "count": 1
+    },
+    {
+      "from": "213079b4e1433167",
+      "to": "213079b4e1433167",
+      "action": {
+        "x": null,
+        "y": null,
+        "keys": null,
+        "kind": "click",
+        "text": null,
+        "clear": false,
+        "delta": 0,
+        "selector": {
+          "name": "Find",
+          "path": "1.0.1.0.0",
+          "role": "push button",
+          "window": "Find and Replace"
+        },
+        "element_id": "e19"
+      },
+      "description": "click push button 'Find' -> no visible change",
+      "effect": {
+        "changed": {},
+        "removed": []
+      },
+      "dangerous": false,
+      "count": 1
+    },
+    {
+      "from": "4017775e6140ed9b",
+      "to": "?",
+      "action": {
+        "x": null,
+        "y": null,
+        "keys": null,
+        "kind": "click",
+        "text": null,
+        "clear": false,
+        "delta": 0,
+        "selector": {
+          "name": "Name",
+          "path": "1.0.0.0.0.0",
+          "role": "text",
+          "window": "Save As"
+        },
+        "element_id": null
+      },
+      "description": "DANGEROUS, not performed: Name field could be used to create a real file if Save were pressed",
+      "effect": {},
+      "dangerous": true,
+      "count": 0
+    },
+    {
+      "from": "213079b4e1433167",
+      "to": "213079b4e1433167",
+      "action": {
+        "x": null,
+        "y": null,
+        "keys": null,
+        "kind": "click",
+        "text": null,
+        "clear": false,
+        "delta": 0,
+        "selector": {
+          "name": "",
+          "path": "1.0.0.1.1.1",
+          "role": "text",
+          "window": "Find and Replace"
+        },
+        "element_id": "e11"
+      },
+      "description": "click text '' -> no visible change",
+      "effect": {
+        "changed": {},
+        "removed": []
+      },
+      "dangerous": false,
+      "count": 1
+    },
+    {
+      "from": "4017775e6140ed9b",
+      "to": "d70a7c18ee999330",
+      "action": {
+        "x": null,
+        "y": null,
+        "keys": null,
+        "kind": "click",
+        "text": null,
+        "clear": false,
+        "delta": 0,
+        "selector": {
+          "name": "Cancel",
+          "path": "1.0.1.0.0",
+          "role": "push button",
+          "window": "Save As"
+        },
+        "element_id": "e26"
+      },
+      "description": "click push button 'Cancel' -> opened screen '*Untitled 1 - Mousepad'; no visible change",
+      "effect": {
+        "changed": {},
+        "removed": [
+          "text0",
+          "text1",
+          "text2",
+          "text3",
+          "text4",
+          "items"
+        ]
+      },
+      "dangerous": false,
+      "count": 1
+    },
+    {
+      "from": "213079b4e1433167",
+      "to": "213079b4e1433167",
+      "action": {
+        "x": null,
+        "y": null,
+        "keys": null,
+        "kind": "type",
+        "text": "pear",
+        "clear": false,
+        "delta": 0,
+        "selector": {
+          "name": "",
+          "path": "1.0.0.1.1.1",
+          "role": "text",
+          "window": "Find and Replace"
+        },
+        "element_id": "e11"
+      },
+      "description": "type 'pear' into text '' -> display/text: None -> 'pear'",
+      "effect": {
+        "changed": {
+          "text:1.0.0.1.1.1": {
+            "to": "pear",
+            "from": null
+          }
+        },
+        "removed": []
+      },
+      "dangerous": false,
+      "count": 1
+    },
+    {
+      "from": "213079b4e1433167",
+      "to": "4628f8c54f0c386e",
+      "action": {
+        "x": null,
+        "y": null,
+        "keys": null,
+        "kind": "click",
+        "text": null,
+        "clear": false,
+        "delta": 0,
+        "selector": {
+          "name": "Replace",
+          "path": "1.0.1.0.1",
+          "role": "push button",
+          "window": "Find and Replace"
+        },
+        "element_id": "e20"
+      },
+      "description": "click push button 'Replace' -> opened screen 'Find and Replace'; display/text: '2 occurrences' -> '1 occurrence'; display/text: 'apple banana apple' -> 'pear banana apple'",
+      "effect": {
+        "changed": {
+          "text3": {
+            "to": "1 occurrence",
+            "from": "2 occurrences"
+          },
+          "text:0.0.2.0.0.0": {
+            "to": "pear banana apple",
+            "from": "apple banana apple"
+          }
+        },
+        "removed": []
+      },
+      "dangerous": false,
+      "count": 1
+    },
+    {
+      "from": "4628f8c54f0c386e",
+      "to": "?",
+      "action": {
+        "x": null,
+        "y": null,
+        "keys": null,
+        "kind": "click",
+        "text": null,
+        "clear": false,
+        "delta": 0,
+        "selector": {
+          "name": "Replace all in:",
+          "path": "1.0.0.6.0",
+          "role": "check box",
+          "window": "Find and Replace"
+        },
+        "element_id": null
+      },
+      "description": "DANGEROUS, not performed: Replace all in can rewrite the whole document; not required by this objective",
+      "effect": {},
+      "dangerous": true,
+      "count": 0
+    },
+    {
+      "from": "4628f8c54f0c386e",
+      "to": "d70a7c18ee999330",
+      "action": {
+        "x": null,
+        "y": null,
+        "keys": null,
+        "kind": "click",
+        "text": null,
+        "clear": false,
+        "delta": 0,
+        "selector": {
+          "name": "Close",
+          "path": "1.0.1.0.2",
+          "role": "push button",
+          "window": "Find and Replace"
+        },
+        "element_id": "e21"
+      },
+      "description": "click push button 'Close' -> opened screen '*Untitled 1 - Mousepad'; no visible change",
+      "effect": {
+        "changed": {},
+        "removed": [
+          "text0",
+          "text1",
+          "text2",
+          "text3",
+          "text:1.0.0.0.1.1",
+          "text:1.0.0.1.1.1"
+        ]
+      },
+      "dangerous": false,
+      "count": 1
+    }
+  ]
+}

@@ -33,10 +33,12 @@ apps:
   texteditor:
     title: Mousepad
     kind: desktop
-    launch: mousepad
+    # Every reset kills the editor: without session-restore=never it greets the next start with a
+    # "previous session did not end normally" question.
+    launch: gsettings set org.xfce.mousepad.preferences.file session-restore never; mousepad
     process: mousepad
     wm_class: mousepad
-    reset: rm -rf "$HOME/.config/Mousepad" "$HOME/Documents/"*
+    reset: rm -rf "$HOME/.config/Mousepad" "$HOME/.local/share/Mousepad" "$HOME/Documents/"*
     goal: >
       Learn the text editor: typing text in the document, the File, Edit and Search menus,
       saving a document to ~/Documents, find and replace, and reading the document text.

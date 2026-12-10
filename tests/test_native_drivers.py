@@ -239,3 +239,21 @@ async def test_pool_hands_out_slots_by_platform(monkeypatch: pytest.MonkeyPatch)
     monkeypatch.setattr(pool, "NO_SLOT_TIMEOUT_S", 0.0)
     with pytest.raises(pool.NoSlotError, match="nightskill daemon"):
         await pool.SandboxPool([linux])._take("macos")
+
+
+def test_daemon_reports_driver_errors(monkeypatch: pytest.MonkeyPatch) -> None:
+    monkeypatch.delenv("NIGHTSKILL_DAEMON_TOKEN", raising=False)
+
+    class Broken:
+        app: dict = {}
+
+        async def launch(self, app):  # noqa: ANN001
+            raise RuntimeError("App 'x' did not appear on the accessibility bus")
+
+        async def close(self) -> None:
+            pass
+
+    monkeypatch.setattr(daemon, "make_driver", lambda app: Broken())
+    client = TestClient(daemon.create_app(101), raise_server_exceptions=False)
+    r = client.post("/launch", json={"app": {"name": "x", "kind": "web"}})
+    assert r.status_code == 500 and "did not appear" in r.json()["detail"]

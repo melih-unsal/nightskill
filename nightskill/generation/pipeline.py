@@ -82,6 +82,23 @@ async def _save_skill_rows(app: str, run_id: str, tools: list[ToolSpec], status:
             await conn.execute(stmt)
 
 
+async def _failure_notes(app: str, names: list[str]) -> str:
+    """Steps and failure reason of the last version of each tool, for a repair round."""
+    if not names:
+        return ""
+    async with get_engine().connect() as conn:
+        rows = (await conn.execute(select(skills.c.name, skills.c.spec, skills.c.reason)
+                                   .where(and_(skills.c.app == app, skills.c.name.in_(names))))).all()
+    notes = []
+    for name, spec, reason in rows:
+        steps = "; ".join(
+            " ".join(str(v) for k, v in st.items() if v not in (None, False, "") and k in ("op", "role", "name", "text", "keys", "source"))
+            for st in (spec or {}).get("steps", [])
+        )
+        notes.append(f"- {name}: steps [{steps}] failed with: {(reason or 'unknown')[:300]}")
+    return "\n".join(notes)
+
+
 async def _existing_verified(app: str) -> list[ToolSpec]:
     path = R.out_dir(app) / "mcp_server" / "tool_specs.json"
     if not path.exists():
@@ -92,6 +109,8 @@ async def _existing_verified(app: str) -> list[ToolSpec]:
 async def generate_for_run(run_id: str, app_name: str, only: list[str] | None = None, e2e: bool | None = None) -> dict[str, Any]:
     app = get_app(app_name)
     prefix = app_name.replace("-", "_")
+    # A repair round regenerates only the failed tools: tools verified before stay shipped.
+    kept = {t.name: t for t in await _existing_verified(app_name)} if only else {}
     await emit(run_id, "generation", {"phase": "consolidating"})
     await consolidate_all(app=app_name)
     knowledge, allowed, l2_items = await _knowledge(app_name)
@@ -101,6 +120,7 @@ async def generate_for_run(run_id: str, app_name: str, only: list[str] | None = 
     prompt = render(
         "codegen", app=app_name, title=app.get("title", app_name), tool_hint=app.get("tool_hint", ""), knowledge=knowledge,
         skills=await _skill_candidates(app_name), screens=screens, edges=edges, only=", ".join(only or []), app_prefix=prefix,
+        failures=await _failure_notes(app_name, only or []),
     )
     _, parsed = await invoke(
         CallContext(role="codegen", run_id=run_id, agent_id="codegen", tags=["generate"]),
@@ -140,25 +160,27 @@ async def generate_for_run(run_id: str, app_name: str, only: list[str] | None = 
                     msgs = [v["message"] for v in mine.values() if not v["passed"]]
                     general = test_results.get("__error__") or test_results.get("__timeout__")
                     reasons[t.name] = (msgs[0] if msgs else (general or {}).get("message", "test did not run"))[:600]
-            verified = [t for t in candidates if status[t.name] == "verified"]
-            if only:  # repair round: keep earlier verified tools too
-                keep = {t.name: t for t in await _existing_verified(app_name)}
-                keep.update({t.name: t for t in verified})
-                verified = list(keep.values())
-                for t in verified:
-                    status.setdefault(t.name, "verified")
+            new_verified = [t for t in candidates if status[t.name] == "verified"]
+            verified = list({**kept, **{t.name: t for t in new_verified}}.values())
             # The shipped server and test suite only contain verified tools.
             server_dir = R.render_server(app, verified, run_id) if verified else server_dir
             if verified and (e2e if e2e is not None else True):
                 task, expect = e2e_case(app_name, verified[0])
                 e2e_result = await claude_e2e(app_name, server_dir, slot.api_url, task, expect)
     else:
-        verified = []
+        verified = list(kept.values())
+        if verified:  # nothing new passed validation: ship what was verified before
+            server_dir = R.render_server(app, verified, run_id)
+    for name in kept:
+        if status.get(name) != "verified":
+            status[name] = "verified"
+            reasons.pop(name, None)
 
     warnings = [e["description"] for e in await graph_store.all_edges(app_name) if e["dangerous"]][:5]
-    all_tools = candidates + [t for t in specs if t.name in rejected]
-    R.render_skills(app, [t for t in candidates if status.get(t.name) == "verified"] or [], status, run_id, warnings)
-    await _save_skill_rows(app_name, run_id, all_tools, {**status, **{k: "failed" for k in rejected}}, reasons)
+    all_tools = candidates + [t for t in specs if t.name in rejected and t.name not in kept]
+    all_tools += [t for name, t in kept.items() if name not in {x.name for x in all_tools}]
+    R.render_skills(app, verified, status, run_id, warnings)
+    await _save_skill_rows(app_name, run_id, all_tools, {**{k: "failed" for k in rejected}, **status}, reasons)
     # Verified tools confirm the knowledge they were built on (feeds L0 promotion).
     evidence = {e for t in candidates if status.get(t.name) == "verified" for e in t.evidence}
     if evidence:

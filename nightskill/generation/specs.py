@@ -76,6 +76,9 @@ def clean_name(name: str, prefix: str) -> str:
     return n[:60]
 
 
+NOT_READABLE_ROLES = {"push button", "button", "menu", "menu item", "menuitem", "toggle button", "link", "page tab", "tab"}
+
+
 def validate_spec(spec: ToolSpec, allowed_evidence: set[int]) -> str | None:
     """Static checks before a spec is rendered. Returns a reason when rejected."""
     if not spec.steps:
@@ -83,11 +86,19 @@ def validate_spec(spec: ToolSpec, allowed_evidence: set[int]) -> str | None:
     if not any(e in allowed_evidence for e in spec.evidence):
         return "no supporting evidence from confident knowledge"
     params = {p.name for p in spec.params}
+    last_target = None
     for st in spec.steps:
+        if st.op == "read" and st.source == "element" and not st.role and last_target is not None:
+            # "Read what I just typed into": the element of the previous step.
+            st.role, st.name = last_target.role, last_target.name
+        if st.op in ("click", "double_click", "type", "select") and st.role:
+            last_target = st
         if st.op in ("click", "double_click", "type", "select") and not st.role:
             return f"step {st.op} has no role"
         if st.op == "read" and st.source == "element" and not st.role:
             return "read of an element needs its role"
+        if st.op == "read" and st.source == "element" and st.role in NOT_READABLE_ROLES:
+            return f"read of a {st.role} returns its label, not a result: read the text, label or document instead"
         if st.op == "click_each_char" and st.param not in params:
             return f"click_each_char uses unknown param {st.param}"
         for field in (st.name, st.text, st.keys):

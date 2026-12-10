@@ -1,0 +1,145 @@
+{
+  "texteditor_write_text": {
+    "name": "texteditor_write_text",
+    "description": "Use to write text into the Mousepad document body. Clears existing content first, then types the given text into the editor. Returns the document text read back from the editor.",
+    "params": [
+      {
+        "name": "text",
+        "type": "string",
+        "description": "The text to write into the document"
+      }
+    ],
+    "steps": [
+      {
+        "op": "type",
+        "role": "text",
+        "name": "",
+        "text": "{text}",
+        "keys": null,
+        "param": null,
+        "clear": true,
+        "seconds": null,
+        "source": null
+      },
+      {
+        "op": "read",
+        "role": "text",
+        "name": "",
+        "text": null,
+        "keys": null,
+        "param": null,
+        "clear": false,
+        "seconds": null,
+        "source": "element"
+      }
+    ],
+    "returns": "The document text as read back from the editor after typing.",
+    "tests": [
+      {
+        "args": [
+          {
+            "name": "text",
+            "value": "hello world"
+          }
+        ],
+        "expect_contains": "hello world",
+        "expect_equals": null
+      },
+      {
+        "args": [
+          {
+            "name": "text",
+            "value": "Test task 1"
+          }
+        ],
+        "expect_contains": "Test task 1",
+        "expect_equals": null
+      }
+    ],
+    "evidence": [
+      133,
+      115,
+      120,
+      132,
+      146
+    ],
+    "confidence": 0.85
+  },
+  "texteditor_save_as": {
+    "name": "texteditor_save_as",
+    "description": "Use to save the current untitled Mousepad document to a file path via the Save As dialog. Returns the window title after saving.",
+    "params": [
+      {
+        "name": "file_path",
+        "type": "string",
+        "description": "Full file path such as ~/Documents/name.txt"
+      }
+    ],
+    "steps": [
+      {
+        "op": "key",
+        "role": null,
+        "name": null,
+        "text": null,
+        "keys": "ctrl+s",
+        "param": null,
+        "clear": false,
+        "seconds": null,
+        "source": null
+      },
+      {
+        "op": "type",
+        "role": "text",
+        "name": "Name",
+        "text": "{file_path}",
+        "keys": null,
+        "param": null,
+        "clear": true,
+        "seconds": null,
+        "source": null
+      },
+      {
+        "op": "click",
+        "role": "push button",
+        "name": "Save",
+        "text": null,
+        "keys": null,
+        "param": null,
+        "clear": false,
+        "seconds": null,
+        "source": null
+      },
+      {
+        "op": "read",
+        "role": null,
+        "name": null,
+        "text": null,
+        "keys": null,
+        "param": null,
+        "clear": false,
+        "seconds": null,
+        "source": "window"
+      }
+    ],
+    "returns": "The window title after the save, normally the saved file path followed by ' - Mousepad'.",
+    "tests": [
+      {
+        "args": [
+          {
+            "name": "file_path",
+            "value": "~/Documents/nightskill_test.txt"
+          }
+        ],
+        "expect_contains": "nightskill_test.txt",
+        "expect_equals": null
+      }
+    ],
+    "evidence": [
+      111,
+      119,
+      112,
+      519
+    ],
+    "confidence": 0.75
+  }
+}

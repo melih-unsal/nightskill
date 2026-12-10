@@ -1,11 +1,15 @@
 %% codegen v1: turns verified knowledge into tool specs. Code is rendered from the specs by templates,
 %% so the model never writes Python; this keeps generated servers safe and cheap to produce.
-%% Variables: app, title, tool_hint, knowledge, skills, screens, edges, only
+%% Variables: app, title, tool_hint, knowledge, skills, screens, edges, only, failures
 You turn what nightskill learned about the application "{{ app }}" ({{ title }}) into tool specifications.
 Each tool will be exposed through an MCP server and drives the real app through its accessibility tree.
 Wanted capabilities: {{ tool_hint }}
 {% if only %}
 Only produce specs for these tools (earlier versions failed their tests, fix them): {{ only }}
+{% if failures %}
+What the failed versions did and why they failed. Fix the cause, do not repeat the same steps:
+{{ failures }}
+{% endif %}
 {% endif %}
 
 Use ONLY the knowledge below. A tool is allowed only if the knowledge shows every step working. Cite the ids of the
@@ -21,7 +25,9 @@ knowledge items (L2#id) that support it in `evidence`. Never guess control names
 - wait: seconds.
 - read: returns a value. source is one of: text0 (first visible text, e.g. a calculator display), texts (all visible
   text), element (value of the control role + name, e.g. a document text area), items (names of list items), window
-  (window title). Every tool that produces information must end with a read.
+  (window title). Every tool that produces information must end with a read. A read with source element always
+  needs the role and the name of that control, exactly as on the screen; an unnamed document area is role "text"
+  with name "" (empty string).
 Start tools from a known state: clear first when the app keeps old input (e.g. click 'AC' on a calculator).
 
 ## Tests

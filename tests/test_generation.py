@@ -107,3 +107,41 @@ def test_install_only_copies_on_request(tmp_path, monkeypatch):
     res = install("calculator", target)
     assert (target / "nightskill-calculator-calculator-multiply" / "SKILL.md").exists()
     assert len(res["installed"]) == 1
+
+
+def test_read_element_inherits_the_previous_target():
+    from nightskill.generation.specs import ToolSpec, validate_spec
+
+    spec = ToolSpec.model_validate({
+        "name": "texteditor_write_text", "description": "Use to write text.", "returns": "text",
+        "params": [{"name": "text", "type": "string", "description": "text"}],
+        "steps": [{"op": "type", "role": "text", "name": "", "text": "{text}", "clear": True},
+                  {"op": "read", "source": "element"}],
+        "tests": [{"args": [{"name": "text", "value": "hello"}], "expect_contains": "hello"}],
+        "evidence": [1], "confidence": 0.8,
+    })
+    assert validate_spec(spec, {1}) is None
+    assert (spec.steps[1].role, spec.steps[1].name) == ("text", "")
+    alone = spec.model_copy(deep=True)
+    alone.steps = [alone.steps[1].model_copy(update={"role": None, "name": None})]
+    assert validate_spec(alone, {1}) == "read of an element needs its role"
+
+
+def test_reading_a_button_is_rejected():
+    from nightskill.generation.specs import ToolSpec, validate_spec
+
+    spec = ToolSpec.model_validate({
+        "name": "texteditor_replace", "description": "Use to replace.", "returns": "text", "params": [],
+        "steps": [{"op": "click", "role": "push button", "name": "Replace"},
+                  {"op": "read", "source": "element", "role": "push button", "name": "Replace"}],
+        "tests": [{"args": [], "expect_contains": "x"}], "evidence": [1], "confidence": 0.8,
+    })
+    assert "returns its label" in validate_spec(spec, {1})
+
+
+def test_codegen_prompt_shows_repair_failures():
+    from nightskill.prompts import render
+
+    out = render("codegen", app="t", title="T", tool_hint="", knowledge="", skills="", screens="", edges="",
+                 only="t_count", app_prefix="t", failures="- t_count: steps [read texts] failed with: got 0 occurrences")
+    assert "got 0 occurrences" in out and "do not repeat" in out

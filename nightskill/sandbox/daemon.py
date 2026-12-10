@@ -81,6 +81,14 @@ def create_app(slot: int) -> FastAPI:
     lock = asyncio.Lock()
     token = os.environ.get("NIGHTSKILL_DAEMON_TOKEN", "")
 
+    @api.exception_handler(Exception)
+    async def report_errors(request: Request, exc: Exception) -> JSONResponse:
+        # The worker shows this text in the run: a bare "Internal Server Error" tells nobody anything.
+        import traceback
+
+        traceback.print_exception(exc)
+        return JSONResponse({"detail": f"{type(exc).__name__}: {exc}"[:500]}, status_code=500)
+
     @api.middleware("http")
     async def require_token(request: Request, call_next):  # noqa: ANN001, ANN202
         # This API moves the mouse and types on the desktop: off a private network, require a token.
