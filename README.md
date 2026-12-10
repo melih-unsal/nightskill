@@ -21,7 +21,11 @@
 </p>
 
 <p align="center">
-  <img src="docs/demo.gif" alt="Demo: the control room while agents learn a calculator (placeholder, record your own with the Live page)" width="90%">
+  <img src="docs/screenshots/timeline-desktop.png" alt="Timeline of a real run: an agent opens the File menu of galculator, a Linux desktop app, through its accessibility tree" width="49%">
+  <img src="docs/screenshots/timeline-web.png" alt="Timeline of a real run: an agent clicks the Completed filter of a web app in the sandbox browser" width="49%">
+  <br>
+  <sub>Replays of two real runs: a desktop app (galculator, read through AT-SPI) and a web app (read through the DOM).
+  The cyan box is the element the agent acted on.</sub>
 </p>
 
 ---
@@ -313,6 +317,13 @@ Six pages, all live over a WebSocket:
 | **Cost** | Spend by model, role, agent, task group and run, vision calls, every call with a link to its Langfuse trace, and a cross check against Langfuse. |
 | **Settings** | Provider status, the model of every role (change it from the UI), limits and memory thresholds. |
 
+<p align="center">
+  <img src="docs/screenshots/runs.png" alt="Runs page: pick an app, set a budget, start learning; every run with its cost against its budget" width="49%">
+  <img src="docs/screenshots/settings.png" alt="Settings page: enabled providers, and the model alias each agent role resolves to" width="49%">
+  <br>
+  <sub>Start a run with a budget (left). Every role is routed to a provider and tier you choose (right).</sub>
+</p>
+
 ## Memory: L3, L2, L1, L0
 
 ```mermaid
@@ -347,6 +358,12 @@ flowchart TB
   `L0_AUTO_APPROVE_CONFIDENCE` they are approved automatically, otherwise they wait for you on the Memory
   page. Every change writes a new version of `data/memory/L0.md`.
 
+<p align="center">
+  <img src="docs/screenshots/memory.png" alt="Memory page: L0 rules with their status, scope, confidence, how often they were seen and the L2 items behind them" width="85%">
+  <br>
+  <sub>L0 rules learned on real runs. Each one links to the L2 inferences it came from; candidates wait for approval.</sub>
+</p>
+
 Embeddings: by default a local open source model, **Qwen3-Embedding-0.6B** (1024 dimensions, via fastembed,
 no API key, multilingual and strong on retrieval benchmarks for its size). Anthropic has no embedding model
 of its own and recommends Voyage AI, so `NIGHTSKILL_EMBEDDING_PROVIDER=voyage` with `VOYAGE_API_KEY`
@@ -370,6 +387,12 @@ outputs/calculator/
     ├── requirements.txt
     └── tests/test_calculator_tools.py
 ```
+
+<p align="center">
+  <img src="docs/screenshots/learned.png" alt="Learned page: five verified tools generated for the todo web app, each with its description, parameters and L2 evidence" width="85%">
+  <br>
+  <sub>What a real run on the todo web app produced: five tools, all verified by their generated tests.</sub>
+</p>
 
 Tools are generated only from L2 knowledge above `GEN_MIN_CONFIDENCE` and must cite it as evidence.
 Every tool gets a test that runs against a fresh sandbox slot; only tools whose tests pass are put in
@@ -457,6 +480,13 @@ for the explorer and the memory jobs, and a cloud model for planning and code ge
 - Each task group gets a share of the remaining run budget and a step budget.
 - Every model call writes a cost entry (tokens in, out, cache read and write, USD) linked to its Langfuse
   trace. The Cost page shows the totals by model, role, agent, group and run.
+
+<p align="center">
+  <img src="docs/screenshots/cost.png" alt="Cost page: 286 model calls over six runs for about 16 cents, split by model, role, agent and task group" width="85%">
+  <br>
+  <sub>All the real runs behind these screenshots: 286 model calls for about $0.16 on the small tier.
+  Local models (vLLM, Ollama) show up at $0.</sub>
+</p>
 
 ## Observability
 
