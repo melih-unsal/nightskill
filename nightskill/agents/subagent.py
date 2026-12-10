@@ -385,12 +385,12 @@ async def decide(state: ExplorerState, config: RunnableConfig) -> dict[str, Any]
     if nav:
         return {"pending": nav.pop(0), "nav": nav}
 
-    # 2. The rest of the plan made for this exact screen.
+    # 2. The rest of the plan made for this exact screen (a sequence: repeats are intended).
     queue = list(state.get("queue", [])) if state.get("queue_hash") == h else []
     while queue:
         item = queue.pop(0)
         action, _, err = _to_action(item, snap) if item["tool"] in ACTION_TOOLS else (None, None, None)
-        if item["tool"] in ACTION_TOOLS and (err or action is None or action.key() in tried):
+        if item["tool"] in ACTION_TOOLS and (err or action is None):
             continue
         return {"pending": item, "queue": queue, "queue_hash": h}
 
@@ -467,9 +467,10 @@ async def _apply_decision(state: ExplorerState, rt: Runtime, d: ExplorerDecision
             if (el is not None and el.id in danger_ids) or _is_dangerous(el, objective) or keys in DANGER_KEYS:
                 await l3.write(kind="note", text=f"Skipped dangerous action: {action.describe()}", **common)
                 continue
-            if action.key() in tried:
-                continue
-            priorities.append({"action_key": action.key(), "describe": action.describe(), "item": item})
+            # The plan is a deliberate sequence (for example 9 - 4 = then 6 * 3 =), so repeated or already
+            # tried actions stay in it. Only untried ones become free priorities for later visits.
+            if action.key() not in tried:
+                priorities.append({"action_key": action.key(), "describe": action.describe(), "item": item})
         queue.append(item)
     await graph_store.label_state(app, h, name=d.state_name, description=d.state_summary, priorities=priorities, dead_end=d.dead_end)
     await emit(

@@ -4,6 +4,7 @@ import importlib.util
 import json
 import sys
 
+import pytest
 from fastmcp import Client
 
 from nightskill.generation import render as R
@@ -39,6 +40,8 @@ def test_validation_rejects_unsupported_or_broken_specs():
     assert "no role" in S.validate_spec(bad, {1})
     bad = good.model_copy(update={"steps": [S.Step(op="type", role="text", text="{missing}")]})
     assert "placeholder" in S.validate_spec(bad, {1})
+    bad = good.model_copy(update={"steps": [S.Step(op="read", source="element")]})
+    assert "role" in S.validate_spec(bad, {1})
 
 
 def test_names_args_and_expectations():
@@ -70,6 +73,19 @@ async def test_rendered_server_exposes_the_tools(tmp_path, monkeypatch):
     assert res.data == "42"
     assert seen["args"] == {"a": 6, "b": 7} and seen["app"]["process"] == "galculator"
     assert json.loads((d / "tool_specs.json").read_text())["calculator_multiply"]["steps"][2]["name"] == "*"
+
+    # The generated test module runs (with the runtime faked) and checks the expected value.
+    test_src = (d / "tests" / "test_calculator_tools.py").read_text()
+    assert "null" not in test_src and "None" in test_src
+    tspec = importlib.util.spec_from_file_location("gen_tests", d / "tests" / "test_calculator_tools.py")
+    tmod = importlib.util.module_from_spec(tspec)
+    sys.modules["server"] = mod
+    tspec.loader.exec_module(tmod)
+    monkeypatch.setattr(tmod.rt, "reset_app", lambda app: None)
+    await tmod.test_calculator_multiply_1()
+    monkeypatch.setattr(mod.rt, "run_tool", lambda app, s, args: "41")
+    with pytest.raises(AssertionError):
+        await tmod.test_calculator_multiply_1()
 
 
 def test_skills_follow_the_agent_skills_format():

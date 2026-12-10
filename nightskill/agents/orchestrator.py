@@ -229,6 +229,7 @@ async def dispatch(state: RunState, config: RunnableConfig) -> dict[str, Any]:
     settings = get_settings()
     app_spec = get_app(state["app"])
     checkpointer = config["configurable"].get("checkpointer")
+    await set_run_status(run_id, "running")  # also after a generation round that asked for repairs
     sem = asyncio.Semaphore(max(1, settings.max_parallel_agents))
     history = list(state.get("history", []))
     from nightskill.queue.base import get_queue

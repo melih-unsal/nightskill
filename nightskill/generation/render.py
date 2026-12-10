@@ -18,6 +18,7 @@ from nightskill.generation.specs import PY_TYPES, ToolSpec
 TEMPLATES = Path(__file__).parent / "templates"
 _env = Environment(loader=FileSystemLoader(TEMPLATES), undefined=StrictUndefined, trim_blocks=True, lstrip_blocks=True,
                    keep_trailing_newline=True)
+_env.filters["py"] = repr  # Python literals in generated code (None, not JSON null)
 
 
 def out_dir(app: str) -> Path:

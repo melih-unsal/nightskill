@@ -86,6 +86,8 @@ def validate_spec(spec: ToolSpec, allowed_evidence: set[int]) -> str | None:
     for st in spec.steps:
         if st.op in ("click", "double_click", "type", "select") and not st.role:
             return f"step {st.op} has no role"
+        if st.op == "read" and st.source == "element" and not st.role:
+            return "read of an element needs its role"
         if st.op == "click_each_char" and st.param not in params:
             return f"click_each_char uses unknown param {st.param}"
         for field in (st.name, st.text, st.keys):
