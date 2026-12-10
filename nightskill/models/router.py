@@ -237,13 +237,18 @@ class ModelRouter:
         if resolved.kind == "openai_compatible":
             from langchain_openai import ChatOpenAI
 
-            return ChatOpenAI(
-                model=resolved.model_id,
-                base_url=creds["base_url"],
-                api_key=creds.get("api_key") or "local",
-                max_tokens=max_tokens,
-                max_retries=2,
-            )
+            kwargs = {
+                "model": resolved.model_id,
+                "base_url": creds["base_url"],
+                "api_key": creds.get("api_key") or "local",
+                "max_tokens": max_tokens,
+                "max_retries": 2,
+            }
+            if params.get("thinking") == "disabled":
+                # Hybrid local models (Qwen3 and similar) think by default and spend the whole
+                # token budget on it. vLLM and SGLang read this switch; other servers ignore it.
+                kwargs["extra_body"] = {"chat_template_kwargs": {"enable_thinking": False}}
+            return ChatOpenAI(**kwargs)
         raise ValueError(f"Unknown provider kind '{resolved.kind}'")
 
 

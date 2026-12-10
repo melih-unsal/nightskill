@@ -60,7 +60,8 @@ Legend: `[x]` done, `[~]` in progress, `[ ]` not started.
 
 ## M9 Local models
 - [x] Ollama compose profile started and checked (`nightskill hello` with qwen3:4b, $0, traced in Langfuse)
-- [~] vLLM compose profile (written, needs an NVIDIA GPU, not started on this machine)
+- [x] vLLM provider checked against a real vLLM 0.35 server (Qwen3-8B on the host GPU): plain call and explorer structured output, $0, traced in Langfuse. Local models get `enable_thinking: false` when the role disables thinking
+- [~] vLLM compose container not started here: the host lacks the NVIDIA Container Toolkit
 
 ## M10 README and diagrams
 - [x] README, Mermaid diagrams, SVG architecture diagram, docs

@@ -437,6 +437,11 @@ echo "VLLM_BASE_URL=http://vllm:8000/v1" >> .env
 docker compose --profile vllm up
 ```
 
+A vLLM server you already run on the host works too: set `VLLM_BASE_URL=http://host.docker.internal:8001/v1`
+(or `http://localhost:8001/v1` for host commands) and name its model with `NIGHTSKILL_MODEL_VLLM_SMALL`.
+For hybrid models such as Qwen3, roles with `thinking: disabled` send `enable_thinking: false`, so the
+model answers directly instead of spending its token budget on reasoning.
+
 Then point roles at them, for example `NIGHTSKILL_ROLE_EXPLORER=OLLAMA.SMALL`. Local calls are traced and
 counted like cloud calls, at zero cost. Small local models plan less well; a good split is a local model
 for the explorer and the memory jobs, and a cloud model for planning and code generation.

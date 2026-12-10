@@ -87,3 +87,16 @@ def test_shipped_config_uses_real_ids():
         assert role in cfg["roles"]
     for model in ("claude-haiku-5-5", "gpt-6-luna", "gemini-3.5-flash-lite"):
         assert model in cfg["pricing"]
+
+
+def test_local_model_thinking_switch(monkeypatch):
+    monkeypatch.setenv("T_VLLM", "http://localhost:8001/v1")
+    cfg = {
+        "providers": {"vllm": {"kind": "openai_compatible", "base_url_env": "T_VLLM", "tiers": {"SMALL": "q", "MEDIUM": "q", "LARGE": "q"}}},
+        "roles": {"verifier": {"model": "VLLM.SMALL", "thinking": "disabled"}, "codegen": "VLLM.SMALL"},
+        "pricing": {},
+    }
+    router = ModelRouter(cfg)
+    off = router.chat_model(router.resolve("verifier"))
+    assert off.extra_body == {"chat_template_kwargs": {"enable_thinking": False}}
+    assert router.chat_model(router.resolve("codegen")).extra_body is None
