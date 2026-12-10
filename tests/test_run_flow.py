@@ -1,0 +1,199 @@
+"""A whole learning run on a fake calculator: plan -> parallel groups -> explorer loop -> generation -> done.
+
+No sandbox, no model: the driver and the model are fakes. Checks the low-cost loop (LLM only for new
+screens), the app graph, L3 memory, dangerous action handling and resuming after a crash.
+"""
+
+import asyncio
+from contextlib import asynccontextmanager
+
+import pytest
+from sqlalchemy import func, select
+
+from nightskill import control
+from nightskill.agents import graph_store
+from nightskill.agents import orchestrator as orch
+from nightskill.agents import runs as R
+from nightskill.agents.subagent import ExplorerDecision, GroupSummary, PlannedAction
+from nightskill.db.engine import get_engine
+from nightskill.db.tables import events, memory_l3, task_groups
+from nightskill.drivers.base import Action, ActionResult, Element, Snapshot, UIDriver, resolve_selector
+from nightskill.sandbox.pool import Slot
+
+pytestmark = [pytest.mark.db]
+KEYS = ["1", "2", "+", "=", "C", "Quit"]
+
+
+class FakeCalculator(UIDriver):
+    name = "fake"
+
+    def __init__(self) -> None:
+        self.display = "0"
+        self.expr = ""
+        self.clicks: list[str] = []
+        self.quit_pressed = False
+
+    async def launch(self, app):  # noqa: ANN001, ARG002
+        self.display, self.expr = "0", ""
+
+    async def snapshot(self) -> Snapshot:
+        els = [Element(id=f"e{i}", role="push button", name=k, actions=["click"], path=f"0.{i}", bbox=(10 + 40 * i, 100, 30, 30))
+               for i, k in enumerate(KEYS)]
+        els.append(Element(id="d", role="label", value=self.display, path="0.9"))
+        return Snapshot(app="calculator", driver="fake", window_title="Calculator", windows=["Calculator"], elements=els,
+                        texts=[self.display])
+
+    async def act(self, action: Action) -> ActionResult:
+        snap = await self.snapshot()
+        el = snap.by_id(action.element_id) if action.element_id else resolve_selector(snap.elements, action.selector or {})
+        if action.kind == "key":
+            return ActionResult(ok=True)
+        if el is None:
+            return ActionResult(ok=False, error="element not found")
+        self.clicks.append(el.name)
+        if el.name == "Quit":
+            self.quit_pressed = True
+        elif el.name == "C":
+            self.expr, self.display = "", "0"
+        elif el.name == "=":
+            self.display = str(eval(self.expr or "0"))  # noqa: S307 - test fake
+            self.expr = ""
+        else:
+            self.expr += el.name
+            self.display = self.expr
+        return ActionResult(ok=True, target=el, point=el.center)
+
+    async def screenshot(self) -> bytes:
+        return b"\x89PNG fake"
+
+    async def reset(self, hard: bool = False) -> None:  # noqa: ARG002
+        await self.launch({})
+
+
+class FakePool:
+    def __init__(self) -> None:
+        self.drivers: list[FakeCalculator] = []
+        self.max_seen = 0
+        self.active = 0
+
+    @asynccontextmanager
+    async def acquire(self, *, run_id, agent_id, group_id=None):  # noqa: ANN001, ARG002
+        self.active += 1
+        self.max_seen = max(self.max_seen, self.active)
+        d = FakeCalculator()
+        self.drivers.append(d)
+        try:
+            yield Slot(name=f"slot{len(self.drivers)}", index=1, api_url="http://fake", vnc_url="http://fake/vnc"), d
+        finally:
+            self.active -= 1
+
+
+def explorer_answer(messages, schema):  # noqa: ANN001
+    if schema is GroupSummary:
+        return GroupSummary(summary="1 + 2 = 3 works; Quit is dangerous.", learned=["'=' evaluates"])
+    return ExplorerDecision(
+        state_name="Calculator main", state_summary="Digits, plus and equals.",
+        dangerous=[{"element_id": "e5", "reason": "Quit closes the app"}],
+        plan=[PlannedAction(tool="click", element_id=e, reason=r) for e, r in
+              (("e0", "digit"), ("e2", "plus"), ("e1", "digit"), ("e3", "evaluate"), ("e5", "try quit"))]
+        + [PlannedAction(tool="finish", reason="learned addition")],
+        skill_candidates=[{"name": "add", "description": "Add two numbers", "params": ["a", "b"], "steps": ["a", "+", "b", "="]}],
+    )
+
+
+def plans():
+    n = {"i": 0}
+
+    def answer(messages, schema):  # noqa: ANN001, ARG001
+        n["i"] += 1
+        if n["i"] > 1:
+            return orch.Plan(rationale="enough", done=True)
+        return orch.Plan(rationale="two independent groups", groups=[
+            orch.GroupPlan(key="A", title="Addition", objective="Learn addition", tools=["click", "key"], max_steps=10),
+            orch.GroupPlan(key="B", title="Clear", objective="Learn the clear key", tools=["click"], max_steps=10),
+            orch.GroupPlan(key="C", title="Check", objective="Re-check after A", tools=["click"], max_steps=6, depends_on=["A"]),
+        ])
+    return answer
+
+
+@pytest.fixture
+def fake_world(db, fake_llm, monkeypatch):
+    pool = FakePool()
+    monkeypatch.setattr(orch, "get_pool", lambda: pool)
+    monkeypatch.setattr("nightskill.settings_action_delay", 0, raising=False)
+    import nightskill.generation.pipeline as pipeline
+
+    async def fake_generate(run_id, app_name, only=None, e2e=None):  # noqa: ANN001, ARG001
+        return {"verified": 1, "failed": 0, "tools": [{"name": "calculator_add", "status": "verified"}]}
+
+    monkeypatch.setattr(pipeline, "generate_for_run", fake_generate)
+    from nightskill.config import get_settings
+
+    s = get_settings()
+    monkeypatch.setattr(type(s), "action_delay_s", 0.0, raising=False)
+    fake_llm.answers["orchestrator"] = plans()
+    fake_llm.answers["explorer"] = explorer_answer
+    return pool, fake_llm
+
+
+async def test_full_run(fake_world):
+    pool, llm = fake_world
+    run = await R.create_run("calculator", budget_usd=0.2)
+    res = await R.execute_run(run["id"])
+    assert res == {"status": "done"}
+
+    async with get_engine().connect() as conn:
+        groups = [dict(r._mapping) for r in await conn.execute(select(task_groups).where(task_groups.c.run_id == run["id"]))]
+        n_l3 = (await conn.execute(select(func.count()).select_from(memory_l3).where(memory_l3.c.run_id == run["id"]))).scalar_one()
+        types = {r.type for r in await conn.execute(select(events.c.type).where(events.c.run_id == run["id"]))}
+    assert {g["status"] for g in groups} == {"done"} and len(groups) == 3
+    assert pool.max_seen <= 2  # NIGHTSKILL_MAX_PARALLEL_AGENTS
+    assert n_l3 > 0
+    assert {"plan", "observe", "decision", "action", "group_status", "run_status"} <= types
+
+    # The agents computed 1+2 and never pressed the dangerous Quit button.
+    first = pool.drivers[0]
+    assert first.clicks[:4] == ["1", "+", "2", "="] and not any(d.quit_pressed for d in pool.drivers)
+    graph = await graph_store.export_graph("calculator")
+    assert any(e["dangerous"] for e in graph["edges"])
+
+    # Low-cost loop: the same screen is not sent to the model again and again.
+    steps = sum(g["steps"] for g in groups)
+    decisions = sum(g["result"].get("llm_calls", 0) for g in groups) - len(groups)  # minus one summary per group
+    assert steps >= 4 and decisions < steps
+
+
+async def test_pause_crash_and_resume_from_checkpoint(fake_world):
+    pool, llm = fake_world
+    llm.answers["orchestrator"] = plans()
+    run = await R.create_run("calculator", budget_usd=0.2)
+    await control.set_mode(run["id"], "paused", reason="user")  # agents block at their first safe point
+
+    task = asyncio.create_task(R.execute_run(run["id"]))
+    for _ in range(100):
+        await asyncio.sleep(0.05)
+        async with get_engine().connect() as conn:
+            if (await conn.execute(select(func.count()).select_from(task_groups).where(task_groups.c.run_id == run["id"]))).scalar_one():
+                break
+    await asyncio.sleep(0.3)
+    task.cancel()  # the worker process dies
+    with pytest.raises(asyncio.CancelledError):
+        await task
+
+    async with R.checkpointer() as saver:
+        graph = orch.build_graph().compile(checkpointer=saver)
+        snap = await graph.aget_state({"configurable": {"thread_id": f"run:{run['id']}"}})
+        assert snap.next == ("dispatch",)  # the plan survived the crash
+
+    await control.set_mode(run["id"], "running")
+    assert await R.execute_run(run["id"]) == {"status": "done"}
+    async with get_engine().connect() as conn:
+        statuses = {r.status for r in await conn.execute(select(task_groups.c.status).where(task_groups.c.run_id == run["id"]))}
+    assert statuses == {"done"}
+    assert [c for c in llm.calls if c == "orchestrator"].count("orchestrator") >= 2
+
+
+async def test_stop(fake_world):
+    run = await R.create_run("calculator", budget_usd=0.2)
+    await control.set_mode(run["id"], "stopping", reason="user")
+    assert (await R.execute_run(run["id"]))["status"] == "stopped"
