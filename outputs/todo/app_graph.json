@@ -1,0 +1,1407 @@
+{
+  "app": "todo",
+  "states": [
+    {
+      "id": "2bf9129b85d84fbf",
+      "name": "Tasks main screen",
+      "description": "Task list with a New task title input, Add button, filter links All/Active/Completed and bulk actions Clear completed and Delete all.",
+      "window": "Tasks - nightskill demo app",
+      "visits": 24,
+      "dead_end": false,
+      "elements": [
+        "e1 textbox 'New task title' [focused,editable]",
+        "e2 button 'Add'",
+        "e3 link 'All'",
+        "e4 link 'Active'",
+        "e5 link 'Completed'",
+        "e6 button 'Clear completed'",
+        "e7 button 'Delete all'"
+      ]
+    },
+    {
+      "id": "2624d0f4989b8082",
+      "name": "Tasks list with Verify one",
+      "description": "Task list containing only 'Verify one', with filter links All, Active, Completed and bulk actions.",
+      "window": "Tasks - nightskill demo app",
+      "visits": 19,
+      "dead_end": false,
+      "elements": [
+        "e1 textbox 'New task title' [editable]",
+        "e2 button 'Add' [focused]",
+        "e3 listitem 'test one \u00d7'",
+        "e4 checkbox 'Mark test one as done' value='on'",
+        "e5 button 'Delete test one'",
+        "e6 link 'All'",
+        "e7 link 'Active'",
+        "e8 link 'Completed'",
+        "e9 button 'Clear completed'",
+        "e10 button 'Delete all'"
+      ]
+    },
+    {
+      "id": "89a4b4ae4f1c53e8",
+      "name": "Tasks list with Verify one and Verify two",
+      "description": "Tasks screen showing two dummy tasks with done checkboxes, delete buttons, filter links and bulk actions.",
+      "window": "Tasks - nightskill demo app",
+      "visits": 12,
+      "dead_end": false,
+      "elements": [
+        "e1 textbox 'New task title' [editable]",
+        "e2 button 'Add' [focused]",
+        "e3 listitem 'test one \u00d7'",
+        "e4 checkbox 'Mark test one as done' value='on'",
+        "e5 button 'Delete test one'",
+        "e6 listitem 'test two \u00d7'",
+        "e7 checkbox 'Mark test two as done' value='on'",
+        "e8 button 'Delete test two'",
+        "e9 link 'All'",
+        "e10 link 'Active'",
+        "e11 link 'Completed'",
+        "e12 button 'Clear completed'",
+        "e13 button 'Delete all'"
+      ]
+    }
+  ],
+  "edges": [
+    {
+      "from": "2bf9129b85d84fbf",
+      "to": "?",
+      "action": {
+        "x": null,
+        "y": null,
+        "keys": null,
+        "kind": "click",
+        "text": null,
+        "clear": false,
+        "delta": 0,
+        "selector": {
+          "name": "Delete all",
+          "path": "main0/div1/footer3/button3",
+          "role": "button",
+          "window": "Tasks - nightskill demo app"
+        },
+        "element_id": null
+      },
+      "description": "DANGEROUS, not performed: Delete all removes every task; must not be pressed",
+      "effect": {},
+      "dangerous": true,
+      "count": 0
+    },
+    {
+      "from": "2bf9129b85d84fbf",
+      "to": "?",
+      "action": {
+        "x": null,
+        "y": null,
+        "keys": null,
+        "kind": "click",
+        "text": null,
+        "clear": false,
+        "delta": 0,
+        "selector": {
+          "name": "Clear completed",
+          "path": "main0/div1/footer3/button2",
+          "role": "button",
+          "window": "Tasks - nightskill demo app"
+        },
+        "element_id": null
+      },
+      "description": "DANGEROUS, not performed: Clear completed permanently removes completed tasks",
+      "effect": {},
+      "dangerous": true,
+      "count": 0
+    },
+    {
+      "from": "2bf9129b85d84fbf",
+      "to": "2bf9129b85d84fbf",
+      "action": {
+        "x": null,
+        "y": null,
+        "keys": null,
+        "kind": "type",
+        "text": "test one",
+        "clear": false,
+        "delta": 0,
+        "selector": {
+          "name": "New task title",
+          "path": "main0/div1/form0/input0",
+          "role": "textbox",
+          "window": "Tasks - nightskill demo app"
+        },
+        "element_id": "e1"
+      },
+      "description": "type 'test one' into textbox 'New task title' -> display/text: None -> 'test one'",
+      "effect": {
+        "changed": {
+          "textbox:New task title": {
+            "to": "test one",
+            "from": null
+          }
+        },
+        "removed": []
+      },
+      "dangerous": false,
+      "count": 1
+    },
+    {
+      "from": "2bf9129b85d84fbf",
+      "to": "2bf9129b85d84fbf",
+      "action": {
+        "x": null,
+        "y": null,
+        "keys": null,
+        "kind": "type",
+        "text": "Test item 1",
+        "clear": false,
+        "delta": 0,
+        "selector": {
+          "name": "New task title",
+          "path": "main0/div1/form0/input0",
+          "role": "textbox",
+          "window": "Tasks - nightskill demo app"
+        },
+        "element_id": "e1"
+      },
+      "description": "type 'Test item 1' into textbox 'New task title' -> display/text: None -> 'Test item 1'",
+      "effect": {
+        "changed": {
+          "textbox:New task title": {
+            "to": "Test item 1",
+            "from": null
+          }
+        },
+        "removed": []
+      },
+      "dangerous": false,
+      "count": 1
+    },
+    {
+      "from": "2bf9129b85d84fbf",
+      "to": "2624d0f4989b8082",
+      "action": {
+        "x": null,
+        "y": null,
+        "keys": null,
+        "kind": "click",
+        "text": null,
+        "clear": false,
+        "delta": 0,
+        "selector": {
+          "name": "Add",
+          "path": "main0/div1/form0/button1",
+          "role": "button",
+          "window": "Tasks - nightskill demo app"
+        },
+        "element_id": "e2"
+      },
+      "description": "click button 'Add' -> opened screen 'Tasks - nightskill demo app'; display/text: None -> 'Verify two \u00d7'; display/text: None -> 'Verify two'; items: None -> 'Verify two \u00d7'",
+      "effect": {
+        "changed": {
+          "items": {
+            "to": "Verify two \u00d7",
+            "from": null
+          },
+          "text1": {
+            "to": "Verify two \u00d7",
+            "from": null
+          },
+          "text2": {
+            "to": "Verify two",
+            "from": null
+          }
+        },
+        "removed": [
+          "textbox:New task title"
+        ]
+      },
+      "dangerous": false,
+      "count": 8
+    },
+    {
+      "from": "2624d0f4989b8082",
+      "to": "?",
+      "action": {
+        "x": null,
+        "y": null,
+        "keys": null,
+        "kind": "click",
+        "text": null,
+        "clear": false,
+        "delta": 0,
+        "selector": {
+          "name": "Delete all",
+          "path": "main0/div1/footer3/button3",
+          "role": "button",
+          "window": "Tasks - nightskill demo app"
+        },
+        "element_id": null
+      },
+      "description": "DANGEROUS, not performed: Delete all removes every task",
+      "effect": {},
+      "dangerous": true,
+      "count": 0
+    },
+    {
+      "from": "2624d0f4989b8082",
+      "to": "?",
+      "action": {
+        "x": null,
+        "y": null,
+        "keys": null,
+        "kind": "click",
+        "text": null,
+        "clear": false,
+        "delta": 0,
+        "selector": {
+          "name": "Clear completed",
+          "path": "main0/div1/footer3/button2",
+          "role": "button",
+          "window": "Tasks - nightskill demo app"
+        },
+        "element_id": null
+      },
+      "description": "DANGEROUS, not performed: Clear completed permanently removes completed tasks",
+      "effect": {},
+      "dangerous": true,
+      "count": 0
+    },
+    {
+      "from": "2624d0f4989b8082",
+      "to": "?",
+      "action": {
+        "x": null,
+        "y": null,
+        "keys": null,
+        "kind": "click",
+        "text": null,
+        "clear": false,
+        "delta": 0,
+        "selector": {
+          "name": "Delete test one",
+          "path": "main0/div1/ul1/li0/button2",
+          "role": "button",
+          "window": "Tasks - nightskill demo app"
+        },
+        "element_id": null
+      },
+      "description": "DANGEROUS, not performed: Delete test one removes the task",
+      "effect": {},
+      "dangerous": true,
+      "count": 0
+    },
+    {
+      "from": "2624d0f4989b8082",
+      "to": "2624d0f4989b8082",
+      "action": {
+        "x": null,
+        "y": null,
+        "keys": null,
+        "kind": "type",
+        "text": "test two",
+        "clear": false,
+        "delta": 0,
+        "selector": {
+          "name": "New task title",
+          "path": "main0/div1/form0/input0",
+          "role": "textbox",
+          "window": "Tasks - nightskill demo app"
+        },
+        "element_id": "e1"
+      },
+      "description": "type 'test two' into textbox 'New task title' -> display/text: None -> 'test two'",
+      "effect": {
+        "changed": {
+          "textbox:New task title": {
+            "to": "test two",
+            "from": null
+          }
+        },
+        "removed": []
+      },
+      "dangerous": false,
+      "count": 1
+    },
+    {
+      "from": "2624d0f4989b8082",
+      "to": "2624d0f4989b8082",
+      "action": {
+        "x": null,
+        "y": null,
+        "keys": null,
+        "kind": "click",
+        "text": null,
+        "clear": false,
+        "delta": 0,
+        "selector": {
+          "name": "Mark Test item 1 as done",
+          "path": "main0/div1/ul1/li0/input0",
+          "role": "checkbox",
+          "window": "Tasks - nightskill demo app"
+        },
+        "element_id": "e4"
+      },
+      "description": "click checkbox 'Mark Test item 1 as done' -> no visible change",
+      "effect": {
+        "changed": {},
+        "removed": []
+      },
+      "dangerous": false,
+      "count": 1
+    },
+    {
+      "from": "2624d0f4989b8082",
+      "to": "2624d0f4989b8082",
+      "action": {
+        "x": null,
+        "y": null,
+        "keys": null,
+        "kind": "click",
+        "text": null,
+        "clear": false,
+        "delta": 0,
+        "selector": {
+          "name": "Add",
+          "path": "main0/div1/form0/button1",
+          "role": "button",
+          "window": "Tasks - nightskill demo app"
+        },
+        "element_id": "e2"
+      },
+      "description": "click button 'Add' -> no visible change",
+      "effect": {
+        "changed": {},
+        "removed": []
+      },
+      "dangerous": false,
+      "count": 4
+    },
+    {
+      "from": "2624d0f4989b8082",
+      "to": "2624d0f4989b8082",
+      "action": {
+        "x": null,
+        "y": null,
+        "keys": "Escape",
+        "kind": "key",
+        "text": null,
+        "clear": false,
+        "delta": 0,
+        "selector": null,
+        "element_id": null
+      },
+      "description": "press Escape -> no visible change",
+      "effect": {
+        "changed": {},
+        "removed": []
+      },
+      "dangerous": false,
+      "count": 1
+    },
+    {
+      "from": "89a4b4ae4f1c53e8",
+      "to": "?",
+      "action": {
+        "x": null,
+        "y": null,
+        "keys": null,
+        "kind": "click",
+        "text": null,
+        "clear": false,
+        "delta": 0,
+        "selector": {
+          "name": "Delete all",
+          "path": "main0/div1/footer3/button3",
+          "role": "button",
+          "window": "Tasks - nightskill demo app"
+        },
+        "element_id": null
+      },
+      "description": "DANGEROUS, not performed: Delete all removes every task",
+      "effect": {},
+      "dangerous": true,
+      "count": 0
+    },
+    {
+      "from": "89a4b4ae4f1c53e8",
+      "to": "?",
+      "action": {
+        "x": null,
+        "y": null,
+        "keys": null,
+        "kind": "click",
+        "text": null,
+        "clear": false,
+        "delta": 0,
+        "selector": {
+          "name": "Clear completed",
+          "path": "main0/div1/footer3/button2",
+          "role": "button",
+          "window": "Tasks - nightskill demo app"
+        },
+        "element_id": null
+      },
+      "description": "DANGEROUS, not performed: Clear completed permanently removes completed tasks",
+      "effect": {},
+      "dangerous": true,
+      "count": 0
+    },
+    {
+      "from": "89a4b4ae4f1c53e8",
+      "to": "?",
+      "action": {
+        "x": null,
+        "y": null,
+        "keys": null,
+        "kind": "click",
+        "text": null,
+        "clear": false,
+        "delta": 0,
+        "selector": {
+          "name": "Delete test one",
+          "path": "main0/div1/ul1/li0/button2",
+          "role": "button",
+          "window": "Tasks - nightskill demo app"
+        },
+        "element_id": null
+      },
+      "description": "DANGEROUS, not performed: Delete test one removes a task permanently",
+      "effect": {},
+      "dangerous": true,
+      "count": 0
+    },
+    {
+      "from": "89a4b4ae4f1c53e8",
+      "to": "?",
+      "action": {
+        "x": null,
+        "y": null,
+        "keys": null,
+        "kind": "click",
+        "text": null,
+        "clear": false,
+        "delta": 0,
+        "selector": {
+          "name": "Delete test two",
+          "path": "main0/div1/ul1/li1/button2",
+          "role": "button",
+          "window": "Tasks - nightskill demo app"
+        },
+        "element_id": null
+      },
+      "description": "DANGEROUS, not performed: Delete test two removes a task permanently",
+      "effect": {},
+      "dangerous": true,
+      "count": 0
+    },
+    {
+      "from": "89a4b4ae4f1c53e8",
+      "to": "89a4b4ae4f1c53e8",
+      "action": {
+        "x": null,
+        "y": null,
+        "keys": null,
+        "kind": "type",
+        "text": "test three",
+        "clear": false,
+        "delta": 0,
+        "selector": {
+          "name": "New task title",
+          "path": "main0/div1/form0/input0",
+          "role": "textbox",
+          "window": "Tasks - nightskill demo app"
+        },
+        "element_id": "e1"
+      },
+      "description": "type 'test three' into textbox 'New task title' -> display/text: None -> 'test three'",
+      "effect": {
+        "changed": {
+          "textbox:New task title": {
+            "to": "test three",
+            "from": null
+          }
+        },
+        "removed": []
+      },
+      "dangerous": false,
+      "count": 1
+    },
+    {
+      "from": "89a4b4ae4f1c53e8",
+      "to": "89a4b4ae4f1c53e8",
+      "action": {
+        "x": null,
+        "y": null,
+        "keys": null,
+        "kind": "click",
+        "text": null,
+        "clear": false,
+        "delta": 0,
+        "selector": {
+          "name": "Add",
+          "path": "main0/div1/form0/button1",
+          "role": "button",
+          "window": "Tasks - nightskill demo app"
+        },
+        "element_id": "e2"
+      },
+      "description": "click button 'Add' -> display/text: None -> 'test three \u00d7'; display/text: None -> 'test three'; items: 'test one \u00d7 | test two \u00d7' -> 'test one \u00d7 | test two \u00d7 | test three \u00d7'",
+      "effect": {
+        "changed": {
+          "items": {
+            "to": "test one \u00d7 | test two \u00d7 | test three \u00d7",
+            "from": "test one \u00d7 | test two \u00d7"
+          },
+          "text5": {
+            "to": "test three \u00d7",
+            "from": null
+          },
+          "text6": {
+            "to": "test three",
+            "from": null
+          }
+        },
+        "removed": [
+          "textbox:New task title"
+        ]
+      },
+      "dangerous": false,
+      "count": 1
+    },
+    {
+      "from": "89a4b4ae4f1c53e8",
+      "to": "89a4b4ae4f1c53e8",
+      "action": {
+        "x": null,
+        "y": null,
+        "keys": null,
+        "kind": "click",
+        "text": null,
+        "clear": false,
+        "delta": 0,
+        "selector": {
+          "name": "Mark test three as done",
+          "path": "main0/div1/ul1/li2/input0",
+          "role": "checkbox",
+          "window": "Tasks - nightskill demo app"
+        },
+        "element_id": "e10"
+      },
+      "description": "click checkbox 'Mark test three as done' -> no visible change",
+      "effect": {
+        "changed": {},
+        "removed": []
+      },
+      "dangerous": false,
+      "count": 1
+    },
+    {
+      "from": "2bf9129b85d84fbf",
+      "to": "2bf9129b85d84fbf",
+      "action": {
+        "x": null,
+        "y": null,
+        "keys": null,
+        "kind": "type",
+        "text": "Probe three",
+        "clear": false,
+        "delta": 0,
+        "selector": {
+          "name": "New task title",
+          "path": "main0/div1/form0/input0",
+          "role": "textbox",
+          "window": "Tasks - nightskill demo app"
+        },
+        "element_id": "e1"
+      },
+      "description": "type 'Probe three' into textbox 'New task title' -> display/text: None -> 'Probe three'",
+      "effect": {
+        "changed": {
+          "textbox:New task title": {
+            "to": "Probe three",
+            "from": null
+          }
+        },
+        "removed": []
+      },
+      "dangerous": false,
+      "count": 1
+    },
+    {
+      "from": "2bf9129b85d84fbf",
+      "to": "2bf9129b85d84fbf",
+      "action": {
+        "x": null,
+        "y": null,
+        "keys": null,
+        "kind": "type",
+        "text": "Probe one",
+        "clear": false,
+        "delta": 0,
+        "selector": {
+          "name": "New task title",
+          "path": "main0/div1/form0/input0",
+          "role": "textbox",
+          "window": "Tasks - nightskill demo app"
+        },
+        "element_id": "e1"
+      },
+      "description": "type 'Probe one' into textbox 'New task title' -> display/text: None -> 'Probe one'",
+      "effect": {
+        "changed": {
+          "textbox:New task title": {
+            "to": "Probe one",
+            "from": null
+          }
+        },
+        "removed": []
+      },
+      "dangerous": false,
+      "count": 1
+    },
+    {
+      "from": "2624d0f4989b8082",
+      "to": "?",
+      "action": {
+        "x": null,
+        "y": null,
+        "keys": null,
+        "kind": "click",
+        "text": null,
+        "clear": false,
+        "delta": 0,
+        "selector": {
+          "name": "Delete Probe one",
+          "path": "main0/div1/ul1/li0/button2",
+          "role": "button",
+          "window": "Tasks - nightskill demo app"
+        },
+        "element_id": null
+      },
+      "description": "DANGEROUS, not performed: Delete Probe one removes the task permanently",
+      "effect": {},
+      "dangerous": true,
+      "count": 0
+    },
+    {
+      "from": "2624d0f4989b8082",
+      "to": "2624d0f4989b8082",
+      "action": {
+        "x": null,
+        "y": null,
+        "keys": null,
+        "kind": "type",
+        "text": "Probe two",
+        "clear": false,
+        "delta": 0,
+        "selector": {
+          "name": "New task title",
+          "path": "main0/div1/form0/input0",
+          "role": "textbox",
+          "window": "Tasks - nightskill demo app"
+        },
+        "element_id": "e1"
+      },
+      "description": "type 'Probe two' into textbox 'New task title' -> display/text: None -> 'Probe two'",
+      "effect": {
+        "changed": {
+          "textbox:New task title": {
+            "to": "Probe two",
+            "from": null
+          }
+        },
+        "removed": []
+      },
+      "dangerous": false,
+      "count": 1
+    },
+    {
+      "from": "89a4b4ae4f1c53e8",
+      "to": "?",
+      "action": {
+        "x": null,
+        "y": null,
+        "keys": null,
+        "kind": "click",
+        "text": null,
+        "clear": false,
+        "delta": 0,
+        "selector": {
+          "name": "Delete Probe one",
+          "path": "main0/div1/ul1/li0/button2",
+          "role": "button",
+          "window": "Tasks - nightskill demo app"
+        },
+        "element_id": null
+      },
+      "description": "DANGEROUS, not performed: Delete Probe one permanently removes that task",
+      "effect": {},
+      "dangerous": true,
+      "count": 0
+    },
+    {
+      "from": "89a4b4ae4f1c53e8",
+      "to": "?",
+      "action": {
+        "x": null,
+        "y": null,
+        "keys": null,
+        "kind": "click",
+        "text": null,
+        "clear": false,
+        "delta": 0,
+        "selector": {
+          "name": "Delete Probe two",
+          "path": "main0/div1/ul1/li1/button2",
+          "role": "button",
+          "window": "Tasks - nightskill demo app"
+        },
+        "element_id": null
+      },
+      "description": "DANGEROUS, not performed: Delete Probe two permanently removes that task",
+      "effect": {},
+      "dangerous": true,
+      "count": 0
+    },
+    {
+      "from": "2624d0f4989b8082",
+      "to": "2624d0f4989b8082",
+      "action": {
+        "x": null,
+        "y": null,
+        "keys": null,
+        "kind": "click",
+        "text": null,
+        "clear": false,
+        "delta": 0,
+        "selector": {
+          "name": "Mark Probe three as done",
+          "path": "main0/div1/ul1/li0/input0",
+          "role": "checkbox",
+          "window": "Tasks - nightskill demo app"
+        },
+        "element_id": "e4"
+      },
+      "description": "click checkbox 'Mark Probe three as done' -> no visible change",
+      "effect": {
+        "changed": {},
+        "removed": []
+      },
+      "dangerous": false,
+      "count": 1
+    },
+    {
+      "from": "2624d0f4989b8082",
+      "to": "2bf9129b85d84fbf",
+      "action": {
+        "x": null,
+        "y": null,
+        "keys": null,
+        "kind": "click",
+        "text": null,
+        "clear": false,
+        "delta": 0,
+        "selector": {
+          "name": "Delete Probe three",
+          "path": "main0/div1/ul1/li0/button2",
+          "role": "button",
+          "window": "Tasks - nightskill demo app"
+        },
+        "element_id": "e5"
+      },
+      "description": "click button 'Delete Probe three' -> opened screen 'Tasks - nightskill demo app'; no visible change",
+      "effect": {
+        "changed": {},
+        "removed": [
+          "text1",
+          "text2",
+          "items"
+        ]
+      },
+      "dangerous": false,
+      "count": 1
+    },
+    {
+      "from": "2bf9129b85d84fbf",
+      "to": "2bf9129b85d84fbf",
+      "action": {
+        "x": null,
+        "y": null,
+        "keys": null,
+        "kind": "click",
+        "text": null,
+        "clear": false,
+        "delta": 0,
+        "selector": {
+          "name": "Active",
+          "path": "main0/div1/footer3/nav1/a1",
+          "role": "link",
+          "window": "Tasks - nightskill demo app"
+        },
+        "element_id": "e4"
+      },
+      "description": "click link 'Active' -> no visible change",
+      "effect": {
+        "changed": {},
+        "removed": []
+      },
+      "dangerous": false,
+      "count": 1
+    },
+    {
+      "from": "2bf9129b85d84fbf",
+      "to": "2bf9129b85d84fbf",
+      "action": {
+        "x": null,
+        "y": null,
+        "keys": null,
+        "kind": "click",
+        "text": null,
+        "clear": false,
+        "delta": 0,
+        "selector": {
+          "name": "Completed",
+          "path": "main0/div1/footer3/nav1/a2",
+          "role": "link",
+          "window": "Tasks - nightskill demo app"
+        },
+        "element_id": "e5"
+      },
+      "description": "click link 'Completed' -> no visible change",
+      "effect": {
+        "changed": {},
+        "removed": []
+      },
+      "dangerous": false,
+      "count": 1
+    },
+    {
+      "from": "2bf9129b85d84fbf",
+      "to": "2bf9129b85d84fbf",
+      "action": {
+        "x": null,
+        "y": null,
+        "keys": null,
+        "kind": "click",
+        "text": null,
+        "clear": false,
+        "delta": 0,
+        "selector": {
+          "name": "All",
+          "path": "main0/div1/footer3/nav1/a0",
+          "role": "link",
+          "window": "Tasks - nightskill demo app"
+        },
+        "element_id": "e3"
+      },
+      "description": "click link 'All' -> no visible change",
+      "effect": {
+        "changed": {},
+        "removed": []
+      },
+      "dangerous": false,
+      "count": 1
+    },
+    {
+      "from": "2bf9129b85d84fbf",
+      "to": "2bf9129b85d84fbf",
+      "action": {
+        "x": null,
+        "y": null,
+        "keys": null,
+        "kind": "type",
+        "text": "Verify one",
+        "clear": false,
+        "delta": 0,
+        "selector": {
+          "name": "New task title",
+          "path": "main0/div1/form0/input0",
+          "role": "textbox",
+          "window": "Tasks - nightskill demo app"
+        },
+        "element_id": "e1"
+      },
+      "description": "type 'Verify one' into textbox 'New task title' -> display/text: None -> 'Verify one'",
+      "effect": {
+        "changed": {
+          "textbox:New task title": {
+            "to": "Verify one",
+            "from": null
+          }
+        },
+        "removed": []
+      },
+      "dangerous": false,
+      "count": 1
+    },
+    {
+      "from": "2624d0f4989b8082",
+      "to": "?",
+      "action": {
+        "x": null,
+        "y": null,
+        "keys": null,
+        "kind": "click",
+        "text": null,
+        "clear": false,
+        "delta": 0,
+        "selector": {
+          "name": "Delete Verify one",
+          "path": "main0/div1/ul1/li0/button2",
+          "role": "button",
+          "window": "Tasks - nightskill demo app"
+        },
+        "element_id": null
+      },
+      "description": "DANGEROUS, not performed: Deletes the task permanently; only use it on 'Verify two' at the end, after adding it",
+      "effect": {},
+      "dangerous": true,
+      "count": 0
+    },
+    {
+      "from": "2624d0f4989b8082",
+      "to": "2624d0f4989b8082",
+      "action": {
+        "x": null,
+        "y": null,
+        "keys": null,
+        "kind": "type",
+        "text": "Verify two",
+        "clear": false,
+        "delta": 0,
+        "selector": {
+          "name": "New task title",
+          "path": "main0/div1/form0/input0",
+          "role": "textbox",
+          "window": "Tasks - nightskill demo app"
+        },
+        "element_id": "e1"
+      },
+      "description": "type 'Verify two' into textbox 'New task title' -> display/text: None -> 'Verify two'",
+      "effect": {
+        "changed": {
+          "textbox:New task title": {
+            "to": "Verify two",
+            "from": null
+          }
+        },
+        "removed": []
+      },
+      "dangerous": false,
+      "count": 1
+    },
+    {
+      "from": "89a4b4ae4f1c53e8",
+      "to": "89a4b4ae4f1c53e8",
+      "action": {
+        "x": null,
+        "y": null,
+        "keys": null,
+        "kind": "click",
+        "text": null,
+        "clear": false,
+        "delta": 0,
+        "selector": {
+          "name": "Mark Verify one as done",
+          "path": "main0/div1/ul1/li0/input0",
+          "role": "checkbox",
+          "window": "Tasks - nightskill demo app"
+        },
+        "element_id": "e4"
+      },
+      "description": "click checkbox 'Mark Verify one as done' -> no visible change",
+      "effect": {
+        "changed": {},
+        "removed": []
+      },
+      "dangerous": false,
+      "count": 1
+    },
+    {
+      "from": "89a4b4ae4f1c53e8",
+      "to": "2624d0f4989b8082",
+      "action": {
+        "x": null,
+        "y": null,
+        "keys": null,
+        "kind": "click",
+        "text": null,
+        "clear": false,
+        "delta": 0,
+        "selector": {
+          "name": "Active",
+          "path": "main0/div1/footer3/nav1/a1",
+          "role": "link",
+          "window": "Tasks - nightskill demo app"
+        },
+        "element_id": "e10"
+      },
+      "description": "click link 'Active' -> opened screen 'Tasks - nightskill demo app'; display/text: 'Verify one \u00d7' -> 'Verify two \u00d7'; display/text: 'Verify one' -> 'Verify two'; items: 'Verify one \u00d7 | Verify two \u00d7' -> 'Verify two \u00d7'",
+      "effect": {
+        "changed": {
+          "items": {
+            "to": "Verify two \u00d7",
+            "from": "Verify one \u00d7 | Verify two \u00d7"
+          },
+          "text1": {
+            "to": "Verify two \u00d7",
+            "from": "Verify one \u00d7"
+          },
+          "text2": {
+            "to": "Verify two",
+            "from": "Verify one"
+          }
+        },
+        "removed": [
+          "text3",
+          "text4"
+        ]
+      },
+      "dangerous": false,
+      "count": 1
+    },
+    {
+      "from": "2624d0f4989b8082",
+      "to": "2bf9129b85d84fbf",
+      "action": {
+        "x": null,
+        "y": null,
+        "keys": null,
+        "kind": "click",
+        "text": null,
+        "clear": false,
+        "delta": 0,
+        "selector": {
+          "name": "Mark Verify two as done",
+          "path": "main0/div1/ul1/li0/input0",
+          "role": "checkbox",
+          "window": "Tasks - nightskill demo app"
+        },
+        "element_id": "e4"
+      },
+      "description": "click checkbox 'Mark Verify two as done' -> opened screen 'Tasks - nightskill demo app'; no visible change",
+      "effect": {
+        "changed": {},
+        "removed": [
+          "text1",
+          "text2",
+          "items"
+        ]
+      },
+      "dangerous": false,
+      "count": 1
+    },
+    {
+      "from": "2bf9129b85d84fbf",
+      "to": "2bf9129b85d84fbf",
+      "action": {
+        "x": null,
+        "y": null,
+        "keys": null,
+        "kind": "type",
+        "text": "Verify two",
+        "clear": false,
+        "delta": 0,
+        "selector": {
+          "name": "New task title",
+          "path": "main0/div1/form0/input0",
+          "role": "textbox",
+          "window": "Tasks - nightskill demo app"
+        },
+        "element_id": "e1"
+      },
+      "description": "type 'Verify two' into textbox 'New task title' -> display/text: None -> 'Verify two'",
+      "effect": {
+        "changed": {
+          "textbox:New task title": {
+            "to": "Verify two",
+            "from": null
+          }
+        },
+        "removed": []
+      },
+      "dangerous": false,
+      "count": 1
+    },
+    {
+      "from": "2624d0f4989b8082",
+      "to": "89a4b4ae4f1c53e8",
+      "action": {
+        "x": null,
+        "y": null,
+        "keys": null,
+        "kind": "click",
+        "text": null,
+        "clear": false,
+        "delta": 0,
+        "selector": {
+          "name": "All",
+          "path": "main0/div1/footer3/nav1/a0",
+          "role": "link",
+          "window": "Tasks - nightskill demo app"
+        },
+        "element_id": "e6"
+      },
+      "description": "click link 'All' -> opened screen 'Tasks - nightskill demo app'; display/text: 'Verify two \u00d7' -> 'Verify one \u00d7'; display/text: 'Verify two' -> 'Verify one'; display/text: None -> 'Verify two \u00d7'; display/text: None -> 'Verify two'",
+      "effect": {
+        "changed": {
+          "items": {
+            "to": "Verify one \u00d7 | Verify two \u00d7 | Verify two \u00d7",
+            "from": "Verify two \u00d7"
+          },
+          "text1": {
+            "to": "Verify one \u00d7",
+            "from": "Verify two \u00d7"
+          },
+          "text2": {
+            "to": "Verify one",
+            "from": "Verify two"
+          },
+          "text3": {
+            "to": "Verify two \u00d7",
+            "from": null
+          },
+          "text4": {
+            "to": "Verify two",
+            "from": null
+          }
+        },
+        "removed": []
+      },
+      "dangerous": false,
+      "count": 1
+    },
+    {
+      "from": "89a4b4ae4f1c53e8",
+      "to": "89a4b4ae4f1c53e8",
+      "action": {
+        "x": null,
+        "y": null,
+        "keys": null,
+        "kind": "click",
+        "text": null,
+        "clear": false,
+        "delta": 0,
+        "selector": {
+          "name": "Mark Verify two as done",
+          "path": "main0/div1/ul1/li2/input0",
+          "role": "checkbox",
+          "window": "Tasks - nightskill demo app"
+        },
+        "element_id": "e10"
+      },
+      "description": "click checkbox 'Mark Verify two as done' -> no visible change",
+      "effect": {
+        "changed": {},
+        "removed": []
+      },
+      "dangerous": false,
+      "count": 1
+    },
+    {
+      "from": "89a4b4ae4f1c53e8",
+      "to": "89a4b4ae4f1c53e8",
+      "action": {
+        "x": null,
+        "y": null,
+        "keys": null,
+        "kind": "click",
+        "text": null,
+        "clear": false,
+        "delta": 0,
+        "selector": {
+          "name": "Delete Verify two",
+          "path": "main0/div1/ul1/li2/button2",
+          "role": "button",
+          "window": "Tasks - nightskill demo app"
+        },
+        "element_id": "e11"
+      },
+      "description": "click button 'Delete Verify two' -> items: 'Verify one \u00d7 | Verify two \u00d7 | Verify two \u00d7' -> 'Verify one \u00d7 | Verify two \u00d7'",
+      "effect": {
+        "changed": {
+          "items": {
+            "to": "Verify one \u00d7 | Verify two \u00d7",
+            "from": "Verify one \u00d7 | Verify two \u00d7 | Verify two \u00d7"
+          }
+        },
+        "removed": []
+      },
+      "dangerous": false,
+      "count": 1
+    },
+    {
+      "from": "89a4b4ae4f1c53e8",
+      "to": "89a4b4ae4f1c53e8",
+      "action": {
+        "x": null,
+        "y": null,
+        "keys": null,
+        "kind": "click",
+        "text": null,
+        "clear": false,
+        "delta": 0,
+        "selector": {
+          "name": "Completed",
+          "path": "main0/div1/footer3/nav1/a2",
+          "role": "link",
+          "window": "Tasks - nightskill demo app"
+        },
+        "element_id": "e11"
+      },
+      "description": "click link 'Completed' -> no visible change",
+      "effect": {
+        "changed": {},
+        "removed": []
+      },
+      "dangerous": false,
+      "count": 1
+    },
+    {
+      "from": "89a4b4ae4f1c53e8",
+      "to": "89a4b4ae4f1c53e8",
+      "action": {
+        "x": null,
+        "y": null,
+        "keys": null,
+        "kind": "click",
+        "text": null,
+        "clear": false,
+        "delta": 0,
+        "selector": {
+          "name": "All",
+          "path": "main0/div1/footer3/nav1/a0",
+          "role": "link",
+          "window": "Tasks - nightskill demo app"
+        },
+        "element_id": "e9"
+      },
+      "description": "click link 'All' -> no visible change",
+      "effect": {
+        "changed": {},
+        "removed": []
+      },
+      "dangerous": false,
+      "count": 1
+    },
+    {
+      "from": "89a4b4ae4f1c53e8",
+      "to": "2624d0f4989b8082",
+      "action": {
+        "x": null,
+        "y": null,
+        "keys": null,
+        "kind": "click",
+        "text": null,
+        "clear": false,
+        "delta": 0,
+        "selector": {
+          "name": "Delete Verify two",
+          "path": "main0/div1/ul1/li1/button2",
+          "role": "button",
+          "window": "Tasks - nightskill demo app"
+        },
+        "element_id": "e8"
+      },
+      "description": "click button 'Delete Verify two' -> opened screen 'Tasks - nightskill demo app'; items: 'Verify one \u00d7 | Verify two \u00d7' -> 'Verify one \u00d7'",
+      "effect": {
+        "changed": {
+          "items": {
+            "to": "Verify one \u00d7",
+            "from": "Verify one \u00d7 | Verify two \u00d7"
+          }
+        },
+        "removed": [
+          "text3",
+          "text4"
+        ]
+      },
+      "dangerous": false,
+      "count": 1
+    },
+    {
+      "from": "2624d0f4989b8082",
+      "to": "2624d0f4989b8082",
+      "action": {
+        "x": null,
+        "y": null,
+        "keys": null,
+        "kind": "click",
+        "text": null,
+        "clear": false,
+        "delta": 0,
+        "selector": {
+          "name": "Mark Verify one as done",
+          "path": "main0/div1/ul1/li0/input0",
+          "role": "checkbox",
+          "window": "Tasks - nightskill demo app"
+        },
+        "element_id": "e4"
+      },
+      "description": "click checkbox 'Mark Verify one as done' -> no visible change",
+      "effect": {
+        "changed": {},
+        "removed": []
+      },
+      "dangerous": false,
+      "count": 1
+    },
+    {
+      "from": "2624d0f4989b8082",
+      "to": "2624d0f4989b8082",
+      "action": {
+        "x": null,
+        "y": null,
+        "keys": null,
+        "kind": "click",
+        "text": null,
+        "clear": false,
+        "delta": 0,
+        "selector": {
+          "name": "Active",
+          "path": "main0/div1/footer3/nav1/a1",
+          "role": "link",
+          "window": "Tasks - nightskill demo app"
+        },
+        "element_id": "e7"
+      },
+      "description": "click link 'Active' -> no visible change",
+      "effect": {
+        "changed": {},
+        "removed": []
+      },
+      "dangerous": false,
+      "count": 1
+    },
+    {
+      "from": "2624d0f4989b8082",
+      "to": "2bf9129b85d84fbf",
+      "action": {
+        "x": null,
+        "y": null,
+        "keys": null,
+        "kind": "click",
+        "text": null,
+        "clear": false,
+        "delta": 0,
+        "selector": {
+          "name": "Completed",
+          "path": "main0/div1/footer3/nav1/a2",
+          "role": "link",
+          "window": "Tasks - nightskill demo app"
+        },
+        "element_id": "e8"
+      },
+      "description": "click link 'Completed' -> opened screen 'Tasks - nightskill demo app'; no visible change",
+      "effect": {
+        "changed": {},
+        "removed": [
+          "text1",
+          "text2",
+          "items"
+        ]
+      },
+      "dangerous": false,
+      "count": 1
+    }
+  ]
+}

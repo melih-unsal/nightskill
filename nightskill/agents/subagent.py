@@ -359,8 +359,23 @@ async def _navigation(state: ExplorerState, rt: Runtime, tried_all: dict[str, se
     return {"done": True, "finish_reason": "explored every reachable screen within reach", "escape_tried": escape_tried}
 
 
+async def _resumed_without_screen(state: ExplorerState, rt: Runtime, node: str) -> bool:
+    """After a worker restart the graph resumes from its checkpoint, but the app was relaunched and
+    this process has not looked at it yet: the planned action targets a screen that is gone."""
+    if rt.snapshot is not None:
+        return False
+    await emit(state["run_id"], "observe_skipped",
+               {"node": node, "reason": "resumed after a restart: looking at the relaunched app first",
+                "dropped": (state.get("pending") or {}).get("tool")},
+               agent_id=state["agent_id"], group_id=state["group"]["id"])
+    log.info("resume_reobserve", node=node, agent_id=state["agent_id"])
+    return True
+
+
 async def decide(state: ExplorerState, config: RunnableConfig) -> dict[str, Any]:
     rt = _rt(config)
+    if await _resumed_without_screen(state, rt, "decide"):
+        return {"pending": None, "queue": []}
     snap = rt.snapshot
     assert snap is not None
     h = state["cur_hash"]
@@ -486,6 +501,8 @@ async def act(state: ExplorerState, config: RunnableConfig) -> dict[str, Any]:
     rt = _rt(config)
     item = state.get("pending") or {}
     speed = await rt.gate.checkpoint()  # safe point: pause / step / stop
+    if await _resumed_without_screen(state, rt, "act"):
+        return {"pending": None, "queue": []}
     snap = rt.snapshot
     assert snap is not None
     update: dict[str, Any] = {"pending": None}

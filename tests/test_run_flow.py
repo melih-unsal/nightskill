@@ -175,6 +175,33 @@ async def test_pause_crash_and_resume_from_checkpoint(fake_world):
         async with get_engine().connect() as conn:
             if (await conn.execute(select(func.count()).select_from(task_groups).where(task_groups.c.run_id == run["id"]))).scalar_one():
                 break
+    async def wait_paused(n: int) -> None:
+        for _ in range(200):
+            await asyncio.sleep(0.05)
+            async with get_engine().connect() as conn:
+                if (await conn.execute(select(func.count()).select_from(events).where(
+                        events.c.run_id == run["id"], events.c.type == "agent_paused"))).scalar_one() >= n:
+                    return
+        raise AssertionError("no agent reached its safe point")
+
+    # The first stop is before the app launches. One step later the agent has observed, decided and
+    # is blocked inside `act`: its graph checkpoint then resumes straight into act, in a new process
+    # that has not looked at the relaunched app yet.
+    await wait_paused(1)
+    await control.step(run["id"])
+    in_act = False
+    for _ in range(200):
+        await asyncio.sleep(0.05)
+        async with get_engine().connect() as conn:
+            gids = [r.id for r in await conn.execute(select(task_groups.c.id).where(task_groups.c.run_id == run["id"]))]
+        async with R.checkpointer() as saver:
+            explorer = orch.build_explorer().compile(checkpointer=saver)
+            for gid in gids:
+                st = await explorer.aget_state({"configurable": {"thread_id": f"{run['id']}:{gid}"}})
+                in_act = in_act or st.next == ("act",)
+        if in_act:
+            break
+    assert in_act, "no agent got to act"
     await asyncio.sleep(0.3)
     task.cancel()  # the worker process dies
     with pytest.raises(asyncio.CancelledError):
@@ -191,6 +218,10 @@ async def test_pause_crash_and_resume_from_checkpoint(fake_world):
         statuses = {r.status for r in await conn.execute(select(task_groups.c.status).where(task_groups.c.run_id == run["id"]))}
     assert statuses == {"done"}
     assert [c for c in llm.calls if c == "orchestrator"].count("orchestrator") >= 2
+    async with get_engine().connect() as conn:
+        skipped = (await conn.execute(select(func.count()).select_from(events).where(
+            events.c.run_id == run["id"], events.c.type == "observe_skipped"))).scalar_one()
+    assert skipped >= 1  # the stale planned action was dropped, the agent looked at the app again
 
 
 async def test_stop(fake_world):

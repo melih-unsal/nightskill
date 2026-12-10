@@ -66,7 +66,7 @@ Legend: `[x]` done, `[~]` in progress, `[ ]` not started.
 
 ## Real runs (budget: Anthropic SMALL tier only, total spend under $5)
 - [x] calculator learned, tools verified (run calculator-12101330-f5eb: 5/5 tools verified, $0.014)
-- [ ] texteditor learned, tools verified
-- [ ] todo web app learned, tools verified
+- [x] texteditor learned, tools verified (texteditor-12101351-3b1b: write_text, save_as verified; find/replace and count failed with reasons, $0.025)
+- [x] todo web app learned, tools verified (todo-12101507-0b83: add, list, mark_done, delete verified, $0.024)
 - [ ] Pause, step, resume, restart resume and budget auto pause checked on a real run
 - [ ] Definition of done checklist verified
