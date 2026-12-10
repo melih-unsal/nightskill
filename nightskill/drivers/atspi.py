@@ -161,7 +161,15 @@ class LinuxAtspiDriver(UIDriver):
         wm_class = self.app.get("wm_class") or self.app.get("process")
         if wm_class:
             ids = xdotool("search", "--onlyvisible", "--class", wm_class).split()
-            if ids:
+            if not ids:
+                return
+            try:
+                active = xdotool("getactivewindow")
+            except Exception:  # noqa: BLE001
+                active = ""
+            # Already in front: activating again would break the keyboard grab of an open
+            # popup menu, so Escape or arrow keys would not reach it.
+            if active not in ids:
                 xdotool("windowactivate", ids[-1])
 
     async def snapshot(self) -> Snapshot:

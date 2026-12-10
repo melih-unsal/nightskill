@@ -1,0 +1,499 @@
+{
+  "calculator_add": {
+    "name": "calculator_add",
+    "description": "Use to add two numbers on the galculator calculator. Clears state, enters the first number digit by digit, presses '+', enters the second number, presses '=', and returns the result shown on the display.",
+    "params": [
+      {
+        "name": "first",
+        "type": "string",
+        "description": "first operand, digits only"
+      },
+      {
+        "name": "second",
+        "type": "string",
+        "description": "second operand, digits only"
+      }
+    ],
+    "steps": [
+      {
+        "op": "click",
+        "role": "toggle button",
+        "name": "AC",
+        "text": null,
+        "keys": null,
+        "param": null,
+        "clear": false,
+        "seconds": null,
+        "source": null
+      },
+      {
+        "op": "click_each_char",
+        "role": null,
+        "name": null,
+        "text": null,
+        "keys": null,
+        "param": "first",
+        "clear": false,
+        "seconds": null,
+        "source": null
+      },
+      {
+        "op": "click",
+        "role": "toggle button",
+        "name": "+",
+        "text": null,
+        "keys": null,
+        "param": null,
+        "clear": false,
+        "seconds": null,
+        "source": null
+      },
+      {
+        "op": "click_each_char",
+        "role": null,
+        "name": null,
+        "text": null,
+        "keys": null,
+        "param": "second",
+        "clear": false,
+        "seconds": null,
+        "source": null
+      },
+      {
+        "op": "click",
+        "role": "toggle button",
+        "name": "=",
+        "text": null,
+        "keys": null,
+        "param": null,
+        "clear": false,
+        "seconds": null,
+        "source": null
+      },
+      {
+        "op": "wait",
+        "role": null,
+        "name": null,
+        "text": null,
+        "keys": null,
+        "param": null,
+        "clear": false,
+        "seconds": 0.5,
+        "source": null
+      },
+      {
+        "op": "read",
+        "role": null,
+        "name": null,
+        "text": null,
+        "keys": null,
+        "param": null,
+        "clear": false,
+        "seconds": null,
+        "source": "text0"
+      }
+    ],
+    "returns": "The result of first + second as shown on the calculator display.",
+    "tests": [
+      {
+        "args": [
+          {
+            "name": "first",
+            "value": "2"
+          },
+          {
+            "name": "second",
+            "value": "3"
+          }
+        ],
+        "expect_contains": "5",
+        "expect_equals": null
+      }
+    ],
+    "evidence": [
+      2,
+      1,
+      3,
+      54,
+      85
+    ],
+    "confidence": 0.85
+  },
+  "calculator_subtract": {
+    "name": "calculator_subtract",
+    "description": "Use to subtract two numbers on the galculator calculator. Clears state, enters the minuend, presses '-', enters the subtrahend, presses '=', and returns the difference shown on the display.",
+    "params": [
+      {
+        "name": "minuend",
+        "type": "string",
+        "description": "number to subtract from, digits only"
+      },
+      {
+        "name": "subtrahend",
+        "type": "string",
+        "description": "number to subtract, digits only"
+      }
+    ],
+    "steps": [
+      {
+        "op": "click",
+        "role": "toggle button",
+        "name": "AC",
+        "text": null,
+        "keys": null,
+        "param": null,
+        "clear": false,
+        "seconds": null,
+        "source": null
+      },
+      {
+        "op": "click_each_char",
+        "role": null,
+        "name": null,
+        "text": null,
+        "keys": null,
+        "param": "minuend",
+        "clear": false,
+        "seconds": null,
+        "source": null
+      },
+      {
+        "op": "click",
+        "role": "toggle button",
+        "name": "-",
+        "text": null,
+        "keys": null,
+        "param": null,
+        "clear": false,
+        "seconds": null,
+        "source": null
+      },
+      {
+        "op": "click_each_char",
+        "role": null,
+        "name": null,
+        "text": null,
+        "keys": null,
+        "param": "subtrahend",
+        "clear": false,
+        "seconds": null,
+        "source": null
+      },
+      {
+        "op": "click",
+        "role": "toggle button",
+        "name": "=",
+        "text": null,
+        "keys": null,
+        "param": null,
+        "clear": false,
+        "seconds": null,
+        "source": null
+      },
+      {
+        "op": "wait",
+        "role": null,
+        "name": null,
+        "text": null,
+        "keys": null,
+        "param": null,
+        "clear": false,
+        "seconds": 0.5,
+        "source": null
+      },
+      {
+        "op": "read",
+        "role": null,
+        "name": null,
+        "text": null,
+        "keys": null,
+        "param": null,
+        "clear": false,
+        "seconds": null,
+        "source": "text0"
+      }
+    ],
+    "returns": "The result of minuend - subtrahend as shown on the calculator display.",
+    "tests": [
+      {
+        "args": [
+          {
+            "name": "minuend",
+            "value": "9"
+          },
+          {
+            "name": "subtrahend",
+            "value": "4"
+          }
+        ],
+        "expect_contains": null,
+        "expect_equals": "5"
+      }
+    ],
+    "evidence": [
+      84,
+      89,
+      58,
+      54
+    ],
+    "confidence": 0.85
+  },
+  "calculator_multiply": {
+    "name": "calculator_multiply",
+    "description": "Use to multiply two numbers on the galculator calculator. Clears state, enters the first factor, presses '*', enters the second factor, presses '=', and returns the product shown on the display.",
+    "params": [
+      {
+        "name": "first",
+        "type": "string",
+        "description": "first factor, digits only"
+      },
+      {
+        "name": "second",
+        "type": "string",
+        "description": "second factor, digits only"
+      }
+    ],
+    "steps": [
+      {
+        "op": "click",
+        "role": "toggle button",
+        "name": "AC",
+        "text": null,
+        "keys": null,
+        "param": null,
+        "clear": false,
+        "seconds": null,
+        "source": null
+      },
+      {
+        "op": "click_each_char",
+        "role": null,
+        "name": null,
+        "text": null,
+        "keys": null,
+        "param": "first",
+        "clear": false,
+        "seconds": null,
+        "source": null
+      },
+      {
+        "op": "click",
+        "role": "toggle button",
+        "name": "*",
+        "text": null,
+        "keys": null,
+        "param": null,
+        "clear": false,
+        "seconds": null,
+        "source": null
+      },
+      {
+        "op": "click_each_char",
+        "role": null,
+        "name": null,
+        "text": null,
+        "keys": null,
+        "param": "second",
+        "clear": false,
+        "seconds": null,
+        "source": null
+      },
+      {
+        "op": "click",
+        "role": "toggle button",
+        "name": "=",
+        "text": null,
+        "keys": null,
+        "param": null,
+        "clear": false,
+        "seconds": null,
+        "source": null
+      },
+      {
+        "op": "wait",
+        "role": null,
+        "name": null,
+        "text": null,
+        "keys": null,
+        "param": null,
+        "clear": false,
+        "seconds": 0.5,
+        "source": null
+      },
+      {
+        "op": "read",
+        "role": null,
+        "name": null,
+        "text": null,
+        "keys": null,
+        "param": null,
+        "clear": false,
+        "seconds": null,
+        "source": "text0"
+      }
+    ],
+    "returns": "The product of first and second as shown on the calculator display.",
+    "tests": [
+      {
+        "args": [
+          {
+            "name": "first",
+            "value": "6"
+          },
+          {
+            "name": "second",
+            "value": "7"
+          }
+        ],
+        "expect_contains": null,
+        "expect_equals": "42"
+      }
+    ],
+    "evidence": [
+      92,
+      1
+    ],
+    "confidence": 0.8
+  },
+  "calculator_clear": {
+    "name": "calculator_clear",
+    "description": "Use to reset the galculator calculator to a clean state with AC. Destructive: discards the whole calculator state. Returns the display text after clearing.",
+    "params": [],
+    "steps": [
+      {
+        "op": "click",
+        "role": "toggle button",
+        "name": "AC",
+        "text": null,
+        "keys": null,
+        "param": null,
+        "clear": false,
+        "seconds": null,
+        "source": null
+      },
+      {
+        "op": "wait",
+        "role": null,
+        "name": null,
+        "text": null,
+        "keys": null,
+        "param": null,
+        "clear": false,
+        "seconds": 0.3,
+        "source": null
+      },
+      {
+        "op": "read",
+        "role": null,
+        "name": null,
+        "text": null,
+        "keys": null,
+        "param": null,
+        "clear": false,
+        "seconds": null,
+        "source": "text0"
+      }
+    ],
+    "returns": "The display text after the calculator state is cleared (expected 0).",
+    "tests": [
+      {
+        "args": [],
+        "expect_contains": "0",
+        "expect_equals": null
+      }
+    ],
+    "evidence": [
+      25,
+      4,
+      26
+    ],
+    "confidence": 0.8
+  },
+  "calculator_read_about_version": {
+    "name": "calculator_read_about_version",
+    "description": "Use to read the galculator version string from the Help > About dialog without changing any calculator state. Returns the version text, expected 2.1.4.",
+    "params": [],
+    "steps": [
+      {
+        "op": "click",
+        "role": "menu",
+        "name": "Help",
+        "text": null,
+        "keys": null,
+        "param": null,
+        "clear": false,
+        "seconds": null,
+        "source": null
+      },
+      {
+        "op": "click",
+        "role": "menu item",
+        "name": "About",
+        "text": null,
+        "keys": null,
+        "param": null,
+        "clear": false,
+        "seconds": null,
+        "source": null
+      },
+      {
+        "op": "wait",
+        "role": null,
+        "name": null,
+        "text": null,
+        "keys": null,
+        "param": null,
+        "clear": false,
+        "seconds": 0.5,
+        "source": null
+      },
+      {
+        "op": "read",
+        "role": null,
+        "name": null,
+        "text": null,
+        "keys": null,
+        "param": null,
+        "clear": false,
+        "seconds": null,
+        "source": "window"
+      },
+      {
+        "op": "read",
+        "role": null,
+        "name": null,
+        "text": null,
+        "keys": null,
+        "param": null,
+        "clear": false,
+        "seconds": null,
+        "source": "texts"
+      },
+      {
+        "op": "click",
+        "role": "push button",
+        "name": "Close",
+        "text": null,
+        "keys": null,
+        "param": null,
+        "clear": false,
+        "seconds": null,
+        "source": null
+      }
+    ],
+    "returns": "The visible text of the About galculator dialog, including the version 2.1.4.",
+    "tests": [
+      {
+        "args": [],
+        "expect_contains": "2.1.4",
+        "expect_equals": null
+      }
+    ],
+    "evidence": [
+      47,
+      46,
+      81
+    ],
+    "confidence": 0.9
+  }
+}

@@ -146,12 +146,17 @@ async def path_to_frontier(app: str, start: str, tried: dict[str, set[str]]) -> 
         if e["from_hash"] != e["to_hash"]:
             adj.setdefault(e["from_hash"], []).append(e)
 
+    # An action counts as done wherever it was tried: a button that stays visible under an open
+    # menu has the same key on both screens, and is not a reason to navigate back to that menu.
+    done_anywhere = {e["action_key"] for e in await all_edges(app)}
+    for keys in tried.values():
+        done_anywhere |= set(keys)
+
     def has_work(h: str) -> bool:
         s = states.get(h)
         if not s:
             return False
-        done = tried.get(h, set())
-        return any(p.get("action_key") not in done for p in (s.get("priorities") or []))
+        return any(p.get("action_key") not in done_anywhere for p in (s.get("priorities") or []))
 
     queue: deque[tuple[str, list[dict[str, Any]]]] = deque([(start, [])])
     seen = {start}

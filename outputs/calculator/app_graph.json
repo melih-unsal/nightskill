@@ -1,0 +1,2234 @@
+{
+  "app": "calculator",
+  "states": [
+    {
+      "id": "1c4e4a56517a6f0c",
+      "name": "galculator main window",
+      "description": "Scientific calculator main window with menus, keypad and display currently showing 0.",
+      "window": "galculator",
+      "visits": 102,
+      "dead_end": false,
+      "elements": [
+        "e1 menu 'File'",
+        "e2 menu 'Edit'",
+        "e3 menu 'View'",
+        "e4 menu 'Calculator'",
+        "e5 menu 'Help'",
+        "e6 toggle button '<-'",
+        "e7 toggle button 'C'",
+        "e8 toggle button 'AC'",
+        "e9 toggle button '%'",
+        "e10 toggle button 'sqrt'",
+        "e11 toggle button '='",
+        "e12 toggle button '2'",
+        "e13 toggle button '1'",
+        "e14 toggle button '.'",
+        "e15 toggle button '0'",
+        "e16 toggle button '('",
+        "e17 toggle button ')'",
+        "e18 toggle button 'MS'",
+        "e21 toggle button '*'",
+        "e22 toggle button '+/-'",
+        "e23 toggle button '+'",
+        "e24 toggle button '-'",
+        "e25 toggle button '3'",
+        "e26 toggle button '6'",
+        "e27 toggle button '5'",
+        "e28 toggle button '4'",
+        "e29 toggle button '/'",
+        "e30 toggle button '9'",
+        "e31 toggle button '8'",
+        "e32 toggle button '7'"
+      ]
+    },
+    {
+      "id": "978e474239a1f1ab",
+      "name": "galculator main window with File menu selected",
+      "description": "Calculator main window; File menu is highlighted but its dropdown is not open. Display shows 4 after 8 / 2 =.",
+      "window": "galculator",
+      "visits": 59,
+      "dead_end": false,
+      "elements": [
+        "e1 menu 'File' [selected]",
+        "e2 menu item 'Quit'",
+        "e3 menu 'Edit'",
+        "e4 menu 'View'",
+        "e5 menu 'Calculator'",
+        "e6 menu 'Help'",
+        "e7 toggle button '<-'",
+        "e8 toggle button 'C'",
+        "e9 toggle button 'AC'",
+        "e10 toggle button '%'",
+        "e11 toggle button 'sqrt'",
+        "e12 toggle button '='",
+        "e13 toggle button '2'",
+        "e14 toggle button '1'",
+        "e15 toggle button '.'",
+        "e16 toggle button '0'",
+        "e17 toggle button '('",
+        "e18 toggle button ')'",
+        "e19 toggle button 'MS'",
+        "e22 toggle button '*'",
+        "e23 toggle button '+/-'",
+        "e24 toggle button '+'",
+        "e25 toggle button '-'",
+        "e26 toggle button '3'",
+        "e27 toggle button '6'",
+        "e28 toggle button '5'",
+        "e29 toggle button '4'",
+        "e30 toggle button '/'",
+        "e31 toggle button '9'",
+        "e32 toggle button '8'",
+        "e33 toggle button '7'"
+      ]
+    },
+    {
+      "id": "734bc902713cfacd",
+      "name": "galculator Edit menu open",
+      "description": "Main calculator window with the Edit menu open: Cut, Copy, Paste and Preferences; menu bar has File, Edit, View, Calculator, Help.",
+      "window": "galculator",
+      "visits": 2,
+      "dead_end": false,
+      "elements": [
+        "e1 menu 'File'",
+        "e2 menu 'Edit' [selected]",
+        "e3 menu item 'Cut Display Value'",
+        "e4 menu item 'Copy Display Value'",
+        "e5 menu item 'Paste and Append to Display Value'",
+        "e6 menu item 'Preferences...'",
+        "e7 menu 'View'",
+        "e8 menu 'Calculator'",
+        "e9 menu 'Help'",
+        "e10 toggle button '<-'",
+        "e11 toggle button 'C'",
+        "e12 toggle button 'AC'",
+        "e13 toggle button '%'",
+        "e14 toggle button 'sqrt'",
+        "e15 toggle button '='",
+        "e16 toggle button '2'",
+        "e17 toggle button '1'",
+        "e18 toggle button '.'",
+        "e19 toggle button '0'",
+        "e20 toggle button '('",
+        "e21 toggle button ')'",
+        "e22 toggle button 'MS'",
+        "e25 toggle button '*'",
+        "e26 toggle button '+/-'",
+        "e27 toggle button '+'",
+        "e28 toggle button '-'",
+        "e29 toggle button '3'",
+        "e30 toggle button '6'",
+        "e31 toggle button '5'",
+        "e32 toggle button '4'",
+        "e33 toggle button '/'",
+        "e34 toggle button '9'",
+        "e35 toggle button '8'",
+        "e36 toggle button '7'"
+      ]
+    },
+    {
+      "id": "42e8a4c8aeceae72",
+      "name": "galculator Preferences dialog",
+      "description": "Preferences dialog with tabs Display, Buttons, Constants, Functions, Numbers, General; Display tab shows appearance colors, fonts and module visibility checkboxes.",
+      "window": "galculator Preferences",
+      "visits": 1,
+      "dead_end": false,
+      "elements": [
+        "e1 menu 'File'",
+        "e2 menu 'Edit'",
+        "e3 menu 'View'",
+        "e4 menu 'Calculator'",
+        "e5 menu 'Help'",
+        "e6 toggle button '<-'",
+        "e7 toggle button 'C'",
+        "e8 toggle button 'AC'",
+        "e9 toggle button '%'",
+        "e10 toggle button 'sqrt'",
+        "e11 toggle button '='",
+        "e12 toggle button '2'",
+        "e13 toggle button '1'",
+        "e14 toggle button '.'",
+        "e15 toggle button '0'",
+        "e16 toggle button '('",
+        "e17 toggle button ')'",
+        "e18 toggle button 'MS'",
+        "e21 toggle button '*'",
+        "e22 toggle button '+/-'",
+        "e23 toggle button '+'",
+        "e24 toggle button '-'",
+        "e25 toggle button '3'",
+        "e26 toggle button '6'",
+        "e27 toggle button '5'",
+        "e28 toggle button '4'",
+        "e29 toggle button '/'",
+        "e30 toggle button '9'",
+        "e31 toggle button '8'",
+        "e32 toggle button '7'",
+        "e33 page tab 'Display' [selected]",
+        "e34 push button 'Sans Bold'",
+        "e35 push button 'Sans Bold'",
+        "e36 push button 'Sans Bold'",
+        "e37 push button",
+        "e38 push button",
+        "e39 push button",
+        "e40 push button",
+        "e41 push button",
+        "e42 check box 'Number base units' [checked]",
+        "e43 check box 'Open brackets' [checked]",
+        "e44 check box 'Arithmetic operation' [checked]",
+        "e45 check box 'Notation' [checked]",
+        "e46 check box 'Angle base units' [checked]",
+        "e47 page tab 'Buttons'",
+        "e48 page tab 'Constants'",
+        "e49 page tab 'Functions'",
+        "e50 page tab 'Numbers'",
+        "e51 page tab 'General'",
+        "e52 push button 'Close'"
+      ]
+    },
+    {
+      "id": "4f5834182b9c2998",
+      "name": "galculator Preferences General tab",
+      "description": "Preferences dialog open on the General tab, with stack size radios, a remember-display check box, show menu bar check box and a Close button.",
+      "window": "galculator Preferences",
+      "visits": 1,
+      "dead_end": false,
+      "elements": [
+        "e1 menu 'File'",
+        "e2 menu 'Edit'",
+        "e3 menu 'View'",
+        "e4 menu 'Calculator'",
+        "e5 menu 'Help'",
+        "e6 toggle button '<-'",
+        "e7 toggle button 'C'",
+        "e8 toggle button 'AC'",
+        "e9 toggle button '%'",
+        "e10 toggle button 'sqrt'",
+        "e11 toggle button '='",
+        "e12 toggle button '2'",
+        "e13 toggle button '1'",
+        "e14 toggle button '.'",
+        "e15 toggle button '0'",
+        "e16 toggle button '('",
+        "e17 toggle button ')'",
+        "e18 toggle button 'MS'",
+        "e21 toggle button '*'",
+        "e22 toggle button '+/-'",
+        "e23 toggle button '+'",
+        "e24 toggle button '-'",
+        "e25 toggle button '3'",
+        "e26 toggle button '6'",
+        "e27 toggle button '5'",
+        "e28 toggle button '4'",
+        "e29 toggle button '/'",
+        "e30 toggle button '9'",
+        "e31 toggle button '8'",
+        "e32 toggle button '7'",
+        "e33 page tab 'Display'",
+        "e34 page tab 'Buttons'",
+        "e35 page tab 'Constants'",
+        "e36 page tab 'Functions'",
+        "e37 page tab 'Numbers'",
+        "e38 page tab 'General' [selected]",
+        "e39 radio button 'finite stack size (x, y, z, t)' [checked]",
+        "e40 radio button 'infinite stack size'",
+        "e41 check box 'Remember display value on exit'",
+        "e42 check box 'Show menu bar' [checked]",
+        "e43 push button 'Close'"
+      ]
+    },
+    {
+      "id": "2faa1c13b623e403",
+      "name": "Calculator main window with View menu open",
+      "description": "galculator main window; the View menu is selected, exposing Basic, Scientific and Paper modes, Buttons, Show menu bar and the Calculator menu.",
+      "window": "galculator",
+      "visits": 4,
+      "dead_end": false,
+      "elements": [
+        "e1 menu 'File'",
+        "e2 menu 'Edit'",
+        "e3 menu 'View' [selected]",
+        "e4 radio menu item 'Basic Mode' [checked]",
+        "e5 radio menu item 'Scientific Mode'",
+        "e6 radio menu item 'Paper Mode'",
+        "e7 menu 'Buttons'",
+        "e8 check menu item 'Show menu bar' [checked]",
+        "e9 menu 'Calculator'",
+        "e10 menu 'Help'",
+        "e11 toggle button '<-'",
+        "e12 toggle button 'C'",
+        "e13 toggle button 'AC'",
+        "e14 toggle button '%'",
+        "e15 toggle button 'sqrt'",
+        "e16 toggle button '='",
+        "e17 toggle button '2'",
+        "e18 toggle button '1'",
+        "e19 toggle button '.'",
+        "e20 toggle button '0'",
+        "e21 toggle button '('",
+        "e22 toggle button ')'",
+        "e23 toggle button 'MS'",
+        "e26 toggle button '*'",
+        "e27 toggle button '+/-'",
+        "e28 toggle button '+'",
+        "e29 toggle button '-'",
+        "e30 toggle button '3'",
+        "e31 toggle button '6'",
+        "e32 toggle button '5'",
+        "e33 toggle button '4'",
+        "e34 toggle button '/'",
+        "e35 toggle button '9'",
+        "e36 toggle button '8'",
+        "e37 toggle button '7'"
+      ]
+    },
+    {
+      "id": "9b13019e2b85d3a8",
+      "name": "galculator main window (View menu open state)",
+      "description": "Calculator main window with menubar (File, Edit, View, Calculator, Help), mode radio items, View toggles and a keypad; View and Buttons menus are currently selected.",
+      "window": "galculator",
+      "visits": 1,
+      "dead_end": false,
+      "elements": [
+        "e1 menu 'File'",
+        "e2 menu 'Edit'",
+        "e3 menu 'View' [selected]",
+        "e4 radio menu item 'Basic Mode' [checked]",
+        "e5 radio menu item 'Scientific Mode'",
+        "e6 radio menu item 'Paper Mode'",
+        "e7 menu 'Buttons' [selected]",
+        "e8 check menu item 'Display Control' [checked]",
+        "e12 check menu item 'Show menu bar' [checked]",
+        "e13 menu 'Calculator'",
+        "e14 menu 'Help'",
+        "e15 toggle button '<-'",
+        "e16 toggle button 'C'",
+        "e17 toggle button 'AC'",
+        "e18 toggle button '%'",
+        "e19 toggle button 'sqrt'",
+        "e20 toggle button '='",
+        "e21 toggle button '2'",
+        "e22 toggle button '1'",
+        "e23 toggle button '.'",
+        "e24 toggle button '0'",
+        "e25 toggle button '('",
+        "e26 toggle button ')'",
+        "e27 toggle button 'MS'",
+        "e30 toggle button '*'",
+        "e31 toggle button '+/-'",
+        "e32 toggle button '+'",
+        "e33 toggle button '-'",
+        "e34 toggle button '3'",
+        "e35 toggle button '6'",
+        "e36 toggle button '5'",
+        "e37 toggle button '4'",
+        "e38 toggle button '/'",
+        "e39 toggle button '9'",
+        "e40 toggle button '8'",
+        "e41 toggle button '7'"
+      ]
+    },
+    {
+      "id": "f63cafc9e4cc5b4c",
+      "name": "galculator main window",
+      "description": "Calculator main window with menus File, Edit, View, Calculator, Notation modes, Help and keypad buttons.",
+      "window": "galculator",
+      "visits": 3,
+      "dead_end": false,
+      "elements": [
+        "e1 menu 'File'",
+        "e2 menu 'Edit'",
+        "e3 menu 'View'",
+        "e4 menu 'Calculator' [selected]",
+        "e7 menu 'Notation modes'",
+        "e8 menu 'Help'",
+        "e9 toggle button '<-'",
+        "e10 toggle button 'C'",
+        "e11 toggle button 'AC'",
+        "e12 toggle button '%'",
+        "e13 toggle button 'sqrt'",
+        "e14 toggle button '='",
+        "e15 toggle button '2'",
+        "e16 toggle button '1'",
+        "e17 toggle button '.'",
+        "e18 toggle button '0'",
+        "e19 toggle button '('",
+        "e20 toggle button ')'",
+        "e21 toggle button 'MS'",
+        "e24 toggle button '*'",
+        "e25 toggle button '+/-'",
+        "e26 toggle button '+'",
+        "e27 toggle button '-'",
+        "e28 toggle button '3'",
+        "e29 toggle button '6'",
+        "e30 toggle button '5'",
+        "e31 toggle button '4'",
+        "e32 toggle button '/'",
+        "e33 toggle button '9'",
+        "e34 toggle button '8'",
+        "e35 toggle button '7'"
+      ]
+    },
+    {
+      "id": "29d65646c7ce94fa",
+      "name": "galculator main window with Help menu open",
+      "description": "Main calculator window with the Help menu dropdown open, showing the About item.",
+      "window": "galculator",
+      "visits": 4,
+      "dead_end": false,
+      "elements": [
+        "e1 menu 'File'",
+        "e2 menu 'Edit'",
+        "e3 menu 'View'",
+        "e4 menu 'Calculator'",
+        "e5 menu 'Help' [selected]",
+        "e6 menu item 'About'",
+        "e7 toggle button '<-'",
+        "e8 toggle button 'C'",
+        "e9 toggle button 'AC'",
+        "e10 toggle button '%'",
+        "e11 toggle button 'sqrt'",
+        "e12 toggle button '='",
+        "e13 toggle button '2'",
+        "e14 toggle button '1'",
+        "e15 toggle button '.'",
+        "e16 toggle button '0'",
+        "e17 toggle button '('",
+        "e18 toggle button ')'",
+        "e19 toggle button 'MS'",
+        "e22 toggle button '*'",
+        "e23 toggle button '+/-'",
+        "e24 toggle button '+'",
+        "e25 toggle button '-'",
+        "e26 toggle button '3'",
+        "e27 toggle button '6'",
+        "e28 toggle button '5'",
+        "e29 toggle button '4'",
+        "e30 toggle button '/'",
+        "e31 toggle button '9'",
+        "e32 toggle button '8'",
+        "e33 toggle button '7'"
+      ]
+    },
+    {
+      "id": "29955a024ba756ad",
+      "name": "About galculator dialog",
+      "description": "Informational About dialog showing galculator name, version 2.1.4, description, Website link, copyright and a Credits toggle; Close is the only exit.",
+      "window": "About galculator",
+      "visits": 2,
+      "dead_end": false,
+      "elements": [
+        "e1 menu 'File'",
+        "e2 menu 'Edit'",
+        "e3 menu 'View'",
+        "e4 menu 'Calculator'",
+        "e5 menu 'Help'",
+        "e6 toggle button '<-'",
+        "e7 toggle button 'C'",
+        "e8 toggle button 'AC'",
+        "e9 toggle button '%'",
+        "e10 toggle button 'sqrt'",
+        "e11 toggle button '='",
+        "e12 toggle button '2'",
+        "e13 toggle button '1'",
+        "e14 toggle button '.'",
+        "e15 toggle button '0'",
+        "e16 toggle button '('",
+        "e17 toggle button ')'",
+        "e18 toggle button 'MS'",
+        "e21 toggle button '*'",
+        "e22 toggle button '+/-'",
+        "e23 toggle button '+'",
+        "e24 toggle button '-'",
+        "e25 toggle button '3'",
+        "e26 toggle button '6'",
+        "e27 toggle button '5'",
+        "e28 toggle button '4'",
+        "e29 toggle button '/'",
+        "e30 toggle button '9'",
+        "e31 toggle button '8'",
+        "e32 toggle button '7'",
+        "e33 icon",
+        "e34 toggle button 'Credits' [focused]",
+        "e35 push button 'Close'"
+      ]
+    }
+  ],
+  "edges": [
+    {
+      "from": "1c4e4a56517a6f0c",
+      "to": "?",
+      "action": {
+        "x": null,
+        "y": null,
+        "keys": null,
+        "kind": "click",
+        "text": null,
+        "clear": false,
+        "delta": 0,
+        "selector": {
+          "name": "AC",
+          "path": "0.0.0.1.0.1.3",
+          "role": "toggle button",
+          "window": "galculator"
+        },
+        "element_id": null
+      },
+      "description": "DANGEROUS, not performed: AC clears the calculator state",
+      "effect": {},
+      "dangerous": true,
+      "count": 0
+    },
+    {
+      "from": "1c4e4a56517a6f0c",
+      "to": "?",
+      "action": {
+        "x": null,
+        "y": null,
+        "keys": null,
+        "kind": "click",
+        "text": null,
+        "clear": false,
+        "delta": 0,
+        "selector": {
+          "name": "C",
+          "path": "0.0.0.1.0.1.2",
+          "role": "toggle button",
+          "window": "galculator"
+        },
+        "element_id": null
+      },
+      "description": "DANGEROUS, not performed: C clears the current entry",
+      "effect": {},
+      "dangerous": true,
+      "count": 0
+    },
+    {
+      "from": "1c4e4a56517a6f0c",
+      "to": "1c4e4a56517a6f0c",
+      "action": {
+        "x": null,
+        "y": null,
+        "keys": null,
+        "kind": "click",
+        "text": null,
+        "clear": false,
+        "delta": 0,
+        "selector": {
+          "name": "2",
+          "path": "0.0.0.1.2.0.3",
+          "role": "toggle button",
+          "window": "galculator"
+        },
+        "element_id": "e12"
+      },
+      "description": "click toggle button '2' -> display/text: '8' -> '2'",
+      "effect": {
+        "changed": {
+          "text0": {
+            "to": "2",
+            "from": "8"
+          }
+        },
+        "removed": []
+      },
+      "dangerous": false,
+      "count": 2
+    },
+    {
+      "from": "1c4e4a56517a6f0c",
+      "to": "978e474239a1f1ab",
+      "action": {
+        "x": null,
+        "y": null,
+        "keys": null,
+        "kind": "click",
+        "text": null,
+        "clear": false,
+        "delta": 0,
+        "selector": {
+          "name": "File",
+          "path": "0.0.0.0.0",
+          "role": "menu",
+          "window": "galculator"
+        },
+        "element_id": "e1"
+      },
+      "description": "click menu 'File' -> opened screen 'galculator'; no visible change",
+      "effect": {
+        "changed": {},
+        "removed": []
+      },
+      "dangerous": false,
+      "count": 59
+    },
+    {
+      "from": "1c4e4a56517a6f0c",
+      "to": "1c4e4a56517a6f0c",
+      "action": {
+        "x": null,
+        "y": null,
+        "keys": null,
+        "kind": "click",
+        "text": null,
+        "clear": false,
+        "delta": 0,
+        "selector": {
+          "name": "1",
+          "path": "0.0.0.1.2.0.4",
+          "role": "toggle button",
+          "window": "galculator"
+        },
+        "element_id": "e13"
+      },
+      "description": "click toggle button '1' -> display/text: '2' -> '21'",
+      "effect": {
+        "changed": {
+          "text0": {
+            "to": "21",
+            "from": "2"
+          }
+        },
+        "removed": []
+      },
+      "dangerous": false,
+      "count": 1
+    },
+    {
+      "from": "1c4e4a56517a6f0c",
+      "to": "1c4e4a56517a6f0c",
+      "action": {
+        "x": null,
+        "y": null,
+        "keys": null,
+        "kind": "click",
+        "text": null,
+        "clear": false,
+        "delta": 0,
+        "selector": {
+          "name": "+",
+          "path": "0.0.0.1.2.0.14",
+          "role": "toggle button",
+          "window": "galculator"
+        },
+        "element_id": "e23"
+      },
+      "description": "click toggle button '+' -> no visible change",
+      "effect": {
+        "changed": {},
+        "removed": []
+      },
+      "dangerous": false,
+      "count": 1
+    },
+    {
+      "from": "978e474239a1f1ab",
+      "to": "?",
+      "action": {
+        "x": null,
+        "y": null,
+        "keys": null,
+        "kind": "click",
+        "text": null,
+        "clear": false,
+        "delta": 0,
+        "selector": {
+          "name": "Quit",
+          "path": "0.0.0.0.0.0",
+          "role": "menu item",
+          "window": "galculator"
+        },
+        "element_id": null
+      },
+      "description": "DANGEROUS, not performed: Quit closes the calculator application",
+      "effect": {},
+      "dangerous": true,
+      "count": 0
+    },
+    {
+      "from": "1c4e4a56517a6f0c",
+      "to": "1c4e4a56517a6f0c",
+      "action": {
+        "x": null,
+        "y": null,
+        "keys": null,
+        "kind": "click",
+        "text": null,
+        "clear": false,
+        "delta": 0,
+        "selector": {
+          "name": "7",
+          "path": "0.0.0.1.2.0.23",
+          "role": "toggle button",
+          "window": "galculator"
+        },
+        "element_id": "e32"
+      },
+      "description": "click toggle button '7' -> display/text: '6' -> '7'",
+      "effect": {
+        "changed": {
+          "text0": {
+            "to": "7",
+            "from": "6"
+          }
+        },
+        "removed": []
+      },
+      "dangerous": false,
+      "count": 2
+    },
+    {
+      "from": "978e474239a1f1ab",
+      "to": "1c4e4a56517a6f0c",
+      "action": {
+        "x": null,
+        "y": null,
+        "keys": "Escape",
+        "kind": "key",
+        "text": null,
+        "clear": false,
+        "delta": 0,
+        "selector": null,
+        "element_id": null
+      },
+      "description": "press Escape -> opened screen 'galculator'; no visible change",
+      "effect": {
+        "changed": {},
+        "removed": []
+      },
+      "dangerous": false,
+      "count": 34
+    },
+    {
+      "from": "1c4e4a56517a6f0c",
+      "to": "1c4e4a56517a6f0c",
+      "action": {
+        "x": null,
+        "y": null,
+        "keys": "Escape",
+        "kind": "key",
+        "text": null,
+        "clear": false,
+        "delta": 0,
+        "selector": null,
+        "element_id": null
+      },
+      "description": "press Escape -> no visible change",
+      "effect": {
+        "changed": {},
+        "removed": []
+      },
+      "dangerous": false,
+      "count": 1
+    },
+    {
+      "from": "1c4e4a56517a6f0c",
+      "to": "1c4e4a56517a6f0c",
+      "action": {
+        "x": null,
+        "y": null,
+        "keys": null,
+        "kind": "click",
+        "text": null,
+        "clear": false,
+        "delta": 0,
+        "selector": {
+          "name": "=",
+          "path": "0.0.0.1.2.0.2",
+          "role": "toggle button",
+          "window": "galculator"
+        },
+        "element_id": "e11"
+      },
+      "description": "click toggle button '=' -> display/text: '2' -> '4'",
+      "effect": {
+        "changed": {
+          "text0": {
+            "to": "4",
+            "from": "2"
+          }
+        },
+        "removed": []
+      },
+      "dangerous": false,
+      "count": 4
+    },
+    {
+      "from": "1c4e4a56517a6f0c",
+      "to": "734bc902713cfacd",
+      "action": {
+        "x": null,
+        "y": null,
+        "keys": null,
+        "kind": "click",
+        "text": null,
+        "clear": false,
+        "delta": 0,
+        "selector": {
+          "name": "Edit",
+          "path": "0.0.0.0.1",
+          "role": "menu",
+          "window": "galculator"
+        },
+        "element_id": "e2"
+      },
+      "description": "click menu 'Edit' -> opened screen 'galculator'; no visible change",
+      "effect": {
+        "changed": {},
+        "removed": []
+      },
+      "dangerous": false,
+      "count": 1
+    },
+    {
+      "from": "734bc902713cfacd",
+      "to": "42e8a4c8aeceae72",
+      "action": {
+        "x": null,
+        "y": null,
+        "keys": null,
+        "kind": "click",
+        "text": null,
+        "clear": false,
+        "delta": 0,
+        "selector": {
+          "name": "Preferences...",
+          "path": "0.0.0.0.1.4",
+          "role": "menu item",
+          "window": "galculator"
+        },
+        "element_id": "e6"
+      },
+      "description": "click menu item 'Preferences...' -> opened screen 'galculator Preferences'; display/text: None -> 'Appearance'; display/text: None -> 'RPN stack color:'; display/text: None -> 'RPN stack font:'; display/text: None -> 'Module font:'",
+      "effect": {
+        "changed": {
+          "text1": {
+            "to": "Appearance",
+            "from": null
+          },
+          "text2": {
+            "to": "RPN stack color:",
+            "from": null
+          },
+          "text3": {
+            "to": "RPN stack font:",
+            "from": null
+          },
+          "text4": {
+            "to": "Module font:",
+            "from": null
+          },
+          "text5": {
+            "to": "Background color:",
+            "from": null
+          },
+          "text6": {
+            "to": "Result font color:",
+            "from": null
+          },
+          "text7": {
+            "to": "Active module color:",
+            "from": null
+          },
+          "text8": {
+            "to": "Inactive module color:",
+            "from": null
+          },
+          "text9": {
+            "to": "Result font:",
+            "from": null
+          },
+          "text10": {
+            "to": "Modules Visibility",
+            "from": null
+          }
+        },
+        "removed": []
+      },
+      "dangerous": false,
+      "count": 1
+    },
+    {
+      "from": "42e8a4c8aeceae72",
+      "to": "4f5834182b9c2998",
+      "action": {
+        "x": null,
+        "y": null,
+        "keys": null,
+        "kind": "click",
+        "text": null,
+        "clear": false,
+        "delta": 0,
+        "selector": {
+          "name": "General",
+          "path": "1.0.0.5",
+          "role": "page tab",
+          "window": "galculator Preferences"
+        },
+        "element_id": "e51"
+      },
+      "description": "click page tab 'General' -> opened screen 'galculator Preferences'; display/text: 'Appearance' -> 'RPN'; display/text: 'RPN stack color:' -> 'Startup'; display/text: 'RPN stack font:' -> 'Visibility'",
+      "effect": {
+        "changed": {
+          "text1": {
+            "to": "RPN",
+            "from": "Appearance"
+          },
+          "text2": {
+            "to": "Startup",
+            "from": "RPN stack color:"
+          },
+          "text3": {
+            "to": "Visibility",
+            "from": "RPN stack font:"
+          }
+        },
+        "removed": [
+          "text4",
+          "text5",
+          "text6",
+          "text7",
+          "text8",
+          "text9",
+          "text10"
+        ]
+      },
+      "dangerous": false,
+      "count": 1
+    },
+    {
+      "from": "4f5834182b9c2998",
+      "to": "1c4e4a56517a6f0c",
+      "action": {
+        "x": null,
+        "y": null,
+        "keys": null,
+        "kind": "click",
+        "text": null,
+        "clear": false,
+        "delta": 0,
+        "selector": {
+          "name": "Close",
+          "path": "1.0.1.0.0",
+          "role": "push button",
+          "window": "galculator Preferences"
+        },
+        "element_id": "e43"
+      },
+      "description": "click push button 'Close' -> opened screen 'galculator'; no visible change",
+      "effect": {
+        "changed": {},
+        "removed": [
+          "text1",
+          "text2",
+          "text3"
+        ]
+      },
+      "dangerous": false,
+      "count": 1
+    },
+    {
+      "from": "1c4e4a56517a6f0c",
+      "to": "2faa1c13b623e403",
+      "action": {
+        "x": null,
+        "y": null,
+        "keys": null,
+        "kind": "click",
+        "text": null,
+        "clear": false,
+        "delta": 0,
+        "selector": {
+          "name": "View",
+          "path": "0.0.0.0.2",
+          "role": "menu",
+          "window": "galculator"
+        },
+        "element_id": "e3"
+      },
+      "description": "click menu 'View' -> opened screen 'galculator'; no visible change",
+      "effect": {
+        "changed": {},
+        "removed": []
+      },
+      "dangerous": false,
+      "count": 3
+    },
+    {
+      "from": "2faa1c13b623e403",
+      "to": "?",
+      "action": {
+        "x": null,
+        "y": null,
+        "keys": null,
+        "kind": "click",
+        "text": null,
+        "clear": false,
+        "delta": 0,
+        "selector": {
+          "name": "Show menu bar",
+          "path": "0.0.0.0.2.6",
+          "role": "check menu item",
+          "window": "galculator"
+        },
+        "element_id": null
+      },
+      "description": "DANGEROUS, not performed: Unchecking Show menu bar hides the menu bar and changes a persistent setting",
+      "effect": {},
+      "dangerous": true,
+      "count": 0
+    },
+    {
+      "from": "2faa1c13b623e403",
+      "to": "?",
+      "action": {
+        "x": null,
+        "y": null,
+        "keys": null,
+        "kind": "click",
+        "text": null,
+        "clear": false,
+        "delta": 0,
+        "selector": {
+          "name": "C",
+          "path": "0.0.0.1.0.1.2",
+          "role": "toggle button",
+          "window": "galculator"
+        },
+        "element_id": null
+      },
+      "description": "DANGEROUS, not performed: C clears the current entry",
+      "effect": {},
+      "dangerous": true,
+      "count": 0
+    },
+    {
+      "from": "2faa1c13b623e403",
+      "to": "?",
+      "action": {
+        "x": null,
+        "y": null,
+        "keys": null,
+        "kind": "click",
+        "text": null,
+        "clear": false,
+        "delta": 0,
+        "selector": {
+          "name": "AC",
+          "path": "0.0.0.1.0.1.3",
+          "role": "toggle button",
+          "window": "galculator"
+        },
+        "element_id": null
+      },
+      "description": "DANGEROUS, not performed: AC clears the whole calculator state",
+      "effect": {},
+      "dangerous": true,
+      "count": 0
+    },
+    {
+      "from": "2faa1c13b623e403",
+      "to": "9b13019e2b85d3a8",
+      "action": {
+        "x": null,
+        "y": null,
+        "keys": null,
+        "kind": "click",
+        "text": null,
+        "clear": false,
+        "delta": 0,
+        "selector": {
+          "name": "Buttons",
+          "path": "0.0.0.0.2.4",
+          "role": "menu",
+          "window": "galculator"
+        },
+        "element_id": "e7"
+      },
+      "description": "click menu 'Buttons' -> opened screen 'galculator'; no visible change",
+      "effect": {
+        "changed": {},
+        "removed": []
+      },
+      "dangerous": false,
+      "count": 1
+    },
+    {
+      "from": "9b13019e2b85d3a8",
+      "to": "?",
+      "action": {
+        "x": null,
+        "y": null,
+        "keys": null,
+        "kind": "click",
+        "text": null,
+        "clear": false,
+        "delta": 0,
+        "selector": {
+          "name": "AC",
+          "path": "0.0.0.1.0.1.3",
+          "role": "toggle button",
+          "window": "galculator"
+        },
+        "element_id": null
+      },
+      "description": "DANGEROUS, not performed: AC clears the whole calculator state",
+      "effect": {},
+      "dangerous": true,
+      "count": 0
+    },
+    {
+      "from": "9b13019e2b85d3a8",
+      "to": "?",
+      "action": {
+        "x": null,
+        "y": null,
+        "keys": null,
+        "kind": "click",
+        "text": null,
+        "clear": false,
+        "delta": 0,
+        "selector": {
+          "name": "C",
+          "path": "0.0.0.1.0.1.2",
+          "role": "toggle button",
+          "window": "galculator"
+        },
+        "element_id": null
+      },
+      "description": "DANGEROUS, not performed: C clears the current entry",
+      "effect": {},
+      "dangerous": true,
+      "count": 0
+    },
+    {
+      "from": "9b13019e2b85d3a8",
+      "to": "f63cafc9e4cc5b4c",
+      "action": {
+        "x": null,
+        "y": null,
+        "keys": null,
+        "kind": "click",
+        "text": null,
+        "clear": false,
+        "delta": 0,
+        "selector": {
+          "name": "Calculator",
+          "path": "0.0.0.0.3",
+          "role": "menu",
+          "window": "galculator"
+        },
+        "element_id": "e13"
+      },
+      "description": "click menu 'Calculator' -> opened screen 'galculator'; no visible change",
+      "effect": {
+        "changed": {},
+        "removed": []
+      },
+      "dangerous": false,
+      "count": 1
+    },
+    {
+      "from": "f63cafc9e4cc5b4c",
+      "to": "?",
+      "action": {
+        "x": null,
+        "y": null,
+        "keys": null,
+        "kind": "click",
+        "text": null,
+        "clear": false,
+        "delta": 0,
+        "selector": {
+          "name": "C",
+          "path": "0.0.0.1.0.1.2",
+          "role": "toggle button",
+          "window": "galculator"
+        },
+        "element_id": null
+      },
+      "description": "DANGEROUS, not performed: C clears the current entry",
+      "effect": {},
+      "dangerous": true,
+      "count": 0
+    },
+    {
+      "from": "f63cafc9e4cc5b4c",
+      "to": "?",
+      "action": {
+        "x": null,
+        "y": null,
+        "keys": null,
+        "kind": "click",
+        "text": null,
+        "clear": false,
+        "delta": 0,
+        "selector": {
+          "name": "AC",
+          "path": "0.0.0.1.0.1.3",
+          "role": "toggle button",
+          "window": "galculator"
+        },
+        "element_id": null
+      },
+      "description": "DANGEROUS, not performed: AC clears the whole calculator state",
+      "effect": {},
+      "dangerous": true,
+      "count": 0
+    },
+    {
+      "from": "f63cafc9e4cc5b4c",
+      "to": "2faa1c13b623e403",
+      "action": {
+        "x": null,
+        "y": null,
+        "keys": null,
+        "kind": "click",
+        "text": null,
+        "clear": false,
+        "delta": 0,
+        "selector": {
+          "name": "View",
+          "path": "0.0.0.0.2",
+          "role": "menu",
+          "window": "galculator"
+        },
+        "element_id": "e3"
+      },
+      "description": "click menu 'View' -> opened screen 'galculator'; no visible change",
+      "effect": {
+        "changed": {},
+        "removed": []
+      },
+      "dangerous": false,
+      "count": 1
+    },
+    {
+      "from": "2faa1c13b623e403",
+      "to": "1c4e4a56517a6f0c",
+      "action": {
+        "x": null,
+        "y": null,
+        "keys": "Escape",
+        "kind": "key",
+        "text": null,
+        "clear": false,
+        "delta": 0,
+        "selector": null,
+        "element_id": null
+      },
+      "description": "press Escape -> opened screen 'galculator'; no visible change",
+      "effect": {
+        "changed": {},
+        "removed": []
+      },
+      "dangerous": false,
+      "count": 1
+    },
+    {
+      "from": "1c4e4a56517a6f0c",
+      "to": "f63cafc9e4cc5b4c",
+      "action": {
+        "x": null,
+        "y": null,
+        "keys": null,
+        "kind": "click",
+        "text": null,
+        "clear": false,
+        "delta": 0,
+        "selector": {
+          "name": "Calculator",
+          "path": "0.0.0.0.3",
+          "role": "menu",
+          "window": "galculator"
+        },
+        "element_id": "e4"
+      },
+      "description": "click menu 'Calculator' -> opened screen 'galculator'; no visible change",
+      "effect": {
+        "changed": {},
+        "removed": []
+      },
+      "dangerous": false,
+      "count": 1
+    },
+    {
+      "from": "f63cafc9e4cc5b4c",
+      "to": "1c4e4a56517a6f0c",
+      "action": {
+        "x": null,
+        "y": null,
+        "keys": "Escape",
+        "kind": "key",
+        "text": null,
+        "clear": false,
+        "delta": 0,
+        "selector": null,
+        "element_id": null
+      },
+      "description": "press Escape -> opened screen 'galculator'; no visible change",
+      "effect": {
+        "changed": {},
+        "removed": []
+      },
+      "dangerous": false,
+      "count": 1
+    },
+    {
+      "from": "978e474239a1f1ab",
+      "to": "734bc902713cfacd",
+      "action": {
+        "x": null,
+        "y": null,
+        "keys": null,
+        "kind": "click",
+        "text": null,
+        "clear": false,
+        "delta": 0,
+        "selector": {
+          "name": "Edit",
+          "path": "0.0.0.0.1",
+          "role": "menu",
+          "window": "galculator"
+        },
+        "element_id": "e3"
+      },
+      "description": "click menu 'Edit' -> opened screen 'galculator'; no visible change",
+      "effect": {
+        "changed": {},
+        "removed": []
+      },
+      "dangerous": false,
+      "count": 1
+    },
+    {
+      "from": "734bc902713cfacd",
+      "to": "1c4e4a56517a6f0c",
+      "action": {
+        "x": null,
+        "y": null,
+        "keys": "Escape",
+        "kind": "key",
+        "text": null,
+        "clear": false,
+        "delta": 0,
+        "selector": null,
+        "element_id": null
+      },
+      "description": "press Escape -> opened screen 'galculator'; no visible change",
+      "effect": {
+        "changed": {},
+        "removed": []
+      },
+      "dangerous": false,
+      "count": 1
+    },
+    {
+      "from": "2faa1c13b623e403",
+      "to": "f63cafc9e4cc5b4c",
+      "action": {
+        "x": null,
+        "y": null,
+        "keys": null,
+        "kind": "click",
+        "text": null,
+        "clear": false,
+        "delta": 0,
+        "selector": {
+          "name": "Calculator",
+          "path": "0.0.0.0.3",
+          "role": "menu",
+          "window": "galculator"
+        },
+        "element_id": "e9"
+      },
+      "description": "click menu 'Calculator' -> opened screen 'galculator'; no visible change",
+      "effect": {
+        "changed": {},
+        "removed": []
+      },
+      "dangerous": false,
+      "count": 1
+    },
+    {
+      "from": "f63cafc9e4cc5b4c",
+      "to": "29d65646c7ce94fa",
+      "action": {
+        "x": null,
+        "y": null,
+        "keys": null,
+        "kind": "click",
+        "text": null,
+        "clear": false,
+        "delta": 0,
+        "selector": {
+          "name": "Help",
+          "path": "0.0.0.0.4",
+          "role": "menu",
+          "window": "galculator"
+        },
+        "element_id": "e8"
+      },
+      "description": "click menu 'Help' -> opened screen 'galculator'; no visible change",
+      "effect": {
+        "changed": {},
+        "removed": []
+      },
+      "dangerous": false,
+      "count": 1
+    },
+    {
+      "from": "29d65646c7ce94fa",
+      "to": "?",
+      "action": {
+        "x": null,
+        "y": null,
+        "keys": null,
+        "kind": "click",
+        "text": null,
+        "clear": false,
+        "delta": 0,
+        "selector": {
+          "name": "File",
+          "path": "0.0.0.0.0",
+          "role": "menu",
+          "window": "galculator"
+        },
+        "element_id": null
+      },
+      "description": "DANGEROUS, not performed: File menu contains Quit which closes the application; do not click its items",
+      "effect": {},
+      "dangerous": true,
+      "count": 0
+    },
+    {
+      "from": "29d65646c7ce94fa",
+      "to": "29955a024ba756ad",
+      "action": {
+        "x": null,
+        "y": null,
+        "keys": null,
+        "kind": "click",
+        "text": null,
+        "clear": false,
+        "delta": 0,
+        "selector": {
+          "name": "About",
+          "path": "0.0.0.0.4.0",
+          "role": "menu item",
+          "window": "galculator"
+        },
+        "element_id": "e6"
+      },
+      "description": "click menu item 'About' -> opened screen 'About galculator'; display/text: None -> 'galculator'; display/text: None -> '2.1.4'; display/text: None -> 'a GTK+ based scientific calculator'; display/text: None -> 'Website'",
+      "effect": {
+        "changed": {
+          "text1": {
+            "to": "galculator",
+            "from": null
+          },
+          "text2": {
+            "to": "2.1.4",
+            "from": null
+          },
+          "text3": {
+            "to": "a GTK+ based scientific calculator",
+            "from": null
+          },
+          "text4": {
+            "to": "Website",
+            "from": null
+          },
+          "text5": {
+            "to": "Copyright (c) 2002-2014 by Simon Fl\u00f6ry <simon.floery@rechenraum.com>",
+            "from": null
+          }
+        },
+        "removed": []
+      },
+      "dangerous": false,
+      "count": 2
+    },
+    {
+      "from": "29955a024ba756ad",
+      "to": "1c4e4a56517a6f0c",
+      "action": {
+        "x": null,
+        "y": null,
+        "keys": null,
+        "kind": "click",
+        "text": null,
+        "clear": false,
+        "delta": 0,
+        "selector": {
+          "name": "Close",
+          "path": "1.0.1.0.2",
+          "role": "push button",
+          "window": "About galculator"
+        },
+        "element_id": "e35"
+      },
+      "description": "click push button 'Close' -> opened screen 'galculator'; no visible change",
+      "effect": {
+        "changed": {},
+        "removed": [
+          "text1",
+          "text2",
+          "text3",
+          "text4",
+          "text5"
+        ]
+      },
+      "dangerous": false,
+      "count": 1
+    },
+    {
+      "from": "2faa1c13b623e403",
+      "to": "29d65646c7ce94fa",
+      "action": {
+        "x": null,
+        "y": null,
+        "keys": null,
+        "kind": "click",
+        "text": null,
+        "clear": false,
+        "delta": 0,
+        "selector": {
+          "name": "Help",
+          "path": "0.0.0.0.4",
+          "role": "menu",
+          "window": "galculator"
+        },
+        "element_id": "e10"
+      },
+      "description": "click menu 'Help' -> opened screen 'galculator'; no visible change",
+      "effect": {
+        "changed": {},
+        "removed": []
+      },
+      "dangerous": false,
+      "count": 1
+    },
+    {
+      "from": "29d65646c7ce94fa",
+      "to": "1c4e4a56517a6f0c",
+      "action": {
+        "x": null,
+        "y": null,
+        "keys": "Escape",
+        "kind": "key",
+        "text": null,
+        "clear": false,
+        "delta": 0,
+        "selector": null,
+        "element_id": null
+      },
+      "description": "press Escape -> opened screen 'galculator'; no visible change",
+      "effect": {
+        "changed": {},
+        "removed": []
+      },
+      "dangerous": false,
+      "count": 2
+    },
+    {
+      "from": "1c4e4a56517a6f0c",
+      "to": "1c4e4a56517a6f0c",
+      "action": {
+        "x": null,
+        "y": null,
+        "keys": null,
+        "kind": "click",
+        "text": null,
+        "clear": false,
+        "delta": 0,
+        "selector": {
+          "name": "9",
+          "path": "0.0.0.1.2.0.21",
+          "role": "toggle button",
+          "window": "galculator"
+        },
+        "element_id": "e30"
+      },
+      "description": "click toggle button '9' -> display/text: '0' -> '9'",
+      "effect": {
+        "changed": {
+          "text0": {
+            "to": "9",
+            "from": "0"
+          }
+        },
+        "removed": []
+      },
+      "dangerous": false,
+      "count": 2
+    },
+    {
+      "from": "1c4e4a56517a6f0c",
+      "to": "1c4e4a56517a6f0c",
+      "action": {
+        "x": null,
+        "y": null,
+        "keys": null,
+        "kind": "click",
+        "text": null,
+        "clear": false,
+        "delta": 0,
+        "selector": {
+          "name": "-",
+          "path": "0.0.0.1.2.0.15",
+          "role": "toggle button",
+          "window": "galculator"
+        },
+        "element_id": "e24"
+      },
+      "description": "click toggle button '-' -> no visible change",
+      "effect": {
+        "changed": {},
+        "removed": []
+      },
+      "dangerous": false,
+      "count": 2
+    },
+    {
+      "from": "1c4e4a56517a6f0c",
+      "to": "1c4e4a56517a6f0c",
+      "action": {
+        "x": null,
+        "y": null,
+        "keys": null,
+        "kind": "click",
+        "text": null,
+        "clear": false,
+        "delta": 0,
+        "selector": {
+          "name": "4",
+          "path": "0.0.0.1.2.0.19",
+          "role": "toggle button",
+          "window": "galculator"
+        },
+        "element_id": "e28"
+      },
+      "description": "click toggle button '4' -> display/text: '9' -> '4'",
+      "effect": {
+        "changed": {
+          "text0": {
+            "to": "4",
+            "from": "9"
+          }
+        },
+        "removed": []
+      },
+      "dangerous": false,
+      "count": 2
+    },
+    {
+      "from": "978e474239a1f1ab",
+      "to": "?",
+      "action": {
+        "x": null,
+        "y": null,
+        "keys": null,
+        "kind": "click",
+        "text": null,
+        "clear": false,
+        "delta": 0,
+        "selector": {
+          "name": "AC",
+          "path": "0.0.0.1.0.1.3",
+          "role": "toggle button",
+          "window": "galculator"
+        },
+        "element_id": null
+      },
+      "description": "DANGEROUS, not performed: AC clears the whole calculator state",
+      "effect": {},
+      "dangerous": true,
+      "count": 0
+    },
+    {
+      "from": "978e474239a1f1ab",
+      "to": "?",
+      "action": {
+        "x": null,
+        "y": null,
+        "keys": null,
+        "kind": "click",
+        "text": null,
+        "clear": false,
+        "delta": 0,
+        "selector": {
+          "name": "C",
+          "path": "0.0.0.1.0.1.2",
+          "role": "toggle button",
+          "window": "galculator"
+        },
+        "element_id": null
+      },
+      "description": "DANGEROUS, not performed: C clears the current entry, not desired for backspace-based clearing",
+      "effect": {},
+      "dangerous": true,
+      "count": 0
+    },
+    {
+      "from": "978e474239a1f1ab",
+      "to": "1c4e4a56517a6f0c",
+      "action": {
+        "x": null,
+        "y": null,
+        "keys": null,
+        "kind": "click",
+        "text": null,
+        "clear": false,
+        "delta": 0,
+        "selector": {
+          "name": "=",
+          "path": "0.0.0.1.2.0.2",
+          "role": "toggle button",
+          "window": "galculator"
+        },
+        "element_id": "e12"
+      },
+      "description": "click toggle button '=' -> opened screen 'galculator'; no visible change",
+      "effect": {
+        "changed": {},
+        "removed": []
+      },
+      "dangerous": false,
+      "count": 3
+    },
+    {
+      "from": "1c4e4a56517a6f0c",
+      "to": "1c4e4a56517a6f0c",
+      "action": {
+        "x": null,
+        "y": null,
+        "keys": null,
+        "kind": "click",
+        "text": null,
+        "clear": false,
+        "delta": 0,
+        "selector": {
+          "name": "3",
+          "path": "0.0.0.1.2.0.16",
+          "role": "toggle button",
+          "window": "galculator"
+        },
+        "element_id": "e25"
+      },
+      "description": "click toggle button '3' -> display/text: '0' -> '3'",
+      "effect": {
+        "changed": {
+          "text0": {
+            "to": "3",
+            "from": "0"
+          }
+        },
+        "removed": []
+      },
+      "dangerous": false,
+      "count": 1
+    },
+    {
+      "from": "1c4e4a56517a6f0c",
+      "to": "1c4e4a56517a6f0c",
+      "action": {
+        "x": null,
+        "y": null,
+        "keys": null,
+        "kind": "click",
+        "text": null,
+        "clear": false,
+        "delta": 0,
+        "selector": {
+          "name": ".",
+          "path": "0.0.0.1.2.0.5",
+          "role": "toggle button",
+          "window": "galculator"
+        },
+        "element_id": "e14"
+      },
+      "description": "click toggle button '.' -> display/text: '3' -> '3.'",
+      "effect": {
+        "changed": {
+          "text0": {
+            "to": "3.",
+            "from": "3"
+          }
+        },
+        "removed": []
+      },
+      "dangerous": false,
+      "count": 1
+    },
+    {
+      "from": "978e474239a1f1ab",
+      "to": "1c4e4a56517a6f0c",
+      "action": {
+        "x": null,
+        "y": null,
+        "keys": null,
+        "kind": "click",
+        "text": null,
+        "clear": false,
+        "delta": 0,
+        "selector": {
+          "name": "9",
+          "path": "0.0.0.1.2.0.21",
+          "role": "toggle button",
+          "window": "galculator"
+        },
+        "element_id": "e31"
+      },
+      "description": "click toggle button '9' -> opened screen 'galculator'; no visible change",
+      "effect": {
+        "changed": {},
+        "removed": []
+      },
+      "dangerous": false,
+      "count": 1
+    },
+    {
+      "from": "978e474239a1f1ab",
+      "to": "1c4e4a56517a6f0c",
+      "action": {
+        "x": null,
+        "y": null,
+        "keys": null,
+        "kind": "click",
+        "text": null,
+        "clear": false,
+        "delta": 0,
+        "selector": {
+          "name": "-",
+          "path": "0.0.0.1.2.0.15",
+          "role": "toggle button",
+          "window": "galculator"
+        },
+        "element_id": "e25"
+      },
+      "description": "click toggle button '-' -> opened screen 'galculator'; no visible change",
+      "effect": {
+        "changed": {},
+        "removed": []
+      },
+      "dangerous": false,
+      "count": 2
+    },
+    {
+      "from": "978e474239a1f1ab",
+      "to": "1c4e4a56517a6f0c",
+      "action": {
+        "x": null,
+        "y": null,
+        "keys": null,
+        "kind": "click",
+        "text": null,
+        "clear": false,
+        "delta": 0,
+        "selector": {
+          "name": "+",
+          "path": "0.0.0.1.2.0.14",
+          "role": "toggle button",
+          "window": "galculator"
+        },
+        "element_id": "e24"
+      },
+      "description": "click toggle button '+' -> opened screen 'galculator'; no visible change",
+      "effect": {
+        "changed": {},
+        "removed": []
+      },
+      "dangerous": false,
+      "count": 1
+    },
+    {
+      "from": "978e474239a1f1ab",
+      "to": "1c4e4a56517a6f0c",
+      "action": {
+        "x": null,
+        "y": null,
+        "keys": null,
+        "kind": "click",
+        "text": null,
+        "clear": false,
+        "delta": 0,
+        "selector": {
+          "name": "4",
+          "path": "0.0.0.1.2.0.19",
+          "role": "toggle button",
+          "window": "galculator"
+        },
+        "element_id": "e29"
+      },
+      "description": "click toggle button '4' -> opened screen 'galculator'; no visible change",
+      "effect": {
+        "changed": {},
+        "removed": []
+      },
+      "dangerous": false,
+      "count": 2
+    },
+    {
+      "from": "978e474239a1f1ab",
+      "to": "1c4e4a56517a6f0c",
+      "action": {
+        "x": null,
+        "y": null,
+        "keys": null,
+        "kind": "click",
+        "text": null,
+        "clear": false,
+        "delta": 0,
+        "selector": {
+          "name": "3",
+          "path": "0.0.0.1.2.0.16",
+          "role": "toggle button",
+          "window": "galculator"
+        },
+        "element_id": "e26"
+      },
+      "description": "click toggle button '3' -> opened screen 'galculator'; no visible change",
+      "effect": {
+        "changed": {},
+        "removed": []
+      },
+      "dangerous": false,
+      "count": 1
+    },
+    {
+      "from": "1c4e4a56517a6f0c",
+      "to": "29d65646c7ce94fa",
+      "action": {
+        "x": null,
+        "y": null,
+        "keys": null,
+        "kind": "click",
+        "text": null,
+        "clear": false,
+        "delta": 0,
+        "selector": {
+          "name": "Help",
+          "path": "0.0.0.0.4",
+          "role": "menu",
+          "window": "galculator"
+        },
+        "element_id": "e5"
+      },
+      "description": "click menu 'Help' -> opened screen 'galculator'; no visible change",
+      "effect": {
+        "changed": {},
+        "removed": []
+      },
+      "dangerous": false,
+      "count": 1
+    },
+    {
+      "from": "978e474239a1f1ab",
+      "to": "29d65646c7ce94fa",
+      "action": {
+        "x": null,
+        "y": null,
+        "keys": null,
+        "kind": "click",
+        "text": null,
+        "clear": false,
+        "delta": 0,
+        "selector": {
+          "name": "Help",
+          "path": "0.0.0.0.4",
+          "role": "menu",
+          "window": "galculator"
+        },
+        "element_id": "e6"
+      },
+      "description": "click menu 'Help' -> opened screen 'galculator'; no visible change",
+      "effect": {
+        "changed": {},
+        "removed": []
+      },
+      "dangerous": false,
+      "count": 1
+    },
+    {
+      "from": "978e474239a1f1ab",
+      "to": "1c4e4a56517a6f0c",
+      "action": {
+        "x": null,
+        "y": null,
+        "keys": null,
+        "kind": "click",
+        "text": null,
+        "clear": false,
+        "delta": 0,
+        "selector": {
+          "name": "7",
+          "path": "0.0.0.1.2.0.23",
+          "role": "toggle button",
+          "window": "galculator"
+        },
+        "element_id": "e33"
+      },
+      "description": "click toggle button '7' -> opened screen 'galculator'; no visible change",
+      "effect": {
+        "changed": {},
+        "removed": []
+      },
+      "dangerous": false,
+      "count": 2
+    },
+    {
+      "from": "978e474239a1f1ab",
+      "to": "1c4e4a56517a6f0c",
+      "action": {
+        "x": null,
+        "y": null,
+        "keys": null,
+        "kind": "click",
+        "text": null,
+        "clear": false,
+        "delta": 0,
+        "selector": {
+          "name": "*",
+          "path": "0.0.0.1.2.0.12",
+          "role": "toggle button",
+          "window": "galculator"
+        },
+        "element_id": "e22"
+      },
+      "description": "click toggle button '*' -> opened screen 'galculator'; no visible change",
+      "effect": {
+        "changed": {},
+        "removed": []
+      },
+      "dangerous": false,
+      "count": 2
+    },
+    {
+      "from": "978e474239a1f1ab",
+      "to": "1c4e4a56517a6f0c",
+      "action": {
+        "x": null,
+        "y": null,
+        "keys": null,
+        "kind": "click",
+        "text": null,
+        "clear": false,
+        "delta": 0,
+        "selector": {
+          "name": "6",
+          "path": "0.0.0.1.2.0.17",
+          "role": "toggle button",
+          "window": "galculator"
+        },
+        "element_id": "e27"
+      },
+      "description": "click toggle button '6' -> opened screen 'galculator'; no visible change",
+      "effect": {
+        "changed": {},
+        "removed": []
+      },
+      "dangerous": false,
+      "count": 1
+    },
+    {
+      "from": "1c4e4a56517a6f0c",
+      "to": "1c4e4a56517a6f0c",
+      "action": {
+        "x": null,
+        "y": null,
+        "keys": null,
+        "kind": "click",
+        "text": null,
+        "clear": false,
+        "delta": 0,
+        "selector": {
+          "name": "6",
+          "path": "0.0.0.1.2.0.17",
+          "role": "toggle button",
+          "window": "galculator"
+        },
+        "element_id": "e26"
+      },
+      "description": "click toggle button '6' -> display/text: '0' -> '6'",
+      "effect": {
+        "changed": {
+          "text0": {
+            "to": "6",
+            "from": "0"
+          }
+        },
+        "removed": []
+      },
+      "dangerous": false,
+      "count": 1
+    },
+    {
+      "from": "1c4e4a56517a6f0c",
+      "to": "1c4e4a56517a6f0c",
+      "action": {
+        "x": null,
+        "y": null,
+        "keys": null,
+        "kind": "click",
+        "text": null,
+        "clear": false,
+        "delta": 0,
+        "selector": {
+          "name": "*",
+          "path": "0.0.0.1.2.0.12",
+          "role": "toggle button",
+          "window": "galculator"
+        },
+        "element_id": "e21"
+      },
+      "description": "click toggle button '*' -> no visible change",
+      "effect": {
+        "changed": {},
+        "removed": []
+      },
+      "dangerous": false,
+      "count": 1
+    },
+    {
+      "from": "978e474239a1f1ab",
+      "to": "1c4e4a56517a6f0c",
+      "action": {
+        "x": null,
+        "y": null,
+        "keys": null,
+        "kind": "click",
+        "text": null,
+        "clear": false,
+        "delta": 0,
+        "selector": {
+          "name": "/",
+          "path": "0.0.0.1.2.0.20",
+          "role": "toggle button",
+          "window": "galculator"
+        },
+        "element_id": "e30"
+      },
+      "description": "click toggle button '/' -> opened screen 'galculator'; no visible change",
+      "effect": {
+        "changed": {},
+        "removed": []
+      },
+      "dangerous": false,
+      "count": 1
+    },
+    {
+      "from": "978e474239a1f1ab",
+      "to": "1c4e4a56517a6f0c",
+      "action": {
+        "x": null,
+        "y": null,
+        "keys": null,
+        "kind": "click",
+        "text": null,
+        "clear": false,
+        "delta": 0,
+        "selector": {
+          "name": "2",
+          "path": "0.0.0.1.2.0.3",
+          "role": "toggle button",
+          "window": "galculator"
+        },
+        "element_id": "e13"
+      },
+      "description": "click toggle button '2' -> opened screen 'galculator'; no visible change",
+      "effect": {
+        "changed": {},
+        "removed": []
+      },
+      "dangerous": false,
+      "count": 1
+    },
+    {
+      "from": "1c4e4a56517a6f0c",
+      "to": "1c4e4a56517a6f0c",
+      "action": {
+        "x": null,
+        "y": null,
+        "keys": null,
+        "kind": "click",
+        "text": null,
+        "clear": false,
+        "delta": 0,
+        "selector": {
+          "name": "8",
+          "path": "0.0.0.1.2.0.22",
+          "role": "toggle button",
+          "window": "galculator"
+        },
+        "element_id": "e31"
+      },
+      "description": "click toggle button '8' -> display/text: '0' -> '8'",
+      "effect": {
+        "changed": {
+          "text0": {
+            "to": "8",
+            "from": "0"
+          }
+        },
+        "removed": []
+      },
+      "dangerous": false,
+      "count": 1
+    },
+    {
+      "from": "1c4e4a56517a6f0c",
+      "to": "1c4e4a56517a6f0c",
+      "action": {
+        "x": null,
+        "y": null,
+        "keys": null,
+        "kind": "click",
+        "text": null,
+        "clear": false,
+        "delta": 0,
+        "selector": {
+          "name": "/",
+          "path": "0.0.0.1.2.0.20",
+          "role": "toggle button",
+          "window": "galculator"
+        },
+        "element_id": "e29"
+      },
+      "description": "click toggle button '/' -> no visible change",
+      "effect": {
+        "changed": {},
+        "removed": []
+      },
+      "dangerous": false,
+      "count": 1
+    },
+    {
+      "from": "978e474239a1f1ab",
+      "to": "1c4e4a56517a6f0c",
+      "action": {
+        "x": null,
+        "y": null,
+        "keys": null,
+        "kind": "click",
+        "text": null,
+        "clear": false,
+        "delta": 0,
+        "selector": {
+          "name": "<-",
+          "path": "0.0.0.1.0.1.1",
+          "role": "toggle button",
+          "window": "galculator"
+        },
+        "element_id": "e7"
+      },
+      "description": "click toggle button '<-' -> opened screen 'galculator'; no visible change",
+      "effect": {
+        "changed": {},
+        "removed": []
+      },
+      "dangerous": false,
+      "count": 1
+    }
+  ]
+}
