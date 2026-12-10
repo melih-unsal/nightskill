@@ -395,8 +395,9 @@ services:
       retries: 30
 
   vllm:
-    # Needs an NVIDIA GPU and the NVIDIA container toolkit.
-    image: vllm/vllm-openai:latest
+    # Needs an NVIDIA GPU and the NVIDIA container toolkit. Newer image tags need a newer driver:
+    # with an older one pick a tag built for its CUDA version, for example VLLM_IMAGE_TAG=v0.34.0 (CUDA 13.0).
+    image: vllm/vllm-openai:${VLLM_IMAGE_TAG:-latest}
     profiles: [vllm]
     restart: unless-stopped
     ipc: host

@@ -432,8 +432,10 @@ or change them on the Settings page. The vision fallback needs a model that acce
 echo "OLLAMA_BASE_URL=http://ollama:11434/v1" >> .env
 docker compose --profile ollama up
 
-# vLLM (NVIDIA GPU and the NVIDIA container toolkit)
+# vLLM (NVIDIA GPU and the NVIDIA container toolkit). The `latest` image needs a recent driver;
+# with an older one set VLLM_IMAGE_TAG to a tag built for your CUDA version (nvidia-smi shows it).
 echo "VLLM_BASE_URL=http://vllm:8000/v1" >> .env
+echo "VLLM_IMAGE_TAG=v0.34.0" >> .env        # CUDA 13.0 drivers
 docker compose --profile vllm up
 ```
 
