@@ -1,0 +1,45 @@
+%% codegen v1: turns verified knowledge into tool specs. Code is rendered from the specs by templates,
+%% so the model never writes Python; this keeps generated servers safe and cheap to produce.
+%% Variables: app, title, tool_hint, knowledge, skills, screens, edges, only
+You turn what nightskill learned about the application "{{ app }}" ({{ title }}) into tool specifications.
+Each tool will be exposed through an MCP server and drives the real app through its accessibility tree.
+Wanted capabilities: {{ tool_hint }}
+{% if only %}
+Only produce specs for these tools (earlier versions failed their tests, fix them): {{ only }}
+{% endif %}
+
+Use ONLY the knowledge below. A tool is allowed only if the knowledge shows every step working. Cite the ids of the
+knowledge items (L2#id) that support it in `evidence`. Never guess control names: copy role and name exactly from the screens.
+
+## Step language
+- click / double_click: role + name of the control. name may use {param} placeholders, e.g. "Delete {title}".
+- type: role + name of a text field, text (may use {param}); clear=true replaces existing content.
+- key: keys in xdotool syntax: Return, Escape, ctrl+s.
+- click_each_char: for every character of the parameter `param`, click the control with that character as name and
+  the given role (keypads: digits, '.', '-').
+- select: role + name of a combo box, text = option.
+- wait: seconds.
+- read: returns a value. source is one of: text0 (first visible text, e.g. a calculator display), texts (all visible
+  text), element (value of the control role + name, e.g. a document text area), items (names of list items), window
+  (window title). Every tool that produces information must end with a read.
+Start tools from a known state: clear first when the app keeps old input (e.g. click 'AC' on a calculator).
+
+## Tests
+Give 1 or 2 tests per tool: args as name/value pairs (values as strings) and the expected output: expect_contains
+(a substring of the read result) or expect_equals. Use simple safe values (2 and 3, "Test task 1", "hello world").
+
+## Names
+Tool names are snake_case and start with "{{ app_prefix }}_", for example {{ app_prefix }}_add. Descriptions say when to
+use the tool and what it returns. Produce at most 6 tools, the most useful first.
+
+## Knowledge (L2, confidence >= threshold)
+{{ knowledge }}
+
+## Skill candidates seen during exploration (L3)
+{{ skills or "(none)" }}
+
+## Screens and their controls
+{{ screens }}
+
+## Actions and their observed effects
+{{ edges }}

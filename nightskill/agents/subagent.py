@@ -1,0 +1,631 @@
+"""Exploration sub-agent: one LangGraph graph per task group.
+
+    observe -> decide -> act -> observe ... -> finish
+
+Low-cost loop:
+* `observe` reads the accessibility tree, hashes the state and records the
+  effect of the last action (pure code, no LLM).
+* `decide` uses, in order: the navigation path, the queued plan, the stored
+  priorities of a known state (all free), and only then the LLM. The LLM is
+  called for genuinely new states or when the known options of a state ran out.
+* `act` is the safe point: pause, step and stop take effect there.
+
+The sub-agent only gets its group objective, its tools, its L1 and L0. Runtime
+objects (driver, gate, memory) are passed in `config["configurable"]` and never
+checkpointed; the graph state is plain JSON, so a run can resume after a restart.
+"""
+
+from __future__ import annotations
+
+import asyncio
+import json
+import re
+from dataclasses import dataclass, field
+from typing import Any, TypedDict
+
+from langchain_core.messages import HumanMessage, SystemMessage
+from langchain_core.runnables import RunnableConfig
+from langgraph.graph import END, START, StateGraph
+from pydantic import BaseModel, Field
+from sqlalchemy import select
+from sqlalchemy import update as update_
+
+from nightskill.agents import graph_store
+from nightskill.agents.tools import ACTION_TOOLS, render_tools
+from nightskill.config import get_settings
+from nightskill.control import AgentGate
+from nightskill.db.engine import get_engine
+from nightskill.db.tables import task_groups
+from nightskill.drivers.base import Action, Element, Snapshot, UIDriver
+from nightskill.drivers.statehash import describe_effect, effect_text, state_hash, volatile_view
+from nightskill.events import emit
+from nightskill.log import get_logger
+from nightskill.memory import l3
+from nightskill.memory.l0 import render_l0
+from nightskill.memory.l1 import MemoryManager
+from nightskill.models.llm import CallContext, invoke
+from nightskill.prompts import render
+
+log = get_logger(__name__)
+
+DANGER_KEYS = {"ctrl+q", "alt+f4", "ctrl+w", "ctrl+shift+q", "ctrl+shift+w"}
+DANGER_RX = re.compile(
+    r"\b(delete all|clear all|remove all|erase|format|quit|exit|log ?out|sign ?out|send|buy|purchase|pay|shut ?down|"
+    r"restart|uninstall|factory reset|reset (all|settings))\b",
+    re.I,
+)
+MAX_PLAN = 8
+
+
+# Structured outputs ----------------------------------------------------------
+
+
+class PlannedAction(BaseModel):
+    tool: str
+    element_id: str | None = None
+    text: str | None = None
+    keys: str | None = None
+    reason: str = ""
+
+
+class DangerFlag(BaseModel):
+    element_id: str
+    reason: str
+
+
+class SkillCandidate(BaseModel):
+    name: str
+    description: str
+    params: list[str] = Field(default_factory=list)
+    steps: list[str] = Field(default_factory=list)
+
+
+class ExplorerDecision(BaseModel):
+    state_name: str
+    state_summary: str
+    already_seen: bool = False
+    dead_end: bool = False
+    observations: list[str] = Field(default_factory=list)
+    dangerous: list[DangerFlag] = Field(default_factory=list)
+    plan: list[PlannedAction] = Field(default_factory=list)
+    skill_candidates: list[SkillCandidate] = Field(default_factory=list)
+
+
+class GroupSummary(BaseModel):
+    summary: str
+    learned: list[str] = Field(default_factory=list)
+    skills: list[SkillCandidate] = Field(default_factory=list)
+    open_questions: list[str] = Field(default_factory=list)
+
+
+# State and runtime --------------------------------------------------------------
+
+
+class ExplorerState(TypedDict, total=False):
+    run_id: str
+    app: str
+    app_spec: dict[str, Any]
+    group: dict[str, Any]
+    agent_id: str
+    step: int
+    max_steps: int
+    start_hash: str | None
+    cur_hash: str | None
+    prev_hash: str | None
+    prev_view: dict[str, str]
+    last_action: dict[str, Any] | None
+    pending: dict[str, Any] | None
+    queue: list[dict[str, Any]]
+    queue_hash: str | None
+    nav: list[dict[str, Any]]
+    tried: dict[str, list[str]]
+    decided: list[str]
+    plans: dict[str, list[dict[str, Any]]]
+    idle: int
+    escape_tried: list[str]
+    recent: list[str]
+    trace: list[str]
+    skills: list[dict[str, Any]]
+    llm_calls: int
+    vision_calls: int
+    resets: int
+    done: bool
+    finish_reason: str
+    result: dict[str, Any]
+
+
+@dataclass
+class Runtime:
+    driver: UIDriver
+    gate: AgentGate
+    memory: MemoryManager
+    slot: dict[str, Any] = field(default_factory=dict)
+    snapshot: Snapshot | None = None
+    perception: str = "accessibility"
+
+
+def _rt(config: RunnableConfig) -> Runtime:
+    return config["configurable"]["runtime"]
+
+
+def _ctx(state: ExplorerState, role: str = "explorer") -> CallContext:
+    return CallContext(
+        role=role, run_id=state["run_id"], agent_id=state["agent_id"], group_id=state["group"]["id"], tags=["explore"]
+    )
+
+
+def _tools(state: ExplorerState) -> list[str]:
+    return state["group"].get("tools") or []
+
+
+async def _group_cost(group_id: str) -> float:
+    async with get_engine().connect() as conn:
+        r = (await conn.execute(select(task_groups.c.cost_usd).where(task_groups.c.id == group_id))).scalar_one_or_none()
+    return float(r or 0.0)
+
+
+# Nodes ------------------------------------------------------------------------
+
+
+async def observe(state: ExplorerState, config: RunnableConfig) -> dict[str, Any]:
+    rt = _rt(config)
+    app = state["app"]
+    snap = await rt.driver.snapshot()
+    if snap.error:
+        log.warning("snapshot_error", error=snap.error, agent_id=state["agent_id"])
+        await rt.driver.launch(state["app_spec"])
+        snap = await rt.driver.snapshot()
+
+    vision_calls = state.get("vision_calls", 0)
+    rt.perception = "accessibility"
+    if not snap.useful and "look_at_screen" in _tools(state):
+        # Accessibility tree missing or useless: fall back to vision for this screen.
+        from nightskill.drivers.vision import describe_screen
+
+        png = await rt.driver.screenshot()
+        summary, velems = await describe_screen(png, _ctx(state), "all interactive controls")
+        snap.elements = velems
+        snap.texts = [summary, *snap.texts]
+        rt.perception = "vision"
+        vision_calls += 1
+        await l3.write(
+            run_id=state["run_id"], app=app, kind="note", agent_id=state["agent_id"], group_id=state["group"]["id"],
+            step=state.get("step", 0), text=f"Accessibility tree unusable, used vision: {summary}",
+        )
+    rt.snapshot = snap
+
+    h = state_hash(snap)
+    png = await rt.driver.screenshot()
+    shot = l3.save_screenshot(state["run_id"], state["agent_id"], state.get("step", 0), png)
+    snap_ref = l3.save_snapshot(state["run_id"], h, snap.model_dump_json())
+    is_new = await graph_store.upsert_state(
+        app, h, window=snap.window_title, elements=[e.short() for e in snap.actionable()][:150],
+        run_id=state["run_id"], screenshot=shot,
+    )
+    view = volatile_view(snap)
+    recent = list(state.get("recent", []))
+    trace = list(state.get("trace", []))
+    effect: dict[str, Any] = {}
+    last = state.get("last_action")
+    if last and state.get("cur_hash"):
+        effect = describe_effect(state.get("prev_view", {}), view)
+        moved = h != state["cur_hash"]
+        etxt = ("opened screen '" + snap.window_title + "'; " if moved else "") + effect_text(effect)
+        line = f"{last['describe']} -> {etxt}"
+        recent = [*recent, line][-8:]
+        trace = [*trace, line][-60:]
+        await graph_store.add_edge(
+            app, state["cur_hash"], h, last["action"], last["key"], line, effect, state["run_id"],
+        )
+        await l3.write(
+            run_id=state["run_id"], app=app, kind="result", agent_id=state["agent_id"], group_id=state["group"]["id"],
+            step=state.get("step", 0), state_hash=h, screenshot=shot,
+            text=f"After {last['describe']} on '{last.get('window', '')}': {etxt}",
+            data={"action": last["action"], "effect": effect, "from": state["cur_hash"], "to": h},
+        )
+    if is_new:
+        await l3.write(
+            run_id=state["run_id"], app=app, kind="observation", agent_id=state["agent_id"],
+            group_id=state["group"]["id"], step=state.get("step", 0), state_hash=h, screenshot=shot, snapshot=snap_ref,
+            text=f"New screen '{snap.window_title}' ({rt.perception}):\n{snap.compact(40)}",
+        )
+    await emit(
+        state["run_id"], "observe",
+        {
+            "step": state.get("step", 0), "state_hash": h, "new_state": is_new, "window": snap.window_title,
+            "screenshot": shot, "perception": rt.perception, "elements": len(snap.actionable()),
+            "texts": snap.texts[:6], "effect": effect_text(effect) if last else None, "slot": rt.slot.get("name"),
+        },
+        agent_id=state["agent_id"], group_id=state["group"]["id"],
+    )
+    return {
+        "prev_hash": state.get("cur_hash"), "cur_hash": h, "prev_view": view, "recent": recent, "trace": trace,
+        "start_hash": state.get("start_hash") or h, "last_action": None, "vision_calls": vision_calls,
+    }
+
+
+def _is_dangerous(el: Element | None, objective: str) -> bool:
+    if el is None:
+        return False
+    label = f"{el.name} {el.value or ''}"
+    m = DANGER_RX.search(label)
+    return bool(m) and m.group(0).lower() not in objective.lower()
+
+
+def _to_action(item: dict[str, Any], snap: Snapshot) -> tuple[Action | None, Element | None, str | None]:
+    tool = item.get("tool")
+    if tool == "key":
+        keys = (item.get("keys") or item.get("text") or "").strip()
+        return (Action(kind="key", keys=keys), None, None) if keys else (None, None, "key needs keys")
+    if tool == "scroll":
+        return Action(kind="scroll", delta=-3 if (item.get("text") or "").lower() == "up" else 3), None, None
+    el = snap.by_id(item.get("element_id") or "") if item.get("element_id") else None
+    if el is None and item.get("selector"):
+        from nightskill.drivers.base import resolve_selector
+
+        el = resolve_selector(snap.elements, item["selector"])
+    if el is None:
+        return None, None, f"element {item.get('element_id')} is not on this screen"
+    if el.source == "vision":
+        c = el.center or (0, 0)
+        if tool == "type":
+            return Action(kind="type", x=c[0], y=c[1], text=item.get("text") or ""), el, None
+        return Action(kind="click_xy", x=c[0], y=c[1]), el, None
+    kind = {"click": "click", "double_click": "double_click", "type": "type", "select": "select"}.get(tool or "")
+    if kind is None:
+        return None, el, f"unknown action tool {tool}"
+    return Action(kind=kind, selector=el.selector(), element_id=el.id, text=item.get("text")), el, None
+
+
+async def _known_text(app: str, h: str, tried: set[str]) -> str:
+    st = await graph_store.get_state(app, h)
+    if st is None or st["visits"] <= 1 and not st.get("name"):
+        return "no, this screen is new"
+    edges = await graph_store.edges_from(app, h)
+    lines = [f"yes, '{st.get('name') or st['window']}' visited {st['visits']} times."]
+    if edges:
+        lines.append("Tried here before:")
+        for e in edges[:20]:
+            lines.append(f"  - {e['description'][:140]}")
+    untried = [p for p in (st.get("priorities") or []) if p.get("action_key") not in tried]
+    if untried:
+        lines.append("Planned earlier but not tried yet: " + ", ".join(p.get("describe", "?") for p in untried[:10]))
+    return "\n".join(lines)
+
+
+async def _llm_decide(state: ExplorerState, rt: Runtime, tried: set[str]) -> tuple[ExplorerDecision | None, int]:
+    snap = rt.snapshot
+    assert snap is not None
+    group = state["group"]
+    tools = _tools(state)
+    l1_query = f"{group['objective']} {snap.window_title}"
+    await rt.memory.load(l1_query)
+    system = render("explorer", l0=await render_l0(state["app"]), tools=render_tools(tools))
+    base = dict(
+        group_key=group.get("key", "?"), title=group["title"], objective=group["objective"],
+        step=state.get("step", 0), max_steps=state["max_steps"], l1=rt.memory.render(),
+        recent="\n".join(state.get("recent", [])) or "(none yet)",
+        known=await _known_text(state["app"], state["cur_hash"], tried),
+        perception=rt.perception, screen=snap.compact(90),
+    )
+    calls = 0
+    tool_results = ""
+    decision: ExplorerDecision | None = None
+    for _round in range(2):  # at most one extra round for memory / vision tool results
+        msgs = [SystemMessage(content=system), HumanMessage(content=render("explorer_step", **base, tool_results=tool_results))]
+        _, decision = await invoke(_ctx(state), msgs, schema=ExplorerDecision)
+        calls += 1
+        if decision is None or _round == 1:
+            break
+        extra = []
+        for p in decision.plan:
+            if p.tool not in tools:
+                continue
+            if p.tool == "memory_search" and p.text:
+                extra.append(f"memory_search({p.text!r}):\n" + MemoryManager.render_hits(await rt.memory.search(p.text)))
+            elif p.tool == "memory_grep" and p.text:
+                extra.append(f"memory_grep({p.text!r}):\n" + MemoryManager.render_hits(await rt.memory.grep(p.text)))
+            elif p.tool == "look_at_screen":
+                from nightskill.drivers.vision import describe_screen
+
+                summary, velems = await describe_screen(await rt.driver.screenshot(), _ctx(state), p.text or "")
+                snap.elements = [*snap.elements, *velems]
+                rt.perception = "accessibility + vision"
+                base["screen"] = snap.compact(110)
+                base["perception"] = rt.perception
+                extra.append(f"look_at_screen: {summary}. Vision elements (v*) were added to the screen.")
+        if not extra:
+            break
+        tool_results = "\n\n".join(extra)
+    return decision, calls
+
+
+async def _navigation(state: ExplorerState, rt: Runtime, tried_all: dict[str, set[str]]) -> dict[str, Any]:
+    """Backtracking: Escape, then a known path to unexplored work, then reset, then finish."""
+    h = state["cur_hash"]
+    snap = rt.snapshot
+    escape_tried = list(state.get("escape_tried", []))
+    if h not in escape_tried and h != state.get("start_hash"):
+        escape_tried.append(h)
+        return {"pending": {"tool": "key", "keys": "Escape", "reason": "backtrack"}, "escape_tried": escape_tried}
+    path = await graph_store.path_to_frontier(state["app"], h, tried_all)
+    if path:
+        nav = [{"tool": "replay", "selector": e["action"].get("selector"), "action": e["action"], "reason": "navigate"} for e in path]
+        return {"nav": nav[1:], "pending": nav[0], "escape_tried": escape_tried}
+    if path == [] and snap is not None:
+        return {"escape_tried": escape_tried}
+    if state.get("resets", 0) < 1 and h != state.get("start_hash"):
+        return {"pending": {"tool": "reset_app", "reason": "nothing left on reachable screens"}, "escape_tried": escape_tried}
+    return {"done": True, "finish_reason": "explored every reachable screen within reach", "escape_tried": escape_tried}
+
+
+async def decide(state: ExplorerState, config: RunnableConfig) -> dict[str, Any]:
+    rt = _rt(config)
+    snap = rt.snapshot
+    assert snap is not None
+    h = state["cur_hash"]
+    group = state["group"]
+    budget = group.get("budget", {})
+    if state.get("step", 0) >= state["max_steps"]:
+        return {"done": True, "finish_reason": f"step budget ({state['max_steps']}) used"}
+    if budget.get("max_usd") and await _group_cost(group["id"]) >= float(budget["max_usd"]):
+        return {"done": True, "finish_reason": f"group USD budget (${budget['max_usd']:.3f}) used"}
+
+    tried_map = {k: set(v) for k, v in state.get("tried", {}).items()}
+    for e in await graph_store.edges_from(state["app"], h):  # other agents' and earlier runs' work counts too
+        tried_map.setdefault(h, set()).add(e["action_key"])
+    tried = tried_map.get(h, set())
+
+    # 0. An action already chosen (e.g. by backtrack in the act node).
+    if state.get("pending"):
+        return {"pending": state["pending"], "idle": 0}
+
+    # 1. A navigation path in progress.
+    nav = list(state.get("nav", []))
+    if nav:
+        return {"pending": nav.pop(0), "nav": nav}
+
+    # 2. The rest of the plan made for this exact screen.
+    queue = list(state.get("queue", [])) if state.get("queue_hash") == h else []
+    while queue:
+        item = queue.pop(0)
+        action, _, err = _to_action(item, snap) if item["tool"] in ACTION_TOOLS else (None, None, None)
+        if item["tool"] in ACTION_TOOLS and (err or action is None or action.key() in tried):
+            continue
+        return {"pending": item, "queue": queue, "queue_hash": h}
+
+    # 3. This agent's earlier plan for a screen it came back to (free).
+    decided = list(state.get("decided", []))
+    for item in state.get("plans", {}).get(h, []):
+        if item["tool"] not in ACTION_TOOLS:
+            continue
+        action, _, err = _to_action(item, snap)
+        if action is not None and not err and action.key() not in tried:
+            return {"pending": item, "queue": [], "queue_hash": h, "idle": 0}
+
+    # 4. The LLM, for a screen this agent has not decided on yet.
+    if h not in decided:
+        decision, calls = await _llm_decide(state, rt, tried)
+        decided.append(h)
+        update: dict[str, Any] = {"llm_calls": state.get("llm_calls", 0) + calls, "decided": decided}
+        if decision is None:
+            return {**update, **(await _navigation(state, rt, tried_map))}
+        queue_items = await _apply_decision(state, rt, decision, tried)
+        update["skills"] = [*state.get("skills", []), *[s.model_dump() for s in decision.skill_candidates]]
+        update["plans"] = {**state.get("plans", {}), h: queue_items}
+        if queue_items:
+            first, rest = queue_items[0], queue_items[1:]
+            return {**update, "pending": first, "queue": rest, "queue_hash": h}
+        return {**update, **(await _navigation(state, rt, tried_map))}
+
+    # 5. Nothing left here: backtrack.
+    nav_update = await _navigation(state, rt, tried_map)
+    if not nav_update.get("pending") and not nav_update.get("done"):
+        idle = state.get("idle", 0) + 1
+        if idle >= 3:
+            return {**nav_update, "done": True, "finish_reason": "no action available on this screen"}
+        return {**nav_update, "idle": idle}
+    return {**nav_update, "idle": 0}
+
+
+async def _apply_decision(state: ExplorerState, rt: Runtime, d: ExplorerDecision, tried: set[str]) -> list[dict[str, Any]]:
+    snap = rt.snapshot
+    assert snap is not None
+    app, h, gid = state["app"], state["cur_hash"], state["group"]["id"]
+    tools = _tools(state)
+    common = dict(run_id=state["run_id"], app=app, agent_id=state["agent_id"], group_id=gid, step=state.get("step", 0), state_hash=h)
+    for obs in d.observations[:6]:
+        await l3.write(kind="note", text=f"[{d.state_name}] {obs}", **common)
+    danger_ids = set()
+    for flag in d.dangerous:
+        el = snap.by_id(flag.element_id)
+        if el is None:
+            continue
+        danger_ids.add(el.id)
+        act = Action(kind="click", selector=el.selector())
+        await graph_store.mark_dangerous(app, h, act.key(), act.model_dump(), flag.reason, state["run_id"])
+        await l3.write(kind="note", text=f"WARNING [{d.state_name}] {el.label()} is dangerous: {flag.reason}", **common)
+    for sk in d.skill_candidates:
+        await l3.write(kind="skill", text=f"Skill candidate {sk.name}({', '.join(sk.params)}): {sk.description}. "
+                       f"Steps: {'; '.join(sk.steps)}", data=sk.model_dump(), **common)
+
+    queue: list[dict[str, Any]] = []
+    priorities: list[dict[str, Any]] = []
+    objective = state["group"]["objective"]
+    for p in d.plan[:MAX_PLAN]:
+        item = p.model_dump()
+        if p.tool not in tools:
+            log.info("tool_not_allowed", tool=p.tool, group=gid)
+            continue
+        if p.tool in ("memory_search", "memory_grep", "look_at_screen"):
+            continue  # already executed inside _llm_decide
+        if p.tool in ACTION_TOOLS:
+            action, el, err = _to_action(item, snap)
+            if err or action is None:
+                continue
+            keys = (p.keys or "").lower().replace(" ", "")
+            if (el is not None and el.id in danger_ids) or _is_dangerous(el, objective) or keys in DANGER_KEYS:
+                await l3.write(kind="note", text=f"Skipped dangerous action: {action.describe()}", **common)
+                continue
+            if action.key() in tried:
+                continue
+            priorities.append({"action_key": action.key(), "describe": action.describe(), "item": item})
+        queue.append(item)
+    await graph_store.label_state(app, h, name=d.state_name, description=d.state_summary, priorities=priorities, dead_end=d.dead_end)
+    await emit(
+        state["run_id"], "decision",
+        {"state": d.state_name, "summary": d.state_summary, "plan": [f"{q['tool']} {q.get('element_id') or q.get('keys') or ''} {q.get('text') or ''}".strip() for q in queue],
+         "observations": d.observations[:6], "dangerous": [f.model_dump() for f in d.dangerous], "skills": [s.name for s in d.skill_candidates]},
+        agent_id=state["agent_id"], group_id=gid,
+    )
+    return queue
+
+
+async def act(state: ExplorerState, config: RunnableConfig) -> dict[str, Any]:
+    rt = _rt(config)
+    item = state.get("pending") or {}
+    speed = await rt.gate.checkpoint()  # safe point: pause / step / stop
+    snap = rt.snapshot
+    assert snap is not None
+    update: dict[str, Any] = {"pending": None}
+    tool = item.get("tool")
+    gid = state["group"]["id"]
+
+    if tool == "finish":
+        return {**update, "done": True, "finish_reason": item.get("text") or item.get("reason") or "objective reached"}
+    if tool == "backtrack":
+        tried_map = {k: set(v) for k, v in state.get("tried", {}).items()}
+        nav = await _navigation(state, rt, tried_map)
+        if (nav.get("pending") or {}).get("tool") == "backtrack":
+            nav["pending"] = None
+        return {**update, **nav, "queue": []}
+    if tool == "reset_app":
+        await rt.driver.reset()
+        await emit(state["run_id"], "action", {"step": state.get("step", 0), "describe": "reset app"}, agent_id=state["agent_id"], group_id=gid)
+        return {**update, "resets": state.get("resets", 0) + 1, "nav": [], "queue": []}
+    if tool == "vision_click":
+        from nightskill.drivers.vision import locate
+
+        loc = await locate(await rt.driver.screenshot(), item.get("text") or "", _ctx(state))
+        if not loc["found"]:
+            return {**update, "vision_calls": state.get("vision_calls", 0) + 1}
+        action, el = Action(kind="click_xy", x=loc["x"], y=loc["y"]), None
+        update["vision_calls"] = state.get("vision_calls", 0) + 1
+    elif tool == "replay":
+        action, el = Action.model_validate(item["action"]), None
+    else:
+        action, el, err = _to_action(item, snap)
+        if action is None:
+            log.info("action_skipped", reason=err, item=item)
+            return update
+
+    await asyncio.sleep(get_settings().action_delay_s / max(speed, 0.25))
+    result = await rt.driver.act(action)
+    describe = action.describe()
+    target = result.target.model_dump() if result.target else (el.model_dump() if el else None)
+    step = state.get("step", 0) + 1
+    await emit(
+        state["run_id"], "action",
+        {"step": step, "describe": describe, "ok": result.ok, "error": result.error, "target": target,
+         "point": result.point, "reason": item.get("reason", ""), "slot": rt.slot.get("name")},
+        agent_id=state["agent_id"], group_id=gid,
+    )
+    await l3.write(
+        run_id=state["run_id"], app=state["app"], kind="action", agent_id=state["agent_id"], group_id=gid, step=step,
+        state_hash=state["cur_hash"], text=f"{describe} ({item.get('reason', '')})" + ("" if result.ok else f" FAILED: {result.error}"),
+        data={"action": action.model_dump(), "ok": result.ok},
+    )
+    tried = {k: list(v) for k, v in state.get("tried", {}).items()}
+    tried.setdefault(state["cur_hash"], []).append(action.key())
+    async with get_engine().begin() as conn:  # live step counter for the control room
+        await conn.execute(update_(task_groups).where(task_groups.c.id == gid).values(steps=step))
+    update.update(
+        step=step,
+        tried=tried,
+        last_action={"action": action.model_dump(), "key": action.key(), "describe": describe, "window": snap.window_title}
+        if result.ok else None,
+    )
+    if not result.ok:
+        update["recent"] = [*state.get("recent", []), f"{describe} -> FAILED: {result.error}"][-8:]
+    return update
+
+
+async def finish(state: ExplorerState, config: RunnableConfig) -> dict[str, Any]:
+    group = state["group"]
+    trace = "\n".join(state.get("trace", [])[-40:]) or "(no actions)"
+    skills = "\n".join(f"- {s['name']}({', '.join(s.get('params', []))}): {'; '.join(s.get('steps', []))}" for s in state.get("skills", []))
+    summary: GroupSummary | None = None
+    if state.get("trace"):
+        prompt = render(
+            "group_summary", app=state["app"], title=group["title"], objective=group["objective"],
+            finish_reason=state.get("finish_reason", ""), trace=trace, skills_so_far=skills,
+        )
+        try:
+            _, summary = await invoke(
+                _ctx(state), [SystemMessage(content="You summarize exploration traces precisely."), HumanMessage(content=prompt)],
+                schema=GroupSummary,
+            )
+        except Exception as exc:  # noqa: BLE001 - a missing summary must not lose the group's work
+            log.warning("group_summary_failed", error=str(exc)[:200])
+    if summary is None:
+        summary = GroupSummary(summary=f"Explored {state.get('step', 0)} steps. {state.get('finish_reason', '')}")
+    for sk in summary.skills:
+        await l3.write(
+            run_id=state["run_id"], app=state["app"], kind="skill", agent_id=state["agent_id"], group_id=group["id"],
+            step=state.get("step", 0), text=f"Skill {sk.name}({', '.join(sk.params)}): {sk.description}. Steps: {'; '.join(sk.steps)}",
+            data=sk.model_dump(),
+        )
+    for fact in summary.learned:
+        await l3.write(
+            run_id=state["run_id"], app=state["app"], kind="note", agent_id=state["agent_id"], group_id=group["id"],
+            step=state.get("step", 0), text=fact,
+        )
+    result = {
+        **summary.model_dump(),
+        "steps": state.get("step", 0),
+        "llm_calls": state.get("llm_calls", 0) + 1,
+        "vision_calls": state.get("vision_calls", 0),
+        "finish_reason": state.get("finish_reason", ""),
+        "states_seen": len(state.get("tried", {})),
+    }
+    await emit(state["run_id"], "group_result", result, agent_id=state["agent_id"], group_id=group["id"])
+    return {"result": result, "done": True}
+
+
+def _after_decide(state: ExplorerState) -> str:
+    if state.get("done"):
+        return "finish"
+    if state.get("pending"):
+        return "act"
+    return "observe_again"
+
+
+def _after_act(state: ExplorerState) -> str:
+    return "finish" if state.get("done") else "observe"
+
+
+def build_graph() -> StateGraph:
+    g = StateGraph(ExplorerState)
+    g.add_node("observe", observe)
+    g.add_node("decide", decide)
+    g.add_node("act", act)
+    g.add_node("finish", finish)
+    g.add_edge(START, "observe")
+    g.add_edge("observe", "decide")
+    g.add_conditional_edges("decide", _after_decide, {"finish": "finish", "act": "act", "observe_again": "observe"})
+    g.add_conditional_edges("act", _after_act, {"finish": "finish", "observe": "observe"})
+    g.add_edge("finish", END)
+    return g
+
+
+def initial_state(*, run_id: str, app_spec: dict[str, Any], group: dict[str, Any], agent_id: str) -> ExplorerState:
+    budget = group.get("budget", {})
+    return ExplorerState(
+        run_id=run_id, app=app_spec["name"], app_spec=app_spec, group=group, agent_id=agent_id, step=0,
+        max_steps=int(budget.get("max_steps", get_settings().max_steps_per_group)), queue=[], nav=[], tried={},
+        decided=[], plans={}, idle=0, escape_tried=[], recent=[], trace=[], skills=[], llm_calls=0, vision_calls=0, resets=0, done=False,
+    )
+
+
+def dumps(state: dict[str, Any]) -> str:
+    return json.dumps(state, default=str)[:2000]
