@@ -3,7 +3,7 @@
 # so parallel sub-agents never share an app instance.
 FROM debian:bookworm-slim
 
-ARG INSTALL_LIBREOFFICE=false
+ARG INSTALL_LIBREOFFICE=true
 ENV DEBIAN_FRONTEND=noninteractive \
     LANG=C.UTF-8 \
     PLAYWRIGHT_BROWSERS_PATH=/ms-playwright \

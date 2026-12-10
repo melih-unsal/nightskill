@@ -100,9 +100,11 @@ pip install -e .                       # or: docker compose exec api nightskill 
 nightskill learn calculator            # opens the live control room in your browser
 ```
 
-Three apps are ready to learn: `calculator` (galculator), `texteditor` (mousepad) and `todo` (a small
-task manager web app). LibreOffice Calc is available as a stretch target: set `INSTALL_LIBREOFFICE=true`
-in `.env` and rebuild the desktop image. Add your own app in [`config/apps.yaml`](config/apps.yaml).
+Four apps are ready to learn: `calculator` (galculator), `texteditor` (mousepad), `libreoffice-calc`
+(LibreOffice Calc, a large real app) and `todo` (a small task manager web app). For a smaller desktop image
+without LibreOffice, set `INSTALL_LIBREOFFICE=false` in `.env` and rebuild it. The Runs page offers only the
+apps that can really start in a connected sandbox and says why the others cannot.
+Add your own app in [`config/apps.yaml`](config/apps.yaml).
 
 Logins: Langfuse `admin@nightskill.local` / `nightskill`, Grafana is open read only (admin / `nightskill`).
 

@@ -289,7 +289,7 @@ services:
       context: .
       dockerfile: docker/desktop/Dockerfile
       args:
-        INSTALL_LIBREOFFICE: ${INSTALL_LIBREOFFICE:-false}
+        INSTALL_LIBREOFFICE: ${INSTALL_LIBREOFFICE:-true}
     image: nightskill-desktop:latest
     restart: unless-stopped
     shm_size: 1gb
