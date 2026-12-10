@@ -5,7 +5,7 @@ Thanks for your interest. This guide covers the setup, the tests and the convent
 ## Setup
 
 ```bash
-git clone https://github.com/melihunsal/nightskill.git && cd nightskill
+git clone https://github.com/melih-unsal/nightskill.git && cd nightskill
 cp .env.example .env                       # one model provider is enough
 uv venv && uv pip install -e ".[server,sandbox,dev]"
 docker compose up -d postgres redis desktop todoapp

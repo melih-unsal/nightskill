@@ -11,3 +11,34 @@ frontend/dist/
 *.egg-info/
 .coverage
 outputs/*/mcp_server/tests/__pycache__/
+
+# Secrets: never commit these (.env.example is the template and stays)
+.env.*
+!.env.example
+*.pem
+*.key
+*.p12
+*.pfx
+id_rsa*
+credentials*.json
+secrets/
+
+# Logs and run artifacts
+*.log
+logs/
+npm-debug.log*
+frontend/coverage/
+test-results/
+playwright-report/
+
+# Generated outputs of your own runs; the three examples stay in the repo
+outputs/*
+!outputs/.gitkeep
+!outputs/calculator/
+!outputs/texteditor/
+!outputs/todo/
+
+# Editors and OS
+.vscode/
+.idea/
+.DS_Store

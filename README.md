@@ -73,7 +73,7 @@ against the real app:
 Requirements: Docker with Compose v2, about 8 GB of free RAM, and one model provider (an API key or a local model).
 
 ```bash
-git clone https://github.com/melihunsal/nightskill.git
+git clone https://github.com/melih-unsal/nightskill.git
 cd nightskill
 cp .env.example .env        # add one key, for example ANTHROPIC_API_KEY=...
 docker compose up
