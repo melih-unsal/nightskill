@@ -110,6 +110,7 @@ export default function Live() {
   if (!detail) return <div className="page"><p className="muted">{error ?? "Loading..."}</p></div>;
   const { run, groups, control } = detail;
   const pct = Math.min(100, (run.cost_usd / Math.max(run.budget_usd, 1e-9)) * 100);
+  const finished = ["done", "stopped", "failed"].includes(run.status);
 
   const raise = async () => {
     await api.post(`/api/runs/${run.id}/budget`, { budget_usd: Number(newBudget), resume: true });
@@ -142,12 +143,13 @@ export default function Live() {
             <div key={s.name} className="slot card">
               <div className="slot-head">
                 <strong>{s.name}</strong>
-                <span className="muted small">{st?.agent ? `${st.agent}` : "idle"}</span>
+                <span className="muted small">{st?.agent && !finished ? `${st.agent}` : "idle"}</span>
                 {s.platform && s.platform !== "linux" && <span className="badge">{s.platform}</span>}
                 {s.vnc_url && <a className="small" href={s.vnc_url.replace("view_only=true", "view_only=false")} target="_blank" rel="noreferrer">open</a>}
               </div>
-              <SlotScreen slot={s} boxes={st?.boxes ?? []} screen={screen} />
-              <div className="muted small ellipsis">{st?.last ?? " "}</div>
+              {/* A finished run no longer owns the slot: its last box would sit on whatever runs there now. */}
+              <SlotScreen slot={s} boxes={finished ? [] : st?.boxes ?? []} screen={screen} />
+              <div className="muted small ellipsis">{st?.last ? (finished ? `last action of this run: ${st.last}` : st.last) : " "}</div>
             </div>
           );
         })}
