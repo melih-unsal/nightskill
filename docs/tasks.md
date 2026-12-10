@@ -30,7 +30,7 @@ Legend: `[x]` done, `[~]` in progress, `[ ]` not started.
 - [x] State hashing, app graph store
 - [x] L3 writes (DB + JSONL + screenshots + snapshots)
 - [x] Versioned few-shot explorer prompt
-- [~] Explorer sub-agent graph (tested with a fake calculator), real exploration of the calculator
+- [x] Explorer sub-agent graph (tested with a fake calculator), real exploration of calculator, texteditor and todo
 
 ## M4 Orchestrator and parallel sub-agents
 - [x] Planner producing task groups with tools, budgets, dependencies
@@ -51,18 +51,19 @@ Legend: `[x]` done, `[~]` in progress, `[ ]` not started.
 ## M7 Generation and tests
 - [x] Skill specs from verified knowledge
 - [x] SKILL.md, FastMCP server, generated pytest tests, report.md, app_graph.json
-- [~] Test runner against fresh sandbox, verified or failed status (needs a real run)
-- [~] Optional `claude` CLI end to end test (needs a real run)
+- [x] Test runner against fresh sandbox, verified or failed status
+- [x] Optional `claude` CLI end to end test (`nightskill test APP --e2e` on the host)
 - [x] Install skills only on request
 
 ## M8 Cost and budgets
 - [x] Cost page, per run budget auto pause, Langfuse links and cross check
 
 ## M9 Local models
-- [~] Ollama and vLLM compose profiles (written, not yet started on this machine)
+- [x] Ollama compose profile started and checked (`nightskill hello` with qwen3:4b, $0, traced in Langfuse)
+- [~] vLLM compose profile (written, needs an NVIDIA GPU, not started on this machine)
 
 ## M10 README and diagrams
-- [ ] README, Mermaid diagrams, SVG architecture diagram, docs
+- [x] README, Mermaid diagrams, SVG architecture diagram, docs
 
 ## Real runs (budget: Anthropic SMALL tier only, total spend under $5)
 - [x] calculator learned, tools verified (run calculator-12101330-f5eb: 5/5 tools verified, $0.014)
@@ -70,4 +71,4 @@ Legend: `[x]` done, `[~]` in progress, `[ ]` not started.
 - [x] todo web app learned, tools verified (todo-12101528-4483 with DOM hints: add, list, list_completed, mark_done, delete verified; tests set up their own data)
 - [x] Pause, step, resume, restart resume and budget auto pause checked on a real run (todo-12101507-0b83, calculator-12101514-8dba)
 - [x] Claude Code e2e with the generated MCP servers (calculator 2+3=5, todo add, texteditor write; haiku, about $0.004 each)
-- [ ] Definition of done checklist verified
+- [x] Definition of done checklist verified (all services healthy, all UI pages checked, Langfuse cost matches the in-app cost for todo-12101528-4483: $0.04729 over 68 calls, worker logs in Loki)
