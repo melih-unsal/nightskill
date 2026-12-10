@@ -199,6 +199,15 @@ async def plan(state: RunState, config: RunnableConfig) -> dict[str, Any]:
     }
 
 
+class AppLaunchError(RuntimeError):
+    """The app could not be started in a slot. Planning again cannot fix that, so the run ends."""
+
+
+def error_text(exc: BaseException) -> str:
+    """A readable error: some exceptions (httpx timeouts) have an empty message."""
+    return str(exc) or type(exc).__name__
+
+
 async def _run_group(run_id: str, app_spec: dict[str, Any], group: dict[str, Any], checkpointer: Any) -> dict[str, Any]:
     agent_id = f"agent-{group['key'].replace(chr(39), 'p')}-{group['id'][-4:]}"
     graph = build_explorer().compile(checkpointer=checkpointer)
@@ -211,7 +220,10 @@ async def _run_group(run_id: str, app_spec: dict[str, Any], group: dict[str, Any
                        agent_id=agent_id, group_id=group["id"])
             gate = control.AgentGate(run_id, agent_id)
             await gate.checkpoint()
-            await driver.launch(app_spec)
+            try:
+                await driver.launch(app_spec)
+            except Exception as exc:  # noqa: BLE001
+                raise AppLaunchError(f"could not start '{app_spec['name']}' in {slot.name}: {error_text(exc)}") from exc
             rt = Runtime(driver=driver, gate=gate, memory=MemoryManager(app_spec["name"], run_id, agent_id),
                          slot={"name": slot.name, "vnc_url": slot.vnc_url})
             config = {"configurable": {**thread["configurable"], "runtime": rt}, "recursion_limit": RECURSION_LIMIT}
@@ -235,6 +247,8 @@ async def dispatch(state: RunState, config: RunnableConfig) -> dict[str, Any]:
     history = list(state.get("history", []))
     from nightskill.queue.base import get_queue
 
+    launch_errors: list[str] = []
+
     async def one(group: dict[str, Any]) -> None:
         async with sem:
             try:
@@ -242,9 +256,13 @@ async def dispatch(state: RunState, config: RunnableConfig) -> dict[str, Any]:
                 status = "done"
             except control.StopRequested:
                 result, status = {"summary": "stopped by the user"}, "stopped"
-            except Exception as exc:  # noqa: BLE001 - one failed group must not kill the run
-                log.exception("group_failed", group=group["id"], error=str(exc))
+            except AppLaunchError as exc:
+                log.error("group_failed", group=group["id"], error=str(exc))
+                launch_errors.append(str(exc))
                 result, status = {"summary": f"failed: {exc}"}, "failed"
+            except Exception as exc:  # noqa: BLE001 - one failed group must not kill the run
+                log.exception("group_failed", group=group["id"], error=error_text(exc))
+                result, status = {"summary": f"failed: {error_text(exc)}"}, "failed"
             await _set_group(group["id"], status=status, result=result)
             await emit(run_id, "group_status", {"status": status, "result": result}, group_id=group["id"])
             try:  # dreaming: consolidate this group's raw memory in the background
@@ -266,7 +284,15 @@ async def dispatch(state: RunState, config: RunnableConfig) -> dict[str, Any]:
         ]
         if not ready:  # dependency cycle or unknown key: run them anyway
             ready = todo
+        launch_errors.clear()
         await asyncio.gather(*(one(g) for g in ready))
+        if launch_errors and len(launch_errors) == len(ready):
+            # No group of this round could even start the app (not installed, wrong launch command):
+            # every further plan would fail the same way and only spend budget.
+            raise AppLaunchError(
+                f"{launch_errors[0]}. Check that the app is installed in the sandbox and that its "
+                "`launch` command in config/apps.yaml works."
+            )
     for g in await groups_of(run_id):
         if g["id"] in state.get("pending_groups", []):
             history.append({"key": g["key"], "title": g["title"], "status": g["status"], **(g["result"] or {})})

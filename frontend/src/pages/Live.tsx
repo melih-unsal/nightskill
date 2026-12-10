@@ -18,10 +18,10 @@ export function describeEvent(e: NsEvent): string {
     case "decision": return `${p.state ?? ""}: ${(p.plan ?? []).join("; ")}`;
     case "vision": return `vision ${p.mode}: ${p.summary ?? p.description ?? ""}`;
     case "plan": return `plan v${p.iteration}: ${(p.groups ?? []).length} groups${p.done ? " (done)" : ""}. ${p.rationale ?? ""}`;
-    case "group_status": return `group ${e.group_id} ${p.status}${p.slot ? ` on ${p.slot}` : ""}`;
+    case "group_status": return `group ${e.group_id} ${p.status}${p.slot ? ` on ${p.slot}` : ""}${p.status === "failed" && p.result?.summary ? `: ${p.result.summary.replace(/^failed: /, "")}` : ""}`;
     case "group_result": return `group ${e.group_id} finished: ${p.summary ?? ""}`;
     case "budget_reached": return `budget reached: ${usd(p.cost_usd)} of ${usd(p.budget_usd, 2)}, run paused`;
-    case "run_status": return `run ${p.status}${p.pause_reason ? ` (${p.pause_reason})` : ""}`;
+    case "run_status": return `run ${p.status}${p.pause_reason ? ` (${p.pause_reason})` : ""}${p.error ? `: ${p.error}` : ""}`;
     case "control": return `control: ${p.mode}${p.reason ? ` (${p.reason})` : ""}${p.speed ? ` speed ${p.speed}x` : ""}`;
     case "generation": return `generation: ${p.phase}${p.verified !== undefined ? `, ${p.verified} verified, ${p.failed} failed` : ""}`;
     case "l2": return `dreaming: ${p.created ?? 0} new, ${p.merged ?? 0} merged L2 items`;
@@ -127,6 +127,7 @@ export default function Live() {
             {run.id} · <span className={`dot ${connected ? "ok" : "bad"}`} /> {connected ? "live" : "reconnecting"} · control {control.mode}
             {run.pause_reason ? ` (${run.pause_reason})` : ""} · <Link to={`/timeline/${run.id}`}>replay</Link> · <Link to={`/learned/${run.app}`}>learned</Link>
           </div>
+          {run.status === "failed" && run.error && <p className="error small" role="alert">{run.error}</p>}
         </div>
         <PlayerControls runId={run.id} mode={control.mode} speed={control.speed} status={run.status} onChange={load} />
         <div className="costbox" title="Spend of this run against its budget">

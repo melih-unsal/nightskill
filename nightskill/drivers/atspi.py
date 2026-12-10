@@ -12,6 +12,7 @@ import io
 import os
 import shlex
 import subprocess
+import tempfile
 import time
 from concurrent.futures import ThreadPoolExecutor
 from typing import Any
@@ -77,12 +78,13 @@ class LinuxAtspiDriver(UIDriver):
         self._last, self._last_ts = [], 0.0
         cmd = self.app["launch"]
         env = {**os.environ, "GTK_MODULES": "gail:atk-bridge", "NO_AT_BRIDGE": "0", "GTK_A11Y": "atspi"}
+        err_log = tempfile.TemporaryFile()
         self.proc = subprocess.Popen(
             ["bash", "-lc", cmd],
             env=env,
             cwd=os.environ.get("HOME", "/tmp"),
             stdout=subprocess.DEVNULL,
-            stderr=subprocess.DEVNULL,
+            stderr=err_log,
             start_new_session=True,
         )
         deadline = time.time() + float(self.app.get("startup_timeout", 20))
@@ -91,6 +93,16 @@ class LinuxAtspiDriver(UIDriver):
                 time.sleep(0.6)
                 self._raise_window()
                 return
+            code = self.proc.poll()
+            if code not in (None, 0):
+                # The command itself failed (not installed, bad arguments): say so now instead of
+                # waiting out the startup timeout. Exit 0 is fine: some launchers hand off and return.
+                err_log.seek(0)
+                tail = err_log.read().decode(errors="replace").strip().splitlines()[-3:]
+                raise RuntimeError(
+                    f"App '{self.app.get('name')}' could not be started: `{cmd}` exited with code {code}"
+                    + (f": {' / '.join(tail)}" if tail else "")
+                )
             time.sleep(0.3)
         raise RuntimeError(f"App '{self.app.get('name')}' did not appear on the accessibility bus")
 

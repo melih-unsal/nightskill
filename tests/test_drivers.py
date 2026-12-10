@@ -1,3 +1,4 @@
+import pytest
 from nightskill.drivers.base import Action, Element, Snapshot, resolve_selector
 from nightskill.drivers.statehash import describe_effect, effect_text, state_hash, volatile_view
 
@@ -72,3 +73,19 @@ def test_snapshot_usefulness_drives_vision_fallback():
 def test_compact_rendering_is_bounded():
     text = calc("0").compact(max_elements=5)
     assert "actionable elements (12)" in text and "... 7 more" in text
+
+
+def test_atspi_launch_reports_a_missing_command_at_once(monkeypatch):
+    # An app that is not installed must fail with the shell's error, not after its whole startup_timeout.
+    import time
+
+    from nightskill.drivers.atspi import LinuxAtspiDriver
+
+    d = LinuxAtspiDriver()
+    monkeypatch.setattr(d, "_find_app", lambda: None)
+    monkeypatch.setattr(d, "_frames", lambda: [])
+    d.app = {"name": "libreoffice-calc", "launch": "nightskill-no-such-command --calc", "startup_timeout": 30}
+    t0 = time.time()
+    with pytest.raises(RuntimeError, match=r"could not be started.*code 127.*not found"):
+        d._launch_sync()
+    assert time.time() - t0 < 5

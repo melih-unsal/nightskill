@@ -16,7 +16,8 @@ from nightskill.agents import orchestrator as orch
 from nightskill.agents import runs as R
 from nightskill.agents.subagent import ExplorerDecision, GroupSummary, PlannedAction
 from nightskill.db.engine import get_engine
-from nightskill.db.tables import events, memory_l3, task_groups
+from nightskill.db.tables import events, memory_l3, runs, task_groups
+from nightskill.drivers.remote import SandboxError
 from nightskill.drivers.base import Action, ActionResult, Element, Snapshot, UIDriver, resolve_selector
 from nightskill.sandbox.pool import Slot
 
@@ -228,3 +229,28 @@ async def test_stop(fake_world):
     run = await R.create_run("calculator", budget_usd=0.2)
     await control.set_mode(run["id"], "stopping", reason="user")
     assert (await R.execute_run(run["id"]))["status"] == "stopped"
+
+
+async def test_run_fails_fast_when_the_app_cannot_start(fake_world, monkeypatch):
+    # LibreOffice picked from the UI but not built into the desktop image: every group fails to launch.
+    # The run must end with that reason after one plan, not re-plan and spend budget on it.
+    pool, llm = fake_world
+
+    async def broken_launch(self, app):  # noqa: ANN001, ARG001
+        raise SandboxError("/launch failed (500): RuntimeError: App 'calculator' could not be started: "
+                                "`localc` exited with code 127: bash: localc: command not found")
+
+    monkeypatch.setattr(FakeCalculator, "launch", broken_launch)
+    llm.answers["orchestrator"] = lambda messages, schema: orch.Plan(rationale="explore", groups=[  # noqa: ARG005
+        orch.GroupPlan(key="A", title="Cells", objective="Learn cells", tools=["click"], max_steps=5),
+        orch.GroupPlan(key="B", title="Menus", objective="Learn menus", tools=["click"], max_steps=5),
+    ])
+    run = await R.create_run("calculator", budget_usd=0.2)
+    with pytest.raises(orch.AppLaunchError, match="command not found"):
+        await R.execute_run(run["id"])
+    async with get_engine().connect() as conn:
+        status = (await conn.execute(select(runs.c.status, runs.c.error).where(runs.c.id == run["id"]))).one()
+        results = [r.result for r in await conn.execute(select(task_groups.c.result).where(task_groups.c.run_id == run["id"]))]
+    assert status.status == "failed" and "could not start 'calculator'" in status.error
+    assert all("command not found" in r["summary"] for r in results)
+    assert llm.calls.count("orchestrator") == 1

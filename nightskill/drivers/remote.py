@@ -28,9 +28,10 @@ class RemoteDriver(UIDriver):
         token = token if token is not None else os.environ.get("NIGHTSKILL_DAEMON_TOKEN", "")
         headers = {"X-Nightskill-Token": token} if token else None
         self.client = httpx.AsyncClient(base_url=self.base_url, timeout=timeout, headers=headers)
+        self._app: dict[str, Any] = {}
 
-    async def _post(self, path: str, body: dict[str, Any]) -> dict[str, Any]:
-        r = await self.client.post(path, json=body)
+    async def _post(self, path: str, body: dict[str, Any], timeout: float | None = None) -> dict[str, Any]:
+        r = await self.client.post(path, json=body, **({"timeout": timeout} if timeout else {}))
         if r.status_code >= 400:
             raise SandboxError(f"{path} failed ({r.status_code}): {r.text[:300]}")
         return r.json()
@@ -40,8 +41,14 @@ class RemoteDriver(UIDriver):
         r.raise_for_status()
         return r.json()
 
+    def _startup_wait(self) -> float:
+        # The daemon waits up to the app's startup_timeout for its window: wait longer than that here,
+        # or a slow app (LibreOffice) turns into a bare ReadTimeout instead of the daemon's own error.
+        return max(60.0, float(self._app.get("startup_timeout", 20)) + 30)
+
     async def launch(self, app: dict[str, Any]) -> None:
-        await self._post("/launch", {"app": app})
+        self._app = app
+        await self._post("/launch", {"app": app}, timeout=self._startup_wait())
 
     async def snapshot(self) -> Snapshot:
         r = await self.client.get("/snapshot")
@@ -58,7 +65,7 @@ class RemoteDriver(UIDriver):
         return r.content
 
     async def reset(self, hard: bool = False) -> None:
-        await self._post("/reset", {"hard": hard})
+        await self._post("/reset", {"hard": hard}, timeout=self._startup_wait())
 
     async def close(self) -> None:
         await self.client.aclose()
