@@ -4,12 +4,13 @@ import { api, usd, type Run } from "../api";
 import StatusBadge from "../components/StatusBadge";
 import { useEvents } from "../ws";
 
-type App = { name: string; title: string; kind: string; platform?: string | null; goal: string };
+type App = { name: string; title: string; kind: string; platform?: string | null; goal: string; available?: boolean; reason?: string };
 
 export default function Runs() {
   const [runs, setRuns] = useState<Run[]>([]);
   const [apps, setApps] = useState<App[]>([]);
   const [app, setApp] = useState("calculator");
+  const [defaultBudget, setDefaultBudget] = useState<number | null>(null);
   const [budget, setBudget] = useState("");
   const [error, setError] = useState<string | null>(null);
   const [overview, setOverview] = useState<Record<string, number>>({});
@@ -21,7 +22,16 @@ export default function Runs() {
   }, []);
   useEffect(() => {
     load();
-    api.get<App[]>("/api/apps").then(setApps).catch(() => undefined);
+    api.get<{ settings: { max_run_usd?: number } }>("/api/settings")
+      .then((d) => setDefaultBudget(d.settings?.max_run_usd ?? null))
+      .catch(() => undefined);
+    api.get<App[]>("/api/apps")
+      .then((list) => {
+        setApps(list);
+        // Start on an app that can really run in the sandbox.
+        setApp((cur) => (list.find((a) => a.name === cur)?.available === false ? list.find((a) => a.available !== false)?.name ?? cur : cur));
+      })
+      .catch(() => undefined);
   }, [load]);
   useEvents(null, (e) => {
     if (["run_status", "run_created", "cost"].includes(e.type)) load();
@@ -49,17 +59,28 @@ export default function Runs() {
         <div className="start">
           <select aria-label="App" value={app} onChange={(e) => setApp(e.target.value)}>
             {apps.map((a) => (
-              <option key={a.name} value={a.name}>
+              <option key={a.name} value={a.name} disabled={a.available === false} title={a.reason || undefined}>
                 {a.title} ({a.name}){a.kind === "web" ? " · web" : ` · ${a.platform ?? "linux"}`}
+                {a.available === false ? " · not available" : ""}
               </option>
             ))}
           </select>
-          <input aria-label="Budget USD" placeholder="budget $ (default)" value={budget} onChange={(e) => setBudget(e.target.value)} size={14} />
-          <button className="btn primary" onClick={start}>
+          <input aria-label="Budget USD" placeholder={defaultBudget != null ? `budget $${defaultBudget.toFixed(2)} (default)` : "budget $ (default)"} value={budget} onChange={(e) => setBudget(e.target.value)} size={14} />
+          <button className="btn primary" onClick={start} disabled={apps.find((a) => a.name === app)?.available === false}>
             Start learning
           </button>
         </div>
         {error && <p className="error">{error}</p>}
+        {apps.some((a) => a.available === false) && (
+          <details className="muted small unavailable">
+            <summary>{apps.filter((a) => a.available === false).length} app(s) cannot run in the current sandbox</summary>
+            <ul>
+              {apps.filter((a) => a.available === false).map((a) => (
+                <li key={a.name}><strong>{a.name}</strong>: {a.reason}</li>
+              ))}
+            </ul>
+          </details>
+        )}
       </section>
 
       <section className="stats">

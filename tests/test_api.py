@@ -25,6 +25,14 @@ async def client(db, monkeypatch):
     from nightskill.models.router import get_router
 
     get_router(reload=True)
+    from nightskill.sandbox import pool
+
+    missing = {"libreoffice-calc"}  # as if the desktop image was built without LibreOffice
+
+    async def fake_availability(apps):  # noqa: ANN001
+        return {n: {"available": n not in missing, "reason": "not installed in the sandbox" if n in missing else ""} for n in apps}
+
+    monkeypatch.setattr(pool, "apps_availability", fake_availability)
     async with httpx.AsyncClient(transport=httpx.ASGITransport(app=app), base_url="http://t") as c:
         c.queued = queued  # type: ignore[attr-defined]
         yield c
@@ -38,8 +46,15 @@ def test_banner_lists_every_url():
 
 async def test_health_and_apps(client):
     assert (await client.get("/api/health")).json()["ok"] is True
-    names = {a["name"] for a in (await client.get("/api/apps")).json()}
-    assert {"calculator", "texteditor", "todo"} <= names
+    apps = {a["name"]: a for a in (await client.get("/api/apps")).json()}
+    assert {"calculator", "texteditor", "todo"} <= set(apps)
+    assert apps["calculator"]["available"] and not apps["libreoffice-calc"]["available"]
+
+
+async def test_runs_of_apps_the_sandbox_cannot_start_are_refused(client):
+    r = await client.post("/api/runs", json={"app": "libreoffice-calc", "budget_usd": 0.05})
+    assert r.status_code == 400 and "not installed" in r.json()["detail"]
+    assert client.queued == []
 
 
 async def test_run_lifecycle_and_controls(client):

@@ -16,7 +16,10 @@ const routes: Record<string, unknown> = {
   "/api/health": { ok: true, providers: ["anthropic"] },
   "/api/runs": [run],
   "/api/overview": { runs: 1, l3: 10, l2: 4, skills: 2, verified_skills: 1 },
-  "/api/apps": [{ name: "calculator", title: "Calculator", kind: "desktop", goal: "" }],
+  "/api/apps": [
+    { name: "calculator", title: "Calculator", kind: "desktop", goal: "", available: true, reason: "" },
+    { name: "libreoffice-calc", title: "LibreOffice Calc", kind: "desktop", goal: "", available: false, reason: "not installed in the sandbox (libreoffice not found)" },
+  ],
   "/api/runs/calc-1": {
     run, alive: true, control: { mode: "running", step_seq: 0, speed: 1 },
     groups: [{ id: "calc-1-g1", key: "g1", title: "Basic arithmetic", objective: "Learn + - * /", tools: ["click"], budget: { max_steps: 20 }, depends_on: [], status: "running", steps: 3, cost_usd: 0.001, result: {} }],
@@ -36,7 +39,7 @@ const routes: Record<string, unknown> = {
   "/api/settings": {
     providers: [{ name: "anthropic", kind: "anthropic", enabled: true, reason: "API key found", tiers: { SMALL: "claude-haiku-5-5", MEDIUM: "claude-sonnet-5-5", LARGE: "claude-opus-5-5" } }],
     roles: [{ role: "explorer", configured: "ANTHROPIC.SMALL", model_id: "claude-haiku-5-5", params: { effort: "low" } }],
-    settings: { max_parallel_agents: 2 }, pricing: {}, queue_backend: "hatchet",
+    settings: { max_parallel_agents: 2, max_run_usd: 0.5 }, pricing: {}, queue_backend: "hatchet",
     embedding: { provider: "local", model: "Qwen/Qwen3-Embedding-0.6B", dim: 1024 }, urls: { langfuse: "l", grafana: "g", api: "a" },
   },
 };
@@ -57,6 +60,11 @@ describe("pages render", () => {
     at("/");
     expect(await screen.findByText("Learn an app overnight")).toBeInTheDocument();
     expect(await screen.findByText("calc-1")).toBeInTheDocument();
+    // Apps the sandbox cannot start are listed but cannot be picked, with the reason.
+    const libre = (await screen.findByText(/LibreOffice Calc/, { selector: "option" })) as HTMLOptionElement;
+    expect(libre.disabled).toBe(true);
+    expect(await screen.findByText(/libreoffice not found/)).toBeInTheDocument();
+    expect(await screen.findByPlaceholderText("budget $0.50 (default)")).toBeInTheDocument();
   });
   it("live with plan, controls, slot and L1", async () => {
     at("/live/calc-1");

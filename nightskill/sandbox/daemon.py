@@ -18,6 +18,9 @@ import argparse
 import asyncio
 import hmac
 import os
+import re
+import shlex
+import shutil
 import sys
 import time
 from typing import Any
@@ -66,6 +69,50 @@ def display_alive(display: str | None) -> bool:
         return True
     except OSError:
         return False
+
+
+# Words that start a command but are not the program to look for.
+_SHELL_WORDS = {"cd", "export", "true", ":", "set", "unset", "source", ".", "echo"}
+_LAUNCHERS = {"exec", "start", "nohup", "env", "setsid", "command"}  # the program is the next word
+
+
+def missing_programs(launch: str) -> list[str]:
+    """Programs named in a launch command that this machine does not have.
+
+    "gsettings set ...; mousepad" -> [] when both exist, "libreoffice --calc" -> ["libreoffice"] when
+    LibreOffice is not installed. Used to offer only apps that can really start in this sandbox.
+    """
+    missing: list[str] = []
+    for part in re.split(r"&&|\|\||[;|&]", launch or ""):
+        try:
+            words = shlex.split(part, posix=host_platform() != "windows")
+        except ValueError:
+            continue
+        while words and re.match(r"^[A-Za-z_][A-Za-z0-9_]*=", words[0]):  # FOO=bar cmd
+            words.pop(0)
+        while words and words[0] in _LAUNCHERS:
+            words.pop(0)
+            while words and (words[0].startswith(("-", "/")) or words[0] in ('""', "")):  # start "" /b prog
+                words.pop(0)
+        if not words or words[0] in _SHELL_WORDS:
+            continue
+        prog = words[0].strip('"')
+        if shutil.which(prog) is None and prog not in missing:
+            missing.append(prog)
+    return missing
+
+
+def check_app(app: dict[str, Any]) -> dict[str, Any]:
+    """Can this daemon start `app`? Web apps run in the bundled browser and always can."""
+    if app.get("kind") == "web" or app.get("driver") == "browser":
+        return {"available": True, "reason": ""}
+    want, here = app.get("platform") or "linux", host_platform()
+    if want != here:
+        return {"available": False, "reason": f"a {want} app, this slot runs {here}"}
+    missing = missing_programs(app.get("launch", ""))
+    if missing:
+        return {"available": False, "reason": f"not installed in the sandbox ({', '.join(missing)} not found)"}
+    return {"available": True, "reason": ""}
 
 
 def make_driver(app: dict[str, Any]) -> UIDriver:
@@ -132,6 +179,10 @@ def create_app(slot: int) -> FastAPI:
             "actions": state["actions"],
             "uptime_s": int(time.time() - state["started"]),
         }
+
+    @api.post("/check")
+    async def check(body: LaunchBody) -> dict[str, Any]:
+        return check_app(body.app)
 
     @api.post("/launch")
     async def launch(body: LaunchBody) -> dict[str, Any]:

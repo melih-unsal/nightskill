@@ -17,6 +17,8 @@
 #   reset:       shell command that restores a clean state (deletes config files)
 #   goal:        what "learning the app" means; seeds the orchestrator's plan
 #   tool_hint:   capabilities worth turning into MCP tools
+#   install_hint: how to install the app when the sandbox lacks it. Only apps whose launch command
+#                exists on a connected slot of their platform can be picked in the UI.
 apps:
   calculator:
     title: Galculator
@@ -55,7 +57,8 @@ apps:
     tool_hint: add a task, list tasks, mark a task as done, delete one task.
 
   libreoffice-calc:
-    title: LibreOffice Calc (stretch goal, build the desktop with INSTALL_LIBREOFFICE=true)
+    title: LibreOffice Calc
+    install_hint: the desktop image was built with INSTALL_LIBREOFFICE=false; set it to true in .env and run docker compose build desktop
     kind: desktop
     launch: libreoffice --calc --norestore --nologo
     process: soffice.bin

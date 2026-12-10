@@ -80,7 +80,14 @@ async def health() -> dict[str, Any]:
 
 @app.get("/api/apps")
 async def apps() -> list[dict[str, Any]]:
-    return [{"name": k, **{f: v.get(f) for f in ("title", "kind", "platform", "goal", "tool_hint")}} for k, v in load_apps_config().items()]
+    from nightskill.sandbox.pool import apps_availability
+
+    config = load_apps_config()
+    avail = await apps_availability(config)
+    return [
+        {"name": k, **{f: v.get(f) for f in ("title", "kind", "platform", "goal", "tool_hint")}, **avail[k]}
+        for k, v in config.items()
+    ]
 
 
 # Runs --------------------------------------------------------------------------
@@ -100,6 +107,15 @@ async def create_run(body: RunCreate) -> dict[str, Any]:
 
     if not get_router(reload=True).enabled_providers():
         raise HTTPException(400, "No model provider is available. Add an API key to .env or start a local model profile.")
+    from nightskill.sandbox.pool import apps_availability
+
+    config = load_apps_config()
+    if body.app not in config:
+        raise HTTPException(404, f"unknown app '{body.app}'")
+    avail = (await apps_availability({body.app: config[body.app]}))[body.app]
+    if not avail["available"]:
+        # Agents would only stare at an empty desktop and spend the budget re-planning.
+        raise HTTPException(400, f"'{body.app}' cannot run here: {avail['reason']}")
     try:
         run = await _create(body.app, body.budget_usd, body.goal)
     except KeyError as exc:

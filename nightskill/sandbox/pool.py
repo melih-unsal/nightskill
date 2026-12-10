@@ -93,6 +93,44 @@ def app_platform(app: dict[str, Any] | None) -> str:
     return app.get("platform") or "linux"
 
 
+async def apps_availability(apps: dict[str, dict[str, Any]]) -> dict[str, dict[str, Any]]:
+    """For every app: can a connected slot of its platform start it? {name: {available, reason}}.
+
+    Asks one healthy slot per platform (POST /check, which looks for the launch command's programs).
+    The UI offers only available apps, and the API refuses runs of the others.
+    """
+    slots = configured_slots()
+    infos = await asyncio.gather(*(slot_info(sl) for sl in slots))
+    by_platform: dict[str, Slot] = {}
+    for sl, info in zip(slots, infos):
+        if info is not None:
+            by_platform.setdefault(sl.platform, sl)
+    token = get_settings().daemon_token
+    headers = {"X-Nightskill-Token": token} if token else None
+
+    async def one(name: str, app: dict[str, Any]) -> tuple[str, dict[str, Any]]:
+        platform = app_platform(app)
+        slot = by_platform.get(platform)
+        if slot is None:
+            hint = ("" if platform == "linux" else
+                    f": run `nightskill daemon` on a {platform} machine and add it to NIGHTSKILL_EXTRA_SLOTS")
+            return name, {"available": False, "reason": f"no {platform} sandbox slot is running{hint}"}
+        try:
+            async with httpx.AsyncClient(timeout=5, headers=headers) as c:
+                r = await c.post(slot.api_url + "/check", json={"app": {"name": name, **app}})
+            if r.status_code == 404:  # an older daemon without /check: let the launch decide
+                return name, {"available": True, "reason": ""}
+            r.raise_for_status()
+            res = r.json()
+        except Exception as exc:  # noqa: BLE001
+            return name, {"available": False, "reason": f"slot {slot.name} did not answer: {type(exc).__name__}"}
+        if not res.get("available") and app.get("install_hint"):
+            res["reason"] = f"{res['reason']}; {app['install_hint']}"
+        return name, res
+
+    return dict(await asyncio.gather(*(one(n, a) for n, a in apps.items())))
+
+
 class SandboxPool:
     def __init__(self, slots: list[Slot] | None = None) -> None:
         self.slots = slots or configured_slots()

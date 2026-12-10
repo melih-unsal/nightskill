@@ -219,6 +219,19 @@ def test_daemon_health_needs_a_live_display(monkeypatch: pytest.MonkeyPatch) -> 
     assert daemon.display_alive(None) and daemon.display_alive("host:0")
 
 
+def test_daemon_checks_that_an_app_can_start(monkeypatch: pytest.MonkeyPatch) -> None:
+    monkeypatch.setattr(daemon, "host_platform", lambda: "linux")
+    have = {"gsettings", "mousepad", "galculator"}
+    monkeypatch.setattr(daemon.shutil, "which", lambda prog: f"/usr/bin/{prog}" if prog in have else None)
+    assert daemon.missing_programs("gsettings set a b never; mousepad") == []
+    assert daemon.missing_programs("FOO=1 exec libreoffice --calc && true") == ["libreoffice"]
+    assert daemon.check_app({"kind": "desktop", "launch": "galculator"})["available"]
+    no = daemon.check_app({"kind": "desktop", "launch": "libreoffice --calc"})
+    assert not no["available"] and "libreoffice not found" in no["reason"]
+    assert daemon.check_app({"kind": "web", "url": "http://todoapp/"})["available"]
+    assert "windows app" in daemon.check_app({"kind": "desktop", "platform": "windows", "launch": "notepad.exe"})["reason"]
+
+
 # Pool ------------------------------------------------------------------------------------
 def test_extra_slots_parse() -> None:
     slots = pool.parse_extra_slots("win1=http://host.docker.internal:7101, mac1=http://mac.local:7101/")
