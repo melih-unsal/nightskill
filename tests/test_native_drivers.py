@@ -201,11 +201,22 @@ def test_daemon_refuses_apps_of_another_platform(monkeypatch: pytest.MonkeyPatch
 
 def test_daemon_token(monkeypatch: pytest.MonkeyPatch) -> None:
     monkeypatch.setenv("NIGHTSKILL_DAEMON_TOKEN", "s3cret")
+    monkeypatch.delenv("DISPLAY", raising=False)
     client = TestClient(daemon.create_app(101))
     assert client.get("/health").status_code == 401
     assert client.get("/health", headers={"X-Nightskill-Token": "wrong"}).status_code == 401
     r = client.get("/health", headers={"X-Nightskill-Token": "s3cret"})
     assert r.status_code == 200 and r.json()["platform"] == daemon.host_platform()
+
+
+def test_daemon_health_needs_a_live_display(monkeypatch: pytest.MonkeyPatch) -> None:
+    # A slot whose Xvfb died (for example a stale lock after a restart) must not look healthy.
+    monkeypatch.delenv("NIGHTSKILL_DAEMON_TOKEN", raising=False)
+    monkeypatch.setattr(daemon, "host_platform", lambda: "linux")
+    monkeypatch.setenv("DISPLAY", ":987")
+    r = TestClient(daemon.create_app(102)).get("/health")
+    assert r.status_code == 503 and "not running" in r.json()["detail"]
+    assert daemon.display_alive(None) and daemon.display_alive("host:0")
 
 
 # Pool ------------------------------------------------------------------------------------

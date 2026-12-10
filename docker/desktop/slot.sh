@@ -9,8 +9,15 @@ export HOME="/home/sandbox/slot$i"
 mkdir -p "$HOME/Documents" "$HOME/.config"
 SCREEN=${SCREEN:-1280x800}
 
+# A restarted container keeps /tmp: a lock left by the previous Xvfb can name a PID that now belongs
+# to another process, and Xvfb then refuses to start ("Server is already active").
+rm -f "/tmp/.X$i-lock" "/tmp/.X11-unix/X$i"
 Xvfb "$DISPLAY" -screen 0 "${SCREEN}x24" -nolisten tcp -ac +extension RANDR >/tmp/xvfb$i.log 2>&1 &
 for _ in $(seq 1 50); do xdpyinfo -display "$DISPLAY" >/dev/null 2>&1 && break; sleep 0.2; done
+if ! xdpyinfo -display "$DISPLAY" >/dev/null 2>&1; then
+  echo "slot $i: display $DISPLAY did not start, see /tmp/xvfb$i.log" >&2
+  exit 1
+fi
 
 eval "$(dbus-launch --sh-syntax)"
 export DBUS_SESSION_BUS_ADDRESS

@@ -52,6 +52,22 @@ def host_platform() -> str:
     return "linux"
 
 
+def display_alive(display: str | None) -> bool:
+    """True when the X server of `display` (":2") accepts connections, or when there is no X display to check."""
+    if not display or host_platform() != "linux" or not display.startswith(":"):
+        return True
+    import socket
+
+    path = f"/tmp/.X11-unix/X{display[1:].split('.')[0]}"
+    try:
+        with socket.socket(socket.AF_UNIX, socket.SOCK_STREAM) as s:
+            s.settimeout(1)
+            s.connect(path)
+        return True
+    except OSError:
+        return False
+
+
 def make_driver(app: dict[str, Any]) -> UIDriver:
     """Browser for web apps, otherwise the accessibility driver of this operating system."""
     if app.get("kind") == "web" or app.get("driver") == "browser":
@@ -102,7 +118,11 @@ def create_app(slot: int) -> FastAPI:
         return state["driver"]
 
     @api.get("/health")
-    async def health() -> dict[str, Any]:
+    async def health() -> Any:
+        display = os.environ.get("DISPLAY")
+        if not display_alive(display):
+            # A slot without its screen cannot run anything: report it so the pool skips it.
+            return JSONResponse({"ok": False, "slot": slot, "detail": f"X display {display} is not running"}, status_code=503)
         return {
             "ok": True,
             "slot": slot,
