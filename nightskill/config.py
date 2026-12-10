@@ -1,0 +1,193 @@
+"""Settings and YAML config loading.
+
+All runtime knobs come from environment variables (optionally from a `.env`
+file) with the `NIGHTSKILL_` prefix. Model routing lives in
+`config/models.yaml`, target apps in `config/apps.yaml`. Values edited in the
+Settings page of the UI are stored in `<data_dir>/settings_overrides.yaml` and
+applied on top.
+"""
+
+from __future__ import annotations
+
+import os
+from functools import lru_cache
+from pathlib import Path
+from typing import Any
+
+import yaml
+from dotenv import load_dotenv
+from pydantic import AliasChoices, Field
+from pydantic_settings import BaseSettings, SettingsConfigDict
+
+ROOT = Path(__file__).resolve().parent.parent
+
+
+def _load_dotenv() -> None:
+    env_file = Path(os.environ.get("NIGHTSKILL_ENV_FILE", ROOT / ".env"))
+    if env_file.exists():
+        # interpolate=True lets a .env line reference a shell variable, for
+        # example ANTHROPIC_API_KEY=${MY_PROJECT_KEY}, so secrets stay out of files.
+        load_dotenv(env_file, override=False, interpolate=True)
+
+
+_load_dotenv()
+
+
+def _alias(name: str, default: Any) -> Any:
+    """Accept both NAME and NIGHTSKILL_NAME (the spec names some vars without prefix)."""
+    return Field(default, validation_alias=AliasChoices(name, f"NIGHTSKILL_{name}", name.lower()))
+
+
+class Settings(BaseSettings):
+    model_config = SettingsConfigDict(env_prefix="NIGHTSKILL_", extra="ignore", populate_by_name=True)
+
+    # Infrastructure. Defaults target the ports docker compose exposes on the host.
+    database_url: str = "postgresql+psycopg://nightskill:nightskill@localhost:5439/nightskill"
+    redis_url: str = "redis://:nightskill@localhost:6380/0"
+    queue_backend: str = "hatchet"  # hatchet | celery | inline
+    data_dir: Path = ROOT / "data"
+    outputs_dir: Path = ROOT / "outputs"
+    config_dir: Path = ROOT / "config"
+
+    # Public URLs printed in logs and used by the UI and CLI.
+    api_url: str = "http://localhost:8000"
+    ui_url: str = "http://localhost:5173"
+    grafana_url: str = "http://localhost:3001"
+    public_host: str = "localhost"
+
+    # Sandbox desktop pool.
+    sandbox_host: str = "localhost"
+    desktop_slots: int = 2
+    sandbox_api_base_port: int = 7000
+    sandbox_vnc_base_port: int = 6080
+    sandbox_screen: str = "1280x800"
+
+    # Agents.
+    max_parallel_agents: int = 2
+    max_steps_per_group: int = 40
+    action_delay_s: float = 0.6
+    max_replans: int = 2
+
+    # Cost control.
+    max_run_usd: float = 0.50
+    global_max_usd: float = 4.50  # hard stop over all runs ever recorded in the database
+
+    # Memory.
+    l0_min_occurrences: int = _alias("L0_MIN_OCCURRENCES", 3)
+    l0_min_confidence: float = _alias("L0_MIN_CONFIDENCE", 0.8)
+    l0_auto_approve_confidence: float = _alias("L0_AUTO_APPROVE_CONFIDENCE", 0.93)
+    l0_max_tokens: int = _alias("L0_MAX_TOKENS", 600)
+    l1_max_tokens: int = _alias("L1_MAX_TOKENS", 1200)
+    l2_batch_size: int = 40
+    embedding_provider: str = "local"  # local | voyage | hash
+    embedding_model: str = "Qwen/Qwen3-Embedding-0.6B-Q"
+    embedding_dim: int = 1024
+    gen_min_confidence: float = 0.7
+
+    # Observability.
+    langfuse_host: str = Field("http://localhost:3000", validation_alias=AliasChoices("LANGFUSE_HOST", "LANGFUSE_BASE_URL"))
+    langfuse_public_url: str = Field("http://localhost:3000", validation_alias="LANGFUSE_PUBLIC_URL")
+    langfuse_public_key: str = Field("", validation_alias="LANGFUSE_PUBLIC_KEY")
+    langfuse_secret_key: str = Field("", validation_alias="LANGFUSE_SECRET_KEY")
+    langfuse_project_id: str = Field("nightskill", validation_alias=AliasChoices("LANGFUSE_PROJECT_ID", "LANGFUSE_INIT_PROJECT_ID"))
+    log_level: str = "INFO"
+    log_format: str = "json"  # json | console
+
+    # Derived paths -----------------------------------------------------------
+    @property
+    def runs_dir(self) -> Path:
+        return self.data_dir / "runs"
+
+    @property
+    def memory_dir(self) -> Path:
+        return self.data_dir / "memory"
+
+    @property
+    def overrides_file(self) -> Path:
+        return self.data_dir / "settings_overrides.yaml"
+
+    @property
+    def screen_size(self) -> tuple[int, int]:
+        w, h = self.sandbox_screen.lower().split("x")
+        return int(w), int(h)
+
+
+# Settings the UI is allowed to change at runtime.
+EDITABLE_SETTINGS = {
+    "max_parallel_agents": int,
+    "max_steps_per_group": int,
+    "action_delay_s": float,
+    "max_run_usd": float,
+    "global_max_usd": float,
+    "l0_min_occurrences": int,
+    "l0_min_confidence": float,
+    "l0_auto_approve_confidence": float,
+    "l0_max_tokens": int,
+    "l1_max_tokens": int,
+    "gen_min_confidence": float,
+}
+
+
+def _read_yaml(path: Path) -> dict[str, Any]:
+    if not path.exists():
+        return {}
+    with path.open() as fh:
+        return yaml.safe_load(fh) or {}
+
+
+@lru_cache
+def _base_settings() -> Settings:
+    return Settings()
+
+
+def get_settings() -> Settings:
+    """Settings with UI overrides applied. Cheap: the overrides file is tiny."""
+    base = _base_settings()
+    overrides = _read_yaml(base.overrides_file).get("settings", {})
+    if not overrides:
+        return base
+    clean = {k: EDITABLE_SETTINGS[k](v) for k, v in overrides.items() if k in EDITABLE_SETTINGS}
+    return base.model_copy(update=clean)
+
+
+def save_overrides(settings: dict[str, Any] | None = None, roles: dict[str, Any] | None = None) -> None:
+    base = _base_settings()
+    current = _read_yaml(base.overrides_file)
+    if settings:
+        merged = current.get("settings", {})
+        for k, v in settings.items():
+            if k in EDITABLE_SETTINGS:
+                merged[k] = EDITABLE_SETTINGS[k](v)
+        current["settings"] = merged
+    if roles:
+        merged_roles = current.get("roles", {})
+        merged_roles.update(roles)
+        current["roles"] = merged_roles
+    base.overrides_file.parent.mkdir(parents=True, exist_ok=True)
+    base.overrides_file.write_text(yaml.safe_dump(current, sort_keys=True))
+
+
+def load_models_config() -> dict[str, Any]:
+    s = get_settings()
+    cfg = _read_yaml(s.config_dir / "models.yaml")
+    role_overrides = _read_yaml(s.overrides_file).get("roles", {})
+    for role, value in role_overrides.items():
+        current = cfg.setdefault("roles", {}).get(role)
+        if isinstance(current, dict) and isinstance(value, str):
+            current["model"] = value
+        else:
+            cfg["roles"][role] = value
+    return cfg
+
+
+def load_apps_config() -> dict[str, dict[str, Any]]:
+    s = get_settings()
+    return _read_yaml(s.config_dir / "apps.yaml").get("apps", {})
+
+
+def get_app(name: str) -> dict[str, Any]:
+    apps = load_apps_config()
+    if name not in apps:
+        known = ", ".join(sorted(apps))
+        raise KeyError(f"Unknown app '{name}'. Known apps: {known}")
+    return {"name": name, **apps[name]}

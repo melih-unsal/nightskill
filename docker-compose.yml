@@ -1,0 +1,428 @@
+# nightskill: `cp .env.example .env` then `docker compose up`.
+# Optional local models: `docker compose --profile ollama up` or `--profile vllm` (GPU).
+name: nightskill
+
+x-python-env: &python-env
+  NIGHTSKILL_DATABASE_URL: postgresql+psycopg://nightskill:nightskill@postgres:5432/nightskill
+  NIGHTSKILL_REDIS_URL: redis://:${REDIS_PASSWORD:-nightskill}@redis:6379/0
+  NIGHTSKILL_QUEUE_BACKEND: ${NIGHTSKILL_QUEUE_BACKEND:-hatchet}
+  NIGHTSKILL_DATA_DIR: /data
+  NIGHTSKILL_OUTPUTS_DIR: /outputs
+  NIGHTSKILL_CONFIG_DIR: /app/config
+  NIGHTSKILL_SANDBOX_HOST: desktop
+  NIGHTSKILL_DESKTOP_SLOTS: ${NIGHTSKILL_DESKTOP_SLOTS:-2}
+  NIGHTSKILL_SANDBOX_SCREEN: ${NIGHTSKILL_SANDBOX_SCREEN:-1280x800}
+  NIGHTSKILL_PUBLIC_HOST: ${NIGHTSKILL_PUBLIC_HOST:-localhost}
+  NIGHTSKILL_UI_URL: http://${NIGHTSKILL_PUBLIC_HOST:-localhost}:${NIGHTSKILL_UI_PORT:-5173}
+  NIGHTSKILL_API_URL: http://${NIGHTSKILL_PUBLIC_HOST:-localhost}:${NIGHTSKILL_API_PORT:-8000}
+  NIGHTSKILL_GRAFANA_URL: http://${NIGHTSKILL_PUBLIC_HOST:-localhost}:${GRAFANA_PORT:-3001}
+  NIGHTSKILL_MAX_PARALLEL_AGENTS: ${NIGHTSKILL_MAX_PARALLEL_AGENTS:-2}
+  NIGHTSKILL_MAX_RUN_USD: ${NIGHTSKILL_MAX_RUN_USD:-0.50}
+  NIGHTSKILL_GLOBAL_MAX_USD: ${NIGHTSKILL_GLOBAL_MAX_USD:-4.50}
+  NIGHTSKILL_EMBEDDING_PROVIDER: ${NIGHTSKILL_EMBEDDING_PROVIDER:-local}
+  NIGHTSKILL_LOG_LEVEL: ${NIGHTSKILL_LOG_LEVEL:-INFO}
+  L0_MIN_OCCURRENCES: ${L0_MIN_OCCURRENCES:-3}
+  L0_MIN_CONFIDENCE: ${L0_MIN_CONFIDENCE:-0.8}
+  NIGHTSKILL_DISABLED_PROVIDERS: ${NIGHTSKILL_DISABLED_PROVIDERS:-}
+  ANTHROPIC_API_KEY: ${ANTHROPIC_API_KEY:-}
+  OPENAI_API_KEY: ${OPENAI_API_KEY:-}
+  GOOGLE_API_KEY: ${GOOGLE_API_KEY:-}
+  VOYAGE_API_KEY: ${VOYAGE_API_KEY:-}
+  OLLAMA_BASE_URL: ${OLLAMA_BASE_URL:-}
+  VLLM_BASE_URL: ${VLLM_BASE_URL:-}
+  LANGFUSE_HOST: http://langfuse-web:3000
+  LANGFUSE_PUBLIC_URL: http://${NIGHTSKILL_PUBLIC_HOST:-localhost}:${LANGFUSE_PORT:-3000}
+  LANGFUSE_PUBLIC_KEY: ${LANGFUSE_PUBLIC_KEY:-pk-lf-nightskill-dev}
+  LANGFUSE_SECRET_KEY: ${LANGFUSE_SECRET_KEY:-sk-lf-nightskill-dev}
+  LANGFUSE_PROJECT_ID: nightskill
+  HATCHET_CLIENT_HOST_PORT: hatchet:7077
+  HATCHET_CLIENT_TLS_STRATEGY: none
+  HATCHET_CLIENT_TOKEN_FILE: /hatchet/token
+
+x-langfuse-env: &langfuse-env
+  DATABASE_URL: postgresql://langfuse:langfuse@postgres:5432/langfuse
+  NEXTAUTH_URL: http://${NIGHTSKILL_PUBLIC_HOST:-localhost}:${LANGFUSE_PORT:-3000}
+  NEXTAUTH_SECRET: ${LANGFUSE_NEXTAUTH_SECRET:-nightskill-dev-secret}
+  SALT: ${LANGFUSE_SALT:-nightskill-dev-salt}
+  ENCRYPTION_KEY: ${LANGFUSE_ENCRYPTION_KEY:-0000000000000000000000000000000000000000000000000000000000000000}
+  TELEMETRY_ENABLED: "false"
+  CLICKHOUSE_MIGRATION_URL: clickhouse://clickhouse:9000
+  CLICKHOUSE_URL: http://clickhouse:8123
+  CLICKHOUSE_USER: clickhouse
+  CLICKHOUSE_PASSWORD: clickhouse
+  CLICKHOUSE_CLUSTER_ENABLED: "false"
+  LANGFUSE_S3_EVENT_UPLOAD_BUCKET: langfuse
+  LANGFUSE_S3_EVENT_UPLOAD_REGION: auto
+  LANGFUSE_S3_EVENT_UPLOAD_ACCESS_KEY_ID: minio
+  LANGFUSE_S3_EVENT_UPLOAD_SECRET_ACCESS_KEY: miniosecret
+  LANGFUSE_S3_EVENT_UPLOAD_ENDPOINT: http://minio:9000
+  LANGFUSE_S3_EVENT_UPLOAD_FORCE_PATH_STYLE: "true"
+  LANGFUSE_S3_EVENT_UPLOAD_PREFIX: events/
+  LANGFUSE_S3_MEDIA_UPLOAD_BUCKET: langfuse
+  LANGFUSE_S3_MEDIA_UPLOAD_REGION: auto
+  LANGFUSE_S3_MEDIA_UPLOAD_ACCESS_KEY_ID: minio
+  LANGFUSE_S3_MEDIA_UPLOAD_SECRET_ACCESS_KEY: miniosecret
+  LANGFUSE_S3_MEDIA_UPLOAD_ENDPOINT: http://minio:9000
+  LANGFUSE_S3_MEDIA_UPLOAD_FORCE_PATH_STYLE: "true"
+  LANGFUSE_S3_MEDIA_UPLOAD_PREFIX: media/
+  REDIS_HOST: redis
+  REDIS_PORT: "6379"
+  REDIS_AUTH: ${REDIS_PASSWORD:-nightskill}
+
+services:
+  # --- storage -------------------------------------------------------------
+  postgres:
+    image: pgvector/pgvector:pg17
+    restart: unless-stopped
+    environment:
+      POSTGRES_USER: postgres
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:-postgres}
+      POSTGRES_DB: postgres
+      TZ: UTC
+      PGTZ: UTC
+    command: postgres -c max_connections=300
+    ports: ["127.0.0.1:${POSTGRES_PORT:-5439}:5432"]
+    volumes:
+      - postgres_data:/var/lib/postgresql/data
+      - ./docker/postgres/init.sql:/docker-entrypoint-initdb.d/00-init.sql:ro
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U postgres -d nightskill"]
+      interval: 3s
+      timeout: 3s
+      retries: 30
+
+  redis:
+    image: redis:7-alpine
+    restart: unless-stopped
+    command: ["redis-server", "--requirepass", "${REDIS_PASSWORD:-nightskill}", "--maxmemory-policy", "noeviction"]
+    ports: ["127.0.0.1:${REDIS_PORT:-6380}:6379"]
+    volumes: [redis_data:/data]
+    healthcheck:
+      test: ["CMD", "redis-cli", "-a", "${REDIS_PASSWORD:-nightskill}", "--no-auth-warning", "ping"]
+      interval: 3s
+      timeout: 3s
+      retries: 30
+
+  # --- queue (Hatchet lite) ----------------------------------------------------
+  hatchet:
+    image: ghcr.io/hatchet-dev/hatchet/hatchet-lite:latest
+    restart: unless-stopped
+    depends_on:
+      postgres: { condition: service_healthy }
+    environment:
+      DATABASE_URL: postgresql://hatchet:hatchet@postgres:5432/hatchet?sslmode=disable
+      SERVER_AUTH_COOKIE_DOMAIN: localhost
+      SERVER_AUTH_COOKIE_INSECURE: "t"
+      SERVER_GRPC_BIND_ADDRESS: "0.0.0.0"
+      SERVER_GRPC_INSECURE: "t"
+      SERVER_GRPC_BROADCAST_ADDRESS: hatchet:7077
+      SERVER_GRPC_PORT: "7077"
+      SERVER_URL: http://localhost:${HATCHET_PORT:-8888}
+      SERVER_AUTH_SET_EMAIL_VERIFIED: "t"
+      SERVER_INTERNAL_CLIENT_INTERNAL_GRPC_BROADCAST_ADDRESS: hatchet:7077
+    ports: ["127.0.0.1:${HATCHET_PORT:-8888}:8888"]
+    volumes: [hatchet_config:/config]
+    healthcheck:
+      test: ["CMD-SHELL", "wget -qO- http://localhost:8733/ready >/dev/null 2>&1 || exit 1"]
+      interval: 5s
+      timeout: 5s
+      retries: 40
+      start_period: 20s
+
+  hatchet-token:
+    # One shot: create an API token for the default tenant and share it with api and worker.
+    image: ghcr.io/hatchet-dev/hatchet/hatchet-lite:latest
+    depends_on:
+      hatchet: { condition: service_healthy }
+    entrypoint: ["/bin/sh", "-c"]
+    command:
+      - |
+        if [ -s /hatchet/token ]; then echo "hatchet token exists"; exit 0; fi
+        /hatchet-admin token create --config /config --tenant-id 707d0855-80ab-4e1f-a156-f1c4546cbf52 --name nightskill > /hatchet/token.tmp \
+          && tail -n 1 /hatchet/token.tmp > /hatchet/token && rm /hatchet/token.tmp && chmod 644 /hatchet/token && echo "hatchet token created"
+    environment:
+      DATABASE_URL: postgresql://hatchet:hatchet@postgres:5432/hatchet?sslmode=disable
+      SERVER_GRPC_BROADCAST_ADDRESS: hatchet:7077
+      SERVER_INTERNAL_CLIENT_INTERNAL_GRPC_BROADCAST_ADDRESS: hatchet:7077
+    volumes:
+      - hatchet_config:/config
+      - hatchet_token:/hatchet
+    restart: "no"
+
+  # --- observability: Langfuse ----------------------------------------------
+  clickhouse:
+    image: clickhouse/clickhouse-server:26.3.62.3
+    restart: unless-stopped
+    user: "101:101"
+    environment:
+      CLICKHOUSE_DB: default
+      CLICKHOUSE_USER: clickhouse
+      CLICKHOUSE_PASSWORD: clickhouse
+    volumes:
+      - clickhouse_data:/var/lib/clickhouse
+      - clickhouse_logs:/var/log/clickhouse-server
+    healthcheck:
+      test: wget --no-verbose --tries=1 --spider http://localhost:8123/ping || exit 1
+      interval: 5s
+      timeout: 5s
+      retries: 20
+
+  minio:
+    image: cgr.dev/chainguard/minio
+    restart: unless-stopped
+    entrypoint: sh
+    command: -c 'mkdir -p /data/langfuse && minio server --address ":9000" --console-address ":9001" /data'
+    environment:
+      MINIO_ROOT_USER: minio
+      MINIO_ROOT_PASSWORD: miniosecret
+    volumes: [minio_data:/data]
+    healthcheck:
+      test: ["CMD", "mc", "ready", "local"]
+      interval: 2s
+      timeout: 5s
+      retries: 20
+
+  langfuse-worker:
+    image: docker.langfuse.com/langfuse/langfuse-worker:${LANGFUSE_IMAGE_TAG:-4}
+    restart: unless-stopped
+    depends_on: &langfuse-deps
+      postgres: { condition: service_healthy }
+      minio: { condition: service_healthy }
+      redis: { condition: service_healthy }
+      clickhouse: { condition: service_healthy }
+    environment: *langfuse-env
+    healthcheck:
+      test: ["CMD-SHELL", "wget -qO- http://$$(hostname -i):3030/api/health >/dev/null 2>&1 || wget -qO- http://127.0.0.1:3030/api/health >/dev/null 2>&1"]
+      interval: 10s
+      timeout: 5s
+      retries: 30
+      start_period: 30s
+
+  langfuse-web:
+    image: docker.langfuse.com/langfuse/langfuse:${LANGFUSE_IMAGE_TAG:-4}
+    restart: unless-stopped
+    depends_on: *langfuse-deps
+    ports: ["${LANGFUSE_PORT:-3000}:3000"]
+    environment:
+      <<: *langfuse-env
+      HOSTNAME: 0.0.0.0
+      LANGFUSE_INIT_ORG_ID: nightskill
+      LANGFUSE_INIT_ORG_NAME: nightskill
+      LANGFUSE_INIT_PROJECT_ID: nightskill
+      LANGFUSE_INIT_PROJECT_NAME: nightskill
+      LANGFUSE_INIT_PROJECT_PUBLIC_KEY: ${LANGFUSE_PUBLIC_KEY:-pk-lf-nightskill-dev}
+      LANGFUSE_INIT_PROJECT_SECRET_KEY: ${LANGFUSE_SECRET_KEY:-sk-lf-nightskill-dev}
+      LANGFUSE_INIT_USER_EMAIL: ${LANGFUSE_USER_EMAIL:-admin@nightskill.local}
+      LANGFUSE_INIT_USER_NAME: admin
+      LANGFUSE_INIT_USER_PASSWORD: ${LANGFUSE_USER_PASSWORD:-nightskill}
+    healthcheck:
+      test: ["CMD-SHELL", "wget -qO- http://$$(hostname -i):3000/api/public/health >/dev/null 2>&1 || wget -qO- http://127.0.0.1:3000/api/public/health >/dev/null 2>&1"]
+      interval: 10s
+      timeout: 5s
+      retries: 30
+      start_period: 30s
+
+  # --- observability: logs -----------------------------------------------------
+  loki:
+    image: grafana/loki:3.5.0
+    restart: unless-stopped
+    command: -config.file=/etc/loki/config.yml
+    ports: ["127.0.0.1:${LOKI_PORT:-3100}:3100"]
+    volumes:
+      - ./docker/loki/config.yml:/etc/loki/config.yml:ro
+      - loki_data:/loki
+    healthcheck:
+      test: ["CMD-SHELL", "wget -qO- http://localhost:3100/ready | grep -q ready"]
+      interval: 5s
+      timeout: 5s
+      retries: 30
+      start_period: 15s
+
+  alloy:
+    image: grafana/alloy:v1.10.0
+    restart: unless-stopped
+    depends_on:
+      loki: { condition: service_healthy }
+    command: ["run", "--server.http.listen-addr=0.0.0.0:12345", "--storage.path=/var/lib/alloy/data", "/etc/alloy/config.alloy"]
+    environment:
+      COMPOSE_PROJECT_NAME: nightskill
+    volumes:
+      - ./docker/alloy/config.alloy:/etc/alloy/config.alloy:ro
+      - /var/run/docker.sock:/var/run/docker.sock:ro
+      - alloy_data:/var/lib/alloy/data
+    healthcheck:
+      test: ["CMD-SHELL", "bash -c 'exec 3<>/dev/tcp/127.0.0.1/12345 && printf \"GET /-/ready HTTP/1.0\\r\\n\\r\\n\" >&3 && grep -q Ready <&3'"]
+      interval: 10s
+      timeout: 5s
+      retries: 20
+
+  grafana:
+    image: grafana/grafana:12.0.0
+    restart: unless-stopped
+    depends_on:
+      loki: { condition: service_healthy }
+    environment:
+      GF_SECURITY_ADMIN_USER: admin
+      GF_SECURITY_ADMIN_PASSWORD: ${GRAFANA_PASSWORD:-nightskill}
+      GF_AUTH_ANONYMOUS_ENABLED: "true"
+      GF_AUTH_ANONYMOUS_ORG_ROLE: Viewer
+      GF_DASHBOARDS_DEFAULT_HOME_DASHBOARD_PATH: /var/lib/grafana/dashboards/nightskill.json
+      GF_ANALYTICS_REPORTING_ENABLED: "false"
+      GF_SECURITY_ALLOW_EMBEDDING: "true"
+    ports: ["${GRAFANA_PORT:-3001}:3000"]
+    volumes:
+      - ./docker/grafana/provisioning:/etc/grafana/provisioning:ro
+      - ./docker/grafana/dashboards:/var/lib/grafana/dashboards:ro
+      - grafana_data:/var/lib/grafana
+    healthcheck:
+      test: ["CMD-SHELL", "wget -qO- http://localhost:3000/api/health | grep -q ok"]
+      interval: 5s
+      timeout: 5s
+      retries: 30
+
+  # --- sandbox -----------------------------------------------------------------
+  desktop:
+    build:
+      context: .
+      dockerfile: docker/desktop/Dockerfile
+      args:
+        INSTALL_LIBREOFFICE: ${INSTALL_LIBREOFFICE:-false}
+    image: nightskill-desktop:latest
+    restart: unless-stopped
+    shm_size: 1gb
+    environment:
+      DESKTOP_SLOTS: ${NIGHTSKILL_DESKTOP_SLOTS:-2}
+      SCREEN: ${NIGHTSKILL_SANDBOX_SCREEN:-1280x800}
+    ports:
+      - "127.0.0.1:6081:6081"
+      - "127.0.0.1:6082:6082"
+      - "127.0.0.1:7001:7001"
+      - "127.0.0.1:7002:7002"
+
+  todoapp:
+    image: nginx:alpine
+    restart: unless-stopped
+    volumes: [./docker/todoapp:/usr/share/nginx/html:ro]
+    ports: ["127.0.0.1:${TODOAPP_PORT:-8090}:80"]
+    healthcheck:
+      test: ["CMD-SHELL", "wget -qO- http://127.0.0.1/ >/dev/null"]
+      interval: 5s
+      timeout: 3s
+      retries: 10
+
+  # --- nightskill ----------------------------------------------------------------
+  api:
+    build: { context: ., dockerfile: docker/python.Dockerfile }
+    image: nightskill-python:latest
+    restart: unless-stopped
+    user: "${UID:-1000}:${GID:-1000}"
+    command: ["nightskill", "serve", "--host", "0.0.0.0", "--port", "8000"]
+    depends_on:
+      postgres: { condition: service_healthy }
+      redis: { condition: service_healthy }
+      hatchet-token: { condition: service_completed_successfully }
+    environment: *python-env
+    ports: ["${NIGHTSKILL_API_PORT:-8000}:8000"]
+    volumes: &python-volumes
+      - ./data:/data
+      - ./outputs:/outputs
+      - ./config:/app/config
+      - hatchet_token:/hatchet:ro
+    healthcheck:
+      test: ["CMD", "curl", "-fs", "http://localhost:8000/api/health"]
+      interval: 5s
+      timeout: 5s
+      retries: 30
+      start_period: 15s
+
+  worker:
+    image: nightskill-python:latest
+    restart: unless-stopped
+    user: "${UID:-1000}:${GID:-1000}"
+    command: ["nightskill", "worker"]
+    depends_on:
+      api: { condition: service_healthy }
+      desktop: { condition: service_healthy }
+      hatchet-token: { condition: service_completed_successfully }
+    environment: *python-env
+    volumes: *python-volumes
+    healthcheck:
+      test: ["CMD-SHELL", "test $$(( $$(date +%s) - $$(stat -c %Y /tmp/nightskill-worker.alive 2>/dev/null || echo 0) )) -lt 60"]
+      interval: 10s
+      timeout: 5s
+      retries: 12
+      start_period: 120s
+
+  frontend:
+    build: { context: ., dockerfile: docker/frontend.Dockerfile }
+    image: nightskill-frontend:latest
+    restart: unless-stopped
+    depends_on:
+      api: { condition: service_healthy }
+    ports: ["${NIGHTSKILL_UI_PORT:-5173}:80"]
+    healthcheck:
+      test: ["CMD-SHELL", "wget -qO- http://127.0.0.1/ >/dev/null"]
+      interval: 5s
+      timeout: 3s
+      retries: 10
+
+  # --- optional local models ---------------------------------------------------------
+  ollama:
+    image: ollama/ollama:latest
+    profiles: [ollama]
+    restart: unless-stopped
+    ports: ["127.0.0.1:11434:11434"]
+    volumes: [ollama_data:/root/.ollama]
+    entrypoint: ["/bin/sh", "-c"]
+    command:
+      - |
+        ollama serve & pid=$$!
+        sleep 3
+        for m in $${OLLAMA_PULL_MODELS:-qwen3:4b}; do ollama pull $$m; done
+        wait $$pid
+    environment:
+      OLLAMA_PULL_MODELS: ${OLLAMA_PULL_MODELS:-qwen3:4b}
+    healthcheck:
+      test: ["CMD", "ollama", "list"]
+      interval: 10s
+      timeout: 5s
+      retries: 30
+
+  vllm:
+    # Needs an NVIDIA GPU and the NVIDIA container toolkit.
+    image: vllm/vllm-openai:latest
+    profiles: [vllm]
+    restart: unless-stopped
+    ipc: host
+    command: ["--model", "${VLLM_MODEL:-Qwen/Qwen3-4B-Instruct-2507}", "--max-model-len", "16384", "--gpu-memory-utilization", "${VLLM_GPU_UTIL:-0.85}", "--enable-auto-tool-choice", "--tool-call-parser", "hermes"]
+    ports: ["127.0.0.1:8001:8000"]
+    volumes: [hf_cache:/root/.cache/huggingface]
+    environment:
+      HF_TOKEN: ${HF_TOKEN:-}
+    deploy:
+      resources:
+        reservations:
+          devices:
+            - driver: nvidia
+              count: all
+              capabilities: [gpu]
+    healthcheck:
+      test: ["CMD-SHELL", "curl -fs http://localhost:8000/v1/models >/dev/null"]
+      interval: 15s
+      timeout: 5s
+      retries: 60
+      start_period: 120s
+
+volumes:
+  postgres_data:
+  redis_data:
+  hatchet_config:
+  hatchet_token:
+  clickhouse_data:
+  clickhouse_logs:
+  minio_data:
+  loki_data:
+  alloy_data:
+  grafana_data:
+  ollama_data:
+  hf_cache:

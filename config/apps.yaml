@@ -1,0 +1,61 @@
+# Target apps nightskill knows how to launch inside the sandbox.
+# Add your own: desktop apps need `launch` and `process`; web apps need `url`.
+#
+# Fields
+#   kind:        desktop | web
+#   launch:      shell command run inside the sandbox slot (desktop)
+#   process:     process name, used to detect, kill and reset the app
+#   atspi_name:  name of the app on the accessibility bus (defaults to process)
+#   wm_class:    X11 window class, used to focus the window before key presses
+#   url:         address opened in the sandbox browser (web)
+#   reset:       shell command that restores a clean state (deletes config files)
+#   goal:        what "learning the app" means; seeds the orchestrator's plan
+#   tool_hint:   capabilities worth turning into MCP tools
+apps:
+  calculator:
+    title: Galculator
+    kind: desktop
+    launch: galculator
+    process: galculator
+    wm_class: galculator
+    reset: rm -rf "$HOME/.config/galculator"
+    goal: >
+      Learn the basic calculator: the number pad, the arithmetic operators, equals, clearing,
+      and where the result is shown. Learn the menus (modes, preferences) without changing settings.
+    tool_hint: add, subtract, multiply, divide two numbers and read the result; clear the display.
+
+  texteditor:
+    title: Mousepad
+    kind: desktop
+    launch: mousepad
+    process: mousepad
+    wm_class: mousepad
+    reset: rm -rf "$HOME/.config/Mousepad" "$HOME/Documents/"*
+    goal: >
+      Learn the text editor: typing text in the document, the File, Edit and Search menus,
+      saving a document to ~/Documents, find and replace, and reading the document text.
+    tool_hint: write text into the document, read the document text, find and replace text, save the document under a file name.
+
+  todo:
+    title: Tasks (TodoMVC style web app)
+    kind: web
+    url: http://todoapp/
+    reset: ""
+    goal: >
+      Learn the task list web app: adding a task, marking it done, deleting a single task,
+      filtering, and reading the list. Never press "Delete all".
+    tool_hint: add a task, list tasks, mark a task as done, delete one task.
+
+  libreoffice-calc:
+    title: LibreOffice Calc (stretch goal, build the desktop with INSTALL_LIBREOFFICE=true)
+    kind: desktop
+    launch: libreoffice --calc --norestore --nologo
+    process: soffice.bin
+    atspi_name: soffice
+    wm_class: libreoffice
+    startup_timeout: 60
+    reset: rm -rf "$HOME/.config/libreoffice"
+    goal: >
+      Learn the spreadsheet: selecting cells through the Name Box, typing values and formulas,
+      reading cell values, and the main menus.
+    tool_hint: set a cell value, read a cell value, enter a formula.

@@ -1,0 +1,12 @@
+.env
+.venv/
+__pycache__/
+*.pyc
+.pytest_cache/
+data/*
+!data/.gitkeep
+node_modules/
+frontend/dist/
+*.egg-info/
+.coverage
+outputs/*/mcp_server/tests/__pycache__/

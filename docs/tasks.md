@@ -1,0 +1,69 @@
+# nightskill build task list
+
+This file tracks the build plan by milestone. It is kept up to date as work lands.
+
+Legend: `[x]` done, `[~]` in progress, `[ ]` not started.
+
+## M1 Skeleton
+- [x] Repo layout, pyproject, license, gitignore
+- [x] `.env.example` documenting every variable
+- [x] Config loader (`nightskill/config.py`), `config/models.yaml`, `config/apps.yaml`
+- [x] `ModelRouter` with tier aliases, provider status, fallback
+- [x] Cost tracker, pricing table, global and per run budget guard
+- [x] Langfuse tracing of every LLM call (explicit usage and cost)
+- [x] structlog JSON logging with run, agent and task ids
+- [x] docker compose: postgres(pgvector), redis, hatchet-lite, langfuse (web, worker, clickhouse, minio), loki, grafana, alloy, api, worker, desktop, frontend, todoapp
+- [x] Healthchecks and startup banner with URLs
+
+## M2 Sandbox and drivers
+- [x] Desktop image: Xvfb, openbox, tint2, AT-SPI, x11vnc, noVNC, multiple slots
+- [x] Sandbox daemon per slot (snapshot, act, screenshot, launch, reset)
+- [x] `UIDriver` interface, `LinuxAtspiDriver`, `BrowserDriver`, `RemoteDriver`
+- [x] `WindowsUIADriver` and `MacAXDriver` stubs
+- [x] Vision fallback (`VisionLocator`)
+- [x] galculator, mousepad and the todo web app work end to end
+
+## M3 Single agent exploration
+- [x] State hashing, app graph store
+- [x] L3 writes (DB + JSONL + screenshots + snapshots)
+- [x] Versioned few-shot explorer prompt
+- [~] Explorer sub-agent graph (tested with a fake calculator), real exploration of the calculator
+
+## M4 Orchestrator and parallel sub-agents
+- [x] Planner producing task groups with tools, budgets, dependencies
+- [x] Parallel dispatch with sandbox pool
+- [x] Pause, resume, step, stop, speed; Postgres checkpointer; resume after restart
+
+## M5 Hierarchical memory
+- [x] L2 dreaming jobs through TaskQueue (Hatchet, Celery, inline)
+- [x] L2 markdown mirror, L3 references
+- [x] L1 MemoryManager (pgvector + ripgrep, token budget)
+- [x] L0 promotion with thresholds and approval, versioned file
+
+## M6 Control room UI
+- [x] Live page (noVNC, overlay, plan, L1, player controls, cost counter)
+- [x] Timeline, Memory, Learned, Cost, Settings pages
+- [x] WebSocket live updates
+
+## M7 Generation and tests
+- [x] Skill specs from verified knowledge
+- [x] SKILL.md, FastMCP server, generated pytest tests, report.md, app_graph.json
+- [~] Test runner against fresh sandbox, verified or failed status (needs a real run)
+- [~] Optional `claude` CLI end to end test (needs a real run)
+- [x] Install skills only on request
+
+## M8 Cost and budgets
+- [x] Cost page, per run budget auto pause, Langfuse links and cross check
+
+## M9 Local models
+- [~] Ollama and vLLM compose profiles (written, not yet started on this machine)
+
+## M10 README and diagrams
+- [ ] README, Mermaid diagrams, SVG architecture diagram, docs
+
+## Real runs (budget: Anthropic SMALL tier only, total spend under $5)
+- [ ] calculator learned, tools verified
+- [ ] texteditor learned, tools verified
+- [ ] todo web app learned, tools verified
+- [ ] Pause, step, resume, restart resume and budget auto pause checked on a real run
+- [ ] Definition of done checklist verified

@@ -1,0 +1,123 @@
+# nightskill model configuration.
+#
+# Code never names a model. It only names a role (explorer, codegen, ...) or a
+# tier alias such as ANTHROPIC.SMALL. Edit this file to re-route work: no code
+# change is needed. Every value can also be overridden with an env var:
+#
+#   NIGHTSKILL_MODEL_<PROVIDER>_<TIER>=<model id>     e.g. NIGHTSKILL_MODEL_OPENAI_SMALL=gpt-6-luna
+#   NIGHTSKILL_ROLE_<ROLE>=<PROVIDER>.<TIER>           e.g. NIGHTSKILL_ROLE_CODEGEN=ANTHROPIC.MEDIUM
+#
+# A provider without an API key (or, for local models, without a reachable
+# endpoint) is disabled. A role that points to a disabled provider falls back to
+# the same tier of the first enabled provider, in the order listed below.
+
+providers:
+  anthropic:
+    kind: anthropic
+    api_key_env: ANTHROPIC_API_KEY
+    tiers:
+      SMALL: claude-haiku-5-5
+      MEDIUM: claude-sonnet-5-5
+      LARGE: claude-opus-5-5
+  openai:
+    kind: openai
+    api_key_env: OPENAI_API_KEY
+    tiers:
+      SMALL: gpt-6-luna
+      MEDIUM: gpt-6.2-sol
+      LARGE: gpt-6.2-astra
+  gemini:
+    kind: gemini
+    api_key_env: GOOGLE_API_KEY
+    tiers:
+      SMALL: gemini-3.5-flash-lite
+      MEDIUM: gemini-3.8-flash
+      LARGE: gemini-4-carbon
+  ollama:
+    kind: openai_compatible
+    base_url_env: OLLAMA_BASE_URL       # e.g. http://ollama:11434/v1
+    tiers:
+      SMALL: qwen3:4b
+      MEDIUM: qwen3:14b
+      LARGE: qwen3:32b
+    vision_model: qwen2.5vl:7b          # used for vision_fallback when this provider is selected
+  vllm:
+    kind: openai_compatible
+    base_url_env: VLLM_BASE_URL         # e.g. http://vllm:8000/v1
+    tiers:
+      SMALL: Qwen/Qwen3-4B-Instruct-2507
+      MEDIUM: Qwen/Qwen3-4B-Instruct-2507
+      LARGE: Qwen/Qwen3-4B-Instruct-2507
+
+# Which tier each agent role uses. Users change only this to re-route work.
+#
+# The defaults are the "budget" profile: every role runs on the SMALL tier,
+# which keeps a full learning run of a basic app at a few cents. The
+# "quality" profile we recommend once cost matters less is:
+#   orchestrator: ANTHROPIC.LARGE, explorer: ANTHROPIC.SMALL,
+#   state_labeler: ANTHROPIC.SMALL, memory_consolidator: ANTHROPIC.MEDIUM,
+#   l0_promoter: ANTHROPIC.MEDIUM, codegen: ANTHROPIC.MEDIUM,
+#   verifier: ANTHROPIC.MEDIUM, vision_fallback: ANTHROPIC.MEDIUM
+#
+# A role is either "PROVIDER.TIER" or a mapping with call parameters:
+#   model: PROVIDER.TIER
+#   max_tokens: hard cap on output tokens for one call
+#   effort: low | medium | high          (providers that support it)
+#   thinking: disabled | adaptive        (providers that support it)
+roles:
+  orchestrator:
+    model: ANTHROPIC.SMALL
+    max_tokens: 2500
+    effort: low
+    thinking: disabled
+  explorer:
+    model: ANTHROPIC.SMALL
+    max_tokens: 900
+    effort: low
+    thinking: disabled
+  state_labeler:
+    model: ANTHROPIC.SMALL
+    max_tokens: 900
+    effort: low
+    thinking: disabled
+  memory_consolidator:
+    model: ANTHROPIC.SMALL
+    max_tokens: 1800
+    effort: low
+    thinking: disabled
+  l0_promoter:
+    model: ANTHROPIC.SMALL
+    max_tokens: 800
+    effort: low
+    thinking: disabled
+  codegen:
+    model: ANTHROPIC.SMALL
+    max_tokens: 3000
+    effort: low
+    thinking: disabled
+  verifier:
+    model: ANTHROPIC.SMALL
+    max_tokens: 500
+    effort: low
+    thinking: disabled
+  vision_fallback:
+    model: ANTHROPIC.SMALL
+    max_tokens: 400
+    effort: low
+    thinking: disabled
+
+# USD per 1M tokens. Used by the in-app cost panel and sent to Langfuse as the
+# explicit cost of each generation, so both always agree. Local models cost 0.
+# cache_read / cache_write are prompt caching prices (omit them to use
+# 0.1x and 1.25x of the input price).
+pricing:
+  claude-haiku-5-5:   { input: 0.10, output: 0.50, cache_read: 0.01, cache_write: 0.125 }
+  claude-sonnet-5-5:  { input: 2.00, output: 10.00, cache_read: 0.10, cache_write: 2.50 }
+  claude-opus-5-5:    { input: 4.00, output: 20.00, cache_read: 0.20, cache_write: 5.00 }
+  gpt-6-luna:         { input: 0.10, output: 0.50 }
+  gpt-6.2-sol:        { input: 2.00, output: 10.00 }
+  gpt-6.2-astra:      { input: 8.00, output: 40.00 }
+  gemini-3.5-flash-lite: { input: 0.30, output: 2.50 }
+  gemini-3.8-flash:   { input: 0.75, output: 3.75 }
+  gemini-4-carbon:    { input: 4.00, output: 20.00 }
+  default_local:      { input: 0.0, output: 0.0 }
