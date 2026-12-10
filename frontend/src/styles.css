@@ -142,3 +142,7 @@ input, select, textarea { background: #050811; color: var(--text); border: 1px s
 .markdown table { margin: 8px 0; }
 .markdown p { margin: 6px 0; line-height: 1.5; }
 .frontmatter { color: var(--muted); }
+
+/* A button that reads like a link (inline actions in a line of text). */
+.linklike { background: none; border: none; padding: 0; color: var(--accent2, #22d3ee); cursor: pointer; font: inherit; }
+.linklike:hover { text-decoration: underline; }

@@ -1,4 +1,4 @@
-import { render, screen, waitFor } from "@testing-library/react";
+import { fireEvent, render, screen, waitFor } from "@testing-library/react";
 import { MemoryRouter } from "react-router-dom";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import App from "./App";
@@ -25,6 +25,12 @@ const routes: Record<string, unknown> = {
     groups: [{ id: "calc-1-g1", key: "g1", title: "Basic arithmetic", objective: "Learn + - * /", tools: ["click"], budget: { max_steps: 20 }, depends_on: [], status: "running", steps: 3, cost_usd: 0.001, result: {} }],
     slots: [{ name: "slot1", index: 1, api_url: "http://x:7001", vnc_url: "http://x:6081/vnc.html?view_only=true" }],
   },
+  "/api/runs/calc-2": {
+    run: { ...run, id: "calc-2", status: "paused", pause_reason: "budget", budget_usd: 0.05, cost_usd: 0.0512 },
+    alive: true, control: { mode: "paused", step_seq: 0, speed: 1, reason: "budget" }, groups: [], slots: [],
+  },
+  "/api/runs/calc-2/events": [],
+  "/api/runs/calc-2/l1": {},
   "/api/runs/calc-1/events": [
     event("observe", { step: 1, state_hash: "abc", window: "Calculator", screenshot: "runs/calc-1/shots/a.png", elements: 30, perception: "accessibility", slot: "slot1" }),
     event("action", { step: 1, describe: "click button '7'", ok: true, target: { bbox: [10, 10, 40, 30], name: "7" }, slot: "slot1" }),
@@ -74,6 +80,18 @@ describe("pages render", () => {
     expect(await screen.findByText("Digits")).toBeInTheDocument();
     expect(screen.getByText("$0.0123")).toBeInTheDocument();
   });
+  it("asks to raise the budget when a run pauses on it, ready to resume in one click", async () => {
+    at("/live/calc-2");
+    const dialog = await screen.findByRole("dialog", { name: "Budget reached" });
+    const input = screen.getByLabelText("New budget") as HTMLInputElement;
+    expect(input.value).toBe("0.10"); // twice the old budget
+    expect(screen.getByRole("button", { name: "Raise and resume" })).toBeEnabled();
+    fireEvent.click(screen.getByRole("button", { name: "Later" }));
+    await waitFor(() => expect(dialog).not.toBeInTheDocument());
+    fireEvent.click(screen.getByRole("button", { name: "raise budget" }));
+    expect(await screen.findByRole("dialog", { name: "Budget reached" })).toBeInTheDocument();
+  });
+
   it("timeline", async () => {
     at("/timeline/calc-1");
     expect(await screen.findByLabelText("Scrub")).toBeInTheDocument();

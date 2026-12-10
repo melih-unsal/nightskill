@@ -37,7 +37,8 @@ export default function Live() {
   const [events, setEvents] = useState<NsEvent[]>([]);
   const [l1, setL1] = useState<Record<string, NsEvent>>({});
   const [agent, setAgent] = useState<string | null>(null);
-  const [budgetOpen, setBudgetOpen] = useState(false);
+  // "Later" hides the budget dialog until the next budget_reached event or the header button.
+  const [budgetDismissed, setBudgetDismissed] = useState(false);
   const [newBudget, setNewBudget] = useState("");
   const [error, setError] = useState<string | null>(null);
 
@@ -54,7 +55,6 @@ export default function Live() {
     if (!runId) return;
     api.get<RunDetail>(`/api/runs/${runId}`).then((d) => {
       setDetail(d);
-      if (d.run.status === "paused" && d.run.pause_reason === "budget") setBudgetOpen(true);
     }).catch((e) => setError(e.message));
   }, [runId]);
 
@@ -71,11 +71,21 @@ export default function Live() {
     if (e.type === "cost" && e.payload.run_cost_usd != null) {
       setDetail((d) => (d ? { ...d, run: { ...d.run, cost_usd: e.payload.run_cost_usd } } : d));
     }
-    if (e.type === "budget_reached") setBudgetOpen(true);
+    if (e.type === "budget_reached") setBudgetDismissed(false);
     if (["run_status", "group_status", "plan", "control", "slot", "group_result", "budget"].includes(e.type)) load();
   });
 
   const screen = detail?.screen ?? [1280, 800];
+
+  const budgetPaused = detail?.run.status === "paused" && detail.run.pause_reason === "budget";
+  const showBudget = budgetPaused && !budgetDismissed;
+  // One click to go on: twice the old budget, and at least 5 cents over what is already spent.
+  const suggested = detail ? Math.max(detail.run.budget_usd * 2, detail.run.cost_usd + 0.05).toFixed(2) : "";
+  useEffect(() => {
+    if (showBudget) setNewBudget(suggested);
+    // Only when the dialog opens: afterwards the field is the user's.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [showBudget]);
 
   // Which agent is on which slot, and the latest action box per slot.
   const slotState = useMemo(() => {
@@ -114,7 +124,6 @@ export default function Live() {
 
   const raise = async () => {
     await api.post(`/api/runs/${run.id}/budget`, { budget_usd: Number(newBudget), resume: true });
-    setBudgetOpen(false);
     load();
   };
 
@@ -125,7 +134,9 @@ export default function Live() {
           <h1>{run.app} <StatusBadge status={run.status} /></h1>
           <div className="muted small">
             {run.id} · <span className={`dot ${connected ? "ok" : "bad"}`} /> {connected ? "live" : "reconnecting"} · control {control.mode}
-            {run.pause_reason ? ` (${run.pause_reason})` : ""} · <Link to={`/timeline/${run.id}`}>replay</Link> · <Link to={`/learned/${run.app}`}>learned</Link>
+            {run.pause_reason ? ` (${run.pause_reason})` : ""}
+            {budgetPaused && !showBudget && <> · <button className="linklike" onClick={() => setBudgetDismissed(false)}>raise budget</button></>}
+            {" · "}<Link to={`/timeline/${run.id}`}>replay</Link> · <Link to={`/learned/${run.app}`}>learned</Link>
           </div>
           {run.status === "failed" && run.error && <p className="error small" role="alert">{run.error}</p>}
         </div>
@@ -226,19 +237,20 @@ export default function Live() {
         </section>
       </div>
 
-      {budgetOpen && (
+      {showBudget && (
         <div className="modal" role="dialog" aria-label="Budget reached">
           <div className="card">
             <h2>Budget reached</h2>
             <p>
-              This run spent {usd(run.cost_usd)} of its {usd(run.budget_usd, 2)} budget and is paused. Raise the budget to continue,
-              or stop the run.
+              This run spent {usd(run.cost_usd)} of its {usd(run.budget_usd, 2)} budget and is paused. Raise the budget and the
+              agents continue from where they stopped, with what they learned so far. Or stop the run.
             </p>
             <div className="row">
-              <input aria-label="New budget" placeholder={(run.budget_usd * 2).toFixed(2)} value={newBudget} onChange={(e) => setNewBudget(e.target.value)} />
-              <button className="btn primary" disabled={!Number(newBudget) || Number(newBudget) <= run.cost_usd} onClick={raise}>Raise and resume</button>
-              <button className="btn" onClick={() => setBudgetOpen(false)}>Later</button>
-              <button className="btn danger" onClick={async () => { await api.post(`/api/runs/${run.id}/control`, { action: "stop" }); setBudgetOpen(false); load(); }}>Stop run</button>
+              <span className="muted">new budget $</span>
+              <input aria-label="New budget" value={newBudget} onChange={(e) => setNewBudget(e.target.value)} size={8} />
+              <button className="btn primary" disabled={!(Number(newBudget) > run.cost_usd)} onClick={raise}>Raise and resume</button>
+              <button className="btn" onClick={() => setBudgetDismissed(true)}>Later</button>
+              <button className="btn danger" onClick={async () => { await api.post(`/api/runs/${run.id}/control`, { action: "stop" }); load(); }}>Stop run</button>
             </div>
           </div>
         </div>
