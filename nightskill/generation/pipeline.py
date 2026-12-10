@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import json
+import re
 from datetime import datetime, timezone
 from typing import Any
 
@@ -16,7 +17,7 @@ from nightskill.db.engine import get_engine
 from nightskill.db.tables import cost_entries, memory_l2, memory_l3, runs, skills
 from nightskill.events import emit
 from nightskill.generation import render as R
-from nightskill.generation.specs import CodegenOutput, ToolSpec, clean_name, setup_problem, validate_spec
+from nightskill.generation.specs import CodegenOutput, ToolSpec, clean_name, repeats_other_tool, setup_problem, validate_spec
 from nightskill.generation.testing import claude_e2e, e2e_case, run_pytest
 from nightskill.log import get_logger
 from nightskill.memory.l2 import consolidate_all
@@ -82,6 +83,18 @@ async def _save_skill_rows(app: str, run_id: str, tools: list[ToolSpec], status:
             await conn.execute(stmt)
 
 
+CSS_IN_SHORT = re.compile(r'(?<!\S)(#[\w-]+|\[data-[\w-]+="[^"]*"\]|\w+\[name="[^"]*"\])(?!\S)')
+
+
+async def _seen_selectors(app: str) -> set[str]:
+    """Stable selectors that really appeared on a screen of the app (web)."""
+    out: set[str] = set()
+    for s in await graph_store.all_states(app):
+        for line in s["elements"] or []:
+            out.update(CSS_IN_SHORT.findall(line))
+    return out
+
+
 async def _failure_notes(app: str, names: list[str]) -> str:
     """Steps and failure reason of the last version of each tool, for a repair round."""
     if not names:
@@ -117,36 +130,57 @@ async def generate_for_run(run_id: str, app_name: str, only: list[str] | None = 
     screens, edges = await _screens_and_edges(app_name)
 
     await emit(run_id, "generation", {"phase": "codegen", "knowledge_items": len(allowed)})
-    prompt = render(
-        "codegen", app=app_name, title=app.get("title", app_name), tool_hint=app.get("tool_hint", ""), knowledge=knowledge,
-        skills=await _skill_candidates(app_name), screens=screens, edges=edges, only=", ".join(only or []), app_prefix=prefix,
-        failures=await _failure_notes(app_name, only or []),
-    )
-    _, parsed = await invoke(
-        CallContext(role="codegen", run_id=run_id, agent_id="codegen", tags=["generate"]),
-        [SystemMessage(content="You write precise tool specifications grounded only in the evidence given."),
-         HumanMessage(content=prompt)],
-        schema=CodegenOutput,
-    )
-    specs = parsed.tools if parsed else []
-    candidates: list[ToolSpec] = []
-    rejected: dict[str, str] = {}
-    for t in specs[:6]:
-        t.name = clean_name(t.name, prefix)
-        reason = validate_spec(t, allowed)
-        if reason:
-            rejected[t.name] = reason
-        elif not t.tests:
-            rejected[t.name] = "no test case"
-        else:
-            candidates.append(t)
-    # Tests may set up state with other tools of this answer (add a task before deleting it).
-    pool_names = {t.name: t for t in candidates} | kept
-    for t in list(candidates):
-        problem = setup_problem(t, pool_names)
-        if problem:
-            rejected[t.name] = problem
-            candidates.remove(t)
+    seen_css = await _seen_selectors(app_name)
+    skill_text = await _skill_candidates(app_name)
+
+    async def codegen(names: list[str], failures: str) -> list[ToolSpec]:
+        prompt = render(
+            "codegen", app=app_name, title=app.get("title", app_name), tool_hint=app.get("tool_hint", ""),
+            knowledge=knowledge, skills=skill_text, screens=screens, edges=edges, only=", ".join(names),
+            app_prefix=prefix, failures=failures,
+        )
+        _, parsed = await invoke(
+            CallContext(role="codegen", run_id=run_id, agent_id="codegen", tags=["generate"]),
+            [SystemMessage(content="You write precise tool specifications grounded only in the evidence given."),
+             HumanMessage(content=prompt)],
+            schema=CodegenOutput,
+        )
+        out = (parsed.tools if parsed else [])[:6]
+        for t in out:
+            t.name = clean_name(t.name, prefix)
+            for st in t.steps:
+                if st.css and st.css not in seen_css:
+                    st.css = None  # invented: role and name still find the control
+        return out
+
+    def check(batch: list[ToolSpec], others: dict[str, ToolSpec]) -> tuple[list[ToolSpec], dict[str, str]]:
+        ok, bad = [], {}
+        for t in batch:
+            reason = validate_spec(t, allowed) or ("no test case" if not t.tests else None)
+            if reason:
+                bad[t.name] = reason
+            else:
+                ok.append(t)
+        # Tests may set up state with other tools of this answer (add a task before deleting it).
+        names = {t.name: t for t in ok} | others
+        for t in list(ok):
+            problem = setup_problem(t, names) or repeats_other_tool(t, names)
+            if problem:
+                bad[t.name] = problem
+                ok.remove(t)
+        return ok, bad
+
+    specs = await codegen(only or [], await _failure_notes(app_name, only or []))
+    candidates, rejected = check(specs, kept)
+    if rejected:
+        # One cheap second try for specs that failed the static checks, with the reasons.
+        await emit(run_id, "generation", {"phase": "codegen_fix", "tools": list(rejected)})
+        notes = "\n".join(f"- {n}: {r}" for n, r in rejected.items())
+        retry = await codegen(list(rejected), notes)
+        fixed, still = check([t for t in retry if t.name in rejected], kept | {t.name: t for t in candidates})
+        candidates += fixed
+        specs = [t for t in specs if t.name not in {f.name for f in fixed}] + fixed
+        rejected = {n: still.get(n, r) for n, r in rejected.items() if n not in {f.name for f in fixed}}
 
     status: dict[str, str] = {}
     reasons: dict[str, str] = dict(rejected)
@@ -156,7 +190,9 @@ async def generate_for_run(run_id: str, app_name: str, only: list[str] | None = 
     if candidates:
         await emit(run_id, "generation", {"phase": "testing", "tools": [t.name for t in candidates]})
         async with get_pool().acquire(run_id=run_id, agent_id="verifier", platform=app_platform(app)) as (slot, driver):
-            server_dir = R.render_server(app, candidates, run_id)
+            # Tools verified earlier ship with the test server too: tests use them to set up data.
+            testable = candidates + [t for n, t in kept.items() if n not in {c.name for c in candidates}]
+            server_dir = R.render_server(app, testable, run_id)
             test_results = await run_pytest(server_dir, slot.api_url)
             for t in candidates:
                 mine = {k: v for k, v in test_results.items() if k.startswith(f"test_{t.name}_")}

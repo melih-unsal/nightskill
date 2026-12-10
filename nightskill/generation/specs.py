@@ -79,13 +79,43 @@ def test_args(spec: ToolSpec, case: TestCase) -> dict[str, Any]:
 
 
 def setup_problem(spec: ToolSpec, available: dict[str, "ToolSpec"]) -> str | None:
-    """A test may only set up state with tools that are shipped too."""
+    """A test may only set up state with tools that are shipped too, and must create what it acts on."""
+    acts_on_item = any(st.op in ("click", "double_click", "select") and re.search(r"\{\w+\}", st.name or "")
+                       for st in spec.steps)
+    # Sample data other tools' tests create ("Test task 1"): expecting it needs a setup that creates it.
+    sample = {a.value.strip().lower() for o in available.values() if o.name != spec.name
+              for c in o.tests for a in c.args if len(a.value.strip()) > 3 and any(ch.isalpha() for ch in a.value)}
     for case in spec.tests:
+        expected = (case.expect_contains or case.expect_equals or "").strip().lower()
+        if not case.setup and expected and any(v in expected or expected in v for v in sample) \
+                and not any(expected in a.value.lower() or a.value.lower() in expected for a in case.args if a.value):
+            return (f"its test expects {expected!r}, which only exists after another tool created it, but every test "
+                    "starts from an empty app: add `setup` calls to the TEST that create it")
+        if acts_on_item and not case.setup:
+            return ("its test acts on an existing item (a control named after a parameter) but every test starts "
+                    "from an empty app: keep the tool's steps as they are and add `setup` calls to the TEST that "
+                    "create the item with another tool (never add creating steps to the tool itself)")
         for call in case.setup:
             if call.tool == spec.name:
                 return "a test cannot set itself up"
             if call.tool not in available:
                 return f"test setup uses {call.tool}, which is not a verified tool"
+    return None
+
+
+def _action_sig(spec: ToolSpec) -> list[tuple]:
+    return [(st.op, st.role, st.name, st.text, st.keys) for st in spec.steps if st.op not in ("read", "wait")]
+
+
+def repeats_other_tool(spec: ToolSpec, others: dict[str, "ToolSpec"]) -> str | None:
+    """'Mark done' must not first add a task: a tool that replays another tool's steps creates
+    duplicate data in the real app every time it is called."""
+    mine = _action_sig(spec)
+    for name, other in others.items():
+        theirs = _action_sig(other)
+        if name != spec.name and theirs and len(mine) > len(theirs) and mine[: len(theirs)] == theirs:
+            return (f"its first steps repeat {name}: calling it would create new data every time. Remove those "
+                    f"steps from the tool and create the data in the test `setup` with {name}")
     return None
 
 

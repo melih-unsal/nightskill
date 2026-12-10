@@ -38,32 +38,53 @@ async def test_todo_add_1():
     async with Client(server.mcp) as client:
         result = await client.call_tool("todo_add", {'title': 'Test task 1'})
     output = result.data if result.data is not None else (result.content[0].text if result.content else "")
-    assert check(str(output), 'Test task 1', None), f"got {output!r}"
+    assert check(str(output), 'Test task 1 ×', None), f"got {output!r}"
 
 async def test_todo_add_2():
     rt.reset_app(server.APP)
     async with Client(server.mcp) as client:
         result = await client.call_tool("todo_add", {'title': 'hello world'})
     output = result.data if result.data is not None else (result.content[0].text if result.content else "")
-    assert check(str(output), 'hello world', None), f"got {output!r}"
+    assert check(str(output), 'hello world ×', None), f"got {output!r}"
+
+async def test_todo_mark_done_1():
+    rt.reset_app(server.APP)
+    async with Client(server.mcp) as client:
+        await client.call_tool("todo_add", {'title': 'Test item 1'})  # setup
+        result = await client.call_tool("todo_mark_done", {'title': 'Test item 1'})
+    output = result.data if result.data is not None else (result.content[0].text if result.content else "")
+    assert check(str(output), 'Test item 1 ×', None), f"got {output!r}"
+
+async def test_todo_list_completed_1():
+    rt.reset_app(server.APP)
+    async with Client(server.mcp) as client:
+        await client.call_tool("todo_add", {'title': 'Probe task'})  # setup
+        await client.call_tool("todo_mark_done", {'title': 'Probe task'})  # setup
+        result = await client.call_tool("todo_list_completed", {})
+    output = result.data if result.data is not None else (result.content[0].text if result.content else "")
+    assert check(str(output), 'Probe task ×', None), f"got {output!r}"
+
+async def test_todo_delete_1():
+    rt.reset_app(server.APP)
+    async with Client(server.mcp) as client:
+        await client.call_tool("todo_add", {'title': 'Test item 1'})  # setup
+        await client.call_tool("todo_add", {'title': 'Test item 2'})  # setup
+        result = await client.call_tool("todo_delete", {'title': 'Test item 1'})
+    output = result.data if result.data is not None else (result.content[0].text if result.content else "")
+    assert check(str(output), 'Test item 2 ×', None), f"got {output!r}"
 
 async def test_todo_list_1():
     rt.reset_app(server.APP)
     async with Client(server.mcp) as client:
         result = await client.call_tool("todo_list", {})
     output = result.data if result.data is not None else (result.content[0].text if result.content else "")
-    assert check(str(output), '×', None), f"got {output!r}"
+    assert check(str(output), '', ''), f"got {output!r}"
 
-async def test_todo_mark_done_1():
+async def test_todo_list_2():
     rt.reset_app(server.APP)
     async with Client(server.mcp) as client:
-        result = await client.call_tool("todo_mark_done", {'title': 'test one'})
+        await client.call_tool("todo_add", {'title': 'Test item 1'})  # setup
+        await client.call_tool("todo_add", {'title': 'Test item 2'})  # setup
+        result = await client.call_tool("todo_list", {})
     output = result.data if result.data is not None else (result.content[0].text if result.content else "")
-    assert check(str(output), 'test one', None), f"got {output!r}"
-
-async def test_todo_delete_1():
-    rt.reset_app(server.APP)
-    async with Client(server.mcp) as client:
-        result = await client.call_tool("todo_delete", {'title': 'Verify two'})
-    output = result.data if result.data is not None else (result.content[0].text if result.content else "")
-    assert check(str(output), 'Verify one', None), f"got {output!r}"
+    assert check(str(output), 'Test item 1 ×', None), f"got {output!r}"

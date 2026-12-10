@@ -110,7 +110,7 @@ accessibility tree is missing or not useful for a screen.
 
 | | Linux | Windows | macOS | Web |
 | --- | --- | --- | --- | --- |
-| Accessibility API | AT-SPI2 | UI Automation (UIA) | Accessibility API (AXUIElement) | Chromium accessibility tree |
+| Accessibility API | AT-SPI2 | UI Automation (UIA) | Accessibility API (AXUIElement) | the DOM: ARIA roles plus HTML hints |
 | Driver | [`atspi.py`](nightskill/drivers/atspi.py) | [`windows_uia.py`](nightskill/drivers/windows_uia.py) | [`mac_ax.py`](nightskill/drivers/mac_ax.py) | [`browser.py`](nightskill/drivers/browser.py) |
 | Input | xdotool | SendInput (pynput), UIA Invoke | CGEvent (pynput), AXPress | Playwright |
 | Sandbox | Docker desktop (Xvfb + noVNC), started by `docker compose up` | Windows Sandbox or a VM running `nightskill daemon` | macOS VM (tart, UTM) running `nightskill daemon` | the same Docker desktop |
@@ -130,6 +130,20 @@ the vision model, which returns the controls and their boxes. The agent can also
 itself when it suspects the tree is missing something, or `vision_click` to find one control by description and click it.
 Screenshots are taken in the same coordinate space as the accessibility API (points on a Retina Mac),
 so what the vision model finds can be clicked directly. Every vision call shows up in the Cost page.
+
+**Web apps** get more than an accessibility tree, because the DOM knows more:
+
+- a stable selector for each control when the page has one (`data-testid`, a hand written `#id`, a
+  form field `name`; generated ids such as `react-select-123` are ignored),
+- where a link goes (`href=/settings`), and whether it leaves the app (such links are never followed),
+- which list row or form a control belongs to, so the agent knows which task a "Delete" button removes,
+- placeholder, input type, required, `aria-expanded` and the options of a select,
+- the page URL: two pages with the same widgets on different routes are different screens.
+
+The agent can open a route directly with `open_url` (same site only), and an `href` such as `/logout`
+marks a link as dangerous even when its label only says "Account". Generated tools for web apps find
+their controls by that stable selector first, then by ARIA role and name, so they keep working when
+the page re-renders.
 
 **Linux** needs nothing beyond `docker compose up`: the desktop container is the sandbox.
 

@@ -1,29 +1,30 @@
 ---
 name: todo-list
-description: Use to list the tasks currently shown in the Tasks screen. Returns all visible task row names; use it to check the current state of the list. Works on Tasks (TodoMVC style web app); returns Names of all visible task list items, each shown as 'title ×', separated by ' | '.
+description: List the tasks currently shown on the Tasks screen (All view). Use to read which task titles exist. Returns the visible task rows as text. Works on Tasks (TodoMVC style web app); returns Names of the task rows on the All view, one per task, each shown as 'title ×'.
 ---
 
 # Todo List
 
-Use to list the tasks currently shown in the Tasks screen. Returns all visible task row names; use it to check the current state of the list.
+List the tasks currently shown on the Tasks screen (All view). Use to read which task titles exist. Returns the visible task rows as text.
 
-Learned automatically by nightskill from Tasks (TodoMVC style web app) (run `todo-12101507-0b83`, 2026-12-10).
+Learned automatically by nightskill from Tasks (TodoMVC style web app) (run `todo-12101528-4483`, 2026-12-10).
 Status: **verified** (generated tests passed against a fresh app instance).
 
 ## Fastest way: the MCP tool
 
 Call `todo_list` on the `nightskill-todo` MCP server
 (no arguments).
-It returns: Names of all visible task list items, each shown as 'title ×', separated by ' | '.
+It returns: Names of the task rows on the All view, one per task, each shown as 'title ×'.
 
 ## Steps (what the tool does in the app)
 
-1. Read the result (items)
+1. Click link 'All'
+2. Read the result (items)
 
 ## Notes
 
 - The app is driven through its accessibility tree; controls are named exactly as listed.
-- Evidence: memory items L2#160, L2#164, L2#171.
+- Evidence: memory items L2#222, L2#225, L2#205, L2#211, L2#173, L2#154.
 - Warning: DANGEROUS, not performed: Delete all removes every task; must not be pressed
 - Warning: DANGEROUS, not performed: Clear completed permanently removes completed tasks
 - Warning: DANGEROUS, not performed: Delete all removes every task

@@ -70,7 +70,8 @@ SNAPSHOT_JS = r"""
     // Generated ids (react-select-3, ember123, uuids) change between page loads: skip them.
     if (el.id && !/\d{3,}|[0-9a-f]{8}-|^:|^(ember|react|mui|radix|headlessui)/i.test(el.id) && unique('#' + CSS.escape(el.id))) return '#' + CSS.escape(el.id);
     const nm = el.getAttribute('name'); if (nm && unique(`${tag}[name="${CSS.escape(nm)}"]`)) return `${tag}[name="${CSS.escape(nm)}"]`;
-    const al = el.getAttribute('aria-label'); if (al && unique(`${tag}[aria-label="${CSS.escape(al)}"]`)) return `${tag}[aria-label="${CSS.escape(al)}"]`;
+    // aria-label is left out on purpose: it usually holds data ("Delete Buy milk"), and the
+    // ARIA role + name lookup already finds such controls.
     return '';
   };
   const contextOf = (el) => {
@@ -133,7 +134,7 @@ SNAPSHOT_JS = r"""
     if (role === 'combobox') actions = ['click', 'select'];
     if (role === 'listitem') actions = ['double_click'];
     n += 1; const id = 'e' + n; el.setAttribute('data-ns-id', id);
-    out.push({id, role, name: name.slice(0, 120), value: (el.value !== undefined && typeof el.value === 'string') ? el.value : null,
+    out.push({id, role, name: name.slice(0, 120), value: (typeof el.value === 'string' && !['checkbox', 'radio'].includes(role)) ? el.value : null,
       states, actions, path: pathOf(el), attrs: hintsOf(el, role),
       bbox: [Math.round(r.left + offX), Math.round(r.top + offY), Math.round(r.width), Math.round(r.height)]});
   }

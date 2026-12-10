@@ -38,7 +38,8 @@ Give 1 or 2 tests per tool: args as name/value pairs (values as strings) and the
 (a substring of the read result) or expect_equals. Use simple safe values (2 and 3, "Test task 1", "hello world").
 Every test starts from a fresh, empty app. When a tool needs existing data (a task to mark done or delete, a document
 with text to search), list `setup` calls to other tools of this answer that create it, with their args. A test of
-"delete" adds two tasks in setup, deletes one, and expects the other in the result.
+"delete" adds two tasks in setup, deletes one, and expects the other in the result. The tool itself never creates
+the data it acts on: "mark done" only clicks the checkbox, it does not add a task first.
 
 ## Names
 Tool names are snake_case and start with "{{ app_prefix }}_", for example {{ app_prefix }}_add. Descriptions say when to

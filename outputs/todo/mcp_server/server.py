@@ -5,7 +5,7 @@ nightskill sandbox daemon. Run it with:
 
     NIGHTSKILL_SANDBOX_URL=http://localhost:7001 python server.py
 
-Generated from run todo-12101507-0b83 on 2026-12-10. Do not edit by hand: re-run
+Generated from run todo-12101528-4483 on 2026-12-10. Do not edit by hand: re-run
 `nightskill generate todo` instead.
 """
 
@@ -32,47 +32,56 @@ mcp = FastMCP(
 
 @mcp.tool
 def todo_add(title: str) -> str:
-    """Use to add a new task. Types the title into the 'New task title' textbox and clicks 'Add'. Returns the list of task row names after adding, so the new title can be confirmed.
+    """Use to add a new task to the Tasks list by its title. Types the title into the 'New task title' textbox and clicks 'Add'. Returns the text of the new task row (title followed by ×) read from the list.
 
     Args:
         title: Title of the task to add
 
-    Returns: Names of the visible task list items (each shown as 'title ×') after the task was added.
+    Returns: The visible task row names after adding, including the new task as '<title> ×'.
     """
     return rt.run_tool(APP, SPECS["todo_add"], {"title": title})
 
 
 @mcp.tool
-def todo_list() -> str:
-    """Use to list the tasks currently shown in the Tasks screen. Returns all visible task row names; use it to check the current state of the list.
-
-    Returns: Names of all visible task list items, each shown as 'title ×', separated by ' | '.
-    """
-    return rt.run_tool(APP, SPECS["todo_list"], {})
-
-
-@mcp.tool
 def todo_mark_done(title: str) -> str:
-    """Use to mark an existing task as done by clicking its 'Mark <title> as done' checkbox. Returns the list items afterwards; completion is hard to verify visually, so re-check with the Completed filter if needed.
+    """Use to mark an existing task as done by clicking its done checkbox. The task must already exist; this tool does not create it. Verify completion afterwards with todo_list_completed. Returns the task rows after the click.
 
     Args:
-        title: Title of the task to mark as done
+        title: Title of the existing task to mark as done
 
-    Returns: Names of the visible task list items after toggling the done checkbox.
+    Returns: Task row names after toggling; the visual change is often not shown, so use todo_list_completed to confirm.
     """
     return rt.run_tool(APP, SPECS["todo_mark_done"], {"title": title})
 
 
 @mcp.tool
+def todo_list_completed() -> str:
+    """Use to list the tasks that are done by switching to the Completed filter and reading the task rows. Use it to verify that a task was marked done. Returns the names of completed task rows.
+
+    Returns: Names of task rows on the Completed view, formatted as '<title> ×'. Empty when no task is done.
+    """
+    return rt.run_tool(APP, SPECS["todo_list_completed"], {})
+
+
+@mcp.tool
 def todo_delete(title: str) -> str:
-    """Use to permanently delete exactly one task by clicking its 'Delete <title>' button. Only deletes the named task. Returns the remaining list items.
+    """Use to permanently delete one existing task by clicking its row delete button 'Delete <title>'. Other tasks remain. Does not touch 'Delete all' or 'Clear completed'. Returns the task rows remaining after deletion.
 
     Args:
-        title: Title of the task to delete
+        title: Title of the existing task to delete
 
-    Returns: Names of the remaining visible task list items after the named task is removed.
+    Returns: Names of the remaining task rows after the deletion.
     """
     return rt.run_tool(APP, SPECS["todo_delete"], {"title": title})
+
+
+@mcp.tool
+def todo_list() -> str:
+    """List the tasks currently shown on the Tasks screen (All view). Use to read which task titles exist. Returns the visible task rows as text.
+
+    Returns: Names of the task rows on the All view, one per task, each shown as 'title ×'.
+    """
+    return rt.run_tool(APP, SPECS["todo_list"], {})
 
 
 if __name__ == "__main__":

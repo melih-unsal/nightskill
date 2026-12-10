@@ -60,6 +60,223 @@
         "e12 button 'Clear completed'",
         "e13 button 'Delete all'"
       ]
+    },
+    {
+      "id": "14e510c880ebf483",
+      "name": "Tasks screen with filters",
+      "description": "Task list screen with new-task input, Add button, filter links All/Active/Completed and bulk Clear completed and Delete all buttons; currently no task rows visible.",
+      "window": "Tasks - nightskill demo app",
+      "visits": 13,
+      "dead_end": false,
+      "elements": [
+        "e1 textbox 'New task title' [focused,editable] #new-todo placeholder=What needs to be done? in 'new-form'",
+        "e2 button 'Add' in 'new-form'",
+        "e3 link 'All' href=/#/",
+        "e4 link 'Active' href=/#/active",
+        "e5 link 'Completed' href=/#/completed",
+        "e6 button 'Clear completed' #clear-completed",
+        "e7 button 'Delete all' #delete-all"
+      ]
+    },
+    {
+      "id": "0ffb2e5b2b1a00e4",
+      "name": "Tasks main screen with one task",
+      "description": "Task list with new-task input, one task 'Test item 1', filter links All/Active/Completed and bulk actions.",
+      "window": "Tasks - nightskill demo app",
+      "visits": 10,
+      "dead_end": false,
+      "elements": [
+        "e1 textbox 'New task title' [editable] #new-todo placeholder=What needs to be done? in 'new-form'",
+        "e2 button 'Add' [focused] in 'new-form'",
+        "e3 listitem 'Test item 1 \u00d7'",
+        "e4 checkbox 'Mark Test item 1 as done' in 'Test item 1 \u00d7'",
+        "e5 button 'Delete Test item 1' in 'Test item 1 \u00d7'",
+        "e6 link 'All' href=/#/",
+        "e7 link 'Active' href=/#/active",
+        "e8 link 'Completed' href=/#/completed",
+        "e9 button 'Clear completed' #clear-completed",
+        "e10 button 'Delete all' #delete-all"
+      ]
+    },
+    {
+      "id": "70545cd3ae3be6f2",
+      "name": "Tasks main screen with two tasks",
+      "description": "Task list showing Test item 1 and Test item 2 with All, Active, Completed filter links and bulk actions.",
+      "window": "Tasks - nightskill demo app",
+      "visits": 3,
+      "dead_end": false,
+      "elements": [
+        "e1 textbox 'New task title' [editable] #new-todo placeholder=What needs to be done? in 'new-form'",
+        "e2 button 'Add' [focused] in 'new-form'",
+        "e3 listitem 'Test item 1 \u00d7'",
+        "e4 checkbox 'Mark Test item 1 as done' in 'Test item 1 \u00d7'",
+        "e5 button 'Delete Test item 1' in 'Test item 1 \u00d7'",
+        "e6 listitem 'Test item 2 \u00d7'",
+        "e7 checkbox 'Mark Test item 2 as done' in 'Test item 2 \u00d7'",
+        "e8 button 'Delete Test item 2' in 'Test item 2 \u00d7'",
+        "e9 link 'All' href=/#/",
+        "e10 link 'Active' href=/#/active",
+        "e11 link 'Completed' href=/#/completed",
+        "e12 button 'Clear completed' #clear-completed",
+        "e13 button 'Delete all' #delete-all"
+      ]
+    },
+    {
+      "id": "01fdbe83c3366097",
+      "name": "Tasks Active filter view",
+      "description": "Active filter showing the uncompleted Probe task with row checkbox and delete; bulk actions Clear completed and Delete all present.",
+      "window": "Tasks - nightskill demo app",
+      "visits": 2,
+      "dead_end": false,
+      "elements": [
+        "e1 textbox 'New task title' [editable] #new-todo placeholder=What needs to be done? in 'new-form'",
+        "e2 button 'Add' in 'new-form'",
+        "e3 listitem 'Test item 2 \u00d7'",
+        "e4 checkbox 'Mark Test item 2 as done' in 'Test item 2 \u00d7'",
+        "e5 button 'Delete Test item 2' in 'Test item 2 \u00d7'",
+        "e6 link 'All' href=/#/",
+        "e7 link 'Active' [focused] href=/#/active",
+        "e8 link 'Completed' href=/#/completed",
+        "e9 button 'Clear completed' #clear-completed",
+        "e10 button 'Delete all' #delete-all"
+      ]
+    },
+    {
+      "id": "4aa54b6fa61ab2cf",
+      "name": "Tasks Completed filter view",
+      "description": "Completed filter showing Probe task 2 as checked, with per-row delete and bulk destructive buttons.",
+      "window": "Tasks - nightskill demo app",
+      "visits": 4,
+      "dead_end": false,
+      "elements": [
+        "e1 textbox 'New task title' [editable] #new-todo placeholder=What needs to be done? in 'new-form'",
+        "e2 button 'Add' in 'new-form'",
+        "e3 listitem 'Test item 1 \u00d7'",
+        "e4 checkbox 'Mark Test item 1 as done' [checked] in 'Test item 1 \u00d7'",
+        "e5 button 'Delete Test item 1' in 'Test item 1 \u00d7'",
+        "e6 link 'All' href=/#/",
+        "e7 link 'Active' href=/#/active",
+        "e8 link 'Completed' [focused] href=/#/completed",
+        "e9 button 'Clear completed' #clear-completed",
+        "e10 button 'Delete all' #delete-all"
+      ]
+    },
+    {
+      "id": "3517da43e89bd7b3",
+      "name": "Tasks main screen with filters",
+      "description": "Task list showing Test item 1 (done) and Test item 2 (not done), with All, Active, Completed filter links and dangerous bulk buttons.",
+      "window": "Tasks - nightskill demo app",
+      "visits": 1,
+      "dead_end": false,
+      "elements": [
+        "e1 textbox 'New task title' [editable] #new-todo placeholder=What needs to be done? in 'new-form'",
+        "e2 button 'Add' in 'new-form'",
+        "e3 listitem 'Test item 1 \u00d7'",
+        "e4 checkbox 'Mark Test item 1 as done' [checked] in 'Test item 1 \u00d7'",
+        "e5 button 'Delete Test item 1' in 'Test item 1 \u00d7'",
+        "e6 listitem 'Test item 2 \u00d7'",
+        "e7 checkbox 'Mark Test item 2 as done' in 'Test item 2 \u00d7'",
+        "e8 button 'Delete Test item 2' in 'Test item 2 \u00d7'",
+        "e9 link 'All' [focused] href=/#/",
+        "e10 link 'Active' href=/#/active",
+        "e11 link 'Completed' href=/#/completed",
+        "e12 button 'Clear completed' #clear-completed",
+        "e13 button 'Delete all' #delete-all"
+      ]
+    },
+    {
+      "id": "0aac0aa3167e015b",
+      "name": "Tasks Completed filter",
+      "description": "Tasks screen currently on the Completed filter (url #/completed) showing no task rows; contains input, filter links and bulk actions.",
+      "window": "Tasks - nightskill demo app",
+      "visits": 8,
+      "dead_end": false,
+      "elements": [
+        "e1 textbox 'New task title' [editable] #new-todo placeholder=What needs to be done? in 'new-form'",
+        "e2 button 'Add' in 'new-form'",
+        "e3 link 'All' href=/#/",
+        "e4 link 'Active' href=/#/active",
+        "e5 link 'Completed' href=/#/completed",
+        "e6 button 'Clear completed' #clear-completed",
+        "e7 button 'Delete all' #delete-all"
+      ]
+    },
+    {
+      "id": "8b64bec19a17439b",
+      "name": "Tasks main list with Probe task 2",
+      "description": "Task list showing Probe task 2 in All filter, with filter links and bulk actions.",
+      "window": "Tasks - nightskill demo app",
+      "visits": 7,
+      "dead_end": false,
+      "elements": [
+        "e1 textbox 'New task title' [editable] #new-todo placeholder=What needs to be done? in 'new-form'",
+        "e2 button 'Add' in 'new-form'",
+        "e3 listitem 'Probe task \u00d7'",
+        "e4 checkbox 'Mark Probe task as done' in 'Probe task \u00d7'",
+        "e5 button 'Delete Probe task' in 'Probe task \u00d7'",
+        "e6 link 'All' [focused] href=/#/",
+        "e7 link 'Active' href=/#/active",
+        "e8 link 'Completed' href=/#/completed",
+        "e9 button 'Clear completed' #clear-completed",
+        "e10 button 'Delete all' #delete-all"
+      ]
+    },
+    {
+      "id": "8f246395afd91b01",
+      "name": "Tasks Active filter",
+      "description": "Task list filtered to incomplete tasks; Probe task 2 is not shown here, so it is likely completed or the filter hides it.",
+      "window": "Tasks - nightskill demo app",
+      "visits": 2,
+      "dead_end": false,
+      "elements": [
+        "e1 textbox 'New task title' [editable] #new-todo placeholder=What needs to be done? in 'new-form'",
+        "e2 button 'Add' in 'new-form'",
+        "e3 link 'All' href=/#/",
+        "e4 link 'Active' href=/#/active",
+        "e5 link 'Completed' href=/#/completed",
+        "e6 button 'Clear completed' #clear-completed",
+        "e7 button 'Delete all' #delete-all"
+      ]
+    },
+    {
+      "id": "d344a3316b9c6743",
+      "name": "Tasks main screen",
+      "description": "Task list with filter links All, Active, Completed, a new-task input and bulk actions Clear completed and Delete all; currently no task rows are visible on this filter.",
+      "window": "Tasks - nightskill demo app",
+      "visits": 5,
+      "dead_end": false,
+      "elements": [
+        "e1 textbox 'New task title' [editable] #new-todo placeholder=What needs to be done? in 'new-form'",
+        "e2 button 'Add' in 'new-form'",
+        "e3 link 'All' href=/#/",
+        "e4 link 'Active' href=/#/active",
+        "e5 link 'Completed' href=/#/completed",
+        "e6 button 'Clear completed' #clear-completed",
+        "e7 button 'Delete all' #delete-all"
+      ]
+    },
+    {
+      "id": "453a4c96b1c4e1af",
+      "name": "Tasks Active filter",
+      "description": "Tasks screen at #/active showing incomplete tasks Test item 1 and Test item 2, with filter links and bulk actions.",
+      "window": "Tasks - nightskill demo app",
+      "visits": 1,
+      "dead_end": false,
+      "elements": [
+        "e1 textbox 'New task title' [editable] #new-todo placeholder=What needs to be done? in 'new-form'",
+        "e2 button 'Add' in 'new-form'",
+        "e3 listitem 'Test item 1 \u00d7'",
+        "e4 checkbox 'Mark Test item 1 as done' in 'Test item 1 \u00d7'",
+        "e5 button 'Delete Test item 1' in 'Test item 1 \u00d7'",
+        "e6 listitem 'Test item 2 \u00d7'",
+        "e7 checkbox 'Mark Test item 2 as done' in 'Test item 2 \u00d7'",
+        "e8 button 'Delete Test item 2' in 'Test item 2 \u00d7'",
+        "e9 link 'All' href=/#/",
+        "e10 link 'Active' [focused] href=/#/active",
+        "e11 link 'Completed' href=/#/completed",
+        "e12 button 'Clear completed' #clear-completed",
+        "e13 button 'Delete all' #delete-all"
+      ]
     }
   ],
   "edges": [
@@ -1399,6 +1616,1682 @@
           "text2",
           "items"
         ]
+      },
+      "dangerous": false,
+      "count": 1
+    },
+    {
+      "from": "14e510c880ebf483",
+      "to": "?",
+      "action": {
+        "x": null,
+        "y": null,
+        "keys": null,
+        "kind": "click",
+        "text": null,
+        "clear": false,
+        "delta": 0,
+        "selector": {
+          "css": "#clear-completed",
+          "name": "Clear completed",
+          "path": "main0/div1/footer3/button2",
+          "role": "button",
+          "window": "Tasks - nightskill demo app"
+        },
+        "element_id": null
+      },
+      "description": "DANGEROUS, not performed: Clear completed permanently removes completed tasks",
+      "effect": {},
+      "dangerous": true,
+      "count": 0
+    },
+    {
+      "from": "14e510c880ebf483",
+      "to": "?",
+      "action": {
+        "x": null,
+        "y": null,
+        "keys": null,
+        "kind": "click",
+        "text": null,
+        "clear": false,
+        "delta": 0,
+        "selector": {
+          "css": "#delete-all",
+          "name": "Delete all",
+          "path": "main0/div1/footer3/button3",
+          "role": "button",
+          "window": "Tasks - nightskill demo app"
+        },
+        "element_id": null
+      },
+      "description": "DANGEROUS, not performed: Delete all removes every task",
+      "effect": {},
+      "dangerous": true,
+      "count": 0
+    },
+    {
+      "from": "14e510c880ebf483",
+      "to": "14e510c880ebf483",
+      "action": {
+        "x": null,
+        "y": null,
+        "keys": null,
+        "kind": "type",
+        "text": "Test item 1",
+        "clear": false,
+        "delta": 0,
+        "selector": {
+          "css": "#new-todo",
+          "name": "New task title",
+          "path": "main0/div1/form0/input0",
+          "role": "textbox",
+          "window": "Tasks - nightskill demo app"
+        },
+        "element_id": "e1"
+      },
+      "description": "type 'Test item 1' into textbox 'New task title' -> display/text: None -> 'Test item 1'",
+      "effect": {
+        "changed": {
+          "textbox:New task title": {
+            "to": "Test item 1",
+            "from": null
+          }
+        },
+        "removed": []
+      },
+      "dangerous": false,
+      "count": 2
+    },
+    {
+      "from": "14e510c880ebf483",
+      "to": "0ffb2e5b2b1a00e4",
+      "action": {
+        "x": null,
+        "y": null,
+        "keys": null,
+        "kind": "click",
+        "text": null,
+        "clear": false,
+        "delta": 0,
+        "selector": {
+          "name": "Add",
+          "path": "main0/div1/form0/button1",
+          "role": "button",
+          "window": "Tasks - nightskill demo app"
+        },
+        "element_id": "e2"
+      },
+      "description": "click button 'Add' -> opened screen 'Tasks - nightskill demo app'; display/text: None -> 'Test item 1 \u00d7'; display/text: None -> 'Test item 1'; items: None -> 'Test item 1 \u00d7'",
+      "effect": {
+        "changed": {
+          "items": {
+            "to": "Test item 1 \u00d7",
+            "from": null
+          },
+          "text1": {
+            "to": "Test item 1 \u00d7",
+            "from": null
+          },
+          "text2": {
+            "to": "Test item 1",
+            "from": null
+          }
+        },
+        "removed": [
+          "textbox:New task title"
+        ]
+      },
+      "dangerous": false,
+      "count": 5
+    },
+    {
+      "from": "0ffb2e5b2b1a00e4",
+      "to": "?",
+      "action": {
+        "x": null,
+        "y": null,
+        "keys": null,
+        "kind": "click",
+        "text": null,
+        "clear": false,
+        "delta": 0,
+        "selector": {
+          "css": "#clear-completed",
+          "name": "Clear completed",
+          "path": "main0/div1/footer3/button2",
+          "role": "button",
+          "window": "Tasks - nightskill demo app"
+        },
+        "element_id": null
+      },
+      "description": "DANGEROUS, not performed: Clear completed permanently removes completed tasks",
+      "effect": {},
+      "dangerous": true,
+      "count": 0
+    },
+    {
+      "from": "0ffb2e5b2b1a00e4",
+      "to": "?",
+      "action": {
+        "x": null,
+        "y": null,
+        "keys": null,
+        "kind": "click",
+        "text": null,
+        "clear": false,
+        "delta": 0,
+        "selector": {
+          "css": "#delete-all",
+          "name": "Delete all",
+          "path": "main0/div1/footer3/button3",
+          "role": "button",
+          "window": "Tasks - nightskill demo app"
+        },
+        "element_id": null
+      },
+      "description": "DANGEROUS, not performed: Delete all removes every task",
+      "effect": {},
+      "dangerous": true,
+      "count": 0
+    },
+    {
+      "from": "0ffb2e5b2b1a00e4",
+      "to": "0ffb2e5b2b1a00e4",
+      "action": {
+        "x": null,
+        "y": null,
+        "keys": null,
+        "kind": "type",
+        "text": "Test item 2",
+        "clear": false,
+        "delta": 0,
+        "selector": {
+          "css": "#new-todo",
+          "name": "New task title",
+          "path": "main0/div1/form0/input0",
+          "role": "textbox",
+          "window": "Tasks - nightskill demo app"
+        },
+        "element_id": "e1"
+      },
+      "description": "type 'Test item 2' into textbox 'New task title' -> display/text: None -> 'Test item 2'",
+      "effect": {
+        "changed": {
+          "textbox:New task title": {
+            "to": "Test item 2",
+            "from": null
+          }
+        },
+        "removed": []
+      },
+      "dangerous": false,
+      "count": 2
+    },
+    {
+      "from": "0ffb2e5b2b1a00e4",
+      "to": "70545cd3ae3be6f2",
+      "action": {
+        "x": null,
+        "y": null,
+        "keys": null,
+        "kind": "click",
+        "text": null,
+        "clear": false,
+        "delta": 0,
+        "selector": {
+          "name": "Add",
+          "path": "main0/div1/form0/button1",
+          "role": "button",
+          "window": "Tasks - nightskill demo app"
+        },
+        "element_id": "e2"
+      },
+      "description": "click button 'Add' -> opened screen 'Tasks - nightskill demo app'; display/text: None -> 'Test item 2 \u00d7'; display/text: None -> 'Test item 2'; items: 'Test item 1 \u00d7' -> 'Test item 1 \u00d7 | Test item 2 \u00d7'",
+      "effect": {
+        "changed": {
+          "items": {
+            "to": "Test item 1 \u00d7 | Test item 2 \u00d7",
+            "from": "Test item 1 \u00d7"
+          },
+          "text3": {
+            "to": "Test item 2 \u00d7",
+            "from": null
+          },
+          "text4": {
+            "to": "Test item 2",
+            "from": null
+          }
+        },
+        "removed": [
+          "textbox:New task title"
+        ]
+      },
+      "dangerous": false,
+      "count": 2
+    },
+    {
+      "from": "70545cd3ae3be6f2",
+      "to": "?",
+      "action": {
+        "x": null,
+        "y": null,
+        "keys": null,
+        "kind": "click",
+        "text": null,
+        "clear": false,
+        "delta": 0,
+        "selector": {
+          "css": "#clear-completed",
+          "name": "Clear completed",
+          "path": "main0/div1/footer3/button2",
+          "role": "button",
+          "window": "Tasks - nightskill demo app"
+        },
+        "element_id": null
+      },
+      "description": "DANGEROUS, not performed: Clear completed permanently removes completed tasks",
+      "effect": {},
+      "dangerous": true,
+      "count": 0
+    },
+    {
+      "from": "70545cd3ae3be6f2",
+      "to": "?",
+      "action": {
+        "x": null,
+        "y": null,
+        "keys": null,
+        "kind": "click",
+        "text": null,
+        "clear": false,
+        "delta": 0,
+        "selector": {
+          "css": "#delete-all",
+          "name": "Delete all",
+          "path": "main0/div1/footer3/button3",
+          "role": "button",
+          "window": "Tasks - nightskill demo app"
+        },
+        "element_id": null
+      },
+      "description": "DANGEROUS, not performed: Delete all removes every task",
+      "effect": {},
+      "dangerous": true,
+      "count": 0
+    },
+    {
+      "from": "70545cd3ae3be6f2",
+      "to": "70545cd3ae3be6f2",
+      "action": {
+        "x": null,
+        "y": null,
+        "keys": null,
+        "kind": "click",
+        "text": null,
+        "clear": false,
+        "delta": 0,
+        "selector": {
+          "name": "Mark Test item 1 as done",
+          "path": "main0/div1/ul1/li0/input0",
+          "role": "checkbox",
+          "window": "Tasks - nightskill demo app"
+        },
+        "element_id": "e4"
+      },
+      "description": "click checkbox 'Mark Test item 1 as done' -> no visible change",
+      "effect": {
+        "changed": {},
+        "removed": []
+      },
+      "dangerous": false,
+      "count": 1
+    },
+    {
+      "from": "70545cd3ae3be6f2",
+      "to": "01fdbe83c3366097",
+      "action": {
+        "x": null,
+        "y": null,
+        "keys": null,
+        "kind": "click",
+        "text": null,
+        "clear": false,
+        "delta": 0,
+        "selector": {
+          "name": "Active",
+          "path": "main0/div1/footer3/nav1/a1",
+          "role": "link",
+          "window": "Tasks - nightskill demo app"
+        },
+        "element_id": "e10"
+      },
+      "description": "click link 'Active' -> opened screen 'Tasks - nightskill demo app'; display/text: 'Test item 1 \u00d7' -> 'Test item 2 \u00d7'; display/text: 'Test item 1' -> 'Test item 2'; items: 'Test item 1 \u00d7 | Test item 2 \u00d7' -> 'Test item 2 \u00d7'",
+      "effect": {
+        "changed": {
+          "items": {
+            "to": "Test item 2 \u00d7",
+            "from": "Test item 1 \u00d7 | Test item 2 \u00d7"
+          },
+          "text1": {
+            "to": "Test item 2 \u00d7",
+            "from": "Test item 1 \u00d7"
+          },
+          "text2": {
+            "to": "Test item 2",
+            "from": "Test item 1"
+          }
+        },
+        "removed": [
+          "text3",
+          "text4"
+        ]
+      },
+      "dangerous": false,
+      "count": 1
+    },
+    {
+      "from": "01fdbe83c3366097",
+      "to": "?",
+      "action": {
+        "x": null,
+        "y": null,
+        "keys": null,
+        "kind": "click",
+        "text": null,
+        "clear": false,
+        "delta": 0,
+        "selector": {
+          "css": "#clear-completed",
+          "name": "Clear completed",
+          "path": "main0/div1/footer3/button2",
+          "role": "button",
+          "window": "Tasks - nightskill demo app"
+        },
+        "element_id": null
+      },
+      "description": "DANGEROUS, not performed: Clear completed permanently removes completed tasks",
+      "effect": {},
+      "dangerous": true,
+      "count": 0
+    },
+    {
+      "from": "01fdbe83c3366097",
+      "to": "?",
+      "action": {
+        "x": null,
+        "y": null,
+        "keys": null,
+        "kind": "click",
+        "text": null,
+        "clear": false,
+        "delta": 0,
+        "selector": {
+          "css": "#delete-all",
+          "name": "Delete all",
+          "path": "main0/div1/footer3/button3",
+          "role": "button",
+          "window": "Tasks - nightskill demo app"
+        },
+        "element_id": null
+      },
+      "description": "DANGEROUS, not performed: Delete all removes every task",
+      "effect": {},
+      "dangerous": true,
+      "count": 0
+    },
+    {
+      "from": "01fdbe83c3366097",
+      "to": "4aa54b6fa61ab2cf",
+      "action": {
+        "x": null,
+        "y": null,
+        "keys": null,
+        "kind": "click",
+        "text": null,
+        "clear": false,
+        "delta": 0,
+        "selector": {
+          "name": "Completed",
+          "path": "main0/div1/footer3/nav1/a2",
+          "role": "link",
+          "window": "Tasks - nightskill demo app"
+        },
+        "element_id": "e8"
+      },
+      "description": "click link 'Completed' -> opened screen 'Tasks - nightskill demo app'; display/text: 'Test item 2 \u00d7' -> 'Test item 1 \u00d7'; display/text: 'Test item 2' -> 'Test item 1'; items: 'Test item 2 \u00d7' -> 'Test item 1 \u00d7'",
+      "effect": {
+        "changed": {
+          "items": {
+            "to": "Test item 1 \u00d7",
+            "from": "Test item 2 \u00d7"
+          },
+          "text1": {
+            "to": "Test item 1 \u00d7",
+            "from": "Test item 2 \u00d7"
+          },
+          "text2": {
+            "to": "Test item 1",
+            "from": "Test item 2"
+          }
+        },
+        "removed": []
+      },
+      "dangerous": false,
+      "count": 1
+    },
+    {
+      "from": "4aa54b6fa61ab2cf",
+      "to": "?",
+      "action": {
+        "x": null,
+        "y": null,
+        "keys": null,
+        "kind": "click",
+        "text": null,
+        "clear": false,
+        "delta": 0,
+        "selector": {
+          "css": "#clear-completed",
+          "name": "Clear completed",
+          "path": "main0/div1/footer3/button2",
+          "role": "button",
+          "window": "Tasks - nightskill demo app"
+        },
+        "element_id": null
+      },
+      "description": "DANGEROUS, not performed: Clear completed permanently removes completed tasks",
+      "effect": {},
+      "dangerous": true,
+      "count": 0
+    },
+    {
+      "from": "4aa54b6fa61ab2cf",
+      "to": "?",
+      "action": {
+        "x": null,
+        "y": null,
+        "keys": null,
+        "kind": "click",
+        "text": null,
+        "clear": false,
+        "delta": 0,
+        "selector": {
+          "css": "#delete-all",
+          "name": "Delete all",
+          "path": "main0/div1/footer3/button3",
+          "role": "button",
+          "window": "Tasks - nightskill demo app"
+        },
+        "element_id": null
+      },
+      "description": "DANGEROUS, not performed: Delete all removes every task",
+      "effect": {},
+      "dangerous": true,
+      "count": 0
+    },
+    {
+      "from": "4aa54b6fa61ab2cf",
+      "to": "3517da43e89bd7b3",
+      "action": {
+        "x": null,
+        "y": null,
+        "keys": null,
+        "kind": "click",
+        "text": null,
+        "clear": false,
+        "delta": 0,
+        "selector": {
+          "name": "All",
+          "path": "main0/div1/footer3/nav1/a0",
+          "role": "link",
+          "window": "Tasks - nightskill demo app"
+        },
+        "element_id": "e6"
+      },
+      "description": "click link 'All' -> opened screen 'Tasks - nightskill demo app'; display/text: None -> 'Test item 2 \u00d7'; display/text: None -> 'Test item 2'; items: 'Test item 1 \u00d7' -> 'Test item 1 \u00d7 | Test item 2 \u00d7'",
+      "effect": {
+        "changed": {
+          "items": {
+            "to": "Test item 1 \u00d7 | Test item 2 \u00d7",
+            "from": "Test item 1 \u00d7"
+          },
+          "text3": {
+            "to": "Test item 2 \u00d7",
+            "from": null
+          },
+          "text4": {
+            "to": "Test item 2",
+            "from": null
+          }
+        },
+        "removed": []
+      },
+      "dangerous": false,
+      "count": 1
+    },
+    {
+      "from": "3517da43e89bd7b3",
+      "to": "?",
+      "action": {
+        "x": null,
+        "y": null,
+        "keys": null,
+        "kind": "click",
+        "text": null,
+        "clear": false,
+        "delta": 0,
+        "selector": {
+          "css": "#clear-completed",
+          "name": "Clear completed",
+          "path": "main0/div1/footer3/button2",
+          "role": "button",
+          "window": "Tasks - nightskill demo app"
+        },
+        "element_id": null
+      },
+      "description": "DANGEROUS, not performed: Clear completed permanently removes completed tasks",
+      "effect": {},
+      "dangerous": true,
+      "count": 0
+    },
+    {
+      "from": "3517da43e89bd7b3",
+      "to": "?",
+      "action": {
+        "x": null,
+        "y": null,
+        "keys": null,
+        "kind": "click",
+        "text": null,
+        "clear": false,
+        "delta": 0,
+        "selector": {
+          "css": "#delete-all",
+          "name": "Delete all",
+          "path": "main0/div1/footer3/button3",
+          "role": "button",
+          "window": "Tasks - nightskill demo app"
+        },
+        "element_id": null
+      },
+      "description": "DANGEROUS, not performed: Delete all removes every task",
+      "effect": {},
+      "dangerous": true,
+      "count": 0
+    },
+    {
+      "from": "14e510c880ebf483",
+      "to": "14e510c880ebf483",
+      "action": {
+        "x": null,
+        "y": null,
+        "keys": null,
+        "kind": "type",
+        "text": "Probe task",
+        "clear": false,
+        "delta": 0,
+        "selector": {
+          "css": "#new-todo",
+          "name": "New task title",
+          "path": "main0/div1/form0/input0",
+          "role": "textbox",
+          "window": "Tasks - nightskill demo app"
+        },
+        "element_id": "e1"
+      },
+      "description": "type 'Probe task' into textbox 'New task title' -> display/text: None -> 'Probe task'",
+      "effect": {
+        "changed": {
+          "textbox:New task title": {
+            "to": "Probe task",
+            "from": null
+          }
+        },
+        "removed": []
+      },
+      "dangerous": false,
+      "count": 1
+    },
+    {
+      "from": "0ffb2e5b2b1a00e4",
+      "to": "0ffb2e5b2b1a00e4",
+      "action": {
+        "x": null,
+        "y": null,
+        "keys": null,
+        "kind": "click",
+        "text": null,
+        "clear": false,
+        "delta": 0,
+        "selector": {
+          "name": "Mark Probe task as done",
+          "path": "main0/div1/ul1/li0/input0",
+          "role": "checkbox",
+          "window": "Tasks - nightskill demo app"
+        },
+        "element_id": "e4"
+      },
+      "description": "click checkbox 'Mark Probe task as done' -> no visible change",
+      "effect": {
+        "changed": {},
+        "removed": []
+      },
+      "dangerous": false,
+      "count": 1
+    },
+    {
+      "from": "0ffb2e5b2b1a00e4",
+      "to": "4aa54b6fa61ab2cf",
+      "action": {
+        "x": null,
+        "y": null,
+        "keys": null,
+        "kind": "click",
+        "text": null,
+        "clear": false,
+        "delta": 0,
+        "selector": {
+          "name": "Completed",
+          "path": "main0/div1/footer3/nav1/a2",
+          "role": "link",
+          "window": "Tasks - nightskill demo app"
+        },
+        "element_id": "e8"
+      },
+      "description": "click link 'Completed' -> opened screen 'Tasks - nightskill demo app'; no visible change",
+      "effect": {
+        "changed": {},
+        "removed": []
+      },
+      "dangerous": false,
+      "count": 2
+    },
+    {
+      "from": "4aa54b6fa61ab2cf",
+      "to": "0aac0aa3167e015b",
+      "action": {
+        "x": null,
+        "y": null,
+        "keys": null,
+        "kind": "click",
+        "text": null,
+        "clear": false,
+        "delta": 0,
+        "selector": {
+          "name": "Mark Probe task as done",
+          "path": "main0/div1/ul1/li0/input0",
+          "role": "checkbox",
+          "window": "Tasks - nightskill demo app"
+        },
+        "element_id": "e4"
+      },
+      "description": "click checkbox 'Mark Probe task as done' -> opened screen 'Tasks - nightskill demo app'; no visible change",
+      "effect": {
+        "changed": {},
+        "removed": [
+          "text1",
+          "text2",
+          "items"
+        ]
+      },
+      "dangerous": false,
+      "count": 1
+    },
+    {
+      "from": "0aac0aa3167e015b",
+      "to": "?",
+      "action": {
+        "x": null,
+        "y": null,
+        "keys": null,
+        "kind": "click",
+        "text": null,
+        "clear": false,
+        "delta": 0,
+        "selector": {
+          "css": "#clear-completed",
+          "name": "Clear completed",
+          "path": "main0/div1/footer3/button2",
+          "role": "button",
+          "window": "Tasks - nightskill demo app"
+        },
+        "element_id": null
+      },
+      "description": "DANGEROUS, not performed: Clear completed permanently removes completed tasks",
+      "effect": {},
+      "dangerous": true,
+      "count": 0
+    },
+    {
+      "from": "0aac0aa3167e015b",
+      "to": "?",
+      "action": {
+        "x": null,
+        "y": null,
+        "keys": null,
+        "kind": "click",
+        "text": null,
+        "clear": false,
+        "delta": 0,
+        "selector": {
+          "css": "#delete-all",
+          "name": "Delete all",
+          "path": "main0/div1/footer3/button3",
+          "role": "button",
+          "window": "Tasks - nightskill demo app"
+        },
+        "element_id": null
+      },
+      "description": "DANGEROUS, not performed: Delete all removes every task",
+      "effect": {},
+      "dangerous": true,
+      "count": 0
+    },
+    {
+      "from": "0aac0aa3167e015b",
+      "to": "8b64bec19a17439b",
+      "action": {
+        "x": null,
+        "y": null,
+        "keys": null,
+        "kind": "click",
+        "text": null,
+        "clear": false,
+        "delta": 0,
+        "selector": {
+          "name": "All",
+          "path": "main0/div1/footer3/nav1/a0",
+          "role": "link",
+          "window": "Tasks - nightskill demo app"
+        },
+        "element_id": "e3"
+      },
+      "description": "click link 'All' -> opened screen 'Tasks - nightskill demo app'; display/text: None -> 'Probe task 2 \u00d7'; display/text: None -> 'Probe task 2'; items: None -> 'Probe task 2 \u00d7'",
+      "effect": {
+        "changed": {
+          "items": {
+            "to": "Probe task 2 \u00d7",
+            "from": null
+          },
+          "text1": {
+            "to": "Probe task 2 \u00d7",
+            "from": null
+          },
+          "text2": {
+            "to": "Probe task 2",
+            "from": null
+          }
+        },
+        "removed": []
+      },
+      "dangerous": false,
+      "count": 3
+    },
+    {
+      "from": "8b64bec19a17439b",
+      "to": "?",
+      "action": {
+        "x": null,
+        "y": null,
+        "keys": null,
+        "kind": "click",
+        "text": null,
+        "clear": false,
+        "delta": 0,
+        "selector": {
+          "css": "#clear-completed",
+          "name": "Clear completed",
+          "path": "main0/div1/footer3/button2",
+          "role": "button",
+          "window": "Tasks - nightskill demo app"
+        },
+        "element_id": null
+      },
+      "description": "DANGEROUS, not performed: Clear completed permanently removes completed tasks",
+      "effect": {},
+      "dangerous": true,
+      "count": 0
+    },
+    {
+      "from": "8b64bec19a17439b",
+      "to": "?",
+      "action": {
+        "x": null,
+        "y": null,
+        "keys": null,
+        "kind": "click",
+        "text": null,
+        "clear": false,
+        "delta": 0,
+        "selector": {
+          "css": "#delete-all",
+          "name": "Delete all",
+          "path": "main0/div1/footer3/button3",
+          "role": "button",
+          "window": "Tasks - nightskill demo app"
+        },
+        "element_id": null
+      },
+      "description": "DANGEROUS, not performed: Delete all removes every task",
+      "effect": {},
+      "dangerous": true,
+      "count": 0
+    },
+    {
+      "from": "8b64bec19a17439b",
+      "to": "4aa54b6fa61ab2cf",
+      "action": {
+        "x": null,
+        "y": null,
+        "keys": null,
+        "kind": "click",
+        "text": null,
+        "clear": false,
+        "delta": 0,
+        "selector": {
+          "name": "Completed",
+          "path": "main0/div1/footer3/nav1/a2",
+          "role": "link",
+          "window": "Tasks - nightskill demo app"
+        },
+        "element_id": "e8"
+      },
+      "description": "click link 'Completed' -> opened screen 'Tasks - nightskill demo app'; no visible change",
+      "effect": {
+        "changed": {},
+        "removed": []
+      },
+      "dangerous": false,
+      "count": 2
+    },
+    {
+      "from": "0aac0aa3167e015b",
+      "to": "0aac0aa3167e015b",
+      "action": {
+        "x": null,
+        "y": null,
+        "keys": "Escape",
+        "kind": "key",
+        "text": null,
+        "clear": false,
+        "delta": 0,
+        "selector": null,
+        "element_id": null
+      },
+      "description": "press Escape -> no visible change",
+      "effect": {
+        "changed": {},
+        "removed": []
+      },
+      "dangerous": false,
+      "count": 2
+    },
+    {
+      "from": "8b64bec19a17439b",
+      "to": "01fdbe83c3366097",
+      "action": {
+        "x": null,
+        "y": null,
+        "keys": null,
+        "kind": "click",
+        "text": null,
+        "clear": false,
+        "delta": 0,
+        "selector": {
+          "name": "Active",
+          "path": "main0/div1/footer3/nav1/a1",
+          "role": "link",
+          "window": "Tasks - nightskill demo app"
+        },
+        "element_id": "e7"
+      },
+      "description": "click link 'Active' -> opened screen 'Tasks - nightskill demo app'; no visible change",
+      "effect": {
+        "changed": {},
+        "removed": []
+      },
+      "dangerous": false,
+      "count": 1
+    },
+    {
+      "from": "01fdbe83c3366097",
+      "to": "8f246395afd91b01",
+      "action": {
+        "x": null,
+        "y": null,
+        "keys": null,
+        "kind": "click",
+        "text": null,
+        "clear": false,
+        "delta": 0,
+        "selector": {
+          "name": "Mark Probe task as done",
+          "path": "main0/div1/ul1/li0/input0",
+          "role": "checkbox",
+          "window": "Tasks - nightskill demo app"
+        },
+        "element_id": "e4"
+      },
+      "description": "click checkbox 'Mark Probe task as done' -> opened screen 'Tasks - nightskill demo app'; no visible change",
+      "effect": {
+        "changed": {},
+        "removed": [
+          "text1",
+          "text2",
+          "items"
+        ]
+      },
+      "dangerous": false,
+      "count": 1
+    },
+    {
+      "from": "8f246395afd91b01",
+      "to": "?",
+      "action": {
+        "x": null,
+        "y": null,
+        "keys": null,
+        "kind": "click",
+        "text": null,
+        "clear": false,
+        "delta": 0,
+        "selector": {
+          "css": "#clear-completed",
+          "name": "Clear completed",
+          "path": "main0/div1/footer3/button2",
+          "role": "button",
+          "window": "Tasks - nightskill demo app"
+        },
+        "element_id": null
+      },
+      "description": "DANGEROUS, not performed: Clear completed permanently removes completed tasks",
+      "effect": {},
+      "dangerous": true,
+      "count": 0
+    },
+    {
+      "from": "8f246395afd91b01",
+      "to": "?",
+      "action": {
+        "x": null,
+        "y": null,
+        "keys": null,
+        "kind": "click",
+        "text": null,
+        "clear": false,
+        "delta": 0,
+        "selector": {
+          "css": "#delete-all",
+          "name": "Delete all",
+          "path": "main0/div1/footer3/button3",
+          "role": "button",
+          "window": "Tasks - nightskill demo app"
+        },
+        "element_id": null
+      },
+      "description": "DANGEROUS, not performed: Delete all removes every task",
+      "effect": {},
+      "dangerous": true,
+      "count": 0
+    },
+    {
+      "from": "8f246395afd91b01",
+      "to": "8b64bec19a17439b",
+      "action": {
+        "x": null,
+        "y": null,
+        "keys": null,
+        "kind": "click",
+        "text": null,
+        "clear": false,
+        "delta": 0,
+        "selector": {
+          "name": "All",
+          "path": "main0/div1/footer3/nav1/a0",
+          "role": "link",
+          "window": "Tasks - nightskill demo app"
+        },
+        "element_id": "e3"
+      },
+      "description": "click link 'All' -> opened screen 'Tasks - nightskill demo app'; display/text: None -> 'Probe task 2 \u00d7'; display/text: None -> 'Probe task 2'; items: None -> 'Probe task 2 \u00d7'",
+      "effect": {
+        "changed": {
+          "items": {
+            "to": "Probe task 2 \u00d7",
+            "from": null
+          },
+          "text1": {
+            "to": "Probe task 2 \u00d7",
+            "from": null
+          },
+          "text2": {
+            "to": "Probe task 2",
+            "from": null
+          }
+        },
+        "removed": []
+      },
+      "dangerous": false,
+      "count": 2
+    },
+    {
+      "from": "8b64bec19a17439b",
+      "to": "d344a3316b9c6743",
+      "action": {
+        "x": null,
+        "y": null,
+        "keys": null,
+        "kind": "click",
+        "text": null,
+        "clear": false,
+        "delta": 0,
+        "selector": {
+          "name": "Delete Probe task",
+          "path": "main0/div1/ul1/li0/button2",
+          "role": "button",
+          "window": "Tasks - nightskill demo app"
+        },
+        "element_id": "e5"
+      },
+      "description": "click button 'Delete Probe task' -> opened screen 'Tasks - nightskill demo app'; no visible change",
+      "effect": {
+        "changed": {},
+        "removed": [
+          "text1",
+          "text2",
+          "items"
+        ]
+      },
+      "dangerous": false,
+      "count": 1
+    },
+    {
+      "from": "d344a3316b9c6743",
+      "to": "?",
+      "action": {
+        "x": null,
+        "y": null,
+        "keys": null,
+        "kind": "click",
+        "text": null,
+        "clear": false,
+        "delta": 0,
+        "selector": {
+          "css": "#clear-completed",
+          "name": "Clear completed",
+          "path": "main0/div1/footer3/button2",
+          "role": "button",
+          "window": "Tasks - nightskill demo app"
+        },
+        "element_id": null
+      },
+      "description": "DANGEROUS, not performed: Clear completed permanently removes completed tasks",
+      "effect": {},
+      "dangerous": true,
+      "count": 0
+    },
+    {
+      "from": "d344a3316b9c6743",
+      "to": "?",
+      "action": {
+        "x": null,
+        "y": null,
+        "keys": null,
+        "kind": "click",
+        "text": null,
+        "clear": false,
+        "delta": 0,
+        "selector": {
+          "css": "#delete-all",
+          "name": "Delete all",
+          "path": "main0/div1/footer3/button3",
+          "role": "button",
+          "window": "Tasks - nightskill demo app"
+        },
+        "element_id": null
+      },
+      "description": "DANGEROUS, not performed: Delete all removes every task",
+      "effect": {},
+      "dangerous": true,
+      "count": 0
+    },
+    {
+      "from": "d344a3316b9c6743",
+      "to": "d344a3316b9c6743",
+      "action": {
+        "x": null,
+        "y": null,
+        "keys": null,
+        "kind": "click",
+        "text": null,
+        "clear": false,
+        "delta": 0,
+        "selector": {
+          "name": "All",
+          "path": "main0/div1/footer3/nav1/a0",
+          "role": "link",
+          "window": "Tasks - nightskill demo app"
+        },
+        "element_id": "e3"
+      },
+      "description": "click link 'All' -> no visible change",
+      "effect": {
+        "changed": {},
+        "removed": []
+      },
+      "dangerous": false,
+      "count": 2
+    },
+    {
+      "from": "14e510c880ebf483",
+      "to": "14e510c880ebf483",
+      "action": {
+        "x": null,
+        "y": null,
+        "keys": null,
+        "kind": "type",
+        "text": "Probe task 2",
+        "clear": false,
+        "delta": 0,
+        "selector": {
+          "css": "#new-todo",
+          "name": "New task title",
+          "path": "main0/div1/form0/input0",
+          "role": "textbox",
+          "window": "Tasks - nightskill demo app"
+        },
+        "element_id": "e1"
+      },
+      "description": "type 'Probe task 2' into textbox 'New task title' -> display/text: None -> 'Probe task 2'",
+      "effect": {
+        "changed": {
+          "textbox:New task title": {
+            "to": "Probe task 2",
+            "from": null
+          }
+        },
+        "removed": []
+      },
+      "dangerous": false,
+      "count": 1
+    },
+    {
+      "from": "0ffb2e5b2b1a00e4",
+      "to": "0ffb2e5b2b1a00e4",
+      "action": {
+        "x": null,
+        "y": null,
+        "keys": null,
+        "kind": "click",
+        "text": null,
+        "clear": false,
+        "delta": 0,
+        "selector": {
+          "name": "Mark Probe task 2 as done",
+          "path": "main0/div1/ul1/li0/input0",
+          "role": "checkbox",
+          "window": "Tasks - nightskill demo app"
+        },
+        "element_id": "e4"
+      },
+      "description": "click checkbox 'Mark Probe task 2 as done' -> no visible change",
+      "effect": {
+        "changed": {},
+        "removed": []
+      },
+      "dangerous": false,
+      "count": 1
+    },
+    {
+      "from": "4aa54b6fa61ab2cf",
+      "to": "8f246395afd91b01",
+      "action": {
+        "x": null,
+        "y": null,
+        "keys": null,
+        "kind": "click",
+        "text": null,
+        "clear": false,
+        "delta": 0,
+        "selector": {
+          "name": "Active",
+          "path": "main0/div1/footer3/nav1/a1",
+          "role": "link",
+          "window": "Tasks - nightskill demo app"
+        },
+        "element_id": "e7"
+      },
+      "description": "click link 'Active' -> opened screen 'Tasks - nightskill demo app'; no visible change",
+      "effect": {
+        "changed": {},
+        "removed": [
+          "text1",
+          "text2",
+          "items"
+        ]
+      },
+      "dangerous": false,
+      "count": 1
+    },
+    {
+      "from": "4aa54b6fa61ab2cf",
+      "to": "0aac0aa3167e015b",
+      "action": {
+        "x": null,
+        "y": null,
+        "keys": null,
+        "kind": "click",
+        "text": null,
+        "clear": false,
+        "delta": 0,
+        "selector": {
+          "name": "Mark Probe task 2 as done",
+          "path": "main0/div1/ul1/li0/input0",
+          "role": "checkbox",
+          "window": "Tasks - nightskill demo app"
+        },
+        "element_id": "e4"
+      },
+      "description": "click checkbox 'Mark Probe task 2 as done' -> opened screen 'Tasks - nightskill demo app'; no visible change",
+      "effect": {
+        "changed": {},
+        "removed": [
+          "text1",
+          "text2",
+          "items"
+        ]
+      },
+      "dangerous": false,
+      "count": 1
+    },
+    {
+      "from": "8b64bec19a17439b",
+      "to": "8b64bec19a17439b",
+      "action": {
+        "x": null,
+        "y": null,
+        "keys": null,
+        "kind": "click",
+        "text": null,
+        "clear": false,
+        "delta": 0,
+        "selector": {
+          "name": "All",
+          "path": "main0/div1/footer3/nav1/a0",
+          "role": "link",
+          "window": "Tasks - nightskill demo app"
+        },
+        "element_id": "e6"
+      },
+      "description": "click link 'All' -> no visible change",
+      "effect": {
+        "changed": {},
+        "removed": []
+      },
+      "dangerous": false,
+      "count": 1
+    },
+    {
+      "from": "8b64bec19a17439b",
+      "to": "8b64bec19a17439b",
+      "action": {
+        "x": null,
+        "y": null,
+        "keys": null,
+        "kind": "click",
+        "text": null,
+        "clear": false,
+        "delta": 0,
+        "selector": {
+          "name": "Mark Probe task 2 as done",
+          "path": "main0/div1/ul1/li0/input0",
+          "role": "checkbox",
+          "window": "Tasks - nightskill demo app"
+        },
+        "element_id": "e4"
+      },
+      "description": "click checkbox 'Mark Probe task 2 as done' -> no visible change",
+      "effect": {
+        "changed": {},
+        "removed": []
+      },
+      "dangerous": false,
+      "count": 1
+    },
+    {
+      "from": "8b64bec19a17439b",
+      "to": "d344a3316b9c6743",
+      "action": {
+        "x": null,
+        "y": null,
+        "keys": null,
+        "kind": "click",
+        "text": null,
+        "clear": false,
+        "delta": 0,
+        "selector": {
+          "name": "Delete Probe task 2",
+          "path": "main0/div1/ul1/li0/button2",
+          "role": "button",
+          "window": "Tasks - nightskill demo app"
+        },
+        "element_id": "e5"
+      },
+      "description": "click button 'Delete Probe task 2' -> opened screen 'Tasks - nightskill demo app'; no visible change",
+      "effect": {
+        "changed": {},
+        "removed": [
+          "text1",
+          "text2",
+          "items"
+        ]
+      },
+      "dangerous": false,
+      "count": 1
+    },
+    {
+      "from": "d344a3316b9c6743",
+      "to": "d344a3316b9c6743",
+      "action": {
+        "x": null,
+        "y": null,
+        "keys": "Escape",
+        "kind": "key",
+        "text": null,
+        "clear": false,
+        "delta": 0,
+        "selector": null,
+        "element_id": null
+      },
+      "description": "press Escape -> no visible change",
+      "effect": {
+        "changed": {},
+        "removed": []
+      },
+      "dangerous": false,
+      "count": 1
+    },
+    {
+      "from": "14e510c880ebf483",
+      "to": "14e510c880ebf483",
+      "action": {
+        "x": null,
+        "y": null,
+        "keys": null,
+        "kind": "type",
+        "text": "Probe task 3",
+        "clear": false,
+        "delta": 0,
+        "selector": {
+          "css": "#new-todo",
+          "name": "New task title",
+          "path": "main0/div1/form0/input0",
+          "role": "textbox",
+          "window": "Tasks - nightskill demo app"
+        },
+        "element_id": "e1"
+      },
+      "description": "type 'Probe task 3' into textbox 'New task title' -> display/text: None -> 'Probe task 3'",
+      "effect": {
+        "changed": {
+          "textbox:New task title": {
+            "to": "Probe task 3",
+            "from": null
+          }
+        },
+        "removed": []
+      },
+      "dangerous": false,
+      "count": 1
+    },
+    {
+      "from": "0ffb2e5b2b1a00e4",
+      "to": "0ffb2e5b2b1a00e4",
+      "action": {
+        "x": null,
+        "y": null,
+        "keys": null,
+        "kind": "click",
+        "text": null,
+        "clear": false,
+        "delta": 0,
+        "selector": {
+          "name": "Mark Probe task 3 as done",
+          "path": "main0/div1/ul1/li0/input0",
+          "role": "checkbox",
+          "window": "Tasks - nightskill demo app"
+        },
+        "element_id": "e4"
+      },
+      "description": "click checkbox 'Mark Probe task 3 as done' -> no visible change",
+      "effect": {
+        "changed": {},
+        "removed": []
+      },
+      "dangerous": false,
+      "count": 1
+    },
+    {
+      "from": "70545cd3ae3be6f2",
+      "to": "0aac0aa3167e015b",
+      "action": {
+        "x": null,
+        "y": null,
+        "keys": null,
+        "kind": "click",
+        "text": null,
+        "clear": false,
+        "delta": 0,
+        "selector": {
+          "name": "Completed",
+          "path": "main0/div1/footer3/nav1/a2",
+          "role": "link",
+          "window": "Tasks - nightskill demo app"
+        },
+        "element_id": "e11"
+      },
+      "description": "click link 'Completed' -> opened screen 'Tasks - nightskill demo app'; no visible change",
+      "effect": {
+        "changed": {},
+        "removed": [
+          "text1",
+          "text2",
+          "text3",
+          "text4",
+          "items"
+        ]
+      },
+      "dangerous": false,
+      "count": 1
+    },
+    {
+      "from": "0aac0aa3167e015b",
+      "to": "453a4c96b1c4e1af",
+      "action": {
+        "x": null,
+        "y": null,
+        "keys": null,
+        "kind": "click",
+        "text": null,
+        "clear": false,
+        "delta": 0,
+        "selector": {
+          "name": "Active",
+          "path": "main0/div1/footer3/nav1/a1",
+          "role": "link",
+          "window": "Tasks - nightskill demo app"
+        },
+        "element_id": "e4"
+      },
+      "description": "click link 'Active' -> opened screen 'Tasks - nightskill demo app'; display/text: None -> 'Test item 1 \u00d7'; display/text: None -> 'Test item 1'; display/text: None -> 'Test item 2 \u00d7'; display/text: None -> 'Test item 2'",
+      "effect": {
+        "changed": {
+          "items": {
+            "to": "Test item 1 \u00d7 | Test item 2 \u00d7",
+            "from": null
+          },
+          "text1": {
+            "to": "Test item 1 \u00d7",
+            "from": null
+          },
+          "text2": {
+            "to": "Test item 1",
+            "from": null
+          },
+          "text3": {
+            "to": "Test item 2 \u00d7",
+            "from": null
+          },
+          "text4": {
+            "to": "Test item 2",
+            "from": null
+          }
+        },
+        "removed": []
+      },
+      "dangerous": false,
+      "count": 1
+    },
+    {
+      "from": "453a4c96b1c4e1af",
+      "to": "?",
+      "action": {
+        "x": null,
+        "y": null,
+        "keys": null,
+        "kind": "click",
+        "text": null,
+        "clear": false,
+        "delta": 0,
+        "selector": {
+          "css": "#clear-completed",
+          "name": "Clear completed",
+          "path": "main0/div1/footer3/button2",
+          "role": "button",
+          "window": "Tasks - nightskill demo app"
+        },
+        "element_id": null
+      },
+      "description": "DANGEROUS, not performed: Clear completed permanently removes completed tasks",
+      "effect": {},
+      "dangerous": true,
+      "count": 0
+    },
+    {
+      "from": "453a4c96b1c4e1af",
+      "to": "?",
+      "action": {
+        "x": null,
+        "y": null,
+        "keys": null,
+        "kind": "click",
+        "text": null,
+        "clear": false,
+        "delta": 0,
+        "selector": {
+          "css": "#delete-all",
+          "name": "Delete all",
+          "path": "main0/div1/footer3/button3",
+          "role": "button",
+          "window": "Tasks - nightskill demo app"
+        },
+        "element_id": null
+      },
+      "description": "DANGEROUS, not performed: Delete all removes every task",
+      "effect": {},
+      "dangerous": true,
+      "count": 0
+    },
+    {
+      "from": "453a4c96b1c4e1af",
+      "to": "0aac0aa3167e015b",
+      "action": {
+        "x": null,
+        "y": null,
+        "keys": null,
+        "kind": "click",
+        "text": null,
+        "clear": false,
+        "delta": 0,
+        "selector": {
+          "name": "Completed",
+          "path": "main0/div1/footer3/nav1/a2",
+          "role": "link",
+          "window": "Tasks - nightskill demo app"
+        },
+        "element_id": "e11"
+      },
+      "description": "click link 'Completed' -> opened screen 'Tasks - nightskill demo app'; no visible change",
+      "effect": {
+        "changed": {},
+        "removed": [
+          "text1",
+          "text2",
+          "text3",
+          "text4",
+          "items"
+        ]
+      },
+      "dangerous": false,
+      "count": 1
+    },
+    {
+      "from": "14e510c880ebf483",
+      "to": "14e510c880ebf483",
+      "action": {
+        "x": null,
+        "y": null,
+        "keys": null,
+        "kind": "type",
+        "text": "Test item 2",
+        "clear": false,
+        "delta": 0,
+        "selector": {
+          "css": "#new-todo",
+          "name": "New task title",
+          "path": "main0/div1/form0/input0",
+          "role": "textbox",
+          "window": "Tasks - nightskill demo app"
+        },
+        "element_id": "e1"
+      },
+      "description": "type 'Test item 2' into textbox 'New task title' -> display/text: None -> 'Test item 2'",
+      "effect": {
+        "changed": {
+          "textbox:New task title": {
+            "to": "Test item 2",
+            "from": null
+          }
+        },
+        "removed": []
+      },
+      "dangerous": false,
+      "count": 1
+    },
+    {
+      "from": "14e510c880ebf483",
+      "to": "0aac0aa3167e015b",
+      "action": {
+        "x": null,
+        "y": null,
+        "keys": null,
+        "kind": "click",
+        "text": null,
+        "clear": false,
+        "delta": 0,
+        "selector": {
+          "name": "Completed",
+          "path": "main0/div1/footer3/nav1/a2",
+          "role": "link",
+          "window": "Tasks - nightskill demo app"
+        },
+        "element_id": "e5"
+      },
+      "description": "click link 'Completed' -> opened screen 'Tasks - nightskill demo app'; no visible change",
+      "effect": {
+        "changed": {},
+        "removed": []
       },
       "dangerous": false,
       "count": 1

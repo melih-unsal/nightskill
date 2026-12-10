@@ -191,3 +191,38 @@ def test_runtime_passes_the_web_selector(monkeypatch):
     rt.run_steps([s.model_dump() for s in add.steps[:2]], {"title": "Milk"})
     assert sent[0]["selector"]["css"] == '[data-testid="new-task"]' and sent[0]["text"] == "Milk"
     assert "css" not in sent[1]["selector"]
+
+
+def test_render_refuses_a_setup_tool_that_is_not_shipped():
+    _, delete = _todo_tools()
+    with pytest.raises(ValueError, match="todo_add"):
+        R.render_server({"name": "todo", "title": "Todo", "kind": "web", "url": "http://todoapp/"}, [delete], run_id="r")
+
+
+def test_acting_on_an_item_needs_setup():
+    add, delete = _todo_tools()
+    bare = delete.model_copy(deep=True)
+    bare.tests[0].setup = []
+    assert "empty app" in S.setup_problem(bare, {"todo_add": add})
+    assert S.setup_problem(add, {}) is None  # creating things needs no setup
+
+
+def test_a_tool_must_not_replay_another_tool():
+    add, delete = _todo_tools()
+    bad = delete.model_copy(deep=True)
+    bad.steps = [s.model_copy() for s in add.steps if s.op != "read"] + bad.steps
+    assert "repeat todo_add" in S.repeats_other_tool(bad, {"todo_add": add})
+    assert S.repeats_other_tool(delete, {"todo_add": add}) is None
+
+
+def test_expecting_data_from_nowhere_needs_setup():
+    add, _ = _todo_tools()
+    listing = S.ToolSpec.model_validate({
+        "name": "todo_list", "description": "Use to list.", "returns": "items", "params": [],
+        "steps": [{"op": "read", "source": "items"}],
+        "tests": [{"args": [], "expect_contains": "Test task 1"}], "evidence": [1],
+    })
+    assert "empty app" in S.setup_problem(listing, {"todo_add": add})
+    listing.tests[0].setup = [S.SetupCall(tool="todo_add", args=[S.ArgValue(name="title", value="Test task 1")])]
+    assert S.setup_problem(listing, {"todo_add": add}) is None
+    assert S.setup_problem(add, {"todo_list": listing}) is None  # add creates what it expects

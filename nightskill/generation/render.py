@@ -69,8 +69,10 @@ def render_server(app: dict[str, Any], tools: list[ToolSpec], run_id: str) -> Pa
             from nightskill.generation.specs import TestCase, test_args
 
             by_name = {x.name: x for x in tools}
-            setup = [{"tool": c.tool, "args": test_args(by_name[c.tool], TestCase(args=c.args))}
-                     for c in case.setup if c.tool in by_name]
+            missing = [c.tool for c in case.setup if c.tool not in by_name]
+            if missing:
+                raise ValueError(f"test of {t.name} sets up with {missing}, which are not in this server")
+            setup = [{"tool": c.tool, "args": test_args(by_name[c.tool], TestCase(args=c.args))} for c in case.setup]
             cases.append({
                 "test_name": f"{t.name}_{i + 1}", "tool": t.name, "args": test_args(t, case), "setup": setup,
                 "contains": case.expect_contains, "equals": case.expect_equals,
