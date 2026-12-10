@@ -61,6 +61,11 @@ class Settings(BaseSettings):
     sandbox_api_base_port: int = 7000
     sandbox_vnc_base_port: int = 6080
     sandbox_screen: str = "1280x800"
+    # Extra slots served by `nightskill daemon` on Windows or macOS machines (or more Linux hosts):
+    # comma separated name=url pairs, e.g. "win1=http://host.docker.internal:7101".
+    # Each daemon reports its platform; apps go to a slot of their own platform.
+    extra_slots: str = ""
+    daemon_token: str = ""  # sent as X-Nightskill-Token when set
 
     # Agents.
     max_parallel_agents: int = 2

@@ -10,7 +10,7 @@ from typing import Any, AsyncIterator
 
 from fastapi import FastAPI, HTTPException, Query, WebSocket, WebSocketDisconnect
 from fastapi.middleware.cors import CORSMiddleware
-from fastapi.responses import FileResponse
+from fastapi.responses import FileResponse, Response
 from pydantic import BaseModel
 from sqlalchemy import and_, desc, func, select, update
 
@@ -80,7 +80,7 @@ async def health() -> dict[str, Any]:
 
 @app.get("/api/apps")
 async def apps() -> list[dict[str, Any]]:
-    return [{"name": k, **{f: v.get(f) for f in ("title", "kind", "goal", "tool_hint")}} for k, v in load_apps_config().items()]
+    return [{"name": k, **{f: v.get(f) for f in ("title", "kind", "platform", "goal", "tool_hint")}} for k, v in load_apps_config().items()]
 
 
 # Runs --------------------------------------------------------------------------
@@ -526,6 +526,25 @@ async def sandbox_slots() -> list[dict[str, Any]]:
 
     holders = await current_holders()
     return [{**s.__dict__, "healthy": await slot_health(s), "holder": holders.get(s.name)} for s in configured_slots()]
+
+
+@app.get("/api/sandbox/slots/{name}/screenshot")
+async def sandbox_slot_screenshot(name: str) -> Response:
+    """Live view of a slot without noVNC (Windows and macOS host daemons): the UI polls this."""
+    from nightskill.drivers.remote import RemoteDriver
+    from nightskill.sandbox.pool import configured_slots
+
+    slot = next((s for s in configured_slots() if s.name == name), None)
+    if slot is None:
+        raise HTTPException(404, "unknown slot")
+    drv = RemoteDriver(slot.api_url, timeout=10, token=get_settings().daemon_token)
+    try:
+        png = await drv.screenshot()
+    except Exception as exc:  # noqa: BLE001
+        raise HTTPException(502, f"slot {name} did not answer: {type(exc).__name__}") from exc
+    finally:
+        await drv.close()
+    return Response(content=png, media_type="image/png", headers={"Cache-Control": "no-store"})
 
 
 @app.get("/api/overview")

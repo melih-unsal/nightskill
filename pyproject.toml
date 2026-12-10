@@ -52,6 +52,25 @@ sandbox = [
   "mss>=9",
   "playwright>=1.45",
 ]
+# `nightskill daemon` on a Windows machine: UI Automation tree, SendInput, screenshots.
+windows = [
+  "fastapi>=0.115",
+  "uvicorn[standard]>=0.30",
+  "mss>=9",
+  "pynput>=1.7",
+  "psutil>=5.9",
+  "uiautomation>=2.0.20; sys_platform == 'win32'",
+]
+# `nightskill daemon` on a Mac: Accessibility API (AXUIElement), CGEvent input, screenshots.
+macos = [
+  "fastapi>=0.115",
+  "uvicorn[standard]>=0.30",
+  "mss>=9",
+  "pynput>=1.7",
+  "pyobjc-framework-ApplicationServices>=10; sys_platform == 'darwin'",
+  "pyobjc-framework-Quartz>=10; sys_platform == 'darwin'",
+  "pyobjc-framework-Cocoa>=10; sys_platform == 'darwin'",
+]
 dev = ["pytest>=8", "pytest-asyncio>=0.23", "respx>=0.21"]
 
 [project.scripts]

@@ -12,6 +12,8 @@ x-python-env: &python-env
   NIGHTSKILL_SANDBOX_HOST: desktop
   NIGHTSKILL_DESKTOP_SLOTS: ${NIGHTSKILL_DESKTOP_SLOTS:-2}
   NIGHTSKILL_SANDBOX_SCREEN: ${NIGHTSKILL_SANDBOX_SCREEN:-1280x800}
+  NIGHTSKILL_EXTRA_SLOTS: ${NIGHTSKILL_EXTRA_SLOTS:-}
+  NIGHTSKILL_DAEMON_TOKEN: ${NIGHTSKILL_DAEMON_TOKEN:-}
   NIGHTSKILL_PUBLIC_HOST: ${NIGHTSKILL_PUBLIC_HOST:-localhost}
   NIGHTSKILL_UI_URL: http://${NIGHTSKILL_PUBLIC_HOST:-localhost}:${NIGHTSKILL_UI_PORT:-5173}
   NIGHTSKILL_API_URL: http://${NIGHTSKILL_PUBLIC_HOST:-localhost}:${NIGHTSKILL_API_PORT:-8000}
@@ -322,6 +324,8 @@ services:
       redis: { condition: service_healthy }
       hatchet-token: { condition: service_completed_successfully }
     environment: *python-env
+    # Reach `nightskill daemon` on this machine (Windows or macOS apps) as host.docker.internal.
+    extra_hosts: &host-gateway ["host.docker.internal:host-gateway"]
     ports: ["${NIGHTSKILL_API_PORT:-8000}:8000"]
     volumes: &python-volumes
       - ./data:/data
@@ -345,6 +349,7 @@ services:
       desktop: { condition: service_healthy }
       hatchet-token: { condition: service_completed_successfully }
     environment: *python-env
+    extra_hosts: *host-gateway
     volumes: *python-volumes
     healthcheck:
       test: ["CMD-SHELL", "test $$(( $$(date +%s) - $$(stat -c %Y /tmp/nightskill-worker.alive 2>/dev/null || echo 0) )) -lt 60"]

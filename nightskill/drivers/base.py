@@ -102,6 +102,7 @@ class Snapshot(BaseModel):
     elements: list[Element] = Field(default_factory=list)
     texts: list[str] = Field(default_factory=list)  # visible static text (labels, displays)
     screen: tuple[int, int] = (1280, 800)
+    platform: str = "linux"  # linux | windows | macos | web
     ts: float = Field(default_factory=time.time)
     error: str | None = None
 
@@ -123,6 +124,10 @@ class Snapshot(BaseModel):
     def compact(self, max_elements: int = 80) -> str:
         """Token-cheap text rendering for prompts."""
         lines = [f"window: {self.window_title!r}"]
+        if self.platform == "macos":
+            lines.append("platform: macOS (shortcuts use cmd, for example cmd+s)")
+        elif self.platform == "windows":
+            lines.append("platform: Windows")
         if len(self.windows) > 1:
             lines.append("open windows: " + ", ".join(repr(w) for w in self.windows))
         if self.texts:
@@ -178,8 +183,9 @@ class ActionResult(BaseModel):
 
 
 class UIDriver(ABC):
-    """Common interface. Implementations: LinuxAtspiDriver, BrowserDriver,
-    RemoteDriver (HTTP proxy to a sandbox slot), WindowsUIADriver, MacAXDriver."""
+    """Common interface. Implementations: LinuxAtspiDriver (AT-SPI2), WindowsUIADriver
+    (UI Automation), MacAXDriver (macOS Accessibility), BrowserDriver (Playwright) and
+    RemoteDriver (HTTP proxy to a sandbox slot or host daemon running one of them)."""
 
     name: str = "base"
 

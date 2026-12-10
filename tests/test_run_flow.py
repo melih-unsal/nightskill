@@ -77,7 +77,7 @@ class FakePool:
         self.active = 0
 
     @asynccontextmanager
-    async def acquire(self, *, run_id, agent_id, group_id=None):  # noqa: ANN001, ARG002
+    async def acquire(self, *, run_id, agent_id, group_id=None, platform="linux"):  # noqa: ANN001, ARG002
         self.active += 1
         self.max_seen = max(self.max_seen, self.active)
         d = FakeCalculator()

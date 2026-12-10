@@ -1,5 +1,6 @@
 .git
 .venv
+.venv-daemon
 .env
 data
 outputs

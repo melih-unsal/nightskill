@@ -1,8 +1,13 @@
-"""Sandbox slot daemon. Runs inside the desktop container, one process per X display.
+"""Slot daemon: owns the real driver next to the app and serves it over HTTP.
 
-It owns the real driver for the app running on its display and exposes it
-over HTTP: /launch, /snapshot, /act, /screenshot, /reset, /health.
+Endpoints: /launch, /snapshot, /act, /screenshot, /reset, /health.
 The worker reaches it through `RemoteDriver`; generated MCP servers do too.
+
+It runs in two places:
+- Linux: inside the desktop container, one process per X display (AT-SPI driver).
+- Windows and macOS: on the machine (best a VM or Windows Sandbox) that runs the
+  app, started with `nightskill daemon`. It picks the UI Automation or the AX
+  driver for the host OS. Set NIGHTSKILL_DAEMON_TOKEN to require a shared token.
 
 Usage: python -m nightskill.sandbox.daemon --slot 1 --port 7001
 """
@@ -11,12 +16,15 @@ from __future__ import annotations
 
 import argparse
 import asyncio
+import hmac
 import os
+import sys
 import time
 from typing import Any
 
 import uvicorn
-from fastapi import FastAPI, HTTPException
+from fastapi import FastAPI, HTTPException, Request
+from fastapi.responses import JSONResponse
 from fastapi.responses import Response
 from pydantic import BaseModel
 
@@ -36,19 +44,49 @@ def _screen() -> tuple[int, int]:
     return int(w), int(h)
 
 
+def host_platform() -> str:
+    if sys.platform == "win32":
+        return "windows"
+    if sys.platform == "darwin":
+        return "macos"
+    return "linux"
+
+
+def make_driver(app: dict[str, Any]) -> UIDriver:
+    """Browser for web apps, otherwise the accessibility driver of this operating system."""
+    if app.get("kind") == "web" or app.get("driver") == "browser":
+        from nightskill.drivers.browser import BrowserDriver
+
+        return BrowserDriver(screen=_screen())
+    want = app.get("platform") or "linux"
+    here = host_platform()
+    if want != here:
+        raise HTTPException(400, f"app '{app.get('name')}' is a {want} app, this daemon runs on {here}")
+    if here == "windows":
+        from nightskill.drivers.windows_uia import WindowsUIADriver
+
+        return WindowsUIADriver()
+    if here == "macos":
+        from nightskill.drivers.mac_ax import MacAXDriver
+
+        return MacAXDriver()
+    from nightskill.drivers.atspi import LinuxAtspiDriver
+
+    return LinuxAtspiDriver()
+
+
 def create_app(slot: int) -> FastAPI:
     api = FastAPI(title=f"nightskill sandbox slot {slot}")
     state: dict[str, Any] = {"driver": None, "app": None, "started": time.time(), "actions": 0}
     lock = asyncio.Lock()
+    token = os.environ.get("NIGHTSKILL_DAEMON_TOKEN", "")
 
-    def make_driver(app: dict[str, Any]) -> UIDriver:
-        if app.get("kind") == "web" or app.get("driver") == "browser":
-            from nightskill.drivers.browser import BrowserDriver
-
-            return BrowserDriver(screen=_screen())
-        from nightskill.drivers.atspi import LinuxAtspiDriver
-
-        return LinuxAtspiDriver()
+    @api.middleware("http")
+    async def require_token(request: Request, call_next):  # noqa: ANN001, ANN202
+        # This API moves the mouse and types on the desktop: off a private network, require a token.
+        if token and not hmac.compare_digest(request.headers.get("x-nightskill-token", ""), token):
+            return JSONResponse({"detail": "missing or wrong X-Nightskill-Token"}, status_code=401)
+        return await call_next(request)
 
     def driver() -> UIDriver:
         if state["driver"] is None:
@@ -60,6 +98,7 @@ def create_app(slot: int) -> FastAPI:
         return {
             "ok": True,
             "slot": slot,
+            "platform": host_platform(),
             "display": os.environ.get("DISPLAY"),
             "app": (state["app"] or {}).get("name"),
             "actions": state["actions"],
@@ -85,7 +124,7 @@ def create_app(slot: int) -> FastAPI:
             else:
                 # A previous instance is killed so every launch starts from a clean, known state.
                 drv.app = body.app
-                if _running(body.app):
+                if await _running(drv, body.app):
                     await drv.reset()
                 else:
                     await drv.launch(body.app)
@@ -111,9 +150,9 @@ def create_app(slot: int) -> FastAPI:
     @api.get("/screenshot")
     async def screenshot() -> Response:
         if state["driver"] is None:
-            from nightskill.drivers.atspi import take_screenshot_png
+            from nightskill.drivers.native import grab_png
 
-            png = await asyncio.to_thread(take_screenshot_png)
+            png = await asyncio.to_thread(grab_png)
         else:
             png = await driver().screenshot()
         return Response(content=png, media_type="image/png")
@@ -121,9 +160,14 @@ def create_app(slot: int) -> FastAPI:
     return api
 
 
-def _running(app: dict[str, Any]) -> bool:
+async def _running(drv: UIDriver, app: dict[str, Any]) -> bool:
     import subprocess
 
+    if hasattr(drv, "running"):  # native drivers look for their windows, on their own thread
+        try:
+            return bool(await drv.running())
+        except Exception:  # noqa: BLE001
+            return False
     process = app.get("process")
     if not process:
         return False
@@ -134,8 +178,13 @@ def main() -> None:
     parser = argparse.ArgumentParser()
     parser.add_argument("--slot", type=int, required=True)
     parser.add_argument("--port", type=int, required=True)
+    parser.add_argument("--host", default="0.0.0.0")
     args = parser.parse_args()
-    uvicorn.run(create_app(args.slot), host="0.0.0.0", port=args.port, log_level="warning")
+    serve(args.slot, args.port, args.host)
+
+
+def serve(slot: int, port: int, host: str = "0.0.0.0") -> None:
+    uvicorn.run(create_app(slot), host=host, port=port, log_level="warning")
 
 
 if __name__ == "__main__":

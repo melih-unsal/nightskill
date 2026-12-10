@@ -22,7 +22,7 @@ from nightskill.log import get_logger
 from nightskill.memory.l2 import consolidate_all
 from nightskill.models.llm import CallContext, invoke
 from nightskill.prompts import render
-from nightskill.sandbox.pool import get_pool
+from nightskill.sandbox.pool import app_platform, get_pool
 
 log = get_logger(__name__)
 
@@ -128,7 +128,7 @@ async def generate_for_run(run_id: str, app_name: str, only: list[str] | None = 
     server_dir = None
     if candidates:
         await emit(run_id, "generation", {"phase": "testing", "tools": [t.name for t in candidates]})
-        async with get_pool().acquire(run_id=run_id, agent_id="verifier") as (slot, driver):
+        async with get_pool().acquire(run_id=run_id, agent_id="verifier", platform=app_platform(app)) as (slot, driver):
             server_dir = R.render_server(app, candidates, run_id)
             test_results = await run_pytest(server_dir, slot.api_url)
             for t in candidates:

@@ -4,7 +4,7 @@ import { api, usd, type Run } from "../api";
 import StatusBadge from "../components/StatusBadge";
 import { useEvents } from "../ws";
 
-type App = { name: string; title: string; kind: string; goal: string };
+type App = { name: string; title: string; kind: string; platform?: string | null; goal: string };
 
 export default function Runs() {
   const [runs, setRuns] = useState<Run[]>([]);
@@ -50,7 +50,7 @@ export default function Runs() {
           <select aria-label="App" value={app} onChange={(e) => setApp(e.target.value)}>
             {apps.map((a) => (
               <option key={a.name} value={a.name}>
-                {a.title} ({a.name})
+                {a.title} ({a.name}){a.kind === "web" ? " · web" : ` · ${a.platform ?? "linux"}`}
               </option>
             ))}
           </select>

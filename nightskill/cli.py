@@ -81,6 +81,43 @@ def serve(host: str = "0.0.0.0", port: int = 8000) -> None:
 
 
 @app.command()
+def daemon(
+    port: int = typer.Option(7101, help="Port the worker connects to"),
+    host: str = typer.Option("127.0.0.1", help="Use 0.0.0.0 to accept connections from another machine or a VM"),
+    slot: int = typer.Option(101, help="Slot number shown in logs"),
+) -> None:
+    """Serve this machine's desktop as a sandbox slot (Linux, Windows or macOS).
+
+    Run it on the machine that runs the app, best a VM or Windows Sandbox, then
+    add it to NIGHTSKILL_EXTRA_SLOTS on the nightskill stack, for example
+    win1=http://host.docker.internal:7101.
+    """
+    from nightskill.sandbox.daemon import host_platform, serve
+
+    plat = host_platform()
+    token = os.environ.get("NIGHTSKILL_DAEMON_TOKEN", "")
+    if host not in ("127.0.0.1", "localhost") and not token:
+        console.print("[yellow]warning[/yellow]: listening beyond localhost without NIGHTSKILL_DAEMON_TOKEN. "
+                      "Anyone who reaches this port can drive the desktop.")
+    if plat == "macos":
+        try:
+            import ApplicationServices as AX
+
+            if not AX.AXIsProcessTrusted():
+                console.print("[red]Accessibility permission missing[/red]: allow this terminal in System Settings > "
+                              "Privacy & Security > Accessibility, and Screen Recording for screenshots.")
+        except ImportError:
+            console.print('[red]pyobjc missing[/red]: pip install "nightskill[macos]"')
+    if plat == "windows":
+        try:
+            import uiautomation  # noqa: F401
+        except ImportError:
+            console.print('[red]uiautomation missing[/red]: pip install "nightskill[windows]"')
+    console.print(f"nightskill daemon: {plat} desktop on http://{host}:{port} (slot {slot})")
+    serve(slot, port, host)
+
+
+@app.command()
 def worker() -> None:
     """Run the background worker (learning runs, dreaming jobs, generation)."""
     from nightskill.worker.main import main
@@ -326,15 +363,16 @@ def install_skills(
 @app.command()
 def doctor() -> None:
     """Check every service the stack needs."""
+    from nightskill.sandbox.pool import configured_slots
+
     s = get_settings()
     checks = [
         ("API", f"{_api()}/api/health"),
         ("UI", s.ui_url),
         ("Langfuse", f"{s.langfuse_public_url}/api/public/health"),
         ("Grafana", f"{s.grafana_url}/api/health"),
-        ("Sandbox slot 1", "http://localhost:7001/health"),
-        ("Sandbox slot 2", "http://localhost:7002/health"),
     ]
+    checks += [(f"Slot {sl.name}", f"{sl.api_url}/health") for sl in configured_slots()]
     bad = 0
     for name, url in checks:
         try:

@@ -1,0 +1,22 @@
+<!--
+  Windows Sandbox for nightskill: a throwaway Windows desktop for the agents to explore.
+  1. Enable "Windows Sandbox" in Windows Features (Windows 10/11 Pro or Enterprise).
+  2. Change HostFolder below to where you cloned nightskill.
+  3. Double click this file. The sandbox installs Python, starts the daemon and prints the
+     NIGHTSKILL_EXTRA_SLOTS and NIGHTSKILL_DAEMON_TOKEN lines to put in your .env.
+  Everything inside the sandbox is deleted when you close it.
+-->
+<Configuration>
+  <MappedFolders>
+    <MappedFolder>
+      <HostFolder>C:\Users\you\nightskill</HostFolder>
+      <SandboxFolder>C:\nightskill</SandboxFolder>
+      <ReadOnly>false</ReadOnly>
+    </MappedFolder>
+  </MappedFolders>
+  <Networking>Enable</Networking>
+  <ClipboardRedirection>Disable</ClipboardRedirection>
+  <LogonCommand>
+    <Command>powershell -ExecutionPolicy Bypass -NoExit -File C:\nightskill\scripts\windows\start-daemon.ps1</Command>
+  </LogonCommand>
+</Configuration>

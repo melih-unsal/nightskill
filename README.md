@@ -5,6 +5,7 @@
 <p align="center">
   <a href="LICENSE"><img alt="License: Apache 2.0" src="https://img.shields.io/badge/license-Apache%202.0-8b5cf6"></a>
   <img alt="Python 3.12" src="https://img.shields.io/badge/python-3.12-22d3ee">
+  <img alt="Linux, Windows, macOS" src="https://img.shields.io/badge/OS-Linux%20%7C%20Windows%20%7C%20macOS-a78bfa">
   <img alt="LangGraph" src="https://img.shields.io/badge/agents-LangGraph-34d399">
   <img alt="MCP" src="https://img.shields.io/badge/output-MCP%20%2B%20Agent%20Skills-f472b6">
   <img alt="docker compose up" src="https://img.shields.io/badge/setup-docker%20compose%20up-fbbf24">
@@ -14,7 +15,7 @@
 <h3 align="center">Your agents learn any app overnight, while you sleep.</h3>
 
 <p align="center">
-  Point nightskill at a desktop or web application. A team of agents explores it in a sandbox desktop,
+  Point nightskill at a desktop app on <b>Linux, Windows or macOS</b>, or at a web app. A team of agents explores it in a sandbox desktop,
   remembers what works, and turns that knowledge into <b>verified Agent Skills</b> and a ready to use
   <b>MCP server</b> for Claude Code or any MCP client. You watch it happen live, and you can pause it at any time.
 </p>
@@ -29,6 +30,7 @@
 
 - [Why](#why)
 - [Quick start](#quick-start)
+- [Operating systems](#operating-systems)
 - [How it works](#how-it-works)
 - [The control room](#the-control-room)
 - [Memory: L3, L2, L1, L0](#memory-l3-l2-l1-l0)
@@ -51,6 +53,8 @@ Computer use agents are slow and expensive because they rediscover the same app 
 nightskill does the discovery once, overnight, and writes the result down as code that is tested
 against the real app:
 
+- **Any desktop.** Linux, Windows and macOS apps are read through each system's own accessibility
+  API (AT-SPI2, UI Automation, the macOS Accessibility API), web apps through the browser's.
 - **Cheap by design.** Agents read the accessibility tree, not screenshots. A screen is hashed by its
   structure, and the model is only called for screens it has not seen. Vision is a fallback that the
   agent picks only when the accessibility tree is not enough, and every vision call is logged.
@@ -98,6 +102,73 @@ in `.env` and rebuild the desktop image. Add your own app in [`config/apps.yaml`
 
 Logins: Langfuse `admin@nightskill.local` / `nightskill`, Grafana is open read only (admin / `nightskill`).
 
+## Operating systems
+
+nightskill learns desktop apps on Linux, Windows and macOS. Each one is read through its own
+accessibility API, and the agent falls back to a vision model (VLM) on any of them when the
+accessibility tree is missing or not useful for a screen.
+
+| | Linux | Windows | macOS | Web |
+| --- | --- | --- | --- | --- |
+| Accessibility API | AT-SPI2 | UI Automation (UIA) | Accessibility API (AXUIElement) | Chromium accessibility tree |
+| Driver | [`atspi.py`](nightskill/drivers/atspi.py) | [`windows_uia.py`](nightskill/drivers/windows_uia.py) | [`mac_ax.py`](nightskill/drivers/mac_ax.py) | [`browser.py`](nightskill/drivers/browser.py) |
+| Input | xdotool | SendInput (pynput), UIA Invoke | CGEvent (pynput), AXPress | Playwright |
+| Sandbox | Docker desktop (Xvfb + noVNC), started by `docker compose up` | Windows Sandbox or a VM running `nightskill daemon` | macOS VM (tart, UTM) running `nightskill daemon` | the same Docker desktop |
+| Live view in the UI | noVNC stream | screenshots, refreshed every 1.5 s | screenshots, refreshed every 1.5 s | noVNC stream |
+| Vision fallback | yes | yes | yes | yes |
+| Example apps | `calculator`, `texteditor`, `libreoffice-calc` | `notepad-windows`, `calculator-windows` | `textedit-macos`, `calculator-macos` | `todo` |
+
+All drivers produce the same snapshot (roles, names, values, states, boxes) and accept the same
+actions, so the explorer, the memory, the generated skills and the MCP servers do not change from one
+system to another. Keys use one syntax everywhere (`Return`, `Escape`, `ctrl+s`); on macOS the agent
+is told that shortcuts use `cmd`. Window buttons (close, minimize) are never offered to the agent.
+
+**How the agent picks between accessibility and vision.** Every step starts with the accessibility
+snapshot, which costs nothing. When a screen has fewer than two named, actionable elements (a canvas,
+a game, a custom drawn toolbar), the explorer switches to vision for that screen: a screenshot goes to
+the vision model, which returns the controls and their boxes. The agent can also call `look_at_screen`
+itself when it suspects the tree is missing something, or `vision_click` to find one control by description and click it.
+Screenshots are taken in the same coordinate space as the accessibility API (points on a Retina Mac),
+so what the vision model finds can be clicked directly. Every vision call shows up in the Cost page.
+
+**Linux** needs nothing beyond `docker compose up`: the desktop container is the sandbox.
+
+**Windows.** Run the daemon on the Windows machine that should run the apps. Windows Sandbox is the
+easiest throwaway desktop: edit the folder in [`scripts/windows/nightskill-sandbox.wsb`](scripts/windows/nightskill-sandbox.wsb)
+and open it. On a VM or a normal machine:
+
+```powershell
+powershell -ExecutionPolicy Bypass -File scripts\windows\start-daemon.ps1
+```
+
+**macOS.** Run the daemon in a macOS VM (or on your Mac, if you accept that agents use its desktop),
+and allow Accessibility and Screen Recording for the terminal when macOS asks:
+
+```bash
+scripts/macos/start-daemon.sh
+```
+
+Both scripts install `nightskill[windows]` or `nightskill[macos]`, create a token and print the two lines
+to add to `.env` on the machine that runs `docker compose`:
+
+```bash
+NIGHTSKILL_EXTRA_SLOTS=win1=http://192.168.1.50:7101,mac1=http://192.168.1.51:7101
+NIGHTSKILL_DAEMON_TOKEN=...
+```
+
+Restart `api` and `worker`, then `nightskill learn notepad-windows` or `nightskill learn textedit-macos`.
+Each daemon reports its platform and every app in [`config/apps.yaml`](config/apps.yaml) declares its own
+(`platform: windows`), so the pool only gives an app a slot of the right system. Linux and web apps keep
+using the Docker desktop. To add your own app, give `launch` and `process` (Windows: the exe name, plus
+`window_title` for UWP apps; macOS: `bundle_id`).
+
+The daemon moves the mouse and types on the desktop it runs on, so keep it on a private network and
+always set the token when it listens beyond `localhost`.
+
+Status: the Linux driver is the reference and is exercised by real learning runs. The Windows and macOS
+drivers share all of their logic with it and are covered by unit tests against a simulated
+accessibility tree; reports from runs on real Windows and macOS apps are very welcome.
+
 ## How it works
 
 ```mermaid
@@ -123,9 +194,10 @@ flowchart LR
         GEN["Generator<br/>skills, MCP, tests"]:::core
         ROUTER["ModelRouter<br/>PROVIDER.TIER"]:::core
     end
-    subgraph SANDBOX["Sandbox desktop"]
-        S1["Slot 1<br/>Xvfb + AT-SPI"]:::box
-        S2["Slot 2<br/>Xvfb + AT-SPI"]:::box
+    subgraph SANDBOX["Sandbox desktops"]
+        S1["Slot 1<br/>Linux: Xvfb + AT-SPI"]:::box
+        S2["Slot 2<br/>Linux: Xvfb + AT-SPI"]:::box
+        S3["Extra slots<br/>Windows: UIA<br/>macOS: AX"]:::box
     end
     subgraph DATA["Storage and observability"]
         PG[("Postgres<br/>pgvector")]:::store
@@ -144,6 +216,7 @@ flowchart LR
     ORCH --> A1 & A2
     A1 --> S1
     A2 --> S2
+    A1 & A2 -.-> S3
     A1 & A2 --> PG
     Q --> DREAM --> PG
     ORCH --> GEN --> OUT
@@ -384,6 +457,8 @@ Everything is documented in [`.env.example`](.env.example). The most useful knob
 | `NIGHTSKILL_QUEUE_BACKEND` | `hatchet` | `hatchet` or `celery` (both behind the same `TaskQueue`) |
 | `NIGHTSKILL_MAX_PARALLEL_AGENTS` | `2` | explorers running at the same time |
 | `NIGHTSKILL_DESKTOP_SLOTS` | `2` | desktops in the sandbox container |
+| `NIGHTSKILL_EXTRA_SLOTS` | empty | Windows and macOS daemons, `name=url` pairs separated by commas |
+| `NIGHTSKILL_DAEMON_TOKEN` | empty | shared token for those daemons (`X-Nightskill-Token`) |
 | `NIGHTSKILL_MAX_RUN_USD` | `0.50` | budget per run |
 | `L0_MIN_OCCURRENCES` | `3` | times an L2 item must be seen to become an L0 candidate |
 | `L0_MIN_CONFIDENCE` | `0.8` | confidence an L2 item needs to become an L0 candidate |
@@ -405,7 +480,8 @@ nightskill generate RUN                          re-run generation for a run
 nightskill test APP [--e2e]                      run the generated tests on this machine
 nightskill install-skills APP                    copy skills into ~/.claude/skills (asks first)
 nightskill memory l0 | search Q | grep P | promote | approve ID | reject ID
-nightskill providers | doctor | hello            check providers, services and tracing
+nightskill providers | doctor | hello            check providers, services, slots and tracing
+nightskill daemon [--port 7101] [--host 0.0.0.0] serve this machine's desktop as a slot (Windows, macOS, Linux)
 ```
 
 The CLI talks to the API over HTTP, so it works the same on the host and inside the containers
@@ -426,22 +502,24 @@ Project layout:
 ```
 nightskill/
 ├── agents/        orchestrator, explorer sub-agent, tools, app graph, runs
-├── drivers/       UIDriver, AT-SPI, browser, remote, vision fallback, state hashing
+├── drivers/       UIDriver, AT-SPI (Linux), UI Automation (Windows), AX (macOS),
+│                  browser, remote, vision fallback, state hashing
 ├── memory/        L3, L2 dreaming, L1 retrieval, L0 promotion, embeddings
 ├── generation/    tool specs, FastMCP + SKILL.md rendering, test runner, install
 ├── models/        ModelRouter, pricing, traced LLM calls with budgets
 ├── queue/         TaskQueue: Hatchet, Celery, inline
-├── sandbox/       per slot driver daemon and the slot pool
+├── sandbox/       slot daemon (one per desktop, any OS) and the platform aware slot pool
 ├── api/ cli.py    FastAPI backend and the command line
 └── prompts/       versioned prompt files
 frontend/          React control room
 docker/            images and service configuration
+scripts/           start the daemon on Windows (and Windows Sandbox) or macOS
 ```
 
 ## Roadmap
 
-- Windows (UI Automation) and macOS (Accessibility API) drivers: the interfaces and stubs are in
-  `nightskill/drivers/`.
+- A video stream (instead of screenshots) for the live view of Windows and macOS slots.
+- Ready made VM images (Windows, macOS) that start `nightskill daemon` on boot.
 - Learning from a recorded human demonstration, as a seed for the planner.
 - Skill versioning: re-learn an app after an update and diff the tools.
 - More apps out of the box (LibreOffice suite, GIMP, Thunderbird).

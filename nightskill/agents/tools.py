@@ -25,7 +25,7 @@ TOOLS: dict[str, ToolSpec] = {
         ToolSpec("click", "action", "element_id", "Click an element from the current screen."),
         ToolSpec("double_click", "action", "element_id", "Double click an element (open, edit in place)."),
         ToolSpec("type", "action", "element_id, text", "Click a text field and type text. Use safe dummy data only."),
-        ToolSpec("key", "action", "keys", "Press keys, xdotool syntax: Return, Escape, Tab, ctrl+s, alt+f."),
+        ToolSpec("key", "action", "keys", "Press keys, xdotool syntax: Return, Escape, Tab, ctrl+s, alt+f (cmd+s on macOS)."),
         ToolSpec("select", "action", "element_id, text", "Choose an option of a combo box by its visible text."),
         ToolSpec("scroll", "action", "text (up|down)", "Scroll the focused area."),
         ToolSpec(

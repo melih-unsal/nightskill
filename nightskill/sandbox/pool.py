@@ -1,14 +1,18 @@
 """Sandbox pool: one isolated desktop slot per running sub-agent.
 
-Slots are the X displays of the desktop container (see docker/desktop). The
-pool hands out a healthy, free slot, records who holds it (shown in the UI so
-you can watch the right screen) and takes it back when the agent finishes.
+Slots are the X displays of the Linux desktop container (see docker/desktop),
+plus any extra daemons listed in NIGHTSKILL_EXTRA_SLOTS, for example a Windows
+VM or a Mac running `nightskill daemon`. Every daemon reports its platform. The
+pool hands out a healthy, free slot of the app's platform, records who holds it
+(shown in the UI so you can watch the right screen) and takes it back when the
+agent finishes.
 """
 
 from __future__ import annotations
 
 import asyncio
 import json
+import time
 from contextlib import asynccontextmanager
 from dataclasses import asdict, dataclass
 from typing import Any, AsyncIterator
@@ -24,12 +28,31 @@ log = get_logger(__name__)
 REDIS_KEY = "nightskill:slots"
 
 
+NO_SLOT_TIMEOUT_S = 30.0
+
+
+class NoSlotError(RuntimeError):
+    pass
+
+
 @dataclass
 class Slot:
     name: str
     index: int
     api_url: str
-    vnc_url: str
+    vnc_url: str  # empty for host daemons: the UI shows their screenshots instead
+    platform: str = "linux"
+
+
+def parse_extra_slots(spec: str, start: int = 100) -> list[Slot]:
+    """'win1=http://host:7101,mac1=http://mac.local:7101' -> slots (platform comes from /health)."""
+    out = []
+    for i, item in enumerate(x.strip() for x in (spec or "").split(",") if x.strip()):
+        name, _, url = item.partition("=")
+        if not url:
+            name, url = f"host{i + 1}", name
+        out.append(Slot(name.strip(), start + i, url.strip().rstrip("/"), "", "unknown"))
+    return out
 
 
 def configured_slots() -> list[Slot]:
@@ -41,16 +64,33 @@ def configured_slots() -> list[Slot]:
             "&view_only=true&reconnect=true&reconnect_delay=1000&show_dot=true"
         )
         out.append(Slot(f"slot{i}", i, f"http://{s.sandbox_host}:{s.sandbox_api_base_port + i}", vnc))
-    return out
+    return out + parse_extra_slots(s.extra_slots)
+
+
+async def slot_info(slot: Slot) -> dict[str, Any] | None:
+    """The daemon's /health answer, or None when it is down. Updates `slot.platform`."""
+    token = get_settings().daemon_token
+    try:
+        async with httpx.AsyncClient(timeout=2, headers={"X-Nightskill-Token": token} if token else None) as c:
+            r = await c.get(slot.api_url + "/health")
+            if r.status_code != 200:
+                return None
+            info = r.json()
+            slot.platform = info.get("platform") or "linux"
+            return info
+    except Exception:  # noqa: BLE001
+        return None
 
 
 async def slot_health(slot: Slot) -> bool:
-    try:
-        async with httpx.AsyncClient(timeout=2) as c:
-            r = await c.get(slot.api_url + "/health")
-            return r.status_code == 200
-    except Exception:  # noqa: BLE001
-        return False
+    return await slot_info(slot) is not None
+
+
+def app_platform(app: dict[str, Any] | None) -> str:
+    """Web apps run in the Linux desktop's browser; desktop apps declare their platform (default linux)."""
+    if not app or app.get("kind") == "web":
+        return "linux"
+    return app.get("platform") or "linux"
 
 
 class SandboxPool:
@@ -70,8 +110,10 @@ class SandboxPool:
             pass
 
     @asynccontextmanager
-    async def acquire(self, *, run_id: str, agent_id: str, group_id: str | None = None) -> AsyncIterator[tuple[Slot, RemoteDriver]]:
-        slot = await self._take()
+    async def acquire(
+        self, *, run_id: str, agent_id: str, group_id: str | None = None, platform: str = "linux"
+    ) -> AsyncIterator[tuple[Slot, RemoteDriver]]:
+        slot = await self._take(platform)
         info = {"run_id": run_id, "agent_id": agent_id, "group_id": group_id, **asdict(slot)}
         self.holders[slot.name] = info
         await self._publish()
@@ -88,14 +130,25 @@ class SandboxPool:
                 self._free.append(slot)
                 self._cond.notify_all()
 
-    async def _take(self) -> Slot:
+    async def _take(self, platform: str = "linux") -> Slot:
+        started = time.monotonic()
         async with self._cond:
             while True:
                 for slot in list(self._free):
                     if await slot_health(slot):
+                        if slot.platform != platform:
+                            continue
                         self._free.remove(slot)
                         return slot
                     log.warning("sandbox_slot_unhealthy", slot=slot.name, url=slot.api_url)
+                busy = any(s.platform == platform for s in self.slots if s not in self._free)
+                if not busy and time.monotonic() - started > NO_SLOT_TIMEOUT_S:
+                    raise NoSlotError(
+                        f"no healthy {platform} slot. Start `nightskill daemon` on a {platform} machine and add it to "
+                        "NIGHTSKILL_EXTRA_SLOTS (see README, Operating systems)."
+                        if platform != "linux"
+                        else "no healthy Linux desktop slot: is the desktop service up? (docker compose ps desktop)"
+                    )
                 try:  # wait for a release, or re-check health of free but unhealthy slots
                     await asyncio.wait_for(self._cond.wait(), timeout=3)
                 except TimeoutError:

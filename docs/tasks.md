@@ -19,7 +19,10 @@ Legend: `[x]` done, `[~]` in progress, `[ ]` not started.
 - [x] Desktop image: Xvfb, openbox, tint2, AT-SPI, x11vnc, noVNC, multiple slots
 - [x] Sandbox daemon per slot (snapshot, act, screenshot, launch, reset)
 - [x] `UIDriver` interface, `LinuxAtspiDriver`, `BrowserDriver`, `RemoteDriver`
-- [x] `WindowsUIADriver` and `MacAXDriver` stubs
+- [x] `WindowsUIADriver` (UI Automation) and `MacAXDriver` (AX API), sharing `NativeDriver` (tree walk, selectors, pynput input, scaled screenshots)
+- [x] Cross platform slot daemon (`nightskill daemon`, token auth), platform aware slot pool (`NIGHTSKILL_EXTRA_SLOTS`), screenshot live view for host slots
+- [x] Windows Sandbox / macOS start scripts, example Windows and macOS apps
+- [~] Windows and macOS drivers verified on real machines (unit tested against a simulated tree only)
 - [x] Vision fallback (`VisionLocator`)
 - [x] galculator, mousepad and the todo web app work end to end
 
@@ -62,7 +65,7 @@ Legend: `[x]` done, `[~]` in progress, `[ ]` not started.
 - [ ] README, Mermaid diagrams, SVG architecture diagram, docs
 
 ## Real runs (budget: Anthropic SMALL tier only, total spend under $5)
-- [ ] calculator learned, tools verified
+- [x] calculator learned, tools verified (run calculator-12101330-f5eb: 5/5 tools verified, $0.014)
 - [ ] texteditor learned, tools verified
 - [ ] todo web app learned, tools verified
 - [ ] Pause, step, resume, restart resume and budget auto pause checked on a real run

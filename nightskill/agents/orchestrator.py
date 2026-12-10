@@ -38,7 +38,7 @@ from nightskill.memory.l0 import render_l0
 from nightskill.memory.l1 import MemoryManager
 from nightskill.models.llm import CallContext, invoke
 from nightskill.prompts import render
-from nightskill.sandbox.pool import get_pool
+from nightskill.sandbox.pool import app_platform, get_pool
 
 log = get_logger(__name__)
 RECURSION_LIMIT = 2000
@@ -204,7 +204,8 @@ async def _run_group(run_id: str, app_spec: dict[str, Any], group: dict[str, Any
     graph = build_explorer().compile(checkpointer=checkpointer)
     thread = {"configurable": {"thread_id": f"{run_id}:{group['id']}"}}
     with log_context(run_id=run_id, agent_id=agent_id, group_id=group["id"]):
-        async with get_pool().acquire(run_id=run_id, agent_id=agent_id, group_id=group["id"]) as (slot, driver):
+        async with get_pool().acquire(run_id=run_id, agent_id=agent_id, group_id=group["id"],
+                                      platform=app_platform(app_spec)) as (slot, driver):
             await _set_group(group["id"], status="running", agent_id=agent_id, slot=slot.name)
             await emit(run_id, "group_status", {"status": "running", "slot": slot.name, "vnc_url": slot.vnc_url},
                        agent_id=agent_id, group_id=group["id"])

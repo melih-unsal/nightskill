@@ -60,7 +60,9 @@ export type Group = {
   result: Json;
 };
 
-export type Slot = { name: string; index: number; api_url: string; vnc_url: string; holder?: Json | null; healthy?: boolean };
+export type Slot = {
+  name: string; index: number; api_url: string; vnc_url: string; platform?: string; holder?: Json | null; healthy?: boolean;
+};
 
 export type RunDetail = {
   run: Run;

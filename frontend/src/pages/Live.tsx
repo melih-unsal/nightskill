@@ -2,7 +2,8 @@ import { useCallback, useEffect, useMemo, useState } from "react";
 import { Link, useNavigate, useParams } from "react-router-dom";
 import { api, usd, shortTime, type NsEvent, type Run, type RunDetail } from "../api";
 import PlayerControls from "../components/PlayerControls";
-import ScreenOverlay, { boxFromTarget, type Box } from "../components/ScreenOverlay";
+import { boxFromTarget, type Box } from "../components/ScreenOverlay";
+import SlotScreen from "../components/SlotScreen";
 import StatusBadge from "../components/StatusBadge";
 import { useEvents } from "../ws";
 
@@ -142,12 +143,10 @@ export default function Live() {
               <div className="slot-head">
                 <strong>{s.name}</strong>
                 <span className="muted small">{st?.agent ? `${st.agent}` : "idle"}</span>
-                <a className="small" href={s.vnc_url.replace("view_only=true", "view_only=false")} target="_blank" rel="noreferrer">open</a>
+                {s.platform && s.platform !== "linux" && <span className="badge">{s.platform}</span>}
+                {s.vnc_url && <a className="small" href={s.vnc_url.replace("view_only=true", "view_only=false")} target="_blank" rel="noreferrer">open</a>}
               </div>
-              <div className="screen" style={{ aspectRatio: `${screen[0]} / ${screen[1]}` }}>
-                <iframe title={`desktop ${s.name}`} src={s.vnc_url} />
-                <ScreenOverlay boxes={st?.boxes ?? []} screen={screen} />
-              </div>
+              <SlotScreen slot={s} boxes={st?.boxes ?? []} screen={screen} />
               <div className="muted small ellipsis">{st?.last ?? " "}</div>
             </div>
           );

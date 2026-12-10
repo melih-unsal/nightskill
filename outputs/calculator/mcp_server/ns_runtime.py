@@ -26,7 +26,12 @@ class ToolError(RuntimeError):
 
 
 def _client() -> httpx.Client:
-    return httpx.Client(base_url=os.environ.get("NIGHTSKILL_SANDBOX_URL", SANDBOX_URL), timeout=60)
+    token = os.environ.get("NIGHTSKILL_DAEMON_TOKEN", "")
+    return httpx.Client(
+        base_url=os.environ.get("NIGHTSKILL_SANDBOX_URL", SANDBOX_URL),
+        timeout=60,
+        headers={"X-Nightskill-Token": token} if token else None,
+    )
 
 
 def launch(app: dict[str, Any], force: bool = False) -> None:

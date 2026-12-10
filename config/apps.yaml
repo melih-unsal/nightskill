@@ -3,8 +3,14 @@
 #
 # Fields
 #   kind:        desktop | web
+#   platform:    linux (default) | windows | macos. Windows and macOS apps run on a machine
+#                with `nightskill daemon` listed in NIGHTSKILL_EXTRA_SLOTS (see README)
 #   launch:      shell command run inside the sandbox slot (desktop)
-#   process:     process name, used to detect, kill and reset the app
+#   process:     process name, used to detect, kill and reset the app (Windows: exe name,
+#                a list is fine; macOS: the app name as shown in the Dock)
+#   bundle_id:   macOS bundle identifier, used to find and launch the app
+#   window_title: Windows only, regex matching the app's windows when they belong to another
+#                process (UWP apps live in ApplicationFrameHost)
 #   atspi_name:  name of the app on the accessibility bus (defaults to process)
 #   wm_class:    X11 window class, used to focus the window before key presses
 #   url:         address opened in the sandbox browser (web)
@@ -59,3 +65,57 @@ apps:
       Learn the spreadsheet: selecting cells through the Name Box, typing values and formulas,
       reading cell values, and the main menus.
     tool_hint: set a cell value, read a cell value, enter a formula.
+
+  # --- Windows (UI Automation). Needs a Windows slot: `nightskill daemon` on Windows. ---
+  notepad-windows:
+    title: Notepad (Windows)
+    kind: desktop
+    platform: windows
+    launch: notepad.exe
+    process: [notepad.exe, Notepad.exe]
+    window_title: "Notepad$"
+    reset: ""
+    goal: >
+      Learn the Windows text editor: typing text in the document, the File, Edit and View menus,
+      find and replace, and reading the document text. Never save over existing files.
+    tool_hint: write text into the document, read the document text, find and replace text.
+
+  calculator-windows:
+    title: Calculator (Windows)
+    kind: desktop
+    platform: windows
+    launch: start calc.exe
+    # The window belongs to ApplicationFrameHost (shared by every UWP app, never kill it):
+    # it is found by title, and only CalculatorApp.exe is stopped on reset.
+    process: [CalculatorApp.exe]
+    window_title: "^Calculator$"
+    goal: >
+      Learn the Windows calculator in Standard mode: digits, operators, equals, clearing and
+      where the result is shown.
+    tool_hint: add, subtract, multiply, divide two numbers and read the result.
+
+  # --- macOS (Accessibility API). Needs a macOS slot: `nightskill daemon` on a Mac. ---
+  textedit-macos:
+    title: TextEdit (macOS)
+    kind: desktop
+    platform: macos
+    bundle_id: com.apple.TextEdit
+    process: TextEdit
+    launch: open -b com.apple.TextEdit --args -NSShowAppCentricOpenPanelInsteadOfUntitledFile NO
+    reset: ""
+    goal: >
+      Learn the macOS text editor: a new document, typing text, the Edit and Format menus,
+      find and replace, and reading the document text. Never save over existing files.
+    tool_hint: write text into the document, read the document text, find and replace text.
+
+  calculator-macos:
+    title: Calculator (macOS)
+    kind: desktop
+    platform: macos
+    bundle_id: com.apple.calculator
+    process: Calculator
+    launch: open -b com.apple.calculator
+    goal: >
+      Learn the macOS calculator in Basic mode: digits, operators, equals, clearing and where the
+      result is shown.
+    tool_hint: add, subtract, multiply, divide two numbers and read the result.

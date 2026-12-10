@@ -5,6 +5,7 @@ import App from "./App";
 import { graphToMermaid } from "./pages/Learned";
 import { buildFrames } from "./pages/Timeline";
 import { describeEvent } from "./pages/Live";
+import SlotScreen from "./components/SlotScreen";
 
 vi.mock("./components/Mermaid", () => ({ default: ({ chart }: { chart: string }) => <pre data-testid="mermaid">{chart}</pre> }));
 
@@ -105,5 +106,13 @@ describe("helpers", () => {
   });
   it("describes events", () => {
     expect(describeEvent(event("action", { describe: "click '7'", ok: true }) as any)).toContain("click '7'");
+  });
+  it("streams Linux slots through noVNC and polls screenshots of Windows and macOS daemons", () => {
+    const linux = { name: "slot1", index: 1, api_url: "http://desktop:7001", vnc_url: "http://x:6081/vnc.html", platform: "linux" };
+    const win = { name: "win1", index: 100, api_url: "http://host:7101", vnc_url: "", platform: "windows" };
+    const a = render(<SlotScreen slot={linux} boxes={[]} screen={[1280, 800]} />);
+    expect(a.container.querySelector("iframe")?.getAttribute("src")).toBe(linux.vnc_url);
+    const b = render(<SlotScreen slot={win} boxes={[]} screen={[1280, 800]} />);
+    expect(b.container.querySelector("img")?.getAttribute("src")).toContain("/api/sandbox/slots/win1/screenshot");
   });
 });

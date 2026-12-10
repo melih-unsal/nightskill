@@ -137,7 +137,7 @@ class BrowserDriver(UIDriver):
             await self._pw.stop()
 
     async def snapshot(self) -> Snapshot:
-        snap = Snapshot(app=self.app.get("name", ""), driver=self.name, screen=self.screen)
+        snap = Snapshot(app=self.app.get("name", ""), driver=self.name, screen=self.screen, platform="web")
         if self.page is None:
             snap.error = "browser not launched"
             return snap

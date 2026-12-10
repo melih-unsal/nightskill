@@ -1,12 +1,14 @@
 """RemoteDriver: the worker side of a sandbox slot.
 
-The real driver (AT-SPI or Playwright) runs inside the sandbox desktop, next
-to the app. The worker and the generated MCP servers talk to it over HTTP
+The real driver (AT-SPI, UI Automation, macOS AX or Playwright) runs in the slot
+daemon, next to the app: in the Linux desktop container, or on a Windows or
+macOS machine running `nightskill daemon`. The worker and the generated MCP servers talk to it over HTTP
 through this class, so exploration never touches the host desktop.
 """
 
 from __future__ import annotations
 
+import os
 from typing import Any
 
 import httpx
@@ -21,9 +23,11 @@ class SandboxError(RuntimeError):
 class RemoteDriver(UIDriver):
     name = "remote"
 
-    def __init__(self, base_url: str, timeout: float = 60.0) -> None:
+    def __init__(self, base_url: str, timeout: float = 60.0, token: str | None = None) -> None:
         self.base_url = base_url.rstrip("/")
-        self.client = httpx.AsyncClient(base_url=self.base_url, timeout=timeout)
+        token = token if token is not None else os.environ.get("NIGHTSKILL_DAEMON_TOKEN", "")
+        headers = {"X-Nightskill-Token": token} if token else None
+        self.client = httpx.AsyncClient(base_url=self.base_url, timeout=timeout, headers=headers)
 
     async def _post(self, path: str, body: dict[str, Any]) -> dict[str, Any]:
         r = await self.client.post(path, json=body)
