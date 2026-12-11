@@ -15,7 +15,7 @@
 <h3 align="center">Your agents learn any app overnight, while you sleep.</h3>
 
 <p align="center">
-  <img src="docs/demo.gif" alt="nightskill demo: start a run on LibreOffice Calc, agents explore it live in sandbox desktops, then the replay, memory, the generated skills and the cost of the run" width="100%">
+  <img src="docs/demo.gif" alt="nightskill demo: ask for a text editor in plain words, agents explore Mousepad live in sandbox desktops, then the replay, the verified skills and MCP server, and the cost of the run" width="100%">
 </p>
 
 <p align="center">
@@ -79,14 +79,14 @@ What makes it work:
 ## Real runs, real numbers
 
 Each row is one real run on the small model tier, straight from the run's `report.md`. The full outputs of
-the first three are in [`outputs/`](outputs), so you can read the generated code before installing anything.
+all four are in [`outputs/`](outputs), so you can read the generated code before installing anything.
 
 | App | Kind | Screens mapped | Actions seen (dangerous) | Verified tools | Cost of the run |
 | --- | --- | ---: | ---: | ---: | ---: |
-| [Galculator](outputs/calculator/report.md) | Linux desktop | 10 | 63 (13) | 5 | $0.014 |
-| [Mousepad](outputs/texteditor/report.md) | Linux desktop | 10 | 38 (11) | 2 | $0.027 |
+| [Galculator](outputs/calculator/report.md) | Linux desktop | 15 | 69 (16) | 5 | $0.034 |
+| [Mousepad](outputs/texteditor/report.md) | Linux desktop | 77 | 284 (43) | 5 | $0.026 |
 | [Todo](outputs/todo/report.md) | web app | 14 | 103 (35) | 5 | $0.047 |
-| LibreOffice Calc | large Linux desktop app | 12 | 79 (18) | 2 | $0.034 |
+| [LibreOffice Calc](outputs/libreoffice-calc/report.md) | large Linux desktop app | 58 | 277 (86) | 4 | $0.060 |
 
 Every generated tool comes with an [Agent Skill](outputs/calculator/skills/calculator-add/SKILL.md) that
 explains it to your coding agent, the [MCP server](outputs/calculator/mcp_server/server.py) that runs it, and

@@ -1,12 +1,12 @@
 {
   "texteditor_write_text": {
     "name": "texteditor_write_text",
-    "description": "Use to write text into the Mousepad document body. Clears existing content first, then types the given text into the editor. Returns the document text read back from the editor.",
+    "description": "Use to type text into the body of a fresh Mousepad document. Returns the document body text after typing.",
     "params": [
       {
         "name": "text",
         "type": "string",
-        "description": "The text to write into the document"
+        "description": "Text to write into the document body"
       }
     ],
     "steps": [
@@ -19,7 +19,8 @@
         "param": null,
         "clear": true,
         "seconds": null,
-        "source": null
+        "source": null,
+        "css": null
       },
       {
         "op": "read",
@@ -30,10 +31,11 @@
         "param": null,
         "clear": false,
         "seconds": null,
-        "source": "element"
+        "source": "element",
+        "css": null
       }
     ],
-    "returns": "The document text as read back from the editor after typing.",
+    "returns": "The document body text as read from the editable text area after typing.",
     "tests": [
       {
         "args": [
@@ -42,37 +44,61 @@
             "value": "hello world"
           }
         ],
-        "expect_contains": "hello world",
-        "expect_equals": null
-      },
+        "setup": [],
+        "expect_contains": null,
+        "expect_equals": "hello world"
+      }
+    ],
+    "evidence": [
+      605,
+      133,
+      691,
+      651
+    ],
+    "confidence": 0.9
+  },
+  "texteditor_read_text": {
+    "name": "texteditor_read_text",
+    "description": "Use to read the current body text of the Mousepad document. Returns the document text.",
+    "params": [],
+    "steps": [
       {
-        "args": [
-          {
-            "name": "text",
-            "value": "Test task 1"
-          }
-        ],
-        "expect_contains": "Test task 1",
+        "op": "read",
+        "role": "text",
+        "name": "",
+        "text": null,
+        "keys": null,
+        "param": null,
+        "clear": false,
+        "seconds": null,
+        "source": "element",
+        "css": null
+      }
+    ],
+    "returns": "The full text of the Mousepad document body.",
+    "tests": [
+      {
+        "args": [],
+        "setup": [],
+        "expect_contains": "",
         "expect_equals": null
       }
     ],
     "evidence": [
-      133,
-      115,
-      120,
-      132,
-      146
+      629,
+      651,
+      133
     ],
     "confidence": 0.85
   },
   "texteditor_save_as": {
     "name": "texteditor_save_as",
-    "description": "Use to save the current untitled Mousepad document to a file path via the Save As dialog. Returns the window title after saving.",
+    "description": "Use to save the current untitled Mousepad document under a file path via the Save As dialog. Returns the window title, which shows the saved file name.",
     "params": [
       {
-        "name": "file_path",
+        "name": "path",
         "type": "string",
-        "description": "Full file path such as ~/Documents/name.txt"
+        "description": "File path such as ~/Documents/name.txt"
       }
     ],
     "steps": [
@@ -85,18 +111,20 @@
         "param": null,
         "clear": false,
         "seconds": null,
-        "source": null
+        "source": null,
+        "css": null
       },
       {
         "op": "type",
         "role": "text",
         "name": "Name",
-        "text": "{file_path}",
+        "text": "{path}",
         "keys": null,
         "param": null,
         "clear": true,
         "seconds": null,
-        "source": null
+        "source": null,
+        "css": null
       },
       {
         "op": "click",
@@ -107,7 +135,8 @@
         "param": null,
         "clear": false,
         "seconds": null,
-        "source": null
+        "source": null,
+        "css": null
       },
       {
         "op": "read",
@@ -118,28 +147,313 @@
         "param": null,
         "clear": false,
         "seconds": null,
-        "source": "window"
+        "source": "window",
+        "css": null
       }
     ],
-    "returns": "The window title after the save, normally the saved file path followed by ' - Mousepad'.",
+    "returns": "The window title after saving, which contains the saved file name without an unsaved asterisk.",
     "tests": [
       {
         "args": [
           {
-            "name": "file_path",
+            "name": "path",
             "value": "~/Documents/nightskill_test.txt"
           }
         ],
+        "setup": [],
         "expect_contains": "nightskill_test.txt",
         "expect_equals": null
       }
     ],
     "evidence": [
       111,
-      119,
-      112,
-      519
+      639,
+      633,
+      112
     ],
-    "confidence": 0.75
+    "confidence": 0.85
+  },
+  "texteditor_count_occurrences": {
+    "name": "texteditor_count_occurrences",
+    "description": "Counts how many times a search term occurs in the Mousepad document body. Use when you need the number of matches of a word in the current document. Returns the occurrence status text shown by Find and Replace, e.g. '2 occurrences' or '0 occurrences'. Does not change the document.",
+    "params": [
+      {
+        "name": "search_term",
+        "type": "string",
+        "description": "The word or text to count in the document"
+      }
+    ],
+    "steps": [
+      {
+        "op": "click",
+        "role": "menu",
+        "name": "Search",
+        "text": null,
+        "keys": null,
+        "param": null,
+        "clear": false,
+        "seconds": null,
+        "source": null,
+        "css": null
+      },
+      {
+        "op": "click",
+        "role": "menu item",
+        "name": "Find and Replace...",
+        "text": null,
+        "keys": null,
+        "param": null,
+        "clear": false,
+        "seconds": null,
+        "source": null,
+        "css": null
+      },
+      {
+        "op": "type",
+        "role": "combo box",
+        "name": "Search for",
+        "text": "{search_term}",
+        "keys": null,
+        "param": null,
+        "clear": true,
+        "seconds": null,
+        "source": null,
+        "css": null
+      },
+      {
+        "op": "wait",
+        "role": null,
+        "name": null,
+        "text": null,
+        "keys": null,
+        "param": null,
+        "clear": false,
+        "seconds": 1.0,
+        "source": null,
+        "css": null
+      },
+      {
+        "op": "read",
+        "role": null,
+        "name": null,
+        "text": null,
+        "keys": null,
+        "param": null,
+        "clear": false,
+        "seconds": null,
+        "source": "texts",
+        "css": null
+      },
+      {
+        "op": "click",
+        "role": "push button",
+        "name": "Close",
+        "text": null,
+        "keys": null,
+        "param": null,
+        "clear": false,
+        "seconds": null,
+        "source": null,
+        "css": null
+      }
+    ],
+    "returns": "The live occurrence status text, e.g. '2 occurrences' or '0 occurrences'.",
+    "tests": [
+      {
+        "args": [
+          {
+            "name": "search_term",
+            "value": "apple"
+          }
+        ],
+        "setup": [
+          {
+            "tool": "texteditor_write_text",
+            "args": [
+              {
+                "name": "text",
+                "value": "apple banana apple"
+              }
+            ]
+          }
+        ],
+        "expect_contains": "2 occurrences",
+        "expect_equals": null
+      },
+      {
+        "args": [
+          {
+            "name": "search_term",
+            "value": "pear"
+          }
+        ],
+        "setup": [
+          {
+            "tool": "texteditor_write_text",
+            "args": [
+              {
+                "name": "text",
+                "value": "apple banana apple"
+              }
+            ]
+          }
+        ],
+        "expect_contains": "0 occurrences",
+        "expect_equals": null
+      }
+    ],
+    "evidence": [
+      679,
+      152,
+      127,
+      121,
+      126,
+      640,
+      583,
+      616,
+      668
+    ],
+    "confidence": 0.8
+  },
+  "texteditor_replace_first": {
+    "name": "texteditor_replace_first",
+    "description": "Replaces only the first occurrence of search_term with replace_term in the Mousepad document using the Find and Replace dialog (single Replace button, never Replace All), then reads the document body back. Returns the document text after the replacement.",
+    "params": [
+      {
+        "name": "search_term",
+        "type": "string",
+        "description": "Text to find (first occurrence is replaced)"
+      },
+      {
+        "name": "replace_term",
+        "type": "string",
+        "description": "Replacement text"
+      }
+    ],
+    "steps": [
+      {
+        "op": "click",
+        "role": "menu",
+        "name": "Search",
+        "text": null,
+        "keys": null,
+        "param": null,
+        "clear": false,
+        "seconds": null,
+        "source": null,
+        "css": null
+      },
+      {
+        "op": "click",
+        "role": "menu item",
+        "name": "Find and Replace...",
+        "text": null,
+        "keys": null,
+        "param": null,
+        "clear": false,
+        "seconds": null,
+        "source": null,
+        "css": null
+      },
+      {
+        "op": "type",
+        "role": "combo box",
+        "name": "Search for",
+        "text": "{search_term}",
+        "keys": null,
+        "param": null,
+        "clear": true,
+        "seconds": null,
+        "source": null,
+        "css": null
+      },
+      {
+        "op": "type",
+        "role": "combo box",
+        "name": "Replace with",
+        "text": "{replace_term}",
+        "keys": null,
+        "param": null,
+        "clear": true,
+        "seconds": null,
+        "source": null,
+        "css": null
+      },
+      {
+        "op": "click",
+        "role": "push button",
+        "name": "Replace",
+        "text": null,
+        "keys": null,
+        "param": null,
+        "clear": false,
+        "seconds": null,
+        "source": null,
+        "css": null
+      },
+      {
+        "op": "click",
+        "role": "push button",
+        "name": "Close",
+        "text": null,
+        "keys": null,
+        "param": null,
+        "clear": false,
+        "seconds": null,
+        "source": null,
+        "css": null
+      },
+      {
+        "op": "read",
+        "role": "text",
+        "name": "",
+        "text": null,
+        "keys": null,
+        "param": null,
+        "clear": false,
+        "seconds": null,
+        "source": "element",
+        "css": null
+      }
+    ],
+    "returns": "The document body text after the first occurrence was replaced.",
+    "tests": [
+      {
+        "args": [
+          {
+            "name": "search_term",
+            "value": "apple"
+          },
+          {
+            "name": "replace_term",
+            "value": "pear"
+          }
+        ],
+        "setup": [
+          {
+            "tool": "texteditor_write_text",
+            "args": [
+              {
+                "name": "text",
+                "value": "apple banana apple"
+              }
+            ]
+          }
+        ],
+        "expect_contains": null,
+        "expect_equals": "pear banana apple"
+      }
+    ],
+    "evidence": [
+      680,
+      141,
+      151,
+      678,
+      150,
+      126,
+      123,
+      665
+    ],
+    "confidence": 0.85
   }
 }

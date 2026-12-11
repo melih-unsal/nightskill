@@ -38,18 +38,42 @@ async def test_texteditor_write_text_1():
     async with Client(server.mcp) as client:
         result = await client.call_tool("texteditor_write_text", {'text': 'hello world'})
     output = result.data if result.data is not None else (result.content[0].text if result.content else "")
-    assert check(str(output), 'hello world', None), f"got {output!r}"
+    assert check(str(output), None, 'hello world'), f"got {output!r}"
 
-async def test_texteditor_write_text_2():
+async def test_texteditor_read_text_1():
     rt.reset_app(server.APP)
     async with Client(server.mcp) as client:
-        result = await client.call_tool("texteditor_write_text", {'text': 'Test task 1'})
+        result = await client.call_tool("texteditor_read_text", {})
     output = result.data if result.data is not None else (result.content[0].text if result.content else "")
-    assert check(str(output), 'Test task 1', None), f"got {output!r}"
+    assert check(str(output), '', None), f"got {output!r}"
 
 async def test_texteditor_save_as_1():
     rt.reset_app(server.APP)
     async with Client(server.mcp) as client:
-        result = await client.call_tool("texteditor_save_as", {'file_path': '~/Documents/nightskill_test.txt'})
+        result = await client.call_tool("texteditor_save_as", {'path': '~/Documents/nightskill_test.txt'})
     output = result.data if result.data is not None else (result.content[0].text if result.content else "")
     assert check(str(output), 'nightskill_test.txt', None), f"got {output!r}"
+
+async def test_texteditor_count_occurrences_1():
+    rt.reset_app(server.APP)
+    async with Client(server.mcp) as client:
+        await client.call_tool("texteditor_write_text", {'text': 'apple banana apple'})  # setup
+        result = await client.call_tool("texteditor_count_occurrences", {'search_term': 'apple'})
+    output = result.data if result.data is not None else (result.content[0].text if result.content else "")
+    assert check(str(output), '2 occurrences', None), f"got {output!r}"
+
+async def test_texteditor_count_occurrences_2():
+    rt.reset_app(server.APP)
+    async with Client(server.mcp) as client:
+        await client.call_tool("texteditor_write_text", {'text': 'apple banana apple'})  # setup
+        result = await client.call_tool("texteditor_count_occurrences", {'search_term': 'pear'})
+    output = result.data if result.data is not None else (result.content[0].text if result.content else "")
+    assert check(str(output), '0 occurrences', None), f"got {output!r}"
+
+async def test_texteditor_replace_first_1():
+    rt.reset_app(server.APP)
+    async with Client(server.mcp) as client:
+        await client.call_tool("texteditor_write_text", {'text': 'apple banana apple'})  # setup
+        result = await client.call_tool("texteditor_replace_first", {'search_term': 'apple', 'replace_term': 'pear'})
+    output = result.data if result.data is not None else (result.content[0].text if result.content else "")
+    assert check(str(output), None, 'pear banana apple'), f"got {output!r}"

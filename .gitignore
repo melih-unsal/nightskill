@@ -31,12 +31,13 @@ frontend/coverage/
 test-results/
 playwright-report/
 
-# Generated outputs of your own runs; the three examples stay in the repo
+# Generated outputs of your own runs; the four examples stay in the repo
 outputs/*
 !outputs/.gitkeep
 !outputs/calculator/
 !outputs/texteditor/
 !outputs/todo/
+!outputs/libreoffice-calc/
 
 # Editors and OS
 .vscode/
