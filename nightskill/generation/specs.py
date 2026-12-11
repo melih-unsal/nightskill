@@ -131,8 +131,13 @@ def clean_name(name: str, prefix: str) -> str:
 NOT_READABLE_ROLES = {"push button", "button", "menu", "menu item", "menuitem", "toggle button", "link", "page tab", "tab"}
 
 
-def validate_spec(spec: ToolSpec, allowed_evidence: set[int]) -> str | None:
-    """Static checks before a spec is rendered. Returns a reason when rejected."""
+def validate_spec(spec: ToolSpec, allowed_evidence: set[int], results: list[dict[str, Any]] | None = None) -> str | None:
+    """Static checks before a spec is rendered. Returns a reason when rejected.
+
+    `results` are the controls where the app shows results (see pipeline.result_targets), most used
+    first. A read that names no control, or names a button (whose value is only its label), is pointed
+    at the first of them: the model knew the procedure and only forgot where to look."""
+    where = next((r for r in results or [] if r.get("role")), None)  # a control, not visible text
     if not spec.steps:
         return "no steps"
     if not any(e in allowed_evidence for e in spec.evidence):
@@ -143,6 +148,8 @@ def validate_spec(spec: ToolSpec, allowed_evidence: set[int]) -> str | None:
         if st.op == "read" and st.source == "element" and not st.role and last_target is not None:
             # "Read what I just typed into": the element of the previous step.
             st.role, st.name = last_target.role, last_target.name
+        if st.op == "read" and st.source == "element" and where and (not st.role or st.role in NOT_READABLE_ROLES):
+            st.role, st.name = where["role"], where["name"]
         if st.op in ("click", "double_click", "type", "select") and st.role:
             last_target = st
         if st.op in ("click", "double_click", "type", "select") and not st.role:

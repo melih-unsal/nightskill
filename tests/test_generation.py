@@ -189,7 +189,7 @@ def test_codegen_prompt_shows_repair_failures():
     from nightskill.prompts import render
 
     out = render("codegen", app="t", title="T", tool_hint="", knowledge="", skills="", screens="", edges="",
-                 only="t_count", app_prefix="t", failures="- t_count: steps [read texts] failed with: got 0 occurrences")
+                 only="t_count", app_prefix="t", failures="- t_count: steps [read texts] failed with: got 0 occurrences", results="")
     assert "got 0 occurrences" in out and "do not repeat" in out
 
 
@@ -290,3 +290,117 @@ async def test_run_pytest_reports_each_test_as_it_starts(tmp_path):
     assert started == ["test_app_add_1", "test_app_clear_1"]
     assert results["test_app_add_1"]["passed"] is True
     assert results["test_app_clear_1"]["passed"] is False and "boom" in results["test_app_clear_1"]["message"]
+
+
+# Where results appear, and fixing tools from their test output ------------------------------------
+
+
+def _replace_spec(read_role: str | None, read_name: str | None) -> S.ToolSpec:
+    return S.ToolSpec.model_validate({
+        "name": "texteditor_replace_one", "description": "Use to replace.", "returns": "text",
+        "params": [{"name": "search", "type": "string", "description": "s"}, {"name": "repl", "type": "string", "description": "r"}],
+        "steps": [{"op": "type", "role": "combo box", "name": "Search for", "text": "{search}"},
+                  {"op": "type", "role": "combo box", "name": "Replace with", "text": "{repl}"},
+                  {"op": "click", "role": "push button", "name": "Replace"},
+                  {"op": "click", "role": "push button", "name": "Close"},
+                  {"op": "read", "source": "element", "role": read_role, "name": read_name}],
+        "tests": [{"args": [{"name": "search", "value": "apple"}, {"name": "repl", "value": "pear"}], "expect_contains": "pear"}],
+        "evidence": [1],
+    })
+
+
+def test_a_read_of_a_button_or_of_nothing_goes_to_where_results_appear():
+    document = [{"role": "text", "name": "", "count": 12, "examples": []}]
+    for role, name in (("push button", "Close"), (None, None)):
+        spec = _replace_spec(role, name)
+        assert S.validate_spec(spec, {1}, document) is None
+        assert (spec.steps[-1].role, spec.steps[-1].name) == ("text", "")
+    assert "returns its label" in S.validate_spec(_replace_spec("push button", "Close"), {1})  # nothing known: rejected
+
+
+@pytest.mark.db
+async def test_result_targets_come_from_what_changed(db):
+    from nightskill.agents import graph_store
+    from nightskill.generation.pipeline import render_results, result_targets
+
+    typed = {"changed": {"text:0.0.2.0": {"from": None, "to": "apple banana apple"}, "label:x": {"from": "a", "to": "b"}}}
+    replaced = {"changed": {"text:0.0.2.0": {"from": "apple banana apple", "to": "pear banana apple"},
+                            "combo box:Search for": {"from": None, "to": "apple"}}}
+    await graph_store.add_edge("ed", "h1", "h1", {"kind": "type"}, "k1", "type 'apple banana apple' into text '' -> x", typed, "r")
+    await graph_store.add_edge("ed", "h2", "h2", {"kind": "click"}, "k2", "click push button 'Replace' -> x", replaced, "r")
+    counted = {"changed": {"text3": {"from": "0 occurrences", "to": "2 occurrences"}}}
+    await graph_store.add_edge("ed", "h3", "h3", {"kind": "type"}, "k3", "type 'apple' into combo box 'Search for' -> x", counted, "r")
+    found = await result_targets("ed")
+    assert (found[0]["role"], found[0]["name"], found[0]["count"]) == ("text", "", 2)
+    assert found[-1]["role"] == "combo box"  # where a query is typed comes after the document
+    shown = render_results(found)
+    assert "'pear banana apple'" in shown and "visible text (read source texts)" in shown and "'2 occurrences'" in shown
+    spec = _replace_spec(None, None)
+    S.validate_spec(spec, {1}, [{"role": "", "name": "", "count": 9, "examples": []}, *found])
+    assert spec.steps[-1].role == "text"  # a read of a control never goes to "visible text"
+
+
+@pytest.mark.db
+async def test_a_tool_whose_test_failed_is_fixed_from_the_test_output(db, tmp_path, monkeypatch):
+    from contextlib import asynccontextmanager
+
+    import nightskill.generation.pipeline as P
+    from nightskill.agents import graph_store
+    from nightskill.config import get_settings
+    from nightskill.memory import l2
+    from nightskill.memory.embeddings import embed_documents
+    from nightskill.sandbox.pool import Slot
+
+    monkeypatch.setattr(type(get_settings()), "outputs_dir", tmp_path, raising=False)
+    vec = (await embed_documents(["Count occurrences in Find and Replace"]))[0]
+    l2_id, _ = await l2.store_inference(l2.Inference(kind="procedure", title="Count occurrences", confidence=0.95, sources=[],
+                                                     text="Type the term into Search for and read the occurrence count."),
+                                        "texteditor", "run-gen", vec)
+    await graph_store.add_edge("texteditor", "h1", "h1", {"kind": "type"}, "k1", "type 'apple' into text '' -> x",
+                               {"changed": {"text:0.0.2.0": {"from": None, "to": "apple banana apple"}}}, "run-gen")
+
+    def spec(name: str, steps: list, tests: list) -> dict:
+        return {"name": name, "description": "Use it.", "returns": "text", "evidence": [l2_id], "steps": steps, "tests": tests,
+                "params": [{"name": "text", "type": "string", "description": "t"}]}
+
+    write = spec("texteditor_write_text", [{"op": "type", "role": "text", "name": "", "text": "{text}", "clear": True},
+                                           {"op": "read", "source": "element"}],
+                 [{"args": [{"name": "text", "value": "hello"}], "expect_contains": "hello"}])
+    count_steps = [{"op": "type", "role": "combo box", "name": "Search for", "text": "{text}"}, {"op": "read", "source": "texts"}]
+    no_setup = [{"args": [{"name": "text", "value": "apple"}], "expect_contains": "2 occurrences"}]
+    with_setup = [{**no_setup[0], "setup": [{"tool": "texteditor_write_text", "args": [{"name": "text", "value": "apple banana apple"}]}]}]
+    prompts: list[str] = []
+
+    async def fake_invoke(ctx, messages, *, schema=None, **kw):  # noqa: ANN001, ARG001
+        prompts.append(str(messages[-1].content))
+        if len(prompts) == 1:
+            return None, S.CodegenOutput.model_validate({"tools": [write, spec("texteditor_count", count_steps, no_setup)]})
+        return None, S.CodegenOutput.model_validate({"tools": [spec("texteditor_count", count_steps, with_setup)]})
+
+    runs: list[list[str] | None] = []
+
+    async def fake_pytest(server_dir, url, timeout=900, on_test=None, only=None):  # noqa: ANN001, ARG001
+        runs.append(only)
+        code = (server_dir / "tests" / "test_texteditor_tools.py").read_text()
+        has_setup = "apple banana apple" in code.split("def test_texteditor_count_1")[1]
+        out = {"test_texteditor_count_1": {"passed": has_setup, "message": "" if has_setup else
+                                           "AssertionError: got 'Search for: | 0 occurrences'"}}
+        if not only:
+            out["test_texteditor_write_text_1"] = {"passed": True, "message": ""}
+        return out
+
+    class Pool:
+        @asynccontextmanager
+        async def acquire(self, **kw):  # noqa: ANN003, ARG002
+            yield Slot(name="slot1", index=1, api_url="http://fake", vnc_url=""), None
+
+    monkeypatch.setattr(P, "invoke", fake_invoke)
+    monkeypatch.setattr(P, "run_pytest", fake_pytest)
+    monkeypatch.setattr(P, "get_pool", lambda: Pool())
+    result = await P.generate_for_run("run-gen", "texteditor", e2e=False)
+
+    assert {t["name"]: t["status"] for t in result["tools"]} == {"texteditor_write_text": "verified", "texteditor_count": "verified"}, result["tools"]
+    assert result["fixed_by_test"] == ["texteditor_count"] and runs == [None, ["texteditor_count"]]
+    fix_prompt = prompts[1]
+    assert "got 'Search for: | 0 occurrences'" in fix_prompt and "fresh, empty app" in fix_prompt
+    assert "text '' (read source element), changed 1 times" in fix_prompt  # where results appear

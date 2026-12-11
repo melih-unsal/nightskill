@@ -29,20 +29,64 @@ from nightskill.sandbox.pool import app_platform, get_pool
 log = get_logger(__name__)
 
 
-async def _knowledge(app: str) -> tuple[str, set[int], list[dict[str, Any]]]:
+FIX_ROUNDS = 2  # test -> fix -> test again, for tools whose generated test failed
+READ_ROLES = {"text", "textbox", "entry", "spin button", "combo box", "label", "document", "paragraph", "terminal"}
+INPUT_ROLES = {"combo box", "spin button"}  # where the user types a query, rarely where a result shows
+_PATHLIKE = re.compile(r"^[\d.]+$")
+_TEXT_KEY = re.compile(r"^text\d+$")
+
+
+async def _knowledge(app: str, query: str = "", limit: int = 60) -> tuple[str, set[int], list[dict[str, Any]]]:
+    """Confident L2 items for codegen: the ones closest to the wanted capabilities first, then the best
+    supported. Ranking only by support let a long exploration (menu contents seen many times) push the
+    procedures the tools need out of the prompt."""
     s = get_settings()
+    where = and_(memory_l2.c.app == app, memory_l2.c.status == "active", memory_l2.c.confidence >= s.gen_min_confidence)
     async with get_engine().connect() as conn:
-        rows = await conn.execute(
-            select(memory_l2)
-            .where(and_(memory_l2.c.app == app, memory_l2.c.status == "active",
-                        memory_l2.c.confidence >= s.gen_min_confidence))
-            .order_by(desc(memory_l2.c.confidence * memory_l2.c.support))
-            .limit(60)
-        )
-        items = [dict(r._mapping) for r in rows]
+        relevant: list[dict[str, Any]] = []
+        if query.strip():
+            from nightskill.memory.embeddings import embed_query
+
+            vec = await embed_query(query)
+            relevant = [dict(r._mapping) for r in await conn.execute(
+                select(memory_l2).where(where).order_by(memory_l2.c.embedding.cosine_distance(vec)).limit(limit * 2 // 3))]
+        supported = [dict(r._mapping) for r in await conn.execute(
+            select(memory_l2).where(where).order_by(desc(memory_l2.c.confidence * memory_l2.c.support)).limit(limit))]
+    by_id = {i["id"]: i for i in [*relevant, *supported]}
+    items = list(by_id.values())[:limit]
     text = "\n".join(f"L2#{i['id']} [{i['kind']}, conf {i['confidence']:.2f}, support {i['support']}] {i['title']}: {i['text']}"
                      for i in items)
     return text or "(no confident knowledge yet)", {i["id"] for i in items}, items
+
+
+async def result_targets(app: str) -> list[dict[str, Any]]:
+    """Where the app shows results: controls whose content changed after actions (the document body
+    of an editor) and visible text that changed (a status line such as "2 occurrences", read with
+    source texts). Most changed first, query fields last."""
+    found: dict[tuple[str, str], dict[str, Any]] = {}
+    for e in await graph_store.all_edges(app):
+        for key, change in ((e["effect"] or {}).get("changed") or {}).items():
+            role, sep, rest = key.partition(":")
+            if not sep and _TEXT_KEY.match(key):
+                role, name = "", ""  # visible text, not a control
+            elif not sep or role not in READ_ROLES:
+                continue
+            else:
+                name = "" if _PATHLIKE.match(rest) else rest
+            item = found.setdefault((role, name), {"role": role, "name": name, "count": 0, "examples": []})
+            item["count"] += 1
+            if len(item["examples"]) < 2 and change.get("to"):
+                action = e["description"].split(" -> ")[0][:70]
+                item["examples"].append(f"{action}: {str(change.get('from'))[:40]!r} -> {str(change.get('to'))[:40]!r}")
+    return sorted(found.values(), key=lambda i: -(i["count"] / (3 if i["role"] in INPUT_ROLES else 1)))
+
+
+def render_results(results: list[dict[str, Any]]) -> str:
+    def where(r: dict[str, Any]) -> str:
+        return f"{r['role']} '{r['name']}' (read source element)" if r["role"] else "visible text (read source texts)"
+
+    return "\n".join(f"- {where(r)}, changed {r['count']} times, e.g. " + "; ".join(r["examples"])
+                     for r in results[:6]) or "(none seen)"
 
 
 async def _skill_candidates(app: str) -> str:
@@ -62,12 +106,37 @@ async def _screens_and_edges(app: str) -> tuple[str, str]:
         els = "; ".join(e for e in (s["elements"] or [])[:60])
         screens.append(f"### {s['name'] or s['window']} (window '{s['window']}')\n{els}")
     ed = []
+    # Actions that changed something say the most about how the app works: they go first.
+    edges = sorted(edges, key=lambda e: not (e["effect"] or {}).get("changed"))
     for e in edges[:120]:
         if avoided(e):
             ed.append(f"- DANGEROUS (never use): {e['description'][:160]}")
         elif e["to_hash"] != "?":
             ed.append(f"- {e['description'][:200]}")
     return "\n\n".join(screens) or "(none)", "\n".join(ed) or "(none)"
+
+
+def _test_fix_notes(failing: list[ToolSpec], ran: dict[str, Any], results: list[dict[str, Any]]) -> str:
+    """What each failed tool did, what its test expected and what it got, for one codegen fix."""
+    notes = []
+    for t in failing:
+        steps = "; ".join(" ".join(str(v) for k, v in st.model_dump().items()
+                                   if v not in (None, False, "") and k in ("op", "role", "name", "text", "keys", "source"))
+                          for st in t.steps)
+        tests = []
+        for i, case in enumerate(t.tests, start=1):
+            got = (ran.get(f"test_{t.name}_{i}") or {}).get("message", "")
+            setup = ", ".join(f"{c.tool}({', '.join(f'{a.name}={a.value!r}' for a in c.args)})" for c in case.setup) or "none"
+            tests.append(f"test {i}: args {[f'{a.name}={a.value!r}' for a in case.args]}, setup {setup}, "
+                         f"expected {case.expect_equals or case.expect_contains!r}" + (f", failed: {got[:300]}" if got else ", passed"))
+        names = {st.name for st in t.steps if st.name}
+        label = [n for n in names if any(f"got {n!r}" in (v or {}).get("message", "") for v in ran.values())]
+        hint = f"\n  The read returned {label[0]!r}, the name of a control: the result is not in that control." if label else ""
+        notes.append(f"- {t.name}: steps [{steps}]\n  " + "\n  ".join(tests) + hint)
+    where = render_results(results)
+    return ("\n".join(notes) + "\n\nCommon causes: every test starts from a fresh, empty app, so data the tool reads or "
+            "changes (document text, a task) must be created by `setup` calls to other tools; the result must be read "
+            "where it appears, not from a button or a dialog that was closed. Where results appear:\n" + where)
 
 
 def avoided(edge: dict[str, Any]) -> bool:
@@ -132,7 +201,8 @@ async def generate_for_run(run_id: str, app_name: str, only: list[str] | None = 
     kept = {t.name: t for t in await _existing_verified(app_name)} if only else {}
     await emit(run_id, "generation", {"phase": "consolidating"})
     await consolidate_all(app=app_name)
-    knowledge, allowed, l2_items = await _knowledge(app_name)
+    knowledge, allowed, l2_items = await _knowledge(app_name, f"{app.get('tool_hint', '')} {app.get('goal', '')}")
+    results = await result_targets(app_name)
     screens, edges = await _screens_and_edges(app_name)
 
     await emit(run_id, "generation", {"phase": "codegen", "knowledge_items": len(allowed)})
@@ -145,7 +215,7 @@ async def generate_for_run(run_id: str, app_name: str, only: list[str] | None = 
         prompt = render(
             "codegen", app=app_name, title=app.get("title", app_name), tool_hint=app.get("tool_hint", ""),
             knowledge=knowledge, skills=skill_text, screens=screens, edges=edges, only=", ".join(names),
-            app_prefix=prefix, failures=failures,
+            app_prefix=prefix, failures=failures, results=render_results(results),
         )
         _, parsed = await invoke(
             CallContext(role="codegen", run_id=run_id, agent_id="codegen", tags=["generate"]),
@@ -166,7 +236,7 @@ async def generate_for_run(run_id: str, app_name: str, only: list[str] | None = 
     def check(batch: list[ToolSpec], others: dict[str, ToolSpec]) -> tuple[list[ToolSpec], dict[str, str]]:
         ok, bad = [], {}
         for t in batch:
-            reason = validate_spec(t, allowed) or ("no test case" if not t.tests else None)
+            reason = validate_spec(t, allowed, results) or ("no test case" if not t.tests else None)
             if reason:
                 bad[t.name] = reason
             else:
@@ -197,28 +267,51 @@ async def generate_for_run(run_id: str, app_name: str, only: list[str] | None = 
     test_results: dict[str, Any] = {}
     e2e_result: dict[str, Any] = {"status": "skipped", "reason": "no verified tool"}
     server_dir = None
+    fixed_by_test: list[str] = []
     if candidates:
         await emit(run_id, "generation", {"phase": "testing", "tools": [t.name for t in candidates]})
         async with get_pool().acquire(run_id=run_id, agent_id="verifier", platform=app_platform(app)) as (slot, driver):
-            # Tools verified earlier ship with the test server too: tests use them to set up data.
-            testable = candidates + [t for n, t in kept.items() if n not in {c.name for c in candidates}]
-            server_dir = R.render_server(app, testable, run_id)
 
             async def on_test(test: str, slot_name: str = slot.name) -> None:
                 # Every generated test restarts the app first, so each one starts from a clean state.
-                tool = next((t.name for t in testable if test.startswith(f"test_{t.name}_")), test)
+                tool = next((t.name for t in candidates if test.startswith(f"test_{t.name}_")), test)
                 await emit(run_id, "app_restart", {"slot": slot_name, "reason": "test", "detail": tool}, agent_id="verifier")
 
-            test_results = await run_pytest(server_dir, slot.api_url, on_test=on_test)
-            for t in candidates:
-                mine = {k: v for k, v in test_results.items() if k.startswith(f"test_{t.name}_")}
-                if mine and all(v["passed"] for v in mine.values()):
-                    status[t.name] = "verified"
-                else:
-                    status[t.name] = "failed"
-                    msgs = [v["message"] for v in mine.values() if not v["passed"]]
-                    general = test_results.get("__error__") or test_results.get("__timeout__")
-                    reasons[t.name] = (msgs[0] if msgs else (general or {}).get("message", "test did not run"))[:600]
+            pending = list(candidates)
+            for round_ in range(FIX_ROUNDS + 1):
+                # Tools verified earlier ship with the test server too: tests use them to set up data.
+                ready = {t.name: t for t in candidates if status.get(t.name) == "verified"}
+                testable = pending + [t for n, t in {**kept, **ready}.items() if n not in {p.name for p in pending}]
+                server_dir = R.render_server(app, testable, run_id)
+                ran = await run_pytest(server_dir, slot.api_url, on_test=on_test,
+                                       only=[t.name for t in pending] if round_ else None)
+                test_results.update(ran)
+                for t in pending:
+                    mine = {k: v for k, v in ran.items() if k.startswith(f"test_{t.name}_")}
+                    if mine and all(v["passed"] for v in mine.values()):
+                        status[t.name] = "verified"
+                        reasons.pop(t.name, None)
+                    else:
+                        status[t.name] = "failed"
+                        msgs = [v["message"] for v in mine.values() if not v["passed"]]
+                        general = ran.get("__error__") or ran.get("__timeout__")
+                        reasons[t.name] = (msgs[0] if msgs else (general or {}).get("message", "test did not run"))[:600]
+                failing = [t for t in pending if status[t.name] == "failed"]
+                if not failing or round_ == FIX_ROUNDS:
+                    break
+                # The test said what went wrong: give it to codegen and test the fixed tools again.
+                await emit(run_id, "generation", {"phase": "test_fix", "round": round_ + 1, "tools": [t.name for t in failing]})
+                retry = await codegen([t.name for t in failing], _test_fix_notes(failing, ran, results))
+                others = kept | {t.name: t for t in candidates if status.get(t.name) == "verified"}
+                fixed, still = check([t for t in retry if t.name in {f.name for f in failing}], others)
+                for name, why in still.items():
+                    reasons[name] = f"{reasons.get(name, '')[:300]} (fix rejected: {why})"
+                if not fixed:
+                    break
+                candidates = [t for t in candidates if t.name not in {f.name for f in fixed}] + fixed
+                specs = [t for t in specs if t.name not in {f.name for f in fixed}] + fixed
+                fixed_by_test += [f.name for f in fixed]
+                pending = fixed
             # A test whose setup tool failed proves nothing about the tool itself.
             for t in candidates:
                 needs = {c.tool for case in t.tests for c in case.setup}
@@ -259,7 +352,7 @@ async def generate_for_run(run_id: str, app_name: str, only: list[str] | None = 
     tools_out = [
         {"name": t.name, "status": status.get(t.name) or ("failed" if t.name in rejected else "candidate"),
          "reason": reasons.get(t.name, ""), "description": t.description, "params": [p.model_dump() for p in t.params],
-         "evidence": t.evidence}
+         "evidence": t.evidence, "needs_knowledge": reasons.get(t.name, "").startswith("no supporting evidence")}
         for t in all_tools
     ]
     report = await write_report(run_id, app, tools_out, l2_items, graph, e2e_result, test_results, missing)
@@ -271,6 +364,7 @@ async def generate_for_run(run_id: str, app_name: str, only: list[str] | None = 
         "output_dir": str(R.out_dir(app_name)),
         "report": str(report),
         "missing": missing,
+        "fixed_by_test": fixed_by_test,
     }
     await emit(run_id, "generation", {"phase": "done", **{k: v for k, v in result.items() if k != "tools"},
                                       "tools": [{"name": t["name"], "status": t["status"]} for t in tools_out]})

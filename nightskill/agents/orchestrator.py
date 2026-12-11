@@ -398,7 +398,9 @@ async def generate(state: RunState, config: RunnableConfig) -> dict[str, Any]:
         previous = {t["name"]: t for t in state["generation"].get("tools", [])}
         previous.update({t["name"]: t for t in result.get("tools", [])})
         result = {**result, "tools": list(previous.values())}
-    failed = [t for t in result.get("tools", []) if t["status"] == "failed"]
+    # Exploring again helps only when the knowledge was missing. A tool whose test failed was already given
+    # its test output and fixed by codegen (generation/pipeline.py); more exploring would not change it.
+    failed = [t for t in result.get("tools", []) if t["status"] == "failed" and t.get("needs_knowledge")]
     return {"generation": result, "failed_tools": failed, "repair_targets": []}
 
 
