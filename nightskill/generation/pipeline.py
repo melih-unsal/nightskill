@@ -18,7 +18,8 @@ from nightskill.db.engine import get_engine
 from nightskill.db.tables import cost_entries, memory_l2, memory_l3, runs, skills
 from nightskill.events import emit
 from nightskill.generation import render as R
-from nightskill.generation.specs import CodegenOutput, ToolSpec, clean_name, repeats_other_tool, setup_problem, validate_spec
+from nightskill.generation.specs import (CodegenOutput, ToolSpec, clean_name, repeats_other_tool, same_steps, setup_problem,
+                                         validate_spec)
 from nightskill.generation.testing import claude_e2e, e2e_case, run_pytest
 from nightskill.log import get_logger
 from nightskill.memory.l2 import consolidate_all
@@ -116,7 +117,8 @@ async def _screens_and_edges(app: str) -> tuple[str, str]:
     return "\n\n".join(screens) or "(none)", "\n".join(ed) or "(none)"
 
 
-def _test_fix_notes(failing: list[ToolSpec], ran: dict[str, Any], results: list[dict[str, Any]]) -> str:
+def _test_fix_notes(failing: list[ToolSpec], ran: dict[str, Any], results: list[dict[str, Any]],
+                    usable: list[ToolSpec] | None = None) -> str:
     """What each failed tool did, what its test expected and what it got, for one codegen fix."""
     notes = []
     for t in failing:
@@ -136,7 +138,9 @@ def _test_fix_notes(failing: list[ToolSpec], ran: dict[str, Any], results: list[
     where = render_results(results)
     return ("\n".join(notes) + "\n\nCommon causes: every test starts from a fresh, empty app, so data the tool reads or "
             "changes (document text, a task) must be created by `setup` calls to other tools; the result must be read "
-            "where it appears, not from a button or a dialog that was closed. Where results appear:\n" + where)
+            "where it appears, not from a button or a dialog that was closed. Where results appear:\n" + where
+            + "\n\nTools a test may call in `setup` (exact names): "
+            + (", ".join(f"{t.name}({', '.join(p.name for p in t.params)})" for t in usable or []) or "none"))
 
 
 def avoided(edge: dict[str, Any]) -> bool:
@@ -144,8 +148,14 @@ def avoided(edge: dict[str, Any]) -> bool:
     return edge.get("to_hash", edge.get("to")) == "?" and edge_blocked(edge)
 
 
-async def _save_skill_rows(app: str, run_id: str, tools: list[ToolSpec], status: dict[str, str], reasons: dict[str, str]) -> None:
+async def _save_skill_rows(app: str, run_id: str, tools: list[ToolSpec], status: dict[str, str], reasons: dict[str, str],
+                           retire_others: bool = False) -> None:
+    """Upserts this generation's tools. With retire_others, tools of earlier generations that this one
+    did not produce again are marked retired: they are not in the shipped server any more."""
     async with get_engine().begin() as conn:
+        if retire_others:
+            await conn.execute(update(skills).where(and_(skills.c.app == app, skills.c.name.not_in([t.name for t in tools])))
+                               .values(status="retired", reason=f"not produced again by run {run_id}"))
         for t in tools:
             stmt = pg_insert(skills).values(
                 app=app, name=t.name, description=t.description, spec=t.model_dump(), status=status.get(t.name, "candidate"),
@@ -211,11 +221,11 @@ async def generate_for_run(run_id: str, app_name: str, only: list[str] | None = 
 
     missing: list[str] = []
 
-    async def codegen(names: list[str], failures: str) -> list[ToolSpec]:
+    async def codegen(names: list[str], failures: str, second_look: str = "") -> list[ToolSpec]:
         prompt = render(
             "codegen", app=app_name, title=app.get("title", app_name), tool_hint=app.get("tool_hint", ""),
             knowledge=knowledge, skills=skill_text, screens=screens, edges=edges, only=", ".join(names),
-            app_prefix=prefix, failures=failures, results=render_results(results),
+            app_prefix=prefix, failures=failures, results=render_results(results), second_look=second_look,
         )
         _, parsed = await invoke(
             CallContext(role="codegen", run_id=run_id, agent_id="codegen", tags=["generate"]),
@@ -248,6 +258,10 @@ async def generate_for_run(run_id: str, app_name: str, only: list[str] | None = 
             if problem:
                 bad[t.name] = problem
                 ok.remove(t)
+        # The same steps under another name ("write" and "write_text") is one tool: keep the first, and
+        # drop the copy quietly (it is not a failure to fix or to report).
+        seen = {same_steps(o): n for n, o in others.items()}
+        ok = [t for t in ok if seen.setdefault(same_steps(t), t.name) == t.name]
         return ok, bad
 
     specs = await codegen(only or [], await _failure_notes(app_name, only or []))
@@ -261,6 +275,18 @@ async def generate_for_run(run_id: str, app_name: str, only: list[str] | None = 
         candidates += fixed
         specs = [t for t in specs if t.name not in {f.name for f in fixed}] + fixed
         rejected = {n: still.get(n, r) for n, r in rejected.items() if n not in {f.name for f in fixed}}
+
+    if missing and not only and len(specs) < 6:
+        # The model left wanted capabilities out, often as "risky" or "not verified": one more look at just
+        # those. Whatever it builds is tested like every other tool, so a wrong guess does not ship.
+        await emit(run_id, "generation", {"phase": "codegen_missing", "capabilities": list(missing)})
+        taken = {t.name for t in specs}
+        extra = [t for t in await codegen([], "", second_look="\n".join(f"- {m}" for m in missing)) if t.name not in taken]
+        added, bad = check(extra[:6 - len(specs)], kept | {t.name: t for t in candidates})
+        candidates += added
+        specs += added
+        rejected = {**rejected, **bad}
+        specs += [t for t in extra if t.name in bad]
 
     status: dict[str, str] = {}
     reasons: dict[str, str] = dict(rejected)
@@ -301,8 +327,8 @@ async def generate_for_run(run_id: str, app_name: str, only: list[str] | None = 
                     break
                 # The test said what went wrong: give it to codegen and test the fixed tools again.
                 await emit(run_id, "generation", {"phase": "test_fix", "round": round_ + 1, "tools": [t.name for t in failing]})
-                retry = await codegen([t.name for t in failing], _test_fix_notes(failing, ran, results))
                 others = kept | {t.name: t for t in candidates if status.get(t.name) == "verified"}
+                retry = await codegen([t.name for t in failing], _test_fix_notes(failing, ran, results, list(others.values())))
                 fixed, still = check([t for t in retry if t.name in {f.name for f in failing}], others)
                 for name, why in still.items():
                     reasons[name] = f"{reasons.get(name, '')[:300]} (fix rejected: {why})"
@@ -310,7 +336,7 @@ async def generate_for_run(run_id: str, app_name: str, only: list[str] | None = 
                     break
                 candidates = [t for t in candidates if t.name not in {f.name for f in fixed}] + fixed
                 specs = [t for t in specs if t.name not in {f.name for f in fixed}] + fixed
-                fixed_by_test += [f.name for f in fixed]
+                fixed_by_test += [f.name for f in fixed if f.name not in fixed_by_test]
                 pending = fixed
             # A test whose setup tool failed proves nothing about the tool itself.
             for t in candidates:
@@ -339,7 +365,9 @@ async def generate_for_run(run_id: str, app_name: str, only: list[str] | None = 
     all_tools = candidates + [t for t in specs if t.name in rejected and t.name not in kept]
     all_tools += [t for name, t in kept.items() if name not in {x.name for x in all_tools}]
     R.render_skills(app, verified, status, run_id, warnings)
-    await _save_skill_rows(app_name, run_id, all_tools, {**{k: "failed" for k in rejected}, **status}, reasons)
+    # A new server was rendered only when something is verified: then it alone is what ships.
+    await _save_skill_rows(app_name, run_id, all_tools, {**{k: "failed" for k in rejected}, **status}, reasons,
+                           retire_others=bool(verified))
     # Verified tools confirm the knowledge they were built on (feeds L0 promotion).
     evidence = {e for t in candidates if status.get(t.name) == "verified" for e in t.evidence}
     if evidence:

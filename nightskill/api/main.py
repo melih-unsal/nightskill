@@ -460,9 +460,13 @@ async def app_graph(app_name: str) -> dict[str, Any]:
 
 
 @app.get("/api/apps/{app_name}/skills")
-async def app_skills(app_name: str) -> list[dict[str, Any]]:
+async def app_skills(app_name: str, retired: bool = False) -> list[dict[str, Any]]:
+    """The app's tools from its latest generation; retired=true adds those earlier generations dropped."""
+    q = select(skills).where(skills.c.app == app_name)
+    if not retired:
+        q = q.where(skills.c.status != "retired")
     async with get_engine().connect() as conn:
-        rows = await conn.execute(select(skills).where(skills.c.app == app_name).order_by(skills.c.status, skills.c.name))
+        rows = await conn.execute(q.order_by(skills.c.status, skills.c.name))
         return [_jsonable(r) for r in rows]
 
 

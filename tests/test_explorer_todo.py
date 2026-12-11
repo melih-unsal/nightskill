@@ -15,7 +15,7 @@ from nightskill.db.tables import events, task_groups
 from nightskill.drivers.base import Action, ActionResult, Element, Snapshot, UIDriver, resolve_selector
 from nightskill.sandbox.pool import Slot
 
-MENUS = {"File": ["New", "Open...", "Quit"], "Edit": ["Copy", "Paste", "Preferences..."], "View": ["Zoom In", "Zoom Out"]}
+MENUS = {"File": ["New", "Open...", "Quit"], "Edit": ["Copy", "Insert Clipboard", "Preferences..."], "View": ["Zoom In", "Zoom Out"]}
 
 
 def el(name: str, role: str, path: str, states: list[str] | None = None) -> Element:
@@ -136,7 +136,7 @@ def narrow_explorer(messages, schema):  # noqa: ANN001
     if schema is GroupSummary:
         return GroupSummary(summary="explored the editor")
     text = str(messages[-1].content)
-    dangerous = [{"element_id": "paste", "reason": "pastes unknown clipboard content"}] if "'Paste'" in text else []
+    dangerous = [{"element_id": "insert_clipboard", "reason": "inserts unknown clipboard content"}] if "'Insert Clipboard'" in text else []
     plan = [PlannedAction(tool="finish", reason="typing works")] if "Current screen" in text and "Editor" in text else []
     return ExplorerDecision(state_name="screen", state_summary="a screen", dangerous=dangerous, plan=plan)
 
@@ -178,8 +178,8 @@ async def test_the_todo_list_drives_exploration_past_a_narrow_plan(db, fake_llm,
     clicked = set(pool.drivers[0].clicks)
     # Every menu, every safe menu item and both tabs of the dialog the menus led to.
     assert {"File", "Edit", "View", "New", "Open...", "Copy", "Preferences...", "Zoom In", "Zoom Out", "General", "Advanced"} <= clicked
-    # Never: Quit (dangerous by name), Paste (flagged by the model), OK (would apply settings).
-    assert not clicked & {"Quit", "Paste", "OK"}
+    # Never: Quit (dangerous by name), Insert Clipboard (flagged by the model), OK (would apply settings).
+    assert not clicked & {"Quit", "Insert Clipboard", "OK"}
 
     async with get_engine().connect() as conn:
         rows = [r.payload for r in await conn.execute(
@@ -203,7 +203,11 @@ def test_opening_something_is_never_dangerous():
     assert not can_be_dangerous("menu item", "Save As...")
     assert not can_be_dangerous("text", "Name")
     assert not can_be_dangerous("page tab", "Advanced")
-    assert can_be_dangerous("push button", "Replace All")  # the model's flag still counts on final actions
+    assert can_be_dangerous("push button", "Discard")  # the model's flag still counts on final actions
+    # Editing the scratch text is what the tools are built from, even all of it at once.
+    assert not can_be_dangerous("push button", "Replace All")
+    assert not can_be_dangerous("check box", "Replace all in:")
+    assert not can_be_dangerous("menu item", "Select All")
     assert can_be_dangerous("menu item", "Quit")
     assert can_be_dangerous("menu", "Delete all")  # a hard danger whatever the role
 
@@ -295,7 +299,7 @@ async def test_the_run_goes_on_while_the_apps_todo_list_has_items(db, fake_llm, 
     assert later and all(g["title"].startswith("Unexplored: ") and g["targets"] for g in later)
     clicked = {c for d in pool.drivers for c in d.clicks}
     assert {"File", "Edit", "View", "New", "Open...", "Copy", "Preferences...", "Zoom In", "Zoom Out", "Advanced"} <= clicked
-    assert not clicked & {"Quit", "Paste", "OK"}
+    assert not clicked & {"Quit", "Insert Clipboard", "OK"}
     assert await todo.open_items("editor2") == []
 
 
@@ -330,3 +334,36 @@ async def test_near_the_budget_the_run_asks_and_can_finish_with_what_it_learned(
     async with get_engine().connect() as conn:
         n_groups = len(list(await conn.execute(select(task_groups.c.id).where(task_groups.c.run_id == run["id"]))))
     assert n_groups == 0  # no exploring past the budget
+
+
+@pytest.mark.db
+async def test_a_ticked_option_gets_one_more_decision_on_the_same_screen(db, monkeypatch):
+    import nightskill.agents.subagent as SA
+
+    asked: list[str] = []
+
+    async def decide(state, rt, tried, todo_text):  # noqa: ANN001, ARG001
+        asked.append(state["cur_hash"])
+        return None, 1
+
+    async def nowhere(state, rt, tried_map, tracking):  # noqa: ANN001, ARG001
+        return {}
+
+    async def no(run_id):  # noqa: ANN001, ARG001
+        return False
+
+    monkeypatch.setattr(SA, "_llm_decide", decide)
+    monkeypatch.setattr(SA, "_navigation", nowhere)
+    monkeypatch.setattr(SA.control, "wrapping_up", no)
+    snap = Snapshot(app="ed", driver="atspi", elements=[el("Replace all in:", "check box", "0.1")], window_title="Find and Replace")
+    tracking = {"todo": [], "todo_tries": {}}
+    tick = {"action": {"kind": "click", "selector": {"role": "check box", "name": "Replace all in:"}}, "key": "k1"}
+    state = {"app": "ed", "run_id": "r", "cur_hash": "h1", "group": {"id": "g", "budget": {}}, "max_steps": 9,
+             "decided": ["h1"], "last_action": tick}
+    out = await SA._choose(state, None, snap, tracking)
+    assert asked == ["h1"]  # the option changed what Replace does: the model looks again
+    await SA._choose({**state, "decided": out["decided"]}, None, snap, tracking)
+    assert asked == ["h1"]  # once per toggle, not on every step
+    await SA._choose({**state, "last_action": {**tick, "action": {"kind": "click", "selector": {"role": "push button"}}}},
+                     None, snap, tracking)
+    assert asked == ["h1"]  # a plain button on a decided screen does not ask again

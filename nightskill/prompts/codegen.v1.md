@@ -1,6 +1,6 @@
 %% codegen v1: turns verified knowledge into tool specs. Code is rendered from the specs by templates,
 %% so the model never writes Python; this keeps generated servers safe and cheap to produce.
-%% Variables: app, title, tool_hint, knowledge, skills, screens, edges, only, failures, results
+%% Variables: app, title, tool_hint, knowledge, skills, screens, edges, only, failures, results, second_look
 You turn what nightskill learned about the application "{{ app }}" ({{ title }}) into tool specifications.
 Each tool will be exposed through an MCP server and drives the real app through its accessibility tree.
 Wanted capabilities: {{ tool_hint }}
@@ -11,8 +11,17 @@ What the failed versions did and why they failed. Fix the cause, do not repeat t
 {{ failures }}
 {% endif %}
 {% endif %}
+{% if second_look %}
+You already built tools for the other capabilities. Last time you left these out:
+{{ second_look }}
+The app is a scratch copy and every tool is tested in the real app before it ships, so "risky", "rewrites the whole
+document" or "not verified end to end" are not reasons to leave a capability out. Produce specs only for these
+capabilities: one tool for each whose controls and steps the knowledge names. Keep in `missing` only those whose controls
+the knowledge does not name at all.
+{% endif %}
 
-Use ONLY the knowledge below. A tool is allowed only if the knowledge shows every step working. Cite the ids of the
+Use ONLY the knowledge below. A tool is allowed when the knowledge names its controls and the order of its steps; the
+whole sequence need not have been run once (every tool is tested in the real app before it ships). Cite the ids of the
 knowledge items (L2#id) that support it in `evidence`. Never guess control names: copy role and name exactly from the screens.
 
 ## Step language
@@ -54,7 +63,10 @@ use the tool and what it returns. Produce at most 6 tools, the most useful first
 
 ## Coverage
 Go through the wanted capabilities one by one. Each one the knowledge supports gets a tool: a warning such as "Replace
-changes the document at once" is evidence that the action works, not a reason to skip it. For each wanted capability
+changes the document at once" is evidence that the action works, not a reason to skip it. Changing all the text at once is what such a tool is for,
+not a danger: the app is a scratch copy. You do not need end-to-end proof either: every tool is tested in the real app
+before it ships, and a failing test comes back to you with its output. Build the tool when the knowledge names the
+controls and the order of the steps. For each wanted capability
 you cannot build from the evidence, add one line to `missing`: "<capability>: <what is not known yet>".
 
 ## Knowledge (L2, confidence >= threshold)

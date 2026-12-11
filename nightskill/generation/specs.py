@@ -100,6 +100,9 @@ def setup_problem(spec: ToolSpec, available: dict[str, "ToolSpec"]) -> str | Non
         for call in case.setup:
             if call.tool == spec.name:
                 return "a test cannot set itself up"
+            near = [n for n in available if n != spec.name and (n.startswith(call.tool) or call.tool.startswith(n))]
+            if call.tool not in available and len(near) == 1:
+                call.tool = near[0]  # a shortened name of a shipped tool ("ed_write" for "ed_write_text")
             if call.tool not in available:
                 return f"test setup uses {call.tool}, which is not a verified tool"
     return None
@@ -107,6 +110,12 @@ def setup_problem(spec: ToolSpec, available: dict[str, "ToolSpec"]) -> str | Non
 
 def _action_sig(spec: ToolSpec) -> list[tuple]:
     return [(st.op, st.role, st.name, st.text, st.keys) for st in spec.steps if st.op not in ("read", "wait")]
+
+
+def same_steps(spec: ToolSpec) -> tuple:
+    """What a tool does, whatever its name and parameter names: two tools with this equal are one tool."""
+    return tuple((st.op, st.role, st.name and re.sub(r"\{\w+\}", "{}", st.name), st.text and re.sub(r"\{\w+\}", "{}", st.text),
+                  st.keys, st.source) for st in spec.steps if st.op != "wait")
 
 
 def repeats_other_tool(spec: ToolSpec, others: dict[str, "ToolSpec"]) -> str | None:
@@ -128,6 +137,7 @@ def clean_name(name: str, prefix: str) -> str:
     return n[:60]
 
 
+QUERY_ROLES = {"combo box", "spin button", "search box"}  # fields a tool types its own input into
 NOT_READABLE_ROLES = {"push button", "button", "menu", "menu item", "menuitem", "toggle button", "link", "page tab", "tab"}
 
 
@@ -138,6 +148,8 @@ def validate_spec(spec: ToolSpec, allowed_evidence: set[int], results: list[dict
     first. A read that names no control, or names a button (whose value is only its label), is pointed
     at the first of them: the model knew the procedure and only forgot where to look."""
     where = next((r for r in results or [] if r.get("role")), None)  # a control, not visible text
+    status_text = any(not r.get("role") for r in results or [])  # results also show up as visible text
+    typed_queries: set[tuple[str, str]] = set()
     if not spec.steps:
         return "no steps"
     if not any(e in allowed_evidence for e in spec.evidence):
@@ -150,6 +162,12 @@ def validate_spec(spec: ToolSpec, allowed_evidence: set[int], results: list[dict
             st.role, st.name = last_target.role, last_target.name
         if st.op == "read" and st.source == "element" and where and (not st.role or st.role in NOT_READABLE_ROLES):
             st.role, st.name = where["role"], where["name"]
+        if st.op == "read" and st.source == "element" and status_text and (st.role, st.name) in typed_queries:
+            # Reading the search field the tool typed into returns the query it was given, never a result:
+            # the count or status ("2 occurrences") is visible text next to it.
+            st.source, st.role, st.name = "texts", None, None
+        if st.op == "type" and st.role in QUERY_ROLES:
+            typed_queries.add((st.role, st.name))
         if st.op in ("click", "double_click", "type", "select") and st.role:
             last_target = st
         if st.op in ("click", "double_click", "type", "select") and not st.role:
