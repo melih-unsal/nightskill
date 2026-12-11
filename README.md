@@ -79,14 +79,14 @@ What makes it work:
 ## Real runs, real numbers
 
 Each row is one real run on the small model tier, straight from the run's `report.md`. The full outputs of
-the first three are in [`outputs/`](outputs), so you can read the generated code before installing anything.
+all four are in [`outputs/`](outputs), so you can read the generated code before installing anything.
 
 | App | Kind | Screens mapped | Actions seen (dangerous) | Verified tools | Cost of the run |
 | --- | --- | ---: | ---: | ---: | ---: |
-| [Galculator](outputs/calculator/report.md) | Linux desktop | 10 | 63 (13) | 5 | $0.014 |
-| [Mousepad](outputs/texteditor/report.md) | Linux desktop | 10 | 38 (11) | 2 | $0.027 |
+| [Galculator](outputs/calculator/report.md) | Linux desktop | 15 | 69 (16) | 5 | $0.034 |
+| [Mousepad](outputs/texteditor/report.md) | Linux desktop | 77 | 284 (43) | 5 | $0.026 |
 | [Todo](outputs/todo/report.md) | web app | 14 | 103 (35) | 5 | $0.047 |
-| LibreOffice Calc | large Linux desktop app | 12 | 79 (18) | 2 | $0.034 |
+| [LibreOffice Calc](outputs/libreoffice-calc/report.md) | large Linux desktop app | 58 | 277 (86) | 4 | $0.060 |
 
 Every generated tool comes with an [Agent Skill](outputs/calculator/skills/calculator-add/SKILL.md) that
 explains it to your coding agent, the [MCP server](outputs/calculator/mcp_server/server.py) that runs it, and

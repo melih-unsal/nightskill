@@ -5,7 +5,7 @@ nightskill sandbox daemon. Run it with:
 
     NIGHTSKILL_SANDBOX_URL=http://localhost:7001 python server.py
 
-Generated from run calculator-12101330-f5eb on 2026-12-10. Do not edit by hand: re-run
+Generated from run calculator-12111103-7ca8 on 2026-12-11. Do not edit by hand: re-run
 `nightskill generate calculator` instead.
 """
 
@@ -32,59 +32,63 @@ mcp = FastMCP(
 
 @mcp.tool
 def calculator_add(first: str, second: str) -> str:
-    """Use to add two numbers on the galculator calculator. Clears state, enters the first number digit by digit, presses '+', enters the second number, presses '=', and returns the result shown on the display.
+    """Add two numbers on the galculator main window and return the result shown on the display. Starts from a cleared display: press AC first is NOT used; the test starts from a fresh app whose display shows 0. Enters the first number digit by digit, '+', the second number digit by digit, '=', then reads the display.
 
     Args:
         first: first operand, digits only
         second: second operand, digits only
 
-    Returns: The result of first + second as shown on the calculator display.
+    Returns: the sum as shown on the calculator display
     """
     return rt.run_tool(APP, SPECS["calculator_add"], {"first": first, "second": second})
 
 
 @mcp.tool
 def calculator_subtract(minuend: str, subtrahend: str) -> str:
-    """Use to subtract two numbers on the galculator calculator. Clears state, enters the minuend, presses '-', enters the subtrahend, presses '=', and returns the difference shown on the display.
+    """Subtract the second number from the first on the galculator main window and return the result shown on the display. Use on a fresh app with display 0.
 
     Args:
         minuend: number to subtract from, digits only
         subtrahend: number to subtract, digits only
 
-    Returns: The result of minuend - subtrahend as shown on the calculator display.
+    Returns: the difference as shown on the calculator display
     """
     return rt.run_tool(APP, SPECS["calculator_subtract"], {"minuend": minuend, "subtrahend": subtrahend})
 
 
 @mcp.tool
 def calculator_multiply(first: str, second: str) -> str:
-    """Use to multiply two numbers on the galculator calculator. Clears state, enters the first factor, presses '*', enters the second factor, presses '=', and returns the product shown on the display.
+    """Multiply two numbers on the galculator main window and return the result shown on the display. Use on a fresh app with display 0.
 
     Args:
         first: first factor, digits only
         second: second factor, digits only
 
-    Returns: The product of first and second as shown on the calculator display.
+    Returns: the product as shown on the calculator display
     """
     return rt.run_tool(APP, SPECS["calculator_multiply"], {"first": first, "second": second})
 
 
 @mcp.tool
-def calculator_clear() -> str:
-    """Use to reset the galculator calculator to a clean state with AC. Destructive: discards the whole calculator state. Returns the display text after clearing.
+def calculator_divide(dividend: str, divisor: str) -> str:
+    """Divide the first number by the second on the galculator main window and return the quotient shown on the display. Use on a fresh app with display 0.
 
-    Returns: The display text after the calculator state is cleared (expected 0).
+    Args:
+        dividend: number to divide, digits only
+        divisor: number to divide by, digits only
+
+    Returns: the quotient as shown on the calculator display
     """
-    return rt.run_tool(APP, SPECS["calculator_clear"], {})
+    return rt.run_tool(APP, SPECS["calculator_divide"], {"dividend": dividend, "divisor": divisor})
 
 
 @mcp.tool
-def calculator_read_about_version() -> str:
-    """Use to read the galculator version string from the Help > About dialog without changing any calculator state. Returns the version text, expected 2.1.4.
+def calculator_clear() -> str:
+    """Clear the galculator display by pressing AC, which resets the whole calculator state to 0. Destructive: it erases any current value. Returns the display after clearing.
 
-    Returns: The visible text of the About galculator dialog, including the version 2.1.4.
+    Returns: the display value after clearing, normally 0
     """
-    return rt.run_tool(APP, SPECS["calculator_read_about_version"], {})
+    return rt.run_tool(APP, SPECS["calculator_clear"], {})
 
 
 if __name__ == "__main__":

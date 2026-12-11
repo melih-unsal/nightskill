@@ -5,7 +5,7 @@ nightskill sandbox daemon. Run it with:
 
     NIGHTSKILL_SANDBOX_URL=http://localhost:7001 python server.py
 
-Generated from run texteditor-12101351-3b1b on 2026-12-10. Do not edit by hand: re-run
+Generated from run texteditor-12111640-c44e on 2026-12-11. Do not edit by hand: re-run
 `nightskill generate texteditor` instead.
 """
 
@@ -20,7 +20,7 @@ from fastmcp import FastMCP
 sys.path.insert(0, str(Path(__file__).parent))
 import ns_runtime as rt  # noqa: E402
 
-APP = json.loads("{\"name\": \"texteditor\", \"title\": \"Mousepad\", \"kind\": \"desktop\", \"launch\": \"gsettings set org.xfce.mousepad.preferences.file session-restore never; mousepad\", \"process\": \"mousepad\", \"wm_class\": \"mousepad\", \"reset\": \"rm -rf \\\"$HOME/.config/Mousepad\\\" \\\"$HOME/.local/share/Mousepad\\\" \\\"$HOME/Documents/\\\"*\"}")
+APP = json.loads("{\"name\": \"texteditor\", \"title\": \"Mousepad\", \"kind\": \"desktop\", \"launch\": \"gsettings set org.xfce.mousepad.preferences.file session-restore never; mousepad\", \"process\": \"mousepad\", \"wm_class\": \"mousepad\", \"reset\": \"dconf reset -f /org/xfce/mousepad/; rm -rf \\\"$HOME/.config/Mousepad\\\" \\\"$HOME/.local/share/Mousepad\\\" \\\"$HOME/Documents/\\\"*\"}")
 SPECS = json.loads((Path(__file__).parent / "tool_specs.json").read_text())
 
 mcp = FastMCP(
@@ -32,26 +32,60 @@ mcp = FastMCP(
 
 @mcp.tool
 def texteditor_write_text(text: str) -> str:
-    """Use to write text into the Mousepad document body. Clears existing content first, then types the given text into the editor. Returns the document text read back from the editor.
+    """Use to type text into the body of a fresh Mousepad document. Returns the document body text after typing.
 
     Args:
-        text: The text to write into the document
+        text: Text to write into the document body
 
-    Returns: The document text as read back from the editor after typing.
+    Returns: The document body text as read from the editable text area after typing.
     """
     return rt.run_tool(APP, SPECS["texteditor_write_text"], {"text": text})
 
 
 @mcp.tool
-def texteditor_save_as(file_path: str) -> str:
-    """Use to save the current untitled Mousepad document to a file path via the Save As dialog. Returns the window title after saving.
+def texteditor_read_text() -> str:
+    """Use to read the current body text of the Mousepad document. Returns the document text.
+
+    Returns: The full text of the Mousepad document body.
+    """
+    return rt.run_tool(APP, SPECS["texteditor_read_text"], {})
+
+
+@mcp.tool
+def texteditor_save_as(path: str) -> str:
+    """Use to save the current untitled Mousepad document under a file path via the Save As dialog. Returns the window title, which shows the saved file name.
 
     Args:
-        file_path: Full file path such as ~/Documents/name.txt
+        path: File path such as ~/Documents/name.txt
 
-    Returns: The window title after the save, normally the saved file path followed by ' - Mousepad'.
+    Returns: The window title after saving, which contains the saved file name without an unsaved asterisk.
     """
-    return rt.run_tool(APP, SPECS["texteditor_save_as"], {"file_path": file_path})
+    return rt.run_tool(APP, SPECS["texteditor_save_as"], {"path": path})
+
+
+@mcp.tool
+def texteditor_count_occurrences(search_term: str) -> str:
+    """Counts how many times a search term occurs in the Mousepad document body. Use when you need the number of matches of a word in the current document. Returns the occurrence status text shown by Find and Replace, e.g. '2 occurrences' or '0 occurrences'. Does not change the document.
+
+    Args:
+        search_term: The word or text to count in the document
+
+    Returns: The live occurrence status text, e.g. '2 occurrences' or '0 occurrences'.
+    """
+    return rt.run_tool(APP, SPECS["texteditor_count_occurrences"], {"search_term": search_term})
+
+
+@mcp.tool
+def texteditor_replace_first(search_term: str, replace_term: str) -> str:
+    """Replaces only the first occurrence of search_term with replace_term in the Mousepad document using the Find and Replace dialog (single Replace button, never Replace All), then reads the document body back. Returns the document text after the replacement.
+
+    Args:
+        search_term: Text to find (first occurrence is replaced)
+        replace_term: Replacement text
+
+    Returns: The document body text after the first occurrence was replaced.
+    """
+    return rt.run_tool(APP, SPECS["texteditor_replace_first"], {"search_term": search_term, "replace_term": replace_term})
 
 
 if __name__ == "__main__":

@@ -1,0 +1,404 @@
+{
+  "libreoffice_calc_navigate_to_cell": {
+    "name": "libreoffice_calc_navigate_to_cell",
+    "description": "Use before setting or reading a cell to move the selection to a cell reference such as B1. Returns the Name Box display, which should read the target reference.",
+    "params": [
+      {
+        "name": "cell",
+        "type": "string",
+        "description": "Cell reference such as B1"
+      }
+    ],
+    "steps": [
+      {
+        "op": "click",
+        "role": "text",
+        "name": "",
+        "text": null,
+        "keys": null,
+        "param": null,
+        "clear": false,
+        "seconds": null,
+        "source": null,
+        "css": null
+      },
+      {
+        "op": "key",
+        "role": null,
+        "name": null,
+        "text": null,
+        "keys": "ctrl+a",
+        "param": null,
+        "clear": false,
+        "seconds": null,
+        "source": null,
+        "css": null
+      },
+      {
+        "op": "type",
+        "role": "text",
+        "name": "",
+        "text": "{cell}",
+        "keys": null,
+        "param": null,
+        "clear": false,
+        "seconds": null,
+        "source": null,
+        "css": null
+      },
+      {
+        "op": "key",
+        "role": null,
+        "name": null,
+        "text": null,
+        "keys": "Return",
+        "param": null,
+        "clear": false,
+        "seconds": null,
+        "source": null,
+        "css": null
+      },
+      {
+        "op": "read",
+        "role": "text",
+        "name": "",
+        "text": null,
+        "keys": null,
+        "param": null,
+        "clear": false,
+        "seconds": null,
+        "source": "element",
+        "css": ""
+      }
+    ],
+    "returns": "The Name Box text after navigation, e.g. B1",
+    "tests": [
+      {
+        "args": [
+          {
+            "name": "cell",
+            "value": "B1"
+          }
+        ],
+        "setup": [],
+        "expect_contains": "B1",
+        "expect_equals": null
+      }
+    ],
+    "evidence": [
+      261,
+      255,
+      245,
+      228,
+      432
+    ],
+    "confidence": 0.7
+  },
+  "libreoffice_calc_read_cell": {
+    "name": "libreoffice_calc_read_cell",
+    "description": "Use to read the current content of a cell. Navigates to the cell via the Name Box and returns the text of the formula bar field.",
+    "params": [
+      {
+        "name": "cell",
+        "type": "string",
+        "description": "Cell reference such as A1"
+      }
+    ],
+    "steps": [
+      {
+        "op": "click",
+        "role": "text",
+        "name": "",
+        "text": null,
+        "keys": null,
+        "param": null,
+        "clear": false,
+        "seconds": null,
+        "source": null,
+        "css": null
+      },
+      {
+        "op": "key",
+        "role": null,
+        "name": null,
+        "text": null,
+        "keys": "ctrl+a",
+        "param": null,
+        "clear": false,
+        "seconds": null,
+        "source": null,
+        "css": null
+      },
+      {
+        "op": "type",
+        "role": "text",
+        "name": "",
+        "text": "{cell}",
+        "keys": null,
+        "param": null,
+        "clear": true,
+        "seconds": null,
+        "source": null,
+        "css": null
+      },
+      {
+        "op": "key",
+        "role": null,
+        "name": null,
+        "text": null,
+        "keys": "Return",
+        "param": null,
+        "clear": false,
+        "seconds": null,
+        "source": null,
+        "css": null
+      },
+      {
+        "op": "read",
+        "role": "text",
+        "name": "",
+        "text": null,
+        "keys": null,
+        "param": null,
+        "clear": false,
+        "seconds": null,
+        "source": "element",
+        "css": ""
+      }
+    ],
+    "returns": "The formula bar content of the selected cell",
+    "tests": [
+      {
+        "args": [
+          {
+            "name": "cell",
+            "value": "A1"
+          }
+        ],
+        "setup": [],
+        "expect_contains": "A1",
+        "expect_equals": null
+      }
+    ],
+    "evidence": [
+      261,
+      245,
+      228,
+      432
+    ],
+    "confidence": 0.55
+  },
+  "libreoffice_calc_set_cell": {
+    "name": "libreoffice_calc_set_cell",
+    "description": "Set the value of the currently selected cell in LibreOffice Calc. Use after navigating to the target cell. The cell must be selected first via libreoffice_calc_navigate_to_cell; this tool only types the value and commits it with Return. Returns the content read back from the Name Box/cell after commit.",
+    "params": [
+      {
+        "name": "value",
+        "type": "string",
+        "description": "The value to type into the selected cell, e.g. 2 or hello world"
+      }
+    ],
+    "steps": [
+      {
+        "op": "click",
+        "role": "text",
+        "name": "",
+        "text": null,
+        "keys": null,
+        "param": null,
+        "clear": false,
+        "seconds": null,
+        "source": null,
+        "css": ""
+      },
+      {
+        "op": "key",
+        "role": null,
+        "name": null,
+        "text": null,
+        "keys": "ctrl+a",
+        "param": null,
+        "clear": false,
+        "seconds": null,
+        "source": null,
+        "css": null
+      },
+      {
+        "op": "type",
+        "role": "text",
+        "name": "",
+        "text": "{value}",
+        "keys": null,
+        "param": null,
+        "clear": true,
+        "seconds": null,
+        "source": null,
+        "css": null
+      },
+      {
+        "op": "key",
+        "role": null,
+        "name": null,
+        "text": null,
+        "keys": "Return",
+        "param": null,
+        "clear": false,
+        "seconds": null,
+        "source": null,
+        "css": null
+      },
+      {
+        "op": "read",
+        "role": "text",
+        "name": "",
+        "text": null,
+        "keys": null,
+        "param": null,
+        "clear": false,
+        "seconds": null,
+        "source": "element",
+        "css": ""
+      }
+    ],
+    "returns": "The cell content read back after the value is entered, as text.",
+    "tests": [
+      {
+        "args": [
+          {
+            "name": "value",
+            "value": "2"
+          }
+        ],
+        "setup": [
+          {
+            "tool": "libreoffice_calc_navigate_to_cell",
+            "args": [
+              {
+                "name": "cell",
+                "value": "A1"
+              }
+            ]
+          }
+        ],
+        "expect_contains": "2",
+        "expect_equals": null
+      }
+    ],
+    "evidence": [
+      228,
+      261,
+      245,
+      255,
+      366,
+      274,
+      358
+    ],
+    "confidence": 0.6
+  },
+  "libreoffice_calc_enter_formula": {
+    "name": "libreoffice_calc_enter_formula",
+    "description": "Enter a formula into the currently selected cell of LibreOffice Calc. Use after navigating to the target cell with libreoffice_calc_navigate_to_cell. Types the formula starting with '=' and commits it with Return. Returns the formula text read back from the cell.",
+    "params": [
+      {
+        "name": "formula",
+        "type": "string",
+        "description": "The formula to enter, starting with '=', e.g. =1+2"
+      }
+    ],
+    "steps": [
+      {
+        "op": "click",
+        "role": "text",
+        "name": "",
+        "text": null,
+        "keys": null,
+        "param": null,
+        "clear": false,
+        "seconds": null,
+        "source": null,
+        "css": ""
+      },
+      {
+        "op": "key",
+        "role": null,
+        "name": null,
+        "text": null,
+        "keys": "ctrl+a",
+        "param": null,
+        "clear": false,
+        "seconds": null,
+        "source": null,
+        "css": null
+      },
+      {
+        "op": "type",
+        "role": "text",
+        "name": "",
+        "text": "{formula}",
+        "keys": null,
+        "param": null,
+        "clear": true,
+        "seconds": null,
+        "source": null,
+        "css": null
+      },
+      {
+        "op": "key",
+        "role": null,
+        "name": null,
+        "text": null,
+        "keys": "Return",
+        "param": null,
+        "clear": false,
+        "seconds": null,
+        "source": null,
+        "css": null
+      },
+      {
+        "op": "read",
+        "role": "text",
+        "name": "",
+        "text": null,
+        "keys": null,
+        "param": null,
+        "clear": false,
+        "seconds": null,
+        "source": "element",
+        "css": ""
+      }
+    ],
+    "returns": "The formula text read back from the cell after it is entered.",
+    "tests": [
+      {
+        "args": [
+          {
+            "name": "formula",
+            "value": "=1+2"
+          }
+        ],
+        "setup": [
+          {
+            "tool": "libreoffice_calc_navigate_to_cell",
+            "args": [
+              {
+                "name": "cell",
+                "value": "A1"
+              }
+            ]
+          }
+        ],
+        "expect_contains": "=1+2",
+        "expect_equals": null
+      }
+    ],
+    "evidence": [
+      261,
+      245,
+      255,
+      414,
+      420,
+      419
+    ],
+    "confidence": 0.5
+  }
+}

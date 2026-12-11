@@ -80,10 +80,15 @@ def _fmt(value: Any) -> str:
 
 
 def _selector(step: dict[str, Any], params: dict[str, Any]) -> dict[str, Any]:
-    return {"role": step.get("role"), "name": _fill(step.get("name"), params) or ""}
+    sel = {"role": step.get("role"), "name": _fill(step.get("name"), params) or ""}
+    if step.get("css"):  # web: stable selector, survives re-renders and renamed labels
+        sel["css"] = _fill(step["css"], params)
+    return sel
 
 
 def _read(step: dict[str, Any], params: dict[str, Any]) -> str:
+    # Counters and labels update a moment after the input that changed them (search results, totals).
+    time.sleep(float(os.environ.get("NIGHTSKILL_READ_SETTLE", "0.4")))
     snap = snapshot()
     source = step.get("source") or "text0"
     if source == "text0":

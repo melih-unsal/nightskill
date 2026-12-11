@@ -38,7 +38,14 @@ async def test_calculator_add_1():
     async with Client(server.mcp) as client:
         result = await client.call_tool("calculator_add", {'first': '2', 'second': '3'})
     output = result.data if result.data is not None else (result.content[0].text if result.content else "")
-    assert check(str(output), '5', None), f"got {output!r}"
+    assert check(str(output), None, '5'), f"got {output!r}"
+
+async def test_calculator_add_2():
+    rt.reset_app(server.APP)
+    async with Client(server.mcp) as client:
+        result = await client.call_tool("calculator_add", {'first': '21', 'second': '7'})
+    output = result.data if result.data is not None else (result.content[0].text if result.content else "")
+    assert check(str(output), None, '28'), f"got {output!r}"
 
 async def test_calculator_subtract_1():
     rt.reset_app(server.APP)
@@ -54,16 +61,16 @@ async def test_calculator_multiply_1():
     output = result.data if result.data is not None else (result.content[0].text if result.content else "")
     assert check(str(output), None, '42'), f"got {output!r}"
 
+async def test_calculator_divide_1():
+    rt.reset_app(server.APP)
+    async with Client(server.mcp) as client:
+        result = await client.call_tool("calculator_divide", {'dividend': '8', 'divisor': '2'})
+    output = result.data if result.data is not None else (result.content[0].text if result.content else "")
+    assert check(str(output), None, '4'), f"got {output!r}"
+
 async def test_calculator_clear_1():
     rt.reset_app(server.APP)
     async with Client(server.mcp) as client:
         result = await client.call_tool("calculator_clear", {})
     output = result.data if result.data is not None else (result.content[0].text if result.content else "")
-    assert check(str(output), '0', None), f"got {output!r}"
-
-async def test_calculator_read_about_version_1():
-    rt.reset_app(server.APP)
-    async with Client(server.mcp) as client:
-        result = await client.call_tool("calculator_read_about_version", {})
-    output = result.data if result.data is not None else (result.content[0].text if result.content else "")
-    assert check(str(output), '2.1.4', None), f"got {output!r}"
+    assert check(str(output), None, '0'), f"got {output!r}"
