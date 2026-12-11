@@ -31,6 +31,7 @@ RUN useradd -m -s /bin/bash sandbox
 COPY docker/desktop/openbox-rc.xml /etc/xdg/openbox/rc.xml
 COPY docker/desktop/tint2rc /etc/xdg/tint2/tint2rc
 COPY docker/desktop/start.sh docker/desktop/slot.sh /opt/desktop/
+COPY docker/desktop/embed.html /usr/share/novnc/embed.html
 COPY nightskill/__init__.py /opt/nightskill/nightskill/__init__.py
 COPY nightskill/drivers /opt/nightskill/nightskill/drivers
 COPY nightskill/sandbox /opt/nightskill/nightskill/sandbox

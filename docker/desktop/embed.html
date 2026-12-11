@@ -1,0 +1,37 @@
+<!DOCTYPE html>
+<!-- The sandbox screen alone, for the Live page: no noVNC control bar or status line.
+     Scaled to fit, view only, reconnects by itself. The full client stays at vnc.html. -->
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <title>nightskill sandbox</title>
+  <style>
+    html, body { margin: 0; height: 100%; background: #1b1430; overflow: hidden; }
+    #screen { width: 100%; height: 100%; }
+    #note { position: absolute; inset: 0; display: flex; align-items: center; justify-content: center;
+            color: #a89cc8; font: 13px system-ui, sans-serif; pointer-events: none; }
+  </style>
+</head>
+<body>
+  <div id="screen"></div>
+  <div id="note">connecting to the sandbox...</div>
+  <script type="module">
+    import RFB from './core/rfb.js';
+    const q = new URLSearchParams(location.search);
+    const url = `${location.protocol === 'https:' ? 'wss' : 'ws'}://${location.host}/${q.get('path') || 'websockify'}`;
+    const note = document.getElementById('note');
+    function connect() {
+      const rfb = new RFB(document.getElementById('screen'), url);
+      rfb.viewOnly = q.get('view_only') !== 'false';
+      rfb.scaleViewport = true;
+      rfb.background = '#1b1430';
+      rfb.addEventListener('connect', () => { note.textContent = ''; });
+      rfb.addEventListener('disconnect', () => {
+        note.textContent = 'sandbox screen disconnected, retrying...';
+        setTimeout(connect, 1000);
+      });
+    }
+    connect();
+  </script>
+</body>
+</html>

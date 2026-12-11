@@ -29,7 +29,8 @@ export default function SlotScreen({ slot, boxes, screen, intervalMs = 1500 }:
           onLoad={(e) => setSize([e.currentTarget.naturalWidth, e.currentTarget.naturalHeight])}
         />
       ) : (
-        <iframe title={`desktop ${slot.name}`} src={slot.vnc_url} />
+        // embed.html (docker/desktop) is the bare screen; the full noVNC client stays behind "open".
+        <iframe title={`desktop ${slot.name}`} src={slot.vnc_url.replace("/vnc.html", "/embed.html")} />
       )}
       <ScreenOverlay boxes={boxes} screen={dims} />
     </div>
