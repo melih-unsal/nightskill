@@ -272,3 +272,21 @@ def test_expecting_data_from_nowhere_needs_setup():
     listing.tests[0].setup = [S.SetupCall(tool="todo_add", args=[S.ArgValue(name="title", value="Test task 1")])]
     assert S.setup_problem(listing, {"todo_add": add}) is None
     assert S.setup_problem(add, {"todo_list": listing}) is None  # add creates what it expects
+
+
+async def test_run_pytest_reports_each_test_as_it_starts(tmp_path):
+    # The live view labels every app restart during testing with the tool under test.
+    from nightskill.generation.testing import run_pytest
+
+    tests = tmp_path / "tests"
+    tests.mkdir()
+    (tests / "test_tools.py").write_text("def test_app_add_1():\n    pass\n\ndef test_app_clear_1():\n    assert False, 'boom'\n")
+    started: list[str] = []
+
+    async def on_test(name: str) -> None:
+        started.append(name)
+
+    results = await run_pytest(tmp_path, "http://unused", timeout=60, on_test=on_test)
+    assert started == ["test_app_add_1", "test_app_clear_1"]
+    assert results["test_app_add_1"]["passed"] is True
+    assert results["test_app_clear_1"]["passed"] is False and "boom" in results["test_app_clear_1"]["message"]

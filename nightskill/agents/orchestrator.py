@@ -220,6 +220,10 @@ async def _run_group(run_id: str, app_spec: dict[str, Any], group: dict[str, Any
                        agent_id=agent_id, group_id=group["id"])
             gate = control.AgentGate(run_id, agent_id)
             await gate.checkpoint()
+            # The launch closes whatever the slot was running, so every group starts from a clean app.
+            await emit(run_id, "app_restart", {"slot": slot.name, "reason": "group",
+                                               "detail": f"{group['key']}. {group.get('title') or ''}".strip()},
+                       agent_id=agent_id, group_id=group["id"])
             try:
                 await driver.launch(app_spec)
             except Exception as exc:  # noqa: BLE001

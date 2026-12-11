@@ -7,8 +7,8 @@ import ScreenOverlay, { type Box } from "./ScreenOverlay";
  * have no VNC, so their screenshots are polled through the API; the image size is the
  * accessibility coordinate space there, so it sizes the overlay too.
  */
-export default function SlotScreen({ slot, boxes, screen, intervalMs = 1500 }:
-  { slot: Slot; boxes: Box[]; screen: [number, number]; intervalMs?: number }) {
+export default function SlotScreen({ slot, boxes, screen, notice, intervalMs = 1500 }:
+  { slot: Slot; boxes: Box[]; screen: [number, number]; notice?: string; intervalMs?: number }) {
   const [tick, setTick] = useState(0);
   const [size, setSize] = useState<[number, number] | null>(null);
   const polled = !slot.vnc_url;
@@ -33,6 +33,7 @@ export default function SlotScreen({ slot, boxes, screen, intervalMs = 1500 }:
         <iframe title={`desktop ${slot.name}`} src={slot.vnc_url.replace("/vnc.html", "/embed.html")} />
       )}
       <ScreenOverlay boxes={boxes} screen={dims} />
+      {notice && <div className="screen-notice" role="status">{notice}</div>}
     </div>
   );
 }

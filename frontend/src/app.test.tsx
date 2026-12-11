@@ -104,6 +104,22 @@ describe("pages render", () => {
     delete routes["/api/apps/find"];
     delete routes["/api/apps/accept"];
   });
+  it("says on the slot why the app was restarted, until the agent acts again", async () => {
+    const before = routes["/api/runs/calc-1/events"];
+    routes["/api/runs/calc-1/events"] = [
+      ...(before as unknown[]),
+      event("app_restart", { slot: "slot1", reason: "test", detail: "calc_add" }, "verifier"),
+    ];
+    at("/live/calc-1");
+    expect(await screen.findByRole("status")).toHaveTextContent("App restarted: fresh start to test calc_add");
+    routes["/api/runs/calc-1/events"] = [...(before as unknown[]), event("app_restart", { slot: "slot1", reason: "group", detail: "B. Menus" }),
+      event("action", { step: 2, describe: "click 'File'", ok: true, slot: "slot1" })];
+    cleanup();
+    at("/live/calc-1");
+    expect((await screen.findAllByText(/click 'File'/)).length).toBeGreaterThan(0);
+    expect(screen.queryByRole("status")).toBeNull();
+    routes["/api/runs/calc-1/events"] = before;
+  });
   it("live with plan, controls, slot and L1", async () => {
     at("/live/calc-1");
     expect(await screen.findByText(/Basic arithmetic/)).toBeInTheDocument();
@@ -176,6 +192,8 @@ describe("helpers", () => {
   });
   it("describes events", () => {
     expect(describeEvent(event("action", { describe: "click '7'", ok: true }) as any)).toContain("click '7'");
+    expect(describeEvent(event("app_restart", { slot: "slot1", reason: "reset", detail: "stuck in a dialog" }) as any))
+      .toBe("App restarted by the agent: stuck in a dialog (slot1)");
   });
   it("streams Linux slots through noVNC and polls screenshots of Windows and macOS daemons", () => {
     const linux = { name: "slot1", index: 1, api_url: "http://desktop:7001", vnc_url: "http://x:6081/vnc.html", platform: "linux" };

@@ -193,7 +193,13 @@ async def generate_for_run(run_id: str, app_name: str, only: list[str] | None = 
             # Tools verified earlier ship with the test server too: tests use them to set up data.
             testable = candidates + [t for n, t in kept.items() if n not in {c.name for c in candidates}]
             server_dir = R.render_server(app, testable, run_id)
-            test_results = await run_pytest(server_dir, slot.api_url)
+
+            async def on_test(test: str, slot_name: str = slot.name) -> None:
+                # Every generated test restarts the app first, so each one starts from a clean state.
+                tool = next((t.name for t in testable if test.startswith(f"test_{t.name}_")), test)
+                await emit(run_id, "app_restart", {"slot": slot_name, "reason": "test", "detail": tool}, agent_id="verifier")
+
+            test_results = await run_pytest(server_dir, slot.api_url, on_test=on_test)
             for t in candidates:
                 mine = {k: v for k, v in test_results.items() if k.startswith(f"test_{t.name}_")}
                 if mine and all(v["passed"] for v in mine.values()):
