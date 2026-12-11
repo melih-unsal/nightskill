@@ -1,1 +1,26 @@
-<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 64 64"><defs><linearGradient id="g" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#8b5cf6"/><stop offset="1" stop-color="#22d3ee"/></linearGradient></defs><rect width="64" height="64" rx="14" fill="#0b1020"/><path d="M40 12a20 20 0 1 0 12 30A16 16 0 0 1 40 12z" fill="url(#g)"/><circle cx="46" cy="20" r="2.2" fill="#fde68a"/><circle cx="52" cy="30" r="1.4" fill="#fde68a"/></svg>
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 64 64">
+  <!-- The moon and two stars of docs/banner.svg, scaled to the app icon. -->
+  <defs>
+    <linearGradient id="moon" x1="0" y1="0" x2="1" y2="1">
+      <stop offset="0" stop-color="#a78bfa"/>
+      <stop offset="1" stop-color="#22d3ee"/>
+    </linearGradient>
+    <filter id="moonglow" x="-40%" y="-40%" width="180%" height="180%">
+      <feGaussianBlur in="SourceGraphic" stdDeviation="10" result="blur"/>
+      <feColorMatrix in="blur" type="matrix" values="0 0 0 0 0.55  0 0 0 0 0.55  0 0 0 0 1  0 0 0 0.55 0" result="tint"/>
+      <feMerge><feMergeNode in="tint"/><feMergeNode in="SourceGraphic"/></feMerge>
+    </filter>
+    <filter id="starglow" x="-50%" y="-50%" width="200%" height="200%">
+      <feGaussianBlur in="SourceGraphic" stdDeviation="2.2" result="b"/>
+      <feMerge><feMergeNode in="b"/><feMergeNode in="SourceGraphic"/></feMerge>
+    </filter>
+  </defs>
+  <rect width="64" height="64" rx="14" fill="#0b1020"/>
+  <g transform="translate(30 35) scale(0.29)">
+    <path d="M30 -78 A82 82 0 1 0 78 64 A66 66 0 0 1 30 -78 Z" fill="url(#moon)" filter="url(#moonglow)"/>
+    <g filter="url(#starglow)">
+      <path d="M50 -99 Q52.64 -90.64 61 -88 Q52.64 -85.36 50 -77 Q47.36 -85.36 39 -88 Q47.36 -90.64 50 -99 Z" fill="#f8fafc"/>
+      <path d="M70 -71 Q71.2 -67.2 75 -66 Q71.2 -64.8 70 -61 Q68.8 -64.8 65 -66 Q68.8 -67.2 70 -71 Z" fill="#e0f2fe" opacity="0.9"/>
+    </g>
+  </g>
+</svg>
