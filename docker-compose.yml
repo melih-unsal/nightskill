@@ -290,6 +290,7 @@ services:
       dockerfile: docker/desktop/Dockerfile
       args:
         INSTALL_LIBREOFFICE: ${INSTALL_LIBREOFFICE:-true}
+        ALLOW_APP_INSTALL: ${ALLOW_APP_INSTALL:-true}
     image: nightskill-desktop:latest
     restart: unless-stopped
     shm_size: 1gb

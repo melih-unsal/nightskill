@@ -1,4 +1,4 @@
-import { fireEvent, render, screen, waitFor } from "@testing-library/react";
+import { cleanup, fireEvent, render, screen, waitFor } from "@testing-library/react";
 import { MemoryRouter } from "react-router-dom";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import App from "./App";
@@ -57,7 +57,7 @@ beforeEach(() => {
     return { ok: body !== undefined, status: body === undefined ? 404 : 200, statusText: "x", json: async () => body ?? { detail: "nf" } };
   }));
 });
-afterEach(() => vi.unstubAllGlobals());
+afterEach(() => { cleanup(); vi.unstubAllGlobals(); });
 
 const at = (path: string) => render(<MemoryRouter initialEntries={[path]}><App /></MemoryRouter>);
 
@@ -66,11 +66,35 @@ describe("pages render", () => {
     at("/");
     expect(await screen.findByText("Learn an app overnight")).toBeInTheDocument();
     expect(await screen.findByText("calc-1")).toBeInTheDocument();
-    // Apps the sandbox cannot start are listed but cannot be picked, with the reason.
-    const libre = (await screen.findByText(/LibreOffice Calc/, { selector: "option" })) as HTMLOptionElement;
-    expect(libre.disabled).toBe(true);
-    expect(await screen.findByText(/libreoffice not found/)).toBeInTheDocument();
-    expect(await screen.findByPlaceholderText("budget $0.50 (default)")).toBeInTheDocument();
+    // No dropdown: the user types what to learn.
+    expect(screen.queryByRole("combobox", { name: "App" })).toBeNull();
+    expect(await screen.findByLabelText("App to learn")).toBeInTheDocument();
+  });
+  it("finds an app, asks before installing it, then offers to start", async () => {
+    const posted: string[] = [];
+    vi.stubGlobal("fetch", vi.fn(async (input: string, init?: RequestInit) => {
+      const path = String(input).split("?")[0];
+      if (init?.method === "POST") posted.push(path);
+      const body = routes[path];
+      return { ok: body !== undefined, status: body === undefined ? 404 : 200, statusText: "x", json: async () => body ?? { detail: "nf" } };
+    }));
+    routes["/api/apps/find"] = {
+      status: "confirm", query: "a spreadsheet", message: "Did you mean Gnumeric? It is not in the sandbox yet: install it with apt?",
+      candidates: [{ key: "apt:gnumeric", source: "apt", title: "Gnumeric", package: "gnumeric", install: true, description: "spreadsheet application", reason: "a spreadsheet" }],
+    };
+    routes["/api/apps/accept"] = { name: "gnumeric", title: "Gnumeric", kind: "desktop" };
+    at("/");
+    fireEvent.change(await screen.findByLabelText("App to learn"), { target: { value: "a spreadsheet" } });
+    fireEvent.click(screen.getByRole("button", { name: "Find app" }));
+    expect(await screen.findByText(/Did you mean Gnumeric\?/)).toBeInTheDocument();
+    expect(posted).toEqual(["/api/apps/find"]); // asked, nothing installed yet
+    expect(screen.queryByRole("button", { name: "Start learning" })).toBeNull();
+    fireEvent.click(screen.getByRole("button", { name: "Yes, install gnumeric with apt" }));
+    expect(await screen.findByRole("button", { name: "Start learning" })).toBeInTheDocument();
+    expect(posted).toEqual(["/api/apps/find", "/api/apps/accept"]);
+    expect(screen.getByPlaceholderText("budget $0.50 (default)")).toBeInTheDocument();
+    delete routes["/api/apps/find"];
+    delete routes["/api/apps/accept"];
   });
   it("live with plan, controls, slot and L1", async () => {
     at("/live/calc-1");

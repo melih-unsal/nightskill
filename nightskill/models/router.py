@@ -32,6 +32,7 @@ ROLES = (
     "codegen",
     "verifier",
     "vision_fallback",
+    "app_finder",
 )
 
 

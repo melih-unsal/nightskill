@@ -105,6 +105,11 @@ roles:
     max_tokens: 400
     effort: low
     thinking: disabled
+  app_finder:            # Runs page: turns "a paint program" or "gnumeric" into an app to learn
+    model: ANTHROPIC.SMALL
+    max_tokens: 700
+    effort: low
+    thinking: disabled
 
 # USD per 1M tokens. Used by the in-app cost panel and sent to Langfuse as the
 # explicit cost of each generation, so both always agree. Local models cost 0.

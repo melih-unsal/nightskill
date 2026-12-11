@@ -1,6 +1,7 @@
 """Slot daemon: owns the real driver next to the app and serves it over HTTP.
 
-Endpoints: /launch, /snapshot, /act, /screenshot, /reset, /health.
+Endpoints: /launch, /snapshot, /act, /screenshot, /reset, /health, /check, and for the
+app finder /apps/installed, /apps/search, /apps/install, /apps/probe (Linux only).
 The worker reaches it through `RemoteDriver`; generated MCP servers do too.
 
 It runs in two places:
@@ -40,6 +41,21 @@ class LaunchBody(BaseModel):
 
 class ResetBody(BaseModel):
     hard: bool = False
+
+
+class SearchBody(BaseModel):
+    terms: list[str] = []
+    names: list[str] = []
+
+
+class InstallBody(BaseModel):
+    package: str | None = None
+    deb_url: str | None = None
+
+
+class ProbeBody(BaseModel):
+    launch: str
+    timeout: float = 60
 
 
 def _screen() -> tuple[int, int]:
@@ -183,6 +199,43 @@ def create_app(slot: int) -> FastAPI:
     @api.post("/check")
     async def check(body: LaunchBody) -> dict[str, Any]:
         return check_app(body.app)
+
+    # App finder (Linux sandbox): what is installed, what apt offers, install on request.
+    def linux_only() -> Any:
+        if host_platform() != "linux":
+            raise HTTPException(501, f"the app finder installs apps in the Linux sandbox only, this slot runs {host_platform()}")
+        from nightskill.sandbox import local_apps
+
+        return local_apps
+
+    @api.get("/apps/installed")
+    async def apps_installed() -> list[dict[str, Any]]:
+        return await asyncio.to_thread(linux_only().installed_apps)
+
+    @api.post("/apps/search")
+    async def apps_search(body: SearchBody) -> list[dict[str, Any]]:
+        la = linux_only()
+        try:
+            return await asyncio.to_thread(la.apt_search, body.terms, body.names)
+        except la.InstallError as exc:
+            raise HTTPException(503, str(exc)) from exc
+
+    @api.post("/apps/install")
+    async def apps_install(body: InstallBody) -> dict[str, Any]:
+        la = linux_only()
+        try:
+            if body.deb_url:
+                return await asyncio.to_thread(la.deb_install, body.deb_url)
+            return await asyncio.to_thread(la.apt_install, body.package or "")
+        except la.InstallError as exc:
+            raise HTTPException(400, str(exc)) from exc
+
+    @api.post("/apps/probe")
+    async def apps_probe(body: ProbeBody) -> dict[str, Any]:
+        la = linux_only()
+        # The API probes on a slot no agent holds; the lock keeps it from overlapping a /launch here.
+        async with lock:
+            return await asyncio.to_thread(la.probe, body.launch, body.timeout)
 
     @api.post("/launch")
     async def launch(body: LaunchBody) -> dict[str, Any]:

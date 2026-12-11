@@ -8,6 +8,7 @@ from contextlib import asynccontextmanager
 from pathlib import Path
 from typing import Any, AsyncIterator
 
+import httpx
 from fastapi import FastAPI, HTTPException, Query, WebSocket, WebSocketDisconnect
 from fastapi.middleware.cors import CORSMiddleware
 from fastapi.responses import FileResponse, Response
@@ -88,6 +89,43 @@ async def apps() -> list[dict[str, Any]]:
         {"name": k, **{f: v.get(f) for f in ("title", "kind", "platform", "goal", "tool_hint")}, **avail[k]}
         for k, v in config.items()
     ]
+
+
+class FindBody(BaseModel):
+    query: str
+
+
+@app.post("/api/apps/find")
+async def apps_find(body: FindBody) -> dict[str, Any]:
+    """Runs page: what the user typed -> found (start now), confirm (did you mean / install?) or not_found.
+
+    Only searches: nothing is installed here.
+    """
+    from nightskill.agents.app_finder import FinderError, find
+    from nightskill.models.llm import BudgetExceeded
+    from nightskill.models.router import NoProviderAvailable
+
+    try:
+        return (await find(body.query)).model_dump()
+    except (FinderError, BudgetExceeded, NoProviderAvailable) as exc:
+        raise HTTPException(400, str(exc)) from exc
+
+
+class AcceptBody(BaseModel):
+    candidate: dict[str, Any]
+
+
+@app.post("/api/apps/accept")
+async def apps_accept(body: AcceptBody) -> dict[str, Any]:
+    """The user said yes to a candidate: install it in the sandbox if needed and add it to the apps."""
+    from nightskill.agents.app_finder import Candidate, FinderError, accept
+
+    try:
+        return await accept(Candidate.model_validate(body.candidate))
+    except (FinderError, ValueError) as exc:
+        raise HTTPException(400, str(exc)) from exc
+    except httpx.HTTPError as exc:  # the install outlived the timeout, or the sandbox went away
+        raise HTTPException(502, f"the sandbox did not finish: {type(exc).__name__}") from exc
 
 
 # Runs --------------------------------------------------------------------------

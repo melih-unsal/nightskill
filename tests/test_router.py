@@ -90,7 +90,11 @@ def test_shipped_config_uses_real_ids():
 
 
 def test_local_model_thinking_switch(monkeypatch):
+    import nightskill.models.router as router_mod
+
     monkeypatch.setenv("T_VLLM", "http://localhost:8001/v1")
+    # No live server needed: the endpoint check is what other tests cover.
+    monkeypatch.setattr(router_mod, "_endpoint_reachable", lambda url, ttl=30.0: (True, "endpoint reachable"))
     cfg = {
         "providers": {"vllm": {"kind": "openai_compatible", "base_url_env": "T_VLLM", "tiers": {"SMALL": "q", "MEDIUM": "q", "LARGE": "q"}}},
         "roles": {"verifier": {"model": "VLLM.SMALL", "thinking": "disabled"}, "codegen": "VLLM.SMALL"},
