@@ -1,33 +1,135 @@
-"""Copy generated skills into Claude Code's skills folder. Only ever called on an explicit user request."""
+"""Copy generated skills into a coding agent's skills folder. Only ever called on an explicit user request.
+
+Every target reads the same Agent Skills format (a folder per skill with a SKILL.md), so the files are
+copied as they are; only the folder and the way the MCP server is registered differ per agent:
+
+    claude   Claude Code          ~/.claude/skills
+    codex    OpenAI Codex         ~/.agents/skills   (the shared folder; Gemini CLI and Copilot CLI read it too)
+    gemini   Gemini CLI           ~/.gemini/skills
+    copilot  GitHub Copilot CLI   ~/.copilot/skills
+
+Each folder can be overridden with NIGHTSKILL_<AGENT>_SKILLS_DIR.
+"""
 
 from __future__ import annotations
 
+import json
 import os
+import shlex
 import shutil
 from pathlib import Path
 from typing import Any
 
 from nightskill.config import get_settings
 
+MARK = "Learned automatically by nightskill"  # in every generated SKILL.md: only such folders are replaced
+
+AGENTS: dict[str, dict[str, str]] = {
+    "claude": {"label": "Claude Code", "dir": "~/.claude/skills", "home": "~/.claude"},
+    "codex": {"label": "Codex", "dir": "~/.agents/skills", "home": "~/.codex",
+              "note": "The shared Agent Skills folder: Gemini CLI and GitHub Copilot CLI read it too."},
+    "gemini": {"label": "Gemini CLI", "dir": "~/.gemini/skills", "home": "~/.gemini"},
+    "copilot": {"label": "GitHub Copilot CLI", "dir": "~/.copilot/skills", "home": "~/.copilot"},
+}
+
+
+def check_agent(agent: str) -> str:
+    if agent not in AGENTS:
+        raise ValueError(f"unknown agent {agent!r}: use one of {', '.join(AGENTS)}")
+    return agent
+
+
+def skills_dir(agent: str = "claude") -> Path:
+    override = os.environ.get(f"NIGHTSKILL_{check_agent(agent).upper()}_SKILLS_DIR")
+    return Path(override).expanduser() if override else Path(AGENTS[agent]["dir"]).expanduser()
+
 
 def claude_skills_dir() -> Path:
-    override = os.environ.get("NIGHTSKILL_CLAUDE_SKILLS_DIR")
-    return Path(override).expanduser() if override else Path.home() / ".claude" / "skills"
+    return skills_dir("claude")
 
 
-def install(app: str, target: Path | None = None, prefix: str = "nightskill-") -> dict[str, Any]:
+def _ours(folder: Path) -> bool:
+    try:
+        return MARK in (folder / "SKILL.md").read_text(errors="replace")
+    except OSError:
+        return False
+
+
+def install(app: str, target: Path | None = None, agent: str = "claude") -> dict[str, Any]:
+    """Copies every skill of `app` into `target` (default: the agent's skills folder).
+
+    A skill keeps its own folder name, which is the `name` in its SKILL.md as the Agent Skills format
+    expects. A folder that exists and was not written by nightskill is left alone and reported.
+    """
+    check_agent(agent)
     src = get_settings().outputs_dir / app / "skills"
     if not src.exists():
         raise FileNotFoundError(f"No generated skills for {app!r} at {src}. Run a learning run first.")
-    dest_root = (target or claude_skills_dir()).expanduser()
-    if not dest_root.parent.exists():
-        raise FileNotFoundError(f"{dest_root.parent} does not exist on this machine (is Claude Code installed here?)")
+    dest_root = (target or skills_dir(agent)).expanduser()
+    if target is None and not Path(AGENTS[agent]["home"]).expanduser().exists():
+        raise FileNotFoundError(
+            f"{AGENTS[agent]['home']} does not exist on this machine (is {AGENTS[agent]['label']} installed here?)")
+    if target is not None and not dest_root.parent.exists():
+        raise FileNotFoundError(f"{dest_root.parent} does not exist on this machine")
     dest_root.mkdir(parents=True, exist_ok=True)
-    installed = []
+    # Folders of older nightskill versions were named nightskill-<app>-<skill>: replace them too.
+    for old in dest_root.glob(f"nightskill-{app}-*"):
+        if old.is_dir() and _ours(old):
+            shutil.rmtree(old)
+    installed, skipped = [], []
     for d in sorted(p for p in src.iterdir() if (p / "SKILL.md").exists()):
-        dest = dest_root / f"{prefix}{app}-{d.name}"
+        dest = dest_root / d.name
         if dest.exists():
+            if not _ours(dest):
+                skipped.append(f"{dest} (exists and was not written by nightskill)")
+                continue
             shutil.rmtree(dest)
         shutil.copytree(d, dest)
         installed.append(str(dest))
-    return {"installed": installed, "target": str(dest_root)}
+    return {"agent": agent, "installed": installed, "skipped": skipped, "target": str(dest_root)}
+
+
+# Commands for the user's own machine ------------------------------------------------
+
+
+def _shell_path(path: str) -> str:
+    # "$PWD/..." must stay expandable; anything else is quoted as it is.
+    return f'"{path}"' if path.startswith("$PWD") else shlex.quote(path)
+
+
+def mcp_setup(app: str, agent: str, server: str, sandbox_url: str = "http://localhost:7001") -> str:
+    """How to register the app's MCP server with `agent`: a shell command, or a JSON snippet for Copilot.
+
+    `server` is the path of outputs/<app>/mcp_server/server.py on the user's machine.
+    """
+    name = f"nightskill-{app}"
+    env = f"NIGHTSKILL_SANDBOX_URL={sandbox_url}"
+    path = _shell_path(server)
+    if check_agent(agent) == "claude":
+        return f"claude mcp add {name} -e {env} -- python {path}"
+    if agent == "codex":
+        return f"codex mcp add {name} --env {env} -- python {path}"
+    if agent == "gemini":
+        return f"gemini mcp add -s user -e {env} {name} python {path}"
+    snippet = {"mcpServers": {name: {"type": "local", "command": "python", "args": [server],
+                                     "env": {"NIGHTSKILL_SANDBOX_URL": sandbox_url}, "tools": ["*"]}}}
+    head = "# add to ~/.copilot/mcp-config.json" + (" ($PWD: your nightskill folder)" if server.startswith("$PWD") else "")
+    return head + "\n" + json.dumps(snippet, indent=2)
+
+
+def host_commands(app: str, agent: str, repo: str = "$PWD") -> dict[str, str]:
+    """What to run on the user's machine when the API (in a container) cannot reach its home folder.
+
+    `repo` is the nightskill checkout; "$PWD" means "run it from the nightskill folder".
+    """
+    check_agent(agent)
+    folder = AGENTS[agent]["dir"]
+    outputs = f"{repo}/outputs/{app}"
+    copy = f'mkdir -p {folder} && cp -r "{outputs}/skills/"* {folder}/'
+    server = f"{outputs}/mcp_server/server.py"
+    return {
+        "nightskill": f"nightskill install-skills {app} --agent {agent}",
+        "copy": copy,
+        "requirements": f'pip install -r "{outputs}/mcp_server/requirements.txt"',
+        "mcp": mcp_setup(app, agent, server),
+    }
