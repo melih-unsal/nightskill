@@ -24,12 +24,77 @@
   <b>MCP server</b> for Claude Code, Codex, Gemini CLI, Copilot CLI or any MCP client. You watch it happen live, and you can pause it at any time.
 </p>
 
+<p align="center">
+  <a href="#quick-start"><b>Quick start</b></a> ·
+  <a href="#how-it-works">How it works</a> ·
+  <a href="#real-runs-real-numbers">Real runs</a> ·
+  <a href="#what-you-get-outputs">Outputs</a> ·
+  <a href="#use-the-skills-in-claude-code-codex-and-more">Claude Code, Codex and more</a> ·
+  <a href="#local-models">Local models</a>
+</p>
 
 ---
+
+## Why
+
+Computer use agents are slow and expensive because they rediscover the same app every time: take a
+screenshot, think, click, take another screenshot, for every step of every task, forever.
+
+nightskill does the discovery **once**, overnight, and writes the result down as code that is tested
+against the real app. The next morning your agent does not look at the screen at all. It calls a tool:
+
+```text
+> Add 12 and 30 in the calculator.
+
+  calculator_add(first="12", second="30")      # one MCP call, generated and verified overnight
+  -> "42"
+```
+
+| | A computer use agent, every time | An agent with nightskill tools |
+| --- | --- | --- |
+| How it acts | screenshot, reason, click, repeat | one tool call per task |
+| Model cost | paid on every task, again and again | paid once, while learning (cents per app) |
+| Reliability | depends on the model reading pixels | a tool ships only if its test passed on the real app |
+| Risky buttons | found the hard way | marked dangerous while learning and never pressed |
+| Works with | one agent framework | any MCP client, plus Agent Skills for Claude Code, Codex, Gemini CLI, Copilot CLI |
+
+What makes it work:
+
+- **Any desktop.** Linux, Windows and macOS apps are read through each system's own accessibility
+  API (AT-SPI2, UI Automation, the macOS Accessibility API), web apps through the browser's.
+- **Cheap by design.** Agents read the accessibility tree, not screenshots. A screen is hashed by its
+  structure, and the model is only called for screens it has not seen. Vision is a fallback that the
+  agent picks only when the accessibility tree is not enough, and every vision call is logged.
+- **Memory that gets better.** Background "dreaming" jobs turn what agents did into shared knowledge while
+  they keep working, so every agent builds on what the others found, and rules that keep holding become
+  ones every agent sees. See [Memory](#memory-l3-l2-l1-l0).
+- **Verified, not guessed.** A tool is only shipped when its generated test passes against a fresh
+  instance of the app. Everything else is reported as a candidate or as failed, with the reason.
+- **You stay in control.** Every run can be paused, stepped one action at a time, resumed (even after a
+  restart) or stopped, from the UI or the command line. Each run has a USD budget and pauses itself when
+  it is reached.
+- **Bring any model.** Anthropic, OpenAI, Gemini, or fully local with Ollama or vLLM, chosen per role.
+
+## Real runs, real numbers
+
+Each row is one real run on the small model tier, straight from the run's `report.md`. The full outputs of
+the first three are in [`outputs/`](outputs), so you can read the generated code before installing anything.
+
+| App | Kind | Screens mapped | Actions seen (dangerous) | Verified tools | Cost of the run |
+| --- | --- | ---: | ---: | ---: | ---: |
+| [Galculator](outputs/calculator/report.md) | Linux desktop | 10 | 63 (13) | 5 | $0.014 |
+| [Mousepad](outputs/texteditor/report.md) | Linux desktop | 10 | 38 (11) | 2 | $0.027 |
+| [Todo](outputs/todo/report.md) | web app | 14 | 103 (35) | 5 | $0.047 |
+| LibreOffice Calc | large Linux desktop app | 12 | 79 (18) | 2 | $0.034 |
+
+Every generated tool comes with an [Agent Skill](outputs/calculator/skills/calculator-add/SKILL.md) that
+explains it to your coding agent, the [MCP server](outputs/calculator/mcp_server/server.py) that runs it, and
+the [tests](outputs/calculator/mcp_server/tests/test_calculator_tools.py) that proved it works.
 
 ## Contents
 
 - [Why](#why)
+- [Real runs, real numbers](#real-runs-real-numbers)
 - [Quick start](#quick-start)
 - [Operating systems](#operating-systems)
 - [How it works](#how-it-works)
@@ -47,23 +112,6 @@
 - [Roadmap](#roadmap)
 - [Contributing](#contributing)
 - [License](#license)
-
-## Why
-
-Computer use agents are slow and expensive because they rediscover the same app every time.
-nightskill does the discovery once, overnight, and writes the result down as code that is tested
-against the real app:
-
-- **Any desktop.** Linux, Windows and macOS apps are read through each system's own accessibility
-  API (AT-SPI2, UI Automation, the macOS Accessibility API), web apps through the browser's.
-- **Cheap by design.** Agents read the accessibility tree, not screenshots. A screen is hashed by its
-  structure, and the model is only called for screens it has not seen. Vision is a fallback that the
-  agent picks only when the accessibility tree is not enough, and every vision call is logged.
-- **Verified, not guessed.** A tool is only shipped when its generated test passes against a fresh
-  instance of the app. Everything else is reported as a candidate or as failed, with the reason.
-- **You stay in control.** Every run can be paused, stepped one action at a time, resumed (even after a
-  restart) or stopped, from the UI or the command line. Each run has a USD budget and pauses itself when
-  it is reached.
 
 ## Quick start
 
@@ -669,6 +717,9 @@ scripts/           start the daemon on Windows (and Windows Sandbox) or macOS
 - Sharing learned skills between users, signed and with their test reports.
 
 ## Contributing
+
+If nightskill taught your agent a new app, or you want it to, a star helps other developers find the
+project. Issues with the app you tried and what it learned are just as welcome.
 
 Contributions are welcome. Read [CONTRIBUTING.md](CONTRIBUTING.md) for the setup, the test commands and
 the conventions. A good first contribution is a new app in `config/apps.yaml` with a short report of what
