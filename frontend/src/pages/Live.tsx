@@ -8,7 +8,7 @@ import StatusBadge from "../components/StatusBadge";
 import { useEvents } from "../ws";
 
 const FEED_TYPES = new Set(["decision", "action", "observe", "vision", "plan", "group_status", "group_result", "budget_reached",
-  "run_status", "control", "generation", "l2", "l0", "agent_paused", "run_resumed", "app_restart"]);
+  "run_status", "control", "generation", "l2", "l0", "agent_paused", "run_resumed", "app_restart", "todo"]);
 
 /** Why the app on a slot was closed and started again (see the app_restart events). */
 export function restartLabel(p: Record<string, any>): string {
@@ -36,6 +36,8 @@ export function describeEvent(e: NsEvent): string {
     case "control": return `control: ${p.mode}${p.reason ? ` (${p.reason})` : ""}${p.speed ? ` speed ${p.speed}x` : ""}`;
     case "generation": return `generation: ${p.phase}${p.verified !== undefined ? `, ${p.verified} verified, ${p.failed} failed` : ""}`;
     case "l2": return `dreaming: ${p.created ?? 0} new, ${p.merged ?? 0} merged L2 items`;
+    case "todo": return p.note ? `${p.note} (${p.left} left)`
+      : `todo: ${p.left} left, ${p.done} done${p.added ? `, +${p.added} from "${p.screen}"` : ""}${p.next?.length ? `. Next: ${p.next.slice(0, 3).join(", ")}` : ""}`;
     case "app_restart": return `${restartLabel(p)}${p.slot ? ` (${p.slot})` : ""}`;
     case "l0": return `L0: ${JSON.stringify(p).slice(0, 120)}`;
     default: return JSON.stringify(p).slice(0, 160);
@@ -101,7 +103,7 @@ export default function Live() {
 
   // Which agent is on which slot, and the latest action box per slot.
   const slotState = useMemo(() => {
-    const bySlot: Record<string, { agent?: string; boxes: Box[]; last?: string; group?: string; restart?: string }> = {};
+    const bySlot: Record<string, { agent?: string; boxes: Box[]; last?: string; group?: string; restart?: string; todo?: { left: number; done: number; next: string[] } }> = {};
     for (const e of events) {
       const slot = e.payload?.slot;
       if (!slot) continue;
@@ -115,6 +117,8 @@ export default function Live() {
         s.boxes = [];
         s.restart = undefined;
       }
+      if (e.type === "todo") s.todo = { left: e.payload.left, done: e.payload.done, next: e.payload.next ?? [] };
+      if (e.type === "group_status" && e.payload.status === "running") s.todo = undefined;
       if (e.type === "app_restart") {
         // Shown on the screen until the agent acts again (tests run without action events,
         // so during testing it names the tool being tested until the next test).
@@ -184,6 +188,12 @@ export default function Live() {
               <SlotScreen slot={s} boxes={finished ? [] : st?.boxes ?? []} screen={screen}
                 notice={finished ? undefined : st?.restart} />
               <div className="muted small ellipsis">{st?.last ? (finished ? `last action of this run: ${st.last}` : st.last) : " "}</div>
+              {st?.todo && !finished && (
+                <div className="small ellipsis todo-line" title={st.todo.next.join("\n")}>
+                  <span className="tag">todo</span> {st.todo.left} left · {st.todo.done} done
+                  {st.todo.next.length ? <span className="muted"> · next: {st.todo.next.slice(0, 3).join(", ")}</span> : null}
+                </div>
+              )}
             </div>
           );
         })}

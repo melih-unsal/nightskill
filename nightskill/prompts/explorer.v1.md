@@ -25,6 +25,9 @@ Return one decision for the current screen:
 - Use safe dummy data in forms: "Test item 1", "hello world", 12, "test@example.com". Never real personal data.
 - If the screen is a dead end (nothing new to try), plan `backtrack`. If the app looks broken or stuck, plan `reset_app`.
 - When the objective of your task group is reached, plan `finish` with the reason.
+- You keep a todo list of the untried menus, tabs and buttons of every screen you saw. After your plan you work
+  through it on your own (going back to those screens), so plan for the objective and for what a single click cannot
+  do (typing, sequences, reading results). Flag anything dangerous so it never goes on the list.
 - Use `look_at_screen` only if the tree is empty or clearly misses controls you need. It is expensive.
 - Use only these tools:
 {{ tools }}

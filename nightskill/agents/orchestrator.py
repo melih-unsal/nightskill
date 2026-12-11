@@ -136,6 +136,7 @@ async def plan(state: RunState, config: RunnableConfig) -> dict[str, Any]:
     history = "\n".join(
         f"- Group {h['key']} '{h['title']}' ({h['status']}): {h.get('summary', '')[:400]}"
         + (f" Open questions: {'; '.join(h.get('open_questions', [])[:3])}" if h.get("open_questions") else "")
+        + (f" Not explored yet: {', '.join(h['todo_left'][:10])}" if h.get("todo_left") else "")
         for h in state.get("history", [])
     )
     repair = "\n".join(f"- {f['name']}: {f.get('reason', '')[:300]}" for f in state.get("failed_tools", [])) if repairing else ""

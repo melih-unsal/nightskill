@@ -1,0 +1,106 @@
+"""The explorer's todo list: what is still worth trying on the screens an agent has seen.
+
+When an agent sees a screen for the first time, the menus, tabs, menu items, named buttons and
+links on it go on its todo list. An item is done once any agent, in this run or an earlier one,
+has clicked it (the app graph has the edge), so the list shrinks as the agents work and grows
+whenever a menu, a submenu or a dialog shows new items. The language model still decides what
+to do on each new screen; the todo list is what the agent does when that plan runs out, so
+exploration covers the whole app instead of only the first path to the objective.
+
+An item is identified by role and name, not by its position in the tree: the same "Edit" menu
+seen with and without an open menu above it is one item.
+"""
+
+from __future__ import annotations
+
+import re
+from collections.abc import Callable
+from typing import Any
+
+from nightskill.agents import graph_store
+from nightskill.drivers.base import Element, Snapshot
+
+# Lower is tried first: menus show the most per click, plain buttons the least.
+PRIORITY = {"menu": 0, "page tab": 1, "tab": 1, "menu item": 2, "menuitem": 2, "push button": 3, "button": 3,
+            "link": 3, "toggle button": 4}
+# Buttons that only close or confirm a dialog are navigation, not something to learn. Closing a
+# window, opening another one or printing leaves the screen the agent works on.
+SKIP_NAME = re.compile(r"^(ok|cancel|close|help|apply|yes|no|done|accept)$|\b(close|new window|print|remote)\b", re.I)
+MAX_PER_SCREEN = 30
+MAX_TRIES = 2
+
+
+def key(role: str, name: str) -> str:
+    return f"{role}|{name.strip()}"
+
+
+def action_key(action: dict[str, Any]) -> str | None:
+    """The todo key an action performed (clicks on a named element), or None."""
+    sel = action.get("selector") or {}
+    if action.get("kind") not in ("click", "double_click") or not sel.get("name"):
+        return None
+    return key(sel.get("role", ""), sel["name"])
+
+
+def screen_items(snap: Snapshot, h: str, dangerous: Callable[[Element], bool]) -> list[dict[str, Any]]:
+    """Todo items for one screen, best first."""
+    seen: set[str] = set()
+    items: list[dict[str, Any]] = []
+    menu_paths = [e.path for e in snap.elements if e.role == "menu" and e.path]
+    for el in snap.actionable():
+        prio = PRIORITY.get(el.role)
+        if el.role == "menu" and any(el.path.startswith(p + ".") for p in menu_paths):
+            prio = PRIORITY["menu item"]  # a submenu is an entry of its menu, not a top level menu
+        name = (el.name or "").strip()
+        if prio is None or not name or len(name) > 60 or el.source == "vision":
+            continue
+        if SKIP_NAME.search(name) or el.attrs.get("external") or dangerous(el):
+            continue
+        k = key(el.role, name)
+        if k in seen:
+            continue
+        seen.add(k)
+        items.append({"key": k, "h": h, "describe": el.label(), "prio": prio})
+    items.sort(key=lambda i: i["prio"])
+    return items[:MAX_PER_SCREEN]
+
+
+async def done_keys(app: str) -> set[str]:
+    """Keys of every item some agent clicked or decided not to click (marked dangerous)."""
+    done: set[str] = set()
+    for e in await graph_store.all_edges(app):
+        k = action_key(e["action"] or {})
+        if k:
+            done.add(k)
+    return done
+
+
+def find(snap: Snapshot, item: dict[str, Any]) -> Element | None:
+    """The element of a todo item on the current screen, if it is there."""
+    role, _, name = item["key"].partition("|")
+    for el in snap.actionable():
+        if el.role == role and (el.name or "").strip() == name:
+            return el
+    return None
+
+
+def merge(todo: list[dict[str, Any]], new: list[dict[str, Any]], done: set[str]) -> tuple[list[dict[str, Any]], int]:
+    """Adds the new items that are neither done nor already listed. Returns (todo, added)."""
+    have = {i["key"] for i in todo}
+    added = [i for i in new if i["key"] not in have and i["key"] not in done]
+    return [*todo, *added], len(added)
+
+
+def prune(todo: list[dict[str, Any]], done: set[str], tries: dict[str, int]) -> tuple[list[dict[str, Any]], int]:
+    """Drops what was done (by anyone) or tried too often. Returns (todo, finished_here)."""
+    left = [i for i in todo if i["key"] not in done and tries.get(i["key"], 0) < MAX_TRIES]
+    return left, len(todo) - len(left)
+
+
+def summary(todo: list[dict[str, Any]], limit: int = 12) -> str:
+    """The todo list as the explorer's prompt shows it."""
+    if not todo:
+        return ""
+    head = sorted(todo, key=lambda i: i["prio"])[:limit]
+    more = f"\n  ... and {len(todo) - limit} more" if len(todo) > limit else ""
+    return "\n".join(f"  - {i['describe']}" for i in head) + more

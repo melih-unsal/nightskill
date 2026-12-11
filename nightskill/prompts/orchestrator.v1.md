@@ -34,6 +34,8 @@ Rules:
 - Choose tools per group from the catalog. Action tools are needed to act. Add look_at_screen and vision_click only for
   groups whose screens may lack an accessibility tree (canvas, custom widgets).
 - max_steps per group: 8 to 30. Simple groups need fewer steps.
+- "Not explored yet" lists what agents saw but had no steps left for: plan groups for those areas rather than
+  retrying the same objective again and again.
 - Do not repeat work the app graph and earlier results already cover. If the goal is covered well enough to build the
   tools above, return done = true with no groups.
 
