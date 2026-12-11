@@ -170,14 +170,14 @@ async def test_links_become_web_apps_or_packages(world, monkeypatch):
             return httpx.Response(200, headers={"content-type": "application/vnd.debian.binary-package"}, content=b"!")
         if request.url.path == "/pdf":
             return httpx.Response(200, headers={"content-type": "application/pdf"}, content=b"%PDF")
-        return httpx.Response(200, headers={"content-type": "text/html"}, content=b"<html><title> My  Board </title></html>")
+        return httpx.Response(200, headers={"content-type": "text/html"}, content=b"<html><title> My  Board &amp; Co </title></html>")
 
     real = httpx.AsyncClient
     monkeypatch.setattr(af.httpx, "AsyncClient", lambda **kw: real(transport=httpx.MockTransport(handler), **kw))
     res = await af.find("https://board.example/")
-    assert res.status == "found" and res.candidates[0].title == "My Board" and res.candidates[0].source == "web"
+    assert res.status == "found" and res.candidates[0].title == "My Board & Co" and res.candidates[0].source == "web"
     app = await af.accept(res.candidates[0])
-    assert app["kind"] == "web" and app["url"] == "https://board.example/" and app["name"] == "my-board"
+    assert app["kind"] == "web" and app["url"] == "https://board.example/" and app["name"] == "board"
     res = await af.find("https://example.org/tool_1.0_amd64.deb")
     assert res.status == "confirm" and res.candidates[0].install and res.candidates[0].source == "deb"
     assert (await af.find("https://example.org/pdf")).status == "not_found"
@@ -188,3 +188,12 @@ def _by_prompt(first: Any, pick: Any):  # noqa: ANN202
     def answer(messages, schema):  # noqa: ANN001, ARG001
         return pick if schema is af.Picks else first
     return answer
+
+
+def test_a_web_app_is_named_after_its_site_not_its_title():
+    title = "regex101: Online Regex Tester, Builder, Converter & Debugger"
+    assert af.web_name("regex101.com", title) == "regex101"
+    assert af.web_name("www.todomvc.com", "TodoMVC") == "todomvc"
+    assert af.web_name("app.linear.app", "Linear") == "linear"
+    assert af.web_name("todoapp", "Tasks") == "todoapp"
+    assert af.web_name("10.0.0.7", "Grafana dashboards") == "grafana-dashboards"

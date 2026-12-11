@@ -82,8 +82,10 @@ def test_args(spec: ToolSpec, case: TestCase) -> dict[str, Any]:
 
 def setup_problem(spec: ToolSpec, available: dict[str, "ToolSpec"]) -> str | None:
     """A test may only set up state with tools that are shipped too, and must create what it acts on."""
+    # "Delete {title}" acts on an item some tool created; a name that is only the parameter ("{flavor}")
+    # picks one of the options the app always offers (a menu entry, a language), which needs no setup.
     acts_on_item = any(st.op in ("click", "double_click", "select") and re.search(r"\{\w+\}", st.name or "")
-                       for st in spec.steps)
+                       and not re.fullmatch(r"\s*\{\w+\}\s*", st.name or "") for st in spec.steps)
     # Sample data other tools' tests create ("Test task 1"): expecting it needs a setup that creates it.
     sample = {a.value.strip().lower() for o in available.values() if o.name != spec.name
               for c in o.tests for a in c.args if len(a.value.strip()) > 3 and any(ch.isalpha() for ch in a.value)}
@@ -185,6 +187,20 @@ def validate_spec(spec: ToolSpec, allowed_evidence: set[int], results: list[dict
     for p in spec.params:
         if not p.name.isidentifier():
             return f"bad parameter name {p.name}"
+    reads_page = any(st.op == "read" and st.source == "texts" for st in spec.steps)
+    for case in spec.tests:
+        expected = (case.expect_contains or "").strip()
+        if reads_page and case.expect_contains is not None and len(expected) < 4:
+            # "i" or "42" is somewhere in the whole page's text whatever the tool did.
+            return (f"its test expects only {expected!r} in all the visible text, which is there whatever the tool did: "
+                    "expect a longer, specific result")
+    clicked = [(st.name or "").lower() for st in spec.steps if st.op in ("click", "double_click") and st.name]
+    for case in spec.tests:
+        expected = (case.expect_contains or case.expect_equals or "").strip().lower()
+        if len(expected) >= 3 and any(expected in name for name in clicked) and not any(expected in a.value.lower() for a in case.args):
+            # "Explanation" after clicking "Explanation": the label is on screen whatever the tool did.
+            return (f"its test expects {expected!r}, the label of a control the tool clicks, which is shown whatever "
+                    "the tool did: expect a value that depends on the tool's input or on data the test setup created")
     return None
 
 
