@@ -103,11 +103,15 @@ def _read(step: dict[str, Any], params: dict[str, Any]) -> str:
         return " | ".join(items)
     if source == "element":
         want = _selector(step, params)
-        for e in snap.get("elements", []):
-            if e["role"] == want["role"] and (not want["name"] or e["name"] == want["name"]):
-                # An empty field reads as "", not as its name: "Replacement" is not what a cleared box holds.
-                value = e.get("value")
-                return value if value is not None else (e.get("name") or "")
+        same = [e for e in snap.get("elements", []) if e["role"] == want["role"]]
+        found = [e for e in same if not want["name"] or e["name"] == want["name"]]
+        label = re.match(r"^([^:]{2,40}):\s+\S", want["name"])
+        if not found and label:  # "Flavor: PCRE2" now says "Flavor: Python": the same control, by its label
+            found = [e for e in same if (e.get("name") or "").startswith(label.group(1) + ":")]
+        for e in found:
+            # An empty field reads as "", not as its name: "Replacement" is not what a cleared box holds.
+            value = e.get("value")
+            return value if value is not None else (e.get("name") or "")
         raise ToolError(f"element {want} not found to read")
     raise ToolError(f"unknown read source {source}")
 

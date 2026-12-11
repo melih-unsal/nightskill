@@ -9,6 +9,7 @@ the vision fallback, when the accessibility tree is missing or useless.
 
 from __future__ import annotations
 
+import re
 import time
 from abc import ABC, abstractmethod
 from typing import Any, Literal
@@ -263,6 +264,11 @@ def resolve_selector(elements: list[Element], selector: dict[str, Any]) -> Eleme
         loose = [e for e in elements if e.name.strip().lower() == str(name).strip().lower()]
         if loose:
             return loose[0]
+        label = re.match(r"^([^:]{2,40}):\s+\S", str(name))
+        if label:  # a control that shows its value ("Flavor: PCRE2") is the same control showing another one
+            shown = [e for e in elements if e.role == role and e.name.startswith(label.group(1) + ":")]
+            if len(shown) == 1:
+                return shown[0]
     if path:
         for e in elements:
             if e.path == path:

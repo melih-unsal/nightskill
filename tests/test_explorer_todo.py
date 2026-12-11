@@ -367,3 +367,26 @@ async def test_a_ticked_option_gets_one_more_decision_on_the_same_screen(db, mon
     await SA._choose({**state, "last_action": {**tick, "action": {"kind": "click", "selector": {"role": "push button"}}}},
                      None, snap, tracking)
     assert asked == ["h1"]  # a plain button on a decided screen does not ask again
+
+
+def test_a_planned_action_finds_its_control_again_after_the_ids_shift():
+    from nightskill.agents.subagent import _to_action
+
+    def page(extra: list[Element]) -> Snapshot:
+        box = lambda i, n, p: Element(id=i, role="textbox", name=n, actions=["click"], path=p, bbox=(1, 1, 9, 9))  # noqa: E731
+        return Snapshot(app="r", driver="browser", platform="web", window_title="T", windows=["T"],
+                        elements=extra + [box(f"e{len(extra)}", "Regular expression", "0.1"),
+                                          Element(id=f"e{len(extra) + 1}", role="button", name="Copy", actions=["click"],
+                                                  path="0.2", bbox=(1, 1, 9, 9))])
+
+    planned = page([])
+    item = {"tool": "type", "element_id": "e0", "text": "a+"}
+    _, el0, err = _to_action(item, planned)
+    assert err is None and el0 is not None
+    item["selector"] = el0.selector()  # what the explorer stores when it queues the plan
+    later = page([Element(id="e0", role="link", name="Docs", actions=["click"], path="0.0", bbox=(1, 1, 9, 9))])
+    action, el1, err = _to_action(item, later)
+    assert err is None and el1 is not None and el1.name == "Regular expression" and action.element_id == "e1"
+    gone = page([])
+    gone.elements = [e for e in gone.elements if e.role != "textbox"]
+    assert _to_action(item, gone)[2] is not None  # never falls back to whatever now has the old id

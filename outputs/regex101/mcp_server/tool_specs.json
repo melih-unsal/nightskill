@@ -1,0 +1,323 @@
+{
+  "regex101_count_matches": {
+    "name": "regex101_count_matches",
+    "description": "Use to count regex matches in a test string on the main regex101 editor. Type the pattern and the test string, then read the match count shown in the results button. Returns the match count text (e.g. '2 matches').",
+    "params": [
+      {
+        "name": "pattern",
+        "type": "string",
+        "description": "regular expression to match"
+      },
+      {
+        "name": "test_string",
+        "type": "string",
+        "description": "text to search in"
+      }
+    ],
+    "steps": [
+      {
+        "op": "click",
+        "role": "textbox",
+        "name": "Regular expression",
+        "text": null,
+        "keys": null,
+        "param": null,
+        "clear": false,
+        "seconds": null,
+        "source": null,
+        "css": null
+      },
+      {
+        "op": "type",
+        "role": "textbox",
+        "name": "Regular expression",
+        "text": "{pattern}",
+        "keys": null,
+        "param": null,
+        "clear": true,
+        "seconds": null,
+        "source": null,
+        "css": null
+      },
+      {
+        "op": "click",
+        "role": "textbox",
+        "name": "Test String",
+        "text": null,
+        "keys": null,
+        "param": null,
+        "clear": false,
+        "seconds": null,
+        "source": null,
+        "css": null
+      },
+      {
+        "op": "type",
+        "role": "textbox",
+        "name": "Test String",
+        "text": "{test_string}",
+        "keys": null,
+        "param": null,
+        "clear": true,
+        "seconds": null,
+        "source": null,
+        "css": null
+      },
+      {
+        "op": "wait",
+        "role": null,
+        "name": null,
+        "text": null,
+        "keys": null,
+        "param": null,
+        "clear": false,
+        "seconds": 1.0,
+        "source": null,
+        "css": null
+      },
+      {
+        "op": "read",
+        "role": null,
+        "name": null,
+        "text": null,
+        "keys": null,
+        "param": null,
+        "clear": false,
+        "seconds": null,
+        "source": "texts",
+        "css": null
+      }
+    ],
+    "returns": "Visible text containing the match count, e.g. '2 matches'.",
+    "tests": [
+      {
+        "args": [
+          {
+            "name": "pattern",
+            "value": "\\d+"
+          },
+          {
+            "name": "test_string",
+            "value": "abc 123 def 45"
+          }
+        ],
+        "setup": [],
+        "expect_contains": "2 matches",
+        "expect_equals": null
+      }
+    ],
+    "evidence": [
+      1354,
+      1353,
+      1433,
+      1395
+    ],
+    "confidence": 0.9
+  },
+  "regex101_substitute": {
+    "name": "regex101_substitute",
+    "description": "Use to replace regex matches in a text with a replacement on the Substitution tab. Type pattern, test string and replacement, then read the substitution result. Returns the resulting text.",
+    "params": [
+      {
+        "name": "pattern",
+        "type": "string",
+        "description": "regular expression to match"
+      },
+      {
+        "name": "test_string",
+        "type": "string",
+        "description": "text to replace in"
+      },
+      {
+        "name": "replacement",
+        "type": "string",
+        "description": "replacement text"
+      }
+    ],
+    "steps": [
+      {
+        "op": "click",
+        "role": "link",
+        "name": "Substitution",
+        "text": null,
+        "keys": null,
+        "param": null,
+        "clear": false,
+        "seconds": null,
+        "source": null,
+        "css": null
+      },
+      {
+        "op": "type",
+        "role": "textbox",
+        "name": "Test String",
+        "text": "{test_string}",
+        "keys": null,
+        "param": null,
+        "clear": true,
+        "seconds": null,
+        "source": null,
+        "css": null
+      },
+      {
+        "op": "type",
+        "role": "textbox",
+        "name": "Regular expression",
+        "text": "{pattern}",
+        "keys": null,
+        "param": null,
+        "clear": true,
+        "seconds": null,
+        "source": null,
+        "css": null
+      },
+      {
+        "op": "type",
+        "role": "textbox",
+        "name": "Replacement",
+        "text": "{replacement}",
+        "keys": null,
+        "param": null,
+        "clear": true,
+        "seconds": null,
+        "source": null,
+        "css": null
+      },
+      {
+        "op": "wait",
+        "role": null,
+        "name": null,
+        "text": null,
+        "keys": null,
+        "param": null,
+        "clear": false,
+        "seconds": 1.0,
+        "source": null,
+        "css": null
+      },
+      {
+        "op": "read",
+        "role": "textbox",
+        "name": "Substitution result",
+        "text": null,
+        "keys": null,
+        "param": null,
+        "clear": false,
+        "seconds": null,
+        "source": "element",
+        "css": null
+      }
+    ],
+    "returns": "The substitution result text with replacements applied.",
+    "tests": [
+      {
+        "args": [
+          {
+            "name": "pattern",
+            "value": "\\d+"
+          },
+          {
+            "name": "test_string",
+            "value": "abc 123 def 45"
+          },
+          {
+            "name": "replacement",
+            "value": "N"
+          }
+        ],
+        "setup": [],
+        "expect_contains": null,
+        "expect_equals": "abc N def N"
+      }
+    ],
+    "evidence": [
+      1363,
+      1367,
+      1366,
+      1354
+    ],
+    "confidence": 0.85
+  },
+  "regex101_switch_flavor": {
+    "name": "regex101_switch_flavor",
+    "description": "Use to switch the regex engine flavor (e.g. JavaScript, Python, Golang, Java, Rust, POSIX ERE) on the main editor. Returns the flavor button label confirming the choice.",
+    "params": [
+      {
+        "name": "flavor",
+        "type": "string",
+        "description": "flavor label, e.g. JavaScript"
+      }
+    ],
+    "steps": [
+      {
+        "op": "click",
+        "role": "button",
+        "name": "Flavor: PCRE2 (PHP)",
+        "text": null,
+        "keys": null,
+        "param": null,
+        "clear": false,
+        "seconds": null,
+        "source": null,
+        "css": null
+      },
+      {
+        "op": "click",
+        "role": "button",
+        "name": "{flavor}",
+        "text": null,
+        "keys": null,
+        "param": null,
+        "clear": false,
+        "seconds": null,
+        "source": null,
+        "css": null
+      },
+      {
+        "op": "wait",
+        "role": null,
+        "name": null,
+        "text": null,
+        "keys": null,
+        "param": null,
+        "clear": false,
+        "seconds": 1.0,
+        "source": null,
+        "css": null
+      },
+      {
+        "op": "read",
+        "role": null,
+        "name": null,
+        "text": null,
+        "keys": null,
+        "param": null,
+        "clear": false,
+        "seconds": null,
+        "source": "texts",
+        "css": null
+      }
+    ],
+    "returns": "Visible text including the new flavor label, e.g. 'Flavor: JavaScript'.",
+    "tests": [
+      {
+        "args": [
+          {
+            "name": "flavor",
+            "value": "JavaScript"
+          }
+        ],
+        "setup": [],
+        "expect_contains": "JavaScript",
+        "expect_equals": null
+      }
+    ],
+    "evidence": [
+      1355,
+      1393,
+      1398,
+      1360
+    ],
+    "confidence": 0.8
+  }
+}

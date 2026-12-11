@@ -79,7 +79,7 @@ What makes it work:
 ## Real runs, real numbers
 
 Each row is one real run on the small model tier, straight from the run's `report.md`. The full outputs of
-all four are in [`outputs/`](outputs), so you can read the generated code before installing anything.
+all five are in [`outputs/`](outputs), so you can read the generated code before installing anything.
 
 | App | Kind | Screens mapped | Actions seen (dangerous) | Verified tools | Cost of the run |
 | --- | --- | ---: | ---: | ---: | ---: |
@@ -87,10 +87,22 @@ all four are in [`outputs/`](outputs), so you can read the generated code before
 | [Mousepad](outputs/texteditor/report.md) | Linux desktop | 77 | 284 (43) | 5 | $0.026 |
 | [Todo](outputs/todo/report.md) | web app | 14 | 103 (35) | 5 | $0.047 |
 | [LibreOffice Calc](outputs/libreoffice-calc/report.md) | large Linux desktop app | 58 | 277 (86) | 4 | $0.060 |
+| [regex101.com](outputs/regex101/report.md) | public web app | 94 | 482 (205) | 3 | $0.227 |
 
 Every generated tool comes with an [Agent Skill](outputs/calculator/skills/calculator-add/SKILL.md) that
 explains it to your coding agent, the [MCP server](outputs/calculator/mcp_server/server.py) that runs it, and
 the [tests](outputs/calculator/mcp_server/tests/test_calculator_tools.py) that proved it works.
+
+### A web app: regex101.com
+
+The same flow on a public web site, sped up about 47 times: 17 minutes of exploring in 22 seconds. The agents
+type patterns, switch the regex flavor, open the substitution and unit test pages and avoid Save & Share,
+sign in and the Pro upsells. Three tools came out verified: count matches, substitute and switch flavor
+([mp4](docs/demo-web.mp4)).
+
+<p align="center">
+  <img src="docs/demo-web.gif" alt="nightskill learning regex101.com: agents explore the site in two sandbox browsers, then the timeline, the memory, the verified tools and the cost of the run" width="100%">
+</p>
 
 ## Contents
 

@@ -405,8 +405,10 @@ class BrowserDriver(UIDriver):
             await page.wait_for_timeout(400)
             option = await self._option(text)
         if option is None:
+            shown = [t.strip() for t in await page.get_by_role("option").all_inner_texts() if t.strip()][:12]
             await page.keyboard.press("Escape")
-            raise LookupError(f"no option {text!r} in the list this combo box opened")
+            raise LookupError(f"no option {text!r} in the list this combo box opened"
+                              + (f"; its options: {', '.join(shown)}" if shown else ""))
         await option.click(timeout=4000)
 
     async def _option(self, text: str) -> Any:
