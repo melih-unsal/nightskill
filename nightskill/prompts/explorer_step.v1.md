@@ -1,4 +1,4 @@
-%% explorer_step v1: the user message of one explorer decision.
+%% explorer_step v1: the user message of one explorer decision. Variables: ..., todo (may be empty).
 Task group {{ group_key }}: {{ title }}
 Objective: {{ objective }}
 Step {{ step }} of at most {{ max_steps }}.
@@ -10,6 +10,11 @@ Recent steps (oldest first):
 {{ recent }}
 
 Known screen: {{ known }}
+{% if todo %}
+
+Your todo list (untried menus, tabs and buttons of the screens you saw; you work through it after your plan):
+{{ todo }}
+{% endif %}
 
 Current screen ({{ perception }}):
 {{ screen }}

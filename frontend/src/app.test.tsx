@@ -120,6 +120,15 @@ describe("pages render", () => {
     expect(screen.queryByRole("status")).toBeNull();
     routes["/api/runs/calc-1/events"] = before;
   });
+  it("shows the agent's todo list under its slot", async () => {
+    const before = routes["/api/runs/calc-1/events"];
+    routes["/api/runs/calc-1/events"] = [...(before as unknown[]),
+      event("todo", { slot: "slot1", left: 7, done: 4, added: 3, screen: "Edit menu", next: ["menu 'View'", "menu item 'Copy'"] })];
+    at("/live/calc-1");
+    expect(await screen.findByText(/7 left · 4 done/)).toBeInTheDocument();
+    expect(screen.getByText(/next: menu 'View', menu item 'Copy'/)).toBeInTheDocument();
+    routes["/api/runs/calc-1/events"] = before;
+  });
   it("live with plan, controls, slot and L1", async () => {
     at("/live/calc-1");
     expect(await screen.findByText(/Basic arithmetic/)).toBeInTheDocument();
@@ -194,6 +203,8 @@ describe("helpers", () => {
     expect(describeEvent(event("action", { describe: "click '7'", ok: true }) as any)).toContain("click '7'");
     expect(describeEvent(event("app_restart", { slot: "slot1", reason: "reset", detail: "stuck in a dialog" }) as any))
       .toBe("App restarted by the agent: stuck in a dialog (slot1)");
+    expect(describeEvent(event("todo", { left: 5, done: 2, added: 3, screen: "Edit", next: ["menu 'View'"] }) as any))
+      .toBe(`todo: 5 left, 2 done, +3 from "Edit". Next: menu 'View'`);
   });
   it("streams Linux slots through noVNC and polls screenshots of Windows and macOS daemons", () => {
     const linux = { name: "slot1", index: 1, api_url: "http://desktop:7001", vnc_url: "http://x:6081/vnc.html", platform: "linux" };

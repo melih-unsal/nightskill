@@ -311,10 +311,20 @@ slot. After a round it replans, and after generation it plans a repair round for
 - `observe` takes an accessibility snapshot, hashes the screen structure (content such as the display
   value is ignored, so `0` and `42` are the same screen), records the effect of the last action and
   stores the transition in the app graph. No model call.
-- `decide` uses, in this order: the rest of its plan for this screen, its own earlier plan for a screen it
-  came back to, the known app graph to navigate to the nearest screen with untried actions, and only then
-  the model. The model sees a compact text view of the screen, its L1 memory, the L0 rules and seven
-  worked examples ([`nightskill/prompts/explorer.v1.md`](nightskill/prompts/explorer.v1.md)).
+- `decide` uses, in this order: the rest of its plan for this screen, what it or another agent planned
+  earlier for this screen, the model for a screen it has not decided on yet, then its **todo list**, and
+  finally the known app graph to go back to the nearest screen with work left. The model sees a compact
+  text view of the screen, its L1 memory, the L0 rules, its todo list and seven worked examples
+  ([`nightskill/prompts/explorer.v1.md`](nightskill/prompts/explorer.v1.md)).
+- **The todo list** ([`nightskill/agents/todo.py`](nightskill/agents/todo.py)) is what keeps exploration
+  broad. The first time an agent sees a screen, its menus, tabs, menu items, named buttons and links go on
+  the list (never dangerous ones, and not OK or Cancel). An item is done once any agent, in this run or an
+  earlier one, has clicked it, so the list shrinks as the agents work and grows whenever a menu, a submenu
+  or a dialog shows new items. The items of a menu or dialog that just opened go first. Working through the
+  list costs no model call except on new screens, and the agent goes on with it after its objective is
+  reached, until the list is empty or the step budget is used. What is left goes to the orchestrator as
+  "not explored yet" for the next round. On LibreOffice Calc, a run with the same budget went from 4
+  screens and the File menu to 31 to 35 screens and most of the menus.
 - `act` is the safe point where pause, step and stop take effect. Actions whose name or effect looks
   destructive (Quit, Delete all, Log out, Buy, ctrl+q ...) are never executed, only recorded as warnings.
 
@@ -415,7 +425,7 @@ Seven pages, all live over a WebSocket:
 | Page | What it shows |
 | --- | --- |
 | **Runs** | The app finder (type an app, a description or a link; it asks before installing anything), the budget of the next run, and every run with its cost against its budget. |
-| **Live** | The desktop of every slot (noVNC) with a box drawn over the element each agent is acting on, the plan with the status of every task group, the activity feed, the L1 working memory of the selected agent, player controls (pause, resume, step, stop, speed) and a live cost counter that turns into a "budget reached" dialog. |
+| **Live** | The desktop of every slot (noVNC) with a box drawn over the element each agent is acting on, the reason whenever the app is restarted, each agent's todo list (left, done, next), the plan with the status of every task group, the activity feed, the L1 working memory of the selected agent, player controls (pause, resume, step, stop, speed) and a live cost counter that turns into a "budget reached" dialog. |
 | **Timeline** | Replay of a run: a scrubber over every step with the screenshot, the action box, the decision and the effect. |
 | **Memory** | L0 rules (approve, edit, demote, reject), L1 retrieval playground (vector search and ripgrep), L2 inferences with their L3 evidence and screenshots, raw L3. |
 | **Learned** | The app graph, the generated tools and skills with status and reason, the report, the MCP server code, and a button that installs the skills into Claude Code, Codex, Gemini CLI or GitHub Copilot CLI (or shows the commands to run on your machine). |

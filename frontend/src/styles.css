@@ -118,6 +118,7 @@ input, select, textarea { background: #050811; color: var(--text); border: 1px s
 .box.vision { border-color: #f472b6; box-shadow: 0 0 16px rgba(244, 114, 182, 0.6); }
 .box span { position: absolute; top: -18px; left: -2px; font-size: 11px; background: var(--accent2); color: #001018; padding: 0 4px; border-radius: 3px; white-space: nowrap; }
 .box.vision span { background: #f472b6; }
+.todo-line { margin-top: 2px; }
 .screen-notice { position: absolute; left: 50%; top: 10px; transform: translateX(-50%); max-width: 90%; pointer-events: none;
   background: rgba(43, 34, 16, 0.92); color: #fef3c7; border: 1px solid var(--warn); border-radius: 6px; padding: 4px 10px;
   font-size: 12px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; box-shadow: 0 4px 16px rgba(0, 0, 0, 0.4); }

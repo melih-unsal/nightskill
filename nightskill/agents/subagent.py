@@ -9,6 +9,9 @@ Low-cost loop:
   priorities of a known state (all free), and only then the LLM. The LLM is
   called for genuinely new states or when the known options of a state ran out.
 * `act` is the safe point: pause, step and stop take effect there.
+* The todo list (agents/todo.py) holds the menus, tabs and buttons of every screen the
+  agent saw and nobody tried yet. When the plan runs out the agent works through it, going
+  back along known paths, so it explores the whole app and not only the objective's path.
 
 The sub-agent only gets its group objective, its tools, its L1 and L0. Runtime
 objects (driver, gate, memory) are passed in `config["configurable"]` and never
@@ -30,7 +33,7 @@ from pydantic import BaseModel, Field
 from sqlalchemy import select
 from sqlalchemy import update as update_
 
-from nightskill.agents import graph_store
+from nightskill.agents import graph_store, todo
 from nightskill.agents.tools import ACTION_TOOLS, render_tools
 from nightskill.config import get_settings
 from nightskill.control import AgentGate
@@ -129,6 +132,12 @@ class ExplorerState(TypedDict, total=False):
     llm_calls: int
     vision_calls: int
     resets: int
+    todo: list[dict[str, Any]]
+    todo_seen: list[str]
+    todo_done: int
+    todo_tries: dict[str, int]
+    todo_nav: dict[str, int]
+    objective_reached: str
     done: bool
     finish_reason: str
     result: dict[str, Any]
@@ -304,7 +313,7 @@ async def _known_text(app: str, h: str, tried: set[str]) -> str:
     return "\n".join(lines)
 
 
-async def _llm_decide(state: ExplorerState, rt: Runtime, tried: set[str]) -> tuple[ExplorerDecision | None, int]:
+async def _llm_decide(state: ExplorerState, rt: Runtime, tried: set[str], todo_text: str = "") -> tuple[ExplorerDecision | None, int]:
     snap = rt.snapshot
     assert snap is not None
     group = state["group"]
@@ -317,7 +326,7 @@ async def _llm_decide(state: ExplorerState, rt: Runtime, tried: set[str]) -> tup
         step=state.get("step", 0), max_steps=state["max_steps"], l1=rt.memory.render(),
         recent="\n".join(state.get("recent", [])) or "(none yet)",
         known=await _known_text(state["app"], state["cur_hash"], tried),
-        perception=rt.perception, screen=snap.compact(90),
+        perception=rt.perception, screen=snap.compact(90), todo=todo_text,
     )
     calls = 0
     tool_results = ""
@@ -351,21 +360,35 @@ async def _llm_decide(state: ExplorerState, rt: Runtime, tried: set[str]) -> tup
     return decision, calls
 
 
-async def _navigation(state: ExplorerState, rt: Runtime, tried_all: dict[str, set[str]]) -> dict[str, Any]:
-    """Backtracking: Escape, then a known path to unexplored work, then reset, then finish."""
+async def _navigation(state: ExplorerState, rt: Runtime, tried_all: dict[str, set[str]],
+                      tracking: dict[str, Any] | None = None) -> dict[str, Any]:
+    """Backtracking: Escape, then a known path to a screen with todo items or other unexplored work,
+    then reset, then finish."""
     h = state["cur_hash"]
     snap = rt.snapshot
     escape_tried = list(state.get("escape_tried", []))
     if h not in escape_tried and h != state.get("start_hash"):
         escape_tried.append(h)
         return {"pending": {"tool": "key", "keys": "Escape", "reason": "backtrack"}, "escape_tried": escape_tried}
+    todo_list = (tracking or {}).get("todo", state.get("todo", []))
+    nav_tries = (tracking or {}).get("todo_nav", {})
+    targets = {i["h"] for i in todo_list if i["h"] != h and nav_tries.get(i["h"], 0) < todo.MAX_TRIES}
+    if targets:
+        path = await graph_store.path_to_states(state["app"], h, targets)
+        if path:
+            goal = path[-1]["to_hash"]
+            nav_tries[goal] = nav_tries.get(goal, 0) + 1  # a replay that lands elsewhere is not retried forever
+            nav = [{"tool": "replay", "selector": e["action"].get("selector"), "action": e["action"], "reason": "go to todo"}
+                   for e in path]
+            return {"nav": nav[1:], "pending": nav[0], "escape_tried": escape_tried}
     path = await graph_store.path_to_frontier(state["app"], h, tried_all)
     if path:
         nav = [{"tool": "replay", "selector": e["action"].get("selector"), "action": e["action"], "reason": "navigate"} for e in path]
         return {"nav": nav[1:], "pending": nav[0], "escape_tried": escape_tried}
     if path == [] and snap is not None:
         return {"escape_tried": escape_tried}
-    if state.get("resets", 0) < 1 and h != state.get("start_hash"):
+    # A todo item on a screen no known path reaches: one more fresh start may reach it.
+    if state.get("resets", 0) < (2 if todo_list else 1) and h != state.get("start_hash"):
         return {"pending": {"tool": "reset_app", "reason": "nothing left on reachable screens"}, "escape_tried": escape_tried}
     return {"done": True, "finish_reason": "explored every reachable screen within reach", "escape_tried": escape_tried}
 
@@ -383,12 +406,56 @@ async def _resumed_without_screen(state: ExplorerState, rt: Runtime, node: str) 
     return True
 
 
+async def _track_todo(state: ExplorerState, rt: Runtime, snap: Snapshot, h: str) -> dict[str, Any]:
+    """Adds this screen's items the first time the agent sees it and drops what anyone did since."""
+    done = await todo.done_keys(state["app"])
+    todo_list = list(state.get("todo", []))
+    seen = list(state.get("todo_seen", []))
+    tries = dict(state.get("todo_tries", {}))
+    added = 0
+    if h not in seen:
+        seen.append(h)
+        objective = state["group"]["objective"]
+        todo_list, added = todo.merge(todo_list, todo.screen_items(snap, h, lambda el: _is_dangerous(el, objective)), done)
+    before = len(todo_list)
+    todo_list, removed = todo.prune(todo_list, done, tries)
+    finished = sum(1 for i in state.get("todo", []) if i["key"] in done)
+    tracking = {"todo": todo_list, "todo_seen": seen, "todo_tries": tries, "todo_nav": dict(state.get("todo_nav", {})),
+                "todo_done": state.get("todo_done", 0) + finished}
+    if added or removed or before != len(state.get("todo", [])):
+        nxt = sorted(todo_list, key=lambda i: i["prio"])[:5]
+        await emit(state["run_id"], "todo",
+                   {"left": len(todo_list), "done": tracking["todo_done"], "added": added, "screen": snap.window_title,
+                    "next": [i["describe"] for i in nxt], "slot": rt.slot.get("name")},
+                   agent_id=state["agent_id"], group_id=state["group"]["id"])
+    return tracking
+
+
+def _todo_here(snap: Snapshot, h: str, tracking: dict[str, Any]) -> dict[str, Any] | None:
+    """The best todo item whose element is on this screen, as a click. Items this screen brought
+    (the entries of the menu or dialog just opened) go first: finishing an open menu is cheaper
+    than coming back to it later."""
+    tries = tracking["todo_tries"]
+    for item in sorted(tracking["todo"], key=lambda i: (i["h"] != h, i["prio"])):
+        el = todo.find(snap, item)
+        if el is None:
+            continue
+        tries[item["key"]] = tries.get(item["key"], 0) + 1  # an item whose click fails is dropped after MAX_TRIES
+        return {"tool": "click", "element_id": el.id, "reason": f"todo: explore {item['describe']}"}
+    return None
+
+
 async def decide(state: ExplorerState, config: RunnableConfig) -> dict[str, Any]:
     rt = _rt(config)
     if await _resumed_without_screen(state, rt, "decide"):
         return {"pending": None, "queue": []}
     snap = rt.snapshot
     assert snap is not None
+    tracking = await _track_todo(state, rt, snap, state["cur_hash"])
+    return {**tracking, **(await _choose(state, rt, snap, tracking))}
+
+
+async def _choose(state: ExplorerState, rt: Runtime, snap: Snapshot, tracking: dict[str, Any]) -> dict[str, Any]:
     h = state["cur_hash"]
     group = state["group"]
     budget = group.get("budget", {})
@@ -420,9 +487,10 @@ async def decide(state: ExplorerState, config: RunnableConfig) -> dict[str, Any]
             continue
         return {"pending": item, "queue": queue, "queue_hash": h}
 
-    # 3. This agent's earlier plan for a screen it came back to (free).
+    # 3. What this agent, or another one, planned earlier for this screen and nobody tried (free).
     decided = list(state.get("decided", []))
-    for item in state.get("plans", {}).get(h, []):
+    shared = (await graph_store.get_state(state["app"], h) or {}).get("priorities") or []
+    for item in [*state.get("plans", {}).get(h, []), *[p["item"] for p in shared if p.get("item")]]:
         if item["tool"] not in ACTION_TOOLS:
             continue
         action, _, err = _to_action(item, snap)
@@ -431,21 +499,30 @@ async def decide(state: ExplorerState, config: RunnableConfig) -> dict[str, Any]
 
     # 4. The LLM, for a screen this agent has not decided on yet.
     if h not in decided:
-        decision, calls = await _llm_decide(state, rt, tried)
+        decision, calls = await _llm_decide(state, rt, tried, todo.summary(tracking["todo"]))
         decided.append(h)
         update: dict[str, Any] = {"llm_calls": state.get("llm_calls", 0) + calls, "decided": decided}
-        if decision is None:
-            return {**update, **(await _navigation(state, rt, tried_map))}
-        queue_items = await _apply_decision(state, rt, decision, tried)
-        update["skills"] = [*state.get("skills", []), *[s.model_dump() for s in decision.skill_candidates]]
-        update["plans"] = {**state.get("plans", {}), h: queue_items}
-        if queue_items:
-            first, rest = queue_items[0], queue_items[1:]
-            return {**update, "pending": first, "queue": rest, "queue_hash": h}
-        return {**update, **(await _navigation(state, rt, tried_map))}
+        if decision is not None:
+            queue_items = await _apply_decision(state, rt, decision, tried)
+            update["skills"] = [*state.get("skills", []), *[s.model_dump() for s in decision.skill_candidates]]
+            update["plans"] = {**state.get("plans", {}), h: queue_items}
+            if queue_items:
+                first, rest = queue_items[0], queue_items[1:]
+                return {**update, "pending": first, "queue": rest, "queue_hash": h}
+        # What the model just flagged as dangerous is off the list before anything is clicked from it.
+        tracking["todo"], _ = todo.prune(tracking["todo"], await todo.done_keys(state["app"]), tracking["todo_tries"])
+        here = _todo_here(snap, h, tracking)
+        if here:
+            return {**update, "pending": here, "queue": [], "queue_hash": h, "idle": 0}
+        return {**update, **(await _navigation(state, rt, tried_map, tracking))}
 
-    # 5. Nothing left here: backtrack.
-    nav_update = await _navigation(state, rt, tried_map)
+    # 5. The todo list: an untried menu, tab or button on this screen (free).
+    here = _todo_here(snap, h, tracking)
+    if here:
+        return {"pending": here, "queue": [], "queue_hash": h, "idle": 0}
+
+    # 6. Nothing left here: backtrack to where todo items or other unexplored work remain.
+    nav_update = await _navigation(state, rt, tried_map, tracking)
     if not nav_update.get("pending") and not nav_update.get("done"):
         idle = state.get("idle", 0) + 1
         if idle >= 3:
@@ -522,7 +599,16 @@ async def act(state: ExplorerState, config: RunnableConfig) -> dict[str, Any]:
     gid = state["group"]["id"]
 
     if tool == "finish":
-        return {**update, "done": True, "finish_reason": item.get("text") or item.get("reason") or "objective reached"}
+        reason = item.get("text") or item.get("reason") or "objective reached"
+        if state.get("todo") and state.get("step", 0) < state["max_steps"]:
+            # The objective is reached, but untried menus and buttons are left: keep exploring them.
+            await emit(state["run_id"], "todo", {"left": len(state["todo"]), "done": state.get("todo_done", 0), "added": 0,
+                                                 "note": f"objective reached ({reason}); exploring the rest of the todo list",
+                                                 "next": [i["describe"] for i in sorted(state["todo"], key=lambda i: i["prio"])[:5]],
+                                                 "slot": rt.slot.get("name")},
+                       agent_id=state["agent_id"], group_id=gid)
+            return {**update, "queue": [], "objective_reached": reason}
+        return {**update, "done": True, "finish_reason": reason}
     if tool == "backtrack":
         tried_map = {k: set(v) for k, v in state.get("tried", {}).items()}
         nav = await _navigation(state, rt, tried_map)
@@ -620,7 +706,11 @@ async def finish(state: ExplorerState, config: RunnableConfig) -> dict[str, Any]
         "vision_calls": state.get("vision_calls", 0),
         "finish_reason": state.get("finish_reason", ""),
         "states_seen": len(state.get("tried", {})),
+        "todo_done": state.get("todo_done", 0),
+        "todo_left": [i["describe"] for i in sorted(state.get("todo", []), key=lambda i: i["prio"])[:15]],
     }
+    if state.get("objective_reached"):
+        result["finish_reason"] = f"objective reached ({state['objective_reached']}), then {result['finish_reason']}"
     await emit(state["run_id"], "group_result", result, agent_id=state["agent_id"], group_id=group["id"])
     return {"result": result, "done": True}
 
@@ -656,7 +746,8 @@ def initial_state(*, run_id: str, app_spec: dict[str, Any], group: dict[str, Any
     return ExplorerState(
         run_id=run_id, app=app_spec["name"], app_spec=app_spec, group=group, agent_id=agent_id, step=0,
         max_steps=int(budget.get("max_steps", get_settings().max_steps_per_group)), queue=[], nav=[], tried={},
-        decided=[], plans={}, idle=0, escape_tried=[], recent=[], trace=[], skills=[], llm_calls=0, vision_calls=0, resets=0, done=False,
+        decided=[], plans={}, idle=0, escape_tried=[], recent=[], trace=[], skills=[], llm_calls=0, vision_calls=0, resets=0,
+        todo=[], todo_seen=[], todo_done=0, todo_tries={}, todo_nav={}, done=False,
     )
 
 

@@ -171,6 +171,28 @@ async def path_to_frontier(app: str, start: str, tried: dict[str, set[str]]) -> 
     return None
 
 
+async def path_to_states(app: str, start: str, targets: set[str]) -> list[dict[str, Any]] | None:
+    """Shortest known path from `start` to any of `targets`: [] if `start` is one, None if none is reachable."""
+    if start in targets:
+        return []
+    adj: dict[str, list[dict[str, Any]]] = {}
+    for e in await all_edges(app):
+        if not e["dangerous"] and e["to_hash"] not in ("?", e["from_hash"]):
+            adj.setdefault(e["from_hash"], []).append(e)
+    queue: deque[tuple[str, list[dict[str, Any]]]] = deque([(start, [])])
+    seen = {start}
+    while queue:
+        h, path = queue.popleft()
+        for e in adj.get(h, []):
+            if e["to_hash"] in seen:
+                continue
+            if e["to_hash"] in targets:
+                return [*path, e]
+            seen.add(e["to_hash"])
+            queue.append((e["to_hash"], [*path, e]))
+    return None
+
+
 async def export_graph(app: str) -> dict[str, Any]:
     states = await all_states(app)
     edges = await all_edges(app)
