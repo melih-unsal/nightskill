@@ -1,0 +1,4 @@
+User-agent: *
+Allow: /
+
+Sitemap: https://melih-unsal.github.io/nightskill/sitemap.xml

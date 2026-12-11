@@ -1,0 +1,119 @@
+site_name: nightskill
+site_url: https://melih-unsal.github.io/nightskill/
+site_description: >-
+  nightskill is an open source agent that learns any desktop or web app overnight in a sandbox and turns
+  what it learned into verified Agent Skills and an MCP server for Claude Code, Codex, Gemini CLI,
+  Copilot CLI or any MCP client.
+site_author: Melih Ünsal
+repo_url: https://github.com/melih-unsal/nightskill
+repo_name: melih-unsal/nightskill
+edit_uri: edit/main/docs/
+copyright: Apache License 2.0. Copyright Melih Ünsal and contributors.
+
+docs_dir: docs
+exclude_docs: |
+  tasks.md
+  social-preview.html
+  pypi.md
+  demo.gif
+  demo-web.gif
+
+theme:
+  name: material
+  custom_dir: docs/.overrides
+  logo: assets/logo.svg
+  favicon: assets/logo.svg
+  font:
+    text: Inter
+    code: JetBrains Mono
+  palette:
+    - media: "(prefers-color-scheme: dark)"
+      scheme: slate
+      primary: deep purple
+      accent: cyan
+      toggle:
+        icon: material/weather-sunny
+        name: Switch to light mode
+    - media: "(prefers-color-scheme: light)"
+      scheme: default
+      primary: deep purple
+      accent: cyan
+      toggle:
+        icon: material/weather-night
+        name: Switch to dark mode
+  features:
+    - navigation.tabs
+    - navigation.sections
+    - navigation.top
+    - navigation.footer
+    - navigation.indexes
+    - navigation.instant
+    - search.suggest
+    - search.highlight
+    - content.code.copy
+    - content.action.edit
+    - toc.follow
+  icon:
+    repo: fontawesome/brands/github
+
+extra_css:
+  - assets/extra.css
+
+extra:
+  social:
+    - icon: fontawesome/brands/github
+      link: https://github.com/melih-unsal/nightskill
+    - icon: fontawesome/brands/python
+      link: https://pypi.org/project/nightskill/
+  # Paste the content value of Google Search Console's HTML tag here to verify the site.
+  google_site_verification: ""
+
+markdown_extensions:
+  - abbr
+  - admonition
+  - attr_list
+  - md_in_html
+  - tables
+  - toc:
+      permalink: true
+  - pymdownx.details
+  - pymdownx.highlight:
+      anchor_linenums: true
+  - pymdownx.inlinehilite
+  - pymdownx.snippets
+  - pymdownx.tabbed:
+      alternate_style: true
+  - pymdownx.emoji:
+      emoji_index: !!python/name:material.extensions.emoji.twemoji
+      emoji_generator: !!python/name:material.extensions.emoji.to_svg
+  - pymdownx.superfences:
+      custom_fences:
+        - name: mermaid
+          class: mermaid
+          format: !!python/name:pymdownx.superfences.fence_code_format
+
+plugins:
+  - search
+
+nav:
+  - Home: index.md
+  - Getting started:
+      - Quick start: getting-started.md
+      - Real runs: examples.md
+      - FAQ: faq.md
+  - Guides:
+      - How it works: how-it-works.md
+      - Operating systems: platforms.md
+      - The control room: control-room.md
+      - Memory: memory.md
+      - Outputs: outputs.md
+      - Use with coding agents: coding-agents.md
+  - Reference:
+      - Model providers: models.md
+      - Local models: local-models.md
+      - Cost and observability: cost.md
+      - Configuration: configuration.md
+      - Command line: cli.md
+  - Project:
+      - Development: development.md
+      - Roadmap: roadmap.md

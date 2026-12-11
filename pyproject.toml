@@ -5,9 +5,27 @@ build-backend = "hatchling.build"
 [project]
 name = "nightskill"
 version = "0.1.0"
-description = "Your agents learn any app overnight, while you sleep."
-readme = "README.md"
+description = "Your agents learn any app overnight, while you sleep: verified Agent Skills and MCP servers for any desktop or web app."
+readme = { file = "docs/pypi.md", content-type = "text/markdown" }
 license = "Apache-2.0"
+license-files = ["LICENSE"]
+keywords = [
+  "mcp", "model-context-protocol", "agent-skills", "ai-agents", "computer-use", "llm", "claude",
+  "langgraph", "accessibility", "ui-automation", "desktop-automation", "web-automation", "playwright",
+]
+classifiers = [
+  "Development Status :: 3 - Alpha",
+  "Environment :: Console",
+  "Intended Audience :: Developers",
+  "Operating System :: POSIX :: Linux",
+  "Operating System :: Microsoft :: Windows",
+  "Operating System :: MacOS",
+  "Programming Language :: Python :: 3",
+  "Programming Language :: Python :: 3.12",
+  "Topic :: Scientific/Engineering :: Artificial Intelligence",
+  "Topic :: Software Development :: Testing",
+  "Topic :: Desktop Environment",
+]
 requires-python = ">=3.12"
 authors = [{ name = "Melih Ünsal" }]
 dependencies = [
@@ -73,11 +91,24 @@ macos = [
 ]
 dev = ["pytest>=8", "pytest-asyncio>=0.23", "respx>=0.21"]
 
+[project.urls]
+Homepage = "https://melih-unsal.github.io/nightskill/"
+Documentation = "https://melih-unsal.github.io/nightskill/"
+Repository = "https://github.com/melih-unsal/nightskill"
+Issues = "https://github.com/melih-unsal/nightskill/issues"
+Changelog = "https://github.com/melih-unsal/nightskill/releases"
+
 [project.scripts]
 nightskill = "nightskill.cli:app"
 
 [tool.hatch.build.targets.wheel]
 packages = ["nightskill"]
+exclude = ["**/__pycache__"]
+
+# The source distribution holds what builds and tests the package, not the docs videos, outputs or the UI.
+[tool.hatch.build.targets.sdist]
+include = ["/nightskill", "/tests", "/config", "/docs/pypi.md", "/README.md", "/LICENSE", "/pyproject.toml"]
+exclude = ["**/__pycache__"]
 
 [tool.pytest.ini_options]
 asyncio_mode = "auto"
