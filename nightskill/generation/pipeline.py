@@ -62,10 +62,16 @@ async def _knowledge(app: str, query: str = "", limit: int = 60) -> tuple[str, s
 
 async def result_targets(app: str) -> list[dict[str, Any]]:
     """Where the app shows results: controls whose content changed after actions (the document body
-    of an editor) and visible text that changed (a status line such as "2 occurrences", read with
-    source texts). Most changed first, query fields last."""
+    of an editor, "Substitution result") and visible text that changed (a status line such as
+    "2 occurrences", read with source texts).
+
+    A field changed by typing into it holds what was typed: an input, not a result. On a web page every
+    field is a textbox and the inputs change most, so outputs (changed by another action) go first and
+    inputs are marked. A control that only appeared (no value before) did not change."""
     found: dict[tuple[str, str], dict[str, Any]] = {}
     for e in await graph_store.all_edges(app):
+        sel = ((e["action"] or {}).get("selector") or {})
+        typed_into = (sel.get("role"), sel.get("name")) if (e["action"] or {}).get("kind") == "type" else None
         for key, change in ((e["effect"] or {}).get("changed") or {}).items():
             role, sep, rest = key.partition(":")
             if not sep and _TEXT_KEY.match(key):
@@ -74,20 +80,45 @@ async def result_targets(app: str) -> list[dict[str, Any]]:
                 continue
             else:
                 name = "" if _PATHLIKE.match(rest) else rest
-            item = found.setdefault((role, name), {"role": role, "name": name, "count": 0, "examples": []})
+            own = typed_into == (role, name) and bool(role)
+            if not own and change.get("from") in (None, "None"):
+                continue  # it appeared (a panel opened), it did not change
+            item = found.setdefault((role, name), {"role": role, "name": name, "count": 0, "typed": 0, "examples": []})
             item["count"] += 1
-            if len(item["examples"]) < 2 and change.get("to"):
+            item["typed"] += own
+            if len(item["examples"]) < 2 and change.get("to") and not own:
                 action = e["description"].split(" -> ")[0][:70]
                 item["examples"].append(f"{action}: {str(change.get('from'))[:40]!r} -> {str(change.get('to'))[:40]!r}")
-    return sorted(found.values(), key=lambda i: -(i["count"] / (3 if i["role"] in INPUT_ROLES else 1)))
+    for item in found.values():
+        # Only typing changed it: an input. A document typed into that Replace also changes is a result too.
+        item["input"] = item["count"] == item["typed"] or item["role"] in INPUT_ROLES
+    return sorted(found.values(), key=lambda i: (i["input"], -(i["count"] - i["typed"]), -i["count"]))
+
+
+def answers_to(retry: list[ToolSpec], asked: list[str]) -> list[ToolSpec]:
+    """The tools of a fix answer that fix the ones asked about. The model sometimes renames a tool while fixing
+    it ("substitute_preview" comes back as "substitute"): an answer under a new name takes the place of an asked
+    name nobody answered, in order, so the fix is not thrown away."""
+    mine = [t for t in retry if t.name in asked]
+    left = [n for n in asked if n not in {t.name for t in mine}]
+    for t, name in zip([t for t in retry if t.name not in asked], left):
+        t.name = name
+        mine.append(t)
+    return mine
 
 
 def render_results(results: list[dict[str, Any]]) -> str:
     def where(r: dict[str, Any]) -> str:
         return f"{r['role']} '{r['name']}' (read source element)" if r["role"] else "visible text (read source texts)"
 
-    return "\n".join(f"- {where(r)}, changed {r['count']} times, e.g. " + "; ".join(r["examples"])
-                     for r in results[:6]) or "(none seen)"
+    outputs = [r for r in results if not r.get("input")][:6]
+    inputs = [r for r in results if r.get("input")][:4]
+    lines = [f"- {where(r)}, changed {r['count'] - r.get('typed', 0)} times by other actions, e.g. " + "; ".join(r["examples"])
+             for r in outputs]
+    if inputs:
+        lines.append("Fields you type into (reading one back returns the input, not a result): "
+                     + ", ".join(f"{r['role']} '{r['name']}'" for r in inputs))
+    return "\n".join(lines) or "(none seen)"
 
 
 async def _skill_candidates(app: str) -> str:
@@ -282,7 +313,7 @@ async def generate_for_run(run_id: str, app_name: str, only: list[str] | None = 
         await emit(run_id, "generation", {"phase": "codegen_fix", "tools": list(rejected)})
         notes = "\n".join(f"- {n}: {r}" for n, r in rejected.items())
         retry = await codegen(list(rejected), notes)
-        fixed, still = check([t for t in retry if t.name in rejected], kept | {t.name: t for t in candidates})
+        fixed, still = check(answers_to(retry, list(rejected)), kept | {t.name: t for t in candidates})
         candidates += fixed
         specs = [t for t in specs if t.name not in {f.name for f in fixed}] + fixed
         rejected = {n: still.get(n, r) for n, r in rejected.items() if n not in {f.name for f in fixed}}
@@ -340,7 +371,7 @@ async def generate_for_run(run_id: str, app_name: str, only: list[str] | None = 
                 await emit(run_id, "generation", {"phase": "test_fix", "round": round_ + 1, "tools": [t.name for t in failing]})
                 others = kept | {t.name: t for t in candidates if status.get(t.name) == "verified"}
                 retry = await codegen([t.name for t in failing], _test_fix_notes(failing, ran, results, list(others.values())))
-                fixed, still = check([t for t in retry if t.name in {f.name for f in failing}], others)
+                fixed, still = check(answers_to(retry, [f.name for f in failing]), others)
                 for name, why in still.items():
                     reasons[name] = f"{reasons.get(name, '')[:300]} (fix rejected: {why})"
                 if not fixed:

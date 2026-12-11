@@ -328,11 +328,15 @@ def _to_action(item: dict[str, Any], snap: Snapshot) -> tuple[Action | None, Ele
     if tool == "open_url":
         target = (item.get("text") or "").strip()
         return (Action(kind="navigate", text=target), None, None) if target else (None, None, "open_url needs a path")
-    el = snap.by_id(item.get("element_id") or "") if item.get("element_id") else None
-    if el is None and item.get("selector"):
+    # An id is only valid for the screen it was read from: on a web page that grew a few controls the same id
+    # is another control. A plan item keeps the control it meant (role, name, path), found again here.
+    el = None
+    if item.get("selector"):
         from nightskill.drivers.base import resolve_selector
 
         el = resolve_selector(snap.elements, item["selector"])
+    if el is None and item.get("element_id") and not item.get("selector"):
+        el = snap.by_id(item["element_id"])
     if el is None:
         return None, None, f"element {item.get('element_id')} is not on this screen"
     if el.source == "vision":
@@ -628,6 +632,8 @@ async def _apply_decision(state: ExplorerState, rt: Runtime, d: ExplorerDecision
             action, el, err = _to_action(item, snap)
             if err or action is None:
                 continue
+            if el is not None and el.source != "vision":
+                item["selector"] = el.selector()  # the control meant, valid on later screens too
             keys = (p.keys or "").lower().replace(" ", "")
             nav_danger = action.kind == "navigate" and bool(DANGER_RX.search(re.sub(r"[/_-]", " ", action.text or "")))
             if (el is not None and el.id in danger_ids) or _is_dangerous(el, objective) or keys in DANGER_KEYS or nav_danger:

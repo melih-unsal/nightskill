@@ -44,7 +44,9 @@ Start tools from a known state: clear first when the app keeps old input (e.g. c
 ## Where results appear
 These controls changed their content after actions while the app was explored. A tool that returns a document, a
 value or the effect of an edit ends with a read of one of them (source element, role and name exactly as here), not
-of a button, a menu or a dialog it just closed:
+of a button, a menu or a dialog it just closed. Never read back a field the tool typed into to return a result: it
+holds the input. Only a tool whose purpose is writing that text reads it back. A control that shows its current
+value in its name (button 'Flavor: {flavor}') may be read to confirm a choice:
 {{ results }}
 Web apps: when the screen shows a stable selector next to a control (#new-todo, [data-testid="add"]), copy it into
 `css` as well as role and name. Do not invent selectors, and leave css empty when none is shown. Controls inside a

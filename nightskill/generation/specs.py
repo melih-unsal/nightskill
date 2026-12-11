@@ -140,6 +140,16 @@ def clean_name(name: str, prefix: str) -> str:
 
 
 QUERY_ROLES = {"combo box", "spin button", "search box"}  # fields a tool types its own input into
+# A tool that says it returns a computed value (a count, a result) must not read back its own input.
+RESULT_WORDS = re.compile(r"\b(counts?|counter|match(es)?|results?|number|total|occurrences?|found|status|output|preview|"
+                          r"converted|generated|replaced|substituted)\b", re.I)
+
+
+def shows_value(st: "Step") -> bool:
+    """A control that shows its current value in its name ("Flavor: {flavor}"): reading it confirms the choice."""
+    return bool(re.match(r"^[^:{}]{2,40}:\s*\{\w+\}\s*$", st.name or ""))
+
+
 NOT_READABLE_ROLES = {"push button", "button", "menu", "menu item", "menuitem", "toggle button", "link", "page tab", "tab"}
 
 
@@ -149,7 +159,12 @@ def validate_spec(spec: ToolSpec, allowed_evidence: set[int], results: list[dict
     `results` are the controls where the app shows results (see pipeline.result_targets), most used
     first. A read that names no control, or names a button (whose value is only its label), is pointed
     at the first of them: the model knew the procedure and only forgot where to look."""
-    where = next((r for r in results or [] if r.get("role")), None)  # a control, not visible text
+    # A read that names no control (or a button) is pointed at the control results appear in, when there is only
+    # one (an editor's document). With several (a web page's result fields) a guess is often wrong: the model is
+    # told which ones exist instead.
+    controls = [r for r in results or [] if r.get("role") and not r.get("input")]
+    where = controls[0] if len(controls) == 1 else None
+    options = " or ".join(f"{r['role']} '{r['name']}'" for r in controls[:3])
     status_text = any(not r.get("role") for r in results or [])  # results also show up as visible text
     typed_queries: set[tuple[str, str]] = set()
     if not spec.steps:
@@ -162,7 +177,7 @@ def validate_spec(spec: ToolSpec, allowed_evidence: set[int], results: list[dict
         if st.op == "read" and st.source == "element" and not st.role and last_target is not None:
             # "Read what I just typed into": the element of the previous step.
             st.role, st.name = last_target.role, last_target.name
-        if st.op == "read" and st.source == "element" and where and (not st.role or st.role in NOT_READABLE_ROLES):
+        if st.op == "read" and st.source == "element" and where and (not st.role or (st.role in NOT_READABLE_ROLES and not shows_value(st))):
             st.role, st.name = where["role"], where["name"]
         if st.op == "read" and st.source == "element" and status_text and (st.role, st.name) in typed_queries:
             # Reading the search field the tool typed into returns the query it was given, never a result:
@@ -176,8 +191,10 @@ def validate_spec(spec: ToolSpec, allowed_evidence: set[int], results: list[dict
             return f"step {st.op} has no role"
         if st.op == "read" and st.source == "element" and not st.role:
             return "read of an element needs its role"
-        if st.op == "read" and st.source == "element" and st.role in NOT_READABLE_ROLES:
-            return f"read of a {st.role} returns its label, not a result: read the text, label or document instead"
+        if st.op == "read" and st.source == "element" and st.role in NOT_READABLE_ROLES and not shows_value(st):
+            return (f"read of a {st.role} returns its label, not a result: read "
+                    + (f"where results appear ({options}, source element) or the visible text (source texts)" if options
+                       else "the text, label or document instead"))
         if st.op == "click_each_char" and st.param not in params:
             return f"click_each_char uses unknown param {st.param}"
         for field in (st.name, st.text, st.keys, st.css):
@@ -187,6 +204,29 @@ def validate_spec(spec: ToolSpec, allowed_evidence: set[int], results: list[dict
     for p in spec.params:
         if not p.name.isidentifier():
             return f"bad parameter name {p.name}"
+    typed = {(st.role, st.name) for st in spec.steps if st.op == "type" and st.role}
+    for st in spec.steps:
+        if st.op != "read" or st.source != "element" or (st.role, st.name) not in typed:
+            continue
+        outputs = [r for r in results or [] if not r.get("input") and (r.get("role"), r.get("name")) not in typed][:3]
+        hint = " or ".join(f"{r['role']} '{r['name']}' (source element)" if r.get("role") else "the visible text (source texts)"
+                           for r in outputs) or "a control the tool did not type into"
+        echo = len(typed) > 1 or RESULT_WORDS.search(f"{spec.description} {spec.returns}")
+        if not echo:
+            continue  # a tool that writes text reads it back: that is its result
+        if where and (where["role"], where["name"]) not in typed:
+            # "Substitute" typed a pattern, a text and a replacement, then read the replacement back, while one
+            # control shows results ("Substitution result"): read that. The test proves whether it was right.
+            st.role, st.name = where["role"], where["name"]
+            continue
+        if status_text and not controls:
+            st.source, st.role, st.name = "texts", None, None
+            continue
+        if len(typed) > 1:
+            return (f"it reads back {st.role} '{st.name}', a field it typed into, so it returns its own input: "
+                    f"read where the result appears: {hint}")
+        return (f"it says it returns {spec.returns!r} but reads back {st.role} '{st.name}', the field it typed into, "
+                f"which only holds its input: read where the result appears: {hint}")
     reads_page = any(st.op == "read" and st.source == "texts" for st in spec.steps)
     for case in spec.tests:
         expected = (case.expect_contains or "").strip()

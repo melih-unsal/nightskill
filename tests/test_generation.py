@@ -337,18 +337,25 @@ async def test_result_targets_come_from_what_changed(db):
     typed = {"changed": {"text:0.0.2.0": {"from": None, "to": "apple banana apple"}, "label:x": {"from": "a", "to": "b"}}}
     replaced = {"changed": {"text:0.0.2.0": {"from": "apple banana apple", "to": "pear banana apple"},
                             "combo box:Search for": {"from": None, "to": "apple"}}}
-    await graph_store.add_edge("ed", "h1", "h1", {"kind": "type"}, "k1", "type 'apple banana apple' into text '' -> x", typed, "r")
-    await graph_store.add_edge("ed", "h2", "h2", {"kind": "click"}, "k2", "click push button 'Replace' -> x", replaced, "r")
-    counted = {"changed": {"text3": {"from": "0 occurrences", "to": "2 occurrences"}}}
-    await graph_store.add_edge("ed", "h3", "h3", {"kind": "type"}, "k3", "type 'apple' into combo box 'Search for' -> x", counted, "r")
-    found = await result_targets("ed")
+    await graph_store.add_edge("ed-results", "h1", "h1", {"kind": "type", "selector": {"role": "text", "name": ""}}, "k1",
+                               "type 'apple banana apple' into text '' -> x", typed, "r")
+    await graph_store.add_edge("ed-results", "h2", "h2", {"kind": "click"}, "k2", "click push button 'Replace' -> x", replaced, "r")
+    counted = {"changed": {"text3": {"from": "0 occurrences", "to": "2 occurrences"}, "combo box:Search for": {"from": "", "to": "apple"}}}
+    await graph_store.add_edge("ed-results", "h3", "h3", {"kind": "type", "selector": {"role": "combo box", "name": "Search for"}}, "k3",
+                               "type 'apple' into combo box 'Search for' -> x", counted, "r")
+    found = await result_targets("ed-results")
     assert (found[0]["role"], found[0]["name"], found[0]["count"]) == ("text", "", 2)
-    assert found[-1]["role"] == "combo box"  # where a query is typed comes after the document
+    assert found[-1]["role"] == "combo box" and found[-1]["input"]  # where a query is typed comes after the document
+    assert not any(r["role"] == "label" and r["count"] > 1 for r in found)
     shown = render_results(found)
     assert "'pear banana apple'" in shown and "visible text (read source texts)" in shown and "'2 occurrences'" in shown
+    assert "Fields you type into (reading one back returns the input, not a result): combo box 'Search for'" in shown
     spec = _replace_spec(None, None)
-    S.validate_spec(spec, {1}, [{"role": "", "name": "", "count": 9, "examples": []}, *found])
-    assert spec.steps[-1].role == "text"  # a read of a control never goes to "visible text"
+    # Two controls show results (the document and a label): which one the tool meant is not guessed.
+    assert "text ''" in S.validate_spec(spec, {1}, [{"role": "", "name": "", "count": 9, "examples": []}, *found])
+    one = [r for r in found if r["role"] != "label"]
+    assert S.validate_spec(spec, {1}, [{"role": "", "name": "", "count": 9, "examples": []}, *one]) is None
+    assert spec.steps[-1].role == "text"  # only the document: the read goes there, never to "visible text"
 
 
 @pytest.mark.db
@@ -368,7 +375,7 @@ async def test_a_tool_whose_test_failed_is_fixed_from_the_test_output(db, tmp_pa
                                                      text="Type the term into Search for and read the occurrence count."),
                                         "texteditor", "run-gen", vec)
     await graph_store.add_edge("texteditor", "h1", "h1", {"kind": "type"}, "k1", "type 'apple' into text '' -> x",
-                               {"changed": {"text:0.0.2.0": {"from": None, "to": "apple banana apple"}}}, "run-gen")
+                               {"changed": {"text:0.0.2.0": {"from": "", "to": "apple banana apple"}}}, "run-gen")
 
     def spec(name: str, steps: list, tests: list) -> dict:
         return {"name": name, "description": "Use it.", "returns": "text", "evidence": [l2_id], "steps": steps, "tests": tests,
@@ -427,7 +434,7 @@ async def test_a_tool_whose_test_failed_is_fixed_from_the_test_output(db, tmp_pa
     assert "replace all: risky" in prompts[1] and result["missing"] == []  # the second look built what was left out
     fix_prompt = prompts[2]
     assert "got 'Search for: | 0 occurrences'" in fix_prompt and "fresh, empty app" in fix_prompt
-    assert "text '' (read source element), changed 1 times" in fix_prompt  # where results appear
+    assert "text '' (read source element), changed 1 times by other actions" in fix_prompt  # where results appear
     assert "may call in `setup` (exact names): texteditor_write_text(text)" in fix_prompt
 
 
@@ -459,8 +466,9 @@ def test_a_read_of_the_search_field_the_tool_typed_into_goes_to_the_visible_text
                   {"op": "read", "role": "combo box", "name": "Search for", "source": "element"}],
         "tests": [{"args": [{"name": "search", "value": "apple"}], "expect_contains": "2 occurrences"}], "evidence": [1]})
     text_only = [{"role": "text", "name": "", "count": 3, "examples": []}]
-    assert S.validate_spec(spec, {1}, text_only) is None
-    assert spec.steps[-1].source == "element"  # nothing shows results as visible text: left alone
+    # Nothing shows results as visible text: a count tool reading its own query reads the one result control.
+    assert S.validate_spec(spec, {1}, text_only) is None and (spec.steps[-1].role, spec.steps[-1].name) == ("text", "")
+    spec.steps[-1].role, spec.steps[-1].name = "combo box", "Search for"
     with_status = [*text_only, {"role": "", "name": "", "count": 2, "examples": ["'2 occurrences'"]}]
     assert S.validate_spec(spec, {1}, with_status) is None
     assert (spec.steps[-1].source, spec.steps[-1].role) == ("texts", None)
@@ -558,3 +566,56 @@ def test_picking_an_option_by_name_needs_no_setup_but_acting_on_an_item_does():
 
     assert S.setup_problem(tool("{x}"), {}) is None  # a menu entry the app always has
     assert "acts on an existing item" in S.setup_problem(tool("Delete {x}"), {})
+
+
+def _web_spec(steps, returns="the result", description="Use to do it.", params=("pattern", "text", "replacement")):
+    return S.ToolSpec.model_validate({
+        "name": "regex101_tool", "description": description, "returns": returns,
+        "params": [{"name": p, "type": "string", "description": p} for p in params],
+        "steps": steps, "tests": [{"args": [{"name": params[0], "value": "x"}], "expect_contains": "abc"}], "evidence": [1]})
+
+
+def test_a_tool_never_returns_its_own_input_as_a_result():
+    results = [{"role": "", "name": "", "count": 9, "examples": []},
+               {"role": "textbox", "name": "Substitution result", "count": 1, "typed": 0, "input": False, "examples": []},
+               {"role": "textbox", "name": "Replacement", "count": 3, "typed": 3, "input": True, "examples": []}]
+    typing = [{"op": "type", "role": "textbox", "name": n, "text": "{%s}" % p, "clear": True}
+              for n, p in (("Regular expression", "pattern"), ("Test String", "text"), ("Replacement", "replacement"))]
+    # Three fields typed, the last one read back: the tool returns its input. The reason names the result field.
+    substitute = _web_spec([*typing, {"op": "read", "source": "element", "role": "textbox", "name": "Replacement"}])
+    assert S.validate_spec(substitute, {1}, results) is None  # one control shows results: the read goes there
+    assert substitute.steps[-1].name == "Substitution result"
+    two = [*results, {"role": "textbox", "name": "Extraction result", "count": 1, "typed": 0, "input": False, "examples": []}]
+    substitute = _web_spec([*typing, {"op": "read", "source": "element", "role": "textbox", "name": "Replacement"}])
+    reason = S.validate_spec(substitute, {1}, two)  # two of them: not guessed, the model is told which exist
+    assert "reads back textbox 'Replacement'" in reason and "textbox 'Substitution result' (source element)" in reason
+    ok = _web_spec([*typing, {"op": "read", "source": "element", "role": "textbox", "name": "Substitution result"}])
+    assert S.validate_spec(ok, {1}, results) is None
+    # One field typed and read back: fine for a tool that writes text, not for one that promises a count.
+    find = [{"op": "type", "role": "textbox", "name": "Find in text", "text": "{pattern}"},
+            {"op": "read", "source": "element", "role": "textbox", "name": "Find in text"}]
+    assert "says it returns 'the match counter'" in S.validate_spec(_web_spec(find, returns="the match counter"), {1}, two)
+    counter = _web_spec(find, returns="the match counter")
+    counter.tests[0].expect_contains = "1 of 2 matches"
+    assert S.validate_spec(counter, {1}, [results[0]]) is None and counter.steps[-1].source == "texts"  # shown as text
+    assert S.validate_spec(_web_spec(find, returns="the text in the box after typing"), {1}, results) is None
+
+
+def test_a_control_that_shows_its_value_can_confirm_a_choice():
+    steps = [{"op": "click", "role": "button", "name": "Flavor: PCRE2 (PHP)"}, {"op": "click", "role": "button", "name": "{flavor}"},
+             {"op": "read", "source": "element", "role": "button", "name": "Flavor: {flavor}"}]
+    spec = _web_spec(steps, params=("flavor",))
+    spec.tests[0].expect_contains = "Flavor: x"
+    assert S.validate_spec(spec, {1}, []) is None and spec.steps[-1].name == "Flavor: {flavor}"
+    plain = _web_spec([steps[0], {"op": "read", "source": "element", "role": "button", "name": "Copy"}], params=("flavor",))
+    assert "returns its label" in S.validate_spec(plain, {1}, [])
+
+
+def test_a_fix_under_a_new_name_still_fixes_the_tool():
+    from nightskill.generation.pipeline import answers_to
+
+    a, b = _web_spec([{"op": "read", "source": "texts"}]), _web_spec([{"op": "read", "source": "texts"}])
+    a.name, b.name = "regex101_substitute", "regex101_test_pattern"
+    fixed = answers_to([a, b], ["regex101_substitute_preview", "regex101_test_pattern"])
+    assert sorted(t.name for t in fixed) == ["regex101_substitute_preview", "regex101_test_pattern"]
+    assert answers_to([], ["x"]) == []
