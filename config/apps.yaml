@@ -40,7 +40,9 @@ apps:
     launch: gsettings set org.xfce.mousepad.preferences.file session-restore never; mousepad
     process: mousepad
     wm_class: mousepad
-    reset: rm -rf "$HOME/.config/Mousepad" "$HOME/.local/share/Mousepad" "$HOME/Documents/"*
+    # Search options and preferences live in dconf, not in ~/.config/Mousepad: a ticked "Replace all in"
+    # or a changed tab width would otherwise carry over into the next group and into the tests.
+    reset: dconf reset -f /org/xfce/mousepad/; rm -rf "$HOME/.config/Mousepad" "$HOME/.local/share/Mousepad" "$HOME/Documents/"*
     goal: >
       Learn the text editor: typing text in the document, the File, Edit and Search menus,
       saving a document to ~/Documents, find and replace, and reading the document text.

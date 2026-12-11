@@ -33,7 +33,7 @@ from nightskill.drivers.base import Element, Snapshot
 
 # Lower is tried first: menus show the most per click, plain buttons the least.
 PRIORITY = {"menu": 0, "page tab": 1, "tab": 1, "menu item": 2, "menuitem": 2, "push button": 3, "button": 3,
-            "link": 3, "toggle button": 4}
+            "link": 3, "toggle button": 4, "check box": 5, "radio button": 5}
 # Buttons that only close or confirm a dialog are navigation, not something to learn. Closing a
 # window, opening another one or printing leaves the screen the agent works on.
 SKIP_NAME = re.compile(r"^(ok|cancel|close|help|apply|yes|no|done|accept)$|\b(close|new window|print|remote)\b", re.I)

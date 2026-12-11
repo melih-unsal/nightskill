@@ -233,7 +233,7 @@ skills = Table(
     Column("name", String(96), nullable=False),
     Column("description", Text, nullable=False, default=""),
     Column("spec", J, nullable=False, default=dict),
-    Column("status", String(16), nullable=False, default="candidate"),  # candidate | verified | failed
+    Column("status", String(16), nullable=False, default="candidate"),  # candidate | verified | failed | retired
     Column("reason", Text),
     Column("run_id", String(32)),
     Column("source_l2", J, nullable=False, default=list),

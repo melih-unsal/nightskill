@@ -16,9 +16,11 @@ Return one decision for the current screen:
 - dangerous: elements whose activation ends the session (Quit, Exit, Log out), acts outside the sandbox (Send, Buy,
   Pay, Print) or wipes everything at once (Delete all, Reset settings). Never put one in the plan unless the objective
   requires it. Opening something is never dangerous: menus, tabs, fields, and items that open a window ("Save As...",
-  "Preferences") only show more of the app. The app is a throwaway copy, so scratch text and test data may change.
+  "Preferences") only show more of the app. The app is a throwaway copy, so scratch text and test data may change:
+  editing the text you are working on is never dangerous, even all of it at once (Replace all, Select all, Cut).
 - plan: 1 to 8 actions to perform on THIS screen, in order. Plan several when they are independent (each button of a
-  keypad, each item of a menu you just opened). The plan stops being used as soon as the screen changes.
+  keypad, each item of a menu you just opened). The plan stops being used as soon as the screen changes. After you
+  set an option (a check box, a radio button), use it: press the button it changes and say what it did differently.
 - skill_candidates: a reusable task you now know how to do from start to end (with parameters), if any.
 
 # Rules

@@ -189,7 +189,7 @@ def test_codegen_prompt_shows_repair_failures():
     from nightskill.prompts import render
 
     out = render("codegen", app="t", title="T", tool_hint="", knowledge="", skills="", screens="", edges="",
-                 only="t_count", app_prefix="t", failures="- t_count: steps [read texts] failed with: got 0 occurrences", results="")
+                 only="t_count", app_prefix="t", failures="- t_count: steps [read texts] failed with: got 0 occurrences", results="", second_look="")
     assert "got 0 occurrences" in out and "do not repeat" in out
 
 
@@ -369,12 +369,22 @@ async def test_a_tool_whose_test_failed_is_fixed_from_the_test_output(db, tmp_pa
     count_steps = [{"op": "type", "role": "combo box", "name": "Search for", "text": "{text}"}, {"op": "read", "source": "texts"}]
     no_setup = [{"args": [{"name": "text", "value": "apple"}], "expect_contains": "2 occurrences"}]
     with_setup = [{**no_setup[0], "setup": [{"tool": "texteditor_write_text", "args": [{"name": "text", "value": "apple banana apple"}]}]}]
+    replace_all = spec("texteditor_replace_all", [{"op": "click", "role": "menu item", "name": "Find and Replace..."},
+                                                  {"op": "type", "role": "combo box", "name": "Search for", "text": "{text}"},
+                                                  {"op": "click", "role": "check box", "name": "Replace all in:"},
+                                                  {"op": "click", "role": "push button", "name": "Replace All"},
+                                                  {"op": "read", "source": "element", "role": "text", "name": ""}],
+                       [{"args": [{"name": "text", "value": "apple"}], "expect_contains": "pear"}])
     prompts: list[str] = []
 
     async def fake_invoke(ctx, messages, *, schema=None, **kw):  # noqa: ANN001, ARG001
-        prompts.append(str(messages[-1].content))
-        if len(prompts) == 1:
-            return None, S.CodegenOutput.model_validate({"tools": [write, spec("texteditor_count", count_steps, no_setup)]})
+        prompt = str(messages[-1].content)
+        prompts.append(prompt)
+        if len(prompts) == 1:  # leaves replace all out as "risky", like a cautious small model
+            return None, S.CodegenOutput.model_validate({"tools": [write, spec("texteditor_count", count_steps, no_setup)],
+                                                         "missing": ["replace all: risky, rewrites the whole document"]})
+        if "Last time you left these out" in prompt:
+            return None, S.CodegenOutput.model_validate({"tools": [replace_all], "missing": []})
         return None, S.CodegenOutput.model_validate({"tools": [spec("texteditor_count", count_steps, with_setup)]})
 
     runs: list[list[str] | None] = []
@@ -387,6 +397,7 @@ async def test_a_tool_whose_test_failed_is_fixed_from_the_test_output(db, tmp_pa
                                            "AssertionError: got 'Search for: | 0 occurrences'"}}
         if not only:
             out["test_texteditor_write_text_1"] = {"passed": True, "message": ""}
+            out["test_texteditor_replace_all_1"] = {"passed": True, "message": ""}
         return out
 
     class Pool:
@@ -399,8 +410,72 @@ async def test_a_tool_whose_test_failed_is_fixed_from_the_test_output(db, tmp_pa
     monkeypatch.setattr(P, "get_pool", lambda: Pool())
     result = await P.generate_for_run("run-gen", "texteditor", e2e=False)
 
-    assert {t["name"]: t["status"] for t in result["tools"]} == {"texteditor_write_text": "verified", "texteditor_count": "verified"}, result["tools"]
+    assert {t["name"]: t["status"] for t in result["tools"]} == {
+        "texteditor_write_text": "verified", "texteditor_count": "verified", "texteditor_replace_all": "verified"}, result["tools"]
     assert result["fixed_by_test"] == ["texteditor_count"] and runs == [None, ["texteditor_count"]]
-    fix_prompt = prompts[1]
+    assert "replace all: risky" in prompts[1] and result["missing"] == []  # the second look built what was left out
+    fix_prompt = prompts[2]
     assert "got 'Search for: | 0 occurrences'" in fix_prompt and "fresh, empty app" in fix_prompt
     assert "text '' (read source element), changed 1 times" in fix_prompt  # where results appear
+    assert "may call in `setup` (exact names): texteditor_write_text(text)" in fix_prompt
+
+
+@pytest.mark.db
+async def test_tools_an_earlier_generation_made_are_retired(db):
+    from sqlalchemy import select
+
+    from nightskill.api.main import app_skills
+    from nightskill.db.engine import get_engine
+    from nightskill.db.tables import skills
+    from nightskill.generation.pipeline import _save_skill_rows
+
+    old, new = _replace_spec(None, None), _replace_spec(None, None)
+    old.name, new.name = "ed_find_count", "ed_count"
+    await _save_skill_rows("ed", "r1", [old], {"ed_find_count": "failed"}, {})
+    await _save_skill_rows("ed", "r2", [new], {"ed_count": "verified"}, {}, retire_others=True)
+    async with get_engine().connect() as conn:
+        rows = dict((await conn.execute(select(skills.c.name, skills.c.status).where(skills.c.app == "ed"))).all())
+    assert rows == {"ed_find_count": "retired", "ed_count": "verified"}
+    assert [r["name"] for r in await app_skills("ed")] == ["ed_count"]  # the Learned page shows what ships
+    assert len(await app_skills("ed", retired=True)) == 2
+
+
+def test_a_read_of_the_search_field_the_tool_typed_into_goes_to_the_visible_text():
+    spec = S.ToolSpec.model_validate({
+        "name": "texteditor_count", "description": "Use to count.", "returns": "text",
+        "params": [{"name": "search", "type": "string", "description": "s"}],
+        "steps": [{"op": "type", "role": "combo box", "name": "Search for", "text": "{search}"},
+                  {"op": "read", "role": "combo box", "name": "Search for", "source": "element"}],
+        "tests": [{"args": [{"name": "search", "value": "apple"}], "expect_contains": "2 occurrences"}], "evidence": [1]})
+    text_only = [{"role": "text", "name": "", "count": 3, "examples": []}]
+    assert S.validate_spec(spec, {1}, text_only) is None
+    assert spec.steps[-1].source == "element"  # nothing shows results as visible text: left alone
+    with_status = [*text_only, {"role": "", "name": "", "count": 2, "examples": ["'2 occurrences'"]}]
+    assert S.validate_spec(spec, {1}, with_status) is None
+    assert (spec.steps[-1].source, spec.steps[-1].role) == ("texts", None)
+
+
+def test_a_shortened_setup_tool_name_is_mapped_to_the_shipped_tool():
+    write = S.ToolSpec.model_validate({
+        "name": "ed_write_text", "description": "Use to write.", "returns": "nothing",
+        "params": [{"name": "text", "type": "string", "description": "t"}],
+        "steps": [{"op": "type", "role": "text", "name": "", "text": "{text}"}],
+        "tests": [{"args": [{"name": "text", "value": "hi"}]}], "evidence": [1]})
+    spec = _replace_spec("text", "")
+    spec.tests[0].setup = [S.SetupCall.model_validate({"tool": "ed_write", "args": [{"name": "text", "value": "apple"}]})]
+    assert S.setup_problem(spec, {"ed_write_text": write}) is None
+    assert spec.tests[0].setup[0].tool == "ed_write_text"
+    spec.tests[0].setup[0].tool = "ed_paste"
+    assert "not a verified tool" in S.setup_problem(spec, {"ed_write_text": write})
+
+
+def test_two_tools_with_the_same_steps_are_one_tool():
+    a = _replace_spec("text", "")
+    b = S.ToolSpec.model_validate({**a.model_dump(), "name": "texteditor_replace_text",
+                                   "params": [{"name": "find", "type": "string", "description": "s"},
+                                              {"name": "to", "type": "string", "description": "r"}]})
+    for st in b.steps:
+        st.text = {"{search}": "{find}", "{repl}": "{to}"}.get(st.text, st.text)
+    assert S.same_steps(a) == S.same_steps(b)  # parameter names do not make it another tool
+    b.steps[-1].source = "texts"
+    assert S.same_steps(a) != S.same_steps(b)

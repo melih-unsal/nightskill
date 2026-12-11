@@ -301,6 +301,9 @@ def menus_to_close(snap: Snapshot, role: str, name: str, path: str = "") -> int:
     return sum(1 for m in open_menus(snap) if not (target and target.startswith(m.path + ".")))
 
 
+TOGGLE_ROLES = {"check box", "checkbox", "radio button", "radio", "toggle button", "switch"}
+
+
 def _is_dangerous(el: Element | None, objective: str) -> bool:
     if el is None:
         return False
@@ -547,10 +550,14 @@ async def _choose(state: ExplorerState, rt: Runtime, snap: Snapshot, tracking: d
         if action is not None and not err and action.key() not in tried:
             return {"pending": item, "queue": [], "queue_hash": h, "idle": 0}
 
-    # 4. The LLM, for a screen this agent has not decided on yet.
-    if h not in decided:
+    # 4. The LLM, for a screen this agent has not decided on yet. A toggled option (a ticked check box)
+    # leaves the screen the same, but what its buttons do changed: decide once more, to use the option.
+    last = state.get("last_action") or {}
+    toggled = ((last.get("action") or {}).get("selector") or {}).get("role") in TOGGLE_ROLES
+    again = f"{h}|{last.get('key')}" if toggled else None
+    if h not in decided or (again and again not in decided):
         decision, calls = await _llm_decide(state, rt, tried, todo.summary(tracking["todo"]))
-        decided.append(h)
+        decided += [k for k in (h, again) if k and k not in decided]
         update: dict[str, Any] = {"llm_calls": state.get("llm_calls", 0) + calls, "decided": decided}
         if decision is not None:
             queue_items = await _apply_decision(state, rt, decision, tried)

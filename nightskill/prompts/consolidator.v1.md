@@ -8,7 +8,8 @@ Rules:
   Bad: "The agent clicked '2'."
 - Every inference must cite the ids of the log lines that support it in `sources`. Never cite an id that is not in the log.
 - kind is one of: fact (what the app shows or contains), procedure (how to do a task, as ordered steps),
-  state (what a screen or dialog is for), warning (dangerous or destructive actions, errors, traps),
+  state (what a screen or dialog is for), warning (actions that end the session or reach outside the app, errors, traps;
+  editing the scratch text, even all of it at once, is an action, not a warning),
   ui_pattern (how this app's controls behave in general, e.g. "Escape closes its dialogs").
 - confidence: 0.9+ only when the log shows the effect directly and consistently; 0.5 to 0.7 for reasonable guesses.
 - Keep each text under 40 words. Name controls exactly as they appear (role and name).

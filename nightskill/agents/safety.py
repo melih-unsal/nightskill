@@ -5,7 +5,8 @@ document, a closed dialog or a deleted test task costs nothing. Dangerous are on
 actions that end the session, reach outside the sandbox, or wipe everything at once.
 
 Opening something is never dangerous: a menu, a tab, a text field, or a menu item that
-opens a dialog ("Preferences", "Save As...") only shows more of the app. What could change a
+opens a dialog ("Preferences", "Save As...") only shows more of the app. Changing the text being
+edited is not dangerous either, even all of it at once ("Replace all"): the document is scratch. What could change a
 setting is the OK or Apply button inside the dialog, and the explorer never clicks those
 while exploring. The language model may still flag an element, but on these roles and
 names its flag is ignored, so a cautious model cannot hide half of the app.
@@ -32,6 +33,13 @@ SAFE_ROLES = {
 }
 # Menu items and buttons that open a window: the ellipsis convention, and the usual settings entries.
 OPENS_RX = re.compile(r"(\.\.\.|…)\s*$|^(preferences|settings|options|properties|about|font|go to|find)\b", re.I)
+# Controls that only change the text being edited, even all of it at once ("Replace all"): the
+# document is scratch, and these are the features a tool is built from, so they are explored.
+EDITS_RX = re.compile(
+    r"^(replace( all)?|find( next| previous)?|search( for)?|select all|cut|copy|paste|undo|redo|highlight all|"
+    r"match (case|whole word)|whole word|wrap around|regular expression|in selection|delete (selection|line|word))\b",
+    re.I,
+)
 
 
 def is_hard_danger(name: str) -> bool:
@@ -43,7 +51,7 @@ def can_be_dangerous(role: str, name: str) -> bool:
     name = (name or "").strip()
     if is_hard_danger(name):
         return True
-    if (role or "").lower() in SAFE_ROLES:
+    if (role or "").lower() in SAFE_ROLES or EDITS_RX.search(name):
         return False
     return not OPENS_RX.search(name)
 
