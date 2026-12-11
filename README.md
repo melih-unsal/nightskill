@@ -15,18 +15,18 @@
 <h3 align="center">Your agents learn any app overnight, while you sleep.</h3>
 
 <p align="center">
+  <img src="docs/demo.gif" alt="nightskill demo: start a run on LibreOffice Calc, agents explore it live in sandbox desktops, then the replay, memory, the generated skills and the cost of the run" width="100%">
+  <br>
+  <sub>A real run on LibreOffice Calc, under a minute: agents explore it live in sandbox desktops (sped up),
+  then the replay, the memory, the generated skills and the cost. <a href="docs/demo.mp4">Sharper MP4</a>.</sub>
+</p>
+
+<p align="center">
   Point nightskill at a desktop app on <b>Linux, Windows or macOS</b>, or at a web app. A team of agents explores it in a sandbox desktop,
   remembers what works, and turns that knowledge into <b>verified Agent Skills</b> and a ready to use
   <b>MCP server</b> for Claude Code or any MCP client. You watch it happen live, and you can pause it at any time.
 </p>
 
-<p align="center">
-  <img src="docs/screenshots/timeline-desktop.png" alt="Timeline of a real run: an agent opens the File menu of galculator, a Linux desktop app, through its accessibility tree" width="49%">
-  <img src="docs/screenshots/timeline-web.png" alt="Timeline of a real run: an agent clicks the Completed filter of a web app in the sandbox browser" width="49%">
-  <br>
-  <sub>Replays of two real runs: a desktop app (galculator, read through AT-SPI) and a web app (read through the DOM).
-  The cyan box is the element the agent acted on.</sub>
-</p>
 
 ---
 
@@ -324,6 +324,14 @@ Six pages, all live over a WebSocket:
   <img src="docs/screenshots/settings.png" alt="Settings page: enabled providers, and the model alias each agent role resolves to" width="49%">
   <br>
   <sub>Start a run with a budget (left). Every role is routed to a provider and tier you choose (right).</sub>
+</p>
+
+<p align="center">
+  <img src="docs/screenshots/timeline-desktop.png" alt="Timeline of a real run: an agent opens the File menu of galculator, a Linux desktop app, through its accessibility tree" width="49%">
+  <img src="docs/screenshots/timeline-web.png" alt="Timeline of a real run: an agent clicks the Completed filter of a web app in the sandbox browser" width="49%">
+  <br>
+  <sub>Replays of two real runs: a desktop app (galculator, read through AT-SPI) and a web app (read through the DOM).
+  The cyan box is the element the agent acted on.</sub>
 </p>
 
 ## Memory: L3, L2, L1, L0
