@@ -309,7 +309,13 @@ async def _desktop_spec(entry: dict[str, Any], c: Candidate) -> dict[str, Any]:
         probe = await _daemon("POST", "/apps/probe", {"launch": entry["launch"], "timeout": 60}, timeout=100, free=True)
     except (FinderError, httpx.HTTPError) as exc:
         log.warning("app_finder_probe_failed", launch=entry["launch"], error=str(exc)[:200])
+    from nightskill.sandbox.local_apps import INTERPRETERS
+
     process = probe.get("process") or entry.get("program") or entry["launch"].split()[0]
+    if process in INTERPRETERS:
+        # A reset runs `pkill -x <process>`: never name a runtime the slot daemons share.
+        raise FinderError(f"{entry['name']} runs inside {process}, so nightskill cannot tell it apart from its own "
+                          "processes; add it to config/apps.yaml with a process name by hand")
     title = entry["name"]
     spec: dict[str, Any] = {
         "title": title,

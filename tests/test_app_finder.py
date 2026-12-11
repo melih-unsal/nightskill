@@ -142,6 +142,26 @@ async def test_accept_never_trusts_commands_from_the_browser(world):
         await af.accept(af.Candidate(key="web:x", source="web", title="x", url="file:///etc/passwd"))
 
 
+async def test_apps_that_run_in_an_interpreter_are_refused(world):
+    sandbox, _ = world
+    sandbox.installed.append(la.parse_desktop_entry("[Desktop Entry]\nName=Py Draw\nExec=python3 /opt/pydraw.py\n", "pydraw"))
+
+    async def no_probe(method, path, body=None, **kw):  # noqa: ANN001
+        if path == "/apps/probe":
+            return {"ok": True, "process": ""}  # the probe drops interpreter names
+        return await sandbox(method, path, body, **kw)
+
+    import nightskill.agents.app_finder as mod
+
+    mod_daemon = mod._daemon
+    mod._daemon = no_probe
+    try:
+        with pytest.raises(af.FinderError, match="python3"):
+            await af.accept(af.Candidate(key="desktop:pydraw", source="installed", title="Py Draw", desktop_id="pydraw"))
+    finally:
+        mod._daemon = mod_daemon
+
+
 async def test_links_become_web_apps_or_packages(world, monkeypatch):
     import httpx
 

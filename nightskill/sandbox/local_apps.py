@@ -29,6 +29,8 @@ _NOT_APPS = re.compile(
 )
 _FIELD_CODES = re.compile(r"\s*%[fFuUdDnNickvm]")
 DEB_DIR = Path(tempfile.gettempdir()) / "nightskill-debs"
+# Process names that are a runtime, not the app: `pkill -x python3` would also kill the slot daemons.
+INTERPRETERS = {"python", "python3", "bash", "sh", "dash", "java", "mono", "node", "perl", "ruby", "gjs", "env"}
 
 
 class InstallError(RuntimeError):
@@ -249,6 +251,7 @@ def probe(launch: str, timeout: float = 60) -> dict[str, Any]:
                 names = re.findall(r'"([^"]*)"', cls)
                 info["wm_class"] = names[-1] if names else ""
                 pid = _xdotool("getwindowpid", wid)
+                info["_pid"] = pid if pid.isdigit() else ""
                 if pid.isdigit():
                     try:
                         info["process"] = Path(f"/proc/{pid}/comm").read_text().strip()
@@ -270,8 +273,14 @@ def probe(launch: str, timeout: float = 60) -> dict[str, Any]:
         else:
             info["error"] = f"no window appeared within {timeout:.0f}s"
     finally:
-        if info.get("process"):
-            _run(["pkill", "-x", info["process"]], timeout=10)
+        pid = info.pop("_pid", "")
+        if pid:  # the window's own process only, never by name
+            try:
+                os.kill(int(pid), 15)
+            except (ProcessLookupError, ValueError):
+                pass
+        if info.get("process") in INTERPRETERS:
+            info["process"] = ""
         try:
             os.killpg(proc.pid, 15)
         except ProcessLookupError:
