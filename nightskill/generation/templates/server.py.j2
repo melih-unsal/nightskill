@@ -33,7 +33,7 @@ mcp = FastMCP(
 
 @mcp.tool
 def {{ t.name }}({% for p in t.params %}{{ p.name }}: {{ py_types[p.type] }}{% if not loop.last %}, {% endif %}{% endfor %}) -> str:
-    """{{ t.description | replace('"""', "'''") }}
+    r"""{{ t.description | replace('"""', "'''") }}
 {% if t.params %}
 
     Args:

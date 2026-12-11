@@ -115,3 +115,12 @@ def test_atspi_launch_reports_a_missing_command_at_once(monkeypatch):
     with pytest.raises(RuntimeError, match=r"could not be started.*code 127.*not found"):
         d._launch_sync()
     assert time.time() - t0 < 5
+
+
+def test_a_control_that_shows_its_value_is_found_by_its_label():
+    from nightskill.drivers.base import resolve_selector
+
+    els = [Element(id="e0", role="button", name="Flavor: Python", actions=["click"]),
+           Element(id="e1", role="button", name="Delimiter: /", actions=["click"])]
+    assert resolve_selector(els, {"role": "button", "name": "Flavor: PCRE2 (PHP)"}).id == "e0"
+    assert resolve_selector(els, {"role": "button", "name": "Copy"}) is None

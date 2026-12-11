@@ -146,8 +146,9 @@ RESULT_WORDS = re.compile(r"\b(counts?|counter|match(es)?|results?|number|total|
 
 
 def shows_value(st: "Step") -> bool:
-    """A control that shows its current value in its name ("Flavor: {flavor}"): reading it confirms the choice."""
-    return bool(re.match(r"^[^:{}]{2,40}:\s*\{\w+\}\s*$", st.name or ""))
+    """A control that shows its current value in its name ("Flavor: {flavor}", "Flavor: PCRE2"): reading it
+    confirms the choice. The runtime finds it by its label ("Flavor:") whatever value it shows now."""
+    return bool(re.match(r"^[^:{}]{2,40}:\s*(\{\w+\}|[^:{}]{1,60})\s*$", st.name or ""))
 
 
 NOT_READABLE_ROLES = {"push button", "button", "menu", "menu item", "menuitem", "toggle button", "link", "page tab", "tab"}
@@ -211,13 +212,14 @@ def validate_spec(spec: ToolSpec, allowed_evidence: set[int], results: list[dict
         outputs = [r for r in results or [] if not r.get("input") and (r.get("role"), r.get("name")) not in typed][:3]
         hint = " or ".join(f"{r['role']} '{r['name']}' (source element)" if r.get("role") else "the visible text (source texts)"
                            for r in outputs) or "a control the tool did not type into"
-        echo = len(typed) > 1 or RESULT_WORDS.search(f"{spec.description} {spec.returns}")
-        if not echo:
-            continue  # a tool that writes text reads it back: that is its result
-        if where and (where["role"], where["name"]) not in typed:
-            # "Substitute" typed a pattern, a text and a replacement, then read the replacement back, while one
-            # control shows results ("Substitution result"): read that. The test proves whether it was right.
-            st.role, st.name = where["role"], where["name"]
+        if not RESULT_WORDS.search(f"{spec.description} {spec.returns}"):
+            continue  # a tool that writes text (a new row's fields) reads it back: that is its result
+        # "Substitute" typed a pattern, a text and a replacement, then read the replacement back, while one
+        # other control shows results ("Substitution result"): read that. The test proves whether it was right.
+        own = [r for r in outputs if r.get("role")]
+        to = where if where and (where["role"], where["name"]) not in typed else own[0] if len(own) == 1 else None
+        if to:
+            st.role, st.name = to["role"], to["name"]
             continue
         if status_text and not controls:
             st.source, st.role, st.name = "texts", None, None

@@ -248,6 +248,9 @@ def test_runtime_reads_an_empty_field_as_empty(monkeypatch):
         {"role": "label", "name": "Total 3", "value": None}], "texts": []})
     assert rt._read({"source": "element", "role": "textbox", "name": "Replacement"}, {}) == ""
     assert rt._read({"source": "element", "role": "label", "name": "Total 3"}, {}) == "Total 3"  # no value: its name
+    monkeypatch.setattr(rt, "snapshot", lambda: {"elements": [{"role": "button", "name": "Flavor: Python", "value": None}]})
+    # Written while it showed PCRE2: after the switch the same control is found by its label.
+    assert rt._read({"source": "element", "role": "button", "name": "Flavor: PCRE2 (PHP)"}, {}) == "Flavor: Python"
 
 
 def test_render_refuses_a_setup_tool_that_is_not_shipped():
@@ -599,6 +602,16 @@ def test_a_tool_never_returns_its_own_input_as_a_result():
     counter.tests[0].expect_contains = "1 of 2 matches"
     assert S.validate_spec(counter, {1}, [results[0]]) is None and counter.steps[-1].source == "texts"  # shown as text
     assert S.validate_spec(_web_spec(find, returns="the text in the box after typing"), {1}, results) is None
+    # Other actions also changed the pattern and text boxes, so they count as outputs too; this tool typed into
+    # them, which leaves one control for its result.
+    shared = [*results, {"role": "textbox", "name": "Test String", "count": 4, "typed": 2, "input": False, "examples": []}]
+    substitute = _web_spec([*typing, {"op": "read", "source": "element", "role": "textbox", "name": "Replacement"}])
+    assert S.validate_spec(substitute, {1}, shared) is None and substitute.steps[-1].name == "Substitution result"
+    # A tool that fills a new row's fields reads one back: that is what it made, not an echo.
+    row = [{"op": "type", "role": "textbox", "name": "Description", "text": "{pattern}"},
+           {"op": "type", "role": "textbox", "name": "Test string", "text": "{text}"},
+           {"op": "read", "source": "element", "role": "textbox", "name": "Description"}]
+    assert S.validate_spec(_web_spec(row, returns="the new unit test's description", description="Add a unit test."), {1}, two) is None
 
 
 def test_a_control_that_shows_its_value_can_confirm_a_choice():
@@ -607,6 +620,10 @@ def test_a_control_that_shows_its_value_can_confirm_a_choice():
     spec = _web_spec(steps, params=("flavor",))
     spec.tests[0].expect_contains = "Flavor: x"
     assert S.validate_spec(spec, {1}, []) is None and spec.steps[-1].name == "Flavor: {flavor}"
+    shown = _web_spec([*steps[:2], {"op": "read", "source": "element", "role": "button", "name": "Flavor: PCRE2 (PHP)"}],
+                      params=("flavor",))
+    shown.tests[0].expect_contains = "Flavor: x"
+    assert S.validate_spec(shown, {1}, []) is None  # found by its label when it runs, whatever it shows then
     plain = _web_spec([steps[0], {"op": "read", "source": "element", "role": "button", "name": "Copy"}], params=("flavor",))
     assert "returns its label" in S.validate_spec(plain, {1}, [])
 
