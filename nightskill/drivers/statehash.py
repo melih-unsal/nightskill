@@ -38,23 +38,40 @@ def _bucket(n: int) -> str:
     return "0" if n == 0 else ("1" if n == 1 else "many")
 
 
+_LABEL_VALUE = re.compile(r"^([^:]{2,40}):\s+\S")
+
+
+def label_only(name: str) -> str:
+    """'Flavor: Python', 'Language: PHP', 'Sort: Newest': a control that shows its current value. The value is
+    content (choosing another one leaves the screen where it was), so the screen is identified by the label."""
+    m = _LABEL_VALUE.match(name or "")
+    return m.group(1) + ":" if m else name
+
+
+def is_item(e: Element) -> bool:
+    """An entry of a list: a list item, a row, or (web) one of a list of alike content entries."""
+    return e.role in ITEM_ROLES or bool(e.attrs.get("repeat"))
+
+
 def structure(snapshot: Snapshot) -> dict:
-    item_paths = [e.path for e in snapshot.elements if e.role in ITEM_ROLES]
+    item_paths = [e.path for e in snapshot.elements if is_item(e)]
 
     def inside_item(e: Element) -> bool:
-        return any(e.path != p and e.path.startswith(p + ".") for p in item_paths) or (
+        # Desktop paths join with ".", web (DOM) paths with "/".
+        return any(e.path != p and (e.path.startswith(p + ".") or e.path.startswith(p + "/")) for p in item_paths) or (
             e.source == "accessibility" and "/li" in e.path and e.role in ("checkbox", "button")
         )
 
     sig: list[str] = []
     item_count = 0
+    web = snapshot.platform == "web"
     for e in snapshot.actionable():
-        if e.role in ITEM_ROLES:
+        if is_item(e):
             item_count += 1
             continue
-        if inside_item(e):
+        if inside_item(e) or e.attrs.get("live"):  # a list's rows, a notification: content, not the place
             continue
-        sig.append(f"{e.role}:{normalize_text(e.name)}")
+        sig.append(f"{e.role}:{normalize_text(label_only(e.name) if web else e.name)}")
     windows = sorted(normalize_title(w) for w in snapshot.windows)
     out = {
         "window": normalize_title(snapshot.window_title),
@@ -76,19 +93,39 @@ def normalize_route(url: str) -> str:
 
 
 def state_hash(snapshot: Snapshot) -> str:
-    data = json.dumps(structure(snapshot), sort_keys=True)
+    return hash_of(structure(snapshot))
+
+
+def hash_of(struct: dict) -> str:
+    data = json.dumps(struct, sort_keys=True)
     return hashlib.sha1(data.encode()).hexdigest()[:16]
+
+
+# A web page shows controls made from its data: the explanation of the regex just typed ("a digit",
+# "at least once"), "Match 1". Two screens of one page that differ in only a few such controls are one
+# place in the app; opening a dialog, a popover or another page changes far more.
+NEAR_MAX_DIFF = 8
+NEAR_MAX_SHARE = 0.15
+
+
+def near_same(a: dict, b: dict) -> bool:
+    """True when two web screens are one place: same page and window, nearly the same controls."""
+    if not a or not b or any(a.get(k) != b.get(k) for k in ("window", "windows", "route")):
+        return False
+    ea, eb = set(a.get("elements", [])), set(b.get("elements", []))
+    diff = len(ea ^ eb)
+    return diff <= NEAR_MAX_DIFF and diff <= NEAR_MAX_SHARE * max(1, len(ea | eb))
 
 
 def volatile_view(snapshot: Snapshot) -> dict[str, str]:
     """The content that the hash ignores: used to describe the effect of an action."""
     view: dict[str, str] = {}
-    for i, t in enumerate(snapshot.texts[:12]):
+    for i, t in enumerate(snapshot.texts[:20]):
         view[f"text{i}"] = t[:120]
     for e in snapshot.elements:
         if e.value and e.role in ("text", "textbox", "entry", "spin button", "combo box", "label"):
             view[f"{e.role}:{e.name or e.path}"] = e.value[:200]
-    items = [e.name for e in snapshot.elements if e.role in ITEM_ROLES and e.name]
+    items = [e.name for e in snapshot.elements if is_item(e) and e.name]
     if items:
         view["items"] = " | ".join(items[:10])[:300]
     return view

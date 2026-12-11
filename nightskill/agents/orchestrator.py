@@ -160,6 +160,16 @@ async def ask_to_continue(run_id: str, open_items: list[dict[str, Any]]) -> bool
     return True
 
 
+def unique_key(wanted: str, taken: set[str]) -> str:
+    """A short group key (at most 8 characters) not used yet in this run. The model often calls every new group
+    "A" when it plans again: the next ones become A2, A3 and so on."""
+    base = "".join(ch for ch in (wanted or "") if ch.isalnum())[:3] or "A"
+    key, n = base, 1
+    while key in taken:
+        n += 1
+        key = f"{base}{n}"[:8]
+    return key
+
 async def plan(state: RunState, config: RunnableConfig) -> dict[str, Any]:
     run_id, app_name = state["run_id"], state["app"]
     settings = get_settings()
@@ -242,12 +252,10 @@ async def plan(state: RunState, config: RunnableConfig) -> dict[str, Any]:
         key_map: dict[str, str] = {}
         rows = []
         for idx, g in enumerate(planned):
-            key = g.key.strip()[:3] or "A"
-            while key in keys_taken:
-                key = key + "'"
+            key = unique_key(g.key, keys_taken)
             keys_taken.add(key)
             key_map[g.key] = key
-            gid = f"{run_id}-{key.replace(chr(39), 'p')}-{uuid.uuid4().hex[:4]}"
+            gid = f"{run_id}-{key}-{uuid.uuid4().hex[:4]}"
             steps = int(g.max_steps or 15) + (10 if targets[idx] else 0)  # room for the todo share
             rows.append({
                 "id": gid, "run_id": run_id, "key": key, "title": g.title[:200], "objective": g.objective[:1500],

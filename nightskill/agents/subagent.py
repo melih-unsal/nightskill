@@ -44,7 +44,7 @@ from nightskill.control import AgentGate
 from nightskill.db.engine import get_engine
 from nightskill.db.tables import task_groups
 from nightskill.drivers.base import Action, Element, Snapshot, UIDriver
-from nightskill.drivers.statehash import describe_effect, effect_text, state_hash, volatile_view
+from nightskill.drivers.statehash import describe_effect, effect_text, hash_of, structure, volatile_view
 from nightskill.events import emit
 from nightskill.log import get_logger
 from nightskill.memory import l3
@@ -113,6 +113,7 @@ class ExplorerState(TypedDict, total=False):
     max_steps: int
     start_hash: str | None
     cur_hash: str | None
+    cur_raw: str | None  # the hash before a near copy was folded into a known screen
     prev_hash: str | None
     prev_view: dict[str, str]
     last_action: dict[str, Any] | None
@@ -209,13 +210,16 @@ async def observe(state: ExplorerState, config: RunnableConfig) -> dict[str, Any
         )
     rt.snapshot = snap
 
-    h = state_hash(snap)
+    struct = structure(snap)
+    h = raw = hash_of(struct)
+    if snap.platform == "web":  # one page with a few controls made from its data is one screen
+        h = await graph_store.near_state(app, raw, struct) or raw
     png = await rt.driver.screenshot()
     shot = l3.save_screenshot(state["run_id"], state["agent_id"], state.get("step", 0), png)
     snap_ref = l3.save_snapshot(state["run_id"], h, snap.model_dump_json())
     is_new = await graph_store.upsert_state(
         app, h, window=snap.window_title, elements=[e.short() for e in snap.actionable()][:150],
-        run_id=state["run_id"], screenshot=shot,
+        run_id=state["run_id"], screenshot=shot, structure=struct,
     )
     view = volatile_view(snap)
     controls = _controls(snap)
@@ -255,7 +259,7 @@ async def observe(state: ExplorerState, config: RunnableConfig) -> dict[str, Any
         agent_id=state["agent_id"], group_id=state["group"]["id"],
     )
     return {
-        "prev_hash": state.get("cur_hash"), "cur_hash": h, "prev_view": view, "recent": recent, "trace": trace,
+        "prev_hash": state.get("cur_hash"), "cur_hash": h, "cur_raw": raw, "prev_view": view, "recent": recent, "trace": trace,
         "start_hash": state.get("start_hash") or h, "last_action": None, "vision_calls": vision_calls,
         "prev_controls": controls,
     }
@@ -455,15 +459,16 @@ async def _resumed_without_screen(state: ExplorerState, rt: Runtime, node: str) 
     return True
 
 
-async def _track_todo(state: ExplorerState, rt: Runtime, snap: Snapshot, h: str) -> dict[str, Any]:
-    """Adds this screen's items the first time the agent sees it and drops what anyone did since."""
+async def _track_todo(state: ExplorerState, rt: Runtime, snap: Snapshot, h: str, raw: str | None = None) -> dict[str, Any]:
+    """Adds this screen's items the first time the agent sees it and drops what anyone did since. A near copy
+    folded into a known screen (raw differs from h) still brings its new controls."""
     done = await todo.done_keys(state["app"])
     todo_list = list(state.get("todo", []))
     seen = list(state.get("todo_seen", []))
     tries = dict(state.get("todo_tries", {}))
     added = 0
-    if h not in seen:
-        seen.append(h)
+    if (raw or h) not in seen:
+        seen.append(raw or h)
         objective = state["group"]["objective"]
         items = todo.screen_items(snap, h, lambda el: _is_dangerous(el, objective))
         await todo.remember(state["app"], items, snap.window_title, state["run_id"])
@@ -502,7 +507,7 @@ async def decide(state: ExplorerState, config: RunnableConfig) -> dict[str, Any]
         return {"pending": None, "queue": []}
     snap = rt.snapshot
     assert snap is not None
-    tracking = await _track_todo(state, rt, snap, state["cur_hash"])
+    tracking = await _track_todo(state, rt, snap, state["cur_hash"], state.get("cur_raw"))
     return {**tracking, **(await _choose(state, rt, snap, tracking))}
 
 

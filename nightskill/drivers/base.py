@@ -55,7 +55,7 @@ TEXT_ROLES = {"label", "status bar", "heading", "paragraph", "static", "staticte
 ActionKind = Literal["click", "double_click", "type", "key", "select", "scroll", "click_xy", "focus", "wait", "navigate"]
 
 # Web element hints shown to the agent, in this order (see BrowserDriver).
-WEB_HINTS = ("css", "href", "placeholder", "type", "options", "context", "expanded", "required")
+WEB_HINTS = ("css", "href", "placeholder", "type", "options", "context", "expanded", "required", "repeat")
 
 
 class Element(BaseModel):
@@ -112,6 +112,8 @@ class Element(BaseModel):
                 parts.append(f"href={v[:60]}" + (" (leaves the app)" if self.attrs.get("external") else ""))
             elif key in ("required",):
                 parts.append(key)
+            elif key == "repeat":
+                parts.append(f"(one of {v} alike entries)")
             else:
                 parts.append(f"{key}={v[:60]}")
         return " ".join(parts)
@@ -160,7 +162,7 @@ class Snapshot(BaseModel):
         if len(self.windows) > 1:
             lines.append("open windows: " + ", ".join(repr(w) for w in self.windows))
         if self.texts:
-            lines.append("visible text: " + " | ".join(t[:60] for t in self.texts[:15]))
+            lines.append("visible text: " + " | ".join(t[:60] for t in self.texts[:20]))
         acts = self.actionable()
         lines.append(f"actionable elements ({len(acts)}):")
         for e in acts[:max_elements]:

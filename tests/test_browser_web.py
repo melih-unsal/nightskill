@@ -33,6 +33,51 @@ PAGE = """<!doctype html><title>Tasks</title>
 </script>"""
 
 
+# The widgets of a modern web app that are not plain HTML controls, as regex101 builds them.
+WIDGETS = """<!doctype html><title>Tester</title>
+<style>.pick { cursor: pointer } .result { padding: 2px } .opt { cursor: pointer }</style>
+<main>
+  <div class="cm-editor"><div class="cm-content" contenteditable="true" role="textbox" aria-label="Test string">
+    <div class="cm-line">abc 123</div><div class="cm-line">def 45</div></div></div>
+  <div class="cm-content" contenteditable="true" role="textbox" aria-label="Pattern"><div class="cm-line">
+    <span class="cm-placeholder" contenteditable="false"><span role="button">Insert your regular expression here</span></span></div></div>
+  <div><code class="hljs" style="white-space: pre"><span class="kw">import</span> re
+<span class="fn">compile</span>(<span class="str">"x+"</span>)</code></div>
+  <div class="pick" onclick=""><div><div>g</div><div>Find all matches</div></div></div>
+  <button aria-disabled="true">Export PRO</button>
+  <button type="button">Upgrade to PRO</button>
+  <div class="info"><span>2 matches</span> <span>(0.1ms)</span></div>
+  <div role="region" aria-live="polite" aria-label="Notifications" id="toast"><div role="dialog"><p>v2 is here!</p>
+    <button type="button" aria-label="Dismiss" onclick="document.getElementById('toast').innerHTML=''">x</button></div></div>
+  <button type="button" role="combobox" aria-expanded="false" id="lang" onclick="openList()">Language: PHP</button>
+  <button type="button" role="combobox" aria-label="Theme"><span>Dark</span></button>
+  <div id="list" role="listbox" hidden></div>
+  <input role="combobox" aria-label="Flavor" id="flavor" oninput="filter()">
+  <div id="flavors" role="listbox"></div>
+  <section aria-label="Reference">
+    <button type="button">A single character of: a, b or c [abc]</button>
+    <button type="button">A character except: a, b or c [^abc]</button>
+    <button type="button">A character in the range: a-z [a-z]</button>
+    <button type="button">Any whitespace \\s</button>
+  </section>
+  <div id="results"><div class="result">digits: 123 at 4-7</div><div class="result">digits: 45 at 12-14</div>
+    <div class="result">digits: 9 at 20-21</div></div>
+</main>
+<script>
+  const langs = ['PHP', 'Python', 'Golang'];
+  function openList() {
+    const l = document.getElementById('list'); l.hidden = false;
+    l.innerHTML = langs.map(x => `<div role="option" class="opt" onclick="pick('${x}')">${x}</div>`).join('');
+  }
+  function pick(x) { document.getElementById('lang').textContent = 'Language: ' + x; document.getElementById('list').hidden = true; }
+  function filter() {
+    const v = document.getElementById('flavor').value.toLowerCase();
+    document.getElementById('flavors').innerHTML = ['PCRE2', 'Python', 'Rust'].filter(x => v && x.toLowerCase().includes(v))
+      .map(x => `<div role="option" onclick="document.getElementById('flavor').value='${x}';this.parentElement.innerHTML=''">${x}</div>`).join('');
+  }
+</script>"""
+
+
 @pytest.fixture
 async def driver():
     try:
@@ -44,7 +89,8 @@ async def driver():
     page = await context.new_page()
 
     async def serve(route):  # noqa: ANN001
-        body = "<title>Settings</title><h1>Settings</h1>" if route.request.url.endswith("/settings") else PAGE
+        url = route.request.url
+        body = "<title>Settings</title><h1>Settings</h1>" if url.endswith("/settings") else WIDGETS if url.endswith("/widgets") else PAGE
         await route.fulfill(content_type="text/html", body=body)
 
     await page.route("http://app.test/**", serve)
@@ -135,3 +181,71 @@ async def test_a_modal_on_top_hides_the_page_under_it(driver: BrowserDriver) -> 
     assert "css" not in close.attrs  # React's useId changes on every render: not a stable selector
     r = await driver.act(Action(kind="click", selector={"role": "button", "name": "Delete Buy milk", "css": "#add"}))
     assert not r.ok and "intercepts pointer events" in r.error  # the reason survives, so the explorer can react
+
+
+async def test_web_widgets_that_are_not_html_controls(driver: BrowserDriver) -> None:
+    from nightskill.agents import todo
+
+    await driver.page.goto("http://app.test/widgets")
+    snap = await driver.snapshot()
+    by_name = {e.name: e for e in snap.elements}
+    # A code editor is an editable <div>: its text is its value, so a tool can read back what it typed.
+    editor = by_name["Test string"]
+    assert editor.role == "textbox" and editor.value == "abc 123\ndef 45"
+    assert not any(e.name in ("abc 123", "def 45") for e in snap.elements)  # its lines are not controls
+    r = await driver.act(Action(kind="type", selector=editor.selector(), text="x1 y22", clear=True))
+    assert r.ok, r.error
+    assert next(e for e in (await driver.snapshot()).elements if e.name == "Test string").value == "x1 y22"
+    # cursor: pointer is inherited: a clickable <div> is one control, not one per inner <div>.
+    assert [e.name for e in snap.elements if "Find all matches" in e.name] == ["g Find all matches"]
+    assert "insensitive" in by_name["Export PRO"].states  # aria-disabled: a click would time out
+    assert "2 matches" in snap.texts  # result text in a <span>, not only headings and paragraphs
+    assert by_name["Theme"].value == "Dark"  # what a combo box built from a button has chosen
+    assert by_name["Pattern"].value == ""  # an empty editor's placeholder is not its text, nor a control
+    assert not any(e.name.startswith("Insert your") for e in snap.elements)
+    assert 'import re\ncompile("x+")' in snap.texts and "import" not in snap.texts  # code is one text
+    # A list of <div>s is a list: reads of items see its entries.
+    rows = [e.name for e in snap.elements if e.role == "listitem"]
+    assert rows == ["digits: 123 at 4-7", "digits: 45 at 12-14", "digits: 9 at 20-21"]
+    # Long, alike entries are content: one goes on the todo list, and the list is not part of the screen's identity.
+    refs = [e for e in snap.elements if e.attrs.get("repeat") and e.role == "button"]
+    assert len(refs) == 4 and "(one of 4 alike entries)" in refs[0].short()
+    items = [i["describe"] for i in todo.screen_items(snap, "h", lambda el: False)]
+    assert sum("character" in d for d in items) == 1
+    assert not any("Upgrade" in d for d in items)  # selling the product teaches nothing about it
+    assert by_name["Dismiss"].attrs.get("live") == "1"
+    before = state_hash(snap)
+    r = await driver.act(Action(kind="click", selector={"role": "button", "name": "Dismiss"}))
+    assert r.ok, r.error
+    assert state_hash(await driver.snapshot()) == before  # a notification that went away leaves the screen where it was
+    await driver.page.evaluate("document.querySelector('section button').textContent = 'Any digit \\\\d'")
+    assert state_hash(await driver.snapshot()) == before
+
+
+async def test_select_in_a_combo_box_that_is_not_a_select(driver: BrowserDriver) -> None:
+    await driver.page.goto("http://app.test/widgets")
+    await driver.snapshot()
+    r = await driver.act(Action(kind="select", selector={"role": "combobox", "name": "Language: PHP"}, text="Golang"))
+    assert r.ok, r.error
+    assert any(e.name == "Language: Golang" for e in (await driver.snapshot()).elements)
+    # A searchable one shows its options only after typing.
+    r = await driver.act(Action(kind="select", selector={"role": "combobox", "name": "Flavor"}, text="Rust"))
+    assert r.ok, r.error
+    assert await driver.page.input_value("#flavor") == "Rust"
+    r = await driver.act(Action(kind="select", selector={"role": "combobox", "name": "Flavor"}, text="Cobol"))
+    assert not r.ok and "no option 'Cobol'" in r.error
+
+
+async def test_a_notification_on_top_does_not_block_a_click(driver: BrowserDriver) -> None:
+    # regex101's "v14.6 is here!" toast slides over the Quick Reference entries a moment after the page loads.
+    await driver.page.evaluate("""() => {
+      const t = document.createElement('div'); t.setAttribute('role', 'region'); t.setAttribute('aria-live', 'polite');
+      t.style.cssText = 'position:fixed;left:0;top:0;width:100vw;height:100vh;z-index:9';
+      t.innerHTML = '<div role="dialog">v2 is here!</div>'; document.body.appendChild(t);
+      window.clicked = 0; document.getElementById('add').addEventListener('click', () => window.clicked++);
+    }""")
+    r = await driver.act(Action(kind="click", selector={"role": "button", "name": "Add", "css": "#add"}))
+    assert r.ok, r.error
+    assert await driver.page.evaluate("window.clicked") == 1
+    r = await driver.act(Action(kind="type", selector={"role": "button", "name": "Add", "css": "#add"}, text="x"))
+    assert not r.ok and "not a text field" in r.error  # typing into a button fails at once, with the reason

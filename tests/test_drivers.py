@@ -1,6 +1,6 @@
 import pytest
 from nightskill.drivers.base import Action, Element, Snapshot, resolve_selector
-from nightskill.drivers.statehash import describe_effect, effect_text, state_hash, volatile_view
+from nightskill.drivers.statehash import describe_effect, effect_text, near_same, state_hash, structure, volatile_view
 
 
 def calc(display: str, extra: list[Element] | None = None, title: str = "Calculator") -> Snapshot:
@@ -35,6 +35,32 @@ def test_list_items_do_not_explode_the_graph():
 
     assert state_hash(todo(2)) == state_hash(todo(7))
     assert state_hash(todo(0)) != state_hash(todo(3))
+
+
+def test_a_web_page_with_a_few_controls_made_from_its_data_is_one_screen():
+    chrome = [f"Tool {a}{b}" for a in "abcde" for b in "abcdefgh"]  # 40 controls (digits would fold into one)
+
+    def page(extra: list[str], url: str = "https://regex.test/", title: str = "Tester") -> dict:
+        els = [Element(id=f"e{i}", role="button", name=n, actions=["click"], path=f"div0/button{i}")
+               for i, n in enumerate(chrome + extra)]
+        return structure(Snapshot(app="r", driver="browser", platform="web", url=url, window_title=title,
+                                  windows=[title], elements=els))
+
+    digits = page(["a digit", "at least once", "Match 1"])
+    letters = page(["a letter", "at least once", "Match 1", "Match 2"])  # another regex typed: 3 controls apart
+    assert near_same(digits, letters)
+    popover = page([f"Flag {a}" for a in "abcdefghij"])  # a popover or a panel opened: many new controls
+    assert not near_same(digits, popover)
+    assert not near_same(digits, page(["a digit", "at least once", "Match 1"], url="https://regex.test/substitution"))
+    assert not near_same(digits, page(["a digit", "at least once", "Match 1"], title="Settings"))
+    # A control that shows its current value ("Flavor: Python") keeps the screen where it was when the value changes.
+    assert page(["Flavor: Python", "Change regex flavor: Python"]) == page(["Flavor: Golang", "Change regex flavor: Golang"])
+    assert structure(Snapshot(app="r", driver="browser", platform="web", window_title="T", elements=[
+        Element(id="f", role="button", name="Flavor: Python", actions=["click"])]))["elements"] == ["button:flavor:"]
+    tiny = lambda extra: structure(Snapshot(app="r", driver="browser", platform="web", url="https://regex.test/",  # noqa: E731
+                                            window_title="T", windows=["T"], elements=[
+        Element(id=f"e{i}", role="button", name=n, actions=["click"], path=f"b{i}") for i, n in enumerate(["OK", *extra])]))
+    assert not near_same(tiny(["Next"]), tiny(["Back"]))  # on a small screen two controls are a real difference
 
 
 def test_effect_description():

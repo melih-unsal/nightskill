@@ -32,6 +32,9 @@ Return one decision for the current screen:
 - You keep a todo list of the untried menus, tabs and buttons of every screen you saw. After your plan you work
   through it on your own (going back to those screens), so plan for the objective and for what a single click cannot
   do (typing, sequences, reading results). Flag the dangerous ones so they never go on the list.
+- Web pages: choose in any combo box with `select` and the option's text, also when it is a searchable dropdown and
+  not a plain list. Entries marked "(one of N alike entries)" are content (a reference, search results): one of them
+  shows what all do. A control marked [insensitive] needs something first (a pattern typed, a row selected).
 - Use `look_at_screen` only if the tree is empty or clearly misses controls you need. It is expensive.
 - Use only these tools:
 {{ tools }}

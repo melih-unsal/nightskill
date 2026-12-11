@@ -102,6 +102,8 @@ SNAPSHOT_JS = r"""
     const ex = el.getAttribute('aria-expanded'); if (ex) h.expanded = ex;
     if (el.tagName === 'SELECT') h.options = Array.from(el.options).slice(0, 12).map(o => textOf(o)).join(' | ');
     const ctx = contextOf(el); if (ctx && ctx !== nameOf(el)) h.context = ctx;
+    // A notification (a toast, "v14.6 is here! Dismiss"): on the screen for a while, not part of where it is.
+    if (el.closest('[aria-live]:not([aria-live="off"]), [role=alert], [role=status], [role=log]')) h.live = '1';
     return h;
   };
   // A modal, a popover or a banner on top hides what is under it: those elements are on the page,
@@ -115,28 +117,66 @@ SNAPSHOT_JS = r"""
   };
   const offX = window.screenX + Math.max(0, (outerWidth - innerWidth) / 2);
   const offY = window.screenY + Math.max(0, outerHeight - innerHeight);
+  // Text an element holds itself, not through its children: "2 matches" in a <span>, a result in a <div>.
+  const ownText = (el) => { let t = ''; for (const c of el.childNodes) if (c.nodeType === 3) t += c.textContent; return t.replace(/\s+/g, ' ').trim(); };
+  const TEXT_ROLES = ['heading','label','paragraph','listitem','status','alert','log','note','caption','definition','term'];
+  const TEXT_TAGS = new Set(['DIV','SPAN','TD','TH','DD','DT','STRONG','B','EM','I','CODE','SMALL','PRE','OUTPUT','FIGCAPTION','BLOCKQUOTE','SECTION','ARTICLE']);
+  // A row of a list made of plain <div>s (search results, cards, a feed): it has two or more siblings alike.
+  const sigOf = (el) => el.tagName + '.' + Array.from(el.classList).map(c => c.replace(/\d+/g, '')).sort().join('.');
+  const alike = (el) => {
+    const p = el.parentElement; if (!p || p.children.length < 3) return 0;
+    const s = sigOf(el); let k = 0; for (const c of p.children) if (sigOf(c) === s) k++; return k;
+  };
+  // Inside a code editor: its lines, and its widgets (a placeholder is contenteditable=false inside it).
+  const inEditor = (el) => !!(el.parentElement && el.parentElement.closest('[contenteditable=""], [contenteditable="true"], [contenteditable="plaintext-only"]'));
+  const reported = new Set(); const rows = new Set(); const blocks = new Set();
+  const within = (el, set) => { for (let p = el.parentElement; p; p = p.parentElement) if (set.has(p)) return true; return false; };
   const out = []; const texts = [];
+  const addText = (t) => { if (t && t.length < 200 && !texts.includes(t)) texts.push(t); };
   let n = 0;
   document.querySelectorAll('[data-ns-id]').forEach(e => e.removeAttribute('data-ns-id'));
   const all = document.body ? document.body.querySelectorAll('*') : [];
   for (const el of all) {
     if (!visible(el)) continue;
     let role = el.getAttribute('role') || (el.tagName === 'INPUT' ? inputRole(el) : ROLE_BY_TAG[el.tagName]);
-    const clickable = el.onclick || el.getAttribute('onclick') || (el.tagName === 'DIV' && getComputedStyle(el).cursor === 'pointer');
-    if (!role && clickable) role = 'button';
-    if (!role) continue;
-    const interactive = ['link','button','combobox','textbox','checkbox','radio','tab','menuitem','option','switch'].includes(role) || (role === 'listitem' && false);
+    if (!role && el.tagName === 'OUTPUT') role = 'status';
+    if (!role && el.getAttribute('aria-live') && el.getAttribute('aria-live') !== 'off') role = 'status';
+    // A code editor (CodeMirror, Monaco's content, a rich text field) is an editable <div>.
+    if (!role && el.isContentEditable && !inEditor(el)) role = 'textbox';
+    const handler = el.onclick || el.getAttribute('onclick');
+    let byCursor = false;
+    if (!role && (handler || (el.tagName === 'DIV' && getComputedStyle(el).cursor === 'pointer'))) { role = 'button'; byCursor = !handler; }
+    if (!role) {
+      if (inEditor(el) || within(el, reported) || within(el, blocks) || covered(el)) continue;
+      // Code (generated code, a snippet) is one text, not a text per highlighted token.
+      if (el.tagName === 'PRE' || (el.tagName === 'CODE' && (el.innerText || '').includes('\n'))) { blocks.add(el); const t = (el.innerText || '').trim().slice(0, 1500); if (t && !texts.includes(t)) texts.push(t); continue; }
+      if (TEXT_TAGS.has(el.tagName) && ownText(el)) addText(textOf(el));
+      // Bare <div>s are layout; a list's rows share a class (or are <tr>, <article>).
+      if ((['TR','ARTICLE'].includes(el.tagName) || (['DIV','SECTION'].includes(el.tagName) && el.classList.length))
+          && alike(el) >= 3 && !within(el, rows)) {
+        const t = textOf(el);
+        if (t.length >= 2 && t.length < 200) role = 'listitem';
+      }
+      if (!role) continue;
+    }
+    // cursor: pointer is inherited, so the inner parts of a clickable control are not controls of their own.
+    if (byCursor && within(el, reported)) continue;
+    if (inEditor(el)) continue;
+    const interactive = ['link','button','combobox','textbox','checkbox','radio','tab','menuitem','option','switch'].includes(role);
     const name = nameOf(el);
     if (covered(el)) continue;
     if (!interactive) {
-      if (['heading','label','paragraph','listitem'].includes(role)) { const t = textOf(el); if (t && t.length < 200 && !texts.includes(t)) texts.push(t); }
+      if (TEXT_ROLES.includes(role)) addText(textOf(el));
       if (role !== 'listitem') continue;
-      // List items are reported as elements too: double click often edits them.
+      // List items are reported as elements too: double click often edits them, and reads list them.
+      rows.add(el);
+    } else {
+      reported.add(el);
     }
     const r = el.getBoundingClientRect();
     const states = [];
     if (el.checked) states.push('checked');
-    if (el.disabled) states.push('insensitive');
+    if (el.disabled || el.getAttribute('aria-disabled') === 'true') states.push('insensitive');
     if (document.activeElement === el) states.push('focused');
     if (role === 'textbox') states.push('editable');
     let actions = ['click'];
@@ -144,15 +184,31 @@ SNAPSHOT_JS = r"""
     if (role === 'combobox') actions = ['click', 'select'];
     if (role === 'listitem') actions = ['double_click'];
     n += 1; const id = 'e' + n; el.setAttribute('data-ns-id', id);
-    out.push({id, role, name: name.slice(0, 120), value: (typeof el.value === 'string' && !['checkbox', 'radio'].includes(role)) ? el.value : null,
+    let value = (typeof el.value === 'string' && !['checkbox', 'radio'].includes(role) && el.tagName !== 'BUTTON') ? el.value : null;
+    // A combo box built from a button shows its choice inside it: "Language" holds "PHP".
+    if (value === null && role === 'combobox' && !el.isContentEditable) { const t = textOf(el); if (t && t !== name) value = t.slice(0, 120); }
+    if (value === null && el.isContentEditable) {
+      value = (el.innerText || '').replace(/\u200b/g, '').replace(/\n+$/, '').slice(0, 2000);
+      // An empty editor shows a placeholder widget ("Insert your regular expression here"): that is not its text.
+      const widgets = Array.from(el.querySelectorAll('[contenteditable=false]')).map(w => w.innerText || '').join('');
+      if (widgets && value.replace(/\s+/g, '') === widgets.replace(/\s+/g, '')) value = '';
+    }
+    out.push({id, role, name: name.slice(0, 120), value,
       states, actions, path: pathOf(el), attrs: hintsOf(el, role),
       bbox: [Math.round(r.left + offX), Math.round(r.top + offY), Math.round(r.width), Math.round(r.height)]});
   }
-  return {title: document.title, url: location.href, elements: out, texts: texts.slice(0, 40)};
+  return {title: document.title, url: location.href, elements: out, texts: texts.slice(0, 60)};
 }
 """
 
 
+TEXT_ROLES = {"textbox", "combobox", "searchbox", "listitem"}  # what typing can go into (a list item edits in place)
+# Is the element under a notification? Checked where a click would land: its center.
+NOTIFICATION_ON_TOP = """(el) => {
+  const r = el.getBoundingClientRect();
+  const hit = document.elementFromPoint(r.left + r.width / 2, r.top + r.height / 2);
+  return !!hit && !el.contains(hit) && !!hit.closest('[aria-live]:not([aria-live="off"]), [role=alert], [role=status], [role=log]');
+}"""
 ARIA_ROLES = {"button", "link", "textbox", "checkbox", "radio", "combobox", "tab", "menuitem", "option", "switch", "listitem"}
 
 
@@ -228,7 +284,7 @@ class BrowserDriver(UIDriver):
         snap.window_title = data.get("title") or data.get("url", "")
         snap.url = data.get("url", "")
         snap.windows = [snap.window_title]
-        snap.elements = [Element(window=snap.window_title, **e) for e in data["elements"]]
+        snap.elements = mark_repeats([Element(window=snap.window_title, **e) for e in data["elements"]])
         snap.texts = data.get("texts", [])
         self._last = snap.elements
         return snap
@@ -298,12 +354,16 @@ class BrowserDriver(UIDriver):
             if el is not None and el.attrs.get("external") and action.kind in ("click", "double_click") \
                     and not self.app.get("allow_external_links"):
                 return ActionResult(ok=False, error=f"link leaves the app ({el.attrs.get('href')}): not followed", target=el)
+            role = el.role if el is not None else (action.selector or {}).get("role")
+            if action.kind == "type" and role and role not in TEXT_ROLES:
+                what = el.label() if el is not None else f"{role} '{(action.selector or {}).get('name', '')}'"
+                return ActionResult(ok=False, error=f"{what} is not a text field: click it, or type into a textbox", target=el)
             if action.kind == "click" or action.kind == "focus":
-                await loc.click(timeout=4000)
+                await self._click(loc)
             elif action.kind == "double_click":
                 await loc.dblclick(timeout=4000)
             elif action.kind == "type":
-                await loc.click(timeout=4000)
+                await self._click(loc)
                 if action.clear:
                     try:
                         await loc.fill("", timeout=2000)
@@ -313,11 +373,50 @@ class BrowserDriver(UIDriver):
                         await page.keyboard.press("Backspace")
                 await page.keyboard.type(action.text or "", delay=25)
             elif action.kind == "select":
-                await loc.select_option(label=action.text, timeout=4000)
+                if await loc.evaluate("e => e.tagName") == "SELECT":
+                    await loc.select_option(label=action.text, timeout=4000)
+                else:
+                    await self._pick_option(loc, action.text or "")
             await page.wait_for_timeout(300)
             return ActionResult(ok=True, target=el, point=el.center if el is not None else None)
         except Exception as exc:  # noqa: BLE001
             return ActionResult(ok=False, error=_short_error(exc))
+
+    async def _click(self, loc: Any) -> None:
+        """A click, also when a notification (a toast in an aria-live region) has slid over the control: the
+        notification is not in the way for a person, who would click next to it. A modal dialog still blocks."""
+        try:
+            await loc.click(timeout=4000)
+        except Exception as exc:  # noqa: BLE001
+            if "intercepts pointer events" not in str(exc) or not await loc.evaluate(NOTIFICATION_ON_TOP):
+                raise
+            await loc.dispatch_event("click")
+
+    async def _pick_option(self, loc: Any, text: str) -> None:
+        """A combo box that is not a <select> (react-select, a searchable dropdown, a listbox button):
+        open it, type to filter when it takes text, then click the option, the way a person does."""
+        page = self.page
+        await loc.click(timeout=4000)
+        await page.wait_for_timeout(250)
+        option = await self._option(text)
+        if option is None and await loc.evaluate(
+                "e => e.isContentEditable || ['INPUT','TEXTAREA'].includes(e.tagName) || !!e.querySelector('input')"):
+            await page.keyboard.type(text, delay=25)
+            await page.wait_for_timeout(400)
+            option = await self._option(text)
+        if option is None:
+            await page.keyboard.press("Escape")
+            raise LookupError(f"no option {text!r} in the list this combo box opened")
+        await option.click(timeout=4000)
+
+    async def _option(self, text: str) -> Any:
+        """The visible option named text: an exact name first, then the only option that contains it."""
+        for exact in (True, False):
+            loc = self.page.get_by_role("option", name=text, exact=exact)
+            visible = [o for o in await loc.all() if await o.is_visible()]
+            if len(visible) == 1 or (exact and visible):
+                return visible[0]
+        return None
 
     async def _navigate(self, target: str) -> ActionResult:
         """Open a page of the same site (a link's href, a route). Other origins are refused."""
@@ -342,6 +441,25 @@ class BrowserDriver(UIDriver):
         import asyncio
 
         return await asyncio.to_thread(take_screenshot_png)
+
+
+# Lists of long, descriptive entries (a reference, search results, a feed) are content, not controls:
+# the screen is the same place whichever entries it shows, and one entry teaches what all do.
+REPEAT_MIN = 3
+REPEAT_NAME_LEN = 16  # menus, tabs and navigation have short names (9 to 14 characters on regex101)
+
+
+def mark_repeats(elements: list[Element]) -> list[Element]:
+    """Marks the entries of a content list: siblings of one kind with long names (attrs repeat = how many)."""
+    groups: dict[tuple[str, str, str], list[Element]] = {}
+    for e in elements:
+        parent, _, last = e.path.rpartition("/")
+        groups.setdefault((parent, last.rstrip("0123456789"), e.role), []).append(e)
+    for group in groups.values():
+        if len(group) >= REPEAT_MIN and sum(len(e.name) for e in group) / len(group) >= REPEAT_NAME_LEN:
+            for e in group:
+                e.attrs["repeat"] = str(len(group))
+    return elements
 
 
 def _pw_key(xdo: str) -> str:

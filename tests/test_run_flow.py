@@ -254,3 +254,13 @@ async def test_run_fails_fast_when_the_app_cannot_start(fake_world, monkeypatch)
     assert status.status == "failed" and "could not start 'calculator'" in status.error
     assert all("command not found" in r["summary"] for r in results)
     assert llm.calls.count("orchestrator") == 1
+
+
+def test_group_keys_stay_short_when_the_model_reuses_a_key():
+    from nightskill.agents.orchestrator import unique_key
+
+    taken: set[str] = set()
+    for _ in range(12):  # a long run: the model calls every new group "A"
+        taken.add(unique_key("A", taken))
+    assert "A" in taken and "A12" in taken and all(len(k) <= 8 for k in taken)
+    assert unique_key("A''", {"A"}) == "A2" and unique_key("", set()) == "A"
