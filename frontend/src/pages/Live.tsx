@@ -8,7 +8,18 @@ import StatusBadge from "../components/StatusBadge";
 import { useEvents } from "../ws";
 
 const FEED_TYPES = new Set(["decision", "action", "observe", "vision", "plan", "group_status", "group_result", "budget_reached",
-  "run_status", "control", "generation", "l2", "l0", "agent_paused", "run_resumed"]);
+  "run_status", "control", "generation", "l2", "l0", "agent_paused", "run_resumed", "app_restart"]);
+
+/** Why the app on a slot was closed and started again (see the app_restart events). */
+export function restartLabel(p: Record<string, any>): string {
+  switch (p.reason) {
+    case "group": return `App restarted: fresh start for task group ${p.detail}`;
+    case "test": return `App restarted: fresh start to test ${p.detail}`;
+    case "reset": return `App restarted by the agent${p.detail ? `: ${p.detail}` : ""}`;
+    case "recover": return "App restarted: it closed or stopped responding";
+    default: return "App restarted";
+  }
+}
 
 export function describeEvent(e: NsEvent): string {
   const p = e.payload ?? {};
@@ -25,6 +36,7 @@ export function describeEvent(e: NsEvent): string {
     case "control": return `control: ${p.mode}${p.reason ? ` (${p.reason})` : ""}${p.speed ? ` speed ${p.speed}x` : ""}`;
     case "generation": return `generation: ${p.phase}${p.verified !== undefined ? `, ${p.verified} verified, ${p.failed} failed` : ""}`;
     case "l2": return `dreaming: ${p.created ?? 0} new, ${p.merged ?? 0} merged L2 items`;
+    case "app_restart": return `${restartLabel(p)}${p.slot ? ` (${p.slot})` : ""}`;
     case "l0": return `L0: ${JSON.stringify(p).slice(0, 120)}`;
     default: return JSON.stringify(p).slice(0, 160);
   }
@@ -89,7 +101,7 @@ export default function Live() {
 
   // Which agent is on which slot, and the latest action box per slot.
   const slotState = useMemo(() => {
-    const bySlot: Record<string, { agent?: string; boxes: Box[]; last?: string; group?: string }> = {};
+    const bySlot: Record<string, { agent?: string; boxes: Box[]; last?: string; group?: string; restart?: string }> = {};
     for (const e of events) {
       const slot = e.payload?.slot;
       if (!slot) continue;
@@ -101,8 +113,17 @@ export default function Live() {
       if (e.type === "slot" && e.payload.action === "release") {
         s.agent = undefined;
         s.boxes = [];
+        s.restart = undefined;
+      }
+      if (e.type === "app_restart") {
+        // Shown on the screen until the agent acts again (tests run without action events,
+        // so during testing it names the tool being tested until the next test).
+        s.restart = restartLabel(e.payload);
+        s.boxes = [];
+        s.last = s.restart;
       }
       if (e.type === "action") {
+        s.restart = undefined;
         s.agent = e.agent_id ?? s.agent;
         const b = boxFromTarget(e.payload.target, e.payload.point);
         s.boxes = b ? [b] : [];
@@ -160,7 +181,8 @@ export default function Live() {
                 {s.vnc_url && <a className="small" href={s.vnc_url.replace("view_only=true", "view_only=false")} target="_blank" rel="noreferrer">open</a>}
               </div>
               {/* A finished run no longer owns the slot: its last box would sit on whatever runs there now. */}
-              <SlotScreen slot={s} boxes={finished ? [] : st?.boxes ?? []} screen={screen} />
+              <SlotScreen slot={s} boxes={finished ? [] : st?.boxes ?? []} screen={screen}
+                notice={finished ? undefined : st?.restart} />
               <div className="muted small ellipsis">{st?.last ? (finished ? `last action of this run: ${st.last}` : st.last) : " "}</div>
             </div>
           );

@@ -33,6 +33,13 @@ def check(output: str, contains: str | None, equals: str | None) -> bool:
     return bool(out)
 
 
+async def test_calculator_clear_1():
+    rt.reset_app(server.APP)
+    async with Client(server.mcp) as client:
+        result = await client.call_tool("calculator_clear", {})
+    output = result.data if result.data is not None else (result.content[0].text if result.content else "")
+    assert check(str(output), None, '0'), f"got {output!r}"
+
 async def test_calculator_add_1():
     rt.reset_app(server.APP)
     async with Client(server.mcp) as client:
@@ -45,25 +52,18 @@ async def test_calculator_subtract_1():
     async with Client(server.mcp) as client:
         result = await client.call_tool("calculator_subtract", {'minuend': '9', 'subtrahend': '4'})
     output = result.data if result.data is not None else (result.content[0].text if result.content else "")
-    assert check(str(output), None, '5'), f"got {output!r}"
+    assert check(str(output), '5', None), f"got {output!r}"
 
 async def test_calculator_multiply_1():
     rt.reset_app(server.APP)
     async with Client(server.mcp) as client:
         result = await client.call_tool("calculator_multiply", {'first': '6', 'second': '7'})
     output = result.data if result.data is not None else (result.content[0].text if result.content else "")
-    assert check(str(output), None, '42'), f"got {output!r}"
+    assert check(str(output), '42', None), f"got {output!r}"
 
-async def test_calculator_clear_1():
+async def test_calculator_divide_1():
     rt.reset_app(server.APP)
     async with Client(server.mcp) as client:
-        result = await client.call_tool("calculator_clear", {})
+        result = await client.call_tool("calculator_divide", {'dividend': '8', 'divisor': '2'})
     output = result.data if result.data is not None else (result.content[0].text if result.content else "")
-    assert check(str(output), '0', None), f"got {output!r}"
-
-async def test_calculator_read_about_version_1():
-    rt.reset_app(server.APP)
-    async with Client(server.mcp) as client:
-        result = await client.call_tool("calculator_read_about_version", {})
-    output = result.data if result.data is not None else (result.content[0].text if result.content else "")
-    assert check(str(output), '2.1.4', None), f"got {output!r}"
+    assert check(str(output), '4', None), f"got {output!r}"

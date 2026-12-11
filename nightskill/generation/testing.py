@@ -15,6 +15,7 @@ import shutil
 import sys
 import tempfile
 import xml.etree.ElementTree as ET
+from collections.abc import Awaitable, Callable
 from pathlib import Path
 from typing import Any
 
@@ -23,21 +24,43 @@ from nightskill.log import get_logger
 log = get_logger(__name__)
 
 
-async def run_pytest(server_dir: Path, sandbox_url: str, timeout: float = 900) -> dict[str, dict[str, Any]]:
-    """Returns {test_name: {"passed": bool, "message": str}}."""
+async def run_pytest(server_dir: Path, sandbox_url: str, timeout: float = 900,
+                     on_test: Callable[[str], Awaitable[None]] | None = None) -> dict[str, dict[str, Any]]:
+    """Returns {test_name: {"passed": bool, "message": str}}. `on_test(name)` is awaited when a test starts."""
+    from nightskill.generation.pytest_progress import MARKER
+
     tests = server_dir / "tests"
     with tempfile.TemporaryDirectory() as tmp:
         junit = Path(tmp) / "junit.xml"
-        env = {**os.environ, "NIGHTSKILL_SANDBOX_URL": sandbox_url, "PYTHONDONTWRITEBYTECODE": "1"}
+        env = {**os.environ, "NIGHTSKILL_SANDBOX_URL": sandbox_url, "PYTHONDONTWRITEBYTECODE": "1",
+               "PYTHONUNBUFFERED": "1"}
         proc = await asyncio.create_subprocess_exec(
-            sys.executable, "-m", "pytest", "-q", "-p", "no:cacheprovider", f"--junitxml={junit}", str(tests),
+            sys.executable, "-m", "pytest", "-q", "-p", "no:cacheprovider", "-p", "nightskill.generation.pytest_progress",
+            f"--junitxml={junit}", str(tests),
             cwd=str(tests), env=env, stdout=asyncio.subprocess.PIPE, stderr=asyncio.subprocess.STDOUT,
         )
+        lines: list[str] = []
+
+        async def read() -> None:
+            assert proc.stdout is not None
+            async for raw in proc.stdout:
+                line = raw.decode(errors="ignore")
+                if line.startswith(MARKER):
+                    if on_test is not None:
+                        try:
+                            await on_test(line[len(MARKER):].strip())
+                        except Exception as exc:  # noqa: BLE001  (a progress label never fails the tests)
+                            log.warning("on_test_failed", error=str(exc))
+                    continue
+                lines.append(line)
+            await proc.wait()
+
         try:
-            out, _ = await asyncio.wait_for(proc.communicate(), timeout=timeout)
+            await asyncio.wait_for(read(), timeout=timeout)
         except TimeoutError:
             proc.kill()
             return {"__timeout__": {"passed": False, "message": f"pytest timed out after {timeout}s"}}
+        out = "".join(lines).encode()
         log.info("generated_tests_ran", returncode=proc.returncode, tail=out.decode(errors="ignore")[-600:])
         if not junit.exists():
             return {"__error__": {"passed": False, "message": out.decode(errors="ignore")[-1500:]}}

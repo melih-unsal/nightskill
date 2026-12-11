@@ -5,7 +5,7 @@ nightskill sandbox daemon. Run it with:
 
     NIGHTSKILL_SANDBOX_URL=http://localhost:7001 python server.py
 
-Generated from run calculator-12101330-f5eb on 2026-12-10. Do not edit by hand: re-run
+Generated from run calculator-12111103-7ca8 on 2026-12-11. Do not edit by hand: re-run
 `nightskill generate calculator` instead.
 """
 
@@ -31,60 +31,64 @@ mcp = FastMCP(
 
 
 @mcp.tool
+def calculator_clear() -> str:
+    """Use to reset the galculator display to 0 before a new calculation. Presses AC, which clears the whole calculator state, and returns the display.
+
+    Returns: the display value after clearing, expected 0
+    """
+    return rt.run_tool(APP, SPECS["calculator_clear"], {})
+
+
+@mcp.tool
 def calculator_add(first: str, second: str) -> str:
-    """Use to add two numbers on the galculator calculator. Clears state, enters the first number digit by digit, presses '+', enters the second number, presses '=', and returns the result shown on the display.
+    """Adds two numbers on the galculator Basic keypad and returns the sum shown on the display. Assumes the calculator is already cleared (use calculator_clear first or create the state in setup). Enter the first number digit by digit, press '+', enter the second number digit by digit, press '=', then read the display.
 
     Args:
-        first: first operand, digits only
-        second: second operand, digits only
+        first: First operand, digits only, e.g. 2
+        second: Second operand, digits only, e.g. 3
 
-    Returns: The result of first + second as shown on the calculator display.
+    Returns: The result of first + second as displayed on the galculator display.
     """
     return rt.run_tool(APP, SPECS["calculator_add"], {"first": first, "second": second})
 
 
 @mcp.tool
 def calculator_subtract(minuend: str, subtrahend: str) -> str:
-    """Use to subtract two numbers on the galculator calculator. Clears state, enters the minuend, presses '-', enters the subtrahend, presses '=', and returns the difference shown on the display.
+    """Subtracts the second number from the first on the galculator Basic keypad and returns the difference shown on the display. Enter minuend digits, press '-', enter subtrahend digits, press '=', then read the display.
 
     Args:
-        minuend: number to subtract from, digits only
-        subtrahend: number to subtract, digits only
+        minuend: Number to subtract from, digits only, e.g. 9
+        subtrahend: Number to subtract, digits only, e.g. 4
 
-    Returns: The result of minuend - subtrahend as shown on the calculator display.
+    Returns: The result of minuend - subtrahend as displayed on the galculator display.
     """
     return rt.run_tool(APP, SPECS["calculator_subtract"], {"minuend": minuend, "subtrahend": subtrahend})
 
 
 @mcp.tool
 def calculator_multiply(first: str, second: str) -> str:
-    """Use to multiply two numbers on the galculator calculator. Clears state, enters the first factor, presses '*', enters the second factor, presses '=', and returns the product shown on the display.
+    """Multiplies two numbers on the galculator Basic keypad and returns the product shown on the display. Enter first factor digits, press '*', enter second factor digits, press '=', then read the display.
 
     Args:
-        first: first factor, digits only
-        second: second factor, digits only
+        first: First factor, digits only, e.g. 6
+        second: Second factor, digits only, e.g. 7
 
-    Returns: The product of first and second as shown on the calculator display.
+    Returns: The product of first and second as displayed on the galculator display.
     """
     return rt.run_tool(APP, SPECS["calculator_multiply"], {"first": first, "second": second})
 
 
 @mcp.tool
-def calculator_clear() -> str:
-    """Use to reset the galculator calculator to a clean state with AC. Destructive: discards the whole calculator state. Returns the display text after clearing.
+def calculator_divide(dividend: str, divisor: str) -> str:
+    """Divides the first number by the second on the galculator Basic keypad and returns the quotient shown on the display. Enter dividend digits, press '/', enter divisor digits, press '=', then read the display.
 
-    Returns: The display text after the calculator state is cleared (expected 0).
+    Args:
+        dividend: Number to be divided, digits only, e.g. 8
+        divisor: Number to divide by, digits only, e.g. 2
+
+    Returns: The quotient dividend / divisor as displayed on the galculator display.
     """
-    return rt.run_tool(APP, SPECS["calculator_clear"], {})
-
-
-@mcp.tool
-def calculator_read_about_version() -> str:
-    """Use to read the galculator version string from the Help > About dialog without changing any calculator state. Returns the version text, expected 2.1.4.
-
-    Returns: The visible text of the About galculator dialog, including the version 2.1.4.
-    """
-    return rt.run_tool(APP, SPECS["calculator_read_about_version"], {})
+    return rt.run_tool(APP, SPECS["calculator_divide"], {"dividend": dividend, "divisor": divisor})
 
 
 if __name__ == "__main__":

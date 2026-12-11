@@ -177,6 +177,8 @@ async def observe(state: ExplorerState, config: RunnableConfig) -> dict[str, Any
     snap = await rt.driver.snapshot()
     if snap.error:
         log.warning("snapshot_error", error=snap.error, agent_id=state["agent_id"])
+        await emit(state["run_id"], "app_restart", {"slot": rt.slot.get("name"), "reason": "recover", "detail": snap.error[:200]},
+                   agent_id=state["agent_id"], group_id=state["group"]["id"])
         await rt.driver.launch(state["app_spec"])
         snap = await rt.driver.snapshot()
 
@@ -528,6 +530,9 @@ async def act(state: ExplorerState, config: RunnableConfig) -> dict[str, Any]:
             nav["pending"] = None
         return {**update, **nav, "queue": []}
     if tool == "reset_app":
+        await emit(state["run_id"], "app_restart", {"slot": rt.slot.get("name"), "reason": "reset",
+                                                    "detail": item.get("reason") or item.get("text") or ""},
+                   agent_id=state["agent_id"], group_id=gid)
         await rt.driver.reset()
         await emit(state["run_id"], "action", {"step": state.get("step", 0), "describe": "reset app"}, agent_id=state["agent_id"], group_id=gid)
         return {**update, "resets": state.get("resets", 0) + 1, "nav": [], "queue": []}
