@@ -38,7 +38,7 @@ jobs:
       - name: Install
         run: |
           uv venv
-          uv pip install -e ".[server,sandbox,dev]" ruff
+          uv pip install -e ".[server,sandbox,dev]" ruff==0.1.15
           sudo apt-get install -y --no-install-recommends ripgrep >/dev/null
 
       - name: Lint
