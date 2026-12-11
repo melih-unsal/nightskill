@@ -16,9 +16,6 @@
 
 <p align="center">
   <img src="docs/demo.gif" alt="nightskill demo: start a run on LibreOffice Calc, agents explore it live in sandbox desktops, then the replay, memory, the generated skills and the cost of the run" width="100%">
-  <br>
-  <sub>A real run on LibreOffice Calc, under a minute: agents explore it live in sandbox desktops (sped up),
-  then the replay, the memory, the generated skills and the cost. <a href="docs/demo.mp4">Sharper MP4</a>.</sub>
 </p>
 
 <p align="center">
