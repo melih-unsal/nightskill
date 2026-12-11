@@ -37,7 +37,7 @@ providers:
     kind: openai_compatible
     base_url_env: OLLAMA_BASE_URL       # e.g. http://ollama:11434/v1
     tiers:
-      SMALL: qwen3:4b
+      SMALL: qwen3:4b-instruct          # Qwen3-4B-Instruct-2507; the plain qwen3:4b tag is now thinking only
       MEDIUM: qwen3:14b
       LARGE: qwen3:32b
     vision_model: qwen2.5vl:7b          # used for vision_fallback when this provider is selected

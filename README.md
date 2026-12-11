@@ -519,7 +519,7 @@ provider with the same tier, and the fallback is logged and shown in Settings.
 | Anthropic | `ANTHROPIC_API_KEY` | `claude-haiku-5-5` | `claude-sonnet-5-5` | `claude-opus-5-5` |
 | OpenAI | `OPENAI_API_KEY` | `gpt-6-luna` | `gpt-6.2-sol` | `gpt-6.2-astra` |
 | Google Gemini | `GOOGLE_API_KEY` | `gemini-3.5-flash-lite` | `gemini-3.8-flash` | `gemini-4-carbon` |
-| Ollama | `OLLAMA_BASE_URL` | `qwen3:4b` | `qwen3:14b` | `qwen3:32b` |
+| Ollama | `OLLAMA_BASE_URL` | `qwen3:4b-instruct` | `qwen3:14b` | `qwen3:32b` |
 | vLLM | `VLLM_BASE_URL` | `Qwen/Qwen3-4B-Instruct-2507` | same | same |
 
 The shipped profile is the **budget profile**: every role uses `ANTHROPIC.SMALL` with low effort. For
@@ -550,8 +550,12 @@ docker compose --profile vllm up
 
 A vLLM server you already run on the host works too: set `VLLM_BASE_URL=http://host.docker.internal:8001/v1`
 (or `http://localhost:8001/v1` for host commands) and name its model with `NIGHTSKILL_MODEL_VLLM_SMALL`.
-For hybrid models such as Qwen3, roles with `thinking: disabled` send `enable_thinking: false`, so the
-model answers directly instead of spending its token budget on reasoning.
+Every role's `max_tokens` is a hard cap on local models too: it goes out as both `max_completion_tokens`
+(read by vLLM) and `max_tokens` (the only one Ollama reads). For hybrid models such as Qwen3, roles with
+`thinking: disabled` send `enable_thinking: false` (vLLM, SGLang) and `reasoning_effort: none` (Ollama), so
+the model answers directly instead of spending its token budget on reasoning. Pick instruct models for the
+small tier: Ollama's plain `qwen3:4b` tag is now the thinking-only Qwen3-4B-Thinking-2507, which reasons
+before every answer whatever the switch says; the default `qwen3:4b-instruct` does not.
 
 Then point roles at them, for example `NIGHTSKILL_ROLE_EXPLORER=OLLAMA.SMALL`. Local calls are traced and
 counted like cloud calls, at zero cost. Small local models plan less well; a good split is a local model

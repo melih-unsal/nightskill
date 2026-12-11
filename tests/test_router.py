@@ -101,6 +101,30 @@ def test_local_model_thinking_switch(monkeypatch):
         "pricing": {},
     }
     router = ModelRouter(cfg)
-    off = router.chat_model(router.resolve("verifier"))
-    assert off.extra_body == {"chat_template_kwargs": {"enable_thinking": False}}
-    assert router.chat_model(router.resolve("codegen")).extra_body is None
+    verifier = router.resolve("verifier")
+    off = router.chat_model(verifier)
+    assert off.extra_body == {
+        "max_tokens": int(verifier.params.get("max_tokens", 1024)),
+        "chat_template_kwargs": {"enable_thinking": False},
+        "reasoning_effort": "none",
+    }
+    codegen = router.resolve("codegen")
+    assert router.chat_model(codegen).extra_body == {"max_tokens": int(codegen.params.get("max_tokens", 1024))}
+
+
+def test_local_model_sends_classic_max_tokens(monkeypatch):
+    # LangChain sends the limit as max_completion_tokens, which Ollama ignores. The classic
+    # max_tokens has to go along in the body, or a local model runs past the role's limit.
+    import nightskill.models.router as router_mod
+
+    monkeypatch.setenv("T_OLLAMA", "http://localhost:11434/v1")
+    monkeypatch.setattr(router_mod, "_endpoint_reachable", lambda url, ttl=30.0: (True, "endpoint reachable"))
+    cfg = {
+        "providers": {"ollama": {"kind": "openai_compatible", "base_url_env": "T_OLLAMA", "tiers": {"SMALL": "q", "MEDIUM": "q", "LARGE": "q"}}},
+        "roles": {"codegen": {"model": "OLLAMA.SMALL", "max_tokens": 321}},
+        "pricing": {},
+    }
+    router = ModelRouter(cfg)
+    model = router.chat_model(router.resolve("codegen"))
+    assert model.max_tokens == 321
+    assert model.extra_body["max_tokens"] == 321

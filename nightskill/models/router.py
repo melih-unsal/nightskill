@@ -238,17 +238,22 @@ class ModelRouter:
         if resolved.kind == "openai_compatible":
             from langchain_openai import ChatOpenAI
 
+            # LangChain sends the limit as `max_completion_tokens`. vLLM reads it, Ollama ignores it
+            # (a 20 token limit gave 1096 tokens), so the classic `max_tokens` goes along too.
+            body: dict[str, Any] = {"max_tokens": max_tokens}
+            if params.get("thinking") == "disabled":
+                # Hybrid local models (Qwen3 and similar) think by default and spend the whole token
+                # budget on it. vLLM and SGLang read chat_template_kwargs, Ollama reads reasoning_effort.
+                body["chat_template_kwargs"] = {"enable_thinking": False}
+                body["reasoning_effort"] = "none"
             kwargs = {
                 "model": resolved.model_id,
                 "base_url": creds["base_url"],
                 "api_key": creds.get("api_key") or "local",
                 "max_tokens": max_tokens,
                 "max_retries": 2,
+                "extra_body": body,
             }
-            if params.get("thinking") == "disabled":
-                # Hybrid local models (Qwen3 and similar) think by default and spend the whole
-                # token budget on it. vLLM and SGLang read this switch; other servers ignore it.
-                kwargs["extra_body"] = {"chat_template_kwargs": {"enable_thinking": False}}
             return ChatOpenAI(**kwargs)
         raise ValueError(f"Unknown provider kind '{resolved.kind}'")
 
