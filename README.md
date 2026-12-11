@@ -15,7 +15,7 @@
 <h3 align="center">Your agents learn any app overnight, while you sleep.</h3>
 
 <p align="center">
-  <img src="docs/demo.gif" alt="nightskill demo: start a run on LibreOffice Calc, agents explore it live in sandbox desktops, then the replay, memory, the generated skills and the cost of the run" width="100%">
+  <img src="docs/demo.gif" alt="nightskill demo: ask for a text editor in plain words, agents explore Mousepad live in sandbox desktops, then the replay, the verified skills and MCP server, and the cost of the run" width="100%">
 </p>
 
 <p align="center">
