@@ -71,8 +71,9 @@ What makes it work:
 - **Verified, not guessed.** A tool is only shipped when its generated test passes against a fresh
   instance of the app. Everything else is reported as a candidate or as failed, with the reason.
 - **You stay in control.** Every run can be paused, stepped one action at a time, resumed (even after a
-  restart) or stopped, from the UI or the command line. Each run has a USD budget and pauses itself when
-  it is reached.
+  restart) or stopped, from the UI or the command line. Each run has a USD budget. A run keeps exploring
+  while parts of the app are unexplored; close to the budget it pauses and asks whether to raise the budget
+  or finish with what it learned.
 - **Bring any model.** Anthropic, OpenAI, Gemini, or fully local with Ollama or vLLM, chosen per role.
 
 ## Real runs, real numbers
@@ -306,6 +307,14 @@ has an objective, the tools it may use, a step and USD budget, and dependencies 
 Independent groups run in parallel (`NIGHTSKILL_MAX_PARALLEL_AGENTS`, default 2), each on its own sandbox
 slot. After a round it replans, and after generation it plans a repair round for tools whose tests failed.
 
+**A run ends when the app's todo list does, not when the planner thinks it is enough.** Every menu, tab and
+button an agent sees goes on the app's todo list (table `app_todo`, kept across runs). While items are open
+the orchestrator keeps planning rounds and shares the items among the groups, adding groups of their own
+when the planner has none. An item a group could not reach twice is dropped, and a round that clicks
+nothing new ends exploring. Exploring may spend the budget minus a small reserve for generating the tools
+(10%, at least one cent). When that is spent and items are still open, the run pauses and asks: raise the
+budget and go on, or finish with what was learned.
+
 **Each explorer is a LangGraph loop:** `observe -> decide -> act`.
 
 - `observe` takes an accessibility snapshot, hashes the screen structure (content such as the display
@@ -322,11 +331,19 @@ slot. After a round it replans, and after generation it plans a repair round for
   earlier one, has clicked it, so the list shrinks as the agents work and grows whenever a menu, a submenu
   or a dialog shows new items. The items of a menu or dialog that just opened go first. Working through the
   list costs no model call except on new screens, and the agent goes on with it after its objective is
-  reached, until the list is empty or the step budget is used. What is left goes to the orchestrator as
-  "not explored yet" for the next round. On LibreOffice Calc, a run with the same budget went from 4
+  reached, until the list is empty or the step budget is used. What is left stays on the app's todo list
+  for the next round. On LibreOffice Calc, a run with the same budget went from 4
   screens and the File menu to 31 to 35 screens and most of the menus.
-- `act` is the safe point where pause, step and stop take effect. Actions whose name or effect looks
-  destructive (Quit, Delete all, Log out, Buy, ctrl+q ...) are never executed, only recorded as warnings.
+- `act` is the safe point where pause, step and stop take effect. Before a menu title is clicked, any
+  other open menu is closed, so the click opens the menu every time. The effect of an action names the
+  controls it showed ("showed menu item 'New', menu item 'Open...'"), so a menu that opens is never
+  mistaken for "no visible change".
+- **Dangerous** means: ends the session (Quit, Log out, ctrl+q), acts outside the sandbox (Send, Buy, Pay,
+  Print) or wipes everything at once (Delete all). Those are never executed, only recorded as warnings.
+  Opening something is never dangerous: menus, tabs, fields and items that open a window ("Save As...",
+  "Preferences") are always explored, even when the model would rather not
+  ([`nightskill/agents/safety.py`](nightskill/agents/safety.py)). Inside dialogs the explorer leaves with
+  Cancel or Escape and never applies settings.
 
 ### Choosing an app: the app finder
 
@@ -459,7 +476,7 @@ flowchart TB
     L3["L3 raw<br/>every action, effect, screen, screenshot<br/>Postgres + runs/&lt;id&gt;/l3.jsonl"]:::l3
     L2["L2 inferences<br/>facts, procedures, warnings, UI patterns<br/>pgvector + markdown mirror, each with L3 references"]:::l2
     L1["L1 working memory<br/>per agent, rebuilt per screen<br/>vector search + ripgrep, token budget"]:::l1
-    L0["L0 rules<br/>short, cross-app, always in the prompt<br/>versioned file data/memory/L0.md"]:::l0
+    L0["L0 rules<br/>short, per app, always in the prompt<br/>versioned file data/memory/L0.md"]:::l0
     P(["agent prompt"])
 
     L3 -- "dreaming jobs (TaskQueue, async, parallel)" --> L2
@@ -469,14 +486,19 @@ flowchart TB
     L0 --> P
 ```
 
+- **Every memory item belongs to one app.** L3 rows, L2 inferences and learned L0 rules carry the app they
+  were learned in, and an agent only loads its own app's memory, so the calculator's "main window" never
+  turns up in a text editor's prompt. The only general rules are the hand-written seeds in
+  [`config/l0_seed.md`](config/l0_seed.md).
 - **L3** is the raw log. It is never summarised in place.
-- **L2** is produced by background *dreaming* jobs. Each job claims a disjoint batch of L3 rows, so
+- **L2** is produced by background *dreaming* jobs, 80 L3 rows per model call (action rows are skipped:
+  the result row of the same step already says what was done). Each job claims a disjoint batch of L3 rows, so
   several can run in parallel while agents keep working. Every inference keeps references to the L3 rows
   that support it, and similar inferences are merged (their support grows instead of duplicating).
   L2 is stored in pgvector and mirrored as markdown under `data/memory/l2/` so agents can grep it.
 - **L1** is built per agent and per screen from L2 by vector search plus exact ripgrep search, ranked and
   packed into a token budget (`L1_MAX_TOKENS`).
-- **L0** holds a handful of rules that every agent sees. Items come from L2 entries that were seen often
+- **L0** holds a handful of rules that every agent of the app sees. Items come from L2 entries that were seen often
   (`L0_MIN_OCCURRENCES`) with high confidence (`L0_MIN_CONFIDENCE`); above
   `L0_AUTO_APPROVE_CONFIDENCE` they are approved automatically, otherwise they wait for you on the Memory
   page. Every change writes a new version of `data/memory/L0.md`.

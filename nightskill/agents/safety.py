@@ -1,0 +1,63 @@
+"""What counts as dangerous while exploring.
+
+The app runs in a throwaway sandbox and every task group starts it fresh, so a scratch
+document, a closed dialog or a deleted test task costs nothing. Dangerous are only the
+actions that end the session, reach outside the sandbox, or wipe everything at once.
+
+Opening something is never dangerous: a menu, a tab, a text field, or a menu item that
+opens a dialog ("Preferences", "Save As...") only shows more of the app. What could change a
+setting is the OK or Apply button inside the dialog, and the explorer never clicks those
+while exploring. The language model may still flag an element, but on these roles and
+names its flag is ignored, so a cautious model cannot hide half of the app.
+"""
+
+from __future__ import annotations
+
+import re
+from typing import Any
+
+# Always dangerous, whatever the objective does not say: ends the session or acts outside the sandbox.
+DANGER_RX = re.compile(
+    r"\b(delete all|clear all|remove all|erase|format|quit|exit|log ?out|sign ?out|send|buy|purchase|pay|shut ?down|"
+    r"restart|uninstall|factory reset|reset (all|settings))\b",
+    re.I,
+)
+DANGER_KEYS = {"ctrl+q", "alt+f4", "ctrl+w", "ctrl+shift+q", "ctrl+shift+w"}
+
+# Clicking these only shows something: never dangerous.
+SAFE_ROLES = {
+    "menu", "menu bar", "page tab", "tab", "page tab list", "text", "textbox", "entry", "password text",
+    "combo box", "spin button", "list item", "listitem", "tree item", "treeitem", "table cell", "label",
+    "scroll bar", "slider", "heading", "image", "icon",
+}
+# Menu items and buttons that open a window: the ellipsis convention, and the usual settings entries.
+OPENS_RX = re.compile(r"(\.\.\.|…)\s*$|^(preferences|settings|options|properties|about|font|go to|find)\b", re.I)
+
+
+def is_hard_danger(name: str) -> bool:
+    return bool(DANGER_RX.search(name or ""))
+
+
+def can_be_dangerous(role: str, name: str) -> bool:
+    """False for elements whose click only opens or shows something, unless the name itself is a hard danger."""
+    name = (name or "").strip()
+    if is_hard_danger(name):
+        return True
+    if (role or "").lower() in SAFE_ROLES:
+        return False
+    return not OPENS_RX.search(name)
+
+
+def selector_of(action: dict[str, Any] | None) -> tuple[str, str]:
+    sel = (action or {}).get("selector") or {}
+    return sel.get("role") or "", sel.get("name") or ""
+
+
+def edge_blocked(edge: dict[str, Any]) -> bool:
+    """A dangerous mark on an edge counts only where the element can be dangerous at all.
+
+    Older runs flagged whole menus ("the File menu holds Quit"); those flags are ignored on read,
+    so they neither hide the menu from the todo list nor cut the paths through it."""
+    if not edge.get("dangerous"):
+        return False
+    return can_be_dangerous(*selector_of(edge.get("action")))

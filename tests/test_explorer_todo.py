@@ -190,3 +190,143 @@ async def test_the_todo_list_drives_exploration_past_a_narrow_plan(db, fake_llm,
     assert max(lefts) > lefts[0] and lefts[-1] == 0  # and it was worked down to nothing
     assert group["result"]["finish_reason"].startswith("objective reached")
     assert group["result"]["todo_left"] == []
+
+
+# What may be dangerous, menus, effects ------------------------------------------------------------
+
+
+def test_opening_something_is_never_dangerous():
+    from nightskill.agents.safety import can_be_dangerous
+
+    assert not can_be_dangerous("menu", "File")  # "it holds Quit" is no reason to never open it
+    assert not can_be_dangerous("menu item", "Preferences")
+    assert not can_be_dangerous("menu item", "Save As...")
+    assert not can_be_dangerous("text", "Name")
+    assert not can_be_dangerous("page tab", "Advanced")
+    assert can_be_dangerous("push button", "Replace All")  # the model's flag still counts on final actions
+    assert can_be_dangerous("menu item", "Quit")
+    assert can_be_dangerous("menu", "Delete all")  # a hard danger whatever the role
+
+
+def test_an_open_menu_is_closed_before_another_menu_title_is_clicked():
+    from nightskill.agents.subagent import menus_to_close, open_menus
+
+    closed = Snapshot(app="x", driver="fake", window_title="W", windows=["W"],
+                      elements=[el("File", "menu", "0.0"), el("Edit", "menu", "0.1")])
+    assert open_menus(closed) == [] and menus_to_close(closed, "menu", "Edit") == 0
+    file_open = Snapshot(app="x", driver="fake", window_title="W", windows=["W"], elements=[
+        el("File", "menu", "0.0"), el("Edit", "menu", "0.1"), el("Recent", "menu", "0.0.3"),
+        el("New", "menu item", "0.0.0"), el("a.txt", "menu item", "0.0.3.0")])
+    assert [m.name for m in open_menus(file_open)] == ["File", "Recent"]
+    assert menus_to_close(file_open, "menu", "Edit") == 2  # the submenu, then File
+    assert menus_to_close(file_open, "menu", "File") == 2  # clicking an open title would close it
+    assert menus_to_close(file_open, "menu", "Recent", "0.0.3") == 1  # inside File: only Recent itself
+    assert menus_to_close(file_open, "push button", "Save") == 0
+
+
+def test_an_effect_names_the_controls_a_menu_showed():
+    from nightskill.agents.subagent import _effect_line
+
+    line = _effect_line("Editor", True, "no visible change", ["menu 'File'"], ["menu 'File'", "menu item 'New'", "menu item 'Open...'"])
+    assert "showed menu item 'New', menu item 'Open...'" in line and "no visible change" not in line
+    assert _effect_line("Editor", False, "no visible change", ["menu 'File'"], ["menu 'File'"]) == "no visible change"
+    assert "closed 1 controls" in _effect_line("Editor", True, "no visible change", ["menu 'File'", "menu item 'New'"], ["menu 'File'"])
+
+
+@pytest.mark.db
+async def test_a_performed_action_keeps_its_edge_when_flagged_later(db):
+    from nightskill.agents import graph_store
+
+    click = {"kind": "click", "selector": {"role": "push button", "name": "Replace"}}
+    await graph_store.add_edge("ed", "h1", "h2", click, "k1", "click push button 'Replace' -> text changed", {}, "r")
+    await graph_store.mark_dangerous("ed", "h1", "k1", click, "rewrites the document", "r")
+    menu = {"kind": "click", "selector": {"role": "menu", "name": "File"}}
+    await graph_store.mark_dangerous("ed", "h1", "k2", menu, "the File menu holds Quit", "r")
+    edges = {e["action_key"]: e for e in await graph_store.all_edges("ed")}
+    assert edges["k1"]["description"].startswith("click push button 'Replace'") and not edges["k1"]["dangerous"]
+    assert "menu|File" not in await todo.done_keys("ed")  # a stale flag on a menu does not hide it
+    assert await graph_store.path_to_states("ed", "h1", {"h2"})
+
+
+# Exploring until the app's todo list is done ------------------------------------------------------
+
+
+def _editor_world(monkeypatch, fake_llm, name: str) -> Pool:
+    pool = Pool()
+    monkeypatch.setattr(orch, "get_pool", lambda: pool)
+    import nightskill.config as config
+    import nightskill.generation.pipeline as pipeline
+    from nightskill.config import get_settings
+
+    async def no_generation(run_id, app_name, only=None, e2e=None):  # noqa: ANN001, ARG001
+        return {"verified": 0, "failed": 0, "tools": []}
+
+    monkeypatch.setattr(pipeline, "generate_for_run", no_generation)
+    monkeypatch.setattr(type(get_settings()), "action_delay_s", 0.0, raising=False)
+    real_get_app = config.get_app
+    editor = {"name": name, "title": "Editor", "kind": "desktop", "goal": "Learn typing", "launch": "true"}
+    monkeypatch.setattr(orch, "get_app", lambda n: editor if n == name else real_get_app(n))
+    monkeypatch.setattr(R, "get_app", lambda n: editor if n == name else real_get_app(n), raising=False)
+    fake_llm.answers["explorer"] = narrow_explorer
+    return pool
+
+
+@pytest.mark.db
+async def test_the_run_goes_on_while_the_apps_todo_list_has_items(db, fake_llm, monkeypatch):
+    pool = _editor_world(monkeypatch, fake_llm, "editor2")
+    plans = {"n": 0}
+
+    def short_then_done(messages, schema):  # noqa: ANN001, ARG001
+        plans["n"] += 1  # one short group, then the planner thinks the goal is covered
+        if plans["n"] > 1:
+            return orch.Plan(rationale="typing is covered", done=True)
+        return orch.Plan(rationale="one group", groups=[
+            orch.GroupPlan(key="A", title="Typing", objective="Learn typing", tools=["click", "key"], max_steps=5)])
+
+    fake_llm.answers["orchestrator"] = short_then_done
+    run = await R.create_run("editor2", budget_usd=0.5)
+    assert await R.execute_run(run["id"]) == {"status": "done"}
+
+    async with get_engine().connect() as conn:
+        groups = [dict(r._mapping) for r in await conn.execute(
+            select(task_groups).where(task_groups.c.run_id == run["id"]).order_by(task_groups.c.created_at))]
+    assert groups[0]["result"]["steps"] == 5 and groups[0]["result"]["todo_left"]  # it ran out of steps
+    later = groups[1:]
+    assert later and all(g["title"].startswith("Unexplored: ") and g["targets"] for g in later)
+    clicked = {c for d in pool.drivers for c in d.clicks}
+    assert {"File", "Edit", "View", "New", "Open...", "Copy", "Preferences...", "Zoom In", "Zoom Out", "Advanced"} <= clicked
+    assert not clicked & {"Quit", "Paste", "OK"}
+    assert await todo.open_items("editor2") == []
+
+
+@pytest.mark.db
+async def test_near_the_budget_the_run_asks_and_can_finish_with_what_it_learned(db, fake_llm, monkeypatch):
+    import asyncio
+
+    from nightskill import control
+    from nightskill.drivers.statehash import state_hash
+
+    _editor_world(monkeypatch, fake_llm, "editor3")
+    fake_llm.answers["orchestrator"] = orch.Plan(rationale="explore", groups=[
+        orch.GroupPlan(key="A", title="Menus", objective="Open the menus", tools=["click", "key"], max_steps=10)])
+    start = await FakeEditor().snapshot()
+    await todo.remember("editor3", todo.screen_items(start, state_hash(start), lambda e: False), "Editor", "earlier-run")
+
+    run = await R.create_run("editor3", budget_usd=0.005)  # less than the reserve generation keeps: nothing to explore with
+    task = asyncio.create_task(R.execute_run(run["id"]))
+    asked = None
+    for _ in range(200):
+        await asyncio.sleep(0.05)
+        async with get_engine().connect() as conn:
+            asked = (await conn.execute(select(events.c.payload).where(
+                events.c.run_id == run["id"], events.c.type == "budget_reached"))).scalar_one_or_none()
+        if asked:
+            break
+    assert asked and asked["todo_left"] == 3 and "menu 'File'" in asked["next"]
+    assert (await orch._run_row(run["id"]))["status"] == "paused"
+
+    await control.wrap_up(run["id"])  # "Finish with what it learned"
+    assert await asyncio.wait_for(task, 20) == {"status": "done"}
+    async with get_engine().connect() as conn:
+        n_groups = len(list(await conn.execute(select(task_groups.c.id).where(task_groups.c.run_id == run["id"]))))
+    assert n_groups == 0  # no exploring past the budget

@@ -8,6 +8,12 @@ ready task group with asyncio.gather, each on its own sandbox slot and with its
 own checkpointed thread. Like deepagents, the plan is an explicit, visible task
 list (stored in `task_groups`) and sub-agents only get a narrow context.
 
+Exploring until done: the app's todo list (agents/todo.py) holds every menu, tab and button an
+agent saw and nobody clicked. The run keeps planning task groups while that list has open items,
+and gives each group a share of them, until the list is empty or the exploration budget is spent
+(the budget minus a small reserve for generating the tools). Then, if items are still open, the
+run pauses and asks: raise the budget and go on, or finish with what was learned.
+
 Durability: every graph uses the Postgres checkpointer. After a crash or a
 restart, `resume_run` invokes the graphs with `None` and they continue from the
 last checkpoint; finished groups are read back from the database.
@@ -26,7 +32,7 @@ from pydantic import BaseModel, Field
 from sqlalchemy import insert, select, update
 
 from nightskill import control
-from nightskill.agents import graph_store
+from nightskill.agents import graph_store, todo
 from nightskill.agents.subagent import Runtime, build_graph as build_explorer, initial_state
 from nightskill.agents.tools import DEFAULT_TOOLS, catalog, validate
 from nightskill.config import get_app, get_settings
@@ -42,6 +48,12 @@ from nightskill.sandbox.pool import app_platform, get_pool
 
 log = get_logger(__name__)
 RECURSION_LIMIT = 2000
+MAX_ROUNDS = 12  # planning rounds per run, a guard against a todo list that never shrinks
+
+
+def reserve_usd(budget: float) -> float:
+    """What exploring leaves for generating and testing the tools (and for the round that is running)."""
+    return max(0.01, 0.1 * budget)
 
 
 class GroupPlan(BaseModel):
@@ -72,6 +84,7 @@ class RunState(TypedDict, total=False):
     repair_targets: list[str]
     generation: dict[str, Any]
     status: str
+    open_before: int  # todo items done (clicked) when the last round was planned
 
 
 # Helpers ---------------------------------------------------------------------
@@ -120,30 +133,74 @@ async def _graph_summary(app: str) -> str:
 # Nodes ---------------------------------------------------------------------
 
 
+def _norm(title: str) -> str:
+    return " ".join(title.lower().replace("'", "").split())
+
+
+async def ask_to_continue(run_id: str, open_items: list[dict[str, Any]]) -> bool:
+    """The exploration budget is spent but parts of the app are still unexplored: pause and ask.
+
+    The user raises the budget and resumes (True), or chooses to finish with what was learned
+    (False, the run goes on to generate its tools). Stop ends the run as usual."""
+    row = await _run_row(run_id)
+    await set_run_status(run_id, "paused", pause_reason="budget")
+    await control.set_mode(run_id, "paused", reason="budget")
+    await emit(run_id, "budget_reached", {
+        "cost_usd": row["cost_usd"], "budget_usd": row["budget_usd"], "reserve_usd": reserve_usd(row["budget_usd"]),
+        "todo_left": len(open_items), "next": [i["describe"] for i in open_items[:8]],
+    }, agent_id="orchestrator")
+    log.info("explore_budget_reached", run_id=run_id, cost=row["cost_usd"], todo_left=len(open_items))
+    await control.AgentGate(run_id, "orchestrator").checkpoint()
+    if await control.wrapping_up(run_id):
+        return False
+    await set_run_status(run_id, "running", pause_reason=None)
+    return True
+
+
 async def plan(state: RunState, config: RunnableConfig) -> dict[str, Any]:
     run_id, app_name = state["run_id"], state["app"]
     settings = get_settings()
     app = get_app(app_name)
-    row = await _run_row(run_id)
-    remaining = max(row["budget_usd"] - row["cost_usd"], 0.0)
     iteration = state.get("iteration", 0) + 1
     repairing = bool(state.get("failed_tools")) and state.get("repairs", 0) > 0
-    if not repairing and iteration > settings.max_replans + 1:
-        return {"plan_done": True, "iteration": iteration, "pending_groups": []}
+    stop = {"plan_done": True, "iteration": iteration, "pending_groups": []}
+
+    open_items: list[dict[str, Any]] = []
+    done_now = len(await todo.done_keys(app_name))
+    if not repairing:
+        if iteration > MAX_ROUNDS or await control.wrapping_up(run_id):
+            return stop
+        open_items = await todo.open_items(app_name)
+        if iteration > 1 and open_items and done_now <= state.get("open_before", -1):
+            # Items are open but the last round clicked nothing new: more rounds would only spend budget.
+            log.info("explore_stalled", run_id=run_id, open=len(open_items))
+            return stop
+        while True:
+            row = await _run_row(run_id)
+            explore_left = row["budget_usd"] - reserve_usd(row["budget_usd"]) - row["cost_usd"]
+            if explore_left > 0.002:
+                break
+            if not open_items or not await ask_to_continue(run_id, open_items):
+                return stop
+    row = await _run_row(run_id)
+    remaining = max(row["budget_usd"] - row["cost_usd"], 0.0)
+    explore_left = remaining if repairing else max(remaining - reserve_usd(row["budget_usd"]), 0.0)
+    if not repairing and not open_items and iteration > settings.max_replans + 1:
+        return stop
 
     mm = MemoryManager(app_name, run_id, "orchestrator", budget_tokens=settings.l1_max_tokens)
     await mm.load(f"{app['goal']} {app.get('tool_hint', '')}")
     history = "\n".join(
-        f"- Group {h['key']} '{h['title']}' ({h['status']}): {h.get('summary', '')[:400]}"
+        f"- Group {h['key']} '{h['title']}' ({h['status']}, {h.get('steps', 0)} steps): {h.get('summary', '')[:300]}"
         + (f" Open questions: {'; '.join(h.get('open_questions', [])[:3])}" if h.get("open_questions") else "")
-        + (f" Not explored yet: {', '.join(h['todo_left'][:10])}" if h.get("todo_left") else "")
         for h in state.get("history", [])
     )
     repair = "\n".join(f"- {f['name']}: {f.get('reason', '')[:300]}" for f in state.get("failed_tools", [])) if repairing else ""
     prompt = render(
         "orchestrator", app=app_name, goal=app["goal"], tool_hint=app.get("tool_hint", ""), l0=await render_l0(app_name),
         l1=mm.render(), graph=await _graph_summary(app_name), history=history, repair=repair,
-        remaining_usd=remaining, max_groups=4 if iteration == 1 else 3, tools=catalog(), iteration=iteration,
+        remaining_usd=explore_left, max_groups=4 if iteration == 1 else 3, tools=catalog(), iteration=iteration,
+        todo_count=len(open_items), todo_open=todo.summary(open_items, limit=20),
     )
     _, parsed = await invoke(
         CallContext(role="orchestrator", run_id=run_id, agent_id="orchestrator", tags=["plan"]),
@@ -157,25 +214,43 @@ async def plan(state: RunState, config: RunnableConfig) -> dict[str, Any]:
     if repairing and not parsed.groups:
         parsed.done = True
 
+    existing = await groups_of(run_id)
+    planned = [] if parsed.done and not repairing else list(parsed.groups[:4])
+    if not repairing:  # a group that repeats an earlier title would repeat its work
+        titles = {_norm(g["title"]) for g in existing}
+        planned = [g for g in planned if _norm(g.title) not in titles]
+    # The todo list decides when exploring is over, not the planner: open items get groups of their own
+    # when the planner has none, and are shared among its groups otherwise.
+    n = max(len(planned), max(1, settings.max_parallel_agents) if open_items else 0)
+    shares = todo.split(open_items[: n * 20], n) if open_items else []
+    for i, share in enumerate(shares[len(planned):]):
+        planned.append(GroupPlan(
+            key=chr(ord("A") + (len(existing) + i) % 26), title=f"Unexplored: {todo.preview(share, 3)}"[:200],
+            objective="Open each of these, record what it shows and what it is for, then close it without changing "
+                      "anything (Cancel, Close or Escape): " + todo.preview(share, 30),
+            tools=DEFAULT_TOOLS, max_steps=settings.max_steps_per_group,
+        ))
+    targets = {i: shares[i] if i < len(shares) else [] for i in range(len(planned))}
+
     new_ids: list[str] = []
-    if parsed.groups and not (parsed.done and not repairing):
-        n = len(parsed.groups)
-        per_group_usd = round(max(remaining * 0.75 / max(n, 1), 0.005), 4)
-        keys_taken = {g["key"] for g in await groups_of(run_id)}
+    if planned:
+        per_group_usd = round(max(explore_left * 0.9 / len(planned), 0.005), 4)
+        keys_taken = {g["key"] for g in existing}
         key_map: dict[str, str] = {}
         rows = []
-        for g in parsed.groups[:4]:
+        for idx, g in enumerate(planned):
             key = g.key.strip()[:3] or "A"
             while key in keys_taken:
                 key = key + "'"
             keys_taken.add(key)
             key_map[g.key] = key
             gid = f"{run_id}-{key.replace(chr(39), 'p')}-{uuid.uuid4().hex[:4]}"
+            steps = int(g.max_steps or 15) + (10 if targets[idx] else 0)  # room for the todo share
             rows.append({
                 "id": gid, "run_id": run_id, "key": key, "title": g.title[:200], "objective": g.objective[:1500],
                 "tools": validate(g.tools or DEFAULT_TOOLS), "depends_on": g.depends_on, "status": "pending",
-                "budget": {"max_steps": max(5, min(int(g.max_steps or 15), settings.max_steps_per_group)), "max_usd": per_group_usd},
-                "plan_version": iteration,
+                "budget": {"max_steps": max(5, min(steps, settings.max_steps_per_group)), "max_usd": per_group_usd},
+                "plan_version": iteration, "targets": targets[idx],
             })
         for r in rows:  # map dependency keys to the renamed keys of this round
             r["depends_on"] = [key_map.get(d, d) for d in r["depends_on"] if key_map.get(d, d) in keys_taken]
@@ -186,14 +261,16 @@ async def plan(state: RunState, config: RunnableConfig) -> dict[str, Any]:
         new_ids = [r["id"] for r in rows]
     await emit(
         run_id, "plan",
-        {"iteration": iteration, "rationale": parsed.rationale, "done": parsed.done, "groups": await groups_of(run_id)},
+        {"iteration": iteration, "rationale": parsed.rationale, "done": not new_ids, "todo_left": len(open_items),
+         "groups": await groups_of(run_id)},
         agent_id="orchestrator",
     )
-    log.info("plan_ready", run_id=run_id, iteration=iteration, groups=len(new_ids), done=parsed.done)
+    log.info("plan_ready", run_id=run_id, iteration=iteration, groups=len(new_ids), todo_left=len(open_items))
     return {
         "iteration": iteration,
-        "plan_done": (parsed.done or not new_ids) and not repairing,
+        "plan_done": not new_ids and not repairing,
         "pending_groups": new_ids,
+        "open_before": done_now,
         "repairs": state.get("repairs", 0) - (1 if repairing else 0),
         "failed_tools": [] if repairing else state.get("failed_tools", []),
         "repair_targets": [f["name"] for f in state.get("failed_tools", [])] if repairing else state.get("repair_targets", []),
@@ -270,8 +347,8 @@ async def dispatch(state: RunState, config: RunnableConfig) -> dict[str, Any]:
                 result, status = {"summary": f"failed: {error_text(exc)}"}, "failed"
             await _set_group(group["id"], status=status, result=result)
             await emit(run_id, "group_status", {"status": status, "result": result}, group_id=group["id"])
-            try:  # dreaming: consolidate this group's raw memory in the background
-                await get_queue().enqueue("consolidate_l2", {"run_id": run_id})
+            try:  # dreaming: consolidate this group's raw memory in the background (full batches only)
+                await get_queue().enqueue("consolidate_l2", {"run_id": run_id, "min_rows": settings.l2_batch_size})
             except Exception as exc:  # noqa: BLE001
                 log.warning("enqueue_consolidation_failed", error=str(exc))
 
@@ -280,15 +357,15 @@ async def dispatch(state: RunState, config: RunnableConfig) -> dict[str, Any]:
             break
         groups = {g["id"]: g for g in await groups_of(run_id)}
         by_key = {g["key"]: g for g in groups.values()}
-        todo = [g for g in groups.values() if g["status"] in ("pending", "running", "paused")]
-        if not todo:
+        waiting = [g for g in groups.values() if g["status"] in ("pending", "running", "paused")]
+        if not waiting:
             break
         ready = [
-            g for g in todo
+            g for g in waiting
             if all(by_key.get(d, {}).get("status") in ("done", "failed", "stopped", None) for d in g["depends_on"])
         ]
         if not ready:  # dependency cycle or unknown key: run them anyway
-            ready = todo
+            ready = waiting
         launch_errors.clear()
         await asyncio.gather(*(one(g) for g in ready))
         if launch_errors and len(launch_errors) == len(ready):
@@ -298,9 +375,14 @@ async def dispatch(state: RunState, config: RunnableConfig) -> dict[str, Any]:
                 f"{launch_errors[0]}. Check that the app is installed in the sandbox and that its "
                 "`launch` command in config/apps.yaml works."
             )
+    done = await todo.done_keys(state["app"])
+    missed: list[str] = []
     for g in await groups_of(run_id):
         if g["id"] in state.get("pending_groups", []):
             history.append({"key": g["key"], "title": g["title"], "status": g["status"], **(g["result"] or {})})
+            if g["status"] == "done" and not await control.wrapping_up(run_id):
+                missed += [t["key"] for t in g.get("targets") or [] if t["key"] not in done]
+    await todo.count_tries(state["app"], missed)  # items a group was sent to but could not reach
     if (await control.get_state(run_id)).mode == "stopping":
         raise control.StopRequested()
     return {"history": history, "pending_groups": []}

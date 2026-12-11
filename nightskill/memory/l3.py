@@ -12,7 +12,7 @@ from datetime import datetime, timezone
 from pathlib import Path
 from typing import Any
 
-from sqlalchemy import func, insert, select
+from sqlalchemy import and_, func, insert, select
 
 from nightskill.config import get_settings
 from nightskill.db.engine import get_engine
@@ -78,7 +78,7 @@ async def write(
 
 
 async def unconsolidated_count(run_id: str | None = None) -> int:
-    q = select(func.count()).select_from(memory_l3).where(memory_l3.c.consolidated.is_(False))
+    q = select(func.count()).select_from(memory_l3).where(and_(memory_l3.c.consolidated.is_(False), memory_l3.c.kind != "action"))
     if run_id:
         q = q.where(memory_l3.c.run_id == run_id)
     async with get_engine().connect() as conn:

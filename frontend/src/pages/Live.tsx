@@ -28,10 +28,12 @@ export function describeEvent(e: NsEvent): string {
     case "observe": return `${p.new_state ? "new screen" : "screen"} "${p.window}" [${p.state_hash}] ${p.elements} elements${p.perception !== "accessibility" ? ` via ${p.perception}` : ""}${p.effect ? `  effect: ${p.effect}` : ""}`;
     case "decision": return `${p.state ?? ""}: ${(p.plan ?? []).join("; ")}`;
     case "vision": return `vision ${p.mode}: ${p.summary ?? p.description ?? ""}`;
-    case "plan": return `plan v${p.iteration}: ${(p.groups ?? []).length} groups${p.done ? " (done)" : ""}. ${p.rationale ?? ""}`;
+    case "plan": return `plan v${p.iteration}: ${(p.groups ?? []).length} groups${p.todo_left ? `, ${p.todo_left} items unexplored` : ""}${p.done ? " (done)" : ""}. ${p.rationale ?? ""}`;
     case "group_status": return `group ${e.group_id} ${p.status}${p.slot ? ` on ${p.slot}` : ""}${p.status === "failed" && p.result?.summary ? `: ${p.result.summary.replace(/^failed: /, "")}` : ""}`;
     case "group_result": return `group ${e.group_id} finished: ${p.summary ?? ""}`;
-    case "budget_reached": return `budget reached: ${usd(p.cost_usd)} of ${usd(p.budget_usd, 2)}, run paused`;
+    case "budget_reached": return p.todo_left
+      ? `exploring budget used: ${usd(p.cost_usd)} of ${usd(p.budget_usd, 2)}, ${p.todo_left} items unexplored, asking to go on`
+      : `budget reached: ${usd(p.cost_usd)} of ${usd(p.budget_usd, 2)}, run paused`;
     case "run_status": return `run ${p.status}${p.pause_reason ? ` (${p.pause_reason})` : ""}${p.error ? `: ${p.error}` : ""}`;
     case "control": return `control: ${p.mode}${p.reason ? ` (${p.reason})` : ""}${p.speed ? ` speed ${p.speed}x` : ""}`;
     case "generation": return `generation: ${p.phase}${p.verified !== undefined ? `, ${p.verified} verified, ${p.failed} failed` : ""}`;
@@ -146,6 +148,14 @@ export default function Live() {
   const { run, groups, control } = detail;
   const pct = Math.min(100, (run.cost_usd / Math.max(run.budget_usd, 1e-9)) * 100);
   const finished = ["done", "stopped", "failed"].includes(run.status);
+
+  // The orchestrator asks before the budget is gone when parts of the app are still unexplored.
+  const asked = [...events].reverse().find((e) => e.type === "budget_reached")?.payload;
+  const todoLeft: number = asked?.todo_left ?? 0;
+  const wrapUp = async () => {
+    await api.post(`/api/runs/${run.id}/control`, { action: "wrap_up" });
+    load();
+  };
 
   const raise = async () => {
     await api.post(`/api/runs/${run.id}/budget`, { budget_usd: Number(newBudget), resume: true });
@@ -272,15 +282,27 @@ export default function Live() {
       {showBudget && (
         <div className="modal" role="dialog" aria-label="Budget reached">
           <div className="card">
-            <h2>Budget reached</h2>
-            <p>
-              This run spent {usd(run.cost_usd)} of its {usd(run.budget_usd, 2)} budget and is paused. Raise the budget and the
-              agents continue from where they stopped, with what they learned so far. Or stop the run.
-            </p>
+            <h2>{todoLeft ? "Keep exploring?" : "Budget reached"}</h2>
+            {todoLeft ? (
+              <>
+                <p>
+                  This run spent {usd(run.cost_usd)} of its {usd(run.budget_usd, 2)} budget and {todoLeft} menus, tabs and buttons
+                  are still unexplored. Raise the budget to explore them, or finish now: the tools are generated from what was
+                  learned so far.
+                </p>
+                {(asked?.next?.length ?? 0) > 0 && <p className="muted small">Next: {asked?.next.join(", ")}</p>}
+              </>
+            ) : (
+              <p>
+                This run spent {usd(run.cost_usd)} of its {usd(run.budget_usd, 2)} budget and is paused. Raise the budget and the
+                agents continue from where they stopped, with what they learned so far. Or finish with what was learned.
+              </p>
+            )}
             <div className="row">
               <span className="muted">new budget $</span>
               <input aria-label="New budget" value={newBudget} onChange={(e) => setNewBudget(e.target.value)} size={8} />
               <button className="btn primary" disabled={!(Number(newBudget) > run.cost_usd)} onClick={raise}>Raise and resume</button>
+              <button className="btn" onClick={wrapUp}>Finish with what it learned</button>
               <button className="btn" onClick={() => setBudgetDismissed(true)}>Later</button>
               <button className="btn danger" onClick={async () => { await api.post(`/api/runs/${run.id}/control`, { action: "stop" }); load(); }}>Stop run</button>
             </div>

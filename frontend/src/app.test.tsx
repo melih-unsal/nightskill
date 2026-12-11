@@ -31,6 +31,14 @@ const routes: Record<string, unknown> = {
   },
   "/api/runs/calc-2/events": [],
   "/api/runs/calc-2/l1": {},
+  "/api/runs/calc-3": {
+    run: { ...run, id: "calc-3", status: "paused", pause_reason: "budget", budget_usd: 0.1, cost_usd: 0.09 },
+    alive: true, control: { mode: "paused", step_seq: 0, speed: 1, reason: "budget" }, groups: [], slots: [],
+  },
+  "/api/runs/calc-3/events": [
+    event("budget_reached", { cost_usd: 0.09, budget_usd: 0.1, reserve_usd: 0.01, todo_left: 14, next: ["menu 'Edit'", "menu item 'Preferences'"] }),
+  ],
+  "/api/runs/calc-3/l1": {},
   "/api/runs/calc-1/events": [
     event("observe", { step: 1, state_hash: "abc", window: "Calculator", screenshot: "runs/calc-1/shots/a.png", elements: 30, perception: "accessibility", slot: "slot1" }),
     event("action", { step: 1, describe: "click button '7'", ok: true, target: { bbox: [10, 10, 40, 30], name: "7" }, slot: "slot1" }),
@@ -147,6 +155,22 @@ describe("pages render", () => {
     await waitFor(() => expect(dialog).not.toBeInTheDocument());
     fireEvent.click(screen.getByRole("button", { name: "raise budget" }));
     expect(await screen.findByRole("dialog", { name: "Budget reached" })).toBeInTheDocument();
+  });
+
+  it("asks before the budget runs out while parts of the app are unexplored, and can finish with what it learned", async () => {
+    const posted: { path: string; body: string }[] = [];
+    vi.stubGlobal("fetch", vi.fn(async (input: string, init?: RequestInit) => {
+      const path = String(input).split("?")[0];
+      if (init?.method === "POST") posted.push({ path, body: String(init.body) });
+      const body = routes[path] ?? (init?.method === "POST" ? {} : undefined);
+      return { ok: body !== undefined, status: body === undefined ? 404 : 200, statusText: "x", json: async () => body ?? { detail: "nf" } };
+    }));
+    at("/live/calc-3");
+    expect(await screen.findByRole("heading", { name: "Keep exploring?" })).toBeInTheDocument();
+    expect(screen.getByText(/14 menus, tabs and buttons/)).toBeInTheDocument();
+    expect(screen.getByText(/menu item 'Preferences'/)).toBeInTheDocument();
+    fireEvent.click(screen.getByRole("button", { name: "Finish with what it learned" }));
+    await waitFor(() => expect(posted).toContainEqual({ path: "/api/runs/calc-3/control", body: JSON.stringify({ action: "wrap_up" }) }));
   });
 
   it("timeline", async () => {

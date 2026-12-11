@@ -1,4 +1,4 @@
-"""L0: short, very valuable, often cross-app knowledge placed in every system prompt.
+"""L0: short, very valuable knowledge placed in every system prompt of an app's agents.
 
 Lifecycle:
 1. L2 items that recur (support + confirmations >= L0_MIN_OCCURRENCES), were
@@ -8,6 +8,9 @@ Lifecycle:
 3. A statement with confidence >= L0_AUTO_APPROVE_CONFIDENCE is approved
    automatically; others wait for the user in the Memory page.
 4. Approved items can later be edited, demoted or removed.
+
+Every learned rule belongs to the app it was learned in (its L2 sources' app). Only the
+hand-written seed rules (config/l0_seed.md) are general and shown for every app.
 
 The approved set is also written to a versioned file:
 `<data>/memory/L0.md` plus `<data>/memory/l0_history/L0.v<N>.md`.
@@ -35,8 +38,7 @@ log = get_logger(__name__)
 
 
 class L0Statement(BaseModel):
-    text: str = Field(description="general statement, under 25 words")
-    scope: str = Field(description='"cross_app" or the app name')
+    text: str = Field(description="statement, under 25 words")
     confidence: float
     source_ids: list[int] = Field(description="ids of the candidate items it comes from")
 
@@ -66,7 +68,8 @@ async def seed_if_empty() -> int:
 
 
 async def approved(app: str | None = None) -> list[dict[str, Any]]:
-    scope = or_(memory_l0.c.scope == "cross_app", memory_l0.c.scope == app) if app else memory_l0.c.scope == "cross_app"
+    seed = and_(memory_l0.c.scope == "cross_app", memory_l0.c.approved_by == "seed")
+    scope = or_(seed, memory_l0.c.scope == app) if app else seed
     async with get_engine().connect() as conn:
         rows = await conn.execute(
             select(memory_l0)
@@ -199,12 +202,17 @@ async def promote(run_id: str | None = None) -> dict[str, Any]:
                 sources = [i for i in st.source_ids if i in by_id]
                 if not sources or not st.text.strip():
                     continue
+                # One statement, one app: sources from another app would mix their wording in.
+                app = by_id[sources[0]]["app"]
+                sources = [i for i in sources if by_id[i]["app"] == app]
+                if not app:
+                    continue
                 occ = sum(int(by_id[i]["occ"]) for i in sources)
                 status = "approved" if st.confidence >= s.l0_auto_approve_confidence else "candidate"
                 await conn.execute(
                     insert(memory_l0).values(
                         text=st.text.strip()[:400],
-                        scope=st.scope if st.scope else "cross_app",
+                        scope=app,
                         status=status,
                         confidence=st.confidence,
                         occurrences=occ,

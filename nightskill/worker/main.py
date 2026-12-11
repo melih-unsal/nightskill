@@ -43,8 +43,8 @@ async def _maintenance() -> None:
             async with get_engine().connect() as conn:
                 active = [r.id for r in await conn.execute(select(runs.c.id).where(runs.c.status == "running"))]
             for run_id in active:
-                if await unconsolidated_count(run_id) >= get_settings().l2_batch_size // 2:
-                    await get_queue().enqueue("consolidate_l2", {"run_id": run_id})
+                if await unconsolidated_count(run_id) >= get_settings().l2_batch_size:
+                    await get_queue().enqueue("consolidate_l2", {"run_id": run_id, "min_rows": get_settings().l2_batch_size})
             if time.time() - last_promote > PROMOTE_EVERY_S:
                 last_promote = time.time()
                 await get_queue().enqueue("promote_l0", {})

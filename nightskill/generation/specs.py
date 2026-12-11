@@ -59,6 +59,8 @@ class ToolSpec(BaseModel):
 
 class CodegenOutput(BaseModel):
     tools: list[ToolSpec]
+    missing: list[str] = Field(default_factory=list,
+                               description="wanted capabilities with no tool here, each as 'capability: why'")
 
 
 PY_TYPES = {"string": "str", "number": "float", "integer": "int"}

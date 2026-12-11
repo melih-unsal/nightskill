@@ -12,6 +12,8 @@ Low-cost loop:
 * The todo list (agents/todo.py) holds the menus, tabs and buttons of every screen the
   agent saw and nobody tried yet. When the plan runs out the agent works through it, going
   back along known paths, so it explores the whole app and not only the objective's path.
+  A group can also be sent to items of the app's todo list (`group["targets"]`); they start on
+  its list, and the agent goes to their screens by known paths.
 
 The sub-agent only gets its group objective, its tools, its L1 and L0. Runtime
 objects (driver, gate, memory) are passed in `config["configurable"]` and never
@@ -33,7 +35,9 @@ from pydantic import BaseModel, Field
 from sqlalchemy import select
 from sqlalchemy import update as update_
 
+from nightskill import control
 from nightskill.agents import graph_store, todo
+from nightskill.agents.safety import DANGER_KEYS, DANGER_RX, can_be_dangerous
 from nightskill.agents.tools import ACTION_TOOLS, render_tools
 from nightskill.config import get_settings
 from nightskill.control import AgentGate
@@ -51,13 +55,8 @@ from nightskill.prompts import render
 
 log = get_logger(__name__)
 
-DANGER_KEYS = {"ctrl+q", "alt+f4", "ctrl+w", "ctrl+shift+q", "ctrl+shift+w"}
-DANGER_RX = re.compile(
-    r"\b(delete all|clear all|remove all|erase|format|quit|exit|log ?out|sign ?out|send|buy|purchase|pay|shut ?down|"
-    r"restart|uninstall|factory reset|reset (all|settings))\b",
-    re.I,
-)
 MAX_PLAN = 8
+MENU_ITEM_ROLES = {"menu item", "menuitem", "check menu item", "radio menu item", "menu"}
 
 
 # Structured outputs ----------------------------------------------------------
@@ -138,6 +137,7 @@ class ExplorerState(TypedDict, total=False):
     todo_tries: dict[str, int]
     todo_nav: dict[str, int]
     objective_reached: str
+    prev_controls: list[str]
     done: bool
     finish_reason: str
     result: dict[str, Any]
@@ -218,6 +218,7 @@ async def observe(state: ExplorerState, config: RunnableConfig) -> dict[str, Any
         run_id=state["run_id"], screenshot=shot,
     )
     view = volatile_view(snap)
+    controls = _controls(snap)
     recent = list(state.get("recent", []))
     trace = list(state.get("trace", []))
     effect: dict[str, Any] = {}
@@ -225,7 +226,7 @@ async def observe(state: ExplorerState, config: RunnableConfig) -> dict[str, Any
     if last and state.get("cur_hash"):
         effect = describe_effect(state.get("prev_view", {}), view)
         moved = h != state["cur_hash"]
-        etxt = ("opened screen '" + snap.window_title + "'; " if moved else "") + effect_text(effect)
+        etxt = _effect_line(snap.window_title, moved, effect_text(effect), state.get("prev_controls") or [], controls)
         line = f"{last['describe']} -> {etxt}"
         recent = [*recent, line][-8:]
         trace = [*trace, line][-60:]
@@ -256,7 +257,48 @@ async def observe(state: ExplorerState, config: RunnableConfig) -> dict[str, Any
     return {
         "prev_hash": state.get("cur_hash"), "cur_hash": h, "prev_view": view, "recent": recent, "trace": trace,
         "start_hash": state.get("start_hash") or h, "last_action": None, "vision_calls": vision_calls,
+        "prev_controls": controls,
     }
+
+
+def _controls(snap: Snapshot) -> list[str]:
+    return [e.label() for e in snap.actionable() if e.name][:200]
+
+
+def _effect_line(window: str, moved: bool, changes: str, before: list[str], after: list[str]) -> str:
+    """What an action did, in words. A menu that opens changes no text but shows its entries: saying
+    "no visible change" there made agents believe the menus did not open."""
+    old, new = set(before), set(after)
+    shown = [c for c in after if c not in old]
+    hidden = [c for c in before if c not in new]
+    parts = [f"opened screen '{window}'"] if moved else []
+    if shown:
+        parts.append("showed " + ", ".join(shown[:10]) + (f" and {len(shown) - 10} more" if len(shown) > 10 else ""))
+    elif hidden:
+        parts.append(f"closed {len(hidden)} controls (" + ", ".join(hidden[:3]) + (", ..." if len(hidden) > 3 else "") + ")")
+    if changes != "no visible change" or not parts:
+        parts.append(changes)
+    return "; ".join(parts)
+
+
+def open_menus(snap: Snapshot) -> list[Element]:
+    """The menus whose entries are on screen, outermost first. A closed menu shows no entries."""
+    menus = [e for e in snap.elements if e.role == "menu" and e.path]
+    entries = [e for e in snap.actionable() if e.role in MENU_ITEM_ROLES and e.path]
+    out = [m for m in menus if any(x.path.startswith(m.path + ".") for x in entries)]
+    return sorted(out, key=lambda m: len(m.path))
+
+
+def menus_to_close(snap: Snapshot, role: str, name: str, path: str = "") -> int:
+    """Escapes to press before clicking a menu title: every open menu that does not contain it.
+
+    Clicking a menu title while another menu is open toggles or switches menus depending on the
+    toolkit, and clicking an open menu's own title closes it. Closing first makes the click open
+    the menu every time."""
+    if role != "menu":
+        return 0
+    target = path or next((e.path for e in snap.elements if e.role == "menu" and (e.name or "").strip() == name.strip()), "")
+    return sum(1 for m in open_menus(snap) if not (target and target.startswith(m.path + ".")))
 
 
 def _is_dangerous(el: Element | None, objective: str) -> bool:
@@ -367,6 +409,10 @@ async def _navigation(state: ExplorerState, rt: Runtime, tried_all: dict[str, se
     h = state["cur_hash"]
     snap = rt.snapshot
     escape_tried = list(state.get("escape_tried", []))
+    if snap is not None and open_menus(snap) and escape_tried.count(h) < 2:
+        # Paths start from screens without an open menu: replaying clicks inside one switches menus unpredictably.
+        escape_tried.append(h)
+        return {"pending": {"tool": "key", "keys": "Escape", "reason": "close the open menu"}, "escape_tried": escape_tried}
     if h not in escape_tried and h != state.get("start_hash"):
         escape_tried.append(h)
         return {"pending": {"tool": "key", "keys": "Escape", "reason": "backtrack"}, "escape_tried": escape_tried}
@@ -416,7 +462,9 @@ async def _track_todo(state: ExplorerState, rt: Runtime, snap: Snapshot, h: str)
     if h not in seen:
         seen.append(h)
         objective = state["group"]["objective"]
-        todo_list, added = todo.merge(todo_list, todo.screen_items(snap, h, lambda el: _is_dangerous(el, objective)), done)
+        items = todo.screen_items(snap, h, lambda el: _is_dangerous(el, objective))
+        await todo.remember(state["app"], items, snap.window_title, state["run_id"])
+        todo_list, added = todo.merge(todo_list, items, done)
     before = len(todo_list)
     todo_list, removed = todo.prune(todo_list, done, tries)
     finished = sum(1 for i in state.get("todo", []) if i["key"] in done)
@@ -461,6 +509,8 @@ async def _choose(state: ExplorerState, rt: Runtime, snap: Snapshot, tracking: d
     budget = group.get("budget", {})
     if state.get("step", 0) >= state["max_steps"]:
         return {"done": True, "finish_reason": f"step budget ({state['max_steps']}) used"}
+    if await control.wrapping_up(state["run_id"]):
+        return {"done": True, "finish_reason": "the user chose to finish with what was learned"}
     if budget.get("max_usd") and await _group_cost(group["id"]) >= float(budget["max_usd"]):
         return {"done": True, "finish_reason": f"group USD budget (${budget['max_usd']:.3f}) used"}
 
@@ -542,8 +592,8 @@ async def _apply_decision(state: ExplorerState, rt: Runtime, d: ExplorerDecision
     danger_ids = set()
     for flag in d.dangerous:
         el = snap.by_id(flag.element_id)
-        if el is None:
-            continue
+        if el is None or not can_be_dangerous(el.role, el.name or ""):
+            continue  # opening a menu, a tab or a dialog only shows more of the app: it is explored
         danger_ids.add(el.id)
         act = Action(kind="click", selector=el.selector())
         await graph_store.mark_dangerous(app, h, act.key(), act.model_dump(), flag.reason, state["run_id"])
@@ -639,6 +689,11 @@ async def act(state: ExplorerState, config: RunnableConfig) -> dict[str, Any]:
             return update
 
     await asyncio.sleep(get_settings().action_delay_s / max(speed, 0.25))
+    if action.kind == "click" and action.selector:
+        sel = action.selector
+        for _ in range(menus_to_close(snap, sel.get("role") or "", sel.get("name") or "", sel.get("path") or "")):
+            await rt.driver.act(Action(kind="key", keys="Escape"))
+            await asyncio.sleep(0.2)
     result = await rt.driver.act(action)
     describe = action.describe()
     target = result.target.model_dump() if result.target else (el.model_dump() if el else None)
@@ -747,7 +802,8 @@ def initial_state(*, run_id: str, app_spec: dict[str, Any], group: dict[str, Any
         run_id=run_id, app=app_spec["name"], app_spec=app_spec, group=group, agent_id=agent_id, step=0,
         max_steps=int(budget.get("max_steps", get_settings().max_steps_per_group)), queue=[], nav=[], tried={},
         decided=[], plans={}, idle=0, escape_tried=[], recent=[], trace=[], skills=[], llm_calls=0, vision_calls=0, resets=0,
-        todo=[], todo_seen=[], todo_done=0, todo_tries={}, todo_nav={}, done=False,
+        todo=[{k: i[k] for k in ("key", "h", "describe", "prio")} for i in group.get("targets") or []],
+        todo_seen=[], todo_done=0, todo_tries={}, todo_nav={}, done=False,
     )
 
 

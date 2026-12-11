@@ -45,6 +45,11 @@ the data it acts on: "mark done" only clicks the checkbox, it does not add a tas
 Tool names are snake_case and start with "{{ app_prefix }}_", for example {{ app_prefix }}_add. Descriptions say when to
 use the tool and what it returns. Produce at most 6 tools, the most useful first.
 
+## Coverage
+Go through the wanted capabilities one by one. Each one the knowledge supports gets a tool: a warning such as "Replace
+changes the document at once" is evidence that the action works, not a reason to skip it. For each wanted capability
+you cannot build from the evidence, add one line to `missing`: "<capability>: <what is not known yet>".
+
 ## Knowledge (L2, confidence >= threshold)
 {{ knowledge }}
 
