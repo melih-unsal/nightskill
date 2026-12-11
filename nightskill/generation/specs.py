@@ -185,6 +185,13 @@ def validate_spec(spec: ToolSpec, allowed_evidence: set[int], results: list[dict
     for p in spec.params:
         if not p.name.isidentifier():
             return f"bad parameter name {p.name}"
+    clicked = [(st.name or "").lower() for st in spec.steps if st.op in ("click", "double_click") and st.name]
+    for case in spec.tests:
+        expected = (case.expect_contains or case.expect_equals or "").strip().lower()
+        if len(expected) >= 3 and any(expected in name for name in clicked) and not any(expected in a.value.lower() for a in case.args):
+            # "Explanation" after clicking "Explanation": the label is on screen whatever the tool did.
+            return (f"its test expects {expected!r}, the label of a control the tool clicks, which is shown whatever "
+                    "the tool did: expect a value that depends on the tool's input or on data the test setup created")
     return None
 
 

@@ -258,6 +258,17 @@ async def generate_for_run(run_id: str, app_name: str, only: list[str] | None = 
             if problem:
                 bad[t.name] = problem
                 ok.remove(t)
+        # A test that sets up with a tool rejected just above cannot run: it goes back with the others.
+        changed = True
+        while changed:
+            usable = {t.name for t in ok} | set(others)
+            changed = False
+            for t in list(ok):
+                lost = sorted({c.tool for case in t.tests for c in case.setup} - usable)
+                if lost:
+                    bad[t.name] = f"its test setup uses {', '.join(lost)}, which was rejected: set up with a tool that ships"
+                    ok.remove(t)
+                    changed = True
         # The same steps under another name ("write" and "write_text") is one tool: keep the first, and
         # drop the copy quietly (it is not a failure to fix or to report).
         seen = {same_steps(o): n for n, o in others.items()}

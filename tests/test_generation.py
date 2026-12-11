@@ -479,3 +479,56 @@ def test_two_tools_with_the_same_steps_are_one_tool():
     assert S.same_steps(a) == S.same_steps(b)  # parameter names do not make it another tool
     b.steps[-1].source = "texts"
     assert S.same_steps(a) != S.same_steps(b)
+
+
+def test_a_test_that_only_expects_a_clicked_label_proves_nothing():
+    spec = S.ToolSpec.model_validate({
+        "name": "r_read_explanation", "description": "Use to read.", "returns": "text", "params": [],
+        "steps": [{"op": "click", "role": "button", "name": "Explanation"}, {"op": "read", "source": "texts"}],
+        "tests": [{"args": [], "expect_contains": "Explanation"}], "evidence": [1]})
+    assert "the label of a control the tool clicks" in S.validate_spec(spec, {1})
+    spec.tests[0].expect_contains = "matches a digit"
+    assert S.validate_spec(spec, {1}) is None
+
+
+@pytest.mark.db
+async def test_a_tool_whose_setup_tool_was_rejected_does_not_break_the_run(db, tmp_path, monkeypatch):
+    from contextlib import asynccontextmanager
+
+    import nightskill.generation.pipeline as P
+    from nightskill.config import get_settings
+    from nightskill.memory import l2
+    from nightskill.memory.embeddings import embed_documents
+    from nightskill.sandbox.pool import Slot
+
+    monkeypatch.setattr(type(get_settings()), "outputs_dir", tmp_path, raising=False)
+    vec = (await embed_documents(["Toggle a flag"]))[0]
+    l2_id, _ = await l2.store_inference(l2.Inference(kind="procedure", title="Flags", confidence=0.95, sources=[],
+                                                     text="Click the flag button, then read the pattern."), "texteditor", "run-gen", vec)
+    base = {"description": "Use it.", "returns": "text", "params": [], "evidence": [l2_id]}
+    # The flag tool has no test (rejected, and so is its retry); the flavor tool sets up with it.
+    flag = {**base, "name": "texteditor_toggle_flag", "steps": [{"op": "click", "role": "push button", "name": "g"},
+                                                                {"op": "read", "source": "element", "role": "push button", "name": "g"}],
+            "tests": []}  # no test case: rejected whatever the database holds
+    flavor = {**base, "name": "texteditor_switch_flavor", "steps": [{"op": "click", "role": "push button", "name": "Python"},
+                                                                    {"op": "read", "source": "texts"}],
+              "tests": [{"args": [], "setup": [{"tool": "texteditor_toggle_flag", "args": []}], "expect_contains": "re.compile"}]}
+
+    async def fake_invoke(ctx, messages, *, schema=None, **kw):  # noqa: ANN001, ARG001
+        return None, S.CodegenOutput.model_validate({"tools": [flag, flavor]})
+
+    async def fake_pytest(server_dir, url, timeout=900, on_test=None, only=None):  # noqa: ANN001, ARG001
+        return {}
+
+    class Pool:
+        @asynccontextmanager
+        async def acquire(self, **kw):  # noqa: ANN003, ARG002
+            yield Slot(name="slot1", index=1, api_url="http://fake", vnc_url=""), None
+
+    monkeypatch.setattr(P, "invoke", fake_invoke)
+    monkeypatch.setattr(P, "run_pytest", fake_pytest)
+    monkeypatch.setattr(P, "get_pool", lambda: Pool())
+    result = await P.generate_for_run("run-gen", "texteditor", e2e=False)  # used to raise "not in this server"
+    status = {t["name"]: (t["status"], t["reason"]) for t in result["tools"]}
+    assert status["texteditor_switch_flavor"][0] == "failed"
+    assert "texteditor_toggle_flag" in status["texteditor_switch_flavor"][1]  # rejected, with the reason

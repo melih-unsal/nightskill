@@ -15,6 +15,7 @@ already has are matched without a model call; everything else costs one or two S
 from __future__ import annotations
 
 import asyncio
+import html
 import math
 import re
 import urllib.parse
@@ -94,6 +95,16 @@ def norm(text: str) -> str:
 
 def slug(text: str) -> str:
     return re.sub(r"[^a-z0-9]+", "-", (text or "").lower()).strip("-")[:40] or "app"
+
+
+def web_name(host: str, title: str) -> str:
+    """A short name for a web app: the site's own name from its host ("regex101.com" -> "regex101").
+    The page title is often a whole sentence ("regex101: Online Regex Tester, Builder, ..."), and the
+    name prefixes every tool, so a long one cuts tool names off in the middle of a word."""
+    labels = [p for p in host.lower().split(".") if p and p not in ("www", "app", "web")]
+    if host.replace(".", "").isdigit() or not labels:
+        return slug(title)[:24].strip("-") or "web-app"
+    return slug(labels[-2] if len(labels) >= 2 else labels[0])[:24] or "web-app"
 
 
 # Sandbox daemon ------------------------------------------------------------------
@@ -279,7 +290,7 @@ async def _find_url(url: str) -> FindResult:
                           message=f"This link is a Debian package ({name}). Download and install it in the sandbox?")
     if "html" in ctype:
         m = re.search(rb"<title[^>]*>(.*?)</title>", head, re.I | re.S)
-        title = re.sub(r"\s+", " ", m.group(1).decode("utf-8", "replace")).strip()[:80] if m else host
+        title = html.unescape(re.sub(r"\s+", " ", m.group(1).decode("utf-8", "replace"))).strip()[:80] if m else host
         c = Candidate(key=f"web:{final}", source="web", title=title or host, url=final, description=final)
         return FindResult(status="found", query=url, candidates=[c],
                           message=f"A web app: the agents open {final} in the sandbox browser.")
@@ -361,7 +372,7 @@ async def accept(c: Candidate) -> dict[str, Any]:
         spec = {"title": c.title or parts.netloc, "kind": "web", "url": c.url, "reset": "",
                 "goal": c.goal or DEFAULT_GOAL.format(title=c.title or parts.netloc),
                 "tool_hint": c.tool_hint or "the most common tasks of the web app", "added_by": "app finder"}
-        name = _unique_name(slug(c.title if c.title and c.title != parts.netloc else parts.netloc), spec)
+        name = _unique_name(web_name(parts.hostname or "", c.title or ""), spec)
         save_user_app(name, spec)
         return {"name": name, **spec}
 

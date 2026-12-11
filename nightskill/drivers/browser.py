@@ -67,8 +67,8 @@ SNAPSHOT_JS = r"""
     for (const a of ['data-testid', 'data-test', 'data-cy', 'data-qa']) {
       const v = el.getAttribute(a); if (v && unique(`[${a}="${CSS.escape(v)}"]`)) return `[${a}="${CSS.escape(v)}"]`;
     }
-    // Generated ids (react-select-3, ember123, uuids) change between page loads: skip them.
-    if (el.id && !/\d{3,}|[0-9a-f]{8}-|^:|^(ember|react|mui|radix|headlessui)/i.test(el.id) && unique('#' + CSS.escape(el.id))) return '#' + CSS.escape(el.id);
+    // Generated ids (react-select-3, ember123, uuids, React's useId ":r5:", "«r5»", "_r_5_") change between page loads: skip them.
+    if (el.id && !/\d{3,}|[0-9a-f]{8}-|^:|«|_r_[0-9a-z]*_|^(ember|react|mui|radix|headlessui|base-ui)/i.test(el.id) && unique('#' + CSS.escape(el.id))) return '#' + CSS.escape(el.id);
     const nm = el.getAttribute('name'); if (nm && unique(`${tag}[name="${CSS.escape(nm)}"]`)) return `${tag}[name="${CSS.escape(nm)}"]`;
     // aria-label is left out on purpose: it usually holds data ("Delete Buy milk"), and the
     // ARIA role + name lookup already finds such controls.
@@ -104,6 +104,15 @@ SNAPSHOT_JS = r"""
     const ctx = contextOf(el); if (ctx && ctx !== nameOf(el)) h.context = ctx;
     return h;
   };
+  // A modal, a popover or a banner on top hides what is under it: those elements are on the page,
+  // but a click lands on the overlay. Only what the topmost element at its center belongs to counts.
+  const covered = (el) => {
+    const r = el.getBoundingClientRect();
+    const x = Math.min(Math.max(r.left + r.width / 2, 1), innerWidth - 1);
+    const y = Math.min(Math.max(r.top + r.height / 2, 1), innerHeight - 1);
+    const hit = document.elementFromPoint(x, y);
+    return !!hit && hit !== el && !el.contains(hit) && !hit.contains(el);
+  };
   const offX = window.screenX + Math.max(0, (outerWidth - innerWidth) / 2);
   const offY = window.screenY + Math.max(0, outerHeight - innerHeight);
   const out = []; const texts = [];
@@ -118,6 +127,7 @@ SNAPSHOT_JS = r"""
     if (!role) continue;
     const interactive = ['link','button','combobox','textbox','checkbox','radio','tab','menuitem','option','switch'].includes(role) || (role === 'listitem' && false);
     const name = nameOf(el);
+    if (covered(el)) continue;
     if (!interactive) {
       if (['heading','label','paragraph','listitem'].includes(role)) { const t = textOf(el); if (t && t.length < 200 && !texts.includes(t)) texts.push(t); }
       if (role !== 'listitem') continue;
@@ -144,6 +154,16 @@ SNAPSHOT_JS = r"""
 
 
 ARIA_ROLES = {"button", "link", "textbox", "checkbox", "radio", "combobox", "tab", "menuitem", "option", "switch", "listitem"}
+
+
+def _short_error(exc: Exception) -> str:
+    """The first line and the end of Playwright's call log: the end says why ("<div class=modal>
+    intercepts pointer events"), which is what the explorer needs to recover."""
+    lines = [ln.strip() for ln in str(exc).splitlines() if ln.strip()]
+    if not lines:
+        return type(exc).__name__
+    head, tail = lines[0][:160], " | ".join(lines[1:])[-260:]
+    return f"{type(exc).__name__}: {head}" + (f" ... {tail}" if tail else "")
 
 
 class BrowserDriver(UIDriver):
@@ -283,16 +303,21 @@ class BrowserDriver(UIDriver):
             elif action.kind == "double_click":
                 await loc.dblclick(timeout=4000)
             elif action.kind == "type":
-                if action.clear:
-                    await loc.fill("", timeout=4000)
                 await loc.click(timeout=4000)
+                if action.clear:
+                    try:
+                        await loc.fill("", timeout=2000)
+                    except Exception:  # noqa: BLE001
+                        # A code editor or a custom widget (role=textbox on a div) cannot be filled: clear it the way a person would.
+                        await page.keyboard.press("Control+A")
+                        await page.keyboard.press("Backspace")
                 await page.keyboard.type(action.text or "", delay=25)
             elif action.kind == "select":
                 await loc.select_option(label=action.text, timeout=4000)
             await page.wait_for_timeout(300)
             return ActionResult(ok=True, target=el, point=el.center if el is not None else None)
         except Exception as exc:  # noqa: BLE001
-            return ActionResult(ok=False, error=f"{type(exc).__name__}: {str(exc)[:300]}")
+            return ActionResult(ok=False, error=_short_error(exc))
 
     async def _navigate(self, target: str) -> ActionResult:
         """Open a page of the same site (a link's href, a route). Other origins are refused."""

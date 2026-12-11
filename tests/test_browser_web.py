@@ -116,3 +116,22 @@ def test_dangerous_hrefs_are_caught() -> None:
     account = Element(id="e1", role="link", name="Account", attrs={"href": "/logout"})
     assert _is_dangerous(account, "learn the task list")
     assert not _is_dangerous(Element(id="e2", role="link", name="Settings", attrs={"href": "/settings"}), "x")
+
+
+async def test_a_modal_on_top_hides_the_page_under_it(driver: BrowserDriver) -> None:
+    # A paywall popup like regex101's "Upgrade To Pro": the page is still in the DOM, but every click lands on the overlay.
+    await driver.page.evaluate("""() => {
+      const o = document.createElement('div');
+      o.style.cssText = 'position:fixed;inset:0;background:rgba(0,0,0,.4);z-index:10';
+      o.innerHTML = '<div role="dialog" aria-modal="true" style="background:#fff;margin:80px auto;width:300px">' +
+        '<h2>Upgrade To Pro</h2><button type="button" aria-label="Close" id="base-ui-_r_5b_">x</button></div>';
+      document.body.appendChild(o);
+    }""")
+    snap = await driver.snapshot()
+    names = [e.name for e in snap.elements]
+    assert "Close" in names and "Add" not in names and "Settings" not in names  # only what a click can reach
+    assert "Upgrade To Pro" in snap.texts and "Tasks" not in snap.texts
+    close = next(e for e in snap.elements if e.name == "Close")
+    assert "css" not in close.attrs  # React's useId changes on every render: not a stable selector
+    r = await driver.act(Action(kind="click", selector={"role": "button", "name": "Delete Buy milk", "css": "#add"}))
+    assert not r.ok and "intercepts pointer events" in r.error  # the reason survives, so the explorer can react

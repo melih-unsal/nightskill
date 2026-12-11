@@ -52,8 +52,11 @@ MAX_ROUNDS = 12  # planning rounds per run, a guard against a todo list that nev
 
 
 def reserve_usd(budget: float) -> float:
-    """What exploring leaves for generating and testing the tools (and for the round that is running)."""
-    return max(0.01, 0.1 * budget)
+    """What exploring leaves for generating and testing the tools (and for the round that is running).
+    Generating costs about $0.01 to $0.02 for a small desktop app and about $0.05 for a web app with many
+    pages (consolidating the memory, codegen, a second look, fix rounds): a tenth of a $0.20 budget ran out
+    in the middle of it."""
+    return max(0.02, 0.25 * budget)
 
 
 class GroupPlan(BaseModel):
