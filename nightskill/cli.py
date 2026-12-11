@@ -352,22 +352,43 @@ def test_outputs(
 @app.command("install-skills")
 def install_skills(
     app_name: str = typer.Argument(..., metavar="APP"),
-    target: Optional[Path] = typer.Option(None, help="Destination (default ~/.claude/skills)"),
+    agent: str = typer.Option("claude", "--agent", "-a",
+                              help="claude, codex, gemini, copilot, or all (every agent installed on this machine)"),
+    target: Optional[Path] = typer.Option(None, help="Destination folder (default: the agent's skills folder)"),
     yes: bool = typer.Option(False, "--yes", "-y", help="Do not ask for confirmation"),
 ) -> None:
-    """Copy the generated skills of APP into your Claude Code skills folder (only when you ask)."""
-    from nightskill.generation.install import claude_skills_dir, install
+    """Copy the generated skills of APP into a coding agent's skills folder (only when you ask)."""
+    from nightskill.config import get_settings
+    from nightskill.generation.install import AGENTS, install, mcp_setup, skills_dir
 
-    dest = target or claude_skills_dir()
-    if not yes and not typer.confirm(f"Copy the {app_name} skills into {dest}?"):
+    if agent != "all" and agent not in AGENTS:
+        console.print(f"[red]unknown agent {agent!r}[/red]: use {', '.join(AGENTS)} or all")
+        raise typer.Exit(2)
+    agents = [a for a in AGENTS if Path(AGENTS[a]["home"]).expanduser().exists()] if agent == "all" else [agent]
+    if not agents:
+        console.print("[red]none of Claude Code, Codex, Gemini CLI or Copilot CLI is installed here[/red]")
         raise typer.Exit(1)
-    try:
-        res = install(app_name, dest)
-    except FileNotFoundError as exc:
-        console.print(f"[red]{exc}[/red]")
-        raise typer.Exit(1) from exc
-    for p in res["installed"]:
-        console.print(f"installed {p}")
+    dests = {a: (target or skills_dir(a)) for a in agents}
+    where = ", ".join(f"{dests[a]} ({AGENTS[a]['label']})" for a in agents)
+    if not yes and not typer.confirm(f"Copy the {app_name} skills into {where}?"):
+        raise typer.Exit(1)
+    server = str(get_settings().outputs_dir.resolve() / app_name / "mcp_server" / "server.py")
+    failed = False
+    for a in agents:
+        try:
+            res = install(app_name, target, agent=a)
+        except FileNotFoundError as exc:
+            console.print(f"[red]{exc}[/red]")
+            failed = True
+            continue
+        for p in res["installed"]:
+            console.print(f"installed {p}", soft_wrap=True)
+        for p in res["skipped"]:
+            console.print(f"[yellow]skipped[/yellow] {p}", soft_wrap=True)
+        console.print(f"\nTo use the tools from {AGENTS[a]['label']}, register the MCP server:")
+        print(mcp_setup(app_name, a, server) + "\n")  # plain print: a wrapped command cannot be pasted
+    if failed:
+        raise typer.Exit(1)
 
 
 @app.command()

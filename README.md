@@ -21,7 +21,7 @@
 <p align="center">
   Point nightskill at a desktop app on <b>Linux, Windows or macOS</b>, or at a web app. A team of agents explores it in a sandbox desktop,
   remembers what works, and turns that knowledge into <b>verified Agent Skills</b> and a ready to use
-  <b>MCP server</b> for Claude Code or any MCP client. You watch it happen live, and you can pause it at any time.
+  <b>MCP server</b> for Claude Code, Codex, Gemini CLI, Copilot CLI or any MCP client. You watch it happen live, and you can pause it at any time.
 </p>
 
 
@@ -36,7 +36,7 @@
 - [The control room](#the-control-room)
 - [Memory: L3, L2, L1, L0](#memory-l3-l2-l1-l0)
 - [What you get: outputs](#what-you-get-outputs)
-- [Use the skills in Claude Code](#use-the-skills-in-claude-code)
+- [Use the skills in Claude Code, Codex and more](#use-the-skills-in-claude-code-codex-and-more)
 - [Model providers](#model-providers)
 - [Local models](#local-models)
 - [Cost control](#cost-control)
@@ -370,7 +370,7 @@ Seven pages, all live over a WebSocket:
 | **Live** | The desktop of every slot (noVNC) with a box drawn over the element each agent is acting on, the plan with the status of every task group, the activity feed, the L1 working memory of the selected agent, player controls (pause, resume, step, stop, speed) and a live cost counter that turns into a "budget reached" dialog. |
 | **Timeline** | Replay of a run: a scrubber over every step with the screenshot, the action box, the decision and the effect. |
 | **Memory** | L0 rules (approve, edit, demote, reject), L1 retrieval playground (vector search and ripgrep), L2 inferences with their L3 evidence and screenshots, raw L3. |
-| **Learned** | The app graph, the generated tools and skills with status and reason, the report, the MCP server code and a button to install the skills into Claude Code. |
+| **Learned** | The app graph, the generated tools and skills with status and reason, the report, the MCP server code, and a button that installs the skills into Claude Code, Codex, Gemini CLI or GitHub Copilot CLI (or shows the commands to run on your machine). |
 | **Cost** | Spend by model, role, agent, task group and run, vision calls, every call with a link to its Langfuse trace, and a cross check against Langfuse. |
 | **Settings** | Provider status, the model of every role (change it from the UI), limits and memory thresholds. |
 
@@ -468,20 +468,41 @@ nightskill test calculator           # generated pytest suite against http://loc
 nightskill test calculator --e2e     # plus a headless Claude Code check (skipped if `claude` is missing)
 ```
 
-## Use the skills in Claude Code
+## Use the skills in Claude Code, Codex and more
 
-Skills are **never installed automatically**. When you want them:
+The skills are plain [Agent Skills](https://agentskills.io) (a folder with a `SKILL.md` per skill), so every
+coding agent that reads that format can use them. They are **never installed automatically**. When you want
+them, pick the agent:
+
+| Agent | Skills folder | `--agent` |
+| --- | --- | --- |
+| Claude Code | `~/.claude/skills` | `claude` (default) |
+| OpenAI Codex | `~/.agents/skills` (the shared folder; Gemini CLI and Copilot CLI read it too) | `codex` |
+| Gemini CLI | `~/.gemini/skills` | `gemini` |
+| GitHub Copilot CLI | `~/.copilot/skills` | `copilot` |
 
 ```bash
-nightskill install-skills calculator      # asks first, copies to ~/.claude/skills/
+nightskill install-skills calculator                 # Claude Code; asks first
+nightskill install-skills calculator --agent codex   # or gemini, copilot, or all (every agent installed here)
 ```
 
-or press "Install skills into Claude Code" on the Learned page. To use the MCP server:
+or pick the agent next to "Install skills" on the Learned page. The API runs in a container that cannot see
+your home folder, so there the page shows the commands to run on your machine instead, ready to copy. A skill
+keeps its own folder name (the `name` in its SKILL.md), and a folder nightskill did not write is never
+replaced. Override a folder with `NIGHTSKILL_<AGENT>_SKILLS_DIR`.
+
+The skills call the app's MCP server, so register it with the same agent (the command prints after the
+install). From the nightskill folder, after `pip install -r outputs/calculator/mcp_server/requirements.txt`:
 
 ```bash
-claude mcp add nightskill-calculator -e NIGHTSKILL_SANDBOX_URL=http://localhost:7001 \
-  -- python outputs/calculator/mcp_server/server.py
+claude mcp add nightskill-calculator -e NIGHTSKILL_SANDBOX_URL=http://localhost:7001 -- python "$PWD/outputs/calculator/mcp_server/server.py"
+codex mcp add nightskill-calculator --env NIGHTSKILL_SANDBOX_URL=http://localhost:7001 -- python "$PWD/outputs/calculator/mcp_server/server.py"
+gemini mcp add -s user -e NIGHTSKILL_SANDBOX_URL=http://localhost:7001 nightskill-calculator python "$PWD/outputs/calculator/mcp_server/server.py"
 ```
+
+For GitHub Copilot CLI, add the server to `~/.copilot/mcp-config.json` (`"type": "local"`, `"command": "python"`,
+the server path in `"args"`, the same `env`); `nightskill install-skills calculator --agent copilot` prints the
+exact snippet.
 
 The tools drive the app in the sandbox desktop, so keep `docker compose up` running (or run the
 desktop service alone with `docker compose up desktop`).
@@ -596,7 +617,7 @@ nightskill pause | resume | step | stop RUN      control a run (resume also work
 nightskill speed RUN 2 | budget RUN 1.00         playback speed, raise the budget
 nightskill generate RUN                          re-run generation for a run
 nightskill test APP [--e2e]                      run the generated tests on this machine
-nightskill install-skills APP                    copy skills into ~/.claude/skills (asks first)
+nightskill install-skills APP [--agent A]        copy skills to claude, codex, gemini, copilot or all (asks first)
 nightskill memory l0 | search Q | grep P | promote | approve ID | reject ID
 nightskill providers | doctor | hello            check providers, services, slots and tracing
 nightskill daemon [--port 7101] [--host 0.0.0.0] serve this machine's desktop as a slot (Windows, macOS, Linux)

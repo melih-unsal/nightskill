@@ -41,6 +41,14 @@ const routes: Record<string, unknown> = {
   "/api/apps/calculator/graph": { app: "calculator", states: [{ id: "abc", name: "Main", window: "Calculator", visits: 3 }], edges: [] },
   "/api/apps/calculator/skills": [{ id: 1, name: "calc_compute", status: "verified", description: "Computes", spec: { params: [{ name: "expression", type: "string" }], evidence: [3] } }],
   "/api/apps/calculator/outputs": { exists: true, path: "/outputs/calculator", files: ["report.md"], report: "# Report\n\n- one", server: "print(1)" },
+  "/api/skill-agents": [
+    { agent: "claude", label: "Claude Code", dir: "~/.claude/skills", commands: { nightskill: "nightskill install-skills calculator --agent claude", copy: "cp claude", requirements: "pip install -r req", mcp: "claude mcp add nightskill-calculator" } },
+    { agent: "codex", label: "Codex", dir: "~/.agents/skills", note: "The shared Agent Skills folder.", commands: { nightskill: "nightskill install-skills calculator --agent codex", copy: "cp codex", requirements: "pip install -r req", mcp: "codex mcp add nightskill-calculator" } },
+  ],
+  "/api/apps/calculator/install-skills": {
+    agent: "codex", installed: [], skipped: [], error: "~/.codex does not exist on this machine",
+    commands: { nightskill: "nightskill install-skills calculator --agent codex", copy: "cp codex", requirements: "pip install -r req", mcp: "codex mcp add nightskill-calculator" },
+  },
   "/api/cost": { total_usd: 0.01, calls: 3, vision_calls: 0, all_time_usd: 0.01, global_max_usd: 4.5, langfuse_url: "http://lf", by_model: [{ key: "claude-haiku-5-5", calls: 3, input_tokens: 10, output_tokens: 5, cache_read_tokens: 0, cost_usd: 0.01 }], by_role: [], by_agent: [], by_group: [], by_run: [], by_alias: [], entries: [] },
   "/api/settings": {
     providers: [{ name: "anthropic", kind: "anthropic", enabled: true, reason: "API key found", tiers: { SMALL: "claude-haiku-5-5", MEDIUM: "claude-sonnet-5-5", LARGE: "claude-opus-5-5" } }],
@@ -108,7 +116,7 @@ describe("pages render", () => {
     at("/live/calc-2");
     const dialog = await screen.findByRole("dialog", { name: "Budget reached" });
     const input = screen.getByLabelText("New budget") as HTMLInputElement;
-    expect(input.value).toBe("0.10"); // twice the old budget
+    await waitFor(() => expect(input.value).toBe("0.10")); // twice the old budget, filled in after the dialog opens
     expect(screen.getByRole("button", { name: "Raise and resume" })).toBeEnabled();
     fireEvent.click(screen.getByRole("button", { name: "Later" }));
     await waitFor(() => expect(dialog).not.toBeInTheDocument());
@@ -129,7 +137,19 @@ describe("pages render", () => {
   it("learned", async () => {
     at("/learned/calculator");
     expect(await screen.findByText("calc_compute")).toBeInTheDocument();
-    expect(screen.getByText("Install skills into Claude Code")).toBeInTheDocument();
+    expect(await screen.findByText("Install skills into Claude Code")).toBeInTheDocument();
+  });
+  it("installs skills into another coding agent, or shows the commands to run", async () => {
+    vi.stubGlobal("confirm", () => true);
+    at("/learned/calculator");
+    await screen.findByText("Install skills into Claude Code");
+    fireEvent.change(screen.getByLabelText("Coding agent"), { target: { value: "codex" } });
+    fireEvent.click(screen.getByRole("button", { name: "Install skills into Codex" }));
+    expect(await screen.findByText(/cannot reach your home folder/)).toBeInTheDocument();
+    expect(screen.getByText("nightskill install-skills calculator --agent codex")).toBeInTheDocument();
+    expect(screen.getByText("codex mcp add nightskill-calculator")).toBeInTheDocument();
+    expect(screen.getByText("The shared Agent Skills folder.")).toBeInTheDocument();
+    localStorage.removeItem("nightskill.skillAgent");
   });
   it("cost", async () => {
     at("/cost");

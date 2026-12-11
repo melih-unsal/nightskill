@@ -104,9 +104,55 @@ def test_install_only_copies_on_request(tmp_path, monkeypatch):
     R.render_skills(APP, [multiply()], {"calculator_multiply": "verified"}, "run-gen", [])
     target = tmp_path / ".claude" / "skills"
     (tmp_path / ".claude").mkdir()
+    old = target / "nightskill-calculator-calculator-multiply"  # how earlier versions named the folder
+    old.mkdir(parents=True)
+    (old / "SKILL.md").write_text("---\nname: x\n---\nLearned automatically by nightskill from Galculator")
     res = install("calculator", target)
-    assert (target / "nightskill-calculator-calculator-multiply" / "SKILL.md").exists()
+    # The folder is the skill's own name, as the Agent Skills format expects; the old folder is gone.
+    assert (target / "calculator-multiply" / "SKILL.md").exists() and not old.exists()
+    assert "name: calculator-multiply" in (target / "calculator-multiply" / "SKILL.md").read_text()
     assert len(res["installed"]) == 1
+
+
+def test_install_never_replaces_a_skill_it_did_not_write(tmp_path):
+    from nightskill.generation.install import install
+
+    R.render_skills(APP, [multiply()], {"calculator_multiply": "verified"}, "run-gen", [])
+    mine = tmp_path / "skills" / "calculator-multiply"
+    mine.mkdir(parents=True)
+    (mine / "SKILL.md").write_text("---\nname: calculator-multiply\n---\nmy own skill")
+    res = install("calculator", tmp_path / "skills")
+    assert res["installed"] == [] and "not written by nightskill" in res["skipped"][0]
+    assert (mine / "SKILL.md").read_text().endswith("my own skill")
+
+
+def test_install_into_every_coding_agent(tmp_path, monkeypatch):
+    from nightskill.generation.install import AGENTS, host_commands, install, mcp_setup, skills_dir
+
+    R.render_skills(APP, [multiply()], {"calculator_multiply": "verified"}, "run-gen", [])
+    monkeypatch.setenv("HOME", str(tmp_path))
+    assert skills_dir("codex") == tmp_path / ".agents" / "skills"  # the folder Codex reads
+    assert skills_dir("gemini") == tmp_path / ".gemini" / "skills"
+    with pytest.raises(FileNotFoundError, match="Codex"):
+        install("calculator", agent="codex")  # Codex is not installed in this HOME
+    (tmp_path / ".codex").mkdir()
+    res = install("calculator", agent="codex")
+    assert (tmp_path / ".agents" / "skills" / "calculator-multiply" / "SKILL.md").exists() and res["agent"] == "codex"
+    monkeypatch.setenv("NIGHTSKILL_GEMINI_SKILLS_DIR", str(tmp_path / "g"))
+    assert skills_dir("gemini") == tmp_path / "g"
+    with pytest.raises(ValueError):
+        install("calculator", agent="cursor-ish")
+
+    server = "/opt/my repo/outputs/calculator/mcp_server/server.py"
+    assert mcp_setup("calculator", "claude", server).startswith("claude mcp add nightskill-calculator -e NIGHTSKILL_SANDBOX_URL=")
+    assert mcp_setup("calculator", "codex", server).endswith("-- python '/opt/my repo/outputs/calculator/mcp_server/server.py'")
+    assert mcp_setup("calculator", "gemini", server).startswith("gemini mcp add -s user -e NIGHTSKILL_SANDBOX_URL=")
+    copilot = mcp_setup("calculator", "copilot", server)
+    assert copilot.startswith("# add to ~/.copilot/mcp-config.json") and '"type": "local"' in copilot
+    for agent in AGENTS:
+        cmds = host_commands("calculator", agent)
+        assert cmds["nightskill"] == f"nightskill install-skills calculator --agent {agent}"
+        assert AGENTS[agent]["dir"] in cmds["copy"] and '"$PWD/outputs/calculator/mcp_server/server.py"' in cmds["mcp"] + cmds["requirements"].replace("requirements.txt", "server.py")
 
 
 def test_read_element_inherits_the_previous_target():

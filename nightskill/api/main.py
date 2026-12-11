@@ -473,15 +473,37 @@ async def app_output_file(app_name: str, path: str) -> dict[str, str]:
     return {"path": path, "text": target.read_text(errors="replace")[:400_000]}
 
 
-@app.post("/api/apps/{app_name}/install-skills")
-async def install_skills(app_name: str) -> dict[str, Any]:
-    """Copies verified skills into the user's Claude skills folder, only when the user asks."""
-    from nightskill.generation.install import install
+@app.get("/api/skill-agents")
+async def skill_agents(app_name: str | None = Query(None, alias="app")) -> list[dict[str, Any]]:
+    """Coding agents the skills can be installed into, with the commands to run on your own machine."""
+    from nightskill.generation.install import AGENTS, host_commands
 
+    return [{"agent": a, **meta, **({"commands": host_commands(app_name, a)} if app_name else {})}
+            for a, meta in AGENTS.items()]
+
+
+class InstallSkillsBody(BaseModel):
+    agent: str = "claude"
+
+
+@app.post("/api/apps/{app_name}/install-skills")
+async def install_skills(app_name: str, body: InstallSkillsBody | None = None) -> dict[str, Any]:
+    """Copies the skills into a coding agent's skills folder, only when the user asks.
+
+    The API usually runs in a container that cannot see your home folder: then the answer carries the
+    commands to run on your machine instead.
+    """
+    from nightskill.generation.install import AGENTS, host_commands, install
+
+    agent = (body or InstallSkillsBody()).agent
+    if agent not in AGENTS:
+        raise HTTPException(400, f"unknown agent {agent!r}: use one of {', '.join(AGENTS)}")
+    commands = host_commands(app_name, agent)
     try:
-        return install(app_name)
+        return {**install(app_name, agent=agent), "commands": commands}
     except (FileNotFoundError, PermissionError) as exc:
-        return {"installed": [], "error": str(exc), "hint": f"Run on your machine: nightskill install-skills {app_name}"}
+        return {"agent": agent, "installed": [], "skipped": [], "error": str(exc), "commands": commands,
+                "hint": f"Run on your machine, in the nightskill folder: {commands['nightskill']}"}
 
 
 # Cost ----------------------------------------------------------------------------

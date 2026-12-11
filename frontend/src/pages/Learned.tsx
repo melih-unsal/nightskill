@@ -1,6 +1,7 @@
 import { useEffect, useMemo, useState } from "react";
 import { useNavigate, useParams } from "react-router-dom";
 import { api, type Json } from "../api";
+import InstallSkills from "../components/InstallSkills";
 import Markdown from "../components/Markdown";
 import Mermaid from "../components/Mermaid";
 import StatusBadge from "../components/StatusBadge";
@@ -40,7 +41,6 @@ export default function Learned() {
   const [outputs, setOutputs] = useState<Json | null>(null);
   const [tab, setTab] = useState<"report" | "graph" | "skills" | "server">("skills");
   const [file, setFile] = useState<{ path: string; text: string } | null>(null);
-  const [install, setInstall] = useState<Json | null>(null);
 
   useEffect(() => {
     api.get<Json[]>("/api/apps").then((a) => {
@@ -52,7 +52,6 @@ export default function Learned() {
   useEffect(() => {
     if (!app) return;
     setFile(null);
-    setInstall(null);
     api.get(`/api/apps/${app}/graph`).then(setGraph).catch(() => setGraph(null));
     api.get<Json[]>(`/api/apps/${app}/skills`).then(setSkills).catch(() => setSkills([]));
     api.get(`/api/apps/${app}/outputs`).then(setOutputs).catch(() => setOutputs(null));
@@ -71,20 +70,8 @@ export default function Learned() {
         <span className="muted small">
           {graph ? `${graph.states?.length ?? 0} screens, ${graph.edges?.length ?? 0} transitions` : ""} · {skills.filter((s) => s.status === "verified").length} verified tools
         </span>
-        <button
-          className="btn primary"
-          disabled={!outputs?.exists}
-          title="Copy the verified skills to ~/.claude/skills. Only happens when you press this."
-          onClick={async () => confirm("Copy the verified skills of this app into your Claude Code skills folder?") && setInstall(await api.post(`/api/apps/${app}/install-skills`))}
-        >
-          Install skills into Claude Code
-        </button>
+        {app && <InstallSkills app={app} disabled={!outputs?.exists} />}
       </div>
-      {install && (
-        <div className="card small">
-          {install.error ? <>Could not install from the server: {install.error}. {install.hint}</> : <>Installed: {install.installed.join(", ") || "nothing"} into {install.target}</>}
-        </div>
-      )}
 
       <div className="tabs" role="tablist">
         {(["skills", "graph", "report", "server"] as const).map((t) => (
