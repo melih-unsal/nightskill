@@ -57,6 +57,34 @@ async def test_runs_of_apps_the_sandbox_cannot_start_are_refused(client):
     assert client.queued == []
 
 
+async def test_app_finder_endpoints(client, monkeypatch):
+    from nightskill.agents import app_finder as af
+
+    async def fake_find(query):  # noqa: ANN001
+        if query == "boom":
+            raise af.FinderError("no Linux sandbox slot is running")
+        return af.FindResult(status="confirm", query=query, message="Did you mean Gnumeric?",
+                             candidates=[af.Candidate(key="apt:gnumeric", source="apt", title="Gnumeric",
+                                                      package="gnumeric", install=True)])
+
+    accepted = []
+
+    async def fake_accept(c):  # noqa: ANN001
+        accepted.append(c)
+        return {"name": "gnumeric", "kind": "desktop", "launch": "gnumeric"}
+
+    monkeypatch.setattr(af, "find", fake_find)
+    monkeypatch.setattr(af, "accept", fake_accept)
+    res = (await client.post("/api/apps/find", json={"query": "a spreadsheet"})).json()
+    assert res["status"] == "confirm" and res["candidates"][0]["install"] is True
+    r = await client.post("/api/apps/find", json={"query": "boom"})
+    assert r.status_code == 400 and "sandbox" in r.json()["detail"]
+    r = await client.post("/api/apps/accept", json={"candidate": res["candidates"][0]})
+    assert r.json()["name"] == "gnumeric" and accepted[0].package == "gnumeric"
+    r = await client.post("/api/apps/accept", json={"candidate": {"key": "x", "source": "shell", "title": "x"}})
+    assert r.status_code == 400  # unknown sources are refused before anything runs
+
+
 async def test_run_lifecycle_and_controls(client):
     r = await client.post("/api/runs", json={"app": "calculator", "budget_usd": 0.05})
     assert r.status_code == 200

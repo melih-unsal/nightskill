@@ -1,15 +1,13 @@
 import { useCallback, useEffect, useState } from "react";
 import { Link, useNavigate } from "react-router-dom";
 import { api, usd, type Run } from "../api";
+import AppFinder, { type ReadyApp } from "../components/AppFinder";
 import StatusBadge from "../components/StatusBadge";
 import { useEvents } from "../ws";
 
-type App = { name: string; title: string; kind: string; platform?: string | null; goal: string; available?: boolean; reason?: string };
-
 export default function Runs() {
   const [runs, setRuns] = useState<Run[]>([]);
-  const [apps, setApps] = useState<App[]>([]);
-  const [app, setApp] = useState("calculator");
+  const [app, setApp] = useState<ReadyApp | null>(null);
   const [defaultBudget, setDefaultBudget] = useState<number | null>(null);
   const [budget, setBudget] = useState("");
   const [error, setError] = useState<string | null>(null);
@@ -25,22 +23,16 @@ export default function Runs() {
     api.get<{ settings: { max_run_usd?: number } }>("/api/settings")
       .then((d) => setDefaultBudget(d.settings?.max_run_usd ?? null))
       .catch(() => undefined);
-    api.get<App[]>("/api/apps")
-      .then((list) => {
-        setApps(list);
-        // Start on an app that can really run in the sandbox.
-        setApp((cur) => (list.find((a) => a.name === cur)?.available === false ? list.find((a) => a.available !== false)?.name ?? cur : cur));
-      })
-      .catch(() => undefined);
   }, [load]);
   useEvents(null, (e) => {
     if (["run_status", "run_created", "cost"].includes(e.type)) load();
   });
 
   const start = async () => {
+    if (!app) return;
     setError(null);
     try {
-      const run = await api.post<Run>("/api/runs", { app, budget_usd: budget ? Number(budget) : null });
+      const run = await api.post<Run>("/api/runs", { app: app.name, budget_usd: budget ? Number(budget) : null });
       nav(`/live/${run.id}`);
     } catch (e: any) {
       setError(e.message);
@@ -53,34 +45,18 @@ export default function Runs() {
         <div>
           <h1>Learn an app overnight</h1>
           <p className="muted">
-            Agents explore the app in a sandbox desktop, remember what they learn, and turn it into verified Agent Skills and an MCP server.
+            Say which app: agents explore it in a sandbox desktop, remember what they learn, and turn it into verified Agent Skills and an MCP server.
           </p>
         </div>
-        <div className="start">
-          <select aria-label="App" value={app} onChange={(e) => setApp(e.target.value)}>
-            {apps.map((a) => (
-              <option key={a.name} value={a.name} disabled={a.available === false} title={a.reason || undefined}>
-                {a.title} ({a.name}){a.kind === "web" ? " · web" : ` · ${a.platform ?? "linux"}`}
-                {a.available === false ? " · not available" : ""}
-              </option>
-            ))}
-          </select>
-          <input aria-label="Budget USD" placeholder={defaultBudget != null ? `budget $${defaultBudget.toFixed(2)} (default)` : "budget $ (default)"} value={budget} onChange={(e) => setBudget(e.target.value)} size={14} />
-          <button className="btn primary" onClick={start} disabled={apps.find((a) => a.name === app)?.available === false}>
-            Start learning
-          </button>
-        </div>
-        {error && <p className="error">{error}</p>}
-        {apps.some((a) => a.available === false) && (
-          <details className="muted small unavailable">
-            <summary>{apps.filter((a) => a.available === false).length} app(s) cannot run in the current sandbox</summary>
-            <ul>
-              {apps.filter((a) => a.available === false).map((a) => (
-                <li key={a.name}><strong>{a.name}</strong>: {a.reason}</li>
-              ))}
-            </ul>
-          </details>
+        <AppFinder onReady={setApp} />
+        {app && (
+          <div className="start">
+            <span>Learn <strong>{app.title}</strong></span>
+            <input aria-label="Budget USD" placeholder={defaultBudget != null ? `budget $${defaultBudget.toFixed(2)} (default)` : "budget $ (default)"} value={budget} onChange={(e) => setBudget(e.target.value)} size={14} />
+            <button className="btn primary" onClick={start}>Start learning</button>
+          </div>
         )}
+        {error && <p className="error">{error}</p>}
       </section>
 
       <section className="stats">
@@ -112,7 +88,7 @@ export default function Runs() {
               </tr>
             ))}
             {!runs.length && (
-              <tr><td colSpan={6} className="muted">No runs yet. Start one above, or run <code>nightskill learn calculator</code>.</td></tr>
+              <tr><td colSpan={6} className="muted">No runs yet. Type an app above, or run <code>nightskill learn calculator</code>.</td></tr>
             )}
           </tbody>
         </table>

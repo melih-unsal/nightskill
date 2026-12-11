@@ -40,7 +40,7 @@
   <text class="zt" x="328" y="120">NIGHTSKILL CORE</text>
   <rect class="box" x="328" y="135" width="250" height="70" rx="10" fill="#0f2233" stroke="#22d3ee"/>
   <text class="t" x="342" y="164">API (FastAPI)</text>
-  <text class="s" x="342" y="184">REST + WebSocket events</text>
+  <text class="s" x="342" y="184">REST, WebSocket, app finder</text>
   <rect class="box" x="600" y="135" width="250" height="70" rx="10" fill="#0f2233" stroke="#22d3ee"/>
   <text class="t" x="614" y="164">TaskQueue</text>
   <text class="s" x="614" y="184">Hatchet (default) or Celery</text>
@@ -76,7 +76,7 @@
   <text class="s" x="932" y="269">act, snapshot, vision fallback</text>
   <rect class="box" x="918" y="305" width="234" height="70" rx="10" fill="#1d2a12" stroke="#84cc16"/>
   <text class="t" x="932" y="334">Apps</text>
-  <text class="s" x="932" y="354">galculator, mousepad, Tasks web</text>
+  <text class="s" x="932" y="354">preinstalled, or apt after your yes</text>
 
   <!-- Models zone -->
   <rect class="zone" x="30" y="545" width="530" height="185" rx="14"/>

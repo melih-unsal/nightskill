@@ -28,6 +28,17 @@ RUN python3 -m venv --system-site-packages /opt/venv \
     && rm -rf /var/lib/apt/lists/*
 
 RUN useradd -m -s /bin/bash sandbox
+
+# The app finder installs apps the user confirmed in the UI with apt. The sandbox user may run
+# exactly these two apt commands as root and nothing else. ALLOW_APP_INSTALL=false leaves sudo out.
+ARG ALLOW_APP_INSTALL=true
+RUN if [ "$ALLOW_APP_INSTALL" = "true" ]; then \
+      apt-get update && apt-get install -y --no-install-recommends sudo && rm -rf /var/lib/apt/lists/* \
+      && printf '%s\n' \
+         'sandbox ALL=(root) NOPASSWD: /usr/bin/apt-get update -qq' \
+         'sandbox ALL=(root) NOPASSWD: /usr/bin/apt-get install -y --no-install-recommends *' \
+         > /etc/sudoers.d/nightskill-apps && chmod 440 /etc/sudoers.d/nightskill-apps; \
+    fi
 COPY docker/desktop/openbox-rc.xml /etc/xdg/openbox/rc.xml
 COPY docker/desktop/tint2rc /etc/xdg/tint2/tint2rc
 COPY docker/desktop/start.sh docker/desktop/slot.sh /opt/desktop/

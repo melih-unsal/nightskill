@@ -112,6 +112,11 @@ class Settings(BaseSettings):
         return self.data_dir / "settings_overrides.yaml"
 
     @property
+    def user_apps_file(self) -> Path:
+        """Apps added from the Runs page by the app finder (config/apps.yaml stays hand written)."""
+        return self.data_dir / "apps.user.yaml"
+
+    @property
     def screen_size(self) -> tuple[int, int]:
         w, h = self.sandbox_screen.lower().split("x")
         return int(w), int(h)
@@ -186,8 +191,20 @@ def load_models_config() -> dict[str, Any]:
 
 
 def load_apps_config() -> dict[str, dict[str, Any]]:
+    """config/apps.yaml plus the apps the app finder added. A name in config/apps.yaml wins."""
     s = get_settings()
-    return _read_yaml(s.config_dir / "apps.yaml").get("apps", {})
+    apps = dict(_read_yaml(s.user_apps_file).get("apps", {}) or {})
+    apps.update(_read_yaml(s.config_dir / "apps.yaml").get("apps", {}) or {})
+    return apps
+
+
+def save_user_app(name: str, spec: dict[str, Any]) -> None:
+    """Adds or replaces an app in data/apps.user.yaml."""
+    s = get_settings()
+    current = _read_yaml(s.user_apps_file)
+    current.setdefault("apps", {})[name] = spec
+    s.user_apps_file.parent.mkdir(parents=True, exist_ok=True)
+    s.user_apps_file.write_text(yaml.safe_dump(current, sort_keys=True, allow_unicode=True))
 
 
 def get_app(name: str) -> dict[str, Any]:
