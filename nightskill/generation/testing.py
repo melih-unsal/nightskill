@@ -25,8 +25,10 @@ log = get_logger(__name__)
 
 
 async def run_pytest(server_dir: Path, sandbox_url: str, timeout: float = 900,
-                     on_test: Callable[[str], Awaitable[None]] | None = None) -> dict[str, dict[str, Any]]:
-    """Returns {test_name: {"passed": bool, "message": str}}. `on_test(name)` is awaited when a test starts."""
+                     on_test: Callable[[str], Awaitable[None]] | None = None,
+                     only: list[str] | None = None) -> dict[str, dict[str, Any]]:
+    """Returns {test_name: {"passed": bool, "message": str}}. `on_test(name)` is awaited when a test starts.
+    `only` runs just the tests of these tools (after a fix, the others need not run again)."""
     from nightskill.generation.pytest_progress import MARKER
 
     tests = server_dir / "tests"
@@ -36,7 +38,7 @@ async def run_pytest(server_dir: Path, sandbox_url: str, timeout: float = 900,
                "PYTHONUNBUFFERED": "1"}
         proc = await asyncio.create_subprocess_exec(
             sys.executable, "-m", "pytest", "-q", "-p", "no:cacheprovider", "-p", "nightskill.generation.pytest_progress",
-            f"--junitxml={junit}", str(tests),
+            f"--junitxml={junit}", str(tests), *(["-k", " or ".join(f"test_{n}_" for n in only)] if only else []),
             cwd=str(tests), env=env, stdout=asyncio.subprocess.PIPE, stderr=asyncio.subprocess.STDOUT,
         )
         lines: list[str] = []
