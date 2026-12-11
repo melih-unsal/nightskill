@@ -385,10 +385,10 @@ services:
       - |
         ollama serve & pid=$$!
         sleep 3
-        for m in $${OLLAMA_PULL_MODELS:-qwen3:4b}; do ollama pull $$m; done
+        for m in $${OLLAMA_PULL_MODELS:-qwen3:4b-instruct}; do ollama pull $$m; done
         wait $$pid
     environment:
-      OLLAMA_PULL_MODELS: ${OLLAMA_PULL_MODELS:-qwen3:4b}
+      OLLAMA_PULL_MODELS: ${OLLAMA_PULL_MODELS:-qwen3:4b-instruct}
     healthcheck:
       test: ["CMD", "ollama", "list"]
       interval: 10s
