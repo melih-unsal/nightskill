@@ -45,7 +45,7 @@ Logins: Langfuse `admin@nightskill.local` / `nightskill`, Grafana is open read o
 From a terminal:
 
 ```bash
-pip install -e .                       # the CLI, from the checkout; or: docker compose exec api nightskill learn calculator
+pip install nightskill                 # the CLI; or: docker compose exec api nightskill learn calculator
 nightskill learn calculator            # opens the live control room in your browser
 ```
 

@@ -4,6 +4,7 @@
 
 <p align="center">
   <a href="https://melih-unsal.github.io/nightskill/"><img alt="Documentation" src="https://img.shields.io/badge/docs-melih--unsal.github.io%2Fnightskill-22d3ee"></a>
+  <a href="https://pypi.org/project/nightskill/"><img alt="PyPI" src="https://img.shields.io/pypi/v/nightskill?color=8b5cf6"></a>
   <a href="LICENSE"><img alt="License: Apache 2.0" src="https://img.shields.io/badge/license-Apache%202.0-8b5cf6"></a>
   <img alt="Python 3.12" src="https://img.shields.io/badge/python-3.12-22d3ee">
   <img alt="Linux, Windows, macOS" src="https://img.shields.io/badge/OS-Linux%20%7C%20Windows%20%7C%20macOS-a78bfa">
@@ -159,7 +160,7 @@ already has, asks "did you mean ...?" when it is not sure, and offers to install
 installs nothing until you say yes. Then press "Start learning". From a terminal:
 
 ```bash
-pip install -e .                       # or: docker compose exec api nightskill learn calculator
+pip install nightskill                 # or: docker compose exec api nightskill learn calculator
 nightskill learn calculator            # opens the live control room in your browser
 ```
 
