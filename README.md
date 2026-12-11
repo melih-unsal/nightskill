@@ -90,18 +90,21 @@ When everything is healthy, the API prints where to go:
 +----------------------------------------------------+
 ```
 
-Then start a run, from the UI (Runs page, "Start learning") or from a terminal:
+Then open the Runs page and type what to learn: an app's name ("LibreOffice Calc"), what it is ("a paint
+program") or a link to a web app. The [app finder](#choosing-an-app-the-app-finder) checks what the sandbox
+already has, asks "did you mean ...?" when it is not sure, and offers to install a missing app with apt. It
+installs nothing until you say yes. Then press "Start learning". From a terminal:
 
 ```bash
 pip install -e .                       # or: docker compose exec api nightskill learn calculator
 nightskill learn calculator            # opens the live control room in your browser
 ```
 
-Four apps are ready to learn: `calculator` (galculator), `texteditor` (mousepad), `libreoffice-calc`
-(LibreOffice Calc, a large real app) and `todo` (a small task manager web app). For a smaller desktop image
-without LibreOffice, set `INSTALL_LIBREOFFICE=false` in `.env` and rebuild it. The Runs page offers only the
-apps that can really start in a connected sandbox and says why the others cannot.
-Add your own app in [`config/apps.yaml`](config/apps.yaml).
+Four apps are ready to learn without installing anything: `calculator` (galculator), `texteditor`
+(mousepad), `libreoffice-calc` (LibreOffice Calc, a large real app) and `todo` (a small task manager web
+app). For a smaller desktop image without LibreOffice, set `INSTALL_LIBREOFFICE=false` in `.env` and rebuild
+it. Apps the app finder adds are kept in `data/apps.user.yaml`; hand written ones go in
+[`config/apps.yaml`](config/apps.yaml).
 
 Logins: Langfuse `admin@nightskill.local` / `nightskill`, Grafana is open read only (admin / `nightskill`).
 
@@ -203,6 +206,7 @@ flowchart LR
     end
     subgraph CORE["nightskill"]
         API["API<br/>REST + WebSocket"]:::core
+        FIND["App finder<br/>name, description or link"]:::core
         Q["TaskQueue<br/>Hatchet or Celery"]:::core
         ORCH["Orchestrator<br/>task list planner"]:::core
         A1["Explorer A"]:::core
@@ -229,6 +233,8 @@ flowchart LR
 
     UI <--> API
     CLI --> API
+    API --> FIND
+    FIND -. "apt install, after your yes" .-> S1
     API --> Q --> ORCH
     ORCH --> A1 & A2
     A1 --> S1
@@ -238,7 +244,7 @@ flowchart LR
     Q --> DREAM --> PG
     ORCH --> GEN --> OUT
     OUT --> CC
-    A1 & A2 & ORCH & DREAM & GEN --> ROUTER --> CLOUD & LOCAL
+    FIND & A1 & A2 & ORCH & DREAM & GEN --> ROUTER --> CLOUD & LOCAL
     ROUTER -. traces and cost .-> LF
     CORE -. JSON logs .-> LOKI
     S1 & S2 -. live view .-> UI
@@ -264,6 +270,55 @@ slot. After a round it replans, and after generation it plans a repair round for
 - `act` is the safe point where pause, step and stop take effect. Actions whose name or effect looks
   destructive (Quit, Delete all, Log out, Buy, ctrl+q ...) are never executed, only recorded as warnings.
 
+### Choosing an app: the app finder
+
+There is no list to pick from. You type what to learn on the Runs page, and the app finder
+([`nightskill/agents/app_finder.py`](nightskill/agents/app_finder.py)) turns it into an app the agents can
+start:
+
+```mermaid
+flowchart TD
+    classDef you fill:#1a1440,stroke:#8b5cf6,color:#e5e9f5
+    classDef step fill:#0f2233,stroke:#22d3ee,color:#e5e9f5
+    classDef ask fill:#2b2210,stroke:#fbbf24,color:#e5e9f5
+    classDef ok fill:#1d2a12,stroke:#84cc16,color:#e5e9f5
+
+    Q["You type: a name, a description or a link"]:::you
+    Q --> L{"A link?"}:::step
+    L -- "web page" --> WEB["Web app, opened in the sandbox browser"]:::ok
+    L -- ".deb file" --> ASKD["Download and install it?"]:::ask
+    L -- no --> EX{"Exact name of an app the sandbox has?<br/>(no model call)"}:::step
+    EX -- yes --> READY["Ready: Start learning"]:::ok
+    EX -- no --> M["Model (SMALL): which installed app fits?<br/>otherwise apt search terms and package guesses"]:::step
+    M -- "the app you named" --> READY
+    M -- "a similar app" --> ASK1["Did you mean X? It is already installed"]:::ask
+    M -- "nothing installed fits" --> APT["apt-cache search in the sandbox<br/>model picks up to 3 desktop apps"]:::step
+    APT -- found --> ASK2["Did you mean X? Install it with apt?"]:::ask
+    APT -- nothing --> NONE["Describe it differently, or paste a link"]:::you
+    ASK1 & ASK2 & ASKD -- yes --> INST["Install if needed, start the app once<br/>to read its process, window class and a11y name"]:::step
+    INST --> READY
+    ASK1 & ASK2 & ASKD -- no --> NONE
+```
+
+- **Nothing is installed without your yes.** Searching only reads; the install happens when you press
+  "Yes, install ... with apt". The sandbox user may run `apt-get update` and `apt-get install` as root and
+  nothing else (a sudoers rule in the desktop image). Set `ALLOW_APP_INSTALL=false` in `.env` and rebuild the
+  desktop image to leave sudo out entirely: then only preinstalled apps and web links can be learned.
+- **It suggests, it does not guess silently.** When what you typed is only close to an app ("a spreadsheet"
+  for LibreOffice Calc, a paint program for KolourPaint), it asks "did you mean ...?" and offers up to three
+  apps, each with the reason it fits.
+- **New apps are configured for you.** After the install the finder starts the app once on a free slot and
+  reads what the accessibility driver needs (process, window class, name on the AT-SPI bus), then adds the
+  app to `data/apps.user.yaml` with a learning goal. The commands come from the sandbox's own desktop entries,
+  never from the browser.
+- **It is cheap.** An exact name costs nothing; a description costs one or two SMALL calls (about $0.0003
+  each with Claude Haiku), shown under the `app_finder` role on the Cost page.
+- Installs live in the desktop container, so they are gone when it is recreated. The app stays in
+  `data/apps.user.yaml`; type its name again and the finder offers to reinstall it.
+- The finder installs apps in the Linux sandbox. Windows and macOS apps still go in `config/apps.yaml`.
+
+Then a run:
+
 ```mermaid
 sequenceDiagram
     autonumber
@@ -276,7 +331,9 @@ sequenceDiagram
     participant M as Model (SMALL tier)
     participant MEM as Memory
 
-    You->>UI: Start learning "calculator"
+    You->>UI: type "a spreadsheet", answer "did you mean ...?"
+    UI->>API: POST /api/apps/find, then /api/apps/accept
+    You->>UI: Start learning
     UI->>API: POST /api/runs
     API->>W: enqueue learn_run (Hatchet)
     W->>MEM: load L0 + L1 for the goal
@@ -305,10 +362,11 @@ sequenceDiagram
 
 ## The control room
 
-Six pages, all live over a WebSocket:
+Seven pages, all live over a WebSocket:
 
 | Page | What it shows |
 | --- | --- |
+| **Runs** | The app finder (type an app, a description or a link; it asks before installing anything), the budget of the next run, and every run with its cost against its budget. |
 | **Live** | The desktop of every slot (noVNC) with a box drawn over the element each agent is acting on, the plan with the status of every task group, the activity feed, the L1 working memory of the selected agent, player controls (pause, resume, step, stop, speed) and a live cost counter that turns into a "budget reached" dialog. |
 | **Timeline** | Replay of a run: a scrubber over every step with the screenshot, the action box, the decision and the effect. |
 | **Memory** | L0 rules (approve, edit, demote, reject), L1 retrieval playground (vector search and ripgrep), L2 inferences with their L3 evidence and screenshots, raw L3. |
@@ -317,10 +375,10 @@ Six pages, all live over a WebSocket:
 | **Settings** | Provider status, the model of every role (change it from the UI), limits and memory thresholds. |
 
 <p align="center">
-  <img src="docs/screenshots/runs.png" alt="Runs page: pick an app, set a budget, start learning; every run with its cost against its budget" width="49%">
+  <img src="docs/screenshots/runs.png" alt="Runs page: the app finder asks did you mean Gnome Paint for a simple paint program; every run with its cost against its budget" width="49%">
   <img src="docs/screenshots/settings.png" alt="Settings page: enabled providers, and the model alias each agent role resolves to" width="49%">
   <br>
-  <sub>Start a run with a budget (left). Every role is routed to a provider and tier you choose (right).</sub>
+  <sub>Type an app and the app finder asks before it uses or installs anything (left). Every role is routed to a provider and tier you choose (right).</sub>
 </p>
 
 <p align="center">
@@ -524,7 +582,9 @@ Everything is documented in [`.env.example`](.env.example). The most useful knob
 | `NIGHTSKILL_EMBEDDING_PROVIDER` | `local` | `local` (Qwen3-Embedding-0.6B) or `voyage` |
 
 Apps live in [`config/apps.yaml`](config/apps.yaml): how to launch and reset them, the learning goal and
-hints for naming tools. Prompts are versioned files in [`nightskill/prompts/`](nightskill/prompts); select
+hints for naming tools. Apps the app finder adds go to `data/apps.user.yaml` in the same format (a name in
+`config/apps.yaml` wins). `ALLOW_APP_INSTALL` (default `true`, a build argument of the desktop image) lets
+the finder install apps you confirm. Prompts are versioned files in [`nightskill/prompts/`](nightskill/prompts); select
 another version with `NIGHTSKILL_PROMPT_<NAME>=v2`.
 
 ## Command line
