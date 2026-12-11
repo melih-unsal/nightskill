@@ -30,10 +30,12 @@ knowledge items (L2#id) that support it in `evidence`. Never guess control names
 - key: keys in xdotool syntax: Return, Escape, ctrl+s.
 - click_each_char: for every character of the parameter `param`, click the control with that character as name and
   the given role (keypads: digits, '.', '-').
-- select: role + name of a combo box, text = option.
+- select: role + name of a combo box, text = option. Works for every combo box, a plain list or a searchable
+  dropdown (web): never click a combo box and then its option instead.
 - wait: seconds.
 - read: returns a value. source is one of: text0 (first visible text, e.g. a calculator display), texts (all visible
-  text), element (value of the control role + name, e.g. a document text area), items (names of list items), window
+  text), element (value of the control role + name, e.g. a document text area or a code editor), items (names of list
+  items, and of entries marked "(one of N alike entries)": results, references), window
   (window title). Every tool that produces information must end with a read. A read with source element always
   needs the role and the name of that control, exactly as on the screen; an unnamed document area is role "text"
   with name "" (empty string).

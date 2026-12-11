@@ -239,6 +239,17 @@ def test_runtime_passes_the_web_selector(monkeypatch):
     assert "css" not in sent[1]["selector"]
 
 
+def test_runtime_reads_an_empty_field_as_empty(monkeypatch):
+    from nightskill.runtime import ns_runtime as rt
+
+    monkeypatch.setenv("NIGHTSKILL_READ_SETTLE", "0")
+    monkeypatch.setattr(rt, "snapshot", lambda: {"elements": [
+        {"role": "textbox", "name": "Replacement", "value": ""},
+        {"role": "label", "name": "Total 3", "value": None}], "texts": []})
+    assert rt._read({"source": "element", "role": "textbox", "name": "Replacement"}, {}) == ""
+    assert rt._read({"source": "element", "role": "label", "name": "Total 3"}, {}) == "Total 3"  # no value: its name
+
+
 def test_render_refuses_a_setup_tool_that_is_not_shipped():
     _, delete = _todo_tools()
     with pytest.raises(ValueError, match="todo_add"):

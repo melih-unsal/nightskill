@@ -20,11 +20,13 @@ async def get_state(app: str, h: str) -> dict[str, Any] | None:
     return dict(r._mapping) if r else None
 
 
-async def upsert_state(app: str, h: str, *, window: str, elements: list[dict], run_id: str, screenshot: str | None) -> bool:
+async def upsert_state(app: str, h: str, *, window: str, elements: list[dict], run_id: str, screenshot: str | None,
+                       structure: dict | None = None) -> bool:
     """Insert a state if new. Returns True when the state was never seen before."""
     stmt = (
         pg_insert(app_states)
-        .values(app=app, hash=h, window=window, elements=elements, first_run=run_id, screenshot=screenshot, visits=1)
+        .values(app=app, hash=h, window=window, elements=elements, first_run=run_id, screenshot=screenshot, visits=1,
+                structure=structure or {})
         .on_conflict_do_update(
             index_elements=[app_states.c.app, app_states.c.hash],
             set_={"visits": app_states.c.visits + 1},
@@ -34,6 +36,24 @@ async def upsert_state(app: str, h: str, *, window: str, elements: list[dict], r
     async with get_engine().begin() as conn:
         visits = (await conn.execute(stmt)).scalar_one()
     return visits == 1
+
+
+async def near_state(app: str, h: str, struct: dict) -> str | None:
+    """A known screen that is the same place as this new one (web: same page, a few data made controls apart)."""
+    from nightskill.drivers.statehash import near_same
+
+    if await get_state(app, h) is not None:
+        return None
+    async with get_engine().connect() as conn:
+        rows = await conn.execute(
+            select(app_states.c.hash, app_states.c.structure)
+            .where(app_states.c.app == app)
+            .order_by(app_states.c.created_at)
+        )
+        for row in rows:
+            if near_same(struct, row.structure or {}):
+                return row.hash
+    return None
 
 
 async def label_state(

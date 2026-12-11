@@ -37,6 +37,9 @@ PRIORITY = {"menu": 0, "page tab": 1, "tab": 1, "menu item": 2, "menuitem": 2, "
 # Buttons that only close or confirm a dialog are navigation, not something to learn. Closing a
 # window, opening another one or printing leaves the screen the agent works on.
 SKIP_NAME = re.compile(r"^(ok|cancel|close|help|apply|yes|no|done|accept)$|\b(close|new window|print|remote)\b", re.I)
+# Web: selling the product, accounts and feedback that only lasts a moment ("Copied") teach nothing about the app.
+WEB_SKIP_NAME = re.compile(r"\b(pro|premium|upgrade|pricing|enterprise|sponsor|donate|subscribe|sign ?up|sign ?in|log ?in|"
+                           r"create (an )?account|advertis\w*|allow ads|cookie\w*)\b|^(copied|saved|done)!?$", re.I)
 MAX_PER_SCREEN = 30
 MAX_TRIES = 2
 MAX_GROUP_TRIES = 2  # task groups sent to an item that came back without clicking it
@@ -57,6 +60,7 @@ def action_key(action: dict[str, Any]) -> str | None:
 def screen_items(snap: Snapshot, h: str, dangerous: Callable[[Element], bool]) -> list[dict[str, Any]]:
     """Todo items for one screen, best first."""
     seen: set[str] = set()
+    lists: set[str] = set()
     items: list[dict[str, Any]] = []
     menu_paths = [e.path for e in snap.elements if e.role == "menu" and e.path]
     for el in snap.actionable():
@@ -68,6 +72,13 @@ def screen_items(snap: Snapshot, h: str, dangerous: Callable[[Element], bool]) -
             continue
         if SKIP_NAME.search(name) or el.attrs.get("external") or dangerous(el):
             continue
+        if snap.platform == "web" and WEB_SKIP_NAME.search(name):
+            continue
+        if el.attrs.get("repeat"):  # one entry of a content list shows what all of them do
+            parent = el.path.rpartition("/")[0]
+            if parent in lists:
+                continue
+            lists.add(parent)
         k = key(el.role, name)
         if k in seen:
             continue

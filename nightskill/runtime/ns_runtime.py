@@ -98,13 +98,16 @@ def _read(step: dict[str, Any], params: dict[str, Any]) -> str:
     if source == "window":
         return snap.get("window_title", "")
     if source == "items":
-        items = [e["name"] for e in snap.get("elements", []) if e["role"] in ("listitem", "list item", "table cell", "tree item")]
+        items = [e["name"] for e in snap.get("elements", [])
+                 if e["role"] in ("listitem", "list item", "table cell", "tree item") or (e.get("attrs") or {}).get("repeat")]
         return " | ".join(items)
     if source == "element":
         want = _selector(step, params)
         for e in snap.get("elements", []):
             if e["role"] == want["role"] and (not want["name"] or e["name"] == want["name"]):
-                return e.get("value") or e.get("name") or ""
+                # An empty field reads as "", not as its name: "Replacement" is not what a cleared box holds.
+                value = e.get("value")
+                return value if value is not None else (e.get("name") or "")
         raise ToolError(f"element {want} not found to read")
     raise ToolError(f"unknown read source {source}")
 

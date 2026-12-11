@@ -182,6 +182,7 @@ app_states = Table(
     Column("description", Text, nullable=False, default=""),
     Column("window", Text, nullable=False, default=""),
     Column("elements", J, nullable=False, default=list),
+    Column("structure", J, nullable=False, default=dict),  # what the hash was made of (web: to find near copies)
     Column("priorities", J, nullable=False, default=list),
     Column("visits", Integer, nullable=False, default=1),
     Column("screenshot", Text),

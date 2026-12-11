@@ -40,6 +40,7 @@ async def init_db(url: str | None = None) -> None:
         )
         # Columns added after the first release (create_all does not alter existing tables).
         await conn.execute(text("ALTER TABLE task_groups ADD COLUMN IF NOT EXISTS targets JSONB NOT NULL DEFAULT '[]'::jsonb"))
+        await conn.execute(text("ALTER TABLE app_states ADD COLUMN IF NOT EXISTS structure JSONB NOT NULL DEFAULT '{}'::jsonb"))
     from nightskill.memory.l2 import adopt_cross_app_items  # late import: memory modules import this one
 
     await adopt_cross_app_items()
