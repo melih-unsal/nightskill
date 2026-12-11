@@ -489,6 +489,8 @@ def test_a_test_that_only_expects_a_clicked_label_proves_nothing():
     assert "the label of a control the tool clicks" in S.validate_spec(spec, {1})
     spec.tests[0].expect_contains = "matches a digit"
     assert S.validate_spec(spec, {1}) is None
+    spec.tests[0].expect_contains = "i"  # a flag letter is somewhere on any page
+    assert "in all the visible text" in S.validate_spec(spec, {1})
 
 
 @pytest.mark.db
@@ -532,3 +534,16 @@ async def test_a_tool_whose_setup_tool_was_rejected_does_not_break_the_run(db, t
     status = {t["name"]: (t["status"], t["reason"]) for t in result["tools"]}
     assert status["texteditor_switch_flavor"][0] == "failed"
     assert "texteditor_toggle_flag" in status["texteditor_switch_flavor"][1]  # rejected, with the reason
+
+
+def test_picking_an_option_by_name_needs_no_setup_but_acting_on_an_item_does():
+    def tool(name: str) -> S.ToolSpec:
+        return S.ToolSpec.model_validate({
+            "name": "r_pick", "description": "Use it.", "returns": "text",
+            "params": [{"name": "x", "type": "string", "description": "x"}],
+            "steps": [{"op": "click", "role": "button", "name": "Flavor"}, {"op": "click", "role": "button", "name": name},
+                      {"op": "read", "source": "texts"}],
+            "tests": [{"args": [{"name": "x", "value": "Python"}], "expect_contains": "Python"}], "evidence": [1]})
+
+    assert S.setup_problem(tool("{x}"), {}) is None  # a menu entry the app always has
+    assert "acts on an existing item" in S.setup_problem(tool("Delete {x}"), {})
