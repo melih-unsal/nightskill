@@ -1,0 +1,102 @@
+<!DOCTYPE html>
+<!-- Source of docs/social-preview.png (1280x640, the GitHub social preview).
+     Render: open at 1280x640 and take a screenshot, for example with Playwright. -->
+<html>
+<head>
+<meta charset="utf-8">
+<style>
+  * { box-sizing: border-box; margin: 0; padding: 0; }
+  html, body { width: 1280px; height: 640px; overflow: hidden; }
+  body {
+    font-family: Inter, "Segoe UI", Helvetica, Arial, sans-serif;
+    color: #e5e9f5;
+    background:
+      radial-gradient(700px 420px at 82% 8%, rgba(139, 92, 246, 0.35), transparent 70%),
+      radial-gradient(520px 360px at 8% 95%, rgba(34, 211, 238, 0.16), transparent 70%),
+      linear-gradient(135deg, #070b16 0%, #140f35 60%, #1e1250 100%);
+    position: relative;
+  }
+  .stars { position: absolute; inset: 0; }
+  .wrap { position: absolute; inset: 0; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 26px; }
+  .lockup { display: flex; align-items: center; gap: 26px; }
+  .word {
+    font-size: 116px; font-weight: 800; letter-spacing: -3px; line-height: 1.25; padding-bottom: 6px;
+    background: linear-gradient(90deg, #e9e5ff, #a5f3fc); -webkit-background-clip: text; background-clip: text; color: transparent;
+  }
+  .tagline { font-size: 34px; color: #c9c4ee; font-weight: 500; letter-spacing: -0.3px; }
+  .tagline b { color: #fde68a; font-weight: 700; }
+  .term {
+    font-family: "JetBrains Mono", "DejaVu Sans Mono", monospace; font-size: 20px; line-height: 1.6;
+    background: rgba(7, 11, 22, 0.72); border: 1px solid rgba(167, 139, 250, 0.35); border-radius: 14px;
+    padding: 14px 26px; box-shadow: 0 10px 40px rgba(0, 0, 0, 0.45), 0 0 0 1px rgba(34, 211, 238, 0.06) inset;
+  }
+  .term .p { color: #8b87b8; }
+  .term .fn { color: #22d3ee; }
+  .term .s { color: #fde68a; }
+  .term .ok { color: #34d399; font-weight: 700; }
+  .term .c { color: #6b6896; }
+  .chips { display: flex; gap: 10px; }
+  .chip {
+    font-size: 17px; font-weight: 600; padding: 7px 14px; border-radius: 999px;
+    border: 1px solid rgba(167, 139, 250, 0.45); background: rgba(139, 92, 246, 0.12); color: #ddd6fe;
+  }
+  .chip.c2 { border-color: rgba(34, 211, 238, 0.45); background: rgba(34, 211, 238, 0.10); color: #a5f3fc; }
+  .chip.c3 { border-color: rgba(52, 211, 153, 0.45); background: rgba(52, 211, 153, 0.10); color: #a7f3d0; }
+  .chip.c4 { border-color: rgba(251, 191, 36, 0.45); background: rgba(251, 191, 36, 0.10); color: #fde68a; }
+</style>
+</head>
+<body>
+  <svg class="stars" width="1280" height="640" viewBox="0 0 1280 640">
+    <g fill="#fde68a">
+      <circle cx="70" cy="60" r="1.8" opacity=".9"/><circle cx="210" cy="140" r="1.2" opacity=".7"/><circle cx="380" cy="48" r="1.5" opacity=".8"/>
+      <circle cx="560" cy="96" r="1.1" opacity=".6"/><circle cx="760" cy="40" r="1.6" opacity=".9"/><circle cx="930" cy="120" r="1.2" opacity=".6"/>
+      <circle cx="1110" cy="60" r="1.9" opacity=".9"/><circle cx="1220" cy="170" r="1.2" opacity=".7"/><circle cx="1180" cy="330" r="1" opacity=".6"/>
+      <circle cx="1230" cy="520" r="1.5" opacity=".8"/><circle cx="1050" cy="600" r="1.1" opacity=".6"/><circle cx="860" cy="610" r="1.4" opacity=".7"/>
+      <circle cx="420" cy="612" r="1.2" opacity=".6"/><circle cx="230" cy="590" r="1.6" opacity=".8"/><circle cx="60" cy="470" r="1.2" opacity=".7"/>
+      <circle cx="40" cy="300" r="1.4" opacity=".8"/><circle cx="130" cy="380" r="0.9" opacity=".5"/><circle cx="1140" cy="430" r="0.9" opacity=".5"/>
+    </g>
+  </svg>
+
+  <div class="wrap">
+    <div class="lockup">
+      <!-- The moon of docs/banner.svg, with two stars by its upper tip -->
+      <svg width="190" height="190" viewBox="-95 -95 190 190" style="overflow: visible">
+        <defs>
+          <linearGradient id="moon" x1="0" y1="0" x2="1" y2="1">
+            <stop offset="0" stop-color="#a78bfa"/><stop offset="1" stop-color="#22d3ee"/>
+          </linearGradient>
+          <filter id="glow" x="-40%" y="-40%" width="180%" height="180%">
+            <feGaussianBlur in="SourceGraphic" stdDeviation="10" result="blur"/>
+            <feColorMatrix in="blur" type="matrix" values="0 0 0 0 0.55  0 0 0 0 0.55  0 0 0 0 1  0 0 0 0.6 0" result="tint"/>
+            <feMerge><feMergeNode in="tint"/><feMergeNode in="SourceGraphic"/></feMerge>
+          </filter>
+          <filter id="starglow" x="-50%" y="-50%" width="200%" height="200%">
+            <feGaussianBlur in="SourceGraphic" stdDeviation="2.2" result="b"/>
+            <feMerge><feMergeNode in="b"/><feMergeNode in="SourceGraphic"/></feMerge>
+          </filter>
+        </defs>
+        <path d="M30 -78 A82 82 0 1 0 78 64 A66 66 0 0 1 30 -78 Z" fill="url(#moon)" filter="url(#glow)"/>
+        <g filter="url(#starglow)">
+          <path d="M50 -99 Q52.64 -90.64 61 -88 Q52.64 -85.36 50 -77 Q47.36 -85.36 39 -88 Q47.36 -90.64 50 -99 Z" fill="#f8fafc" opacity="1"/>
+          <path d="M70 -71 Q71.2 -67.2 75 -66 Q71.2 -64.8 70 -61 Q68.8 -64.8 65 -66 Q68.8 -67.2 70 -71 Z" fill="#e0f2fe" opacity="0.9"/>
+        </g>
+      </svg>
+      <div class="word">nightskill</div>
+    </div>
+
+    <div class="tagline">Your agents learn <b>any app</b> overnight, while you sleep.</div>
+
+    <div class="term">
+      <div><span class="p">&gt;</span> Add 12 and 30 in the calculator.</div>
+      <div>&nbsp;&nbsp;<span class="fn">calculator_add</span>(first=<span class="s">"12"</span>, second=<span class="s">"30"</span>) <span class="p">-&gt;</span> <span class="ok">"42"</span>&nbsp;&nbsp;<span class="c"># learned overnight</span></div>
+    </div>
+
+    <div class="chips">
+      <span class="chip">Linux · Windows · macOS · Web</span>
+      <span class="chip c2">Verified Agent Skills + MCP</span>
+      <span class="chip c3">Claude Code · Codex · Gemini · Copilot</span>
+      <span class="chip c4">Ollama · vLLM</span>
+    </div>
+  </div>
+</body>
+</html>
