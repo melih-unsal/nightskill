@@ -12,7 +12,7 @@ APP = "calculator"
 
 
 async def _l3(text: str, run: str = "run-mem") -> int:
-    return await l3.write(run_id=run, app=APP, kind="action", text=text, agent_id="explorer-1", step=1)
+    return await l3.write(run_id=run, app=APP, kind="result", text=text, agent_id="explorer-1", step=1)
 
 
 async def test_dreaming_creates_l2_with_l3_references_and_markdown_mirror(db, fake_llm):
@@ -20,10 +20,9 @@ async def test_dreaming_creates_l2_with_l3_references_and_markdown_mirror(db, fa
     b = await _l3("clicked 'C': display shows 0")
     fake_llm.answers["memory_consolidator"] = l2.Consolidation(inferences=[
         l2.Inference(kind="procedure", title="Multiply two numbers", text="Press digits, '*', digits, then '=' to multiply.",
-                     confidence=0.9, scope="app", sources=[a, 999_999]),
-        l2.Inference(kind="fact", title="Clear resets the display", text="'C' resets the display to 0.", confidence=0.85,
-                     scope="app", sources=[b]),
-        l2.Inference(kind="fact", title="No evidence", text="Invented.", confidence=0.9, scope="app", sources=[]),
+                     confidence=0.9, sources=[a, 999_999]),
+        l2.Inference(kind="fact", title="Clear resets the display", text="'C' resets the display to 0.", confidence=0.85, sources=[b]),
+        l2.Inference(kind="fact", title="No evidence", text="Invented.", confidence=0.9, sources=[]),
     ])
     res = await l2.consolidate(run_id="run-mem")
     assert res["claimed"] >= 2 and res["created"] == 2  # the inference without valid sources is dropped
@@ -41,7 +40,7 @@ async def test_same_inference_again_is_merged_not_duplicated(db, fake_llm):
     c = await _l3("again: 3 * 4 = 12")
     fake_llm.answers["memory_consolidator"] = l2.Consolidation(inferences=[
         l2.Inference(kind="procedure", title="Multiply two numbers", text="Press digits, '*', digits, then '=' to multiply.",
-                     confidence=0.9, scope="app", sources=[c]),
+                     confidence=0.9, sources=[c]),
     ])
     res = await l2.consolidate(run_id="run-mem")
     assert res["merged"] == 1 and res["created"] == 0
@@ -82,7 +81,7 @@ async def test_l0_promotion_respects_thresholds_and_approval(db, fake_llm, monke
 
     src = next(c["id"] for c in cands if c["title"] == "Multiply two numbers")
     fake_llm.answers["l0_promoter"] = l0.L0Proposal(statements=[
-        l0.L0Statement(text="Calculators compute when you press '=' after the operands.", scope="cross_app", confidence=0.97, source_ids=[src]),
+        l0.L0Statement(text="Calculators compute when you press '=' after the operands.", confidence=0.97, source_ids=[src]),
     ])
     res = await l0.promote("run-mem")
     assert res == {"candidates": len(cands), "created": 1, "auto_approved": 1}
@@ -97,7 +96,7 @@ async def test_l0_promotion_respects_thresholds_and_approval(db, fake_llm, monke
     # A candidate below the auto approval bar waits for the user.
     monkeypatch.setattr(l0, "candidates_from_l2", lambda: _one(src))
     fake_llm.answers["l0_promoter"] = l0.L0Proposal(statements=[
-        l0.L0Statement(text="Prefer keyboard shortcuts.", scope="cross_app", confidence=0.85, source_ids=[src]),
+        l0.L0Statement(text="Prefer keyboard shortcuts.", confidence=0.85, source_ids=[src]),
     ])
     assert (await l0.promote())["auto_approved"] == 0
     async with get_engine().connect() as conn:
@@ -114,3 +113,47 @@ async def _one(src: int):
 async def test_seed_l0(db):
     n = await l0.seed_if_empty()
     assert n == 0 or n >= 3
+
+
+async def test_action_rows_are_not_sent_to_the_consolidator(db):
+    """The result row of a step already says what was done: action rows only cost tokens."""
+    act = await l3.write(run_id="run-act", app=APP, kind="action", text="click '7'", agent_id="a", step=1)
+    res = await l3.write(run_id="run-act", app=APP, kind="result", text="After click '7': display 7", agent_id="a", step=1)
+    claimed = {r["id"] for r in await l2._claim("run-act", None, 10)}
+    assert res in claimed and act not in claimed
+
+
+async def test_memory_of_one_app_never_reaches_another(db, fake_llm):
+    other = await l3.write(run_id="run-iso", app="texteditor", kind="result", agent_id="a", step=1,
+                           text="Escape closed the Search menu of the editor")
+    fake_llm.answers["memory_consolidator"] = l2.Consolidation(inferences=[
+        l2.Inference(kind="ui_pattern", title="Escape closes the editor menus", text="Escape closes an open menu of the editor.",
+                     confidence=0.95, sources=[other]),
+    ])
+    await l2.consolidate(run_id="run-iso")
+    async with get_engine().connect() as conn:
+        row = (await conn.execute(select(memory_l2).where(memory_l2.c.title == "Escape closes the editor menus"))).first()
+    assert row.app == "texteditor"
+    calc = await l1.vector_search("Escape closes an open menu", APP, k=20)
+    assert all(i["app"] == APP for i in calc)
+    assert not await l1.grep_search("editor menus", APP)
+    assert await l1.grep_search("editor menus", "texteditor")
+
+
+async def test_old_shared_items_are_adopted_by_the_app_they_came_from(db):
+    from nightskill.memory.embeddings import embed_documents
+
+    vec = (await embed_documents(["Escape returns to the main calculator window"]))[0]
+    async with get_engine().begin() as conn:
+        l2_id = (await conn.execute(memory_l2.insert().values(
+            app=None, kind="ui_pattern", title="Escape returns to the calculator", text="Escape returns to the main calculator window.",
+            confidence=0.9, runs=["r"], apps=[APP, "texteditor"], embedding=vec).returning(memory_l2.c.id))).scalar_one()
+        l0_id = (await conn.execute(memory_l0.insert().values(
+            text="Escape returns to the main calculator window.", scope="cross_app", status="approved", confidence=0.95,
+            source_l2=[l2_id], approved_by="auto").returning(memory_l0.c.id))).scalar_one()
+    assert await l2.adopt_cross_app_items() >= 1
+    async with get_engine().connect() as conn:
+        assert (await conn.execute(select(memory_l2.c.app).where(memory_l2.c.id == l2_id))).scalar_one() == APP
+        assert (await conn.execute(select(memory_l0.c.scope).where(memory_l0.c.id == l0_id))).scalar_one() == APP
+    assert "calculator window" not in await l0.render_l0("texteditor")
+    assert "calculator window" in await l0.render_l0(APP)

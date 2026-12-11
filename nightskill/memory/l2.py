@@ -5,6 +5,11 @@ the agents' hot path. Several jobs can run in parallel: each one claims a
 disjoint batch of unconsolidated L3 rows with UPDATE ... RETURNING.
 L2 items are stored with an embedding in pgvector and mirrored as markdown
 files so agents can also grep them.
+
+Every L2 item belongs to one app (`app` is never NULL): knowledge learned in one app is only
+loaded for that app, so a calculator's "main window" never shows up in a text editor's memory.
+"Escape closes menus" may be learned once per app; that costs a few rows and keeps each app's
+memory in its own words.
 """
 
 from __future__ import annotations
@@ -35,7 +40,6 @@ class Inference(BaseModel):
     title: str = Field(description="5 to 10 words")
     text: str = Field(description="the inference, under 40 words")
     confidence: float = Field(description="0 to 1")
-    scope: Literal["app", "cross_app"]
     sources: list[int] = Field(description="ids of the log lines that support it")
     tags: list[str] = Field(default_factory=list)
 
@@ -53,7 +57,7 @@ def _slug(s: str) -> str:
 
 
 def write_mirror(item: dict[str, Any], sources: list[int]) -> str:
-    folder = mirror_root() / (item.get("app") or "_cross_app")
+    folder = mirror_root() / (item.get("app") or "_unknown")
     folder.mkdir(parents=True, exist_ok=True)
     for old in folder.glob(f"{item['id']}-*.md"):
         old.unlink()
@@ -61,7 +65,7 @@ def write_mirror(item: dict[str, Any], sources: list[int]) -> str:
     body = (
         "---\n"
         f"id: {item['id']}\n"
-        f"app: {item.get('app') or 'cross_app'}\n"
+        f"app: {item.get('app')}\n"
         f"kind: {item['kind']}\n"
         f"confidence: {item['confidence']:.2f}\n"
         f"support: {item.get('support', 1)}\n"
@@ -75,7 +79,8 @@ def write_mirror(item: dict[str, Any], sources: list[int]) -> str:
 
 
 async def _claim(run_id: str | None, app: str | None, limit: int) -> list[dict[str, Any]]:
-    sub = select(memory_l3.c.id).where(memory_l3.c.consolidated.is_(False))
+    # Action rows are left out: the result row of the same step already says what was done and what it did.
+    sub = select(memory_l3.c.id).where(and_(memory_l3.c.consolidated.is_(False), memory_l3.c.kind != "action"))
     if run_id:
         sub = sub.where(memory_l3.c.run_id == run_id)
     if app:
@@ -91,6 +96,58 @@ async def _claim(run_id: str | None, app: str | None, limit: int) -> list[dict[s
         return [dict(r._mapping) for r in rows]
 
 
+async def _pending(run_id: str | None, app: str | None) -> int:
+    from sqlalchemy import func
+
+    q = select(func.count()).select_from(memory_l3).where(and_(memory_l3.c.consolidated.is_(False), memory_l3.c.kind != "action"))
+    if run_id:
+        q = q.where(memory_l3.c.run_id == run_id)
+    if app:
+        q = q.where(memory_l3.c.app == app)
+    async with get_engine().connect() as conn:
+        return int((await conn.execute(q)).scalar_one())
+
+
+async def adopt_cross_app_items() -> int:
+    """One-time move of the old shared ("cross_app") items to the app they were learned in.
+
+    Their text was written in that app's words ("returning to the main calculator window"), so
+    each goes back to the first app in its `apps`. Learned L0 rules follow their L2 sources; the
+    hand-written seed rules stay general. Safe to run on every start: it only touches NULL apps."""
+    from nightskill.db.tables import memory_l0
+
+    async with get_engine().begin() as conn:
+        rows = [dict(r._mapping) for r in await conn.execute(select(memory_l2).where(memory_l2.c.app.is_(None)))]
+        for r in rows:
+            origin = (r["apps"] or [None])[0]
+            if origin:
+                await conn.execute(update(memory_l2).where(memory_l2.c.id == r["id"]).values(app=origin))
+                r["app"] = origin
+        learned = await conn.execute(
+            select(memory_l0).where(and_(memory_l0.c.scope == "cross_app",
+                                         or_(memory_l0.c.approved_by.is_(None), memory_l0.c.approved_by != "seed"))))
+        for item in learned:
+            first = (item.source_l2 or [None])[0]
+            app = first and (await conn.execute(select(memory_l2.c.app).where(memory_l2.c.id == first))).scalar_one_or_none()
+            if app:
+                await conn.execute(update(memory_l0).where(memory_l0.c.id == item.id).values(scope=app))
+    moved = 0
+    for r in rows:
+        if not r.get("app"):
+            continue
+        async with get_engine().connect() as conn:
+            sources = [x.l3_id for x in await conn.execute(select(memory_l2_sources.c.l3_id).where(memory_l2_sources.c.l2_id == r["id"]))]
+        if r.get("mirror_path"):
+            (get_settings().data_dir / r["mirror_path"]).unlink(missing_ok=True)
+        mirror = write_mirror(r, sources)
+        async with get_engine().begin() as conn:
+            await conn.execute(update(memory_l2).where(memory_l2.c.id == r["id"]).values(mirror_path=mirror))
+        moved += 1
+    if moved:
+        log.info("l2_cross_app_adopted", items=moved)
+    return moved
+
+
 async def _release(ids: list[int]) -> None:
     async with get_engine().begin() as conn:
         await conn.execute(update(memory_l3).where(memory_l3.c.id.in_(ids)).values(consolidated=False))
@@ -100,15 +157,15 @@ async def _known_titles(app: str, limit: int = 40) -> str:
     async with get_engine().connect() as conn:
         rows = await conn.execute(
             select(memory_l2.c.title, memory_l2.c.support)
-            .where(and_(memory_l2.c.status == "active", or_(memory_l2.c.app == app, memory_l2.c.app.is_(None))))
+            .where(and_(memory_l2.c.status == "active", memory_l2.c.app == app))
             .order_by(memory_l2.c.support.desc())
             .limit(limit)
         )
         return "\n".join(f"- {r.title} (support {r.support})" for r in rows)
 
 
-async def _nearest(conn: Any, embedding: list[float], app: str | None) -> tuple[dict[str, Any] | None, float]:
-    scope = memory_l2.c.app.is_(None) if app is None else memory_l2.c.app == app
+async def _nearest(conn: Any, embedding: list[float], app: str) -> tuple[dict[str, Any] | None, float]:
+    scope = memory_l2.c.app == app
     dist = memory_l2.c.embedding.cosine_distance(embedding)
     r = (
         await conn.execute(
@@ -122,7 +179,7 @@ async def _nearest(conn: Any, embedding: list[float], app: str | None) -> tuple[
 
 async def store_inference(inf: Inference, app: str, run_id: str, embedding: list[float]) -> tuple[int, bool]:
     """Insert or merge one inference. Returns (l2 id, merged?)."""
-    target_app = None if inf.scope == "cross_app" else app
+    target_app = app
     async with get_engine().begin() as conn:
         near, sim = await _nearest(conn, embedding, target_app)
         if near is not None and sim >= MERGE_SIMILARITY:
@@ -185,9 +242,15 @@ async def store_inference(inf: Inference, app: str, run_id: str, embedding: list
     return l2_id, merged
 
 
-async def consolidate(run_id: str | None = None, app: str | None = None, batch: int | None = None) -> dict[str, Any]:
-    """One dreaming job: claim a batch of L3 items, infer, store L2 with references."""
+async def consolidate(run_id: str | None = None, app: str | None = None, batch: int | None = None,
+                      min_rows: int = 1) -> dict[str, Any]:
+    """One dreaming job: claim a batch of L3 items, infer, store L2 with references.
+
+    `min_rows` skips small batches: one call per 80 rows costs far less than four calls per 20,
+    and the rest is consolidated before the tools are generated anyway."""
     batch = batch or get_settings().l2_batch_size
+    if min_rows > 1 and await _pending(run_id, app) < min_rows:
+        return {"claimed": 0, "created": 0, "merged": 0}
     claimed = await _claim(run_id, app, batch)
     if not claimed:
         return {"claimed": 0, "created": 0, "merged": 0}
@@ -223,10 +286,11 @@ async def consolidate(run_id: str | None = None, app: str | None = None, batch: 
     return result
 
 
-async def consolidate_all(run_id: str | None = None, app: str | None = None, max_batches: int = 20) -> dict[str, int]:
+async def consolidate_all(run_id: str | None = None, app: str | None = None, max_batches: int = 20,
+                          min_rows: int = 1) -> dict[str, int]:
     totals = {"claimed": 0, "created": 0, "merged": 0}
     for _ in range(max_batches):
-        r = await consolidate(run_id, app)
+        r = await consolidate(run_id, app, min_rows=min_rows)
         if not r["claimed"]:
             break
         for k in totals:

@@ -32,6 +32,7 @@ class ControlState:
     step_seq: int = 0  # incremented each time the user presses "step"
     speed: float = 1.0  # 0.25 .. 4, scales the delay between actions
     reason: str | None = None
+    wrap_up: bool = False  # the user chose to stop exploring: agents finish, then the tools are generated
 
 
 def _key(run_id: str) -> str:
@@ -84,6 +85,20 @@ async def set_speed(run_id: str, speed: float) -> ControlState:
     await _save(run_id, state)
     await emit(run_id, "control", {"mode": state.mode, "speed": state.speed})
     return state
+
+
+async def wrap_up(run_id: str) -> ControlState:
+    """Stop exploring, keep what was learned: agents finish their groups and the run generates its tools."""
+    state = await get_state(run_id)
+    state.mode, state.reason, state.wrap_up = "running", "wrap_up", True
+    await _save(run_id, state)
+    await emit(run_id, "control", {"mode": "running", "reason": "wrap_up", "speed": state.speed})
+    log.info("run_control", run_id=run_id, mode="running", reason="wrap_up")
+    return state
+
+
+async def wrapping_up(run_id: str) -> bool:
+    return (await get_state(run_id)).wrap_up
 
 
 async def reset(run_id: str) -> None:

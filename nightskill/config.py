@@ -83,7 +83,7 @@ class Settings(BaseSettings):
     l0_auto_approve_confidence: float = _alias("L0_AUTO_APPROVE_CONFIDENCE", 0.93)
     l0_max_tokens: int = _alias("L0_MAX_TOKENS", 600)
     l1_max_tokens: int = _alias("L1_MAX_TOKENS", 1200)
-    l2_batch_size: int = 40
+    l2_batch_size: int = 80  # L3 rows per consolidation call: bigger batches mean fewer, cheaper calls
     embedding_provider: str = "local"  # local | voyage | hash
     embedding_model: str = "Qwen/Qwen3-Embedding-0.6B-Q"
     embedding_dim: int = 1024

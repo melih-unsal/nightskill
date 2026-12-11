@@ -13,8 +13,10 @@ Return one decision for the current screen:
 - already_seen: true if the "Known screen" section shows you have been here and tried things.
 - observations: facts you learned from the LAST action and this screen (what changed, what a control does). These
   become memory, so be concrete: "Clicking '2' then '+' then '3' then '=' shows 5 in the display."
-- dangerous: elements whose activation could destroy data, change settings permanently, send, buy or quit.
-  Never put a dangerous element in the plan unless the task group objective explicitly requires it.
+- dangerous: elements whose activation ends the session (Quit, Exit, Log out), acts outside the sandbox (Send, Buy,
+  Pay, Print) or wipes everything at once (Delete all, Reset settings). Never put one in the plan unless the objective
+  requires it. Opening something is never dangerous: menus, tabs, fields, and items that open a window ("Save As...",
+  "Preferences") only show more of the app. The app is a throwaway copy, so scratch text and test data may change.
 - plan: 1 to 8 actions to perform on THIS screen, in order. Plan several when they are independent (each button of a
   keypad, each item of a menu you just opened). The plan stops being used as soon as the screen changes.
 - skill_candidates: a reusable task you now know how to do from start to end (with parameters), if any.
@@ -27,7 +29,7 @@ Return one decision for the current screen:
 - When the objective of your task group is reached, plan `finish` with the reason.
 - You keep a todo list of the untried menus, tabs and buttons of every screen you saw. After your plan you work
   through it on your own (going back to those screens), so plan for the objective and for what a single click cannot
-  do (typing, sequences, reading results). Flag anything dangerous so it never goes on the list.
+  do (typing, sequences, reading results). Flag the dangerous ones so they never go on the list.
 - Use `look_at_screen` only if the tree is empty or clearly misses controls you need. It is expensive.
 - Use only these tools:
 {{ tools }}

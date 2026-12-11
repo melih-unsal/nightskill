@@ -38,6 +38,11 @@ async def init_db(url: str | None = None) -> None:
                 "USING hnsw (embedding vector_cosine_ops)"
             )
         )
+        # Columns added after the first release (create_all does not alter existing tables).
+        await conn.execute(text("ALTER TABLE task_groups ADD COLUMN IF NOT EXISTS targets JSONB NOT NULL DEFAULT '[]'::jsonb"))
+    from nightskill.memory.l2 import adopt_cross_app_items  # late import: memory modules import this one
+
+    await adopt_cross_app_items()
 
 
 def checkpointer_dsn(url: str | None = None) -> str:

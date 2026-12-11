@@ -62,6 +62,7 @@ task_groups = Table(
     Column("tools", J, nullable=False, default=list),
     Column("budget", J, nullable=False, default=dict),
     Column("depends_on", J, nullable=False, default=list),
+    Column("targets", J, nullable=False, default=list),  # app todo items handed to this group
     Column("status", String(16), nullable=False, default="pending"),
     Column("agent_id", String(64)),
     Column("slot", String(32)),
@@ -131,7 +132,7 @@ memory_l2 = Table(
     "memory_l2",
     metadata,
     Column("id", BigInteger, primary_key=True, autoincrement=True),
-    Column("app", String(64), index=True),  # NULL means the inference is cross-app
+    Column("app", String(64), index=True),  # the app it was learned in (older rows: NULL, adopted on start)
     Column("kind", String(24), nullable=False),  # fact | procedure | state | warning | ui_pattern
     Column("title", Text, nullable=False, default=""),
     Column("text", Text, nullable=False),
@@ -206,6 +207,23 @@ app_edges = Table(
     _ts("created_at"),
 )
 Index("ix_app_edges_unique", app_edges.c.app, app_edges.c.from_hash, app_edges.c.action_key, unique=True)
+
+# The app's todo list: every menu, tab and button some agent saw, kept across groups and runs.
+# An item is done once an edge clicks it (see agents/todo.py); `tries` counts the task groups
+# that were sent to it and came back without clicking it, so unreachable items are dropped.
+app_todo = Table(
+    "app_todo",
+    metadata,
+    Column("app", String(64), primary_key=True),
+    Column("key", Text, primary_key=True),  # role|name
+    Column("h", String(32), nullable=False),  # a screen where the item was seen
+    Column("describe", Text, nullable=False, default=""),
+    Column("window", Text, nullable=False, default=""),
+    Column("prio", Integer, nullable=False, default=3),
+    Column("tries", Integer, nullable=False, default=0),
+    Column("first_run", String(32)),
+    _ts("created_at"),
+)
 
 skills = Table(
     "skills",

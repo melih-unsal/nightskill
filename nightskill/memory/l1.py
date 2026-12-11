@@ -13,7 +13,7 @@ import re
 import shutil
 from typing import Any
 
-from sqlalchemy import and_, or_, select, update
+from sqlalchemy import and_, select, update
 
 from nightskill.config import get_settings
 from nightskill.db.engine import get_engine
@@ -39,7 +39,7 @@ def _public(row: dict[str, Any]) -> dict[str, Any]:
 async def vector_search(query: str, app: str | None, k: int = 8) -> list[dict[str, Any]]:
     vec = await embed_query(query)
     dist = memory_l2.c.embedding.cosine_distance(vec)
-    scope = or_(memory_l2.c.app == app, memory_l2.c.app.is_(None)) if app else True
+    scope = memory_l2.c.app == app if app else True
     async with get_engine().connect() as conn:
         rows = await conn.execute(
             select(memory_l2, dist.label("dist")).where(and_(scope, memory_l2.c.status == "active")).order_by(dist).limit(k)
@@ -58,7 +58,7 @@ async def grep_search(pattern: str, app: str | None, k: int = 8) -> list[dict[st
     root = mirror_root()
     if not root.exists():
         return []
-    folders = [root / "_cross_app"] + ([root / app] if app else [root])
+    folders = [root / app] if app else [root]
     folders = [f for f in folders if f.exists()]
     if not folders:
         return []
@@ -89,7 +89,8 @@ async def grep_search(pattern: str, app: str | None, k: int = 8) -> list[dict[st
         return []
     async with get_engine().connect() as conn:
         rows = await conn.execute(
-            select(memory_l2).where(and_(memory_l2.c.id.in_(ids[: k * 3]), memory_l2.c.status == "active"))
+            select(memory_l2).where(and_(memory_l2.c.id.in_(ids[: k * 3]), memory_l2.c.status == "active",
+                                         memory_l2.c.app == app if app else True))
         )
         items = [_public(dict(r._mapping)) for r in rows]
     for it in items:

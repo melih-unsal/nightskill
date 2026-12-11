@@ -195,7 +195,7 @@ async def _alive(run_id: str) -> bool:
 
 
 class ControlBody(BaseModel):
-    action: str  # pause | resume | step | stop | speed
+    action: str  # pause | resume | step | stop | speed | wrap_up
     speed: float | None = None
 
 
@@ -226,8 +226,21 @@ async def run_control(run_id: str, body: ControlBody) -> dict[str, Any]:
             await _set_status(run_id, "stopped", None)
     elif body.action == "speed":
         st = await control.set_speed(run_id, body.speed or 1.0)
+    elif body.action == "wrap_up":
+        # Stop exploring and generate the tools from what was learned. Generating needs a little budget:
+        # when the run is already at its limit, it gets the same small reserve exploring leaves for it.
+        from nightskill.agents.orchestrator import reserve_usd
+
+        if r.cost_usd >= r.budget_usd - 0.002:
+            async with get_engine().begin() as conn:
+                await conn.execute(update(runs).where(runs.c.id == run_id)
+                                   .values(budget_usd=round(r.cost_usd + reserve_usd(r.budget_usd), 4)))
+        st = await control.wrap_up(run_id)
+        await _set_status(run_id, "running", None)
+        if not await _alive(run_id) and r.status not in ("done", "stopped"):
+            await get_queue().enqueue("learn_run", {"run_id": run_id})
     else:
-        raise HTTPException(400, "action must be pause, resume, step, stop or speed")
+        raise HTTPException(400, "action must be pause, resume, step, stop, speed or wrap_up")
     return st.__dict__
 
 

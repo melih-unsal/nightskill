@@ -47,7 +47,8 @@ async def consolidate_l2(payload: dict[str, Any]) -> dict[str, Any]:
     from nightskill.memory.l2 import consolidate_all
 
     with log_context(run_id=payload.get("run_id"), task_id="consolidate_l2"):
-        return await consolidate_all(run_id=payload.get("run_id"), app=payload.get("app"))
+        return await consolidate_all(run_id=payload.get("run_id"), app=payload.get("app"),
+                                     min_rows=int(payload.get("min_rows") or 1))
 
 
 async def promote_l0(payload: dict[str, Any]) -> dict[str, Any]:

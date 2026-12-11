@@ -8,10 +8,11 @@ from datetime import datetime, timezone
 from typing import Any
 
 from langchain_core.messages import HumanMessage, SystemMessage
-from sqlalchemy import and_, desc, or_, select, update
+from sqlalchemy import and_, desc, select, update
 from sqlalchemy.dialects.postgresql import insert as pg_insert
 
 from nightskill.agents import graph_store
+from nightskill.agents.safety import edge_blocked
 from nightskill.config import get_app, get_settings
 from nightskill.db.engine import get_engine
 from nightskill.db.tables import cost_entries, memory_l2, memory_l3, runs, skills
@@ -33,7 +34,7 @@ async def _knowledge(app: str) -> tuple[str, set[int], list[dict[str, Any]]]:
     async with get_engine().connect() as conn:
         rows = await conn.execute(
             select(memory_l2)
-            .where(and_(or_(memory_l2.c.app == app, memory_l2.c.app.is_(None)), memory_l2.c.status == "active",
+            .where(and_(memory_l2.c.app == app, memory_l2.c.status == "active",
                         memory_l2.c.confidence >= s.gen_min_confidence))
             .order_by(desc(memory_l2.c.confidence * memory_l2.c.support))
             .limit(60)
@@ -62,11 +63,16 @@ async def _screens_and_edges(app: str) -> tuple[str, str]:
         screens.append(f"### {s['name'] or s['window']} (window '{s['window']}')\n{els}")
     ed = []
     for e in edges[:120]:
-        if e["dangerous"]:
+        if avoided(e):
             ed.append(f"- DANGEROUS (never use): {e['description'][:160]}")
-        else:
+        elif e["to_hash"] != "?":
             ed.append(f"- {e['description'][:200]}")
     return "\n\n".join(screens) or "(none)", "\n".join(ed) or "(none)"
+
+
+def avoided(edge: dict[str, Any]) -> bool:
+    """A dangerous action nobody performed (works on database rows and on exported graph edges)."""
+    return edge.get("to_hash", edge.get("to")) == "?" and edge_blocked(edge)
 
 
 async def _save_skill_rows(app: str, run_id: str, tools: list[ToolSpec], status: dict[str, str], reasons: dict[str, str]) -> None:
@@ -133,6 +139,8 @@ async def generate_for_run(run_id: str, app_name: str, only: list[str] | None = 
     seen_css = await _seen_selectors(app_name)
     skill_text = await _skill_candidates(app_name)
 
+    missing: list[str] = []
+
     async def codegen(names: list[str], failures: str) -> list[ToolSpec]:
         prompt = render(
             "codegen", app=app_name, title=app.get("title", app_name), tool_hint=app.get("tool_hint", ""),
@@ -146,6 +154,8 @@ async def generate_for_run(run_id: str, app_name: str, only: list[str] | None = 
             schema=CodegenOutput,
         )
         out = (parsed.tools if parsed else [])[:6]
+        if parsed and not names:
+            missing[:] = [m for m in parsed.missing if m.strip()][:6]
         for t in out:
             t.name = clean_name(t.name, prefix)
             for st in t.steps:
@@ -232,7 +242,7 @@ async def generate_for_run(run_id: str, app_name: str, only: list[str] | None = 
             status[name] = "verified"
             reasons.pop(name, None)
 
-    warnings = [e["description"] for e in await graph_store.all_edges(app_name) if e["dangerous"]][:5]
+    warnings = [e["description"] for e in await graph_store.all_edges(app_name) if avoided(e)][:5]
     all_tools = candidates + [t for t in specs if t.name in rejected and t.name not in kept]
     all_tools += [t for name, t in kept.items() if name not in {x.name for x in all_tools}]
     R.render_skills(app, verified, status, run_id, warnings)
@@ -252,7 +262,7 @@ async def generate_for_run(run_id: str, app_name: str, only: list[str] | None = 
          "evidence": t.evidence}
         for t in all_tools
     ]
-    report = await write_report(run_id, app, tools_out, l2_items, graph, e2e_result, test_results)
+    report = await write_report(run_id, app, tools_out, l2_items, graph, e2e_result, test_results, missing)
     result = {
         "tools": tools_out,
         "verified": sum(1 for t in tools_out if t["status"] == "verified"),
@@ -260,6 +270,7 @@ async def generate_for_run(run_id: str, app_name: str, only: list[str] | None = 
         "e2e": e2e_result,
         "output_dir": str(R.out_dir(app_name)),
         "report": str(report),
+        "missing": missing,
     }
     await emit(run_id, "generation", {"phase": "done", **{k: v for k, v in result.items() if k != "tools"},
                                       "tools": [{"name": t["name"], "status": t["status"]} for t in tools_out]})
@@ -269,7 +280,10 @@ async def generate_for_run(run_id: str, app_name: str, only: list[str] | None = 
 
 
 async def write_report(run_id: str, app: dict[str, Any], tools: list[dict[str, Any]], l2_items: list[dict[str, Any]],
-                       graph: dict[str, Any], e2e: dict[str, Any], tests: dict[str, Any]) -> Any:
+                       graph: dict[str, Any], e2e: dict[str, Any], tests: dict[str, Any],
+                       missing: list[str] | None = None) -> Any:
+    from nightskill.agents import todo
+
     from sqlalchemy import func
 
     async with get_engine().connect() as conn:
@@ -281,14 +295,18 @@ async def write_report(run_id: str, app: dict[str, Any], tools: list[dict[str, A
         )).all()
     verified = [t for t in tools if t["status"] == "verified"]
     failed = [t for t in tools if t["status"] != "verified"]
+    unexplored = await todo.open_items(app["name"])
+    danger = [e["description"] for e in graph["edges"] if avoided(e)]
     lines = [
         f"# nightskill report: {app.get('title', app['name'])}",
         "",
         f"- Run: `{run_id}`  ",
         f"- Generated: {datetime.now(timezone.utc).isoformat(timespec='seconds')}  ",
         f"- Run cost: ${(run.cost_usd if run else 0):.4f} (budget ${(run.budget_usd if run else 0):.2f})  ",
-        f"- App graph: {len(graph['states'])} screens, {len(graph['edges'])} actions "
-        f"({sum(1 for e in graph['edges'] if e['dangerous'])} marked dangerous)",
+        f"- App graph: {len(graph['states'])} screens, {sum(1 for e in graph['edges'] if e['to'] != '?')} actions tried, "
+        f"{len(danger)} dangerous actions avoided  ",
+        f"- Not explored yet: {len(unexplored)} menus, tabs and buttons"
+        + (f" ({todo.preview(unexplored, 5)})" if unexplored else ""),
         "",
         "## Verified tools",
         "",
@@ -302,7 +320,8 @@ async def write_report(run_id: str, app: dict[str, Any], tools: list[dict[str, A
         lines.append("None yet.")
     lines += ["", "## Skipped or failed", ""]
     lines += [f"- `{t['name']}`: {t['reason'] or t['status']}" for t in failed] or ["Nothing was skipped."]
-    danger = [e["description"] for e in graph["edges"] if e["dangerous"]]
+    if missing:
+        lines += ["", "Wanted but not built (not enough evidence yet):", ""] + [f"- {m}" for m in missing]
     if danger:
         lines += ["", "Dangerous actions seen and avoided:", ""] + [f"- {d}" for d in danger[:12]]
     lines += ["", "## End-to-end test with Claude Code", ""]

@@ -9,6 +9,7 @@ from typing import Any
 from sqlalchemy import and_, select, update
 from sqlalchemy.dialects.postgresql import insert as pg_insert
 
+from nightskill.agents.safety import edge_blocked
 from nightskill.db.engine import get_engine
 from nightskill.db.tables import app_edges, app_states
 
@@ -110,6 +111,8 @@ async def mark_dangerous(app: str, from_hash: str, action_key: str, action: dict
         .on_conflict_do_update(
             index_elements=[app_edges.c.app, app_edges.c.from_hash, app_edges.c.action_key],
             set_={"dangerous": True},
+            # An action some agent already performed keeps its real description and effect.
+            where=app_edges.c.to_hash == "?",
         )
     )
     async with get_engine().begin() as conn:
@@ -140,7 +143,7 @@ async def path_to_frontier(app: str, start: str, tried: dict[str, set[str]]) -> 
     Returns the list of edges to replay, [] if `start` itself has work, None if nothing is left.
     """
     states = {s["hash"]: s for s in await all_states(app)}
-    edges = [e for e in await all_edges(app) if not e["dangerous"] and e["to_hash"] != "?"]
+    edges = [e for e in await all_edges(app) if not edge_blocked(e) and e["to_hash"] != "?"]
     adj: dict[str, list[dict[str, Any]]] = {}
     for e in edges:
         if e["from_hash"] != e["to_hash"]:
@@ -177,7 +180,7 @@ async def path_to_states(app: str, start: str, targets: set[str]) -> list[dict[s
         return []
     adj: dict[str, list[dict[str, Any]]] = {}
     for e in await all_edges(app):
-        if not e["dangerous"] and e["to_hash"] not in ("?", e["from_hash"]):
+        if not edge_blocked(e) and e["to_hash"] not in ("?", e["from_hash"]):
             adj.setdefault(e["from_hash"], []).append(e)
     queue: deque[tuple[str, list[dict[str, Any]]]] = deque([(start, [])])
     seen = {start}
