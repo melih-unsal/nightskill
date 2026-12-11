@@ -1,0 +1,63 @@
+---
+description: "Answers about nightskill, the agent that turns any desktop or web app into an MCP server and Agent Skills - cost, safety, supported systems and models."
+---
+
+# FAQ
+
+## What is nightskill?
+
+An open source agent that learns how to use an app by exploring it in a sandbox, then writes what it learned
+as code: a FastMCP server with tools such as `calculator_add`, Agent Skills (`SKILL.md`) that explain them, and
+the tests that proved them on the real app. Your coding agent then calls a tool instead of clicking through
+screenshots.
+
+## How do I make an MCP server for an app that has no API?
+
+Point nightskill at the app ("LibreOffice Calc", "a paint program" or a link to a web app) and start a run.
+The agents drive the app through its accessibility tree, and the generator writes an MCP server with only the
+tools whose tests passed. See [Quick start](getting-started.md) and [Outputs](outputs.md).
+
+## How is this different from a computer use agent?
+
+A computer use agent looks at the screen on every step of every task. nightskill explores the app once,
+overnight, and ships tested tools, so later tasks are one tool call with no screenshots and no model cost for
+the clicking. See the comparison on the [home page](index.md#why).
+
+## How much does a run cost?
+
+The runs in the [real runs table](examples.md) cost between $0.026 and $0.227 each on the small model tier.
+Every run has a hard USD budget (default `0.50`), and a global cap guards all runs. Local models cost nothing.
+See [Cost and observability](cost.md).
+
+## Which apps and systems are supported?
+
+Linux desktop apps (AT-SPI2), Windows apps (UI Automation), macOS apps (Accessibility API) and web apps (the
+DOM). A vision model is the fallback for screens without a useful accessibility tree, such as a canvas. See
+[Operating systems](platforms.md).
+
+## Is it safe to let agents click around?
+
+Agents run in a sandbox desktop. Actions that end the session, act outside the sandbox (send, buy, pay,
+print) or wipe everything at once are marked dangerous and never executed; links that leave a web app are
+never followed. The app finder installs nothing without your yes. You can pause, step or stop a run at any time.
+
+## Which models does it use?
+
+Any of Anthropic, OpenAI and Google Gemini, or local models through Ollama or vLLM, chosen per role. The
+shipped profile uses the small Anthropic tier for every role. See [Model providers](models.md) and
+[Local models](local-models.md).
+
+## Which coding agents can use the result?
+
+Any MCP client can call the server. The skills install into Claude Code, OpenAI Codex, Gemini CLI and GitHub
+Copilot CLI with one command. See [Use with coding agents](coding-agents.md).
+
+## What happens when a tool does not work?
+
+It does not ship. The report lists every tool that failed with the reason (for example the value it read
+instead of the expected one), and the orchestrator plans a repair round for tools whose tests failed.
+
+## Is it free?
+
+Yes. nightskill is open source under the Apache License 2.0. You pay only your model provider, or nothing
+with local models.

@@ -19,7 +19,10 @@ from dotenv import load_dotenv
 from pydantic import AliasChoices, Field
 from pydantic_settings import BaseSettings, SettingsConfigDict
 
-ROOT = Path(__file__).resolve().parent.parent
+_SOURCE = Path(__file__).resolve().parent.parent
+# A checkout (or an image that copies it) keeps config/ and data/ next to the package. Installed from PyPI the
+# package sits in site-packages: then config/, data/ and .env are read from the folder nightskill runs in.
+ROOT = Path.cwd() if _SOURCE.name in ("site-packages", "dist-packages") else _SOURCE
 
 
 def _load_dotenv() -> None:

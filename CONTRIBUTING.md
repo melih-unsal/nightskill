@@ -45,3 +45,25 @@ with the `report.md` nightskill produced for it.
 ## Pull requests
 
 Keep them focused, include tests, and describe what you verified. Run `pytest` and `npm test` first.
+
+## Documentation
+
+The site at https://melih-unsal.github.io/nightskill/ is built with MkDocs Material from `docs/` and
+`mkdocs.yml`, and deployed by `.github/workflows/docs.yml` on every push to `main`. Preview it locally:
+
+```bash
+pip install "mkdocs-material==9.*"
+mkdocs serve                                # http://127.0.0.1:8000
+```
+
+## Releasing
+
+1. Set the new `version` in `pyproject.toml` and merge it.
+2. Publish a GitHub release whose tag is `v` plus that version (for example `v0.1.0`).
+3. `.github/workflows/release.yml` builds the wheel and the source distribution, checks them and attaches
+   them to the release. It also publishes them to PyPI when the repository variable `PYPI_PUBLISH` is `true`.
+
+PyPI publishing uses trusted publishing, so no token is stored. Once, on pypi.org: Account settings, Publishing,
+add a pending publisher with project `nightskill`, owner `melih-unsal`, repository `nightskill`, workflow
+`release.yml` and environment `pypi`. Then set `PYPI_PUBLISH=true` under Settings, Secrets and variables,
+Actions, Variables, and run the Release workflow (or publish the next release).

@@ -1,0 +1,26 @@
+---
+description: "nightskill environment variables, app definitions and versioned prompts."
+---
+
+# Configuration
+
+Everything is documented in [`.env.example`](https://github.com/melih-unsal/nightskill/blob/main/.env.example). The most useful knobs:
+
+| Variable | Default | Meaning |
+| --- | --- | --- |
+| `NIGHTSKILL_QUEUE_BACKEND` | `hatchet` | `hatchet` or `celery` (both behind the same `TaskQueue`) |
+| `NIGHTSKILL_MAX_PARALLEL_AGENTS` | `2` | explorers running at the same time |
+| `NIGHTSKILL_DESKTOP_SLOTS` | `2` | desktops in the sandbox container |
+| `NIGHTSKILL_EXTRA_SLOTS` | empty | Windows and macOS daemons, `name=url` pairs separated by commas |
+| `NIGHTSKILL_DAEMON_TOKEN` | empty | shared token for those daemons (`X-Nightskill-Token`) |
+| `NIGHTSKILL_MAX_RUN_USD` | `0.50` | budget per run |
+| `L0_MIN_OCCURRENCES` | `3` | times an L2 item must be seen to become an L0 candidate |
+| `L0_MIN_CONFIDENCE` | `0.8` | confidence an L2 item needs to become an L0 candidate |
+| `L1_MAX_TOKENS` | `600` | token budget of each agent's L1 |
+| `NIGHTSKILL_EMBEDDING_PROVIDER` | `local` | `local` (Qwen3-Embedding-0.6B) or `voyage` |
+
+Apps live in [`config/apps.yaml`](https://github.com/melih-unsal/nightskill/blob/main/config/apps.yaml): how to launch and reset them, the learning goal and
+hints for naming tools. Apps the app finder adds go to `data/apps.user.yaml` in the same format (a name in
+`config/apps.yaml` wins). `ALLOW_APP_INSTALL` (default `true`, a build argument of the desktop image) lets
+the finder install apps you confirm. Prompts are versioned files in [`nightskill/prompts/`](https://github.com/melih-unsal/nightskill/blob/main/nightskill/prompts); select
+another version with `NIGHTSKILL_PROMPT_<NAME>=v2`.
