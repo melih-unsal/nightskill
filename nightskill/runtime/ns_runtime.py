@@ -120,7 +120,7 @@ def run_steps(steps: list[dict[str, Any]], params: dict[str, Any]) -> str:
     output = "ok"
     for step in steps:
         op = step["op"]
-        if op in ("click", "double_click", "select"):
+        if op in ("click", "double_click", "select", "drag"):
             _act({"kind": op, "selector": _selector(step, params), "text": _fill(step.get("text"), params)})
         elif op == "type":
             _act({"kind": "type", "selector": _selector(step, params), "text": _fill(step.get("text"), params),

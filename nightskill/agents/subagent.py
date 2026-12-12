@@ -344,7 +344,7 @@ def _to_action(item: dict[str, Any], snap: Snapshot) -> tuple[Action | None, Ele
         if tool == "type":
             return Action(kind="type", x=c[0], y=c[1], text=item.get("text") or ""), el, None
         return Action(kind="click_xy", x=c[0], y=c[1]), el, None
-    kind = {"click": "click", "double_click": "double_click", "type": "type", "select": "select"}.get(tool or "")
+    kind = {"click": "click", "double_click": "double_click", "type": "type", "select": "select", "drag": "drag"}.get(tool or "")
     if kind is None:
         return None, el, f"unknown action tool {tool}"
     return Action(kind=kind, selector=el.selector(), element_id=el.id, text=item.get("text")), el, None

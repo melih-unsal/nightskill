@@ -28,6 +28,8 @@ knowledge items (L2#id) that support it in `evidence`. Never guess control names
 - click / double_click: role + name of the control. name may use {param} placeholders, e.g. "Delete {title}".
 - type: role + name of a text field, text (may use {param}); clear=true replaces existing content.
 - key: keys in xdotool syntax: Return, Escape, ctrl+s.
+- drag: role + name of the control to drag in (a canvas, a slider), text = "x1,y1 -> x2,y2" as fractions of its box,
+  0 to 1. Drawing a shape on a canvas: choose the tool (click or key), then drag in the canvas.
 - click_each_char: for every character of the parameter `param`, click the control with that character as name and
   the given role (keypads: digits, '.', '-').
 - select: role + name of a combo box, text = option. Works for every combo box, a plain list or a searchable

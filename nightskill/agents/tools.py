@@ -28,6 +28,9 @@ TOOLS: dict[str, ToolSpec] = {
         ToolSpec("key", "action", "keys", "Press keys, xdotool syntax: Return, Escape, Tab, ctrl+s, alt+f (cmd+s on macOS)."),
         ToolSpec("select", "action", "element_id, text", "Choose an option of a combo box by its visible text."),
         ToolSpec("scroll", "action", "text (up|down)", "Scroll the focused area."),
+        ToolSpec("drag", "action", "element_id, text (x1,y1 -> x2,y2)",
+                 "Press the mouse inside an element, move and release: draw a shape on a canvas, move a slider, a card "
+                 "or a window. The points are fractions of the element's box, 0 to 1, e.g. '0.3,0.3 -> 0.6,0.6'."),
         ToolSpec("open_url", "action", "text (path of this site)",
                  "Web apps only: open a page of this site by path, for example the href of a link (/settings, #/active). "
                  "Links marked 'leaves the app' are never followed."),
@@ -55,7 +58,7 @@ TOOLS: dict[str, ToolSpec] = {
 }
 
 ACTION_TOOLS = {n for n, t in TOOLS.items() if t.category == "action"}
-DEFAULT_TOOLS = ["click", "double_click", "type", "key", "select", "memory_search", "memory_grep", "backtrack", "finish"]
+DEFAULT_TOOLS = ["click", "double_click", "type", "key", "select", "drag", "memory_search", "memory_grep", "backtrack", "finish"]
 VISION_TOOLS = ["look_at_screen", "vision_click"]
 
 

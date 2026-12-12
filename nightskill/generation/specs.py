@@ -9,7 +9,7 @@ from pydantic import BaseModel, Field
 
 
 class Step(BaseModel):
-    op: Literal["click", "double_click", "type", "key", "click_each_char", "select", "read", "wait"]
+    op: Literal["click", "double_click", "type", "key", "click_each_char", "select", "drag", "read", "wait"]
     role: str | None = None
     name: str | None = None
     text: str | None = None
@@ -186,9 +186,9 @@ def validate_spec(spec: ToolSpec, allowed_evidence: set[int], results: list[dict
             st.source, st.role, st.name = "texts", None, None
         if st.op == "type" and st.role in QUERY_ROLES:
             typed_queries.add((st.role, st.name))
-        if st.op in ("click", "double_click", "type", "select") and st.role:
+        if st.op in ("click", "double_click", "type", "select", "drag") and st.role:
             last_target = st
-        if st.op in ("click", "double_click", "type", "select") and not st.role:
+        if st.op in ("click", "double_click", "type", "select", "drag") and not st.role:
             return f"step {st.op} has no role"
         if st.op == "read" and st.source == "element" and not st.role:
             return "read of an element needs its role"

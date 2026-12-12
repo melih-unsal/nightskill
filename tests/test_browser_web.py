@@ -356,3 +356,42 @@ async def test_a_click_waits_for_the_page_it_starts(slow_spa: str, monkeypatch: 
         assert waited < 1.0
     finally:
         await d.close()
+
+
+CANVAS = """<!doctype html><title>Board</title><canvas id="board" aria-label="Drawing canvas" width="600" height="400"
+  style="border:1px solid #ccc"></canvas>
+<canvas width="600" height="400" style="position:absolute;left:8px;top:8px;pointer-events:none"></canvas>
+<button style="position:absolute;left:280px;top:190px">Welcome! Start drawing</button>
+<script>
+  const c = document.getElementById('board'), g = c.getContext('2d'); let start = null;
+  g.fillStyle = '#fff'; g.fillRect(0, 0, 600, 400);
+  c.addEventListener('mousedown', e => { start = [e.offsetX, e.offsetY]; });
+  c.addEventListener('mouseup', e => { if (!start) return; g.strokeStyle = '#000'; g.lineWidth = 4;
+    g.strokeRect(start[0], start[1], e.offsetX - start[0], e.offsetY - start[1]); start = null; });
+</script>"""
+
+
+def test_drag_fractions() -> None:
+    from nightskill.drivers.base import DRAG_DEFAULT, drag_fractions, drag_points
+
+    assert drag_fractions("0.2,0.3 -> 0.6,0.7") == (0.2, 0.3, 0.6, 0.7)
+    assert drag_fractions("from 0.1, 0.1 to 1.5, .5") == (0.1, 0.1, 1.0, 0.5)  # clamped to the box
+    assert drag_fractions("") == drag_fractions("somewhere") == DRAG_DEFAULT
+    assert drag_points((100, 50, 200, 100), "0,0 -> 1,1") == (100, 50, 300, 150)
+
+
+async def test_drag_draws_on_a_canvas_and_the_snapshot_sees_it(driver: BrowserDriver) -> None:
+    await driver.page.set_content(CANVAS)
+    before = await driver.snapshot()
+    assert any(t.startswith("canvas ") and t.endswith(": empty") for t in before.texts)
+    # the overlay in its middle does not hide the canvas; the one that ignores the mouse is not a control
+    assert [e.name for e in before.elements if e.role == "canvas"] == ["Drawing canvas"]
+    canvas = next(e for e in before.elements if e.name == "Drawing canvas")
+    r = await driver.act(Action(kind="drag", selector=canvas.selector(), text="0.2,0.2 -> 0.7,0.8"))
+    assert r.ok, r.error
+    after = await driver.snapshot()
+    ink = next(t for t in after.texts if t.startswith("canvas "))
+    assert "drawn in" in ink
+    assert canvas.role == "canvas" and "drag" in canvas.actions
+    assert Action(kind="drag", selector=canvas.selector(), text="0.2,0.2 -> 0.7,0.8").describe() == \
+        "drag in canvas 'Drawing canvas' from 0.2,0.2 to 0.7,0.8"

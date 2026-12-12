@@ -22,7 +22,7 @@ from __future__ import annotations
 from typing import Any
 
 from nightskill.drivers.atspi import take_screenshot_png
-from nightskill.drivers.base import Action, ActionResult, Element, Snapshot, UIDriver, resolve_selector
+from nightskill.drivers.base import Action, ActionResult, Element, Snapshot, UIDriver, drag_points, resolve_selector
 
 # Settling after an action: a single page app draws the next page only after its data request returns,
 # so a fixed pause read the old page and the effect of a click was credited to the next action.
@@ -43,7 +43,7 @@ WAITED_FOR = {"document", "xhr", "fetch", "script", "stylesheet"}  # images and 
 
 SNAPSHOT_JS = r"""
 () => {
-  const ROLE_BY_TAG = {A:'link', BUTTON:'button', SELECT:'combobox', TEXTAREA:'textbox', LI:'listitem',
+  const ROLE_BY_TAG = {CANVAS:'canvas', A:'link', BUTTON:'button', SELECT:'combobox', TEXTAREA:'textbox', LI:'listitem',
     H1:'heading', H2:'heading', H3:'heading', H4:'heading', LABEL:'label', P:'paragraph', SUMMARY:'button', OPTION:'option'};
   const inputRole = (el) => {
     const t = (el.getAttribute('type') || 'text').toLowerCase();
@@ -179,9 +179,13 @@ SNAPSHOT_JS = r"""
     // cursor: pointer is inherited, so the inner parts of a clickable control are not controls of their own.
     if (byCursor && within(el, reported)) continue;
     if (inEditor(el)) continue;
-    const interactive = ['link','button','combobox','textbox','checkbox','radio','tab','menuitem','option','switch'].includes(role);
-    const name = nameOf(el);
-    if (covered(el)) continue;
+    const interactive = ['link','button','combobox','textbox','checkbox','radio','tab','menuitem','option','switch','canvas'].includes(role);
+    // A canvas takes input wherever nothing lies on it (a welcome overlay covers only its middle); one that
+    // ignores the mouse only shows what another canvas above it draws.
+    const isCanvas = el.tagName === 'CANVAS';
+    if (isCanvas && getComputedStyle(el).pointerEvents === 'none') continue;
+    const name = nameOf(el) || (isCanvas ? 'Canvas' : '');
+    if (!isCanvas && covered(el)) continue;
     if (!interactive) {
       if (TEXT_ROLES.includes(role)) addText(textOf(el));
       if (role !== 'listitem') continue;
@@ -197,6 +201,7 @@ SNAPSHOT_JS = r"""
     if (document.activeElement === el) states.push('focused');
     if (role === 'textbox') states.push('editable');
     let actions = ['click'];
+    if (el.tagName === 'CANVAS') actions = ['click', 'drag'];
     if (role === 'textbox') actions = ['type', 'click'];
     if (role === 'combobox') actions = ['click', 'select'];
     if (role === 'listitem') actions = ['double_click'];
@@ -214,7 +219,27 @@ SNAPSHOT_JS = r"""
       states, actions, path: pathOf(el), attrs: hintsOf(el, role),
       bbox: [Math.round(r.left + offX), Math.round(r.top + offY), Math.round(r.width), Math.round(r.height)]});
   }
-  return {title: document.title, url: location.href, elements: out, texts: texts.slice(0, 60)};
+  // A canvas (a whiteboard, a chart) has no elements for what is drawn on it: a coarse grid of the cells
+  // that differ from its background tells whether an action drew something.
+  const inks = [];
+  document.querySelectorAll('canvas').forEach(cv => {
+    const r = cv.getBoundingClientRect();
+    if (r.width < 100 || r.height < 100 || !visible(cv)) return;
+    try {
+      const W = 120, H = 72, GW = 20, GH = 12, c = document.createElement('canvas'); c.width = W; c.height = H;
+      const g = c.getContext('2d'); g.drawImage(cv, 0, 0, W, H);
+      const d = g.getImageData(0, 0, W, H).data, count = {};
+      for (let i = 0; i < d.length; i += 4) { const k = d.slice(i, i + 4).join(','); count[k] = (count[k] || 0) + 1; }
+      const bg = Object.keys(count).sort((a, b) => count[b] - count[a])[0].split(',').map(Number);
+      const cells = new Set();
+      for (let i = 0; i < d.length; i += 4) {
+        const diff = Math.abs(d[i] - bg[0]) + Math.abs(d[i+1] - bg[1]) + Math.abs(d[i+2] - bg[2]) + Math.abs(d[i+3] - bg[3]);
+        if (diff > 48) { const p = i / 4; cells.add(Math.floor((p % W) * GW / W) + ',' + Math.floor(Math.floor(p / W) * GH / H)); }
+      }
+      inks.push(`canvas ${Math.round(r.width)}x${Math.round(r.height)}: ${cells.size ? `drawn in ${cells.size} of ${GW * GH} cells` : 'empty'}`);
+    } catch (e) { /* a canvas with pictures of another site cannot be read */ }
+  });
+  return {title: document.title, url: location.href, elements: out, texts: [...inks, ...texts].slice(0, 60)};
 }
 """
 
@@ -422,6 +447,16 @@ class BrowserDriver(UIDriver):
                 await self._click(loc)
             elif action.kind == "double_click":
                 await loc.dblclick(timeout=4000)
+            elif action.kind == "drag":
+                await loc.scroll_into_view_if_needed(timeout=4000)
+                box = await loc.bounding_box()
+                if box is None:
+                    return ActionResult(ok=False, error="the element has no box to drag in", target=el)
+                x1, y1, x2, y2 = drag_points((box["x"], box["y"], box["width"], box["height"]), action.text)
+                await page.mouse.move(x1, y1)
+                await page.mouse.down()
+                await page.mouse.move(x2, y2, steps=12)
+                await page.mouse.up()
             elif action.kind == "type":
                 await self._click(loc)
                 if action.clear:

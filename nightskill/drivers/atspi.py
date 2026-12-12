@@ -25,6 +25,7 @@ from nightskill.drivers.base import (
     Element,
     Snapshot,
     UIDriver,
+    drag_points,
     resolve_selector,
 )
 
@@ -373,6 +374,18 @@ class LinuxAtspiDriver(UIDriver):
                         return ActionResult(ok=False, error=f"option {action.text!r} not found", target=el, point=point)
                     oacc = next(p[1] for p in self._last if p[0] is opt)
                     self._click(opt, oacc)
+                time.sleep(0.3)
+                return ActionResult(ok=True, target=el, point=point)
+            if action.kind == "drag":
+                if not el.bbox:
+                    return ActionResult(ok=False, error="the element has no box to drag in", target=el)
+                x1, y1, x2, y2 = (str(int(v)) for v in drag_points(el.bbox, action.text))
+                xdotool("mousemove", x1, y1)
+                xdotool("mousedown", "1")
+                for i in range(1, 9):  # in steps: apps draw only while the mouse moves
+                    xdotool("mousemove", str(int(int(x1) + (int(x2) - int(x1)) * i / 8)), str(int(int(y1) + (int(y2) - int(y1)) * i / 8)))
+                    time.sleep(0.02)
+                xdotool("mouseup", "1")
                 time.sleep(0.3)
                 return ActionResult(ok=True, target=el, point=point)
             if action.kind == "type":
