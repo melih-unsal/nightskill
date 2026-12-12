@@ -364,6 +364,12 @@ def _to_action(item: dict[str, Any], snap: Snapshot) -> tuple[Action | None, Ele
     return Action(kind=kind, selector=el.selector(), element_id=el.id, text=item.get("text")), el, None
 
 
+def _left_start_page(snap: Snapshot, state: ExplorerState) -> bool:
+    """A web page other than the one the app opens with (so the browser has a page to go back to)."""
+    start = ((state.get("app_spec") or {}).get("url") or "").split("#")[0].rstrip("/")
+    return snap.platform == "web" and bool(snap.url) and snap.url.split("#")[0].rstrip("/") != start
+
+
 def off_app(snap: Snapshot, app_spec: dict[str, Any]) -> bool:
     """A web page of another site, or the browser's error page, while learning a web app."""
     from urllib.parse import urlparse
@@ -475,8 +481,9 @@ async def _navigation(state: ExplorerState, rt: Runtime, tried_all: dict[str, se
         return {"pending": {"tool": "key", "keys": "Escape", "reason": "close the open menu"}, "escape_tried": escape_tried}
     if h not in escape_tried and h != state.get("start_hash"):
         escape_tried.append(h)
-        # On the web nothing is open to close: Escape did nothing (13% of all actions on crates.io); go back a page.
-        keys = "alt+Left" if snap is not None and snap.platform == "web" else "Escape"
+        # On a web page that is not the first one, go back a page: Escape did nothing there (13% of all actions on
+        # crates.io). An app that never changes its address (a whiteboard) has no page to go back to.
+        keys = "alt+Left" if snap is not None and _left_start_page(snap, state) else "Escape"
         return {"pending": {"tool": "key", "keys": keys, "reason": "backtrack"}, "escape_tried": escape_tried}
     todo_list = (tracking or {}).get("todo", state.get("todo", []))
     nav_tries = (tracking or {}).get("todo_nav", {})

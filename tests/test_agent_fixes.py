@@ -24,10 +24,18 @@ class _Rt:
 
 
 async def test_backtrack_goes_back_a_page_on_the_web_and_presses_escape_on_the_desktop() -> None:
-    web = await sa._navigation(_state(), _Rt(_snap("web")), {})
-    desk = await sa._navigation(_state(), _Rt(_snap("linux")), {})
+    state = {**_state(), "app_spec": {"url": "https://crates.io/", "kind": "web"}}
+    page = _snap("web")
+    page.url = "https://crates.io/crates/serde"
+    web = await sa._navigation(state, _Rt(page), {})
+    desk = await sa._navigation(state, _Rt(_snap("linux")), {})
     assert web["pending"]["keys"] == "alt+Left"
     assert desk["pending"]["keys"] == "Escape"
+    # a whiteboard never leaves its first page: there is nothing to go back to
+    board = _snap("web")
+    board.url = "http://localhost:8091/"
+    one_page = await sa._navigation({**_state(), "app_spec": {"url": "http://localhost:8091/"}}, _Rt(board), {})
+    assert one_page["pending"]["keys"] == "Escape"
 
 
 def test_a_group_that_repeats_an_earlier_topic_is_recognised() -> None:
