@@ -5,7 +5,7 @@ from __future__ import annotations
 import json
 import re
 from datetime import datetime, timezone
-from typing import Any
+from typing import Any, Callable
 
 from langchain_core.messages import HumanMessage, SystemMessage
 from sqlalchemy import and_, desc, select, update
@@ -18,7 +18,7 @@ from nightskill.db.engine import get_engine
 from nightskill.db.tables import cost_entries, memory_l2, memory_l3, runs, skills
 from nightskill.events import emit
 from nightskill.generation import render as R
-from nightskill.generation.specs import (CodegenOutput, ToolSpec, clean_name, repeats_other_tool, same_steps, setup_problem,
+from nightskill.generation.specs import (QUERY_ROLES, SEARCH_NAME, CodegenOutput, ToolSpec, clean_name, repeats_other_tool, same_steps, setup_problem,
                                          validate_spec)
 from nightskill.generation.testing import claude_e2e, e2e_case, run_pytest
 from nightskill.log import get_logger
@@ -211,6 +211,25 @@ async def _seen_selectors(app: str) -> set[str]:
     return out
 
 
+async def _held_data(app: str) -> Callable[[str], bool]:
+    """Whether a value is data the app already holds: shown on an explored screen, not typed in by the explorer
+    (what the explorer typed may be gone when a test starts from a fresh app)."""
+    shown = "\n".join(line for s in await graph_store.all_states(app) for line in s["elements"] or []).lower()
+    typed = set()
+    for e in await graph_store.all_edges(app):
+        a = e["action"] or {}
+        sel = a.get("selector") or {}
+        if a.get("kind") == "type" and not (SEARCH_NAME.search(str(sel.get("name") or ""))
+                                            or str(sel.get("role") or "").lower() in QUERY_ROLES | {"searchbox"}):
+            typed.add(str(a.get("text") or "").strip().lower())
+    typed.discard("")
+
+    def held(value: str) -> bool:
+        v = value.strip().lower()
+        return len(v) > 1 and v in shown and not any(v in t or (len(t) > 2 and t in v) for t in typed)
+    return held
+
+
 async def _failure_notes(app: str, names: list[str]) -> str:
     """Steps and failure reason of the last version of each tool, for a repair round."""
     if not names:
@@ -248,6 +267,7 @@ async def generate_for_run(run_id: str, app_name: str, only: list[str] | None = 
 
     await emit(run_id, "generation", {"phase": "codegen", "knowledge_items": len(allowed)})
     seen_css = await _seen_selectors(app_name)
+    held = await _held_data(app_name)
     skill_text = await _skill_candidates(app_name)
 
     missing: list[str] = []
@@ -285,7 +305,7 @@ async def generate_for_run(run_id: str, app_name: str, only: list[str] | None = 
         # Tests may set up state with other tools of this answer (add a task before deleting it).
         names = {t.name: t for t in ok} | others
         for t in list(ok):
-            problem = setup_problem(t, names) or repeats_other_tool(t, names)
+            problem = setup_problem(t, names, held) or repeats_other_tool(t, names)
             if problem:
                 bad[t.name] = problem
                 ok.remove(t)
