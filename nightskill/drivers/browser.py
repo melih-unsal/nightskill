@@ -24,6 +24,23 @@ from typing import Any
 from nightskill.drivers.atspi import take_screenshot_png
 from nightskill.drivers.base import Action, ActionResult, Element, Snapshot, UIDriver, resolve_selector
 
+# Settling after an action: a single page app draws the next page only after its data request returns,
+# so a fixed pause read the old page and the effect of a click was credited to the next action.
+SETTLE_QUIET_MS = 300  # the DOM has not changed for this long
+SETTLE_MAX_S = 4.0  # never wait longer than this
+SETTLE_IGNORE_REQUEST_S = 2.5  # a request still open after this long is a long poll or a stream: do not wait for it
+MUTATION_JS = """
+(() => {
+  window.__nsLastMutation = performance.now();
+  const start = () => new MutationObserver(() => { window.__nsLastMutation = performance.now(); })
+    .observe(document, {subtree: true, childList: true, attributes: true, characterData: true});
+  if (document.documentElement) start(); else document.addEventListener('readystatechange', start, {once: true});
+})();
+"""
+QUIET_FOR_JS = "() => window.__nsLastMutation === undefined ? 1e9 : performance.now() - window.__nsLastMutation"
+WAITED_FOR = {"document", "xhr", "fetch", "script", "stylesheet"}  # images and fonts do not change what can be clicked
+
+
 SNAPSHOT_JS = r"""
 () => {
   const ROLE_BY_TAG = {A:'link', BUTTON:'button', SELECT:'combobox', TEXTAREA:'textbox', LI:'listitem',
@@ -233,6 +250,7 @@ class BrowserDriver(UIDriver):
         self._context = None
         self.page = None
         self._last: list[Element] = []
+        self._requests: dict[Any, float] = {}  # open requests -> when they started
 
     async def launch(self, app: dict[str, Any]) -> None:
         from playwright.async_api import async_playwright
@@ -255,10 +273,44 @@ class BrowserDriver(UIDriver):
         if self._context is not None:
             await self._context.close()
         self._context = await self._browser.new_context(no_viewport=True)
+        await self._context.add_init_script(MUTATION_JS)
         self.page = await self._context.new_page()
+        self._requests = {}
+        self.page.on("request", self._request_started)
+        self.page.on("requestfinished", self._request_ended)
+        self.page.on("requestfailed", self._request_ended)
         self._last = []  # element ids belong to the page that was snapshotted
         await self.page.goto(self.app["url"], wait_until="domcontentloaded")
-        await self.page.wait_for_timeout(500)
+        await self.settle()
+
+    def _request_started(self, request: Any) -> None:
+        import time
+
+        if request.resource_type in WAITED_FOR:
+            self._requests[request] = time.monotonic()
+
+    def _request_ended(self, request: Any) -> None:
+        self._requests.pop(request, None)
+
+    async def settle(self, max_s: float = SETTLE_MAX_S) -> float:
+        """Waits until the page is done reacting: no request of the page open (long polls aside) and the DOM
+        quiet for SETTLE_QUIET_MS. Returns the seconds waited. A page that never calms down costs max_s."""
+        import asyncio
+        import time
+
+        start = time.monotonic()
+        await asyncio.sleep(0.05)  # let a click start its navigation or its request
+        while time.monotonic() - start < max_s:
+            now = time.monotonic()
+            busy = any(now - t < SETTLE_IGNORE_REQUEST_S for t in self._requests.values())
+            try:
+                quiet_ms = await self.page.evaluate(QUIET_FOR_JS)
+            except Exception:  # noqa: BLE001  (the page is navigating: the context is gone for a moment)
+                quiet_ms = 0
+            if not busy and quiet_ms >= SETTLE_QUIET_MS:
+                break
+            await asyncio.sleep(0.1)
+        return time.monotonic() - start
 
     async def reset(self, hard: bool = False) -> None:
         if hard and self._browser is not None:
@@ -338,10 +390,11 @@ class BrowserDriver(UIDriver):
             if action.kind == "key":
                 for combo in (action.keys or "").split():
                     await page.keyboard.press(_pw_key(combo))
-                await page.wait_for_timeout(250)
+                await self.settle()  # Return in a search box, alt+Left: the page changes after the key
                 return ActionResult(ok=True)
             if action.kind == "click_xy":
                 await page.mouse.click(*self._to_viewport(action.x or 0, action.y or 0))
+                await self.settle()
                 return ActionResult(ok=True, point=(action.x or 0, action.y or 0))
             if action.kind == "type" and not action.selector and not action.element_id and action.x is not None:
                 await page.mouse.click(*self._to_viewport(action.x, action.y or 0))
@@ -384,7 +437,7 @@ class BrowserDriver(UIDriver):
                     await loc.select_option(label=action.text, timeout=4000)
                 else:
                     await self._pick_option(loc, action.text or "")
-            await page.wait_for_timeout(300)
+            await self.settle()
             return ActionResult(ok=True, target=el, point=el.center if el is not None else None)
         except Exception as exc:  # noqa: BLE001
             return ActionResult(ok=False, error=_short_error(exc))
@@ -437,7 +490,7 @@ class BrowserDriver(UIDriver):
         if urlparse(url).netloc != urlparse(self.app["url"]).netloc:
             return ActionResult(ok=False, error=f"{url} is not part of the app ({self.app['url']})")
         await self.page.goto(url, wait_until="domcontentloaded")
-        await self.page.wait_for_timeout(400)
+        await self.settle()
         self._last = []
         return ActionResult(ok=True)
 

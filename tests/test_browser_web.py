@@ -286,3 +286,73 @@ def test_xdotool_keys_map_to_playwright_names() -> None:
     assert _pw_key("ctrl+Return") == "Control+Enter"
     assert _pw_key("Page_Down") == "PageDown"
     assert _pw_key("a") == "a"
+
+
+SPA = """<!doctype html><title>Crates</title><main id="app"><h1>Crates</h1>
+<a href="/crates/serde" onclick="event.preventDefault(); go()">serde</a></main>
+<script>
+  async function go() {
+    const data = await (await fetch('/api/serde')).json();   // the page is drawn only when the data is back
+    history.pushState({}, '', '/crates/serde');
+    document.title = data.name;
+    document.getElementById('app').innerHTML = `<h1>${data.name}</h1><a href="#">Dependencies</a>`;
+  }
+</script>"""
+
+
+@pytest.fixture
+def slow_spa():
+    """A single page app on a real local server whose data request takes 0.8 s."""
+    import http.server
+    import threading
+    import time
+
+    class Handler(http.server.BaseHTTPRequestHandler):
+        def do_GET(self):  # noqa: N802
+            if self.path.startswith("/api/"):
+                time.sleep(0.8)
+                body, ctype = b'{"name": "serde v1.0"}', "application/json"
+            else:
+                body, ctype = SPA.encode(), "text/html"
+            self.send_response(200)
+            self.send_header("Content-Type", ctype)
+            self.send_header("Content-Length", str(len(body)))
+            self.end_headers()
+            self.wfile.write(body)
+
+        def log_message(self, *args):  # noqa: ANN002
+            pass
+
+    server = http.server.ThreadingHTTPServer(("127.0.0.1", 0), Handler)
+    threading.Thread(target=server.serve_forever, daemon=True).start()
+    yield f"http://127.0.0.1:{server.server_address[1]}/"
+    server.shutdown()
+
+
+async def test_a_click_waits_for_the_page_it_starts(slow_spa: str, monkeypatch: pytest.MonkeyPatch) -> None:
+    """The snapshot after a click shows the page the click opened, not the old one: otherwise the effect
+    of the click is credited to the next action (seen on crates.io)."""
+    from playwright.async_api._generated import BrowserType
+
+    real_launch = BrowserType.launch
+
+    async def headless(self, **kwargs):  # noqa: ANN001, ANN003
+        kwargs["headless"] = True
+        return await real_launch(self, **kwargs)
+
+    monkeypatch.setattr(BrowserType, "launch", headless)
+    d = BrowserDriver()
+    try:
+        await d.launch({"name": "crates", "url": slow_spa})
+    except Exception as exc:  # noqa: BLE001
+        pytest.skip(f"chromium not available: {exc}")
+    try:
+        r = await d.act(Action(kind="click", selector={"role": "link", "name": "serde"}))
+        assert r.ok, r.error
+        snap = await d.snapshot()
+        assert snap.window_title == "serde v1.0"
+        assert any(e.name == "Dependencies" for e in snap.elements)
+        waited = await d.settle()  # a calm page costs little
+        assert waited < 1.0
+    finally:
+        await d.close()
