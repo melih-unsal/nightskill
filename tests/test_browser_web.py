@@ -249,3 +249,38 @@ async def test_a_notification_on_top_does_not_block_a_click(driver: BrowserDrive
     assert await driver.page.evaluate("window.clicked") == 1
     r = await driver.act(Action(kind="type", selector={"role": "button", "name": "Add", "css": "#add"}, text="x"))
     assert not r.ok and "not a text field" in r.error  # typing into a button fails at once, with the reason
+
+
+async def test_close_forgets_the_browser_so_the_next_launch_starts_a_new_one() -> None:
+    """The sandbox daemon closes the driver when a slot moves to another web app and then calls launch()
+    on the same driver: a kept handle to the closed browser made every later launch fail."""
+    try:
+        pw = await pw_api.async_playwright().start()
+        browser = await pw.chromium.launch(headless=True)
+    except Exception as exc:  # noqa: BLE001
+        pytest.skip(f"chromium not available: {exc}")
+    d = BrowserDriver()
+    d._pw, d._browser = pw, browser
+    d._context = await browser.new_context()
+    d.page = await d._context.new_page()
+    await d.close()
+    assert (d._pw, d._browser, d._context, d.page) == (None, None, None, None)
+
+
+async def test_a_tab_the_app_opens_is_closed_and_the_app_stays_in_front(driver: BrowserDriver) -> None:
+    """A button that opens a new tab (window.open) must not leave the app page hidden behind it."""
+    driver._context.on("page", driver._on_popup)
+    await driver.page.evaluate("window.open('about:blank', '_blank')")
+    for _ in range(20):
+        if len(driver._context.pages) == 1:
+            break
+        await driver.page.wait_for_timeout(50)
+    assert driver._context.pages == [driver.page]
+
+
+async def test_a_control_no_click_can_reach_is_insensitive(driver: BrowserDriver) -> None:
+    await driver.page.set_content('<div class="disabled"><a href="/fork" style="pointer-events: none">Fork</a></div>'
+                                  '<a href="/star">Star</a>')
+    snap = await driver.snapshot()
+    states = {e.name: e.states for e in snap.elements}
+    assert "insensitive" in states["Fork"] and "insensitive" not in states["Star"]

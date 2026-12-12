@@ -176,7 +176,9 @@ SNAPSHOT_JS = r"""
     const r = el.getBoundingClientRect();
     const states = [];
     if (el.checked) states.push('checked');
-    if (el.disabled || el.getAttribute('aria-disabled') === 'true') states.push('insensitive');
+    // pointer-events: none (a link inside a disabled wrapper, "Sign in to fork"): no click reaches it, and
+    // Playwright retried it until its timeout, 4 s per try.
+    if (el.disabled || el.getAttribute('aria-disabled') === 'true' || getComputedStyle(el).pointerEvents === 'none') states.push('insensitive');
     if (document.activeElement === el) states.push('focused');
     if (role === 'textbox') states.push('editable');
     let actions = ['click'];
@@ -201,6 +203,11 @@ SNAPSHOT_JS = r"""
 }
 """
 
+
+# The page has controls a person could use: a visible button, link, field or menu.
+READY_JS = """() => Array.from(document.querySelectorAll(
+  'a[href], button, input, select, textarea, [role=button], [role=menuitem], [role=tab], [contenteditable=true]'))
+  .some(e => { const r = e.getBoundingClientRect(); return r.width > 2 && r.height > 2 && r.top < innerHeight && r.left < innerWidth; })"""
 
 TEXT_ROLES = {"textbox", "combobox", "searchbox", "listitem"}  # what typing can go into (a list item edits in place)
 # Is the element under a notification? Checked where a click would land: its center.
@@ -240,6 +247,8 @@ class BrowserDriver(UIDriver):
         self.app = app
         if self._pw is None:
             self._pw = await async_playwright().start()
+        if self._browser is not None and not self._browser.is_connected():
+            self._browser = self._context = self.page = None  # it crashed or was closed: start a new one
         if self._browser is None:
             w, h = self.screen
             self._browser = await self._pw.chromium.launch(
@@ -253,9 +262,39 @@ class BrowserDriver(UIDriver):
             await self._context.close()
         self._context = await self._browser.new_context(no_viewport=True)
         self.page = await self._context.new_page()
+        self._context.on("page", self._on_popup)  # after our own page, or it would close that one
         self._last = []  # element ids belong to the page that was snapshotted
         await self.page.goto(self.app["url"], wait_until="domcontentloaded")
-        await self.page.wait_for_timeout(500)
+        await self._settle()
+
+    async def _on_popup(self, popup: Any) -> None:
+        """A control that opens a new tab or window (window.open, target=_blank): the app's page stays the one
+        the agent works on. Left open, the new tab covered the app in the sandbox window: screenshots showed
+        the other tab, and the hidden app page got throttled animation frames, so every click waited 1 to 4 s
+        for Playwright's "stable" check."""
+        if popup is self.page:
+            return
+        try:
+            await popup.close()
+            if self.page is not None:
+                await self.page.bring_to_front()
+        except Exception:  # noqa: BLE001 - it may have closed itself
+            pass
+
+    async def _settle(self, timeout_ms: int = 15000) -> None:
+        """Waits until the page shows something to work with. A single page app (draw.io, Excalidraw)
+        shows a splash at domcontentloaded and builds its controls later: a snapshot taken then has no
+        controls, and the explorer ended its group on step 0 ("explored every reachable screen")."""
+        page = self.page
+        try:
+            await page.wait_for_function(READY_JS, timeout=timeout_ms)
+        except Exception:  # noqa: BLE001 - a page without controls is still a page
+            pass
+        try:  # its first requests (fonts, translations, the rest of the toolbar) have finished
+            await page.wait_for_load_state("networkidle", timeout=3000)
+        except Exception:  # noqa: BLE001 - a page that keeps polling never goes idle
+            pass
+        await page.wait_for_timeout(200)
 
     async def reset(self, hard: bool = False) -> None:
         if hard and self._browser is not None:
@@ -266,10 +305,14 @@ class BrowserDriver(UIDriver):
         await self._new_page()  # a fresh context clears cookies and localStorage
 
     async def close(self) -> None:
+        # The daemon keeps this driver and calls launch() again for the next web app: forget the closed
+        # browser, or that launch reuses it and fails with "Target page, context or browser has been closed".
         if self._browser is not None:
             await self._browser.close()
         if self._pw is not None:
             await self._pw.stop()
+        self._pw = self._browser = self._context = self.page = None
+        self._last = []
 
     async def snapshot(self) -> Snapshot:
         snap = Snapshot(app=self.app.get("name", ""), driver=self.name, screen=self.screen, platform="web")
@@ -429,7 +472,7 @@ class BrowserDriver(UIDriver):
         if urlparse(url).netloc != urlparse(self.app["url"]).netloc:
             return ActionResult(ok=False, error=f"{url} is not part of the app ({self.app['url']})")
         await self.page.goto(url, wait_until="domcontentloaded")
-        await self.page.wait_for_timeout(400)
+        await self._settle(timeout_ms=8000)
         self._last = []
         return ActionResult(ok=True)
 
