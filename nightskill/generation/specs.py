@@ -3,13 +3,13 @@
 from __future__ import annotations
 
 import re
-from typing import Any, Literal
+from typing import Any, Callable, Literal
 
 from pydantic import BaseModel, Field
 
 
 class Step(BaseModel):
-    op: Literal["click", "double_click", "type", "key", "click_each_char", "select", "read", "wait"]
+    op: Literal["click", "double_click", "type", "key", "click_each_char", "select", "drag", "read", "wait"]
     role: str | None = None
     name: str | None = None
     text: str | None = None
@@ -80,8 +80,22 @@ def test_args(spec: ToolSpec, case: TestCase) -> dict[str, Any]:
     return {a.name: coerce(a.value, types.get(a.name, "string")) for a in case.args if a.name in types}
 
 
-def setup_problem(spec: ToolSpec, available: dict[str, "ToolSpec"]) -> str | None:
-    """A test may only set up state with tools that are shipped too, and must create what it acts on."""
+def item_params(spec: ToolSpec) -> set[str]:
+    """Parameters that name an existing item a step acts on ("Delete {title}", "Open {crate}")."""
+    out: set[str] = set()
+    for st in spec.steps:
+        if st.op in ("click", "double_click", "select") and re.search(r"\{\w+\}", st.name or "") \
+                and not re.fullmatch(r"\s*\{\w+\}\s*", st.name or ""):
+            out.update(re.findall(r"\{(\w+)\}", st.name or ""))
+    return out
+
+
+def setup_problem(spec: ToolSpec, available: dict[str, "ToolSpec"],
+                  existing: Callable[[str], bool] | None = None) -> str | None:
+    """A test may only set up state with tools that are shipped too, and must create what it acts on.
+
+    `existing` tells whether a value is data the app already holds (seen on its screens during exploration and
+    not typed in by the explorer): a test that acts on such an item (a crate, a repository) needs no setup."""
     # "Delete {title}" acts on an item some tool created; a name that is only the parameter ("{flavor}")
     # picks one of the options the app always offers (a menu entry, a language), which needs no setup.
     acts_on_item = any(st.op in ("click", "double_click", "select") and re.search(r"\{\w+\}", st.name or "")
@@ -95,7 +109,10 @@ def setup_problem(spec: ToolSpec, available: dict[str, "ToolSpec"]) -> str | Non
                 and not any(expected in a.value.lower() or a.value.lower() in expected for a in case.args if a.value):
             return (f"its test expects {expected!r}, which only exists after another tool created it, but every test "
                     "starts from an empty app: add `setup` calls to the TEST that create it")
-        if acts_on_item and not case.setup:
+        params = item_params(spec)
+        values = [a.value for a in case.args if a.name in params and a.value.strip()]
+        held = bool(existing and values and len(values) == len(params) and all(existing(v) for v in values))
+        if acts_on_item and not case.setup and not held:
             return ("its test acts on an existing item (a control named after a parameter) but every test starts "
                     "from an empty app: keep the tool's steps as they are and add `setup` calls to the TEST that "
                     "create the item with another tool (never add creating steps to the tool itself)")
@@ -126,10 +143,21 @@ def repeats_other_tool(spec: ToolSpec, others: dict[str, "ToolSpec"]) -> str | N
     mine = _action_sig(spec)
     for name, other in others.items():
         theirs = _action_sig(other)
-        if name != spec.name and theirs and len(mine) > len(theirs) and mine[: len(theirs)] == theirs:
+        if name != spec.name and theirs and len(mine) > len(theirs) and mine[: len(theirs)] == theirs \
+                and creates_data(other):
             return (f"its first steps repeat {name}: calling it would create new data every time. Remove those "
                     f"steps from the tool and create the data in the test `setup` with {name}")
     return None
+
+
+SEARCH_NAME = re.compile(r"\b(search|find|filter|query|look ?up|go to|jump to)\b", re.I)
+
+
+def creates_data(spec: ToolSpec) -> bool:
+    """Steps that store something: text typed into a field that is not a search box. Searching and opening
+    pages ("search {crate}, open it") change nothing, so another tool may start with the same steps."""
+    return any(st.op in ("type", "click_each_char") and (st.role or "").lower() not in QUERY_ROLES | {"searchbox"}
+               and not SEARCH_NAME.search(st.name or "") for st in spec.steps)
 
 
 def clean_name(name: str, prefix: str) -> str:
@@ -186,9 +214,9 @@ def validate_spec(spec: ToolSpec, allowed_evidence: set[int], results: list[dict
             st.source, st.role, st.name = "texts", None, None
         if st.op == "type" and st.role in QUERY_ROLES:
             typed_queries.add((st.role, st.name))
-        if st.op in ("click", "double_click", "type", "select") and st.role:
+        if st.op in ("click", "double_click", "type", "select", "drag") and st.role:
             last_target = st
-        if st.op in ("click", "double_click", "type", "select") and not st.role:
+        if st.op in ("click", "double_click", "type", "select", "drag") and not st.role:
             return f"step {st.op} has no role"
         if st.op == "read" and st.source == "element" and not st.role:
             return "read of an element needs its role"

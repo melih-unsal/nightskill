@@ -19,14 +19,35 @@ app are never followed, and `navigate` only opens pages of the same site.
 
 from __future__ import annotations
 
+import re
+import time
 from typing import Any
 
 from nightskill.drivers.atspi import take_screenshot_png
-from nightskill.drivers.base import Action, ActionResult, Element, Snapshot, UIDriver, resolve_selector
+from nightskill.drivers.base import Action, ActionResult, Element, Snapshot, UIDriver, drag_points, resolve_selector
+
+# Settling after an action: a single page app draws the next page only after its data request returns,
+# so a fixed pause read the old page and the effect of a click was credited to the next action.
+FIND_WAIT_S = 3.0  # how long an action waits for its element to appear
+SETTLE_QUIET_MS = 300  # the DOM has not changed for this long
+SETTLE_MAX_S = 4.0  # never wait longer than this
+SETTLE_IGNORE_REQUEST_S = 2.5  # a request still open after this long is a long poll or a stream: do not wait for it
+MUTATION_JS = """
+(() => {
+  window.__nsLastMutation = performance.now();
+  const start = () => new MutationObserver(() => { window.__nsLastMutation = performance.now(); })
+    .observe(document, {subtree: true, childList: true, attributes: true, characterData: true});
+  if (document.documentElement) start(); else document.addEventListener('readystatechange', start, {once: true});
+})();
+"""
+QUIET_FOR_JS = "() => window.__nsLastMutation === undefined ? 1e9 : performance.now() - window.__nsLastMutation"
+HISTORY_KEYS = {"alt+left": "back", "alt+right": "forward"}
+WAITED_FOR = {"document", "xhr", "fetch", "script", "stylesheet"}  # images and fonts do not change what can be clicked
+
 
 SNAPSHOT_JS = r"""
 () => {
-  const ROLE_BY_TAG = {A:'link', BUTTON:'button', SELECT:'combobox', TEXTAREA:'textbox', LI:'listitem',
+  const ROLE_BY_TAG = {CANVAS:'canvas', A:'link', BUTTON:'button', SELECT:'combobox', TEXTAREA:'textbox', LI:'listitem',
     H1:'heading', H2:'heading', H3:'heading', H4:'heading', LABEL:'label', P:'paragraph', SUMMARY:'button', OPTION:'option'};
   const inputRole = (el) => {
     const t = (el.getAttribute('type') || 'text').toLowerCase();
@@ -162,9 +183,13 @@ SNAPSHOT_JS = r"""
     // cursor: pointer is inherited, so the inner parts of a clickable control are not controls of their own.
     if (byCursor && within(el, reported)) continue;
     if (inEditor(el)) continue;
-    const interactive = ['link','button','combobox','textbox','checkbox','radio','tab','menuitem','option','switch'].includes(role);
-    const name = nameOf(el);
-    if (covered(el)) continue;
+    const interactive = ['link','button','combobox','textbox','checkbox','radio','tab','menuitem','option','switch','canvas'].includes(role);
+    // A canvas takes input wherever nothing lies on it (a welcome overlay covers only its middle); one that
+    // ignores the mouse only shows what another canvas above it draws.
+    const isCanvas = el.tagName === 'CANVAS';
+    if (isCanvas && getComputedStyle(el).pointerEvents === 'none') continue;
+    const name = nameOf(el) || (isCanvas ? 'Canvas' : '');
+    if (!isCanvas && covered(el)) continue;
     if (!interactive) {
       if (TEXT_ROLES.includes(role)) addText(textOf(el));
       if (role !== 'listitem') continue;
@@ -180,6 +205,7 @@ SNAPSHOT_JS = r"""
     if (document.activeElement === el) states.push('focused');
     if (role === 'textbox') states.push('editable');
     let actions = ['click'];
+    if (el.tagName === 'CANVAS') actions = ['click', 'drag'];
     if (role === 'textbox') actions = ['type', 'click'];
     if (role === 'combobox') actions = ['click', 'select'];
     if (role === 'listitem') actions = ['double_click'];
@@ -197,7 +223,27 @@ SNAPSHOT_JS = r"""
       states, actions, path: pathOf(el), attrs: hintsOf(el, role),
       bbox: [Math.round(r.left + offX), Math.round(r.top + offY), Math.round(r.width), Math.round(r.height)]});
   }
-  return {title: document.title, url: location.href, elements: out, texts: texts.slice(0, 60)};
+  // A canvas (a whiteboard, a chart) has no elements for what is drawn on it: a coarse grid of the cells
+  // that differ from its background tells whether an action drew something.
+  const inks = [];
+  document.querySelectorAll('canvas').forEach(cv => {
+    const r = cv.getBoundingClientRect();
+    if (r.width < 100 || r.height < 100 || !visible(cv)) return;
+    try {
+      const W = 120, H = 72, GW = 20, GH = 12, c = document.createElement('canvas'); c.width = W; c.height = H;
+      const g = c.getContext('2d'); g.drawImage(cv, 0, 0, W, H);
+      const d = g.getImageData(0, 0, W, H).data, count = {};
+      for (let i = 0; i < d.length; i += 4) { const k = d.slice(i, i + 4).join(','); count[k] = (count[k] || 0) + 1; }
+      const bg = Object.keys(count).sort((a, b) => count[b] - count[a])[0].split(',').map(Number);
+      const cells = new Set();
+      for (let i = 0; i < d.length; i += 4) {
+        const diff = Math.abs(d[i] - bg[0]) + Math.abs(d[i+1] - bg[1]) + Math.abs(d[i+2] - bg[2]) + Math.abs(d[i+3] - bg[3]);
+        if (diff > 48) { const p = i / 4; cells.add(Math.floor((p % W) * GW / W) + ',' + Math.floor(Math.floor(p / W) * GH / H)); }
+      }
+      inks.push(`canvas ${Math.round(r.width)}x${Math.round(r.height)}: ${cells.size ? `drawn in ${cells.size} of ${GW * GH} cells` : 'empty'}`);
+    } catch (e) { /* a canvas with pictures of another site cannot be read */ }
+  });
+  return {title: document.title, url: location.href, elements: out, texts: [...inks, ...texts].slice(0, 60)};
 }
 """
 
@@ -233,6 +279,7 @@ class BrowserDriver(UIDriver):
         self._context = None
         self.page = None
         self._last: list[Element] = []
+        self._requests: dict[Any, float] = {}  # open requests -> when they started
 
     async def launch(self, app: dict[str, Any]) -> None:
         from playwright.async_api import async_playwright
@@ -240,6 +287,9 @@ class BrowserDriver(UIDriver):
         self.app = app
         if self._pw is None:
             self._pw = await async_playwright().start()
+        if self._browser is not None and not self._browser.is_connected():
+            # The browser crashed or was closed under us: start a new one instead of failing every launch.
+            self._browser = self._context = self.page = None
         if self._browser is None:
             w, h = self.screen
             self._browser = await self._pw.chromium.launch(
@@ -252,10 +302,44 @@ class BrowserDriver(UIDriver):
         if self._context is not None:
             await self._context.close()
         self._context = await self._browser.new_context(no_viewport=True)
+        await self._context.add_init_script(MUTATION_JS)
         self.page = await self._context.new_page()
+        self._requests = {}
+        self.page.on("request", self._request_started)
+        self.page.on("requestfinished", self._request_ended)
+        self.page.on("requestfailed", self._request_ended)
         self._last = []  # element ids belong to the page that was snapshotted
         await self.page.goto(self.app["url"], wait_until="domcontentloaded")
-        await self.page.wait_for_timeout(500)
+        await self.settle()
+
+    def _request_started(self, request: Any) -> None:
+        import time
+
+        if request.resource_type in WAITED_FOR:
+            self._requests[request] = time.monotonic()
+
+    def _request_ended(self, request: Any) -> None:
+        self._requests.pop(request, None)
+
+    async def settle(self, max_s: float = SETTLE_MAX_S) -> float:
+        """Waits until the page is done reacting: no request of the page open (long polls aside) and the DOM
+        quiet for SETTLE_QUIET_MS. Returns the seconds waited. A page that never calms down costs max_s."""
+        import asyncio
+        import time
+
+        start = time.monotonic()
+        await asyncio.sleep(0.05)  # let a click start its navigation or its request
+        while time.monotonic() - start < max_s:
+            now = time.monotonic()
+            busy = any(now - t < SETTLE_IGNORE_REQUEST_S for t in self._requests.values())
+            try:
+                quiet_ms = await self.page.evaluate(QUIET_FOR_JS)
+            except Exception:  # noqa: BLE001  (the page is navigating: the context is gone for a moment)
+                quiet_ms = 0
+            if not busy and quiet_ms >= SETTLE_QUIET_MS:
+                break
+            await asyncio.sleep(0.1)
+        return time.monotonic() - start
 
     async def reset(self, hard: bool = False) -> None:
         if hard and self._browser is not None:
@@ -266,10 +350,14 @@ class BrowserDriver(UIDriver):
         await self._new_page()  # a fresh context clears cookies and localStorage
 
     async def close(self) -> None:
+        # The daemon keeps this driver after close() and launches the next web app with it: forget the
+        # closed browser, or that launch reuses it and fails with TargetClosedError.
         if self._browser is not None:
             await self._browser.close()
         if self._pw is not None:
             await self._pw.stop()
+        self._pw = self._browser = self._context = self.page = None
+        self._last = []
 
     async def snapshot(self) -> Snapshot:
         snap = Snapshot(app=self.app.get("name", ""), driver=self.name, screen=self.screen, platform="web")
@@ -316,6 +404,18 @@ class BrowserDriver(UIDriver):
                 return loc, None
         return None, None
 
+    def _not_found(self, action: Action) -> str:
+        """Name what was looked for and what the page offers instead, so a caller can correct the step."""
+        sel = action.selector or {}
+        want = f"{sel.get('role') or 'element'} {sel.get('name')!r}" if sel.get("name") else "the element"
+        words = {w for w in re.findall(r"\w{3,}", str(sel.get("name") or "").lower())}
+        near = [f"{e.role} {e.name!r}" for e in self._last if e.name and e.role == sel.get("role")
+                and words & set(re.findall(r"\w{3,}", e.name.lower()))][:6]
+        if not near:
+            near = [f"{e.role} {e.name!r}" for e in self._last if e.name and e.role == sel.get("role")][:6]
+        hint = f"; similar controls here: {', '.join(near)}" if near else ""
+        return f"element not found in the current page: {want}{hint}"
+
     async def _resolve(self, action: Action) -> Element | None:
         el = resolve_selector(self._last, action.selector or {}) if action.selector else None
         if el is None and action.element_id:
@@ -330,11 +430,16 @@ class BrowserDriver(UIDriver):
         try:
             if action.kind == "key":
                 for combo in (action.keys or "").split():
+                    history = HISTORY_KEYS.get(combo.lower())
+                    if history:  # the browser's back and forward, also when a text field has the focus
+                        await (page.go_back if history == "back" else page.go_forward)(wait_until="domcontentloaded")
+                        continue
                     await page.keyboard.press(_pw_key(combo))
-                await page.wait_for_timeout(250)
+                await self.settle()  # Return in a search box, alt+Left: the page changes after the key
                 return ActionResult(ok=True)
             if action.kind == "click_xy":
                 await page.mouse.click(*self._to_viewport(action.x or 0, action.y or 0))
+                await self.settle()
                 return ActionResult(ok=True, point=(action.x or 0, action.y or 0))
             if action.kind == "type" and not action.selector and not action.element_id and action.x is not None:
                 await page.mouse.click(*self._to_viewport(action.x, action.y or 0))
@@ -349,8 +454,14 @@ class BrowserDriver(UIDriver):
             if action.kind == "navigate":
                 return await self._navigate(action.text or "")
             loc, el = await self._locator(action)
+            deadline = time.monotonic() + FIND_WAIT_S
+            while loc is None and action.selector and time.monotonic() < deadline:
+                # A page still rendering (a list that loads after the frame): look again on a fresh snapshot.
+                await page.wait_for_timeout(400)
+                await self.snapshot()
+                loc, el = await self._locator(action)
             if loc is None:
-                return ActionResult(ok=False, error="element not found in the current page")
+                return ActionResult(ok=False, error=self._not_found(action))
             if el is not None and el.attrs.get("external") and action.kind in ("click", "double_click") \
                     and not self.app.get("allow_external_links"):
                 return ActionResult(ok=False, error=f"link leaves the app ({el.attrs.get('href')}): not followed", target=el)
@@ -362,6 +473,16 @@ class BrowserDriver(UIDriver):
                 await self._click(loc)
             elif action.kind == "double_click":
                 await loc.dblclick(timeout=4000)
+            elif action.kind == "drag":
+                await loc.scroll_into_view_if_needed(timeout=4000)
+                box = await loc.bounding_box()
+                if box is None:
+                    return ActionResult(ok=False, error="the element has no box to drag in", target=el)
+                x1, y1, x2, y2 = drag_points((box["x"], box["y"], box["width"], box["height"]), action.text)
+                await page.mouse.move(x1, y1)
+                await page.mouse.down()
+                await page.mouse.move(x2, y2, steps=12)
+                await page.mouse.up()
             elif action.kind == "type":
                 await self._click(loc)
                 if action.clear:
@@ -377,7 +498,7 @@ class BrowserDriver(UIDriver):
                     await loc.select_option(label=action.text, timeout=4000)
                 else:
                     await self._pick_option(loc, action.text or "")
-            await page.wait_for_timeout(300)
+            await self.settle()
             return ActionResult(ok=True, target=el, point=el.center if el is not None else None)
         except Exception as exc:  # noqa: BLE001
             return ActionResult(ok=False, error=_short_error(exc))
@@ -424,12 +545,13 @@ class BrowserDriver(UIDriver):
         """Open a page of the same site (a link's href, a route). Other origins are refused."""
         from urllib.parse import urljoin, urlparse
 
-        base = self.page.url or self.app["url"]
+        base = self.page.url if self.page.url.startswith(("http://", "https://")) else self.app["url"]
+        # (an error page or about:blank has no host: "/search" joined to it is not a URL of the app)
         url = urljoin(base, target.strip())
         if urlparse(url).netloc != urlparse(self.app["url"]).netloc:
             return ActionResult(ok=False, error=f"{url} is not part of the app ({self.app['url']})")
         await self.page.goto(url, wait_until="domcontentloaded")
-        await self.page.wait_for_timeout(400)
+        await self.settle()
         self._last = []
         return ActionResult(ok=True)
 
@@ -466,6 +588,10 @@ def mark_repeats(elements: list[Element]) -> list[Element]:
 
 def _pw_key(xdo: str) -> str:
     """xdotool key syntax (ctrl+s, Return) to Playwright (Control+s, Enter)."""
-    mapping = {"ctrl": "Control", "alt": "Alt", "shift": "Shift", "super": "Meta", "return": "Enter", "esc": "Escape"}
+    mapping = {"ctrl": "Control", "alt": "Alt", "shift": "Shift", "super": "Meta", "return": "Enter", "esc": "Escape",
+               # xdotool keysyms Playwright does not know (alt+Left failed with "Unknown key")
+               "left": "ArrowLeft", "right": "ArrowRight", "up": "ArrowUp", "down": "ArrowDown",
+               "prior": "PageUp", "next": "PageDown", "page_up": "PageUp", "page_down": "PageDown",
+               "backspace": "Backspace", "delete": "Delete", "tab": "Tab", "space": "Space", "home": "Home", "end": "End"}
     parts = [mapping.get(p.lower(), p) for p in xdo.split("+")]
     return "+".join(parts)

@@ -249,3 +249,196 @@ async def test_a_notification_on_top_does_not_block_a_click(driver: BrowserDrive
     assert await driver.page.evaluate("window.clicked") == 1
     r = await driver.act(Action(kind="type", selector={"role": "button", "name": "Add", "css": "#add"}, text="x"))
     assert not r.ok and "not a text field" in r.error  # typing into a button fails at once, with the reason
+
+
+async def test_launch_after_close_starts_a_new_browser(monkeypatch: pytest.MonkeyPatch) -> None:
+    """The slot daemon closes the driver when the next run is for another web app, then launches with
+    the same driver: that launch must start a new browser, not reuse the closed one."""
+    real_launch = None
+
+    async def headless(self, **kwargs):  # noqa: ANN001, ANN003
+        kwargs["headless"] = True
+        return await real_launch(self, **kwargs)
+
+    from playwright.async_api._generated import BrowserType
+
+    real_launch = BrowserType.launch
+    monkeypatch.setattr(BrowserType, "launch", headless)
+    d = BrowserDriver()
+    try:
+        await d.launch({"name": "one", "url": "data:text/html,<title>One</title><button>A</button>"})
+    except Exception as exc:  # noqa: BLE001
+        pytest.skip(f"chromium not available: {exc}")
+    await d.close()
+    await d.launch({"name": "two", "url": "data:text/html,<title>Two</title><button>B</button>"})
+    snap = await d.snapshot()
+    assert snap.window_title == "Two" and not snap.error
+    await d._browser.close()
+    await d.launch({"name": "two", "url": "data:text/html,<title>Again</title>"})  # a crashed browser is replaced too
+    assert (await d.snapshot()).window_title == "Again"
+    await d.close()
+
+
+def test_xdotool_keys_map_to_playwright_names() -> None:
+    from nightskill.drivers.browser import _pw_key
+
+    assert _pw_key("alt+Left") == "Alt+ArrowLeft"
+    assert _pw_key("ctrl+Return") == "Control+Enter"
+    assert _pw_key("Page_Down") == "PageDown"
+    assert _pw_key("a") == "a"
+
+
+SPA = """<!doctype html><title>Crates</title><main id="app"><h1>Crates</h1>
+<a href="/crates/serde" onclick="event.preventDefault(); go()">serde</a></main>
+<script>
+  async function go() {
+    const data = await (await fetch('/api/serde')).json();   // the page is drawn only when the data is back
+    history.pushState({}, '', '/crates/serde');
+    document.title = data.name;
+    document.getElementById('app').innerHTML = `<h1>${data.name}</h1><a href="#">Dependencies</a>`;
+  }
+</script>"""
+
+
+@pytest.fixture
+def slow_spa():
+    """A single page app on a real local server whose data request takes 0.8 s."""
+    import http.server
+    import threading
+    import time
+
+    class Handler(http.server.BaseHTTPRequestHandler):
+        def do_GET(self):  # noqa: N802
+            if self.path.startswith("/api/"):
+                time.sleep(0.8)
+                body, ctype = b'{"name": "serde v1.0"}', "application/json"
+            else:
+                body, ctype = SPA.encode(), "text/html"
+            self.send_response(200)
+            self.send_header("Content-Type", ctype)
+            self.send_header("Content-Length", str(len(body)))
+            self.end_headers()
+            self.wfile.write(body)
+
+        def log_message(self, *args):  # noqa: ANN002
+            pass
+
+    server = http.server.ThreadingHTTPServer(("127.0.0.1", 0), Handler)
+    threading.Thread(target=server.serve_forever, daemon=True).start()
+    yield f"http://127.0.0.1:{server.server_address[1]}/"
+    server.shutdown()
+
+
+async def test_a_click_waits_for_the_page_it_starts(slow_spa: str, monkeypatch: pytest.MonkeyPatch) -> None:
+    """The snapshot after a click shows the page the click opened, not the old one: otherwise the effect
+    of the click is credited to the next action (seen on crates.io)."""
+    from playwright.async_api._generated import BrowserType
+
+    real_launch = BrowserType.launch
+
+    async def headless(self, **kwargs):  # noqa: ANN001, ANN003
+        kwargs["headless"] = True
+        return await real_launch(self, **kwargs)
+
+    monkeypatch.setattr(BrowserType, "launch", headless)
+    d = BrowserDriver()
+    try:
+        await d.launch({"name": "crates", "url": slow_spa})
+    except Exception as exc:  # noqa: BLE001
+        pytest.skip(f"chromium not available: {exc}")
+    try:
+        r = await d.act(Action(kind="click", selector={"role": "link", "name": "serde"}))
+        assert r.ok, r.error
+        snap = await d.snapshot()
+        assert snap.window_title == "serde v1.0"
+        assert any(e.name == "Dependencies" for e in snap.elements)
+        waited = await d.settle()  # a calm page costs little
+        assert waited < 1.0
+    finally:
+        await d.close()
+
+
+CANVAS = """<!doctype html><title>Board</title><canvas id="board" aria-label="Drawing canvas" width="600" height="400"
+  style="border:1px solid #ccc"></canvas>
+<canvas width="600" height="400" style="position:absolute;left:8px;top:8px;pointer-events:none"></canvas>
+<button style="position:absolute;left:280px;top:190px">Welcome! Start drawing</button>
+<script>
+  const c = document.getElementById('board'), g = c.getContext('2d'); let start = null;
+  g.fillStyle = '#fff'; g.fillRect(0, 0, 600, 400);
+  c.addEventListener('mousedown', e => { start = [e.offsetX, e.offsetY]; });
+  c.addEventListener('mouseup', e => { if (!start) return; g.strokeStyle = '#000'; g.lineWidth = 4;
+    g.strokeRect(start[0], start[1], e.offsetX - start[0], e.offsetY - start[1]); start = null; });
+</script>"""
+
+
+def test_drag_fractions() -> None:
+    from nightskill.drivers.base import DRAG_DEFAULT, drag_fractions, drag_points
+
+    assert drag_fractions("0.2,0.3 -> 0.6,0.7") == (0.2, 0.3, 0.6, 0.7)
+    assert drag_fractions("from 0.1, 0.1 to 1.5, .5") == (0.1, 0.1, 1.0, 0.5)  # clamped to the box
+    assert drag_fractions("") == drag_fractions("somewhere") == DRAG_DEFAULT
+    assert drag_points((100, 50, 200, 100), "0,0 -> 1,1") == (100, 50, 300, 150)
+
+
+async def test_drag_draws_on_a_canvas_and_the_snapshot_sees_it(driver: BrowserDriver) -> None:
+    await driver.page.set_content(CANVAS)
+    before = await driver.snapshot()
+    assert any(t.startswith("canvas ") and t.endswith(": empty") for t in before.texts)
+    # the overlay in its middle does not hide the canvas; the one that ignores the mouse is not a control
+    assert [e.name for e in before.elements if e.role == "canvas"] == ["Drawing canvas"]
+    canvas = next(e for e in before.elements if e.name == "Drawing canvas")
+    r = await driver.act(Action(kind="drag", selector=canvas.selector(), text="0.2,0.2 -> 0.7,0.8"))
+    assert r.ok, r.error
+    after = await driver.snapshot()
+    ink = next(t for t in after.texts if t.startswith("canvas "))
+    assert "drawn in" in ink
+    assert canvas.role == "canvas" and "drag" in canvas.actions
+    assert Action(kind="drag", selector=canvas.selector(), text="0.2,0.2 -> 0.7,0.8").describe() == \
+        "drag in canvas 'Drawing canvas' from 0.2,0.2 to 0.7,0.8"
+
+
+async def test_alt_left_goes_back_a_page_also_from_a_text_field(driver: BrowserDriver) -> None:
+    r = await driver.act(Action(kind="navigate", text="/settings"))
+    assert r.ok and driver.page.url.endswith("/settings")
+    r = await driver.act(Action(kind="key", keys="alt+Left"))
+    assert r.ok, r.error
+    assert driver.page.url == "http://app.test/"
+    r = await driver.act(Action(kind="type", selector={"role": "textbox", "name": "What needs doing?"}, text="x"))
+    assert r.ok, r.error
+    r = await driver.act(Action(kind="key", keys="alt+Right"))
+    assert r.ok and driver.page.url.endswith("/settings")
+
+
+LATE = ("<title>Late</title><button>Versions list</button><script>setTimeout(() => {"
+        "const b = document.createElement('button'); b.textContent = '42 Versions';"
+        "b.onclick = () => document.title = 'Opened'; document.body.appendChild(b)}, 1200)</script>")
+
+
+async def test_an_action_waits_for_a_control_that_renders_late(monkeypatch: pytest.MonkeyPatch) -> None:
+    """A generated tool runs faster than the explorer: a list that renders after the page settles must
+    still be clicked, and a missing control is named with the similar ones the page shows."""
+    from urllib.parse import quote
+
+    from playwright.async_api._generated import BrowserType
+
+    real_launch = BrowserType.launch
+
+    async def headless(self, **kwargs):  # noqa: ANN001, ANN003
+        kwargs["headless"] = True
+        return await real_launch(self, **kwargs)
+
+    monkeypatch.setattr(BrowserType, "launch", headless)
+    d = BrowserDriver()
+    try:
+        await d.launch({"name": "late", "url": "data:text/html," + quote(LATE)})
+    except Exception as exc:  # noqa: BLE001
+        pytest.skip(f"chromium not available: {exc}")
+    try:
+        r = await d.act(Action(kind="click", selector={"role": "button", "name": "42 Versions"}))
+        assert r.ok, r.error
+        assert (await d.snapshot()).window_title == "Opened"
+        r = await d.act(Action(kind="click", selector={"role": "button", "name": "All Versions"}))
+        assert not r.ok
+        assert "button 'All Versions'" in r.error and "'42 Versions'" in r.error
+    finally:
+        await d.close()

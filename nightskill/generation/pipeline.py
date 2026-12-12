@@ -5,7 +5,7 @@ from __future__ import annotations
 import json
 import re
 from datetime import datetime, timezone
-from typing import Any
+from typing import Any, Callable
 
 from langchain_core.messages import HumanMessage, SystemMessage
 from sqlalchemy import and_, desc, select, update
@@ -18,7 +18,7 @@ from nightskill.db.engine import get_engine
 from nightskill.db.tables import cost_entries, memory_l2, memory_l3, runs, skills
 from nightskill.events import emit
 from nightskill.generation import render as R
-from nightskill.generation.specs import (CodegenOutput, ToolSpec, clean_name, repeats_other_tool, same_steps, setup_problem,
+from nightskill.generation.specs import (QUERY_ROLES, SEARCH_NAME, CodegenOutput, ToolSpec, clean_name, repeats_other_tool, same_steps, setup_problem,
                                          validate_spec)
 from nightskill.generation.testing import claude_e2e, e2e_case, run_pytest
 from nightskill.log import get_logger
@@ -148,8 +148,54 @@ async def _screens_and_edges(app: str) -> tuple[str, str]:
     return "\n\n".join(screens) or "(none)", "\n".join(ed) or "(none)"
 
 
+NOT_FOUND = re.compile(r"not found in the current (?:page|screen): (.+?) '(.+?)'(?:;|$)")
+
+
+async def route_to(app: str, role: str, name: str, max_depth: int = 5) -> list[str] | None:
+    """The explored clicks that lead from the app's first screen to a screen showing `role 'name'`:
+    [] when the first screen shows it, None when no explored screen does."""
+    edges = [e for e in await graph_store.all_edges(app) if e["to_hash"] != "?" and not edge_blocked(e)]
+    if not edges:
+        return None
+    want = f"{role} '{name}'"
+    shows = {s["hash"] for s in await graph_store.all_states(app)
+             if any(want in line for line in s["elements"] or [])}
+    start = edges[0]["from_hash"]
+    paths: dict[str, list[str]] = {start: []}
+    frontier = [start]
+    for _ in range(max_depth + 1):
+        for h in frontier:
+            if h in shows:
+                return paths[h]
+        nxt = []
+        for h in frontier:
+            for e in edges:
+                if e["from_hash"] == h and e["to_hash"] not in paths:
+                    paths[e["to_hash"]] = paths[h] + [str(e["description"] or "").split(" -> ")[0]]
+                    nxt.append(e["to_hash"])
+        frontier = nxt
+    return None
+
+
+async def route_hints(app: str, ran: dict[str, Any]) -> dict[str, str]:
+    """For each control a test could not find: how the exploration reached a screen that shows it."""
+    out: dict[str, str] = {}
+    for v in ran.values():
+        m = NOT_FOUND.search((v or {}).get("message", ""))
+        if not m or m.group(0) in out:
+            continue
+        role, name = m.group(1), m.group(2)
+        path = await route_to(app, role, name)
+        if path:
+            out[f"{role} '{name}'"] = (f"{role} '{name}' is not on the screen the step runs on; the exploration reached it "
+                                       f"with: {'; '.join(path)}. Add those steps before it.")
+        elif path is None:
+            out[f"{role} '{name}'"] = f"{role} '{name}' was never seen during exploration: use a control the screens show."
+    return out
+
+
 def _test_fix_notes(failing: list[ToolSpec], ran: dict[str, Any], results: list[dict[str, Any]],
-                    usable: list[ToolSpec] | None = None) -> str:
+                    usable: list[ToolSpec] | None = None, routes: dict[str, str] | None = None) -> str:
     """What each failed tool did, what its test expected and what it got, for one codegen fix."""
     notes = []
     for t in failing:
@@ -165,6 +211,8 @@ def _test_fix_notes(failing: list[ToolSpec], ran: dict[str, Any], results: list[
         names = {st.name for st in t.steps if st.name}
         label = [n for n in names if any(f"got {n!r}" in (v or {}).get("message", "") for v in ran.values())]
         hint = f"\n  The read returned {label[0]!r}, the name of a control: the result is not in that control." if label else ""
+        mine = " ".join((ran.get(f"test_{t.name}_{i}") or {}).get("message", "") for i in range(1, len(t.tests) + 1))
+        hint += "".join(f"\n  {h}" for key, h in (routes or {}).items() if f"page: {key}" in mine or f"screen: {key}" in mine)
         notes.append(f"- {t.name}: steps [{steps}]\n  " + "\n  ".join(tests) + hint)
     where = render_results(results)
     return ("\n".join(notes) + "\n\nCommon causes: every test starts from a fresh, empty app, so data the tool reads or "
@@ -211,6 +259,25 @@ async def _seen_selectors(app: str) -> set[str]:
     return out
 
 
+async def _held_data(app: str) -> Callable[[str], bool]:
+    """Whether a value is data the app already holds: shown on an explored screen, not typed in by the explorer
+    (what the explorer typed may be gone when a test starts from a fresh app)."""
+    shown = "\n".join(line for s in await graph_store.all_states(app) for line in s["elements"] or []).lower()
+    typed = set()
+    for e in await graph_store.all_edges(app):
+        a = e["action"] or {}
+        sel = a.get("selector") or {}
+        if a.get("kind") == "type" and not (SEARCH_NAME.search(str(sel.get("name") or ""))
+                                            or str(sel.get("role") or "").lower() in QUERY_ROLES | {"searchbox"}):
+            typed.add(str(a.get("text") or "").strip().lower())
+    typed.discard("")
+
+    def held(value: str) -> bool:
+        v = value.strip().lower()
+        return len(v) > 1 and v in shown and not any(v in t or (len(t) > 2 and t in v) for t in typed)
+    return held
+
+
 async def _failure_notes(app: str, names: list[str]) -> str:
     """Steps and failure reason of the last version of each tool, for a repair round."""
     if not names:
@@ -248,6 +315,7 @@ async def generate_for_run(run_id: str, app_name: str, only: list[str] | None = 
 
     await emit(run_id, "generation", {"phase": "codegen", "knowledge_items": len(allowed)})
     seen_css = await _seen_selectors(app_name)
+    held = await _held_data(app_name)
     skill_text = await _skill_candidates(app_name)
 
     missing: list[str] = []
@@ -285,7 +353,7 @@ async def generate_for_run(run_id: str, app_name: str, only: list[str] | None = 
         # Tests may set up state with other tools of this answer (add a task before deleting it).
         names = {t.name: t for t in ok} | others
         for t in list(ok):
-            problem = setup_problem(t, names) or repeats_other_tool(t, names)
+            problem = setup_problem(t, names, held) or repeats_other_tool(t, names)
             if problem:
                 bad[t.name] = problem
                 ok.remove(t)
@@ -370,7 +438,8 @@ async def generate_for_run(run_id: str, app_name: str, only: list[str] | None = 
                 # The test said what went wrong: give it to codegen and test the fixed tools again.
                 await emit(run_id, "generation", {"phase": "test_fix", "round": round_ + 1, "tools": [t.name for t in failing]})
                 others = kept | {t.name: t for t in candidates if status.get(t.name) == "verified"}
-                retry = await codegen([t.name for t in failing], _test_fix_notes(failing, ran, results, list(others.values())))
+                retry = await codegen([t.name for t in failing], _test_fix_notes(failing, ran, results, list(others.values()),
+                                                                                await route_hints(app_name, ran)))
                 fixed, still = check(answers_to(retry, [f.name for f in failing]), others)
                 for name, why in still.items():
                     reasons[name] = f"{reasons.get(name, '')[:300]} (fix rejected: {why})"

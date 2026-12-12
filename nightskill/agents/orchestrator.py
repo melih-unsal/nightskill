@@ -140,6 +140,36 @@ def _norm(title: str) -> str:
     return " ".join(title.lower().replace("'", "").split())
 
 
+# Words that say how, not what: "Verify README headings, read-only, signed out" is "README headings".
+_FILLER = {"verify", "check", "confirm", "read", "only", "readonly", "signed", "out", "again", "explore", "learn",
+           "test", "remaining", "unexplored", "open", "and", "the", "with", "from", "that", "this", "their", "its",
+           "into", "for", "page", "screen", "without", "changing", "anything", "them", "list", "lists", "one", "each",
+           "all", "view", "show", "shows", "item", "items"}
+
+
+def _topic(text: str) -> set[str]:
+    import re
+
+    return {w for w in re.findall(r"[a-z0-9]+", text.lower()) if len(w) > 2 and w not in _FILLER}
+
+
+def repeats_earlier(title: str, objective: str, earlier: list[dict[str, Any]], threshold: float = 0.6) -> bool:
+    """A planned group whose topic is mostly one an earlier group already worked on (GitLab: 'Verify README
+    headings ...' planned five times in different words)."""
+    mine = _topic(f"{title} {objective}")
+    if not mine:
+        return False
+    for g in earlier:
+        theirs = _topic(f"{g['title']} {g.get('objective', '')}")
+        if not theirs:
+            continue
+        common = len(mine & theirs)
+        # alike as a whole, or the shorter one is (nearly) inside the other
+        if common / len(mine | theirs) >= threshold or (min(len(mine), len(theirs)) >= 3 and common / min(len(mine), len(theirs)) >= 0.8):
+            return True
+    return False
+
+
 async def ask_to_continue(run_id: str, open_items: list[dict[str, Any]]) -> bool:
     """The exploration budget is spent but parts of the app are still unexplored: pause and ask.
 
@@ -229,9 +259,10 @@ async def plan(state: RunState, config: RunnableConfig) -> dict[str, Any]:
 
     existing = await groups_of(run_id)
     planned = [] if parsed.done and not repairing else list(parsed.groups[:4])
-    if not repairing:  # a group that repeats an earlier title would repeat its work
+    if not repairing:  # a group that repeats an earlier one, by title or by topic, would repeat its work
         titles = {_norm(g["title"]) for g in existing}
-        planned = [g for g in planned if _norm(g.title) not in titles]
+        done = [g for g in existing if g["status"] in ("done", "running", "pending")]
+        planned = [g for g in planned if _norm(g.title) not in titles and not repeats_earlier(g.title, g.objective, done)]
     # The todo list decides when exploring is over, not the planner: open items get groups of their own
     # when the planner has none, and are shared among its groups otherwise.
     n = max(len(planned), max(1, settings.max_parallel_agents) if open_items else 0)
@@ -297,6 +328,24 @@ def error_text(exc: BaseException) -> str:
     return str(exc) or type(exc).__name__
 
 
+LAUNCH_ATTEMPTS = 3
+LAUNCH_BACKOFF_S = (2.0, 5.0)
+
+
+async def _launch_with_retries(driver: Any, app_spec: dict[str, Any], slot_name: str) -> None:
+    """A page that did not load once (a network hiccup, a slow server) must not end the run: try again
+    with a pause before giving up on this slot."""
+    for attempt in range(LAUNCH_ATTEMPTS):
+        try:
+            await driver.launch(app_spec)
+            return
+        except Exception as exc:  # noqa: BLE001
+            if attempt == LAUNCH_ATTEMPTS - 1:
+                raise AppLaunchError(f"could not start '{app_spec['name']}' in {slot_name}: {error_text(exc)}") from exc
+            log.warning("launch_retry", app=app_spec["name"], slot=slot_name, attempt=attempt + 1, error=error_text(exc))
+            await asyncio.sleep(LAUNCH_BACKOFF_S[min(attempt, len(LAUNCH_BACKOFF_S) - 1)])
+
+
 async def _run_group(run_id: str, app_spec: dict[str, Any], group: dict[str, Any], checkpointer: Any) -> dict[str, Any]:
     agent_id = f"agent-{group['key'].replace(chr(39), 'p')}-{group['id'][-4:]}"
     graph = build_explorer().compile(checkpointer=checkpointer)
@@ -313,10 +362,7 @@ async def _run_group(run_id: str, app_spec: dict[str, Any], group: dict[str, Any
             await emit(run_id, "app_restart", {"slot": slot.name, "reason": "group",
                                                "detail": f"{group['key']}. {group.get('title') or ''}".strip()},
                        agent_id=agent_id, group_id=group["id"])
-            try:
-                await driver.launch(app_spec)
-            except Exception as exc:  # noqa: BLE001
-                raise AppLaunchError(f"could not start '{app_spec['name']}' in {slot.name}: {error_text(exc)}") from exc
+            await _launch_with_retries(driver, app_spec, slot.name)
             rt = Runtime(driver=driver, gate=gate, memory=MemoryManager(app_spec["name"], run_id, agent_id),
                          slot={"name": slot.name, "vnc_url": slot.vnc_url})
             config = {"configurable": {**thread["configurable"], "runtime": rt}, "recursion_limit": RECURSION_LIMIT}

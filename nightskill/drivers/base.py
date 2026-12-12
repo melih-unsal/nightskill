@@ -53,7 +53,24 @@ ACTIONABLE_ROLES = {
 
 TEXT_ROLES = {"label", "status bar", "heading", "paragraph", "static", "statictext", "text", "caption", "terminal"}
 
-ActionKind = Literal["click", "double_click", "type", "key", "select", "scroll", "click_xy", "focus", "wait", "navigate"]
+ActionKind = Literal["click", "double_click", "type", "key", "select", "scroll", "click_xy", "focus", "wait", "navigate", "drag"]
+DRAG_DEFAULT = (0.35, 0.35, 0.65, 0.65)
+
+
+def drag_fractions(text: str | None) -> tuple[float, float, float, float]:
+    """'0.2,0.3 -> 0.6,0.7': where a drag starts and ends, as fractions of the element's box (so a tool works
+    whatever the size of the canvas). Missing or unreadable: across the middle of the element."""
+    nums = [float(n) for n in re.findall(r"\d*\.?\d+", text or "")]
+    if len(nums) != 4:
+        return DRAG_DEFAULT
+    return tuple(min(max(n, 0.0), 1.0) for n in nums)  # type: ignore[return-value]
+
+
+def drag_points(box: tuple[float, float, float, float], text: str | None) -> tuple[float, float, float, float]:
+    """Start and end of a drag in the coordinates of box (x, y, width, height)."""
+    x, y, w, h = box
+    fx1, fy1, fx2, fy2 = drag_fractions(text)
+    return x + fx1 * w, y + fy1 * h, x + fx2 * w, y + fy2 * h
 
 # Web element hints shown to the agent, in this order (see BrowserDriver).
 WEB_HINTS = ("css", "href", "placeholder", "type", "options", "context", "expanded", "required", "repeat")
@@ -192,7 +209,7 @@ class Action(BaseModel):
             target = f"{self.selector.get('role')}|{self.selector.get('name')}|{self.selector.get('path')}"
         elif self.x is not None:
             target = f"xy:{self.x // 20},{self.y // 20}"
-        arg = self.text if self.kind in ("type", "select", "navigate") else self.keys or ""
+        arg = self.text if self.kind in ("type", "select", "navigate", "drag") else self.keys or ""
         return f"{self.kind}:{target}:{arg or ''}"
 
     def describe(self) -> str:
@@ -207,6 +224,9 @@ class Action(BaseModel):
             return f"click at ({self.x},{self.y})"
         if self.kind == "navigate":
             return f"open {self.text}"
+        if self.kind == "drag":
+            f = drag_fractions(self.text)
+            return f"drag in {target} from {f[0]:g},{f[1]:g} to {f[2]:g},{f[3]:g}"
         return f"{self.kind} {target}".strip()
 
 

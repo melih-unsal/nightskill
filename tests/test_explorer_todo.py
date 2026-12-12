@@ -390,3 +390,49 @@ def test_a_planned_action_finds_its_control_again_after_the_ids_shift():
     gone = page([])
     gone.elements = [e for e in gone.elements if e.role != "textbox"]
     assert _to_action(item, gone)[2] is not None  # never falls back to whatever now has the old id
+
+
+def _crate_page(crate: str, versions: list[str], keywords: list[str]) -> Snapshot:
+    """A crates.io crate page: tabs, a version list and keyword links, all made from the crate's data."""
+    els = [el("Readme", "tab", "body0/main0/nav0/a0"), el("Dependencies", "tab", "body0/main0/nav0/a1"),
+           el("Log in with GitHub", "button", "body0/header0/button2"), el("Browse All Crates", "link", "body0/header0/a1")]
+    els += [el(v, "link", f"body0/main0/aside0/ul0/li{i}/a0") for i, v in enumerate(versions)]
+    els += [el(k, "link", f"body0/main0/div1/ul0/li{i}/a0") for i, k in enumerate(keywords)]
+    els.append(el("0 Tags", "link", "body0/main0/div2/a0"))
+    return Snapshot(app="crates", driver="browser", platform="web", window_title=f"{crate} - crates.io", elements=els)
+
+
+def test_web_lists_and_data_named_controls_are_one_item_across_pages():
+    """Every crate page brings new versions and keywords: they must not grow the todo list page after page."""
+    a = _crate_page("serde", ["1.0.230, published Dec 1, 2026", "1.0.229, published Nov 2, 2026", "1.0.228, published Oct 9, 2026"],
+                    ["# serde", "# serialization", "# no_std"])
+    b = _crate_page("tokio", ["1.48.0, published Nov 20, 2026", "1.47.1, published Aug 1, 2026", "1.47.0, published Jul 25, 2026"],
+                    ["# async", "# io", "# non-blocking"])
+    items_a = todo.screen_items(a, "ha", dangerous=lambda e: False)
+    items_b = todo.screen_items(b, "hb", dangerous=lambda e: False)
+    keys_a = {i["key"] for i in items_a}
+    # one item per list, not one per entry; tabs and navigation stay items of their own
+    assert len([k for k in keys_a if "|list:" in k]) == 2
+    assert {"tab|Readme", "tab|Dependencies", "link|Browse All Crates"} <= keys_a
+    # the second crate page adds nothing new
+    todo_list, _ = todo.merge(items_a, items_a, done=set())
+    _, added = todo.merge(todo_list, items_b, done=set())
+    assert added == 0
+    # data comes after the controls
+    prio = {i["key"]: i["prio"] for i in items_a}
+    assert max(prio[k] for k in keys_a if "|list:" in k or "|data:" in k) > prio["link|Browse All Crates"]
+    # clicking one version on one page covers the version lists of all crate pages
+    click = {"kind": "click", "selector": {"role": "link", "name": "1.47.1, published Aug 1, 2026",
+                                           "path": "body0/main0/aside0/ul0/li1/a0"}}
+    left, _ = todo.prune(items_b, done=todo.action_keys(click), tries={})
+    assert not [i for i in left if "aside0/ul0" in i["key"]]
+    # and the item is found on a page by its list
+    version_item = next(i for i in items_a if "aside0/ul0" in i["key"])
+    assert todo.find(b, version_item) is not None
+
+
+def test_desktop_buttons_named_with_digits_stay_controls():
+    snap = Snapshot(app="calc", driver="atspi", platform="linux", window_title="Calculator",
+                    elements=[el(str(d), "push button", f"0.1.{d}") for d in range(10)])
+    keys = {i["key"] for i in todo.screen_items(snap, "h", dangerous=lambda e: False)}
+    assert "push button|7" in keys and len(keys) == 10

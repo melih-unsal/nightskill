@@ -10,6 +10,12 @@ exploration covers the whole app instead of only the first path to the objective
 An item is identified by role and name, not by its position in the tree: the same "Edit" menu
 seen with and without an open menu above it is one item.
 
+Web pages show data as controls: the versions of a crate, its keywords, commits, files, search results.
+Each page of an app's template (every crate page) brings new ones, and clicking them one by one teaches
+nothing new: on crates.io and GitLab half of all steps went there. On the web an entry of such a list is
+identified by the list (its place in the page template), and a control named after data ("0 Tags",
+"1.0.10, published Jul 3, 2023", "# cli") by the shape of its name: one click covers them all.
+
 Every item an agent sees also goes on the app's todo list (table app_todo), shared by all
 groups and runs. The orchestrator keeps planning task groups while that list has open items
 and the budget allows, and hands each group a share of them, so a run does not end while
@@ -40,6 +46,11 @@ SKIP_NAME = re.compile(r"^(ok|cancel|close|help|apply|yes|no|done|accept)$|\b(cl
 # Web: selling the product, accounts and feedback that only lasts a moment ("Copied") teach nothing about the app.
 WEB_SKIP_NAME = re.compile(r"\b(pro|premium|upgrade|pricing|enterprise|sponsor|donate|subscribe|sign ?up|sign ?in|log ?in|"
                            r"create (an )?account|advertis\w*|allow ads|cookie\w*)\b|^(copied|saved|done)!?$", re.I)
+# Web controls named after data: numbers (versions, counts, dates), tags, hashes, mentions, file names.
+DATA_NAME = re.compile(r"\d|^#\s*\S|@|^[0-9a-f]{4,}$|\.[a-z0-9]{1,5}$", re.I)
+NOT_LIST_ROLES = {"menu", "menu item", "menuitem", "tab", "page tab", "radio button", "check box", "textbox", "combobox"}
+LIST_MIN = 3  # siblings of one kind that make a list
+MONTHS = re.compile(r"\b(jan|feb|mar|apr|may|jun|jul|aug|sep|oct|nov|dec)[a-z]*\b", re.I)
 MAX_PER_SCREEN = 30
 MAX_TRIES = 2
 MAX_GROUP_TRIES = 2  # task groups sent to an item that came back without clicking it
@@ -47,6 +58,55 @@ MAX_GROUP_TRIES = 2  # task groups sent to an item that came back without clicki
 
 def key(role: str, name: str) -> str:
     return f"{role}|{name.strip()}"
+
+
+INVISIBLE = re.compile("[\u200b-\u200f\u2060\ufeff]")  # GitLab breaks file names with them: 'CHANGE\u200eLOG.md\u200e'
+LIST_TAGS = re.compile(r"\b(li|tr|td|article|dd|dt|option)\d+")
+
+
+def _stem(path: str) -> str:
+    """A path in the page template: positions inside lists (list items, table rows, the last two steps)
+    left out, so the entries of one list, and the same list on every page of a template, share it."""
+    parts = LIST_TAGS.sub(r"\1", path).split("/")
+    return "/".join([*parts[:-2], *(re.sub(r"\d+", "", p) for p in parts[-2:])])
+
+
+def _clean(name: str) -> str:
+    return INVISIBLE.sub("", name or "").strip()
+
+
+def shape(name: str) -> str:
+    """The shape of a name made from data: '1.0.10, published Jul 3, 2023' -> '9.9.9, published mon 9, 9'."""
+    s = name.strip().lower()
+    s = re.sub(r"\b(?=[0-9a-f]*\d)[0-9a-f]{6,}\b", "h", s)  # commit hashes
+    s = re.sub(r"\d+", "9", s)
+    s = MONTHS.sub("mon", s)
+    s = re.sub(r"^#\s*\S+", "#tag", s)
+    s = re.sub(r"@\S+", "@x", s)
+    return re.sub(r"[\w.-]+\.[a-z0-9]{1,5}$", "file.ext", s)
+
+
+def list_key(role: str, path: str) -> str:
+    return key(role, f"list:{_stem(path)}")
+
+
+def data_key(role: str, name: str) -> str:
+    return key(role, f"data:{shape(_clean(name))}")
+
+
+def action_keys(action: dict[str, Any]) -> set[str]:
+    """Every todo key an action covers (clicks on a named element): its own, and on the web the list it is an
+    entry of and the shape of its name."""
+    sel = action.get("selector") or {}
+    if action.get("kind") not in ("click", "double_click") or not sel.get("name"):
+        return set()
+    role, name, path = sel.get("role", ""), sel["name"], sel.get("path") or ""
+    keys = {key(role, name)}
+    if path:
+        keys.add(list_key(role, path))
+        if DATA_NAME.search(_clean(name)):
+            keys.add(data_key(role, name))
+    return keys
 
 
 def action_key(action: dict[str, Any]) -> str | None:
@@ -57,10 +117,42 @@ def action_key(action: dict[str, Any]) -> str | None:
     return key(sel.get("role", ""), sel["name"])
 
 
+def list_parents(snap: Snapshot) -> set[str]:
+    """Web: the template paths (see _stem) whose entries are data, not controls (3 or more siblings of one kind with long or
+    data made names, or marked as a repeated content list by the driver)."""
+    if snap.platform != "web":
+        return set()
+    groups: dict[tuple[str, str], list[Element]] = {}
+    for el in snap.actionable():
+        if el.role in NOT_LIST_ROLES or not el.path:
+            continue
+        groups.setdefault((_stem(el.path), el.role), []).append(el)
+    lists = set()
+    for (stem, _), els in groups.items():
+        if len(els) < LIST_MIN:
+            continue
+        names = [_clean(e.name) for e in els]
+        data = sum(1 for n in names if DATA_NAME.search(n))
+        if any(e.attrs.get("repeat") for e in els) or data * 2 >= len(els) or sum(map(len, names)) / len(names) >= 16:
+            lists.add(stem)
+    return lists
+
+
+def item_key(el: Element, lists: set[str], web: bool) -> str:
+    name = (el.name or "").strip()
+    if web and el.path:
+        if _stem(el.path) in lists:
+            return list_key(el.role, el.path)
+        if el.role not in NOT_LIST_ROLES and DATA_NAME.search(_clean(name)):
+            return data_key(el.role, name)
+    return key(el.role, name)
+
+
 def screen_items(snap: Snapshot, h: str, dangerous: Callable[[Element], bool]) -> list[dict[str, Any]]:
     """Todo items for one screen, best first."""
     seen: set[str] = set()
-    lists: set[str] = set()
+    lists = list_parents(snap)
+    web = snap.platform == "web"
     items: list[dict[str, Any]] = []
     menu_paths = [e.path for e in snap.elements if e.role == "menu" and e.path]
     for el in snap.actionable():
@@ -74,16 +166,14 @@ def screen_items(snap: Snapshot, h: str, dangerous: Callable[[Element], bool]) -
             continue
         if snap.platform == "web" and WEB_SKIP_NAME.search(name):
             continue
-        if el.attrs.get("repeat"):  # one entry of a content list shows what all of them do
-            parent = el.path.rpartition("/")[0]
-            if parent in lists:
-                continue
-            lists.add(parent)
-        k = key(el.role, name)
+        k = item_key(el, lists, web)  # one entry of a content list shows what all of them do
         if k in seen:
             continue
         seen.add(k)
-        items.append({"key": k, "h": h, "describe": el.label(), "prio": prio})
+        kind = "list" if "|list:" in k else "data" if "|data:" in k else ""
+        describe = el.label() + (" (an entry of a list)" if kind == "list" else "")
+        # Data shows what the app holds, not what it can do: after the controls.
+        items.append({"key": k, "h": h, "describe": describe, "prio": prio + (2 if kind else 0)})
     items.sort(key=lambda i: i["prio"])
     return items[:MAX_PER_SCREEN]
 
@@ -94,17 +184,16 @@ async def done_keys(app: str) -> set[str]:
     for e in await graph_store.all_edges(app):
         if e["to_hash"] == "?" and not edge_blocked(e):
             continue  # a stale "dangerous" flag on something that only opens a menu or a dialog
-        k = action_key(e["action"] or {})
-        if k:
-            done.add(k)
+        done |= action_keys(e["action"] or {})
     return done
 
 
 def find(snap: Snapshot, item: dict[str, Any]) -> Element | None:
     """The element of a todo item on the current screen, if it is there."""
     role, _, name = item["key"].partition("|")
+    lists, web = list_parents(snap), snap.platform == "web"
     for el in snap.actionable():
-        if el.role == role and (el.name or "").strip() == name:
+        if el.role == role and ((el.name or "").strip() == name or item_key(el, lists, web) == item["key"]):
             return el
     return None
 
