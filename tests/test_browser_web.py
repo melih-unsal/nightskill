@@ -407,3 +407,38 @@ async def test_alt_left_goes_back_a_page_also_from_a_text_field(driver: BrowserD
     assert r.ok, r.error
     r = await driver.act(Action(kind="key", keys="alt+Right"))
     assert r.ok and driver.page.url.endswith("/settings")
+
+
+LATE = ("<title>Late</title><button>Versions list</button><script>setTimeout(() => {"
+        "const b = document.createElement('button'); b.textContent = '42 Versions';"
+        "b.onclick = () => document.title = 'Opened'; document.body.appendChild(b)}, 1200)</script>")
+
+
+async def test_an_action_waits_for_a_control_that_renders_late(monkeypatch: pytest.MonkeyPatch) -> None:
+    """A generated tool runs faster than the explorer: a list that renders after the page settles must
+    still be clicked, and a missing control is named with the similar ones the page shows."""
+    from urllib.parse import quote
+
+    from playwright.async_api._generated import BrowserType
+
+    real_launch = BrowserType.launch
+
+    async def headless(self, **kwargs):  # noqa: ANN001, ANN003
+        kwargs["headless"] = True
+        return await real_launch(self, **kwargs)
+
+    monkeypatch.setattr(BrowserType, "launch", headless)
+    d = BrowserDriver()
+    try:
+        await d.launch({"name": "late", "url": "data:text/html," + quote(LATE)})
+    except Exception as exc:  # noqa: BLE001
+        pytest.skip(f"chromium not available: {exc}")
+    try:
+        r = await d.act(Action(kind="click", selector={"role": "button", "name": "42 Versions"}))
+        assert r.ok, r.error
+        assert (await d.snapshot()).window_title == "Opened"
+        r = await d.act(Action(kind="click", selector={"role": "button", "name": "All Versions"}))
+        assert not r.ok
+        assert "button 'All Versions'" in r.error and "'42 Versions'" in r.error
+    finally:
+        await d.close()

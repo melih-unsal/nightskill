@@ -19,6 +19,8 @@ app are never followed, and `navigate` only opens pages of the same site.
 
 from __future__ import annotations
 
+import re
+import time
 from typing import Any
 
 from nightskill.drivers.atspi import take_screenshot_png
@@ -26,6 +28,7 @@ from nightskill.drivers.base import Action, ActionResult, Element, Snapshot, UID
 
 # Settling after an action: a single page app draws the next page only after its data request returns,
 # so a fixed pause read the old page and the effect of a click was credited to the next action.
+FIND_WAIT_S = 3.0  # how long an action waits for its element to appear
 SETTLE_QUIET_MS = 300  # the DOM has not changed for this long
 SETTLE_MAX_S = 4.0  # never wait longer than this
 SETTLE_IGNORE_REQUEST_S = 2.5  # a request still open after this long is a long poll or a stream: do not wait for it
@@ -401,6 +404,18 @@ class BrowserDriver(UIDriver):
                 return loc, None
         return None, None
 
+    def _not_found(self, action: Action) -> str:
+        """Name what was looked for and what the page offers instead, so a caller can correct the step."""
+        sel = action.selector or {}
+        want = f"{sel.get('role') or 'element'} {sel.get('name')!r}" if sel.get("name") else "the element"
+        words = {w for w in re.findall(r"\w{3,}", str(sel.get("name") or "").lower())}
+        near = [f"{e.role} {e.name!r}" for e in self._last if e.name and e.role == sel.get("role")
+                and words & set(re.findall(r"\w{3,}", e.name.lower()))][:6]
+        if not near:
+            near = [f"{e.role} {e.name!r}" for e in self._last if e.name and e.role == sel.get("role")][:6]
+        hint = f"; similar controls here: {', '.join(near)}" if near else ""
+        return f"element not found in the current page: {want}{hint}"
+
     async def _resolve(self, action: Action) -> Element | None:
         el = resolve_selector(self._last, action.selector or {}) if action.selector else None
         if el is None and action.element_id:
@@ -439,8 +454,14 @@ class BrowserDriver(UIDriver):
             if action.kind == "navigate":
                 return await self._navigate(action.text or "")
             loc, el = await self._locator(action)
+            deadline = time.monotonic() + FIND_WAIT_S
+            while loc is None and action.selector and time.monotonic() < deadline:
+                # A page still rendering (a list that loads after the frame): look again on a fresh snapshot.
+                await page.wait_for_timeout(400)
+                await self.snapshot()
+                loc, el = await self._locator(action)
             if loc is None:
-                return ActionResult(ok=False, error="element not found in the current page")
+                return ActionResult(ok=False, error=self._not_found(action))
             if el is not None and el.attrs.get("external") and action.kind in ("click", "double_click") \
                     and not self.app.get("allow_external_links"):
                 return ActionResult(ok=False, error=f"link leaves the app ({el.attrs.get('href')}): not followed", target=el)
