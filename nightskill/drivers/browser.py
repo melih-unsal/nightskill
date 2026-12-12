@@ -38,6 +38,7 @@ MUTATION_JS = """
 })();
 """
 QUIET_FOR_JS = "() => window.__nsLastMutation === undefined ? 1e9 : performance.now() - window.__nsLastMutation"
+HISTORY_KEYS = {"alt+left": "back", "alt+right": "forward"}
 WAITED_FOR = {"document", "xhr", "fetch", "script", "stylesheet"}  # images and fonts do not change what can be clicked
 
 
@@ -414,6 +415,10 @@ class BrowserDriver(UIDriver):
         try:
             if action.kind == "key":
                 for combo in (action.keys or "").split():
+                    history = HISTORY_KEYS.get(combo.lower())
+                    if history:  # the browser's back and forward, also when a text field has the focus
+                        await (page.go_back if history == "back" else page.go_forward)(wait_until="domcontentloaded")
+                        continue
                     await page.keyboard.press(_pw_key(combo))
                 await self.settle()  # Return in a search box, alt+Left: the page changes after the key
                 return ActionResult(ok=True)

@@ -395,3 +395,15 @@ async def test_drag_draws_on_a_canvas_and_the_snapshot_sees_it(driver: BrowserDr
     assert canvas.role == "canvas" and "drag" in canvas.actions
     assert Action(kind="drag", selector=canvas.selector(), text="0.2,0.2 -> 0.7,0.8").describe() == \
         "drag in canvas 'Drawing canvas' from 0.2,0.2 to 0.7,0.8"
+
+
+async def test_alt_left_goes_back_a_page_also_from_a_text_field(driver: BrowserDriver) -> None:
+    r = await driver.act(Action(kind="navigate", text="/settings"))
+    assert r.ok and driver.page.url.endswith("/settings")
+    r = await driver.act(Action(kind="key", keys="alt+Left"))
+    assert r.ok, r.error
+    assert driver.page.url == "http://app.test/"
+    r = await driver.act(Action(kind="type", selector={"role": "textbox", "name": "What needs doing?"}, text="x"))
+    assert r.ok, r.error
+    r = await driver.act(Action(kind="key", keys="alt+Right"))
+    assert r.ok and driver.page.url.endswith("/settings")

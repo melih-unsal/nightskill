@@ -37,7 +37,7 @@ from sqlalchemy import update as update_
 
 from nightskill import control
 from nightskill.agents import graph_store, todo
-from nightskill.agents.safety import DANGER_KEYS, DANGER_RX, can_be_dangerous
+from nightskill.agents.safety import DANGER_KEYS, DANGER_RX, can_be_dangerous, edge_blocked, selector_of
 from nightskill.agents.tools import ACTION_TOOLS, render_tools
 from nightskill.config import get_settings
 from nightskill.control import AgentGate
@@ -191,6 +191,20 @@ async def observe(state: ExplorerState, config: RunnableConfig) -> dict[str, Any
                    agent_id=state["agent_id"], group_id=state["group"]["id"])
         await rt.driver.launch(state["app_spec"])
         snap = await rt.driver.snapshot()
+
+    if off_app(snap, state["app_spec"]):
+        # A redirect or a link that opened another site (docs.rs from crates.io), or an error page: the agent
+        # would learn another site. Go back, and never take that action again.
+        last = state.get("last_action")
+        if last and state.get("cur_hash"):
+            await graph_store.mark_dangerous(app, state["cur_hash"], last["key"], last["action"],
+                                             f"leaves the app (to {snap.url[:120]})", state["run_id"])
+        log.info("left_the_app", url=snap.url[:200], agent_id=state["agent_id"])
+        await rt.driver.act(Action(kind="key", keys="alt+Left"))
+        snap = await rt.driver.snapshot()
+        if off_app(snap, state["app_spec"]):
+            await rt.driver.launch(state["app_spec"])
+            snap = await rt.driver.snapshot()
 
     vision_calls = state.get("vision_calls", 0)
     rt.perception = "accessibility"
@@ -350,6 +364,40 @@ def _to_action(item: dict[str, Any], snap: Snapshot) -> tuple[Action | None, Ele
     return Action(kind=kind, selector=el.selector(), element_id=el.id, text=item.get("text")), el, None
 
 
+def off_app(snap: Snapshot, app_spec: dict[str, Any]) -> bool:
+    """A web page of another site, or the browser's error page, while learning a web app."""
+    from urllib.parse import urlparse
+
+    if snap.platform != "web" or not snap.url or app_spec.get("allow_external_links"):
+        return False
+    url = urlparse(snap.url)
+    if url.scheme in ("about", "data", "blob"):
+        return False
+    if url.scheme not in ("http", "https"):
+        return True  # chrome-error://, a download, a PDF viewer
+    return url.netloc != urlparse(app_spec.get("url") or "").netloc
+
+
+SPECULATIVE_RX = re.compile(r"\b(may|might|could|can|probably|possibly)\s+(contain|include|hold|lead|offer|have|trigger|"
+                            r"open|show|list|expose|start)", re.I)
+
+
+async def _known_dangerous(app: str) -> set[tuple[str, str]]:
+    """(role, name) of every control some agent flagged dangerous in this app, wherever it was seen."""
+    out = set()
+    for e in await graph_store.all_edges(app):
+        if e["to_hash"] == "?" and edge_blocked(e):
+            role, name = selector_of(e["action"])
+            if name:
+                out.add((role, name.strip()))
+    return out
+
+
+def _dangerous_here(snap: Snapshot, known: set[tuple[str, str]]) -> str:
+    here = sorted({e.label() for e in snap.actionable() if (e.role, (e.name or "").strip()) in known})
+    return ", ".join(here[:15])
+
+
 async def _known_text(app: str, h: str, tried: set[str]) -> str:
     st = await graph_store.get_state(app, h)
     if st is None or st["visits"] <= 1 and not st.get("name"):
@@ -380,6 +428,7 @@ async def _llm_decide(state: ExplorerState, rt: Runtime, tried: set[str], todo_t
         recent="\n".join(state.get("recent", [])) or "(none yet)",
         known=await _known_text(state["app"], state["cur_hash"], tried),
         perception=rt.perception, screen=snap.compact(90), todo=todo_text,
+        dangerous_known=_dangerous_here(snap, await _known_dangerous(state["app"])),
     )
     calls = 0
     tool_results = ""
@@ -426,7 +475,9 @@ async def _navigation(state: ExplorerState, rt: Runtime, tried_all: dict[str, se
         return {"pending": {"tool": "key", "keys": "Escape", "reason": "close the open menu"}, "escape_tried": escape_tried}
     if h not in escape_tried and h != state.get("start_hash"):
         escape_tried.append(h)
-        return {"pending": {"tool": "key", "keys": "Escape", "reason": "backtrack"}, "escape_tried": escape_tried}
+        # On the web nothing is open to close: Escape did nothing (13% of all actions on crates.io); go back a page.
+        keys = "alt+Left" if snap is not None and snap.platform == "web" else "Escape"
+        return {"pending": {"tool": "key", "keys": keys, "reason": "backtrack"}, "escape_tried": escape_tried}
     todo_list = (tracking or {}).get("todo", state.get("todo", []))
     nav_tries = (tracking or {}).get("todo_nav", {})
     targets = {i["h"] for i in todo_list if i["h"] != h and nav_tries.get(i["h"], 0) < todo.MAX_TRIES}
@@ -606,10 +657,19 @@ async def _apply_decision(state: ExplorerState, rt: Runtime, d: ExplorerDecision
     for obs in d.observations[:6]:
         await l3.write(kind="note", text=f"[{d.state_name}] {obs}", **common)
     danger_ids = set()
+    known = await _known_dangerous(app)
+    objective = f"{state['group']['objective']} {state['app_spec'].get('goal', '')}".lower()
     for flag in d.dangerous:
         el = snap.by_id(flag.element_id)
         if el is None or not can_be_dangerous(el.role, el.name or ""):
             continue  # opening a menu, a tab or a dialog only shows more of the app: it is explored
+        if SPECULATIVE_RX.search(flag.reason):
+            continue  # "may contain Delete": a container is explored, only the dangerous entry itself is flagged
+        if (el.name or "").strip().lower() and (el.name or "").strip().lower() in objective:
+            continue  # the objective asks for it ("clear the canvas")
+        if (el.role, (el.name or "").strip()) in known:
+            danger_ids.add(el.id)
+            continue  # flagged before (a sign in button on every page): no new mark
         danger_ids.add(el.id)
         act = Action(kind="click", selector=el.selector())
         await graph_store.mark_dangerous(app, h, act.key(), act.model_dump(), flag.reason, state["run_id"])

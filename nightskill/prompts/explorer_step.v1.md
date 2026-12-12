@@ -1,4 +1,4 @@
-%% explorer_step v1: the user message of one explorer decision. Variables: ..., todo (may be empty).
+%% explorer_step v1: the user message of one explorer decision. Variables: ..., todo and dangerous_known (may be empty).
 Task group {{ group_key }}: {{ title }}
 Objective: {{ objective }}
 Step {{ step }} of at most {{ max_steps }}.
@@ -16,6 +16,10 @@ Your todo list (untried menus, tabs and buttons of the screens you saw; you work
 {{ todo }}
 {% endif %}
 
+{% if dangerous_known %}
+Already known to be dangerous (never plan them, and do not list them under dangerous again): {{ dangerous_known }}
+
+{% endif %}
 Current screen ({{ perception }}):
 {{ screen }}
 {% if tool_results %}
