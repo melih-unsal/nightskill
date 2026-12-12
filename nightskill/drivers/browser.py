@@ -240,6 +240,9 @@ class BrowserDriver(UIDriver):
         self.app = app
         if self._pw is None:
             self._pw = await async_playwright().start()
+        if self._browser is not None and not self._browser.is_connected():
+            # The browser crashed or was closed under us: start a new one instead of failing every launch.
+            self._browser = self._context = self.page = None
         if self._browser is None:
             w, h = self.screen
             self._browser = await self._pw.chromium.launch(
@@ -266,10 +269,14 @@ class BrowserDriver(UIDriver):
         await self._new_page()  # a fresh context clears cookies and localStorage
 
     async def close(self) -> None:
+        # The daemon keeps this driver after close() and launches the next web app with it: forget the
+        # closed browser, or that launch reuses it and fails with TargetClosedError.
         if self._browser is not None:
             await self._browser.close()
         if self._pw is not None:
             await self._pw.stop()
+        self._pw = self._browser = self._context = self.page = None
+        self._last = []
 
     async def snapshot(self) -> Snapshot:
         snap = Snapshot(app=self.app.get("name", ""), driver=self.name, screen=self.screen, platform="web")
@@ -424,7 +431,8 @@ class BrowserDriver(UIDriver):
         """Open a page of the same site (a link's href, a route). Other origins are refused."""
         from urllib.parse import urljoin, urlparse
 
-        base = self.page.url or self.app["url"]
+        base = self.page.url if self.page.url.startswith(("http://", "https://")) else self.app["url"]
+        # (an error page or about:blank has no host: "/search" joined to it is not a URL of the app)
         url = urljoin(base, target.strip())
         if urlparse(url).netloc != urlparse(self.app["url"]).netloc:
             return ActionResult(ok=False, error=f"{url} is not part of the app ({self.app['url']})")
@@ -466,6 +474,10 @@ def mark_repeats(elements: list[Element]) -> list[Element]:
 
 def _pw_key(xdo: str) -> str:
     """xdotool key syntax (ctrl+s, Return) to Playwright (Control+s, Enter)."""
-    mapping = {"ctrl": "Control", "alt": "Alt", "shift": "Shift", "super": "Meta", "return": "Enter", "esc": "Escape"}
+    mapping = {"ctrl": "Control", "alt": "Alt", "shift": "Shift", "super": "Meta", "return": "Enter", "esc": "Escape",
+               # xdotool keysyms Playwright does not know (alt+Left failed with "Unknown key")
+               "left": "ArrowLeft", "right": "ArrowRight", "up": "ArrowUp", "down": "ArrowDown",
+               "prior": "PageUp", "next": "PageDown", "page_up": "PageUp", "page_down": "PageDown",
+               "backspace": "Backspace", "delete": "Delete", "tab": "Tab", "space": "Space", "home": "Home", "end": "End"}
     parts = [mapping.get(p.lower(), p) for p in xdo.split("+")]
     return "+".join(parts)

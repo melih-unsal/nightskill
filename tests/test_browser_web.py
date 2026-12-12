@@ -249,3 +249,40 @@ async def test_a_notification_on_top_does_not_block_a_click(driver: BrowserDrive
     assert await driver.page.evaluate("window.clicked") == 1
     r = await driver.act(Action(kind="type", selector={"role": "button", "name": "Add", "css": "#add"}, text="x"))
     assert not r.ok and "not a text field" in r.error  # typing into a button fails at once, with the reason
+
+
+async def test_launch_after_close_starts_a_new_browser(monkeypatch: pytest.MonkeyPatch) -> None:
+    """The slot daemon closes the driver when the next run is for another web app, then launches with
+    the same driver: that launch must start a new browser, not reuse the closed one."""
+    real_launch = None
+
+    async def headless(self, **kwargs):  # noqa: ANN001, ANN003
+        kwargs["headless"] = True
+        return await real_launch(self, **kwargs)
+
+    from playwright.async_api._generated import BrowserType
+
+    real_launch = BrowserType.launch
+    monkeypatch.setattr(BrowserType, "launch", headless)
+    d = BrowserDriver()
+    try:
+        await d.launch({"name": "one", "url": "data:text/html,<title>One</title><button>A</button>"})
+    except Exception as exc:  # noqa: BLE001
+        pytest.skip(f"chromium not available: {exc}")
+    await d.close()
+    await d.launch({"name": "two", "url": "data:text/html,<title>Two</title><button>B</button>"})
+    snap = await d.snapshot()
+    assert snap.window_title == "Two" and not snap.error
+    await d._browser.close()
+    await d.launch({"name": "two", "url": "data:text/html,<title>Again</title>"})  # a crashed browser is replaced too
+    assert (await d.snapshot()).window_title == "Again"
+    await d.close()
+
+
+def test_xdotool_keys_map_to_playwright_names() -> None:
+    from nightskill.drivers.browser import _pw_key
+
+    assert _pw_key("alt+Left") == "Alt+ArrowLeft"
+    assert _pw_key("ctrl+Return") == "Control+Enter"
+    assert _pw_key("Page_Down") == "PageDown"
+    assert _pw_key("a") == "a"
