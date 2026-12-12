@@ -664,3 +664,32 @@ def test_tools_may_share_search_and_open_steps():
     summary, deps = _crate_tools()
     assert S.repeats_other_tool(deps, {"crates_summary": summary}) is None
     assert not S.creates_data(summary)
+
+
+async def test_a_control_not_found_gets_the_explored_route_to_it(monkeypatch):
+    from nightskill.agents import graph_store
+    from nightskill.generation import pipeline as P
+
+    states = [{"hash": "home", "elements": ["e1 link 'Code'"]}, {"hash": "code", "elements": ["e2 link 'Repository'"]}]
+    edges = [{"from_hash": "home", "to_hash": "code", "description": "click link 'Code' -> opened 'Code'",
+              "dangerous": False, "action": {}, "effect": {}}]
+
+    async def all_states(app):
+        return states
+
+    async def all_edges(app):
+        return edges
+
+    monkeypatch.setattr(graph_store, "all_states", all_states)
+    monkeypatch.setattr(graph_store, "all_edges", all_edges)
+    assert await P.route_to("x", "link", "Repository") == ["click link 'Code'"]
+    assert await P.route_to("x", "link", "Code") == []
+    assert await P.route_to("x", "link", "Wiki") is None
+    ran = {"test_t_1": {"passed": False, "message": "click failed: element not found in the current page: link 'Repository'; "
+                                                    "similar controls here: link 'Code'"}}
+    hints = await P.route_hints("x", ran)
+    assert "click link 'Code'" in hints["link 'Repository'"]
+    spec = S.ToolSpec.model_validate({"name": "t", "description": "Use to list.", "returns": "x", "params": [],
+                                      "steps": [{"op": "click", "role": "link", "name": "Repository"}],
+                                      "tests": [{"args": [], "expect_contains": "a"}], "evidence": [1]})
+    assert "click link 'Code'" in P._test_fix_notes([spec], ran, [], [], hints)
