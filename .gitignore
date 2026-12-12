@@ -45,3 +45,7 @@ outputs/*
 .idea/
 .DS_Store
 /site/
+
+# Local performance profiles (scripts/perf)
+/perf/
+/perf-results/

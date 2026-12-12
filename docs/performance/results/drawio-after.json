@@ -1,0 +1,403 @@
+{
+ "app": "drawio",
+ "run_id": "drawio-12121659-9c82",
+ "llm": "stub",
+ "steps": 111,
+ "finish_reason": "explored every reachable screen within reach",
+ "states_seen": 26,
+ "todo_done": 88,
+ "wall_s": 147.57,
+ "ms_per_step": 1329.5,
+ "ops": [
+  {
+   "op": "node.act",
+   "n": 113,
+   "total_s": 112.73,
+   "share": 0.764,
+   "mean_ms": 997.6,
+   "p50_ms": 996.8,
+   "p95_ms": 1047.5,
+   "max_ms": 1619.5
+  },
+  {
+   "op": "act.pacing_sleep",
+   "n": 111,
+   "total_s": 66.76,
+   "share": 0.452,
+   "mean_ms": 601.5,
+   "p50_ms": 601.5,
+   "p95_ms": 601.9,
+   "max_ms": 602.4
+  },
+  {
+   "op": "driver.act",
+   "n": 111,
+   "total_s": 40.83,
+   "share": 0.277,
+   "mean_ms": 367.8,
+   "p50_ms": 374.2,
+   "p95_ms": 418.3,
+   "max_ms": 450.9
+  },
+  {
+   "op": "node.observe",
+   "n": 114,
+   "total_s": 27.42,
+   "share": 0.186,
+   "mean_ms": 240.5,
+   "p50_ms": 236.6,
+   "p95_ms": 312.2,
+   "max_ms": 366.4
+  },
+  {
+   "op": "driver.screenshot",
+   "n": 114,
+   "total_s": 16.75,
+   "share": 0.113,
+   "mean_ms": 146.9,
+   "p50_ms": 145.8,
+   "p95_ms": 220.1,
+   "max_ms": 294.7
+  },
+  {
+   "op": "driver.snapshot",
+   "n": 114,
+   "total_s": 6.79,
+   "share": 0.046,
+   "mean_ms": 59.5,
+   "p50_ms": 54.7,
+   "p95_ms": 107.8,
+   "max_ms": 146.2
+  },
+  {
+   "op": "node.decide",
+   "n": 114,
+   "total_s": 4.17,
+   "share": 0.028,
+   "mean_ms": 36.6,
+   "p50_ms": 30.5,
+   "p95_ms": 75.7,
+   "max_ms": 107.1
+  },
+  {
+   "op": "driver.reset",
+   "n": 2,
+   "total_s": 3.09,
+   "share": 0.021,
+   "mean_ms": 1542.9,
+   "p50_ms": 1604.9,
+   "p95_ms": 1604.9,
+   "max_ms": 1604.9
+  },
+  {
+   "op": "driver.launch",
+   "n": 1,
+   "total_s": 2.55,
+   "share": 0.017,
+   "mean_ms": 2551.3,
+   "p50_ms": 2551.3,
+   "p95_ms": 2551.3,
+   "max_ms": 2551.3
+  },
+  {
+   "op": "checkpoint.aput_writes",
+   "n": 343,
+   "total_s": 2.19,
+   "share": 0.015,
+   "mean_ms": 6.4,
+   "p50_ms": 6.1,
+   "p95_ms": 9.7,
+   "max_ms": 14.6
+  },
+  {
+   "op": "agent.emit",
+   "n": 346,
+   "total_s": 2.15,
+   "share": 0.015,
+   "mean_ms": 6.2,
+   "p50_ms": 6.2,
+   "p95_ms": 9.3,
+   "max_ms": 21.3
+  },
+  {
+   "op": "checkpoint.aput",
+   "n": 344,
+   "total_s": 1.34,
+   "share": 0.009,
+   "mean_ms": 3.9,
+   "p50_ms": 3.7,
+   "p95_ms": 5.9,
+   "max_ms": 9.6
+  },
+  {
+   "op": "l3.write",
+   "n": 248,
+   "total_s": 1.2,
+   "share": 0.008,
+   "mean_ms": 4.8,
+   "p50_ms": 4.6,
+   "p95_ms": 7.2,
+   "max_ms": 9.9
+  },
+  {
+   "op": "graph.get_state",
+   "n": 275,
+   "total_s": 1.2,
+   "share": 0.008,
+   "mean_ms": 4.3,
+   "p50_ms": 4.0,
+   "p95_ms": 7.2,
+   "max_ms": 14.2
+  },
+  {
+   "op": "graph.near_state",
+   "n": 114,
+   "total_s": 1.01,
+   "share": 0.007,
+   "mean_ms": 8.8,
+   "p50_ms": 8.6,
+   "p95_ms": 14.8,
+   "max_ms": 18.2
+  },
+  {
+   "op": "graph.all_edges",
+   "n": 156,
+   "total_s": 0.95,
+   "share": 0.006,
+   "mean_ms": 6.1,
+   "p50_ms": 6.1,
+   "p95_ms": 8.7,
+   "max_ms": 12.3
+  },
+  {
+   "op": "todo.done_keys",
+   "n": 140,
+   "total_s": 0.88,
+   "share": 0.006,
+   "mean_ms": 6.3,
+   "p50_ms": 6.5,
+   "p95_ms": 9.3,
+   "max_ms": 12.8
+  },
+  {
+   "op": "graph.upsert_state",
+   "n": 114,
+   "total_s": 0.73,
+   "share": 0.005,
+   "mean_ms": 6.4,
+   "p50_ms": 6.2,
+   "p95_ms": 8.9,
+   "max_ms": 10.7
+  },
+  {
+   "op": "graph.add_edge",
+   "n": 111,
+   "total_s": 0.62,
+   "share": 0.004,
+   "mean_ms": 5.6,
+   "p50_ms": 5.2,
+   "p95_ms": 9.1,
+   "max_ms": 14.2
+  },
+  {
+   "op": "graph.edges_from",
+   "n": 114,
+   "total_s": 0.48,
+   "share": 0.003,
+   "mean_ms": 4.2,
+   "p50_ms": 4.0,
+   "p95_ms": 6.7,
+   "max_ms": 11.8
+  },
+  {
+   "op": "agent._group_cost",
+   "n": 114,
+   "total_s": 0.42,
+   "share": 0.003,
+   "mean_ms": 3.6,
+   "p50_ms": 3.5,
+   "p95_ms": 5.8,
+   "max_ms": 9.2
+  },
+  {
+   "op": "todo.remember",
+   "n": 45,
+   "total_s": 0.34,
+   "share": 0.002,
+   "mean_ms": 7.6,
+   "p50_ms": 7.4,
+   "p95_ms": 13.0,
+   "max_ms": 15.1
+  },
+  {
+   "op": "memory.l1_load",
+   "n": 26,
+   "total_s": 0.27,
+   "share": 0.002,
+   "mean_ms": 10.5,
+   "p50_ms": 9.7,
+   "p95_ms": 14.9,
+   "max_ms": 16.5
+  },
+  {
+   "op": "graph.label_state",
+   "n": 26,
+   "total_s": 0.2,
+   "share": 0.001,
+   "mean_ms": 7.8,
+   "p50_ms": 7.2,
+   "p95_ms": 11.8,
+   "max_ms": 12.9
+  },
+  {
+   "op": "agent.render_l0",
+   "n": 26,
+   "total_s": 0.09,
+   "share": 0.001,
+   "mean_ms": 3.6,
+   "p50_ms": 3.5,
+   "p95_ms": 4.6,
+   "max_ms": 5.7
+  },
+  {
+   "op": "agent._known_text",
+   "n": 26,
+   "total_s": 0.09,
+   "share": 0.001,
+   "mean_ms": 3.5,
+   "p50_ms": 3.4,
+   "p95_ms": 5.2,
+   "max_ms": 5.3
+  },
+  {
+   "op": "graph.path_to_states",
+   "n": 10,
+   "total_s": 0.06,
+   "share": 0.0,
+   "mean_ms": 6.4,
+   "p50_ms": 6.1,
+   "p95_ms": 7.9,
+   "max_ms": 7.9
+  },
+  {
+   "op": "agent.structure",
+   "n": 114,
+   "total_s": 0.06,
+   "share": 0.0,
+   "mean_ms": 0.5,
+   "p50_ms": 0.5,
+   "p95_ms": 1.1,
+   "max_ms": 3.2
+  },
+  {
+   "op": "l3.save_screenshot",
+   "n": 114,
+   "total_s": 0.05,
+   "share": 0.0,
+   "mean_ms": 0.5,
+   "p50_ms": 0.4,
+   "p95_ms": 0.8,
+   "max_ms": 4.7
+  },
+  {
+   "op": "graph.path_to_frontier",
+   "n": 3,
+   "total_s": 0.05,
+   "share": 0.0,
+   "mean_ms": 17.6,
+   "p50_ms": 17.6,
+   "p95_ms": 18.2,
+   "max_ms": 18.2
+  },
+  {
+   "op": "l3.save_snapshot",
+   "n": 114,
+   "total_s": 0.02,
+   "share": 0.0,
+   "mean_ms": 0.1,
+   "p50_ms": 0.1,
+   "p95_ms": 0.3,
+   "max_ms": 0.5
+  },
+  {
+   "op": "graph.all_states",
+   "n": 3,
+   "total_s": 0.02,
+   "share": 0.0,
+   "mean_ms": 5.1,
+   "p50_ms": 4.9,
+   "p95_ms": 5.6,
+   "max_ms": 5.6
+  },
+  {
+   "op": "agent.volatile_view",
+   "n": 114,
+   "total_s": 0.01,
+   "share": 0.0,
+   "mean_ms": 0.1,
+   "p50_ms": 0.1,
+   "p95_ms": 0.1,
+   "max_ms": 0.2
+  },
+  {
+   "op": "node.finish",
+   "n": 1,
+   "total_s": 0.01,
+   "share": 0.0,
+   "mean_ms": 8.7,
+   "p50_ms": 8.7,
+   "p95_ms": 8.7,
+   "max_ms": 8.7
+  },
+  {
+   "op": "agent.hash_of",
+   "n": 114,
+   "total_s": 0.01,
+   "share": 0.0,
+   "mean_ms": 0.1,
+   "p50_ms": 0.1,
+   "p95_ms": 0.1,
+   "max_ms": 0.5
+  },
+  {
+   "op": "llm.stub",
+   "n": 27,
+   "total_s": 0.0,
+   "share": 0.0,
+   "mean_ms": 0.0,
+   "p50_ms": 0.0,
+   "p95_ms": 0.0,
+   "max_ms": 0.0
+  }
+ ],
+ "llm_calls": 27,
+ "explorer_prompt_chars": [
+  14860,
+  15551,
+  13822,
+  16913,
+  14772,
+  17810,
+  18297,
+  18941,
+  19330,
+  19689,
+  20073,
+  16892,
+  19607,
+  19348,
+  19609,
+  18968,
+  17344,
+  18641,
+  18090,
+  17650,
+  14142,
+  18041,
+  18929,
+  17980,
+  18047,
+  15967,
+  17431
+ ]
+}

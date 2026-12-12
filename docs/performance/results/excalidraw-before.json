@@ -1,0 +1,375 @@
+{
+ "app": "excalidraw",
+ "run_id": "excalidraw-12121650-c191",
+ "llm": "stub",
+ "steps": 49,
+ "finish_reason": "explored every reachable screen within reach",
+ "states_seen": 8,
+ "todo_done": 41,
+ "wall_s": 57.62,
+ "ms_per_step": 1175.9,
+ "ops": [
+  {
+   "op": "node.act",
+   "n": 49,
+   "total_s": 48.02,
+   "share": 0.833,
+   "mean_ms": 980.1,
+   "p50_ms": 986.8,
+   "p95_ms": 1028.5,
+   "max_ms": 1075.5
+  },
+  {
+   "op": "act.pacing_sleep",
+   "n": 49,
+   "total_s": 29.46,
+   "share": 0.511,
+   "mean_ms": 601.2,
+   "p50_ms": 601.2,
+   "p95_ms": 601.8,
+   "max_ms": 601.9
+  },
+  {
+   "op": "driver.act",
+   "n": 49,
+   "total_s": 17.68,
+   "share": 0.307,
+   "mean_ms": 360.8,
+   "p50_ms": 369.8,
+   "p95_ms": 410.5,
+   "max_ms": 458.4
+  },
+  {
+   "op": "node.observe",
+   "n": 50,
+   "total_s": 5.99,
+   "share": 0.104,
+   "mean_ms": 119.8,
+   "p50_ms": 120.9,
+   "p95_ms": 155.6,
+   "max_ms": 166.2
+  },
+  {
+   "op": "driver.screenshot",
+   "n": 50,
+   "total_s": 3.62,
+   "share": 0.063,
+   "mean_ms": 72.4,
+   "p50_ms": 74.2,
+   "p95_ms": 90.3,
+   "max_ms": 95.5
+  },
+  {
+   "op": "driver.launch",
+   "n": 1,
+   "total_s": 1.93,
+   "share": 0.033,
+   "mean_ms": 1927.1,
+   "p50_ms": 1927.1,
+   "p95_ms": 1927.1,
+   "max_ms": 1927.1
+  },
+  {
+   "op": "node.decide",
+   "n": 50,
+   "total_s": 1.31,
+   "share": 0.023,
+   "mean_ms": 26.2,
+   "p50_ms": 20.5,
+   "p95_ms": 54.6,
+   "max_ms": 70.2
+  },
+  {
+   "op": "driver.snapshot",
+   "n": 50,
+   "total_s": 1.06,
+   "share": 0.018,
+   "mean_ms": 21.2,
+   "p50_ms": 20.3,
+   "p95_ms": 32.4,
+   "max_ms": 57.1
+  },
+  {
+   "op": "agent.emit",
+   "n": 150,
+   "total_s": 0.91,
+   "share": 0.016,
+   "mean_ms": 6.1,
+   "p50_ms": 5.4,
+   "p95_ms": 7.8,
+   "max_ms": 83.0
+  },
+  {
+   "op": "checkpoint.aput_writes",
+   "n": 151,
+   "total_s": 0.81,
+   "share": 0.014,
+   "mean_ms": 5.3,
+   "p50_ms": 4.9,
+   "p95_ms": 8.2,
+   "max_ms": 15.1
+  },
+  {
+   "op": "checkpoint.aput",
+   "n": 152,
+   "total_s": 0.52,
+   "share": 0.009,
+   "mean_ms": 3.4,
+   "p50_ms": 3.1,
+   "p95_ms": 5.6,
+   "max_ms": 11.0
+  },
+  {
+   "op": "l3.write",
+   "n": 106,
+   "total_s": 0.47,
+   "share": 0.008,
+   "mean_ms": 4.4,
+   "p50_ms": 4.1,
+   "p95_ms": 6.0,
+   "max_ms": 13.7
+  },
+  {
+   "op": "graph.get_state",
+   "n": 116,
+   "total_s": 0.41,
+   "share": 0.007,
+   "mean_ms": 3.5,
+   "p50_ms": 3.4,
+   "p95_ms": 5.0,
+   "max_ms": 6.6
+  },
+  {
+   "op": "graph.near_state",
+   "n": 50,
+   "total_s": 0.28,
+   "share": 0.005,
+   "mean_ms": 5.7,
+   "p50_ms": 4.7,
+   "p95_ms": 9.7,
+   "max_ms": 18.6
+  },
+  {
+   "op": "graph.upsert_state",
+   "n": 50,
+   "total_s": 0.28,
+   "share": 0.005,
+   "mean_ms": 5.5,
+   "p50_ms": 5.4,
+   "p95_ms": 7.4,
+   "max_ms": 8.5
+  },
+  {
+   "op": "graph.all_edges",
+   "n": 62,
+   "total_s": 0.27,
+   "share": 0.005,
+   "mean_ms": 4.4,
+   "p50_ms": 4.2,
+   "p95_ms": 6.2,
+   "max_ms": 8.4
+  },
+  {
+   "op": "todo.done_keys",
+   "n": 58,
+   "total_s": 0.26,
+   "share": 0.005,
+   "mean_ms": 4.5,
+   "p50_ms": 4.3,
+   "p95_ms": 7.6,
+   "max_ms": 8.4
+  },
+  {
+   "op": "graph.add_edge",
+   "n": 49,
+   "total_s": 0.23,
+   "share": 0.004,
+   "mean_ms": 4.7,
+   "p50_ms": 4.5,
+   "p95_ms": 6.5,
+   "max_ms": 6.8
+  },
+  {
+   "op": "graph.edges_from",
+   "n": 50,
+   "total_s": 0.16,
+   "share": 0.003,
+   "mean_ms": 3.3,
+   "p50_ms": 3.2,
+   "p95_ms": 4.1,
+   "max_ms": 8.1
+  },
+  {
+   "op": "agent._group_cost",
+   "n": 50,
+   "total_s": 0.15,
+   "share": 0.003,
+   "mean_ms": 3.0,
+   "p50_ms": 2.8,
+   "p95_ms": 4.5,
+   "max_ms": 6.2
+  },
+  {
+   "op": "todo.remember",
+   "n": 12,
+   "total_s": 0.07,
+   "share": 0.001,
+   "mean_ms": 5.8,
+   "p50_ms": 6.0,
+   "p95_ms": 9.7,
+   "max_ms": 9.7
+  },
+  {
+   "op": "memory.l1_load",
+   "n": 8,
+   "total_s": 0.07,
+   "share": 0.001,
+   "mean_ms": 8.7,
+   "p50_ms": 8.9,
+   "p95_ms": 9.9,
+   "max_ms": 9.9
+  },
+  {
+   "op": "graph.label_state",
+   "n": 8,
+   "total_s": 0.06,
+   "share": 0.001,
+   "mean_ms": 6.9,
+   "p50_ms": 7.1,
+   "p95_ms": 8.7,
+   "max_ms": 8.7
+  },
+  {
+   "op": "agent._known_text",
+   "n": 8,
+   "total_s": 0.03,
+   "share": 0.0,
+   "mean_ms": 3.4,
+   "p50_ms": 3.4,
+   "p95_ms": 4.9,
+   "max_ms": 4.9
+  },
+  {
+   "op": "agent.render_l0",
+   "n": 8,
+   "total_s": 0.03,
+   "share": 0.0,
+   "mean_ms": 3.3,
+   "p50_ms": 3.1,
+   "p95_ms": 5.0,
+   "max_ms": 5.0
+  },
+  {
+   "op": "l3.save_screenshot",
+   "n": 50,
+   "total_s": 0.02,
+   "share": 0.0,
+   "mean_ms": 0.4,
+   "p50_ms": 0.3,
+   "p95_ms": 0.7,
+   "max_ms": 0.8
+  },
+  {
+   "op": "graph.path_to_frontier",
+   "n": 1,
+   "total_s": 0.01,
+   "share": 0.0,
+   "mean_ms": 14.7,
+   "p50_ms": 14.7,
+   "p95_ms": 14.7,
+   "max_ms": 14.7
+  },
+  {
+   "op": "node.finish",
+   "n": 1,
+   "total_s": 0.01,
+   "share": 0.0,
+   "mean_ms": 9.4,
+   "p50_ms": 9.4,
+   "p95_ms": 9.4,
+   "max_ms": 9.4
+  },
+  {
+   "op": "agent.structure",
+   "n": 50,
+   "total_s": 0.01,
+   "share": 0.0,
+   "mean_ms": 0.1,
+   "p50_ms": 0.1,
+   "p95_ms": 0.3,
+   "max_ms": 0.5
+  },
+  {
+   "op": "graph.path_to_states",
+   "n": 2,
+   "total_s": 0.01,
+   "share": 0.0,
+   "mean_ms": 3.3,
+   "p50_ms": 3.8,
+   "p95_ms": 3.8,
+   "max_ms": 3.8
+  },
+  {
+   "op": "graph.all_states",
+   "n": 1,
+   "total_s": 0.0,
+   "share": 0.0,
+   "mean_ms": 4.8,
+   "p50_ms": 4.8,
+   "p95_ms": 4.8,
+   "max_ms": 4.8
+  },
+  {
+   "op": "l3.save_snapshot",
+   "n": 50,
+   "total_s": 0.0,
+   "share": 0.0,
+   "mean_ms": 0.1,
+   "p50_ms": 0.1,
+   "p95_ms": 0.2,
+   "max_ms": 0.3
+  },
+  {
+   "op": "agent.hash_of",
+   "n": 50,
+   "total_s": 0.0,
+   "share": 0.0,
+   "mean_ms": 0.0,
+   "p50_ms": 0.0,
+   "p95_ms": 0.1,
+   "max_ms": 0.2
+  },
+  {
+   "op": "agent.volatile_view",
+   "n": 50,
+   "total_s": 0.0,
+   "share": 0.0,
+   "mean_ms": 0.0,
+   "p50_ms": 0.0,
+   "p95_ms": 0.1,
+   "max_ms": 0.1
+  },
+  {
+   "op": "llm.stub",
+   "n": 9,
+   "total_s": 0.0,
+   "share": 0.0,
+   "mean_ms": 0.0,
+   "p50_ms": 0.0,
+   "p95_ms": 0.0,
+   "max_ms": 0.0
+  }
+ ],
+ "llm_calls": 9,
+ "explorer_prompt_chars": [
+  12213,
+  12276,
+  12558,
+  14605,
+  14975,
+  14349,
+  15863,
+  13455,
+  6082
+ ]
+}
