@@ -45,6 +45,8 @@ def step_text(step: dict[str, Any]) -> str:
         return f"Read the result ({step.get('source') or 'text0'}{' of ' + target if target else ''})"
     if op == "wait":
         return f"Wait {step.get('seconds') or 0.5} s"
+    if op == "navigate":
+        return f"Open the page `{step.get('text')}` of the app"
     if op == "select":
         return f"Choose `{step.get('text')}` in {target}"
     return f"{op.replace('_', ' ').capitalize()} {target}"
