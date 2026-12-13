@@ -723,3 +723,15 @@ def test_a_tool_may_open_a_page_of_the_app_by_its_path(monkeypatch):
     monkeypatch.setattr(ns_runtime, "_read", lambda step, params: "readFile", raising=False)
     ns_runtime.run_steps([spec.steps[0].model_dump()], {"module": "fs"})
     assert sent == [{"kind": "navigate", "text": "/docs/api/fs.html"}]
+
+
+def test_search_then_open_the_entry_is_not_creating_data():
+    spec = S.ToolSpec.model_validate({
+        "name": "hk_synopsis", "description": "Use to read a package.", "returns": "text",
+        "params": [{"name": "package", "type": "string", "description": "package"}],
+        "steps": [{"op": "type", "role": "textbox", "name": "q", "text": "{package}"}, {"op": "key", "keys": "Return"},
+                  {"op": "click", "role": "link", "name": "{package}"}, {"op": "read", "source": "texts"}],
+        "tests": [{"args": [{"name": "package", "value": "aeson"}], "expect_contains": "JSON"}], "evidence": [1]})
+    assert not S.creates_data(spec)
+    add, _ = _todo_tools()
+    assert S.creates_data(add)

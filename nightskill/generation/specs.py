@@ -151,14 +151,25 @@ def repeats_other_tool(spec: ToolSpec, others: dict[str, "ToolSpec"]) -> str | N
     return None
 
 
-SEARCH_NAME = re.compile(r"\b(search|find|filter|query|look ?up|go to|jump to)\b", re.I)
+SEARCH_NAME = re.compile(r"\b(search|find|filter|query|terms?|keywords?|look ?up|go to|jump to)\b", re.I)
 
 
 def creates_data(spec: ToolSpec) -> bool:
     """Steps that store something: text typed into a field that is not a search box. Searching and opening
-    pages ("search {crate}, open it") change nothing, so another tool may start with the same steps."""
-    return any(st.op in ("type", "click_each_char") and (st.role or "").lower() not in QUERY_ROLES | {"searchbox"}
-               and not SEARCH_NAME.search(st.name or "") for st in spec.steps)
+    pages ("search {crate}, open it") change nothing, so another tool may start with the same steps. A field
+    whose typed parameter then names the entry the tool opens is a search box, whatever its name."""
+    opened = {m for st in spec.steps if st.op in ("click", "double_click")
+              for m in re.findall(r"^\s*\{(\w+)\}\s*$", st.name or "")}
+    for st in spec.steps:
+        if st.op not in ("type", "click_each_char") or (st.role or "").lower() in QUERY_ROLES | {"searchbox"}:
+            continue
+        if SEARCH_NAME.search(st.name or ""):
+            continue
+        typed = set(re.findall(r"\{(\w+)\}", st.text or "")) | ({st.param} if st.param else set())
+        if typed and typed <= opened:
+            continue
+        return True
+    return False
 
 
 def clean_name(name: str, prefix: str) -> str:
