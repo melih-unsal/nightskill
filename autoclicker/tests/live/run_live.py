@@ -52,10 +52,11 @@ def main(mode: str) -> int:
         env["DISPLAY"] = DISPLAY
 
     serve(PORT)
+    start_page = "form.html" if mode == "form" else ""
     chrome = subprocess.Popen(
         ["google-chrome", "--no-sandbox", "--disable-gpu", "--no-first-run",
          f"--user-data-dir={OUT / 'chrome-profile'}", "--window-position=0,0",
-         "--window-size=1280,800", f"http://127.0.0.1:{PORT}/"],
+         "--window-size=1280,800", f"http://127.0.0.1:{PORT}/{start_page}"],
         env=env, stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL,
     )
     time.sleep(5)  # let the window draw
@@ -64,7 +65,18 @@ def main(mode: str) -> int:
     time.sleep(1)
 
     try:
-        if mode == "ai":
+        if mode == "form":
+            task = ("On the form page, type the name Ada into the Name field, "
+                    "then click the Submit button.")
+            result = subprocess.run(
+                [sys.executable, "-m", "autoclicker.cli", "ai", task,
+                 "--max-steps", "12", "--stop-file", str(OUT / "stop-form")],
+                env=env, capture_output=True, text=True, timeout=900,
+            )
+            print(result.stdout)
+            if result.returncode not in (0, 1):
+                print(result.stderr)
+        elif mode == "ai":
             task = ("On the test page, press the Count button three times. "
                     "After the counter reaches 3, press the Next button.")
             result = subprocess.run(
@@ -90,7 +102,10 @@ def main(mode: str) -> int:
     print("page events:", seen)
     counts = [e for e in seen if e["kind"] == "count"]
     nexts = [e for e in seen if e["kind"] == "next"]
-    if mode == "ai":
+    submits = [e for e in seen if e["kind"] == "submit"]
+    if mode == "form":
+        passed = submits == [{"kind": "submit", "value": "Ada"}]
+    elif mode == "ai":
         passed = [e["value"] for e in counts][-3:] == ["1", "2", "3"] and len(nexts) == 1
     else:
         passed = len(counts) == 3
