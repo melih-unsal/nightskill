@@ -25,21 +25,18 @@ Rules:
 
 Planner = Callable[[str, str, list[str], int, int], Step]
 
+DEFAULT_MODEL_SPEC = f"anthropic:{DEFAULT_MODEL}"
 
-def make_anthropic_planner(model: str | None = None) -> Planner:
-    """Build a planner backed by Claude Haiku (or AUTOCLICKER_MODEL)."""
-    from langchain_anthropic import ChatAnthropic
+
+def make_planner(chat_model) -> Planner:
+    """Build a planner from any LangChain chat model that accepts images.
+
+    The graph only sees the Planner callable, so the model can be swapped
+    without touching the loop, the safety rules or the driver.
+    """
     from langchain_core.messages import HumanMessage, SystemMessage
 
-    api_key = os.getenv("ANTHROPIC_API_KEY") or os.getenv("ANTHROPIC_APP_API_KEY")
-    if not api_key:
-        raise RuntimeError("set ANTHROPIC_API_KEY (or ANTHROPIC_APP_API_KEY) to use the ai mode")
-
-    llm = ChatAnthropic(
-        model=model or os.getenv("AUTOCLICKER_MODEL", DEFAULT_MODEL),
-        api_key=api_key,
-        max_tokens=600,
-    ).with_structured_output(Step)
+    llm = chat_model.with_structured_output(Step)
 
     def plan(task: str, image_b64: str, history: list[str], width: int, height: int) -> Step:
         recent = "\n".join(history[-8:]) or "(none yet)"
@@ -55,8 +52,9 @@ def make_anthropic_planner(model: str | None = None) -> Planner:
                     ),
                 },
                 {
-                    "type": "image",
-                    "source": {"type": "base64", "media_type": "image/png", "data": image_b64},
+                    # LangChain's standard image block, translated by each provider's integration.
+                    "type": "image_url",
+                    "image_url": {"url": f"data:image/png;base64,{image_b64}"},
                 },
             ]
         )
@@ -66,3 +64,30 @@ def make_anthropic_planner(model: str | None = None) -> Planner:
         return result
 
     return plan
+
+
+def make_model_planner(model_spec: str | None = None) -> tuple[str, Planner]:
+    """Build a planner from 'provider:model', for example anthropic:claude-haiku-5-5.
+
+    Uses AUTOCLICKER_MODEL when no spec is given, and the Anthropic key from the
+    environment for the anthropic provider. Returns the spec too, so the caller can show it.
+    """
+    from langchain.chat_models import init_chat_model
+
+    spec = model_spec or os.getenv("AUTOCLICKER_MODEL") or DEFAULT_MODEL_SPEC
+    if ":" not in spec:
+        spec = f"anthropic:{spec}"
+    provider = spec.split(":", 1)[0]
+    kwargs: dict = {"max_tokens": 600}
+    if provider == "anthropic":
+        api_key = os.getenv("ANTHROPIC_API_KEY") or os.getenv("ANTHROPIC_APP_API_KEY")
+        if not api_key:
+            raise RuntimeError("set ANTHROPIC_API_KEY (or ANTHROPIC_APP_API_KEY) to use the ai mode")
+        kwargs["api_key"] = api_key
+    chat_model = init_chat_model(spec, **kwargs)
+    return spec, make_planner(chat_model)
+
+
+def make_anthropic_planner(model: str | None = None) -> Planner:
+    """Kept for callers that only use Anthropic. Defaults to Claude Haiku."""
+    return make_model_planner(f"anthropic:{model}" if model else None)[1]

@@ -20,13 +20,14 @@ def _confirm(step: Step, reason: str) -> bool:
 
 def cmd_ai(args: argparse.Namespace) -> int:
     from .graph import build_graph, run_task
-    from .planner import make_anthropic_planner
+    from .planner import make_model_planner
     from .screen import FakeDriver, PyAutoGUIDriver
 
     driver = FakeDriver() if args.dry_run_screen else PyAutoGUIDriver()
-    planner = make_anthropic_planner(args.model)
+    model_name, planner = make_model_planner(args.model)
     graph = build_graph(driver, planner, confirm=_confirm if args.ask else None)
 
+    print(f"model: {model_name}")
     print(f"task: {args.task}")
     print(f"max steps: {args.max_steps}, stop by creating: {args.stop_file}")
 
@@ -80,7 +81,7 @@ def build_parser() -> argparse.ArgumentParser:
     ai = sub.add_parser("ai", help="let Claude Haiku look at the screen and do a task")
     ai.add_argument("task", help="what to do, in plain words")
     ai.add_argument("--max-steps", type=int, default=20)
-    ai.add_argument("--model", default=None, help="defaults to AUTOCLICKER_MODEL or claude-haiku-5-5")
+    ai.add_argument("--model", default=None, help="provider:model, e.g. anthropic:claude-haiku-5-5 (default), openai:gpt-4.1, google_genai:gemini-2.5-flash")
     ai.add_argument("--dry-run", action="store_true", help="plan and print steps, do not click or type")
     ai.add_argument("--dry-run-screen", action="store_true", help="use a fake screen, for trying the loop without a display")
     ai.add_argument("--ask", action="store_true", help="ask before risky steps instead of running them")
