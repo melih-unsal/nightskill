@@ -13,7 +13,7 @@ RUN apt-get update && apt-get install -y --no-install-recommends \
       xvfb x11vnc novnc python3-websockify openbox tint2 hsetroot \
       dbus dbus-x11 at-spi2-core libatk-adaptor libgail-common \
       python3 python3-venv python3-pip python3-gi python3-pyatspi gir1.2-atspi-2.0 \
-      xdotool x11-utils x11-xserver-utils xauth procps psmisc curl ca-certificates libatomic1 \
+      xdotool x11-utils x11-xserver-utils xauth procps psmisc curl ca-certificates libnss3-tools libatomic1 \
       libglib2.0-bin dconf-gsettings-backend dconf-cli \
       fonts-dejavu-core fonts-noto-core fonts-noto-color-emoji \
       galculator mousepad \

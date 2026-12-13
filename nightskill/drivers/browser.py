@@ -268,6 +268,25 @@ def _short_error(exc: Exception) -> str:
     return f"{type(exc).__name__}: {head}" + (f" ... {tail}" if tail else "")
 
 
+_CA_TRUSTED = False
+
+
+def _trust_environment_cas() -> None:
+    """Once per process, before the first browser starts: trust the CAs of a TLS-inspecting proxy."""
+    global _CA_TRUSTED
+    if _CA_TRUSTED:
+        return
+    _CA_TRUSTED = True
+    try:
+        from nightskill.sandbox.trust import trust_in_browser
+
+        trust_in_browser()
+    except Exception as exc:  # noqa: BLE001 - a missing tool must not stop the browser
+        from nightskill.log import get_logger
+
+        get_logger(__name__).warning("ca_trust_failed", error=str(exc))
+
+
 class BrowserDriver(UIDriver):
     name = "browser"
 
@@ -291,6 +310,7 @@ class BrowserDriver(UIDriver):
             # The browser crashed or was closed under us: start a new one instead of failing every launch.
             self._browser = self._context = self.page = None
         if self._browser is None:
+            _trust_environment_cas()
             w, h = self.screen
             self._browser = await self._pw.chromium.launch(
                 headless=False,
