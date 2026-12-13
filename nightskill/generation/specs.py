@@ -9,7 +9,7 @@ from pydantic import BaseModel, Field
 
 
 class Step(BaseModel):
-    op: Literal["click", "double_click", "type", "key", "click_each_char", "select", "drag", "read", "wait"]
+    op: Literal["click", "double_click", "type", "key", "click_each_char", "select", "drag", "navigate", "read", "wait"]
     role: str | None = None
     name: str | None = None
     text: str | None = None
@@ -106,7 +106,8 @@ def setup_problem(spec: ToolSpec, available: dict[str, "ToolSpec"],
     for case in spec.tests:
         expected = (case.expect_contains or case.expect_equals or "").strip().lower()
         if not case.setup and expected and any(v in expected or expected in v for v in sample) \
-                and not any(expected in a.value.lower() or a.value.lower() in expected for a in case.args if a.value):
+                and not any(expected in a.value.lower() or a.value.lower() in expected for a in case.args if a.value) \
+                and not (existing and existing(expected)):
             return (f"its test expects {expected!r}, which only exists after another tool created it, but every test "
                     "starts from an empty app: add `setup` calls to the TEST that create it")
         params = item_params(spec)
@@ -150,14 +151,25 @@ def repeats_other_tool(spec: ToolSpec, others: dict[str, "ToolSpec"]) -> str | N
     return None
 
 
-SEARCH_NAME = re.compile(r"\b(search|find|filter|query|look ?up|go to|jump to)\b", re.I)
+SEARCH_NAME = re.compile(r"\b(search|find|filter|query|terms?|keywords?|look ?up|go to|jump to)\b", re.I)
 
 
 def creates_data(spec: ToolSpec) -> bool:
     """Steps that store something: text typed into a field that is not a search box. Searching and opening
-    pages ("search {crate}, open it") change nothing, so another tool may start with the same steps."""
-    return any(st.op in ("type", "click_each_char") and (st.role or "").lower() not in QUERY_ROLES | {"searchbox"}
-               and not SEARCH_NAME.search(st.name or "") for st in spec.steps)
+    pages ("search {crate}, open it") change nothing, so another tool may start with the same steps. A field
+    whose typed parameter then names the entry the tool opens is a search box, whatever its name."""
+    opened = {m for st in spec.steps if st.op in ("click", "double_click")
+              for m in re.findall(r"^\s*\{(\w+)\}\s*$", st.name or "")}
+    for st in spec.steps:
+        if st.op not in ("type", "click_each_char") or (st.role or "").lower() in QUERY_ROLES | {"searchbox"}:
+            continue
+        if SEARCH_NAME.search(st.name or ""):
+            continue
+        typed = set(re.findall(r"\{(\w+)\}", st.text or "")) | ({st.param} if st.param else set())
+        if typed and typed <= opened:
+            continue
+        return True
+    return False
 
 
 def clean_name(name: str, prefix: str) -> str:
@@ -218,6 +230,8 @@ def validate_spec(spec: ToolSpec, allowed_evidence: set[int], results: list[dict
             last_target = st
         if st.op in ("click", "double_click", "type", "select", "drag") and not st.role:
             return f"step {st.op} has no role"
+        if st.op == "navigate" and not (st.text or "").startswith("/"):
+            return "navigate takes the path of a page of the app, starting with /, never another site"
         if st.op == "read" and st.source == "element" and not st.role:
             return "read of an element needs its role"
         if st.op == "read" and st.source == "element" and st.role in NOT_READABLE_ROLES and not shows_value(st):

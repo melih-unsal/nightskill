@@ -263,6 +263,10 @@ class UIDriver(ABC):
         return None
 
 
+# Roles of list entries, named after their data and more. Never buttons: "Delete" must not find "Delete all".
+ENTRY_ROLES = {"link", "listitem", "list item", "row", "table row", "cell", "table cell", "option", "heading"}
+
+
 def resolve_selector(elements: list[Element], selector: dict[str, Any]) -> Element | None:
     """Find an element by path first, then by role and name. Used by every driver."""
     if not selector:
@@ -284,6 +288,19 @@ def resolve_selector(elements: list[Element], selector: dict[str, Any]) -> Eleme
         loose = [e for e in elements if e.name.strip().lower() == str(name).strip().lower()]
         if loose:
             return loose[0]
+        if role in ENTRY_ROLES and len(str(name).strip()) > 1:
+            # A list entry is named after its data and more ("rails 8.1.4 Full-stack framework. 831,370,423"):
+            # a tool names it by the data alone. The first entry that starts with the whole word is the one.
+            head = str(name).strip().lower()
+            entry = [e for e in elements if e.role == role and e.name.strip().lower().startswith(head + " ")]
+            if entry:
+                return entry[0]
+        # A tab or link that shows a count next to its name ("3832 Dependants", "Merged 999+") is the same control.
+        head, count = re.escape(str(name).strip().lower()), r"\(?[\d.,]+[kmb]?\+?\)?"
+        counted = [e for e in elements if e.role == role
+                   and re.fullmatch(rf"{count}\s+{head}|{head}\s+{count}", e.name.strip().lower())]
+        if len(counted) == 1:
+            return counted[0]
         label = re.match(r"^([^:]{2,40}):\s+\S", str(name))
         if label:  # a control that shows its value ("Flavor: PCRE2") is the same control showing another one
             shown = [e for e in elements if e.role == role and e.name.startswith(label.group(1) + ":")]

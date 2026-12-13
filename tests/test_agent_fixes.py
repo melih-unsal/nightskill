@@ -108,3 +108,32 @@ def test_a_page_of_another_site_or_an_error_page_is_off_the_app() -> None:
     assert not sa.off_app(at("about:blank"), app)
     assert not sa.off_app(at("https://docs.rs/serde"), {**app, "allow_external_links": True})
     assert not sa.off_app(at("", "linux"), app)
+
+
+def test_a_list_entry_is_found_by_the_data_it_starts_with():
+    from nightskill.drivers.base import resolve_selector
+
+    els = [Element(id="e1", role="link", name="rails-i18n 8.1.2 Locale data 150,326,387", path="a0"),
+           Element(id="e2", role="link", name="rails 8.1.4.1 Full-stack web application framework. 831,370,423", path="a1"),
+           Element(id="e3", role="button", name="Delete all", path="b0")]
+    assert resolve_selector(els, {"role": "link", "name": "rails"}).id == "e2"
+    assert resolve_selector(els, {"role": "link", "name": "rail"}) is None  # a whole word, not a part of one
+    assert resolve_selector(els, {"role": "button", "name": "Delete"}) is None  # never a button
+
+
+def test_a_counted_tab_is_found_by_its_name():
+    from nightskill.drivers.base import resolve_selector
+
+    els = [Element(id="e1", role="link", name="3832 Dependants", path="a0"),
+           Element(id="e2", role="link", name="Dependencies", path="a1")]
+    assert resolve_selector(els, {"role": "link", "name": "Dependants"}).id == "e1"
+
+
+def test_a_tab_with_a_count_after_its_name_is_found():
+    from nightskill.drivers.base import resolve_selector
+
+    els = [Element(id="e1", role="tab", name="Open 120", path="t0"), Element(id="e2", role="tab", name="Merged 999+", path="t1"),
+           Element(id="e3", role="tab", name="Closed (4)", path="t2")]
+    assert resolve_selector(els, {"role": "tab", "name": "Merged"}).id == "e2"
+    assert resolve_selector(els, {"role": "tab", "name": "Closed"}).id == "e3"
+    assert resolve_selector(els, {"role": "tab", "name": "All"}) is None

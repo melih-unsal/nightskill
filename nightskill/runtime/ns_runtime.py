@@ -127,6 +127,8 @@ def run_steps(steps: list[dict[str, Any]], params: dict[str, Any]) -> str:
                   "clear": bool(step.get("clear"))})
         elif op == "key":
             _act({"kind": "key", "keys": _fill(step.get("keys"), params)})
+        elif op == "navigate":  # web: open a page of the app by its path ("/docs/api/{module}.html")
+            _act({"kind": "navigate", "text": _fill(step.get("text"), params)})
         elif op == "click_each_char":
             value = _fmt(params[step["param"]])
             for ch in value:
