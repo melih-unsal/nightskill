@@ -35,7 +35,12 @@ class PyAutoGUIDriver:
         return self._real_w, self._real_h
 
     def screenshot(self) -> tuple[str, int, int]:
-        image = self._gui.screenshot().convert("RGB")
+        import mss
+        from PIL import Image
+
+        with mss.mss() as grabber:
+            shot = grabber.grab(grabber.monitors[1])
+            image = Image.frombytes("RGB", shot.size, shot.rgb)
         if image.width > self._max_width:
             ratio = self._max_width / image.width
             image = image.resize((self._max_width, round(image.height * ratio)))

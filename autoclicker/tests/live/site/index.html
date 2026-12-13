@@ -1,0 +1,35 @@
+<!DOCTYPE html>
+<html>
+<head><meta charset="utf-8"><title>Autoclicker test page</title>
+<style>
+  body { font-family: sans-serif; margin: 60px; }
+  button { font-size: 22px; padding: 14px 28px; margin: 12px; cursor: pointer; }
+  #count { font-size: 40px; margin: 20px 0; }
+</style>
+</head>
+<body>
+  <h1>Step 1: press Count three times</h1>
+  <div id="count">Count: 0</div>
+  <button id="count-btn" onclick="counter()">Count</button>
+  <div id="next-area" style="display:none">
+    <h2>Step 2: press Next</h2>
+    <button id="next-btn" onclick="next()">Next</button>
+  </div>
+  <script>
+    let n = 0;
+    function post(kind, value) {
+      fetch('/event?kind=' + kind + '&value=' + value, {method: 'POST'});
+    }
+    function counter() {
+      n += 1;
+      document.getElementById('count').textContent = 'Count: ' + n;
+      post('count', n);
+      if (n >= 3) document.getElementById('next-area').style.display = 'block';
+    }
+    function next() {
+      post('next', 1);
+      document.body.innerHTML = '<h1>Finished</h1><p>You reached the end of the test page.</p>';
+    }
+  </script>
+</body>
+</html>

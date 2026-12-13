@@ -34,7 +34,6 @@ def make_anthropic_planner(model: str | None = None) -> Planner:
     llm = ChatAnthropic(
         model=model or os.getenv("AUTOCLICKER_MODEL", DEFAULT_MODEL),
         max_tokens=600,
-        temperature=0,
     ).with_structured_output(Step)
 
     def plan(task: str, image_b64: str, history: list[str], width: int, height: int) -> Step:
