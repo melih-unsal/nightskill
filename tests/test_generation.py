@@ -693,3 +693,13 @@ async def test_a_control_not_found_gets_the_explored_route_to_it(monkeypatch):
                                       "steps": [{"op": "click", "role": "link", "name": "Repository"}],
                                       "tests": [{"args": [], "expect_contains": "a"}], "evidence": [1]})
     assert "click link 'Code'" in P._test_fix_notes([spec], ran, [], [], hints)
+
+
+def test_expecting_data_the_app_already_holds_needs_no_setup():
+    add, _ = _todo_tools()
+    listing = S.ToolSpec.model_validate({
+        "name": "todo_list", "description": "Use to list.", "returns": "items", "params": [],
+        "steps": [{"op": "read", "source": "items"}],
+        "tests": [{"args": [], "expect_contains": "Test task 1"}], "evidence": [1]})
+    assert "empty app" in S.setup_problem(listing, {"todo_add": add})
+    assert S.setup_problem(listing, {"todo_add": add}, lambda v: v == "test task 1") is None

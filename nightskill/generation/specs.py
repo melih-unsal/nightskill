@@ -106,7 +106,8 @@ def setup_problem(spec: ToolSpec, available: dict[str, "ToolSpec"],
     for case in spec.tests:
         expected = (case.expect_contains or case.expect_equals or "").strip().lower()
         if not case.setup and expected and any(v in expected or expected in v for v in sample) \
-                and not any(expected in a.value.lower() or a.value.lower() in expected for a in case.args if a.value):
+                and not any(expected in a.value.lower() or a.value.lower() in expected for a in case.args if a.value) \
+                and not (existing and existing(expected)):
             return (f"its test expects {expected!r}, which only exists after another tool created it, but every test "
                     "starts from an empty app: add `setup` calls to the TEST that create it")
         params = item_params(spec)

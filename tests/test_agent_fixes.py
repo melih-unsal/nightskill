@@ -119,3 +119,11 @@ def test_a_list_entry_is_found_by_the_data_it_starts_with():
     assert resolve_selector(els, {"role": "link", "name": "rails"}).id == "e2"
     assert resolve_selector(els, {"role": "link", "name": "rail"}) is None  # a whole word, not a part of one
     assert resolve_selector(els, {"role": "button", "name": "Delete"}) is None  # never a button
+
+
+def test_a_counted_tab_is_found_by_its_name():
+    from nightskill.drivers.base import resolve_selector
+
+    els = [Element(id="e1", role="link", name="3832 Dependants", path="a0"),
+           Element(id="e2", role="link", name="Dependencies", path="a1")]
+    assert resolve_selector(els, {"role": "link", "name": "Dependants"}).id == "e1"
