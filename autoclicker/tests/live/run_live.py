@@ -69,7 +69,7 @@ def main(mode: str) -> int:
                     "After the counter reaches 3, press the Next button.")
             result = subprocess.run(
                 [sys.executable, "-m", "autoclicker.cli", "ai", task,
-                 "--max-steps", "15", "--yes", "--stop-file", str(OUT / "stop-ai")],
+                 "--max-steps", "15", "--stop-file", str(OUT / "stop-ai")],
                 env=env, capture_output=True, text=True, timeout=900,
             )
             print(result.stdout)

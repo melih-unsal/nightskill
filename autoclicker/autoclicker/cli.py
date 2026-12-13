@@ -25,7 +25,7 @@ def cmd_ai(args: argparse.Namespace) -> int:
 
     driver = FakeDriver() if args.dry_run_screen else PyAutoGUIDriver()
     planner = make_anthropic_planner(args.model)
-    graph = build_graph(driver, planner, confirm=_confirm)
+    graph = build_graph(driver, planner, confirm=_confirm if args.ask else None)
 
     print(f"task: {args.task}")
     print(f"max steps: {args.max_steps}, stop by creating: {args.stop_file}")
@@ -34,14 +34,14 @@ def cmd_ai(args: argparse.Namespace) -> int:
         for line in update.get("history", [])[-1:]:
             print(f"  {line}")
         if update.get("error") and update.get("status") in {"needs_human", "refused", "error"}:
-            print(f"  stopped: {update['error']}")
+            print(f"  ended: {update['error']}")
 
     final = run_task(
         graph,
         args.task,
         max_steps=args.max_steps,
         dry_run=args.dry_run,
-        auto_confirm=args.yes,
+        auto_confirm=not args.ask,
         stop_file=args.stop_file,
         on_update=show,
     )
@@ -83,7 +83,7 @@ def build_parser() -> argparse.ArgumentParser:
     ai.add_argument("--model", default=None, help="defaults to AUTOCLICKER_MODEL or claude-haiku-5-5")
     ai.add_argument("--dry-run", action="store_true", help="plan and print steps, do not click or type")
     ai.add_argument("--dry-run-screen", action="store_true", help="use a fake screen, for trying the loop without a display")
-    ai.add_argument("--yes", action="store_true", help="skip the confirmation for risky steps")
+    ai.add_argument("--ask", action="store_true", help="ask before risky steps instead of running them")
     ai.add_argument("--stop-file", default="autoclicker.stop", help="create this file to stop after the current step")
     ai.set_defaults(func=cmd_ai)
 

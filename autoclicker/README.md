@@ -14,20 +14,21 @@ Two modes in one tool:
 | Clicks at a fixed rate | yes | yes | no |
 | Does a task it was not told the exact coordinates for | no | no | yes |
 | Stops by itself | rarely | count, time, stop file, mouse to corner | step limit, stop file, `done`, `needs_human` |
-| Asks before submitting, paying or deleting | no | n/a | yes, unless `--yes` |
+| Asks before submitting, paying or deleting | no | n/a | no by default, runs on its own; `--ask` turns the prompt on |
 | Stops for CAPTCHAs and human checks | no | n/a | yes, it never clicks them |
 | Cost | none | none | one Haiku call with one screenshot per step |
 
 The agent is deliberately not a bot-check bypass. When a screen shows a CAPTCHA, a Cloudflare or
-Turnstile challenge, or any human verification, it stops and hands control back to you. This is
-enforced in code (`safety.py`), not only in the prompt.
+Turnstile challenge, or any human verification, it does not click it. It ends the run at once and
+writes the reason in the report, without waiting for anyone. This is enforced in code (`safety.py`),
+not only in the prompt.
 
 ## Install
 
 ```bash
 cd autoclicker
 pip install -e ".[dev]"
-export ANTHROPIC_API_KEY=...        # only needed for `ai` mode
+export ANTHROPIC_API_KEY=...        # for `ai` mode; ANTHROPIC_APP_API_KEY also works
 ```
 
 On Linux, pyautogui needs a running X session (`DISPLAY` set). Windows and macOS work with pyautogui
@@ -45,11 +46,11 @@ autoclicker fixed --x 640 --y 360 --button right --count 500
 # Haiku agent: plan and print steps without clicking anything first
 autoclicker ai "open the Settings window" --dry-run
 
-# Haiku agent for real, asking before any risky step
+# Haiku agent for real. It runs on its own, with no questions asked
 autoclicker ai "open the Settings window and go to Display"
 
-# same, but skip the confirmation prompts (you accept the risk)
-autoclicker ai "open the Settings window" --yes --max-steps 30
+# only if you want a yes/no prompt before risky steps (submit, pay, delete, send)
+autoclicker ai "open the Settings window" --ask --max-steps 30
 ```
 
 Stop a run at any time:
@@ -66,7 +67,7 @@ Choose the model with `AUTOCLICKER_MODEL` or `--model`. The default is `claude-h
 observe -> plan -> check -> (run) act -> observe
                          -> (risky) ask a person -> act, or plan again if declined
                          -> (malformed) plan again with the reason
-                         -> (human check) stop, status needs_human
+                         -> (human check on screen) end the run, status needs_human, no click
 ```
 
 - **observe** takes a screenshot, scaled to at most 1280 px wide. Coordinates the model returns are
@@ -75,8 +76,9 @@ observe -> plan -> check -> (run) act -> observe
   `Step` (click, type, key, scroll, wait, done or needs_human). Nothing else is accepted.
 - **check** rejects malformed steps (coordinates off the screen, empty text), stops on human checks,
   and marks steps that look like they submit, pay, delete or send.
-- **ask** shows the step and the model's reason and waits for `y`. Declined steps are reported back to
-  the model, which is told to find another route.
+- **ask** runs only with `--ask`. It shows the step and waits for `y`. Declined steps are reported back
+  to the model, which is told to find another route. Without `--ask` risky steps run without a prompt,
+  and each one is written to the report.
 - **act** performs the step, or only records it in `--dry-run`.
 
 Limits are checked at every turn: `--max-steps`, the stop file, and model or network errors (the run

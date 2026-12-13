@@ -27,7 +27,7 @@ def review(step: Step, width: int, height: int) -> Verdict:
 
     text = " ".join([step.label, step.reason, step.text or ""])
     if HUMAN_CHECK.search(text):
-        return Verdict(STOP, "looks like a human verification check, stopping for a person")
+        return Verdict(STOP, "human verification is on screen; the run ends here without clicking it")
 
     if step.risky or RISKY_WORDS.search(text):
         return Verdict(CONFIRM, "this step changes data or submits a form")

@@ -31,8 +31,13 @@ def make_anthropic_planner(model: str | None = None) -> Planner:
     from langchain_anthropic import ChatAnthropic
     from langchain_core.messages import HumanMessage, SystemMessage
 
+    api_key = os.getenv("ANTHROPIC_API_KEY") or os.getenv("ANTHROPIC_APP_API_KEY")
+    if not api_key:
+        raise RuntimeError("set ANTHROPIC_API_KEY (or ANTHROPIC_APP_API_KEY) to use the ai mode")
+
     llm = ChatAnthropic(
         model=model or os.getenv("AUTOCLICKER_MODEL", DEFAULT_MODEL),
+        api_key=api_key,
         max_tokens=600,
     ).with_structured_output(Step)
 
