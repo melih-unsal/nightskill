@@ -49,6 +49,15 @@ TOOLS: dict[str, ToolSpec] = {
             "Vision fallback: locate a control on the screenshot by description and click it.",
             cost="expensive",
         ),
+        ToolSpec(
+            "screen_task",
+            "perception",
+            "text (goal on the screen)",
+            "Last resort for a control the accessibility tree and vision cannot reach, e.g. a canvas or a custom "
+            "widget: a screen agent (Claude Haiku) looks at the screenshot and clicks, types or scrolls toward this "
+            "goal, for at most 12 steps. It never presses a risky button and stops at a human verification check.",
+            cost="expensive",
+        ),
         ToolSpec("memory_search", "memory", "text (query)", "Semantic search in what nightskill already knows (L2)."),
         ToolSpec("memory_grep", "memory", "text (regex)", "Exact text search in memory (ripgrep over L2 notes)."),
         ToolSpec("backtrack", "navigation", "", "Leave this screen: go back to the closest screen that still has unexplored actions."),
@@ -59,7 +68,7 @@ TOOLS: dict[str, ToolSpec] = {
 
 ACTION_TOOLS = {n for n, t in TOOLS.items() if t.category == "action"}
 DEFAULT_TOOLS = ["click", "double_click", "type", "key", "select", "drag", "memory_search", "memory_grep", "backtrack", "finish"]
-VISION_TOOLS = ["look_at_screen", "vision_click"]
+VISION_TOOLS = ["look_at_screen", "vision_click", "screen_task"]
 
 
 def validate(tools: list[str]) -> list[str]:

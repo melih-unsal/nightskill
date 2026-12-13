@@ -1,6 +1,8 @@
-from autoclicker.actions import Step
-from autoclicker.graph import build_graph, run_task
-from autoclicker.screen import FakeDriver
+import asyncio
+
+from nightskill.clicker.actions import Step
+from nightskill.clicker.graph import build_graph, run_task
+from nightskill.clicker.screen import FakeDriver
 
 
 class ScriptedPlanner:
@@ -10,7 +12,7 @@ class ScriptedPlanner:
         self.steps = list(steps)
         self.calls = []
 
-    def __call__(self, task, image, history, width, height):
+    async def __call__(self, task, image, history, width, height):
         self.calls.append({"task": task, "history": list(history), "size": (width, height)})
         if not self.steps:
             raise AssertionError("planner called more times than scripted")
@@ -20,11 +22,11 @@ class ScriptedPlanner:
         return step
 
 
-def run(steps, *, confirm=None, **kwargs):
-    driver = FakeDriver(width=200, height=100)
+def run(steps, *, confirm=None, frames=None, **kwargs):
+    driver = FakeDriver(width=200, height=100, frames=frames)
     planner = ScriptedPlanner(steps)
     graph = build_graph(driver, planner, confirm=confirm)
-    final = run_task(graph, "open the file menu", **kwargs)
+    final = asyncio.run(run_task(graph, "open the file menu", **kwargs))
     return final, driver, planner
 
 
@@ -157,6 +159,49 @@ def test_on_update_sees_each_node_result():
     seen = []
     driver = FakeDriver(width=200, height=100)
     graph = build_graph(driver, ScriptedPlanner([Step(kind="click", x=1, y=1, label="Next"), Step(kind="done")]))
-    run_task(graph, "task", on_update=seen.append)
+    asyncio.run(run_task(graph, "task", on_update=seen.append))
     assert any("history" in update for update in seen)
     assert seen[-1].get("status") == "done"
+
+
+def test_no_confirm_callback_refuses_risky_step_and_tells_the_model():
+    final, driver, planner = run([
+        Step(kind="click", x=10, y=10, label="Submit order", risky=True),
+        Step(kind="done"),
+    ])
+    assert final["status"] == "done"
+    assert driver.performed == []
+    assert any("refused, needs a person" in h for h in planner.calls[1]["history"])
+
+
+def test_unchanged_screen_for_five_observations_ends_the_run_as_stuck():
+    steps = [Step(kind="wait", seconds=0)] * 20
+    final, driver, _ = run(steps, frames=["same"], max_steps=50)
+    assert final["status"] == "stuck"
+    assert "did not change" in final["error"]
+
+
+def test_changing_screen_is_not_stuck():
+    steps = [Step(kind="wait", seconds=0)] * 3 + [Step(kind="done")]
+    final, _, _ = run(steps, frames=["a", "b", "c", "d"], max_steps=50)
+    assert final["status"] == "done"
+
+
+def test_failed_step_is_reported_in_history():
+    class FailingDriver(FakeDriver):
+        async def perform(self, step):
+            self.performed.append(step)
+            return "element not found"
+
+    driver = FailingDriver(width=200, height=100)
+    graph = build_graph(driver, ScriptedPlanner([Step(kind="click", x=1, y=1, label="Next"), Step(kind="done")]))
+    final = asyncio.run(run_task(graph, "task"))
+    assert final["status"] == "done"
+    assert any("FAILED: element not found" in h for h in final["history"])
+
+
+def test_give_up_ends_the_run_with_the_reason():
+    final, driver, _ = run([Step(kind="give_up", reason="page is unstyled, tabs not visible")])
+    assert final["status"] == "gave_up"
+    assert final["error"] == "page is unstyled, tabs not visible"
+    assert driver.performed == []

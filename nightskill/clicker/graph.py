@@ -1,17 +1,32 @@
-"""The LangGraph agent loop: observe, plan, review, confirm, act, repeat."""
+"""The LangGraph agent loop: observe, plan, check, ask, act, repeat.
+
+Async throughout, so the same loop runs inside nightskill's explorer (an async
+pipeline on the group's UIDriver) and from the command line.
+"""
 
 from __future__ import annotations
 
-from typing import Callable, TypedDict
+import hashlib
+from typing import Any, Awaitable, Callable, Protocol, TypedDict
 
 from langgraph.graph import END, START, StateGraph
 
 from .actions import Step
-from .planner import Planner
 from .safety import CONFIRM, RETRY, RUN, STOP, review, stop_requested
-from .screen import Driver
 
+# Five identical screenshots in a row means nothing the agent did changed the screen.
+STUCK_AFTER = 5
+
+Planner = Callable[[str, str, list[str], int, int], Awaitable[Step]]
 Confirm = Callable[[Step, str], bool]
+
+
+class Screen(Protocol):
+    async def screenshot(self) -> tuple[str, int, int]:
+        """Return (base64 PNG, width, height) of what the model should see."""
+
+    async def perform(self, step: Step) -> str | None:
+        """Carry out one step. Return an error text, or None when it worked."""
 
 
 class AgentState(TypedDict, total=False):
@@ -23,43 +38,57 @@ class AgentState(TypedDict, total=False):
     image: str
     width: int
     height: int
+    digest: str
+    unchanged: int
     pending: Step | None
     verdict: str
     step_count: int
     history: list[str]
-    status: str  # "" while running, then done, needs_human, stopped, max_steps, error or refused
+    status: str  # "" while running, then done, needs_human, gave_up, stuck, stopped, max_steps, refused or error
     error: str
 
 
-def build_graph(driver: Driver, planner: Planner, confirm: Confirm | None = None):
-    """Wire the nodes. The driver, planner and confirm callback are injected so tests can fake them."""
+def build_graph(screen: Screen, planner: Planner, confirm: Confirm | None = None):
+    """Wire the nodes. The screen, planner and confirm callback are injected so tests and the pipeline can fake them.
 
-    def observe(state: AgentState) -> dict:
+    With confirm None and auto_confirm False a risky step is refused and the model is told so,
+    which is how the pipeline runs: nobody is there to say yes.
+    """
+
+    async def observe(state: AgentState) -> dict:
         if stop_requested(state.get("stop_file")):
             return {"status": "stopped"}
-        image, width, height = driver.screenshot()
-        return {"image": image, "width": width, "height": height}
+        image, width, height = await screen.screenshot()
+        digest = hashlib.sha256(image.encode()).hexdigest()[:16]
+        unchanged = state.get("unchanged", 0) + 1 if digest == state.get("digest") else 0
+        update: dict[str, Any] = {"image": image, "width": width, "height": height, "digest": digest, "unchanged": unchanged}
+        if unchanged >= STUCK_AFTER:
+            update["status"] = "stuck"
+            update["error"] = f"the screen did not change for {unchanged} steps"
+        return update
 
-    def plan(state: AgentState) -> dict:
+    async def plan(state: AgentState) -> dict:
         if state["step_count"] >= state["max_steps"]:
             return {"status": "max_steps"}
         try:
-            step = planner(
+            step = await planner(
                 state["task"], state["image"], state["history"], state["width"], state["height"]
             )
         except Exception as exc:  # a model or network failure ends the run, it is not retried blindly
             return {"status": "error", "error": f"{type(exc).__name__}: {exc}"}
         return {"pending": step}
 
-    def check(state: AgentState) -> dict:
+    async def check(state: AgentState) -> dict:
         step = state["pending"]
         if step.kind == "done":
             return {"status": "done", "verdict": STOP}
         if step.kind == "needs_human":
-            return {"status": "needs_human", "verdict": STOP}
+            return {"status": "needs_human", "verdict": STOP, "error": step.reason}
+        if step.kind == "give_up":
+            return {"status": "gave_up", "verdict": STOP, "error": step.reason}
 
         verdict = review(step, state["width"], state["height"])
-        update: dict = {"verdict": verdict.action}
+        update: dict[str, Any] = {"verdict": verdict.action}
         if verdict.action == STOP:
             # review() only stops for human verification checks.
             update["status"] = "needs_human"
@@ -69,36 +98,39 @@ def build_graph(driver: Driver, planner: Planner, confirm: Confirm | None = None
             update["step_count"] = state["step_count"] + 1
         return update
 
-    def ask(state: AgentState) -> dict:
+    async def ask(state: AgentState) -> dict:
         if state.get("auto_confirm"):
             return {"verdict": RUN}
+        pending = state["pending"]
         if confirm is None:
-            return {"verdict": RETRY, "history": state["history"] + ["declined: no confirmation available"]}
-        allowed = confirm(state["pending"], verdict_reason(state))
-        if allowed:
+            return {
+                "verdict": RETRY,
+                "history": state["history"] + [f"refused, needs a person: {pending.describe()}. Pick a safer step."],
+                "step_count": state["step_count"] + 1,
+            }
+        if confirm(pending, review(pending, state["width"], state["height"]).reason):
             return {"verdict": RUN}
         return {
             "verdict": RETRY,
-            "history": state["history"] + [f"declined by the person: {state['pending'].describe()}"],
+            "history": state["history"] + [f"declined by the person: {pending.describe()}"],
             "step_count": state["step_count"] + 1,
         }
 
-    def act(state: AgentState) -> dict:
+    async def act(state: AgentState) -> dict:
         if stop_requested(state.get("stop_file")):
             return {"status": "stopped"}
         step = state["pending"]
         if state.get("dry_run"):
-            performed = f"dry run, not performed: {step.describe()}"
+            line = f"dry run, not performed: {step.describe()}"
         else:
-            driver.perform(step)
-            performed = step.describe()
+            error = await screen.perform(step)
+            line = step.describe() + (f" FAILED: {error}" if error else "")
+        if step.reason:
+            line += f" because {step.reason}"
         return {
-            "history": state["history"] + [performed + (f" because {step.reason}" if step.reason else "")],
+            "history": state["history"] + [line],
             "step_count": state["step_count"] + 1,
         }
-
-    def verdict_reason(state: AgentState) -> str:
-        return review(state["pending"], state["width"], state["height"]).reason
 
     def after_observe(state: AgentState) -> str:
         return END if state.get("status") else "plan"
@@ -133,7 +165,7 @@ def build_graph(driver: Driver, planner: Planner, confirm: Confirm | None = None
     return graph.compile()
 
 
-def run_task(
+async def run_task(
     graph,
     task: str,
     *,
@@ -141,13 +173,15 @@ def run_task(
     dry_run: bool = False,
     auto_confirm: bool = False,
     stop_file: str | None = None,
-    on_update: Callable[[AgentState], None] | None = None,
+    on_update: Callable[[AgentState], Awaitable[None] | None] | None = None,
 ) -> AgentState:
     """Run the graph to its end and return the final state.
 
-    on_update is called with each node's partial state as it happens, so a
-    caller can print progress while the run is still going.
+    on_update gets each node's partial state as it happens. It may be a plain
+    function or a coroutine function.
     """
+    import inspect
+
     initial: AgentState = {
         "task": task,
         "max_steps": max_steps,
@@ -157,14 +191,17 @@ def run_task(
         "step_count": 0,
         "history": [],
         "status": "",
+        "unchanged": 0,
     }
     final: AgentState = dict(initial)
     config = {"recursion_limit": max_steps * 10 + 25}
-    for update in graph.stream(initial, config=config, stream_mode="updates"):
+    async for update in graph.astream(initial, config=config, stream_mode="updates"):
         for partial in update.values():
             if not partial:
                 continue
             final.update(partial)
             if on_update:
-                on_update(partial)
+                result = on_update(partial)
+                if inspect.isawaitable(result):
+                    await result
     return final

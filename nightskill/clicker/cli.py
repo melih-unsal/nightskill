@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import argparse
+import os
 import sys
 
 from .actions import Step
@@ -19,10 +20,15 @@ def _confirm(step: Step, reason: str) -> bool:
 
 
 def cmd_ai(args: argparse.Namespace) -> int:
+    import asyncio
+
     from .graph import build_graph, run_task
     from .planner import make_model_planner
     from .screen import FakeDriver, PyAutoGUIDriver
 
+    if not args.dry_run_screen and sys.platform.startswith("linux") and not os.environ.get("DISPLAY"):
+        print("error: no screen found (DISPLAY is not set). Run it on a desktop, or use --dry-run-screen.", file=sys.stderr)
+        return 2
     driver = FakeDriver() if args.dry_run_screen else PyAutoGUIDriver()
     model_name, planner = make_model_planner(args.model)
     graph = build_graph(driver, planner, confirm=_confirm if args.ask else None)
@@ -37,7 +43,7 @@ def cmd_ai(args: argparse.Namespace) -> int:
         if update.get("error") and update.get("status") in {"needs_human", "refused", "error"}:
             print(f"  ended: {update['error']}")
 
-    final = run_task(
+    final = asyncio.run(run_task(
         graph,
         args.task,
         max_steps=args.max_steps,
@@ -45,7 +51,7 @@ def cmd_ai(args: argparse.Namespace) -> int:
         auto_confirm=not args.ask,
         stop_file=args.stop_file,
         on_update=show,
-    )
+    ))
     if final.get("error") and final.get("status") == "error":
         print(f"error: {final['error']}", file=sys.stderr)
     print(f"finished: {final['status']} after {final['step_count']} step(s)")

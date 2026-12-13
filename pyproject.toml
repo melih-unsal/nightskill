@@ -72,6 +72,15 @@ sandbox = [
   "cryptography>=41",
 ]
 # `nightskill daemon` on a Windows machine: UI Automation tree, SendInput, screenshots.
+# `nightskill click`: a fixed-rate clicker and the Claude Haiku screen agent (LangGraph).
+clicker = [
+  "langchain>=1.0",
+  "langgraph>=1.0",
+  "langchain-anthropic>=1.0",
+  "pyautogui>=0.9.54",
+  "mss>=9",
+  "pillow>=10",
+]
 windows = [
   "fastapi>=0.115",
   "uvicorn[standard]>=0.30",

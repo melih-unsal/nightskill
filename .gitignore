@@ -45,3 +45,6 @@ outputs/*
 .idea/
 .DS_Store
 /site/
+
+# clicker live test output (screen recordings, browser profile)
+tests/clicker/live/out/

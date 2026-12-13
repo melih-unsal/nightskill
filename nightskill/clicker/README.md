@@ -1,4 +1,4 @@
-# autoclicker
+# clicker: fixed-rate clicker and the Haiku screen agent
 
 Two modes in one tool:
 
@@ -23,11 +23,30 @@ Turnstile challenge, or any human verification, it does not click it. It ends th
 writes the reason in the report, without waiting for anyone. This is enforced in code (`safety.py`),
 not only in the prompt.
 
+## In nightskill's pipeline
+
+The explorer has a tool `screen_task` (see `nightskill/agents/tools.py`). When the accessibility
+tree and the vision fallback cannot reach a control, for example on a canvas or a custom widget, the
+explorer hands one short goal to the screen agent:
+
+```
+explorer -> screen_task("open the color picker") -> run_screen_task(group driver, goal)
+                                                    -> LangGraph loop on the group's UIDriver
+                                                    -> model: role screen_agent (config/models.yaml, Claude Haiku)
+```
+
+- The screen agent works the same `UIDriver` as the explorer (browser, desktop slot or remote), through
+  `uidriver.UIDriverScreen`. Clicks go to screenshot coordinates, which are mapped back to the screen.
+- Model calls go through nightskill's model layer, so the role's model, budget and cost tracking apply.
+- Nobody is asked. Risky steps are refused and the model is told to pick a safer one. Human verification
+  (CAPTCHA, Cloudflare, Turnstile) ends the run without a click. A screen that does not change for five
+  steps ends it as `stuck`. `give_up` ends it when the page cannot show what the goal needs.
+- At most 12 steps per call (`SCREEN_TASK_STEPS`). Each call is one `screen_task` event in the run.
+
 ## Install
 
 ```bash
-cd autoclicker
-pip install -e ".[dev]"
+pip install -e ".[clicker]"
 export ANTHROPIC_API_KEY=...        # for `ai` mode; ANTHROPIC_APP_API_KEY also works
 ```
 
@@ -38,19 +57,19 @@ too, but this version was only tested headless (see Tests).
 
 ```bash
 # classic clicker: 10 clicks a second, 200 clicks, 20 percent random jitter
-autoclicker fixed --interval 0.1 --count 200 --jitter 0.2
+nightskill click fixed --interval 0.1 --count 200 --jitter 0.2
 
 # click a fixed point 500 times, right button
-autoclicker fixed --x 640 --y 360 --button right --count 500
+nightskill click fixed --x 640 --y 360 --button right --count 500
 
 # Haiku agent: plan and print steps without clicking anything first
-autoclicker ai "open the Settings window" --dry-run
+nightskill click ai "open the Settings window" --dry-run
 
 # Haiku agent for real. It runs on its own, with no questions asked
-autoclicker ai "open the Settings window and go to Display"
+nightskill click ai "open the Settings window and go to Display"
 
 # only if you want a yes/no prompt before risky steps (submit, pay, delete, send)
-autoclicker ai "open the Settings window" --ask --max-steps 30
+nightskill click ai "open the Settings window" --ask --max-steps 30
 ```
 
 Stop a run at any time:
@@ -87,21 +106,24 @@ ends with status `error` instead of retrying blindly).
 ## Project layout
 
 ```
-autoclicker/
+nightskill/clicker/
   actions.py   the Step model Haiku fills in, and its validation
   safety.py    human-check detection, risky-step detection, stop file
-  planner.py   the Haiku call (ChatAnthropic with structured output)
-  screen.py    pyautogui driver and a fake driver for tests and dry runs
-  graph.py     the LangGraph state machine
+  planner.py   the model call: nightskill's model layer in the pipeline, LangChain for the command line
+  screen.py    pyautogui driver for the command line, and a fake driver for tests and dry runs
+  graph.py     the async LangGraph state machine
   fixed.py     the classic clicker
-  cli.py       `autoclicker fixed` and `autoclicker ai`
-tests/         pytest, no display and no API key needed
+  cli.py       `nightskill click fixed` and `nightskill click ai`
+  pipeline.py  run_screen_task: the entry point the explorer's screen_task tool calls
+  uidriver.py  nightskill UIDriver as a Screen
+tests/clicker/ pytest, no display and no API key needed
+tests/clicker/live/  live runs with recording (Xvfb, ffmpeg, real Haiku)
 ```
 
 ## Tests
 
 ```bash
-pytest
+pytest tests/clicker
 ```
 
 The tests use the fake driver and a scripted planner, so they run headless and need no API key. They

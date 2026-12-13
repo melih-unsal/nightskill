@@ -70,6 +70,13 @@ roles:
     max_tokens: 2500
     effort: low
     thinking: disabled
+  # The screen agent (screen_task in the explorer): a LangGraph loop that reads screenshots.
+  # Claude Haiku is the SMALL tier; one call per step, one screenshot each.
+  screen_agent:
+    model: ANTHROPIC.SMALL
+    max_tokens: 600
+    effort: low
+    thinking: disabled
   explorer:
     model: ANTHROPIC.SMALL
     max_tokens: 900

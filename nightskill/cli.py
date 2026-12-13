@@ -516,6 +516,16 @@ def access(
     raise typer.Exit(0 if res.get("ok") else 1)
 
 
+@app.command("click",
+             context_settings={"allow_extra_args": True, "ignore_unknown_options": True},
+             help="Click the screen: `click ai \"task\"` (Claude Haiku, LangGraph) or `click fixed --interval 0.1 --count 50`.")
+def click(ctx: typer.Context) -> None:
+    """Run the screen clicker. Everything after `click` goes to the clicker's own parser."""
+    from nightskill.clicker.cli import main as clicker_main
+
+    raise typer.Exit(clicker_main(list(ctx.args)))
+
+
 def main() -> None:  # pragma: no cover
     app()
 

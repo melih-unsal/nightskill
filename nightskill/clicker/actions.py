@@ -17,10 +17,11 @@ Kind = Literal[
     "wait",
     "done",
     "needs_human",
+    "give_up",
 ]
 
 POINT_KINDS = {"click", "double_click", "right_click"}
-STOP_KINDS = {"done", "needs_human"}
+STOP_KINDS = {"done", "needs_human", "give_up"}
 
 # Text that means a human must verify something. The agent stops there and
 # hands control back; it never clicks, solves or routes around these checks.
@@ -42,7 +43,7 @@ RISKY_WORDS = re.compile(
 class Step(BaseModel):
     """One decision for the current screen. Coordinates are screenshot pixels."""
 
-    kind: Kind = Field(description="What to do. Use done when the task is complete, needs_human when a person must act.")
+    kind: Kind = Field(description="What to do. done: the goal is reached. needs_human: a person must act (login, verification). give_up: the goal cannot be reached from this screen.")
     x: Optional[int] = Field(default=None, description="Pixel x for click kinds.")
     y: Optional[int] = Field(default=None, description="Pixel y for click kinds.")
     text: Optional[str] = Field(default=None, description="Text for type_text, or a key name for press_key such as enter, tab, esc.")

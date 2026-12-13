@@ -2,7 +2,7 @@ import random
 
 import pytest
 
-from autoclicker.fixed import FixedConfig, run_fixed
+from nightskill.clicker.fixed import FixedConfig, run_fixed
 
 
 class Clock:

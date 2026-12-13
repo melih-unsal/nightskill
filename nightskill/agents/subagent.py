@@ -772,6 +772,32 @@ async def act(state: ExplorerState, config: RunnableConfig) -> dict[str, Any]:
         await rt.driver.reset()
         await emit(state["run_id"], "action", {"step": state.get("step", 0), "describe": "reset app"}, agent_id=state["agent_id"], group_id=gid)
         return {**update, "resets": state.get("resets", 0) + 1, "nav": [], "queue": []}
+    if tool == "screen_task":
+        # The screen agent (LangGraph, Claude Haiku via the screen_agent role) works the group's driver to a goal.
+        from nightskill.clicker.pipeline import run_screen_task
+
+        goal = (item.get("text") or item.get("reason") or "").strip()
+        if not goal:
+            return {**update, "queue": []}
+        result = await run_screen_task(rt.driver, goal, ctx=_ctx(state, role="screen_agent"))
+        summary = f"screen_task '{goal}' -> {result['status']} after {result['steps']} step(s)"
+        if result["error"]:
+            summary += f": {result['error']}"
+        await emit(state["run_id"], "screen_task",
+                   {"goal": goal, "status": result["status"], "steps": result["steps"], "error": result["error"],
+                    "history": result["history"][-12:], "slot": rt.slot.get("name")},
+                   agent_id=state["agent_id"], group_id=gid)
+        await l3.write(
+            run_id=state["run_id"], app=state["app"], kind="action", agent_id=state["agent_id"], group_id=gid,
+            step=state.get("step", 0) + 1, state_hash=state["cur_hash"], text=summary, data={"status": result["status"]},
+        )
+        return {
+            **update,
+            "step": state.get("step", 0) + max(1, result["steps"]),
+            "recent": [*state.get("recent", []), summary][-8:],
+            "last_action": None,
+            "queue": [],
+        }
     if tool == "vision_click":
         from nightskill.drivers.vision import locate
 

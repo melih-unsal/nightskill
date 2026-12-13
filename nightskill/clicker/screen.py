@@ -1,19 +1,16 @@
-"""Screen access. The real driver uses pyautogui; tests use FakeDriver."""
+"""Screen access for the command line: pyautogui for the real mouse and keyboard, and a fake for tests and dry runs.
+
+The pipeline does not use this file. It drives nightskill's own UIDriver through uidriver.UIDriverScreen.
+"""
 
 from __future__ import annotations
 
+import asyncio
 import base64
 import io
 import time
-from typing import Protocol
 
 from .actions import Step
-
-
-class Driver(Protocol):
-    def screen_size(self) -> tuple[int, int]: ...
-    def screenshot(self) -> tuple[str, int, int]: ...
-    def perform(self, step: Step) -> None: ...
 
 
 class PyAutoGUIDriver:
@@ -31,10 +28,10 @@ class PyAutoGUIDriver:
         self._real_w, self._real_h = pyautogui.size()
         self._scale = 1.0
 
-    def screen_size(self) -> tuple[int, int]:
-        return self._real_w, self._real_h
+    async def screenshot(self) -> tuple[str, int, int]:
+        return await asyncio.to_thread(self._screenshot)
 
-    def screenshot(self) -> tuple[str, int, int]:
+    def _screenshot(self) -> tuple[str, int, int]:
         import mss
         from PIL import Image
 
@@ -49,7 +46,10 @@ class PyAutoGUIDriver:
         image.save(buffer, format="PNG", optimize=True)
         return base64.b64encode(buffer.getvalue()).decode("ascii"), image.width, image.height
 
-    def perform(self, step: Step) -> None:
+    async def perform(self, step: Step) -> str | None:
+        return await asyncio.to_thread(self._perform, step)
+
+    def _perform(self, step: Step) -> str | None:
         gui = self._gui
         if step.kind in {"click", "double_click", "right_click"}:
             x = round(step.x * self._scale)
@@ -70,22 +70,31 @@ class PyAutoGUIDriver:
             gui.scroll(-step.amount * 100)
         elif step.kind == "wait":
             time.sleep(step.seconds or 1.0)
+        return None
 
 
 class FakeDriver:
-    """Records what would have happened. Used by tests and by dry runs."""
+    """Records what would have happened. Used by tests and by dry runs.
 
-    def __init__(self, width: int = 1000, height: int = 800, image: str = "ZmFrZQ==") -> None:
+    `frames` lets a test script what the screen shows on each observation; the last frame repeats.
+    """
+
+    def __init__(self, width: int = 1000, height: int = 800, image: str = "ZmFrZQ==", frames: list[str] | None = None) -> None:
         self.width = width
         self.height = height
         self.image = image
+        self.frames = list(frames or [])
         self.performed: list[Step] = []
+        self.observations = 0
 
-    def screen_size(self) -> tuple[int, int]:
-        return self.width, self.height
+    async def screenshot(self) -> tuple[str, int, int]:
+        self.observations += 1
+        if self.frames:
+            image = self.frames.pop(0) if len(self.frames) > 1 else self.frames[0]
+        else:
+            image = self.image
+        return image, self.width, self.height
 
-    def screenshot(self) -> tuple[str, int, int]:
-        return self.image, self.width, self.height
-
-    def perform(self, step: Step) -> None:
+    async def perform(self, step: Step) -> str | None:
         self.performed.append(step)
+        return None

@@ -1,5 +1,5 @@
-from autoclicker.actions import Step
-from autoclicker.safety import CONFIRM, RETRY, RUN, STOP, review, stop_requested
+from nightskill.clicker.actions import Step
+from nightskill.clicker.safety import CONFIRM, RETRY, RUN, STOP, review, stop_requested
 
 
 def test_plain_click_runs():
