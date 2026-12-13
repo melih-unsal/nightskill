@@ -295,11 +295,12 @@ def resolve_selector(elements: list[Element], selector: dict[str, Any]) -> Eleme
             entry = [e for e in elements if e.role == role and e.name.strip().lower().startswith(head + " ")]
             if entry:
                 return entry[0]
-            # A tab or link that shows a count before its name ("3832 Dependants") is the same control.
-            counted = [e for e in elements if e.role == role
-                       and re.fullmatch(r"[\d.,]+[kmb]?\s+" + re.escape(head), e.name.strip().lower())]
-            if len(counted) == 1:
-                return counted[0]
+        # A tab or link that shows a count next to its name ("3832 Dependants", "Merged 999+") is the same control.
+        head, count = re.escape(str(name).strip().lower()), r"\(?[\d.,]+[kmb]?\+?\)?"
+        counted = [e for e in elements if e.role == role
+                   and re.fullmatch(rf"{count}\s+{head}|{head}\s+{count}", e.name.strip().lower())]
+        if len(counted) == 1:
+            return counted[0]
         label = re.match(r"^([^:]{2,40}):\s+\S", str(name))
         if label:  # a control that shows its value ("Flavor: PCRE2") is the same control showing another one
             shown = [e for e in elements if e.role == role and e.name.startswith(label.group(1) + ":")]

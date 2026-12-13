@@ -127,3 +127,13 @@ def test_a_counted_tab_is_found_by_its_name():
     els = [Element(id="e1", role="link", name="3832 Dependants", path="a0"),
            Element(id="e2", role="link", name="Dependencies", path="a1")]
     assert resolve_selector(els, {"role": "link", "name": "Dependants"}).id == "e1"
+
+
+def test_a_tab_with_a_count_after_its_name_is_found():
+    from nightskill.drivers.base import resolve_selector
+
+    els = [Element(id="e1", role="tab", name="Open 120", path="t0"), Element(id="e2", role="tab", name="Merged 999+", path="t1"),
+           Element(id="e3", role="tab", name="Closed (4)", path="t2")]
+    assert resolve_selector(els, {"role": "tab", "name": "Merged"}).id == "e2"
+    assert resolve_selector(els, {"role": "tab", "name": "Closed"}).id == "e3"
+    assert resolve_selector(els, {"role": "tab", "name": "All"}) is None
