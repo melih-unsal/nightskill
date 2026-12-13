@@ -91,12 +91,21 @@ def nickname(pem: str) -> str:
     return NICK_PREFIX + hashlib.sha256(_der(pem) or pem.encode()).hexdigest()[:16]
 
 
+def nss_dirs(home: Path) -> list[Path]:
+    """The NSS databases Chromium may read. Chromium used $HOME/.pki/nssdb; newer builds (Chrome for Testing,
+    which Playwright runs) use $XDG_DATA_HOME/pki/nssdb (~/.local/share/pki/nssdb) and keep the old one
+    only when it already exists. A CA only in the old place is never seen by a fresh browser profile (the
+    certificate error on pypi.org behind a TLS-inspecting proxy), so both are kept in step."""
+    xdg = os.environ.get("XDG_DATA_HOME")
+    return [home / ".pki" / "nssdb", (Path(xdg) if xdg else home / ".local" / "share") / "pki" / "nssdb"]
+
+
 def nss_dir(home: Path) -> Path:
-    return home / ".pki" / "nssdb"
+    return nss_dirs(home)[0]
 
 
-def trusted_nicknames(home: Path) -> set[str]:
-    db = nss_dir(home)
+def trusted_nicknames(home: Path, db: Path | None = None) -> set[str]:
+    db = db or nss_dir(home)
     if not (db / "cert9.db").exists():
         return set()
     out = subprocess.run(["certutil", "-L", "-d", f"sql:{db}"], capture_output=True, text=True, check=False).stdout
@@ -107,27 +116,34 @@ def trust_in_browser(home: Path | None = None, bundles: list[Path] | None = None
     """Adds the CAs of the environment's bundle to the browser's NSS database. Returns how many were added.
 
     Safe to call at every start: CAs already there are skipped."""
+    return trust_pems(bundle_cas(env_bundles() if bundles is None else bundles), home)
+
+
+def trust_pems(cas: list[str], home: Path | None = None) -> int:
+    """Adds these CA certificates (PEM) to the browser's NSS database. Returns how many were new."""
     home = Path(home or os.environ.get("HOME") or Path.home())
-    cas = bundle_cas(env_bundles() if bundles is None else bundles)
+    cas = [pem for pem in cas if is_ca(pem)]
     if not cas:
         return 0
     if shutil.which("certutil") is None:
         log.warning("ca_trust_skipped", reason="certutil not installed (package libnss3-tools)", cas=len(cas))
         return 0
-    db = nss_dir(home)
-    if not (db / "cert9.db").exists():
-        db.mkdir(parents=True, exist_ok=True)
-        subprocess.run(["certutil", "-N", "-d", f"sql:{db}", "--empty-password"], check=True, capture_output=True)
-    have = trusted_nicknames(home)
     added = 0
-    for pem in cas:
-        nick = nickname(pem)
-        if nick in have:
-            continue
-        # "C,," trusts the CA to sign server certificates, and nothing else (no e-mail, no code signing).
-        subprocess.run(["certutil", "-A", "-d", f"sql:{db}", "-n", nick, "-t", "C,,"], input=pem.encode(),
-                       check=True, capture_output=True)
-        added += 1
+    for db in nss_dirs(home):
+        if not (db / "cert9.db").exists():
+            db.mkdir(parents=True, exist_ok=True)
+            subprocess.run(["certutil", "-N", "-d", f"sql:{db}", "--empty-password"], check=True, capture_output=True)
+        have = trusted_nicknames(home, db)
+        new = 0
+        for pem in cas:
+            nick = nickname(pem)
+            if nick in have:
+                continue
+            # "C,," trusts the CA to sign server certificates, and nothing else (no e-mail, no code signing).
+            subprocess.run(["certutil", "-A", "-d", f"sql:{db}", "-n", nick, "-t", "C,,"], input=pem.encode(),
+                           check=True, capture_output=True)
+            new += 1
+        added = max(added, new)
     if added:
-        log.info("ca_trusted_in_browser", added=added, nssdb=str(db))
+        log.info("ca_trusted_in_browser", added=added, nssdb=", ".join(str(d) for d in nss_dirs(home)))
     return added

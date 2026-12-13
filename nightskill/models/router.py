@@ -33,6 +33,7 @@ ROLES = (
     "verifier",
     "vision_fallback",
     "app_finder",
+    "access",
 )
 
 

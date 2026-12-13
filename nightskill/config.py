@@ -79,6 +79,9 @@ class Settings(BaseSettings):
     # Cost control.
     max_run_usd: float = 0.50
     global_max_usd: float = 4.50  # hard stop over all runs ever recorded in the database
+    # Access agent (agents/access.py): gets a web app past certificate errors, bot checks and overlays.
+    access_max_usd: float = 0.03  # model spend per page it handles
+    access_handoff_s: float = 180.0  # how long a person may take to answer a human check in the live view
 
     # Memory.
     l0_min_occurrences: int = _alias("L0_MIN_OCCURRENCES", 3)

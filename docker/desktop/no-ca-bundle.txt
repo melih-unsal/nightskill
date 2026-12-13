@@ -1,0 +1,1 @@
+# No CA bundle configured: set NIGHTSKILL_CA_BUNDLE in .env to a PEM file of your proxy's CA.

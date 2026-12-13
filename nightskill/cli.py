@@ -466,6 +466,56 @@ def memory_reject(item_id: int) -> None:
     console.print(_req("POST", f"/api/memory/l0/{item_id}", json={"status": "rejected"})["status"])
 
 
+@app.command()
+def access(
+    url: str = typer.Argument(..., help="Web app address, e.g. https://pypi.org/"),
+    max_usd: float = typer.Option(0.03, help="Model spend limit for this page"),
+    vision: bool = typer.Option(True, help="Let the vision model look at the page"),
+    handoff_s: float = typer.Option(0.0, help="Seconds a person may take to answer a human check"),
+    hold_s: float = typer.Option(0.0, help="Keep the browser open this long at the end (to watch or record it)"),
+    as_json: bool = typer.Option(False, "--json", help="Print the result as JSON"),
+) -> None:
+    """Open a web app in a local browser and get it past certificate errors, bot checks and overlays.
+
+    Runs the access agent (agents/access.py) on this machine's display, without the API or a database.
+    Model spend is added up in <data_dir>/spend_ledger.json and never passes NIGHTSKILL_GLOBAL_MAX_USD."""
+    from nightskill.agents.access import AccessRuntime, SpendLedger, ensure_access
+    from nightskill.drivers.browser import BrowserDriver
+    from nightskill.models.llm import CallContext
+
+    settings = get_settings()
+    ledger = SpendLedger(settings.data_dir / "spend_ledger.json", settings.global_max_usd)
+
+    async def on_event(kind: str, data: dict[str, Any]) -> None:
+        if not as_json:
+            detail = ", ".join(f"{k}={v}" for k, v in data.items() if k not in ("step",) and v not in (None, ""))
+            console.print(f"[cyan]{kind:>11}[/] {detail}"[:300])
+
+    async def go() -> dict[str, Any]:
+        drv = BrowserDriver()
+        await drv.launch({"name": "access-check", "kind": "web", "url": url})
+        try:
+            rt = AccessRuntime(driver=drv, ctx=CallContext(role="access", persist=False), max_usd=max_usd,
+                               handoff_s=handoff_s, use_vision=vision, ledger=ledger, on_event=on_event)
+            res = await ensure_access(rt, url=url)
+            if hold_s > 0:
+                await asyncio.sleep(hold_s)
+            return res
+        finally:
+            await drv.close()
+
+    res = asyncio.run(go())
+    res["ledger_total_usd"] = round(ledger.total(), 6)
+    if as_json:
+        console.print_json(json.dumps(res, default=str))
+    else:
+        color = "green" if res.get("ok") else "red"
+        console.print(f"[{color}]{'OK' if res.get('ok') else 'NOT REACHED'}[/] {res.get('kind')}: {res.get('note')} "
+                      f"({res.get('steps')} steps, {res.get('llm_calls')} model calls, {_usd(res.get('cost_usd'))}; "
+                      f"all spend {_usd(res['ledger_total_usd'])} of {_usd(settings.global_max_usd)})")
+    raise typer.Exit(0 if res.get("ok") else 1)
+
+
 def main() -> None:  # pragma: no cover
     app()
 

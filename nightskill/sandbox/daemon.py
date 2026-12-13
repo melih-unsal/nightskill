@@ -1,6 +1,7 @@
 """Slot daemon: owns the real driver next to the app and serves it over HTTP.
 
-Endpoints: /launch, /snapshot, /act, /screenshot, /reset, /health, /check, and for the
+Endpoints: /launch, /snapshot, /act, /screenshot, /reset, /health, /check, /page (web apps: page
+access, see agents/access.py), and for the
 app finder /apps/installed, /apps/search, /apps/install, /apps/probe (Linux only).
 The worker reaches it through `RemoteDriver`; generated MCP servers do too.
 
@@ -51,6 +52,11 @@ class SearchBody(BaseModel):
 class InstallBody(BaseModel):
     package: str | None = None
     deb_url: str | None = None
+
+
+class PageOpBody(BaseModel):
+    op: str
+    args: dict[str, Any] = {}
 
 
 class ProbeBody(BaseModel):
@@ -278,6 +284,29 @@ def create_app(slot: int) -> FastAPI:
         async with lock:
             state["actions"] += 1
             return await driver().act(action)
+
+    # Page access (web apps): what keeps the app from showing, and the fixes (agents/access.py).
+    def browser() -> Any:
+        drv = driver()
+        if not hasattr(drv, "page_status"):
+            raise HTTPException(400, "page access works for web apps only")
+        return drv
+
+    @api.get("/page")
+    async def page() -> dict[str, Any]:
+        async with lock:
+            return await browser().page_status()
+
+    @api.get("/page/screenshot")
+    async def page_screenshot() -> Response:
+        async with lock:
+            return Response(content=await browser().page_screenshot(), media_type="image/png")
+
+    @api.post("/page/op")
+    async def page_op(body: PageOpBody) -> dict[str, Any]:
+        async with lock:
+            state["actions"] += 1
+            return await browser().page_op(body.op, **body.args)
 
     @api.get("/screenshot")
     async def screenshot() -> Response:

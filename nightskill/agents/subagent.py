@@ -138,6 +138,7 @@ class ExplorerState(TypedDict, total=False):
     todo_tries: dict[str, int]
     todo_nav: dict[str, int]
     objective_reached: str
+    access_runs: int  # how often the access agent ran in this group (agents/access.py)
     prev_controls: list[str]
     done: bool
     finish_reason: str
@@ -191,6 +192,20 @@ async def observe(state: ExplorerState, config: RunnableConfig) -> dict[str, Any
                    agent_id=state["agent_id"], group_id=state["group"]["id"])
         await rt.driver.launch(state["app_spec"])
         snap = await rt.driver.snapshot()
+
+    if snap.platform == "web" and state.get("access_runs", 0) < 2:
+        from nightskill.agents.access import ensure_run_access, looks_blocked
+
+        if looks_blocked(snap.window_title, snap.url):
+            # A bot check or an error page came up while exploring (a rate limit, a certificate): fix it first.
+            access = await ensure_run_access(rt.driver, state["app_spec"], state["run_id"], state["agent_id"],
+                                             state["group"]["id"])
+            state["access_runs"] = state.get("access_runs", 0) + 1
+            await l3.write(run_id=state["run_id"], app=app, kind="note", agent_id=state["agent_id"],
+                           group_id=state["group"]["id"], step=state.get("step", 0),
+                           text=f"Page access: {access.get('kind')} ({'fixed' if access.get('ok') else 'not fixed'}): "
+                                f"{access.get('note', '')}")
+            snap = await rt.driver.snapshot()
 
     if off_app(snap, state["app_spec"]):
         # A redirect or a link that opened another site (docs.rs from crates.io), or an error page: the agent
@@ -275,7 +290,7 @@ async def observe(state: ExplorerState, config: RunnableConfig) -> dict[str, Any
     return {
         "prev_hash": state.get("cur_hash"), "cur_hash": h, "cur_raw": raw, "prev_view": view, "recent": recent, "trace": trace,
         "start_hash": state.get("start_hash") or h, "last_action": None, "vision_calls": vision_calls,
-        "prev_controls": controls,
+        "prev_controls": controls, "access_runs": state.get("access_runs", 0),
     }
 
 
