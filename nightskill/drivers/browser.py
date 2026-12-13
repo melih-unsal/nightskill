@@ -299,6 +299,9 @@ class BrowserDriver(UIDriver):
         self.page = None
         self._last: list[Element] = []
         self._requests: dict[Any, float] = {}  # open requests -> when they started
+        self.load_error = ""  # why the last page load failed (net::ERR_CERT_AUTHORITY_INVALID ...), or ""
+        self.http_status: int | None = None  # HTTP status of the last page the main frame loaded
+        self.cert_chain: list[str] = []
 
     async def launch(self, app: dict[str, Any]) -> None:
         from playwright.async_api import async_playwright
@@ -328,9 +331,41 @@ class BrowserDriver(UIDriver):
         self.page.on("request", self._request_started)
         self.page.on("requestfinished", self._request_ended)
         self.page.on("requestfailed", self._request_ended)
+        self.page.on("response", self._response)
+        self.cert_chain: list[str] = []  # the certificates (base64 DER) the browser got for the last page
+        try:
+            cdp = await self._context.new_cdp_session(self.page)
+            cdp.on("Security.visibleSecurityStateChanged", self._security_state)
+            await cdp.send("Security.enable")
+        except Exception:  # noqa: BLE001 - not Chromium: the access agent checks the site itself
+            pass
         self._last = []  # element ids belong to the page that was snapshotted
-        await self.page.goto(self.app["url"], wait_until="domcontentloaded")
+        await self._goto(self.app["url"])
+
+    async def _goto(self, url: str) -> None:
+        """Open url. A page that fails to load (a certificate the browser refuses, a proxy error) is not an
+        exception here: the browser shows its error page, and `load_error` says why, so the access agent
+        (agents/access.py) can see the problem and fix it."""
+        self.load_error, self.http_status = "", None
+        try:
+            await self.page.goto(url, wait_until="domcontentloaded")
+        except Exception as exc:  # noqa: BLE001
+            if "net::" not in str(exc) and "Timeout" not in type(exc).__name__:
+                raise
+            self.load_error = str(exc).splitlines()[0][:300]
         await self.settle()
+
+    def _security_state(self, event: dict[str, Any]) -> None:
+        cert = ((event.get("visibleSecurityState") or {}).get("certificateSecurityState") or {}).get("certificate")
+        if cert:
+            self.cert_chain = list(cert)
+
+    def _response(self, response: Any) -> None:
+        try:
+            if response.request.is_navigation_request() and response.frame == self.page.main_frame:
+                self.http_status = response.status
+        except Exception:  # noqa: BLE001 - a response of a page that is already gone
+            return
 
     def _request_started(self, request: Any) -> None:
         import time
@@ -574,6 +609,84 @@ class BrowserDriver(UIDriver):
         await self.settle()
         self._last = []
         return ActionResult(ok=True)
+
+    # Page access (agents/access.py) ---------------------------------------------------------------
+
+    async def page_status(self) -> dict[str, Any]:
+        """What the page is: address, title, HTTP status, load error, frames, its text and an overlay."""
+        from nightskill.drivers.page_access import OVERLAY_JS
+
+        if self.page is None:
+            return {"url": "", "title": "", "load_error": "browser not launched", "frames": [], "text": ""}
+        out: dict[str, Any] = {"url": self.page.url, "http_status": self.http_status, "load_error": self.load_error,
+                               "app_url": self.app.get("url", ""), "frames": [f.url[:200] for f in self.page.frames][:12]}
+        try:
+            out["title"] = await self.page.title()
+            out["text"] = (await self.page.evaluate("() => document.body ? document.body.innerText : ''"))[:3000]
+            out["controls"] = await self.page.evaluate(
+                "() => document.querySelectorAll('a[href], button, input, select, textarea, [role=button]').length")
+            out["overlay"] = await self.page.evaluate(OVERLAY_JS)
+        except Exception as exc:  # noqa: BLE001 - the page is navigating
+            out.setdefault("title", "")
+            out.setdefault("text", "")
+            out["note"] = f"page busy: {type(exc).__name__}"
+        return out
+
+    async def page_screenshot(self) -> bytes:
+        """The page's viewport only: its pixels are the coordinates of page_op("click_point")."""
+        return await self.page.screenshot(type="png")
+
+    async def page_op(self, op: str, **kw: Any) -> dict[str, Any]:
+        """A fix for what keeps the app from showing. Never answers a human check (see page_access)."""
+        import asyncio
+        from urllib.parse import urlparse
+
+        from nightskill.drivers.page_access import OVERLAY_JS, trust_issuer
+
+        if op == "reload":
+            await self._goto(self.app["url"] if self.page.url.startswith("chrome-error") or kw.get("home")
+                             else self.page.url)
+            return {"ok": not self.load_error, "load_error": self.load_error}
+        if op == "wait":
+            await self.page.wait_for_timeout(min(float(kw.get("seconds") or 3), 30) * 1000)
+            await self.settle()
+            return {"ok": True}
+        if op == "trust_tls":
+            site = urlparse(self.app["url"])
+            host = kw.get("host") or site.hostname or ""
+            import base64
+
+            chain = [base64.b64decode(c) for c in getattr(self, "cert_chain", [])] or None
+            diag = await asyncio.to_thread(trust_issuer, host, None, int(kw.get("port") or site.port or 443), chain)
+            if diag.get("trusted"):
+                # Chromium reads its certificate store when it starts: start it again.
+                await self.reset(hard=True)
+                diag["load_error"] = self.load_error
+            return {"ok": bool(diag.get("trusted")) and not self.load_error, **diag}
+        if op == "key":
+            await self.page.keyboard.press(_pw_key(str(kw.get("keys") or "Escape")))
+            await self.settle()
+            return {"ok": True}
+        if op == "dismiss_overlay":
+            overlay = await self.page.evaluate(OVERLAY_JS)
+            if not overlay or not overlay.get("buttons"):
+                return {"ok": False, "error": "no overlay with a close, reject or accept button"}
+            b = overlay["buttons"][0]
+            await self.page.mouse.click(b["x"], b["y"])
+            await self.settle()
+            return {"ok": True, "clicked": b["name"]}
+        if op == "click_point":
+            from nightskill.drivers.page_access import classify
+
+            kind, why = classify(await self.page_status())
+            if kind in ("human_check", "auto_check"):
+                return {"ok": False, "error": f"a verification check is on the page ({why}): only a person answers it"}
+            x, y = int(kw.get("x") or 0), int(kw.get("y") or 0)
+            await self.page.mouse.move(x, y, steps=8)
+            await self.page.mouse.click(x, y)
+            await self.settle()
+            return {"ok": True, "point": [x, y]}
+        return {"ok": False, "error": f"unknown page operation {op!r}"}
 
     def _to_viewport(self, x: int, y: int) -> tuple[int, int]:
         # Screen to viewport: the inverse of the offset used in SNAPSHOT_JS. Approximate

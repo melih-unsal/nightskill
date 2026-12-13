@@ -223,8 +223,30 @@ the first browser starts, the sandbox copies the certificate authorities of that
 database (`nightskill/sandbox/trust.py`), so the browser verifies sites exactly as the rest of the
 environment does. Certificate verification is never turned off: a site signed by no trusted CA still
 fails, and leaf certificates in the bundle are not trusted to sign anything. Point
-`NIGHTSKILL_CA_BUNDLE` at the bundle when none of those variables is set. It needs `certutil`
-(`libnss3-tools`, already in the desktop image).
+`NIGHTSKILL_CA_BUNDLE` at the bundle when none of those variables is set (docker compose mounts it into the
+desktop container). It needs `certutil` (`libnss3-tools`, already in the desktop image). Newer Chromium builds
+(Chrome for Testing, which Playwright runs) read `~/.local/share/pki/nssdb` instead of `~/.pki/nssdb`, so
+both databases are kept in step.
+
+**The access agent: a page that is not the app yet.** Before a web app is explored, a small LangGraph agent
+([`nightskill/agents/access.py`](nightskill/agents/access.py)) makes sure the app itself is on the screen and
+not a certificate error, a bot check or a cookie wall. It reads the page for free first (title, HTTP status,
+load error, frames, an overlay), and a vision model looks at a screenshot when the rules cannot tell, when a
+fix did not work, and once at the end to confirm the app is usable (about $0.0003 a look on the small tier).
+
+| What the page shows | What the agent does |
+| --- | --- |
+| `ERR_CERT_AUTHORITY_INVALID` (pypi.org behind a TLS-inspecting proxy) | checks the site with the trust of the OS and the CA bundle, follows the chain the server sends to the CA that anchors it, adds that one CA to the browser and restarts it. A certificate nobody trusts stays refused |
+| "Just a moment...", "Checking your browser" | waits (3 to 6 s, up to four times), then reloads once |
+| a cookie wall or a modal | clicks reject, close or accept (in that order), else the point the vision model found, else Escape |
+| "429 Too Many Requests", a proxy or DNS error | backs off and reloads |
+| an "I am human" checkbox, a CAPTCHA | never answers it: hands the page to you in the control room's live view, waits `NIGHTSKILL_ACCESS_HANDOFF_S` seconds, else reports that a person is needed |
+
+Try it on one site, without the API or a database: `nightskill access https://pypi.org/` (needs a display).
+Recordings on real sites behind a TLS-inspecting proxy, with a fresh sandbox browser:
+[before](docs/access/before-main.mp4) (every launch fails with `ERR_CERT_AUTHORITY_INVALID`) and
+[after](docs/access/after-access-agent.mp4) (pypi.org, crates.io, nodejs.org, rubygems.org and hex.pm open;
+sourceforge.net's Cloudflare check is handed to a person).
 
 **Linux** needs nothing beyond `docker compose up`: the desktop container is the sandbox.
 
@@ -712,6 +734,8 @@ Everything is documented in [`.env.example`](.env.example). The most useful knob
 | `L1_MAX_TOKENS` | `600` | token budget of each agent's L1 |
 | `NIGHTSKILL_EMBEDDING_PROVIDER` | `local` | `local` (Qwen3-Embedding-0.6B) or `voyage` |
 | `NIGHTSKILL_CA_BUNDLE` | empty | CA bundle the sandbox browser trusts, for a TLS-inspecting proxy (else `SSL_CERT_FILE` and the like) |
+| `NIGHTSKILL_ACCESS_HANDOFF_S` | `180` | seconds the access agent waits for you to answer a human check in the live view |
+| `NIGHTSKILL_ACCESS_MAX_USD` | `0.03` | vision model spend of the access agent per page |
 
 Apps live in [`config/apps.yaml`](config/apps.yaml): how to launch and reset them, the learning goal and
 hints for naming tools. Apps the app finder adds go to `data/apps.user.yaml` in the same format (a name in
@@ -732,6 +756,8 @@ nightskill install-skills APP [--agent A]        copy skills to claude, codex, g
 nightskill memory l0 | search Q | grep P | promote | approve ID | reject ID
 nightskill providers | doctor | hello            check providers, services, slots and tracing
 nightskill daemon [--port 7101] [--host 0.0.0.0] serve this machine's desktop as a slot (Windows, macOS, Linux)
+nightskill access URL [--handoff-s 60]           open a web app locally and get it past certificate errors,
+                                                 bot checks and overlays (spend capped by NIGHTSKILL_GLOBAL_MAX_USD)
 ```
 
 The CLI talks to the API over HTTP, so it works the same on the host and inside the containers

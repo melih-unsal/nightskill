@@ -64,6 +64,22 @@ class RemoteDriver(UIDriver):
         r.raise_for_status()
         return r.content
 
+    # Page access (web apps, agents/access.py). An older daemon without these endpoints answers 404.
+    async def page_status(self) -> dict[str, Any]:
+        r = await self.client.get("/page")
+        if r.status_code >= 400:
+            raise SandboxError(f"/page failed ({r.status_code}): {r.text[:300]}")
+        return r.json()
+
+    async def page_screenshot(self) -> bytes:
+        r = await self.client.get("/page/screenshot")
+        r.raise_for_status()
+        return r.content
+
+    async def page_op(self, op: str, **args: Any) -> dict[str, Any]:
+        # trust_tls starts the browser again: as long as a launch.
+        return await self._post("/page/op", {"op": op, "args": args}, timeout=self._startup_wait())
+
     async def reset(self, hard: bool = False) -> None:
         await self._post("/reset", {"hard": hard}, timeout=self._startup_wait())
 

@@ -297,6 +297,11 @@ services:
     environment:
       DESKTOP_SLOTS: ${NIGHTSKILL_DESKTOP_SLOTS:-2}
       SCREEN: ${NIGHTSKILL_SANDBOX_SCREEN:-1280x800}
+      # The sandbox browser trusts the CAs of this bundle (a TLS-inspecting proxy), and the access agent
+      # checks certificates against it. Without NIGHTSKILL_CA_BUNDLE the file is empty and nothing changes.
+      NIGHTSKILL_CA_BUNDLE: /etc/nightskill/ca-bundle.pem
+    volumes:
+      - ${NIGHTSKILL_CA_BUNDLE:-./docker/desktop/no-ca-bundle.txt}:/etc/nightskill/ca-bundle.pem:ro
     ports:
       - "127.0.0.1:6081:6081"
       - "127.0.0.1:6082:6082"
