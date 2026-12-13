@@ -9,7 +9,7 @@ from pydantic import BaseModel, Field
 
 
 class Step(BaseModel):
-    op: Literal["click", "double_click", "type", "key", "click_each_char", "select", "drag", "read", "wait"]
+    op: Literal["click", "double_click", "type", "key", "click_each_char", "select", "drag", "navigate", "read", "wait"]
     role: str | None = None
     name: str | None = None
     text: str | None = None
@@ -219,6 +219,8 @@ def validate_spec(spec: ToolSpec, allowed_evidence: set[int], results: list[dict
             last_target = st
         if st.op in ("click", "double_click", "type", "select", "drag") and not st.role:
             return f"step {st.op} has no role"
+        if st.op == "navigate" and not (st.text or "").startswith("/"):
+            return "navigate takes the path of a page of the app, starting with /, never another site"
         if st.op == "read" and st.source == "element" and not st.role:
             return "read of an element needs its role"
         if st.op == "read" and st.source == "element" and st.role in NOT_READABLE_ROLES and not shows_value(st):

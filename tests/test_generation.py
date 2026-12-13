@@ -703,3 +703,23 @@ def test_expecting_data_the_app_already_holds_needs_no_setup():
         "tests": [{"args": [], "expect_contains": "Test task 1"}], "evidence": [1]})
     assert "empty app" in S.setup_problem(listing, {"todo_add": add})
     assert S.setup_problem(listing, {"todo_add": add}, lambda v: v == "test task 1") is None
+
+
+def test_a_tool_may_open_a_page_of_the_app_by_its_path(monkeypatch):
+    from nightskill.runtime import ns_runtime
+
+    spec = S.ToolSpec.model_validate({
+        "name": "docs_read_module", "description": "Use to read a module page.", "returns": "text",
+        "params": [{"name": "module", "type": "string", "description": "module"}],
+        "steps": [{"op": "navigate", "text": "/docs/api/{module}.html"}, {"op": "read", "source": "texts"}],
+        "tests": [{"args": [{"name": "module", "value": "fs"}], "expect_contains": "readFile"}], "evidence": [1]})
+    assert S.validate_spec(spec, {1}) is None
+    assert not S.creates_data(spec)
+    away = spec.model_copy(deep=True)
+    away.steps[0].text = "https://example.com/{module}"
+    assert "never another site" in S.validate_spec(away, {1})
+    sent = []
+    monkeypatch.setattr(ns_runtime, "_act", lambda a: sent.append(a) or {"ok": True})
+    monkeypatch.setattr(ns_runtime, "_read", lambda step, params: "readFile", raising=False)
+    ns_runtime.run_steps([spec.steps[0].model_dump()], {"module": "fs"})
+    assert sent == [{"kind": "navigate", "text": "/docs/api/fs.html"}]
