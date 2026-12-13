@@ -69,6 +69,7 @@ sandbox = [
   "uvicorn[standard]>=0.30",
   "mss>=9",
   "playwright>=1.45",
+  "cryptography>=41",
 ]
 # `nightskill daemon` on a Windows machine: UI Automation tree, SendInput, screenshots.
 windows = [

@@ -215,6 +215,17 @@ marks a link as dangerous even when its label only says "Account". Generated too
 their controls by that stable selector first, then by ARIA role and name, so they keep working when
 the page re-renders.
 
+**Web apps behind a TLS-inspecting proxy.** A corporate or sandbox proxy that inspects HTTPS re-signs
+every site with its own CA. curl, git and Python find that CA in a bundle (`SSL_CERT_FILE`,
+`REQUESTS_CA_BUNDLE`, ...), but Chromium on Linux reads only its own root store and the NSS database in
+`$HOME/.pki/nssdb`, so pages fail with `ERR_CERT_AUTHORITY_INVALID`, sometimes only for some sites. Before
+the first browser starts, the sandbox copies the certificate authorities of that bundle into the NSS
+database (`nightskill/sandbox/trust.py`), so the browser verifies sites exactly as the rest of the
+environment does. Certificate verification is never turned off: a site signed by no trusted CA still
+fails, and leaf certificates in the bundle are not trusted to sign anything. Point
+`NIGHTSKILL_CA_BUNDLE` at the bundle when none of those variables is set. It needs `certutil`
+(`libnss3-tools`, already in the desktop image).
+
 **Linux** needs nothing beyond `docker compose up`: the desktop container is the sandbox.
 
 **Windows.** Run the daemon on the Windows machine that should run the apps. Windows Sandbox is the
@@ -700,6 +711,7 @@ Everything is documented in [`.env.example`](.env.example). The most useful knob
 | `L0_MIN_CONFIDENCE` | `0.8` | confidence an L2 item needs to become an L0 candidate |
 | `L1_MAX_TOKENS` | `600` | token budget of each agent's L1 |
 | `NIGHTSKILL_EMBEDDING_PROVIDER` | `local` | `local` (Qwen3-Embedding-0.6B) or `voyage` |
+| `NIGHTSKILL_CA_BUNDLE` | empty | CA bundle the sandbox browser trusts, for a TLS-inspecting proxy (else `SSL_CERT_FILE` and the like) |
 
 Apps live in [`config/apps.yaml`](config/apps.yaml): how to launch and reset them, the learning goal and
 hints for naming tools. Apps the app finder adds go to `data/apps.user.yaml` in the same format (a name in
