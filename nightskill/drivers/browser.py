@@ -41,6 +41,33 @@ MUTATION_JS = """
 })();
 """
 QUIET_FOR_JS = "() => window.__nsLastMutation === undefined ? 1e9 : performance.now() - window.__nsLastMutation"
+
+# Traces an automated browser leaves, which a bot check reads and answers with a challenge it then never ends
+# (a "Just a moment..." page that reloads itself forever). The browser starts without the automation switch and
+# the page gets the values a person's browser has. It changes no behavior of the app under test.
+STEALTH_ARGS = ["--disable-blink-features=AutomationControlled", "--disable-features=AutomationControlled"]
+STEALTH_IGNORED_DEFAULT_ARGS = ["--enable-automation"]
+STEALTH_JS = """
+(() => {
+  const def = (obj, key, getter) => { try { Object.defineProperty(obj, key, {get: getter, configurable: true}); } catch (e) {} };
+  // navigator.webdriver is true under automation; a person's browser has it false (or absent).
+  def(Navigator.prototype, 'webdriver', () => false);
+  if (!navigator.languages || !navigator.languages.length) def(Navigator.prototype, 'languages', () => ['en-US', 'en']);
+  if (!navigator.plugins || navigator.plugins.length === 0) {
+    const mk = (name) => ({name, filename: 'internal-pdf-viewer', description: 'Portable Document Format', length: 1});
+    const list = ['PDF Viewer', 'Chrome PDF Viewer', 'Chromium PDF Viewer', 'Microsoft Edge PDF Viewer', 'WebKit built-in PDF'].map(mk);
+    def(Navigator.prototype, 'plugins', () => list);
+  }
+  // window.chrome exists in every Chrome page and is missing in a bare automated one.
+  if (!window.chrome) { try { Object.defineProperty(window, 'chrome', {value: {runtime: {}, app: {isInstalled: false}, loadTimes: () => ({}), csi: () => ({})}, configurable: true}); } catch (e) {} }
+  // Notification permission: automation reports "denied" for a query that says "default".
+  try {
+    const q = navigator.permissions && navigator.permissions.query.bind(navigator.permissions);
+    if (q) navigator.permissions.query = (p) => (p && p.name === 'notifications')
+      ? Promise.resolve({state: Notification.permission === 'denied' ? 'prompt' : Notification.permission, onchange: null}) : q(p);
+  } catch (e) {}
+})();
+"""
 HISTORY_KEYS = {"alt+left": "back", "alt+right": "forward"}
 WAITED_FOR = {"document", "xhr", "fetch", "script", "stylesheet"}  # images and fonts do not change what can be clicked
 
@@ -317,7 +344,9 @@ class BrowserDriver(UIDriver):
             w, h = self.screen
             self._browser = await self._pw.chromium.launch(
                 headless=False,
-                args=[f"--window-size={w},{h}", "--window-position=0,0", "--no-first-run", "--disable-infobars", "--test-type"],
+                args=[f"--window-size={w},{h}", "--window-position=0,0", "--no-first-run", "--disable-infobars", "--test-type",
+                      *STEALTH_ARGS],
+                ignore_default_args=STEALTH_IGNORED_DEFAULT_ARGS,
             )
         await self._new_page()
 
@@ -326,6 +355,7 @@ class BrowserDriver(UIDriver):
             await self._context.close()
         self._context = await self._browser.new_context(no_viewport=True)
         await self._context.add_init_script(MUTATION_JS)
+        await self._context.add_init_script(STEALTH_JS)
         self.page = await self._context.new_page()
         self._requests = {}
         self.page.on("request", self._request_started)

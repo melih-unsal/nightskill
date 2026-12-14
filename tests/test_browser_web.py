@@ -442,3 +442,23 @@ async def test_an_action_waits_for_a_control_that_renders_late(monkeypatch: pyte
         assert "button 'All Versions'" in r.error and "'42 Versions'" in r.error
     finally:
         await d.close()
+
+
+@pytest.mark.asyncio
+async def test_browser_shows_no_automation_traces(tmp_path) -> None:
+    """A bot check reads the traces of an automated browser and then never lets the page through."""
+    page = tmp_path / "p.html"
+    page.write_text("<!doctype html><title>t</title><p>hi</p>")
+    d = BrowserDriver()
+    try:
+        try:
+            await d.launch({"url": page.as_uri()})
+        except Exception as exc:  # noqa: BLE001 - no browser on this machine, as the driver fixture does
+            pytest.skip(f"chromium not available: {exc}")
+        seen = await d.page.evaluate(
+            "() => ({wd: navigator.webdriver, plugins: navigator.plugins.length, chrome: !!window.chrome,"
+            " langs: navigator.languages.length})")
+    finally:
+        await d.close()
+    assert seen["wd"] is False
+    assert seen["plugins"] > 0 and seen["chrome"] and seen["langs"] > 0
