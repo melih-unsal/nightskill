@@ -84,10 +84,12 @@ The CLI talks to the API over HTTP, so run it next to a running `docker compose 
 
 ## Apps that are ready
 
-Four apps are ready to learn without installing anything:
+These apps are ready to learn without installing anything:
 
 | App | What it is |
 | --- | --- |
+| `admin-panel` | the Acme CRM, a Django admin with no API (`docker compose up adminpanel`) |
+| `libreoffice-writer` | LibreOffice Writer, a large real app |
 | `calculator` | galculator, a Linux desktop calculator |
 | `texteditor` | Mousepad, a Linux text editor |
 | `libreoffice-calc` | LibreOffice Calc, a large real app |

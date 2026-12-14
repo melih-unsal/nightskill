@@ -123,19 +123,19 @@ agents use every day, above all the ones with no API: desktop programs, internal
 Each row is one real run, straight from the run's `report.md`: the agents that explore run on Claude Haiku,
 the code generator on Claude Sonnet. A tool counts as verified only when its generated test passed on a fresh
 copy of the app, twice in a row, and each run ended with a real end to end check: Claude Code got the MCP
-server and a task, and had to answer it with the tools alone (all passed; the regex101 run is older and had
-no check). The full outputs are in [`outputs/`](outputs),
+server and a task, and had to answer it with the tools alone (all passed; the regex101 and Calc runs are older
+and had no check). The full outputs are in [`outputs/`](outputs),
 so you can read the generated code before installing anything.
 
 | App | What it is | Screens mapped | Actions seen (dangerous) | Verified tools | Cost of the run |
 | --- | --- | ---: | ---: | ---: | ---: |
 | [Acme CRM](outputs/admin-panel/report.md) | internal admin panel, no API ([example](docker/adminpanel)) | 38 | 205 (10) | **13** | $0.46 |
 | [LibreOffice Writer](outputs/libreoffice-writer/report.md) | large Linux desktop app | 433 | 1133 (35) | 6 | $0.71 |
-| [LibreOffice Calc](outputs/libreoffice-calc/report.md) | large Linux desktop app | CALC_SCREENS | CALC_ACTIONS | CALC_TOOLS | CALC_COST |
+| [LibreOffice Calc](outputs/libreoffice-calc/report.md) | large Linux desktop app | 58 | 277 (86) | 4 | $0.06 |
 | [Mousepad](outputs/texteditor/report.md) | Linux desktop text editor | 21 | 86 (2) | 8 | $0.13 |
 | [regex101.com](outputs/regex101/report.md) | public web app | 94 | 482 (205) | 3 | $0.23 |
 | [Galculator](outputs/calculator/report.md) | Linux desktop calculator | 31 | 144 (2) | 12 | $0.16 |
-| [Todo](outputs/todo/report.md) | small web app | 4 | 19 (1) | 8 | $0.07 |
+| [Todo](outputs/todo/report.md) | small web app | 4 | 34 (1) | 6 | $0.07 |
 
 The Acme CRM is a Django admin with customers and orders that ships with this repo as an example of the
 software nightskill is for (`docker compose up adminpanel`, then learn `admin-panel`). Its 13 tools search,
