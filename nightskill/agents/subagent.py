@@ -172,6 +172,10 @@ def _tools(state: ExplorerState) -> list[str]:
     # Web apps can also move by URL: a link's href or a route is often the shortest way to a page.
     if (state.get("app_spec") or {}).get("kind") == "web" and "open_url" not in tools:
         tools.append("open_url")
+    if (state.get("app_spec") or {}).get("kind") == "web":
+        for t in ("vision_click", "look_at_screen"):  # a check box in another origin's frame is only on the screenshot
+            if t not in tools:
+                tools.append(t)
     return tools
 
 
