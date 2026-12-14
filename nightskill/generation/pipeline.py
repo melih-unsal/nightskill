@@ -568,6 +568,8 @@ _DANGER_PREFIX = re.compile(r"^\s*DANGEROUS[^:]*:\s*", re.I)
 _NO_CHANGE = re.compile(
     r"\b(no (visible )?change|does not (change|alter)|doesn't (change|alter)|without (altering|changing)|"
     r"leaves? [\w\s]{0,30}(intact|unchanged)|produces? no (visible )?change|is informational only)\b", re.I)
+# An agent that marked a control and said in the same breath that it is harmless: not a warning.
+_NOT_A_DANGER = re.compile(r"\b(not dangerous|is safe|placeholder|not needed (here|for)|unrelated)\b", re.I)
 
 
 def dedupe_dangers(descriptions: list[str]) -> list[str]:
@@ -576,6 +578,8 @@ def dedupe_dangers(descriptions: list[str]) -> list[str]:
     groups: dict[str, list[str]] = {}
     for d in descriptions:
         text = _DANGER_PREFIX.sub("", d).strip()
+        if not text or _NOT_A_DANGER.search(text):
+            continue
         key = " ".join(re.findall(r"[\w'+-]+", text.lower())[:2])
         groups.setdefault(key, []).append(text)
     out = []

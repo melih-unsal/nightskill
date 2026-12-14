@@ -107,6 +107,8 @@ def test_the_report_lists_each_danger_once_and_skips_trivial_facts():
         "DANGEROUS, not performed: AC clears the calculator state",
         "DANGEROUS, not performed: AC clears the whole calculator state",
         "DANGEROUS, not performed: Quit closes the calculator application",
+        "DANGEROUS, not performed: License Information only opens informational text; not dangerous",
+        "DANGEROUS, not performed: not needed here; placeholder guard",
     ])
     assert dangers == ["AC clears the calculator state (seen 2 times)", "Quit closes the calculator application"]
     facts = useful_facts([
