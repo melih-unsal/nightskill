@@ -19,6 +19,7 @@ app are never followed, and `navigate` only opens pages of the same site.
 
 from __future__ import annotations
 
+import json
 import os
 import re
 import time
@@ -247,6 +248,8 @@ SNAPSHOT_JS = r"""
     if (role === 'listitem') actions = ['double_click'];
     n += 1; const id = 'e' + n; el.setAttribute('data-ns-id', id);
     let value = (typeof el.value === 'string' && !['checkbox', 'radio'].includes(role) && el.tagName !== 'BUTTON') ? el.value : null;
+    // A dropdown holds the option it shows ("Active"), not the code behind it ("active").
+    if (el.tagName === 'SELECT') { const o = el.selectedOptions[0]; value = o ? textOf(o) : ''; }
     // A combo box built from a button shows its choice inside it: "Language" holds "PHP".
     if (value === null && role === 'combobox' && !el.isContentEditable) { const t = textOf(el); if (t && t !== name) value = t.slice(0, 120); }
     if (value === null && el.isContentEditable) {
@@ -279,7 +282,37 @@ SNAPSHOT_JS = r"""
       inks.push(`canvas ${Math.round(r.width)}x${Math.round(r.height)}: ${cells.size ? `drawn in ${cells.size} of ${GW * GH} cells` : 'empty'}`);
     } catch (e) { /* a canvas with pictures of another site cannot be read */ }
   });
-  return {title: document.title, url: location.href, elements: out, texts: [...inks, ...texts].slice(0, 60)};
+  // Data tables as records: the header row names the columns, each body row is one record. A cell's value is
+  // what it shows: a dropdown's chosen option, a field's text, a checkbox's state.
+  const cellValue = (td) => {
+    const ctl = td.querySelector('select, input:not([type=hidden]), textarea');
+    if (ctl && ctl.tagName === 'SELECT') { const o = ctl.selectedOptions[0]; return o ? textOf(o) : ''; }
+    if (ctl && ['checkbox', 'radio'].includes(ctl.type)) return textOf(td) || (ctl.checked ? 'true' : 'false');
+    if (ctl) return ctl.value;
+    const img = td.querySelector('img[alt]'); const t = rowText(td);
+    return t || (img ? img.alt : '');
+  };
+  const tables = [];
+  for (const table of document.querySelectorAll('table')) {
+    if (table.closest('nav') || !table.tBodies.length) continue;
+    const tr = table.getBoundingClientRect(); if (tr.width < 2 || tr.height < 2) continue;
+    const head = table.tHead ? table.tHead.rows[table.tHead.rows.length - 1] : null;
+    const body = [...table.tBodies].flatMap(b => [...b.rows]);
+    const first = head || (body[0] && [...body[0].cells].every(c => c.tagName === 'TH') ? body[0] : null);
+    if (!first) continue;
+    const columns = [...first.cells].map(c => textOf(c).replace(/[\u25b2\u25bc\u2191\u2193]/g, '').trim());
+    const rows = body.filter(r => r !== first && r.getBoundingClientRect().height >= 2)
+      .map(r => [...r.cells].map(cellValue)).filter(r => r.some(Boolean)).slice(0, 200);
+    if (columns.some(Boolean)) tables.push({columns, rows});
+  }
+  // Confirmations and errors the app shows after an action ("Saved", "The customer was changed").
+  const messages = [];
+  for (const m of document.querySelectorAll('[role=alert], [role=status], [aria-live=polite], [aria-live=assertive], .messagelist li, .alert, .toast, .flash, .notification, .errornote, .errorlist li')) {
+    const r = m.getBoundingClientRect(); const t = textOf(m);
+    if (r.width >= 2 && r.height >= 2 && t && t.length < 300 && !messages.includes(t)) messages.push(t);
+  }
+  return {title: document.title, url: location.href, elements: out, texts: [...inks, ...texts].slice(0, 60),
+          tables: tables.slice(0, 5), messages: messages.slice(0, 10)};
 }
 """
 
@@ -481,6 +514,8 @@ class BrowserDriver(UIDriver):
         snap.windows = [snap.window_title]
         snap.elements = mark_repeats([Element(window=snap.window_title, **e) for e in data["elements"]])
         snap.texts = data.get("texts", [])
+        snap.tables = data.get("tables", [])
+        snap.messages = data.get("messages", [])
         self._last = snap.elements
         return snap
 
@@ -509,6 +544,14 @@ class BrowserDriver(UIDriver):
             loc = page.get_by_role(role, name=name, exact=True)
             if await loc.count() == 1:
                 return loc, None
+        if name:
+            # Snapshots list what is in view; a control below the fold (a long form's Save button) is still on the
+            # page. A control named by its name attribute ("_save") or its title is found by that.
+            quoted = json.dumps(str(name))
+            for query in (f"[name={quoted}]", f"[title={quoted}]"):
+                loc = page.locator(query)
+                if await loc.count() == 1:
+                    return loc, None
         return None, None
 
     def _not_found(self, action: Action) -> str:

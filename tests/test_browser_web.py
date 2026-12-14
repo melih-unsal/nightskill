@@ -480,3 +480,25 @@ async def test_an_admin_list_reads_as_its_rows(driver: BrowserDriver) -> None:
     r = await driver.act(Action(kind="click", selector={"role": "link", "name": "Paid", "css": "#paid"}))
     assert r.ok, r.error  # inside a folded <details>: unfolded first, as a person would
     assert await driver.page.evaluate("window.picked") == "Paid"
+
+
+TABLE = """<title>Customers</title>
+<ul class="messagelist"><li class="success">The customer was changed successfully.</li></ul>
+<table><thead><tr><th><input type="checkbox" aria-label="Select all"></th><th>Name &#9650;</th><th>Status</th></tr></thead>
+<tbody><tr><td><input type="checkbox"></td><td><a href="/c/1">Ada Lovelace</a></td>
+<td><select name="status"><option value="lead">Lead</option><option value="active" selected>Active</option></select></td></tr>
+<tr><td><input type="checkbox"></td><td><a href="/c/2">Alan Turing</a></td><td>Lead</td></tr></tbody></table>
+<div style="height:2000px"></div><input type="submit" name="_save" value="Save" onclick="document.title='saved'">"""
+
+
+async def test_snapshot_reads_tables_as_records_and_finds_controls_below_the_fold(driver: BrowserDriver) -> None:
+    await driver.page.set_content(TABLE)
+    snap = await driver.snapshot()
+    table = snap.tables[0]
+    assert table["columns"] == ["", "Name", "Status"]  # the sort arrow is not part of the column name
+    assert table["rows"][0][1:] == ["Ada Lovelace", "Active"] and table["rows"][1][1:] == ["Alan Turing", "Lead"]
+    assert snap.messages == ["The customer was changed successfully."]
+    assert next(e for e in snap.elements if e.role == "combobox").value == "Active"  # the option shown, not "active"
+    assert "_save" not in {e.name for e in snap.elements}  # out of view
+    res = await driver.act(Action(kind="click", selector={"role": "button", "name": "_save"}))
+    assert res.ok and await driver.page.title() == "saved"

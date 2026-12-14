@@ -1,11 +1,11 @@
 ---
 name: admin-panel-list-orders-by-status
-description: List the orders with a given status (New, Paid, Shipped or Cancelled) and the result count. Works on Acme CRM (Django admin); returns Visible text of the filtered Orders list with 'N results (8 total)'.
+description: List the orders that have a given status (New, Paid, Shipped or Cancelled) and return the rows. Works on Acme CRM (Django admin); returns Rows of the Orders list filtered by the status, as JSON records.
 ---
 
 # Admin Panel List Orders By Status
 
-List the orders with a given status (New, Paid, Shipped or Cancelled) and the result count.
+List the orders that have a given status (New, Paid, Shipped or Cancelled) and return the rows.
 
 Learned automatically by nightskill from Acme CRM (Django admin) (run `admin-panel-12141901-b5e5`, 2026-12-14).
 Status: **verified** (generated tests passed against a fresh app instance).
@@ -13,14 +13,14 @@ Status: **verified** (generated tests passed against a fresh app instance).
 ## Fastest way: the MCP tool
 
 Call `admin_panel_list_orders_by_status` on the `nightskill-admin-panel` MCP server
-(`status`: New, Paid, Shipped or Cancelled).
-It returns: Visible text of the filtered Orders list with 'N results (8 total)'
+(`status`: Order status link name: New, Paid, Shipped or Cancelled).
+It returns: Rows of the Orders list filtered by the status, as JSON records
 
 ## Steps (what the tool does in the app)
 
 1. Click link 'Orders'
 2. Click link '{status}'
-3. Read the result (texts)
+3. Read the result (rows)
 
 ## Notes
 

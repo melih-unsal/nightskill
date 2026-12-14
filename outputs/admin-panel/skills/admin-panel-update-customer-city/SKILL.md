@@ -1,28 +1,28 @@
 ---
-name: admin-panel-set-customer-city
-description: Change a customer's city and save; returns the confirmation message. Works on Acme CRM (Django admin); returns Confirmation message that the customer was changed successfully.
+name: admin-panel-update-customer-city
+description: Replace a customer's City on the change form and save; returns the confirmation message. Works on Acme CRM (Django admin); returns Page JSON containing the 'changed successfully' confirmation.
 ---
 
-# Admin Panel Set Customer City
+# Admin Panel Update Customer City
 
-Change a customer's city and save; returns the confirmation message.
+Replace a customer's City on the change form and save; returns the confirmation message.
 
 Learned automatically by nightskill from Acme CRM (Django admin) (run `admin-panel-12141901-b5e5`, 2026-12-14).
 Status: **verified** (generated tests passed against a fresh app instance).
 
 ## Fastest way: the MCP tool
 
-Call `admin_panel_set_customer_city` on the `nightskill-admin-panel` MCP server
-(`customer_name`: Customer name as in the list; `city`: New city).
-It returns: Confirmation message that the customer was changed successfully
+Call `admin_panel_update_customer_city` on the `nightskill-admin-panel` MCP server
+(`name`: Customer name as in the Customers list; `city`: New city).
+It returns: Page JSON containing the 'changed successfully' confirmation
 
 ## Steps (what the tool does in the app)
 
 1. Click link 'Customers'
-2. Click link '{customer_name}'
+2. Click link '{name}'
 3. Type `{city}` into textbox 'City:' (replacing its content)
 4. Click button '_save'
-5. Read the result (texts)
+5. Read the result (page)
 
 ## Notes
 

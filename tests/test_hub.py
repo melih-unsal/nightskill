@@ -99,6 +99,36 @@ def test_reading_items_skips_filter_links_when_there_are_rows(monkeypatch) -> No
            {"role": "listitem", "name": "Lead", "path": "div1/nav1/details2/ul1/li1"}]
     monkeypatch.setattr(ns_runtime.time, "sleep", lambda s: None)
     monkeypatch.setattr(ns_runtime, "snapshot", lambda: {"elements": els})
-    assert ns_runtime._read({"source": "items"}, {}) == "ADD CUSTOMER | Ada Lovelace London Active"
+    assert ns_runtime._read({"source": "items"}, {}) == '["ADD CUSTOMER", "Ada Lovelace London Active"]'
     monkeypatch.setattr(ns_runtime, "snapshot", lambda: {"elements": els[2:]})
-    assert ns_runtime._read({"source": "items"}, {}) == "Lead"  # a page that is only a menu reads as the menu
+    assert ns_runtime._read({"source": "items"}, {}) == '["Lead"]'  # a page that is only a menu reads as the menu
+
+
+def test_reads_return_records_not_page_text(monkeypatch) -> None:
+    import json
+
+    from nightskill.runtime import ns_runtime
+
+    snap = {
+        "window_title": "Ada Lovelace | Acme CRM",
+        "texts": ["WELCOME, DEMO. VIEW SITE / CHANGE PASSWORD"],
+        "messages": ["The customer was changed successfully."],
+        "tables": [{"columns": ["", "Name", "Email", "Status"],
+                    "rows": [["", "Ada Lovelace", "ada@example.com", "Active"],
+                             ["", "Alan Turing", "alan@example.com", "Lead"]]},
+                   {"columns": ["Recent actions"], "rows": [["Changed Ada"]]}],
+        "elements": [{"role": "textbox", "name": "Name", "value": "Ada Lovelace", "path": "main/form0/input0"},
+                     {"role": "combobox", "name": "Status", "value": "Active", "path": "main/form0/select1"},
+                     {"role": "checkbox", "name": "VIP", "states": ["checked"], "path": "main/form0/input2"},
+                     {"role": "textbox", "name": "Search", "value": "", "path": "div1/nav0/input0"}],
+    }
+    monkeypatch.setattr(ns_runtime.time, "sleep", lambda s: None)
+    monkeypatch.setattr(ns_runtime, "snapshot", lambda: snap)
+    rows = json.loads(ns_runtime._read({"source": "rows"}, {}))
+    assert rows == [{"name": "Ada Lovelace", "email": "ada@example.com", "status": "Active"},
+                    {"name": "Alan Turing", "email": "alan@example.com", "status": "Lead"}]
+    assert json.loads(ns_runtime._read({"source": "items"}, {})) == rows  # a data table reads as its records
+    assert json.loads(ns_runtime._read({"source": "fields"}, {})) == {"Name": "Ada Lovelace", "Status": "Active", "VIP": True}
+    page = json.loads(ns_runtime._read({"source": "page"}, {}))
+    assert page["messages"] == ["The customer was changed successfully."] and page["rows"] == rows
+    assert "WELCOME" not in json.dumps(page)

@@ -55,4 +55,4 @@ outputs/*
 .claude/worktrees/
 
 # The Acme CRM example builds its seed database inside its image
-docker/adminpanel/seed.sqlite3
+nightskill/demo/acme_crm/seed.sqlite3

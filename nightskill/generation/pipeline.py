@@ -344,6 +344,8 @@ async def generate_for_run(run_id: str, app_name: str, only: list[str] | None = 
         results=render_results(results),
     )
 
+    web = app.get("kind") == "web"
+
     async def codegen(names: list[str], failures: str, second_look: str = "", more: str = "") -> list[ToolSpec]:
         task = render("codegen", only=", ".join(names), failures=failures, second_look=second_look, more=more,
                       batch=CODEGEN_BATCH)
@@ -360,6 +362,10 @@ async def generate_for_run(run_id: str, app_name: str, only: list[str] | None = 
             for st in t.steps:
                 if st.css and st.css not in seen_css:
                     st.css = None  # invented: role and name still find the control
+                if web and st.op == "read" and st.source in ("text0", "texts"):
+                    # A web page's visible text is its header and menus too ("WELCOME, DEMO. VIEW SITE"): return
+                    # the page as data instead, its messages, fields and rows.
+                    st.source = "page"
         return out
 
     def check(batch: list[ToolSpec], others: dict[str, ToolSpec]) -> tuple[list[ToolSpec], dict[str, str]]:

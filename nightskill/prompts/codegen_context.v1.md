@@ -26,8 +26,14 @@ knowledge items (L2#id) that support it in `evidence`. Never guess control names
 - wait: seconds.
 - read: returns a value. source is one of: text0 (first visible text, e.g. a calculator display), texts (all visible
   text), element (value of the control role + name, e.g. a document text area or a code editor), items (names of list
-  items, and of entries marked "(one of N alike entries)": results, references), window
-  (window title). Every tool that produces information must end with a read. A read with source element always
+  items, and of entries marked "(one of N alike entries)": results, references; on a page with a data table it
+  returns the table rows as records), rows (the rows of the page's data table as JSON records keyed by its column
+  headers: [{"name": ..., "email": ..., "status": ...}]), fields (the labeled fields on screen and their values as
+  one JSON record: a detail page, a form), page (the page as JSON: its confirmation or error messages, its fields and
+  its table rows), window (window title). Return data, not page text: a tool that lists or searches records ends
+  with rows, one that shows one record with fields, one that changes something on a web page with page (it holds the
+  confirmation). Use text0 or texts only for a value that is plain text on screen (a calculator display), never for a
+  web page, whose visible text includes its header and menus. Every tool that produces information must end with a read. A read with source element always
   needs the role and the name of that control, exactly as on the screen; an unnamed document area is role "text"
   with name "" (empty string).
 Start tools from a known state: clear first when the app keeps old input (e.g. click 'AC' on a calculator).

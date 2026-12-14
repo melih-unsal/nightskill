@@ -4,7 +4,7 @@ build-backend = "hatchling.build"
 
 [project]
 name = "nightskill"
-version = "0.2.0"
+version = "0.3.0"
 description = "Your agents learn any app overnight, while you sleep: verified Agent Skills and MCP servers for any desktop or web app."
 readme = { file = "docs/pypi.md", content-type = "text/markdown" }
 license = "Apache-2.0"
@@ -99,6 +99,13 @@ lite = [
   "fakeredis>=2.26",
   "pytest>=8",
   "pytest-asyncio>=0.23",
+]
+# `nightskill demo`: the Acme CRM example (Django), a local browser slot and the MCP server of its learned
+# tools, with no Docker and no API key.
+demo = [
+  "nightskill[sandbox]",
+  "django>=5,<6",
+  "fastmcp>=2.10",
 ]
 dev = ["pytest>=8", "pytest-asyncio>=0.23", "respx>=0.21", "fakeredis>=2.26"]
 

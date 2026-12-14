@@ -10,7 +10,7 @@
   <img alt="Linux, Windows, macOS" src="https://img.shields.io/badge/OS-Linux%20%7C%20Windows%20%7C%20macOS-a78bfa">
   <img alt="LangGraph" src="https://img.shields.io/badge/agents-LangGraph-34d399">
   <img alt="MCP" src="https://img.shields.io/badge/output-MCP%20%2B%20Agent%20Skills-f472b6">
-  <img alt="docker compose up" src="https://img.shields.io/badge/setup-docker%20compose%20up-fbbf24">
+  <img alt="Try it: nightskill demo" src="https://img.shields.io/badge/try%20it-nightskill%20demo-fbbf24">
   <img alt="Local models" src="https://img.shields.io/badge/local%20models-Ollama%20%7C%20vLLM-60a5fa">
 </p>
 
@@ -40,18 +40,23 @@
 
 ### Try it in one minute
 
-Give Claude Code 9 tested tools for an admin panel that has no API, from the [skill hub](#the-skill-hub):
+Give Claude Code tested tools for an admin panel that has no API, from the [skill hub](#the-skill-hub). No
+clone, no Docker, no API key:
 
 ```bash
-git clone https://github.com/melih-unsal/nightskill && cd nightskill
-pip install -e . && python -m playwright install chromium
-docker compose up -d adminpanel                      # the example CRM on http://localhost:8091/admin/
-nightskill daemon --web-only --port 7001 &           # a browser the tools drive, no other service needed
-nightskill install admin-panel --agent claude --app-url http://localhost:8091/admin/
-claude "Which of our customers are still leads?"
+pip install "nightskill[demo]"
+nightskill demo          # the example CRM, a browser the tools drive, and its learned tools for Claude Code
 ```
 
-`nightskill hub` lists every app in the hub with its verified tools.
+Then, in another terminal:
+
+```bash
+claude "Which Acme CRM customers are leads? Make Linus Torvalds active."
+```
+
+`nightskill demo` starts Acme CRM (a Django admin) on http://localhost:8091/admin/ and a local Chromium, installs
+the CRM's Agent Skills, and registers its MCP server with Claude Code. Ctrl-C stops it. `nightskill hub` lists
+every app in the hub with its verified tools.
 
 Or learn a web app of your own, with no Docker (Python 3.12 and a model key):
 
@@ -74,13 +79,18 @@ against the real app. The next morning your agent does not look at the screen at
 > Which of our customers are still leads? Mark Barbara Liskov as active.
 
   admin_panel_filter_customers_by_status(status="Lead")       # one MCP call, generated and verified overnight
-  -> "... | 3 results (10 total) | ... | Barbara Liskov barbara@clu.example CLU Systems Boston Lead | Hedy Lamarr ..."
-  admin_panel_set_customer_status(customer_name="Barbara Liskov", status="Active")
-  -> "... | The customer 'Barbara Liskov' was changed successfully. | ..."
+  -> [{"name": "Barbara Liskov", "email": "barbara@clu.example", "company": "CLU Systems", "city": "Boston", "status": "Lead"},
+      {"name": "Hedy Lamarr", "email": "hedy@spread.example", "company": "Spread Spectrum", "city": "Vienna", "status": "Lead"},
+      {"name": "Linus Torvalds", "email": "linus@kernel.example", "company": "Kernel Co", "city": "Portland", "status": "Lead"}]
+  admin_panel_change_customer_status(name="Barbara Liskov", status="Active")
+  -> {"messages": ["The customer 'Barbara Liskov' was changed successfully."], "rows": [...]}
 ```
 
+The tools return data, not screen text: the rows of a table as records keyed by its column headers, a form as
+its fields, and the confirmation the app showed, as if the app had an API.
+
 That admin panel has no API. Neither do most of the tools people use at work: an internal back office, an old
-ERP screen, a government or bank portal, a desktop program. nightskill learned it in one run for $0.46.
+ERP screen, a government or bank portal, a desktop program. nightskill learned it in one run.
 
 | | A computer use agent, every time | An agent with nightskill tools |
 | --- | --- | --- |
@@ -130,24 +140,30 @@ agents use every day, above all the ones with no API: desktop programs, internal
 Each row is one real run, straight from the run's `report.md`: the agents that explore run on Claude Haiku,
 the code generator on Claude Sonnet. A tool counts as verified only when its generated test passed on a fresh
 copy of the app, twice in a row, and each run ended with a real end to end check: Claude Code got the MCP
-server and a task, and had to answer it with the tools alone (all passed; the regex101 and Calc runs are older
-and had no check). The full outputs are in [`outputs/`](outputs),
+server and a task, and had to answer it with the tools alone (all passed but AbiWord, see below; the regex101 and Calc runs are older and had no check). The full outputs are in [`outputs/`](outputs),
 so you can read the generated code before installing anything.
 
 | App | What it is | Screens mapped | Actions seen (dangerous) | Verified tools | Cost of the run |
 | --- | --- | ---: | ---: | ---: | ---: |
-| [Acme CRM](outputs/admin-panel/report.md) | internal admin panel, no API ([example](docker/adminpanel)) | 31 | 178 (12) | **9** | $0.46 |
+| [Acme CRM](outputs/admin-panel/report.md) | internal admin panel, no API ([example](nightskill/demo/acme_crm)) | 33 | 187 (12) | **9** | $1.29 |
+| [HomeBank](outputs/homebank/report.md) | personal finance desktop app | 50 | 165 (2) | **12** | $0.23 |
 | [LibreOffice Writer](outputs/libreoffice-writer/report.md) | large Linux desktop app | 433 | 1133 (35) | 6 | $0.71 |
+| [AbiWord](outputs/abiword/report.md) | word processor | 49 | 152 (2) | 5 | $0.17 |
 | [LibreOffice Calc](outputs/libreoffice-calc/report.md) | large Linux desktop app | 58 | 277 (86) | 4 | $0.06 |
+| [Gnumeric](outputs/gnumeric/report.md) | GNOME spreadsheet | 25 | 120 (2) | 3 | $0.21 |
+| [gedit](outputs/gedit/report.md) | GNOME text editor | 12 | 62 (1) | 3 | $0.11 |
 | [Mousepad](outputs/texteditor/report.md) | Linux desktop text editor | 21 | 86 (2) | 8 | $0.13 |
 | [regex101.com](outputs/regex101/report.md) | public web app | 94 | 482 (205) | 3 | $0.23 |
 | [Galculator](outputs/calculator/report.md) | Linux desktop calculator | 31 | 144 (2) | 12 | $0.16 |
-| [Todo](outputs/todo/report.md) | small web app | 4 | 34 (1) | 6 | $0.07 |
+| [Todo](outputs/todo/report.md) | small web app | 4 | 34 (1) | 6 | $0.21 |
+
+Acme CRM and Todo were regenerated with structured (JSON) outputs, and their cost includes those regenerations. The AbiWord end to end check failed (Claude read its word count dialog as empty); its tools passed their tests.
 
 The Acme CRM is a Django admin with customers and orders that ships with this repo as an example of the
-software nightskill is for (`docker compose up adminpanel`, then learn `admin-panel`). Its 9 tools search,
-filter and sort customers and orders, read a customer, and change a status or a city, and none of them needs
-an API.
+software nightskill is for (`nightskill demo` runs it). Its 9 tools search and filter customers, read a customer
+or an order, add a customer, and change a status or a city, and none of them needs an API. HomeBank, AbiWord,
+Gnumeric and gedit are well known open source desktop apps that nightskill did not write and that have no API:
+HomeBank was learned on its own sample file, and its 12 tools read accounts, transactions, payees, budgets and reports.
 
 What does not work yet: apps on GTK2 (GIMP 2.10) do not report open menus to the accessibility API, so the
 agents cannot see them. GTK3 and GTK4, Qt, LibreOffice, Electron and web apps work.
@@ -217,7 +233,7 @@ When everything is healthy, the API prints where to go:
 
 ```
 +----------------------------------------------------+
-|               nightskill 0.2.0 is up               |
+|               nightskill 0.3.0 is up               |
 +----------------------------------------------------+
 | Control room (UI):        http://localhost:5173    |
 | API:                      http://localhost:8000    |
@@ -764,8 +780,8 @@ It copies the skills into the agent's folder, registers the MCP server with the 
 installed (and prints the command otherwise), and tells you what the tools need in order to run:
 
 - **web apps**: a browser slot, `nightskill daemon --web-only --port 7001`, no Docker. If the app runs
-  somewhere else for you than where it was learned, pass `--app-url` (for the Acme CRM example:
-  `docker compose up adminpanel`, then `--app-url http://localhost:8091/admin/`).
+  somewhere else for you than where it was learned, pass `--app-url`. For the Acme CRM example,
+  `nightskill demo` does all of it: it runs the CRM and the browser slot, and installs its tools.
 - **desktop apps**: the Docker desktop (`docker compose up desktop`), or `nightskill daemon` on the machine
   that has the app.
 
@@ -887,6 +903,7 @@ another version with `NIGHTSKILL_PROMPT_<NAME>=v2`.
 ```text
 nightskill learn APP [--budget USD] [--follow]   start a run and open the live page
 nightskill learn URL --lite [--budget USD]       web apps without Docker, all in this process
+nightskill demo [--headless]                     the example CRM, a browser slot and its learned tools, no Docker
 nightskill runs | status RUN | cost [RUN]        inspect runs and spend
 nightskill pause | resume | step | stop RUN      control a run (resume also works after a restart)
 nightskill speed RUN 2 | budget RUN 1.00         playback speed, raise the budget

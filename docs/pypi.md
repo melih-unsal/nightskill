@@ -24,21 +24,32 @@ calls a tool instead:
 > Which of our customers are still leads? Mark Barbara Liskov as active.
 
   admin_panel_filter_customers_by_status(status="Lead")       # one MCP call, generated and verified overnight
-  admin_panel_set_customer_status(customer_name="Barbara Liskov", status="Active")
+  -> [{"name": "Barbara Liskov", "email": "barbara@clu.example", "company": "CLU Systems", "city": "Boston", "status": "Lead"},
+      {"name": "Hedy Lamarr", "email": "hedy@spread.example", "company": "Spread Spectrum", "city": "Vienna", "status": "Lead"},
+      {"name": "Linus Torvalds", "email": "linus@kernel.example", "company": "Kernel Co", "city": "Portland", "status": "Lead"}]
+  admin_panel_change_customer_status(name="Barbara Liskov", status="Active")
+  -> {"messages": ["The customer 'Barbara Liskov' was changed successfully."], "rows": [...]}
 ```
+
+The tools return data, not screen text: the rows of a table as records keyed by its column headers, a form as
+its fields, and the confirmation the app showed, as if the app had an API.
 
 That admin panel has no API. Neither do most of the tools people use at work: an internal back office, an old
 ERP screen, a government or bank portal, a desktop program.
 
 | App | What it is | Verified tools | Cost of the run |
 | --- | --- | ---: | ---: |
-| Acme CRM | internal admin panel, no API | 9 | $0.46 |
+| Acme CRM | internal admin panel, no API | 9 | $1.29 |
+| HomeBank | personal finance desktop app | 12 | $0.23 |
 | LibreOffice Writer | large Linux desktop app | 6 | $0.71 |
+| AbiWord | word processor | 5 | $0.17 |
 | LibreOffice Calc | large Linux desktop app | 4 | $0.06 |
+| Gnumeric | GNOME spreadsheet | 3 | $0.21 |
+| gedit | GNOME text editor | 3 | $0.11 |
 | Mousepad | Linux desktop text editor | 8 | $0.13 |
 | regex101.com | public web app | 3 | $0.23 |
 | Galculator | Linux desktop calculator | 12 | $0.16 |
-| Todo | small web app | 6 | $0.07 |
+| Todo | small web app | 6 | $0.21 |
 
 ## What this package is
 

@@ -10,6 +10,7 @@ Environment:
 
 from __future__ import annotations
 
+import json
 import os
 import re
 import time
@@ -100,12 +101,15 @@ def _read(step: dict[str, Any], params: dict[str, Any]) -> str:
         return " | ".join(snap.get("texts") or [])
     if source == "window":
         return snap.get("window_title", "")
-    if source == "items":
-        found = [e for e in snap.get("elements", [])
-                 if e["role"] in ("listitem", "list item", "table cell", "tree item") or (e.get("attrs") or {}).get("repeat")]
-        # Filters and menus in a <nav> are not the content: a search result is the rows, not the filter links.
-        content = [e for e in found if not re.search(r"(^|/)nav\d+(/|$)", e.get("path") or "")]
-        return " | ".join(e["name"] for e in (content or found))
+    if source in ("items", "rows"):
+        records = _records(snap)
+        if records is not None:
+            return _json(records)
+        return _json(_items(snap))
+    if source == "fields":
+        return _json(_fields(snap))
+    if source == "page":
+        return _json(_page(snap))
     if source == "element":
         want = _selector(step, params)
         same = [e for e in snap.get("elements", []) if e["role"] == want["role"]]
@@ -119,6 +123,92 @@ def _read(step: dict[str, Any], params: dict[str, Any]) -> str:
             return value if value is not None else (e.get("name") or "")
         raise ToolError(f"element {want} not found to read")
     raise ToolError(f"unknown read source {source}")
+
+
+def _json(value: Any) -> str:
+    return json.dumps(value, ensure_ascii=False)
+
+
+def _items(snap: dict[str, Any]) -> list[str]:
+    found = [e for e in snap.get("elements", [])
+             if e["role"] in ("listitem", "list item", "table cell", "tree item") or (e.get("attrs") or {}).get("repeat")]
+    # Filters and menus in a <nav> are not the content: a search result is the rows, not the filter links.
+    content = [e for e in found if not re.search(r"(^|/)nav\d+(/|$)", e.get("path") or "")]
+    # The delete mark at the end of a row ("Buy milk ×") is a button's label, not part of the entry.
+    return [re.sub(r"\s+[^\w\s]{1,2}$", "", e["name"]) for e in (content or found)]
+
+
+def _key(column: str, i: int, seen: set[str]) -> str:
+    key = re.sub(r"[^0-9a-z]+", "_", column.lower()).strip("_") or f"col{i + 1}"
+    while key in seen:
+        key += "_"
+    seen.add(key)
+    return key
+
+
+def _records(snap: dict[str, Any]) -> list[dict[str, str]] | None:
+    """The rows of the page's main data table as records keyed by its column headers, or None without one.
+    A column with no header (the row's select box) says nothing and is left out."""
+    tables = [t for t in snap.get("tables") or [] if t.get("columns")]
+    if not tables:
+        return None
+    table = max(tables, key=lambda t: len(t.get("rows") or []))
+    cols, seen = table["columns"], set()
+    keys = [_key(c, i, seen) if c.strip() else None for i, c in enumerate(cols)]
+    out = []
+    for row in table.get("rows") or []:
+        rec = {k: (v or "").strip() for k, v in zip(keys, row) if k}
+        if any(rec.values()):
+            out.append(rec)
+    return out
+
+
+FIELD_ROLES = ("textbox", "text", "entry", "combobox", "combo box", "spinbutton", "spin button", "checkbox",
+               "check box", "switch", "slider", "password text")
+
+
+def _fields(snap: dict[str, Any]) -> dict[str, Any]:
+    """The labeled fields on screen and what they hold: a form or a detail page as one record."""
+    out: dict[str, Any] = {}
+    for e in snap.get("elements", []):
+        name = (e.get("name") or "").strip().rstrip(":").strip()
+        path = e.get("path") or ""
+        # A field in a table row belongs to that row (rows reads it); a nav field is the site's search box; a
+        # name with no word in it ("orders-0-total", "------") is no label.
+        if (e["role"] not in FIELD_ROLES or not name or name in out or re.search(r"(^|/)(nav|tr|thead|tbody|li)\d+(/|$)", path)
+                or (" " not in name and re.search(r"[-_\d]", name)) or name.startswith("--")):
+            continue
+        if e["role"] in ("checkbox", "check box", "switch"):
+            out[name] = "checked" in (e.get("states") or [])
+        else:
+            out[name] = e.get("value") if e.get("value") is not None else ""
+    return out
+
+
+def _page(snap: dict[str, Any]) -> dict[str, Any]:
+    """What a page shows, as data: its confirmations, its fields and its table rows. Empty parts are left out."""
+    out: dict[str, Any] = {"title": snap.get("window_title", "")}
+    if snap.get("messages"):
+        out["messages"] = snap["messages"]
+    records = _records(snap)
+    fields = _fields(snap) if not records or not snap.get("messages") else {}
+    if fields:
+        out["fields"] = fields
+    items = [] if records else _items(snap)
+    if records:
+        out["rows"] = records
+    elif items:
+        out["items"] = items
+    # Counters and totals ("2 items left", "3 results (10 total)"): short texts with a number in them that are
+    # not already a row or an entry. A page's other text is its header and menus.
+    shown = set(items) | {v for r in records or [] for v in r.values()}
+    status = [t for t in snap.get("texts") or [] if re.search(r"\d", t) and len(t) <= 80 and t not in shown
+              and t not in (snap.get("messages") or [])][:8]
+    if status:
+        out["status"] = status
+    if not (fields or records or items or status or snap.get("messages")):
+        out["text"] = (snap.get("texts") or [])[:20]
+    return out
 
 
 def run_steps(steps: list[dict[str, Any]], params: dict[str, Any]) -> str:

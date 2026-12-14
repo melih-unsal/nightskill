@@ -17,7 +17,7 @@ class Step(BaseModel):
     param: str | None = None
     clear: bool = False
     seconds: float | None = None
-    source: Literal["text0", "texts", "element", "items", "window"] | None = None
+    source: Literal["text0", "texts", "element", "items", "rows", "fields", "page", "window"] | None = None
     css: str | None = Field(default=None, description="web only: stable selector shown on the screen (#id, [data-testid=...])")
 
 
@@ -271,7 +271,7 @@ def validate_spec(spec: ToolSpec, allowed_evidence: set[int], results: list[dict
                     f"read where the result appears: {hint}")
         return (f"it says it returns {spec.returns!r} but reads back {st.role} '{st.name}', the field it typed into, "
                 f"which only holds its input: read where the result appears: {hint}")
-    reads_page = any(st.op == "read" and st.source == "texts" for st in spec.steps)
+    reads_page = any(st.op == "read" and st.source in ("texts", "page") for st in spec.steps)
     for case in spec.tests:
         expected = (case.expect_contains or "").strip()
         if reads_page and case.expect_contains is not None and len(expected) < 4:

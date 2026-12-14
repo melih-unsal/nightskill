@@ -321,7 +321,7 @@ services:
 
   # Acme CRM: a Django admin with no API, the kind of internal tool nightskill is for (app `admin-panel`).
   adminpanel:
-    build: { context: ./docker/adminpanel }
+    build: { context: ., dockerfile: docker/adminpanel/Dockerfile }
     restart: unless-stopped
     ports: ["127.0.0.1:${ADMINPANEL_PORT:-8091}:8000"]
     healthcheck:

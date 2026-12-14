@@ -1,7 +1,7 @@
 {
   "todo_add": {
     "name": "todo_add",
-    "description": "Add a new task to the todo list by its title. Returns the visible text of the list after adding, including the new task and the items counter.",
+    "description": "Add a new task to the list by its title. Returns the visible text of the task list after adding.",
     "params": [
       {
         "name": "title",
@@ -55,11 +55,11 @@
         "param": null,
         "clear": false,
         "seconds": null,
-        "source": "texts",
+        "source": "page",
         "css": null
       }
     ],
-    "returns": "Visible text of the task list, containing the new task title and the items left counter",
+    "returns": "Visible text of the list, including the new task and the items-left counter",
     "tests": [
       {
         "args": [
@@ -76,19 +76,19 @@
     "evidence": [
       756,
       732,
-      760,
-      733
+      733,
+      760
     ],
     "confidence": 0.9
   },
   "todo_mark_done": {
     "name": "todo_mark_done",
-    "description": "Mark an existing task as done by its title. Returns the visible text afterwards, including the updated items left counter.",
+    "description": "Mark an existing task as done by its title. Returns the visible text showing the updated items-left counter.",
     "params": [
       {
         "name": "title",
         "type": "string",
-        "description": "Exact title of the existing task to mark as done"
+        "description": "Title of the existing task to mark done"
       }
     ],
     "steps": [
@@ -125,11 +125,11 @@
         "param": null,
         "clear": false,
         "seconds": null,
-        "source": "texts",
+        "source": "page",
         "css": null
       }
     ],
-    "returns": "Visible text of the task list with the updated items left counter",
+    "returns": "Visible text of the list with the updated counter",
     "tests": [
       {
         "args": [
@@ -166,7 +166,7 @@
       {
         "name": "title",
         "type": "string",
-        "description": "Exact title of the existing task to delete"
+        "description": "Title of the task to delete"
       }
     ],
     "steps": [
@@ -203,11 +203,11 @@
         "param": null,
         "clear": false,
         "seconds": null,
-        "source": "texts",
+        "source": "page",
         "css": null
       }
     ],
-    "returns": "Visible text of the remaining tasks and the items left counter",
+    "returns": "Visible text of the remaining tasks and counter",
     "tests": [
       {
         "args": [
@@ -249,7 +249,7 @@
   },
   "todo_show_active": {
     "name": "todo_show_active",
-    "description": "Show only the active (not completed) tasks and return their visible text with the items counter.",
+    "description": "Switch to the Active view and return the tasks that are not yet done, with the items-left counter.",
     "params": [],
     "steps": [
       {
@@ -273,11 +273,11 @@
         "param": null,
         "clear": false,
         "seconds": null,
-        "source": "texts",
+        "source": "page",
         "css": null
       }
     ],
-    "returns": "visible text of the Active view",
+    "returns": "Visible text of the Active view",
     "tests": [
       {
         "args": [],
@@ -287,7 +287,7 @@
             "args": [
               {
                 "name": "title",
-                "value": "Test task 1"
+                "value": "Test task one"
               }
             ]
           },
@@ -296,7 +296,7 @@
             "args": [
               {
                 "name": "title",
-                "value": "Test task 2"
+                "value": "Test task two"
               }
             ]
           },
@@ -305,12 +305,12 @@
             "args": [
               {
                 "name": "title",
-                "value": "Test task 1"
+                "value": "Test task one"
               }
             ]
           }
         ],
-        "expect_contains": "Test task 2",
+        "expect_contains": "Test task two",
         "expect_equals": null
       }
     ],
@@ -322,7 +322,7 @@
   },
   "todo_list": {
     "name": "todo_list",
-    "description": "List all tasks currently in the todo app (All view) and the remaining-items counter. Returns the visible text of the task list.",
+    "description": "List the tasks currently shown in the todo app under the All filter. Returns the task rows as items.",
     "params": [],
     "steps": [
       {
@@ -346,11 +346,11 @@
         "param": null,
         "clear": false,
         "seconds": null,
-        "source": "texts",
+        "source": "items",
         "css": null
       }
     ],
-    "returns": "Visible text of the All view: task titles and the 'N items left' counter",
+    "returns": "names of the tasks listed in the All view",
     "tests": [
       {
         "args": [],
@@ -394,13 +394,13 @@
     "evidence": [
       736,
       759,
-      761
+      756
     ],
     "confidence": 0.8
   },
   "todo_show_completed": {
     "name": "todo_show_completed",
-    "description": "Show only completed tasks (Completed filter) and return the visible text of that view.",
+    "description": "Show only the completed tasks (Completed filter) and return them as items.",
     "params": [],
     "steps": [
       {
@@ -424,11 +424,11 @@
         "param": null,
         "clear": false,
         "seconds": null,
-        "source": "texts",
+        "source": "items",
         "css": null
       }
     ],
-    "returns": "Visible text of the Completed view: only finished task titles and the counter",
+    "returns": "names of the completed tasks in the Completed view",
     "tests": [
       {
         "args": [],
@@ -438,7 +438,7 @@
             "args": [
               {
                 "name": "title",
-                "value": "Test task 1"
+                "value": "Test task one"
               }
             ]
           },
@@ -447,7 +447,7 @@
             "args": [
               {
                 "name": "title",
-                "value": "Test task 2"
+                "value": "Test task two"
               }
             ]
           },
@@ -456,7 +456,7 @@
             "args": [
               {
                 "name": "title",
-                "value": "Test task 1"
+                "value": "Test task one"
               }
             ]
           },
@@ -465,13 +465,14 @@
             "args": []
           }
         ],
-        "expect_contains": "Test task 1",
+        "expect_contains": "Test task one",
         "expect_equals": null
       }
     ],
     "evidence": [
       736,
-      759
+      759,
+      758
     ],
     "confidence": 0.8
   }

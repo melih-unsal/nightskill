@@ -16,7 +16,7 @@ RUN apt-get update && apt-get install -y --no-install-recommends \
       xdotool x11-utils x11-xserver-utils xauth procps psmisc curl ca-certificates libnss3-tools libatomic1 \
       libglib2.0-bin dconf-gsettings-backend dconf-cli \
       fonts-dejavu-core fonts-noto-core fonts-noto-color-emoji \
-      galculator mousepad \
+      galculator mousepad gnumeric abiword homebank gedit \
     && if [ "$INSTALL_LIBREOFFICE" = "true" ]; then apt-get install -y --no-install-recommends libreoffice-calc libreoffice-writer libreoffice-gtk3; fi \
     && rm -rf /var/lib/apt/lists/*
 

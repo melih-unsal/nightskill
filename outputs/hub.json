@@ -1,6 +1,55 @@
 {
-  "generated": "2026-12-14T19:23:04+00:00",
+  "generated": "2026-12-14T22:46:50+00:00",
   "apps": [
+    {
+      "name": "abiword",
+      "title": "AbiWord",
+      "kind": "desktop",
+      "platform": "linux",
+      "launch": "abiword",
+      "tools": [
+        {
+          "name": "abiword_word_count",
+          "description": "Count the words in the current document using Tools > Word Count. Returns the dialog text with the statistics, then closes the dialog."
+        },
+        {
+          "name": "abiword_toggle_bold",
+          "description": "Toggle the Bold formatting button and return the window title, which shows the modified mark."
+        },
+        {
+          "name": "abiword_toggle_italic",
+          "description": "Toggle the Italic formatting button and return the window title, which shows the modified mark."
+        },
+        {
+          "name": "abiword_toggle_underline",
+          "description": "Toggle the Underline formatting button and return the window title, which shows the modified mark."
+        },
+        {
+          "name": "abiword_write_text",
+          "description": "Write text into the document body and return the word count shown by the Word Count dialog as confirmation."
+        }
+      ],
+      "cost_usd": 0.1672,
+      "screens": 49,
+      "actions": 152,
+      "run_id": "abiword-12142221-24a1",
+      "learned_at": "2026-12-14",
+      "files": [
+        "app_graph.json",
+        "mcp_server/ns_runtime.py",
+        "mcp_server/requirements.txt",
+        "mcp_server/server.py",
+        "mcp_server/tests/pytest.ini",
+        "mcp_server/tests/test_abiword_tools.py",
+        "mcp_server/tool_specs.json",
+        "report.md",
+        "skills/abiword-toggle-bold/SKILL.md",
+        "skills/abiword-toggle-italic/SKILL.md",
+        "skills/abiword-toggle-underline/SKILL.md",
+        "skills/abiword-word-count/SKILL.md",
+        "skills/abiword-write-text/SKILL.md"
+      ]
+    },
     {
       "name": "admin-panel",
       "title": "Acme CRM (Django admin)",
@@ -9,45 +58,45 @@
       "launch": "http://127.0.0.1:8091/admin/",
       "tools": [
         {
-          "name": "admin_panel_search_customers",
-          "description": "Search customers by name and return the matching rows with the result count."
-        },
-        {
-          "name": "admin_panel_get_customer_details",
-          "description": "Open a customer's change form from the Customers list and read their details (name, email, company, city, status, orders)."
-        },
-        {
-          "name": "admin_panel_set_customer_status",
-          "description": "Change a customer's status (Lead, Active or Churned) and save; returns the confirmation message."
-        },
-        {
-          "name": "admin_panel_list_orders_by_status",
-          "description": "List the orders with a given status (New, Paid, Shipped or Cancelled) and the result count."
-        },
-        {
-          "name": "admin_panel_set_order_status",
+          "name": "admin_panel_change_order_status",
           "description": "Change an order's status and save; returns the confirmation message."
         },
         {
+          "name": "admin_panel_change_customer_status",
+          "description": "Change a customer's status (Lead, Active or Churned) and save; returns the confirmation."
+        },
+        {
+          "name": "admin_panel_add_customer",
+          "description": "Add a new customer with name, email, company, city and status; returns the confirmation."
+        },
+        {
+          "name": "admin_panel_search_customers",
+          "description": "Search the Customers list by name and return the matching rows (name, email, company, city, status) as records."
+        },
+        {
+          "name": "admin_panel_read_customer",
+          "description": "Open a customer's change page from the Customers list and return its fields (name, email, company, city, status)."
+        },
+        {
+          "name": "admin_panel_list_orders_by_status",
+          "description": "List the orders that have a given status (New, Paid, Shipped or Cancelled) and return the rows."
+        },
+        {
+          "name": "admin_panel_read_order",
+          "description": "Open an order from the Orders list and return its details (customer, product, quantity, total, status)."
+        },
+        {
+          "name": "admin_panel_update_customer_city",
+          "description": "Replace a customer's City on the change form and save; returns the confirmation message."
+        },
+        {
           "name": "admin_panel_filter_customers_by_status",
-          "description": "List customers having a given status (Lead, Active or Churned) using the sidebar status filter; returns the rows and the result count."
-        },
-        {
-          "name": "admin_panel_set_customer_city",
-          "description": "Change a customer's city and save; returns the confirmation message."
-        },
-        {
-          "name": "admin_panel_sort_orders_by_column",
-          "description": "Sort the Orders list by a column (ID, CUSTOMER, PRODUCT, QUANTITY or TOTAL) and return the visible rows in the new order."
-        },
-        {
-          "name": "admin_panel_sort_customers_by_column",
-          "description": "Sort the Customers list by a column (NAME, EMAIL, COMPANY, CITY or STATUS) and return the rows in the new order."
+          "description": "List customers having a given status (Lead, Active or Churned) using the sidebar filter; returns the rows."
         }
       ],
-      "cost_usd": 0.4643,
-      "screens": 31,
-      "actions": 178,
+      "cost_usd": 1.2898,
+      "screens": 33,
+      "actions": 187,
       "run_id": "admin-panel-12141901-b5e5",
       "learned_at": "2026-12-14",
       "files": [
@@ -59,15 +108,15 @@
         "mcp_server/tests/test_admin_panel_tools.py",
         "mcp_server/tool_specs.json",
         "report.md",
+        "skills/admin-panel-add-customer/SKILL.md",
+        "skills/admin-panel-change-customer-status/SKILL.md",
+        "skills/admin-panel-change-order-status/SKILL.md",
         "skills/admin-panel-filter-customers-by-status/SKILL.md",
-        "skills/admin-panel-get-customer-details/SKILL.md",
         "skills/admin-panel-list-orders-by-status/SKILL.md",
+        "skills/admin-panel-read-customer/SKILL.md",
+        "skills/admin-panel-read-order/SKILL.md",
         "skills/admin-panel-search-customers/SKILL.md",
-        "skills/admin-panel-set-customer-city/SKILL.md",
-        "skills/admin-panel-set-customer-status/SKILL.md",
-        "skills/admin-panel-set-order-status/SKILL.md",
-        "skills/admin-panel-sort-customers-by-column/SKILL.md",
-        "skills/admin-panel-sort-orders-by-column/SKILL.md"
+        "skills/admin-panel-update-customer-city/SKILL.md"
       ]
     },
     {
@@ -152,6 +201,168 @@
         "skills/calculator-square-root/SKILL.md",
         "skills/calculator-square/SKILL.md",
         "skills/calculator-subtract/SKILL.md"
+      ]
+    },
+    {
+      "name": "gedit",
+      "title": "gedit",
+      "kind": "desktop",
+      "platform": "linux",
+      "launch": "gedit",
+      "tools": [
+        {
+          "name": "gedit_write_text",
+          "description": "Write text into the current gedit document (replaces existing content) and return the document text."
+        },
+        {
+          "name": "gedit_find_replace_all",
+          "description": "Replace all occurrences of a search text with a replacement text in the current document and return the resulting document text."
+        },
+        {
+          "name": "gedit_find_replace_count",
+          "description": "Find and replace all occurrences and return the status message showing how many were replaced (or that the text was not found)."
+        }
+      ],
+      "cost_usd": 0.1125,
+      "screens": 12,
+      "actions": 62,
+      "run_id": "gedit-12142241-9585",
+      "learned_at": "2026-12-14",
+      "files": [
+        "app_graph.json",
+        "mcp_server/ns_runtime.py",
+        "mcp_server/requirements.txt",
+        "mcp_server/server.py",
+        "mcp_server/tests/pytest.ini",
+        "mcp_server/tests/test_gedit_tools.py",
+        "mcp_server/tool_specs.json",
+        "report.md",
+        "skills/gedit-find-replace-all/SKILL.md",
+        "skills/gedit-find-replace-count/SKILL.md",
+        "skills/gedit-write-text/SKILL.md"
+      ]
+    },
+    {
+      "name": "gnumeric",
+      "title": "Gnumeric",
+      "kind": "desktop",
+      "platform": "linux",
+      "launch": "gnumeric",
+      "tools": [
+        {
+          "name": "gnumeric_read_function_list",
+          "description": "Open the Function Selector dialog and return the names of the available spreadsheet functions with their descriptions, then close the dialog without inserting anything."
+        },
+        {
+          "name": "gnumeric_read_chart_types",
+          "description": "Open the chart wizard and return the list of available chart types, then cancel the wizard."
+        },
+        {
+          "name": "gnumeric_new_workbook",
+          "description": "Create a new workbook with the New toolbar button and return the window title of the new workbook."
+        }
+      ],
+      "cost_usd": 0.2072,
+      "screens": 25,
+      "actions": 120,
+      "run_id": "gnumeric-12142212-9987",
+      "learned_at": "2026-12-14",
+      "files": [
+        "app_graph.json",
+        "mcp_server/ns_runtime.py",
+        "mcp_server/requirements.txt",
+        "mcp_server/server.py",
+        "mcp_server/tests/pytest.ini",
+        "mcp_server/tests/test_gnumeric_tools.py",
+        "mcp_server/tool_specs.json",
+        "report.md",
+        "skills/gnumeric-new-workbook/SKILL.md",
+        "skills/gnumeric-read-chart-types/SKILL.md",
+        "skills/gnumeric-read-function-list/SKILL.md"
+      ]
+    },
+    {
+      "name": "homebank",
+      "title": "HomeBank",
+      "kind": "desktop",
+      "platform": "linux",
+      "launch": "mkdir -p \"$HOME/.config/homebank\" \"$HOME/Documents\"; printf \"[General]\\nShowSplash=false\\nShowWelcome=false\\nLoadLast=false\\n\" > \"$HOME/.config/homebank/preferences\"; cp /usr/share/homebank/datas/example.xhb \"$HOME/Documents/household.xhb\"; homebank \"$HOME/Documents/household.xhb\"",
+      "tools": [
+        {
+          "name": "homebank_list_payees",
+          "description": "List the payees known in HomeBank by opening the Manage Payees screen. Returns the payee names."
+        },
+        {
+          "name": "homebank_list_categories",
+          "description": "List the categories and subcategories of HomeBank by opening the Manage Categories screen. Returns the category names."
+        },
+        {
+          "name": "homebank_list_all_transactions",
+          "description": "List transactions of all accounts via Transactions > Show all... Returns the rows of the transaction table."
+        },
+        {
+          "name": "homebank_list_currencies",
+          "description": "List the currencies and exchange rates defined in HomeBank (Manage > Currencies). Returns the rows of the currencies table."
+        },
+        {
+          "name": "homebank_list_assignments",
+          "description": "List the keyword-to-payee assignment rules (Manage > Assignments). Returns the rules table rows."
+        },
+        {
+          "name": "homebank_list_scheduled_transactions",
+          "description": "List the scheduled recurring transactions (Manage > Scheduled/Template). Returns the table rows."
+        },
+        {
+          "name": "homebank_list_tags",
+          "description": "List the tags defined in HomeBank (Manage > Tags). Returns the tag names."
+        },
+        {
+          "name": "homebank_read_budget",
+          "description": "Read the monthly budget table per category (Manage > Budget (table view)). Returns the table rows."
+        },
+        {
+          "name": "homebank_read_statistics_report",
+          "description": "Open the Statistics Report from the Reports menu and return its fields (date range, period, totals for expense, income and total). Closes the report afterwards."
+        },
+        {
+          "name": "homebank_read_trend_time_report",
+          "description": "Open the Trend Time report from the Reports menu and return its fields (date range, interval and options). Closes it afterwards."
+        },
+        {
+          "name": "homebank_read_budget_manage",
+          "description": "Open Manage Budget from Manage > Budget... and return the category budget rows (Expense/Income categories). Closes it afterwards."
+        },
+        {
+          "name": "homebank_read_balance_report",
+          "description": "Open the Balance report and return its visible content."
+        }
+      ],
+      "cost_usd": 0.2264,
+      "screens": 50,
+      "actions": 165,
+      "run_id": "homebank-12142221-fa80",
+      "learned_at": "2026-12-14",
+      "files": [
+        "app_graph.json",
+        "mcp_server/ns_runtime.py",
+        "mcp_server/requirements.txt",
+        "mcp_server/server.py",
+        "mcp_server/tests/pytest.ini",
+        "mcp_server/tests/test_homebank_tools.py",
+        "mcp_server/tool_specs.json",
+        "report.md",
+        "skills/homebank-list-all-transactions/SKILL.md",
+        "skills/homebank-list-assignments/SKILL.md",
+        "skills/homebank-list-categories/SKILL.md",
+        "skills/homebank-list-currencies/SKILL.md",
+        "skills/homebank-list-payees/SKILL.md",
+        "skills/homebank-list-scheduled-transactions/SKILL.md",
+        "skills/homebank-list-tags/SKILL.md",
+        "skills/homebank-read-balance-report/SKILL.md",
+        "skills/homebank-read-budget-manage/SKILL.md",
+        "skills/homebank-read-budget/SKILL.md",
+        "skills/homebank-read-statistics-report/SKILL.md",
+        "skills/homebank-read-trend-time-report/SKILL.md"
       ]
     },
     {
@@ -362,11 +573,11 @@
       "tools": [
         {
           "name": "todo_add",
-          "description": "Add a new task to the todo list by its title. Returns the visible text of the list after adding, including the new task and the items counter."
+          "description": "Add a new task to the list by its title. Returns the visible text of the task list after adding."
         },
         {
           "name": "todo_mark_done",
-          "description": "Mark an existing task as done by its title. Returns the visible text afterwards, including the updated items left counter."
+          "description": "Mark an existing task as done by its title. Returns the visible text showing the updated items-left counter."
         },
         {
           "name": "todo_delete",
@@ -374,18 +585,18 @@
         },
         {
           "name": "todo_show_active",
-          "description": "Show only the active (not completed) tasks and return their visible text with the items counter."
+          "description": "Switch to the Active view and return the tasks that are not yet done, with the items-left counter."
         },
         {
           "name": "todo_list",
-          "description": "List all tasks currently in the todo app (All view) and the remaining-items counter. Returns the visible text of the task list."
+          "description": "List the tasks currently shown in the todo app under the All filter. Returns the task rows as items."
         },
         {
           "name": "todo_show_completed",
-          "description": "Show only completed tasks (Completed filter) and return the visible text of that view."
+          "description": "Show only the completed tasks (Completed filter) and return them as items."
         }
       ],
-      "cost_usd": 0.0671,
+      "cost_usd": 0.2136,
       "screens": 4,
       "actions": 34,
       "run_id": "todo-12141635-e5ff",

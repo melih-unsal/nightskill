@@ -1,11 +1,11 @@
 ---
 name: admin-panel-filter-customers-by-status
-description: List customers having a given status (Lead, Active or Churned) using the sidebar status filter; returns the rows and the result count. Works on Acme CRM (Django admin); returns Customer rows with the given status and the 'N results (10 total)' count.
+description: List customers having a given status (Lead, Active or Churned) using the sidebar filter; returns the rows. Works on Acme CRM (Django admin); returns Customer rows (name, email, company, city, status) with the given status.
 ---
 
 # Admin Panel Filter Customers By Status
 
-List customers having a given status (Lead, Active or Churned) using the sidebar status filter; returns the rows and the result count.
+List customers having a given status (Lead, Active or Churned) using the sidebar filter; returns the rows.
 
 Learned automatically by nightskill from Acme CRM (Django admin) (run `admin-panel-12141901-b5e5`, 2026-12-14).
 Status: **verified** (generated tests passed against a fresh app instance).
@@ -13,15 +13,14 @@ Status: **verified** (generated tests passed against a fresh app instance).
 ## Fastest way: the MCP tool
 
 Call `admin_panel_filter_customers_by_status` on the `nightskill-admin-panel` MCP server
-(`status`: Status link name: Lead, Active or Churned).
-It returns: Customer rows with the given status and the 'N results (10 total)' count
+(`status`: Lead, Active or Churned).
+It returns: Customer rows (name, email, company, city, status) with the given status
 
 ## Steps (what the tool does in the app)
 
-1. Press `Escape`
-2. Click link 'Customers'
-3. Click link '{status}'
-4. Read the result (texts)
+1. Click link 'Customers'
+2. Click link '{status}'
+3. Read the result (rows)
 
 ## Notes
 

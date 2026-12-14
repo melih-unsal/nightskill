@@ -1,0 +1,65 @@
+"""`nightskill demo`: the packaged CRM, its options and the MCP registration command."""
+
+from __future__ import annotations
+
+import subprocess
+from pathlib import Path
+
+import pytest
+from typer.testing import CliRunner
+
+from nightskill import cli
+from nightskill.demo import run as demo
+
+
+def test_the_crm_ships_inside_the_package() -> None:
+    for rel in ("manage.py", "settings.py", "urls.py", "crm/models.py", "crm/admin.py",
+                "crm/management/commands/seed.py", "crm/migrations/0001_initial.py"):
+        assert (demo.CRM_DIR / rel).exists(), rel
+
+
+def test_demo_keeps_its_data_out_of_the_working_folder(tmp_path: Path, monkeypatch) -> None:
+    monkeypatch.delenv("NIGHTSKILL_DEMO_DIR", raising=False)
+    assert demo.home(demo.DemoOptions()) == Path.home() / ".nightskill"
+    monkeypatch.setenv("NIGHTSKILL_DEMO_DIR", str(tmp_path))
+    assert demo.home(demo.DemoOptions()) == tmp_path
+    env = demo.crm_env(tmp_path)
+    assert env["ACME_SEED_DB"] == str(tmp_path / "seed.sqlite3") and env["DJANGO_SETTINGS_MODULE"] == "settings"
+
+
+def test_demo_names_the_missing_extra(monkeypatch) -> None:
+    real = __import__
+
+    def fake(name, *a, **kw):  # noqa: ANN001, ANN002, ANN003
+        if name == "django":
+            raise ImportError(name)
+        return real(name, *a, **kw)
+
+    monkeypatch.setattr("builtins.__import__", fake)
+    with pytest.raises(demo.DemoError, match=r'nightskill\[demo\]'):
+        demo.check_extras()
+
+
+def test_demo_registers_the_server_with_this_python(tmp_path: Path, monkeypatch) -> None:
+    out = tmp_path / "outputs" / "admin-panel"
+    (out / "mcp_server").mkdir(parents=True)
+    calls = []
+    monkeypatch.setattr("nightskill.hub.fetch", lambda name, dest_root=None: out)
+    monkeypatch.setattr("nightskill.generation.install.install", lambda *a, **kw: {"installed": [1, 2], "target": "x"})
+    monkeypatch.setattr(demo.shutil, "which", lambda name: "/usr/bin/claude")
+    monkeypatch.setattr(demo.subprocess, "run", lambda cmd, **kw: calls.append(cmd) or subprocess.CompletedProcess(cmd, 0))
+    opts = demo.DemoOptions(data_dir=tmp_path)
+    _, shown, registered = demo.install_tools(opts, demo.Console(quiet=True))
+    assert registered and calls[0][:3] == ["claude", "mcp", "remove"]
+    add = calls[1]
+    assert add[:5] == ["claude", "mcp", "add", "-s", "user"] and "NIGHTSKILL_APP_URL=http://127.0.0.1:8091/admin/" in add
+    assert add[-2] == demo.sys.executable and add[-1].endswith("server.py") and "claude mcp add" in shown
+
+
+def test_demo_command_reports_problems_without_a_traceback(monkeypatch) -> None:
+    def boom(opts, console):  # noqa: ANN001, ARG001
+        raise demo.DemoError("port 8091 is in use")
+
+    monkeypatch.setattr(demo, "run_demo", boom)
+    res = CliRunner().invoke(cli.app, ["demo", "--headless"])
+    assert res.exit_code == 1 and "port 8091 is in use" in res.output
