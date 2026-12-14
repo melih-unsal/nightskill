@@ -77,7 +77,7 @@ class VisionElement(BaseModel):
 
 class VisionScreen(BaseModel):
     summary: str = Field(description="One sentence: what screen or dialog this is")
-    elements: list[VisionElement] = Field(description="Interactive controls you can see, at most 40")
+    elements: list[VisionElement] = Field(description="Interactive controls you can see, at most 40, page content first, then browser controls")
 
 
 class VisionLocation(BaseModel):
