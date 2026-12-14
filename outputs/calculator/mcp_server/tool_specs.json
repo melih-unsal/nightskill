@@ -1,27 +1,51 @@
 {
   "calculator_add": {
     "name": "calculator_add",
-    "description": "Add two numbers on the galculator main window and return the result shown on the display. Starts from a cleared display: press AC first is NOT used; the test starts from a fresh app whose display shows 0. Enters the first number digit by digit, '+', the second number digit by digit, '=', then reads the display.",
+    "description": "Add two non-negative integers on the calculator and return the result shown on the display.",
     "params": [
       {
-        "name": "first",
-        "type": "string",
-        "description": "first operand, digits only"
+        "name": "a",
+        "type": "integer",
+        "description": "First number (digits only)"
       },
       {
-        "name": "second",
-        "type": "string",
-        "description": "second operand, digits only"
+        "name": "b",
+        "type": "integer",
+        "description": "Second number (digits only)"
       }
     ],
     "steps": [
+      {
+        "op": "key",
+        "role": null,
+        "name": null,
+        "text": null,
+        "keys": "Escape",
+        "param": null,
+        "clear": false,
+        "seconds": null,
+        "source": null,
+        "css": null
+      },
+      {
+        "op": "click",
+        "role": "toggle button",
+        "name": "C",
+        "text": null,
+        "keys": null,
+        "param": null,
+        "clear": false,
+        "seconds": null,
+        "source": null,
+        "css": null
+      },
       {
         "op": "click_each_char",
         "role": "toggle button",
         "name": null,
         "text": null,
         "keys": null,
-        "param": "first",
+        "param": "a",
         "clear": false,
         "seconds": null,
         "source": null,
@@ -45,7 +69,7 @@
         "name": null,
         "text": null,
         "keys": null,
-        "param": "second",
+        "param": "b",
         "clear": false,
         "seconds": null,
         "source": null,
@@ -76,71 +100,78 @@
         "css": null
       }
     ],
-    "returns": "the sum as shown on the calculator display",
+    "returns": "The sum shown on the display",
     "tests": [
       {
         "args": [
           {
-            "name": "first",
-            "value": "2"
-          },
-          {
-            "name": "second",
-            "value": "3"
-          }
-        ],
-        "setup": [],
-        "expect_contains": null,
-        "expect_equals": "5"
-      },
-      {
-        "args": [
-          {
-            "name": "first",
-            "value": "21"
-          },
-          {
-            "name": "second",
+            "name": "a",
             "value": "7"
+          },
+          {
+            "name": "b",
+            "value": "5"
           }
         ],
         "setup": [],
-        "expect_contains": null,
-        "expect_equals": "28"
+        "expect_contains": "12",
+        "expect_equals": null
       }
     ],
     "evidence": [
-      2,
-      3,
-      1,
-      85,
-      407
+      213,
+      235,
+      214
     ],
-    "confidence": 0.85
+    "confidence": 0.9
   },
   "calculator_subtract": {
     "name": "calculator_subtract",
-    "description": "Subtract the second number from the first on the galculator main window and return the result shown on the display. Use on a fresh app with display 0.",
+    "description": "Subtract the second non-negative integer from the first and return the result shown on the display.",
     "params": [
       {
-        "name": "minuend",
-        "type": "string",
-        "description": "number to subtract from, digits only"
+        "name": "a",
+        "type": "integer",
+        "description": "Number to subtract from (digits only)"
       },
       {
-        "name": "subtrahend",
-        "type": "string",
-        "description": "number to subtract, digits only"
+        "name": "b",
+        "type": "integer",
+        "description": "Number to subtract (digits only)"
       }
     ],
     "steps": [
+      {
+        "op": "key",
+        "role": null,
+        "name": null,
+        "text": null,
+        "keys": "Escape",
+        "param": null,
+        "clear": false,
+        "seconds": null,
+        "source": null,
+        "css": null
+      },
+      {
+        "op": "click",
+        "role": "toggle button",
+        "name": "C",
+        "text": null,
+        "keys": null,
+        "param": null,
+        "clear": false,
+        "seconds": null,
+        "source": null,
+        "css": null
+      },
       {
         "op": "click_each_char",
         "role": "toggle button",
         "name": null,
         "text": null,
         "keys": null,
-        "param": "minuend",
+        "param": "a",
         "clear": false,
         "seconds": null,
         "source": null,
@@ -164,7 +195,7 @@
         "name": null,
         "text": null,
         "keys": null,
-        "param": "subtrahend",
+        "param": "b",
         "clear": false,
         "seconds": null,
         "source": null,
@@ -195,55 +226,77 @@
         "css": null
       }
     ],
-    "returns": "the difference as shown on the calculator display",
+    "returns": "The difference shown on the display",
     "tests": [
       {
         "args": [
           {
-            "name": "minuend",
+            "name": "a",
             "value": "9"
           },
           {
-            "name": "subtrahend",
+            "name": "b",
             "value": "4"
           }
         ],
         "setup": [],
-        "expect_contains": null,
-        "expect_equals": "5"
+        "expect_contains": "5",
+        "expect_equals": null
       }
     ],
     "evidence": [
-      84,
-      89,
-      58,
-      86
+      228,
+      235
     ],
-    "confidence": 0.8
+    "confidence": 0.9
   },
   "calculator_multiply": {
     "name": "calculator_multiply",
-    "description": "Multiply two numbers on the galculator main window and return the result shown on the display. Use on a fresh app with display 0.",
+    "description": "Multiply two non-negative integers and return the product shown on the display.",
     "params": [
       {
-        "name": "first",
-        "type": "string",
-        "description": "first factor, digits only"
+        "name": "a",
+        "type": "integer",
+        "description": "First factor (digits only)"
       },
       {
-        "name": "second",
-        "type": "string",
-        "description": "second factor, digits only"
+        "name": "b",
+        "type": "integer",
+        "description": "Second factor (digits only)"
       }
     ],
     "steps": [
+      {
+        "op": "key",
+        "role": null,
+        "name": null,
+        "text": null,
+        "keys": "Escape",
+        "param": null,
+        "clear": false,
+        "seconds": null,
+        "source": null,
+        "css": null
+      },
+      {
+        "op": "click",
+        "role": "toggle button",
+        "name": "C",
+        "text": null,
+        "keys": null,
+        "param": null,
+        "clear": false,
+        "seconds": null,
+        "source": null,
+        "css": null
+      },
       {
         "op": "click_each_char",
         "role": "toggle button",
         "name": null,
         "text": null,
         "keys": null,
-        "param": "first",
+        "param": "a",
         "clear": false,
         "seconds": null,
         "source": null,
@@ -267,7 +320,7 @@
         "name": null,
         "text": null,
         "keys": null,
-        "param": "second",
+        "param": "b",
         "clear": false,
         "seconds": null,
         "source": null,
@@ -298,53 +351,77 @@
         "css": null
       }
     ],
-    "returns": "the product as shown on the calculator display",
+    "returns": "The product shown on the display",
     "tests": [
       {
         "args": [
           {
-            "name": "first",
+            "name": "a",
             "value": "6"
           },
           {
-            "name": "second",
-            "value": "7"
+            "name": "b",
+            "value": "3"
           }
         ],
         "setup": [],
-        "expect_contains": null,
-        "expect_equals": "42"
+        "expect_contains": "18",
+        "expect_equals": null
       }
     ],
     "evidence": [
-      92,
-      86
+      243,
+      235
     ],
-    "confidence": 0.8
+    "confidence": 0.9
   },
   "calculator_divide": {
     "name": "calculator_divide",
-    "description": "Divide the first number by the second on the galculator main window and return the quotient shown on the display. Use on a fresh app with display 0.",
+    "description": "Divide the first non-negative integer by the second and return the quotient shown on the display.",
     "params": [
       {
-        "name": "dividend",
-        "type": "string",
-        "description": "number to divide, digits only"
+        "name": "a",
+        "type": "integer",
+        "description": "Dividend (digits only)"
       },
       {
-        "name": "divisor",
-        "type": "string",
-        "description": "number to divide by, digits only"
+        "name": "b",
+        "type": "integer",
+        "description": "Divisor (digits only)"
       }
     ],
     "steps": [
+      {
+        "op": "key",
+        "role": null,
+        "name": null,
+        "text": null,
+        "keys": "Escape",
+        "param": null,
+        "clear": false,
+        "seconds": null,
+        "source": null,
+        "css": null
+      },
+      {
+        "op": "click",
+        "role": "toggle button",
+        "name": "C",
+        "text": null,
+        "keys": null,
+        "param": null,
+        "clear": false,
+        "seconds": null,
+        "source": null,
+        "css": null
+      },
       {
         "op": "click_each_char",
         "role": "toggle button",
         "name": null,
         "text": null,
         "keys": null,
-        "param": "dividend",
+        "param": "a",
         "clear": false,
         "seconds": null,
         "source": null,
@@ -368,7 +445,7 @@
         "name": null,
         "text": null,
         "keys": null,
-        "param": "divisor",
+        "param": "b",
         "clear": false,
         "seconds": null,
         "source": null,
@@ -399,39 +476,69 @@
         "css": null
       }
     ],
-    "returns": "the quotient as shown on the calculator display",
+    "returns": "The quotient shown on the display",
     "tests": [
       {
         "args": [
           {
-            "name": "dividend",
+            "name": "a",
             "value": "8"
           },
           {
-            "name": "divisor",
+            "name": "b",
             "value": "2"
           }
         ],
         "setup": [],
-        "expect_contains": null,
-        "expect_equals": "4"
+        "expect_contains": "4",
+        "expect_equals": null
       }
     ],
     "evidence": [
-      401,
-      407
+      235,
+      3074
     ],
-    "confidence": 0.85
+    "confidence": 0.8
   },
-  "calculator_clear": {
-    "name": "calculator_clear",
-    "description": "Clear the galculator display by pressing AC, which resets the whole calculator state to 0. Destructive: it erases any current value. Returns the display after clearing.",
-    "params": [],
+  "calculator_square_root": {
+    "name": "calculator_square_root",
+    "description": "Compute the square root of a non-negative integer and return the result shown on the display.",
+    "params": [
+      {
+        "name": "a",
+        "type": "integer",
+        "description": "Non-negative integer"
+      }
+    ],
     "steps": [
       {
         "op": "click",
         "role": "toggle button",
-        "name": "AC",
+        "name": "C",
+        "text": null,
+        "keys": null,
+        "param": null,
+        "clear": false,
+        "seconds": null,
+        "source": null,
+        "css": null
+      },
+      {
+        "op": "click_each_char",
+        "role": "toggle button",
+        "name": null,
+        "text": null,
+        "keys": null,
+        "param": "a",
+        "clear": false,
+        "seconds": null,
+        "source": null,
+        "css": null
+      },
+      {
+        "op": "click",
+        "role": "toggle button",
+        "name": "sqrt",
         "text": null,
         "keys": null,
         "param": null,
@@ -453,20 +560,720 @@
         "css": null
       }
     ],
-    "returns": "the display value after clearing, normally 0",
+    "returns": "The display value after taking the square root",
+    "tests": [
+      {
+        "args": [
+          {
+            "name": "a",
+            "value": "9"
+          }
+        ],
+        "setup": [],
+        "expect_contains": "3",
+        "expect_equals": null
+      }
+    ],
+    "evidence": [
+      213,
+      235
+    ],
+    "confidence": 0.7
+  },
+  "calculator_percent": {
+    "name": "calculator_percent",
+    "description": "Compute the % function applied to a number and return the display.",
+    "params": [
+      {
+        "name": "a",
+        "type": "integer",
+        "description": "Non-negative integer"
+      }
+    ],
+    "steps": [
+      {
+        "op": "click",
+        "role": "toggle button",
+        "name": "C",
+        "text": null,
+        "keys": null,
+        "param": null,
+        "clear": false,
+        "seconds": null,
+        "source": null,
+        "css": null
+      },
+      {
+        "op": "click_each_char",
+        "role": "toggle button",
+        "name": null,
+        "text": null,
+        "keys": null,
+        "param": "a",
+        "clear": false,
+        "seconds": null,
+        "source": null,
+        "css": null
+      },
+      {
+        "op": "click",
+        "role": "toggle button",
+        "name": "+/-",
+        "text": null,
+        "keys": null,
+        "param": null,
+        "clear": false,
+        "seconds": null,
+        "source": null,
+        "css": null
+      },
+      {
+        "op": "read",
+        "role": null,
+        "name": null,
+        "text": null,
+        "keys": null,
+        "param": null,
+        "clear": false,
+        "seconds": null,
+        "source": "text0",
+        "css": null
+      }
+    ],
+    "returns": "The display value after negating the number",
+    "tests": [
+      {
+        "args": [
+          {
+            "name": "a",
+            "value": "5"
+          }
+        ],
+        "setup": [],
+        "expect_contains": "-5",
+        "expect_equals": null
+      }
+    ],
+    "evidence": [
+      213
+    ],
+    "confidence": 0.6
+  },
+  "calculator_get_version": {
+    "name": "calculator_get_version",
+    "description": "Open Help > About and return the galculator version text, then close the dialog.",
+    "params": [],
+    "steps": [
+      {
+        "op": "key",
+        "role": null,
+        "name": null,
+        "text": null,
+        "keys": "Escape",
+        "param": null,
+        "clear": false,
+        "seconds": null,
+        "source": null,
+        "css": null
+      },
+      {
+        "op": "click",
+        "role": "menu",
+        "name": "Help",
+        "text": null,
+        "keys": null,
+        "param": null,
+        "clear": false,
+        "seconds": null,
+        "source": null,
+        "css": null
+      },
+      {
+        "op": "click",
+        "role": "menu item",
+        "name": "About",
+        "text": null,
+        "keys": null,
+        "param": null,
+        "clear": false,
+        "seconds": null,
+        "source": null,
+        "css": null
+      },
+      {
+        "op": "read",
+        "role": null,
+        "name": null,
+        "text": null,
+        "keys": null,
+        "param": null,
+        "clear": false,
+        "seconds": null,
+        "source": "texts",
+        "css": null
+      },
+      {
+        "op": "click",
+        "role": "push button",
+        "name": "Close",
+        "text": null,
+        "keys": null,
+        "param": null,
+        "clear": false,
+        "seconds": null,
+        "source": null,
+        "css": null
+      }
+    ],
+    "returns": "About dialog text including version 2.1.4",
     "tests": [
       {
         "args": [],
         "setup": [],
-        "expect_contains": null,
-        "expect_equals": "0"
+        "expect_contains": "2.1.4",
+        "expect_equals": null
       }
     ],
     "evidence": [
-      4,
-      25,
-      383
+      238
+    ],
+    "confidence": 0.7
+  },
+  "calculator_cosine": {
+    "name": "calculator_cosine",
+    "description": "Compute the cosine of a non-negative integer (angle in the current angle unit) in Scientific Mode and return the display value.",
+    "params": [
+      {
+        "name": "a",
+        "type": "integer",
+        "description": "Non-negative integer whose cosine is computed"
+      }
+    ],
+    "steps": [
+      {
+        "op": "key",
+        "role": null,
+        "name": null,
+        "text": null,
+        "keys": "Escape",
+        "param": null,
+        "clear": false,
+        "seconds": null,
+        "source": null,
+        "css": null
+      },
+      {
+        "op": "click",
+        "role": "menu",
+        "name": "View",
+        "text": null,
+        "keys": null,
+        "param": null,
+        "clear": false,
+        "seconds": null,
+        "source": null,
+        "css": null
+      },
+      {
+        "op": "click",
+        "role": "radio menu item",
+        "name": "Scientific Mode",
+        "text": null,
+        "keys": null,
+        "param": null,
+        "clear": false,
+        "seconds": null,
+        "source": null,
+        "css": null
+      },
+      {
+        "op": "click",
+        "role": "toggle button",
+        "name": "C",
+        "text": null,
+        "keys": null,
+        "param": null,
+        "clear": false,
+        "seconds": null,
+        "source": null,
+        "css": null
+      },
+      {
+        "op": "click_each_char",
+        "role": "toggle button",
+        "name": null,
+        "text": null,
+        "keys": null,
+        "param": "a",
+        "clear": false,
+        "seconds": null,
+        "source": null,
+        "css": null
+      },
+      {
+        "op": "click",
+        "role": "toggle button",
+        "name": "cos",
+        "text": null,
+        "keys": null,
+        "param": null,
+        "clear": false,
+        "seconds": null,
+        "source": null,
+        "css": null
+      },
+      {
+        "op": "read",
+        "role": null,
+        "name": null,
+        "text": null,
+        "keys": null,
+        "param": null,
+        "clear": false,
+        "seconds": null,
+        "source": "text0",
+        "css": null
+      }
+    ],
+    "returns": "Display text showing the cosine value (e.g. 0.540302305868 for 1)",
+    "tests": [
+      {
+        "args": [
+          {
+            "name": "a",
+            "value": "1"
+          }
+        ],
+        "setup": [],
+        "expect_contains": "0.540302305868",
+        "expect_equals": null
+      }
+    ],
+    "evidence": [
+      233,
+      240,
+      221
+    ],
+    "confidence": 0.8
+  },
+  "calculator_sine": {
+    "name": "calculator_sine",
+    "description": "Compute the sine of a non-negative integer (angle in the current angle unit) in Scientific Mode and return the display value.",
+    "params": [
+      {
+        "name": "a",
+        "type": "integer",
+        "description": "Non-negative integer whose sine is computed"
+      }
+    ],
+    "steps": [
+      {
+        "op": "key",
+        "role": null,
+        "name": null,
+        "text": null,
+        "keys": "Escape",
+        "param": null,
+        "clear": false,
+        "seconds": null,
+        "source": null,
+        "css": null
+      },
+      {
+        "op": "click",
+        "role": "menu",
+        "name": "View",
+        "text": null,
+        "keys": null,
+        "param": null,
+        "clear": false,
+        "seconds": null,
+        "source": null,
+        "css": null
+      },
+      {
+        "op": "click",
+        "role": "radio menu item",
+        "name": "Scientific Mode",
+        "text": null,
+        "keys": null,
+        "param": null,
+        "clear": false,
+        "seconds": null,
+        "source": null,
+        "css": null
+      },
+      {
+        "op": "click",
+        "role": "toggle button",
+        "name": "C",
+        "text": null,
+        "keys": null,
+        "param": null,
+        "clear": false,
+        "seconds": null,
+        "source": null,
+        "css": null
+      },
+      {
+        "op": "click_each_char",
+        "role": "toggle button",
+        "name": null,
+        "text": null,
+        "keys": null,
+        "param": "a",
+        "clear": false,
+        "seconds": null,
+        "source": null,
+        "css": null
+      },
+      {
+        "op": "click",
+        "role": "toggle button",
+        "name": "sin",
+        "text": null,
+        "keys": null,
+        "param": null,
+        "clear": false,
+        "seconds": null,
+        "source": null,
+        "css": null
+      },
+      {
+        "op": "read",
+        "role": null,
+        "name": null,
+        "text": null,
+        "keys": null,
+        "param": null,
+        "clear": false,
+        "seconds": null,
+        "source": "text0",
+        "css": null
+      }
+    ],
+    "returns": "Display text showing the sine value (e.g. 0.841470984808 for 1)",
+    "tests": [
+      {
+        "args": [
+          {
+            "name": "a",
+            "value": "1"
+          }
+        ],
+        "setup": [],
+        "expect_contains": "0.841470984808",
+        "expect_equals": null
+      }
+    ],
+    "evidence": [
+      240,
+      221
     ],
     "confidence": 0.75
+  },
+  "calculator_factorial": {
+    "name": "calculator_factorial",
+    "description": "Compute the factorial (n!) of a non-negative integer in Scientific Mode and return the display value.",
+    "params": [
+      {
+        "name": "a",
+        "type": "integer",
+        "description": "Non-negative integer"
+      }
+    ],
+    "steps": [
+      {
+        "op": "key",
+        "role": null,
+        "name": null,
+        "text": null,
+        "keys": "Escape",
+        "param": null,
+        "clear": false,
+        "seconds": null,
+        "source": null,
+        "css": null
+      },
+      {
+        "op": "click",
+        "role": "menu",
+        "name": "View",
+        "text": null,
+        "keys": null,
+        "param": null,
+        "clear": false,
+        "seconds": null,
+        "source": null,
+        "css": null
+      },
+      {
+        "op": "click",
+        "role": "radio menu item",
+        "name": "Scientific Mode",
+        "text": null,
+        "keys": null,
+        "param": null,
+        "clear": false,
+        "seconds": null,
+        "source": null,
+        "css": null
+      },
+      {
+        "op": "click",
+        "role": "toggle button",
+        "name": "C",
+        "text": null,
+        "keys": null,
+        "param": null,
+        "clear": false,
+        "seconds": null,
+        "source": null,
+        "css": null
+      },
+      {
+        "op": "click_each_char",
+        "role": "toggle button",
+        "name": null,
+        "text": null,
+        "keys": null,
+        "param": "a",
+        "clear": false,
+        "seconds": null,
+        "source": null,
+        "css": null
+      },
+      {
+        "op": "click",
+        "role": "toggle button",
+        "name": "n!",
+        "text": null,
+        "keys": null,
+        "param": null,
+        "clear": false,
+        "seconds": null,
+        "source": null,
+        "css": null
+      },
+      {
+        "op": "read",
+        "role": null,
+        "name": null,
+        "text": null,
+        "keys": null,
+        "param": null,
+        "clear": false,
+        "seconds": null,
+        "source": "text0",
+        "css": null
+      }
+    ],
+    "returns": "Display text showing the factorial",
+    "tests": [
+      {
+        "args": [
+          {
+            "name": "a",
+            "value": "3"
+          }
+        ],
+        "setup": [],
+        "expect_contains": "6",
+        "expect_equals": null
+      }
+    ],
+    "evidence": [
+      240,
+      236
+    ],
+    "confidence": 0.7
+  },
+  "calculator_square": {
+    "name": "calculator_square",
+    "description": "Square a non-negative integer using x^2 in Scientific Mode and return the display value.",
+    "params": [
+      {
+        "name": "a",
+        "type": "integer",
+        "description": "Non-negative integer to square"
+      }
+    ],
+    "steps": [
+      {
+        "op": "key",
+        "role": null,
+        "name": null,
+        "text": null,
+        "keys": "Escape",
+        "param": null,
+        "clear": false,
+        "seconds": null,
+        "source": null,
+        "css": null
+      },
+      {
+        "op": "click",
+        "role": "menu",
+        "name": "View",
+        "text": null,
+        "keys": null,
+        "param": null,
+        "clear": false,
+        "seconds": null,
+        "source": null,
+        "css": null
+      },
+      {
+        "op": "click",
+        "role": "radio menu item",
+        "name": "Scientific Mode",
+        "text": null,
+        "keys": null,
+        "param": null,
+        "clear": false,
+        "seconds": null,
+        "source": null,
+        "css": null
+      },
+      {
+        "op": "click",
+        "role": "toggle button",
+        "name": "C",
+        "text": null,
+        "keys": null,
+        "param": null,
+        "clear": false,
+        "seconds": null,
+        "source": null,
+        "css": null
+      },
+      {
+        "op": "click_each_char",
+        "role": "toggle button",
+        "name": null,
+        "text": null,
+        "keys": null,
+        "param": "a",
+        "clear": false,
+        "seconds": null,
+        "source": null,
+        "css": null
+      },
+      {
+        "op": "click",
+        "role": "toggle button",
+        "name": "x^2",
+        "text": null,
+        "keys": null,
+        "param": null,
+        "clear": false,
+        "seconds": null,
+        "source": null,
+        "css": null
+      },
+      {
+        "op": "read",
+        "role": null,
+        "name": null,
+        "text": null,
+        "keys": null,
+        "param": null,
+        "clear": false,
+        "seconds": null,
+        "source": "text0",
+        "css": null
+      }
+    ],
+    "returns": "Display text showing the square",
+    "tests": [
+      {
+        "args": [
+          {
+            "name": "a",
+            "value": "3"
+          }
+        ],
+        "setup": [],
+        "expect_contains": "9",
+        "expect_equals": null
+      }
+    ],
+    "evidence": [
+      236,
+      215
+    ],
+    "confidence": 0.7
+  },
+  "calculator_clear": {
+    "name": "calculator_clear",
+    "description": "Clear the calculator display and reset it to 0. Returns the display value after clearing.",
+    "params": [],
+    "steps": [
+      {
+        "op": "key",
+        "role": null,
+        "name": null,
+        "text": null,
+        "keys": "Escape",
+        "param": null,
+        "clear": false,
+        "seconds": null,
+        "source": null,
+        "css": null
+      },
+      {
+        "op": "click",
+        "role": "toggle button",
+        "name": "C",
+        "text": null,
+        "keys": null,
+        "param": null,
+        "clear": false,
+        "seconds": null,
+        "source": null,
+        "css": null
+      },
+      {
+        "op": "read",
+        "role": null,
+        "name": null,
+        "text": null,
+        "keys": null,
+        "param": null,
+        "clear": false,
+        "seconds": null,
+        "source": "text0",
+        "css": null
+      }
+    ],
+    "returns": "The display value after clearing (0)",
+    "tests": [
+      {
+        "args": [],
+        "setup": [
+          {
+            "tool": "calculator_add",
+            "args": [
+              {
+                "name": "a",
+                "value": "7"
+              },
+              {
+                "name": "b",
+                "value": "5"
+              }
+            ]
+          }
+        ],
+        "expect_contains": "0",
+        "expect_equals": null
+      }
+    ],
+    "evidence": [
+      2933,
+      214,
+      234
+    ],
+    "confidence": 0.8
   }
 }

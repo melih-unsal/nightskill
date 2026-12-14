@@ -40,8 +40,8 @@ outputs/*
 !outputs/libreoffice-calc/
 !outputs/libreoffice-writer/
 !outputs/regex101/
+!outputs/admin-panel/
 !outputs/hub.json
-!outputs/regex101/
 
 # Editors and OS
 .vscode/

@@ -64,11 +64,16 @@ nightskill does the discovery **once**, overnight, and writes the result down as
 against the real app. The next morning your agent does not look at the screen at all. It calls a tool:
 
 ```text
-> Add 12 and 30 in the calculator.
+> Which of our customers are still leads? Mark Barbara Liskov as active.
 
-  calculator_add(first="12", second="30")      # one MCP call, generated and verified overnight
-  -> "42"
+  admin_panel_filter_customers_by_status(status="Lead")       # one MCP call, generated and verified overnight
+  -> "... | 3 results (10 total) | ... | Barbara Liskov barbara@clu.example CLU Systems Boston Lead | Hedy Lamarr ..."
+  admin_panel_change_customer_status(customer_name="Barbara Liskov", new_status="Active")
+  -> "... | The customer 'Barbara Liskov' was changed successfully. | ..."
 ```
+
+That admin panel has no API. Neither do most of the tools people use at work: an internal back office, an old
+ERP screen, a government or bank portal, a desktop program. nightskill learned it in one run for $0.46.
 
 | | A computer use agent, every time | An agent with nightskill tools |
 | --- | --- | --- |

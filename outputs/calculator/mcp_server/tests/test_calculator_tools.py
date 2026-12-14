@@ -36,41 +36,198 @@ def check(output: str, contains: str | None, equals: str | None) -> bool:
 async def test_calculator_add_1():
     rt.reset_app(server.APP)
     async with Client(server.mcp) as client:
-        result = await client.call_tool("calculator_add", {'first': '2', 'second': '3'})
+        before = rt.read_before(server.APP, server.SPECS["calculator_add"], {'a': 7, 'b': 5})
+        result = await client.call_tool("calculator_add", {'a': 7, 'b': 5})
     output = result.data if result.data is not None else (result.content[0].text if result.content else "")
-    assert check(str(output), None, '5'), f"got {output!r}"
-
-async def test_calculator_add_2():
-    rt.reset_app(server.APP)
+    assert check(str(output), '12', None), f"got {output!r}"
+    assert before is None or str(before).strip() != str(output).strip(), (
+        f"inconclusive: the tool read {output!r}, the same as before it acted, so the test cannot tell whether "
+        "it did anything. Use args or a setup that make its effect show (the square root of 9, not of 0)")
     async with Client(server.mcp) as client:
-        result = await client.call_tool("calculator_add", {'first': '21', 'second': '7'})
-    output = result.data if result.data is not None else (result.content[0].text if result.content else "")
-    assert check(str(output), None, '28'), f"got {output!r}"
+        again = await client.call_tool("calculator_add", {'a': 7, 'b': 5})
+    output = again.data if again.data is not None else (again.content[0].text if again.content else "")
+    assert check(str(output), '12', None), (
+        f"not repeatable: called again right after the first call it returned {output!r}. A tool must reach the "
+        "state it needs with its own steps (close a dialog, clear an entry), not rely on a fresh app")
 
 async def test_calculator_subtract_1():
     rt.reset_app(server.APP)
     async with Client(server.mcp) as client:
-        result = await client.call_tool("calculator_subtract", {'minuend': '9', 'subtrahend': '4'})
+        before = rt.read_before(server.APP, server.SPECS["calculator_subtract"], {'a': 9, 'b': 4})
+        result = await client.call_tool("calculator_subtract", {'a': 9, 'b': 4})
     output = result.data if result.data is not None else (result.content[0].text if result.content else "")
-    assert check(str(output), None, '5'), f"got {output!r}"
+    assert check(str(output), '5', None), f"got {output!r}"
+    assert before is None or str(before).strip() != str(output).strip(), (
+        f"inconclusive: the tool read {output!r}, the same as before it acted, so the test cannot tell whether "
+        "it did anything. Use args or a setup that make its effect show (the square root of 9, not of 0)")
+    async with Client(server.mcp) as client:
+        again = await client.call_tool("calculator_subtract", {'a': 9, 'b': 4})
+    output = again.data if again.data is not None else (again.content[0].text if again.content else "")
+    assert check(str(output), '5', None), (
+        f"not repeatable: called again right after the first call it returned {output!r}. A tool must reach the "
+        "state it needs with its own steps (close a dialog, clear an entry), not rely on a fresh app")
 
 async def test_calculator_multiply_1():
     rt.reset_app(server.APP)
     async with Client(server.mcp) as client:
-        result = await client.call_tool("calculator_multiply", {'first': '6', 'second': '7'})
+        before = rt.read_before(server.APP, server.SPECS["calculator_multiply"], {'a': 6, 'b': 3})
+        result = await client.call_tool("calculator_multiply", {'a': 6, 'b': 3})
     output = result.data if result.data is not None else (result.content[0].text if result.content else "")
-    assert check(str(output), None, '42'), f"got {output!r}"
+    assert check(str(output), '18', None), f"got {output!r}"
+    assert before is None or str(before).strip() != str(output).strip(), (
+        f"inconclusive: the tool read {output!r}, the same as before it acted, so the test cannot tell whether "
+        "it did anything. Use args or a setup that make its effect show (the square root of 9, not of 0)")
+    async with Client(server.mcp) as client:
+        again = await client.call_tool("calculator_multiply", {'a': 6, 'b': 3})
+    output = again.data if again.data is not None else (again.content[0].text if again.content else "")
+    assert check(str(output), '18', None), (
+        f"not repeatable: called again right after the first call it returned {output!r}. A tool must reach the "
+        "state it needs with its own steps (close a dialog, clear an entry), not rely on a fresh app")
 
 async def test_calculator_divide_1():
     rt.reset_app(server.APP)
     async with Client(server.mcp) as client:
-        result = await client.call_tool("calculator_divide", {'dividend': '8', 'divisor': '2'})
+        before = rt.read_before(server.APP, server.SPECS["calculator_divide"], {'a': 8, 'b': 2})
+        result = await client.call_tool("calculator_divide", {'a': 8, 'b': 2})
     output = result.data if result.data is not None else (result.content[0].text if result.content else "")
-    assert check(str(output), None, '4'), f"got {output!r}"
+    assert check(str(output), '4', None), f"got {output!r}"
+    assert before is None or str(before).strip() != str(output).strip(), (
+        f"inconclusive: the tool read {output!r}, the same as before it acted, so the test cannot tell whether "
+        "it did anything. Use args or a setup that make its effect show (the square root of 9, not of 0)")
+    async with Client(server.mcp) as client:
+        again = await client.call_tool("calculator_divide", {'a': 8, 'b': 2})
+    output = again.data if again.data is not None else (again.content[0].text if again.content else "")
+    assert check(str(output), '4', None), (
+        f"not repeatable: called again right after the first call it returned {output!r}. A tool must reach the "
+        "state it needs with its own steps (close a dialog, clear an entry), not rely on a fresh app")
+
+async def test_calculator_square_root_1():
+    rt.reset_app(server.APP)
+    async with Client(server.mcp) as client:
+        before = rt.read_before(server.APP, server.SPECS["calculator_square_root"], {'a': 9})
+        result = await client.call_tool("calculator_square_root", {'a': 9})
+    output = result.data if result.data is not None else (result.content[0].text if result.content else "")
+    assert check(str(output), '3', None), f"got {output!r}"
+    assert before is None or str(before).strip() != str(output).strip(), (
+        f"inconclusive: the tool read {output!r}, the same as before it acted, so the test cannot tell whether "
+        "it did anything. Use args or a setup that make its effect show (the square root of 9, not of 0)")
+    async with Client(server.mcp) as client:
+        again = await client.call_tool("calculator_square_root", {'a': 9})
+    output = again.data if again.data is not None else (again.content[0].text if again.content else "")
+    assert check(str(output), '3', None), (
+        f"not repeatable: called again right after the first call it returned {output!r}. A tool must reach the "
+        "state it needs with its own steps (close a dialog, clear an entry), not rely on a fresh app")
+
+async def test_calculator_percent_1():
+    rt.reset_app(server.APP)
+    async with Client(server.mcp) as client:
+        before = rt.read_before(server.APP, server.SPECS["calculator_percent"], {'a': 5})
+        result = await client.call_tool("calculator_percent", {'a': 5})
+    output = result.data if result.data is not None else (result.content[0].text if result.content else "")
+    assert check(str(output), '-5', None), f"got {output!r}"
+    assert before is None or str(before).strip() != str(output).strip(), (
+        f"inconclusive: the tool read {output!r}, the same as before it acted, so the test cannot tell whether "
+        "it did anything. Use args or a setup that make its effect show (the square root of 9, not of 0)")
+    async with Client(server.mcp) as client:
+        again = await client.call_tool("calculator_percent", {'a': 5})
+    output = again.data if again.data is not None else (again.content[0].text if again.content else "")
+    assert check(str(output), '-5', None), (
+        f"not repeatable: called again right after the first call it returned {output!r}. A tool must reach the "
+        "state it needs with its own steps (close a dialog, clear an entry), not rely on a fresh app")
+
+async def test_calculator_get_version_1():
+    rt.reset_app(server.APP)
+    async with Client(server.mcp) as client:
+        before = rt.read_before(server.APP, server.SPECS["calculator_get_version"], {})
+        result = await client.call_tool("calculator_get_version", {})
+    output = result.data if result.data is not None else (result.content[0].text if result.content else "")
+    assert check(str(output), '2.1.4', None), f"got {output!r}"
+    assert before is None or str(before).strip() != str(output).strip(), (
+        f"inconclusive: the tool read {output!r}, the same as before it acted, so the test cannot tell whether "
+        "it did anything. Use args or a setup that make its effect show (the square root of 9, not of 0)")
+    async with Client(server.mcp) as client:
+        again = await client.call_tool("calculator_get_version", {})
+    output = again.data if again.data is not None else (again.content[0].text if again.content else "")
+    assert check(str(output), '2.1.4', None), (
+        f"not repeatable: called again right after the first call it returned {output!r}. A tool must reach the "
+        "state it needs with its own steps (close a dialog, clear an entry), not rely on a fresh app")
+
+async def test_calculator_cosine_1():
+    rt.reset_app(server.APP)
+    async with Client(server.mcp) as client:
+        before = rt.read_before(server.APP, server.SPECS["calculator_cosine"], {'a': 1})
+        result = await client.call_tool("calculator_cosine", {'a': 1})
+    output = result.data if result.data is not None else (result.content[0].text if result.content else "")
+    assert check(str(output), '0.540302305868', None), f"got {output!r}"
+    assert before is None or str(before).strip() != str(output).strip(), (
+        f"inconclusive: the tool read {output!r}, the same as before it acted, so the test cannot tell whether "
+        "it did anything. Use args or a setup that make its effect show (the square root of 9, not of 0)")
+    async with Client(server.mcp) as client:
+        again = await client.call_tool("calculator_cosine", {'a': 1})
+    output = again.data if again.data is not None else (again.content[0].text if again.content else "")
+    assert check(str(output), '0.540302305868', None), (
+        f"not repeatable: called again right after the first call it returned {output!r}. A tool must reach the "
+        "state it needs with its own steps (close a dialog, clear an entry), not rely on a fresh app")
+
+async def test_calculator_sine_1():
+    rt.reset_app(server.APP)
+    async with Client(server.mcp) as client:
+        before = rt.read_before(server.APP, server.SPECS["calculator_sine"], {'a': 1})
+        result = await client.call_tool("calculator_sine", {'a': 1})
+    output = result.data if result.data is not None else (result.content[0].text if result.content else "")
+    assert check(str(output), '0.841470984808', None), f"got {output!r}"
+    assert before is None or str(before).strip() != str(output).strip(), (
+        f"inconclusive: the tool read {output!r}, the same as before it acted, so the test cannot tell whether "
+        "it did anything. Use args or a setup that make its effect show (the square root of 9, not of 0)")
+    async with Client(server.mcp) as client:
+        again = await client.call_tool("calculator_sine", {'a': 1})
+    output = again.data if again.data is not None else (again.content[0].text if again.content else "")
+    assert check(str(output), '0.841470984808', None), (
+        f"not repeatable: called again right after the first call it returned {output!r}. A tool must reach the "
+        "state it needs with its own steps (close a dialog, clear an entry), not rely on a fresh app")
+
+async def test_calculator_factorial_1():
+    rt.reset_app(server.APP)
+    async with Client(server.mcp) as client:
+        before = rt.read_before(server.APP, server.SPECS["calculator_factorial"], {'a': 3})
+        result = await client.call_tool("calculator_factorial", {'a': 3})
+    output = result.data if result.data is not None else (result.content[0].text if result.content else "")
+    assert check(str(output), '6', None), f"got {output!r}"
+    assert before is None or str(before).strip() != str(output).strip(), (
+        f"inconclusive: the tool read {output!r}, the same as before it acted, so the test cannot tell whether "
+        "it did anything. Use args or a setup that make its effect show (the square root of 9, not of 0)")
+    async with Client(server.mcp) as client:
+        again = await client.call_tool("calculator_factorial", {'a': 3})
+    output = again.data if again.data is not None else (again.content[0].text if again.content else "")
+    assert check(str(output), '6', None), (
+        f"not repeatable: called again right after the first call it returned {output!r}. A tool must reach the "
+        "state it needs with its own steps (close a dialog, clear an entry), not rely on a fresh app")
+
+async def test_calculator_square_1():
+    rt.reset_app(server.APP)
+    async with Client(server.mcp) as client:
+        before = rt.read_before(server.APP, server.SPECS["calculator_square"], {'a': 3})
+        result = await client.call_tool("calculator_square", {'a': 3})
+    output = result.data if result.data is not None else (result.content[0].text if result.content else "")
+    assert check(str(output), '9', None), f"got {output!r}"
+    assert before is None or str(before).strip() != str(output).strip(), (
+        f"inconclusive: the tool read {output!r}, the same as before it acted, so the test cannot tell whether "
+        "it did anything. Use args or a setup that make its effect show (the square root of 9, not of 0)")
+    async with Client(server.mcp) as client:
+        again = await client.call_tool("calculator_square", {'a': 3})
+    output = again.data if again.data is not None else (again.content[0].text if again.content else "")
+    assert check(str(output), '9', None), (
+        f"not repeatable: called again right after the first call it returned {output!r}. A tool must reach the "
+        "state it needs with its own steps (close a dialog, clear an entry), not rely on a fresh app")
 
 async def test_calculator_clear_1():
     rt.reset_app(server.APP)
     async with Client(server.mcp) as client:
+        await client.call_tool("calculator_add", {'a': 7, 'b': 5})  # setup
+        before = rt.read_before(server.APP, server.SPECS["calculator_clear"], {})
         result = await client.call_tool("calculator_clear", {})
     output = result.data if result.data is not None else (result.content[0].text if result.content else "")
-    assert check(str(output), None, '0'), f"got {output!r}"
+    assert check(str(output), '0', None), f"got {output!r}"
+    assert before is None or str(before).strip() != str(output).strip(), (
+        f"inconclusive: the tool read {output!r}, the same as before it acted, so the test cannot tell whether "
+        "it did anything. Use args or a setup that make its effect show (the square root of 9, not of 0)")

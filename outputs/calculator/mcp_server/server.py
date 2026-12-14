@@ -5,7 +5,7 @@ nightskill sandbox daemon. Run it with:
 
     NIGHTSKILL_SANDBOX_URL=http://localhost:7001 python server.py
 
-Generated from run calculator-12111103-7ca8 on 2026-12-11. Do not edit by hand: re-run
+Generated from run calculator-12141456-e63f on 2026-12-14. Do not edit by hand: re-run
 `nightskill generate calculator` instead.
 """
 
@@ -31,62 +31,143 @@ mcp = FastMCP(
 
 
 @mcp.tool
-def calculator_add(first: str, second: str) -> str:
-    """Add two numbers on the galculator main window and return the result shown on the display. Starts from a cleared display: press AC first is NOT used; the test starts from a fresh app whose display shows 0. Enters the first number digit by digit, '+', the second number digit by digit, '=', then reads the display.
+def calculator_add(a: int, b: int) -> str:
+    r"""Add two non-negative integers on the calculator and return the result shown on the display.
 
     Args:
-        first: first operand, digits only
-        second: second operand, digits only
+        a: First number (digits only)
+        b: Second number (digits only)
 
-    Returns: the sum as shown on the calculator display
+    Returns: The sum shown on the display
     """
-    return rt.run_tool(APP, SPECS["calculator_add"], {"first": first, "second": second})
+    return rt.run_tool(APP, SPECS["calculator_add"], {"a": a, "b": b})
 
 
 @mcp.tool
-def calculator_subtract(minuend: str, subtrahend: str) -> str:
-    """Subtract the second number from the first on the galculator main window and return the result shown on the display. Use on a fresh app with display 0.
+def calculator_subtract(a: int, b: int) -> str:
+    r"""Subtract the second non-negative integer from the first and return the result shown on the display.
 
     Args:
-        minuend: number to subtract from, digits only
-        subtrahend: number to subtract, digits only
+        a: Number to subtract from (digits only)
+        b: Number to subtract (digits only)
 
-    Returns: the difference as shown on the calculator display
+    Returns: The difference shown on the display
     """
-    return rt.run_tool(APP, SPECS["calculator_subtract"], {"minuend": minuend, "subtrahend": subtrahend})
+    return rt.run_tool(APP, SPECS["calculator_subtract"], {"a": a, "b": b})
 
 
 @mcp.tool
-def calculator_multiply(first: str, second: str) -> str:
-    """Multiply two numbers on the galculator main window and return the result shown on the display. Use on a fresh app with display 0.
+def calculator_multiply(a: int, b: int) -> str:
+    r"""Multiply two non-negative integers and return the product shown on the display.
 
     Args:
-        first: first factor, digits only
-        second: second factor, digits only
+        a: First factor (digits only)
+        b: Second factor (digits only)
 
-    Returns: the product as shown on the calculator display
+    Returns: The product shown on the display
     """
-    return rt.run_tool(APP, SPECS["calculator_multiply"], {"first": first, "second": second})
+    return rt.run_tool(APP, SPECS["calculator_multiply"], {"a": a, "b": b})
 
 
 @mcp.tool
-def calculator_divide(dividend: str, divisor: str) -> str:
-    """Divide the first number by the second on the galculator main window and return the quotient shown on the display. Use on a fresh app with display 0.
+def calculator_divide(a: int, b: int) -> str:
+    r"""Divide the first non-negative integer by the second and return the quotient shown on the display.
 
     Args:
-        dividend: number to divide, digits only
-        divisor: number to divide by, digits only
+        a: Dividend (digits only)
+        b: Divisor (digits only)
 
-    Returns: the quotient as shown on the calculator display
+    Returns: The quotient shown on the display
     """
-    return rt.run_tool(APP, SPECS["calculator_divide"], {"dividend": dividend, "divisor": divisor})
+    return rt.run_tool(APP, SPECS["calculator_divide"], {"a": a, "b": b})
+
+
+@mcp.tool
+def calculator_square_root(a: int) -> str:
+    r"""Compute the square root of a non-negative integer and return the result shown on the display.
+
+    Args:
+        a: Non-negative integer
+
+    Returns: The display value after taking the square root
+    """
+    return rt.run_tool(APP, SPECS["calculator_square_root"], {"a": a})
+
+
+@mcp.tool
+def calculator_percent(a: int) -> str:
+    r"""Compute the % function applied to a number and return the display.
+
+    Args:
+        a: Non-negative integer
+
+    Returns: The display value after negating the number
+    """
+    return rt.run_tool(APP, SPECS["calculator_percent"], {"a": a})
+
+
+@mcp.tool
+def calculator_get_version() -> str:
+    r"""Open Help > About and return the galculator version text, then close the dialog.
+
+    Returns: About dialog text including version 2.1.4
+    """
+    return rt.run_tool(APP, SPECS["calculator_get_version"], {})
+
+
+@mcp.tool
+def calculator_cosine(a: int) -> str:
+    r"""Compute the cosine of a non-negative integer (angle in the current angle unit) in Scientific Mode and return the display value.
+
+    Args:
+        a: Non-negative integer whose cosine is computed
+
+    Returns: Display text showing the cosine value (e.g. 0.540302305868 for 1)
+    """
+    return rt.run_tool(APP, SPECS["calculator_cosine"], {"a": a})
+
+
+@mcp.tool
+def calculator_sine(a: int) -> str:
+    r"""Compute the sine of a non-negative integer (angle in the current angle unit) in Scientific Mode and return the display value.
+
+    Args:
+        a: Non-negative integer whose sine is computed
+
+    Returns: Display text showing the sine value (e.g. 0.841470984808 for 1)
+    """
+    return rt.run_tool(APP, SPECS["calculator_sine"], {"a": a})
+
+
+@mcp.tool
+def calculator_factorial(a: int) -> str:
+    r"""Compute the factorial (n!) of a non-negative integer in Scientific Mode and return the display value.
+
+    Args:
+        a: Non-negative integer
+
+    Returns: Display text showing the factorial
+    """
+    return rt.run_tool(APP, SPECS["calculator_factorial"], {"a": a})
+
+
+@mcp.tool
+def calculator_square(a: int) -> str:
+    r"""Square a non-negative integer using x^2 in Scientific Mode and return the display value.
+
+    Args:
+        a: Non-negative integer to square
+
+    Returns: Display text showing the square
+    """
+    return rt.run_tool(APP, SPECS["calculator_square"], {"a": a})
 
 
 @mcp.tool
 def calculator_clear() -> str:
-    """Clear the galculator display by pressing AC, which resets the whole calculator state to 0. Destructive: it erases any current value. Returns the display after clearing.
+    r"""Clear the calculator display and reset it to 0. Returns the display value after clearing.
 
-    Returns: the display value after clearing, normally 0
+    Returns: The display value after clearing (0)
     """
     return rt.run_tool(APP, SPECS["calculator_clear"], {})
 
