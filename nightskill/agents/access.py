@@ -237,6 +237,9 @@ async def fix(state: AccessState, config: RunnableConfig) -> dict[str, Any]:
         # Not the access agent's job: the explorer agents see the page and answer it as part of their task.
         return stop(True, "a human verification check is on the page; the explorer agents answer it")
     if kind == "auto_check":
+        if "human check widget" in (state.get("why") or ""):
+            # A box a person ticks does not pass by itself: waiting only costs time. The explorer sees it and ticks it.
+            return stop(True, "a human check widget is on the page; the explorer ticks it")
         if n >= len(AUTO_CHECK_WAITS) + 1:
             # A check that stays (a widget, an "I am human" box the model calls a bot check) is not a reason
             # to stop the run: the explorer sees the page and goes on from here.

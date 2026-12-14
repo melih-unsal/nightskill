@@ -137,8 +137,8 @@ async def test_a_check_widget_that_stays_does_not_stop_the_run() -> None:
                      frames=["https://challenges.cloudflare.com/cdn-cgi/challenge-platform/h/b/turnstile/if/ov2"])
     drv = FakeBrowser([widget], advance_on=set())
     res = await A.ensure_access(_rt(drv))
-    assert res["ok"]
-    assert {op for op, _ in drv.ops} <= {"wait", "reload"}  # no click of any kind
+    assert res["ok"] and "explorer ticks it" in res["note"]
+    assert drv.ops == []  # a box a person ticks does not pass by itself: no waiting, no reload, no click
 
 
 async def test_rate_limits_back_off_and_reload(monkeypatch) -> None:
