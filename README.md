@@ -237,9 +237,19 @@ fix did not work, and once at the end to confirm the app is usable (about $0.000
 | What the page shows | What the agent does |
 | --- | --- |
 | `ERR_CERT_AUTHORITY_INVALID` (pypi.org behind a TLS-inspecting proxy) | checks the site with the trust of the OS and the CA bundle, follows the chain the server sends to the CA that anchors it, adds that one CA to the browser and restarts it. A certificate nobody trusts stays refused |
-| "Just a moment...", "Checking your browser" | waits (3 to 6 s, up to four times), then reloads once |
+| "Just a moment...", "Checking your browser" with no widget | waits (3 to 6 s, up to four times), then reloads once |
+| the same page with an "I am human" box (Cloudflare Turnstile) | hands it to the explorer at once, which looks at the screen and ticks the box like a person, because waiting never passes it |
 | a cookie wall or a modal | clicks reject, close or accept (in that order), else the point the vision model found, else Escape |
 | "429 Too Many Requests", a proxy or DNS error | backs off and reloads |
+
+**Bot checks do not stop a run.** Sites behind a Cloudflare "Verify you are human" check used to send an
+automated browser into a loop of "Just a moment..." pages. The sandbox browser now starts without the
+automation switch and looks like a normal one (`navigator.webdriver` is false, plugins, languages and
+`window.chrome` are present), so the check lets a ticked box through. On the
+[nopecha.com Cloudflare demo](docs/access/nopecha-bot-check.mp4) (the control room, live) the old browser stayed
+on the check after every tick, and the new one passes it on the first tick and goes on to explore the site.
+Handing the box to the explorer at once instead of waiting made the first tick come after 61 s instead of 103 s.
+A check that cannot be passed this way (an IP the site blocks, a puzzle) is still left to a person.
 
 Try it on one site, without the API or a database: `nightskill access https://pypi.org/` (needs a display).
 Recordings on real sites behind a TLS-inspecting proxy, with a fresh sandbox browser:
