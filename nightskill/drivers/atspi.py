@@ -224,6 +224,8 @@ class LinuxAtspiDriver(UIDriver):
                 if depth > 0 and not showing:
                     continue
                 name = (acc.name or "").strip()
+                if role == DOCUMENT_ROLE:
+                    name = "Document"  # its name is the file name, which changes on save: one stable name
                 if not name and role in ACTIONABLE_ROLES:
                     name = _labelled_by(acc)
                 el = self._element(acc, role, name, state_set, path, title, w, h)
@@ -286,6 +288,16 @@ class LinuxAtspiDriver(UIDriver):
         except Exception:  # noqa: BLE001
             pass
         actions: list[str] = []
+        if role == DOCUMENT_ROLE:
+            # A word processor's page (LibreOffice Writer): the text lives in its paragraphs, and it is
+            # written into like a text field. Without this the agent never sees where to type.
+            if "editable" not in states or bbox is None:
+                return None
+            value = _document_text(acc) or None
+            # LibreOffice leaves SENSITIVE off the page although it takes text: not a disabled control.
+            states = [s for s in states if s != "insensitive"]
+            return Element(id="", role="text", name=name, value=value, states=states, bbox=bbox,
+                           actions=["type", "click"], path=path, window=window)
         if role in ACTIONABLE_ROLES and bbox is not None:
             if role in ("text", "entry", "password text", "textbox") and "editable" in states:
                 actions = ["type", "click"]
@@ -425,6 +437,26 @@ class LinuxAtspiDriver(UIDriver):
 
     async def screenshot(self) -> bytes:
         return await self._call(take_screenshot_png)
+
+
+DOCUMENT_ROLE = "document text"
+
+
+def _document_text(acc: Any, limit: int = 2000) -> str:
+    """The text of a document, paragraph by paragraph (the document node itself has none)."""
+    parts: list[str] = []
+    total = 0
+    for i in range(min(acc.childCount, 200)):
+        try:
+            ti = acc.getChildAtIndex(i).queryText()
+            text = ti.getText(0, min(ti.characterCount, limit)) if ti.characterCount else ""
+        except Exception:  # noqa: BLE001
+            continue
+        parts.append(text)
+        total += len(text)
+        if total >= limit:
+            break
+    return "\n".join(parts).strip()[:limit]
 
 
 def _labelled_by(acc: Any) -> str:

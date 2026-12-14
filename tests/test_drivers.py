@@ -155,3 +155,29 @@ async def test_vision_locate_refines_the_first_guess_in_a_zoomed_crop(monkeypatc
     assert out["found"] and out.get("refined")
     assert out["confidence"] == 0.9
     assert abs(out["x"] - 700) < 400 and abs(out["y"] - 400) < 300  # inside the crop around the first guess
+
+
+def test_a_word_processor_page_reads_as_one_text_field() -> None:
+    from nightskill.drivers.atspi import _document_text
+
+    class Para:
+        def __init__(self, text: str) -> None:
+            self.text = text
+            self.characterCount = len(text)
+
+        def queryText(self):  # noqa: ANN202, N802
+            return self
+
+        def getText(self, start: int, end: int) -> str:  # noqa: N802
+            return self.text[start:end]
+
+    class Page:
+        def __init__(self, paras: list[str]) -> None:
+            self.paras = [Para(p) for p in paras]
+            self.childCount = len(self.paras)
+
+        def getChildAtIndex(self, i: int) -> Para:  # noqa: N802
+            return self.paras[i]
+
+    assert _document_text(Page(["Dear Ada,", "", "Thanks for the order."])) == "Dear Ada,\n\nThanks for the order."
+    assert _document_text(Page(["x" * 50] * 10), limit=120) == ("x" * 50 + "\n") * 2 + "x" * 18
