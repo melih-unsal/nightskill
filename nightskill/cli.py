@@ -438,6 +438,7 @@ def install_from_hub(
     app_name: str = typer.Argument(..., metavar="APP"),
     agent: str = typer.Option("claude", "--agent", "-a", help="claude, codex, gemini or copilot"),
     sandbox_url: str = typer.Option("http://localhost:7001", help="The nightskill daemon the tools drive the app through"),
+    app_url: str = typer.Option(None, "--app-url", help="Web apps: where the app runs for you, if not where it was learned"),
     yes: bool = typer.Option(False, "--yes", "-y", help="Do not ask for confirmation"),
 ) -> None:
     """Install a learned app from the hub: its Agent Skills and its MCP server, for a coding agent."""
@@ -469,7 +470,7 @@ def install_from_hub(
     for p in res["skipped"]:
         console.print(f"[yellow]skipped[/yellow] {p}", soft_wrap=True)
     server = str(folder.resolve() / "mcp_server" / "server.py")
-    cmd = mcp_setup(app_name, agent, server, sandbox_url)
+    cmd = mcp_setup(app_name, agent, server, sandbox_url, app_url)
     cli = {"claude": "claude", "codex": "codex", "gemini": "gemini"}.get(agent)
     if cli and shutil.which(cli) and (yes or typer.confirm(f"Register the MCP server with `{cli} mcp add`?")):
         done = subprocess.run(shlex.split(cmd), capture_output=True, text=True)
@@ -477,9 +478,15 @@ def install_from_hub(
     else:
         console.print("Register the MCP server with:")
         print(cmd)
+    if e.get("kind") == "web":
+        where = app_url or e.get("launch", "")
+        daemon = (f"Start a browser slot with `nightskill daemon --web-only --port 7001` (no Docker needed); "
+                  f"the tools open {where}" + ("" if app_url else " (change it with --app-url)") + ".")
+    else:
+        daemon = ("Start one on the machine that has the app (`nightskill daemon --port 7001`), "
+                  "or use the Docker desktop (`docker compose up desktop`).")
     console.print(
-        f"\nThe tools drive {e['title']} through a nightskill daemon. Start one on the machine that has the app "
-        f"(`nightskill daemon --port 7001`), or use the Docker desktop. The server needs: "
+        f"\nThe tools drive {e['title']} through a nightskill daemon. {daemon} The server needs: "
         f"pip install -r {folder / 'mcp_server' / 'requirements.txt'}", soft_wrap=True)
 
 

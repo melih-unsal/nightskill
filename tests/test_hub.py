@@ -57,3 +57,35 @@ def test_an_unknown_app_names_the_ones_in_the_hub(tmp_path, monkeypatch):
     monkeypatch.setattr(hub, "repo_outputs", lambda: out)
     res = CliRunner().invoke(cli, ["install", "photoshop", "--yes"])
     assert res.exit_code == 2 and "calculator" in res.output
+
+
+def test_a_web_tool_can_open_the_app_where_it_runs_for_you(monkeypatch) -> None:
+    from nightskill.generation.install import mcp_setup
+    from nightskill.runtime import ns_runtime
+
+    cmd = mcp_setup("admin-panel", "claude", "/x/server.py", app_url="http://localhost:8091/admin/")
+    assert "-e NIGHTSKILL_APP_URL=http://localhost:8091/admin/" in cmd and cmd.endswith("-- python /x/server.py")
+    assert "NIGHTSKILL_APP_URL" not in mcp_setup("calculator", "claude", "/x/server.py")
+
+    sent = []
+
+    class FakeClient:
+        def __enter__(self):
+            return self
+
+        def __exit__(self, *a):
+            return False
+
+        def post(self, path, json):
+            sent.append(json["app"])
+
+            class R:
+                status_code = 200
+            return R()
+
+    monkeypatch.setattr(ns_runtime, "_client", FakeClient)
+    monkeypatch.setattr(ns_runtime.time, "sleep", lambda s: None)
+    monkeypatch.setenv("NIGHTSKILL_APP_URL", "http://localhost:8091/admin/")
+    ns_runtime.launch({"name": "crm", "kind": "web", "url": "http://adminpanel:8000/admin/"}, force=True)
+    ns_runtime.launch({"name": "calc", "kind": "desktop", "launch": "galculator"}, force=True)
+    assert sent[0]["url"] == "http://localhost:8091/admin/" and "url" not in sent[1]

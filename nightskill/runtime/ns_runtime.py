@@ -38,6 +38,9 @@ def launch(app: dict[str, Any], force: bool = False) -> None:
     """Launch the app once per process (or again when force=True: a clean state)."""
     if app["name"] in _launched and not force:
         return
+    url = os.environ.get("NIGHTSKILL_APP_URL")
+    if url and app.get("kind") == "web":
+        app = {**app, "url": url}  # the app runs somewhere else than where it was learned
     with _client() as c:
         r = c.post("/launch", json={"app": app})
         if r.status_code >= 400:

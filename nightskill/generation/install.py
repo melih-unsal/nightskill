@@ -98,22 +98,23 @@ def _shell_path(path: str) -> str:
     return f'"{path}"' if path.startswith("$PWD") else shlex.quote(path)
 
 
-def mcp_setup(app: str, agent: str, server: str, sandbox_url: str = "http://localhost:7001") -> str:
+def mcp_setup(app: str, agent: str, server: str, sandbox_url: str = "http://localhost:7001",
+              app_url: str | None = None) -> str:
     """How to register the app's MCP server with `agent`: a shell command, or a JSON snippet for Copilot.
 
     `server` is the path of outputs/<app>/mcp_server/server.py on the user's machine.
     """
     name = f"nightskill-{app}"
-    env = f"NIGHTSKILL_SANDBOX_URL={sandbox_url}"
+    envs = {"NIGHTSKILL_SANDBOX_URL": sandbox_url} | ({"NIGHTSKILL_APP_URL": app_url} if app_url else {})
     path = _shell_path(server)
     if check_agent(agent) == "claude":
-        return f"claude mcp add {name} -e {env} -- python {path}"
+        return f"claude mcp add {name} " + " ".join(f"-e {k}={v}" for k, v in envs.items()) + f" -- python {path}"
     if agent == "codex":
-        return f"codex mcp add {name} --env {env} -- python {path}"
+        return f"codex mcp add {name} " + " ".join(f"--env {k}={v}" for k, v in envs.items()) + f" -- python {path}"
     if agent == "gemini":
-        return f"gemini mcp add -s user -e {env} {name} python {path}"
+        return "gemini mcp add -s user " + " ".join(f"-e {k}={v}" for k, v in envs.items()) + f" {name} python {path}"
     snippet = {"mcpServers": {name: {"type": "local", "command": "python", "args": [server],
-                                     "env": {"NIGHTSKILL_SANDBOX_URL": sandbox_url}, "tools": ["*"]}}}
+                                     "env": envs, "tools": ["*"]}}}
     head = "# add to ~/.copilot/mcp-config.json" + (" ($PWD: your nightskill folder)" if server.startswith("$PWD") else "")
     return head + "\n" + json.dumps(snippet, indent=2)
 
