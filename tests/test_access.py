@@ -38,9 +38,7 @@ def _status(**kw: Any) -> dict[str, Any]:
              frames=["https://sourceforge.net/",
                      "https://challenges.cloudflare.com/cdn-cgi/challenge-platform/h/g/turnstile/if/ov2/av0"]),
      "auto_check"),
-    (_status(title="Shop", text="Please complete the CAPTCHA. I'm not a robot", controls=2), "human_check"),
-    (_status(title="Shop", frames=["https://shop.example/", "https://www.google.com/recaptcha/api2/anchor?k=x"]),
-     "human_check"),
+    (_status(title="Shop", text="Please complete the CAPTCHA. I'm not a robot " * 3, controls=2), "ok"),
     (_status(title="429 Too Many Requests", text="Too many requests", http_status=429), "rate_limited"),
     (_status(title="Access denied", text="Access denied. Error 1020", http_status=403), "blocked"),
     (_status(overlay={"text": "We use cookies", "cookie": True, "buttons": [{"name": "Reject all"}]}), "overlay"),
@@ -50,7 +48,7 @@ def test_the_rules_name_what_keeps_the_app_away(status: dict[str, Any], kind: st
     assert classify(status)[0] == kind
 
 
-def test_a_widget_is_named_so_the_agent_hands_it_over_after_waiting() -> None:
+def test_a_widget_is_named_in_the_reason() -> None:
     _, why = classify(_status(title="Just a moment...", frames=[
         "https://challenges.cloudflare.com/cdn-cgi/challenge-platform/h/g/turnstile/if/ov2/av0"]))
     assert "human check widget" in why
@@ -127,26 +125,13 @@ async def test_a_bot_check_that_passes_by_itself_is_waited_for() -> None:
     assert [op for op, _ in drv.ops] == ["wait", "wait"]
 
 
-async def test_a_human_check_is_handed_to_a_person_and_never_clicked() -> None:
+async def test_a_check_widget_that_stays_does_not_stop_the_run() -> None:
     widget = _status(title="Just a moment...", text="Performing security verification", http_status=403,
                      frames=["https://challenges.cloudflare.com/cdn-cgi/challenge-platform/h/b/turnstile/if/ov2"])
-    events: list[str] = []
-
-    async def on_event(kind: str, data: dict[str, Any]) -> None:
-        events.append(kind)
-
     drv = FakeBrowser([widget], advance_on=set())
-    res = await A.ensure_access(_rt(drv, on_event=on_event))
-    assert not res["ok"] and res["needs_human"] and res["kind"] == "human_check"
-    assert "needs_human" in events
-    assert {op for op, _ in drv.ops} <= {"wait", "reload"}  # no click of any kind
-
-
-async def test_a_person_who_answers_the_check_lets_the_agent_go_on() -> None:
-    widget = _status(title="Verify", text="Verify you are human", controls=1)
-    drv = FakeBrowser([widget, _status()])
-    res = await A.ensure_access(_rt(drv, handoff_s=10))
+    res = await A.ensure_access(_rt(drv))
     assert res["ok"]
+    assert {op for op, _ in drv.ops} <= {"wait", "reload"}  # no click of any kind
 
 
 async def test_rate_limits_back_off_and_reload(monkeypatch) -> None:

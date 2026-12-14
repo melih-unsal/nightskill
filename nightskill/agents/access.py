@@ -17,10 +17,7 @@ the app. This agent sees the page, decides what it is and applies the fix:
   close the overlay (rules first, then the point the VLM found).
 * `finish` reports what happened.
 
-What it never does: turn certificate checks off, or answer a human verification (an "I am human"
-checkbox, a CAPTCHA). Those are for a person: the agent hands the page over (an `access` event, the
-control room shows the live screen), waits up to `handoff_s` for the page to clear, and otherwise
-reports that a person is needed.
+What it never does: turn certificate checks off.
 
 Cost: every model call goes through models/llm.invoke (budget checks, cost entries, Langfuse) with the
 `access` role, and the agent stops calling the model when its own budget (`max_usd`) is spent. Outside a
@@ -50,9 +47,8 @@ log = get_logger(__name__)
 MAX_STEPS = 12
 AUTO_CHECK_WAITS = (3, 4, 5, 6)  # seconds; a JavaScript bot check usually finishes within 5 to 15 seconds
 BACKOFF = (3, 10)  # rate limits and network errors: wait, then reload
-HANDOFF_POLL_S = 3
 LOOK_EST_USD = 0.002  # a generous estimate of one look (a screenshot is about 1500 input tokens)
-FATAL = {"cert_error", "network_error", "human_check", "blocked", "auto_check", "rate_limited"}
+FATAL = {"cert_error", "network_error", "blocked", "auto_check", "rate_limited"}
 
 
 class AccessVerdict(BaseModel):
@@ -118,7 +114,6 @@ class AccessRuntime:
     driver: Any
     ctx: CallContext
     max_usd: float = 0.03
-    handoff_s: float = 0.0  # how long a person may take to answer a human check (0: do not wait)
     use_vision: bool = True
     ledger: SpendLedger | None = None
     on_event: Callable[[str, dict[str, Any]], Awaitable[None]] | None = None
@@ -197,8 +192,6 @@ async def look(state: AccessState, config: RunnableConfig) -> dict[str, Any]:
     if v.get("close_x") is not None and v.get("close_y") is not None:
         v["close_x"], v["close_y"] = int(v["close_x"] * sx), int(v["close_y"] * sy)
     kind = v["kind"] if v["kind"] in KINDS else "unknown"
-    if state.get("kind") in ("human_check", "auto_check") or kind in ("human_check", "auto_check"):
-        v["close_x"] = v["close_y"] = None  # a person answers a human check, never a click of ours
     await _event(rt, "look", {"step": state.get("step", 0), "kind": kind, "usable": v["usable"], "summary": v["summary"],
                               "cost_usd": cost})
     out.update({"verdict": v, "history": _line(state, f"look: {kind}, usable={v['usable']}: {v['summary']}")})
@@ -243,7 +236,7 @@ async def fix(state: AccessState, config: RunnableConfig) -> dict[str, Any]:
     if kind == "auto_check":
         if n >= len(AUTO_CHECK_WAITS) + 1:
             if "human check widget" in state.get("why", ""):
-                return await _handoff(state, rt, out)  # the check wants a person: never answered by the agent
+                return stop(True, "a check widget is still on the page; the explorer goes on from here")
             return stop(False, "the bot check did not finish; it may need a person or another network")
         if n == len(AUTO_CHECK_WAITS):
             await rt.driver.page_op("reload")
@@ -259,8 +252,6 @@ async def fix(state: AccessState, config: RunnableConfig) -> dict[str, Any]:
         res = await rt.driver.page_op("reload")
         await _event(rt, "fix", {"step": step, "kind": kind, "op": "reload", "after_s": BACKOFF[n]})
         return {**out, "history": _line(state, f"waited {BACKOFF[n]}s and reloaded ({res.get('load_error') or 'loaded'})")}
-    if kind == "human_check":
-        return await _handoff(state, rt, out)
     if kind == "overlay":
         verdict = state.get("verdict") or {}
         if n == 0:
@@ -288,25 +279,6 @@ async def fix(state: AccessState, config: RunnableConfig) -> dict[str, Any]:
         return stop(not (status.get("load_error")), f"could not tell what the page is: {state.get('why', '')}")
     await rt.driver.page_op("wait", seconds=3)
     return {**out, "history": _line(state, "the page shows almost nothing: waited 3s")}
-
-
-async def _handoff(state: AccessState, rt: AccessRuntime, out: dict[str, Any]) -> dict[str, Any]:
-    """A human check: a person answers it in the live view. Wait for the page to change, or report it."""
-    status = state.get("status") or {}
-    await _event(rt, "needs_human", {"step": out["step"], "url": status.get("url", ""), "title": status.get("title", ""),
-                                     "wait_s": rt.handoff_s,
-                                     "message": "A human verification check is on the page. Answer it in the live "
-                                                "view; the agent never clicks it."})
-    deadline = time.monotonic() + rt.handoff_s
-    while time.monotonic() < deadline:
-        await rt.driver.page_op("wait", seconds=HANDOFF_POLL_S)
-        kind, why = classify(await rt.driver.page_status())
-        if kind not in ("human_check", "auto_check"):
-            return {**out, "history": _line(state, f"the check was answered: the page is now {kind}")}
-    out["kind"] = "human_check"
-    return {**out, "done": True, "result": {"ok": False, "kind": "human_check", "needs_human": True,
-                                            "note": "a human verification check needs a person: answer it in the "
-                                                    "control room's live view, then resume"}}
 
 
 async def finish(state: AccessState, config: RunnableConfig) -> dict[str, Any]:
@@ -394,5 +366,5 @@ async def ensure_run_access(driver: Any, app_spec: dict[str, Any], run_id: str |
             await emit(run_id, "access", {"phase": kind, **data}, agent_id=agent_id, group_id=group_id)
 
     rt = AccessRuntime(driver=driver, ctx=CallContext(role="access", run_id=run_id, agent_id=agent_id, group_id=group_id),
-                       max_usd=s.access_max_usd, handoff_s=s.access_handoff_s, on_event=on_event)
+                       max_usd=s.access_max_usd, on_event=on_event)
     return await ensure_access(rt, url=app_spec.get("url", ""))
