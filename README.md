@@ -17,7 +17,9 @@
 <h3 align="center">Your agents learn any app overnight, while you sleep.</h3>
 
 <p align="center">
-  <img src="docs/demo.gif" alt="nightskill demo: ask for a text editor in plain words, agents explore Mousepad live in sandbox desktops, then the replay, the verified skills and MCP server, and the cost of the run" width="100%">
+  <img src="docs/demo-crm.gif" alt="nightskill learning an admin panel with no API: agents explore the Acme CRM in two sandbox browsers, generate and test an MCP server, 9 verified tools for $0.46, then Claude Code answers a question about customers with two tool calls" width="100%">
+  <br>
+  <sub>One real run, sped up: an admin panel with no API becomes 9 tested MCP tools for $0.46, and Claude Code uses them (<a href="docs/demo-crm.mp4">mp4</a>).</sub>
 </p>
 
 <p align="center">
@@ -38,7 +40,7 @@
 
 ### Try it in one minute
 
-Give Claude Code 13 tested tools for an admin panel that has no API, from the [skill hub](#the-skill-hub):
+Give Claude Code 9 tested tools for an admin panel that has no API, from the [skill hub](#the-skill-hub):
 
 ```bash
 git clone https://github.com/melih-unsal/nightskill && cd nightskill
@@ -73,7 +75,7 @@ against the real app. The next morning your agent does not look at the screen at
 
   admin_panel_filter_customers_by_status(status="Lead")       # one MCP call, generated and verified overnight
   -> "... | 3 results (10 total) | ... | Barbara Liskov barbara@clu.example CLU Systems Boston Lead | Hedy Lamarr ..."
-  admin_panel_change_customer_status(customer_name="Barbara Liskov", new_status="Active")
+  admin_panel_set_customer_status(customer_name="Barbara Liskov", status="Active")
   -> "... | The customer 'Barbara Liskov' was changed successfully. | ..."
 ```
 
@@ -134,7 +136,7 @@ so you can read the generated code before installing anything.
 
 | App | What it is | Screens mapped | Actions seen (dangerous) | Verified tools | Cost of the run |
 | --- | --- | ---: | ---: | ---: | ---: |
-| [Acme CRM](outputs/admin-panel/report.md) | internal admin panel, no API ([example](docker/adminpanel)) | 38 | 205 (10) | **13** | $0.46 |
+| [Acme CRM](outputs/admin-panel/report.md) | internal admin panel, no API ([example](docker/adminpanel)) | 31 | 178 (12) | **9** | $0.46 |
 | [LibreOffice Writer](outputs/libreoffice-writer/report.md) | large Linux desktop app | 433 | 1133 (35) | 6 | $0.71 |
 | [LibreOffice Calc](outputs/libreoffice-calc/report.md) | large Linux desktop app | 58 | 277 (86) | 4 | $0.06 |
 | [Mousepad](outputs/texteditor/report.md) | Linux desktop text editor | 21 | 86 (2) | 8 | $0.13 |
@@ -143,9 +145,9 @@ so you can read the generated code before installing anything.
 | [Todo](outputs/todo/report.md) | small web app | 4 | 34 (1) | 6 | $0.07 |
 
 The Acme CRM is a Django admin with customers and orders that ships with this repo as an example of the
-software nightskill is for (`docker compose up adminpanel`, then learn `admin-panel`). Its 13 tools search,
-filter and sort customers and orders, read a record and its history, and change a status or a city, and
-none of them needs an API.
+software nightskill is for (`docker compose up adminpanel`, then learn `admin-panel`). Its 9 tools search,
+filter and sort customers and orders, read a customer, and change a status or a city, and none of them needs
+an API.
 
 What does not work yet: apps on GTK2 (GIMP 2.10) do not report open menus to the accessibility API, so the
 agents cannot see them. GTK3 and GTK4, Qt, LibreOffice, Electron and web apps work.
@@ -163,6 +165,16 @@ sign in and the Pro upsells. Three tools came out verified: count matches, subst
 
 <p align="center">
   <img src="docs/demo-web.gif" alt="nightskill learning regex101.com: agents explore the site in two sandbox browsers, then the timeline, the memory, the verified tools and the cost of the run" width="100%">
+</p>
+
+### A desktop app: Mousepad
+
+Asked for "a text editor" in plain words: the app finder picks Mousepad, and two agents explore its menus and
+dialogs in parallel sandbox desktops. This recording is an earlier run with five verified tools; the latest
+run has eight ([mp4](docs/demo.mp4)).
+
+<p align="center">
+  <img src="docs/demo.gif" alt="nightskill demo: ask for a text editor in plain words, agents explore Mousepad live in sandbox desktops, then the replay, the verified skills and MCP server, and the cost of the run" width="100%">
 </p>
 
 ## Contents
