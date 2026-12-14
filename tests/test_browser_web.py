@@ -451,7 +451,10 @@ async def test_browser_shows_no_automation_traces(tmp_path) -> None:
     page.write_text("<!doctype html><title>t</title><p>hi</p>")
     d = BrowserDriver()
     try:
-        await d.launch({"url": page.as_uri()})
+        try:
+            await d.launch({"url": page.as_uri()})
+        except Exception as exc:  # noqa: BLE001 - no browser on this machine, as the driver fixture does
+            pytest.skip(f"chromium not available: {exc}")
         seen = await d.page.evaluate(
             "() => ({wd: navigator.webdriver, plugins: navigator.plugins.length, chrome: !!window.chrome,"
             " langs: navigator.languages.length})")
