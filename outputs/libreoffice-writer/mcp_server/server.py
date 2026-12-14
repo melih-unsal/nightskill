@@ -31,45 +31,63 @@ mcp = FastMCP(
 
 
 @mcp.tool
-def libreoffice_writer_write_text(text: str) -> str:
-    r"""Replace the document body with the given text and return the resulting document text.
-
-    Args:
-        text: Text to write into the document
-
-    Returns: The document text after writing
-    """
-    return rt.run_tool(APP, SPECS["libreoffice_writer_write_text"], {"text": text})
-
-
-@mcp.tool
 def libreoffice_writer_save_as(filename: str) -> str:
-    r"""Save the document under a file name using the Save dialog.
+    r"""Save the document under a file name using Save As.
 
     Args:
-        filename: File name to save as
+        filename: File name
 
-    Returns: The window title after saving
+    Returns: Window title after saving
     """
     return rt.run_tool(APP, SPECS["libreoffice_writer_save_as"], {"filename": filename})
 
 
 @mcp.tool
-def libreoffice_writer_word_count() -> str:
-    r"""Count the words and characters of the Writer document via Tools > Word Count. Returns the text of the Word Count dialog (Document and Selection counts), then closes the dialog.
+def libreoffice_writer_undo_last_typing() -> str:
+    r"""Undo the most recent action in the document using Ctrl+Z and return the remaining document text.
 
-    Returns: Text of the Word Count dialog with the word and character counts of the document
+    Returns: Document text after undo
     """
-    return rt.run_tool(APP, SPECS["libreoffice_writer_word_count"], {})
+    return rt.run_tool(APP, SPECS["libreoffice_writer_undo_last_typing"], {})
+
+
+@mcp.tool
+def libreoffice_writer_write_text(text: str) -> str:
+    r"""Replace the document body with the given text and return the resulting document text.
+
+    Args:
+        text: text to write
+
+    Returns: the document text
+    """
+    return rt.run_tool(APP, SPECS["libreoffice_writer_write_text"], {"text": text})
 
 
 @mcp.tool
 def libreoffice_writer_bold_all_text() -> str:
-    r"""Make all text of the Writer document bold (select all, Ctrl+B) and return the document text. Use to bold the whole document.
+    r"""Select all document text, make it bold, and return the status bar text showing the selection.
 
-    Returns: Visible text of the window, including the status bar showing the selection count (e.g. 'Selected: 5 words, 23 characters') after bolding
+    Returns: visible text including 'Selected: N words, M characters'
     """
     return rt.run_tool(APP, SPECS["libreoffice_writer_bold_all_text"], {})
+
+
+@mcp.tool
+def libreoffice_writer_word_count_dialog() -> str:
+    r"""Open Tools > Word Count, read the document and selection counts, then close the dialog.
+
+    Returns: dialog text with Document and Selection counts
+    """
+    return rt.run_tool(APP, SPECS["libreoffice_writer_word_count_dialog"], {})
+
+
+@mcp.tool
+def libreoffice_writer_select_all_selection_count() -> str:
+    r"""Select all text in the Writer document body and return the status bar selection count (Selected: N words, M characters).
+
+    Returns: Visible text including the status bar 'Selected: N words, M characters'
+    """
+    return rt.run_tool(APP, SPECS["libreoffice_writer_select_all_selection_count"], {})
 
 
 if __name__ == "__main__":

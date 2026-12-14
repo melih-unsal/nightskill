@@ -71,7 +71,7 @@ apps:
     goal: >
       Learn the spreadsheet: selecting cells through the Name Box, typing values and formulas,
       reading cell values, and the main menus.
-    tool_hint: set a cell value, read a cell value, enter a formula.
+    tool_hint: go to any cell by its reference (B2) through the Name Box; set the value of a given cell; read the value of a given cell; enter a formula into a given cell and read its result.
 
   # --- Windows (UI Automation). Needs a Windows slot: `nightskill daemon` on Windows. ---
   notepad-windows:

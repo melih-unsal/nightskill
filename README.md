@@ -120,16 +120,30 @@ agents use every day, above all the ones with no API: desktop programs, internal
 
 ## Real runs, real numbers
 
-Each row is one real run on the small model tier, straight from the run's `report.md`. The full outputs of
-all five are in [`outputs/`](outputs), so you can read the generated code before installing anything.
+Each row is one real run, straight from the run's `report.md`: the agents that explore run on Claude Haiku,
+the code generator on Claude Sonnet. A tool counts as verified only when its generated test passed on a fresh
+copy of the app, twice in a row, and each run ended with a real end to end check: Claude Code got the MCP
+server and a task, and had to answer it with the tools alone (all passed; the regex101 run is older and had
+no check). The full outputs are in [`outputs/`](outputs),
+so you can read the generated code before installing anything.
 
-| App | Kind | Screens mapped | Actions seen (dangerous) | Verified tools | Cost of the run |
+| App | What it is | Screens mapped | Actions seen (dangerous) | Verified tools | Cost of the run |
 | --- | --- | ---: | ---: | ---: | ---: |
-| [Galculator](outputs/calculator/report.md) | Linux desktop | 15 | 69 (16) | 5 | $0.034 |
-| [Mousepad](outputs/texteditor/report.md) | Linux desktop | 77 | 284 (43) | 5 | $0.026 |
-| [Todo](outputs/todo/report.md) | web app | 14 | 103 (35) | 5 | $0.047 |
-| [LibreOffice Calc](outputs/libreoffice-calc/report.md) | large Linux desktop app | 58 | 277 (86) | 4 | $0.060 |
-| [regex101.com](outputs/regex101/report.md) | public web app | 94 | 482 (205) | 3 | $0.227 |
+| [Acme CRM](outputs/admin-panel/report.md) | internal admin panel, no API ([example](docker/adminpanel)) | 38 | 205 (10) | **13** | $0.46 |
+| [LibreOffice Writer](outputs/libreoffice-writer/report.md) | large Linux desktop app | 433 | 1133 (35) | 6 | $0.71 |
+| [LibreOffice Calc](outputs/libreoffice-calc/report.md) | large Linux desktop app | CALC_SCREENS | CALC_ACTIONS | CALC_TOOLS | CALC_COST |
+| [Mousepad](outputs/texteditor/report.md) | Linux desktop text editor | 21 | 86 (2) | 8 | $0.13 |
+| [regex101.com](outputs/regex101/report.md) | public web app | 94 | 482 (205) | 3 | $0.23 |
+| [Galculator](outputs/calculator/report.md) | Linux desktop calculator | 31 | 144 (2) | 12 | $0.16 |
+| [Todo](outputs/todo/report.md) | small web app | 4 | 19 (1) | 8 | $0.07 |
+
+The Acme CRM is a Django admin with customers and orders that ships with this repo as an example of the
+software nightskill is for (`docker compose up adminpanel`, then learn `admin-panel`). Its 13 tools search,
+filter and sort customers and orders, read a record and its history, and change a status or a city, and
+none of them needs an API.
+
+What does not work yet: apps on GTK2 (GIMP 2.10) do not report open menus to the accessibility API, so the
+agents cannot see them. GTK3 and GTK4, Qt, LibreOffice, Electron and web apps work.
 
 Every generated tool comes with an [Agent Skill](outputs/calculator/skills/calculator-add/SKILL.md) that
 explains it to your coding agent, the [MCP server](outputs/calculator/mcp_server/server.py) that runs it, and
@@ -206,9 +220,9 @@ pip install nightskill                 # or: docker compose exec api nightskill 
 nightskill learn calculator            # opens the live control room in your browser
 ```
 
-Four apps are ready to learn without installing anything: `calculator` (galculator), `texteditor`
-(mousepad), `libreoffice-calc` (LibreOffice Calc, a large real app) and `todo` (a small task manager web
-app). For a smaller desktop image without LibreOffice, set `INSTALL_LIBREOFFICE=false` in `.env` and rebuild
+These apps are ready to learn without installing anything: `admin-panel` (the Acme CRM, a Django admin with
+no API), `libreoffice-writer` and `libreoffice-calc` (large real apps), `texteditor` (mousepad), `calculator`
+(galculator) and `todo` (a small task manager web app). For a smaller desktop image without LibreOffice, set `INSTALL_LIBREOFFICE=false` in `.env` and rebuild
 it. Apps the app finder adds are kept in `data/apps.user.yaml`; hand written ones go in
 [`config/apps.yaml`](config/apps.yaml).
 

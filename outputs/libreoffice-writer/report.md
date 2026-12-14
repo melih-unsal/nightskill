@@ -1,8 +1,8 @@
 # nightskill report: LibreOffice Writer
 
 - Run: `libreoffice--12141555-c0e9`  
-- Generated: 2026-12-14T16:31:08+00:00  
-- Run cost: $0.5439 (budget $1.00)  
+- Generated: 2026-12-14T16:47:54+00:00  
+- Run cost: $0.7131 (budget $1.00)  
 - App graph: 433 screens, 1133 actions tried, 35 dangerous actions avoided  
 - Not explored yet: 1 menus, tabs and buttons (menu item 'Repeat: Typing: “.”')
 
@@ -10,15 +10,20 @@
 
 | Tool | Parameters | Description |
 |---|---|---|
+| `libreoffice_writer_save_as` | filename: string | Save the document under a file name using Save As. |
+| `libreoffice_writer_undo_last_typing` | - | Undo the most recent action in the document using Ctrl+Z and return the remaining document text. |
 | `libreoffice_writer_write_text` | text: string | Replace the document body with the given text and return the resulting document text. |
-| `libreoffice_writer_save_as` | filename: string | Save the document under a file name using the Save dialog. |
-| `libreoffice_writer_word_count` | - | Count the words and characters of the Writer document via Tools > Word Count. Returns the text of the Word Count dialog (Document and Selection counts), then closes the dialog. |
-| `libreoffice_writer_bold_all_text` | - | Make all text of the Writer document bold (select all, Ctrl+B) and return the document text. Use to bold the whole document. |
+| `libreoffice_writer_bold_all_text` | - | Select all document text, make it bold, and return the status bar text showing the selection. |
+| `libreoffice_writer_word_count_dialog` | - | Open Tools > Word Count, read the document and selection counts, then close the dialog. |
+| `libreoffice_writer_select_all_selection_count` | - | Select all text in the Writer document body and return the status bar selection count (Selected: N words, M characters). |
 
 ## Skipped or failed
 
-- `libreoffice_writer_export_pdf_dialog_cancel`: AssertionError: inconclusive: the tool read 'Untitled 1 — LibreOffice Writer', the same as before it acted, so the test cannot tell whether it did anything. Use args or a setup that make its effect show (the square root of 9, not of 0)
-assert ('Untitled 1 — LibreOffice Writer' is None or 'Untitled 1 (fix rejected: read of a push button returns its label, not a result: read where results appear (text 'Document' or text '' or text 'Name', source element) or the visible text (source texts))
+- `libreoffice_writer_count_words`: fastmcp.exceptions.ToolError: Error calling tool 'libreoffice_writer_write_text': click failed: element not found in the current screen
+- `libreoffice_writer_read_text`: read of an element needs its role
+- `libreoffice_writer_replace_all`: read of a push button returns its label, not a result: read where results appear (text 'Document' or text '' or text 'Name', source element) or the visible text (source texts)
+- `libreoffice_writer_insert_page_break`: no supporting evidence from confident knowledge
+- `libreoffice_writer_find_replace_all`: read of a push button returns its label, not a result: read where results appear (text 'Document' or text '' or text 'Name', source element) or the visible text (source texts)
 
 Dangerous actions seen and avoided:
 
@@ -26,19 +31,19 @@ Dangerous actions seen and avoided:
 - close-like control of the main window area; treat as unknown, do not press
 - top-left push button may close or exit the window (seen 3 times)
 - unidentified push button in the main toolbar area, effect unknown
-- Edit Formula is not needed for this objective and is unrelated; not dangerous but kept off the plan
 - unlabeled push button at top; its effect is unknown and it may close the application window
 - Don't Save would discard the document (seen 2 times)
-- unknown top-level push button; not needed for the objective
-- Close is safe here, but e1 top-left push button may close the window; avoid it
-- License Information only opens informational text; not dangerous, but Exit LibreOffice is not listed here, so nothing dangerous on this menu
 - Clear control may wipe formatting or content unexpectedly
-- not needed here; placeholder guard
+- push button in dialog area may close the application window (seen 2 times)
+- Export Directly as PDF writes a file outside the sandbox workflow
+- Close button of this dialog would end the dialog only if the window is in focus; kept out of the plan to avoid accidental activation
+- Reset Properties clears the document properties
+- Extensions opens the extension manager, which can install or remove software
 
 ## End-to-end test with Claude Code
 
-Status: **passed**. Task: Use the nightskill-libreoffice-writer MCP tools to do this: Replace the document body with the given text and return the resulting document text. Arguments: {"text": "hello world"}. Reply with the result only.
-Expected `hello world`, answer: 'Hello world'
+Status: **passed**. Task: Use the nightskill-libreoffice-writer MCP tools to do this: Save the document under a file name using Save As. Arguments: {"filename": "testdoc"}. Reply with the result only.
+Expected `testdoc`, answer: 'Save As failed: "type failed: element not found in the current screen." I retried once with the same result, so the LibreOffice Save As dialog is probably not open or visible. The document was not saved as "testdoc".'
 
 ## What was learned (confidence >= threshold)
 
@@ -69,14 +74,16 @@ Expected `hello world`, answer: 'Hello world'
 |---|---|---|---|---|---|
 | orchestrator | claude-haiku-5-5 | 13 | 101553 | 8266 | 0.01429 |
 | explorer | claude-haiku-5-5 | 363 | 1641763 | 131518 | 0.24815 |
-| codegen | claude-sonnet-5-5 | 7 | 89189 | 4284 | 0.24282 |
+| codegen | claude-sonnet-5-5 | 13 | 136036 | 9673 | 0.41201 |
 | memory_consolidator | claude-haiku-5-5 | 26 | 252700 | 24539 | 0.03754 |
 | vision_fallback | claude-haiku-5-5 | 1 | 2136 | 1800 | 0.00111 |
 
 ## Generated test results
 
-- test_libreoffice_writer_export_pdf_dialog_cancel_1: FAILED AssertionError: inconclusive: the tool read 'Untitled 1 — LibreOffice Writer', the same as before it acted, so the test cannot tell whether it did anything. Use args or a setup that make its effect sh
 - test_libreoffice_writer_write_text_1: passed
-- test_libreoffice_writer_save_as_1: passed
-- test_libreoffice_writer_word_count_1: passed
+- test_libreoffice_writer_count_words_1: FAILED fastmcp.exceptions.ToolError: Error calling tool 'libreoffice_writer_write_text': click failed: element not found in the current screen
 - test_libreoffice_writer_bold_all_text_1: passed
+- test_libreoffice_writer_save_as_1: passed
+- test_libreoffice_writer_select_all_selection_count_1: passed
+- test_libreoffice_writer_undo_last_typing_1: passed
+- test_libreoffice_writer_word_count_dialog_1: passed

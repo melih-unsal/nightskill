@@ -1,6 +1,6 @@
 ---
 name: libreoffice-writer-write-text
-description: Replace the document body with the given text and return the resulting document text. Works on LibreOffice Writer; returns The document text after writing.
+description: Replace the document body with the given text and return the resulting document text. Works on LibreOffice Writer; returns the document text.
 ---
 
 # Libreoffice Writer Write Text
@@ -13,15 +13,15 @@ Status: **verified** (generated tests passed against a fresh app instance).
 ## Fastest way: the MCP tool
 
 Call `libreoffice_writer_write_text` on the `nightskill-libreoffice-writer` MCP server
-(`text`: Text to write into the document).
-It returns: The document text after writing
+(`text`: text to write).
+It returns: the document text
 
 ## Steps (what the tool does in the app)
 
 1. Press `Escape`
 2. Click text 'Document'
 3. Press `ctrl+a`
-4. Type `{text}` into text 'Document'
+4. Type `{text}` into text 'Document' (replacing its content)
 5. Read the result (element of text 'Document')
 
 ## Notes
