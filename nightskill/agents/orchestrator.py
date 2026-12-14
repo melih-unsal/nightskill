@@ -88,7 +88,7 @@ class RunState(TypedDict, total=False):
     repair_targets: list[str]
     generation: dict[str, Any]
     status: str
-    open_before: int  # todo items done (clicked) when the last round was planned
+    open_before: int  # progress (see _progress) when the last round was planned
 
 
 # Helpers ---------------------------------------------------------------------
@@ -117,6 +117,12 @@ async def groups_of(run_id: str) -> list[dict[str, Any]]:
 async def _set_group(group_id: str, **values: Any) -> None:
     async with get_engine().begin() as conn:
         await conn.execute(update(task_groups).where(task_groups.c.id == group_id).values(**values))
+
+
+async def _progress(app: str, done: int, open_items: list[dict[str, Any]]) -> int:
+    """How much is known: items tried, items seen and not tried yet, and screens. It grows when a round
+    clicks something new, and also when it only finds new menus and screens to try next."""
+    return done + len(open_items) + len(await graph_store.all_states(app))
 
 
 async def _graph_summary(app: str) -> str:
@@ -215,8 +221,10 @@ async def plan(state: RunState, config: RunnableConfig) -> dict[str, Any]:
         if iteration > MAX_ROUNDS or await control.wrapping_up(run_id):
             return stop
         open_items = await todo.open_items(app_name)
+        done_now = await _progress(app_name, done_now, open_items)
         if iteration > 1 and open_items and done_now <= state.get("open_before", -1):
-            # Items are open but the last round clicked nothing new: more rounds would only spend budget.
+            # Items are open but the last round clicked nothing new, found no new item and reached no new
+            # screen: more rounds would only spend budget. A round that only found new things is progress.
             log.info("explore_stalled", run_id=run_id, open=len(open_items))
             return stop
         while True:

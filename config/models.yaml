@@ -56,7 +56,11 @@ providers:
 # runs on MEDIUM: it is called a handful of times per run and reads its context
 # from the prompt cache, and it decides what ships. On the same exploration of
 # galculator it built 12 verified tools that each prove their effect, against 9
-# (two of them weak) on SMALL, for about $0.08 instead of $0.006. The
+# (two of them weak) on SMALL, for about $0.08 instead of $0.006. The orchestrator
+# stays on SMALL: on MEDIUM it cost about 20 times more per plan, and with the same
+# $0.30 budget it mapped no more screens (galculator: 13 against 15 and 20) and
+# built no more verified tools (galculator 9 against 11 and 11, todo 9 against 6
+# and 7, where the explored screens were the same and the gap was codegen). The
 # "quality" profile we recommend once cost matters less is:
 #   orchestrator: ANTHROPIC.LARGE, explorer: ANTHROPIC.SMALL,
 #   state_labeler: ANTHROPIC.SMALL, memory_consolidator: ANTHROPIC.MEDIUM,

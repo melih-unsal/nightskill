@@ -436,3 +436,20 @@ def test_desktop_buttons_named_with_digits_stay_controls():
                     elements=[el(str(d), "push button", f"0.1.{d}") for d in range(10)])
     keys = {i["key"] for i in todo.screen_items(snap, "h", dangerous=lambda e: False)}
     assert "push button|7" in keys and len(keys) == 10
+
+
+async def test_a_round_that_only_finds_new_items_is_progress(monkeypatch):
+    # A round that opened no listed item but found new menus and screens must not end exploring: on
+    # galculator one such round found 32 new items and the run stopped with most of its budget left.
+    states = [{"hash": "a"}]
+
+    async def all_states(app):  # noqa: ANN001, ARG001
+        return states
+
+    monkeypatch.setattr(orch.graph_store, "all_states", all_states)
+    before = await orch._progress("x", 5, [{"key": "menu|A"}])
+    states.append({"hash": "b"})
+    assert await orch._progress("x", 5, [{"key": "menu|A"}, {"key": "menu|B"}]) > before
+    assert await orch._progress("x", 5, [{"key": "menu|A"}]) > before  # a new screen alone counts too
+    states.pop()
+    assert await orch._progress("x", 5, [{"key": "menu|A"}]) == before  # nothing new: stalled
