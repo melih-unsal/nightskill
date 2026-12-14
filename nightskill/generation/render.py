@@ -80,6 +80,8 @@ def render_server(app: dict[str, Any], tools: list[ToolSpec], run_id: str) -> Pa
                 "contains": case.expect_contains, "equals": case.expect_equals,
                 # A tool that acts and then reads: its test also checks that the read changed, or it proves nothing.
                 "acts": any(st.op not in ("read", "wait") for st in t.steps) and any(st.op == "read" for st in t.steps),
+                # A tool that needs no setup is called a second time: it must reach its start state itself.
+                "repeat": not setup and any(st.op not in ("read", "wait") for st in t.steps),
             })
     (d / "tests" / f"test_{app['name'].replace('-', '_')}_tools.py").write_text(
         _env.get_template("test_tools.py.j2").render(app=app, cases=cases)

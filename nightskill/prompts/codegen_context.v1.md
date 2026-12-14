@@ -55,10 +55,15 @@ A test must show the tool's effect: what the tool reads after acting has to diff
 before, or the test fails as inconclusive. A fresh calculator shows 0, so the square root of 0, clearing a
 display that is already 0, or choosing the option that is already selected prove nothing: set up a value first
 (enter 9, then take the square root and expect 3) or pick another option.
+A tool must also work when it is called twice in a row, and after any other tool: a test without setup calls it a
+second time and expects the same result. So a tool starts by reaching the state it needs with its own steps (press
+Escape to close a dialog another tool left open, clear an entry it types into when the app keeps old values), and a
+tool that opens a dialog to read it closes it again before it ends.
 
 ## Names
 Tool names are snake_case and start with "{{ app_prefix }}_", for example {{ app_prefix }}_add. Descriptions say when to
-use the tool and what it returns. One tool does one thing a user would ask for; two tools that differ only in the
+use the tool and what it returns, for the agent that will call it. They never ask the caller to prepare the app
+("use on a fresh app", "the display must show 0"): the tool does that itself. One tool does one thing a user would ask for; two tools that differ only in the
 values they type are one tool with a parameter.
 
 ## Coverage

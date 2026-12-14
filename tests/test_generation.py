@@ -92,6 +92,30 @@ async def test_rendered_server_exposes_the_tools(tmp_path, monkeypatch):
     monkeypatch.setattr(tmod.rt, "read_before", lambda app, s, args: "42")
     with pytest.raises(AssertionError, match="inconclusive"):
         await tmod.test_calculator_multiply_1()
+    # A tool that only works on a fresh app fails when it is called a second time.
+    monkeypatch.setattr(tmod.rt, "read_before", lambda app, s, args: "0")
+    calls = iter(["42", "4242"])
+    monkeypatch.setattr(mod.rt, "run_tool", lambda app, s, args: next(calls))
+    with pytest.raises(AssertionError, match="not repeatable"):
+        await tmod.test_calculator_multiply_1()
+
+
+def test_the_report_lists_each_danger_once_and_skips_trivial_facts():
+    from nightskill.generation.pipeline import dedupe_dangers, useful_facts
+
+    dangers = dedupe_dangers([
+        "DANGEROUS, not performed: AC clears the calculator state",
+        "DANGEROUS, not performed: AC clears the whole calculator state",
+        "DANGEROUS, not performed: Quit closes the calculator application",
+    ])
+    assert dangers == ["AC clears the calculator state (seen 2 times)", "Quit closes the calculator application"]
+    facts = useful_facts([
+        {"title": "Opening menus does not change calculator state", "kind": "fact", "text": "x", "support": 6, "confidence": .9},
+        {"title": "Divide two numbers on the keypad", "kind": "procedure", "text": "x", "support": 1, "confidence": .9},
+        {"title": "Divide two numbers using the basic keypad", "kind": "procedure", "text": "x", "support": 2, "confidence": .9},
+        {"title": "AC clears the state", "kind": "warning", "text": "it does not change settings", "support": 8, "confidence": .99},
+    ])
+    assert [f["title"] for f in facts] == ["AC clears the state", "Divide two numbers using the basic keypad"]
 
 
 def test_skills_follow_the_agent_skills_format():

@@ -554,6 +554,47 @@ async def generate_for_run(run_id: str, app_name: str, only: list[str] | None = 
     return result
 
 
+_DANGER_PREFIX = re.compile(r"^\s*DANGEROUS[^:]*:\s*", re.I)
+_NO_CHANGE = re.compile(
+    r"\b(no (visible )?change|does not (change|alter)|doesn't (change|alter)|without (altering|changing)|"
+    r"leaves? [\w\s]{0,30}(intact|unchanged)|produces? no (visible )?change|is informational only)\b", re.I)
+
+
+def dedupe_dangers(descriptions: list[str]) -> list[str]:
+    """One line per dangerous control, with how often agents met it: "AC clears the calculator state" and
+    "AC clears the whole calculator state" are the same warning."""
+    groups: dict[str, list[str]] = {}
+    for d in descriptions:
+        text = _DANGER_PREFIX.sub("", d).strip()
+        key = " ".join(re.findall(r"[\w'+-]+", text.lower())[:2])
+        groups.setdefault(key, []).append(text)
+    out = []
+    for texts in groups.values():
+        best = min(texts, key=len)
+        out.append(best + (f" (seen {len(texts)} times)" if len(texts) > 1 else ""))
+    return out
+
+
+def _words(text: str) -> set[str]:
+    return {w for w in re.findall(r"[a-z0-9]+", text.lower()) if len(w) > 2}
+
+
+def useful_facts(items: list[dict[str, Any]]) -> list[dict[str, Any]]:
+    """The learned knowledge worth showing: no "opening a menu changes nothing" notes (true of every app),
+    and one item per topic, the best supported one."""
+    keep: list[dict[str, Any]] = []
+    ranked = sorted(items, key=lambda i: (-(i.get("support") or 0), -(i.get("confidence") or 0)))
+    for i in ranked:
+        if i.get("kind") != "warning" and _NO_CHANGE.search(f"{i.get('title', '')} {i.get('text', '')}"):
+            continue
+        words = _words(i.get("title", ""))
+        if any(len(words & _words(k.get("title", ""))) >= 0.6 * max(1, min(len(words), len(_words(k.get("title", "")))))
+               for k in keep):
+            continue
+        keep.append(i)
+    return keep
+
+
 async def write_report(run_id: str, app: dict[str, Any], tools: list[dict[str, Any]], l2_items: list[dict[str, Any]],
                        graph: dict[str, Any], e2e: dict[str, Any], tests: dict[str, Any],
                        missing: list[str] | None = None) -> Any:
@@ -598,15 +639,15 @@ async def write_report(run_id: str, app: dict[str, Any], tools: list[dict[str, A
     if missing:
         lines += ["", "Wanted but not built (not enough evidence yet):", ""] + [f"- {m}" for m in missing]
     if danger:
-        lines += ["", "Dangerous actions seen and avoided:", ""] + [f"- {d}" for d in danger[:12]]
+        lines += ["", "Dangerous actions seen and avoided:", ""] + [f"- {d}" for d in dedupe_dangers(danger)[:12]]
     lines += ["", "## End-to-end test with Claude Code", ""]
     if e2e.get("status") == "skipped":
-        lines.append(f"Skipped: {e2e.get('reason')}.")
+        lines.append(f"Not run: {e2e.get('reason')}. Run `nightskill test {app['name']} --e2e` where Claude Code is installed.")
     else:
         lines.append(f"Status: **{e2e.get('status')}**. Task: {e2e.get('task')}")
         lines.append(f"Expected `{e2e.get('expected')}`, answer: {str(e2e.get('answer', ''))[:300]!r}")
     lines += ["", "## What was learned (confidence >= threshold)", ""]
-    for i in l2_items[:25]:
+    for i in useful_facts(l2_items)[:20]:
         lines.append(f"- **{i['title']}** ({i['kind']}, confidence {i['confidence']:.2f}, support {i['support']}): {i['text']}")
     lines += ["", "## Cost breakdown", "", "| Role | Model | Calls | Input tokens | Output tokens | USD |", "|---|---|---|---|---|---|"]
     for role, model, n, tin, tout, usd in by_role:

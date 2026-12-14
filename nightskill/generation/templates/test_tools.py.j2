@@ -51,4 +51,12 @@ async def test_{{ case.test_name }}():
         f"inconclusive: the tool read {output!r}, the same as before it acted, so the test cannot tell whether "
         "it did anything. Use args or a setup that make its effect show (the square root of 9, not of 0)")
 {% endif %}
+{% if case.repeat %}
+    async with Client(server.mcp) as client:
+        again = await client.call_tool("{{ case.tool }}", {{ case.args | py }})
+    output = again.data if again.data is not None else (again.content[0].text if again.content else "")
+    assert check(str(output), {{ case.contains | py }}, {{ case.equals | py }}), (
+        f"not repeatable: called again right after the first call it returned {output!r}. A tool must reach the "
+        "state it needs with its own steps (close a dialog, clear an entry), not rely on a fresh app")
+{% endif %}
 {% endfor %}
