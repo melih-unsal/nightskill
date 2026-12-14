@@ -205,7 +205,7 @@ When everything is healthy, the API prints where to go:
 
 ```
 +----------------------------------------------------+
-|               nightskill 0.1.0 is up               |
+|               nightskill 0.2.0 is up               |
 +----------------------------------------------------+
 | Control room (UI):        http://localhost:5173    |
 | API:                      http://localhost:8000    |
