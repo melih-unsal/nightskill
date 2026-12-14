@@ -343,3 +343,20 @@ def test_the_chain_the_browser_got_is_checked_with_its_host_name(chained_site, m
     other_host = P.tls_diagnose("pypi.org", chain=der)  # a certificate for localhost does not vouch for pypi.org
     assert not other_host["env_trusts"] and other_host["issuer_pem"] is None
     assert not P.tls_diagnose("localhost", chain=der[:1])["env_trusts"]  # the intermediate is missing
+
+
+async def test_a_human_check_is_left_to_the_explorer_agents(monkeypatch) -> None:
+    async def fake_invoke(ctx, messages, schema=None, **kw):  # noqa: ANN001, ANN003
+        from langchain_core.messages import AIMessage
+
+        msg = AIMessage(content="")
+        msg.response_metadata["nightskill"] = {"cost_usd": 0.0}
+        return msg, A.AccessVerdict(kind="human_check", usable=False, summary="I am human box")
+
+    monkeypatch.setattr(A, "invoke", fake_invoke)
+    drv = FakeBrowser([_status(title="Notes", text="Verify you are human " * 3)], advance_on=set())
+    rt = _rt(drv)
+    rt.use_vision = True
+    res = await A.ensure_access(rt)
+    assert res["ok"] and "explorer agents" in res["note"]
+    assert not drv.ops  # no wait, no click: the page goes straight on

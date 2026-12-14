@@ -233,6 +233,9 @@ async def fix(state: AccessState, config: RunnableConfig) -> dict[str, Any]:
                                "Verification is never turned off.")
         return {**out, "history": _line(state, f"trusted the CA {res.get('anchor') or res.get('issuer', '')} "
                                                f"(it signs {res.get('issuer', '')}) and restarted the browser")}
+    if kind == "human_check":
+        # Not the access agent's job: the explorer agents see the page and answer it as part of their task.
+        return stop(True, "a human verification check is on the page; the explorer agents answer it")
     if kind == "auto_check":
         if n >= len(AUTO_CHECK_WAITS) + 1:
             # A check that stays (a widget, an "I am human" box the model calls a bot check) is not a reason

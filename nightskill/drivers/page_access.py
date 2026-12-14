@@ -29,7 +29,7 @@ from typing import Any
 from urllib.parse import urlparse
 from urllib.request import getproxies, proxy_bypass
 
-KINDS = ("ok", "cert_error", "network_error", "auto_check", "rate_limited", "overlay", "blocked", "unknown")
+KINDS = ("ok", "cert_error", "network_error", "auto_check", "human_check", "rate_limited", "overlay", "blocked", "unknown")
 
 CERT_ERRORS = re.compile(r"ERR_CERT_|ERR_SSL_|SSL_ERROR|NET::ERR_CERT|certificate", re.I)
 NET_ERRORS = re.compile(r"ERR_(NAME_NOT_RESOLVED|CONNECTION_\w+|TUNNEL_CONNECTION_FAILED|PROXY_\w+|TIMED_OUT|"
