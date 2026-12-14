@@ -38,13 +38,18 @@
 
 ### Try it in one minute
 
-Use tools that were already learned, from the [skill hub](#the-skill-hub):
+Give Claude Code 13 tested tools for an admin panel that has no API, from the [skill hub](#the-skill-hub):
 
 ```bash
-pip install "git+https://github.com/melih-unsal/nightskill"
-nightskill hub                                   # the apps learned so far, with their verified tools
-nightskill install admin-panel --agent claude    # skills into ~/.claude/skills, the MCP server into Claude Code
+git clone https://github.com/melih-unsal/nightskill && cd nightskill
+pip install -e . && python -m playwright install chromium
+docker compose up -d adminpanel                      # the example CRM on http://localhost:8091/admin/
+nightskill daemon --web-only --port 7001 &           # a browser the tools drive, no other service needed
+nightskill install admin-panel --agent claude --app-url http://localhost:8091/admin/
+claude "Which of our customers are still leads?"
 ```
+
+`nightskill hub` lists every app in the hub with its verified tools.
 
 Or learn a web app of your own, with no Docker (Python 3.12 and a model key):
 
