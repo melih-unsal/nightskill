@@ -1,0 +1,391 @@
+{
+  "gedit_write_text": {
+    "name": "gedit_write_text",
+    "description": "Write text into the current gedit document (replaces existing content) and return the document text.",
+    "params": [
+      {
+        "name": "text",
+        "type": "string",
+        "description": "Text to write into the document"
+      }
+    ],
+    "steps": [
+      {
+        "op": "key",
+        "role": null,
+        "name": null,
+        "text": null,
+        "keys": "Escape",
+        "param": null,
+        "clear": false,
+        "seconds": null,
+        "source": null,
+        "css": null
+      },
+      {
+        "op": "click",
+        "role": "text",
+        "name": "",
+        "text": null,
+        "keys": null,
+        "param": null,
+        "clear": false,
+        "seconds": null,
+        "source": null,
+        "css": null
+      },
+      {
+        "op": "key",
+        "role": null,
+        "name": null,
+        "text": null,
+        "keys": "ctrl+a",
+        "param": null,
+        "clear": false,
+        "seconds": null,
+        "source": null,
+        "css": null
+      },
+      {
+        "op": "type",
+        "role": "text",
+        "name": "",
+        "text": "{text}",
+        "keys": null,
+        "param": null,
+        "clear": true,
+        "seconds": null,
+        "source": null,
+        "css": null
+      },
+      {
+        "op": "read",
+        "role": "text",
+        "name": "",
+        "text": null,
+        "keys": null,
+        "param": null,
+        "clear": false,
+        "seconds": null,
+        "source": "element",
+        "css": null
+      }
+    ],
+    "returns": "The text now in the document",
+    "tests": [
+      {
+        "args": [
+          {
+            "name": "text",
+            "value": "hello world"
+          }
+        ],
+        "setup": [],
+        "expect_contains": "hello world",
+        "expect_equals": null
+      }
+    ],
+    "evidence": [
+      1091,
+      1102
+    ],
+    "confidence": 0.7
+  },
+  "gedit_find_replace_all": {
+    "name": "gedit_find_replace_all",
+    "description": "Replace all occurrences of a search text with a replacement text in the current document and return the resulting document text.",
+    "params": [
+      {
+        "name": "find",
+        "type": "string",
+        "description": "Text to search for"
+      },
+      {
+        "name": "replace",
+        "type": "string",
+        "description": "Replacement text"
+      }
+    ],
+    "steps": [
+      {
+        "op": "key",
+        "role": null,
+        "name": null,
+        "text": null,
+        "keys": "Escape",
+        "param": null,
+        "clear": false,
+        "seconds": null,
+        "source": null,
+        "css": null
+      },
+      {
+        "op": "click",
+        "role": "toggle button",
+        "name": "Menu",
+        "text": null,
+        "keys": null,
+        "param": null,
+        "clear": false,
+        "seconds": null,
+        "source": null,
+        "css": null
+      },
+      {
+        "op": "click",
+        "role": "push button",
+        "name": "Find and Replace\u2026",
+        "text": null,
+        "keys": null,
+        "param": null,
+        "clear": false,
+        "seconds": null,
+        "source": null,
+        "css": null
+      },
+      {
+        "op": "type",
+        "role": "combo box",
+        "name": "Find",
+        "text": "{find}",
+        "keys": null,
+        "param": null,
+        "clear": true,
+        "seconds": null,
+        "source": null,
+        "css": null
+      },
+      {
+        "op": "type",
+        "role": "combo box",
+        "name": "Replace with",
+        "text": "{replace}",
+        "keys": null,
+        "param": null,
+        "clear": true,
+        "seconds": null,
+        "source": null,
+        "css": null
+      },
+      {
+        "op": "click",
+        "role": "push button",
+        "name": "Replace All",
+        "text": null,
+        "keys": null,
+        "param": null,
+        "clear": false,
+        "seconds": null,
+        "source": null,
+        "css": null
+      },
+      {
+        "op": "key",
+        "role": null,
+        "name": null,
+        "text": null,
+        "keys": "Escape",
+        "param": null,
+        "clear": false,
+        "seconds": null,
+        "source": null,
+        "css": null
+      },
+      {
+        "op": "read",
+        "role": "text",
+        "name": "",
+        "text": null,
+        "keys": null,
+        "param": null,
+        "clear": false,
+        "seconds": null,
+        "source": "element",
+        "css": null
+      }
+    ],
+    "returns": "The document text after replacement",
+    "tests": [
+      {
+        "args": [
+          {
+            "name": "find",
+            "value": "apple"
+          },
+          {
+            "name": "replace",
+            "value": "pear"
+          }
+        ],
+        "setup": [
+          {
+            "tool": "gedit_write_text",
+            "args": [
+              {
+                "name": "text",
+                "value": "apple banana apple"
+              }
+            ]
+          }
+        ],
+        "expect_contains": "pear banana pear",
+        "expect_equals": null
+      }
+    ],
+    "evidence": [
+      1098,
+      1095,
+      1099,
+      1101
+    ],
+    "confidence": 0.6
+  },
+  "gedit_find_replace_count": {
+    "name": "gedit_find_replace_count",
+    "description": "Find and replace all occurrences and return the status message showing how many were replaced (or that the text was not found).",
+    "params": [
+      {
+        "name": "find",
+        "type": "string",
+        "description": "text to search for"
+      },
+      {
+        "name": "replace",
+        "type": "string",
+        "description": "replacement text"
+      }
+    ],
+    "steps": [
+      {
+        "op": "key",
+        "role": null,
+        "name": null,
+        "text": null,
+        "keys": "Escape",
+        "param": null,
+        "clear": false,
+        "seconds": null,
+        "source": null,
+        "css": null
+      },
+      {
+        "op": "click",
+        "role": "toggle button",
+        "name": "Menu",
+        "text": null,
+        "keys": null,
+        "param": null,
+        "clear": false,
+        "seconds": null,
+        "source": null,
+        "css": null
+      },
+      {
+        "op": "click",
+        "role": "push button",
+        "name": "Find and Replace\u2026",
+        "text": null,
+        "keys": null,
+        "param": null,
+        "clear": false,
+        "seconds": null,
+        "source": null,
+        "css": null
+      },
+      {
+        "op": "type",
+        "role": "combo box",
+        "name": "Find",
+        "text": "{find}",
+        "keys": null,
+        "param": null,
+        "clear": true,
+        "seconds": null,
+        "source": null,
+        "css": null
+      },
+      {
+        "op": "type",
+        "role": "combo box",
+        "name": "Replace with",
+        "text": "{replace}",
+        "keys": null,
+        "param": null,
+        "clear": true,
+        "seconds": null,
+        "source": null,
+        "css": null
+      },
+      {
+        "op": "click",
+        "role": "push button",
+        "name": "Replace All",
+        "text": null,
+        "keys": null,
+        "param": null,
+        "clear": false,
+        "seconds": null,
+        "source": null,
+        "css": null
+      },
+      {
+        "op": "read",
+        "role": null,
+        "name": null,
+        "text": null,
+        "keys": null,
+        "param": null,
+        "clear": false,
+        "seconds": null,
+        "source": "texts",
+        "css": null
+      },
+      {
+        "op": "key",
+        "role": null,
+        "name": null,
+        "text": null,
+        "keys": "Escape",
+        "param": null,
+        "clear": false,
+        "seconds": null,
+        "source": null,
+        "css": null
+      }
+    ],
+    "returns": "status message such as 'Found and replaced 2 occurrences'",
+    "tests": [
+      {
+        "args": [
+          {
+            "name": "find",
+            "value": "apple"
+          },
+          {
+            "name": "replace",
+            "value": "pear"
+          }
+        ],
+        "setup": [
+          {
+            "tool": "gedit_write_text",
+            "args": [
+              {
+                "name": "text",
+                "value": "apple banana apple"
+              }
+            ]
+          }
+        ],
+        "expect_contains": "2 occurrences",
+        "expect_equals": null
+      }
+    ],
+    "evidence": [
+      1098,
+      1088,
+      1099
+    ],
+    "confidence": 0.6
+  }
+}

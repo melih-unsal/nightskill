@@ -1,0 +1,322 @@
+{
+  "abiword_word_count": {
+    "name": "abiword_word_count",
+    "description": "Count the words in the current document using Tools > Word Count. Returns the dialog text with the statistics, then closes the dialog.",
+    "params": [],
+    "steps": [
+      {
+        "op": "click",
+        "role": "menu",
+        "name": "Tools",
+        "text": null,
+        "keys": null,
+        "param": null,
+        "clear": false,
+        "seconds": null,
+        "source": null,
+        "css": null
+      },
+      {
+        "op": "click",
+        "role": "menu item",
+        "name": "Word Count...",
+        "text": null,
+        "keys": null,
+        "param": null,
+        "clear": false,
+        "seconds": null,
+        "source": null,
+        "css": null
+      },
+      {
+        "op": "read",
+        "role": null,
+        "name": null,
+        "text": null,
+        "keys": null,
+        "param": null,
+        "clear": false,
+        "seconds": null,
+        "source": "texts",
+        "css": null
+      },
+      {
+        "op": "click",
+        "role": "push button",
+        "name": "Close",
+        "text": null,
+        "keys": null,
+        "param": null,
+        "clear": false,
+        "seconds": null,
+        "source": null,
+        "css": null
+      }
+    ],
+    "returns": "Word Count dialog statistics (words, paragraphs, characters, lines, pages)",
+    "tests": [
+      {
+        "args": [],
+        "setup": [],
+        "expect_contains": "Words",
+        "expect_equals": null
+      }
+    ],
+    "evidence": [
+      973,
+      1038,
+      1006,
+      1034
+    ],
+    "confidence": 0.75
+  },
+  "abiword_toggle_bold": {
+    "name": "abiword_toggle_bold",
+    "description": "Toggle the Bold formatting button and return the window title, which shows the modified mark.",
+    "params": [],
+    "steps": [
+      {
+        "op": "click",
+        "role": "toggle button",
+        "name": "Bold",
+        "text": null,
+        "keys": null,
+        "param": null,
+        "clear": false,
+        "seconds": null,
+        "source": null,
+        "css": null
+      },
+      {
+        "op": "read",
+        "role": null,
+        "name": null,
+        "text": null,
+        "keys": null,
+        "param": null,
+        "clear": false,
+        "seconds": null,
+        "source": "window",
+        "css": null
+      }
+    ],
+    "returns": "the window title after toggling bold",
+    "tests": [
+      {
+        "args": [],
+        "setup": [],
+        "expect_contains": "Untitled",
+        "expect_equals": null
+      }
+    ],
+    "evidence": [
+      976
+    ],
+    "confidence": 0.6
+  },
+  "abiword_toggle_italic": {
+    "name": "abiword_toggle_italic",
+    "description": "Toggle the Italic formatting button and return the window title, which shows the modified mark.",
+    "params": [],
+    "steps": [
+      {
+        "op": "click",
+        "role": "toggle button",
+        "name": "Italic",
+        "text": null,
+        "keys": null,
+        "param": null,
+        "clear": false,
+        "seconds": null,
+        "source": null,
+        "css": null
+      },
+      {
+        "op": "read",
+        "role": null,
+        "name": null,
+        "text": null,
+        "keys": null,
+        "param": null,
+        "clear": false,
+        "seconds": null,
+        "source": "window",
+        "css": null
+      }
+    ],
+    "returns": "The window title.",
+    "tests": [
+      {
+        "args": [],
+        "setup": [],
+        "expect_contains": "Untitled",
+        "expect_equals": null
+      }
+    ],
+    "evidence": [
+      976
+    ],
+    "confidence": 0.6
+  },
+  "abiword_toggle_underline": {
+    "name": "abiword_toggle_underline",
+    "description": "Toggle the Underline formatting button and return the window title, which shows the modified mark.",
+    "params": [],
+    "steps": [
+      {
+        "op": "click",
+        "role": "toggle button",
+        "name": "Underline",
+        "text": null,
+        "keys": null,
+        "param": null,
+        "clear": false,
+        "seconds": null,
+        "source": null,
+        "css": null
+      },
+      {
+        "op": "read",
+        "role": null,
+        "name": null,
+        "text": null,
+        "keys": null,
+        "param": null,
+        "clear": false,
+        "seconds": null,
+        "source": "window",
+        "css": null
+      }
+    ],
+    "returns": "The window title.",
+    "tests": [
+      {
+        "args": [],
+        "setup": [],
+        "expect_contains": "Untitled",
+        "expect_equals": null
+      }
+    ],
+    "evidence": [
+      976
+    ],
+    "confidence": 0.6
+  },
+  "abiword_write_text": {
+    "name": "abiword_write_text",
+    "description": "Write text into the document body and return the word count shown by the Word Count dialog as confirmation.",
+    "params": [
+      {
+        "name": "text",
+        "type": "string",
+        "description": "Text to type into the document"
+      }
+    ],
+    "steps": [
+      {
+        "op": "key",
+        "role": null,
+        "name": null,
+        "text": null,
+        "keys": "Escape",
+        "param": null,
+        "clear": false,
+        "seconds": null,
+        "source": null,
+        "css": null
+      },
+      {
+        "op": "click",
+        "role": "text",
+        "name": "",
+        "text": null,
+        "keys": null,
+        "param": null,
+        "clear": false,
+        "seconds": null,
+        "source": null,
+        "css": null
+      },
+      {
+        "op": "type",
+        "role": "text",
+        "name": "",
+        "text": "{text}",
+        "keys": null,
+        "param": null,
+        "clear": false,
+        "seconds": null,
+        "source": null,
+        "css": null
+      },
+      {
+        "op": "click",
+        "role": "menu",
+        "name": "Tools",
+        "text": null,
+        "keys": null,
+        "param": null,
+        "clear": false,
+        "seconds": null,
+        "source": null,
+        "css": null
+      },
+      {
+        "op": "click",
+        "role": "menu item",
+        "name": "Word Count...",
+        "text": null,
+        "keys": null,
+        "param": null,
+        "clear": false,
+        "seconds": null,
+        "source": null,
+        "css": null
+      },
+      {
+        "op": "read",
+        "role": null,
+        "name": null,
+        "text": null,
+        "keys": null,
+        "param": null,
+        "clear": false,
+        "seconds": null,
+        "source": "texts",
+        "css": null
+      },
+      {
+        "op": "click",
+        "role": "push button",
+        "name": "Close",
+        "text": null,
+        "keys": null,
+        "param": null,
+        "clear": false,
+        "seconds": null,
+        "source": null,
+        "css": null
+      }
+    ],
+    "returns": "Word Count dialog text with the number of words",
+    "tests": [
+      {
+        "args": [
+          {
+            "name": "text",
+            "value": "hello world"
+          }
+        ],
+        "setup": [],
+        "expect_contains": "Words",
+        "expect_equals": null
+      }
+    ],
+    "evidence": [
+      1037,
+      973,
+      1034
+    ],
+    "confidence": 0.5
+  }
+}

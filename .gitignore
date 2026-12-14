@@ -41,6 +41,10 @@ outputs/*
 !outputs/libreoffice-writer/
 !outputs/regex101/
 !outputs/admin-panel/
+!outputs/homebank/
+!outputs/abiword/
+!outputs/gnumeric/
+!outputs/gedit/
 !outputs/hub.json
 
 # Editors and OS
