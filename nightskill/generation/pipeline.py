@@ -539,7 +539,7 @@ async def generate_for_run(run_id: str, app_name: str, only: list[str] | None = 
                                .values(confirm_count=memory_l2.c.confirm_count + 1))
 
     graph = await graph_store.export_graph(app_name)
-    (R.out_dir(app_name) / "app_graph.json").write_text(json.dumps(graph, indent=2, default=str))
+    (R.out_dir(app_name) / "app_graph.json").write_text(graph_json(graph))
     tools_out = [
         {"name": t.name, "status": status.get(t.name) or ("failed" if t.name in rejected else "candidate"),
          "reason": reasons.get(t.name, ""), "description": t.description, "params": [p.model_dump() for p in t.params],
@@ -570,6 +570,20 @@ _NO_CHANGE = re.compile(
     r"leaves? [\w\s]{0,30}(intact|unchanged)|produces? no (visible )?change|is informational only)\b", re.I)
 # An agent that marked a control and said in the same breath that it is harmless: not a warning.
 _NOT_A_DANGER = re.compile(r"\b(not dangerous|is safe|placeholder|not needed (here|for)|unrelated)\b", re.I)
+
+
+def graph_json(graph: dict[str, Any]) -> str:
+    """The app graph as a file people can diff: one screen or transition per line, and every control line
+    written once in `elements` (screens list them by index). A large app (433 screens of LibreOffice Writer)
+    repeats the same toolbar on every screen; written out per screen it was 2.9 MB."""
+    table: dict[str, int] = {}
+    states = [{**st, "elements": [table.setdefault(line, len(table)) for line in st.get("elements") or []]}
+              for st in graph.get("states", [])]
+
+    def rows(items: list[Any]) -> str:
+        return "[\n" + ",\n".join("  " + json.dumps(i, default=str, ensure_ascii=False) for i in items) + "\n]"
+    return ('{"app": ' + json.dumps(graph.get("app")) + ',\n"states": ' + rows(states) + ',\n"edges": '
+            + rows(graph.get("edges", [])) + ',\n"elements": ' + rows(list(table)) + "}\n")
 
 
 def dedupe_dangers(descriptions: list[str]) -> list[str]:

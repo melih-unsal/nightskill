@@ -863,3 +863,18 @@ def test_the_end_to_end_check_ignores_how_the_agent_formats_the_value() -> None:
     assert answer_matches("42", "The result is 42.")
     assert answer_matches("Hello world", "The document reads: hello world!")
     assert not answer_matches("4", "the answer is 42")
+
+
+def test_the_app_graph_file_writes_each_control_once():
+    import json
+
+    from nightskill.generation.pipeline import graph_json
+
+    bar = ["button 'Save'", "button 'Open'"]
+    graph = {"app": "w", "states": [{"id": "a", "elements": bar + ["text 'Document'"]}, {"id": "b", "elements": bar}],
+             "edges": [{"from": "a", "to": "b", "action": {"kind": "click"}}]}
+    out = graph_json(graph)
+    back = json.loads(out)
+    assert back["elements"] == bar + ["text 'Document'"] and back["states"][1]["elements"] == [0, 1]
+    assert [back["elements"][i] for i in back["states"][0]["elements"]] == graph["states"][0]["elements"]
+    assert len(out.splitlines()) == 13  # one screen, transition or control per line
