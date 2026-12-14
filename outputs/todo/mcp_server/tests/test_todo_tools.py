@@ -36,55 +36,85 @@ def check(output: str, contains: str | None, equals: str | None) -> bool:
 async def test_todo_add_1():
     rt.reset_app(server.APP)
     async with Client(server.mcp) as client:
+        before = rt.read_before(server.APP, server.SPECS["todo_add"], {'title': 'Test task 1'})
         result = await client.call_tool("todo_add", {'title': 'Test task 1'})
     output = result.data if result.data is not None else (result.content[0].text if result.content else "")
-    assert check(str(output), 'Test task 1 ×', None), f"got {output!r}"
-
-async def test_todo_add_2():
-    rt.reset_app(server.APP)
+    assert check(str(output), 'Test task 1', None), f"got {output!r}"
+    assert before is None or str(before).strip() != str(output).strip(), (
+        f"inconclusive: the tool read {output!r}, the same as before it acted, so the test cannot tell whether "
+        "it did anything. Use args or a setup that make its effect show (the square root of 9, not of 0)")
     async with Client(server.mcp) as client:
-        result = await client.call_tool("todo_add", {'title': 'hello world'})
-    output = result.data if result.data is not None else (result.content[0].text if result.content else "")
-    assert check(str(output), 'hello world ×', None), f"got {output!r}"
+        again = await client.call_tool("todo_add", {'title': 'Test task 1'})
+    output = again.data if again.data is not None else (again.content[0].text if again.content else "")
+    assert check(str(output), 'Test task 1', None), (
+        f"not repeatable: called again right after the first call it returned {output!r}. A tool must reach the "
+        "state it needs with its own steps (close a dialog, clear an entry), not rely on a fresh app")
 
 async def test_todo_mark_done_1():
     rt.reset_app(server.APP)
     async with Client(server.mcp) as client:
-        await client.call_tool("todo_add", {'title': 'Test item 1'})  # setup
-        result = await client.call_tool("todo_mark_done", {'title': 'Test item 1'})
+        await client.call_tool("todo_add", {'title': 'Test task 1'})  # setup
+        before = rt.read_before(server.APP, server.SPECS["todo_mark_done"], {'title': 'Test task 1'})
+        result = await client.call_tool("todo_mark_done", {'title': 'Test task 1'})
     output = result.data if result.data is not None else (result.content[0].text if result.content else "")
-    assert check(str(output), 'Test item 1 ×', None), f"got {output!r}"
-
-async def test_todo_list_completed_1():
-    rt.reset_app(server.APP)
-    async with Client(server.mcp) as client:
-        await client.call_tool("todo_add", {'title': 'Probe task'})  # setup
-        await client.call_tool("todo_mark_done", {'title': 'Probe task'})  # setup
-        result = await client.call_tool("todo_list_completed", {})
-    output = result.data if result.data is not None else (result.content[0].text if result.content else "")
-    assert check(str(output), 'Probe task ×', None), f"got {output!r}"
+    assert check(str(output), '0 items left', None), f"got {output!r}"
+    assert before is None or str(before).strip() != str(output).strip(), (
+        f"inconclusive: the tool read {output!r}, the same as before it acted, so the test cannot tell whether "
+        "it did anything. Use args or a setup that make its effect show (the square root of 9, not of 0)")
 
 async def test_todo_delete_1():
     rt.reset_app(server.APP)
     async with Client(server.mcp) as client:
-        await client.call_tool("todo_add", {'title': 'Test item 1'})  # setup
-        await client.call_tool("todo_add", {'title': 'Test item 2'})  # setup
-        result = await client.call_tool("todo_delete", {'title': 'Test item 1'})
+        await client.call_tool("todo_add", {'title': 'Keep me'})  # setup
+        await client.call_tool("todo_add", {'title': 'Remove me'})  # setup
+        before = rt.read_before(server.APP, server.SPECS["todo_delete"], {'title': 'Remove me'})
+        result = await client.call_tool("todo_delete", {'title': 'Remove me'})
     output = result.data if result.data is not None else (result.content[0].text if result.content else "")
-    assert check(str(output), 'Test item 2 ×', None), f"got {output!r}"
+    assert check(str(output), 'Keep me', None), f"got {output!r}"
+    assert before is None or str(before).strip() != str(output).strip(), (
+        f"inconclusive: the tool read {output!r}, the same as before it acted, so the test cannot tell whether "
+        "it did anything. Use args or a setup that make its effect show (the square root of 9, not of 0)")
+
+async def test_todo_show_active_1():
+    rt.reset_app(server.APP)
+    async with Client(server.mcp) as client:
+        await client.call_tool("todo_add", {'title': 'Test task 1'})  # setup
+        await client.call_tool("todo_add", {'title': 'Test task 2'})  # setup
+        await client.call_tool("todo_mark_done", {'title': 'Test task 1'})  # setup
+        before = rt.read_before(server.APP, server.SPECS["todo_show_active"], {})
+        result = await client.call_tool("todo_show_active", {})
+    output = result.data if result.data is not None else (result.content[0].text if result.content else "")
+    assert check(str(output), 'Test task 2', None), f"got {output!r}"
+    assert before is None or str(before).strip() != str(output).strip(), (
+        f"inconclusive: the tool read {output!r}, the same as before it acted, so the test cannot tell whether "
+        "it did anything. Use args or a setup that make its effect show (the square root of 9, not of 0)")
 
 async def test_todo_list_1():
     rt.reset_app(server.APP)
     async with Client(server.mcp) as client:
+        await client.call_tool("todo_add", {'title': 'Test task 1'})  # setup
+        await client.call_tool("todo_add", {'title': 'Test task 2'})  # setup
+        await client.call_tool("todo_mark_done", {'title': 'Test task 1'})  # setup
+        await client.call_tool("todo_show_active", {})  # setup
+        before = rt.read_before(server.APP, server.SPECS["todo_list"], {})
         result = await client.call_tool("todo_list", {})
     output = result.data if result.data is not None else (result.content[0].text if result.content else "")
-    assert check(str(output), '', ''), f"got {output!r}"
+    assert check(str(output), 'Test task 1', None), f"got {output!r}"
+    assert before is None or str(before).strip() != str(output).strip(), (
+        f"inconclusive: the tool read {output!r}, the same as before it acted, so the test cannot tell whether "
+        "it did anything. Use args or a setup that make its effect show (the square root of 9, not of 0)")
 
-async def test_todo_list_2():
+async def test_todo_show_completed_1():
     rt.reset_app(server.APP)
     async with Client(server.mcp) as client:
-        await client.call_tool("todo_add", {'title': 'Test item 1'})  # setup
-        await client.call_tool("todo_add", {'title': 'Test item 2'})  # setup
-        result = await client.call_tool("todo_list", {})
+        await client.call_tool("todo_add", {'title': 'Test task 1'})  # setup
+        await client.call_tool("todo_add", {'title': 'Test task 2'})  # setup
+        await client.call_tool("todo_mark_done", {'title': 'Test task 1'})  # setup
+        await client.call_tool("todo_show_active", {})  # setup
+        before = rt.read_before(server.APP, server.SPECS["todo_show_completed"], {})
+        result = await client.call_tool("todo_show_completed", {})
     output = result.data if result.data is not None else (result.content[0].text if result.content else "")
-    assert check(str(output), 'Test item 1 ×', None), f"got {output!r}"
+    assert check(str(output), 'Test task 1', None), f"got {output!r}"
+    assert before is None or str(before).strip() != str(output).strip(), (
+        f"inconclusive: the tool read {output!r}, the same as before it acted, so the test cannot tell whether "
+        "it did anything. Use args or a setup that make its effect show (the square root of 9, not of 0)")

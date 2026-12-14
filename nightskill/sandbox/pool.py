@@ -87,10 +87,21 @@ async def slot_health(slot: Slot) -> bool:
 
 
 def app_platform(app: dict[str, Any] | None) -> str:
-    """Web apps run in the Linux desktop's browser; desktop apps declare their platform (default linux)."""
-    if not app or app.get("kind") == "web":
+    """"web" for web apps (a browser slot or the Linux desktop's browser runs them); desktop apps declare
+    their platform (default linux)."""
+    if not app:
         return "linux"
+    if app.get("kind") == "web":
+        return "web"
     return app.get("platform") or "linux"
+
+
+def slot_serves(slot_platform: str, want: str) -> bool:
+    """Can a slot that reports `slot_platform` run an app of platform `want`?
+
+    A "web" slot (`nightskill daemon --web-only`, the lite mode's browser) runs web apps only. The
+    Linux desktop slots run Linux apps and web apps (in their browser)."""
+    return slot_platform == want or (want == "web" and slot_platform == "linux")
 
 
 async def apps_availability(apps: dict[str, dict[str, Any]]) -> dict[str, dict[str, Any]]:
@@ -101,20 +112,18 @@ async def apps_availability(apps: dict[str, dict[str, Any]]) -> dict[str, dict[s
     """
     slots = configured_slots()
     infos = await asyncio.gather(*(slot_info(sl) for sl in slots))
-    by_platform: dict[str, Slot] = {}
-    for sl, info in zip(slots, infos):
-        if info is not None:
-            by_platform.setdefault(sl.platform, sl)
+    healthy = [sl for sl, info in zip(slots, infos) if info is not None]
     token = get_settings().daemon_token
     headers = {"X-Nightskill-Token": token} if token else None
 
     async def one(name: str, app: dict[str, Any]) -> tuple[str, dict[str, Any]]:
         platform = app_platform(app)
-        slot = by_platform.get(platform)
+        slot = next((sl for sl in healthy if slot_serves(sl.platform, platform)), None)
         if slot is None:
-            hint = ("" if platform == "linux" else
+            hint = ("" if platform in ("linux", "web") else
                     f": run `nightskill daemon` on a {platform} machine and add it to NIGHTSKILL_EXTRA_SLOTS")
-            return name, {"available": False, "reason": f"no {platform} sandbox slot is running{hint}"}
+            what = "browser" if platform == "web" else platform
+            return name, {"available": False, "reason": f"no {what} sandbox slot is running{hint}"}
         try:
             async with httpx.AsyncClient(timeout=5, headers=headers) as c:
                 r = await c.post(slot.api_url + "/check", json={"app": {"name": name, **app}})
@@ -174,19 +183,22 @@ class SandboxPool:
             while True:
                 for slot in list(self._free):
                     if await slot_health(slot):
-                        if slot.platform != platform:
+                        if not slot_serves(slot.platform, platform):
                             continue
                         self._free.remove(slot)
                         return slot
                     log.warning("sandbox_slot_unhealthy", slot=slot.name, url=slot.api_url)
-                busy = any(s.platform == platform for s in self.slots if s not in self._free)
+                busy = any(slot_serves(s.platform, platform) for s in self.slots if s not in self._free)
                 if not busy and time.monotonic() - started > NO_SLOT_TIMEOUT_S:
-                    raise NoSlotError(
-                        f"no healthy {platform} slot. Start `nightskill daemon` on a {platform} machine and add it to "
-                        "NIGHTSKILL_EXTRA_SLOTS (see README, Operating systems)."
-                        if platform != "linux"
-                        else "no healthy Linux desktop slot: is the desktop service up? (docker compose ps desktop)"
-                    )
+                    if platform == "web":
+                        msg = ("no healthy slot for web apps: is the desktop service up (docker compose ps desktop), "
+                               "or the lite mode's browser (nightskill learn URL --lite)?")
+                    elif platform != "linux":
+                        msg = (f"no healthy {platform} slot. Start `nightskill daemon` on a {platform} machine and add "
+                               "it to NIGHTSKILL_EXTRA_SLOTS (see README, Operating systems).")
+                    else:
+                        msg = "no healthy Linux desktop slot: is the desktop service up? (docker compose ps desktop)"
+                    raise NoSlotError(msg)
                 try:  # wait for a release, or re-check health of free but unhealthy slots
                     await asyncio.wait_for(self._cond.wait(), timeout=3)
                 except TimeoutError:

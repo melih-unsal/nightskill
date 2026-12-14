@@ -1,0 +1,497 @@
+"""Lite mode: learn a web app without Docker, in one process.
+
+    pip install "nightskill[lite]"
+    nightskill learn https://some.site --lite --budget 0.5
+
+What `docker compose up` provides, replaced by things that run inside this process:
+
+* Postgres with pgvector: an embedded server (pixeltable-pgserver) whose data lives in
+  <data_dir>/lite/pgdata. The schema is created the same way the API creates it (db.engine.init_db).
+* Redis: an in-memory fakeredis (NIGHTSKILL_REDIS_URL=fakeredis://, see events.make_redis).
+* Hatchet: the inline queue, tasks run as asyncio tasks next to the API (NIGHTSKILL_QUEUE_BACKEND=inline).
+* The sandbox desktop: `nightskill daemon --web-only` as a child process, a headless Chromium from
+  Playwright, registered as the only slot (NIGHTSKILL_EXTRA_SLOTS, NIGHTSKILL_DESKTOP_SLOTS=0).
+* The API (and the control room, when a frontend build is found) on one port, 8100 by default.
+
+Desktop apps still need the Docker desktop (or `nightskill daemon` on a Windows or Mac machine).
+"""
+
+from __future__ import annotations
+
+import asyncio
+import contextlib
+import os
+import socket
+import subprocess
+import sys
+import time
+import warnings
+from dataclasses import dataclass, field
+from pathlib import Path
+from typing import Any
+
+import httpx
+from rich.console import Console
+
+LITE_SLOT = "lite1"
+LITE_SLOT_INDEX = 201
+DONE = ("done", "failed", "stopped")
+
+
+class LiteError(RuntimeError):
+    """A problem the user can fix (a busy port, a missing extra, a desktop app): printed without a traceback."""
+
+
+@dataclass
+class LiteOptions:
+    host: str = "127.0.0.1"
+    api_port: int = 8100
+    daemon_port: int = 7201
+    budget_usd: float | None = None
+    goal: str | None = None
+    keep_open: bool = False  # keep the API and the control room up after the run, until Ctrl-C
+    open_browser: bool = True
+    data_dir: Path | None = None  # default: the settings' data_dir (NIGHTSKILL_DATA_DIR)
+    extra_env: dict[str, str] = field(default_factory=dict)
+
+    @property
+    def api_url(self) -> str:
+        return f"http://{self.host}:{self.api_port}"
+
+    @property
+    def daemon_url(self) -> str:
+        return f"http://{self.host}:{self.daemon_port}"
+
+
+# Settings ------------------------------------------------------------------------------------------
+
+
+def lite_dir(data_dir: Path) -> Path:
+    return Path(data_dir) / "lite"
+
+
+def lite_env(opts: LiteOptions, database_url: str, data_dir: Path, ui: bool) -> tuple[dict[str, str], dict[str, str]]:
+    """(forced, defaults): the environment of a lite run.
+
+    `forced` replaces what is set (a .env written for the Docker stack points at its Postgres, Redis and
+    slots, which lite mode does not use); `defaults` only fill in what the user did not set."""
+    forced = {
+        "NIGHTSKILL_LITE": "true",
+        "NIGHTSKILL_DATABASE_URL": database_url,
+        "NIGHTSKILL_REDIS_URL": "fakeredis://",
+        "NIGHTSKILL_QUEUE_BACKEND": "inline",
+        "NIGHTSKILL_DESKTOP_SLOTS": "0",
+        "NIGHTSKILL_EXTRA_SLOTS": f"{LITE_SLOT}={opts.daemon_url}",
+        "NIGHTSKILL_API_URL": opts.api_url,
+        "NIGHTSKILL_UI_URL": opts.api_url if ui else "",
+        "NIGHTSKILL_PUBLIC_HOST": opts.host,
+        "NIGHTSKILL_BROWSER_HEADLESS": "1",
+        # One browser slot: a second agent would only wait for it.
+        "NIGHTSKILL_MAX_PARALLEL_AGENTS": "1",
+        "NIGHTSKILL_LOG_FILE": str(lite_dir(data_dir) / "nightskill.log"),
+        "NIGHTSKILL_DATA_DIR": str(data_dir),
+    }
+    defaults = {
+        # The local embedding model is a large download; the hash embedder needs none (see memory/embeddings.py).
+        "NIGHTSKILL_EMBEDDING_PROVIDER": "hash",
+    }
+    forced.update(opts.extra_env)
+    return forced, defaults
+
+
+def apply_env(forced: dict[str, str], defaults: dict[str, str]) -> None:
+    """Sets the environment and drops the cached settings so every module sees the lite ones."""
+    os.environ.update(forced)
+    for k, v in defaults.items():
+        os.environ.setdefault(k, v)
+    from nightskill.config import _base_settings
+
+    _base_settings.cache_clear()
+
+
+def port_free(host: str, port: int) -> bool:
+    with socket.socket(socket.AF_INET, socket.SOCK_STREAM) as s:
+        s.setsockopt(socket.SOL_SOCKET, socket.SO_REUSEADDR, 1)
+        try:
+            s.bind((host, port))
+        except OSError:
+            return False
+    return True
+
+
+def check_ports(opts: LiteOptions) -> None:
+    for what, port, flag in (("API", opts.api_port, "--api-port"), ("browser slot", opts.daemon_port, "--daemon-port")):
+        if not port_free(opts.host, port):
+            raise LiteError(f"port {port} for the {what} is in use: pick another one with {flag}")
+
+
+def is_url(target: str) -> bool:
+    from nightskill.agents.app_finder import URL_RE
+
+    return bool(URL_RE.match(target.strip()))
+
+
+# Services ------------------------------------------------------------------------------------------
+
+
+def start_postgres(pgdata: Path) -> tuple[Any, str]:
+    """Starts (or reuses) the embedded Postgres in `pgdata`. Returns (server, SQLAlchemy URL)."""
+    with warnings.catch_warnings():
+        warnings.simplefilter("ignore")  # platformdirs warns about XDG_RUNTIME_DIR on headless Linux
+        try:
+            import pixeltable_pgserver as pgserver
+        except ImportError as exc:
+            raise LiteError('lite mode needs its extra: pip install "nightskill[lite]"') from exc
+        pgdata.parent.mkdir(parents=True, exist_ok=True)
+        server = pgserver.get_server(pgdata, cleanup_mode="stop")
+    return server, server.get_uri(database="postgres", driver="psycopg")
+
+
+def chromium_installed() -> bool:
+    try:
+        from playwright.sync_api import sync_playwright
+    except ImportError as exc:
+        raise LiteError('lite mode needs Playwright: pip install "nightskill[lite]"') from exc
+    with sync_playwright() as p:
+        return Path(p.chromium.executable_path).exists()
+
+
+def ensure_chromium(console: Console) -> None:
+    if chromium_installed():
+        return
+    console.print("Installing Chromium for Playwright (once): python -m playwright install chromium")
+    res = subprocess.run([sys.executable, "-m", "playwright", "install", "chromium"])
+    if res.returncode != 0 or not chromium_installed():
+        raise LiteError("could not install Chromium: run `python -m playwright install chromium` "
+                        "(on Linux maybe with --with-deps) and try again")
+
+
+def start_daemon(opts: LiteOptions, log_path: Path) -> subprocess.Popen:
+    """`nightskill daemon --web-only` as a child process: Playwright gets its own process and event loop."""
+    log_path.parent.mkdir(parents=True, exist_ok=True)
+    out = log_path.open("ab")
+    cmd = [sys.executable, "-m", "nightskill.sandbox.daemon", "--slot", str(LITE_SLOT_INDEX),
+           "--port", str(opts.daemon_port), "--host", opts.host, "--web-only"]
+    try:
+        return subprocess.Popen(cmd, stdout=out, stderr=subprocess.STDOUT, env=os.environ.copy())
+    finally:
+        out.close()  # the child has its own copy
+
+
+async def wait_http(url: str, proc: subprocess.Popen | None = None, timeout: float = 60) -> None:
+    token = os.environ.get("NIGHTSKILL_DAEMON_TOKEN", "")
+    end = time.monotonic() + timeout
+    async with httpx.AsyncClient(timeout=2, headers={"X-Nightskill-Token": token} if token else None) as c:
+        while time.monotonic() < end:
+            if proc is not None and proc.poll() is not None:
+                raise LiteError(f"the browser slot exited (code {proc.returncode}); see the log in the lite folder")
+            with contextlib.suppress(httpx.HTTPError):
+                if (await c.get(url)).status_code == 200:
+                    return
+            await asyncio.sleep(0.3)
+    raise LiteError(f"{url} did not answer within {timeout:.0f}s")
+
+
+def stop_process(proc: subprocess.Popen | None) -> None:
+    if proc is None or proc.poll() is not None:
+        return
+    proc.terminate()
+    try:
+        proc.wait(10)
+    except subprocess.TimeoutExpired:
+        proc.kill()
+        proc.wait(5)
+
+
+# The control room ------------------------------------------------------------------------------------
+
+
+def find_ui_dist() -> Path | None:
+    """A built control room (npm run build): NIGHTSKILL_UI_DIST, the checkout's frontend/dist, or one shipped
+    in the package."""
+    from nightskill.config import ROOT
+
+    for p in (os.environ.get("NIGHTSKILL_UI_DIST"), ROOT / "frontend" / "dist", Path(__file__).parent / "_ui"):
+        if p and (Path(p) / "index.html").exists():
+            return Path(p)
+    return None
+
+
+def mount_ui(api: Any, dist: Path) -> None:
+    """Serves the control room from the API's port. Paths the UI routes itself (/live/<run>) get index.html."""
+    from fastapi.staticfiles import StaticFiles
+    from starlette.exceptions import HTTPException as StarletteHTTPException
+
+    class SPA(StaticFiles):
+        async def get_response(self, path: str, scope: Any) -> Any:
+            try:
+                return await super().get_response(path, scope)
+            except StarletteHTTPException as exc:
+                if exc.status_code != 404 or path.startswith(("api/", "ws/")):
+                    raise
+                return await super().get_response("index.html", scope)
+
+    if not any(getattr(r, "name", "") == "ui" for r in api.routes):
+        api.mount("/", SPA(directory=dist, html=True), name="ui")
+
+
+# The app -----------------------------------------------------------------------------------------------
+
+
+async def register_app(target: str) -> str:
+    """The name of the app to learn. A link becomes a web app entry in data/apps.user.yaml (the same entry
+    the Runs page's app finder makes); a name must be a configured web app."""
+    from nightskill.agents.app_finder import FinderError, _find_url, accept
+    from nightskill.config import load_apps_config
+
+    target = target.strip()
+    if is_url(target):
+        found = await _find_url(target)
+        if found.status != "found" or not found.candidates or found.candidates[0].source != "web":
+            raise LiteError(found.message)
+        try:
+            app = await accept(found.candidates[0])
+        except FinderError as exc:
+            raise LiteError(str(exc)) from exc
+        return app["name"]
+    apps = load_apps_config()
+    if target not in apps:
+        raise LiteError(f"unknown app {target!r}: pass a link (https://...) or one of the web apps in "
+                        f"config/apps.yaml ({', '.join(sorted(n for n, a in apps.items() if a.get('kind') == 'web'))})")
+    if apps[target].get("kind") != "web":
+        raise LiteError(f"{target} is a desktop app: lite mode learns web apps. Desktop apps need the sandbox "
+                        "desktop (docker compose up) or `nightskill daemon` on a Windows or Mac machine.")
+    return target
+
+
+# Progress ------------------------------------------------------------------------------------------------
+
+
+class Progress:
+    """Prints a run's events in the terminal as they happen (they are emitted in this process)."""
+
+    def __init__(self, console: Console, run_id: str) -> None:
+        self.console = console
+        self.run_id = run_id
+        self.groups: dict[str, str] = {}
+        self.cost = 0.0
+        self.budget_reached = asyncio.Event()
+
+    def __call__(self, event: dict[str, Any]) -> None:
+        if event.get("run_id") != self.run_id:
+            return
+        try:
+            line = self.line(event)
+        except Exception:  # noqa: BLE001 - a progress line never stops a run
+            return
+        if line:
+            self.console.print(line, highlight=False, soft_wrap=True)
+
+    def line(self, event: dict[str, Any]) -> str | None:
+        t, p = event["type"], event.get("payload") or {}
+        if t == "plan":
+            for g in p.get("groups") or []:
+                self.groups[g["id"]] = g.get("title", g["id"])
+            if p.get("done"):
+                return "[cyan]plan[/]   nothing left to explore"
+            todo = [g.get("title", "") for g in p.get("groups") or [] if g.get("status") == "pending"]
+            return f"[cyan]plan[/]   round {p.get('iteration')}: " + ("; ".join(todo) or "no new groups")
+        if t == "group_status":
+            title = self.groups.get(event.get("group_id") or "", event.get("group_id") or "")
+            return f"[cyan]group[/]  {title}: {p.get('status')}"
+        if t == "action":
+            mark = "" if p.get("ok", True) else f"  [red]failed[/] {str(p.get('error') or '')[:100]}"
+            return f"  step {p.get('step')}: {str(p.get('describe') or '')[:110]}{mark}"
+        if t == "access" and p.get("phase") == "fix":
+            return f"[cyan]access[/] {p.get('kind')}: {p.get('op')}"
+        if t == "access" and p.get("phase") == "finish":
+            return f"[cyan]access[/] {'page reached' if p.get('ok') else 'page not reached'}: {str(p.get('note') or '')[:120]}"
+        if t == "budget_reached":
+            self.budget_reached.set()
+            return (f"[yellow]budget[/] ${float(p.get('cost_usd') or 0):.3f} of ${float(p.get('budget_usd') or 0):.2f} "
+                    "spent on exploring: generating the tools from what was learned")
+        if t == "generation":
+            phase = p.get("phase")
+            if phase == "testing":
+                return f"[cyan]tests[/]  verifying {len(p.get('tools') or [])} tools in the browser"
+            if phase == "done":
+                return f"[cyan]tools[/]  {p.get('verified', 0)} verified, {p.get('failed', 0)} failed"
+            return f"[cyan]generate[/] {phase}"
+        if t == "run_status":
+            return f"[cyan]run[/]    {p.get('status')}" + (f" ({p['pause_reason']})" if p.get("pause_reason") else "")
+        return None
+
+
+# Main ------------------------------------------------------------------------------------------------------
+
+
+class _Server:
+    """uvicorn without its signal handlers: Ctrl-C reaches the launcher, which stops everything in order."""
+
+    def __init__(self, app: Any, host: str, port: int) -> None:
+        import uvicorn
+
+        class Server(uvicorn.Server):
+            @contextlib.contextmanager
+            def capture_signals(self):  # noqa: ANN202
+                yield
+
+        self.server = Server(uvicorn.Config(app, host=host, port=port, log_level="warning", lifespan="on"))
+        self.task: asyncio.Task | None = None
+
+    async def start(self, timeout: float = 120) -> None:
+        self.task = asyncio.create_task(self.server.serve())
+        end = time.monotonic() + timeout
+        while not self.server.started:
+            if self.task.done():
+                exc = self.task.exception() if not self.task.cancelled() else None
+                raise LiteError(f"the API did not start: {exc!r}; see the log in the lite folder")
+            if time.monotonic() > end:
+                raise LiteError("the API did not start in time; see the log in the lite folder")
+            await asyncio.sleep(0.1)
+
+    async def stop(self) -> None:
+        if self.task is None:
+            return
+        self.server.should_exit = True
+        with contextlib.suppress(Exception, asyncio.CancelledError):
+            await asyncio.wait_for(self.task, 10)
+
+
+async def _api(c: httpx.AsyncClient, method: str, path: str, **kw: Any) -> Any:
+    r = await c.request(method, path, **kw)
+    if r.status_code >= 400:
+        try:
+            detail = r.json().get("detail", r.text)
+        except ValueError:
+            detail = r.text
+        raise LiteError(f"{r.status_code}: {detail}")
+    return r.json()
+
+
+async def _run(target: str, opts: LiteOptions, console: Console, ui: Path | None) -> dict[str, Any]:
+    from nightskill.api.main import app as api
+    from nightskill.config import get_settings
+    from nightskill.events import add_local_listener, remove_local_listener
+    from nightskill.log import configure_logging
+
+    configure_logging("lite")
+    if ui is not None:
+        mount_ui(api, ui)
+    server = _Server(api, opts.host, opts.api_port)
+    started = time.monotonic()
+    progress: Progress | None = None
+    run_id: str | None = None
+    finished = False
+    try:
+        await server.start()  # creates the schema (init_db) and seeds the L0 memory
+        app_name = await register_app(target)
+        async with httpx.AsyncClient(base_url=opts.api_url, timeout=60) as c:
+            run = await _api(c, "POST", "/api/runs",
+                             json={"app": app_name, "budget_usd": opts.budget_usd, "goal": opts.goal})
+            run_id = run["id"]
+            console.print(f"Started run [bold]{run_id}[/] for [bold]{app_name}[/] (budget ${float(run['budget_usd']):.2f}).")
+            if ui is not None:
+                live = f"{opts.api_url}/live/{run_id}"
+                console.print(f"Live view: [bold cyan]{live}[/]")
+                if opts.open_browser:
+                    with contextlib.suppress(Exception):
+                        import webbrowser
+
+                        webbrowser.open(live, new=2)
+            progress = Progress(console, run_id)
+            add_local_listener(progress)
+            wrapped = False
+            row: dict[str, Any] = run
+            while True:
+                row = (await _api(c, "GET", f"/api/runs/{run_id}"))["run"]
+                progress.cost = float(row.get("cost_usd") or 0)
+                if row["status"] in DONE:
+                    finished = True
+                    break
+                if row["status"] == "paused" and row.get("pause_reason") == "budget" and not wrapped:
+                    # Nobody is at the control room to raise the budget: finish with what was learned.
+                    await _api(c, "POST", f"/api/runs/{run_id}/control", json={"action": "wrap_up"})
+                    wrapped = True
+                await asyncio.sleep(2)
+            skills = await _api(c, "GET", f"/api/apps/{app_name}/skills")
+        verified = [s["name"] for s in skills if s.get("status") == "verified"]
+        out = {"run_id": run_id, "app": app_name, "status": row["status"], "cost_usd": float(row.get("cost_usd") or 0),
+               "seconds": time.monotonic() - started, "verified": verified, "error": row.get("error"),
+               "outputs": str(get_settings().outputs_dir / app_name)}
+        _summary(console, out)
+        if opts.keep_open:
+            console.print(f"The API{' and the control room' if ui else ''} stay up at {opts.api_url}. Ctrl-C to quit.")
+            while True:
+                await asyncio.sleep(3600)
+        return out
+    finally:
+        if progress is not None:
+            remove_local_listener(progress)
+        await _stop_tasks()
+        if run_id is not None and not finished:  # Ctrl-C: the run's task is gone, do not leave it "running"
+            from nightskill.api.main import _set_status
+
+            with contextlib.suppress(Exception):
+                await _set_status(run_id, "stopped", None)
+        await server.stop()
+
+
+async def _stop_tasks() -> None:
+    """Cancels what the inline queue still runs (an L0 promotion after the run), so the process can end."""
+    from nightskill.queue.base import get_queue
+
+    with contextlib.suppress(Exception):
+        q = get_queue()
+        for t in list(getattr(q, "tasks", {}).values()):
+            t.cancel()
+        if getattr(q, "tasks", None):
+            await asyncio.wait(list(q.tasks.values()), timeout=5)
+
+
+def _summary(console: Console, out: dict[str, Any]) -> None:
+    color = "green" if out["status"] == "done" else "red"
+    console.print(f"\n[{color}]{out['status']}[/] in {out['seconds'] / 60:.1f} min, cost ${out['cost_usd']:.4f}. "
+                  f"{len(out['verified'])} verified tools" + (f": {', '.join(out['verified'])}" if out["verified"] else "."))
+    if out.get("error"):
+        console.print(f"[red]error[/]: {str(out['error'])[:500]}")
+    if Path(out["outputs"]).exists():
+        console.print(f"Outputs: [bold]{out['outputs']}[/] (report.md, skills/, mcp_server/)", soft_wrap=True)
+    if out["verified"]:
+        console.print(f"Install the skills into Claude Code: nightskill install-skills {out['app']}")
+
+
+def run_lite(target: str, opts: LiteOptions, console: Console | None = None) -> dict[str, Any]:
+    """`nightskill learn TARGET --lite`. Blocks until the run ends (or Ctrl-C), then stops everything it started."""
+    console = console or Console()
+    from nightskill.config import get_settings
+
+    if opts.data_dir is not None:
+        os.environ["NIGHTSKILL_DATA_DIR"] = str(opts.data_dir)
+        from nightskill.config import _base_settings
+
+        _base_settings.cache_clear()
+    data_dir = Path(get_settings().data_dir).resolve()
+    folder = lite_dir(data_dir)
+    folder.mkdir(parents=True, exist_ok=True)
+    check_ports(opts)
+    from nightskill.models.router import get_router
+
+    if not get_router(reload=True).enabled_providers():
+        raise LiteError("no model provider: set ANTHROPIC_API_KEY (or OPENAI_API_KEY, GOOGLE_API_KEY) first")
+    ensure_chromium(console)
+    ui = find_ui_dist()
+    console.print(f"nightskill lite: data in {folder}", soft_wrap=True)
+    pg, db_url = start_postgres(folder / "pgdata")
+    daemon: subprocess.Popen | None = None
+    try:
+        apply_env(*lite_env(opts, db_url, data_dir, ui is not None))
+        daemon = start_daemon(opts, folder / "daemon.log")
+        asyncio.run(wait_http(f"{opts.daemon_url}/health", daemon))
+        console.print(f"Browser slot {LITE_SLOT} on {opts.daemon_url}, API on {opts.api_url}"
+                      + ("" if ui else " (no control room build found: `npm run build` in frontend/ to get one)"))
+        return asyncio.run(_run(target, opts, console, ui))
+    finally:
+        stop_process(daemon)
+        with contextlib.suppress(Exception):
+            pg.cleanup()

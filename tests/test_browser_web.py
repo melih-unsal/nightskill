@@ -462,3 +462,21 @@ async def test_browser_shows_no_automation_traces(tmp_path) -> None:
         await d.close()
     assert seen["wd"] is False
     assert seen["plugins"] > 0 and seen["chrome"] and seen["langs"] > 0
+
+
+ADMIN_LIST = """<title>Orders</title><main><ul class="tools"><li><a href="/add">ADD ORDER</a></li></ul>
+<table><thead><tr><th>ID</th><th>Customer</th><th>Status</th></tr></thead><tbody>
+<tr><td>1</td><td>Ada Lovelace</td><td><select><option>New</option><option selected>Paid</option><option>Shipped</option></select></td></tr>
+</tbody></table></main>
+<nav><details><summary>By status</summary><ul><li><a href="#" id="paid" onclick="window.picked='Paid'">Paid</a></li></ul></details></nav>"""
+
+
+async def test_an_admin_list_reads_as_its_rows(driver: BrowserDriver) -> None:
+    # Django admin: a search can leave one row, a row's status is an editable dropdown, filters fold.
+    await driver.page.set_content(ADMIN_LIST)
+    snap = await driver.snapshot()
+    rows = [e.name for e in snap.elements if e.role == "listitem" and "Ada" in e.name]
+    assert rows == ["1 Ada Lovelace Paid"]  # one row is still a row; the dropdown reads as its chosen value
+    r = await driver.act(Action(kind="click", selector={"role": "link", "name": "Paid", "css": "#paid"}))
+    assert r.ok, r.error  # inside a folded <details>: unfolded first, as a person would
+    assert await driver.page.evaluate("window.picked") == "Paid"

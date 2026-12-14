@@ -1,15 +1,39 @@
 {
   "texteditor_write_text": {
     "name": "texteditor_write_text",
-    "description": "Use to type text into the body of a fresh Mousepad document. Returns the document body text after typing.",
+    "description": "Type text into the Mousepad document. Text is appended at the end of existing content. Returns the document text afterwards.",
     "params": [
       {
         "name": "text",
         "type": "string",
-        "description": "Text to write into the document body"
+        "description": "Text to type into the document"
       }
     ],
     "steps": [
+      {
+        "op": "key",
+        "role": null,
+        "name": null,
+        "text": null,
+        "keys": "Escape",
+        "param": null,
+        "clear": false,
+        "seconds": null,
+        "source": null,
+        "css": null
+      },
+      {
+        "op": "click",
+        "role": "text",
+        "name": "",
+        "text": null,
+        "keys": null,
+        "param": null,
+        "clear": false,
+        "seconds": null,
+        "source": null,
+        "css": null
+      },
       {
         "op": "type",
         "role": "text",
@@ -17,7 +41,7 @@
         "text": "{text}",
         "keys": null,
         "param": null,
-        "clear": true,
+        "clear": false,
         "seconds": null,
         "source": null,
         "css": null
@@ -35,7 +59,7 @@
         "css": null
       }
     ],
-    "returns": "The document body text as read from the editable text area after typing.",
+    "returns": "The document text after typing",
     "tests": [
       {
         "args": [
@@ -45,60 +69,31 @@
           }
         ],
         "setup": [],
-        "expect_contains": null,
-        "expect_equals": "hello world"
-      }
-    ],
-    "evidence": [
-      605,
-      133,
-      691,
-      651
-    ],
-    "confidence": 0.9
-  },
-  "texteditor_read_text": {
-    "name": "texteditor_read_text",
-    "description": "Use to read the current body text of the Mousepad document. Returns the document text.",
-    "params": [],
-    "steps": [
-      {
-        "op": "read",
-        "role": "text",
-        "name": "",
-        "text": null,
-        "keys": null,
-        "param": null,
-        "clear": false,
-        "seconds": null,
-        "source": "element",
-        "css": null
-      }
-    ],
-    "returns": "The full text of the Mousepad document body.",
-    "tests": [
-      {
-        "args": [],
-        "setup": [],
-        "expect_contains": "",
+        "expect_contains": "hello world",
         "expect_equals": null
       }
     ],
     "evidence": [
-      629,
-      651,
-      133
+      743,
+      764,
+      754,
+      740
     ],
-    "confidence": 0.85
+    "confidence": 0.75
   },
-  "texteditor_save_as": {
-    "name": "texteditor_save_as",
-    "description": "Use to save the current untitled Mousepad document under a file path via the Save As dialog. Returns the window title, which shows the saved file name.",
+  "texteditor_find_replace_once": {
+    "name": "texteditor_find_replace_once",
+    "description": "Replace the first occurrence of a search string with a replacement in the document using the Find and Replace dialog. Returns the document text afterwards.",
     "params": [
       {
-        "name": "path",
+        "name": "search",
         "type": "string",
-        "description": "File path such as ~/Documents/name.txt"
+        "description": "Text to search for"
+      },
+      {
+        "name": "replacement",
+        "type": "string",
+        "description": "Replacement text"
       }
     ],
     "steps": [
@@ -107,83 +102,13 @@
         "role": null,
         "name": null,
         "text": null,
-        "keys": "ctrl+s",
+        "keys": "Escape",
         "param": null,
         "clear": false,
         "seconds": null,
         "source": null,
         "css": null
       },
-      {
-        "op": "type",
-        "role": "text",
-        "name": "Name",
-        "text": "{path}",
-        "keys": null,
-        "param": null,
-        "clear": true,
-        "seconds": null,
-        "source": null,
-        "css": null
-      },
-      {
-        "op": "click",
-        "role": "push button",
-        "name": "Save",
-        "text": null,
-        "keys": null,
-        "param": null,
-        "clear": false,
-        "seconds": null,
-        "source": null,
-        "css": null
-      },
-      {
-        "op": "read",
-        "role": null,
-        "name": null,
-        "text": null,
-        "keys": null,
-        "param": null,
-        "clear": false,
-        "seconds": null,
-        "source": "window",
-        "css": null
-      }
-    ],
-    "returns": "The window title after saving, which contains the saved file name without an unsaved asterisk.",
-    "tests": [
-      {
-        "args": [
-          {
-            "name": "path",
-            "value": "~/Documents/nightskill_test.txt"
-          }
-        ],
-        "setup": [],
-        "expect_contains": "nightskill_test.txt",
-        "expect_equals": null
-      }
-    ],
-    "evidence": [
-      111,
-      639,
-      633,
-      112
-    ],
-    "confidence": 0.85
-  },
-  "texteditor_count_occurrences": {
-    "name": "texteditor_count_occurrences",
-    "description": "Counts how many times a search term occurs in the Mousepad document body. Use when you need the number of matches of a word in the current document. Returns the occurrence status text shown by Find and Replace, e.g. '2 occurrences' or '0 occurrences'. Does not change the document.",
-    "params": [
-      {
-        "name": "search_term",
-        "type": "string",
-        "description": "The word or text to count in the document"
-      }
-    ],
-    "steps": [
       {
         "op": "click",
         "role": "menu",
@@ -212,157 +137,10 @@
         "op": "type",
         "role": "combo box",
         "name": "Search for",
-        "text": "{search_term}",
-        "keys": null,
-        "param": null,
-        "clear": true,
-        "seconds": null,
-        "source": null,
-        "css": null
-      },
-      {
-        "op": "wait",
-        "role": null,
-        "name": null,
-        "text": null,
+        "text": "{search}",
         "keys": null,
         "param": null,
         "clear": false,
-        "seconds": 1.0,
-        "source": null,
-        "css": null
-      },
-      {
-        "op": "read",
-        "role": null,
-        "name": null,
-        "text": null,
-        "keys": null,
-        "param": null,
-        "clear": false,
-        "seconds": null,
-        "source": "texts",
-        "css": null
-      },
-      {
-        "op": "click",
-        "role": "push button",
-        "name": "Close",
-        "text": null,
-        "keys": null,
-        "param": null,
-        "clear": false,
-        "seconds": null,
-        "source": null,
-        "css": null
-      }
-    ],
-    "returns": "The live occurrence status text, e.g. '2 occurrences' or '0 occurrences'.",
-    "tests": [
-      {
-        "args": [
-          {
-            "name": "search_term",
-            "value": "apple"
-          }
-        ],
-        "setup": [
-          {
-            "tool": "texteditor_write_text",
-            "args": [
-              {
-                "name": "text",
-                "value": "apple banana apple"
-              }
-            ]
-          }
-        ],
-        "expect_contains": "2 occurrences",
-        "expect_equals": null
-      },
-      {
-        "args": [
-          {
-            "name": "search_term",
-            "value": "pear"
-          }
-        ],
-        "setup": [
-          {
-            "tool": "texteditor_write_text",
-            "args": [
-              {
-                "name": "text",
-                "value": "apple banana apple"
-              }
-            ]
-          }
-        ],
-        "expect_contains": "0 occurrences",
-        "expect_equals": null
-      }
-    ],
-    "evidence": [
-      679,
-      152,
-      127,
-      121,
-      126,
-      640,
-      583,
-      616,
-      668
-    ],
-    "confidence": 0.8
-  },
-  "texteditor_replace_first": {
-    "name": "texteditor_replace_first",
-    "description": "Replaces only the first occurrence of search_term with replace_term in the Mousepad document using the Find and Replace dialog (single Replace button, never Replace All), then reads the document body back. Returns the document text after the replacement.",
-    "params": [
-      {
-        "name": "search_term",
-        "type": "string",
-        "description": "Text to find (first occurrence is replaced)"
-      },
-      {
-        "name": "replace_term",
-        "type": "string",
-        "description": "Replacement text"
-      }
-    ],
-    "steps": [
-      {
-        "op": "click",
-        "role": "menu",
-        "name": "Search",
-        "text": null,
-        "keys": null,
-        "param": null,
-        "clear": false,
-        "seconds": null,
-        "source": null,
-        "css": null
-      },
-      {
-        "op": "click",
-        "role": "menu item",
-        "name": "Find and Replace...",
-        "text": null,
-        "keys": null,
-        "param": null,
-        "clear": false,
-        "seconds": null,
-        "source": null,
-        "css": null
-      },
-      {
-        "op": "type",
-        "role": "combo box",
-        "name": "Search for",
-        "text": "{search_term}",
-        "keys": null,
-        "param": null,
-        "clear": true,
         "seconds": null,
         "source": null,
         "css": null
@@ -371,10 +149,10 @@
         "op": "type",
         "role": "combo box",
         "name": "Replace with",
-        "text": "{replace_term}",
+        "text": "{replacement}",
         "keys": null,
         "param": null,
-        "clear": true,
+        "clear": false,
         "seconds": null,
         "source": null,
         "css": null
@@ -416,16 +194,16 @@
         "css": null
       }
     ],
-    "returns": "The document body text after the first occurrence was replaced.",
+    "returns": "The document text after the replacement",
     "tests": [
       {
         "args": [
           {
-            "name": "search_term",
+            "name": "search",
             "value": "apple"
           },
           {
-            "name": "replace_term",
+            "name": "replacement",
             "value": "pear"
           }
         ],
@@ -440,20 +218,693 @@
             ]
           }
         ],
-        "expect_contains": null,
-        "expect_equals": "pear banana apple"
+        "expect_contains": "pear banana apple",
+        "expect_equals": null
       }
     ],
     "evidence": [
-      680,
-      141,
-      151,
-      678,
-      150,
-      126,
-      123,
-      665
+      769,
+      762,
+      770,
+      763,
+      771
     ],
-    "confidence": 0.85
+    "confidence": 0.7
+  },
+  "texteditor_save_as": {
+    "name": "texteditor_save_as",
+    "description": "Save the current document under a file path via File > Save As. Returns the window title showing the saved path.",
+    "params": [
+      {
+        "name": "file_path",
+        "type": "string",
+        "description": "Path to save to, e.g. ~/Documents/test_note.txt"
+      }
+    ],
+    "steps": [
+      {
+        "op": "key",
+        "role": null,
+        "name": null,
+        "text": null,
+        "keys": "Escape",
+        "param": null,
+        "clear": false,
+        "seconds": null,
+        "source": null,
+        "css": null
+      },
+      {
+        "op": "click",
+        "role": "menu",
+        "name": "File",
+        "text": null,
+        "keys": null,
+        "param": null,
+        "clear": false,
+        "seconds": null,
+        "source": null,
+        "css": null
+      },
+      {
+        "op": "click",
+        "role": "menu item",
+        "name": "Save As...",
+        "text": null,
+        "keys": null,
+        "param": null,
+        "clear": false,
+        "seconds": null,
+        "source": null,
+        "css": null
+      },
+      {
+        "op": "type",
+        "role": "text",
+        "name": "Name",
+        "text": "{file_path}",
+        "keys": null,
+        "param": null,
+        "clear": true,
+        "seconds": null,
+        "source": null,
+        "css": null
+      },
+      {
+        "op": "click",
+        "role": "push button",
+        "name": "Save",
+        "text": null,
+        "keys": null,
+        "param": null,
+        "clear": false,
+        "seconds": null,
+        "source": null,
+        "css": null
+      },
+      {
+        "op": "read",
+        "role": null,
+        "name": null,
+        "text": null,
+        "keys": null,
+        "param": null,
+        "clear": false,
+        "seconds": null,
+        "source": "window",
+        "css": null
+      }
+    ],
+    "returns": "The window title containing the saved file path",
+    "tests": [
+      {
+        "args": [
+          {
+            "name": "file_path",
+            "value": "~/Documents/test_note.txt"
+          }
+        ],
+        "setup": [
+          {
+            "tool": "texteditor_write_text",
+            "args": [
+              {
+                "name": "text",
+                "value": "hello world"
+              }
+            ]
+          }
+        ],
+        "expect_contains": "test_note.txt",
+        "expect_equals": null
+      }
+    ],
+    "evidence": [
+      767,
+      753
+    ],
+    "confidence": 0.8
+  },
+  "texteditor_clear_document": {
+    "name": "texteditor_clear_document",
+    "description": "Delete all text in the document using Edit > Select All followed by Edit > Delete Selection. Returns the document text afterwards (empty).",
+    "params": [],
+    "steps": [
+      {
+        "op": "key",
+        "role": null,
+        "name": null,
+        "text": null,
+        "keys": "Escape",
+        "param": null,
+        "clear": false,
+        "seconds": null,
+        "source": null,
+        "css": null
+      },
+      {
+        "op": "click",
+        "role": "menu",
+        "name": "Edit",
+        "text": null,
+        "keys": null,
+        "param": null,
+        "clear": false,
+        "seconds": null,
+        "source": null,
+        "css": null
+      },
+      {
+        "op": "click",
+        "role": "menu item",
+        "name": "Select All",
+        "text": null,
+        "keys": null,
+        "param": null,
+        "clear": false,
+        "seconds": null,
+        "source": null,
+        "css": null
+      },
+      {
+        "op": "click",
+        "role": "menu",
+        "name": "Edit",
+        "text": null,
+        "keys": null,
+        "param": null,
+        "clear": false,
+        "seconds": null,
+        "source": null,
+        "css": null
+      },
+      {
+        "op": "click",
+        "role": "menu item",
+        "name": "Delete Selection",
+        "text": null,
+        "keys": null,
+        "param": null,
+        "clear": false,
+        "seconds": null,
+        "source": null,
+        "css": null
+      },
+      {
+        "op": "read",
+        "role": "text",
+        "name": "",
+        "text": null,
+        "keys": null,
+        "param": null,
+        "clear": false,
+        "seconds": null,
+        "source": "element",
+        "css": null
+      }
+    ],
+    "returns": "The document text after clearing (empty)",
+    "tests": [
+      {
+        "args": [],
+        "setup": [
+          {
+            "tool": "texteditor_write_text",
+            "args": [
+              {
+                "name": "text",
+                "value": "hello world"
+              }
+            ]
+          }
+        ],
+        "expect_contains": null,
+        "expect_equals": ""
+      }
+    ],
+    "evidence": [
+      750,
+      773,
+      765
+    ],
+    "confidence": 0.5
+  },
+  "texteditor_convert_to_uppercase": {
+    "name": "texteditor_convert_to_uppercase",
+    "description": "Convert all text in the Mousepad document to uppercase using Edit > Select All then Edit > Convert > To Uppercase. Returns the document text afterwards.",
+    "params": [],
+    "steps": [
+      {
+        "op": "key",
+        "role": null,
+        "name": null,
+        "text": null,
+        "keys": "Escape",
+        "param": null,
+        "clear": false,
+        "seconds": null,
+        "source": null,
+        "css": null
+      },
+      {
+        "op": "click",
+        "role": "menu",
+        "name": "Edit",
+        "text": null,
+        "keys": null,
+        "param": null,
+        "clear": false,
+        "seconds": null,
+        "source": null,
+        "css": null
+      },
+      {
+        "op": "click",
+        "role": "menu item",
+        "name": "Select All",
+        "text": null,
+        "keys": null,
+        "param": null,
+        "clear": false,
+        "seconds": null,
+        "source": null,
+        "css": null
+      },
+      {
+        "op": "click",
+        "role": "menu",
+        "name": "Edit",
+        "text": null,
+        "keys": null,
+        "param": null,
+        "clear": false,
+        "seconds": null,
+        "source": null,
+        "css": null
+      },
+      {
+        "op": "click",
+        "role": "menu",
+        "name": "Convert",
+        "text": null,
+        "keys": null,
+        "param": null,
+        "clear": false,
+        "seconds": null,
+        "source": null,
+        "css": null
+      },
+      {
+        "op": "click",
+        "role": "menu item",
+        "name": "To Uppercase",
+        "text": null,
+        "keys": null,
+        "param": null,
+        "clear": false,
+        "seconds": null,
+        "source": null,
+        "css": null
+      },
+      {
+        "op": "read",
+        "role": "text",
+        "name": "",
+        "text": null,
+        "keys": null,
+        "param": null,
+        "clear": false,
+        "seconds": null,
+        "source": "element",
+        "css": null
+      }
+    ],
+    "returns": "document text after conversion",
+    "tests": [
+      {
+        "args": [],
+        "setup": [
+          {
+            "tool": "texteditor_write_text",
+            "args": [
+              {
+                "name": "text",
+                "value": "hello world"
+              }
+            ]
+          }
+        ],
+        "expect_contains": "HELLO WORLD",
+        "expect_equals": null
+      }
+    ],
+    "evidence": [
+      750,
+      747
+    ],
+    "confidence": 0.6
+  },
+  "texteditor_convert_to_lowercase": {
+    "name": "texteditor_convert_to_lowercase",
+    "description": "Convert all text in the Mousepad document to lowercase using Edit > Select All then Edit > Convert > To Lowercase. Returns the document text afterwards.",
+    "params": [],
+    "steps": [
+      {
+        "op": "key",
+        "role": null,
+        "name": null,
+        "text": null,
+        "keys": "Escape",
+        "param": null,
+        "clear": false,
+        "seconds": null,
+        "source": null,
+        "css": null
+      },
+      {
+        "op": "click",
+        "role": "menu",
+        "name": "Edit",
+        "text": null,
+        "keys": null,
+        "param": null,
+        "clear": false,
+        "seconds": null,
+        "source": null,
+        "css": null
+      },
+      {
+        "op": "click",
+        "role": "menu item",
+        "name": "Select All",
+        "text": null,
+        "keys": null,
+        "param": null,
+        "clear": false,
+        "seconds": null,
+        "source": null,
+        "css": null
+      },
+      {
+        "op": "click",
+        "role": "menu",
+        "name": "Edit",
+        "text": null,
+        "keys": null,
+        "param": null,
+        "clear": false,
+        "seconds": null,
+        "source": null,
+        "css": null
+      },
+      {
+        "op": "click",
+        "role": "menu",
+        "name": "Convert",
+        "text": null,
+        "keys": null,
+        "param": null,
+        "clear": false,
+        "seconds": null,
+        "source": null,
+        "css": null
+      },
+      {
+        "op": "click",
+        "role": "menu item",
+        "name": "To Lowercase",
+        "text": null,
+        "keys": null,
+        "param": null,
+        "clear": false,
+        "seconds": null,
+        "source": null,
+        "css": null
+      },
+      {
+        "op": "read",
+        "role": "text",
+        "name": "",
+        "text": null,
+        "keys": null,
+        "param": null,
+        "clear": false,
+        "seconds": null,
+        "source": "element",
+        "css": null
+      }
+    ],
+    "returns": "document text after conversion",
+    "tests": [
+      {
+        "args": [],
+        "setup": [
+          {
+            "tool": "texteditor_write_text",
+            "args": [
+              {
+                "name": "text",
+                "value": "HELLO World"
+              }
+            ]
+          }
+        ],
+        "expect_contains": "hello world",
+        "expect_equals": null
+      }
+    ],
+    "evidence": [
+      750
+    ],
+    "confidence": 0.6
+  },
+  "texteditor_convert_to_title_case": {
+    "name": "texteditor_convert_to_title_case",
+    "description": "Convert all text in the Mousepad document to Title Case. Returns the document text afterwards.",
+    "params": [],
+    "steps": [
+      {
+        "op": "key",
+        "role": null,
+        "name": null,
+        "text": null,
+        "keys": "Escape",
+        "param": null,
+        "clear": false,
+        "seconds": null,
+        "source": null,
+        "css": null
+      },
+      {
+        "op": "click",
+        "role": "menu",
+        "name": "Edit",
+        "text": null,
+        "keys": null,
+        "param": null,
+        "clear": false,
+        "seconds": null,
+        "source": null,
+        "css": null
+      },
+      {
+        "op": "click",
+        "role": "menu item",
+        "name": "Select All",
+        "text": null,
+        "keys": null,
+        "param": null,
+        "clear": false,
+        "seconds": null,
+        "source": null,
+        "css": null
+      },
+      {
+        "op": "click",
+        "role": "menu",
+        "name": "Edit",
+        "text": null,
+        "keys": null,
+        "param": null,
+        "clear": false,
+        "seconds": null,
+        "source": null,
+        "css": null
+      },
+      {
+        "op": "click",
+        "role": "menu",
+        "name": "Convert",
+        "text": null,
+        "keys": null,
+        "param": null,
+        "clear": false,
+        "seconds": null,
+        "source": null,
+        "css": null
+      },
+      {
+        "op": "click",
+        "role": "menu item",
+        "name": "To Title Case",
+        "text": null,
+        "keys": null,
+        "param": null,
+        "clear": false,
+        "seconds": null,
+        "source": null,
+        "css": null
+      },
+      {
+        "op": "read",
+        "role": "text",
+        "name": "",
+        "text": null,
+        "keys": null,
+        "param": null,
+        "clear": false,
+        "seconds": null,
+        "source": "element",
+        "css": null
+      }
+    ],
+    "returns": "The document text after conversion to title case",
+    "tests": [
+      {
+        "args": [],
+        "setup": [
+          {
+            "tool": "texteditor_write_text",
+            "args": [
+              {
+                "name": "text",
+                "value": "hello world"
+              }
+            ]
+          }
+        ],
+        "expect_contains": "Hello World",
+        "expect_equals": null
+      }
+    ],
+    "evidence": [
+      750,
+      747
+    ],
+    "confidence": 0.6
+  },
+  "texteditor_convert_to_opposite_case": {
+    "name": "texteditor_convert_to_opposite_case",
+    "description": "Swap the case of every letter in the Mousepad document (upper becomes lower and the reverse). Returns the document text afterwards.",
+    "params": [],
+    "steps": [
+      {
+        "op": "key",
+        "role": null,
+        "name": null,
+        "text": null,
+        "keys": "Escape",
+        "param": null,
+        "clear": false,
+        "seconds": null,
+        "source": null,
+        "css": null
+      },
+      {
+        "op": "click",
+        "role": "menu",
+        "name": "Edit",
+        "text": null,
+        "keys": null,
+        "param": null,
+        "clear": false,
+        "seconds": null,
+        "source": null,
+        "css": null
+      },
+      {
+        "op": "click",
+        "role": "menu item",
+        "name": "Select All",
+        "text": null,
+        "keys": null,
+        "param": null,
+        "clear": false,
+        "seconds": null,
+        "source": null,
+        "css": null
+      },
+      {
+        "op": "click",
+        "role": "menu",
+        "name": "Edit",
+        "text": null,
+        "keys": null,
+        "param": null,
+        "clear": false,
+        "seconds": null,
+        "source": null,
+        "css": null
+      },
+      {
+        "op": "click",
+        "role": "menu",
+        "name": "Convert",
+        "text": null,
+        "keys": null,
+        "param": null,
+        "clear": false,
+        "seconds": null,
+        "source": null,
+        "css": null
+      },
+      {
+        "op": "click",
+        "role": "menu item",
+        "name": "To Opposite Case",
+        "text": null,
+        "keys": null,
+        "param": null,
+        "clear": false,
+        "seconds": null,
+        "source": null,
+        "css": null
+      },
+      {
+        "op": "read",
+        "role": "text",
+        "name": "",
+        "text": null,
+        "keys": null,
+        "param": null,
+        "clear": false,
+        "seconds": null,
+        "source": "element",
+        "css": null
+      }
+    ],
+    "returns": "The document text after case inversion",
+    "tests": [
+      {
+        "args": [],
+        "setup": [
+          {
+            "tool": "texteditor_write_text",
+            "args": [
+              {
+                "name": "text",
+                "value": "Hello"
+              }
+            ]
+          }
+        ],
+        "expect_contains": "hELLO",
+        "expect_equals": null
+      }
+    ],
+    "evidence": [
+      750
+    ],
+    "confidence": 0.55
   }
 }

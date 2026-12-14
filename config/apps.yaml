@@ -71,7 +71,7 @@ apps:
     goal: >
       Learn the spreadsheet: selecting cells through the Name Box, typing values and formulas,
       reading cell values, and the main menus.
-    tool_hint: set a cell value, read a cell value, enter a formula.
+    tool_hint: go to any cell by its reference (B2) through the Name Box; set the value of a given cell; read the value of a given cell; enter a formula into a given cell and read its result.
 
   # --- Windows (UI Automation). Needs a Windows slot: `nightskill daemon` on Windows. ---
   notepad-windows:
@@ -126,3 +126,30 @@ apps:
       Learn the macOS calculator in Basic mode: digits, operators, equals, clearing and where the
       result is shown.
     tool_hint: add, subtract, multiply, divide two numbers and read the result.
+
+  libreoffice-writer:
+    title: LibreOffice Writer
+    install_hint: the desktop image was built with INSTALL_LIBREOFFICE=false; set it to true in .env and run docker compose build desktop
+    kind: desktop
+    launch: libreoffice --writer --norestore --nologo
+    process: soffice.bin
+    atspi_name: soffice
+    wm_class: libreoffice
+    startup_timeout: 60
+    reset: rm -rf "$HOME/.config/libreoffice" "$HOME/Documents/"*
+    goal: >
+      Learn the word processor: typing text in the document, reading the document text, Find and Replace,
+      making selected text bold, the word count dialog, saving the document to ~/Documents and exporting it as PDF.
+      Never change the program options.
+    tool_hint: write text into the document, read the document text, find and replace text, make the document text bold, count the words, save the document under a file name, export the document as PDF.
+
+  admin-panel:
+    title: Acme CRM (Django admin)
+    kind: web
+    url: http://adminpanel:8000/admin/
+    reset: ""
+    goal: >
+      Learn the Acme CRM admin panel, an internal tool with no API: the customer list, searching customers,
+      filtering customers by status, adding a customer, changing a customer's status or city, reading a
+      customer's details and orders, the order list, and changing an order's status. Never delete anything.
+    tool_hint: search customers by name and read the results, add a customer, change a customer's status, read a customer's details, list the orders with a given status, change an order's status.

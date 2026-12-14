@@ -1,32 +1,30 @@
 ---
 name: todo-add
-description: Use to add a new task to the Tasks list by its title. Types the title into the 'New task title' textbox and clicks 'Add'. Returns the text of the new task row (title followed by ×) read from the list. Works on Tasks (TodoMVC style web app); returns The visible task row names after adding, including the new task as '<title> ×'.
+description: Add a new task to the todo list by its title. Returns the visible text of the list after adding, including the new task and the items counter. Works on Tasks (TodoMVC style web app); returns Visible text of the task list, containing the new task title and the items left counter.
 ---
 
 # Todo Add
 
-Use to add a new task to the Tasks list by its title. Types the title into the 'New task title' textbox and clicks 'Add'. Returns the text of the new task row (title followed by ×) read from the list.
+Add a new task to the todo list by its title. Returns the visible text of the list after adding, including the new task and the items counter.
 
-Learned automatically by nightskill from Tasks (TodoMVC style web app) (run `todo-12101528-4483`, 2026-12-10).
+Learned automatically by nightskill from Tasks (TodoMVC style web app) (run `todo-12141635-e5ff`, 2026-12-14).
 Status: **verified** (generated tests passed against a fresh app instance).
 
 ## Fastest way: the MCP tool
 
 Call `todo_add` on the `nightskill-todo` MCP server
 (`title`: Title of the task to add).
-It returns: The visible task row names after adding, including the new task as '<title> ×'.
+It returns: Visible text of the task list, containing the new task title and the items left counter
 
 ## Steps (what the tool does in the app)
 
-1. Type `{title}` into textbox 'New task title' (replacing its content)
-2. Click button 'Add'
-3. Wait 0.5 s
-4. Read the result (items)
+1. Click link 'All'
+2. Type `{title}` into textbox 'New task title' (replacing its content)
+3. Press `Return`
+4. Read the result (texts)
 
 ## Notes
 
 - The app is driven through its accessibility tree; controls are named exactly as listed.
-- Evidence: memory items L2#154, L2#173, L2#170, L2#219, L2#160, L2#165.
-- Warning: DANGEROUS, not performed: Delete all removes every task; must not be pressed
-- Warning: DANGEROUS, not performed: Clear completed permanently removes completed tasks
-- Warning: DANGEROUS, not performed: Delete all removes every task
+- Evidence: memory items L2#756, L2#732, L2#760, L2#733.
+- Warning: DANGEROUS, not performed: Clear completed removes tasks in bulk; not allowed for this objective

@@ -38,6 +38,9 @@ def launch(app: dict[str, Any], force: bool = False) -> None:
     """Launch the app once per process (or again when force=True: a clean state)."""
     if app["name"] in _launched and not force:
         return
+    url = os.environ.get("NIGHTSKILL_APP_URL")
+    if url and app.get("kind") == "web":
+        app = {**app, "url": url}  # the app runs somewhere else than where it was learned
     with _client() as c:
         r = c.post("/launch", json={"app": app})
         if r.status_code >= 400:
@@ -98,9 +101,11 @@ def _read(step: dict[str, Any], params: dict[str, Any]) -> str:
     if source == "window":
         return snap.get("window_title", "")
     if source == "items":
-        items = [e["name"] for e in snap.get("elements", [])
+        found = [e for e in snap.get("elements", [])
                  if e["role"] in ("listitem", "list item", "table cell", "tree item") or (e.get("attrs") or {}).get("repeat")]
-        return " | ".join(items)
+        # Filters and menus in a <nav> are not the content: a search result is the rows, not the filter links.
+        content = [e for e in found if not re.search(r"(^|/)nav\d+(/|$)", e.get("path") or "")]
+        return " | ".join(e["name"] for e in (content or found))
     if source == "element":
         want = _selector(step, params)
         same = [e for e in snap.get("elements", []) if e["role"] == want["role"]]

@@ -124,10 +124,16 @@ def missing_programs(launch: str) -> list[str]:
     return missing
 
 
-def check_app(app: dict[str, Any]) -> dict[str, Any]:
+def is_web(app: dict[str, Any]) -> bool:
+    return app.get("kind") == "web" or app.get("driver") == "browser"
+
+
+def check_app(app: dict[str, Any], web_only: bool = False) -> dict[str, Any]:
     """Can this daemon start `app`? Web apps run in the bundled browser and always can."""
-    if app.get("kind") == "web" or app.get("driver") == "browser":
+    if is_web(app):
         return {"available": True, "reason": ""}
+    if web_only:
+        return {"available": False, "reason": "this slot runs web apps only (a browser slot, e.g. the lite mode)"}
     want, here = app.get("platform") or "linux", host_platform()
     if want != here:
         return {"available": False, "reason": f"a {want} app, this slot runs {here}"}
@@ -160,7 +166,9 @@ def make_driver(app: dict[str, Any]) -> UIDriver:
     return LinuxAtspiDriver()
 
 
-def create_app(slot: int) -> FastAPI:
+def create_app(slot: int, web_only: bool = False) -> FastAPI:
+    """`web_only`: a browser slot (`nightskill daemon --web-only`, the lite mode). It reports the platform
+    "web", runs web apps only and needs no desktop: the pool sends it web apps only (pool.slot_serves)."""
     api = FastAPI(title=f"nightskill sandbox slot {slot}")
     state: dict[str, Any] = {"driver": None, "app": None, "started": time.time(), "actions": 0}
     lock = asyncio.Lock()
@@ -189,13 +197,13 @@ def create_app(slot: int) -> FastAPI:
     @api.get("/health")
     async def health() -> Any:
         display = os.environ.get("DISPLAY")
-        if not display_alive(display):
+        if not web_only and not display_alive(display):
             # A slot without its screen cannot run anything: report it so the pool skips it.
             return JSONResponse({"ok": False, "slot": slot, "detail": f"X display {display} is not running"}, status_code=503)
         return {
             "ok": True,
             "slot": slot,
-            "platform": host_platform(),
+            "platform": "web" if web_only else host_platform(),
             "display": os.environ.get("DISPLAY"),
             "app": (state["app"] or {}).get("name"),
             "actions": state["actions"],
@@ -204,10 +212,12 @@ def create_app(slot: int) -> FastAPI:
 
     @api.post("/check")
     async def check(body: LaunchBody) -> dict[str, Any]:
-        return check_app(body.app)
+        return check_app(body.app, web_only)
 
     # App finder (Linux sandbox): what is installed, what apt offers, install on request.
     def linux_only() -> Any:
+        if web_only:
+            raise HTTPException(501, "the app finder installs desktop apps, this slot runs web apps only")
         if host_platform() != "linux":
             raise HTTPException(501, f"the app finder installs apps in the Linux sandbox only, this slot runs {host_platform()}")
         from nightskill.sandbox import local_apps
@@ -251,6 +261,8 @@ def create_app(slot: int) -> FastAPI:
             if old is not None and not same_kind:
                 await old.close()
                 state["driver"] = None
+            if web_only and not is_web(body.app):
+                raise HTTPException(400, f"app '{body.app.get('name')}' is a desktop app, this slot runs web apps only")
             if state["driver"] is None:
                 state["driver"] = make_driver(body.app)
             elif state["app"] and state["app"].get("name") != body.app.get("name"):
@@ -311,6 +323,8 @@ def create_app(slot: int) -> FastAPI:
     @api.get("/screenshot")
     async def screenshot() -> Response:
         if state["driver"] is None:
+            if web_only:  # no desktop to grab, and nothing in the browser yet
+                raise HTTPException(409, "no app launched in this slot yet")
             from nightskill.drivers.native import grab_png
 
             png = await asyncio.to_thread(grab_png)
@@ -340,12 +354,13 @@ def main() -> None:
     parser.add_argument("--slot", type=int, required=True)
     parser.add_argument("--port", type=int, required=True)
     parser.add_argument("--host", default="0.0.0.0")
+    parser.add_argument("--web-only", action="store_true", help="a browser slot: web apps only, no desktop needed")
     args = parser.parse_args()
-    serve(args.slot, args.port, args.host)
+    serve(args.slot, args.port, args.host, web_only=args.web_only)
 
 
-def serve(slot: int, port: int, host: str = "0.0.0.0") -> None:
-    uvicorn.run(create_app(slot), host=host, port=port, log_level="warning")
+def serve(slot: int, port: int, host: str = "0.0.0.0", web_only: bool = False) -> None:
+    uvicorn.run(create_app(slot, web_only), host=host, port=port, log_level="warning")
 
 
 if __name__ == "__main__":

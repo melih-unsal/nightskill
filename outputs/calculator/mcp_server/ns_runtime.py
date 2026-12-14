@@ -98,13 +98,20 @@ def _read(step: dict[str, Any], params: dict[str, Any]) -> str:
     if source == "window":
         return snap.get("window_title", "")
     if source == "items":
-        items = [e["name"] for e in snap.get("elements", []) if e["role"] in ("listitem", "list item", "table cell", "tree item")]
+        items = [e["name"] for e in snap.get("elements", [])
+                 if e["role"] in ("listitem", "list item", "table cell", "tree item") or (e.get("attrs") or {}).get("repeat")]
         return " | ".join(items)
     if source == "element":
         want = _selector(step, params)
-        for e in snap.get("elements", []):
-            if e["role"] == want["role"] and (not want["name"] or e["name"] == want["name"]):
-                return e.get("value") or e.get("name") or ""
+        same = [e for e in snap.get("elements", []) if e["role"] == want["role"]]
+        found = [e for e in same if not want["name"] or e["name"] == want["name"]]
+        label = re.match(r"^([^:]{2,40}):\s+\S", want["name"])
+        if not found and label:  # "Flavor: PCRE2" now says "Flavor: Python": the same control, by its label
+            found = [e for e in same if (e.get("name") or "").startswith(label.group(1) + ":")]
+        for e in found:
+            # An empty field reads as "", not as its name: "Replacement" is not what a cleared box holds.
+            value = e.get("value")
+            return value if value is not None else (e.get("name") or "")
         raise ToolError(f"element {want} not found to read")
     raise ToolError(f"unknown read source {source}")
 
@@ -113,13 +120,15 @@ def run_steps(steps: list[dict[str, Any]], params: dict[str, Any]) -> str:
     output = "ok"
     for step in steps:
         op = step["op"]
-        if op in ("click", "double_click", "select"):
+        if op in ("click", "double_click", "select", "drag"):
             _act({"kind": op, "selector": _selector(step, params), "text": _fill(step.get("text"), params)})
         elif op == "type":
             _act({"kind": "type", "selector": _selector(step, params), "text": _fill(step.get("text"), params),
                   "clear": bool(step.get("clear"))})
         elif op == "key":
             _act({"kind": "key", "keys": _fill(step.get("keys"), params)})
+        elif op == "navigate":  # web: open a page of the app by its path ("/docs/api/{module}.html")
+            _act({"kind": "navigate", "text": _fill(step.get("text"), params)})
         elif op == "click_each_char":
             value = _fmt(params[step["param"]])
             for ch in value:
@@ -132,6 +141,19 @@ def run_steps(steps: list[dict[str, Any]], params: dict[str, Any]) -> str:
             raise ToolError(f"unknown step op {op}")
         time.sleep(float(os.environ.get("NIGHTSKILL_STEP_DELAY", "0.15")))
     return output
+
+
+def read_before(app: dict[str, Any], spec: dict[str, Any], params: dict[str, Any]) -> str | None:
+    """What the tool's last read shows before the tool acts, or None when it cannot be read yet (a dialog the
+    tool opens). A test uses it to tell a tool that did something from one whose result was there already."""
+    launch(app)
+    reads = [st for st in spec["steps"] if st["op"] == "read"]
+    if not reads:
+        return None
+    try:
+        return _read(reads[-1], params)
+    except Exception:  # noqa: BLE001 - the control appears only after the tool acts
+        return None
 
 
 def run_tool(app: dict[str, Any], spec: dict[str, Any], params: dict[str, Any]) -> str:

@@ -38,10 +38,21 @@ outputs/*
 !outputs/texteditor/
 !outputs/todo/
 !outputs/libreoffice-calc/
+!outputs/libreoffice-writer/
 !outputs/regex101/
+!outputs/admin-panel/
+!outputs/hub.json
 
 # Editors and OS
 .vscode/
 .idea/
 .DS_Store
 /site/
+
+# Local state written by tools, never part of the repo
+*.rdb
+*.tsbuildinfo
+.claude/worktrees/
+
+# The Acme CRM example builds its seed database inside its image
+docker/adminpanel/seed.sqlite3

@@ -10,6 +10,7 @@ from __future__ import annotations
 
 import asyncio
 import json
+import re
 import os
 import shutil
 import sys
@@ -22,6 +23,17 @@ from typing import Any
 from nightskill.log import get_logger
 
 log = get_logger(__name__)
+
+
+
+def _plain(text: str) -> str:
+    return " ".join(re.findall(r"[a-z0-9.]+", text.lower().replace(",", ""))).strip(" .")
+
+
+def answer_matches(expect: str, answer: str) -> bool:
+    """Whether the agent's answer holds the expected value, however it formats it ("New (3)" or "New: 3")."""
+    want = _plain(expect)
+    return bool(want) and f" {want} " in f" {_plain(answer).replace('. ', ' ')} "
 
 
 async def run_pytest(server_dir: Path, sandbox_url: str, timeout: float = 900,
@@ -94,6 +106,10 @@ def e2e_case(app_name: str, spec: Any) -> tuple[str, str]:
 async def claude_e2e(app_name: str, server_dir: Path, sandbox_url: str, task: str, expect: str,
                      timeout: float = 240, max_budget_usd: float = 0.15) -> dict[str, Any]:
     """Run `claude -p` headless with the generated server and check the answer."""
+    from nightskill.config import get_settings
+
+    if not get_settings().claude_e2e:
+        return {"status": "skipped", "reason": "turned off (NIGHTSKILL_CLAUDE_E2E=false)"}
     claude = shutil.which("claude")
     if not claude:
         return {"status": "skipped", "reason": "the `claude` CLI is not installed on this machine"}
@@ -124,7 +140,7 @@ async def claude_e2e(app_name: str, server_dir: Path, sandbox_url: str, task: st
         cost = data.get("total_cost_usd")
     except json.JSONDecodeError:
         answer, cost = text[-2000:], None
-    ok = proc.returncode == 0 and expect.lower() in answer.lower()
+    ok = proc.returncode == 0 and answer_matches(expect, answer)
     return {
         "status": "passed" if ok else "failed",
         "task": task,

@@ -18,6 +18,10 @@ Everything is documented in [`.env.example`](https://github.com/melih-unsal/nigh
 | `L0_MIN_CONFIDENCE` | `0.8` | confidence an L2 item needs to become an L0 candidate |
 | `L1_MAX_TOKENS` | `600` | token budget of each agent's L1 |
 | `NIGHTSKILL_EMBEDDING_PROVIDER` | `local` | `local` (Qwen3-Embedding-0.6B) or `voyage` |
+| `NIGHTSKILL_REDIS_URL` | the compose Redis | `fakeredis://` is an in-process Redis (lite mode sets it) |
+| `NIGHTSKILL_BROWSER_HEADLESS` | off | headless browser slot: screenshots and clicks use the page's viewport (lite mode sets it) |
+| `NIGHTSKILL_CLAUDE_E2E` | `true` | after the tests, try one verified tool end to end with the `claude` CLI when it is installed |
+| `NIGHTSKILL_LOG_FILE` | empty | write the JSON logs to this file instead of stdout |
 
 Apps live in [`config/apps.yaml`](https://github.com/melih-unsal/nightskill/blob/main/config/apps.yaml): how to launch and reset them, the learning goal and
 hints for naming tools. Apps the app finder adds go to `data/apps.user.yaml` in the same format (a name in

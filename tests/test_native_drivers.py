@@ -240,7 +240,7 @@ def test_extra_slots_parse() -> None:
         ("mac1", "http://mac.local:7101", ""),
     ]
     assert pool.parse_extra_slots("") == []
-    assert pool.app_platform({"kind": "web", "platform": "windows"}) == "linux"
+    assert pool.app_platform({"kind": "web", "platform": "windows"}) == "web"
     assert pool.app_platform({"kind": "desktop", "platform": "macos"}) == "macos"
     assert pool.app_platform({"kind": "desktop"}) == "linux"
 

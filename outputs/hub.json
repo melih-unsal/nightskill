@@ -1,0 +1,431 @@
+{
+  "generated": "2026-12-14T16:56:44+00:00",
+  "apps": [
+    {
+      "name": "admin-panel",
+      "title": "Acme CRM (Django admin)",
+      "kind": "web",
+      "platform": "web",
+      "launch": "http://127.0.0.1:8091/admin/",
+      "tools": [
+        {
+          "name": "admin_panel_search_customers",
+          "description": "Search the Acme CRM customer list by name and return the matching rows (name, email, company, city, status). Use to find a customer or check whether one exists."
+        },
+        {
+          "name": "admin_panel_change_customer_status",
+          "description": "Change an existing customer's status (Lead, Active or Churned) and save; returns the confirmation message."
+        },
+        {
+          "name": "admin_panel_read_customer_details",
+          "description": "Open a customer's change form and return its details (name, email, company, city, status)."
+        },
+        {
+          "name": "admin_panel_list_orders_by_status",
+          "description": "List the orders having a given status (New, Paid, Shipped or Cancelled)."
+        },
+        {
+          "name": "admin_panel_change_order_status",
+          "description": "Change an order's status and save; returns the confirmation message."
+        },
+        {
+          "name": "admin_panel_filter_customers_by_status",
+          "description": "List the customers having a given status (Lead, Active, Churned) using the By status filter on the Customers list. Returns the result count and matching rows."
+        },
+        {
+          "name": "admin_panel_read_order_status_counts",
+          "description": "Show per-status order totals (New, Paid, Shipped, Cancelled) on the Orders list using Show counts."
+        },
+        {
+          "name": "admin_panel_read_order_details",
+          "description": "Open an order's change form and read its fields (customer, product, quantity, total, status) without modifying it."
+        },
+        {
+          "name": "admin_panel_sort_customers",
+          "description": "Sort the customer list by a column header (NAME, EMAIL, COMPANY, CITY or STATUS) and return the reordered rows."
+        },
+        {
+          "name": "admin_panel_edit_customer_city",
+          "description": "Replace the city of an existing customer and save. Returns the success message from the customer list."
+        },
+        {
+          "name": "admin_panel_read_customer_history",
+          "description": "Open a customer's HISTORY page and return the change log text."
+        },
+        {
+          "name": "admin_panel_search_orders",
+          "description": "Search the Orders list using the search box and return the matching order rows."
+        },
+        {
+          "name": "admin_panel_filter_customers_by_city",
+          "description": "Filter the Customers list by a city link such as Boston and return the result count and rows."
+        }
+      ],
+      "cost_usd": 0.457,
+      "screens": 38,
+      "actions": 205,
+      "run_id": "admin-panel-12141555-7ab4",
+      "learned_at": "2026-12-14",
+      "files": [
+        "app_graph.json",
+        "mcp_server/ns_runtime.py",
+        "mcp_server/requirements.txt",
+        "mcp_server/server.py",
+        "mcp_server/tests/pytest.ini",
+        "mcp_server/tests/test_admin_panel_tools.py",
+        "mcp_server/tool_specs.json",
+        "report.md",
+        "skills/admin-panel-change-customer-status/SKILL.md",
+        "skills/admin-panel-change-order-status/SKILL.md",
+        "skills/admin-panel-edit-customer-city/SKILL.md",
+        "skills/admin-panel-filter-customers-by-city/SKILL.md",
+        "skills/admin-panel-filter-customers-by-status/SKILL.md",
+        "skills/admin-panel-list-orders-by-status/SKILL.md",
+        "skills/admin-panel-read-customer-details/SKILL.md",
+        "skills/admin-panel-read-customer-history/SKILL.md",
+        "skills/admin-panel-read-order-details/SKILL.md",
+        "skills/admin-panel-read-order-status-counts/SKILL.md",
+        "skills/admin-panel-search-customers/SKILL.md",
+        "skills/admin-panel-search-orders/SKILL.md",
+        "skills/admin-panel-sort-customers/SKILL.md"
+      ]
+    },
+    {
+      "name": "calculator",
+      "title": "Galculator",
+      "kind": "desktop",
+      "platform": "linux",
+      "launch": "galculator",
+      "tools": [
+        {
+          "name": "calculator_add",
+          "description": "Add two non-negative integers on the calculator and return the result shown on the display."
+        },
+        {
+          "name": "calculator_subtract",
+          "description": "Subtract the second non-negative integer from the first and return the result shown on the display."
+        },
+        {
+          "name": "calculator_multiply",
+          "description": "Multiply two non-negative integers and return the product shown on the display."
+        },
+        {
+          "name": "calculator_divide",
+          "description": "Divide the first non-negative integer by the second and return the quotient shown on the display."
+        },
+        {
+          "name": "calculator_square_root",
+          "description": "Compute the square root of a non-negative integer and return the result shown on the display."
+        },
+        {
+          "name": "calculator_percent",
+          "description": "Compute the % function applied to a number and return the display."
+        },
+        {
+          "name": "calculator_get_version",
+          "description": "Open Help > About and return the galculator version text, then close the dialog."
+        },
+        {
+          "name": "calculator_cosine",
+          "description": "Compute the cosine of a non-negative integer (angle in the current angle unit) in Scientific Mode and return the display value."
+        },
+        {
+          "name": "calculator_sine",
+          "description": "Compute the sine of a non-negative integer (angle in the current angle unit) in Scientific Mode and return the display value."
+        },
+        {
+          "name": "calculator_factorial",
+          "description": "Compute the factorial (n!) of a non-negative integer in Scientific Mode and return the display value."
+        },
+        {
+          "name": "calculator_square",
+          "description": "Square a non-negative integer using x^2 in Scientific Mode and return the display value."
+        },
+        {
+          "name": "calculator_clear",
+          "description": "Clear the calculator display and reset it to 0. Returns the display value after clearing."
+        }
+      ],
+      "cost_usd": 0.1591,
+      "screens": 31,
+      "actions": 144,
+      "run_id": "calculator-12141456-e63f",
+      "learned_at": "2026-12-14",
+      "files": [
+        "app_graph.json",
+        "mcp_server/ns_runtime.py",
+        "mcp_server/requirements.txt",
+        "mcp_server/server.py",
+        "mcp_server/tests/pytest.ini",
+        "mcp_server/tests/test_calculator_tools.py",
+        "mcp_server/tool_specs.json",
+        "report.md",
+        "skills/calculator-add/SKILL.md",
+        "skills/calculator-clear/SKILL.md",
+        "skills/calculator-cosine/SKILL.md",
+        "skills/calculator-divide/SKILL.md",
+        "skills/calculator-factorial/SKILL.md",
+        "skills/calculator-get-version/SKILL.md",
+        "skills/calculator-multiply/SKILL.md",
+        "skills/calculator-percent/SKILL.md",
+        "skills/calculator-sine/SKILL.md",
+        "skills/calculator-square-root/SKILL.md",
+        "skills/calculator-square/SKILL.md",
+        "skills/calculator-subtract/SKILL.md"
+      ]
+    },
+    {
+      "name": "libreoffice-calc",
+      "title": "LibreOffice Calc",
+      "kind": "desktop",
+      "platform": "linux",
+      "launch": "libreoffice --calc --norestore --nologo",
+      "tools": [
+        {
+          "name": "libreoffice_calc_navigate_to_cell",
+          "description": "Use before setting or reading a cell to move the selection to a cell reference such as B1. Returns the Name Box display, which should read the target reference."
+        },
+        {
+          "name": "libreoffice_calc_read_cell",
+          "description": "Use to read the current content of a cell. Navigates to the cell via the Name Box and returns the text of the formula bar field."
+        },
+        {
+          "name": "libreoffice_calc_set_cell",
+          "description": "Set the value of the currently selected cell in LibreOffice Calc. Use after navigating to the target cell. The cell must be selected first via libreoffice_calc_navigate_to_cell; this tool only types the value and commits it with Return. Returns the content read back from the Name Box/cell after commit."
+        },
+        {
+          "name": "libreoffice_calc_enter_formula",
+          "description": "Enter a formula into the currently selected cell of LibreOffice Calc. Use after navigating to the target cell with libreoffice_calc_navigate_to_cell. Types the formula starting with '=' and commits it with Return. Returns the formula text read back from the cell."
+        }
+      ],
+      "cost_usd": 0.0605,
+      "run_id": "libreoffice--12111124-e000",
+      "learned_at": "2026-12-11",
+      "files": [
+        "app_graph.json",
+        "mcp_server/ns_runtime.py",
+        "mcp_server/requirements.txt",
+        "mcp_server/server.py",
+        "mcp_server/tests/pytest.ini",
+        "mcp_server/tests/test_libreoffice_calc_tools.py",
+        "mcp_server/tool_specs.json",
+        "report.md",
+        "skills/libreoffice-calc-enter-formula/SKILL.md",
+        "skills/libreoffice-calc-navigate-to-cell/SKILL.md",
+        "skills/libreoffice-calc-read-cell/SKILL.md",
+        "skills/libreoffice-calc-set-cell/SKILL.md"
+      ]
+    },
+    {
+      "name": "libreoffice-writer",
+      "title": "LibreOffice Writer",
+      "kind": "desktop",
+      "platform": "linux",
+      "launch": "libreoffice --writer --norestore --nologo",
+      "tools": [
+        {
+          "name": "libreoffice_writer_save_as",
+          "description": "Save the document under a file name using Save As."
+        },
+        {
+          "name": "libreoffice_writer_undo_last_typing",
+          "description": "Undo the most recent action in the document using Ctrl+Z and return the remaining document text."
+        },
+        {
+          "name": "libreoffice_writer_write_text",
+          "description": "Replace the document body with the given text and return the resulting document text."
+        },
+        {
+          "name": "libreoffice_writer_bold_all_text",
+          "description": "Select all document text, make it bold, and return the status bar text showing the selection."
+        },
+        {
+          "name": "libreoffice_writer_word_count_dialog",
+          "description": "Open Tools > Word Count, read the document and selection counts, then close the dialog."
+        },
+        {
+          "name": "libreoffice_writer_select_all_selection_count",
+          "description": "Select all text in the Writer document body and return the status bar selection count (Selected: N words, M characters)."
+        }
+      ],
+      "cost_usd": 0.7131,
+      "screens": 433,
+      "actions": 1133,
+      "run_id": "libreoffice--12141555-c0e9",
+      "learned_at": "2026-12-14",
+      "files": [
+        "app_graph.json",
+        "mcp_server/ns_runtime.py",
+        "mcp_server/requirements.txt",
+        "mcp_server/server.py",
+        "mcp_server/tests/pytest.ini",
+        "mcp_server/tests/test_libreoffice_writer_tools.py",
+        "mcp_server/tool_specs.json",
+        "report.md",
+        "skills/libreoffice-writer-bold-all-text/SKILL.md",
+        "skills/libreoffice-writer-save-as/SKILL.md",
+        "skills/libreoffice-writer-select-all-selection-count/SKILL.md",
+        "skills/libreoffice-writer-undo-last-typing/SKILL.md",
+        "skills/libreoffice-writer-word-count-dialog/SKILL.md",
+        "skills/libreoffice-writer-write-text/SKILL.md"
+      ]
+    },
+    {
+      "name": "regex101",
+      "title": "regex101: Online Regex Tester, Builder, Converter & Debugger",
+      "kind": "web",
+      "platform": "web",
+      "launch": "https://regex101.com",
+      "tools": [
+        {
+          "name": "regex101_count_matches",
+          "description": "Use to count regex matches in a test string on the main regex101 editor. Type the pattern and the test string, then read the match count shown in the results button. Returns the match count text (e.g. '2 matches')."
+        },
+        {
+          "name": "regex101_substitute",
+          "description": "Use to replace regex matches in a text with a replacement on the Substitution tab. Type pattern, test string and replacement, then read the substitution result. Returns the resulting text."
+        },
+        {
+          "name": "regex101_switch_flavor",
+          "description": "Use to switch the regex engine flavor (e.g. JavaScript, Python, Golang, Java, Rust, POSIX ERE) on the main editor. Returns the flavor button label confirming the choice."
+        }
+      ],
+      "cost_usd": 0.2272,
+      "screens": 94,
+      "actions": 482,
+      "run_id": "regex101-12112203-4f63",
+      "learned_at": "2026-12-11",
+      "files": [
+        "app_graph.json",
+        "mcp_server/ns_runtime.py",
+        "mcp_server/requirements.txt",
+        "mcp_server/server.py",
+        "mcp_server/tests/pytest.ini",
+        "mcp_server/tests/test_regex101_tools.py",
+        "mcp_server/tool_specs.json",
+        "report.md",
+        "skills/regex101-count-matches/SKILL.md",
+        "skills/regex101-substitute/SKILL.md",
+        "skills/regex101-switch-flavor/SKILL.md"
+      ]
+    },
+    {
+      "name": "texteditor",
+      "title": "Mousepad",
+      "kind": "desktop",
+      "platform": "linux",
+      "launch": "gsettings set org.xfce.mousepad.preferences.file session-restore never; mousepad",
+      "tools": [
+        {
+          "name": "texteditor_write_text",
+          "description": "Type text into the Mousepad document. Text is appended at the end of existing content. Returns the document text afterwards."
+        },
+        {
+          "name": "texteditor_find_replace_once",
+          "description": "Replace the first occurrence of a search string with a replacement in the document using the Find and Replace dialog. Returns the document text afterwards."
+        },
+        {
+          "name": "texteditor_save_as",
+          "description": "Save the current document under a file path via File > Save As. Returns the window title showing the saved path."
+        },
+        {
+          "name": "texteditor_clear_document",
+          "description": "Delete all text in the document using Edit > Select All followed by Edit > Delete Selection. Returns the document text afterwards (empty)."
+        },
+        {
+          "name": "texteditor_convert_to_uppercase",
+          "description": "Convert all text in the Mousepad document to uppercase using Edit > Select All then Edit > Convert > To Uppercase. Returns the document text afterwards."
+        },
+        {
+          "name": "texteditor_convert_to_lowercase",
+          "description": "Convert all text in the Mousepad document to lowercase using Edit > Select All then Edit > Convert > To Lowercase. Returns the document text afterwards."
+        },
+        {
+          "name": "texteditor_convert_to_title_case",
+          "description": "Convert all text in the Mousepad document to Title Case. Returns the document text afterwards."
+        },
+        {
+          "name": "texteditor_convert_to_opposite_case",
+          "description": "Swap the case of every letter in the Mousepad document (upper becomes lower and the reverse). Returns the document text afterwards."
+        }
+      ],
+      "cost_usd": 0.132,
+      "screens": 21,
+      "actions": 86,
+      "run_id": "texteditor-12141635-782a",
+      "learned_at": "2026-12-14",
+      "files": [
+        "app_graph.json",
+        "mcp_server/ns_runtime.py",
+        "mcp_server/requirements.txt",
+        "mcp_server/server.py",
+        "mcp_server/tests/pytest.ini",
+        "mcp_server/tests/test_texteditor_tools.py",
+        "mcp_server/tool_specs.json",
+        "report.md",
+        "skills/texteditor-clear-document/SKILL.md",
+        "skills/texteditor-convert-to-lowercase/SKILL.md",
+        "skills/texteditor-convert-to-opposite-case/SKILL.md",
+        "skills/texteditor-convert-to-title-case/SKILL.md",
+        "skills/texteditor-convert-to-uppercase/SKILL.md",
+        "skills/texteditor-find-replace-once/SKILL.md",
+        "skills/texteditor-save-as/SKILL.md",
+        "skills/texteditor-write-text/SKILL.md"
+      ]
+    },
+    {
+      "name": "todo",
+      "title": "Tasks (TodoMVC style web app)",
+      "kind": "web",
+      "platform": "web",
+      "launch": "http://127.0.0.1:8090/",
+      "tools": [
+        {
+          "name": "todo_add",
+          "description": "Add a new task to the todo list by its title. Returns the visible text of the list after adding, including the new task and the items counter."
+        },
+        {
+          "name": "todo_mark_done",
+          "description": "Mark an existing task as done by its title. Returns the visible text afterwards, including the updated items left counter."
+        },
+        {
+          "name": "todo_delete",
+          "description": "Delete one task by its title using its row delete button. Returns the visible text of the remaining list."
+        },
+        {
+          "name": "todo_show_active",
+          "description": "Show only the active (not completed) tasks and return their visible text with the items counter."
+        },
+        {
+          "name": "todo_list",
+          "description": "List all tasks currently in the todo app (All view) and the remaining-items counter. Returns the visible text of the task list."
+        },
+        {
+          "name": "todo_show_completed",
+          "description": "Show only completed tasks (Completed filter) and return the visible text of that view."
+        }
+      ],
+      "cost_usd": 0.0671,
+      "screens": 4,
+      "actions": 34,
+      "run_id": "todo-12141635-e5ff",
+      "learned_at": "2026-12-14",
+      "files": [
+        "app_graph.json",
+        "mcp_server/ns_runtime.py",
+        "mcp_server/requirements.txt",
+        "mcp_server/server.py",
+        "mcp_server/tests/pytest.ini",
+        "mcp_server/tests/test_todo_tools.py",
+        "mcp_server/tool_specs.json",
+        "report.md",
+        "skills/todo-add/SKILL.md",
+        "skills/todo-delete/SKILL.md",
+        "skills/todo-list/SKILL.md",
+        "skills/todo-mark-done/SKILL.md",
+        "skills/todo-show-active/SKILL.md",
+        "skills/todo-show-completed/SKILL.md"
+      ]
+    }
+  ]
+}

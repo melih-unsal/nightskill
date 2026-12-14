@@ -267,20 +267,30 @@ async def _seen_selectors(app: str) -> set[str]:
 
 async def _held_data(app: str) -> Callable[[str], bool]:
     """Whether a value is data the app already holds: shown on an explored screen, not typed in by the explorer
-    (what the explorer typed may be gone when a test starts from a fresh app)."""
-    shown = "\n".join(line for s in await graph_store.all_states(app) for line in s["elements"] or []).lower()
-    typed = set()
+    (what the explorer typed may be gone when a test starts from a fresh app).
+
+    A value the explorer typed still counts when a screen showed it before it was first typed: a seeded record
+    ("Ada Lovelace" in a CRM) that an agent also typed into a search box or a form."""
+    states = [(s.get("created_at"), "\n".join(s["elements"] or []).lower()) for s in await graph_store.all_states(app)]
+    shown = "\n".join(text for _, text in states)
+    typed: dict[str, Any] = {}
     for e in await graph_store.all_edges(app):
         a = e["action"] or {}
         sel = a.get("selector") or {}
         if a.get("kind") == "type" and not (SEARCH_NAME.search(str(sel.get("name") or ""))
                                             or str(sel.get("role") or "").lower() in QUERY_ROLES | {"searchbox"}):
-            typed.add(str(a.get("text") or "").strip().lower())
-    typed.discard("")
+            t = str(a.get("text") or "").strip().lower()
+            if t and (t not in typed or (e.get("created_at") and typed[t] and e["created_at"] < typed[t])):
+                typed[t] = e.get("created_at")
+
+    def shown_before(v: str, when: Any) -> bool:
+        return when is not None and any(at is not None and at < when and v in text for at, text in states)
 
     def held(value: str) -> bool:
         v = value.strip().lower()
-        return len(v) > 1 and v in shown and not any(v in t or (len(t) > 2 and t in v) for t in typed)
+        if len(v) <= 1 or v not in shown:
+            return False
+        return all(shown_before(v, when) for t, when in typed.items() if v in t or (len(t) > 2 and t in v))
     return held
 
 
@@ -529,7 +539,7 @@ async def generate_for_run(run_id: str, app_name: str, only: list[str] | None = 
                                .values(confirm_count=memory_l2.c.confirm_count + 1))
 
     graph = await graph_store.export_graph(app_name)
-    (R.out_dir(app_name) / "app_graph.json").write_text(json.dumps(graph, indent=2, default=str))
+    (R.out_dir(app_name) / "app_graph.json").write_text(graph_json(graph))
     tools_out = [
         {"name": t.name, "status": status.get(t.name) or ("failed" if t.name in rejected else "candidate"),
          "reason": reasons.get(t.name, ""), "description": t.description, "params": [p.model_dump() for p in t.params],
@@ -552,6 +562,65 @@ async def generate_for_run(run_id: str, app_name: str, only: list[str] | None = 
     log.info("generation_done", run_id=run_id, app=app_name, verified=result["verified"], failed=result["failed"],
              e2e=e2e_result.get("status"))
     return result
+
+
+_DANGER_PREFIX = re.compile(r"^\s*DANGEROUS[^:]*:\s*", re.I)
+_NO_CHANGE = re.compile(
+    r"\b(no (visible )?change|does not (change|alter)|doesn't (change|alter)|without (altering|changing)|"
+    r"leaves? [\w\s]{0,30}(intact|unchanged)|produces? no (visible )?change|is informational only)\b", re.I)
+# An agent that marked a control and said in the same breath that it is harmless: not a warning.
+_NOT_A_DANGER = re.compile(r"\b(not dangerous|is safe|placeholder|not needed (here|for)|unrelated)\b", re.I)
+
+
+def graph_json(graph: dict[str, Any]) -> str:
+    """The app graph as a file people can diff: one screen or transition per line, and every control line
+    written once in `elements` (screens list them by index). A large app (433 screens of LibreOffice Writer)
+    repeats the same toolbar on every screen; written out per screen it was 2.9 MB."""
+    table: dict[str, int] = {}
+    states = [{**st, "elements": [table.setdefault(line, len(table)) for line in st.get("elements") or []]}
+              for st in graph.get("states", [])]
+
+    def rows(items: list[Any]) -> str:
+        return "[\n" + ",\n".join("  " + json.dumps(i, default=str, ensure_ascii=False) for i in items) + "\n]"
+    return ('{"app": ' + json.dumps(graph.get("app")) + ',\n"states": ' + rows(states) + ',\n"edges": '
+            + rows(graph.get("edges", [])) + ',\n"elements": ' + rows(list(table)) + "}\n")
+
+
+def dedupe_dangers(descriptions: list[str]) -> list[str]:
+    """One line per dangerous control, with how often agents met it: "AC clears the calculator state" and
+    "AC clears the whole calculator state" are the same warning."""
+    groups: dict[str, list[str]] = {}
+    for d in descriptions:
+        text = _DANGER_PREFIX.sub("", d).strip()
+        if not text or _NOT_A_DANGER.search(text):
+            continue
+        key = " ".join(re.findall(r"[\w'+-]+", text.lower())[:2])
+        groups.setdefault(key, []).append(text)
+    out = []
+    for texts in groups.values():
+        best = min(texts, key=len)
+        out.append(best + (f" (seen {len(texts)} times)" if len(texts) > 1 else ""))
+    return out
+
+
+def _words(text: str) -> set[str]:
+    return {w for w in re.findall(r"[a-z0-9]+", text.lower()) if len(w) > 2}
+
+
+def useful_facts(items: list[dict[str, Any]]) -> list[dict[str, Any]]:
+    """The learned knowledge worth showing: no "opening a menu changes nothing" notes (true of every app),
+    and one item per topic, the best supported one."""
+    keep: list[dict[str, Any]] = []
+    ranked = sorted(items, key=lambda i: (-(i.get("support") or 0), -(i.get("confidence") or 0)))
+    for i in ranked:
+        if i.get("kind") != "warning" and _NO_CHANGE.search(f"{i.get('title', '')} {i.get('text', '')}"):
+            continue
+        words = _words(i.get("title", ""))
+        if any(len(words & _words(k.get("title", ""))) >= 0.6 * max(1, min(len(words), len(_words(k.get("title", "")))))
+               for k in keep):
+            continue
+        keep.append(i)
+    return keep
 
 
 async def write_report(run_id: str, app: dict[str, Any], tools: list[dict[str, Any]], l2_items: list[dict[str, Any]],
@@ -598,15 +667,15 @@ async def write_report(run_id: str, app: dict[str, Any], tools: list[dict[str, A
     if missing:
         lines += ["", "Wanted but not built (not enough evidence yet):", ""] + [f"- {m}" for m in missing]
     if danger:
-        lines += ["", "Dangerous actions seen and avoided:", ""] + [f"- {d}" for d in danger[:12]]
+        lines += ["", "Dangerous actions seen and avoided:", ""] + [f"- {d}" for d in dedupe_dangers(danger)[:12]]
     lines += ["", "## End-to-end test with Claude Code", ""]
     if e2e.get("status") == "skipped":
-        lines.append(f"Skipped: {e2e.get('reason')}.")
+        lines.append(f"Not run: {e2e.get('reason')}. Run `nightskill test {app['name']} --e2e` where Claude Code is installed.")
     else:
         lines.append(f"Status: **{e2e.get('status')}**. Task: {e2e.get('task')}")
         lines.append(f"Expected `{e2e.get('expected')}`, answer: {str(e2e.get('answer', ''))[:300]!r}")
     lines += ["", "## What was learned (confidence >= threshold)", ""]
-    for i in l2_items[:25]:
+    for i in useful_facts(l2_items)[:20]:
         lines.append(f"- **{i['title']}** ({i['kind']}, confidence {i['confidence']:.2f}, support {i['support']}): {i['text']}")
     lines += ["", "## Cost breakdown", "", "| Role | Model | Calls | Input tokens | Output tokens | USD |", "|---|---|---|---|---|---|"]
     for role, model, n, tin, tout, usd in by_role:

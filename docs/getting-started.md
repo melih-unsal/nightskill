@@ -30,6 +30,37 @@ When everything is healthy, the API prints where to go:
 
 Logins: Langfuse `admin@nightskill.local` / `nightskill`, Grafana is open read only (admin / `nightskill`).
 
+## Try it without Docker (web apps)
+
+For a web app you only need Python 3.12 and a model key. Lite mode runs everything in one process: an
+embedded Postgres with pgvector, an in-memory Redis, the inline queue, the API and a headless Chromium from
+Playwright as the only sandbox slot.
+
+```bash
+pip install "nightskill[lite]"         # or: uvx --from "nightskill[lite]" nightskill learn ...
+export ANTHROPIC_API_KEY=...
+nightskill learn https://some.site --lite --budget 0.5
+```
+
+The link becomes an app entry in `data/apps.user.yaml` (the same one the app finder makes); the name of a web
+app in `config/apps.yaml` works too. The terminal shows the plan, every step and the test results, and at
+the end the cost, the verified tools and the outputs folder. Chromium is installed on the first run if
+Playwright does not have it yet. When a frontend build is found (`npm run build` in `frontend/`, or
+`NIGHTSKILL_UI_DIST`), the control room is served on the API's port and the live page opens.
+
+| Option | Default | |
+| --- | --- | --- |
+| `--api-port` | 8100 | API and control room |
+| `--daemon-port` | 7201 | the browser slot (`nightskill daemon --web-only`) |
+| `--keep-open` | off | keep the API and the control room up after the run, until Ctrl-C |
+| `--no-browser` | off | do not open the live page |
+
+Everything lives in `<data dir>/lite/` (the database in `pgdata/`, the logs in `nightskill.log` and
+`daemon.log`), the tools in `outputs/<app>/`. Memory uses the hash embedder unless you set
+`NIGHTSKILL_EMBEDDING_PROVIDER`. When the budget runs out the run does not wait for you: it generates and
+tests the tools from what it learned. Desktop apps still need `docker compose up` (or `nightskill daemon`
+on a Windows or Mac machine), and so do Langfuse, Grafana and Hatchet.
+
 ## Your first run
 
 1. Open the **Runs** page and type what to learn: an app's name ("LibreOffice Calc"), what it is ("a paint
@@ -53,10 +84,12 @@ The CLI talks to the API over HTTP, so run it next to a running `docker compose 
 
 ## Apps that are ready
 
-Four apps are ready to learn without installing anything:
+These apps are ready to learn without installing anything:
 
 | App | What it is |
 | --- | --- |
+| `admin-panel` | the Acme CRM, a Django admin with no API (`docker compose up adminpanel`) |
+| `libreoffice-writer` | LibreOffice Writer, a large real app |
 | `calculator` | galculator, a Linux desktop calculator |
 | `texteditor` | Mousepad, a Linux text editor |
 | `libreoffice-calc` | LibreOffice Calc, a large real app |

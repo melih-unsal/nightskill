@@ -1,0 +1,539 @@
+{
+  "libreoffice_writer_save_as": {
+    "name": "libreoffice_writer_save_as",
+    "description": "Save the document under a file name using Save As.",
+    "params": [
+      {
+        "name": "filename",
+        "type": "string",
+        "description": "File name"
+      }
+    ],
+    "steps": [
+      {
+        "op": "key",
+        "role": null,
+        "name": null,
+        "text": null,
+        "keys": "Escape",
+        "param": null,
+        "clear": false,
+        "seconds": null,
+        "source": null,
+        "css": null
+      },
+      {
+        "op": "key",
+        "role": null,
+        "name": null,
+        "text": null,
+        "keys": "ctrl+shift+s",
+        "param": null,
+        "clear": false,
+        "seconds": null,
+        "source": null,
+        "css": null
+      },
+      {
+        "op": "type",
+        "role": "text",
+        "name": "Name",
+        "text": "{filename}",
+        "keys": null,
+        "param": null,
+        "clear": true,
+        "seconds": null,
+        "source": null,
+        "css": null
+      },
+      {
+        "op": "key",
+        "role": null,
+        "name": null,
+        "text": null,
+        "keys": "Return",
+        "param": null,
+        "clear": false,
+        "seconds": null,
+        "source": null,
+        "css": null
+      },
+      {
+        "op": "read",
+        "role": null,
+        "name": null,
+        "text": null,
+        "keys": null,
+        "param": null,
+        "clear": false,
+        "seconds": null,
+        "source": "window",
+        "css": null
+      }
+    ],
+    "returns": "Window title after saving",
+    "tests": [
+      {
+        "args": [
+          {
+            "name": "filename",
+            "value": "testdoc"
+          }
+        ],
+        "setup": [
+          {
+            "tool": "libreoffice_writer_write_text",
+            "args": [
+              {
+                "name": "text",
+                "value": "hello"
+              }
+            ]
+          }
+        ],
+        "expect_contains": "testdoc",
+        "expect_equals": null
+      }
+    ],
+    "evidence": [
+      410,
+      600
+    ],
+    "confidence": 0.6
+  },
+  "libreoffice_writer_undo_last_typing": {
+    "name": "libreoffice_writer_undo_last_typing",
+    "description": "Undo the most recent action in the document using Ctrl+Z and return the remaining document text.",
+    "params": [],
+    "steps": [
+      {
+        "op": "key",
+        "role": null,
+        "name": null,
+        "text": null,
+        "keys": "Escape",
+        "param": null,
+        "clear": false,
+        "seconds": null,
+        "source": null,
+        "css": null
+      },
+      {
+        "op": "click",
+        "role": "text",
+        "name": "Document",
+        "text": null,
+        "keys": null,
+        "param": null,
+        "clear": false,
+        "seconds": null,
+        "source": null,
+        "css": null
+      },
+      {
+        "op": "key",
+        "role": null,
+        "name": null,
+        "text": null,
+        "keys": "ctrl+z",
+        "param": null,
+        "clear": false,
+        "seconds": null,
+        "source": null,
+        "css": null
+      },
+      {
+        "op": "read",
+        "role": "text",
+        "name": "Document",
+        "text": null,
+        "keys": null,
+        "param": null,
+        "clear": false,
+        "seconds": null,
+        "source": "element",
+        "css": null
+      }
+    ],
+    "returns": "Document text after undo",
+    "tests": [
+      {
+        "args": [],
+        "setup": [
+          {
+            "tool": "libreoffice_writer_write_text",
+            "args": [
+              {
+                "name": "text",
+                "value": "hello world"
+              }
+            ]
+          }
+        ],
+        "expect_contains": "",
+        "expect_equals": null
+      }
+    ],
+    "evidence": [
+      640
+    ],
+    "confidence": 0.5
+  },
+  "libreoffice_writer_write_text": {
+    "name": "libreoffice_writer_write_text",
+    "description": "Replace the document body with the given text and return the resulting document text.",
+    "params": [
+      {
+        "name": "text",
+        "type": "string",
+        "description": "text to write"
+      }
+    ],
+    "steps": [
+      {
+        "op": "key",
+        "role": null,
+        "name": null,
+        "text": null,
+        "keys": "Escape",
+        "param": null,
+        "clear": false,
+        "seconds": null,
+        "source": null,
+        "css": null
+      },
+      {
+        "op": "click",
+        "role": "text",
+        "name": "Document",
+        "text": null,
+        "keys": null,
+        "param": null,
+        "clear": false,
+        "seconds": null,
+        "source": null,
+        "css": null
+      },
+      {
+        "op": "key",
+        "role": null,
+        "name": null,
+        "text": null,
+        "keys": "ctrl+a",
+        "param": null,
+        "clear": false,
+        "seconds": null,
+        "source": null,
+        "css": null
+      },
+      {
+        "op": "type",
+        "role": "text",
+        "name": "Document",
+        "text": "{text}",
+        "keys": null,
+        "param": null,
+        "clear": true,
+        "seconds": null,
+        "source": null,
+        "css": null
+      },
+      {
+        "op": "read",
+        "role": "text",
+        "name": "Document",
+        "text": null,
+        "keys": null,
+        "param": null,
+        "clear": false,
+        "seconds": null,
+        "source": "element",
+        "css": null
+      }
+    ],
+    "returns": "the document text",
+    "tests": [
+      {
+        "args": [
+          {
+            "name": "text",
+            "value": "hello world"
+          }
+        ],
+        "setup": [],
+        "expect_contains": "hello world",
+        "expect_equals": null
+      }
+    ],
+    "evidence": [
+      376,
+      596,
+      282
+    ],
+    "confidence": 0.7
+  },
+  "libreoffice_writer_bold_all_text": {
+    "name": "libreoffice_writer_bold_all_text",
+    "description": "Select all document text, make it bold, and return the status bar text showing the selection.",
+    "params": [],
+    "steps": [
+      {
+        "op": "key",
+        "role": null,
+        "name": null,
+        "text": null,
+        "keys": "Escape",
+        "param": null,
+        "clear": false,
+        "seconds": null,
+        "source": null,
+        "css": null
+      },
+      {
+        "op": "click",
+        "role": "text",
+        "name": "Document",
+        "text": null,
+        "keys": null,
+        "param": null,
+        "clear": false,
+        "seconds": null,
+        "source": null,
+        "css": null
+      },
+      {
+        "op": "key",
+        "role": null,
+        "name": null,
+        "text": null,
+        "keys": "ctrl+a",
+        "param": null,
+        "clear": false,
+        "seconds": null,
+        "source": null,
+        "css": null
+      },
+      {
+        "op": "key",
+        "role": null,
+        "name": null,
+        "text": null,
+        "keys": "ctrl+b",
+        "param": null,
+        "clear": false,
+        "seconds": null,
+        "source": null,
+        "css": null
+      },
+      {
+        "op": "read",
+        "role": null,
+        "name": null,
+        "text": null,
+        "keys": null,
+        "param": null,
+        "clear": false,
+        "seconds": null,
+        "source": "texts",
+        "css": null
+      }
+    ],
+    "returns": "visible text including 'Selected: N words, M characters'",
+    "tests": [
+      {
+        "args": [],
+        "setup": [
+          {
+            "tool": "libreoffice_writer_write_text",
+            "args": [
+              {
+                "name": "text",
+                "value": "hello world"
+              }
+            ]
+          }
+        ],
+        "expect_contains": "Selected: 2 words",
+        "expect_equals": null
+      }
+    ],
+    "evidence": [
+      573,
+      695
+    ],
+    "confidence": 0.6
+  },
+  "libreoffice_writer_word_count_dialog": {
+    "name": "libreoffice_writer_word_count_dialog",
+    "description": "Open Tools > Word Count, read the document and selection counts, then close the dialog.",
+    "params": [],
+    "steps": [
+      {
+        "op": "key",
+        "role": null,
+        "name": null,
+        "text": null,
+        "keys": "Escape",
+        "param": null,
+        "clear": false,
+        "seconds": null,
+        "source": null,
+        "css": null
+      },
+      {
+        "op": "click",
+        "role": "menu",
+        "name": "Tools",
+        "text": null,
+        "keys": null,
+        "param": null,
+        "clear": false,
+        "seconds": null,
+        "source": null,
+        "css": null
+      },
+      {
+        "op": "click",
+        "role": "menu item",
+        "name": "Word Count...",
+        "text": null,
+        "keys": null,
+        "param": null,
+        "clear": false,
+        "seconds": null,
+        "source": null,
+        "css": null
+      },
+      {
+        "op": "read",
+        "role": null,
+        "name": null,
+        "text": null,
+        "keys": null,
+        "param": null,
+        "clear": false,
+        "seconds": null,
+        "source": "texts",
+        "css": null
+      },
+      {
+        "op": "click",
+        "role": "push button",
+        "name": "Close",
+        "text": null,
+        "keys": null,
+        "param": null,
+        "clear": false,
+        "seconds": null,
+        "source": null,
+        "css": null
+      }
+    ],
+    "returns": "dialog text with Document and Selection counts",
+    "tests": [
+      {
+        "args": [],
+        "setup": [
+          {
+            "tool": "libreoffice_writer_write_text",
+            "args": [
+              {
+                "name": "text",
+                "value": "Test item 1 hello world"
+              }
+            ]
+          }
+        ],
+        "expect_contains": "Document",
+        "expect_equals": null
+      }
+    ],
+    "evidence": [
+      581,
+      614,
+      625
+    ],
+    "confidence": 0.7
+  },
+  "libreoffice_writer_select_all_selection_count": {
+    "name": "libreoffice_writer_select_all_selection_count",
+    "description": "Select all text in the Writer document body and return the status bar selection count (Selected: N words, M characters).",
+    "params": [],
+    "steps": [
+      {
+        "op": "key",
+        "role": null,
+        "name": null,
+        "text": null,
+        "keys": "Escape",
+        "param": null,
+        "clear": false,
+        "seconds": null,
+        "source": null,
+        "css": null
+      },
+      {
+        "op": "click",
+        "role": "text",
+        "name": "Document",
+        "text": null,
+        "keys": null,
+        "param": null,
+        "clear": false,
+        "seconds": null,
+        "source": null,
+        "css": null
+      },
+      {
+        "op": "key",
+        "role": null,
+        "name": null,
+        "text": null,
+        "keys": "ctrl+a",
+        "param": null,
+        "clear": false,
+        "seconds": null,
+        "source": null,
+        "css": null
+      },
+      {
+        "op": "read",
+        "role": null,
+        "name": null,
+        "text": null,
+        "keys": null,
+        "param": null,
+        "clear": false,
+        "seconds": null,
+        "source": "texts",
+        "css": null
+      }
+    ],
+    "returns": "Visible text including the status bar 'Selected: N words, M characters'",
+    "tests": [
+      {
+        "args": [],
+        "setup": [
+          {
+            "tool": "libreoffice_writer_write_text",
+            "args": [
+              {
+                "name": "text",
+                "value": "Test item 1 hello world"
+              }
+            ]
+          }
+        ],
+        "expect_contains": "Selected",
+        "expect_equals": null
+      }
+    ],
+    "evidence": [
+      695,
+      639,
+      565,
+      633
+    ],
+    "confidence": 0.75
+  }
+}

@@ -91,6 +91,7 @@ def daemon(
     port: int = typer.Option(7101, help="Port the worker connects to"),
     host: str = typer.Option("127.0.0.1", help="Use 0.0.0.0 to accept connections from another machine or a VM"),
     slot: int = typer.Option(101, help="Slot number shown in logs"),
+    web_only: bool = typer.Option(False, "--web-only", help="Serve a browser for web apps only (no desktop needed)"),
 ) -> None:
     """Serve this machine's desktop as a sandbox slot (Linux, Windows or macOS).
 
@@ -105,7 +106,7 @@ def daemon(
     if host not in ("127.0.0.1", "localhost") and not token:
         console.print("[yellow]warning[/yellow]: listening beyond localhost without NIGHTSKILL_DAEMON_TOKEN. "
                       "Anyone who reaches this port can drive the desktop.")
-    if plat == "macos":
+    if plat == "macos" and not web_only:
         try:
             import ApplicationServices as AX
 
@@ -114,13 +115,14 @@ def daemon(
                               "Privacy & Security > Accessibility, and Screen Recording for screenshots.")
         except ImportError:
             console.print('[red]pyobjc missing[/red]: pip install "nightskill[macos]"')
-    if plat == "windows":
+    if plat == "windows" and not web_only:
         try:
             import uiautomation  # noqa: F401
         except ImportError:
             console.print('[red]uiautomation missing[/red]: pip install "nightskill[windows]"')
-    console.print(f"nightskill daemon: {plat} desktop on http://{host}:{port} (slot {slot})")
-    serve(slot, port, host)
+    what = "web browser" if web_only else f"{plat} desktop"
+    console.print(f"nightskill daemon: {what} on http://{host}:{port} (slot {slot})")
+    serve(slot, port, host, web_only=web_only)
 
 
 @app.command()
@@ -147,13 +149,37 @@ def apps() -> None:
 
 @app.command()
 def learn(
-    app_name: str = typer.Argument(..., metavar="APP", help="App name from config/apps.yaml, e.g. calculator"),
+    app_name: str = typer.Argument(..., metavar="APP",
+                                   help="App name from config/apps.yaml, e.g. calculator (with --lite also a link)"),
     budget: Optional[float] = typer.Option(None, help="USD budget for this run (default NIGHTSKILL_MAX_RUN_USD)"),
     goal: Optional[str] = typer.Option(None, help="Override the learning goal"),
     no_browser: bool = typer.Option(False, "--no-browser", help="Do not open the control room"),
     follow: bool = typer.Option(False, "--follow", "-f", help="Print progress until the run ends"),
+    lite: bool = typer.Option(False, "--lite", help="Web apps without Docker: everything in this process "
+                              '(pip install "nightskill[lite]")'),
+    api_port: int = typer.Option(8100, help="--lite: port of the API and the control room"),
+    daemon_port: int = typer.Option(7201, help="--lite: port of the browser slot"),
+    keep_open: bool = typer.Option(False, "--keep-open", help="--lite: keep the API and the control room up after "
+                                   "the run, until Ctrl-C"),
 ) -> None:
-    """Start a learning run and open the live control room."""
+    """Start a learning run and open the live control room.
+
+    With --lite, APP may be a link (nightskill learn https://some.site --lite): no Docker, no API to
+    start first. The run happens in this process and prints its progress until it ends."""
+    if lite:
+        from nightskill.lite import LiteError, LiteOptions, run_lite
+
+        opts = LiteOptions(api_port=api_port, daemon_port=daemon_port, budget_usd=budget, goal=goal,
+                           keep_open=keep_open, open_browser=not no_browser and not os.environ.get("NIGHTSKILL_NO_BROWSER"))
+        try:
+            res = run_lite(app_name, opts, console)
+        except LiteError as exc:
+            console.print(f"[red]{exc}[/red]")
+            raise typer.Exit(1) from exc
+        except KeyboardInterrupt:
+            console.print("stopped")
+            raise typer.Exit(130) from None
+        raise typer.Exit(0 if res["status"] == "done" else 1)
     run = _req("POST", "/api/runs", json={"app": app_name, "budget_usd": budget, "goal": goal})
     console.print(f"Started run [bold]{run['id']}[/bold] for [bold]{app_name}[/bold] "
                   f"(budget {_usd(run['budget_usd'])}).")
@@ -389,6 +415,79 @@ def install_skills(
         print(mcp_setup(app_name, a, server) + "\n")  # plain print: a wrapped command cannot be pasted
     if failed:
         raise typer.Exit(1)
+
+
+@app.command("hub")
+def hub_list() -> None:
+    """List the apps that were already learned and can be installed with `nightskill install APP`."""
+    from nightskill import hub
+
+    index = hub.load_index()
+    table = Table(title="nightskill hub: learned apps, ready to install")
+    for col in ("app", "kind", "verified tools", "screens", "learning cost"):
+        table.add_column(col)
+    for e in index["apps"]:
+        table.add_row(f"{e['name']} ({e['title']})", e["platform"], str(len(e["tools"])), str(e.get("screens", "")),
+                      _usd(e.get("cost_usd")))
+    console.print(table)
+    console.print("Install one with: nightskill install APP --agent claude")
+
+
+@app.command("install")
+def install_from_hub(
+    app_name: str = typer.Argument(..., metavar="APP"),
+    agent: str = typer.Option("claude", "--agent", "-a", help="claude, codex, gemini or copilot"),
+    sandbox_url: str = typer.Option("http://localhost:7001", help="The nightskill daemon the tools drive the app through"),
+    app_url: str = typer.Option(None, "--app-url", help="Web apps: where the app runs for you, if not where it was learned"),
+    yes: bool = typer.Option(False, "--yes", "-y", help="Do not ask for confirmation"),
+) -> None:
+    """Install a learned app from the hub: its Agent Skills and its MCP server, for a coding agent."""
+    import shlex
+    import shutil
+    import subprocess
+
+    from nightskill import hub
+    from nightskill.generation.install import AGENTS, check_agent, install, mcp_setup, skills_dir
+
+    try:
+        check_agent(agent)
+        e = hub.entry(app_name)
+    except (KeyError, ValueError) as exc:
+        console.print(f"[red]{exc.args[0]}[/red]")
+        raise typer.Exit(2)
+    console.print(f"[bold]{e['title']}[/bold]: {len(e['tools'])} verified tools")
+    for t in e["tools"]:
+        console.print(f"  {t['name']}: {t['description'][:110]}")
+    if not yes and not typer.confirm(f"Install them for {AGENTS[agent]['label']} (skills into {skills_dir(agent)})?"):
+        raise typer.Exit(1)
+    folder = hub.fetch(app_name)
+    try:
+        res = install(app_name, agent=agent, outputs=folder.parent)
+    except FileNotFoundError as exc:
+        console.print(f"[red]{exc}[/red]")
+        raise typer.Exit(1)
+    console.print(f"installed {len(res['installed'])} skills into {res['target']}")
+    for p in res["skipped"]:
+        console.print(f"[yellow]skipped[/yellow] {p}", soft_wrap=True)
+    server = str(folder.resolve() / "mcp_server" / "server.py")
+    cmd = mcp_setup(app_name, agent, server, sandbox_url, app_url)
+    cli = {"claude": "claude", "codex": "codex", "gemini": "gemini"}.get(agent)
+    if cli and shutil.which(cli) and (yes or typer.confirm(f"Register the MCP server with `{cli} mcp add`?")):
+        done = subprocess.run(shlex.split(cmd), capture_output=True, text=True)
+        console.print("MCP server registered." if done.returncode == 0 else f"[red]{done.stderr.strip()[:300]}[/red]")
+    else:
+        console.print("Register the MCP server with:")
+        print(cmd)
+    if e.get("kind") == "web":
+        where = app_url or e.get("launch", "")
+        daemon = (f"Start a browser slot with `nightskill daemon --web-only --port 7001` (no Docker needed); "
+                  f"the tools open {where}" + ("" if app_url else " (change it with --app-url)") + ".")
+    else:
+        daemon = ("Start one on the machine that has the app (`nightskill daemon --port 7001`), "
+                  "or use the Docker desktop (`docker compose up desktop`).")
+    console.print(
+        f"\nThe tools drive {e['title']} through a nightskill daemon. {daemon} The server needs: "
+        f"pip install -r {folder / 'mcp_server' / 'requirements.txt'}", soft_wrap=True)
 
 
 @app.command()

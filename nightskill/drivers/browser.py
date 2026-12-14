@@ -19,6 +19,7 @@ app are never followed, and `navigate` only opens pages of the same site.
 
 from __future__ import annotations
 
+import os
 import re
 import time
 from typing import Any
@@ -85,13 +86,18 @@ SNAPSHOT_JS = r"""
     return 'textbox';
   };
   const textOf = (el) => (el.innerText || el.textContent || '').replace(/\s+/g, ' ').trim();
+  // A row's text with each dropdown read as its chosen value, not as all its options ("Paid", not "New Paid Shipped").
+  const rowText = (el) => { let t = textOf(el);
+    for (const sel of el.querySelectorAll('select')) { const all = textOf(sel); const o = sel.selectedOptions[0];
+      if (all) t = t.replace(all, o ? textOf(o) : ''); }
+    return t.replace(/\s+/g, ' ').trim(); };
   const nameOf = (el) => {
     const aria = el.getAttribute('aria-label'); if (aria) return aria.trim();
     const lb = el.getAttribute('aria-labelledby');
     if (lb) { const n = lb.split(/\s+/).map(id => document.getElementById(id)).filter(Boolean).map(textOf).join(' '); if (n) return n; }
     if (el.id) { const l = document.querySelector(`label[for="${CSS.escape(el.id)}"]`); if (l) return textOf(l); }
     if (el.tagName === 'INPUT' || el.tagName === 'TEXTAREA') return (el.getAttribute('placeholder') || el.getAttribute('title') || el.getAttribute('name') || '').trim();
-    const t = textOf(el); if (t) return t.slice(0, 80);
+    const t = rowText(el); if (t) return t.slice(0, 80);
     return (el.getAttribute('title') || el.getAttribute('alt') || '').trim();
   };
   const visible = (el) => {
@@ -200,9 +206,12 @@ SNAPSHOT_JS = r"""
       if (el.tagName === 'PRE' || (el.tagName === 'CODE' && (el.innerText || '').includes('\n'))) { blocks.add(el); const t = (el.innerText || '').trim().slice(0, 1500); if (t && !texts.includes(t)) texts.push(t); continue; }
       if (TEXT_TAGS.has(el.tagName) && ownText(el)) addText(textOf(el));
       // Bare <div>s are layout; a list's rows share a class (or are <tr>, <article>).
-      if ((['TR','ARTICLE'].includes(el.tagName) || (['DIV','SECTION'].includes(el.tagName) && el.classList.length))
-          && alike(el) >= 3 && !within(el, rows)) {
-        const t = textOf(el);
+      // A row of a data table (one with a header row) is a row even when a search leaves only one.
+      const dataRow = el.tagName === 'TR' && el.parentElement && el.parentElement.tagName === 'TBODY'
+          && el.closest('table').tHead && !el.closest('nav');
+      if (((['TR','ARTICLE'].includes(el.tagName) || (['DIV','SECTION'].includes(el.tagName) && el.classList.length))
+          && alike(el) >= 3 || dataRow) && !within(el, rows)) {
+        const t = rowText(el);
         if (t.length >= 2 && t.length < 200) role = 'listitem';
       }
       if (!role) continue;
@@ -314,11 +323,20 @@ def _trust_environment_cas() -> None:
         get_logger(__name__).warning("ca_trust_failed", error=str(exc))
 
 
+def headless_default() -> bool:
+    """NIGHTSKILL_BROWSER_HEADLESS=1 (the lite mode sets it): no window, the page's own pixels are the screen."""
+    return os.environ.get("NIGHTSKILL_BROWSER_HEADLESS", "").strip().lower() in ("1", "true", "yes", "on")
+
+
 class BrowserDriver(UIDriver):
     name = "browser"
 
-    def __init__(self, screen: tuple[int, int] = (1280, 800)) -> None:
+    def __init__(self, screen: tuple[int, int] = (1280, 800), headless: bool | None = None) -> None:
         self.screen = screen
+        # Headless: screenshots and coordinates are the page's viewport, not a desktop's screen. Used where
+        # there is no sandbox desktop (lite mode): a headed browser on your own machine would make the
+        # screenshots show your whole screen.
+        self.headless = headless_default() if headless is None else headless
         self.app: dict[str, Any] = {}
         self._pw = None
         self._browser = None
@@ -343,7 +361,7 @@ class BrowserDriver(UIDriver):
             _trust_environment_cas()
             w, h = self.screen
             self._browser = await self._pw.chromium.launch(
-                headless=False,
+                headless=self.headless,
                 args=[f"--window-size={w},{h}", "--window-position=0,0", "--no-first-run", "--disable-infobars", "--test-type",
                       *STEALTH_ARGS],
                 ignore_default_args=STEALTH_IGNORED_DEFAULT_ARGS,
@@ -353,7 +371,11 @@ class BrowserDriver(UIDriver):
     async def _new_page(self) -> None:
         if self._context is not None:
             await self._context.close()
-        self._context = await self._browser.new_context(no_viewport=True)
+        if self.headless:
+            w, h = self.screen
+            self._context = await self._browser.new_context(viewport={"width": w, "height": h})
+        else:
+            self._context = await self._browser.new_context(no_viewport=True)
         await self._context.add_init_script(MUTATION_JS)
         await self._context.add_init_script(STEALTH_JS)
         self.page = await self._context.new_page()
@@ -590,7 +612,13 @@ class BrowserDriver(UIDriver):
 
     async def _click(self, loc: Any) -> None:
         """A click, also when a notification (a toast in an aria-live region) has slid over the control: the
-        notification is not in the way for a person, who would click next to it. A modal dialog still blocks."""
+        notification is not in the way for a person, who would click next to it. A modal dialog still blocks.
+        A control in a closed <details> (a filter group that a click on its title folded) is unfolded first:
+        it is one click away for a person, and the tool should not depend on whether the group starts open."""
+        try:
+            await loc.evaluate(OPEN_DETAILS, timeout=2000)
+        except Exception:  # noqa: BLE001
+            pass
         try:
             await loc.click(timeout=4000)
         except Exception as exc:  # noqa: BLE001
@@ -715,13 +743,19 @@ class BrowserDriver(UIDriver):
 
     def _to_viewport(self, x: int, y: int) -> tuple[int, int]:
         # Screen to viewport: the inverse of the offset used in SNAPSHOT_JS. Approximate
-        # (browser chrome height), only used for vision clicks.
+        # (browser chrome height), only used for vision clicks. Headless, the screen is the viewport.
+        if self.headless:
+            return x, y
         return x, max(0, y - 80)
 
     async def screenshot(self) -> bytes:
         # Full screen grab so the screenshot matches what the control room shows.
         import asyncio
 
+        if self.headless:  # no screen: the viewport is what the agent sees and clicks in
+            if self.page is None:
+                raise RuntimeError("browser not launched")
+            return await self.page.screenshot(type="png")
         return await asyncio.to_thread(take_screenshot_png)
 
 
@@ -729,6 +763,12 @@ class BrowserDriver(UIDriver):
 # the screen is the same place whichever entries it shows, and one entry teaches what all do.
 REPEAT_MIN = 3
 REPEAT_NAME_LEN = 16  # menus, tabs and navigation have short names (9 to 14 characters on regex101)
+
+
+OPEN_DETAILS = """el => { const own = el.closest('summary');
+  for (let n = el; n; ) { const d = n.closest('details:not([open])'); if (!d) break;
+    if (!(own && own.parentElement === d)) d.open = true;  // its own summary: the click itself opens it
+    n = d.parentElement; } }"""
 
 
 def mark_repeats(elements: list[Element]) -> list[Element]:

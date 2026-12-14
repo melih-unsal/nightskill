@@ -1,32 +1,33 @@
 ---
 name: texteditor-save-as
-description: Use to save the current untitled Mousepad document under a file path via the Save As dialog. Returns the window title, which shows the saved file name. Works on Mousepad; returns The window title after saving, which contains the saved file name without an unsaved asterisk.
+description: Save the current document under a file path via File > Save As. Returns the window title showing the saved path. Works on Mousepad; returns The window title containing the saved file path.
 ---
 
 # Texteditor Save As
 
-Use to save the current untitled Mousepad document under a file path via the Save As dialog. Returns the window title, which shows the saved file name.
+Save the current document under a file path via File > Save As. Returns the window title showing the saved path.
 
-Learned automatically by nightskill from Mousepad (run `texteditor-12111640-c44e`, 2026-12-11).
+Learned automatically by nightskill from Mousepad (run `texteditor-12141635-782a`, 2026-12-14).
 Status: **verified** (generated tests passed against a fresh app instance).
 
 ## Fastest way: the MCP tool
 
 Call `texteditor_save_as` on the `nightskill-texteditor` MCP server
-(`path`: File path such as ~/Documents/name.txt).
-It returns: The window title after saving, which contains the saved file name without an unsaved asterisk.
+(`file_path`: Path to save to, e.g. ~/Documents/test_note.txt).
+It returns: The window title containing the saved file path
 
 ## Steps (what the tool does in the app)
 
-1. Press `ctrl+s`
-2. Type `{path}` into text 'Name' (replacing its content)
-3. Click push button 'Save'
-4. Read the result (window)
+1. Press `Escape`
+2. Click menu 'File'
+3. Click menu item 'Save As...'
+4. Type `{file_path}` into text 'Name' (replacing its content)
+5. Click push button 'Save'
+6. Read the result (window)
 
 ## Notes
 
 - The app is driven through its accessibility tree; controls are named exactly as listed.
-- Evidence: memory items L2#111, L2#639, L2#633, L2#112.
-- Warning: DANGEROUS, not performed: Cancel discards the save; only use it to leave without saving
-- Warning: DANGEROUS, not performed: Yes restores previous session data, which may alter the editor state; not needed for the probe
-- Warning: DANGEROUS, not performed: Quit closes the application
+- Evidence: memory items L2#767, L2#753.
+- Warning: DANGEROUS, not performed: Quit ends the session
+- Warning: DANGEROUS, not performed: Close Window ends the editing session

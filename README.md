@@ -36,6 +36,28 @@
   <a href="#local-models">Local models</a>
 </p>
 
+### Try it in one minute
+
+Give Claude Code 13 tested tools for an admin panel that has no API, from the [skill hub](#the-skill-hub):
+
+```bash
+git clone https://github.com/melih-unsal/nightskill && cd nightskill
+pip install -e . && python -m playwright install chromium
+docker compose up -d adminpanel                      # the example CRM on http://localhost:8091/admin/
+nightskill daemon --web-only --port 7001 &           # a browser the tools drive, no other service needed
+nightskill install admin-panel --agent claude --app-url http://localhost:8091/admin/
+claude "Which of our customers are still leads?"
+```
+
+`nightskill hub` lists every app in the hub with its verified tools.
+
+Or learn a web app of your own, with no Docker (Python 3.12 and a model key):
+
+```bash
+pip install "nightskill[lite] @ git+https://github.com/melih-unsal/nightskill"
+nightskill learn https://your.internal.tool --lite --budget 0.5
+```
+
 ---
 
 ## Why
@@ -47,11 +69,16 @@ nightskill does the discovery **once**, overnight, and writes the result down as
 against the real app. The next morning your agent does not look at the screen at all. It calls a tool:
 
 ```text
-> Add 12 and 30 in the calculator.
+> Which of our customers are still leads? Mark Barbara Liskov as active.
 
-  calculator_add(first="12", second="30")      # one MCP call, generated and verified overnight
-  -> "42"
+  admin_panel_filter_customers_by_status(status="Lead")       # one MCP call, generated and verified overnight
+  -> "... | 3 results (10 total) | ... | Barbara Liskov barbara@clu.example CLU Systems Boston Lead | Hedy Lamarr ..."
+  admin_panel_change_customer_status(customer_name="Barbara Liskov", new_status="Active")
+  -> "... | The customer 'Barbara Liskov' was changed successfully. | ..."
 ```
+
+That admin panel has no API. Neither do most of the tools people use at work: an internal back office, an old
+ERP screen, a government or bank portal, a desktop program. nightskill learned it in one run for $0.46.
 
 | | A computer use agent, every time | An agent with nightskill tools |
 | --- | --- | --- |
@@ -79,18 +106,49 @@ What makes it work:
   or finish with what it learned.
 - **Bring any model.** Anthropic, OpenAI, Gemini, or fully local with Ollama or vLLM, chosen per role.
 
+### How it compares
+
+Computer use and browser agents decide every click at run time. nightskill moves that work to one learning
+run and leaves you code you can read, test and keep.
+
+| | Computer use agents (Claude computer use, Operator) | Browser agents (browser-use, Stagehand) | Playwright MCP | nightskill |
+| --- | --- | --- | --- | --- |
+| Apps | desktop and web | web | web | desktop (Linux, Windows, macOS) and web |
+| How a task runs | screenshot, think, click, for every step | the model picks every page action | the model picks every browser call | one call to a tool that was learned before |
+| Model calls per task | many | many | many | the one that picks the tool |
+| Before you rely on it | try it and hope | try it and hope | try it and hope | every tool passed a test on a fresh copy of the real app |
+| What you keep | nothing | nothing (or a script you write) | nothing | an MCP server, Agent Skills and their tests, in your repo |
+| Sees the app through | pixels | the DOM | the accessibility snapshot | the accessibility tree; vision only when it is missing |
+
+They are the right choice for a one off task on an app nobody will use again. nightskill is for the apps your
+agents use every day, above all the ones with no API: desktop programs, internal admin panels, old portals.
+
 ## Real runs, real numbers
 
-Each row is one real run on the small model tier, straight from the run's `report.md`. The full outputs of
-all five are in [`outputs/`](outputs), so you can read the generated code before installing anything.
+Each row is one real run, straight from the run's `report.md`: the agents that explore run on Claude Haiku,
+the code generator on Claude Sonnet. A tool counts as verified only when its generated test passed on a fresh
+copy of the app, twice in a row, and each run ended with a real end to end check: Claude Code got the MCP
+server and a task, and had to answer it with the tools alone (all passed; the regex101 and Calc runs are older
+and had no check). The full outputs are in [`outputs/`](outputs),
+so you can read the generated code before installing anything.
 
-| App | Kind | Screens mapped | Actions seen (dangerous) | Verified tools | Cost of the run |
+| App | What it is | Screens mapped | Actions seen (dangerous) | Verified tools | Cost of the run |
 | --- | --- | ---: | ---: | ---: | ---: |
-| [Galculator](outputs/calculator/report.md) | Linux desktop | 15 | 69 (16) | 5 | $0.034 |
-| [Mousepad](outputs/texteditor/report.md) | Linux desktop | 77 | 284 (43) | 5 | $0.026 |
-| [Todo](outputs/todo/report.md) | web app | 14 | 103 (35) | 5 | $0.047 |
-| [LibreOffice Calc](outputs/libreoffice-calc/report.md) | large Linux desktop app | 58 | 277 (86) | 4 | $0.060 |
-| [regex101.com](outputs/regex101/report.md) | public web app | 94 | 482 (205) | 3 | $0.227 |
+| [Acme CRM](outputs/admin-panel/report.md) | internal admin panel, no API ([example](docker/adminpanel)) | 38 | 205 (10) | **13** | $0.46 |
+| [LibreOffice Writer](outputs/libreoffice-writer/report.md) | large Linux desktop app | 433 | 1133 (35) | 6 | $0.71 |
+| [LibreOffice Calc](outputs/libreoffice-calc/report.md) | large Linux desktop app | 58 | 277 (86) | 4 | $0.06 |
+| [Mousepad](outputs/texteditor/report.md) | Linux desktop text editor | 21 | 86 (2) | 8 | $0.13 |
+| [regex101.com](outputs/regex101/report.md) | public web app | 94 | 482 (205) | 3 | $0.23 |
+| [Galculator](outputs/calculator/report.md) | Linux desktop calculator | 31 | 144 (2) | 12 | $0.16 |
+| [Todo](outputs/todo/report.md) | small web app | 4 | 34 (1) | 6 | $0.07 |
+
+The Acme CRM is a Django admin with customers and orders that ships with this repo as an example of the
+software nightskill is for (`docker compose up adminpanel`, then learn `admin-panel`). Its 13 tools search,
+filter and sort customers and orders, read a record and its history, and change a status or a city, and
+none of them needs an API.
+
+What does not work yet: apps on GTK2 (GIMP 2.10) do not report open menus to the accessibility API, so the
+agents cannot see them. GTK3 and GTK4, Qt, LibreOffice, Electron and web apps work.
 
 Every generated tool comes with an [Agent Skill](outputs/calculator/skills/calculator-add/SKILL.md) that
 explains it to your coding agent, the [MCP server](outputs/calculator/mcp_server/server.py) that runs it, and
@@ -110,14 +168,17 @@ sign in and the Pro upsells. Three tools came out verified: count matches, subst
 ## Contents
 
 - [Why](#why)
+- [How it compares](#how-it-compares)
 - [Real runs, real numbers](#real-runs-real-numbers)
 - [Quick start](#quick-start)
+- [Try it without Docker (web apps)](#try-it-without-docker-web-apps)
 - [Operating systems](#operating-systems)
 - [How it works](#how-it-works)
 - [The control room](#the-control-room)
 - [Memory: L3, L2, L1, L0](#memory-l3-l2-l1-l0)
 - [What you get: outputs](#what-you-get-outputs)
 - [Use the skills in Claude Code, Codex and more](#use-the-skills-in-claude-code-codex-and-more)
+  - [The skill hub](#the-skill-hub)
 - [Model providers](#model-providers)
 - [Local models](#local-models)
 - [Cost control](#cost-control)
@@ -164,13 +225,44 @@ pip install nightskill                 # or: docker compose exec api nightskill 
 nightskill learn calculator            # opens the live control room in your browser
 ```
 
-Four apps are ready to learn without installing anything: `calculator` (galculator), `texteditor`
-(mousepad), `libreoffice-calc` (LibreOffice Calc, a large real app) and `todo` (a small task manager web
-app). For a smaller desktop image without LibreOffice, set `INSTALL_LIBREOFFICE=false` in `.env` and rebuild
+These apps are ready to learn without installing anything: `admin-panel` (the Acme CRM, a Django admin with
+no API), `libreoffice-writer` and `libreoffice-calc` (large real apps), `texteditor` (mousepad), `calculator`
+(galculator) and `todo` (a small task manager web app). For a smaller desktop image without LibreOffice, set `INSTALL_LIBREOFFICE=false` in `.env` and rebuild
 it. Apps the app finder adds are kept in `data/apps.user.yaml`; hand written ones go in
 [`config/apps.yaml`](config/apps.yaml).
 
 Logins: Langfuse `admin@nightskill.local` / `nightskill`, Grafana is open read only (admin / `nightskill`).
+
+## Try it without Docker (web apps)
+
+For a web app you only need Python 3.12 and a model key. Lite mode runs everything in one process: an
+embedded Postgres with pgvector, an in-memory Redis, the inline queue, the API and a headless Chromium from
+Playwright as the only sandbox slot.
+
+```bash
+pip install "nightskill[lite]"         # or: uvx --from "nightskill[lite]" nightskill learn ...
+export ANTHROPIC_API_KEY=...
+nightskill learn https://some.site --lite --budget 0.5
+```
+
+The link becomes an app entry in `data/apps.user.yaml` (the same one the app finder makes); the name of a web
+app in `config/apps.yaml` works too. The terminal shows the plan, every step and the test results, and at
+the end the cost, the verified tools and the outputs folder. Chromium is installed on the first run if
+Playwright does not have it yet. When a frontend build is found (`npm run build` in `frontend/`, or
+`NIGHTSKILL_UI_DIST`), the control room is served on the API's port and the live page opens.
+
+| Option | Default | |
+| --- | --- | --- |
+| `--api-port` | 8100 | API and control room |
+| `--daemon-port` | 7201 | the browser slot (`nightskill daemon --web-only`) |
+| `--keep-open` | off | keep the API and the control room up after the run, until Ctrl-C |
+| `--no-browser` | off | do not open the live page |
+
+Everything lives in `<data dir>/lite/` (the database in `pgdata/`, the logs in `nightskill.log` and
+`daemon.log`), the tools in `outputs/<app>/`. Memory uses the hash embedder unless you set
+`NIGHTSKILL_EMBEDDING_PROVIDER`. When the budget runs out the run does not wait for you: it generates and
+tests the tools from what it learned. Desktop apps still need `docker compose up` (or `nightskill daemon`
+on a Windows or Mac machine), and so do Langfuse, Grafana and Hatchet.
 
 ## Operating systems
 
@@ -644,6 +736,30 @@ exact snippet.
 The tools drive the app in the sandbox desktop, so keep `docker compose up` running (or run the
 desktop service alone with `docker compose up desktop`).
 
+### The skill hub
+
+Apps that were already learned do not need to be learned again. Their verified tools live in
+[`outputs/`](outputs), indexed in [`outputs/hub.json`](outputs/hub.json):
+
+```bash
+nightskill hub                                   # every app in the hub, with its verified tools
+nightskill install admin-panel --agent claude    # skills + MCP server registration; asks first
+nightskill install texteditor --agent codex
+```
+
+`install` takes the outputs from your checkout, or downloads them from GitHub when you installed with pip.
+It copies the skills into the agent's folder, registers the MCP server with the agent's CLI if it is
+installed (and prints the command otherwise), and tells you what the tools need in order to run:
+
+- **web apps**: a browser slot, `nightskill daemon --web-only --port 7001`, no Docker. If the app runs
+  somewhere else for you than where it was learned, pass `--app-url` (for the Acme CRM example:
+  `docker compose up adminpanel`, then `--app-url http://localhost:8091/admin/`).
+- **desktop apps**: the Docker desktop (`docker compose up desktop`), or `nightskill daemon` on the machine
+  that has the app.
+
+To add an app to the hub, learn it, copy `outputs/<app>` into the repo, run `python scripts/build_hub.py`
+and open a pull request.
+
 ## Model providers
 
 Every role (orchestrator, explorer, memory consolidator, L0 promoter, codegen, verifier, vision fallback)
@@ -758,6 +874,7 @@ another version with `NIGHTSKILL_PROMPT_<NAME>=v2`.
 
 ```text
 nightskill learn APP [--budget USD] [--follow]   start a run and open the live page
+nightskill learn URL --lite [--budget USD]       web apps without Docker, all in this process
 nightskill runs | status RUN | cost [RUN]        inspect runs and spend
 nightskill pause | resume | step | stop RUN      control a run (resume also works after a restart)
 nightskill speed RUN 2 | budget RUN 1.00         playback speed, raise the budget
@@ -767,6 +884,7 @@ nightskill install-skills APP [--agent A]        copy skills to claude, codex, g
 nightskill memory l0 | search Q | grep P | promote | approve ID | reject ID
 nightskill providers | doctor | hello            check providers, services, slots and tracing
 nightskill daemon [--port 7101] [--host 0.0.0.0] serve this machine's desktop as a slot (Windows, macOS, Linux)
+nightskill daemon --web-only                     serve a browser slot for web apps only
 nightskill access URL                            open a web app locally and get it past certificate errors,
                                                  bot checks and overlays (spend capped by NIGHTSKILL_GLOBAL_MAX_USD)
 ```
@@ -809,8 +927,9 @@ scripts/           start the daemon on Windows (and Windows Sandbox) or macOS
 - Ready made VM images (Windows, macOS) that start `nightskill daemon` on boot.
 - Learning from a recorded human demonstration, as a seed for the planner.
 - Skill versioning: re-learn an app after an update and diff the tools.
-- More apps out of the box (LibreOffice suite, GIMP, Thunderbird).
-- Sharing learned skills between users, signed and with their test reports.
+- More apps in the hub (Thunderbird, Inkscape, KeePassXC, internal web apps you send us), each with its run report.
+- Signed hub entries, and a way to submit the apps you learned to the hub.
+- A packaged control room in the pip wheel, so lite mode shows the live view without a frontend build.
 
 ## Contributing
 

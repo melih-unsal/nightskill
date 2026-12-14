@@ -17,7 +17,7 @@ RUN apt-get update && apt-get install -y --no-install-recommends \
       libglib2.0-bin dconf-gsettings-backend dconf-cli \
       fonts-dejavu-core fonts-noto-core fonts-noto-color-emoji \
       galculator mousepad \
-    && if [ "$INSTALL_LIBREOFFICE" = "true" ]; then apt-get install -y --no-install-recommends libreoffice-calc libreoffice-gtk3; fi \
+    && if [ "$INSTALL_LIBREOFFICE" = "true" ]; then apt-get install -y --no-install-recommends libreoffice-calc libreoffice-writer libreoffice-gtk3; fi \
     && rm -rf /var/lib/apt/lists/*
 
 # The venv sees the system pyatspi (it is only packaged by the distribution).

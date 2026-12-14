@@ -90,7 +90,17 @@ macos = [
   "pyobjc-framework-Quartz>=10; sys_platform == 'darwin'",
   "pyobjc-framework-Cocoa>=10; sys_platform == 'darwin'",
 ]
-dev = ["pytest>=8", "pytest-asyncio>=0.23", "respx>=0.21"]
+# `nightskill learn URL --lite`: web apps without Docker, in one process (nightskill/lite.py).
+# Embedded Postgres with pgvector, an in-memory Redis, the local Playwright browser, and pytest for
+# verifying the generated tools.
+lite = [
+  "nightskill[server,sandbox]",
+  "pixeltable-pgserver>=0.7.2",
+  "fakeredis>=2.26",
+  "pytest>=8",
+  "pytest-asyncio>=0.23",
+]
+dev = ["pytest>=8", "pytest-asyncio>=0.23", "respx>=0.21", "fakeredis>=2.26"]
 
 [project.urls]
 Homepage = "https://melih-unsal.github.io/nightskill/"
@@ -105,6 +115,11 @@ nightskill = "nightskill.cli:app"
 [tool.hatch.build.targets.wheel]
 packages = ["nightskill"]
 exclude = ["**/__pycache__"]
+
+# Installed from PyPI there is no checkout: the default config (models, apps, L0 seed) ships inside the
+# package and is used when the folder nightskill runs in has no config/ (see config._default_config_dir).
+[tool.hatch.build.targets.wheel.force-include]
+"config" = "nightskill/_config"
 
 # The source distribution holds what builds and tests the package, not the docs videos, outputs or the UI.
 [tool.hatch.build.targets.sdist]

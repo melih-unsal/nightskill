@@ -92,6 +92,32 @@ async def test_rendered_server_exposes_the_tools(tmp_path, monkeypatch):
     monkeypatch.setattr(tmod.rt, "read_before", lambda app, s, args: "42")
     with pytest.raises(AssertionError, match="inconclusive"):
         await tmod.test_calculator_multiply_1()
+    # A tool that only works on a fresh app fails when it is called a second time.
+    monkeypatch.setattr(tmod.rt, "read_before", lambda app, s, args: "0")
+    calls = iter(["42", "4242"])
+    monkeypatch.setattr(mod.rt, "run_tool", lambda app, s, args: next(calls))
+    with pytest.raises(AssertionError, match="not repeatable"):
+        await tmod.test_calculator_multiply_1()
+
+
+def test_the_report_lists_each_danger_once_and_skips_trivial_facts():
+    from nightskill.generation.pipeline import dedupe_dangers, useful_facts
+
+    dangers = dedupe_dangers([
+        "DANGEROUS, not performed: AC clears the calculator state",
+        "DANGEROUS, not performed: AC clears the whole calculator state",
+        "DANGEROUS, not performed: Quit closes the calculator application",
+        "DANGEROUS, not performed: License Information only opens informational text; not dangerous",
+        "DANGEROUS, not performed: not needed here; placeholder guard",
+    ])
+    assert dangers == ["AC clears the calculator state (seen 2 times)", "Quit closes the calculator application"]
+    facts = useful_facts([
+        {"title": "Opening menus does not change calculator state", "kind": "fact", "text": "x", "support": 6, "confidence": .9},
+        {"title": "Divide two numbers on the keypad", "kind": "procedure", "text": "x", "support": 1, "confidence": .9},
+        {"title": "Divide two numbers using the basic keypad", "kind": "procedure", "text": "x", "support": 2, "confidence": .9},
+        {"title": "AC clears the state", "kind": "warning", "text": "it does not change settings", "support": 8, "confidence": .99},
+    ])
+    assert [f["title"] for f in facts] == ["AC clears the state", "Divide two numbers using the basic keypad"]
 
 
 def test_skills_follow_the_agent_skills_format():
@@ -828,3 +854,27 @@ def test_a_parameter_no_step_uses_is_rejected():
     assert "never used" in S.validate_spec(spec, {1})
     spec.steps[0] = S.Step(op="click_each_char", role="push button", param="a")
     assert S.validate_spec(spec, {1}) is None
+
+
+def test_the_end_to_end_check_ignores_how_the_agent_formats_the_value() -> None:
+    from nightskill.generation.testing import answer_matches
+
+    assert answer_matches("New (", "Per-status order totals:\n- New: 3\n- Paid: 2")
+    assert answer_matches("42", "The result is 42.")
+    assert answer_matches("Hello world", "The document reads: hello world!")
+    assert not answer_matches("4", "the answer is 42")
+
+
+def test_the_app_graph_file_writes_each_control_once():
+    import json
+
+    from nightskill.generation.pipeline import graph_json
+
+    bar = ["button 'Save'", "button 'Open'"]
+    graph = {"app": "w", "states": [{"id": "a", "elements": bar + ["text 'Document'"]}, {"id": "b", "elements": bar}],
+             "edges": [{"from": "a", "to": "b", "action": {"kind": "click"}}]}
+    out = graph_json(graph)
+    back = json.loads(out)
+    assert back["elements"] == bar + ["text 'Document'"] and back["states"][1]["elements"] == [0, 1]
+    assert [back["elements"][i] for i in back["states"][0]["elements"]] == graph["states"][0]["elements"]
+    assert len(out.splitlines()) == 13  # one screen, transition or control per line

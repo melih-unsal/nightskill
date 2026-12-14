@@ -1,25 +1,28 @@
 ---
-description: "Real nightskill runs on Galculator, Mousepad, LibreOffice Calc, a todo web app and regex101.com, with their cost, verified tools and full outputs."
+description: "Real nightskill runs on an admin panel with no API, LibreOffice Writer and Calc, Mousepad, regex101.com, Galculator and a todo web app, with their cost, verified tools and full outputs."
 ---
 
 # Real runs, real numbers
 
-Each row is one real run on the small model tier (Claude Haiku), straight from the run's `report.md`. The
-full outputs of all five are in the repository's
+Each row is one real run, straight from the run's `report.md`: the agents that explore run on Claude Haiku,
+the code generator on Claude Sonnet. Each run ended with a real end to end check in Claude Code (all passed;
+the regex101 and Calc runs are older and had no check). The full outputs are in the repository's
 [`outputs/`](https://github.com/melih-unsal/nightskill/tree/main/outputs) folder, so you can read the
 generated code before installing anything.
 
-| App | Kind | Screens mapped | Actions seen (dangerous) | Verified tools | Cost of the run |
+| App | What it is | Screens mapped | Actions seen (dangerous) | Verified tools | Cost of the run |
 | --- | --- | ---: | ---: | ---: | ---: |
-| [Galculator](https://github.com/melih-unsal/nightskill/blob/main/outputs/calculator/report.md) | Linux desktop | 15 | 69 (16) | 5 | $0.034 |
-| [Mousepad](https://github.com/melih-unsal/nightskill/blob/main/outputs/texteditor/report.md) | Linux desktop | 77 | 284 (43) | 5 | $0.026 |
-| [Todo](https://github.com/melih-unsal/nightskill/blob/main/outputs/todo/report.md) | web app | 14 | 103 (35) | 5 | $0.047 |
-| [LibreOffice Calc](https://github.com/melih-unsal/nightskill/blob/main/outputs/libreoffice-calc/report.md) | large Linux desktop app | 58 | 277 (86) | 4 | $0.060 |
-| [regex101.com](https://github.com/melih-unsal/nightskill/blob/main/outputs/regex101/report.md) | public web app | 94 | 482 (205) | 3 | $0.227 |
+| [Acme CRM](https://github.com/melih-unsal/nightskill/blob/main/outputs/admin-panel/report.md) | internal admin panel, no API | 38 | 205 (10) | **13** | $0.46 |
+| [LibreOffice Writer](https://github.com/melih-unsal/nightskill/blob/main/outputs/libreoffice-writer/report.md) | large Linux desktop app | 433 | 1133 (35) | 6 | $0.71 |
+| [LibreOffice Calc](https://github.com/melih-unsal/nightskill/blob/main/outputs/libreoffice-calc/report.md) | large Linux desktop app | 58 | 277 (86) | 4 | $0.06 |
+| [Mousepad](https://github.com/melih-unsal/nightskill/blob/main/outputs/texteditor/report.md) | Linux desktop text editor | 21 | 86 (2) | 8 | $0.13 |
+| [regex101.com](https://github.com/melih-unsal/nightskill/blob/main/outputs/regex101/report.md) | public web app | 94 | 482 (205) | 3 | $0.23 |
+| [Galculator](https://github.com/melih-unsal/nightskill/blob/main/outputs/calculator/report.md) | Linux desktop calculator | 31 | 144 (2) | 12 | $0.16 |
+| [Todo](https://github.com/melih-unsal/nightskill/blob/main/outputs/todo/report.md) | small web app | 4 | 34 (1) | 6 | $0.07 |
 
 - **Screens mapped**: distinct screens in the app graph (a screen is identified by its structure, not its content).
 - **Actions seen (dangerous)**: actions tried or found, and how many were marked dangerous and never pressed.
-- **Verified tools**: tools whose generated test passed against a fresh instance of the app. Only those ship.
+- **Verified tools**: tools whose generated test passed against a fresh instance of the app, twice in a row. Only those ship.
 
 Every generated tool comes with an
 [Agent Skill](https://github.com/melih-unsal/nightskill/blob/main/outputs/calculator/skills/calculator-add/SKILL.md)
@@ -32,7 +35,8 @@ that proved it works.
 ## A desktop app: Mousepad
 
 Asked for "a text editor" in plain words. The app finder picks Mousepad, two agents explore its menus and
-dialogs in parallel sandbox desktops, and five tools come out verified.
+dialogs in parallel sandbox desktops, and the verified tools come out (five in the run on the video, eight in
+the latest run).
 
 <video class="ns-video" src="../demo.mp4" controls muted loop playsinline preload="metadata"
        aria-label="nightskill learning Mousepad"></video>

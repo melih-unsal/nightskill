@@ -25,6 +25,15 @@ _SOURCE = Path(__file__).resolve().parent.parent
 ROOT = Path.cwd() if _SOURCE.name in ("site-packages", "dist-packages") else _SOURCE
 
 
+def _default_config_dir() -> Path:
+    """config/ of the checkout or of the folder nightskill runs in, else the copy shipped in the wheel."""
+    here = ROOT / "config"
+    bundled = Path(__file__).resolve().parent / "_config"
+    if not (here / "models.yaml").exists() and (bundled / "models.yaml").exists():
+        return bundled
+    return here
+
+
 def _load_dotenv() -> None:
     env_file = Path(os.environ.get("NIGHTSKILL_ENV_FILE", ROOT / ".env"))
     if env_file.exists():
@@ -50,7 +59,11 @@ class Settings(BaseSettings):
     queue_backend: str = "hatchet"  # hatchet | celery | inline
     data_dir: Path = ROOT / "data"
     outputs_dir: Path = ROOT / "outputs"
-    config_dir: Path = ROOT / "config"
+    config_dir: Path = _default_config_dir()
+    # Lite mode (`nightskill learn URL --lite`, nightskill/lite.py): one process, embedded Postgres,
+    # in-memory Redis, inline queue, a local browser slot. Set by the launcher, not by hand.
+    lite: bool = False
+    log_file: str = ""  # write the JSON logs here instead of stdout (lite mode keeps the terminal for progress)
 
     # Public URLs printed in logs and used by the UI and CLI.
     api_url: str = "http://localhost:8000"
@@ -97,6 +110,8 @@ class Settings(BaseSettings):
     # capabilities, further batches cover other things the knowledge supports, until no new tool comes back.
     gen_max_tools: int = 18
     gen_expand_rounds: int = 2
+    # After the tests, one verified tool is tried end to end with the `claude` CLI (its own login) when installed.
+    claude_e2e: bool = True
 
     # Observability.
     langfuse_host: str = Field("http://localhost:3000", validation_alias=AliasChoices("LANGFUSE_HOST", "LANGFUSE_BASE_URL"))

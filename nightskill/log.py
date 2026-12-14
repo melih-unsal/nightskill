@@ -46,7 +46,14 @@ def configure_logging(service: str, level: str | None = None, fmt: str | None = 
         foreign_pre_chain=shared,
         processors=[structlog.stdlib.ProcessorFormatter.remove_processors_meta, renderer],
     )
-    handler = logging.StreamHandler(sys.stdout)
+    handler: logging.Handler
+    if settings.log_file:  # lite mode: the terminal shows the run's progress, the logs go to a file
+        from pathlib import Path
+
+        Path(settings.log_file).parent.mkdir(parents=True, exist_ok=True)
+        handler = logging.FileHandler(settings.log_file, encoding="utf-8")
+    else:
+        handler = logging.StreamHandler(sys.stdout)
     handler.setFormatter(formatter)
     root = logging.getLogger()
     root.handlers[:] = [handler]
