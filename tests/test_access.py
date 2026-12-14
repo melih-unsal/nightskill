@@ -125,6 +125,13 @@ async def test_a_bot_check_that_passes_by_itself_is_waited_for() -> None:
     assert [op for op, _ in drv.ops] == ["wait", "wait"]
 
 
+async def test_a_bot_check_that_stays_does_not_stop_the_run() -> None:
+    check = _status(title="Just a moment...", text="Checking your browser", http_status=403)
+    drv = FakeBrowser([check], advance_on=set())
+    res = await A.ensure_access(_rt(drv))
+    assert res["ok"] and "explorer goes on" in res["note"]
+
+
 async def test_a_check_widget_that_stays_does_not_stop_the_run() -> None:
     widget = _status(title="Just a moment...", text="Performing security verification", http_status=403,
                      frames=["https://challenges.cloudflare.com/cdn-cgi/challenge-platform/h/b/turnstile/if/ov2"])

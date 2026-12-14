@@ -235,9 +235,9 @@ async def fix(state: AccessState, config: RunnableConfig) -> dict[str, Any]:
                                                f"(it signs {res.get('issuer', '')}) and restarted the browser")}
     if kind == "auto_check":
         if n >= len(AUTO_CHECK_WAITS) + 1:
-            if "human check widget" in state.get("why", ""):
-                return stop(True, "a check widget is still on the page; the explorer goes on from here")
-            return stop(False, "the bot check did not finish; it may need a person or another network")
+            # A check that stays (a widget, an "I am human" box the model calls a bot check) is not a reason
+            # to stop the run: the explorer sees the page and goes on from here.
+            return stop(True, "a verification check is still on the page; the explorer goes on from here")
         if n == len(AUTO_CHECK_WAITS):
             await rt.driver.page_op("reload")
             return {**out, "history": _line(state, "the check is still running: reloaded once")}
