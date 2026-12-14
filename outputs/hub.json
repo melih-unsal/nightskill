@@ -1,5 +1,5 @@
 {
-  "generated": "2026-12-14T16:56:44+00:00",
+  "generated": "2026-12-14T19:23:04+00:00",
   "apps": [
     {
       "name": "admin-panel",
@@ -10,61 +10,45 @@
       "tools": [
         {
           "name": "admin_panel_search_customers",
-          "description": "Search the Acme CRM customer list by name and return the matching rows (name, email, company, city, status). Use to find a customer or check whether one exists."
+          "description": "Search customers by name and return the matching rows with the result count."
         },
         {
-          "name": "admin_panel_change_customer_status",
-          "description": "Change an existing customer's status (Lead, Active or Churned) and save; returns the confirmation message."
+          "name": "admin_panel_get_customer_details",
+          "description": "Open a customer's change form from the Customers list and read their details (name, email, company, city, status, orders)."
         },
         {
-          "name": "admin_panel_read_customer_details",
-          "description": "Open a customer's change form and return its details (name, email, company, city, status)."
+          "name": "admin_panel_set_customer_status",
+          "description": "Change a customer's status (Lead, Active or Churned) and save; returns the confirmation message."
         },
         {
           "name": "admin_panel_list_orders_by_status",
-          "description": "List the orders having a given status (New, Paid, Shipped or Cancelled)."
+          "description": "List the orders with a given status (New, Paid, Shipped or Cancelled) and the result count."
         },
         {
-          "name": "admin_panel_change_order_status",
+          "name": "admin_panel_set_order_status",
           "description": "Change an order's status and save; returns the confirmation message."
         },
         {
           "name": "admin_panel_filter_customers_by_status",
-          "description": "List the customers having a given status (Lead, Active, Churned) using the By status filter on the Customers list. Returns the result count and matching rows."
+          "description": "List customers having a given status (Lead, Active or Churned) using the sidebar status filter; returns the rows and the result count."
         },
         {
-          "name": "admin_panel_read_order_status_counts",
-          "description": "Show per-status order totals (New, Paid, Shipped, Cancelled) on the Orders list using Show counts."
+          "name": "admin_panel_set_customer_city",
+          "description": "Change a customer's city and save; returns the confirmation message."
         },
         {
-          "name": "admin_panel_read_order_details",
-          "description": "Open an order's change form and read its fields (customer, product, quantity, total, status) without modifying it."
+          "name": "admin_panel_sort_orders_by_column",
+          "description": "Sort the Orders list by a column (ID, CUSTOMER, PRODUCT, QUANTITY or TOTAL) and return the visible rows in the new order."
         },
         {
-          "name": "admin_panel_sort_customers",
-          "description": "Sort the customer list by a column header (NAME, EMAIL, COMPANY, CITY or STATUS) and return the reordered rows."
-        },
-        {
-          "name": "admin_panel_edit_customer_city",
-          "description": "Replace the city of an existing customer and save. Returns the success message from the customer list."
-        },
-        {
-          "name": "admin_panel_read_customer_history",
-          "description": "Open a customer's HISTORY page and return the change log text."
-        },
-        {
-          "name": "admin_panel_search_orders",
-          "description": "Search the Orders list using the search box and return the matching order rows."
-        },
-        {
-          "name": "admin_panel_filter_customers_by_city",
-          "description": "Filter the Customers list by a city link such as Boston and return the result count and rows."
+          "name": "admin_panel_sort_customers_by_column",
+          "description": "Sort the Customers list by a column (NAME, EMAIL, COMPANY, CITY or STATUS) and return the rows in the new order."
         }
       ],
-      "cost_usd": 0.457,
-      "screens": 38,
-      "actions": 205,
-      "run_id": "admin-panel-12141555-7ab4",
+      "cost_usd": 0.4643,
+      "screens": 31,
+      "actions": 178,
+      "run_id": "admin-panel-12141901-b5e5",
       "learned_at": "2026-12-14",
       "files": [
         "app_graph.json",
@@ -75,19 +59,15 @@
         "mcp_server/tests/test_admin_panel_tools.py",
         "mcp_server/tool_specs.json",
         "report.md",
-        "skills/admin-panel-change-customer-status/SKILL.md",
-        "skills/admin-panel-change-order-status/SKILL.md",
-        "skills/admin-panel-edit-customer-city/SKILL.md",
-        "skills/admin-panel-filter-customers-by-city/SKILL.md",
         "skills/admin-panel-filter-customers-by-status/SKILL.md",
+        "skills/admin-panel-get-customer-details/SKILL.md",
         "skills/admin-panel-list-orders-by-status/SKILL.md",
-        "skills/admin-panel-read-customer-details/SKILL.md",
-        "skills/admin-panel-read-customer-history/SKILL.md",
-        "skills/admin-panel-read-order-details/SKILL.md",
-        "skills/admin-panel-read-order-status-counts/SKILL.md",
         "skills/admin-panel-search-customers/SKILL.md",
-        "skills/admin-panel-search-orders/SKILL.md",
-        "skills/admin-panel-sort-customers/SKILL.md"
+        "skills/admin-panel-set-customer-city/SKILL.md",
+        "skills/admin-panel-set-customer-status/SKILL.md",
+        "skills/admin-panel-set-order-status/SKILL.md",
+        "skills/admin-panel-sort-customers-by-column/SKILL.md",
+        "skills/admin-panel-sort-orders-by-column/SKILL.md"
       ]
     },
     {

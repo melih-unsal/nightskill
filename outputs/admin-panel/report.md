@@ -1,98 +1,92 @@
 # nightskill report: Acme CRM (Django admin)
 
-- Run: `admin-panel-12141555-7ab4`  
-- Generated: 2026-12-14T16:35:32+00:00  
-- Run cost: $0.4570 (budget $0.80)  
-- App graph: 38 screens, 205 actions tried, 10 dangerous actions avoided  
+- Run: `admin-panel-12141901-b5e5`  
+- Generated: 2026-12-14T19:14:10+00:00  
+- Run cost: $0.4643 (budget $0.80)  
+- App graph: 31 screens, 178 actions tried, 12 dangerous actions avoided  
 - Not explored yet: 0 menus, tabs and buttons
 
 ## Verified tools
 
 | Tool | Parameters | Description |
 |---|---|---|
-| `admin_panel_search_customers` | name: string | Search the Acme CRM customer list by name and return the matching rows (name, email, company, city, status). Use to find a customer or check whether one exists. |
-| `admin_panel_change_customer_status` | customer_name: string, new_status: string | Change an existing customer's status (Lead, Active or Churned) and save; returns the confirmation message. |
-| `admin_panel_read_customer_details` | customer_name: string | Open a customer's change form and return its details (name, email, company, city, status). |
-| `admin_panel_list_orders_by_status` | status: string | List the orders having a given status (New, Paid, Shipped or Cancelled). |
-| `admin_panel_change_order_status` | order_id: string, new_status: string | Change an order's status and save; returns the confirmation message. |
-| `admin_panel_filter_customers_by_status` | status: string | List the customers having a given status (Lead, Active, Churned) using the By status filter on the Customers list. Returns the result count and matching rows. |
-| `admin_panel_read_order_status_counts` | - | Show per-status order totals (New, Paid, Shipped, Cancelled) on the Orders list using Show counts. |
-| `admin_panel_read_order_details` | order_id: string | Open an order's change form and read its fields (customer, product, quantity, total, status) without modifying it. |
-| `admin_panel_sort_customers` | column: string | Sort the customer list by a column header (NAME, EMAIL, COMPANY, CITY or STATUS) and return the reordered rows. |
-| `admin_panel_edit_customer_city` | customer_name: string, new_city: string | Replace the city of an existing customer and save. Returns the success message from the customer list. |
-| `admin_panel_read_customer_history` | customer_name: string | Open a customer's HISTORY page and return the change log text. |
-| `admin_panel_search_orders` | query: string | Search the Orders list using the search box and return the matching order rows. |
-| `admin_panel_filter_customers_by_city` | city: string | Filter the Customers list by a city link such as Boston and return the result count and rows. |
+| `admin_panel_search_customers` | name: string | Search customers by name and return the matching rows with the result count. |
+| `admin_panel_get_customer_details` | customer_name: string | Open a customer's change form from the Customers list and read their details (name, email, company, city, status, orders). |
+| `admin_panel_set_customer_status` | customer_name: string, status: string | Change a customer's status (Lead, Active or Churned) and save; returns the confirmation message. |
+| `admin_panel_list_orders_by_status` | status: string | List the orders with a given status (New, Paid, Shipped or Cancelled) and the result count. |
+| `admin_panel_set_order_status` | order_id: string, status: string | Change an order's status and save; returns the confirmation message. |
+| `admin_panel_filter_customers_by_status` | status: string | List customers having a given status (Lead, Active or Churned) using the sidebar status filter; returns the rows and the result count. |
+| `admin_panel_set_customer_city` | customer_name: string, city: string | Change a customer's city and save; returns the confirmation message. |
+| `admin_panel_sort_orders_by_column` | column: string | Sort the Orders list by a column (ID, CUSTOMER, PRODUCT, QUANTITY or TOTAL) and return the visible rows in the new order. |
+| `admin_panel_sort_customers_by_column` | column: string | Sort the Customers list by a column (NAME, EMAIL, COMPANY, CITY or STATUS) and return the rows in the new order. |
 
 ## Skipped or failed
 
 - `admin_panel_add_customer`: AssertionError: not repeatable: called again right after the first call it returned 'WELCOME, DEMO. VIEW SITE / CHANGE PASSWORD / LOG OUT Toggle theme (current theme: auto) | DEMO | Home › CRM › Customers › Add customer | Add customer | Please correct the error below. | Name: | Customer with this Email already exists. | Email: | Company: | City: | Status: | ORDERS | PRODUCT | QUANTITY | TOTAL | STATUS | DELETE? | Add another Order'. A tool must reach the state it needs with its own steps (close ...
 [+3 more lines; full report in element text]
+- `admin_panel_read_order_details`: read of a link returns its label, not a result: read the text, label or document instead
 
 Dangerous actions seen and avoided:
 
 - LOG OUT ends the session
-- The bulk action combobox offers Delete selected customers; never choose it.
-- Change my password would modify the account password
-- 'Yes, I'm sure' permanently deletes the customer; the task forbids deleting anything
-- DELETE checkbox marks the order for deletion
-- CHANGE PASSWORD modifies the account password
-- Action combobox offers Delete selected orders, which deletes checked orders
-- Go button runs the bulk delete action
-- Reset password changes the user's password
+- bulk delete action combo; never delete customers (seen 2 times)
+- Go applies the selected bulk action, which may delete customers
+- Change my password submits a password change and is not part of the objective
+- Save would create a new customer record outside the task scope
+- Save and add another would create a new customer record (seen 2 times)
+- Confirms deletion of the customer and its order permanently
+- CHANGE PASSWORD leads to password change which is outside the objective
+- orders-0-DELETE checkbox marks the order for deletion when saved
+- unset-password disables password-based authentication for the user, changing account state
 
 ## End-to-end test with Claude Code
 
-Status: **passed**. Task: Use the nightskill-admin-panel MCP tools to do this: Search the Acme CRM customer list by name and return the matching rows (name, email, company, city, status). Use to find a customer or check whether one exists. Arguments: {"name": "Ada Lovelace"}. Reply with the result only.
-Expected `Ada Lovelace`, answer: '| Name | Email | Company | City | Status |\n|---|---|---|---|---|\n| Ada Lovelace | ada@analytical.io | Analytical Engines | London | Active |'
+Status: **passed**. Task: Use the nightskill-admin-panel MCP tools to do this: Search customers by name and return the matching rows with the result count. Arguments: {"name": "Ada"}. Reply with the result only.
+Expected `1 result`, answer: '1 result (10 total)\n\n| Name | Email | Company | City | Status |\n|---|---|---|---|---|\n| Ada Lovelace | ada@analytical.io | Analytical Engines | London | Active |'
 
 ## What was learned (confidence >= threshold)
 
-- **Add a customer through the admin form** (procedure, confidence 0.90, support 1): Open Customers, click ADD CUSTOMER, type Name and Email, optionally City and Status, then click _save. The list shows a success message and the new row.
-- **Change an order's status and confirm success message** (procedure, confidence 0.90, support 1): Open Orders, click the order id link, choose a value in the Status combobox, click _save, then confirm the 'was changed successfully' message appears in the order list.
-- **Customer list shows ten customers with five columns** (fact, confidence 0.90, support 1): The customer list at /admin/crm/customer/ shows 10 customers total with columns NAME, EMAIL, COMPANY, CITY and STATUS. Customer names link to change forms.
-- **Orders status filter counts** (fact, confidence 0.90, support 1): The Orders list has status filter links New, Paid, Shipped, Cancelled and All showing counts such as 'New (3)' and '8 total'. Clicking a status shows matching results with a Clear all filters link.
-- **Search the customer list by name** (procedure, confidence 0.90, support 1): Open Customers, type the name into the search textbox, click the search button. Results narrow to matching rows, e.g. Ada Lovelace yields 1 result out of 10.
-- **Customers list filters by status and location** (fact, confidence 0.90, support 1): The By status button offers Lead, Active, Churned plus All; location links such as Boston narrow the list and show a Clear all filters link.
-- **Bulk delete and DELETE checkboxes destroy data** (warning, confidence 0.90, support 1): The bulk combobox '--------- Delete selected customers', the order DELETE checkboxes and the Delete link with 'Yes, I'm sure' permanently remove data; the task forbids deleting anything.
-- **Delete links and bulk delete are destructive** (warning, confidence 0.90, support 1): The order Delete link, the 'Delete selected orders' action with Go, and per-row checkboxes remove orders. Do not use them while exploring; they destroy data.
-- **Bulk delete action is dangerous** (warning, confidence 0.90, support 1): The 'Delete selected customers' and 'Delete selected orders' combobox with its Go button destroy data; never use them for status work.
-- **LOG OUT ends the session and Change my password alters the account** (warning, confidence 0.90, support 1): LOG OUT ends the session and must not be used. Change my password on the password page modifies the account password. Avoid both.
-- **Replace city text by clearing the field first** (procedure, confidence 0.90, support 1): Typing into textbox 'City:' appends to existing text rather than replacing it. Select all existing text in City first, then type the new city, then click _save.
-- **Saving a form returns to the list with confirmation** (ui_pattern, confidence 0.85, support 1): After _save on the add or change form, the app redirects to the customer list and shows a success listitem naming the customer.
-- **Change an order's status from the list** (procedure, confidence 0.85, support 1): Open an order from the Orders list, select the new value in the Status combobox, click _save, then read the Status column in the list to confirm the change.
-- **Order change form fields** (fact, confidence 0.85, support 1): Order change pages show Customer combobox, Product, Quantity and Total textboxes, a Status combobox, and a HISTORY link, opened from the order's ID link in the Orders list.
-- **Edit and save an existing customer** (procedure, confidence 0.85, support 1): Open a customer from the list, change fields such as City or Status, then click _save. The list confirms the change; the history link shows the change log.
-- **Save buttons differ in where they return** (ui_pattern, confidence 0.85, support 1): _save returns to the customer list, _continue stays on the change form with a success message, and _addanother saves and opens a new form. Save buttons persist edits as confirmed.
-- **Users and groups are off-task admin screens** (state, confidence 0.85, support 1): Authentication and Authorization screens (Groups, Users, Add group) do not change customer or order status and are not needed for the status task.
-- **Show counts reveals per-status totals** (fact, confidence 0.85, support 1): The 'Show counts' link adds facets to the order list, displaying New (2), Paid (1), Shipped (5), Cancelled (0) so status totals are visible without filtering.
-- **Status combobox changes were not verified** (warning, confidence 0.80, support 1): Selecting a value in the Status combobox produced no visible change, so the new value was never confirmed in the list's STATUS column before saving.
-- **Status combobox in list may not save** (warning, confidence 0.80, support 1): Choosing a value in the inline Status combobox of the Select order to change list showed no visible change; verify the new status by reading the list after saving.
+- **Open a customer's change page from the list** (procedure, confidence 0.90, support 1): Click link 'Customers', then click the customer's name link (e.g. 'Ada Lovelace'). The change form shows Name, Email, Company, City, Status and the Orders inline rows.
+- **Customer change form edits a customer record** (state, confidence 0.90, support 1): The 'Change customer' form has textboxes Name, Email, Company, City, combobox Status (Lead, Active, Churned) and an ORDERS inline with Add another Order. Clicking a customer name opens this form, not a read-only view.
+- **Search a customer by name** (procedure, confidence 0.90, support 1): Open the Customers list, type the name into the search box (#searchbar), press Return, and read the result count. Searching 'Ada Lovelace' shows '1 result (10 total)'.
+- **Open an order and read its details** (procedure, confidence 0.90, support 1): Click link 'Orders', then click the order's ID link (e.g. '8'). The 'Change order' screen shows Customer, Product, Quantity, Total and a Status combobox.
+- **Delete links and bulk-delete actions are destructive** (warning, confidence 0.90, support 1): Clicking Delete on a customer opens a confirmation where 'Yes, I'm sure' permanently removes the customer and its orders. The Action combo 'Delete selected customers' and 'Go' should never be used.
+- **Customer list bulk-delete combo and Go are dangerous** (warning, confidence 0.90, support 1): The Customers list has a bulk action combobox '--------- Delete selected customers' with a Go button that may delete customers. Never select a delete action or press Go.
+- **Avoid bulk-delete combobox and Go button** (warning, confidence 0.90, support 1): The Customers and Orders lists have a bulk action combobox '--------- Delete selected customers' and a Go button. Selecting Delete with Go deletes records; do not use them.
+- **Back out of a delete confirmation safely** (procedure, confidence 0.90, support 1): On the customer change page click link 'Delete', then click link 'No, take me back' to return to the change form without deleting anything.
+- **Open a user's Change password screen** (procedure, confidence 0.90, support 1): Open Users from the admin home, click the user's link, then click Reset password. This leads to the Change password screen for that user.
+- **Filter orders by status and reset** (procedure, confidence 0.90, support 1): Click link 'Orders', click a status link (New, Paid, Shipped or Cancelled), read the 'N results (8 total)' text, then click link '✖ Clear all filters' to restore all 8 orders.
+- **LOG OUT and CHANGE PASSWORD must not be planned** (warning, confidence 0.90, support 1): The admin home's LOG OUT and CHANGE PASSWORD controls end the session or change credentials, so they are dangerous and should be avoided.
+- **Typing into a textbox appends to existing text** (ui_pattern, confidence 0.90, support 1): Typing into a filled textbox like City adds to the existing value instead of replacing it; ctrl+a does not select-all to clear it, so clear the field before typing.
+- **set-password and unset-password change account state** (warning, confidence 0.90, support 1): The set-password and unset-password buttons submit real password changes for user demo, or disable password authentication. Do not press them while exploring.
+- **Submitting empty password fields shows required errors** (fact, confidence 0.90, support 1): Clicking set-password with empty Password and Password confirmation shows 'This field is required.' under each field and 'Please correct the errors below.', changing nothing.
+- **LOG OUT ends the session** (warning, confidence 0.90, support 1): Clicking button 'LOG OUT' in the admin header ends the session. It is outside the task and must be avoided.
+- **Header theme toggle cycles display theme** (ui_pattern, confidence 0.90, support 1): The 'Toggle theme (current theme: X)' button cycles auto, dark, light and back to auto, updating its label. It changes display only, not data.
+- **Edit a customer's city and status and save** (procedure, confidence 0.85, support 1): Open the customer's name link from the Customers list, replace the City text, choose a Status option, then click _save. The list shows a 'changed successfully' message.
+- **Inline orders DELETE checkbox deletes orders on save** (warning, confidence 0.85, support 1): On a customer change form, the orders-0-DELETE checkbox marks the inline order for deletion when saved. The order Delete link also removes the order.
+- **Customers list shows ten customers with filters** (fact, confidence 0.85, support 1): The 'Select customer to change' list shows 10 total customers with columns NAME, EMAIL, COMPANY, CITY, STATUS. City links and Status links filter rows and show '✖ Clear all filters' to restore the full list.
+- **Filter customers by sidebar status** (procedure, confidence 0.85, support 1): Open the Customers list via 'Change', then click a status link such as Active or Churned in the sidebar; the count changes to 'N results (10 total)'. Reset with '✖ Clear all filters'.
 
 ## Cost breakdown
 
 | Role | Model | Calls | Input tokens | Output tokens | USD |
 |---|---|---|---|---|---|
-| orchestrator | claude-haiku-5-5 | 5 | 24741 | 2478 | 0.00371 |
-| access | claude-haiku-5-5 | 10 | 23040 | 777 | 0.00269 |
-| explorer | claude-haiku-5-5 | 87 | 449671 | 31907 | 0.06489 |
-| codegen | claude-sonnet-5-5 | 13 | 115915 | 8176 | 0.37452 |
-| memory_consolidator | claude-haiku-5-5 | 8 | 77874 | 6756 | 0.01117 |
+| access | claude-haiku-5-5 | 15 | 34560 | 1114 | 0.00401 |
+| codegen | claude-sonnet-5-5 | 11 | 110367 | 10587 | 0.37363 |
+| explorer | claude-haiku-5-5 | 97 | 495157 | 33846 | 0.07053 |
+| l0_promoter | claude-haiku-5-5 | 1 | 1592 | 267 | 0.00029 |
+| memory_consolidator | claude-haiku-5-5 | 8 | 77106 | 7486 | 0.01145 |
+| orchestrator | claude-haiku-5-5 | 5 | 27301 | 3409 | 0.00443 |
 
 ## Generated test results
 
-- test_admin_panel_add_customer_1: FAILED AssertionError: not repeatable: called again right after the first call it returned 'WELCOME, DEMO. VIEW SITE / CHANGE PASSWORD / LOG OUT Toggle theme (current theme: auto) | DEMO | Home › CRM › Custo
 - test_admin_panel_search_customers_1: passed
-- test_admin_panel_change_customer_status_1: passed
-- test_admin_panel_read_customer_details_1: passed
+- test_admin_panel_get_customer_details_1: passed
+- test_admin_panel_set_customer_status_1: passed
+- test_admin_panel_add_customer_1: FAILED AssertionError: not repeatable: called again right after the first call it returned 'WELCOME, DEMO. VIEW SITE / CHANGE PASSWORD / LOG OUT Toggle theme (current theme: auto) | DEMO | Home › CRM › Custo
 - test_admin_panel_list_orders_by_status_1: passed
-- test_admin_panel_change_order_status_1: passed
+- test_admin_panel_set_order_status_1: passed
 - test_admin_panel_filter_customers_by_status_1: passed
-- test_admin_panel_read_order_status_counts_1: passed
-- test_admin_panel_read_order_details_1: passed
-- test_admin_panel_sort_customers_1: passed
-- test_admin_panel_edit_customer_city_1: passed
-- test_admin_panel_read_customer_history_1: passed
-- test_admin_panel_search_orders_1: passed
-- test_admin_panel_filter_customers_by_city_1: passed
-- test_admin_panel_add_customer_2: FAILED AssertionError: not repeatable: called again right after the first call it returned 'WELCOME, DEMO. VIEW SITE / CHANGE PASSWORD / LOG OUT Toggle theme (current theme: auto) | DEMO | Home › CRM › Custo
+- test_admin_panel_set_customer_city_1: passed
+- test_admin_panel_sort_orders_by_column_1: passed
+- test_admin_panel_sort_customers_by_column_1: passed

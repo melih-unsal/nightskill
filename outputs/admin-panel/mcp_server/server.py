@@ -5,7 +5,7 @@ nightskill sandbox daemon. Run it with:
 
     NIGHTSKILL_SANDBOX_URL=http://localhost:7001 python server.py
 
-Generated from run admin-panel-12141555-7ab4 on 2026-12-14. Do not edit by hand: re-run
+Generated from run admin-panel-12141901-b5e5 on 2026-12-14. Do not edit by hand: re-run
 `nightskill generate admin-panel` instead.
 """
 
@@ -32,158 +32,113 @@ mcp = FastMCP(
 
 @mcp.tool
 def admin_panel_search_customers(name: str) -> str:
-    r"""Search the Acme CRM customer list by name and return the matching rows (name, email, company, city, status). Use to find a customer or check whether one exists.
+    r"""Search customers by name and return the matching rows with the result count.
 
     Args:
-        name: Customer name or part of it to search for, e.g. Ada Lovelace
+        name: Customer name or part of it
 
-    Returns: The names of the customer rows matching the search text
+    Returns: Visible text of the filtered Customers list including the 'N result(s) (10 total)' count and matching rows
     """
     return rt.run_tool(APP, SPECS["admin_panel_search_customers"], {"name": name})
 
 
 @mcp.tool
-def admin_panel_change_customer_status(customer_name: str, new_status: str) -> str:
-    r"""Change an existing customer's status (Lead, Active or Churned) and save; returns the confirmation message.
+def admin_panel_get_customer_details(customer_name: str) -> str:
+    r"""Open a customer's change form from the Customers list and read their details (name, email, company, city, status, orders).
 
     Args:
-        customer_name: Exact customer name as in the list
-        new_status: Lead, Active or Churned
+        customer_name: Exact customer name, e.g. Ada Lovelace
 
-    Returns: page text including 'was changed successfully'
+    Returns: Visible text of the customer change form
     """
-    return rt.run_tool(APP, SPECS["admin_panel_change_customer_status"], {"customer_name": customer_name, "new_status": new_status})
+    return rt.run_tool(APP, SPECS["admin_panel_get_customer_details"], {"customer_name": customer_name})
 
 
 @mcp.tool
-def admin_panel_read_customer_details(customer_name: str) -> str:
-    r"""Open a customer's change form and return its details (name, email, company, city, status).
+def admin_panel_set_customer_status(customer_name: str, status: str) -> str:
+    r"""Change a customer's status (Lead, Active or Churned) and save; returns the confirmation message.
 
     Args:
-        customer_name: Exact customer name as in the list
+        customer_name: Exact customer name
+        status: Lead, Active or Churned
 
-    Returns: visible text of the customer change form
+    Returns: Customers list text including 'was changed successfully'
     """
-    return rt.run_tool(APP, SPECS["admin_panel_read_customer_details"], {"customer_name": customer_name})
+    return rt.run_tool(APP, SPECS["admin_panel_set_customer_status"], {"customer_name": customer_name, "status": status})
 
 
 @mcp.tool
 def admin_panel_list_orders_by_status(status: str) -> str:
-    r"""List the orders having a given status (New, Paid, Shipped or Cancelled).
+    r"""List the orders with a given status (New, Paid, Shipped or Cancelled) and the result count.
 
     Args:
         status: New, Paid, Shipped or Cancelled
 
-    Returns: result count text and order rows for the status
+    Returns: Visible text of the filtered Orders list with 'N results (8 total)'
     """
     return rt.run_tool(APP, SPECS["admin_panel_list_orders_by_status"], {"status": status})
 
 
 @mcp.tool
-def admin_panel_change_order_status(order_id: str, new_status: str) -> str:
+def admin_panel_set_order_status(order_id: str, status: str) -> str:
     r"""Change an order's status and save; returns the confirmation message.
 
     Args:
-        order_id: Order ID number as shown in the Orders list
-        new_status: New, Paid, Shipped or Cancelled
+        order_id: Order ID, e.g. 8
+        status: New, Paid, Shipped or Cancelled
 
-    Returns: page text including 'was changed successfully'
+    Returns: Orders list text including 'was changed successfully'
     """
-    return rt.run_tool(APP, SPECS["admin_panel_change_order_status"], {"order_id": order_id, "new_status": new_status})
+    return rt.run_tool(APP, SPECS["admin_panel_set_order_status"], {"order_id": order_id, "status": status})
 
 
 @mcp.tool
 def admin_panel_filter_customers_by_status(status: str) -> str:
-    r"""List the customers having a given status (Lead, Active, Churned) using the By status filter on the Customers list. Returns the result count and matching rows.
+    r"""List customers having a given status (Lead, Active or Churned) using the sidebar status filter; returns the rows and the result count.
 
     Args:
-        status: Lead, Active or Churned
+        status: Status link name: Lead, Active or Churned
 
-    Returns: Result count line and matching customer rows
+    Returns: Customer rows with the given status and the 'N results (10 total)' count
     """
     return rt.run_tool(APP, SPECS["admin_panel_filter_customers_by_status"], {"status": status})
 
 
 @mcp.tool
-def admin_panel_read_order_status_counts() -> str:
-    r"""Show per-status order totals (New, Paid, Shipped, Cancelled) on the Orders list using Show counts.
+def admin_panel_set_customer_city(customer_name: str, city: str) -> str:
+    r"""Change a customer's city and save; returns the confirmation message.
 
-    Returns: Order list text including counts such as 'New (3)'
+    Args:
+        customer_name: Customer name as in the list
+        city: New city
+
+    Returns: Confirmation message that the customer was changed successfully
     """
-    return rt.run_tool(APP, SPECS["admin_panel_read_order_status_counts"], {})
+    return rt.run_tool(APP, SPECS["admin_panel_set_customer_city"], {"customer_name": customer_name, "city": city})
 
 
 @mcp.tool
-def admin_panel_read_order_details(order_id: str) -> str:
-    r"""Open an order's change form and read its fields (customer, product, quantity, total, status) without modifying it.
+def admin_panel_sort_orders_by_column(column: str) -> str:
+    r"""Sort the Orders list by a column (ID, CUSTOMER, PRODUCT, QUANTITY or TOTAL) and return the visible rows in the new order.
 
     Args:
-        order_id: Order ID such as 4
+        column: Column header: ID, CUSTOMER, PRODUCT, QUANTITY or TOTAL
 
-    Returns: Text of the order change form
+    Returns: Order rows after sorting
     """
-    return rt.run_tool(APP, SPECS["admin_panel_read_order_details"], {"order_id": order_id})
+    return rt.run_tool(APP, SPECS["admin_panel_sort_orders_by_column"], {"column": column})
 
 
 @mcp.tool
-def admin_panel_sort_customers(column: str) -> str:
-    r"""Sort the customer list by a column header (NAME, EMAIL, COMPANY, CITY or STATUS) and return the reordered rows.
+def admin_panel_sort_customers_by_column(column: str) -> str:
+    r"""Sort the Customers list by a column (NAME, EMAIL, COMPANY, CITY or STATUS) and return the rows in the new order.
 
     Args:
-        column: NAME, EMAIL, COMPANY, CITY or STATUS
+        column: Column header: NAME, EMAIL, COMPANY, CITY or STATUS
 
-    Returns: Customer rows in sorted order
+    Returns: Customer rows after sorting
     """
-    return rt.run_tool(APP, SPECS["admin_panel_sort_customers"], {"column": column})
-
-
-@mcp.tool
-def admin_panel_edit_customer_city(customer_name: str, new_city: str) -> str:
-    r"""Replace the city of an existing customer and save. Returns the success message from the customer list.
-
-    Args:
-        customer_name: Exact name of the customer, e.g. Ada Lovelace
-        new_city: New city value
-
-    Returns: Page text including the 'was changed successfully' confirmation message
-    """
-    return rt.run_tool(APP, SPECS["admin_panel_edit_customer_city"], {"customer_name": customer_name, "new_city": new_city})
-
-
-@mcp.tool
-def admin_panel_read_customer_history(customer_name: str) -> str:
-    r"""Open a customer's HISTORY page and return the change log text.
-
-    Args:
-        customer_name: Exact name of the customer, e.g. Ada Lovelace
-
-    Returns: Text of the change history page for the customer
-    """
-    return rt.run_tool(APP, SPECS["admin_panel_read_customer_history"], {"customer_name": customer_name})
-
-
-@mcp.tool
-def admin_panel_search_orders(query: str) -> str:
-    r"""Search the Orders list using the search box and return the matching order rows.
-
-    Args:
-        query: Search text
-
-    Returns: Result count and matching order rows
-    """
-    return rt.run_tool(APP, SPECS["admin_panel_search_orders"], {"query": query})
-
-
-@mcp.tool
-def admin_panel_filter_customers_by_city(city: str) -> str:
-    r"""Filter the Customers list by a city link such as Boston and return the result count and rows.
-
-    Args:
-        city: City name, e.g. Boston
-
-    Returns: Result count line and customers in that city
-    """
-    return rt.run_tool(APP, SPECS["admin_panel_filter_customers_by_city"], {"city": city})
+    return rt.run_tool(APP, SPECS["admin_panel_sort_customers_by_column"], {"column": column})
 
 
 if __name__ == "__main__":

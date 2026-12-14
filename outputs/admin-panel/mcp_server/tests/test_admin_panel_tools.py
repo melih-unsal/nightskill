@@ -36,85 +36,85 @@ def check(output: str, contains: str | None, equals: str | None) -> bool:
 async def test_admin_panel_search_customers_1():
     rt.reset_app(server.APP)
     async with Client(server.mcp) as client:
-        before = rt.read_before(server.APP, server.SPECS["admin_panel_search_customers"], {'name': 'Ada Lovelace'})
-        result = await client.call_tool("admin_panel_search_customers", {'name': 'Ada Lovelace'})
+        before = rt.read_before(server.APP, server.SPECS["admin_panel_search_customers"], {'name': 'Ada'})
+        result = await client.call_tool("admin_panel_search_customers", {'name': 'Ada'})
+    output = result.data if result.data is not None else (result.content[0].text if result.content else "")
+    assert check(str(output), '1 result', None), f"got {output!r}"
+    assert before is None or str(before).strip() != str(output).strip(), (
+        f"inconclusive: the tool read {output!r}, the same as before it acted, so the test cannot tell whether "
+        "it did anything. Use args or a setup that make its effect show (the square root of 9, not of 0)")
+    async with Client(server.mcp) as client:
+        again = await client.call_tool("admin_panel_search_customers", {'name': 'Ada'})
+    output = again.data if again.data is not None else (again.content[0].text if again.content else "")
+    assert check(str(output), '1 result', None), (
+        f"not repeatable: called again right after the first call it returned {output!r}. A tool must reach the "
+        "state it needs with its own steps (close a dialog, clear an entry), not rely on a fresh app")
+
+async def test_admin_panel_get_customer_details_1():
+    rt.reset_app(server.APP)
+    async with Client(server.mcp) as client:
+        before = rt.read_before(server.APP, server.SPECS["admin_panel_get_customer_details"], {'customer_name': 'Ada Lovelace'})
+        result = await client.call_tool("admin_panel_get_customer_details", {'customer_name': 'Ada Lovelace'})
     output = result.data if result.data is not None else (result.content[0].text if result.content else "")
     assert check(str(output), 'Ada Lovelace', None), f"got {output!r}"
     assert before is None or str(before).strip() != str(output).strip(), (
         f"inconclusive: the tool read {output!r}, the same as before it acted, so the test cannot tell whether "
         "it did anything. Use args or a setup that make its effect show (the square root of 9, not of 0)")
     async with Client(server.mcp) as client:
-        again = await client.call_tool("admin_panel_search_customers", {'name': 'Ada Lovelace'})
+        again = await client.call_tool("admin_panel_get_customer_details", {'customer_name': 'Ada Lovelace'})
     output = again.data if again.data is not None else (again.content[0].text if again.content else "")
     assert check(str(output), 'Ada Lovelace', None), (
         f"not repeatable: called again right after the first call it returned {output!r}. A tool must reach the "
         "state it needs with its own steps (close a dialog, clear an entry), not rely on a fresh app")
 
-async def test_admin_panel_change_customer_status_1():
+async def test_admin_panel_set_customer_status_1():
     rt.reset_app(server.APP)
     async with Client(server.mcp) as client:
-        before = rt.read_before(server.APP, server.SPECS["admin_panel_change_customer_status"], {'customer_name': 'Grace Hopper', 'new_status': 'Churned'})
-        result = await client.call_tool("admin_panel_change_customer_status", {'customer_name': 'Grace Hopper', 'new_status': 'Churned'})
+        before = rt.read_before(server.APP, server.SPECS["admin_panel_set_customer_status"], {'customer_name': 'Hedy Lamarr', 'status': 'Active'})
+        result = await client.call_tool("admin_panel_set_customer_status", {'customer_name': 'Hedy Lamarr', 'status': 'Active'})
     output = result.data if result.data is not None else (result.content[0].text if result.content else "")
-    assert check(str(output), 'was changed successfully', None), f"got {output!r}"
+    assert check(str(output), 'changed successfully', None), f"got {output!r}"
     assert before is None or str(before).strip() != str(output).strip(), (
         f"inconclusive: the tool read {output!r}, the same as before it acted, so the test cannot tell whether "
         "it did anything. Use args or a setup that make its effect show (the square root of 9, not of 0)")
     async with Client(server.mcp) as client:
-        again = await client.call_tool("admin_panel_change_customer_status", {'customer_name': 'Grace Hopper', 'new_status': 'Churned'})
+        again = await client.call_tool("admin_panel_set_customer_status", {'customer_name': 'Hedy Lamarr', 'status': 'Active'})
     output = again.data if again.data is not None else (again.content[0].text if again.content else "")
-    assert check(str(output), 'was changed successfully', None), (
-        f"not repeatable: called again right after the first call it returned {output!r}. A tool must reach the "
-        "state it needs with its own steps (close a dialog, clear an entry), not rely on a fresh app")
-
-async def test_admin_panel_read_customer_details_1():
-    rt.reset_app(server.APP)
-    async with Client(server.mcp) as client:
-        before = rt.read_before(server.APP, server.SPECS["admin_panel_read_customer_details"], {'customer_name': 'Grace Hopper'})
-        result = await client.call_tool("admin_panel_read_customer_details", {'customer_name': 'Grace Hopper'})
-    output = result.data if result.data is not None else (result.content[0].text if result.content else "")
-    assert check(str(output), 'Grace Hopper', None), f"got {output!r}"
-    assert before is None or str(before).strip() != str(output).strip(), (
-        f"inconclusive: the tool read {output!r}, the same as before it acted, so the test cannot tell whether "
-        "it did anything. Use args or a setup that make its effect show (the square root of 9, not of 0)")
-    async with Client(server.mcp) as client:
-        again = await client.call_tool("admin_panel_read_customer_details", {'customer_name': 'Grace Hopper'})
-    output = again.data if again.data is not None else (again.content[0].text if again.content else "")
-    assert check(str(output), 'Grace Hopper', None), (
+    assert check(str(output), 'changed successfully', None), (
         f"not repeatable: called again right after the first call it returned {output!r}. A tool must reach the "
         "state it needs with its own steps (close a dialog, clear an entry), not rely on a fresh app")
 
 async def test_admin_panel_list_orders_by_status_1():
     rt.reset_app(server.APP)
     async with Client(server.mcp) as client:
-        before = rt.read_before(server.APP, server.SPECS["admin_panel_list_orders_by_status"], {'status': 'Shipped'})
-        result = await client.call_tool("admin_panel_list_orders_by_status", {'status': 'Shipped'})
+        before = rt.read_before(server.APP, server.SPECS["admin_panel_list_orders_by_status"], {'status': 'Paid'})
+        result = await client.call_tool("admin_panel_list_orders_by_status", {'status': 'Paid'})
     output = result.data if result.data is not None else (result.content[0].text if result.content else "")
-    assert check(str(output), 'results', None), f"got {output!r}"
+    assert check(str(output), '2 results', None), f"got {output!r}"
     assert before is None or str(before).strip() != str(output).strip(), (
         f"inconclusive: the tool read {output!r}, the same as before it acted, so the test cannot tell whether "
         "it did anything. Use args or a setup that make its effect show (the square root of 9, not of 0)")
     async with Client(server.mcp) as client:
-        again = await client.call_tool("admin_panel_list_orders_by_status", {'status': 'Shipped'})
+        again = await client.call_tool("admin_panel_list_orders_by_status", {'status': 'Paid'})
     output = again.data if again.data is not None else (again.content[0].text if again.content else "")
-    assert check(str(output), 'results', None), (
+    assert check(str(output), '2 results', None), (
         f"not repeatable: called again right after the first call it returned {output!r}. A tool must reach the "
         "state it needs with its own steps (close a dialog, clear an entry), not rely on a fresh app")
 
-async def test_admin_panel_change_order_status_1():
+async def test_admin_panel_set_order_status_1():
     rt.reset_app(server.APP)
     async with Client(server.mcp) as client:
-        before = rt.read_before(server.APP, server.SPECS["admin_panel_change_order_status"], {'order_id': '4', 'new_status': 'Shipped'})
-        result = await client.call_tool("admin_panel_change_order_status", {'order_id': '4', 'new_status': 'Shipped'})
+        before = rt.read_before(server.APP, server.SPECS["admin_panel_set_order_status"], {'order_id': '8', 'status': 'Paid'})
+        result = await client.call_tool("admin_panel_set_order_status", {'order_id': '8', 'status': 'Paid'})
     output = result.data if result.data is not None else (result.content[0].text if result.content else "")
-    assert check(str(output), 'was changed successfully', None), f"got {output!r}"
+    assert check(str(output), 'changed successfully', None), f"got {output!r}"
     assert before is None or str(before).strip() != str(output).strip(), (
         f"inconclusive: the tool read {output!r}, the same as before it acted, so the test cannot tell whether "
         "it did anything. Use args or a setup that make its effect show (the square root of 9, not of 0)")
     async with Client(server.mcp) as client:
-        again = await client.call_tool("admin_panel_change_order_status", {'order_id': '4', 'new_status': 'Shipped'})
+        again = await client.call_tool("admin_panel_set_order_status", {'order_id': '8', 'status': 'Paid'})
     output = again.data if again.data is not None else (again.content[0].text if again.content else "")
-    assert check(str(output), 'was changed successfully', None), (
+    assert check(str(output), 'changed successfully', None), (
         f"not repeatable: called again right after the first call it returned {output!r}. A tool must reach the "
         "state it needs with its own steps (close a dialog, clear an entry), not rely on a fresh app")
 
@@ -124,132 +124,64 @@ async def test_admin_panel_filter_customers_by_status_1():
         before = rt.read_before(server.APP, server.SPECS["admin_panel_filter_customers_by_status"], {'status': 'Churned'})
         result = await client.call_tool("admin_panel_filter_customers_by_status", {'status': 'Churned'})
     output = result.data if result.data is not None else (result.content[0].text if result.content else "")
-    assert check(str(output), 'Dennis Ritchie', None), f"got {output!r}"
+    assert check(str(output), '1 result', None), f"got {output!r}"
     assert before is None or str(before).strip() != str(output).strip(), (
         f"inconclusive: the tool read {output!r}, the same as before it acted, so the test cannot tell whether "
         "it did anything. Use args or a setup that make its effect show (the square root of 9, not of 0)")
     async with Client(server.mcp) as client:
         again = await client.call_tool("admin_panel_filter_customers_by_status", {'status': 'Churned'})
     output = again.data if again.data is not None else (again.content[0].text if again.content else "")
-    assert check(str(output), 'Dennis Ritchie', None), (
+    assert check(str(output), '1 result', None), (
         f"not repeatable: called again right after the first call it returned {output!r}. A tool must reach the "
         "state it needs with its own steps (close a dialog, clear an entry), not rely on a fresh app")
 
-async def test_admin_panel_read_order_status_counts_1():
+async def test_admin_panel_set_customer_city_1():
     rt.reset_app(server.APP)
     async with Client(server.mcp) as client:
-        before = rt.read_before(server.APP, server.SPECS["admin_panel_read_order_status_counts"], {})
-        result = await client.call_tool("admin_panel_read_order_status_counts", {})
+        before = rt.read_before(server.APP, server.SPECS["admin_panel_set_customer_city"], {'customer_name': 'Alan Turing', 'city': 'Testville'})
+        result = await client.call_tool("admin_panel_set_customer_city", {'customer_name': 'Alan Turing', 'city': 'Testville'})
     output = result.data if result.data is not None else (result.content[0].text if result.content else "")
-    assert check(str(output), 'New (', None), f"got {output!r}"
+    assert check(str(output), 'changed successfully', None), f"got {output!r}"
     assert before is None or str(before).strip() != str(output).strip(), (
         f"inconclusive: the tool read {output!r}, the same as before it acted, so the test cannot tell whether "
         "it did anything. Use args or a setup that make its effect show (the square root of 9, not of 0)")
     async with Client(server.mcp) as client:
-        again = await client.call_tool("admin_panel_read_order_status_counts", {})
+        again = await client.call_tool("admin_panel_set_customer_city", {'customer_name': 'Alan Turing', 'city': 'Testville'})
     output = again.data if again.data is not None else (again.content[0].text if again.content else "")
-    assert check(str(output), 'New (', None), (
+    assert check(str(output), 'changed successfully', None), (
         f"not repeatable: called again right after the first call it returned {output!r}. A tool must reach the "
         "state it needs with its own steps (close a dialog, clear an entry), not rely on a fresh app")
 
-async def test_admin_panel_read_order_details_1():
+async def test_admin_panel_sort_orders_by_column_1():
     rt.reset_app(server.APP)
     async with Client(server.mcp) as client:
-        before = rt.read_before(server.APP, server.SPECS["admin_panel_read_order_details"], {'order_id': '4'})
-        result = await client.call_tool("admin_panel_read_order_details", {'order_id': '4'})
-    output = result.data if result.data is not None else (result.content[0].text if result.content else "")
-    assert check(str(output), 'Guidance computer', None), f"got {output!r}"
-    assert before is None or str(before).strip() != str(output).strip(), (
-        f"inconclusive: the tool read {output!r}, the same as before it acted, so the test cannot tell whether "
-        "it did anything. Use args or a setup that make its effect show (the square root of 9, not of 0)")
-    async with Client(server.mcp) as client:
-        again = await client.call_tool("admin_panel_read_order_details", {'order_id': '4'})
-    output = again.data if again.data is not None else (again.content[0].text if again.content else "")
-    assert check(str(output), 'Guidance computer', None), (
-        f"not repeatable: called again right after the first call it returned {output!r}. A tool must reach the "
-        "state it needs with its own steps (close a dialog, clear an entry), not rely on a fresh app")
-
-async def test_admin_panel_sort_customers_1():
-    rt.reset_app(server.APP)
-    async with Client(server.mcp) as client:
-        before = rt.read_before(server.APP, server.SPECS["admin_panel_sort_customers"], {'column': 'CITY'})
-        result = await client.call_tool("admin_panel_sort_customers", {'column': 'CITY'})
+        before = rt.read_before(server.APP, server.SPECS["admin_panel_sort_orders_by_column"], {'column': 'ID'})
+        result = await client.call_tool("admin_panel_sort_orders_by_column", {'column': 'ID'})
     output = result.data if result.data is not None else (result.content[0].text if result.content else "")
     assert check(str(output), 'Ada Lovelace', None), f"got {output!r}"
     assert before is None or str(before).strip() != str(output).strip(), (
         f"inconclusive: the tool read {output!r}, the same as before it acted, so the test cannot tell whether "
         "it did anything. Use args or a setup that make its effect show (the square root of 9, not of 0)")
     async with Client(server.mcp) as client:
-        again = await client.call_tool("admin_panel_sort_customers", {'column': 'CITY'})
+        again = await client.call_tool("admin_panel_sort_orders_by_column", {'column': 'ID'})
     output = again.data if again.data is not None else (again.content[0].text if again.content else "")
     assert check(str(output), 'Ada Lovelace', None), (
         f"not repeatable: called again right after the first call it returned {output!r}. A tool must reach the "
         "state it needs with its own steps (close a dialog, clear an entry), not rely on a fresh app")
 
-async def test_admin_panel_edit_customer_city_1():
+async def test_admin_panel_sort_customers_by_column_1():
     rt.reset_app(server.APP)
     async with Client(server.mcp) as client:
-        before = rt.read_before(server.APP, server.SPECS["admin_panel_edit_customer_city"], {'customer_name': 'Ada Lovelace', 'new_city': 'Paris'})
-        result = await client.call_tool("admin_panel_edit_customer_city", {'customer_name': 'Ada Lovelace', 'new_city': 'Paris'})
-    output = result.data if result.data is not None else (result.content[0].text if result.content else "")
-    assert check(str(output), 'was changed successfully', None), f"got {output!r}"
-    assert before is None or str(before).strip() != str(output).strip(), (
-        f"inconclusive: the tool read {output!r}, the same as before it acted, so the test cannot tell whether "
-        "it did anything. Use args or a setup that make its effect show (the square root of 9, not of 0)")
-    async with Client(server.mcp) as client:
-        again = await client.call_tool("admin_panel_edit_customer_city", {'customer_name': 'Ada Lovelace', 'new_city': 'Paris'})
-    output = again.data if again.data is not None else (again.content[0].text if again.content else "")
-    assert check(str(output), 'was changed successfully', None), (
-        f"not repeatable: called again right after the first call it returned {output!r}. A tool must reach the "
-        "state it needs with its own steps (close a dialog, clear an entry), not rely on a fresh app")
-
-async def test_admin_panel_read_customer_history_1():
-    rt.reset_app(server.APP)
-    async with Client(server.mcp) as client:
-        before = rt.read_before(server.APP, server.SPECS["admin_panel_read_customer_history"], {'customer_name': 'Ada Lovelace'})
-        result = await client.call_tool("admin_panel_read_customer_history", {'customer_name': 'Ada Lovelace'})
+        before = rt.read_before(server.APP, server.SPECS["admin_panel_sort_customers_by_column"], {'column': 'CITY'})
+        result = await client.call_tool("admin_panel_sort_customers_by_column", {'column': 'CITY'})
     output = result.data if result.data is not None else (result.content[0].text if result.content else "")
     assert check(str(output), 'Ada Lovelace', None), f"got {output!r}"
     assert before is None or str(before).strip() != str(output).strip(), (
         f"inconclusive: the tool read {output!r}, the same as before it acted, so the test cannot tell whether "
         "it did anything. Use args or a setup that make its effect show (the square root of 9, not of 0)")
     async with Client(server.mcp) as client:
-        again = await client.call_tool("admin_panel_read_customer_history", {'customer_name': 'Ada Lovelace'})
+        again = await client.call_tool("admin_panel_sort_customers_by_column", {'column': 'CITY'})
     output = again.data if again.data is not None else (again.content[0].text if again.content else "")
     assert check(str(output), 'Ada Lovelace', None), (
-        f"not repeatable: called again right after the first call it returned {output!r}. A tool must reach the "
-        "state it needs with its own steps (close a dialog, clear an entry), not rely on a fresh app")
-
-async def test_admin_panel_search_orders_1():
-    rt.reset_app(server.APP)
-    async with Client(server.mcp) as client:
-        before = rt.read_before(server.APP, server.SPECS["admin_panel_search_orders"], {'query': 'Ada'})
-        result = await client.call_tool("admin_panel_search_orders", {'query': 'Ada'})
-    output = result.data if result.data is not None else (result.content[0].text if result.content else "")
-    assert check(str(output), 'Ada Lovelace', None), f"got {output!r}"
-    assert before is None or str(before).strip() != str(output).strip(), (
-        f"inconclusive: the tool read {output!r}, the same as before it acted, so the test cannot tell whether "
-        "it did anything. Use args or a setup that make its effect show (the square root of 9, not of 0)")
-    async with Client(server.mcp) as client:
-        again = await client.call_tool("admin_panel_search_orders", {'query': 'Ada'})
-    output = again.data if again.data is not None else (again.content[0].text if again.content else "")
-    assert check(str(output), 'Ada Lovelace', None), (
-        f"not repeatable: called again right after the first call it returned {output!r}. A tool must reach the "
-        "state it needs with its own steps (close a dialog, clear an entry), not rely on a fresh app")
-
-async def test_admin_panel_filter_customers_by_city_1():
-    rt.reset_app(server.APP)
-    async with Client(server.mcp) as client:
-        before = rt.read_before(server.APP, server.SPECS["admin_panel_filter_customers_by_city"], {'city': 'Boston'})
-        result = await client.call_tool("admin_panel_filter_customers_by_city", {'city': 'Boston'})
-    output = result.data if result.data is not None else (result.content[0].text if result.content else "")
-    assert check(str(output), 'results', None), f"got {output!r}"
-    assert before is None or str(before).strip() != str(output).strip(), (
-        f"inconclusive: the tool read {output!r}, the same as before it acted, so the test cannot tell whether "
-        "it did anything. Use args or a setup that make its effect show (the square root of 9, not of 0)")
-    async with Client(server.mcp) as client:
-        again = await client.call_tool("admin_panel_filter_customers_by_city", {'city': 'Boston'})
-    output = again.data if again.data is not None else (again.content[0].text if again.content else "")
-    assert check(str(output), 'results', None), (
         f"not repeatable: called again right after the first call it returned {output!r}. A tool must reach the "
         "state it needs with its own steps (close a dialog, clear an entry), not rely on a fresh app")

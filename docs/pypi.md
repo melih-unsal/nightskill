@@ -21,19 +21,24 @@ the discovery **once** and writes it down as code tested against the real app. T
 calls a tool instead:
 
 ```text
-> Add 12 and 30 in the calculator.
+> Which of our customers are still leads? Mark Barbara Liskov as active.
 
-  calculator_add(first="12", second="30")      # one MCP call, generated and verified overnight
-  -> "42"
+  admin_panel_filter_customers_by_status(status="Lead")       # one MCP call, generated and verified overnight
+  admin_panel_set_customer_status(customer_name="Barbara Liskov", status="Active")
 ```
 
-| App | Kind | Verified tools | Cost of the run |
+That admin panel has no API. Neither do most of the tools people use at work: an internal back office, an old
+ERP screen, a government or bank portal, a desktop program.
+
+| App | What it is | Verified tools | Cost of the run |
 | --- | --- | ---: | ---: |
-| Galculator | Linux desktop | 5 | $0.034 |
-| Mousepad | Linux desktop | 5 | $0.026 |
-| Todo | web app | 5 | $0.047 |
-| LibreOffice Calc | large Linux desktop app | 4 | $0.060 |
-| regex101.com | public web app | 3 | $0.227 |
+| Acme CRM | internal admin panel, no API | 9 | $0.46 |
+| LibreOffice Writer | large Linux desktop app | 6 | $0.71 |
+| LibreOffice Calc | large Linux desktop app | 4 | $0.06 |
+| Mousepad | Linux desktop text editor | 8 | $0.13 |
+| regex101.com | public web app | 3 | $0.23 |
+| Galculator | Linux desktop calculator | 12 | $0.16 |
+| Todo | small web app | 6 | $0.07 |
 
 ## What this package is
 
@@ -42,6 +47,9 @@ with `docker compose up` from the repository. This package gives you:
 
 - the `nightskill` command line, which talks to that API: start and control runs, follow the cost, run the
   generated tests and install the skills into your coding agent,
+- the skill hub: `nightskill hub` lists apps that were already learned, and `nightskill install APP` puts
+  their skills and MCP server into your coding agent,
+- lite mode, `nightskill learn URL --lite`: a web app learned in one process, with no Docker,
 - `nightskill daemon`, which serves a **Windows** or **macOS** desktop as a sandbox slot
   (`pip install "nightskill[windows]"` or `pip install "nightskill[macos]"`),
 - the extras the services use (`nightskill[server]`, `nightskill[sandbox]`).

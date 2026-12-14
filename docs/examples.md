@@ -12,7 +12,7 @@ generated code before installing anything.
 
 | App | What it is | Screens mapped | Actions seen (dangerous) | Verified tools | Cost of the run |
 | --- | --- | ---: | ---: | ---: | ---: |
-| [Acme CRM](https://github.com/melih-unsal/nightskill/blob/main/outputs/admin-panel/report.md) | internal admin panel, no API | 38 | 205 (10) | **13** | $0.46 |
+| [Acme CRM](https://github.com/melih-unsal/nightskill/blob/main/outputs/admin-panel/report.md) | internal admin panel, no API | 31 | 178 (12) | **9** | $0.46 |
 | [LibreOffice Writer](https://github.com/melih-unsal/nightskill/blob/main/outputs/libreoffice-writer/report.md) | large Linux desktop app | 433 | 1133 (35) | 6 | $0.71 |
 | [LibreOffice Calc](https://github.com/melih-unsal/nightskill/blob/main/outputs/libreoffice-calc/report.md) | large Linux desktop app | 58 | 277 (86) | 4 | $0.06 |
 | [Mousepad](https://github.com/melih-unsal/nightskill/blob/main/outputs/texteditor/report.md) | Linux desktop text editor | 21 | 86 (2) | 8 | $0.13 |
@@ -31,6 +31,16 @@ that explains it to your coding agent, the
 runs it, and the
 [tests](https://github.com/melih-unsal/nightskill/blob/main/outputs/calculator/mcp_server/tests/test_calculator_tools.py)
 that proved it works.
+
+## An admin panel with no API: Acme CRM
+
+The example app in `docker/adminpanel`: a Django admin with customers and orders. Two agents explore it in
+sandbox browsers, the code generator writes and tests an MCP server, and nine tools come out verified for
+$0.46. Then Claude Code answers "Which of our customers are still leads? Mark Barbara Liskov as active." with
+two tool calls.
+
+<video class="ns-video" src="../demo-crm.mp4" controls muted loop playsinline preload="metadata"
+       aria-label="nightskill learning the Acme CRM admin panel"></video>
 
 ## A desktop app: Mousepad
 
