@@ -67,7 +67,9 @@ def install(app: str, target: Path | None = None, agent: str = "claude", outputs
     if not src.exists():
         raise FileNotFoundError(f"No generated skills for {app!r} at {src}. Run a learning run first.")
     dest_root = (target or skills_dir(agent)).expanduser()
-    if target is None and not Path(AGENTS[agent]["home"]).expanduser().exists():
+    # The agent's home folder shows it is installed; a folder named in NIGHTSKILL_<AGENT>_SKILLS_DIR is enough.
+    named = os.environ.get(f"NIGHTSKILL_{agent.upper()}_SKILLS_DIR")
+    if target is None and not named and not Path(AGENTS[agent]["home"]).expanduser().exists():
         raise FileNotFoundError(
             f"{AGENTS[agent]['home']} does not exist on this machine (is {AGENTS[agent]['label']} installed here?)")
     if target is not None and not dest_root.parent.exists():
