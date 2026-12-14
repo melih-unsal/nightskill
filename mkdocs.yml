@@ -117,3 +117,5 @@ nav:
   - Project:
       - Development: development.md
       - Roadmap: roadmap.md
+  - Blog:
+      - "Your agents can learn any app overnight": blog/agents-learn-any-app-overnight.md
