@@ -45,3 +45,8 @@ outputs/*
 .idea/
 .DS_Store
 /site/
+
+# Local state written by tools, never part of the repo
+*.rdb
+*.tsbuildinfo
+.claude/worktrees/
