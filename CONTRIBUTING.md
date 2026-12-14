@@ -58,10 +58,13 @@ mkdocs serve                                # http://127.0.0.1:8000
 
 ## Releasing
 
-1. Set the new `version` in `pyproject.toml` and merge it.
-2. Publish a GitHub release whose tag is `v` plus that version (for example `v0.1.0`).
-3. `.github/workflows/release.yml` builds the wheel and the source distribution, checks them and attaches
-   them to the release. It also publishes them to PyPI when the repository variable `PYPI_PUBLISH` is `true`.
+1. Set the new `version` in `pyproject.toml` and `nightskill/__init__.py` and merge it.
+2. Either publish a GitHub release whose tag is `v` plus that version (for example `v0.2.0`), or run the
+   Release workflow by hand (Actions, Release, Run workflow).
+3. `.github/workflows/release.yml` builds the wheel and the source distribution, checks them and publishes them
+   to PyPI when the repository variable `PYPI_PUBLISH` is `true` (a version already on PyPI is skipped). On a
+   release it attaches the files to it; on a run by hand it then creates the release `v<version>` with notes
+   generated from the merged pull requests, or replaces the files of that release when it exists.
 
 PyPI publishing uses trusted publishing, so no token is stored. Once, on pypi.org: Account settings, Publishing,
 add a pending publisher with project `nightskill`, owner `melih-unsal`, repository `nightskill`, workflow
