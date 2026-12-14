@@ -1,7 +1,7 @@
 {
   "todo_add": {
     "name": "todo_add",
-    "description": "Use to add a new task to the Tasks list by its title. Types the title into the 'New task title' textbox and clicks 'Add'. Returns the text of the new task row (title followed by \u00d7) read from the list.",
+    "description": "Add a new task to the todo list by its title. Returns the visible text of the list after adding, including the new task and the items counter.",
     "params": [
       {
         "name": "title",
@@ -10,6 +10,18 @@
       }
     ],
     "steps": [
+      {
+        "op": "click",
+        "role": "link",
+        "name": "All",
+        "text": null,
+        "keys": null,
+        "param": null,
+        "clear": false,
+        "seconds": null,
+        "source": null,
+        "css": null
+      },
       {
         "op": "type",
         "role": "textbox",
@@ -23,26 +35,14 @@
         "css": "#new-todo"
       },
       {
-        "op": "click",
-        "role": "button",
-        "name": "Add",
-        "text": null,
-        "keys": null,
-        "param": null,
-        "clear": false,
-        "seconds": null,
-        "source": null,
-        "css": null
-      },
-      {
-        "op": "wait",
+        "op": "key",
         "role": null,
         "name": null,
         "text": null,
-        "keys": null,
+        "keys": "Return",
         "param": null,
         "clear": false,
-        "seconds": 0.5,
+        "seconds": null,
         "source": null,
         "css": null
       },
@@ -55,11 +55,11 @@
         "param": null,
         "clear": false,
         "seconds": null,
-        "source": "items",
+        "source": "texts",
         "css": null
       }
     ],
-    "returns": "The visible task row names after adding, including the new task as '<title> \u00d7'.",
+    "returns": "Visible text of the task list, containing the new task title and the items left counter",
     "tests": [
       {
         "args": [
@@ -69,42 +69,41 @@
           }
         ],
         "setup": [],
-        "expect_contains": "Test task 1 \u00d7",
-        "expect_equals": null
-      },
-      {
-        "args": [
-          {
-            "name": "title",
-            "value": "hello world"
-          }
-        ],
-        "setup": [],
-        "expect_contains": "hello world \u00d7",
+        "expect_contains": "Test task 1",
         "expect_equals": null
       }
     ],
     "evidence": [
-      154,
-      173,
-      170,
-      219,
-      160,
-      165
+      756,
+      732,
+      760,
+      733
     ],
     "confidence": 0.9
   },
   "todo_mark_done": {
     "name": "todo_mark_done",
-    "description": "Use to mark an existing task as done by clicking its done checkbox. The task must already exist; this tool does not create it. Verify completion afterwards with todo_list_completed. Returns the task rows after the click.",
+    "description": "Mark an existing task as done by its title. Returns the visible text afterwards, including the updated items left counter.",
     "params": [
       {
         "name": "title",
         "type": "string",
-        "description": "Title of the existing task to mark as done"
+        "description": "Exact title of the existing task to mark as done"
       }
     ],
     "steps": [
+      {
+        "op": "click",
+        "role": "link",
+        "name": "All",
+        "text": null,
+        "keys": null,
+        "param": null,
+        "clear": false,
+        "seconds": null,
+        "source": null,
+        "css": null
+      },
       {
         "op": "click",
         "role": "checkbox",
@@ -118,18 +117,6 @@
         "css": null
       },
       {
-        "op": "wait",
-        "role": null,
-        "name": null,
-        "text": null,
-        "keys": null,
-        "param": null,
-        "clear": false,
-        "seconds": 0.5,
-        "source": null,
-        "css": null
-      },
-      {
         "op": "read",
         "role": null,
         "name": null,
@@ -138,17 +125,17 @@
         "param": null,
         "clear": false,
         "seconds": null,
-        "source": "items",
+        "source": "texts",
         "css": null
       }
     ],
-    "returns": "Task row names after toggling; the visual change is often not shown, so use todo_list_completed to confirm.",
+    "returns": "Visible text of the task list with the updated items left counter",
     "tests": [
       {
         "args": [
           {
             "name": "title",
-            "value": "Test item 1"
+            "value": "Test task 1"
           }
         ],
         "setup": [
@@ -157,114 +144,44 @@
             "args": [
               {
                 "name": "title",
-                "value": "Test item 1"
+                "value": "Test task 1"
               }
             ]
           }
         ],
-        "expect_contains": "Test item 1 \u00d7",
+        "expect_contains": "0 items left",
         "expect_equals": null
       }
     ],
     "evidence": [
-      195,
-      156,
-      161,
-      172,
-      221,
-      203
+      734,
+      758
     ],
-    "confidence": 0.7
-  },
-  "todo_list_completed": {
-    "name": "todo_list_completed",
-    "description": "Use to list the tasks that are done by switching to the Completed filter and reading the task rows. Use it to verify that a task was marked done. Returns the names of completed task rows.",
-    "params": [],
-    "steps": [
-      {
-        "op": "click",
-        "role": "link",
-        "name": "Completed",
-        "text": null,
-        "keys": null,
-        "param": null,
-        "clear": false,
-        "seconds": null,
-        "source": null,
-        "css": null
-      },
-      {
-        "op": "wait",
-        "role": null,
-        "name": null,
-        "text": null,
-        "keys": null,
-        "param": null,
-        "clear": false,
-        "seconds": 0.5,
-        "source": null,
-        "css": null
-      },
-      {
-        "op": "read",
-        "role": null,
-        "name": null,
-        "text": null,
-        "keys": null,
-        "param": null,
-        "clear": false,
-        "seconds": null,
-        "source": "items",
-        "css": null
-      }
-    ],
-    "returns": "Names of task rows on the Completed view, formatted as '<title> \u00d7'. Empty when no task is done.",
-    "tests": [
-      {
-        "args": [],
-        "setup": [
-          {
-            "tool": "todo_add",
-            "args": [
-              {
-                "name": "title",
-                "value": "Probe task"
-              }
-            ]
-          },
-          {
-            "tool": "todo_mark_done",
-            "args": [
-              {
-                "name": "title",
-                "value": "Probe task"
-              }
-            ]
-          }
-        ],
-        "expect_contains": "Probe task \u00d7",
-        "expect_equals": null
-      }
-    ],
-    "evidence": [
-      202,
-      221,
-      200,
-      201
-    ],
-    "confidence": 0.7
+    "confidence": 0.85
   },
   "todo_delete": {
     "name": "todo_delete",
-    "description": "Use to permanently delete one existing task by clicking its row delete button 'Delete <title>'. Other tasks remain. Does not touch 'Delete all' or 'Clear completed'. Returns the task rows remaining after deletion.",
+    "description": "Delete one task by its title using its row delete button. Returns the visible text of the remaining list.",
     "params": [
       {
         "name": "title",
         "type": "string",
-        "description": "Title of the existing task to delete"
+        "description": "Exact title of the existing task to delete"
       }
     ],
     "steps": [
+      {
+        "op": "click",
+        "role": "link",
+        "name": "All",
+        "text": null,
+        "keys": null,
+        "param": null,
+        "clear": false,
+        "seconds": null,
+        "source": null,
+        "css": null
+      },
       {
         "op": "click",
         "role": "button",
@@ -278,14 +195,72 @@
         "css": null
       },
       {
-        "op": "wait",
+        "op": "read",
         "role": null,
         "name": null,
         "text": null,
         "keys": null,
         "param": null,
         "clear": false,
-        "seconds": 0.5,
+        "seconds": null,
+        "source": "texts",
+        "css": null
+      }
+    ],
+    "returns": "Visible text of the remaining tasks and the items left counter",
+    "tests": [
+      {
+        "args": [
+          {
+            "name": "title",
+            "value": "Remove me"
+          }
+        ],
+        "setup": [
+          {
+            "tool": "todo_add",
+            "args": [
+              {
+                "name": "title",
+                "value": "Keep me"
+              }
+            ]
+          },
+          {
+            "tool": "todo_add",
+            "args": [
+              {
+                "name": "title",
+                "value": "Remove me"
+              }
+            ]
+          }
+        ],
+        "expect_contains": "Keep me",
+        "expect_equals": null
+      }
+    ],
+    "evidence": [
+      757,
+      735,
+      761
+    ],
+    "confidence": 0.9
+  },
+  "todo_show_active": {
+    "name": "todo_show_active",
+    "description": "Show only the active (not completed) tasks and return their visible text with the items counter.",
+    "params": [],
+    "steps": [
+      {
+        "op": "click",
+        "role": "link",
+        "name": "Active",
+        "text": null,
+        "keys": null,
+        "param": null,
+        "clear": false,
+        "seconds": null,
         "source": null,
         "css": null
       },
@@ -298,26 +273,21 @@
         "param": null,
         "clear": false,
         "seconds": null,
-        "source": "items",
+        "source": "texts",
         "css": null
       }
     ],
-    "returns": "Names of the remaining task rows after the deletion.",
+    "returns": "visible text of the Active view",
     "tests": [
       {
-        "args": [
-          {
-            "name": "title",
-            "value": "Test item 1"
-          }
-        ],
+        "args": [],
         "setup": [
           {
             "tool": "todo_add",
             "args": [
               {
                 "name": "title",
-                "value": "Test item 1"
+                "value": "Test task 1"
               }
             ]
           },
@@ -326,26 +296,33 @@
             "args": [
               {
                 "name": "title",
-                "value": "Test item 2"
+                "value": "Test task 2"
+              }
+            ]
+          },
+          {
+            "tool": "todo_mark_done",
+            "args": [
+              {
+                "name": "title",
+                "value": "Test task 1"
               }
             ]
           }
         ],
-        "expect_contains": "Test item 2 \u00d7",
+        "expect_contains": "Test task 2",
         "expect_equals": null
       }
     ],
     "evidence": [
-      174,
-      159,
-      156,
-      170
+      736,
+      759
     ],
-    "confidence": 0.85
+    "confidence": 0.8
   },
   "todo_list": {
     "name": "todo_list",
-    "description": "List the tasks currently shown on the Tasks screen (All view). Use to read which task titles exist. Returns the visible task rows as text.",
+    "description": "List all tasks currently in the todo app (All view) and the remaining-items counter. Returns the visible text of the task list.",
     "params": [],
     "steps": [
       {
@@ -369,18 +346,12 @@
         "param": null,
         "clear": false,
         "seconds": null,
-        "source": "items",
+        "source": "texts",
         "css": null
       }
     ],
-    "returns": "Names of the task rows on the All view, one per task, each shown as 'title \u00d7'.",
+    "returns": "Visible text of the All view: task titles and the 'N items left' counter",
     "tests": [
-      {
-        "args": [],
-        "setup": [],
-        "expect_contains": "",
-        "expect_equals": ""
-      },
       {
         "args": [],
         "setup": [
@@ -389,7 +360,7 @@
             "args": [
               {
                 "name": "title",
-                "value": "Test item 1"
+                "value": "Test task 1"
               }
             ]
           },
@@ -398,22 +369,109 @@
             "args": [
               {
                 "name": "title",
-                "value": "Test item 2"
+                "value": "Test task 2"
               }
             ]
+          },
+          {
+            "tool": "todo_mark_done",
+            "args": [
+              {
+                "name": "title",
+                "value": "Test task 1"
+              }
+            ]
+          },
+          {
+            "tool": "todo_show_active",
+            "args": []
           }
         ],
-        "expect_contains": "Test item 1 \u00d7",
+        "expect_contains": "Test task 1",
         "expect_equals": null
       }
     ],
     "evidence": [
-      222,
-      225,
-      205,
-      211,
-      173,
-      154
+      736,
+      759,
+      761
+    ],
+    "confidence": 0.8
+  },
+  "todo_show_completed": {
+    "name": "todo_show_completed",
+    "description": "Show only completed tasks (Completed filter) and return the visible text of that view.",
+    "params": [],
+    "steps": [
+      {
+        "op": "click",
+        "role": "link",
+        "name": "Completed",
+        "text": null,
+        "keys": null,
+        "param": null,
+        "clear": false,
+        "seconds": null,
+        "source": null,
+        "css": null
+      },
+      {
+        "op": "read",
+        "role": null,
+        "name": null,
+        "text": null,
+        "keys": null,
+        "param": null,
+        "clear": false,
+        "seconds": null,
+        "source": "texts",
+        "css": null
+      }
+    ],
+    "returns": "Visible text of the Completed view: only finished task titles and the counter",
+    "tests": [
+      {
+        "args": [],
+        "setup": [
+          {
+            "tool": "todo_add",
+            "args": [
+              {
+                "name": "title",
+                "value": "Test task 1"
+              }
+            ]
+          },
+          {
+            "tool": "todo_add",
+            "args": [
+              {
+                "name": "title",
+                "value": "Test task 2"
+              }
+            ]
+          },
+          {
+            "tool": "todo_mark_done",
+            "args": [
+              {
+                "name": "title",
+                "value": "Test task 1"
+              }
+            ]
+          },
+          {
+            "tool": "todo_show_active",
+            "args": []
+          }
+        ],
+        "expect_contains": "Test task 1",
+        "expect_equals": null
+      }
+    ],
+    "evidence": [
+      736,
+      759
     ],
     "confidence": 0.8
   }

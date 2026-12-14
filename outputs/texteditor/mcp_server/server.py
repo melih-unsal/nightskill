@@ -5,7 +5,7 @@ nightskill sandbox daemon. Run it with:
 
     NIGHTSKILL_SANDBOX_URL=http://localhost:7001 python server.py
 
-Generated from run texteditor-12111640-c44e on 2026-12-11. Do not edit by hand: re-run
+Generated from run texteditor-12141635-782a on 2026-12-14. Do not edit by hand: re-run
 `nightskill generate texteditor` instead.
 """
 
@@ -32,60 +32,84 @@ mcp = FastMCP(
 
 @mcp.tool
 def texteditor_write_text(text: str) -> str:
-    """Use to type text into the body of a fresh Mousepad document. Returns the document body text after typing.
+    r"""Type text into the Mousepad document. Text is appended at the end of existing content. Returns the document text afterwards.
 
     Args:
-        text: Text to write into the document body
+        text: Text to type into the document
 
-    Returns: The document body text as read from the editable text area after typing.
+    Returns: The document text after typing
     """
     return rt.run_tool(APP, SPECS["texteditor_write_text"], {"text": text})
 
 
 @mcp.tool
-def texteditor_read_text() -> str:
-    """Use to read the current body text of the Mousepad document. Returns the document text.
+def texteditor_find_replace_once(search: str, replacement: str) -> str:
+    r"""Replace the first occurrence of a search string with a replacement in the document using the Find and Replace dialog. Returns the document text afterwards.
 
-    Returns: The full text of the Mousepad document body.
+    Args:
+        search: Text to search for
+        replacement: Replacement text
+
+    Returns: The document text after the replacement
     """
-    return rt.run_tool(APP, SPECS["texteditor_read_text"], {})
+    return rt.run_tool(APP, SPECS["texteditor_find_replace_once"], {"search": search, "replacement": replacement})
 
 
 @mcp.tool
-def texteditor_save_as(path: str) -> str:
-    """Use to save the current untitled Mousepad document under a file path via the Save As dialog. Returns the window title, which shows the saved file name.
+def texteditor_save_as(file_path: str) -> str:
+    r"""Save the current document under a file path via File > Save As. Returns the window title showing the saved path.
 
     Args:
-        path: File path such as ~/Documents/name.txt
+        file_path: Path to save to, e.g. ~/Documents/test_note.txt
 
-    Returns: The window title after saving, which contains the saved file name without an unsaved asterisk.
+    Returns: The window title containing the saved file path
     """
-    return rt.run_tool(APP, SPECS["texteditor_save_as"], {"path": path})
+    return rt.run_tool(APP, SPECS["texteditor_save_as"], {"file_path": file_path})
 
 
 @mcp.tool
-def texteditor_count_occurrences(search_term: str) -> str:
-    """Counts how many times a search term occurs in the Mousepad document body. Use when you need the number of matches of a word in the current document. Returns the occurrence status text shown by Find and Replace, e.g. '2 occurrences' or '0 occurrences'. Does not change the document.
+def texteditor_clear_document() -> str:
+    r"""Delete all text in the document using Edit > Select All followed by Edit > Delete Selection. Returns the document text afterwards (empty).
 
-    Args:
-        search_term: The word or text to count in the document
-
-    Returns: The live occurrence status text, e.g. '2 occurrences' or '0 occurrences'.
+    Returns: The document text after clearing (empty)
     """
-    return rt.run_tool(APP, SPECS["texteditor_count_occurrences"], {"search_term": search_term})
+    return rt.run_tool(APP, SPECS["texteditor_clear_document"], {})
 
 
 @mcp.tool
-def texteditor_replace_first(search_term: str, replace_term: str) -> str:
-    """Replaces only the first occurrence of search_term with replace_term in the Mousepad document using the Find and Replace dialog (single Replace button, never Replace All), then reads the document body back. Returns the document text after the replacement.
+def texteditor_convert_to_uppercase() -> str:
+    r"""Convert all text in the Mousepad document to uppercase using Edit > Select All then Edit > Convert > To Uppercase. Returns the document text afterwards.
 
-    Args:
-        search_term: Text to find (first occurrence is replaced)
-        replace_term: Replacement text
-
-    Returns: The document body text after the first occurrence was replaced.
+    Returns: document text after conversion
     """
-    return rt.run_tool(APP, SPECS["texteditor_replace_first"], {"search_term": search_term, "replace_term": replace_term})
+    return rt.run_tool(APP, SPECS["texteditor_convert_to_uppercase"], {})
+
+
+@mcp.tool
+def texteditor_convert_to_lowercase() -> str:
+    r"""Convert all text in the Mousepad document to lowercase using Edit > Select All then Edit > Convert > To Lowercase. Returns the document text afterwards.
+
+    Returns: document text after conversion
+    """
+    return rt.run_tool(APP, SPECS["texteditor_convert_to_lowercase"], {})
+
+
+@mcp.tool
+def texteditor_convert_to_title_case() -> str:
+    r"""Convert all text in the Mousepad document to Title Case. Returns the document text afterwards.
+
+    Returns: The document text after conversion to title case
+    """
+    return rt.run_tool(APP, SPECS["texteditor_convert_to_title_case"], {})
+
+
+@mcp.tool
+def texteditor_convert_to_opposite_case() -> str:
+    r"""Swap the case of every letter in the Mousepad document (upper becomes lower and the reverse). Returns the document text afterwards.
+
+    Returns: The document text after case inversion
+    """
+    return rt.run_tool(APP, SPECS["texteditor_convert_to_opposite_case"], {})
 
 
 if __name__ == "__main__":

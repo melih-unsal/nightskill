@@ -36,44 +36,100 @@ def check(output: str, contains: str | None, equals: str | None) -> bool:
 async def test_texteditor_write_text_1():
     rt.reset_app(server.APP)
     async with Client(server.mcp) as client:
+        before = rt.read_before(server.APP, server.SPECS["texteditor_write_text"], {'text': 'hello world'})
         result = await client.call_tool("texteditor_write_text", {'text': 'hello world'})
     output = result.data if result.data is not None else (result.content[0].text if result.content else "")
-    assert check(str(output), None, 'hello world'), f"got {output!r}"
+    assert check(str(output), 'hello world', None), f"got {output!r}"
+    assert before is None or str(before).strip() != str(output).strip(), (
+        f"inconclusive: the tool read {output!r}, the same as before it acted, so the test cannot tell whether "
+        "it did anything. Use args or a setup that make its effect show (the square root of 9, not of 0)")
+    async with Client(server.mcp) as client:
+        again = await client.call_tool("texteditor_write_text", {'text': 'hello world'})
+    output = again.data if again.data is not None else (again.content[0].text if again.content else "")
+    assert check(str(output), 'hello world', None), (
+        f"not repeatable: called again right after the first call it returned {output!r}. A tool must reach the "
+        "state it needs with its own steps (close a dialog, clear an entry), not rely on a fresh app")
 
-async def test_texteditor_read_text_1():
+async def test_texteditor_find_replace_once_1():
     rt.reset_app(server.APP)
     async with Client(server.mcp) as client:
-        result = await client.call_tool("texteditor_read_text", {})
+        await client.call_tool("texteditor_write_text", {'text': 'apple banana apple'})  # setup
+        before = rt.read_before(server.APP, server.SPECS["texteditor_find_replace_once"], {'search': 'apple', 'replacement': 'pear'})
+        result = await client.call_tool("texteditor_find_replace_once", {'search': 'apple', 'replacement': 'pear'})
     output = result.data if result.data is not None else (result.content[0].text if result.content else "")
-    assert check(str(output), '', None), f"got {output!r}"
+    assert check(str(output), 'pear banana apple', None), f"got {output!r}"
+    assert before is None or str(before).strip() != str(output).strip(), (
+        f"inconclusive: the tool read {output!r}, the same as before it acted, so the test cannot tell whether "
+        "it did anything. Use args or a setup that make its effect show (the square root of 9, not of 0)")
 
 async def test_texteditor_save_as_1():
     rt.reset_app(server.APP)
     async with Client(server.mcp) as client:
-        result = await client.call_tool("texteditor_save_as", {'path': '~/Documents/nightskill_test.txt'})
+        await client.call_tool("texteditor_write_text", {'text': 'hello world'})  # setup
+        before = rt.read_before(server.APP, server.SPECS["texteditor_save_as"], {'file_path': '~/Documents/test_note.txt'})
+        result = await client.call_tool("texteditor_save_as", {'file_path': '~/Documents/test_note.txt'})
     output = result.data if result.data is not None else (result.content[0].text if result.content else "")
-    assert check(str(output), 'nightskill_test.txt', None), f"got {output!r}"
+    assert check(str(output), 'test_note.txt', None), f"got {output!r}"
+    assert before is None or str(before).strip() != str(output).strip(), (
+        f"inconclusive: the tool read {output!r}, the same as before it acted, so the test cannot tell whether "
+        "it did anything. Use args or a setup that make its effect show (the square root of 9, not of 0)")
 
-async def test_texteditor_count_occurrences_1():
+async def test_texteditor_clear_document_1():
     rt.reset_app(server.APP)
     async with Client(server.mcp) as client:
-        await client.call_tool("texteditor_write_text", {'text': 'apple banana apple'})  # setup
-        result = await client.call_tool("texteditor_count_occurrences", {'search_term': 'apple'})
+        await client.call_tool("texteditor_write_text", {'text': 'hello world'})  # setup
+        before = rt.read_before(server.APP, server.SPECS["texteditor_clear_document"], {})
+        result = await client.call_tool("texteditor_clear_document", {})
     output = result.data if result.data is not None else (result.content[0].text if result.content else "")
-    assert check(str(output), '2 occurrences', None), f"got {output!r}"
+    assert check(str(output), None, ''), f"got {output!r}"
+    assert before is None or str(before).strip() != str(output).strip(), (
+        f"inconclusive: the tool read {output!r}, the same as before it acted, so the test cannot tell whether "
+        "it did anything. Use args or a setup that make its effect show (the square root of 9, not of 0)")
 
-async def test_texteditor_count_occurrences_2():
+async def test_texteditor_convert_to_uppercase_1():
     rt.reset_app(server.APP)
     async with Client(server.mcp) as client:
-        await client.call_tool("texteditor_write_text", {'text': 'apple banana apple'})  # setup
-        result = await client.call_tool("texteditor_count_occurrences", {'search_term': 'pear'})
+        await client.call_tool("texteditor_write_text", {'text': 'hello world'})  # setup
+        before = rt.read_before(server.APP, server.SPECS["texteditor_convert_to_uppercase"], {})
+        result = await client.call_tool("texteditor_convert_to_uppercase", {})
     output = result.data if result.data is not None else (result.content[0].text if result.content else "")
-    assert check(str(output), '0 occurrences', None), f"got {output!r}"
+    assert check(str(output), 'HELLO WORLD', None), f"got {output!r}"
+    assert before is None or str(before).strip() != str(output).strip(), (
+        f"inconclusive: the tool read {output!r}, the same as before it acted, so the test cannot tell whether "
+        "it did anything. Use args or a setup that make its effect show (the square root of 9, not of 0)")
 
-async def test_texteditor_replace_first_1():
+async def test_texteditor_convert_to_lowercase_1():
     rt.reset_app(server.APP)
     async with Client(server.mcp) as client:
-        await client.call_tool("texteditor_write_text", {'text': 'apple banana apple'})  # setup
-        result = await client.call_tool("texteditor_replace_first", {'search_term': 'apple', 'replace_term': 'pear'})
+        await client.call_tool("texteditor_write_text", {'text': 'HELLO World'})  # setup
+        before = rt.read_before(server.APP, server.SPECS["texteditor_convert_to_lowercase"], {})
+        result = await client.call_tool("texteditor_convert_to_lowercase", {})
     output = result.data if result.data is not None else (result.content[0].text if result.content else "")
-    assert check(str(output), None, 'pear banana apple'), f"got {output!r}"
+    assert check(str(output), 'hello world', None), f"got {output!r}"
+    assert before is None or str(before).strip() != str(output).strip(), (
+        f"inconclusive: the tool read {output!r}, the same as before it acted, so the test cannot tell whether "
+        "it did anything. Use args or a setup that make its effect show (the square root of 9, not of 0)")
+
+async def test_texteditor_convert_to_title_case_1():
+    rt.reset_app(server.APP)
+    async with Client(server.mcp) as client:
+        await client.call_tool("texteditor_write_text", {'text': 'hello world'})  # setup
+        before = rt.read_before(server.APP, server.SPECS["texteditor_convert_to_title_case"], {})
+        result = await client.call_tool("texteditor_convert_to_title_case", {})
+    output = result.data if result.data is not None else (result.content[0].text if result.content else "")
+    assert check(str(output), 'Hello World', None), f"got {output!r}"
+    assert before is None or str(before).strip() != str(output).strip(), (
+        f"inconclusive: the tool read {output!r}, the same as before it acted, so the test cannot tell whether "
+        "it did anything. Use args or a setup that make its effect show (the square root of 9, not of 0)")
+
+async def test_texteditor_convert_to_opposite_case_1():
+    rt.reset_app(server.APP)
+    async with Client(server.mcp) as client:
+        await client.call_tool("texteditor_write_text", {'text': 'Hello'})  # setup
+        before = rt.read_before(server.APP, server.SPECS["texteditor_convert_to_opposite_case"], {})
+        result = await client.call_tool("texteditor_convert_to_opposite_case", {})
+    output = result.data if result.data is not None else (result.content[0].text if result.content else "")
+    assert check(str(output), 'hELLO', None), f"got {output!r}"
+    assert before is None or str(before).strip() != str(output).strip(), (
+        f"inconclusive: the tool read {output!r}, the same as before it acted, so the test cannot tell whether "
+        "it did anything. Use args or a setup that make its effect show (the square root of 9, not of 0)")
