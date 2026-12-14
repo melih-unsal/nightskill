@@ -7,6 +7,7 @@ description: "The nightskill command line: start and control runs, inspect cost,
 ```text
 nightskill learn APP [--budget USD] [--follow]   start a run and open the live page
 nightskill learn URL --lite [--budget USD]       web apps without Docker, all in this process
+nightskill demo [--headless]                     the example CRM, a browser slot and its learned tools, no Docker
 nightskill runs | status RUN | cost [RUN]        inspect runs and spend
 nightskill pause | resume | step | stop RUN      control a run (resume also works after a restart)
 nightskill speed RUN 2 | budget RUN 1.00         playback speed, raise the budget

@@ -143,6 +143,68 @@ apps:
       Never change the program options.
     tool_hint: write text into the document, read the document text, find and replace text, make the document text bold, count the words, save the document under a file name, export the document as PDF.
 
+  # --- Well-known open source desktop apps with no API (apt install ...; in the desktop image) ---
+  gnumeric:
+    title: Gnumeric
+    install_hint: install it with your package manager (apt install gnumeric)
+    kind: desktop
+    launch: gnumeric
+    process: gnumeric
+    wm_class: gnumeric
+    startup_timeout: 30
+    reset: dconf reset -f /org/gnome/gnumeric/; rm -rf "$HOME/.config/gnumeric" "$HOME/Documents/"*
+    goal: >
+      Learn the spreadsheet: selecting a cell by typing its address, typing values and formulas, reading cell
+      values, sorting a range, and saving the workbook to ~/Documents.
+    tool_hint: set a cell value, read a cell value, enter a formula and read its result, save the workbook under a file name.
+
+  abiword:
+    title: AbiWord
+    install_hint: install it with your package manager (apt install abiword)
+    kind: desktop
+    launch: abiword
+    process: abiword
+    wm_class: abiword
+    startup_timeout: 30
+    reset: rm -rf "$HOME/.config/abiword" "$HOME/Documents/"*
+    goal: >
+      Learn the word processor: typing text in the document, reading the document text, Find and Replace,
+      making text bold, the word count dialog and saving the document to ~/Documents. Never change the preferences.
+    tool_hint: write text into the document, read the document text, find and replace text, count the words, save the document under a file name.
+
+  homebank:
+    title: HomeBank
+    install_hint: install it with your package manager (apt install homebank)
+    kind: desktop
+    # Every start opens a fresh copy of HomeBank's own sample file, with the welcome dialog turned off.
+    launch: >-
+      mkdir -p "$HOME/.config/homebank" "$HOME/Documents";
+      printf "[General]\nShowSplash=false\nShowWelcome=false\nLoadLast=false\n" > "$HOME/.config/homebank/preferences";
+      cp /usr/share/homebank/datas/example.xhb "$HOME/Documents/household.xhb"; homebank "$HOME/Documents/household.xhb"
+    process: homebank
+    wm_class: homebank
+    startup_timeout: 30
+    reset: rm -rf "$HOME/.config/homebank" "$HOME/Documents/"*
+    goal: >
+      Learn the personal finance app on its sample household file: the accounts and their balances, opening an
+      account's transactions, adding a transaction (date, payee, amount, category), the payees and categories,
+      and the reports. Never delete an account.
+    tool_hint: list the accounts with their balances, list the transactions of an account, add a transaction to an account, list the payees, list the categories.
+
+  gedit:
+    title: gedit
+    install_hint: install it with your package manager (apt install gedit)
+    kind: desktop
+    launch: gedit
+    process: gedit
+    wm_class: gedit
+    startup_timeout: 30
+    reset: dconf reset -f /org/gnome/gedit/; rm -rf "$HOME/.config/gedit" "$HOME/.local/share/gedit" "$HOME/Documents/"*
+    goal: >
+      Learn the GNOME text editor: typing text in the document, reading the document text, the main menu, find
+      and replace, saving a document to ~/Documents, and the document statistics. Never change the preferences.
+    tool_hint: write text into the document, read the document text, find and replace text, save the document under a file name.
+
   admin-panel:
     title: Acme CRM (Django admin)
     kind: web

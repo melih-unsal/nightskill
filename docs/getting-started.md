@@ -18,7 +18,7 @@ When everything is healthy, the API prints where to go:
 
 ```text
 +----------------------------------------------------+
-|               nightskill 0.2.0 is up               |
+|               nightskill 0.3.0 is up               |
 +----------------------------------------------------+
 | Control room (UI):        http://localhost:5173    |
 | API:                      http://localhost:8000    |
@@ -88,12 +88,16 @@ These apps are ready to learn without installing anything:
 
 | App | What it is |
 | --- | --- |
-| `admin-panel` | the Acme CRM, a Django admin with no API (`docker compose up adminpanel`) |
+| `admin-panel` | the Acme CRM, a Django admin with no API (`nightskill demo`, or `docker compose up adminpanel`) |
 | `libreoffice-writer` | LibreOffice Writer, a large real app |
 | `calculator` | galculator, a Linux desktop calculator |
 | `texteditor` | Mousepad, a Linux text editor |
 | `libreoffice-calc` | LibreOffice Calc, a large real app |
 | `todo` | a small task manager web app |
+| `homebank` | HomeBank, personal finance, opened on its own sample file |
+| `abiword` | AbiWord, a word processor |
+| `gnumeric` | Gnumeric, the GNOME spreadsheet |
+| `gedit` | gedit, the GNOME text editor |
 
 For a smaller desktop image without LibreOffice, set `INSTALL_LIBREOFFICE=false` in `.env` and rebuild it.
 Apps the app finder adds are kept in `data/apps.user.yaml`; hand written ones go in

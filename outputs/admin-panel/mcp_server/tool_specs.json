@@ -1,12 +1,393 @@
 {
-  "admin_panel_search_customers": {
-    "name": "admin_panel_search_customers",
-    "description": "Search customers by name and return the matching rows with the result count.",
+  "admin_panel_change_order_status": {
+    "name": "admin_panel_change_order_status",
+    "description": "Change an order's status and save; returns the confirmation message.",
+    "params": [
+      {
+        "name": "order_id",
+        "type": "string",
+        "description": "Order ID as shown in the Orders list, e.g. 8"
+      },
+      {
+        "name": "new_status",
+        "type": "string",
+        "description": "New, Paid, Shipped or Cancelled"
+      }
+    ],
+    "steps": [
+      {
+        "op": "click",
+        "role": "link",
+        "name": "Orders",
+        "text": null,
+        "keys": null,
+        "param": null,
+        "clear": false,
+        "seconds": null,
+        "source": null,
+        "css": null
+      },
+      {
+        "op": "click",
+        "role": "link",
+        "name": "{order_id}",
+        "text": null,
+        "keys": null,
+        "param": null,
+        "clear": false,
+        "seconds": null,
+        "source": null,
+        "css": null
+      },
+      {
+        "op": "select",
+        "role": "combobox",
+        "name": "Status:",
+        "text": "{new_status}",
+        "keys": null,
+        "param": null,
+        "clear": false,
+        "seconds": null,
+        "source": null,
+        "css": null
+      },
+      {
+        "op": "click",
+        "role": "button",
+        "name": "_save",
+        "text": null,
+        "keys": null,
+        "param": null,
+        "clear": false,
+        "seconds": null,
+        "source": null,
+        "css": null
+      },
+      {
+        "op": "read",
+        "role": null,
+        "name": null,
+        "text": null,
+        "keys": null,
+        "param": null,
+        "clear": false,
+        "seconds": null,
+        "source": "page",
+        "css": null
+      }
+    ],
+    "returns": "Page JSON containing the 'was changed successfully' message",
+    "tests": [
+      {
+        "args": [
+          {
+            "name": "order_id",
+            "value": "8"
+          },
+          {
+            "name": "new_status",
+            "value": "Paid"
+          }
+        ],
+        "setup": [],
+        "expect_contains": "changed successfully",
+        "expect_equals": null
+      }
+    ],
+    "evidence": [
+      875,
+      914,
+      858
+    ],
+    "confidence": 0.8
+  },
+  "admin_panel_change_customer_status": {
+    "name": "admin_panel_change_customer_status",
+    "description": "Change a customer's status (Lead, Active or Churned) and save; returns the confirmation.",
     "params": [
       {
         "name": "name",
         "type": "string",
-        "description": "Customer name or part of it"
+        "description": "Exact customer name, e.g. Ada Lovelace"
+      },
+      {
+        "name": "status",
+        "type": "string",
+        "description": "Lead, Active or Churned"
+      }
+    ],
+    "steps": [
+      {
+        "op": "click",
+        "role": "link",
+        "name": "Customers",
+        "text": null,
+        "keys": null,
+        "param": null,
+        "clear": false,
+        "seconds": null,
+        "source": null,
+        "css": null
+      },
+      {
+        "op": "click",
+        "role": "link",
+        "name": "{name}",
+        "text": null,
+        "keys": null,
+        "param": null,
+        "clear": false,
+        "seconds": null,
+        "source": null,
+        "css": null
+      },
+      {
+        "op": "select",
+        "role": "combobox",
+        "name": "Status:",
+        "text": "{status}",
+        "keys": null,
+        "param": null,
+        "clear": false,
+        "seconds": null,
+        "source": null,
+        "css": null
+      },
+      {
+        "op": "click",
+        "role": "button",
+        "name": "_save",
+        "text": null,
+        "keys": null,
+        "param": null,
+        "clear": false,
+        "seconds": null,
+        "source": null,
+        "css": null
+      },
+      {
+        "op": "read",
+        "role": null,
+        "name": null,
+        "text": null,
+        "keys": null,
+        "param": null,
+        "clear": false,
+        "seconds": null,
+        "source": "page",
+        "css": null
+      }
+    ],
+    "returns": "Page JSON containing the 'was changed successfully' message",
+    "tests": [
+      {
+        "args": [
+          {
+            "name": "name",
+            "value": "Ada Lovelace"
+          },
+          {
+            "name": "status",
+            "value": "Churned"
+          }
+        ],
+        "setup": [],
+        "expect_contains": "changed successfully",
+        "expect_equals": null
+      }
+    ],
+    "evidence": [
+      885,
+      846,
+      851
+    ],
+    "confidence": 0.8
+  },
+  "admin_panel_add_customer": {
+    "name": "admin_panel_add_customer",
+    "description": "Add a new customer with name, email, company, city and status; returns the confirmation.",
+    "params": [
+      {
+        "name": "name",
+        "type": "string",
+        "description": "Customer name"
+      },
+      {
+        "name": "email",
+        "type": "string",
+        "description": "Customer email"
+      },
+      {
+        "name": "company",
+        "type": "string",
+        "description": "Company"
+      },
+      {
+        "name": "city",
+        "type": "string",
+        "description": "City"
+      },
+      {
+        "name": "status",
+        "type": "string",
+        "description": "Lead, Active or Churned"
+      }
+    ],
+    "steps": [
+      {
+        "op": "click",
+        "role": "link",
+        "name": "Customers",
+        "text": null,
+        "keys": null,
+        "param": null,
+        "clear": false,
+        "seconds": null,
+        "source": null,
+        "css": null
+      },
+      {
+        "op": "click",
+        "role": "link",
+        "name": "ADD CUSTOMER",
+        "text": null,
+        "keys": null,
+        "param": null,
+        "clear": false,
+        "seconds": null,
+        "source": null,
+        "css": null
+      },
+      {
+        "op": "type",
+        "role": "textbox",
+        "name": "Name:",
+        "text": "{name}",
+        "keys": null,
+        "param": null,
+        "clear": false,
+        "seconds": null,
+        "source": null,
+        "css": null
+      },
+      {
+        "op": "type",
+        "role": "textbox",
+        "name": "Email:",
+        "text": "{email}",
+        "keys": null,
+        "param": null,
+        "clear": false,
+        "seconds": null,
+        "source": null,
+        "css": null
+      },
+      {
+        "op": "type",
+        "role": "textbox",
+        "name": "Company:",
+        "text": "{company}",
+        "keys": null,
+        "param": null,
+        "clear": false,
+        "seconds": null,
+        "source": null,
+        "css": null
+      },
+      {
+        "op": "type",
+        "role": "textbox",
+        "name": "City:",
+        "text": "{city}",
+        "keys": null,
+        "param": null,
+        "clear": false,
+        "seconds": null,
+        "source": null,
+        "css": null
+      },
+      {
+        "op": "select",
+        "role": "combobox",
+        "name": "Status:",
+        "text": "{status}",
+        "keys": null,
+        "param": null,
+        "clear": false,
+        "seconds": null,
+        "source": null,
+        "css": null
+      },
+      {
+        "op": "click",
+        "role": "button",
+        "name": "_save",
+        "text": null,
+        "keys": null,
+        "param": null,
+        "clear": false,
+        "seconds": null,
+        "source": null,
+        "css": null
+      },
+      {
+        "op": "read",
+        "role": null,
+        "name": null,
+        "text": null,
+        "keys": null,
+        "param": null,
+        "clear": false,
+        "seconds": null,
+        "source": "page",
+        "css": null
+      }
+    ],
+    "returns": "Page JSON containing the 'was added successfully' message",
+    "tests": [
+      {
+        "args": [
+          {
+            "name": "name",
+            "value": "Test Customer"
+          },
+          {
+            "name": "email",
+            "value": "test@example.com"
+          },
+          {
+            "name": "company",
+            "value": "Test Co"
+          },
+          {
+            "name": "city",
+            "value": "Testville"
+          },
+          {
+            "name": "status",
+            "value": "Lead"
+          }
+        ],
+        "setup": [],
+        "expect_contains": "Test Customer",
+        "expect_equals": null
+      }
+    ],
+    "evidence": [
+      884,
+      851,
+      843
+    ],
+    "confidence": 0.8
+  },
+  "admin_panel_search_customers": {
+    "name": "admin_panel_search_customers",
+    "description": "Search the Customers list by name and return the matching rows (name, email, company, city, status) as records.",
+    "params": [
+      {
+        "name": "name",
+        "type": "string",
+        "description": "Customer name or part of it to search for"
       }
     ],
     "steps": [
@@ -67,11 +448,11 @@
         "param": null,
         "clear": false,
         "seconds": null,
-        "source": "texts",
+        "source": "rows",
         "css": null
       }
     ],
-    "returns": "Visible text of the filtered Customers list including the 'N result(s) (10 total)' count and matching rows",
+    "returns": "Rows of the Customers list matching the search, as JSON records",
     "tests": [
       {
         "args": [
@@ -81,25 +462,26 @@
           }
         ],
         "setup": [],
-        "expect_contains": "1 result",
+        "expect_contains": "Ada Lovelace",
         "expect_equals": null
       }
     ],
     "evidence": [
       880,
+      913,
       845,
       853
     ],
-    "confidence": 0.85
+    "confidence": 0.8
   },
-  "admin_panel_get_customer_details": {
-    "name": "admin_panel_get_customer_details",
-    "description": "Open a customer's change form from the Customers list and read their details (name, email, company, city, status, orders).",
+  "admin_panel_read_customer": {
+    "name": "admin_panel_read_customer",
+    "description": "Open a customer's change page from the Customers list and return its fields (name, email, company, city, status).",
     "params": [
       {
         "name": "customer_name",
         "type": "string",
-        "description": "Exact customer name, e.g. Ada Lovelace"
+        "description": "Exact customer name as shown in the Customers list, e.g. Ada Lovelace"
       }
     ],
     "steps": [
@@ -136,11 +518,11 @@
         "param": null,
         "clear": false,
         "seconds": null,
-        "source": "texts",
+        "source": "fields",
         "css": null
       }
     ],
-    "returns": "Visible text of the customer change form",
+    "returns": "JSON record of the customer's labeled fields",
     "tests": [
       {
         "args": [
@@ -150,127 +532,26 @@
           }
         ],
         "setup": [],
-        "expect_contains": "Ada Lovelace",
+        "expect_contains": "ada@analytical.io",
         "expect_equals": null
       }
     ],
     "evidence": [
       850,
       867,
-      851
-    ],
-    "confidence": 0.8
-  },
-  "admin_panel_set_customer_status": {
-    "name": "admin_panel_set_customer_status",
-    "description": "Change a customer's status (Lead, Active or Churned) and save; returns the confirmation message.",
-    "params": [
-      {
-        "name": "customer_name",
-        "type": "string",
-        "description": "Exact customer name"
-      },
-      {
-        "name": "status",
-        "type": "string",
-        "description": "Lead, Active or Churned"
-      }
-    ],
-    "steps": [
-      {
-        "op": "click",
-        "role": "link",
-        "name": "Customers",
-        "text": null,
-        "keys": null,
-        "param": null,
-        "clear": false,
-        "seconds": null,
-        "source": null,
-        "css": null
-      },
-      {
-        "op": "click",
-        "role": "link",
-        "name": "{customer_name}",
-        "text": null,
-        "keys": null,
-        "param": null,
-        "clear": false,
-        "seconds": null,
-        "source": null,
-        "css": null
-      },
-      {
-        "op": "select",
-        "role": "combobox",
-        "name": "Status:",
-        "text": "{status}",
-        "keys": null,
-        "param": null,
-        "clear": false,
-        "seconds": null,
-        "source": null,
-        "css": null
-      },
-      {
-        "op": "click",
-        "role": "button",
-        "name": "_save",
-        "text": null,
-        "keys": null,
-        "param": null,
-        "clear": false,
-        "seconds": null,
-        "source": null,
-        "css": null
-      },
-      {
-        "op": "read",
-        "role": null,
-        "name": null,
-        "text": null,
-        "keys": null,
-        "param": null,
-        "clear": false,
-        "seconds": null,
-        "source": "texts",
-        "css": null
-      }
-    ],
-    "returns": "Customers list text including 'was changed successfully'",
-    "tests": [
-      {
-        "args": [
-          {
-            "name": "customer_name",
-            "value": "Hedy Lamarr"
-          },
-          {
-            "name": "status",
-            "value": "Active"
-          }
-        ],
-        "setup": [],
-        "expect_contains": "changed successfully",
-        "expect_equals": null
-      }
-    ],
-    "evidence": [
-      885,
-      846,
-      851
+      851,
+      886
     ],
     "confidence": 0.8
   },
   "admin_panel_list_orders_by_status": {
     "name": "admin_panel_list_orders_by_status",
-    "description": "List the orders with a given status (New, Paid, Shipped or Cancelled) and the result count.",
+    "description": "List the orders that have a given status (New, Paid, Shipped or Cancelled) and return the rows.",
     "params": [
       {
         "name": "status",
         "type": "string",
-        "description": "New, Paid, Shipped or Cancelled"
+        "description": "Order status link name: New, Paid, Shipped or Cancelled"
       }
     ],
     "steps": [
@@ -307,11 +588,11 @@
         "param": null,
         "clear": false,
         "seconds": null,
-        "source": "texts",
+        "source": "rows",
         "css": null
       }
     ],
-    "returns": "Visible text of the filtered Orders list with 'N results (8 total)'",
+    "returns": "Rows of the Orders list filtered by the status, as JSON records",
     "tests": [
       {
         "args": [
@@ -321,7 +602,7 @@
           }
         ],
         "setup": [],
-        "expect_contains": "2 results",
+        "expect_contains": "Guidance computer",
         "expect_equals": null
       }
     ],
@@ -330,21 +611,16 @@
       859,
       905
     ],
-    "confidence": 0.85
+    "confidence": 0.8
   },
-  "admin_panel_set_order_status": {
-    "name": "admin_panel_set_order_status",
-    "description": "Change an order's status and save; returns the confirmation message.",
+  "admin_panel_read_order": {
+    "name": "admin_panel_read_order",
+    "description": "Open an order from the Orders list and return its details (customer, product, quantity, total, status).",
     "params": [
       {
         "name": "order_id",
         "type": "string",
-        "description": "Order ID, e.g. 8"
-      },
-      {
-        "name": "status",
-        "type": "string",
-        "description": "New, Paid, Shipped or Cancelled"
+        "description": "Order ID shown in the Orders list, e.g. 8"
       }
     ],
     "steps": [
@@ -373,30 +649,6 @@
         "css": null
       },
       {
-        "op": "select",
-        "role": "combobox",
-        "name": "Status:",
-        "text": "{status}",
-        "keys": null,
-        "param": null,
-        "clear": false,
-        "seconds": null,
-        "source": null,
-        "css": null
-      },
-      {
-        "op": "click",
-        "role": "button",
-        "name": "_save",
-        "text": null,
-        "keys": null,
-        "param": null,
-        "clear": false,
-        "seconds": null,
-        "source": null,
-        "css": null
-      },
-      {
         "op": "read",
         "role": null,
         "name": null,
@@ -405,124 +657,38 @@
         "param": null,
         "clear": false,
         "seconds": null,
-        "source": "texts",
+        "source": "fields",
         "css": null
       }
     ],
-    "returns": "Orders list text including 'was changed successfully'",
+    "returns": "JSON record with the order's Customer, Product, Quantity, Total and Status fields",
     "tests": [
       {
         "args": [
           {
             "name": "order_id",
             "value": "8"
-          },
-          {
-            "name": "status",
-            "value": "Paid"
           }
         ],
         "setup": [],
-        "expect_contains": "changed successfully",
+        "expect_contains": "Punch cards",
         "expect_equals": null
       }
     ],
     "evidence": [
-      875,
       858,
       896
     ],
-    "confidence": 0.8
+    "confidence": 0.85
   },
-  "admin_panel_filter_customers_by_status": {
-    "name": "admin_panel_filter_customers_by_status",
-    "description": "List customers having a given status (Lead, Active or Churned) using the sidebar status filter; returns the rows and the result count.",
+  "admin_panel_update_customer_city": {
+    "name": "admin_panel_update_customer_city",
+    "description": "Replace a customer's City on the change form and save; returns the confirmation message.",
     "params": [
       {
-        "name": "status",
+        "name": "name",
         "type": "string",
-        "description": "Status link name: Lead, Active or Churned"
-      }
-    ],
-    "steps": [
-      {
-        "op": "key",
-        "role": null,
-        "name": null,
-        "text": null,
-        "keys": "Escape",
-        "param": null,
-        "clear": false,
-        "seconds": null,
-        "source": null,
-        "css": null
-      },
-      {
-        "op": "click",
-        "role": "link",
-        "name": "Customers",
-        "text": null,
-        "keys": null,
-        "param": null,
-        "clear": false,
-        "seconds": null,
-        "source": null,
-        "css": null
-      },
-      {
-        "op": "click",
-        "role": "link",
-        "name": "{status}",
-        "text": null,
-        "keys": null,
-        "param": null,
-        "clear": false,
-        "seconds": null,
-        "source": null,
-        "css": null
-      },
-      {
-        "op": "read",
-        "role": null,
-        "name": null,
-        "text": null,
-        "keys": null,
-        "param": null,
-        "clear": false,
-        "seconds": null,
-        "source": "texts",
-        "css": null
-      }
-    ],
-    "returns": "Customer rows with the given status and the 'N results (10 total)' count",
-    "tests": [
-      {
-        "args": [
-          {
-            "name": "status",
-            "value": "Churned"
-          }
-        ],
-        "setup": [],
-        "expect_contains": "1 result",
-        "expect_equals": null
-      }
-    ],
-    "evidence": [
-      861,
-      847,
-      852
-    ],
-    "confidence": 0.8
-  },
-  "admin_panel_set_customer_city": {
-    "name": "admin_panel_set_customer_city",
-    "description": "Change a customer's city and save; returns the confirmation message.",
-    "params": [
-      {
-        "name": "customer_name",
-        "type": "string",
-        "description": "Customer name as in the list"
+        "description": "Customer name as in the Customers list"
       },
       {
         "name": "city",
@@ -546,7 +712,7 @@
       {
         "op": "click",
         "role": "link",
-        "name": "{customer_name}",
+        "name": "{name}",
         "text": null,
         "keys": null,
         "param": null,
@@ -588,21 +754,21 @@
         "param": null,
         "clear": false,
         "seconds": null,
-        "source": "texts",
+        "source": "page",
         "css": null
       }
     ],
-    "returns": "Confirmation message that the customer was changed successfully",
+    "returns": "Page JSON containing the 'changed successfully' confirmation",
     "tests": [
       {
         "args": [
           {
-            "name": "customer_name",
-            "value": "Alan Turing"
+            "name": "name",
+            "value": "Ada Lovelace"
           },
           {
             "name": "city",
-            "value": "Testville"
+            "value": "Paris"
           }
         ],
         "setup": [],
@@ -615,83 +781,16 @@
       869,
       885
     ],
-    "confidence": 0.8
+    "confidence": 0.85
   },
-  "admin_panel_sort_orders_by_column": {
-    "name": "admin_panel_sort_orders_by_column",
-    "description": "Sort the Orders list by a column (ID, CUSTOMER, PRODUCT, QUANTITY or TOTAL) and return the visible rows in the new order.",
+  "admin_panel_filter_customers_by_status": {
+    "name": "admin_panel_filter_customers_by_status",
+    "description": "List customers having a given status (Lead, Active or Churned) using the sidebar filter; returns the rows.",
     "params": [
       {
-        "name": "column",
+        "name": "status",
         "type": "string",
-        "description": "Column header: ID, CUSTOMER, PRODUCT, QUANTITY or TOTAL"
-      }
-    ],
-    "steps": [
-      {
-        "op": "click",
-        "role": "link",
-        "name": "Orders",
-        "text": null,
-        "keys": null,
-        "param": null,
-        "clear": false,
-        "seconds": null,
-        "source": null,
-        "css": null
-      },
-      {
-        "op": "click",
-        "role": "link",
-        "name": "{column}",
-        "text": null,
-        "keys": null,
-        "param": null,
-        "clear": false,
-        "seconds": null,
-        "source": null,
-        "css": null
-      },
-      {
-        "op": "read",
-        "role": null,
-        "name": null,
-        "text": null,
-        "keys": null,
-        "param": null,
-        "clear": false,
-        "seconds": null,
-        "source": "items",
-        "css": null
-      }
-    ],
-    "returns": "Order rows after sorting",
-    "tests": [
-      {
-        "args": [
-          {
-            "name": "column",
-            "value": "ID"
-          }
-        ],
-        "setup": [],
-        "expect_contains": "Ada Lovelace",
-        "expect_equals": null
-      }
-    ],
-    "evidence": [
-      860
-    ],
-    "confidence": 0.7
-  },
-  "admin_panel_sort_customers_by_column": {
-    "name": "admin_panel_sort_customers_by_column",
-    "description": "Sort the Customers list by a column (NAME, EMAIL, COMPANY, CITY or STATUS) and return the rows in the new order.",
-    "params": [
-      {
-        "name": "column",
-        "type": "string",
-        "description": "Column header: NAME, EMAIL, COMPANY, CITY or STATUS"
+        "description": "Lead, Active or Churned"
       }
     ],
     "steps": [
@@ -710,7 +809,7 @@
       {
         "op": "click",
         "role": "link",
-        "name": "{column}",
+        "name": "{status}",
         "text": null,
         "keys": null,
         "param": null,
@@ -728,28 +827,29 @@
         "param": null,
         "clear": false,
         "seconds": null,
-        "source": "items",
+        "source": "rows",
         "css": null
       }
     ],
-    "returns": "Customer rows after sorting",
+    "returns": "Customer rows (name, email, company, city, status) with the given status",
     "tests": [
       {
         "args": [
           {
-            "name": "column",
-            "value": "CITY"
+            "name": "status",
+            "value": "Churned"
           }
         ],
         "setup": [],
-        "expect_contains": "Ada Lovelace",
+        "expect_contains": "Dennis Ritchie",
         "expect_equals": null
       }
     ],
     "evidence": [
-      891,
-      847
+      861,
+      847,
+      852
     ],
-    "confidence": 0.65
+    "confidence": 0.8
   }
 }

@@ -30,9 +30,9 @@ client.</p>
 <span class="ns-caption">A real run on an admin panel with no API, sped up: 9 tested MCP tools for $0.46, then Claude Code uses them.</span>
 
 <div class="ns-stats">
-  <div><b>7</b><span>apps learned in the real runs table</span></div>
-  <div><b>48</b><span>verified tools across those runs</span></div>
-  <div><b>$0.06 to $0.71</b><span>model cost of one run</span></div>
+  <div><b>11</b><span>apps learned in the real runs table</span></div>
+  <div><b>71</b><span>verified tools across those runs</span></div>
+  <div><b>$0.06 to $0.71</b><span>model cost of one learning run</span></div>
   <div><b>4</b><span>desktops: Linux, Windows, macOS, web</span></div>
 </div>
 
@@ -48,10 +48,15 @@ against the real app. The next morning your agent does not look at the screen at
 > Which of our customers are still leads? Mark Barbara Liskov as active.
 
   admin_panel_filter_customers_by_status(status="Lead")       # one MCP call, generated and verified overnight
-  -> "... | 3 results (10 total) | ... | Barbara Liskov barbara@clu.example CLU Systems Boston Lead | Hedy Lamarr ..."
-  admin_panel_set_customer_status(customer_name="Barbara Liskov", status="Active")
-  -> "... | The customer 'Barbara Liskov' was changed successfully. | ..."
+  -> [{"name": "Barbara Liskov", "email": "barbara@clu.example", "company": "CLU Systems", "city": "Boston", "status": "Lead"},
+      {"name": "Hedy Lamarr", "email": "hedy@spread.example", "company": "Spread Spectrum", "city": "Vienna", "status": "Lead"},
+      {"name": "Linus Torvalds", "email": "linus@kernel.example", "company": "Kernel Co", "city": "Portland", "status": "Lead"}]
+  admin_panel_change_customer_status(name="Barbara Liskov", status="Active")
+  -> {"messages": ["The customer 'Barbara Liskov' was changed successfully."], "rows": [...]}
 ```
+
+The tools return data, not screen text: the rows of a table as records keyed by its column headers, a form as
+its fields, and the confirmation the app showed, as if the app had an API.
 
 That admin panel has no API. Neither do most of the tools people use at work: an internal back office, an old
 ERP screen, a government or bank portal, a desktop program.

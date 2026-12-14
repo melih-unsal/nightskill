@@ -1,8 +1,8 @@
 # nightskill report: Tasks (TodoMVC style web app)
 
 - Run: `todo-12141635-e5ff`  
-- Generated: 2026-12-14T16:41:05+00:00  
-- Run cost: $0.0671 (budget $0.40)  
+- Generated: 2026-12-14T22:21:36+00:00  
+- Run cost: $0.2136 (budget $0.40)  
 - App graph: 4 screens, 34 actions tried, 1 dangerous actions avoided  
 - Not explored yet: 0 menus, tabs and buttons
 
@@ -10,12 +10,12 @@
 
 | Tool | Parameters | Description |
 |---|---|---|
-| `todo_add` | title: string | Add a new task to the todo list by its title. Returns the visible text of the list after adding, including the new task and the items counter. |
-| `todo_mark_done` | title: string | Mark an existing task as done by its title. Returns the visible text afterwards, including the updated items left counter. |
+| `todo_add` | title: string | Add a new task to the list by its title. Returns the visible text of the task list after adding. |
+| `todo_mark_done` | title: string | Mark an existing task as done by its title. Returns the visible text showing the updated items-left counter. |
 | `todo_delete` | title: string | Delete one task by its title using its row delete button. Returns the visible text of the remaining list. |
-| `todo_show_active` | - | Show only the active (not completed) tasks and return their visible text with the items counter. |
-| `todo_list` | - | List all tasks currently in the todo app (All view) and the remaining-items counter. Returns the visible text of the task list. |
-| `todo_show_completed` | - | Show only completed tasks (Completed filter) and return the visible text of that view. |
+| `todo_show_active` | - | Switch to the Active view and return the tasks that are not yet done, with the items-left counter. |
+| `todo_list` | - | List the tasks currently shown in the todo app under the All filter. Returns the task rows as items. |
+| `todo_show_completed` | - | Show only the completed tasks (Completed filter) and return them as items. |
 
 ## Skipped or failed
 
@@ -27,8 +27,8 @@ Dangerous actions seen and avoided:
 
 ## End-to-end test with Claude Code
 
-Status: **passed**. Task: Use the nightskill-todo MCP tools to do this: Add a new task to the todo list by its title. Returns the visible text of the list after adding, including the new task and the items counter. Arguments: {"title": "Test task 1"}. Reply with the result only.
-Expected `Test task 1`, answer: 'Tasks | Test task 1 × | Test task 1 | 1 item left'
+Status: **passed**. Task: Use the nightskill-todo MCP tools to do this: Add a new task to the list by its title. Returns the visible text of the task list after adding. Arguments: {"title": "Test task 1"}. Reply with the result only.
+Expected `Test task 1`, answer: 'Tasks - nightskill demo app\nItems: "Test task 1"\nStatus: "Test task 1 ×", "1 item left"'
 
 ## What was learned (confidence >= threshold)
 
@@ -43,11 +43,12 @@ Expected `Test task 1`, answer: 'Tasks | Test task 1 × | Test task 1 | 1 item l
 
 | Role | Model | Calls | Input tokens | Output tokens | USD |
 |---|---|---|---|---|---|
-| access | claude-haiku-5-5 | 6 | 13800 | 399 | 0.00158 |
-| codegen | claude-sonnet-5-5 | 4 | 10304 | 2810 | 0.05133 |
-| explorer | claude-haiku-5-5 | 22 | 57313 | 8703 | 0.01065 |
-| memory_consolidator | claude-haiku-5-5 | 2 | 10881 | 1636 | 0.00191 |
 | orchestrator | claude-haiku-5-5 | 3 | 9546 | 1333 | 0.00162 |
+| access | claude-haiku-5-5 | 6 | 13800 | 399 | 0.00158 |
+| explorer | claude-haiku-5-5 | 22 | 57313 | 8703 | 0.01065 |
+| codegen | claude-sonnet-5-5 | 17 | 34149 | 11680 | 0.19760 |
+| memory_consolidator | claude-haiku-5-5 | 2 | 10881 | 1636 | 0.00191 |
+| l0_promoter | claude-haiku-5-5 | 1 | 1289 | 217 | 0.00024 |
 
 ## Generated test results
 

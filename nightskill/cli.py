@@ -491,6 +491,24 @@ def install_from_hub(
 
 
 @app.command()
+def demo(
+    crm_port: int = typer.Option(8091, "--crm-port", help="Port of the Acme CRM example app"),
+    daemon_port: int = typer.Option(7001, "--daemon-port", help="Port of the browser slot the tools drive"),
+    headless: bool = typer.Option(False, "--headless", help="Do not show the browser window"),
+    no_register: bool = typer.Option(False, "--no-register", help="Print the claude mcp add command instead of running it"),
+) -> None:
+    """Try learned tools in one command: a no-API CRM, a browser slot and its MCP server. No Docker, no API key."""
+    from nightskill.demo.run import DemoError, DemoOptions, run_demo
+
+    try:
+        run_demo(DemoOptions(crm_port=crm_port, daemon_port=daemon_port, show_browser=not headless,
+                             register=not no_register), console)
+    except DemoError as exc:
+        console.print(f"[red]{exc}[/red]")
+        raise typer.Exit(1)
+
+
+@app.command()
 def doctor() -> None:
     """Check every service the stack needs."""
     from nightskill.sandbox.pool import configured_slots

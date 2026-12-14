@@ -87,6 +87,9 @@ def world(monkeypatch, fake_llm):
     import nightskill.sandbox.pool as pool
 
     monkeypatch.setattr(pool, "apps_availability", everything_available)
+    # The tests find Gnumeric as an app that is not configured yet.
+    real = af.load_apps_config
+    monkeypatch.setattr(af, "load_apps_config", lambda: {k: v for k, v in real().items() if k != "gnumeric"})
     return sandbox, fake_llm
 
 

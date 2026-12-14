@@ -78,13 +78,13 @@ async def test_todo_delete_1():
 async def test_todo_show_active_1():
     rt.reset_app(server.APP)
     async with Client(server.mcp) as client:
-        await client.call_tool("todo_add", {'title': 'Test task 1'})  # setup
-        await client.call_tool("todo_add", {'title': 'Test task 2'})  # setup
-        await client.call_tool("todo_mark_done", {'title': 'Test task 1'})  # setup
+        await client.call_tool("todo_add", {'title': 'Test task one'})  # setup
+        await client.call_tool("todo_add", {'title': 'Test task two'})  # setup
+        await client.call_tool("todo_mark_done", {'title': 'Test task one'})  # setup
         before = rt.read_before(server.APP, server.SPECS["todo_show_active"], {})
         result = await client.call_tool("todo_show_active", {})
     output = result.data if result.data is not None else (result.content[0].text if result.content else "")
-    assert check(str(output), 'Test task 2', None), f"got {output!r}"
+    assert check(str(output), 'Test task two', None), f"got {output!r}"
     assert before is None or str(before).strip() != str(output).strip(), (
         f"inconclusive: the tool read {output!r}, the same as before it acted, so the test cannot tell whether "
         "it did anything. Use args or a setup that make its effect show (the square root of 9, not of 0)")
@@ -107,14 +107,14 @@ async def test_todo_list_1():
 async def test_todo_show_completed_1():
     rt.reset_app(server.APP)
     async with Client(server.mcp) as client:
-        await client.call_tool("todo_add", {'title': 'Test task 1'})  # setup
-        await client.call_tool("todo_add", {'title': 'Test task 2'})  # setup
-        await client.call_tool("todo_mark_done", {'title': 'Test task 1'})  # setup
+        await client.call_tool("todo_add", {'title': 'Test task one'})  # setup
+        await client.call_tool("todo_add", {'title': 'Test task two'})  # setup
+        await client.call_tool("todo_mark_done", {'title': 'Test task one'})  # setup
         await client.call_tool("todo_show_active", {})  # setup
         before = rt.read_before(server.APP, server.SPECS["todo_show_completed"], {})
         result = await client.call_tool("todo_show_completed", {})
     output = result.data if result.data is not None else (result.content[0].text if result.content else "")
-    assert check(str(output), 'Test task 1', None), f"got {output!r}"
+    assert check(str(output), 'Test task one', None), f"got {output!r}"
     assert before is None or str(before).strip() != str(output).strip(), (
         f"inconclusive: the tool read {output!r}, the same as before it acted, so the test cannot tell whether "
         "it did anything. Use args or a setup that make its effect show (the square root of 9, not of 0)")

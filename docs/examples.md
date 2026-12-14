@@ -5,20 +5,25 @@ description: "Real nightskill runs on an admin panel with no API, LibreOffice Wr
 # Real runs, real numbers
 
 Each row is one real run, straight from the run's `report.md`: the agents that explore run on Claude Haiku,
-the code generator on Claude Sonnet. Each run ended with a real end to end check in Claude Code (all passed;
-the regex101 and Calc runs are older and had no check). The full outputs are in the repository's
+the code generator on Claude Sonnet. Each run ended with a real end to end check in Claude Code (all passed but AbiWord, see below; the regex101 and Calc runs are older and had no check). The full outputs are in the repository's
 [`outputs/`](https://github.com/melih-unsal/nightskill/tree/main/outputs) folder, so you can read the
 generated code before installing anything.
 
 | App | What it is | Screens mapped | Actions seen (dangerous) | Verified tools | Cost of the run |
 | --- | --- | ---: | ---: | ---: | ---: |
-| [Acme CRM](https://github.com/melih-unsal/nightskill/blob/main/outputs/admin-panel/report.md) | internal admin panel, no API | 31 | 178 (12) | **9** | $0.46 |
+| [Acme CRM](https://github.com/melih-unsal/nightskill/blob/main/outputs/admin-panel/report.md) | internal admin panel, no API | 33 | 187 (12) | **9** | $1.29 |
+| [HomeBank](https://github.com/melih-unsal/nightskill/blob/main/outputs/homebank/report.md) | personal finance desktop app | 50 | 165 (2) | **12** | $0.23 |
 | [LibreOffice Writer](https://github.com/melih-unsal/nightskill/blob/main/outputs/libreoffice-writer/report.md) | large Linux desktop app | 433 | 1133 (35) | 6 | $0.71 |
+| [AbiWord](https://github.com/melih-unsal/nightskill/blob/main/outputs/abiword/report.md) | word processor | 49 | 152 (2) | 5 | $0.17 |
 | [LibreOffice Calc](https://github.com/melih-unsal/nightskill/blob/main/outputs/libreoffice-calc/report.md) | large Linux desktop app | 58 | 277 (86) | 4 | $0.06 |
+| [Gnumeric](https://github.com/melih-unsal/nightskill/blob/main/outputs/gnumeric/report.md) | GNOME spreadsheet | 25 | 120 (2) | 3 | $0.21 |
+| [gedit](https://github.com/melih-unsal/nightskill/blob/main/outputs/gedit/report.md) | GNOME text editor | 12 | 62 (1) | 3 | $0.11 |
 | [Mousepad](https://github.com/melih-unsal/nightskill/blob/main/outputs/texteditor/report.md) | Linux desktop text editor | 21 | 86 (2) | 8 | $0.13 |
 | [regex101.com](https://github.com/melih-unsal/nightskill/blob/main/outputs/regex101/report.md) | public web app | 94 | 482 (205) | 3 | $0.23 |
 | [Galculator](https://github.com/melih-unsal/nightskill/blob/main/outputs/calculator/report.md) | Linux desktop calculator | 31 | 144 (2) | 12 | $0.16 |
-| [Todo](https://github.com/melih-unsal/nightskill/blob/main/outputs/todo/report.md) | small web app | 4 | 34 (1) | 6 | $0.07 |
+| [Todo](https://github.com/melih-unsal/nightskill/blob/main/outputs/todo/report.md) | small web app | 4 | 34 (1) | 6 | $0.21 |
+
+Acme CRM and Todo were regenerated with structured (JSON) outputs, and their cost includes those regenerations. The AbiWord end to end check failed (Claude read its word count dialog as empty); its tools passed their tests.
 
 - **Screens mapped**: distinct screens in the app graph (a screen is identified by its structure, not its content).
 - **Actions seen (dangerous)**: actions tried or found, and how many were marked dangerous and never pressed.
@@ -34,7 +39,7 @@ that proved it works.
 
 ## An admin panel with no API: Acme CRM
 
-The example app in `docker/adminpanel`: a Django admin with customers and orders. Two agents explore it in
+The example app in `nightskill/demo/acme_crm`: a Django admin with customers and orders. Two agents explore it in
 sandbox browsers, the code generator writes and tests an MCP server, and nine tools come out verified for
 $0.46. Then Claude Code answers "Which of our customers are still leads? Mark Barbara Liskov as active." with
 two tool calls.

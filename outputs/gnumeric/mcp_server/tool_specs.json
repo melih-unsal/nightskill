@@ -1,0 +1,195 @@
+{
+  "gnumeric_read_function_list": {
+    "name": "gnumeric_read_function_list",
+    "description": "Open the Function Selector dialog and return the names of the available spreadsheet functions with their descriptions, then close the dialog without inserting anything.",
+    "params": [],
+    "steps": [
+      {
+        "op": "key",
+        "role": null,
+        "name": null,
+        "text": null,
+        "keys": "Escape",
+        "param": null,
+        "clear": false,
+        "seconds": null,
+        "source": null,
+        "css": null
+      },
+      {
+        "op": "click",
+        "role": "push button",
+        "name": "Function...",
+        "text": null,
+        "keys": null,
+        "param": null,
+        "clear": false,
+        "seconds": null,
+        "source": null,
+        "css": null
+      },
+      {
+        "op": "read",
+        "role": null,
+        "name": null,
+        "text": null,
+        "keys": null,
+        "param": null,
+        "clear": false,
+        "seconds": null,
+        "source": "items",
+        "css": null
+      },
+      {
+        "op": "click",
+        "role": "push button",
+        "name": "Cancel",
+        "text": null,
+        "keys": null,
+        "param": null,
+        "clear": false,
+        "seconds": null,
+        "source": null,
+        "css": null
+      }
+    ],
+    "returns": "Names of functions and descriptions listed in the Function Selector",
+    "tests": [
+      {
+        "args": [],
+        "setup": [],
+        "expect_contains": "abs",
+        "expect_equals": null
+      }
+    ],
+    "evidence": [
+      928
+    ],
+    "confidence": 0.8
+  },
+  "gnumeric_read_chart_types": {
+    "name": "gnumeric_read_chart_types",
+    "description": "Open the chart wizard and return the list of available chart types, then cancel the wizard.",
+    "params": [],
+    "steps": [
+      {
+        "op": "key",
+        "role": null,
+        "name": null,
+        "text": null,
+        "keys": "Escape",
+        "param": null,
+        "clear": false,
+        "seconds": null,
+        "source": null,
+        "css": null
+      },
+      {
+        "op": "click",
+        "role": "push button",
+        "name": "Chart...",
+        "text": null,
+        "keys": null,
+        "param": null,
+        "clear": false,
+        "seconds": null,
+        "source": null,
+        "css": null
+      },
+      {
+        "op": "read",
+        "role": null,
+        "name": null,
+        "text": null,
+        "keys": null,
+        "param": null,
+        "clear": false,
+        "seconds": null,
+        "source": "items",
+        "css": null
+      },
+      {
+        "op": "click",
+        "role": "push button",
+        "name": "Cancel",
+        "text": null,
+        "keys": null,
+        "param": null,
+        "clear": false,
+        "seconds": null,
+        "source": null,
+        "css": null
+      }
+    ],
+    "returns": "Chart type names offered in step 1 of the chart wizard",
+    "tests": [
+      {
+        "args": [],
+        "setup": [],
+        "expect_contains": "Pie",
+        "expect_equals": null
+      }
+    ],
+    "evidence": [
+      929,
+      942
+    ],
+    "confidence": 0.75
+  },
+  "gnumeric_new_workbook": {
+    "name": "gnumeric_new_workbook",
+    "description": "Create a new workbook with the New toolbar button and return the window title of the new workbook.",
+    "params": [],
+    "steps": [
+      {
+        "op": "key",
+        "role": null,
+        "name": null,
+        "text": null,
+        "keys": "Escape",
+        "param": null,
+        "clear": false,
+        "seconds": null,
+        "source": null,
+        "css": null
+      },
+      {
+        "op": "click",
+        "role": "push button",
+        "name": "New",
+        "text": null,
+        "keys": null,
+        "param": null,
+        "clear": false,
+        "seconds": null,
+        "source": null,
+        "css": null
+      },
+      {
+        "op": "read",
+        "role": null,
+        "name": null,
+        "text": null,
+        "keys": null,
+        "param": null,
+        "clear": false,
+        "seconds": null,
+        "source": "window",
+        "css": null
+      }
+    ],
+    "returns": "Window title of the new workbook",
+    "tests": [
+      {
+        "args": [],
+        "setup": [],
+        "expect_contains": "Book",
+        "expect_equals": null
+      }
+    ],
+    "evidence": [
+      912
+    ],
+    "confidence": 0.7
+  }
+}

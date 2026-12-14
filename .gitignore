@@ -41,6 +41,10 @@ outputs/*
 !outputs/libreoffice-writer/
 !outputs/regex101/
 !outputs/admin-panel/
+!outputs/homebank/
+!outputs/abiword/
+!outputs/gnumeric/
+!outputs/gedit/
 !outputs/hub.json
 
 # Editors and OS
@@ -55,4 +59,4 @@ outputs/*
 .claude/worktrees/
 
 # The Acme CRM example builds its seed database inside its image
-docker/adminpanel/seed.sqlite3
+nightskill/demo/acme_crm/seed.sqlite3
