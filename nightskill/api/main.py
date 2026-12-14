@@ -34,6 +34,8 @@ def banner() -> str:
         ("Grafana (logs)", s.grafana_url),
         ("Hatchet (queue)", f"http://{s.public_host}:8888"),
     ]
+    if s.lite:  # one process: no Langfuse, Grafana or Hatchet
+        rows = [r for r in rows[:2] if r[1]]
     width = max(len(a) + len(b) for a, b in rows) + 8
     line = "+" + "-" * width + "+"
     out = [line, "|" + f" nightskill {__version__} is up ".center(width) + "|", line]
@@ -54,7 +56,8 @@ async def lifespan(app: FastAPI) -> AsyncIterator[None]:
     if not enabled:
         log.error("no_model_provider",
                   hint="Set ANTHROPIC_API_KEY, OPENAI_API_KEY or GOOGLE_API_KEY in .env, or start --profile ollama / vllm.")
-    print(banner(), flush=True)
+    if not get_settings().lite:  # the lite launcher prints its own summary
+        print(banner(), flush=True)
     log.info("api_started", providers=enabled)
     yield
 

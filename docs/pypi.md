@@ -58,6 +58,13 @@ nightskill learn calculator --budget 0.10
 nightskill install-skills calculator --agent claude
 ```
 
+Web apps without Docker, everything in one process (embedded Postgres, headless Chromium):
+
+```bash
+pip install "nightskill[lite]"
+ANTHROPIC_API_KEY=... nightskill learn https://some.site --lite --budget 0.5
+```
+
 See the [quick start](https://melih-unsal.github.io/nightskill/getting-started/) for the details.
 
 ## License

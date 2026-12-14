@@ -126,3 +126,36 @@ apps:
       Learn the macOS calculator in Basic mode: digits, operators, equals, clearing and where the
       result is shown.
     tool_hint: add, subtract, multiply, divide two numbers and read the result.
+
+  libreoffice-writer:
+    title: LibreOffice Writer
+    install_hint: the desktop image was built with INSTALL_LIBREOFFICE=false; set it to true in .env and run docker compose build desktop
+    kind: desktop
+    launch: libreoffice --writer --norestore --nologo
+    process: soffice.bin
+    atspi_name: soffice
+    wm_class: libreoffice
+    startup_timeout: 60
+    reset: rm -rf "$HOME/.config/libreoffice" "$HOME/Documents/"*
+    goal: >
+      Learn the word processor: typing text in the document, reading the document text, Find and Replace,
+      making selected text bold, the word count dialog, saving the document to ~/Documents and exporting it as PDF.
+      Never change the program options.
+    tool_hint: write text into the document, read the document text, find and replace text, make the document text bold, count the words, save the document under a file name, export the document as PDF.
+
+  gimp:
+    title: GIMP
+    install_hint: install it with your package manager (apt install gimp)
+    kind: desktop
+    launch: gimp --no-splash --no-data --no-fonts
+    process: gimp-2.10
+    atspi_name: gimp-2.10
+    wm_class: gimp
+    startup_timeout: 90
+    reset: rm -rf "$HOME/.config/GIMP" "$HOME/Pictures/"*
+    goal: >
+      Learn the image editor without drawing by hand: creating a new image with File > New and a given size,
+      reading the image size, the Image menu (Scale Image, Canvas Size, Flip Horizontally, Rotate), the Colors menu
+      (Invert, Desaturate), and exporting the image to ~/Pictures as PNG with File > Export As.
+      Never change the Preferences.
+    tool_hint: create a new image of a given width and height, read the image size, scale the image to a new size, flip the image, rotate the image, invert the colors, export the image as a PNG file.

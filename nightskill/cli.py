@@ -91,6 +91,7 @@ def daemon(
     port: int = typer.Option(7101, help="Port the worker connects to"),
     host: str = typer.Option("127.0.0.1", help="Use 0.0.0.0 to accept connections from another machine or a VM"),
     slot: int = typer.Option(101, help="Slot number shown in logs"),
+    web_only: bool = typer.Option(False, "--web-only", help="Serve a browser for web apps only (no desktop needed)"),
 ) -> None:
     """Serve this machine's desktop as a sandbox slot (Linux, Windows or macOS).
 
@@ -105,7 +106,7 @@ def daemon(
     if host not in ("127.0.0.1", "localhost") and not token:
         console.print("[yellow]warning[/yellow]: listening beyond localhost without NIGHTSKILL_DAEMON_TOKEN. "
                       "Anyone who reaches this port can drive the desktop.")
-    if plat == "macos":
+    if plat == "macos" and not web_only:
         try:
             import ApplicationServices as AX
 
@@ -114,13 +115,14 @@ def daemon(
                               "Privacy & Security > Accessibility, and Screen Recording for screenshots.")
         except ImportError:
             console.print('[red]pyobjc missing[/red]: pip install "nightskill[macos]"')
-    if plat == "windows":
+    if plat == "windows" and not web_only:
         try:
             import uiautomation  # noqa: F401
         except ImportError:
             console.print('[red]uiautomation missing[/red]: pip install "nightskill[windows]"')
-    console.print(f"nightskill daemon: {plat} desktop on http://{host}:{port} (slot {slot})")
-    serve(slot, port, host)
+    what = "web browser" if web_only else f"{plat} desktop"
+    console.print(f"nightskill daemon: {what} on http://{host}:{port} (slot {slot})")
+    serve(slot, port, host, web_only=web_only)
 
 
 @app.command()
@@ -147,13 +149,37 @@ def apps() -> None:
 
 @app.command()
 def learn(
-    app_name: str = typer.Argument(..., metavar="APP", help="App name from config/apps.yaml, e.g. calculator"),
+    app_name: str = typer.Argument(..., metavar="APP",
+                                   help="App name from config/apps.yaml, e.g. calculator (with --lite also a link)"),
     budget: Optional[float] = typer.Option(None, help="USD budget for this run (default NIGHTSKILL_MAX_RUN_USD)"),
     goal: Optional[str] = typer.Option(None, help="Override the learning goal"),
     no_browser: bool = typer.Option(False, "--no-browser", help="Do not open the control room"),
     follow: bool = typer.Option(False, "--follow", "-f", help="Print progress until the run ends"),
+    lite: bool = typer.Option(False, "--lite", help="Web apps without Docker: everything in this process "
+                              '(pip install "nightskill[lite]")'),
+    api_port: int = typer.Option(8100, help="--lite: port of the API and the control room"),
+    daemon_port: int = typer.Option(7201, help="--lite: port of the browser slot"),
+    keep_open: bool = typer.Option(False, "--keep-open", help="--lite: keep the API and the control room up after "
+                                   "the run, until Ctrl-C"),
 ) -> None:
-    """Start a learning run and open the live control room."""
+    """Start a learning run and open the live control room.
+
+    With --lite, APP may be a link (nightskill learn https://some.site --lite): no Docker, no API to
+    start first. The run happens in this process and prints its progress until it ends."""
+    if lite:
+        from nightskill.lite import LiteError, LiteOptions, run_lite
+
+        opts = LiteOptions(api_port=api_port, daemon_port=daemon_port, budget_usd=budget, goal=goal,
+                           keep_open=keep_open, open_browser=not no_browser and not os.environ.get("NIGHTSKILL_NO_BROWSER"))
+        try:
+            res = run_lite(app_name, opts, console)
+        except LiteError as exc:
+            console.print(f"[red]{exc}[/red]")
+            raise typer.Exit(1) from exc
+        except KeyboardInterrupt:
+            console.print("stopped")
+            raise typer.Exit(130) from None
+        raise typer.Exit(0 if res["status"] == "done" else 1)
     run = _req("POST", "/api/runs", json={"app": app_name, "budget_usd": budget, "goal": goal})
     console.print(f"Started run [bold]{run['id']}[/bold] for [bold]{app_name}[/bold] "
                   f"(budget {_usd(run['budget_usd'])}).")

@@ -94,6 +94,10 @@ def e2e_case(app_name: str, spec: Any) -> tuple[str, str]:
 async def claude_e2e(app_name: str, server_dir: Path, sandbox_url: str, task: str, expect: str,
                      timeout: float = 240, max_budget_usd: float = 0.15) -> dict[str, Any]:
     """Run `claude -p` headless with the generated server and check the answer."""
+    from nightskill.config import get_settings
+
+    if not get_settings().claude_e2e:
+        return {"status": "skipped", "reason": "turned off (NIGHTSKILL_CLAUDE_E2E=false)"}
     claude = shutil.which("claude")
     if not claude:
         return {"status": "skipped", "reason": "the `claude` CLI is not installed on this machine"}

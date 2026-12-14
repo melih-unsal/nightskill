@@ -29,10 +29,29 @@ def channel(run_id: str) -> str:
 GLOBAL_CHANNEL = "nightskill:events"
 
 
+# One in-memory server for every `fakeredis://` client of this process (lite mode, see nightskill/lite.py):
+# the clients are per event loop, the data and the pub/sub channels are shared.
+_fake_server = None
+
+
+def make_redis(url: str) -> aioredis.Redis:
+    """A Redis client for `url`. `fakeredis://` is an in-process Redis (pip install "nightskill[lite]")."""
+    if url.startswith("fakeredis://"):
+        global _fake_server
+        try:
+            import fakeredis
+        except ImportError as exc:  # pragma: no cover - depends on the install
+            raise RuntimeError('NIGHTSKILL_REDIS_URL=fakeredis:// needs fakeredis: pip install "nightskill[lite]"') from exc
+        if _fake_server is None:
+            _fake_server = fakeredis.FakeServer()
+        return fakeredis.FakeAsyncRedis(server=_fake_server, decode_responses=True)
+    return aioredis.from_url(url, decode_responses=True)
+
+
 def get_redis() -> aioredis.Redis:
     loop_id = id(asyncio.get_running_loop())
     if loop_id not in _redis:
-        _redis[loop_id] = aioredis.from_url(get_settings().redis_url, decode_responses=True)
+        _redis[loop_id] = make_redis(get_settings().redis_url)
     return _redis[loop_id]
 
 

@@ -1,0 +1,328 @@
+"""Lite mode (nightskill/lite.py): the parts that need no network, no Postgres and no model."""
+
+from __future__ import annotations
+
+import asyncio
+import http.server
+import os
+import socket
+import threading
+from pathlib import Path
+from typing import Any, Iterator
+
+import pytest
+import yaml
+from fastapi import FastAPI
+from fastapi.testclient import TestClient
+from typer.testing import CliRunner
+
+from nightskill import events, lite
+from nightskill.config import _base_settings, get_settings
+from nightskill.sandbox import daemon, pool
+
+
+@pytest.fixture
+def clean_env(tmp_path: Path) -> Iterator[Path]:
+    """apply_env writes os.environ: put it back, and the cached settings with it."""
+    saved = dict(os.environ)
+    os.environ["NIGHTSKILL_DATA_DIR"] = str(tmp_path)
+    _base_settings.cache_clear()
+    try:
+        yield tmp_path
+    finally:
+        os.environ.clear()
+        os.environ.update(saved)
+        _base_settings.cache_clear()
+        events._redis.clear()
+
+
+# Redis ------------------------------------------------------------------------------------------
+
+
+async def test_fakeredis_url_gives_an_in_process_redis_shared_by_every_loop() -> None:
+    r = events.make_redis("fakeredis://")
+    await r.set("nightskill:test:k", "1", ex=20)
+    assert await r.exists("nightskill:test:k") == 1
+    ps = r.pubsub()
+    await ps.subscribe("nightskill:test:c")
+    await events.make_redis("fakeredis://").publish("nightskill:test:c", "hi")  # another client, same server
+    msg = None
+    for _ in range(5):  # the first read may be the (ignored) subscribe confirmation, as with redis-py
+        msg = await ps.get_message(ignore_subscribe_messages=True, timeout=0.2)
+        if msg:
+            break
+    assert msg and msg["data"] == "hi"
+    await ps.aclose()
+
+    def other_loop() -> Any:
+        return asyncio.run(events.make_redis("fakeredis://").get("nightskill:test:k"))
+
+    assert await asyncio.to_thread(other_loop) == "1"
+
+
+async def test_get_redis_follows_the_lite_setting(clean_env: Path) -> None:
+    os.environ["NIGHTSKILL_REDIS_URL"] = "fakeredis://"
+    _base_settings.cache_clear()
+    events._redis.clear()
+    r = events.get_redis()
+    assert type(r).__module__.startswith("fakeredis")
+    await r.hset(pool.REDIS_KEY, mapping={"lite1": '{"run_id": "r1"}'})
+    assert (await pool.current_holders())["lite1"]["run_id"] == "r1"  # pool.py reads the same server
+    await r.delete(pool.REDIS_KEY)
+
+
+def test_a_real_redis_url_still_gives_redis_py() -> None:
+    import redis.asyncio as aioredis
+
+    assert isinstance(events.make_redis("redis://:x@localhost:6380/0"), aioredis.Redis)
+
+
+# Settings -----------------------------------------------------------------------------------------
+
+
+def test_lite_env_points_everything_at_this_process(clean_env: Path) -> None:
+    opts = lite.LiteOptions(api_port=8123, daemon_port=7299)
+    os.environ["NIGHTSKILL_EXTRA_SLOTS"] = "win1=http://win:7101"  # a .env of the Docker stack
+    os.environ["NIGHTSKILL_EMBEDDING_PROVIDER"] = "voyage"  # the user's own choice stays
+    url = "postgresql+psycopg://postgres:@/postgres?host=/tmp/pg"
+    lite.apply_env(*lite.lite_env(opts, url, clean_env, ui=False))
+    s = get_settings()
+    assert s.lite and s.database_url == url and s.redis_url == "fakeredis://" and s.queue_backend == "inline"
+    assert s.desktop_slots == 0 and s.extra_slots == "lite1=http://127.0.0.1:7299"
+    assert s.api_url == "http://127.0.0.1:8123" and s.ui_url == "" and s.max_parallel_agents == 1
+    assert s.embedding_provider == "voyage"
+    assert s.log_file == str(clean_env / "lite" / "nightskill.log")
+    assert os.environ["NIGHTSKILL_BROWSER_HEADLESS"] == "1"
+    slots = pool.configured_slots()
+    assert [(sl.name, sl.api_url, sl.vnc_url) for sl in slots] == [("lite1", "http://127.0.0.1:7299", "")]
+
+
+def test_lite_env_defaults_to_the_hash_embedder_and_serves_the_ui_on_the_api_port(clean_env: Path) -> None:
+    os.environ.pop("NIGHTSKILL_EMBEDDING_PROVIDER", None)
+    opts = lite.LiteOptions(api_port=8124)
+    lite.apply_env(*lite.lite_env(opts, "postgresql+psycopg://x", clean_env, ui=True))
+    assert get_settings().embedding_provider == "hash"
+    assert get_settings().ui_url == "http://127.0.0.1:8124"
+
+
+def test_busy_port_is_reported_with_the_flag_to_change_it() -> None:
+    with socket.socket() as s:
+        s.bind(("127.0.0.1", 0))
+        s.listen()
+        busy = s.getsockname()[1]
+        assert not lite.port_free("127.0.0.1", busy)
+        with pytest.raises(lite.LiteError, match="--daemon-port"):
+            lite.check_ports(lite.LiteOptions(api_port=0, daemon_port=busy))
+
+
+def test_config_dir_falls_back_to_the_copy_in_the_wheel(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:
+    from nightskill import config
+
+    bundled = Path(config.__file__).resolve().parent / "_config"
+    monkeypatch.setattr(config, "ROOT", tmp_path)  # a folder without config/, as after pip install
+    if (bundled / "models.yaml").exists():
+        assert config._default_config_dir() == bundled
+    else:  # a checkout: nothing bundled, the (missing) folder config is kept
+        assert config._default_config_dir() == tmp_path / "config"
+
+
+# The app ------------------------------------------------------------------------------------------
+
+
+@pytest.fixture
+def local_site() -> Iterator[str]:
+    class Page(http.server.BaseHTTPRequestHandler):
+        def do_GET(self) -> None:  # noqa: N802
+            body = b"<html><head><title>Tiny Tasks</title></head><body><button>Add</button></body></html>"
+            self.send_response(200)
+            self.send_header("Content-Type", "text/html; charset=utf-8")
+            self.send_header("Content-Length", str(len(body)))
+            self.end_headers()
+            self.wfile.write(body)
+
+        def log_message(self, *a: Any) -> None:
+            pass
+
+    srv = http.server.ThreadingHTTPServer(("127.0.0.1", 0), Page)
+    threading.Thread(target=srv.serve_forever, daemon=True).start()
+    try:
+        yield f"http://127.0.0.1:{srv.server_address[1]}/"
+    finally:
+        srv.shutdown()
+
+
+async def test_a_link_becomes_a_web_app_entry(clean_env: Path, local_site: str) -> None:
+    name = await lite.register_app(local_site)
+    apps = yaml.safe_load((clean_env / "apps.user.yaml").read_text())["apps"]
+    assert name == "tiny-tasks"
+    assert apps[name]["kind"] == "web" and apps[name]["url"] == local_site and apps[name]["title"] == "Tiny Tasks"
+    assert "Tiny Tasks" in apps[name]["goal"]
+    assert await lite.register_app(local_site) == name  # the same link again: the same app, not tiny-tasks-2
+
+
+async def test_only_web_apps_run_in_lite_mode(clean_env: Path) -> None:
+    with pytest.raises(lite.LiteError, match="desktop app"):
+        await lite.register_app("calculator")
+    with pytest.raises(lite.LiteError, match="unknown app"):
+        await lite.register_app("no-such-app")
+    assert lite.is_url("https://example.org/x") and lite.is_url("www.example.org") and not lite.is_url("todo")
+
+
+async def test_an_unreachable_link_is_a_clear_error(clean_env: Path) -> None:
+    with socket.socket() as s:
+        s.bind(("127.0.0.1", 0))
+        port = s.getsockname()[1]  # closed again: nothing listens there
+    with pytest.raises(lite.LiteError, match="Could not open"):
+        await lite.register_app(f"http://127.0.0.1:{port}/")
+
+
+# The browser slot ----------------------------------------------------------------------------------
+
+
+def test_web_only_daemon_reports_web_and_refuses_desktop_apps(monkeypatch: pytest.MonkeyPatch) -> None:
+    monkeypatch.delenv("NIGHTSKILL_DAEMON_TOKEN", raising=False)
+    monkeypatch.setenv("DISPLAY", ":987")  # no X server there: a browser slot does not care
+    client = TestClient(daemon.create_app(201, web_only=True))
+    h = client.get("/health")
+    assert h.status_code == 200 and h.json()["platform"] == "web"
+    assert client.post("/check", json={"app": {"kind": "web", "url": "http://x"}}).json()["available"]
+    desk = client.post("/check", json={"app": {"kind": "desktop", "launch": "sh"}}).json()
+    assert not desk["available"] and "web apps only" in desk["reason"]
+    r = client.post("/launch", json={"app": {"name": "calc", "kind": "desktop", "launch": "sh"}})
+    assert r.status_code == 400 and "web apps only" in r.json()["detail"]
+    assert client.get("/apps/installed").status_code == 501
+    assert client.get("/screenshot").status_code == 409
+
+
+async def test_pool_gives_web_apps_a_browser_slot_and_desktop_apps_never(monkeypatch: pytest.MonkeyPatch) -> None:
+    assert pool.app_platform({"kind": "web", "url": "http://x"}) == "web"
+    assert pool.slot_serves("web", "web") and pool.slot_serves("linux", "web")
+    assert not pool.slot_serves("web", "linux") and not pool.slot_serves("windows", "web")
+
+    web = pool.Slot("lite1", 201, "http://127.0.0.1:7201", "", "unknown")
+
+    async def healthy(slot: pool.Slot) -> bool:
+        slot.platform = "web"
+        return True
+
+    monkeypatch.setattr(pool, "slot_health", healthy)
+    assert (await pool.SandboxPool([web])._take("web")).name == "lite1"
+    monkeypatch.setattr(pool, "NO_SLOT_TIMEOUT_S", 0.0)
+    with pytest.raises(pool.NoSlotError, match="Linux desktop"):
+        await pool.SandboxPool([web])._take("linux")
+
+
+async def test_apps_availability_with_only_a_browser_slot(monkeypatch: pytest.MonkeyPatch) -> None:
+    web = pool.Slot("lite1", 201, "http://127.0.0.1:7201", "", "unknown")
+    monkeypatch.setattr(pool, "configured_slots", lambda: [web])
+
+    async def info(slot: pool.Slot) -> dict[str, Any]:
+        slot.platform = "web"
+        return {"ok": True}
+
+    async def no_http(*a: Any, **k: Any) -> Any:
+        raise AssertionError("the desktop app must be refused before asking the slot")
+
+    monkeypatch.setattr(pool, "slot_info", info)
+    res = await pool.apps_availability({"calc": {"kind": "desktop", "launch": "galculator"}})
+    assert not res["calc"]["available"] and "no linux sandbox slot" in res["calc"]["reason"]
+
+
+# The control room and the terminal ----------------------------------------------------------------------
+
+
+def test_ui_is_served_with_a_fallback_for_its_own_routes(tmp_path: Path) -> None:
+    (tmp_path / "index.html").write_text("<html>control room</html>")
+    (tmp_path / "app.js").write_text("console.log(1)")
+    api = FastAPI()
+
+    @api.get("/api/health")
+    def health() -> dict[str, bool]:
+        return {"ok": True}
+
+    lite.mount_ui(api, tmp_path)
+    lite.mount_ui(api, tmp_path)  # once is enough
+    c = TestClient(api)
+    assert c.get("/api/health").json() == {"ok": True}
+    assert c.get("/app.js").text == "console.log(1)"
+    assert "control room" in c.get("/live/run-123").text
+    assert "control room" in c.get("/").text
+    assert c.get("/api/nope").status_code == 404
+
+
+def test_find_ui_dist_reads_the_env(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:
+    (tmp_path / "index.html").write_text("x")
+    monkeypatch.setenv("NIGHTSKILL_UI_DIST", str(tmp_path))
+    assert lite.find_ui_dist() == tmp_path
+
+
+def test_progress_prints_what_happens() -> None:
+    from rich.console import Console
+
+    console = Console(record=True, width=200)
+    p = lite.Progress(console, "r1")
+    p({"run_id": "r1", "type": "plan", "payload": {"iteration": 1, "groups": [
+        {"id": "g1", "title": "Add a task", "status": "pending"}]}})
+    p({"run_id": "r1", "type": "group_status", "group_id": "g1", "payload": {"status": "running"}})
+    p({"run_id": "r1", "type": "action", "payload": {"step": 3, "describe": "click 'Add'", "ok": False, "error": "gone"}})
+    p({"run_id": "other", "type": "action", "payload": {"step": 1, "describe": "not mine"}})
+    p({"run_id": "r1", "type": "budget_reached", "payload": {"cost_usd": 0.29, "budget_usd": 0.3}})
+    p({"run_id": "r1", "type": "generation", "payload": {"phase": "done", "verified": 4, "failed": 1}})
+    p({"run_id": "r1", "type": "observe", "payload": {}})
+    text = console.export_text()
+    assert "round 1: Add a task" in text and "Add a task: running" in text
+    assert "step 3: click 'Add'  failed gone" in text and "not mine" not in text
+    assert "4 verified, 1 failed" in text and p.budget_reached.is_set()
+
+
+# The command line ----------------------------------------------------------------------------------------
+
+
+def test_learn_lite_runs_in_process(monkeypatch: pytest.MonkeyPatch) -> None:
+    from nightskill import cli
+
+    seen: dict[str, Any] = {}
+
+    def fake_run_lite(target: str, opts: lite.LiteOptions, console: Any) -> dict[str, Any]:
+        seen.update(target=target, opts=opts)
+        return {"status": "done"}
+
+    def no_api(*a: Any, **k: Any) -> Any:
+        raise AssertionError("--lite must not call a running API")
+
+    monkeypatch.setattr(lite, "run_lite", fake_run_lite)
+    monkeypatch.setattr(cli, "_req", no_api)
+    res = CliRunner().invoke(cli.app, ["learn", "https://x.test/", "--lite", "--budget", "0.5", "--api-port", "8111",
+                                       "--daemon-port", "7222", "--no-browser"])
+    assert res.exit_code == 0, res.output
+    assert seen["target"] == "https://x.test/"
+    o = seen["opts"]
+    assert (o.budget_usd, o.api_port, o.daemon_port, o.open_browser) == (0.5, 8111, 7222, False)
+
+
+def test_learn_without_lite_still_talks_to_the_api(monkeypatch: pytest.MonkeyPatch) -> None:
+    from nightskill import cli
+
+    calls: list[tuple[str, str, Any]] = []
+
+    def fake_req(method: str, path: str, **kw: Any) -> Any:
+        calls.append((method, path, kw.get("json")))
+        return {"id": "calc-1", "budget_usd": 0.5}
+
+    monkeypatch.setattr(cli, "_req", fake_req)
+    monkeypatch.setattr(lite, "run_lite", lambda *a, **k: pytest.fail("lite mode without --lite"))
+    res = CliRunner().invoke(cli.app, ["learn", "calculator", "--no-browser"])
+    assert res.exit_code == 0, res.output
+    assert calls == [("POST", "/api/runs", {"app": "calculator", "budget_usd": None, "goal": None})]
+    assert "Started run calc-1" in res.output
+
+
+def test_learn_lite_prints_fixable_problems_without_a_traceback(monkeypatch: pytest.MonkeyPatch) -> None:
+    from nightskill import cli
+
+    def busy(*a: Any, **k: Any) -> Any:
+        raise lite.LiteError("port 8100 for the API is in use: pick another one with --api-port")
+
+    monkeypatch.setattr(lite, "run_lite", busy)
+    res = CliRunner().invoke(cli.app, ["learn", "https://x.test/", "--lite"])
+    assert res.exit_code == 1 and "--api-port" in res.output and "Traceback" not in res.output

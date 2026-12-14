@@ -112,6 +112,7 @@ sign in and the Pro upsells. Three tools came out verified: count matches, subst
 - [Why](#why)
 - [Real runs, real numbers](#real-runs-real-numbers)
 - [Quick start](#quick-start)
+- [Try it without Docker (web apps)](#try-it-without-docker-web-apps)
 - [Operating systems](#operating-systems)
 - [How it works](#how-it-works)
 - [The control room](#the-control-room)
@@ -171,6 +172,37 @@ it. Apps the app finder adds are kept in `data/apps.user.yaml`; hand written one
 [`config/apps.yaml`](config/apps.yaml).
 
 Logins: Langfuse `admin@nightskill.local` / `nightskill`, Grafana is open read only (admin / `nightskill`).
+
+## Try it without Docker (web apps)
+
+For a web app you only need Python 3.12 and a model key. Lite mode runs everything in one process: an
+embedded Postgres with pgvector, an in-memory Redis, the inline queue, the API and a headless Chromium from
+Playwright as the only sandbox slot.
+
+```bash
+pip install "nightskill[lite]"         # or: uvx --from "nightskill[lite]" nightskill learn ...
+export ANTHROPIC_API_KEY=...
+nightskill learn https://some.site --lite --budget 0.5
+```
+
+The link becomes an app entry in `data/apps.user.yaml` (the same one the app finder makes); the name of a web
+app in `config/apps.yaml` works too. The terminal shows the plan, every step and the test results, and at
+the end the cost, the verified tools and the outputs folder. Chromium is installed on the first run if
+Playwright does not have it yet. When a frontend build is found (`npm run build` in `frontend/`, or
+`NIGHTSKILL_UI_DIST`), the control room is served on the API's port and the live page opens.
+
+| Option | Default | |
+| --- | --- | --- |
+| `--api-port` | 8100 | API and control room |
+| `--daemon-port` | 7201 | the browser slot (`nightskill daemon --web-only`) |
+| `--keep-open` | off | keep the API and the control room up after the run, until Ctrl-C |
+| `--no-browser` | off | do not open the live page |
+
+Everything lives in `<data dir>/lite/` (the database in `pgdata/`, the logs in `nightskill.log` and
+`daemon.log`), the tools in `outputs/<app>/`. Memory uses the hash embedder unless you set
+`NIGHTSKILL_EMBEDDING_PROVIDER`. When the budget runs out the run does not wait for you: it generates and
+tests the tools from what it learned. Desktop apps still need `docker compose up` (or `nightskill daemon`
+on a Windows or Mac machine), and so do Langfuse, Grafana and Hatchet.
 
 ## Operating systems
 
@@ -758,6 +790,7 @@ another version with `NIGHTSKILL_PROMPT_<NAME>=v2`.
 
 ```text
 nightskill learn APP [--budget USD] [--follow]   start a run and open the live page
+nightskill learn URL --lite [--budget USD]       web apps without Docker, all in this process
 nightskill runs | status RUN | cost [RUN]        inspect runs and spend
 nightskill pause | resume | step | stop RUN      control a run (resume also works after a restart)
 nightskill speed RUN 2 | budget RUN 1.00         playback speed, raise the budget
@@ -767,6 +800,7 @@ nightskill install-skills APP [--agent A]        copy skills to claude, codex, g
 nightskill memory l0 | search Q | grep P | promote | approve ID | reject ID
 nightskill providers | doctor | hello            check providers, services, slots and tracing
 nightskill daemon [--port 7101] [--host 0.0.0.0] serve this machine's desktop as a slot (Windows, macOS, Linux)
+nightskill daemon --web-only                     serve a browser slot for web apps only
 nightskill access URL                            open a web app locally and get it past certificate errors,
                                                  bot checks and overlays (spend capped by NIGHTSKILL_GLOBAL_MAX_USD)
 ```

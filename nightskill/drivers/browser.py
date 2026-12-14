@@ -19,6 +19,7 @@ app are never followed, and `navigate` only opens pages of the same site.
 
 from __future__ import annotations
 
+import os
 import re
 import time
 from typing import Any
@@ -314,11 +315,20 @@ def _trust_environment_cas() -> None:
         get_logger(__name__).warning("ca_trust_failed", error=str(exc))
 
 
+def headless_default() -> bool:
+    """NIGHTSKILL_BROWSER_HEADLESS=1 (the lite mode sets it): no window, the page's own pixels are the screen."""
+    return os.environ.get("NIGHTSKILL_BROWSER_HEADLESS", "").strip().lower() in ("1", "true", "yes", "on")
+
+
 class BrowserDriver(UIDriver):
     name = "browser"
 
-    def __init__(self, screen: tuple[int, int] = (1280, 800)) -> None:
+    def __init__(self, screen: tuple[int, int] = (1280, 800), headless: bool | None = None) -> None:
         self.screen = screen
+        # Headless: screenshots and coordinates are the page's viewport, not a desktop's screen. Used where
+        # there is no sandbox desktop (lite mode): a headed browser on your own machine would make the
+        # screenshots show your whole screen.
+        self.headless = headless_default() if headless is None else headless
         self.app: dict[str, Any] = {}
         self._pw = None
         self._browser = None
@@ -343,7 +353,7 @@ class BrowserDriver(UIDriver):
             _trust_environment_cas()
             w, h = self.screen
             self._browser = await self._pw.chromium.launch(
-                headless=False,
+                headless=self.headless,
                 args=[f"--window-size={w},{h}", "--window-position=0,0", "--no-first-run", "--disable-infobars", "--test-type",
                       *STEALTH_ARGS],
                 ignore_default_args=STEALTH_IGNORED_DEFAULT_ARGS,
@@ -353,7 +363,11 @@ class BrowserDriver(UIDriver):
     async def _new_page(self) -> None:
         if self._context is not None:
             await self._context.close()
-        self._context = await self._browser.new_context(no_viewport=True)
+        if self.headless:
+            w, h = self.screen
+            self._context = await self._browser.new_context(viewport={"width": w, "height": h})
+        else:
+            self._context = await self._browser.new_context(no_viewport=True)
         await self._context.add_init_script(MUTATION_JS)
         await self._context.add_init_script(STEALTH_JS)
         self.page = await self._context.new_page()
@@ -715,13 +729,19 @@ class BrowserDriver(UIDriver):
 
     def _to_viewport(self, x: int, y: int) -> tuple[int, int]:
         # Screen to viewport: the inverse of the offset used in SNAPSHOT_JS. Approximate
-        # (browser chrome height), only used for vision clicks.
+        # (browser chrome height), only used for vision clicks. Headless, the screen is the viewport.
+        if self.headless:
+            return x, y
         return x, max(0, y - 80)
 
     async def screenshot(self) -> bytes:
         # Full screen grab so the screenshot matches what the control room shows.
         import asyncio
 
+        if self.headless:  # no screen: the viewport is what the agent sees and clicks in
+            if self.page is None:
+                raise RuntimeError("browser not launched")
+            return await self.page.screenshot(type="png")
         return await asyncio.to_thread(take_screenshot_png)
 
 
