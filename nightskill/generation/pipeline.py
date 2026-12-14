@@ -31,13 +31,14 @@ log = get_logger(__name__)
 
 
 FIX_ROUNDS = 2  # test -> fix -> test again, for tools whose generated test failed
+CODEGEN_BATCH = 6  # tools in one codegen answer: more at once and the specs get sloppy or cut off
 READ_ROLES = {"text", "textbox", "entry", "spin button", "combo box", "label", "document", "paragraph", "terminal"}
 INPUT_ROLES = {"combo box", "spin button"}  # where the user types a query, rarely where a result shows
 _PATHLIKE = re.compile(r"^[\d.]+$")
 _TEXT_KEY = re.compile(r"^text\d+$")
 
 
-async def _knowledge(app: str, query: str = "", limit: int = 60) -> tuple[str, set[int], list[dict[str, Any]]]:
+async def _knowledge(app: str, query: str = "", limit: int = 80) -> tuple[str, set[int], list[dict[str, Any]]]:
     """Confident L2 items for codegen: the ones closest to the wanted capabilities first, then the best
     supported. Ranking only by support let a long exploration (menu contents seen many times) push the
     procedures the tools need out of the prompt."""
@@ -107,6 +108,11 @@ def answers_to(retry: list[ToolSpec], asked: list[str]) -> list[ToolSpec]:
     return mine
 
 
+def describe_tools(tools: Any) -> str:
+    """The tools built so far, for a "more tools" round: name, parameters and what each does."""
+    return "\n".join(f"- {t.name}({', '.join(p.name for p in t.params)}): {t.description[:160]}" for t in tools) or "(none)"
+
+
 def render_results(results: list[dict[str, Any]]) -> str:
     def where(r: dict[str, Any]) -> str:
         return f"{r['role']} '{r['name']}' (read source element)" if r["role"] else "visible text (read source texts)"
@@ -134,13 +140,13 @@ async def _screens_and_edges(app: str) -> tuple[str, str]:
     states = await graph_store.all_states(app)
     edges = await graph_store.all_edges(app)
     screens = []
-    for s in sorted(states, key=lambda x: -x["visits"])[:14]:
+    for s in sorted(states, key=lambda x: -x["visits"])[:22]:
         els = "; ".join(e for e in (s["elements"] or [])[:60])
         screens.append(f"### {s['name'] or s['window']} (window '{s['window']}')\n{els}")
     ed = []
     # Actions that changed something say the most about how the app works: they go first.
     edges = sorted(edges, key=lambda e: not (e["effect"] or {}).get("changed"))
-    for e in edges[:120]:
+    for e in edges[:160]:
         if avoided(e):
             ed.append(f"- DANGEROUS (never use): {e['description'][:160]}")
         elif e["to_hash"] != "?":
@@ -320,19 +326,23 @@ async def generate_for_run(run_id: str, app_name: str, only: list[str] | None = 
 
     missing: list[str] = []
 
-    async def codegen(names: list[str], failures: str, second_look: str = "") -> list[ToolSpec]:
-        prompt = render(
-            "codegen", app=app_name, title=app.get("title", app_name), tool_hint=app.get("tool_hint", ""),
-            knowledge=knowledge, skills=skill_text, screens=screens, edges=edges, only=", ".join(names),
-            app_prefix=prefix, failures=failures, results=render_results(results), second_look=second_look,
-        )
+    # Everything codegen knows about the app is the same for every call of this generation: it goes in the
+    # system prompt, which is cached, so the build, fix and "more tools" calls read it at the cache price.
+    context = render(
+        "codegen_context", app=app_name, title=app.get("title", app_name), tool_hint=app.get("tool_hint", ""),
+        knowledge=knowledge, skills=skill_text, screens=screens, edges=edges, app_prefix=prefix,
+        results=render_results(results),
+    )
+
+    async def codegen(names: list[str], failures: str, second_look: str = "", more: str = "") -> list[ToolSpec]:
+        task = render("codegen", only=", ".join(names), failures=failures, second_look=second_look, more=more,
+                      batch=CODEGEN_BATCH)
         _, parsed = await invoke(
             CallContext(role="codegen", run_id=run_id, agent_id="codegen", tags=["generate"]),
-            [SystemMessage(content="You write precise tool specifications grounded only in the evidence given."),
-             HumanMessage(content=prompt)],
+            [SystemMessage(content=context), HumanMessage(content=task)],
             schema=CodegenOutput,
         )
-        out = (parsed.tools if parsed else [])[:6]
+        out = (parsed.tools if parsed else [])[:CODEGEN_BATCH]
         if parsed and not names:
             missing[:] = [m for m in parsed.missing if m.strip()][:6]
         for t in out:
@@ -350,6 +360,11 @@ async def generate_for_run(run_id: str, app_name: str, only: list[str] | None = 
                 bad[t.name] = reason
             else:
                 ok.append(t)
+        # The same steps under another name ("write" and "write_text") is one tool: keep the first, and drop the
+        # copy quietly (it is not a failure to fix or to report). Before the setup checks below, so a test never
+        # sets up with a copy that is then dropped.
+        seen = {same_steps(o): n for n, o in others.items()}
+        ok = [t for t in ok if seen.setdefault(same_steps(t), t.name) == t.name]
         # Tests may set up state with other tools of this answer (add a task before deleting it).
         names = {t.name: t for t in ok} | others
         for t in list(ok):
@@ -368,10 +383,6 @@ async def generate_for_run(run_id: str, app_name: str, only: list[str] | None = 
                     bad[t.name] = f"its test setup uses {', '.join(lost)}, which was rejected: set up with a tool that ships"
                     ok.remove(t)
                     changed = True
-        # The same steps under another name ("write" and "write_text") is one tool: keep the first, and
-        # drop the copy quietly (it is not a failure to fix or to report).
-        seen = {same_steps(o): n for n, o in others.items()}
-        ok = [t for t in ok if seen.setdefault(same_steps(t), t.name) == t.name]
         return ok, bad
 
     specs = await codegen(only or [], await _failure_notes(app_name, only or []))
@@ -398,6 +409,27 @@ async def generate_for_run(run_id: str, app_name: str, only: list[str] | None = 
         rejected = {**rejected, **bad}
         specs += [t for t in extra if t.name in bad]
 
+    if not only:
+        # The wanted capabilities are only where an app starts: a calculator also has memory, percent and
+        # square root, an editor has undo and go to line. Further batches build what else the knowledge
+        # supports, every one tested like the others, until a batch brings nothing new or the cap is reached.
+        settings = get_settings()
+        for round_ in range(settings.gen_expand_rounds):
+            room = settings.gen_max_tools - len(candidates) - len(kept)
+            if room <= 0:
+                break
+            built = {**kept, **{t.name: t for t in candidates}}
+            await emit(run_id, "generation", {"phase": "codegen_more", "round": round_ + 1, "built": len(built)})
+            taken = {t.name for t in specs} | set(kept)
+            extra = [t for t in await codegen([], "", more=describe_tools(built.values())) if t.name not in taken]
+            added, bad = check(extra, built)
+            added = added[:room]  # copies of a built tool were dropped by check first: they take no room
+            candidates += added
+            specs += added + [t for t in extra if t.name in bad]
+            rejected = {**rejected, **bad}
+            if not added:
+                break
+
     status: dict[str, str] = {}
     reasons: dict[str, str] = dict(rejected)
     test_results: dict[str, Any] = {}
@@ -418,6 +450,16 @@ async def generate_for_run(run_id: str, app_name: str, only: list[str] | None = 
                 # Tools verified earlier ship with the test server too: tests use them to set up data.
                 ready = {t.name: t for t in candidates if status.get(t.name) == "verified"}
                 testable = pending + [t for n, t in {**kept, **ready}.items() if n not in {p.name for p in pending}]
+                # A test that sets up with a tool missing from this server (it failed and was not fixed) cannot run.
+                while lost := [t for t in pending if {c.tool for case in t.tests for c in case.setup}
+                               - {x.name for x in testable}]:
+                    for t in lost:
+                        status[t.name] = "failed"
+                        reasons[t.name] = "its test setup uses a tool that failed its own test"
+                    pending = [t for t in pending if t not in lost]
+                    testable = [t for t in testable if t not in lost]
+                if not pending:
+                    break
                 server_dir = R.render_server(app, testable, run_id)
                 ran = await run_pytest(server_dir, slot.api_url, on_test=on_test,
                                        only=[t.name for t in pending] if round_ else None)

@@ -78,6 +78,8 @@ def render_server(app: dict[str, Any], tools: list[ToolSpec], run_id: str) -> Pa
             cases.append({
                 "test_name": f"{t.name}_{i + 1}", "tool": t.name, "args": test_args(t, case), "setup": setup,
                 "contains": case.expect_contains, "equals": case.expect_equals,
+                # A tool that acts and then reads: its test also checks that the read changed, or it proves nothing.
+                "acts": any(st.op not in ("read", "wait") for st in t.steps) and any(st.op == "read" for st in t.steps),
             })
     (d / "tests" / f"test_{app['name'].replace('-', '_')}_tools.py").write_text(
         _env.get_template("test_tools.py.j2").render(app=app, cases=cases)

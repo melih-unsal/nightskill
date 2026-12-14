@@ -285,6 +285,13 @@ def validate_spec(spec: ToolSpec, allowed_evidence: set[int], results: list[dict
             # "Explanation" after clicking "Explanation": the label is on screen whatever the tool did.
             return (f"its test expects {expected!r}, the label of a control the tool clicks, which is shown whatever "
                     "the tool did: expect a value that depends on the tool's input or on data the test setup created")
+    used = {st.param for st in spec.steps if st.param} | {ph for st in spec.steps for field in (st.name, st.text, st.keys, st.css)
+                                                         for ph in re.findall(r"\{(\w+)\}", field or "")}
+    for p in spec.params:
+        if p.name not in used:
+            # "percent(a)" that clicks a fixed '2' and '0': the caller's value never reaches the app.
+            return (f"parameter {p.name} is never used by a step, so the value a caller gives is ignored: put {{{p.name}}} "
+                    "where the steps type or click it (click_each_char for a keypad), or drop the parameter")
     return None
 
 

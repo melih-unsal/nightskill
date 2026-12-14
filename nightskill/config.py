@@ -93,6 +93,10 @@ class Settings(BaseSettings):
     embedding_model: str = "Qwen/Qwen3-Embedding-0.6B-Q"
     embedding_dim: int = 1024
     gen_min_confidence: float = 0.7
+    # How many tools one generation may build. Codegen answers in batches of at most 6 tools; after the wanted
+    # capabilities, further batches cover other things the knowledge supports, until no new tool comes back.
+    gen_max_tools: int = 18
+    gen_expand_rounds: int = 2
 
     # Observability.
     langfuse_host: str = Field("http://localhost:3000", validation_alias=AliasChoices("LANGFUSE_HOST", "LANGFUSE_BASE_URL"))
@@ -140,6 +144,8 @@ EDITABLE_SETTINGS = {
     "l0_max_tokens": int,
     "l1_max_tokens": int,
     "gen_min_confidence": float,
+    "gen_max_tools": int,
+    "gen_expand_rounds": int,
 }
 
 

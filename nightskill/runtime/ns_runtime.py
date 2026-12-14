@@ -143,6 +143,19 @@ def run_steps(steps: list[dict[str, Any]], params: dict[str, Any]) -> str:
     return output
 
 
+def read_before(app: dict[str, Any], spec: dict[str, Any], params: dict[str, Any]) -> str | None:
+    """What the tool's last read shows before the tool acts, or None when it cannot be read yet (a dialog the
+    tool opens). A test uses it to tell a tool that did something from one whose result was there already."""
+    launch(app)
+    reads = [st for st in spec["steps"] if st["op"] == "read"]
+    if not reads:
+        return None
+    try:
+        return _read(reads[-1], params)
+    except Exception:  # noqa: BLE001 - the control appears only after the tool acts
+        return None
+
+
 def run_tool(app: dict[str, Any], spec: dict[str, Any], params: dict[str, Any]) -> str:
     launch(app)
     return run_steps(spec["steps"], params)
