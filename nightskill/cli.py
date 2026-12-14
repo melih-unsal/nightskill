@@ -417,6 +417,72 @@ def install_skills(
         raise typer.Exit(1)
 
 
+@app.command("hub")
+def hub_list() -> None:
+    """List the apps that were already learned and can be installed with `nightskill install APP`."""
+    from nightskill import hub
+
+    index = hub.load_index()
+    table = Table(title="nightskill hub: learned apps, ready to install")
+    for col in ("app", "kind", "verified tools", "screens", "learning cost"):
+        table.add_column(col)
+    for e in index["apps"]:
+        table.add_row(f"{e['name']} ({e['title']})", e["platform"], str(len(e["tools"])), str(e.get("screens", "")),
+                      _usd(e.get("cost_usd")))
+    console.print(table)
+    console.print("Install one with: nightskill install APP --agent claude")
+
+
+@app.command("install")
+def install_from_hub(
+    app_name: str = typer.Argument(..., metavar="APP"),
+    agent: str = typer.Option("claude", "--agent", "-a", help="claude, codex, gemini or copilot"),
+    sandbox_url: str = typer.Option("http://localhost:7001", help="The nightskill daemon the tools drive the app through"),
+    yes: bool = typer.Option(False, "--yes", "-y", help="Do not ask for confirmation"),
+) -> None:
+    """Install a learned app from the hub: its Agent Skills and its MCP server, for a coding agent."""
+    import shlex
+    import shutil
+    import subprocess
+
+    from nightskill import hub
+    from nightskill.generation.install import AGENTS, check_agent, install, mcp_setup, skills_dir
+
+    try:
+        check_agent(agent)
+        e = hub.entry(app_name)
+    except (KeyError, ValueError) as exc:
+        console.print(f"[red]{exc.args[0]}[/red]")
+        raise typer.Exit(2)
+    console.print(f"[bold]{e['title']}[/bold]: {len(e['tools'])} verified tools")
+    for t in e["tools"]:
+        console.print(f"  {t['name']}: {t['description'][:110]}")
+    if not yes and not typer.confirm(f"Install them for {AGENTS[agent]['label']} (skills into {skills_dir(agent)})?"):
+        raise typer.Exit(1)
+    folder = hub.fetch(app_name)
+    try:
+        res = install(app_name, agent=agent, outputs=folder.parent)
+    except FileNotFoundError as exc:
+        console.print(f"[red]{exc}[/red]")
+        raise typer.Exit(1)
+    console.print(f"installed {len(res['installed'])} skills into {res['target']}")
+    for p in res["skipped"]:
+        console.print(f"[yellow]skipped[/yellow] {p}", soft_wrap=True)
+    server = str(folder.resolve() / "mcp_server" / "server.py")
+    cmd = mcp_setup(app_name, agent, server, sandbox_url)
+    cli = {"claude": "claude", "codex": "codex", "gemini": "gemini"}.get(agent)
+    if cli and shutil.which(cli) and (yes or typer.confirm(f"Register the MCP server with `{cli} mcp add`?")):
+        done = subprocess.run(shlex.split(cmd), capture_output=True, text=True)
+        console.print("MCP server registered." if done.returncode == 0 else f"[red]{done.stderr.strip()[:300]}[/red]")
+    else:
+        console.print("Register the MCP server with:")
+        print(cmd)
+    console.print(
+        f"\nThe tools drive {e['title']} through a nightskill daemon. Start one on the machine that has the app "
+        f"(`nightskill daemon --port 7001`), or use the Docker desktop. The server needs: "
+        f"pip install -r {folder / 'mcp_server' / 'requirements.txt'}", soft_wrap=True)
+
+
 @app.command()
 def doctor() -> None:
     """Check every service the stack needs."""

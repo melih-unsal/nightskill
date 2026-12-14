@@ -55,14 +55,15 @@ def _ours(folder: Path) -> bool:
         return False
 
 
-def install(app: str, target: Path | None = None, agent: str = "claude") -> dict[str, Any]:
+def install(app: str, target: Path | None = None, agent: str = "claude", outputs: Path | None = None) -> dict[str, Any]:
     """Copies every skill of `app` into `target` (default: the agent's skills folder).
 
     A skill keeps its own folder name, which is the `name` in its SKILL.md as the Agent Skills format
     expects. A folder that exists and was not written by nightskill is left alone and reported.
+    `outputs` is where the app's folder is (default: the outputs dir; the hub passes its own).
     """
     check_agent(agent)
-    src = get_settings().outputs_dir / app / "skills"
+    src = (outputs or get_settings().outputs_dir) / app / "skills"
     if not src.exists():
         raise FileNotFoundError(f"No generated skills for {app!r} at {src}. Run a learning run first.")
     dest_root = (target or skills_dir(agent)).expanduser()
