@@ -471,7 +471,6 @@ def access(
     url: str = typer.Argument(..., help="Web app address, e.g. https://pypi.org/"),
     max_usd: float = typer.Option(0.03, help="Model spend limit for this page"),
     vision: bool = typer.Option(True, help="Let the vision model look at the page"),
-    handoff_s: float = typer.Option(0.0, help="Seconds a person may take to answer a human check"),
     hold_s: float = typer.Option(0.0, help="Keep the browser open this long at the end (to watch or record it)"),
     as_json: bool = typer.Option(False, "--json", help="Print the result as JSON"),
 ) -> None:
@@ -496,7 +495,7 @@ def access(
         await drv.launch({"name": "access-check", "kind": "web", "url": url})
         try:
             rt = AccessRuntime(driver=drv, ctx=CallContext(role="access", persist=False), max_usd=max_usd,
-                               handoff_s=handoff_s, use_vision=vision, ledger=ledger, on_event=on_event)
+                               use_vision=vision, ledger=ledger, on_event=on_event)
             res = await ensure_access(rt, url=url)
             if hold_s > 0:
                 await asyncio.sleep(hold_s)

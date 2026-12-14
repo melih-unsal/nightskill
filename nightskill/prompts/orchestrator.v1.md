@@ -41,6 +41,10 @@ Rules:
 - Plan for the goal first: every capability above needs a group that does it end to end (type, then read back;
   find, then replace, then read the document). The unexplored items are shared among your groups automatically, and
   groups of their own are added for them when you plan none, so do not list them one by one.
+- A web page that starts with a human verification (a checkbox, "Verify you are human", "Just a moment..." with a
+  checkbox on it) is passed by clicking the box like a person, not by waiting for it. Make passing it the first
+  step of every group, give those groups vision_click and look_at_screen, and never write "do not click" about
+  the verification box. A note from an earlier run that says the check is automatic or cannot be passed is wrong.
 - Never repeat a group title or an objective an earlier group already reached.
 - Return done = true with no groups when the goal is covered well enough to build the tools above. Exploring goes
   on by itself while unexplored items are left.

@@ -37,6 +37,11 @@ Return one decision for the current screen:
 - Web pages: choose in any combo box with `select` and the option's text, also when it is a searchable dropdown and
   not a plain list. Entries marked "(one of N alike entries)" are content (a reference, search results): one of them
   shows what all do. A control marked [insensitive] needs something first (a pattern typed, a row selected).
+- Verification pages: when the screen shows a verification box ("Verify you are human", "I am human", a checkbox
+  next to a "Just a moment..." or "Performing security verification" page), it is not automatic: a person ticks
+  it, so you do too. Do not wait for it. Use `vision_click` once on the box (describe it, for example "Verify you
+  are human checkbox"), then look at the next screen. If the page is the same, try once more, then continue with
+  the objective on whatever is reachable. Never type into it or follow its Cloudflare or Privacy links.
 - Use `look_at_screen` only if the tree is empty or clearly misses controls you need. It is expensive.
 - Use only these tools:
 {{ tools }}

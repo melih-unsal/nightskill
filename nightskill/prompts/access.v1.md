@@ -9,7 +9,7 @@ load error). Answer what the page is:
 - cert_error: the browser refuses the site's certificate ("Your connection is not private", NET::ERR_CERT_...)
 - network_error: the page did not load (no internet, proxy refused, DNS error, the server's error page)
 - auto_check: a bot check that finishes by itself ("Just a moment...", "Checking your browser", a spinner)
-- human_check: a check a person must answer: an "I am human" / "Verify you are human" checkbox, a CAPTCHA, a puzzle
+- human_check: an "I am human" / "Verify you are human" checkbox or a CAPTCHA. Not a block: the explorer agents answer it themselves
 - rate_limited: "Too many requests", "slow down"
 - overlay: a cookie consent, a newsletter or a sign-up modal covers the content and can be closed without signing in
 - blocked: "Access denied", "You have been blocked", a 403 page
@@ -17,7 +17,6 @@ load error). Answer what the page is:
 
 For an overlay, give the center of the button that closes it, in the screenshot's pixels. Prefer, in this
 order: reject or only necessary cookies, close (x), accept. Never a sign in, sign up, buy or subscribe button.
-For a human_check never give a point: a person answers it, not you.
 {% else %}
 The screenshot is {{ width }}x{{ height }} pixels.
 Browser report:

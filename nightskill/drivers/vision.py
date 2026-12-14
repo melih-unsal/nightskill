@@ -77,7 +77,7 @@ class VisionElement(BaseModel):
 
 class VisionScreen(BaseModel):
     summary: str = Field(description="One sentence: what screen or dialog this is")
-    elements: list[VisionElement] = Field(description="Interactive controls you can see, at most 40")
+    elements: list[VisionElement] = Field(description="Interactive controls you can see, at most 40, page content first, then browser controls")
 
 
 class VisionLocation(BaseModel):
@@ -132,14 +132,46 @@ async def describe_screen(png: bytes, ctx: CallContext, question: str = "") -> t
     return parsed.summary, elements
 
 
+REFINE_BOX = (360, 240)  # screen pixels around the first guess that the second look zooms into
+REFINE_ZOOM = 3
+
+
+def crop_around(png: bytes, x: int, y: int, box: tuple[int, int] = REFINE_BOX, zoom: int = REFINE_ZOOM) -> tuple[str, int, int, float]:
+    """A zoomed crop of the screen around (x, y). Returns (b64, left, top, scale): crop pixel / scale + (left, top) is a screen pixel."""
+    from PIL import Image
+
+    img = Image.open(io.BytesIO(png)).convert("RGB")
+    W, H = img.size
+    bw, bh = min(box[0], W), min(box[1], H)
+    left = max(0, min(W - bw, x - bw // 2))
+    top = max(0, min(H - bh, y - bh // 2))
+    crop = img.crop((left, top, left + bw, top + bh)).resize((bw * zoom, bh * zoom), Image.LANCZOS)
+    buf = io.BytesIO()
+    crop.save(buf, format="PNG")
+    return base64.b64encode(buf.getvalue()).decode(), left, top, float(zoom)
+
+
 async def locate(png: bytes, description: str, ctx: CallContext) -> dict[str, Any]:
+    """Where a control is on the screen, in screen pixels. Two looks: the whole screen for a first guess, then
+    a zoomed crop around it for the exact center (a checkbox is a few pixels wide in a downscaled screen)."""
     b64, sx, sy, (w, h) = prepare_image(png)
     prompt = render("vision", mode="locate", width=w, height=h, description=description)
-    vctx = CallContext(**{**ctx.__dict__, "role": "vision_fallback", "vision": True})
+    vctx = CallContext(**{**ctx.__dict__, "role": "vision_locate", "vision": True})
     _, parsed = await invoke(vctx, [SystemMessage(content=_system()), _image_message(b64, prompt)], schema=VisionLocation)
     result = {"found": False, "x": 0, "y": 0, "confidence": 0.0}
     if parsed is not None and parsed.found:
         result = {"found": True, "x": int(parsed.x * sx), "y": int(parsed.y * sy), "confidence": parsed.confidence}
+        try:
+            cb64, left, top, scale = crop_around(png, result["x"], result["y"])
+            cw, ch = int(REFINE_BOX[0] * scale), int(REFINE_BOX[1] * scale)
+            _, fine = await invoke(vctx, [SystemMessage(content=_system()),
+                                          _image_message(cb64, render("vision", mode="refine", width=cw, height=ch,
+                                                                       description=description))], schema=VisionLocation)
+            if fine is not None and fine.found:
+                result.update(x=int(left + fine.x / scale), y=int(top + fine.y / scale),
+                              confidence=max(result["confidence"], fine.confidence), refined=True)
+        except Exception as exc:  # noqa: BLE001 - the first guess still stands
+            log.warning("vision_refine_failed", error=str(exc)[:200])
     await emit(ctx.run_id, "vision", {"mode": "locate", "description": description, **result}, agent_id=ctx.agent_id)
     log.info("vision_fallback_used", mode="locate", description=description, found=result["found"])
     return result

@@ -240,7 +240,6 @@ fix did not work, and once at the end to confirm the app is usable (about $0.000
 | "Just a moment...", "Checking your browser" | waits (3 to 6 s, up to four times), then reloads once |
 | a cookie wall or a modal | clicks reject, close or accept (in that order), else the point the vision model found, else Escape |
 | "429 Too Many Requests", a proxy or DNS error | backs off and reloads |
-| an "I am human" checkbox, a CAPTCHA | never answers it: hands the page to you in the control room's live view, waits `NIGHTSKILL_ACCESS_HANDOFF_S` seconds, else reports that a person is needed |
 
 Try it on one site, without the API or a database: `nightskill access https://pypi.org/` (needs a display).
 Recordings on real sites behind a TLS-inspecting proxy, with a fresh sandbox browser:
@@ -734,7 +733,6 @@ Everything is documented in [`.env.example`](.env.example). The most useful knob
 | `L1_MAX_TOKENS` | `600` | token budget of each agent's L1 |
 | `NIGHTSKILL_EMBEDDING_PROVIDER` | `local` | `local` (Qwen3-Embedding-0.6B) or `voyage` |
 | `NIGHTSKILL_CA_BUNDLE` | empty | CA bundle the sandbox browser trusts, for a TLS-inspecting proxy (else `SSL_CERT_FILE` and the like) |
-| `NIGHTSKILL_ACCESS_HANDOFF_S` | `180` | seconds the access agent waits for you to answer a human check in the live view |
 | `NIGHTSKILL_ACCESS_MAX_USD` | `0.03` | vision model spend of the access agent per page |
 
 Apps live in [`config/apps.yaml`](config/apps.yaml): how to launch and reset them, the learning goal and
@@ -756,7 +754,7 @@ nightskill install-skills APP [--agent A]        copy skills to claude, codex, g
 nightskill memory l0 | search Q | grep P | promote | approve ID | reject ID
 nightskill providers | doctor | hello            check providers, services, slots and tracing
 nightskill daemon [--port 7101] [--host 0.0.0.0] serve this machine's desktop as a slot (Windows, macOS, Linux)
-nightskill access URL [--handoff-s 60]           open a web app locally and get it past certificate errors,
+nightskill access URL                            open a web app locally and get it past certificate errors,
                                                  bot checks and overlays (spend capped by NIGHTSKILL_GLOBAL_MAX_USD)
 ```
 

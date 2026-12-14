@@ -53,6 +53,8 @@ from nightskill.memory.l1 import MemoryManager
 from nightskill.models.llm import CallContext, invoke
 from nightskill.prompts import render
 
+VERIFY_TEXT = re.compile(r"(verify you are human|i'?m not a robot|i am human|security verification|checking your browser)", re.I)
+
 log = get_logger(__name__)
 
 MAX_PLAN = 8
@@ -170,6 +172,10 @@ def _tools(state: ExplorerState) -> list[str]:
     # Web apps can also move by URL: a link's href or a route is often the shortest way to a page.
     if (state.get("app_spec") or {}).get("kind") == "web" and "open_url" not in tools:
         tools.append("open_url")
+    if (state.get("app_spec") or {}).get("kind") == "web":
+        for t in ("vision_click", "look_at_screen"):  # a check box in another origin's frame is only on the screenshot
+            if t not in tools:
+                tools.append(t)
     return tools
 
 
@@ -223,7 +229,14 @@ async def observe(state: ExplorerState, config: RunnableConfig) -> dict[str, Any
 
     vision_calls = state.get("vision_calls", 0)
     rt.perception = "accessibility"
-    if not snap.useful and "look_at_screen" in _tools(state):
+    gate = False
+    if snap.platform == "web" and "look_at_screen" in _tools(state):
+        # A verification page keeps its check in another origin's frame: the tree shows only the page's links, so
+        # the agent would call the page empty and finish. The screenshot shows the check; look at it.
+        from nightskill.agents.access import looks_blocked
+
+        gate = looks_blocked(snap.window_title, snap.url) or (len(snap.actionable()) <= 3 and bool(VERIFY_TEXT.search(" ".join(snap.texts))))
+    if (not snap.useful or gate) and "look_at_screen" in _tools(state):
         # Accessibility tree missing or useless: fall back to vision for this screen.
         from nightskill.drivers.vision import describe_screen
 

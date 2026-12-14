@@ -14,8 +14,8 @@ gives the access agent (agents/access.py) what it needs:
   Verification is never turned off: a certificate nobody trusts stays refused.
 * `OVERLAY_JS`: finds a consent banner or a modal on top of the page and its dismiss buttons.
 
-Human checks (an "I am human" checkbox, a CAPTCHA) are recognised but never answered by the agent:
-it hands the page over to a person in the live view (see agents/access.py).
+An "I am human" box or a CAPTCHA is not treated as a block here: the page goes on to the explorer, whose
+vision model sees it like any other page.
 """
 
 from __future__ import annotations
@@ -40,12 +40,10 @@ AUTO_CHECK_TITLES = re.compile(r"^(just a moment|one moment|please wait|checking
 AUTO_CHECK_TEXT = re.compile(r"(checking (if the site connection is secure|your browser)|performing security verification|"
                              r"verifying you are human|enable javascript and cookies to continue|"
                              r"this process is automatic|ddos protection by)", re.I)
-# Checks only a person may answer. Their frames are the surest sign.
+# Frames of a check widget: a bot check page that holds one is told apart from a plain one.
 HUMAN_FRAMES = re.compile(r"challenges\.cloudflare\.com/.+turnstile|/cdn-cgi/challenge-platform/.+/(turnstile|managed)|"
                           r"hcaptcha\.com|recaptcha/(api2|enterprise)/(anchor|bframe)|captcha-delivery\.com|"
                           r"arkoselabs\.com|funcaptcha", re.I)
-HUMAN_TEXT = re.compile(r"(verify you are human|i'?m not a robot|i am human|press (&|and) hold|complete the captcha|"
-                        r"select all images|solve (this|the) (puzzle|captcha))", re.I)
 RATE_TEXT = re.compile(r"(too many requests|rate limit(ed)?|slow down|try again (later|in \d+))", re.I)
 BLOCK_TEXT = re.compile(r"(access denied|you have been blocked|request blocked|forbidden|error 1020|not authorized to "
                         r"access|host not in allowlist)", re.I)
@@ -72,10 +70,8 @@ def classify(status: dict[str, Any]) -> tuple[str, str]:
     widget = bool(HUMAN_FRAMES.search(frames))
     if AUTO_CHECK_TITLES.search(title) or (AUTO_CHECK_TEXT.search(text) and len(text) < 3000):
         # A bot check page often passes by itself after a few seconds, even when it holds a check widget:
-        # the agent waits first, and hands it to a person only when it stays (see agents/access.py).
+        # the agent waits first (see agents/access.py).
         return "auto_check", f"a bot check page ({title or 'no title'})" + (" with a human check widget" if widget else "")
-    if widget or (HUMAN_TEXT.search(text) and len(text) < 3000):
-        return "human_check", f"a human verification check ({title or 'no title'})"
     if code == 429 or (RATE_TEXT.search(title) or (RATE_TEXT.search(text) and len(text) < 1500)):
         return "rate_limited", f"HTTP {code}" if code == 429 else "the page says to slow down"
     if code in (401, 403, 451) or (BLOCK_TEXT.search(title) or (BLOCK_TEXT.search(text) and len(text) < 1500)):

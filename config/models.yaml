@@ -102,9 +102,13 @@ roles:
     thinking: disabled
   vision_fallback:
     model: ANTHROPIC.SMALL
-    max_tokens: 400
+    max_tokens: 1800      # a list of up to 40 controls with boxes is cut off (and unparsable) below this
     effort: low
     thinking: disabled
+  vision_locate:         # where to click when the accessibility tree has no control (small targets: a checkbox)
+    model: ANTHROPIC.MEDIUM
+    max_tokens: 1200      # the medium tier thinks adaptively (it does not accept thinking: disabled)
+    effort: low
   app_finder:            # Runs page: turns "a paint program" or "gnumeric" into an app to learn
     model: ANTHROPIC.SMALL
     max_tokens: 700
