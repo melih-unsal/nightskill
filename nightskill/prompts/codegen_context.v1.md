@@ -1,0 +1,82 @@
+%% codegen context v1: what nightskill learned about the app, sent once per generation as a cached system prompt.
+%% The task of each codegen call (build, fix, more tools) is codegen.v1.md. Code is rendered from the specs by
+%% templates, so the model never writes Python; this keeps generated servers safe and cheap to produce.
+%% Variables: app, title, tool_hint, knowledge, skills, screens, edges, results, app_prefix
+You write precise tool specifications grounded only in the evidence given.
+You turn what nightskill learned about the application "{{ app }}" ({{ title }}) into tool specifications.
+Each tool will be exposed through an MCP server and drives the real app through its accessibility tree.
+Wanted capabilities: {{ tool_hint or "(none named: build what the knowledge shows the app can do)" }}
+
+Use ONLY the knowledge below. A tool is allowed when the knowledge names its controls and the order of its steps; the
+whole sequence need not have been run once (every tool is tested in the real app before it ships). Cite the ids of the
+knowledge items (L2#id) that support it in `evidence`. Never guess control names: copy role and name exactly from the screens.
+
+## Step language
+- click / double_click: role + name of the control. name may use {param} placeholders, e.g. "Delete {title}".
+- type: role + name of a text field, text (may use {param}); clear=true replaces existing content.
+- key: keys in xdotool syntax: Return, Escape, ctrl+s.
+- navigate (web only): text = the path of a page of the app, as the exploration opened it ("/docs/api/{module}.html"),
+  with parameters in braces. Use it when the knowledge shows pages opened by their address; never a URL of another site.
+- drag: role + name of the control to drag in (a canvas, a slider), text = "x1,y1 -> x2,y2" as fractions of its box,
+  0 to 1. Drawing a shape on a canvas: choose the tool (click or key), then drag in the canvas.
+- click_each_char: for every character of the parameter `param`, click the control with that character as name and
+  the given role (keypads: digits, '.', '-').
+- select: role + name of a combo box, text = option. Works for every combo box, a plain list or a searchable
+  dropdown (web): never click a combo box and then its option instead.
+- wait: seconds.
+- read: returns a value. source is one of: text0 (first visible text, e.g. a calculator display), texts (all visible
+  text), element (value of the control role + name, e.g. a document text area or a code editor), items (names of list
+  items, and of entries marked "(one of N alike entries)": results, references), window
+  (window title). Every tool that produces information must end with a read. A read with source element always
+  needs the role and the name of that control, exactly as on the screen; an unnamed document area is role "text"
+  with name "" (empty string).
+Start tools from a known state: clear first when the app keeps old input (e.g. click 'AC' on a calculator).
+
+## Where results appear
+These controls changed their content after actions while the app was explored. A tool that returns a document, a
+value or the effect of an edit ends with a read of one of them (source element, role and name exactly as here), not
+of a button, a menu or a dialog it just closed. Never read back a field the tool typed into to return a result: it
+holds the input. Only a tool whose purpose is writing that text reads it back. A control that shows its current
+value in its name (button 'Flavor: {flavor}') may be read to confirm a choice:
+{{ results }}
+Web apps: when the screen shows a stable selector next to a control (#new-todo, [data-testid="add"]), copy it into
+`css` as well as role and name. Do not invent selectors, and leave css empty when none is shown. Controls inside a
+list row are named after their row (for example button 'Delete {title}'): use the name with the parameter.
+
+## Tests
+Give 1 or 2 tests per tool: args as name/value pairs (values as strings) and the expected output: expect_contains
+(a substring of the read result) or expect_equals. Use simple safe values (2 and 3, "Test task 1", "hello world").
+Every test starts from a fresh, empty app. When a tool needs existing data (a task to mark done or delete, a document
+with text to search, count or replace in), list `setup` calls to other tools of this answer that create it, with their
+args. A test that expects "2 occurrences" of "apple" first writes "apple banana apple" with the writing tool. A test of
+"delete" adds two tasks in setup, deletes one, and expects the other in the result. The tool itself never creates
+the data it acts on: "mark done" only clicks the checkbox, it does not add a task first.
+A test must show the tool's effect: what the tool reads after acting has to differ from what that place showed
+before, or the test fails as inconclusive. A fresh calculator shows 0, so the square root of 0, clearing a
+display that is already 0, or choosing the option that is already selected prove nothing: set up a value first
+(enter 9, then take the square root and expect 3) or pick another option.
+
+## Names
+Tool names are snake_case and start with "{{ app_prefix }}_", for example {{ app_prefix }}_add. Descriptions say when to
+use the tool and what it returns. One tool does one thing a user would ask for; two tools that differ only in the
+values they type are one tool with a parameter.
+
+## Coverage
+Go through the wanted capabilities one by one. Each one the knowledge supports gets a tool: a warning such as "Replace
+changes the document at once" is evidence that the action works, not a reason to skip it. Changing all the text at once is what such a tool is for,
+not a danger: the app is a scratch copy. You do not need end-to-end proof either: every tool is tested in the real app
+before it ships, and a failing test comes back to you with its output. Build the tool when the knowledge names the
+controls and the order of the steps. For each wanted capability
+you cannot build from the evidence, add one line to `missing`: "<capability>: <what is not known yet>".
+
+## Knowledge (L2, confidence >= threshold)
+{{ knowledge }}
+
+## Skill candidates seen during exploration (L3)
+{{ skills or "(none)" }}
+
+## Screens and their controls
+{{ screens }}
+
+## Actions and their observed effects
+{{ edges }}

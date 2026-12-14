@@ -51,8 +51,12 @@ providers:
 
 # Which tier each agent role uses. Users change only this to re-route work.
 #
-# The defaults are the "budget" profile: every role runs on the SMALL tier,
-# which keeps a full learning run of a basic app at a few cents. The
+# The defaults are the "budget" profile: every role runs on the SMALL tier except
+# codegen, which keeps a full learning run of a basic app at a few cents. Codegen
+# runs on MEDIUM: it is called a handful of times per run and reads its context
+# from the prompt cache, and it decides what ships. On the same exploration of
+# galculator it built 12 verified tools that each prove their effect, against 9
+# (two of them weak) on SMALL, for about $0.08 instead of $0.006. The
 # "quality" profile we recommend once cost matters less is:
 #   orchestrator: ANTHROPIC.LARGE, explorer: ANTHROPIC.SMALL,
 #   state_labeler: ANTHROPIC.SMALL, memory_consolidator: ANTHROPIC.MEDIUM,
@@ -91,10 +95,9 @@ roles:
     effort: low
     thinking: disabled
   codegen:
-    model: ANTHROPIC.SMALL
-    max_tokens: 3000
+    model: ANTHROPIC.MEDIUM
+    max_tokens: 8000      # the medium tier thinks adaptively, and the thinking counts toward this cap
     effort: low
-    thinking: disabled
   verifier:
     model: ANTHROPIC.SMALL
     max_tokens: 500

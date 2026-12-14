@@ -82,9 +82,15 @@ async def test_rendered_server_exposes_the_tools(tmp_path, monkeypatch):
     sys.modules["server"] = mod
     tspec.loader.exec_module(tmod)
     monkeypatch.setattr(tmod.rt, "reset_app", lambda app: None)
+    monkeypatch.setattr(tmod.rt, "read_before", lambda app, s, args: "0")
     await tmod.test_calculator_multiply_1()
     monkeypatch.setattr(mod.rt, "run_tool", lambda app, s, args: "41")
     with pytest.raises(AssertionError):
+        await tmod.test_calculator_multiply_1()
+    # The right value that was on the screen before the tool acted proves nothing about the tool.
+    monkeypatch.setattr(mod.rt, "run_tool", lambda app, s, args: "42")
+    monkeypatch.setattr(tmod.rt, "read_before", lambda app, s, args: "42")
+    with pytest.raises(AssertionError, match="inconclusive"):
         await tmod.test_calculator_multiply_1()
 
 
@@ -435,7 +441,9 @@ async def test_a_tool_whose_test_failed_is_fixed_from_the_test_output(db, tmp_pa
         "texteditor_write_text": "verified", "texteditor_count": "verified", "texteditor_replace_all": "verified"}, result["tools"]
     assert result["fixed_by_test"] == ["texteditor_count"] and runs == [None, ["texteditor_count"]]
     assert "replace all: risky" in prompts[1] and result["missing"] == []  # the second look built what was left out
-    fix_prompt = prompts[2]
+    more = [p for p in prompts if "These tools are built already" in p]
+    assert more and "texteditor_write_text(text)" in more[0]  # one "more tools" round, which brought nothing new
+    fix_prompt = next(p for p in prompts if "Only produce specs for these tools" in p)
     assert "got 'Search for: | 0 occurrences'" in fix_prompt and "fresh, empty app" in fix_prompt
     assert "text '' (read source element), changed 1 times by other actions" in fix_prompt  # where results appear
     assert "may call in `setup` (exact names): texteditor_write_text(text)" in fix_prompt
@@ -572,6 +580,10 @@ def test_picking_an_option_by_name_needs_no_setup_but_acting_on_an_item_does():
 
 
 def _web_spec(steps, returns="the result", description="Use to do it.", params=("pattern", "text", "replacement")):
+    import re
+
+    used = {p for st in steps for p in re.findall(r"\{(\w+)\}", st.get("text") or st.get("name") or "")}
+    params = tuple(p for p in params if p in used) or params[:1]  # a spec declares the parameters its steps use
     return S.ToolSpec.model_validate({
         "name": "regex101_tool", "description": description, "returns": returns,
         "params": [{"name": p, "type": "string", "description": p} for p in params],
@@ -735,3 +747,84 @@ def test_search_then_open_the_entry_is_not_creating_data():
     assert not S.creates_data(spec)
     add, _ = _todo_tools()
     assert S.creates_data(add)
+
+
+@pytest.mark.db
+async def test_more_rounds_build_tools_beyond_the_wanted_ones_up_to_the_cap(db, tmp_path, monkeypatch):
+    """After the wanted capabilities, codegen is asked for other tools the knowledge supports. Copies of a tool
+    under another name are dropped, the cap holds, and every call shares one cached system prompt."""
+    from contextlib import asynccontextmanager
+
+    import nightskill.generation.pipeline as P
+    from nightskill.config import get_settings
+    from nightskill.memory import l2
+    from nightskill.memory.embeddings import embed_documents
+    from nightskill.sandbox.pool import Slot
+
+    monkeypatch.setattr(type(get_settings()), "outputs_dir", tmp_path, raising=False)
+    capped = get_settings().model_copy(update={"gen_max_tools": 3, "gen_expand_rounds": 3})
+    vec = (await embed_documents(["Write and undo in the editor"]))[0]
+    l2_id, _ = await l2.store_inference(l2.Inference(kind="procedure", title="Write and undo", confidence=0.95, sources=[],
+                                                     text="Type into the document; Edit > Undo takes the last edit back."),
+                                        "texteditor", "run-more", vec)
+
+    def tool(name: str, steps: list, param: bool = True) -> S.ToolSpec:
+        setup = [] if param else [{"tool": "texteditor_write_text", "args": [{"name": "text", "value": "hello"}]}]
+        return S.ToolSpec.model_validate({
+            "name": name, "description": f"Use to {name}.", "returns": "text", "evidence": [l2_id], "steps": steps,
+            "params": [{"name": "text", "type": "string", "description": "t"}] if param else [],
+            "tests": [{"args": [{"name": "text", "value": "hello"}] if param else [], "expect_contains": "hello",
+                       "setup": setup}]})
+
+    write = tool("texteditor_write_text", [{"op": "type", "role": "text", "name": "", "text": "{text}", "clear": True},
+                                           {"op": "read", "source": "element", "role": "text", "name": ""}])
+    copy = tool("texteditor_type_text", [{"op": "type", "role": "text", "name": "", "text": "{x}", "clear": True},
+                                         {"op": "read", "source": "element", "role": "text", "name": ""}])
+    copy.steps[0].text = "{text}"
+    read = tool("texteditor_read_text", [{"op": "read", "source": "element", "role": "text", "name": ""}], param=False)
+    undo = tool("texteditor_undo", [{"op": "key", "keys": "ctrl+z"}, {"op": "read", "source": "element", "role": "text", "name": ""}],
+                param=False)
+    calls: list[tuple[str, str]] = []
+
+    async def fake_invoke(ctx, messages, *, schema=None, **kw):  # noqa: ANN001, ARG001
+        calls.append((str(messages[0].content), str(messages[-1].content)))
+        if len(calls) == 1:
+            return None, S.CodegenOutput.model_validate({"tools": [write]})
+        if len(calls) == 2:  # the copy of write is dropped quietly, then the cap of 3 leaves room for two more
+            return None, S.CodegenOutput.model_validate({"tools": [copy, read, undo]})
+        return None, S.CodegenOutput.model_validate({"tools": []})
+
+    async def fake_pytest(server_dir, url, timeout=900, on_test=None, only=None):  # noqa: ANN001, ARG001
+        code = (server_dir / "tests" / "test_texteditor_tools.py").read_text()
+        return {n: {"passed": True, "message": ""} for n in
+                ("test_texteditor_write_text_1", "test_texteditor_read_text_1", "test_texteditor_undo_1") if f"def {n}" in code}
+
+    class Pool:
+        @asynccontextmanager
+        async def acquire(self, **kw):  # noqa: ANN003, ARG002
+            yield Slot(name="slot1", index=1, api_url="http://fake", vnc_url=""), None
+
+    monkeypatch.setattr(P, "invoke", fake_invoke)
+    monkeypatch.setattr(P, "run_pytest", fake_pytest)
+    monkeypatch.setattr(P, "get_pool", lambda: Pool())
+    monkeypatch.setattr(P, "get_settings", lambda: capped)
+    result = await P.generate_for_run("run-more", "texteditor", e2e=False)
+
+    verified = sorted(t["name"] for t in result["tools"] if t["status"] == "verified")
+    assert verified == ["texteditor_read_text", "texteditor_undo", "texteditor_write_text"]
+    assert "texteditor_type_text" not in {t["name"] for t in result["tools"]}
+    assert len(calls) == 2  # the cap was reached: no third round
+    assert "These tools are built already" in calls[1][1] and "texteditor_write_text(text)" in calls[1][1]
+    assert len({system for system, _ in calls}) == 1 and "Write and undo" in calls[0][0]  # one cached context
+
+
+def test_a_parameter_no_step_uses_is_rejected():
+    spec = S.ToolSpec.model_validate({
+        "name": "calculator_percent", "description": "Use to take a percent.", "returns": "display",
+        "params": [{"name": "a", "type": "string", "description": "number"}],
+        "steps": [{"op": "click", "role": "push button", "name": "2"}, {"op": "click", "role": "push button", "name": "%"},
+                  {"op": "read", "source": "text0"}],
+        "tests": [{"args": [{"name": "a", "value": "20"}], "expect_contains": "0.2"}], "evidence": [1]})
+    assert "never used" in S.validate_spec(spec, {1})
+    spec.steps[0] = S.Step(op="click_each_char", role="push button", param="a")
+    assert S.validate_spec(spec, {1}) is None

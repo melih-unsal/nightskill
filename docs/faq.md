@@ -44,7 +44,8 @@ never followed. The app finder installs nothing without your yes. You can pause,
 ## Which models does it use?
 
 Any of Anthropic, OpenAI and Google Gemini, or local models through Ollama or vLLM, chosen per role. The
-shipped profile uses the small Anthropic tier for every role. See [Model providers](models.md) and
+shipped profile uses the small Anthropic tier for every role except the code generator, which uses the
+medium tier. See [Model providers](models.md) and
 [Local models](local-models.md).
 
 ## Which coding agents can use the result?

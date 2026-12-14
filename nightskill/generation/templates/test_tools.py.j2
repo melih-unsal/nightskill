@@ -40,7 +40,15 @@ async def test_{{ case.test_name }}():
 {% for s in case.setup %}
         await client.call_tool("{{ s.tool }}", {{ s.args | py }})  # setup
 {% endfor %}
+{% if case.acts %}
+        before = rt.read_before(server.APP, server.SPECS["{{ case.tool }}"], {{ case.args | py }})
+{% endif %}
         result = await client.call_tool("{{ case.tool }}", {{ case.args | py }})
     output = result.data if result.data is not None else (result.content[0].text if result.content else "")
     assert check(str(output), {{ case.contains | py }}, {{ case.equals | py }}), f"got {output!r}"
+{% if case.acts %}
+    assert before is None or str(before).strip() != str(output).strip(), (
+        f"inconclusive: the tool read {output!r}, the same as before it acted, so the test cannot tell whether "
+        "it did anything. Use args or a setup that make its effect show (the square root of 9, not of 0)")
+{% endif %}
 {% endfor %}
