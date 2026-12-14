@@ -124,3 +124,34 @@ def test_a_control_that_shows_its_value_is_found_by_its_label():
            Element(id="e1", role="button", name="Delimiter: /", actions=["click"])]
     assert resolve_selector(els, {"role": "button", "name": "Flavor: PCRE2 (PHP)"}).id == "e0"
     assert resolve_selector(els, {"role": "button", "name": "Copy"}) is None
+
+
+async def test_vision_locate_refines_the_first_guess_in_a_zoomed_crop(monkeypatch) -> None:
+    import io
+
+    from PIL import Image
+
+    from nightskill.drivers import vision
+    from nightskill.models.llm import CallContext
+
+    img = Image.new("RGB", (1600, 1000), "white")
+    buf = io.BytesIO()
+    img.save(buf, format="PNG")
+    calls: list[str] = []
+
+    async def fake_invoke(ctx, messages, schema=None, **kw):  # noqa: ANN001, ANN003
+        calls.append(ctx.role)
+        if len(calls) == 1:  # first look: a rough point
+            return None, vision.VisionLocation(found=True, x=700, y=400, confidence=0.5)
+        return None, vision.VisionLocation(found=True, x=540, y=360, confidence=0.9)  # centre of the zoomed crop
+
+    async def no_emit(*a, **k):  # noqa: ANN002, ANN003
+        return None
+
+    monkeypatch.setattr(vision, "invoke", fake_invoke)
+    monkeypatch.setattr(vision, "emit", no_emit)
+    out = await vision.locate(buf.getvalue(), "the checkbox", CallContext(role="explorer", persist=False))
+    assert calls == ["vision_locate", "vision_locate"]
+    assert out["found"] and out.get("refined")
+    assert out["confidence"] == 0.9
+    assert abs(out["x"] - 700) < 400 and abs(out["y"] - 400) < 300  # inside the crop around the first guess
