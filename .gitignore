@@ -39,7 +39,6 @@ outputs/*
 !outputs/todo/
 !outputs/libreoffice-calc/
 !outputs/libreoffice-writer/
-!outputs/gimp/
 !outputs/regex101/
 !outputs/hub.json
 !outputs/regex101/
@@ -54,3 +53,6 @@ outputs/*
 *.rdb
 *.tsbuildinfo
 .claude/worktrees/
+
+# The Acme CRM example builds its seed database inside its image
+docker/adminpanel/seed.sqlite3

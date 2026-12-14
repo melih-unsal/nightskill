@@ -143,19 +143,13 @@ apps:
       Never change the program options.
     tool_hint: write text into the document, read the document text, find and replace text, make the document text bold, count the words, save the document under a file name, export the document as PDF.
 
-  gimp:
-    title: GIMP
-    install_hint: install it with your package manager (apt install gimp)
-    kind: desktop
-    launch: gimp --no-splash --no-data --no-fonts
-    process: gimp-2.10
-    atspi_name: gimp-2.10
-    wm_class: gimp
-    startup_timeout: 90
-    reset: rm -rf "$HOME/.config/GIMP" "$HOME/Pictures/"*
+  admin-panel:
+    title: Acme CRM (Django admin)
+    kind: web
+    url: http://adminpanel:8000/admin/
+    reset: ""
     goal: >
-      Learn the image editor without drawing by hand: creating a new image with File > New and a given size,
-      reading the image size, the Image menu (Scale Image, Canvas Size, Flip Horizontally, Rotate), the Colors menu
-      (Invert, Desaturate), and exporting the image to ~/Pictures as PNG with File > Export As.
-      Never change the Preferences.
-    tool_hint: create a new image of a given width and height, read the image size, scale the image to a new size, flip the image, rotate the image, invert the colors, export the image as a PNG file.
+      Learn the Acme CRM admin panel, an internal tool with no API: the customer list, searching customers,
+      filtering customers by status, adding a customer, changing a customer's status or city, reading a
+      customer's details and orders, the order list, and changing an order's status. Never delete anything.
+    tool_hint: search customers by name and read the results, add a customer, change a customer's status, read a customer's details, list the orders with a given status, change an order's status.
