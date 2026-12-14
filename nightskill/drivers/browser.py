@@ -86,13 +86,18 @@ SNAPSHOT_JS = r"""
     return 'textbox';
   };
   const textOf = (el) => (el.innerText || el.textContent || '').replace(/\s+/g, ' ').trim();
+  // A row's text with each dropdown read as its chosen value, not as all its options ("Paid", not "New Paid Shipped").
+  const rowText = (el) => { let t = textOf(el);
+    for (const sel of el.querySelectorAll('select')) { const all = textOf(sel); const o = sel.selectedOptions[0];
+      if (all) t = t.replace(all, o ? textOf(o) : ''); }
+    return t.replace(/\s+/g, ' ').trim(); };
   const nameOf = (el) => {
     const aria = el.getAttribute('aria-label'); if (aria) return aria.trim();
     const lb = el.getAttribute('aria-labelledby');
     if (lb) { const n = lb.split(/\s+/).map(id => document.getElementById(id)).filter(Boolean).map(textOf).join(' '); if (n) return n; }
     if (el.id) { const l = document.querySelector(`label[for="${CSS.escape(el.id)}"]`); if (l) return textOf(l); }
     if (el.tagName === 'INPUT' || el.tagName === 'TEXTAREA') return (el.getAttribute('placeholder') || el.getAttribute('title') || el.getAttribute('name') || '').trim();
-    const t = textOf(el); if (t) return t.slice(0, 80);
+    const t = rowText(el); if (t) return t.slice(0, 80);
     return (el.getAttribute('title') || el.getAttribute('alt') || '').trim();
   };
   const visible = (el) => {
@@ -201,9 +206,12 @@ SNAPSHOT_JS = r"""
       if (el.tagName === 'PRE' || (el.tagName === 'CODE' && (el.innerText || '').includes('\n'))) { blocks.add(el); const t = (el.innerText || '').trim().slice(0, 1500); if (t && !texts.includes(t)) texts.push(t); continue; }
       if (TEXT_TAGS.has(el.tagName) && ownText(el)) addText(textOf(el));
       // Bare <div>s are layout; a list's rows share a class (or are <tr>, <article>).
-      if ((['TR','ARTICLE'].includes(el.tagName) || (['DIV','SECTION'].includes(el.tagName) && el.classList.length))
-          && alike(el) >= 3 && !within(el, rows)) {
-        const t = textOf(el);
+      // A row of a data table (one with a header row) is a row even when a search leaves only one.
+      const dataRow = el.tagName === 'TR' && el.parentElement && el.parentElement.tagName === 'TBODY'
+          && el.closest('table').tHead && !el.closest('nav');
+      if (((['TR','ARTICLE'].includes(el.tagName) || (['DIV','SECTION'].includes(el.tagName) && el.classList.length))
+          && alike(el) >= 3 || dataRow) && !within(el, rows)) {
+        const t = rowText(el);
         if (t.length >= 2 && t.length < 200) role = 'listitem';
       }
       if (!role) continue;
@@ -604,7 +612,13 @@ class BrowserDriver(UIDriver):
 
     async def _click(self, loc: Any) -> None:
         """A click, also when a notification (a toast in an aria-live region) has slid over the control: the
-        notification is not in the way for a person, who would click next to it. A modal dialog still blocks."""
+        notification is not in the way for a person, who would click next to it. A modal dialog still blocks.
+        A control in a closed <details> (a filter group that a click on its title folded) is unfolded first:
+        it is one click away for a person, and the tool should not depend on whether the group starts open."""
+        try:
+            await loc.evaluate(OPEN_DETAILS, timeout=2000)
+        except Exception:  # noqa: BLE001
+            pass
         try:
             await loc.click(timeout=4000)
         except Exception as exc:  # noqa: BLE001
@@ -749,6 +763,12 @@ class BrowserDriver(UIDriver):
 # the screen is the same place whichever entries it shows, and one entry teaches what all do.
 REPEAT_MIN = 3
 REPEAT_NAME_LEN = 16  # menus, tabs and navigation have short names (9 to 14 characters on regex101)
+
+
+OPEN_DETAILS = """el => { const own = el.closest('summary');
+  for (let n = el; n; ) { const d = n.closest('details:not([open])'); if (!d) break;
+    if (!(own && own.parentElement === d)) d.open = true;  // its own summary: the click itself opens it
+    n = d.parentElement; } }"""
 
 
 def mark_repeats(elements: list[Element]) -> list[Element]:

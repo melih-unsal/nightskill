@@ -89,3 +89,16 @@ def test_a_web_tool_can_open_the_app_where_it_runs_for_you(monkeypatch) -> None:
     ns_runtime.launch({"name": "crm", "kind": "web", "url": "http://adminpanel:8000/admin/"}, force=True)
     ns_runtime.launch({"name": "calc", "kind": "desktop", "launch": "galculator"}, force=True)
     assert sent[0]["url"] == "http://localhost:8091/admin/" and "url" not in sent[1]
+
+
+def test_reading_items_skips_filter_links_when_there_are_rows(monkeypatch) -> None:
+    from nightskill.runtime import ns_runtime
+
+    els = [{"role": "listitem", "name": "ADD CUSTOMER", "path": "main2/ul0/li0"},
+           {"role": "listitem", "name": "Ada Lovelace London Active", "path": "main2/table0/tbody1/tr0"},
+           {"role": "listitem", "name": "Lead", "path": "div1/nav1/details2/ul1/li1"}]
+    monkeypatch.setattr(ns_runtime.time, "sleep", lambda s: None)
+    monkeypatch.setattr(ns_runtime, "snapshot", lambda: {"elements": els})
+    assert ns_runtime._read({"source": "items"}, {}) == "ADD CUSTOMER | Ada Lovelace London Active"
+    monkeypatch.setattr(ns_runtime, "snapshot", lambda: {"elements": els[2:]})
+    assert ns_runtime._read({"source": "items"}, {}) == "Lead"  # a page that is only a menu reads as the menu

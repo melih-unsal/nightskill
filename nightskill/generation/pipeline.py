@@ -267,20 +267,30 @@ async def _seen_selectors(app: str) -> set[str]:
 
 async def _held_data(app: str) -> Callable[[str], bool]:
     """Whether a value is data the app already holds: shown on an explored screen, not typed in by the explorer
-    (what the explorer typed may be gone when a test starts from a fresh app)."""
-    shown = "\n".join(line for s in await graph_store.all_states(app) for line in s["elements"] or []).lower()
-    typed = set()
+    (what the explorer typed may be gone when a test starts from a fresh app).
+
+    A value the explorer typed still counts when a screen showed it before it was first typed: a seeded record
+    ("Ada Lovelace" in a CRM) that an agent also typed into a search box or a form."""
+    states = [(s.get("created_at"), "\n".join(s["elements"] or []).lower()) for s in await graph_store.all_states(app)]
+    shown = "\n".join(text for _, text in states)
+    typed: dict[str, Any] = {}
     for e in await graph_store.all_edges(app):
         a = e["action"] or {}
         sel = a.get("selector") or {}
         if a.get("kind") == "type" and not (SEARCH_NAME.search(str(sel.get("name") or ""))
                                             or str(sel.get("role") or "").lower() in QUERY_ROLES | {"searchbox"}):
-            typed.add(str(a.get("text") or "").strip().lower())
-    typed.discard("")
+            t = str(a.get("text") or "").strip().lower()
+            if t and (t not in typed or (e.get("created_at") and typed[t] and e["created_at"] < typed[t])):
+                typed[t] = e.get("created_at")
+
+    def shown_before(v: str, when: Any) -> bool:
+        return when is not None and any(at is not None and at < when and v in text for at, text in states)
 
     def held(value: str) -> bool:
         v = value.strip().lower()
-        return len(v) > 1 and v in shown and not any(v in t or (len(t) > 2 and t in v) for t in typed)
+        if len(v) <= 1 or v not in shown:
+            return False
+        return all(shown_before(v, when) for t, when in typed.items() if v in t or (len(t) > 2 and t in v))
     return held
 
 

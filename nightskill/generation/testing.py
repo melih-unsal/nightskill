@@ -10,6 +10,7 @@ from __future__ import annotations
 
 import asyncio
 import json
+import re
 import os
 import shutil
 import sys
@@ -22,6 +23,17 @@ from typing import Any
 from nightskill.log import get_logger
 
 log = get_logger(__name__)
+
+
+
+def _plain(text: str) -> str:
+    return " ".join(re.findall(r"[a-z0-9.]+", text.lower().replace(",", ""))).strip(" .")
+
+
+def answer_matches(expect: str, answer: str) -> bool:
+    """Whether the agent's answer holds the expected value, however it formats it ("New (3)" or "New: 3")."""
+    want = _plain(expect)
+    return bool(want) and f" {want} " in f" {_plain(answer).replace('. ', ' ')} "
 
 
 async def run_pytest(server_dir: Path, sandbox_url: str, timeout: float = 900,
@@ -128,7 +140,7 @@ async def claude_e2e(app_name: str, server_dir: Path, sandbox_url: str, task: st
         cost = data.get("total_cost_usd")
     except json.JSONDecodeError:
         answer, cost = text[-2000:], None
-    ok = proc.returncode == 0 and expect.lower() in answer.lower()
+    ok = proc.returncode == 0 and answer_matches(expect, answer)
     return {
         "status": "passed" if ok else "failed",
         "task": task,

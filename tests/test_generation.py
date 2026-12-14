@@ -852,3 +852,12 @@ def test_a_parameter_no_step_uses_is_rejected():
     assert "never used" in S.validate_spec(spec, {1})
     spec.steps[0] = S.Step(op="click_each_char", role="push button", param="a")
     assert S.validate_spec(spec, {1}) is None
+
+
+def test_the_end_to_end_check_ignores_how_the_agent_formats_the_value() -> None:
+    from nightskill.generation.testing import answer_matches
+
+    assert answer_matches("New (", "Per-status order totals:\n- New: 3\n- Paid: 2")
+    assert answer_matches("42", "The result is 42.")
+    assert answer_matches("Hello world", "The document reads: hello world!")
+    assert not answer_matches("4", "the answer is 42")
