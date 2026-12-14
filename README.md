@@ -36,6 +36,23 @@
   <a href="#local-models">Local models</a>
 </p>
 
+### Try it in one minute
+
+Use tools that were already learned, from the [skill hub](#the-skill-hub):
+
+```bash
+pip install "git+https://github.com/melih-unsal/nightskill"
+nightskill hub                                   # the apps learned so far, with their verified tools
+nightskill install admin-panel --agent claude    # skills into ~/.claude/skills, the MCP server into Claude Code
+```
+
+Or learn a web app of your own, with no Docker (Python 3.12 and a model key):
+
+```bash
+pip install "nightskill[lite] @ git+https://github.com/melih-unsal/nightskill"
+nightskill learn https://your.internal.tool --lite --budget 0.5
+```
+
 ---
 
 ## Why
@@ -79,6 +96,23 @@ What makes it work:
   or finish with what it learned.
 - **Bring any model.** Anthropic, OpenAI, Gemini, or fully local with Ollama or vLLM, chosen per role.
 
+### How it compares
+
+Computer use and browser agents decide every click at run time. nightskill moves that work to one learning
+run and leaves you code you can read, test and keep.
+
+| | Computer use agents (Claude computer use, Operator) | Browser agents (browser-use, Stagehand) | Playwright MCP | nightskill |
+| --- | --- | --- | --- | --- |
+| Apps | desktop and web | web | web | desktop (Linux, Windows, macOS) and web |
+| How a task runs | screenshot, think, click, for every step | the model picks every page action | the model picks every browser call | one call to a tool that was learned before |
+| Model calls per task | many | many | many | the one that picks the tool |
+| Before you rely on it | try it and hope | try it and hope | try it and hope | every tool passed a test on a fresh copy of the real app |
+| What you keep | nothing | nothing (or a script you write) | nothing | an MCP server, Agent Skills and their tests, in your repo |
+| Sees the app through | pixels | the DOM | the accessibility snapshot | the accessibility tree; vision only when it is missing |
+
+They are the right choice for a one off task on an app nobody will use again. nightskill is for the apps your
+agents use every day, above all the ones with no API: desktop programs, internal admin panels, old portals.
+
 ## Real runs, real numbers
 
 Each row is one real run on the small model tier, straight from the run's `report.md`. The full outputs of
@@ -110,6 +144,7 @@ sign in and the Pro upsells. Three tools came out verified: count matches, subst
 ## Contents
 
 - [Why](#why)
+- [How it compares](#how-it-compares)
 - [Real runs, real numbers](#real-runs-real-numbers)
 - [Quick start](#quick-start)
 - [Try it without Docker (web apps)](#try-it-without-docker-web-apps)
@@ -119,6 +154,7 @@ sign in and the Pro upsells. Three tools came out verified: count matches, subst
 - [Memory: L3, L2, L1, L0](#memory-l3-l2-l1-l0)
 - [What you get: outputs](#what-you-get-outputs)
 - [Use the skills in Claude Code, Codex and more](#use-the-skills-in-claude-code-codex-and-more)
+  - [The skill hub](#the-skill-hub)
 - [Model providers](#model-providers)
 - [Local models](#local-models)
 - [Cost control](#cost-control)
@@ -676,6 +712,30 @@ exact snippet.
 The tools drive the app in the sandbox desktop, so keep `docker compose up` running (or run the
 desktop service alone with `docker compose up desktop`).
 
+### The skill hub
+
+Apps that were already learned do not need to be learned again. Their verified tools live in
+[`outputs/`](outputs), indexed in [`outputs/hub.json`](outputs/hub.json):
+
+```bash
+nightskill hub                                   # every app in the hub, with its verified tools
+nightskill install admin-panel --agent claude    # skills + MCP server registration; asks first
+nightskill install texteditor --agent codex
+```
+
+`install` takes the outputs from your checkout, or downloads them from GitHub when you installed with pip.
+It copies the skills into the agent's folder, registers the MCP server with the agent's CLI if it is
+installed (and prints the command otherwise), and tells you what the tools need in order to run:
+
+- **web apps**: a browser slot, `nightskill daemon --web-only --port 7001`, no Docker. If the app runs
+  somewhere else for you than where it was learned, pass `--app-url` (for the Acme CRM example:
+  `docker compose up adminpanel`, then `--app-url http://localhost:8091/admin/`).
+- **desktop apps**: the Docker desktop (`docker compose up desktop`), or `nightskill daemon` on the machine
+  that has the app.
+
+To add an app to the hub, learn it, copy `outputs/<app>` into the repo, run `python scripts/build_hub.py`
+and open a pull request.
+
 ## Model providers
 
 Every role (orchestrator, explorer, memory consolidator, L0 promoter, codegen, verifier, vision fallback)
@@ -843,8 +903,9 @@ scripts/           start the daemon on Windows (and Windows Sandbox) or macOS
 - Ready made VM images (Windows, macOS) that start `nightskill daemon` on boot.
 - Learning from a recorded human demonstration, as a seed for the planner.
 - Skill versioning: re-learn an app after an update and diff the tools.
-- More apps out of the box (LibreOffice suite, GIMP, Thunderbird).
-- Sharing learned skills between users, signed and with their test reports.
+- More apps in the hub (Thunderbird, Inkscape, KeePassXC, internal web apps you send us), each with its run report.
+- Signed hub entries, and a way to submit the apps you learned to the hub.
+- A packaged control room in the pip wheel, so lite mode shows the live view without a frontend build.
 
 ## Contributing
 
