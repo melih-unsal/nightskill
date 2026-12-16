@@ -15,6 +15,8 @@
 </p>
 
 <h3 align="center">Your agents learn any app overnight, while you sleep.</h3>
+[![Indexed on TensorBlock MCP Index](https://mcp-index.tensorblock.co/v1/servers/github-melih-unsal-nightskill-c7da9ffd/badge.svg)](https://www.tensorblock.co/mcp/servers/github-melih-unsal-nightskill-c7da9ffd)
+
 
 <p align="center">
   <img src="docs/demo-crm.gif" alt="nightskill learning an admin panel with no API: agents explore the Acme CRM in two sandbox browsers, generate and test an MCP server, 9 verified tools for $0.46, then Claude Code answers a question about customers with two tool calls" width="100%">
