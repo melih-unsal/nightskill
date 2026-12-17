@@ -338,8 +338,16 @@ async def _held_data(app: str) -> Callable[[str], bool]:
     return held
 
 
-async def _failure_notes(app: str, names: list[str]) -> str:
-    """Steps and failure reason of the last version of each tool, for a repair round."""
+async def _repair_reasons(run_id: str) -> dict[str, str]:
+    """Why each tool of a repair run (`nightskill repair`) fails on the app now."""
+    async with get_engine().connect() as conn:
+        row = (await conn.execute(select(runs.c.settings).where(runs.c.id == run_id))).first()
+    return dict(((row.settings if row else None) or {}).get("repair") or {})
+
+
+async def _failure_notes(app: str, names: list[str], now: dict[str, str] | None = None) -> str:
+    """Steps and failure reason of the last version of each tool, for a repair round. `now`: how a shipped tool
+    fails on the app today (its test passed when it shipped, so its stored reason is empty)."""
     if not names:
         return ""
     async with get_engine().connect() as conn:
@@ -351,7 +359,8 @@ async def _failure_notes(app: str, names: list[str]) -> str:
             " ".join(str(v) for k, v in st.items() if v not in (None, False, "") and k in ("op", "role", "name", "text", "keys", "source"))
             for st in (spec or {}).get("steps", [])
         )
-        notes.append(f"- {name}: steps [{steps}] failed with: {(reason or 'unknown')[:300]}")
+        why = (now or {}).get(name) or reason or "unknown"
+        notes.append(f"- {name}: steps [{steps}] failed with: {why[:300]}")
     return "\n".join(notes)
 
 
@@ -366,7 +375,8 @@ async def generate_for_run(run_id: str, app_name: str, only: list[str] | None = 
     app = get_app(app_name)
     prefix = app_name.replace("-", "_")
     # A repair round regenerates only the failed tools: tools verified before stay shipped.
-    kept = {t.name: t for t in await _existing_verified(app_name)} if only else {}
+    # A tool under repair is not kept: it failed, and ships again only if its new version passes.
+    kept = {t.name: t for t in await _existing_verified(app_name) if t.name not in only} if only else {}
     await emit(run_id, "generation", {"phase": "consolidating"})
     await consolidate_all(app=app_name)
     knowledge, allowed, l2_items = await _knowledge(app_name, f"{app.get('tool_hint', '')} {app.get('goal', '')}")
@@ -451,7 +461,7 @@ async def generate_for_run(run_id: str, app_name: str, only: list[str] | None = 
                     changed = True
         return ok, bad
 
-    specs = await codegen(only or [], await _failure_notes(app_name, only or []))
+    specs = await codegen(only or [], await _failure_notes(app_name, only or [], await _repair_reasons(run_id)))
     candidates, rejected = check(specs, kept)
     if rejected:
         # One cheap second try for specs that failed the static checks, with the reasons.
@@ -584,6 +594,7 @@ async def generate_for_run(run_id: str, app_name: str, only: list[str] | None = 
     all_tools = candidates + [t for t in specs if t.name in rejected and t.name not in kept]
     all_tools += [t for name, t in kept.items() if name not in {x.name for x in all_tools}]
     R.render_skills(app, verified, status, run_id, warnings)
+    R.forget_failures(app_name, [t.name for t in verified if t.name in (only or [])])
     # A new server was rendered only when something is verified: then it alone is what ships.
     await _save_skill_rows(app_name, run_id, all_tools, {**{k: "failed" for k in rejected}, **status}, reasons,
                            retire_others=bool(verified))

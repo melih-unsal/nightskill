@@ -199,6 +199,50 @@ def learn(
         _follow(run["id"])
 
 
+@app.command()
+def repair(
+    app_name: str = typer.Argument(..., metavar="APP", help="The app whose tools stopped working"),
+    tool: Optional[list[str]] = typer.Option(None, "--tool", help="A tool to repair (repeatable). Default: every "
+                                             "tool that failed when used, from outputs/APP/mcp_server/failures.jsonl"),
+    budget: float = typer.Option(0.3, help="USD budget for the repair run"),
+    lite: bool = typer.Option(False, "--lite", help="Web apps without Docker, as with learn --lite"),
+    api_port: int = typer.Option(8100, help="--lite: port of the API and the control room"),
+    daemon_port: int = typer.Option(7201, help="--lite: port of the browser slot"),
+    no_browser: bool = typer.Option(False, "--no-browser", help="Do not open the control room"),
+) -> None:
+    """Relearn the tools that stopped working (the app changed) and test them again.
+
+    The generated server notes every tool call that failed on the app. This explores only what those tools need,
+    regenerates them and ships them again once their tests pass; the other tools stay as they are."""
+    from nightskill.generation.render import failures
+
+    found = failures(app_name)
+    names = list(tool or found)
+    if not names:
+        console.print(f"No tool of {app_name} has failed since it shipped. Name one with --tool to repair it anyway.")
+        raise typer.Exit(0)
+    reasons = {n: str((found.get(n) or {}).get("error") or "it no longer works on the app") for n in names}
+    for n, why in reasons.items():
+        console.print(f"[yellow]repair[/] {n}: {why[:160]}", soft_wrap=True)
+    if lite:
+        from nightskill.lite import LiteError, LiteOptions, run_lite
+
+        opts = LiteOptions(api_port=api_port, daemon_port=daemon_port, budget_usd=budget, repair=reasons,
+                           open_browser=not no_browser and not os.environ.get("NIGHTSKILL_NO_BROWSER"))
+        try:
+            res = run_lite(app_name, opts, console)
+        except LiteError as exc:
+            console.print(f"[red]{exc}[/red]")
+            raise typer.Exit(1) from exc
+        fixed = [n for n in names if n in res.get("verified", [])]
+        console.print(f"repaired {len(fixed)} of {len(names)}" + (f": {', '.join(fixed)}" if fixed else ""))
+        raise typer.Exit(0 if len(fixed) == len(names) else 1)
+    run = _req("POST", "/api/runs", json={"app": app_name, "budget_usd": budget, "repair": reasons})
+    console.print(f"Started repair run [bold]{run['id']}[/bold] for {', '.join(names)}.")
+    ui = os.environ.get("NIGHTSKILL_UI_URL", get_settings().ui_url).rstrip("/")
+    _open(f"{ui}/live/{run['id']}", no_browser)
+
+
 def _follow(run_id: str) -> None:
     last = None
     while True:

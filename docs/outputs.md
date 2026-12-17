@@ -53,3 +53,21 @@ generated tests add checks the model does not write and cannot argue with:
   updates, fails here even when its answers differ.
 
 Tools that change the app (save, add, delete) are not called with a second input.
+
+## When the app changes
+
+A tool clicks the app's own controls, so an update that renames or moves one breaks it. The generated server
+notices: a tool call that fails on the app (a control it uses is gone) is written to
+`mcp_server/failures.jsonl`, and the error the coding agent sees ends with what to run:
+
+```bash
+nightskill repair crm                      # every tool that failed since it shipped
+nightskill repair crm --tool crm_read_order --lite
+```
+
+A repair run starts where a normal run's repair round starts: with those tools and how each one failed. It explores
+only what they need, regenerates only them, and tests them again on a fresh copy of the app. A repaired tool ships
+again and its failures are forgotten; the other tools stay as they are. A tool that still fails is taken out of
+the server rather than shipped broken. On our small example site, moving the notes behind an "All notes" link
+broke `open_note`; the repair run added that click and shipped it again for $0.03.
+
