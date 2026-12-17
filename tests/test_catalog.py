@@ -103,3 +103,48 @@ async def test_a_path_the_model_never_judged_is_asked_again_later(monkeypatch):
     assert not any((await C.update_catalog(OTHER)).values())
     assert await C.known_keys(OTHER) == set()
     assert (await C.update_catalog(OTHER))["capability"] == 1
+
+
+SHORTCUTS = "writer-shortcuts"
+
+
+@pytest.mark.usefixtures("db")
+async def test_the_model_names_a_copy_of_a_capability_it_was_shown(monkeypatch):
+    await graph_store.upsert_state(SHORTCUTS, "r", window="Writer", elements=["e1 toggle button 'Bold'"], run_id="r1",
+                                   screenshot=None)
+    await graph_store.add_edge(SHORTCUTS, "r", "r", click("toggle button", "Bold"), "toggle button|Bold", "bold", {}, "r1")
+    shown: list[str] = []
+
+    async def first(ctx, messages, *, schema=None, **kw):  # noqa: ANN001, ARG001
+        return None, C.Verdicts(paths=[C.PathVerdict(id="P1", verdict="capability", title="Make the selected text bold",
+                                                     description="Bold.")])
+
+    monkeypatch.setattr(C, "invoke", first)
+    await C.update_catalog(SHORTCUTS)
+    (bold,) = await C.capabilities(SHORTCUTS)
+    # The shortcut and the menu item come later, worded so that no similarity search would match them.
+    await graph_store.add_edge(SHORTCUTS, "r", "r", {"kind": "key", "keys": "ctrl+b"}, "key|ctrl+b", "bold", {}, "r1")
+    await graph_store.add_edge(SHORTCUTS, "r", "r", click("menu item", "Strong"), "menu item|Strong", "bold", {}, "r1")
+
+    async def later(ctx, messages, *, schema=None, **kw):  # noqa: ANN001, ARG001
+        text = str(messages[-1].content)
+        shown.append(text)
+        out = []
+        for line in (x for x in text.splitlines() if x.startswith("P")):
+            pid = line.split(":")[0]
+            if "ctrl+b" in line:
+                out.append(C.PathVerdict(id=pid, verdict="capability", title="Embolden via keyboard",
+                                         description="Shortcut.", same_as=f"C{bold['id']}"))
+            else:
+                out.append(C.PathVerdict(id=pid, verdict="capability", title="Strong emphasis from the menu",
+                                         description="Menu.", same_as="P1" if pid != "P1" else ""))
+        return None, C.Verdicts(paths=out)
+
+    monkeypatch.setattr(C, "invoke", later)
+    counts = await C.update_catalog(SHORTCUTS)
+    assert f"C{bold['id']}: Make the selected text bold" in shown[0]
+    assert counts["duplicate"] >= 1 and [c["id"] for c in await C.capabilities(SHORTCUTS)][0] == bold["id"]
+    assert len(await C.capabilities(SHORTCUTS)) + counts["duplicate"] == 3
+    async with C.get_engine().connect() as conn:
+        rows = {r.key: r for r in await conn.execute(C.select(C.app_capabilities).where(C.app_capabilities.c.app == SHORTCUTS))}
+    assert rows["key|ctrl+b"].verdict == "duplicate" and rows["key|ctrl+b"].duplicate_of == bold["id"]

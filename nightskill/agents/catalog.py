@@ -41,6 +41,7 @@ log = get_logger(__name__)
 BATCH = 14  # paths per model call
 DUPLICATE_SIM = 0.93  # this close to a capability already in the catalog: the same one, no question asked
 ASK_SIM = 0.6  # from here up to DUPLICATE_SIM the model decides
+KNOWN_SHOWN = 300  # capabilities the cataloger sees, so it can name a copy itself
 # Actions that only move around: their paths are described through the screens they lead to.
 NAV_ROLES = {"menu", "menu bar", "page tab list", "scroll bar", "panel", "filler"}
 NAV_NAME = re.compile(r"^(ok|cancel|close|back|next|previous|help|yes|no|done|apply|finish|more|less|"
@@ -64,6 +65,7 @@ class PathVerdict(BaseModel):
     title: str = Field(default="", description="what a user can do, as a short imperative: 'Make the selected text bold'")
     description: str = Field(default="", description="when to use it and what it returns or changes")
     params: list[Param] = Field(default_factory=list)
+    same_as: str = Field(default="", description="for a capability the catalog already has: its id, e.g. C12")
 
 
 class Verdicts(BaseModel):
@@ -182,9 +184,12 @@ def path_text(pid: str, p: dict[str, Any]) -> str:
     return (f"{pid}: {route}\n    result: {effect}" + (f"\n    the screen it opened has: {controls}" if controls else ""))
 
 
-async def _ask_paths(app: str, title: str, goal: str, run_id: str | None, batch: list[dict[str, Any]]) -> dict[str, PathVerdict]:
+async def _ask_paths(app: str, title: str, goal: str, run_id: str | None, batch: list[dict[str, Any]],
+                     known: list[dict[str, Any]] | None = None) -> dict[str, PathVerdict]:
     ids = {f"P{i + 1}": p for i, p in enumerate(batch)}
-    prompt = render("catalog", app=title or app, goal=goal, paths="\n".join(path_text(k, p) for k, p in ids.items()))
+    have = "\n".join(f"C{c['id']}: {c['title']}" for c in (known or [])[-KNOWN_SHOWN:])
+    prompt = render("catalog", app=title or app, goal=goal, known=have,
+                    paths="\n".join(path_text(k, p) for k, p in ids.items()))
     _, parsed = await invoke(
         CallContext(role="cataloger", run_id=run_id, agent_id="catalog", tags=["catalog"]),
         [SystemMessage(content="You read recorded paths through an application and say what each is good for."),
@@ -249,11 +254,13 @@ async def update_catalog(app: str, run_id: str | None = None, *, title: str = ""
         await emit(run_id, "catalog", {"phase": "describing", "paths": len(paths)}, agent_id="catalog")
     for start in range(0, len(paths), BATCH):
         batch = paths[start:start + BATCH]
-        verdicts = await _ask_paths(app, title, goal, run_id, batch)
+        known = await capabilities(app, limit=KNOWN_SHOWN)
+        verdicts = await _ask_paths(app, title, goal, run_id, batch, known)
         missed = [p for p in batch if p["key"] not in verdicts]
         if missed:
             # A model that skips ids has not judged them: ask once more for those alone.
-            verdicts.update(await _ask_paths(app, title, goal, run_id, missed))
+            verdicts.update(await _ask_paths(app, title, goal, run_id, missed, known))
+        known_ids = {c["id"] for c in known}
         useful = [(p, verdicts[p["key"]]) for p in batch if p["key"] in verdicts
                   and verdicts[p["key"]].verdict.strip().lower() == "capability" and verdicts[p["key"]].title.strip()]
         vecs = await embed_documents([f"{v.title}. {v.description}" for _, v in useful]) if useful else []
@@ -270,7 +277,14 @@ async def update_catalog(app: str, run_id: str | None = None, *, title: str = ""
                         if s > sim:
                             near, sim = {"id": None, "title": r["title"], "description": r["description"], "_row": r}, s
                 row = _row(app, run_id, p, v, vec)
-                if near is not None and sim >= DUPLICATE_SIM:
+                said = re.fullmatch(r"([CP])(\d+)", v.same_as.strip().upper())
+                if said and said.group(1) == "C" and int(said.group(2)) in known_ids:
+                    # The model saw the catalog and called it a copy (Bold by its button, its menu item, ctrl+b).
+                    row.update(verdict="duplicate", duplicate_of=int(said.group(2)))
+                elif said and said.group(1) == "P" and batch.index(p) != int(said.group(2)) - 1 \
+                        and 0 < int(said.group(2)) <= len(batch):
+                    row.update(verdict="duplicate")  # a copy of another path of this batch
+                elif near is not None and sim >= DUPLICATE_SIM:
                     row.update(verdict="duplicate", duplicate_of=near.get("id"))
                 elif near is not None and sim >= ASK_SIM and near.get("id") is not None:
                     asks.append((len(rows), near["id"]))
