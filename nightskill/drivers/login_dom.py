@@ -13,6 +13,7 @@ Page operations (BrowserDriver.page_op, so they also work through the sandbox da
 - `login_fill(username, password)`: types them into the form and submits it (both steps of a two step login).
 - `otp_fill(code)`: types the code (one field, or one field per digit) and submits it.
 - `login_session`: the browser's cookies and storage, to keep the login (nightskill/sessions.py).
+- `login_reset`: forget the site's cookies and open the page again (a saved session the site no longer takes).
 - `login_guard(on)`: the user chose not to log in: the agents may look at the login form but not submit it.
 """
 
@@ -251,6 +252,22 @@ SSO_BUTTON_JS = r"""(el) => { const t = ((el && (el.innerText || el.value || el.
   .replace(/\s+/g, ' ').trim(); return t.length < 60 && /((sign|log) ?(in|on)|continue|login) (with|using|via)\b/i.test(t); }"""
 
 
+async def reset_session(drv: Any) -> dict[str, Any]:
+    """A saved session that the site has ended: its cookies only get in the way of a new login (a site that ties
+    its login form to the session, as osTicket does, refuses the form with an old cookie). Clear them, open the page
+    again, and the next session saved replaces it."""
+    context = getattr(drv, "_context", None)
+    if context is None:
+        return {"ok": False, "error": "no browser context"}
+    await context.clear_cookies()
+    drv._session, drv._session_added = None, False
+    url = drv.page.url if drv.page.url.startswith("http") else (drv.app or {}).get("url", "")
+    if url:
+        await drv.page.goto(url)
+        await _after(drv)
+    return {"ok": True}
+
+
 async def guarded(drv: Any, loc: Any | None = None) -> bool:
     """Would this click or Enter submit a login form, or start a sign in through another site? Only asked when the
     user chose not to log in."""
@@ -277,6 +294,8 @@ async def page_op(drv: Any, op: str, **kw: Any) -> dict[str, Any]:
         return await fill_code(drv, str(kw.get("code") or ""))
     if op == "login_session":
         return await session_state(drv)
+    if op == "login_reset":
+        return await reset_session(drv)
     if op == "login_guard":
         drv.app = {**drv.app, "no_login": bool(kw.get("on", True))}
         return {"ok": True}

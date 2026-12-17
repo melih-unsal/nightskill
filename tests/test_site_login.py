@@ -531,3 +531,31 @@ def test_going_on_without_signing_in_never_starts_a_sign_in_with_google(chromium
         return google.ok or google.error != NO_LOGIN, about.ok
 
     assert asyncio.run(go()) == (False, True)
+
+
+def test_a_session_the_site_ended_is_dropped_before_logging_in_again(store: Path, chromium: None) -> None:
+    """osTicket ends a staff session after 30 minutes, and refuses a login form sent with the old cookie."""
+    srv, lab = serve(0)
+    url = f"http://127.0.0.1:{srv.server_address[1]}/"
+    credentials.save("127.0.0.1", USER, PASSWORD)
+    stale = {"cookies": [{"name": "ASPSESSIONID", "value": "ended-long-ago", "domain": "127.0.0.1", "path": "/",
+                          "expires": -1, "httpOnly": False, "secure": False, "sameSite": "Lax"}], "origins": []}
+    sessions.save("127.0.0.1", stale)
+
+    async def ask(kind: str, payload: dict[str, Any]) -> dict[str, Any] | None:
+        return {"code": lab.code} if kind == "otp" else None
+
+    async def go() -> dict[str, Any]:
+        drv = await _driver(url, storage_state=stale)
+        try:
+            return await login(drv, url, ask)
+        finally:
+            await drv.close()
+
+    try:
+        res = asyncio.run(go())
+    finally:
+        srv.shutdown()
+    assert res["status"] == "logged_in", res
+    cookies = sessions.lookup(url)["cookies"]
+    assert not any(c["value"] == "ended-long-ago" for c in cookies)  # the new session replaced the old one
