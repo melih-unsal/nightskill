@@ -132,7 +132,12 @@ def render_caps(caps: list[dict[str, Any]]) -> str:
             effect = re.sub(r"\s+", " ", c["effect"])[:300]
             text += f"\n    seen when exploring: {effect}"
         if c.get("controls"):
-            text += f"\n    controls of that screen: {'; '.join(c['controls'][:30])}"
+            text += f"\n    controls of that screen (what it opened first): {'; '.join(c['controls'][:40])}"
+        for other in (c.get("also") or [])[:2]:
+            route = " > ".join(capcat.step_text(st) for st in other.get("path") or [])
+            text += f"\n    also reached by: {route}"
+            if other.get("controls"):
+                text += f"\n      it opened: {'; '.join(other['controls'][:30])}"
         out.append(text)
     return "\n".join(out)
 
@@ -444,6 +449,9 @@ async def generate_for_run(run_id: str, app_name: str, only: list[str] | None = 
         except Exception as exc:  # noqa: BLE001 - without the catalog codegen still has the knowledge
             log.warning("catalog_update_failed", run_id=run_id, error=str(exc)[:300])
     caps = [] if only else await capcat.capabilities(app_name)
+    also = await capcat.copies(app_name) if caps else {}
+    for c in caps:
+        c["also"] = also.get(c["id"], [])
     cap_ids = {c["id"] for c in caps}
     seen_ui = seen_controls([line for st in await graph_store.all_states(app_name) for line in st["elements"] or []])
 

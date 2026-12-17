@@ -135,14 +135,24 @@ def routes(states: list[dict[str, Any]], edges: list[dict[str, Any]]) -> dict[st
     return out
 
 
-def controls_of(state: dict[str, Any] | None, limit: int = 40) -> list[str]:
-    """The controls of a screen a user fills in or chooses from: fields, boxes, lists, tabs, buttons."""
-    out = []
-    for line in (state or {}).get("elements") or []:
-        role, name = parse_line(line)
-        if role and role not in ("menu", "menu bar", "filler", "panel"):
-            out.append(line.split(" ", 1)[1] if line.startswith("e") else line)
-    return out[:limit]
+def controls_of(state: dict[str, Any] | None, limit: int = 40, before: dict[str, Any] | None = None) -> list[str]:
+    """The controls of a screen a user fills in or chooses from: fields, boxes, lists, tabs, buttons. With the
+    screen `before` the action, the controls the action brought up come first: a dialog lists its fields after
+    the whole main window behind it (Insert Table: Rows, Columns and Insert after 80 toolbar buttons)."""
+    def lines(st: dict[str, Any] | None) -> list[str]:
+        out = []
+        for line in (st or {}).get("elements") or []:
+            role, _ = parse_line(line)
+            if role and role not in ("menu", "menu bar", "filler", "panel"):
+                out.append(line.split(" ", 1)[1] if re.match(r"e\d+ ", line) else line)
+        return out
+
+    now = lines(state)
+    if before is not None:
+        was = {re.sub(r" value='[^']*'| \[[^\]]*\]", "", x) for x in lines(before)}
+        new = [x for x in now if re.sub(r" value='[^']*'| \[[^\]]*\]", "", x) not in was]
+        now = new + [x for x in now if x not in new]
+    return now[:limit]
 
 
 def candidate_paths(states: list[dict[str, Any]], edges: list[dict[str, Any]], known: set[str]) -> list[dict[str, Any]]:
@@ -165,7 +175,8 @@ def candidate_paths(states: list[dict[str, Any]], edges: list[dict[str, Any]], k
             "key": k, "length": length, "edge": e,
             "path": [step_of(x) for x in (before or [])] + [step_of(e)],
             "screen": by_hash.get(e["to_hash"], {}).get("window") or by_hash.get(e["from_hash"], {}).get("window", ""),
-            "controls": controls_of(by_hash.get(e["to_hash"])) if e["to_hash"] != e["from_hash"] else [],
+            "controls": controls_of(by_hash.get(e["to_hash"]), before=by_hash.get(e["from_hash"]))
+            if e["to_hash"] != e["from_hash"] else [],
             "from_screen": (by_hash.get(e["from_hash"]) or {}).get("name") or (by_hash.get(e["from_hash"]) or {}).get("window", ""),
             "effect": e.get("description") or "",
         }
@@ -246,7 +257,10 @@ async def update_catalog(app: str, run_id: str | None = None, *, title: str = ""
 
     states = await graph_store.all_states(app)
     edges = await graph_store.all_edges(app)
-    paths = candidate_paths(states, edges, await known_keys(app))[:max_paths]
+    every = candidate_paths(states, edges, set())
+    known = await known_keys(app)
+    await _refresh(app, [p for p in every if p["key"] in known])
+    paths = [p for p in every if p["key"] not in known][:max_paths]
     counts = {"capability": 0, "duplicate": 0, "option": 0, "navigation": 0, "nothing": 0}
     if not paths:
         return counts
@@ -314,6 +328,23 @@ async def update_catalog(app: str, run_id: str | None = None, *, title: str = ""
     return counts
 
 
+async def _refresh(app: str, paths: list[dict[str, Any]]) -> None:
+    """Paths found again since they were described: a shorter route or a screen seen in full replaces the old."""
+    if not paths:
+        return
+    async with get_engine().begin() as conn:
+        rows = {r.key: r for r in await conn.execute(
+            select(app_capabilities.c.key, app_capabilities.c.path, app_capabilities.c.controls)
+            .where(app_capabilities.c.app == app))}
+        for p in paths:
+            r = rows.get(p["key"])
+            path, controls = p["path"][:12], p["controls"][:40]
+            if r is not None and (r.path != path or (controls and r.controls != controls)):
+                await conn.execute(update(app_capabilities)
+                                   .where(and_(app_capabilities.c.app == app, app_capabilities.c.key == p["key"]))
+                                   .values(path=path, controls=controls or r.controls))
+
+
 def _row(app: str, run_id: str | None, p: dict[str, Any], v: PathVerdict | None, vec: list[float] | None) -> dict[str, Any]:
     return {
         "app": app, "key": p["key"], "verdict": "capability", "run_id": run_id,
@@ -333,6 +364,21 @@ async def capabilities(app: str, *, untried: bool = False, limit: int = 500) -> 
         rows = await conn.execute(select(app_capabilities).where(where)
                                   .order_by(app_capabilities.c.tries, app_capabilities.c.id).limit(limit))
         return [{k: v for k, v in dict(r._mapping).items() if k != "embedding"} for r in rows]
+
+
+async def copies(app: str) -> dict[int, list[dict[str, Any]]]:
+    """The paths dropped as copies of each capability: other routes to it, often the one that shows its dialog
+    (Table > Insert Table... opens the dialog, the toolbar's Table button only a grid)."""
+    out: dict[int, list[dict[str, Any]]] = {}
+    async with get_engine().connect() as conn:
+        rows = await conn.execute(select(app_capabilities.c.duplicate_of, app_capabilities.c.path,
+                                         app_capabilities.c.controls, app_capabilities.c.effect)
+                                  .where(and_(app_capabilities.c.app == app, app_capabilities.c.verdict == "duplicate",
+                                              app_capabilities.c.duplicate_of.is_not(None)))
+                                  .order_by(app_capabilities.c.id))
+        for r in rows:
+            out.setdefault(r.duplicate_of, []).append({"path": r.path, "controls": r.controls, "effect": r.effect})
+    return out
 
 
 async def mark_tried(ids: list[int]) -> None:
@@ -355,7 +401,10 @@ def describe(cap: dict[str, Any], with_route: bool = True) -> str:
         + (f" one of {p['options'][:12]}" if p.get("options") else "") for p in cap.get("params") or [])
     out = f"C#{cap['id']} {cap['title']}" + (f" [args: {params}]" if params else "")
     if with_route:
-        route = " > ".join((f"press {s.get('keys')}" if s["op"] == "key" else f"{s['op']} {s.get('role')} '{s.get('name')}'")
-                           for s in cap.get("path") or [])
-        out += f"\n    route: {route}"
+        out += f"\n    route: {' > '.join(step_text(s) for s in cap.get('path') or [])}"
     return out
+
+
+def step_text(s: dict[str, Any]) -> str:
+    """One recorded step as a route shows it: "press ctrl+h", "click menu item 'Insert Table...'"."""
+    return f"press {s.get('keys')}" if s["op"] == "key" else f"{s['op']} {s.get('role')} '{s.get('name')}'"

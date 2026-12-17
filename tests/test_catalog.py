@@ -33,6 +33,12 @@ def test_paths_follow_the_shortest_route_and_skip_navigation():
     assert [s["name"] for s in p["path"]] == ["Format", "Character..."]
     assert "radio button '90 degrees'" in p["controls"] and p["screen"] == "Character"
     assert C.parse_line("e4 radio button '90 degrees' [checked]") == ("radio button", "90 degrees")
+    # A dialog over the main window: what the action brought up comes first, whatever the order on screen.
+    main = {"elements": [f"e{i} push button 'Tool {i}'" for i in range(60)] + ["e70 text 'Document' value='hi'"]}
+    dialog = {"elements": main["elements"][:-1] + ["e70 text 'Document' value='hi there' [focused]",
+                                                   "e85 spin button 'Rows' value='2'", "e102 push button 'Insert'"]}
+    assert C.controls_of(dialog, before=main)[:2] == ["spin button 'Rows' value='2'", "push button 'Insert'"]
+    assert len(C.controls_of(dialog, before=main)) == 40
     # Already in the catalog: not asked again.
     assert set(p["key"] for p in C.candidate_paths(states, edges, {"key|ctrl+b"})) == {"menu item|Character..."}
 
@@ -148,3 +154,8 @@ async def test_the_model_names_a_copy_of_a_capability_it_was_shown(monkeypatch):
     async with C.get_engine().connect() as conn:
         rows = {r.key: r for r in await conn.execute(C.select(C.app_capabilities).where(C.app_capabilities.c.app == SHORTCUTS))}
     assert rows["key|ctrl+b"].verdict == "duplicate" and rows["key|ctrl+b"].duplicate_of == bold["id"]
+    # Codegen sees the other routes to a capability, with the screens they open.
+    from nightskill.generation.pipeline import render_caps
+
+    bold["also"] = (await C.copies(SHORTCUTS))[bold["id"]]
+    assert "also reached by: press ctrl+b" in render_caps([bold])
