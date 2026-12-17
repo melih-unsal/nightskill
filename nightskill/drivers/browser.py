@@ -19,6 +19,7 @@ app are never followed, and `navigate` only opens pages of the same site.
 
 from __future__ import annotations
 
+import asyncio
 import json
 import os
 import re
@@ -97,7 +98,9 @@ WAITED_FOR = {"document", "xhr", "fetch", "script", "stylesheet"}  # images and 
 
 
 SNAPSHOT_JS = r"""
-() => {
+(opts) => {
+  opts = opts || {};
+  const PREFIX = opts.prefix || 'e';
   const ROLE_BY_TAG = {CANVAS:'canvas', A:'link', BUTTON:'button', SELECT:'combobox', TEXTAREA:'textbox', LI:'listitem',
     H1:'heading', H2:'heading', H3:'heading', H4:'heading', LABEL:'label', P:'paragraph', SUMMARY:'button', OPTION:'option'};
   const inputRole = (el) => {
@@ -119,6 +122,9 @@ SNAPSHOT_JS = r"""
     const lb = el.getAttribute('aria-labelledby');
     if (lb) { const n = lb.split(/\s+/).map(id => document.getElementById(id)).filter(Boolean).map(textOf).join(' '); if (n) return n; }
     if (el.id) { const l = document.querySelector(`label[for="${CSS.escape(el.id)}"]`); if (l) return textOf(l); }
+    if (el.tagName === 'INPUT' && ['button', 'submit', 'reset'].includes((el.type || '').toLowerCase()))
+      return (el.value || el.getAttribute('title') || (el.type === 'submit' ? 'Submit' : '')).trim();  // classic ASP buttons
+    if (el.tagName === 'INPUT' && el.type === 'image') return (el.getAttribute('alt') || el.getAttribute('title') || '').trim();
     if (el.tagName === 'INPUT' || el.tagName === 'TEXTAREA') return (el.getAttribute('placeholder') || el.getAttribute('title') || el.getAttribute('name') || '').trim();
     const t = rowText(el); if (t) return t.slice(0, 80);
     return (el.getAttribute('title') || el.getAttribute('alt') || '').trim();
@@ -166,12 +172,18 @@ SNAPSHOT_JS = r"""
     const css = stableSelector(el); if (css) h.css = css;
     if (el.tagName === 'A' && el.getAttribute('href')) {
       const raw = el.getAttribute('href');
-      try {
-        const u = new URL(el.href, location.href);
-        if (u.origin !== location.origin) { h.href = u.href.slice(0, 120); h.external = '1'; }
-        else h.href = (u.pathname + u.search + u.hash).slice(0, 120);
-      } catch (e) { h.href = raw.slice(0, 120); }
-      if (el.getAttribute('target') === '_blank') h.external = '1';
+      if (/^\s*javascript:/i.test(raw)) {
+        // A script link (an ASP.NET postback, javascript:void(0) with an onclick) runs in the page: not a link out.
+        h.href = raw.trim().slice(0, 120);
+      } else {
+        try {
+          const u = new URL(el.href, location.href);
+          if (u.origin !== location.origin) { h.href = u.href.slice(0, 120); h.external = '1'; }
+          else h.href = (u.pathname + u.search + u.hash).slice(0, 120);
+        } catch (e) { h.href = raw.slice(0, 120); }
+        // A page of the same site in a new window is still the app (a report, a print preview).
+        if (el.getAttribute('target') === '_blank' && !h.external) h.popup = '1';
+      }
     }
     const ph = el.getAttribute('placeholder'); if (ph) h.placeholder = ph.slice(0, 60);
     if (el.tagName === 'INPUT') { const t = (el.getAttribute('type') || 'text').toLowerCase(); if (!['text','checkbox','radio','button','submit'].includes(t)) h.type = t; }
@@ -192,8 +204,9 @@ SNAPSHOT_JS = r"""
     const hit = document.elementFromPoint(x, y);
     return !!hit && hit !== el && !el.contains(hit) && !hit.contains(el);
   };
-  const offX = window.screenX + Math.max(0, (outerWidth - innerWidth) / 2);
-  const offY = window.screenY + Math.max(0, outerHeight - innerHeight);
+  // Screen offset of this document's viewport. A frame's comes from the driver: its window reports the top one's.
+  const offX = opts.ox !== undefined ? opts.ox : window.screenX + Math.max(0, (outerWidth - innerWidth) / 2);
+  const offY = opts.oy !== undefined ? opts.oy : window.screenY + Math.max(0, outerHeight - innerHeight);
   // Text an element holds itself, not through its children: "2 matches" in a <span>, a result in a <div>.
   const ownText = (el) => { let t = ''; for (const c of el.childNodes) if (c.nodeType === 3) t += c.textContent; return t.replace(/\s+/g, ' ').trim(); };
   const TEXT_ROLES = ['heading','label','paragraph','listitem','status','alert','log','note','caption','definition','term'];
@@ -223,6 +236,10 @@ SNAPSHOT_JS = r"""
     const handler = el.onclick || el.getAttribute('onclick');
     let byCursor = false;
     if (!role && (handler || (el.tagName === 'DIV' && getComputedStyle(el).cursor === 'pointer'))) { role = 'button'; byCursor = !handler; }
+    // An old DHTML menu title opens its menu on mouse over and has no click handler at all. A box that only
+    // keeps its open menu open (it holds the menu's links) is not a control.
+    if (!role && (el.onmouseover || el.getAttribute('onmouseover') || el.getAttribute('onmouseenter'))
+        && !el.querySelector('a, button, input, select, textarea')) role = 'menuitem';
     if (!role) {
       if (inEditor(el) || within(el, reported) || within(el, blocks) || covered(el)) continue;
       // Code (generated code, a snippet) is one text, not a text per highlighted token.
@@ -268,8 +285,8 @@ SNAPSHOT_JS = r"""
     if (role === 'textbox') actions = ['type', 'click'];
     if (role === 'combobox') actions = ['click', 'select'];
     if (role === 'listitem') actions = ['double_click'];
-    n += 1; const id = 'e' + n; el.setAttribute('data-ns-id', id);
-    let value = (typeof el.value === 'string' && !['checkbox', 'radio'].includes(role) && el.tagName !== 'BUTTON') ? el.value : null;
+    n += 1; const id = PREFIX + n; el.setAttribute('data-ns-id', id);
+    let value = (typeof el.value === 'string' && !['checkbox', 'radio', 'button'].includes(role) && el.tagName !== 'BUTTON') ? el.value : null;
     // A dropdown holds the option it shows ("Active"), not the code behind it ("active").
     if (el.tagName === 'SELECT') { const o = el.selectedOptions[0]; value = o ? textOf(o) : ''; }
     // A combo box built from a button shows its choice inside it: "Language" holds "PHP".
@@ -334,11 +351,61 @@ SNAPSHOT_JS = r"""
     if (r.width >= 2 && r.height >= 2 && t && t.length < 300 && !messages.includes(t)) messages.push(t);
   }
   return {title: document.title, url: location.href, elements: out, texts: [...inks, ...texts].slice(0, 60),
-          tables: tables.slice(0, 5), messages: messages.slice(0, 10)};
+          tables: tables.slice(0, 5), messages: messages.slice(0, 10), ox: offX, oy: offY};
 }
 """
 
 
+NO_LOGIN = ("not submitted: you chose not to log in to this site, so its login form is never sent. "
+            "Explore what is open without logging in")
+# Is the target inside an element the mouse hovers (a CSS :hover menu), or is the mouse on a mouse-over menu title
+# (an onmouseover handler)? The mouse position is on the page; the target may be in a frame, so it is moved into
+# the target document's coordinates by the difference of the two boxes of the target.
+HOVER_MENU_JS = """(el, m) => {
+  for (let a = el.parentElement; a && a !== document.body && a !== document.documentElement; a = a.parentElement)
+    if (a.matches(':hover')) return true;
+  const r = el.getBoundingClientRect();
+  const under = document.elementFromPoint(m.mx - (m.bx - r.left), m.my - (m.by - r.top));
+  for (let u = under; u && u !== document.body; u = u.parentElement)
+    if (u.onmouseover || u.getAttribute('onmouseover') || u.getAttribute('onmouseenter')) return true;
+  return false;
+}"""
+# A confirm() that asks this is answered Cancel (with the always dangerous words of agents/safety.py).
+def _get_logger(name: str) -> Any:
+    """nightskill's logger, or the standard one in the sandbox image (it has the drivers and nothing else)."""
+    try:
+        from nightskill.log import get_logger
+    except ImportError:
+        import logging
+
+        class _Log:  # structlog style calls: log.warning("event", key=value)
+            def __init__(self, base: logging.Logger) -> None:
+                self.base = base
+
+            def __getattr__(self, level: str) -> Any:
+                return lambda event, **kw: getattr(self.base, level)("%s %s", event, kw)
+
+        return _Log(logging.getLogger(name))
+    return get_logger(name)
+
+
+def _mouse_mode(arg: Any) -> str:
+    """The human mouse setting: the driver's own argument, else the settings (else the environment)."""
+    try:
+        from nightskill.config import get_settings, mouse_mode
+    except ImportError:  # the sandbox image
+        value = os.environ.get("NIGHTSKILL_HUMAN_MOUSE", "auto") if arg is None else arg
+        text = str(value).strip().lower()
+        if text in ("auto", "always", "off"):
+            return text
+        return "always" if text in ("1", "true", "yes", "on") or value is True else "off"
+    return mouse_mode(get_settings().human_mouse if arg is None else arg)
+
+
+# What a confirm() must never be answered OK to, also where nightskill.agents.safety is not installed.
+CONFIRM_DANGER_RX = re.compile(r"\b(send|pay|purchase|transfer|submit (the )?order|log ?out|sign ?out|log ?off|"
+                               r"erase|wipe|reset all|terminate|close (the|your) account)\b", re.I)
+CONFIRM_NO_RX = re.compile(r"\b(delete|remove|discard|void|archive|permanently|cancel (the|this|your))\b", re.I)
 TEXT_ROLES = {"textbox", "combobox", "searchbox", "listitem"}  # what typing can go into (a list item edits in place)
 # Is the element under a notification? Checked where a click would land: its center.
 NOTIFICATION_ON_TOP = """(el) => {
@@ -373,7 +440,7 @@ def _trust_environment_cas() -> None:
 
         trust_in_browser()
     except Exception as exc:  # noqa: BLE001 - a missing tool must not stop the browser
-        from nightskill.log import get_logger
+        get_logger = _get_logger
 
         get_logger(__name__).warning("ca_trust_failed", error=str(exc))
 
@@ -410,6 +477,9 @@ class BrowserDriver(UIDriver):
         self.human_mouse = "auto"  # auto | always | off
         self._mouse: tuple[float, float] | None = None  # where the mouse is on the agent's page
         self._watched: dict[str, list[str]] = {}  # host -> bot detection seen there (auto mode; kept for the run)
+        self._frames: dict[str, Any] = {}  # id prefix of the last snapshot -> the frame its elements are in
+        self._openers: list[Any] = []  # the windows under the popup the agent is in (empty: the app's own window)
+        self._dialog_log: list[str] = []  # browser dialogs since the last snapshot
         self._looked_at = ""  # the page url last looked at for it
         self.cdp_url = cdp_url if cdp_url is not None else _env("NIGHTSKILL_BROWSER_CDP_URL")
         self.profile_dir = profile_dir if profile_dir is not None else _env("NIGHTSKILL_BROWSER_PROFILE_DIR")
@@ -446,12 +516,12 @@ class BrowserDriver(UIDriver):
 
         app = dict(app)
         session = app.pop("storage_state", None)
+        if session is None and app.get("name") == self.app.get("name"):
+            session = self._session  # a hard reset of the same app keeps the login it has (agents/login.py)
         if session != self._session:
             self._session, self._session_added = session, False
         self.app = app
-        from nightskill.config import get_settings, mouse_mode
-
-        self.human_mouse = mouse_mode(get_settings().human_mouse if self._human_mouse_arg is None else self._human_mouse_arg)
+        self.human_mouse = _mouse_mode(self._human_mouse_arg)
         if self._pw is None:
             self._pw = await async_playwright().start()
         if self._browser is not None and not self._browser.is_connected():
@@ -499,7 +569,7 @@ class BrowserDriver(UIDriver):
             try:
                 return await self._pw.chromium.launch(headless=True, channel="chromium", **args)
             except Exception as exc:  # noqa: BLE001
-                from nightskill.log import get_logger
+                get_logger = _get_logger
 
                 get_logger(__name__).info("full_chromium_unavailable", error=str(exc).splitlines()[0][:200])
         return await self._pw.chromium.launch(headless=self.headless, **args)
@@ -537,6 +607,12 @@ class BrowserDriver(UIDriver):
         return bool(self.cdp_url or self.profile_dir)
 
     async def _new_page(self) -> None:
+        if self._openers:
+            # Popups the app opened go with the page that opened them.
+            for popup in [self.page, *self._openers[1:]]:
+                if popup is not None and not popup.is_closed():
+                    await popup.close()
+            self.page, self._openers = self._openers[0], []
         if self.shared_context:
             # Keep the profile (cookies, logins): only the agent's own tab is replaced.
             blank = [p for p in self._context.pages if p.url == "about:blank"] if self.profile_dir else []
@@ -560,10 +636,8 @@ class BrowserDriver(UIDriver):
             await self._add_context_scripts()
             self.page = await self._context.new_page()
         self._requests = {}
-        self.page.on("request", self._request_started)
-        self.page.on("requestfinished", self._request_ended)
-        self.page.on("requestfailed", self._request_ended)
-        self.page.on("response", self._response)
+        self._watch(self.page)
+        self._dialog_log = []
         self.cert_chain: list[str] = []  # the certificates (base64 DER) the browser got for the last page
         try:
             cdp = await self._context.new_cdp_session(self.page)
@@ -574,6 +648,54 @@ class BrowserDriver(UIDriver):
         self._last = []  # element ids belong to the page that was snapshotted
         self._mouse = None
         await self._goto(self.app["url"])
+
+    def _watch(self, page: Any) -> None:
+        page.on("request", self._request_started)
+        page.on("requestfinished", self._request_ended)
+        page.on("requestfailed", self._request_ended)
+        page.on("response", self._response)
+        page.on("dialog", self._on_dialog)
+        page.on("popup", self._on_popup)
+
+    def _on_popup(self, popup: Any) -> None:
+        """The app opened a window (window.open, a link to a new window): a person looks at it, so the agent
+        does too. When it closes (its Close button, window.close()), the agent is back in the window under it."""
+        if self.page is None or popup is self.page:
+            return
+        self._openers.append(self.page)
+        self.page = popup
+        self._requests = {}
+        self._watch(popup)
+        self._last = []
+        self._mouse = None
+        popup.on("close", lambda _p=None, gone=popup: self._popup_closed(gone))
+
+    def _popup_closed(self, popup: Any) -> None:
+        if popup is self.page and self._openers:
+            self.page = self._openers.pop()
+            self._requests, self._last, self._mouse = {}, [], None
+        elif popup in self._openers:
+            self._openers.remove(popup)
+
+    async def _on_dialog(self, dialog: Any) -> None:
+        """alert(), confirm(), prompt(): Playwright would dismiss each one, so a "Save this line?" confirm never
+        saved and an alert's message was lost. Alerts are read and closed. A confirm is answered OK unless it asks
+        for something dangerous (delete, send, pay...), which is answered Cancel. A prompt is cancelled: there is
+        nothing to type into it that the agent chose."""
+        kind, text = dialog.type, " ".join((dialog.message or "").split())[:200]
+        try:
+            from nightskill.agents.safety import is_hard_danger
+        except ImportError:  # the sandbox image has the drivers only
+            def is_hard_danger(_: str) -> bool:
+                return bool(CONFIRM_DANGER_RX.search(text))
+        risky = is_hard_danger(text) or bool(CONFIRM_NO_RX.search(text)) or bool(CONFIRM_DANGER_RX.search(text))
+        accept = kind in ("alert", "beforeunload") or (kind == "confirm" and not risky)
+        try:
+            await (dialog.accept() if accept else dialog.dismiss())
+        except Exception:  # noqa: BLE001 - the page went away with its dialog
+            return
+        answer = {"alert": "closed", "beforeunload": "left the page"}.get(kind, "OK" if accept else "Cancel")
+        self._dialog_log.append(f"browser {kind}: \"{text}\" ({answer})")
 
     async def _goto(self, url: str) -> None:
         """Open url. A page that fails to load (a certificate the browser refuses, a proxy error) is not an
@@ -669,53 +791,134 @@ class BrowserDriver(UIDriver):
             snap.error = "browser not launched"
             return snap
         try:
-            data = await self.page.evaluate(SNAPSHOT_JS)
+            data = await self.page.evaluate(SNAPSHOT_JS, {"prefix": "e"})
         except Exception as exc:  # noqa: BLE001
             snap.error = f"snapshot failed: {exc}"
             return snap
-        snap.window_title = data.get("title") or data.get("url", "")
+        title = data.get("title") or data.get("url", "")
+        if self._openers:
+            title = f"Popup window: {title}"  # a window the app opened over its own (closing it goes back)
+        snap.window_title = title
         snap.url = data.get("url", "")
         snap.windows = [snap.window_title]
-        snap.elements = mark_repeats([Element(window=snap.window_title, **e) for e in data["elements"]])
-        snap.texts = data.get("texts", [])
-        snap.tables = data.get("tables", [])
-        snap.messages = data.get("messages", [])
+        elements = [dict(e) for e in data["elements"]]
+        texts, tables = list(data.get("texts", [])), list(data.get("tables", []))
+        messages = list(data.get("messages", []))
+        # The app's own frames (a frameset with a menu frame and a content frame, an iframe of the same site):
+        # their controls are on the screen like any other, so they are in the snapshot too.
+        self._frames = {"e": self.page.main_frame}
+        for i, (frame, box, name) in enumerate(await self._app_frames(), start=1):
+            prefix = f"f{i}e"
+            try:
+                fd = await frame.evaluate(SNAPSHOT_JS, {"prefix": prefix, "ox": data["ox"] + box["x"], "oy": data["oy"] + box["y"]})
+            except Exception:  # noqa: BLE001 - a frame that is navigating or gone
+                continue
+            self._frames[prefix] = frame
+            snap.frames.append(frame.url)
+            for e in fd["elements"]:
+                e = dict(e)
+                e["attrs"] = {**e.get("attrs", {}), "frame": name}
+                elements.append(e)
+            texts += [t for t in fd.get("texts", []) if t not in texts]
+            tables += fd.get("tables", [])
+            messages += [m for m in fd.get("messages", []) if m not in messages]
+            if fd.get("title") and not data["elements"]:
+                snap.windows.append(fd["title"])
+        # What the app said in a browser dialog (alert, confirm) since the last look, and what was answered.
+        messages += self._dialog_log
+        self._dialog_log = []
+        snap.elements = mark_repeats([Element(window=snap.window_title, **e) for e in elements])
+        snap.texts = texts[:60]
+        snap.tables = tables[:5]
+        snap.messages = messages[:12]
         self._last = snap.elements
         return snap
 
+    async def _history(self, direction: str) -> None:
+        """Back or forward. In a frameset only a frame navigates and the page's own load never comes: go there
+        through the page's history and let settle() wait for the frame, instead of waiting for the page."""
+        page = self.page
+        if self._frames and len(self._frames) > 1:
+            # A page that answered a form (a WebForms postback) cannot be shown again without sending the form
+            # once more: the frame shows the browser's error page instead. Go one step further, at most a few.
+            for _ in range(4):
+                await page.evaluate("d => d === 'back' ? history.back() : history.forward()", direction)
+                await asyncio.sleep(0.6)
+                if not any(f.url.startswith("chrome-error://") for f in page.frames):
+                    break
+            return
+        try:
+            await (page.go_back if direction == "back" else page.go_forward)(wait_until="commit", timeout=8000)
+        except Exception:  # noqa: BLE001 - nothing to go back to, or the page answered slowly: settle() waits
+            pass
+
+    async def _app_frames(self) -> list[tuple[Any, dict[str, float], str]]:
+        """The visible frames of the page that belong to the app (same origin), with their box on the page."""
+        from urllib.parse import urlparse
+
+        page = self.page
+        origin = urlparse(page.url)
+        out = []
+        for frame in page.frames:
+            if frame is page.main_frame or frame.is_detached():
+                continue
+            u = urlparse(frame.url)
+            if (u.scheme, u.netloc) != (origin.scheme, origin.netloc):
+                continue  # an ad, a video, a CAPTCHA widget: not the app
+            try:
+                owner = await frame.frame_element()
+                box = await owner.bounding_box()
+            except Exception:  # noqa: BLE001
+                continue
+            if not box or box["width"] < 2 or box["height"] < 2:
+                continue
+            out.append((frame, box, frame.name or u.path))
+        return out
+
+    def _scope(self, element_id: str) -> Any:
+        """The frame an element of the last snapshot is in."""
+        m = re.match(r"^(f\d+e)\d+$", element_id or "")
+        return self._frames.get(m.group(1), self.page.main_frame) if m else self.page.main_frame
+
+    def _scopes(self) -> list[Any]:
+        """Where to look for a control: the page, then the app's frames of the last snapshot."""
+        frames = [f for k, f in self._frames.items() if k != "e" and not f.is_detached()]
+        return [self.page.main_frame, *frames]
+
     async def _locator(self, action: Action) -> tuple[Any, Element | None]:
         """Stable selector, then ARIA role + name, then the id of the last snapshot."""
-        page = self.page
         sel = action.selector or {}
         if not self._last:
             await self.snapshot()
         css = sel.get("css")
         if css:
-            loc = page.locator(css)
-            if await loc.count() == 1:
-                return loc, next((e for e in self._last if e.attrs.get("css") == css), None)
+            for scope in self._scopes():
+                loc = scope.locator(css)
+                if await loc.count() == 1:
+                    return loc, next((e for e in self._last if e.attrs.get("css") == css), None)
         el = await self._resolve(action)
         if el is not None:
-            loc = page.locator(f'[data-ns-id="{el.id}"]')
+            loc = self._scope(el.id).locator(f'[data-ns-id="{el.id}"]')
             if await loc.count() == 0:  # the page re-rendered since the snapshot: tag the elements again
                 await self.snapshot()
                 el = await self._resolve(action)
-                loc = page.locator(f'[data-ns-id="{el.id}"]') if el is not None else None
+                loc = self._scope(el.id).locator(f'[data-ns-id="{el.id}"]') if el is not None else None
             if loc is not None and el is not None:
                 return loc, el
         role, name = sel.get("role"), sel.get("name")
-        if role in ARIA_ROLES and name:
-            loc = page.get_by_role(role, name=name, exact=True)
-            if await loc.count() == 1:
-                return loc, None
-        if name:
-            # Snapshots list what is in view; a control below the fold (a long form's Save button) is still on the
-            # page. A control named by its name attribute ("_save") or its title is found by that.
-            quoted = json.dumps(str(name))
-            for query in (f"[name={quoted}]", f"[title={quoted}]"):
-                loc = page.locator(query)
+        for scope in self._scopes():
+            if role in ARIA_ROLES and name:
+                loc = scope.get_by_role(role, name=name, exact=True)
                 if await loc.count() == 1:
                     return loc, None
+            if name:
+                # Snapshots list what is in view; a control below the fold (a long form's Save button) is still on
+                # the page. A control named by its name attribute ("_save") or its title is found by that.
+                quoted = json.dumps(str(name))
+                for query in (f"[name={quoted}]", f"[title={quoted}]"):
+                    loc = scope.locator(query)
+                    if await loc.count() == 1:
+                        return loc, None
         return None, None
 
     def _not_found(self, action: Action) -> str:
@@ -742,11 +945,17 @@ class BrowserDriver(UIDriver):
     async def act(self, action: Action) -> ActionResult:
         page = self.page
         try:
+            if self.app.get("no_login") and action.kind == "key" and any(
+                    k.lower() in ("return", "enter", "kp_enter") for k in (action.keys or "").split()):
+                from nightskill.drivers import login_dom
+
+                if await login_dom.guarded(self):
+                    return ActionResult(ok=False, error=NO_LOGIN)
             if action.kind == "key":
                 for combo in (action.keys or "").split():
                     history = HISTORY_KEYS.get(combo.lower())
                     if history:  # the browser's back and forward, also when a text field has the focus
-                        await (page.go_back if history == "back" else page.go_forward)(wait_until="domcontentloaded")
+                        await self._history(history)
                         continue
                     await page.keyboard.press(_pw_key(combo))
                 await self.settle()  # Return in a search box, alt+Left: the page changes after the key
@@ -783,6 +992,11 @@ class BrowserDriver(UIDriver):
             if action.kind == "type" and role and role not in TEXT_ROLES:
                 what = el.label() if el is not None else f"{role} '{(action.selector or {}).get('name', '')}'"
                 return ActionResult(ok=False, error=f"{what} is not a text field: click it, or type into a textbox", target=el)
+            if self.app.get("no_login") and action.kind == "click" and role in ("button", "link"):
+                from nightskill.drivers import login_dom
+
+                if await login_dom.guarded(self, loc):
+                    return ActionResult(ok=False, error=NO_LOGIN, target=el)
             if action.kind == "click" or action.kind == "focus":
                 await self._click(loc)
             elif action.kind == "double_click":
@@ -858,13 +1072,13 @@ class BrowserDriver(UIDriver):
                 self._looked_at, seen = "", []
             if seen:
                 self._watched[host] = seen
-                from nightskill.log import get_logger
+                get_logger = _get_logger
 
                 get_logger(__name__).info("human_mouse_on", host=host, watchers=seen)
                 return True
         return False
 
-    async def _move_to(self, x: float, y: float, size: float = 40.0, hand: bool = True) -> None:
+    async def _move_to(self, x: float, y: float, size: float = 40.0, hand: bool = True, straight: bool = False) -> None:
         """Moves the mouse to (x, y) in viewport pixels: along a person's path, or straight there."""
         import asyncio
 
@@ -881,7 +1095,7 @@ class BrowserDriver(UIDriver):
             w, h = self.screen
             self._mouse = (random.uniform(0.3, 0.7) * w, random.uniform(0.3, 0.7) * h)
             await self.page.mouse.move(*self._mouse)
-        for px, py, pause in human_mouse.path(self._mouse, (x, y), size):
+        for px, py, pause in human_mouse.path(self._mouse, (x, y), size, straight=straight):
             if pause:
                 await asyncio.sleep(pause)
             await self.page.mouse.move(px, py)
@@ -921,7 +1135,7 @@ class BrowserDriver(UIDriver):
             await (loc.dblclick(timeout=4000) if count == 2 else loc.click(timeout=4000))
             return
         x, y = human_mouse.point_in((box["x"], box["y"], box["width"], box["height"]))
-        await self._move_to(x, y, min(box["width"], box["height"]))
+        await self._move_to(x, y, min(box["width"], box["height"]), straight=await self._in_hover_menu(loc, box))
         await asyncio.sleep(human_mouse.think_s())
         pos = {"x": x - box["x"], "y": y - box["y"]}
         delay = int(human_mouse.press_s() * 1000)
@@ -929,6 +1143,16 @@ class BrowserDriver(UIDriver):
             await loc.dblclick(position=pos, delay=delay, timeout=4000)
         else:
             await loc.click(position=pos, delay=delay, timeout=4000)
+
+    async def _in_hover_menu(self, loc: Any, box: dict[str, float]) -> bool:
+        """Is the mouse on a menu that opened on mouse over, or is the target inside one? Then the hand goes
+        straight to it: a curve that leaves the menu closes it."""
+        if self._mouse is None:
+            return False
+        try:
+            return bool(await loc.evaluate(HOVER_MENU_JS, {"mx": self._mouse[0], "my": self._mouse[1], "bx": box["x"], "by": box["y"]}))
+        except Exception:  # noqa: BLE001
+            return False
 
     async def _drag(self, start: tuple[float, float], end: tuple[float, float]) -> None:
         hand = await self._hand()
@@ -1067,6 +1291,10 @@ class BrowserDriver(UIDriver):
             from nightskill.drivers import captcha_dom
 
             return await captcha_dom.page_op(self, op, **kw)
+        if op.startswith("login_") or op == "otp_fill":
+            from nightskill.drivers import login_dom
+
+            return await login_dom.page_op(self, op, **kw)
         if op == "click_point":
             x, y = int(kw.get("x") or 0), int(kw.get("y") or 0)
             await self._click_at(x, y, force=bool(kw.get("human")))

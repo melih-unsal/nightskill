@@ -23,10 +23,13 @@ nightskill access URL                            open a web app locally and get 
                                                  and overlays (spend capped by NIGHTSKILL_GLOBAL_MAX_USD)
 nightskill captcha URL [--record DIR]            open a page locally and solve its CAPTCHAs
 nightskill session export URL [--cdp ADDR]       save a site's login from your running Chrome
-nightskill session list | delete HOST            saved logins (sites and counts, never values)
+nightskill session list | delete HOST            saved sessions (sites and counts, never values)
+nightskill credentials set URL --user NAME       save a site's login (the password is asked without echo)
+nightskill credentials list | delete HOST        saved logins (sites and user names, never passwords)
+nightskill login URL                             log in once from the terminal, 2FA included; saves the session
 ```
 
-`access`, `captcha` and `session` are explained in [Hard to reach web apps](web-apps.md).
+`access`, `captcha`, `session`, `credentials` and `login` are explained in [Hard to reach web apps](web-apps.md).
 
 The CLI talks to the API over HTTP, so it works the same on the host and inside the containers
 (`docker compose exec api nightskill runs`). `learn --lite` is the exception: it starts its own embedded

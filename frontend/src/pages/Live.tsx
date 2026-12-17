@@ -4,11 +4,26 @@ import { api, usd, shortTime, type NsEvent, type Run, type RunDetail } from "../
 import PlayerControls from "../components/PlayerControls";
 import { boxFromTarget, type Box } from "../components/ScreenOverlay";
 import SlotScreen from "../components/SlotScreen";
+import InputDialog, { type InputQuestion } from "../components/InputDialog";
 import StatusBadge from "../components/StatusBadge";
 import { useEvents } from "../ws";
 
 const FEED_TYPES = new Set(["decision", "action", "observe", "vision", "plan", "group_status", "group_result", "budget_reached",
-  "run_status", "control", "generation", "l2", "l0", "agent_paused", "run_resumed", "app_restart", "todo"]);
+  "run_status", "control", "generation", "l2", "l0", "agent_paused", "run_resumed", "app_restart", "todo", "login", "input_needed",
+  "input_answered"]);
+
+/** The login steps of a run (nightskill/agents/login.py). Never holds a password or a code. */
+export function loginLabel(p: Record<string, any>): string {
+  switch (p.phase) {
+    case "fill": return `login: typing the saved login for ${p.host}${p.user ? ` (${p.user})` : ""}`;
+    case "code": return `login: ${p.host} asks for a 2FA code, asking you`;
+    case "refused": return `login: ${p.host} refused the login${p.error ? `: ${p.error}` : ""}`;
+    case "done": return `login: logged in to ${p.host}${p.session_saved ? ", session saved (no 2FA next time)" : ""}`;
+    case "session": return `login: ${p.host} opened with the saved session, no login needed`;
+    case "declined": return `login: going on without logging in to ${p.host}, as far as it can`;
+    default: return `login: ${p.phase ?? ""} ${p.host ?? ""}`;
+  }
+}
 
 /** Why the app on a slot was closed and started again (see the app_restart events). */
 export function restartLabel(p: Record<string, any>): string {
@@ -41,6 +56,9 @@ export function describeEvent(e: NsEvent): string {
     case "todo": return p.note ? `${p.note} (${p.left} left)`
       : `todo: ${p.left} left, ${p.done} done${p.added ? `, +${p.added} from "${p.screen}"` : ""}${p.next?.length ? `. Next: ${p.next.slice(0, 3).join(", ")}` : ""}`;
     case "app_restart": return `${restartLabel(p)}${p.slot ? ` (${p.slot})` : ""}`;
+    case "login": return loginLabel(p);
+    case "input_needed": return p.kind === "otp" ? `asking you for the 2FA code of ${p.host}` : `asking you to log in to ${p.host}`;
+    case "input_answered": return p.answer === "submit" ? `you answered (${p.kind === "otp" ? "code" : "login"})` : `you chose to go on without (${p.kind})`;
     case "l0": return `L0: ${JSON.stringify(p).slice(0, 120)}`;
     default: return JSON.stringify(p).slice(0, 160);
   }
@@ -57,6 +75,7 @@ export default function Live() {
   const [budgetDismissed, setBudgetDismissed] = useState(false);
   const [newBudget, setNewBudget] = useState("");
   const [error, setError] = useState<string | null>(null);
+  const [question, setQuestion] = useState<InputQuestion | null>(null);
 
   // No run in the URL: jump to the latest run.
   useEffect(() => {
@@ -79,6 +98,7 @@ export default function Live() {
     load();
     api.get<NsEvent[]>(`/api/runs/${runId}/events?tail=300`).then(setEvents).catch(() => undefined);
     api.get<Record<string, NsEvent>>(`/api/runs/${runId}/l1`).then(setL1).catch(() => undefined);
+    api.get<{ input: InputQuestion | null }>(`/api/runs/${runId}/input`).then((r) => setQuestion(r.input)).catch(() => undefined);
   }, [runId, load]);
 
   const connected = useEvents(runId ?? undefined, (e) => {
@@ -88,6 +108,8 @@ export default function Live() {
       setDetail((d) => (d ? { ...d, run: { ...d.run, cost_usd: e.payload.run_cost_usd } } : d));
     }
     if (e.type === "budget_reached") setBudgetDismissed(false);
+    if (e.type === "input_needed") setQuestion(e.payload as InputQuestion);
+    if (e.type === "input_answered") setQuestion((q) => (q && q.request_id === e.payload.request_id ? null : q));
     if (["run_status", "group_status", "plan", "control", "slot", "group_result", "budget"].includes(e.type)) load();
   });
 
@@ -278,6 +300,8 @@ export default function Live() {
           )}
         </section>
       </div>
+
+      {question && <InputDialog runId={run.id} question={question} onDone={() => setQuestion(null)} />}
 
       {showBudget && (
         <div className="modal" role="dialog" aria-label="Budget reached">

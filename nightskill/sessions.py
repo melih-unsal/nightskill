@@ -103,7 +103,7 @@ def lookup(url: str) -> dict[str, Any] | None:
         return None
     host = host_of(url)
     parts = host.split(".")
-    for i in range(len(parts) - 1):
+    for i in range(max(len(parts) - 1, 1)):  # localhost has no parent domain, but is a site
         path = sessions_dir() / f"{'.'.join(parts[i:])}.json"
         if path.is_file():
             try:

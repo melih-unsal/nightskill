@@ -142,6 +142,9 @@ input, select, textarea { background: #050811; color: var(--text); border: 1px s
 
 .modal { position: fixed; inset: 0; background: rgba(0, 0, 0, 0.6); display: grid; place-items: center; z-index: 50; }
 .modal .card { max-width: 560px; }
+.form-grid { display: grid; gap: 10px; margin: 12px 0; }
+.form-grid label { display: grid; gap: 4px; }
+.form-grid input { width: 100%; box-sizing: border-box; }
 
 .tabs { display: flex; gap: 4px; }
 .tabs button { background: transparent; color: var(--muted); border: 1px solid var(--line); border-radius: 8px; padding: 6px 14px; cursor: pointer; font: inherit; }

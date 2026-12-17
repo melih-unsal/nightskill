@@ -31,8 +31,12 @@ def duration_s(distance: float, target_size: float = 40.0, rng: random.Random | 
     return max(0.08, min(1.4, (0.09 + 0.11 * index) * rng.uniform(0.85, 1.2)))
 
 
-def path(start: Point, end: Point, target_size: float = 40.0, rng: random.Random | None = None) -> list[tuple[float, float, float]]:
-    """The points the mouse passes from start to end, each with the pause (s) before it. Ends exactly on `end`."""
+def path(start: Point, end: Point, target_size: float = 40.0, rng: random.Random | None = None,
+         straight: bool = False) -> list[tuple[float, float, float]]:
+    """The points the mouse passes from start to end, each with the pause (s) before it. Ends exactly on `end`.
+
+    straight: a direct line, still with a person's speed. For a menu that opened on mouse over: a curve, a shake
+    or an overshoot can leave the menu, and it closes before the click (a person moves carefully there too)."""
     rng = rng or random.Random()
     (x0, y0), (x1, y1) = start, end
     dx, dy = x1 - x0, y1 - y0
@@ -43,15 +47,15 @@ def path(start: Point, end: Point, target_size: float = 40.0, rng: random.Random
     steps = max(6, min(60, int(total * 60)))  # about one point per screen frame
     # A curve, not a ruler line: two control points pushed to one side of the straight line.
     nx, ny = -dy / dist, dx / dist
-    bend = rng.uniform(0.05, 0.22) * dist * rng.choice((-1, 1))
+    bend = 0.0 if straight else rng.uniform(0.05, 0.22) * dist * rng.choice((-1, 1))
     c1 = (x0 + dx * rng.uniform(0.2, 0.4) + nx * bend, y0 + dy * rng.uniform(0.2, 0.4) + ny * bend)
     c2 = (x0 + dx * rng.uniform(0.6, 0.8) + nx * bend * rng.uniform(0.3, 0.9),
           y0 + dy * rng.uniform(0.6, 0.8) + ny * bend * rng.uniform(0.3, 0.9))
     # A far move sometimes goes a little past the target and comes back.
-    overshoot = dist > 300 and rng.random() < 0.3
+    overshoot = not straight and dist > 300 and rng.random() < 0.3
     goal = (x1 + dx / dist * rng.uniform(4, 12), y1 + dy / dist * rng.uniform(4, 12)) if overshoot else (x1, y1)
     out: list[tuple[float, float, float]] = []
-    shake = min(1.5, dist / 200)
+    shake = 0.0 if straight else min(1.5, dist / 200)
     for i in range(1, steps + 1):
         t = _ease(i / steps)
         u = 1 - t

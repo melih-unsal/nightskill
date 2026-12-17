@@ -104,3 +104,30 @@ def fake_llm(monkeypatch):
     fake_invoke.answers = answers  # type: ignore[attr-defined]
     fake_invoke.calls = calls  # type: ignore[attr-defined]
     return fake_invoke
+
+
+def _chromium_installed() -> bool:
+    try:
+        from playwright.sync_api import sync_playwright
+
+        with sync_playwright() as p:
+            return Path(p.chromium.executable_path).exists()
+    except Exception:  # noqa: BLE001 - no Playwright, or no browser for it
+        return False
+
+
+_CHROMIUM: bool | None = None
+
+
+def needs_chromium() -> None:
+    """Skip a test that drives a real browser where Playwright's Chromium is not installed (as in CI)."""
+    global _CHROMIUM
+    if _CHROMIUM is None:
+        _CHROMIUM = _chromium_installed()
+    if not _CHROMIUM:
+        pytest.skip("Playwright's Chromium is not installed (python -m playwright install chromium)")
+
+
+@pytest.fixture
+def chromium() -> None:
+    needs_chromium()

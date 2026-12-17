@@ -32,6 +32,9 @@ memory_app = typer.Typer(help="Inspect and maintain the hierarchical memory.", n
 app.add_typer(memory_app, name="memory")
 session_app = typer.Typer(help="Your logins from your own Chrome, for the sandbox browser.", no_args_is_help=True)
 app.add_typer(session_app, name="session")
+credentials_app = typer.Typer(help="Logins for the sites runs explore (typed into the site's form, never sent to a model).",
+                              no_args_is_help=True)
+app.add_typer(credentials_app, name="credentials")
 console = Console()
 
 
@@ -695,6 +698,99 @@ def captcha(
             console.print(f"{res.get('solved', 0)} of {len(res.get('results', []))} answered, {res.get('calls', 0)} model "
                           f"calls, {_usd(res.get('cost_usd'))}. Now on {res.get('final_title')!r} ({res.get('final_url')})")
     raise typer.Exit(0 if res.get("solved") else 1)
+
+
+@app.command("login")
+def login_cmd(
+    url: str = typer.Argument(..., help="The app's first page, e.g. https://intranet.example/Login.asp"),
+    headed: bool = typer.Option(False, help="Show the browser window"),
+) -> None:
+    """Log in to a site once, here in the terminal, and save the session (2FA included).
+
+    Uses the saved login for the site, else asks for it (the password without echo). When the site asks for a 2FA
+    code, type the code you received. The browser session is then saved, so runs and the generated MCP tools start
+    logged in and the site does not ask for a code again."""
+    import getpass
+
+    from nightskill.agents.login import login
+    from nightskill.drivers.browser import BrowserDriver
+
+    async def ask(kind: str, payload: dict[str, Any]) -> dict[str, Any] | None:
+        if kind == "otp":
+            console.print(f"[yellow]2FA[/] {payload.get('prompt') or 'The site asks for a security code.'}")
+            if payload.get("error"):
+                console.print(f"    the site said: {payload['error']}")
+            code = (await asyncio.to_thread(input, "    code: ")).strip()
+            return {"code": code} if code else None
+        console.print(f"[yellow]login[/] {payload.get('reason')}")
+        user = (await asyncio.to_thread(input, f"    {payload.get('user_label') or 'User name'}: ")).strip()
+        if not user:
+            return None
+        password = await asyncio.to_thread(getpass.getpass, f"    {payload.get('pass_label') or 'Password'}: ")
+        return {"username": user, "password": password, "save": True}
+
+    async def note(phase: str, data: dict[str, Any]) -> None:
+        from nightskill.agents.login import describe
+
+        console.print(f"[cyan]login[/] {describe({'phase': phase, **data})}")
+
+    async def go() -> dict[str, Any]:
+        drv = BrowserDriver(headless=not headed)
+        await drv.launch(with_session({"name": "login", "kind": "web", "url": url}))
+        try:
+            await drv.page_op("wait", seconds=1.0)
+            return await login(drv, url, ask, note)
+        finally:
+            await drv.close()
+
+    res = asyncio.run(go())
+    color = "green" if res["status"] in ("logged_in", "not_needed") else "red"
+    console.print(f"[{color}]{res['status']}[/] {res.get('note', '')}")
+    raise typer.Exit(0 if res["ok"] else 1)
+
+
+@credentials_app.command("list")
+def credentials_list(as_json: bool = typer.Option(False, "--json")) -> None:
+    """The saved logins: site and user name, never the password."""
+    from nightskill import credentials
+
+    rows = credentials.saved()
+    if as_json:
+        print(json.dumps({"credentials": rows}))
+        return
+    table = Table("site", "user", "saved")
+    for r in rows:
+        table.add_row(r["host"], r["username"], time.strftime("%Y-%m-%d %H:%M", time.localtime(r["saved_at"])))
+    console.print(table)
+
+
+@credentials_app.command("set")
+def credentials_set(
+    site: str = typer.Argument(..., help="The site, e.g. https://intranet.example"),
+    user: str = typer.Option(..., "--user", help="The user name (a service account is a good idea)"),
+) -> None:
+    """Save a login for a site. The password is asked without echo (or read from NIGHTSKILL_SITE_PASSWORD)."""
+    import getpass
+
+    from nightskill import credentials
+
+    password = os.environ.get("NIGHTSKILL_SITE_PASSWORD") or getpass.getpass("Password: ")
+    if not password:
+        console.print("No password given.")
+        raise typer.Exit(1)
+    path = credentials.save(site, user, password)
+    console.print(f"Saved the login for {path.stem} (readable by you only).")
+
+
+@credentials_app.command("delete")
+def credentials_delete(host: str = typer.Argument(..., help="the site, as `credentials list` shows it")) -> None:
+    """Delete a saved login."""
+    from nightskill import credentials
+
+    if not credentials.delete(host):
+        console.print(f"No saved login for {host}.")
+        raise typer.Exit(1)
+    console.print("Deleted.")
 
 
 def main() -> None:  # pragma: no cover
