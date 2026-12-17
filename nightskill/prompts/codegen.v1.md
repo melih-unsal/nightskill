@@ -1,6 +1,6 @@
 %% codegen v1: the task of one codegen call. The app, the knowledge and the rules are in codegen_context.v1.md,
 %% the cached system prompt, so every call of a generation reads them at the cache price.
-%% Variables: only, failures, second_look, more, batch
+%% Variables: only, failures, second_look, more, batch, caps
 {% if only %}
 Only produce specs for these tools (earlier versions failed their tests, fix them): {{ only }}
 {% if failures %}
@@ -14,6 +14,22 @@ The app is a scratch copy and every tool is tested in the real app before it shi
 document" or "not verified end to end" are not reasons to leave a capability out. Produce specs only for these
 capabilities: one tool for each whose controls and steps the knowledge names. Keep in `missing` only those whose controls
 the knowledge does not name at all.
+{% elif caps %}
+These tools are built already (each with what it does):
+{{ more }}
+Build one tool for each capability below that none of the tools above does. Each was found on a recorded path
+through the app: the route is exactly what the exploration clicked, in order, and the controls are those of the
+screen the route opens. Set `capability` to its id (the number after C#).
+- Copy every role and name from the route and the controls, letter for letter. Never invent a control.
+- Its arguments are the ones listed. A value typed into a field becomes a type step with {param}; a value chosen
+  from a list becomes a select step, or a click on the control named {param}. Test values must be ones the screen
+  offers (the options listed, the names of controls on that screen), never made up, so a test cannot fail because
+  its argument names nothing.
+- A route that opens a dialog ends with its confirm button (OK, Insert, Replace) and then a read of what changed.
+  A capability that acts on selected text first selects it (ctrl+a in the document) in the tool's own steps, and
+  its test writes the text with setup.
+- Skip a capability that only navigates or shows something no caller would want.
+{{ caps }}
 {% elif more %}
 These tools are built already (each with what it does):
 {{ more }}

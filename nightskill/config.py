@@ -124,7 +124,7 @@ class Settings(BaseSettings):
     gen_min_confidence: float = 0.7
     # How many tools one generation may build. Codegen answers in batches of at most 6 tools; after the wanted
     # capabilities, further batches cover other things the knowledge supports, until no new tool comes back.
-    gen_max_tools: int = 18
+    gen_max_tools: int = 60
     gen_expand_rounds: int = 2
     # After the tests, one verified tool is tried end to end with the `claude` CLI (its own login) when installed.
     claude_e2e: bool = True
