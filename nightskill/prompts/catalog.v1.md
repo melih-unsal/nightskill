@@ -1,5 +1,5 @@
 %% catalog v1: what each recorded path through the app is good for (agents/catalog.py).
-%% Variables: app, goal, paths
+%% Variables: app, goal, known, paths
 Agents explored "{{ app }}" and recorded every click. Each path below starts on the app's first screen and ends
 with one action; "result" is what that action showed or changed, and the controls are those of the screen it opened.
 The app is used by other AI agents through tools built from these paths. The owner's goal: {{ goal }}
@@ -18,6 +18,13 @@ For every path give a verdict:
 - navigation: it only opens a menu or moves the cursor, and the capability is on the screen it leads to.
 - nothing: no user would ask for it (an About box, a tip of the day, a help page, a toolbar layout).
 
+A capability the catalog already has, reached another way (its toolbar button, its menu item, its shortcut) or
+with only another argument value, is still a capability: give it a title and set same_as to that catalog id
+(C12), or to the id of the path above it in this list that does the same (P3).
+{% if known %}
+Already in the catalog:
+{{ known }}
+{% endif %}
 Judge each path on its own, even when several look alike: one verdict per id, in the order given.
 
 {{ paths }}
