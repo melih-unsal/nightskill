@@ -390,23 +390,55 @@ def annotate(spec: ToolSpec, flagged: set[tuple[str, str]] | None = None) -> Too
     from nightskill.agents.safety import DANGER_KEYS
 
     why = spec.destructive_why if spec.destructive else None
+    clicks = [st for st in spec.steps if st.op in ("click", "double_click", "select") and st.name]
+    # The plainest reason first: a flagged control by its exact name, a removing control or key, then a flagged
+    # control a placeholder could stand for. "Delete {title}" is a single delete, not the flagged "Delete all".
+    for st in clicks:
+        hit = next((n for r, n in flagged or () if (not r or not st.role or r == st.role)
+                    and n.strip().lower() == st.name.strip().lower()), None)
+        if not why and hit:
+            why = f"clicks {st.role or 'control'} '{hit}', which exploration flagged as dangerous"
     for st in spec.steps:
         if why:
             break
         if st.op == "key" and (st.keys or "").lower().replace(" ", "") in DANGER_KEYS:
             why = f"presses {st.keys}"
-        elif st.op in ("click", "double_click", "select") and st.name:
-            hit = next((n for r, n in flagged or () if (not r or not st.role or r == st.role) and _named(st.name, n)), None)
-            if hit:
-                why = f"clicks {st.role or 'control'} '{hit}', which exploration flagged as dangerous"
-            elif DESTROY_RX.search(st.name):
-                why = f"clicks {st.role or 'control'} '{st.name}'"
+        elif st in clicks and DESTROY_RX.search(st.name or ""):
+            why = f"clicks {st.role or 'control'} '{st.name}'"
+    for st in clicks:
+        hit = next((n for r, n in flagged or () if (not r or not st.role or r == st.role) and _named(st.name, n)), None)
+        if not why and hit:
+            why = f"clicks {st.role or 'control'} '{st.name}', which can be '{hit}', flagged as dangerous by exploration"
     if not why and DESTROY_RX.search(spec.name.replace("_", " ")):
         why = f"its name says it removes data ({spec.name})"
     spec.destructive = bool(why)
     spec.destructive_why = why
-    spec.read_only = not why and not writes(spec)
+    spec.read_only = not why and not changes_state(spec)
     return spec
+
+
+TOGGLE_ROLES = {"check box", "checkbox", "radio button", "radio", "toggle button", "switch", "slider", "spin button"}
+BUTTON_ROLES = {"button", "push button", "toggle button", "menu item", "menuitem"}
+# Buttons that only show something: a lookup may click them and still change nothing.
+SHOWS_NAME = re.compile(r"(?<![a-z])(open|view|show|hide|next|previous|prev|back|go|details|more|less|expand|collapse|"
+                        r"close|cancel|refresh|reload|sort|page|zoom)(?![a-z])", re.I)
+
+
+def changes_state(spec: ToolSpec) -> bool:
+    """Whether a tool may change the app. Used for readOnlyHint, where a wrong yes only costs a question and a wrong
+    no lets a client run a write unasked, so anything that is not plainly a lookup counts: a write (see `writes`), a
+    toggle (a checkbox that marks a task done), a drag, or a button that is not a search or a way to show things."""
+    if writes(spec):
+        return True
+    for st in spec.steps:
+        role = (st.role or "").lower()
+        if st.op == "drag" or (st.op in ("click", "double_click", "select") and role in TOGGLE_ROLES):
+            return True
+        label = re.sub(r"\{\w+\}", "", st.name or "").strip()  # "Archive {title}"; a bare "{title}" opens an entry
+        if st.op in ("click", "double_click") and role in BUTTON_ROLES and label \
+                and not SEARCH_NAME.search(label) and not SHOWS_NAME.search(label):
+            return True
+    return False
 
 
 def mcp_annotations(spec: ToolSpec) -> dict[str, bool]:
