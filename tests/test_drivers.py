@@ -202,3 +202,52 @@ def test_a_word_processor_page_reads_as_one_text_field() -> None:
 
     assert _document_text(Page(["Dear Ada,", "", "Thanks for the order."])) == "Dear Ada,\n\nThanks for the order."
     assert _document_text(Page(["x" * 50] * 10), limit=120) == ("x" * 50 + "\n") * 2 + "x" * 18
+
+
+def test_an_unnamed_field_takes_the_label_of_the_combo_box_next_to_it(monkeypatch):
+    """LibreOffice's Find and Replace: both entries are unnamed, the combo boxes beside them are labelled."""
+    import sys
+    import types
+
+    from nightskill.drivers import atspi
+
+    monkeypatch.setitem(sys.modules, "pyatspi", types.SimpleNamespace(RELATION_LABELLED_BY="labelled-by"))
+
+    class Rel:
+        def __init__(self, label):  # noqa: ANN001
+            self.label = label
+
+        def getRelationType(self):  # noqa: ANN201, N802
+            return "labelled-by"
+
+        def getNTargets(self):  # noqa: ANN201, N802
+            return 1
+
+        def getTarget(self, i):  # noqa: ANN001, ANN201, N802, ARG002
+            return types.SimpleNamespace(name=self.label)
+
+    class Acc:
+        def __init__(self, role, label=None, children=()):  # noqa: ANN001
+            self.role, self.label, self.children, self.parent = role, label, list(children), None
+            for c in self.children:
+                c.parent = self
+
+        def getRoleName(self):  # noqa: ANN201, N802
+            return self.role
+
+        def getRelationSet(self):  # noqa: ANN201, N802
+            return [Rel(self.label)] if self.label else []
+
+        @property
+        def childCount(self):  # noqa: ANN201, N802
+            return len(self.children)
+
+        def getChildAtIndex(self, i):  # noqa: ANN001, ANN201, N802
+            return self.children[i]
+
+    find, replace = Acc("text"), Acc("text")
+    Acc("panel", children=[Acc("filler", children=[find, Acc("combo box", "Find:"), Acc("toggle button")]),
+                           Acc("filler", children=[replace, Acc("combo box", "~Replace:")])])
+    assert atspi._labelled_by(find) == "Find" and atspi._labelled_by(replace) == "Replace"
+    assert atspi._labelled_by(Acc("text", "Name:")) == "Name"
+    assert atspi._labelled_by(Acc("push button")) == ""

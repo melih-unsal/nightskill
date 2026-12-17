@@ -460,14 +460,39 @@ def _document_text(acc: Any, limit: int = 2000) -> str:
 
 
 def _labelled_by(acc: Any) -> str:
-    """Name of the label that describes an unnamed control (AT-SPI LABELLED_BY relation)."""
+    """Name of the label that describes an unnamed control (AT-SPI LABELLED_BY relation). The entry of a
+    combo box with a history (LibreOffice's "Find" and "Replace" fields) has no relation itself: the combo box
+    next to it, or the box that holds them, has it. Without this both fields are "text ''" and a tool cannot
+    tell them apart."""
+    own = _label_of(acc)
+    if own:
+        return own
+    try:
+        if acc.getRoleName() not in ("text", "entry"):
+            return ""
+        parent = acc.parent
+        if parent is None:
+            return ""
+        near = [parent] + [parent.getChildAtIndex(i) for i in range(min(parent.childCount, 6))]
+        for other in near:
+            if other is None or other == acc or other.getRoleName() not in ("combo box", "panel", "filler"):
+                continue
+            label = _label_of(other)
+            if label:
+                return label
+    except Exception:  # noqa: BLE001
+        pass
+    return ""
+
+
+def _label_of(acc: Any) -> str:
     try:
         import pyatspi
 
         for rel in acc.getRelationSet():
             if rel.getRelationType() == pyatspi.RELATION_LABELLED_BY and rel.getNTargets():
                 target = rel.getTarget(0)
-                return (target.name or "").strip().rstrip(":")
+                return (target.name or "").strip().rstrip(":").replace("~", "")
     except Exception:  # noqa: BLE001
         pass
     return ""
