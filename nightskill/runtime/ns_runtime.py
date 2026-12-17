@@ -290,6 +290,28 @@ def read_before(app: dict[str, Any], spec: dict[str, Any], params: dict[str, Any
         return None
 
 
+FAILURES = Path(__file__).resolve().parent / "failures.jsonl"
+
+
+def record_failure(app: dict[str, Any], spec: dict[str, Any], params: dict[str, Any], error: str) -> None:
+    """Notes a tool that no longer works on the app (a control it uses is gone or renamed), for
+    `nightskill repair`. Not during the generated tests: a failing test is not the app changing."""
+    if os.environ.get("PYTEST_CURRENT_TEST") or os.environ.get("NIGHTSKILL_NO_FAILURE_LOG"):
+        return
+    try:
+        with FAILURES.open("a") as f:
+            f.write(json.dumps({"app": app.get("name"), "tool": spec.get("name"), "params": params,
+                                "error": error[:500], "at": time.strftime("%Y-%m-%dT%H:%M:%S")}) + "\n")
+    except OSError:
+        pass
+
+
 def run_tool(app: dict[str, Any], spec: dict[str, Any], params: dict[str, Any]) -> str:
     launch(app)
-    return run_steps(spec["steps"], params)
+    try:
+        return run_steps(spec["steps"], params)
+    except ToolError as exc:
+        # The sandbox answered, the app did not do what the tool expects: the app may have changed.
+        record_failure(app, spec, params, str(exc))
+        raise ToolError(f"{exc}. If the app changed, `nightskill repair {app.get('name')}` relearns this tool "
+                        "and tests it again.") from exc

@@ -58,6 +58,7 @@ class LiteOptions:
     # A run of the same app that did not finish (Ctrl-C, a crash, a reboot) continues from its last checkpoint,
     # unless this is set.
     new_run: bool = False
+    repair: dict[str, str] | None = None  # `nightskill repair --lite`: {tool: why it fails}
     extra_env: dict[str, str] = field(default_factory=dict)
 
     @property
@@ -442,14 +443,15 @@ async def unfinished_run(app_name: str) -> dict[str, Any] | None:
 
 async def _start_run(c: httpx.AsyncClient, app_name: str, opts: LiteOptions, console: Console) -> dict[str, Any]:
     """Continues the app's unfinished run, or starts a new one."""
-    old = None if opts.new_run else await unfinished_run(app_name)
+    old = None if opts.new_run or opts.repair else await unfinished_run(app_name)
     if old is not None:
         await _api(c, "POST", f"/api/runs/{old['id']}/control", json={"action": "resume"})
         console.print(f"Continuing run [bold]{old['id']}[/] for [bold]{app_name}[/] from its last checkpoint "
                       f"(spent ${float(old['cost_usd'] or 0):.2f} of ${float(old['budget_usd']):.2f}). "
                       "Start over with --new.")
         return (await _api(c, "GET", f"/api/runs/{old['id']}"))["run"]
-    run = await _api(c, "POST", "/api/runs", json={"app": app_name, "budget_usd": opts.budget_usd, "goal": opts.goal})
+    run = await _api(c, "POST", "/api/runs", json={"app": app_name, "budget_usd": opts.budget_usd, "goal": opts.goal,
+                                                   **({"repair": opts.repair} if opts.repair else {})})
     console.print(f"Started run [bold]{run['id']}[/] for [bold]{app_name}[/] (budget ${float(run['budget_usd']):.2f}).")
     return run
 

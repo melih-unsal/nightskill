@@ -94,6 +94,38 @@ def render_server(app: dict[str, Any], tools: list[ToolSpec], run_id: str) -> Pa
     return d
 
 
+def failures(app_name: str) -> dict[str, dict[str, Any]]:
+    """The tools of a shipped server that failed when used (written by ns_runtime.record_failure): the latest
+    failure of each."""
+    path = out_dir(app_name) / "mcp_server" / "failures.jsonl"
+    out: dict[str, dict[str, Any]] = {}
+    if path.exists():
+        for line in path.read_text().splitlines():
+            try:
+                f = json.loads(line)
+            except ValueError:
+                continue
+            if f.get("tool"):
+                out[f["tool"]] = f
+    return out
+
+
+def forget_failures(app_name: str, tools: list[str]) -> None:
+    """Repaired tools: their old failures no longer apply."""
+    path = out_dir(app_name) / "mcp_server" / "failures.jsonl"
+    if not tools or not path.exists():
+        return
+    keep = [ln for ln in path.read_text().splitlines() if ln.strip() and _tool_of(ln) not in tools]
+    path.write_text("".join(f"{ln}\n" for ln in keep))
+
+
+def _tool_of(line: str) -> str | None:
+    try:
+        return json.loads(line).get("tool")
+    except ValueError:
+        return None
+
+
 def skill_dir_name(tool_name: str) -> str:
     return re.sub(r"[^a-z0-9]+", "-", tool_name.lower()).strip("-")[:64]
 
