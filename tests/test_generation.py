@@ -491,6 +491,74 @@ async def test_a_tool_whose_test_failed_is_fixed_from_the_test_output(db, tmp_pa
 
 
 @pytest.mark.db
+async def test_a_tool_verified_on_a_setup_tool_that_then_failed_does_not_break_the_next_round(db, tmp_path, monkeypatch):
+    # A Calc run: "bold formula" passed on top of "enter formula", whose own test failed and whose fix was rejected.
+    # The next round's server must leave "bold formula" out, not stop the whole run.
+    from contextlib import asynccontextmanager
+
+    import nightskill.generation.pipeline as P
+    from nightskill.memory import l2
+    from nightskill.memory.embeddings import embed_documents
+    from nightskill.sandbox.pool import Slot
+
+    monkeypatch.setattr(type(P.R.get_settings()), "outputs_dir", tmp_path, raising=False)
+    vec = (await embed_documents(["Write a formula into a cell"]))[0]
+    l2_id, _ = await l2.store_inference(l2.Inference(kind="procedure", title="Formula", confidence=0.95, sources=[],
+                                                     text="Type the formula into the cell and press Enter."),
+                                        "gnumeric", "run-lost", vec)
+
+    def spec(name: str, text: str, setup: list | None = None, field: str = "Cell", button: str = "") -> dict:
+        test = {"args": [{"name": "text", "value": "=21*2"}], "expect_contains": "Sum of the column: 42"}
+        if setup:
+            test["setup"] = setup
+        return {"name": name, "description": "Use it.", "returns": "text", "evidence": [l2_id],
+                "params": [{"name": "text", "type": "string", "description": "t"}],
+                "steps": [{"op": "type", "role": "text", "name": field, "text": text},
+                          *([{"op": "click", "role": "push button", "name": button}] if button else []),
+                          {"op": "read", "source": "texts"}],
+                "tests": [test]}
+
+    enter = spec("gnumeric_enter_formula", "{text}")
+    bold = spec("gnumeric_bold_formula", "{text}", [{"tool": "gnumeric_enter_formula", "args": [{"name": "text", "value": "=1"}]}],
+                "Name Box", "Bold")
+    other = spec("gnumeric_clear", "{text}", field="Find", button="Clear")
+    calls: list[str] = []
+
+    async def fake_invoke(ctx, messages, *, schema=None, **kw):  # noqa: ANN001, ARG001
+        prompt = str(messages[-1].content)
+        calls.append(prompt)
+        if "AssertionError: got ''" in prompt:  # the fix of enter formula is rejected, clear is fixed
+            return None, S.CodegenOutput.model_validate({"tools": [spec("gnumeric_enter_formula", "{nope}"), other]})
+        if len(calls) == 1:
+            return None, S.CodegenOutput.model_validate({"tools": [enter, bold, other], "missing": []})
+        return None, S.CodegenOutput.model_validate({"tools": [], "missing": []})
+
+    runs: list[list[str] | None] = []
+
+    async def fake_pytest(server_dir, url, timeout=900, on_test=None, only=None):  # noqa: ANN001, ARG001
+        runs.append(only)
+        if only:
+            return {"test_gnumeric_clear_1": {"passed": True, "message": ""}}
+        return {"test_gnumeric_enter_formula_1": {"passed": False, "message": "AssertionError: got ''"},
+                "test_gnumeric_bold_formula_1": {"passed": True, "message": ""},
+                "test_gnumeric_clear_1": {"passed": False, "message": "AssertionError: got ''"}}
+
+    class Pool:
+        @asynccontextmanager
+        async def acquire(self, **kw):  # noqa: ANN003, ARG002
+            yield Slot(name="slot1", index=1, api_url="http://fake", vnc_url=""), None
+
+    monkeypatch.setattr(P, "invoke", fake_invoke)
+    monkeypatch.setattr(P, "run_pytest", fake_pytest)
+    monkeypatch.setattr(P, "get_pool", lambda: Pool())
+    result = await P.generate_for_run("run-lost", "gnumeric", e2e=False)
+
+    status = {t["name"]: t["status"] for t in result["tools"]}
+    assert status == {"gnumeric_enter_formula": "failed", "gnumeric_bold_formula": "failed", "gnumeric_clear": "verified"}
+    assert runs == [None, ["gnumeric_clear"]]
+
+
+@pytest.mark.db
 async def test_tools_an_earlier_generation_made_are_retired(db):
     from sqlalchemy import select
 
