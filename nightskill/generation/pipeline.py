@@ -301,7 +301,11 @@ def option_siblings(screens: list[list[str]]) -> Callable[[str], list[str]]:
                             out.append(n2)
                     elif where and w2 and w2.group(0) == where.group(0):  # entries of the same menu or list
                         out.append(n2)
-        return list(dict.fromkeys(o for o in out if o.strip().lower() != v))
+        found = list(dict.fromkeys(o for o in out if o.strip().lower() != v))
+        # A row links to the same record from its number and its subject: a subject's sibling is another
+        # subject, not a ticket number (which the tool would look for as a subject and not find).
+        alike = [o for o in found if o.strip().isdigit() == v.isdigit()]
+        return alike or found
     return siblings
 
 

@@ -918,6 +918,16 @@ def test_a_lookup_test_gets_another_input_the_app_showed_next_to_it() -> None:
     assert unseen.tests[0].contrast is None  # no other option was seen: nothing is made up
 
 
+def test_a_subject_gets_another_subject_not_the_ticket_number_beside_it() -> None:
+    from nightskill.generation.pipeline import option_siblings
+
+    rows = ["e10 link '809857' href=tickets.php?id=1", "e11 link 'Cannot log in to the portal' href=tickets.php?id=1",
+            "e12 link '311402' href=tickets.php?id=2", "e13 link 'Invoice shows the wrong total' href=tickets.php?id=2"]
+    siblings = option_siblings([rows])
+    assert siblings("Cannot log in to the portal") == ["Invoice shows the wrong total"]
+    assert siblings("809857") == ["311402"]
+
+
 def test_a_tool_that_changes_the_app_gets_no_second_input() -> None:
     change = lookup("crm_change_status", [S.Step(op="click", role="link", name="{status}"),
                                           S.Step(op="click", role="button", name="Save"),
