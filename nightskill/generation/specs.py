@@ -48,6 +48,9 @@ class TestCase(BaseModel):
     # Set by nightskill, never by the model: the same call with another input the app offers. A lookup that
     # answers both the same ignores its input, whatever the expected value says.
     contrast: SkipJsonSchema[list[ArgValue] | None] = None
+    # When the second input is another option (New next to Shipped): [tested option, other option]. A list
+    # of records answered for the tested option must not hold a record of the other one only.
+    options: SkipJsonSchema[list[str] | None] = None
 
 
 class ToolSpec(BaseModel):
@@ -214,7 +217,7 @@ def add_contrast(spec: ToolSpec, siblings: Callable[[str], list[str]]) -> None:
     that returns everything) passes any expectation taken from that list, but not this."""
     params = lookup_params(spec)
     for case in spec.tests:
-        case.contrast = None
+        case.contrast = case.options = None
         if case.setup:
             continue
         for a in case.args:
@@ -223,6 +226,7 @@ def add_contrast(spec: ToolSpec, siblings: Callable[[str], list[str]]) -> None:
                 (o for o in siblings(a.value) if o.strip().lower() != a.value.strip().lower()), None) if kind else None
             if other:
                 case.contrast = [ArgValue(name=x.name, value=other if x.name == a.name else x.value) for x in case.args]
+                case.options = [a.value, other] if kind == "option" else None
                 break
 
 
