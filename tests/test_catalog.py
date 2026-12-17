@@ -33,6 +33,13 @@ def test_paths_follow_the_shortest_route_and_skip_navigation():
     assert [s["name"] for s in p["path"]] == ["Format", "Character..."]
     assert "radio button '90 degrees'" in p["controls"] and p["screen"] == "Character"
     assert C.parse_line("e4 radio button '90 degrees' [checked]") == ("radio button", "90 degrees")
+    # The same button pressed on an empty page and on a page with text: the effect that shows something is kept.
+    brk = [*edges, {"from_hash": "chr", "to_hash": "chr", "action": click("push button", "Page Break"),
+                    "description": "click push button 'Page Break' -> no visible change"},
+           {"from_hash": "fmt", "to_hash": "fmt", "action": click("push button", "Page Break"),
+            "description": "display/text: 'Page 1 of 1' -> 'Pages 1 and 2 of 2'"}]
+    (pb,) = [p for p in C.candidate_paths(states, brk, set()) if p["key"] == "push button|Page Break"]
+    assert pb["effect"] == "display/text: 'Page 1 of 1' -> 'Pages 1 and 2 of 2'"
     # A dialog over the main window: what the action brought up comes first, whatever the order on screen.
     main = {"elements": [f"e{i} push button 'Tool {i}'" for i in range(60)] + ["e70 text 'Document' value='hi'"]}
     dialog = {"elements": main["elements"][:-1] + ["e70 text 'Document' value='hi there' [focused]",
