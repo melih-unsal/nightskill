@@ -678,11 +678,13 @@ async def generate_for_run(run_id: str, app_name: str, only: list[str] | None = 
                 ready = {t.name: t for t in candidates if status.get(t.name) == "verified"}
                 testable = pending + [t for n, t in {**kept, **ready}.items() if n not in {p.name for p in pending}]
                 # A test that sets up with a tool missing from this server (it failed and was not fixed) cannot run.
-                while lost := [t for t in pending if {c.tool for case in t.tests for c in case.setup}
+                # That holds for a tool verified in an earlier round too: its setup tool may have failed since.
+                while lost := [t for t in testable if {c.tool for case in t.tests for c in case.setup}
                                - {x.name for x in testable}]:
                     for t in lost:
-                        status[t.name] = "failed"
-                        reasons[t.name] = "its test setup uses a tool that failed its own test"
+                        if t.name not in kept:
+                            status[t.name] = "failed"
+                            reasons[t.name] = "its test setup uses a tool that failed its own test"
                     pending = [t for t in pending if t not in lost]
                     testable = [t for t in testable if t not in lost]
                 if not pending:
