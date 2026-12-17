@@ -147,6 +147,7 @@ class Snapshot(BaseModel):
     screen: tuple[int, int] = (1280, 800)
     platform: str = "linux"  # linux | windows | macos | web
     url: str = ""  # web: the page address
+    frames: list[str] = Field(default_factory=list)  # web: the addresses of the app's frames (a frameset's pages)
     # Web: data tables as {"columns": [...], "rows": [[cell, ...]]}, and the confirmations or errors on the page.
     tables: list[dict[str, Any]] = Field(default_factory=list)
     messages: list[str] = Field(default_factory=list)

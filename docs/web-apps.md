@@ -1,12 +1,13 @@
 ---
-description: "Web apps that are hard to reach: TLS-inspecting proxies, bot checks, CAPTCHAs, cookie walls, strict risk controls, your own login in the sandbox browser, and a mouse that moves like a person's."
+description: "Web apps that are hard to reach: logins and 2FA, older apps (classic ASP, WebForms, framesets, popups), TLS-inspecting proxies, bot checks, CAPTCHAs, cookie walls, strict risk controls, your own login in the sandbox browser, and a mouse that moves like a person's."
 ---
 
 # Hard to reach web apps
 
 Before the agents explore a web app, the app has to be on the screen. Often something else is there first: a
-certificate error, a bot check, a CAPTCHA or a cookie wall. This page covers what nightskill does about each of
-them, and what to set for sites with strict risk controls, such as banks.
+login page, a 2FA code, a certificate error, a bot check, a CAPTCHA or a cookie wall. This page covers what
+nightskill does about each of them, how it handles older apps (classic ASP, WebForms), and what to set for sites
+with strict risk controls, such as banks.
 
 Try it on one page, without the API or a database (both need a display):
 
@@ -14,6 +15,57 @@ Try it on one page, without the API or a database (both need a display):
 nightskill access https://pypi.org/                         # certificate errors, bot checks, overlays
 nightskill captcha https://nopecha.com/demo/textcaptcha     # CAPTCHAs; --record DIR keeps a video
 ```
+
+## Sites behind a login (2FA included)
+
+When the first page of a web app asks to log in, the run logs in before the agents explore:
+
+1. With a login saved for the site (Settings, Site logins, or `nightskill credentials set`), it types that login
+   into the site's form.
+2. With none saved, the run pauses and asks you in a dialog of the control room (the terminal in lite mode). Tick
+   "Save this login" and it is used next time. Choose **Continue without logging in** and the run explores what it
+   can reach without a login: it never sends the login form, and it stops where the site needs one.
+3. When the site then asks for a 2FA code, the run asks you for it the same way. Type the code from your phone or
+   mail.
+4. After the login the browser session (the site's cookies and storage) is saved. Later runs, and the generated
+   MCP tools your coding agent calls, start logged in: the site does not ask for the login or a code again until
+   its session ends.
+
+```bash
+nightskill credentials set https://intranet.example --user svc-nightskill   # asks the password, without echo
+nightskill credentials list                                                  # sites and user names, never passwords
+nightskill login https://intranet.example/                                   # log in once here, 2FA included
+```
+
+`nightskill login` is the way to renew the session from the terminal when the generated tools find the login page
+again (the site ended its session).
+
+Passwords and codes go to the site's own form and nowhere else: never to a model, the run's events, its logs or
+the database. Logins are kept in `<data_dir>/credentials/<host>.json` and sessions in `<data_dir>/sessions`, both
+readable by you alone. A service account with read only rights is a good idea for a run. Turn the whole feature off
+with the Settings switch or `NIGHTSKILL_SITE_LOGIN=false`.
+
+![A run asks for the login and the 2FA code of a classic ASP style app once; the exploration, the tool tests and Claude Code then reuse the saved session, and the phone gets no second code](site-login.gif)
+
+One real run on the Event Budget Desk demo, sped up in the middle ([mp4](site-login.mp4)).
+
+## Older web apps: classic ASP, WebForms, framesets
+
+Older business apps (classic ASP, ASP.NET WebForms, many intranets) are built in ways a modern browser agent often
+misses. The browser driver handles them:
+
+| Pattern | What the agent does |
+|---|---|
+| Framesets and iframes of the app | a frame's controls are on the same screen as the rest, and are clicked in their frame |
+| Menus that open on mouse over (`onmouseover`, no click handler) | shown as menu items; the mouse goes there and stays on the open menu |
+| `javascript:__doPostBack(...)` links | treated as links of the app, not as links to another site |
+| Popup windows (`window.open`, `target=_blank` on the same site) | the agent follows the popup and returns to the app when it closes |
+| `confirm()` and `alert()` | an alert is accepted and its text noted; a confirm is accepted, except for delete, remove, void and the like, which are cancelled |
+| `<input type=button value="Save">` | named by its value |
+
+`python -m nightskill.demo.event_desk` starts Event Budget Desk, a small app in that style (login, 2FA, a
+frameset, hover menus, postback lists, a confirm, a popup) to try it on. The code it "sends to your phone" is shown
+on its `/_phone` page.
 
 ## Behind a TLS-inspecting proxy
 

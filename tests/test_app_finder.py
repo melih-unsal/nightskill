@@ -200,3 +200,12 @@ def test_a_web_app_is_named_after_its_site_not_its_title():
     assert af.web_name("app.linear.app", "Linear") == "linear"
     assert af.web_name("todoapp", "Tasks") == "todoapp"
     assert af.web_name("10.0.0.7", "Grafana dashboards") == "grafana-dashboards"
+
+
+def test_an_app_behind_a_login_is_named_after_the_app_not_its_login_page() -> None:
+    from nightskill.agents.app_finder import app_title, web_name
+
+    assert app_title("Event Budget Desk - Log In") == "Event Budget Desk"
+    assert app_title("Sign in | Acme CRM") == "Acme CRM"
+    assert app_title("regex101: build, test, and debug regex") == "regex101: build, test, and debug regex"
+    assert web_name("127.0.0.1", "Event Budget Desk - Log In") == "event-budget-desk"

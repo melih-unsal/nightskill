@@ -20,7 +20,20 @@ import shutil
 import subprocess
 from pathlib import Path
 
-from nightskill.log import get_logger
+try:
+    from nightskill.log import get_logger
+except ImportError:  # the sandbox image has the drivers and the sandbox, not the rest of nightskill
+    import logging
+
+    class _Log:
+        def __init__(self, base: logging.Logger) -> None:
+            self.base = base
+
+        def __getattr__(self, level: str):  # structlog style: log.info("event", key=value)
+            return lambda event, **kw: getattr(self.base, level)("%s %s", event, kw)
+
+    def get_logger(name: str) -> _Log:  # type: ignore[misc]
+        return _Log(logging.getLogger(name))
 
 log = get_logger(__name__)
 

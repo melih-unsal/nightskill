@@ -6,6 +6,9 @@ sandbox daemon (and therefore the same UIDriver layer) used during exploration.
 
 Environment:
     NIGHTSKILL_SANDBOX_URL   sandbox slot daemon, default http://localhost:7001
+    NIGHTSKILL_DATA_DIR      nightskill's data folder, for the saved logins of web apps (by default the data
+                             folder of the nightskill checkout this server was generated in)
+    NIGHTSKILL_BROWSER_SESSIONS=0   open web apps without the saved login
 """
 
 from __future__ import annotations
@@ -14,7 +17,9 @@ import json
 import os
 import re
 import time
+from pathlib import Path
 from typing import Any
+from urllib.parse import urlparse
 
 import httpx
 
@@ -35,6 +40,36 @@ def _client() -> httpx.Client:
     )
 
 
+def _sessions_dirs() -> list[Path]:
+    dirs = []
+    if os.environ.get("NIGHTSKILL_DATA_DIR"):
+        dirs.append(Path(os.environ["NIGHTSKILL_DATA_DIR"]).expanduser() / "sessions")
+    here = Path(__file__).resolve()
+    if len(here.parents) > 3:  # <checkout>/outputs/<app>/mcp_server/ns_runtime.py
+        dirs.append(here.parents[3] / "data" / "sessions")
+    return dirs
+
+
+def saved_session(url: str) -> dict[str, Any] | None:
+    """The login nightskill saved for this site (after a run logged in, with its 2FA): cookies and storage.
+
+    It is sent with the launch, so the tools start logged in and the site does not ask for a code again.
+    """
+    if os.environ.get("NIGHTSKILL_BROWSER_SESSIONS", "1").lower() in ("0", "false", "no", "off"):
+        return None
+    host = (urlparse(url).hostname or "").lower().rstrip(".")
+    parts = host.split(".") if host else []
+    for d in _sessions_dirs():
+        for i in range(max(len(parts) - 1, 1) if parts else 0):
+            path = d / f"{'.'.join(parts[i:])}.json"
+            if path.is_file():
+                try:
+                    return json.loads(path.read_text())
+                except (OSError, ValueError):
+                    return None
+    return None
+
+
 def launch(app: dict[str, Any], force: bool = False) -> None:
     """Launch the app once per process (or again when force=True: a clean state)."""
     if app["name"] in _launched and not force:
@@ -42,6 +77,10 @@ def launch(app: dict[str, Any], force: bool = False) -> None:
     url = os.environ.get("NIGHTSKILL_APP_URL")
     if url and app.get("kind") == "web":
         app = {**app, "url": url}  # the app runs somewhere else than where it was learned
+    if app.get("kind") == "web" and "storage_state" not in app:
+        state = saved_session(app.get("url", ""))
+        if state:
+            app = {**app, "storage_state": state}
     with _client() as c:
         r = c.post("/launch", json={"app": app})
         if r.status_code >= 400:

@@ -310,6 +310,10 @@ class Progress:
             return f"[cyan]access[/] {p.get('kind')}: {p.get('op')}"
         if t == "access" and p.get("phase") == "finish":
             return f"[cyan]access[/] {'page reached' if p.get('ok') else 'page not reached'}: {str(p.get('note') or '')[:120]}"
+        if t == "login":
+            from nightskill.agents.login import describe
+
+            return f"[cyan]login[/]  {describe(p)}"
         if t == "budget_reached":
             self.budget_reached.set()
             return (f"[yellow]budget[/] ${float(p.get('cost_usd') or 0):.3f} of ${float(p.get('budget_usd') or 0):.2f} "
@@ -324,6 +328,41 @@ class Progress:
         if t == "run_status":
             return f"[cyan]run[/]    {p.get('status')}" + (f" ({p['pause_reason']})" if p.get("pause_reason") else "")
         return None
+
+
+def ask_in_terminal(console: Console, q: dict[str, Any], ui: bool) -> dict[str, Any] | None:
+    """A run's question (a site's login, a 2FA code), asked here. The password is read without echo.
+
+    With the control room up, it answers there (None). Without a terminal either: a skip (the run goes on without
+    a login).
+    """
+    import getpass
+
+    rid = q["request_id"]
+    if ui:  # the control room shows the dialog: two places asking at once would only confuse
+        what = "the 2FA code" if q.get("kind") == "otp" else "the login"
+        console.print(f"[yellow]{'2FA' if q.get('kind') == 'otp' else 'login'}[/]{'    ' if q.get('kind') == 'otp' else '  '}"
+                      f"{q.get('host')} asks for {what}: answer in the control room (Live view)")
+        return None
+    if not sys.stdin.isatty():
+        return {"request_id": rid, "action": "skip"}
+    try:
+        if q.get("kind") == "otp":
+            console.print(f"[yellow]2FA[/]    {q.get('host')}: {q.get('prompt') or 'the site asks for a security code'}")
+            if q.get("error"):
+                console.print(f"         the site said: {q['error']}")
+            code = input("         code (empty to skip): ").strip()
+            return {"request_id": rid, "action": "submit", "code": code} if code else {"request_id": rid, "action": "skip"}
+        console.print(f"[yellow]login[/]  {q.get('reason') or 'The first page of the app asks to log in.'}")
+        console.print("         Typed into the site's own form only, never sent to a model. Empty to go on without it.")
+        user = input(f"         {q.get('user_label') or 'User name'}: ").strip()
+        if not user:
+            return {"request_id": rid, "action": "skip"}
+        password = getpass.getpass(f"         {q.get('pass_label') or 'Password'}: ")
+        save = input(f"         save this login for {q.get('host')}? [Y/n] ").strip().lower() not in ("n", "no")
+        return {"request_id": rid, "action": "submit", "username": user, "password": password, "save": save}
+    except (EOFError, KeyboardInterrupt):
+        return {"request_id": rid, "action": "skip"}
 
 
 # Main ------------------------------------------------------------------------------------------------------
@@ -406,6 +445,7 @@ async def _run(target: str, opts: LiteOptions, console: Console, ui: Path | None
             progress = Progress(console, run_id)
             add_local_listener(progress)
             wrapped = False
+            asked: set[str] = set()
             row: dict[str, Any] = run
             while True:
                 row = (await _api(c, "GET", f"/api/runs/{run_id}"))["run"]
@@ -413,6 +453,14 @@ async def _run(target: str, opts: LiteOptions, console: Console, ui: Path | None
                 if row["status"] in DONE:
                     finished = True
                     break
+                if row["status"] == "paused" and row.get("pause_reason") in ("credentials", "otp"):
+                    q = (await _api(c, "GET", f"/api/runs/{run_id}/input")).get("input")
+                    if q and q["request_id"] not in asked:
+                        asked.add(q["request_id"])
+                        reply = await asyncio.to_thread(ask_in_terminal, console, q, ui is not None)
+                        if reply is not None:
+                            with contextlib.suppress(Exception):  # answered in the control room meanwhile
+                                await _api(c, "POST", f"/api/runs/{run_id}/input", json=reply)
                 if row["status"] == "paused" and row.get("pause_reason") == "budget" and not wrapped:
                     # Nobody is at the control room to raise the budget: finish with what was learned.
                     await _api(c, "POST", f"/api/runs/{run_id}/control", json={"action": "wrap_up"})

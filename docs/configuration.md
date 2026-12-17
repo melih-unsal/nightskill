@@ -23,6 +23,7 @@ Everything is documented in [`.env.example`](https://github.com/melih-unsal/nigh
 | `NIGHTSKILL_BROWSER_CDP_URL` | | drive your own running Chrome (`http://127.0.0.1:9222`) in a tab of its own: your logins, your IP |
 | `NIGHTSKILL_BROWSER_PROFILE_DIR` | | keep one browser profile on disk, so sites meet the same returning browser |
 | `NIGHTSKILL_HUMAN_MOUSE` | `auto` | move the mouse like a person (curved paths, Fitts's law timing, a held click): `auto` only where a bot detection script or cookie is seen, on CAPTCHAs and with a saved login; `always`; `off`. Also on the Settings page |
+| `NIGHTSKILL_SITE_LOGIN` | `true` | when a web app's first page asks to log in: type the login saved for the site (Settings or `nightskill credentials set`), else ask you, and ask you for a 2FA code; the session is then saved. A switch on the Settings page too |
 | `NIGHTSKILL_BROWSER_SESSIONS` | `true` | start the sandbox browser with the site's login saved by `nightskill session export` (a switch on the Settings page too). Session files are in `<data_dir>/sessions`, readable by you only; they are keys to the accounts, keep them out of repositories |
 | `NIGHTSKILL_BROWSER_CHANNEL` | | `chrome` or `msedge`: the installed browser instead of Playwright's Chromium |
 | `NIGHTSKILL_CAPTCHA_SOLVER` | `full` | `full` answers CAPTCHAs, `checkbox` only ticks "I am not a robot" boxes, `off` |

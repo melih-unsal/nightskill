@@ -81,6 +81,8 @@ def structure(snapshot: Snapshot) -> dict:
     }
     if snapshot.url:
         out["route"] = normalize_route(snapshot.url)
+    if snapshot.frames:  # a frameset keeps its address: the page in its content frame is the place
+        out["frames"] = sorted(normalize_route(u) for u in snapshot.frames)
     return out
 
 
@@ -110,7 +112,7 @@ NEAR_MAX_SHARE = 0.15
 
 def near_same(a: dict, b: dict) -> bool:
     """True when two web screens are one place: same page and window, nearly the same controls."""
-    if not a or not b or any(a.get(k) != b.get(k) for k in ("window", "windows", "route")):
+    if not a or not b or any(a.get(k) != b.get(k) for k in ("window", "windows", "route", "frames")):
         return False
     ea, eb = set(a.get("elements", [])), set(b.get("elements", []))
     diff = len(ea ^ eb)

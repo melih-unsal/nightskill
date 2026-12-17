@@ -1,4 +1,4 @@
-import { useEffect, useState } from "react";
+import { type ReactNode, useEffect, useState } from "react";
 import { api, type Json } from "../api";
 
 const TIERS = ["SMALL", "MEDIUM", "LARGE"];
@@ -120,6 +120,9 @@ export default function Settings() {
         <p className="muted small">A person's hand: curved paths, slower near the target, a spot on the button rather than its center, a held click. Auto turns it on for a site where a bot detection script or cookie is seen (reCAPTCHA, hCaptcha, Turnstile, Akamai, PerimeterX, DataDome, Kasada, Imperva), for CAPTCHAs and for a saved login; elsewhere the mouse goes straight, which is faster.</p>
       </section>
 
+      <SiteLogins credentials={data.credentials ?? []} reload={() => load().catch((e) => setError(e.message))}
+        toggle={toggle("site_login", "log in to sites", "Log in when a site's first page asks: with the saved login, else ask me")} />
+
       <section className="card">
         <h2>Saved browser sessions</h2>
         {toggle("browser_sessions", "use saved browser sessions", "Use saved sessions: a run on a site starts its sandbox browser logged in as you")}
@@ -150,5 +153,59 @@ export default function Settings() {
         </p>
       </section>
     </div>
+  );
+}
+
+/** Logins for the sites runs explore. The password is sent once, when saved, and never shown again. */
+function SiteLogins({ credentials, reload, toggle }: { credentials: Json[]; reload: () => void; toggle: ReactNode }) {
+  const [site, setSite] = useState("");
+  const [username, setUsername] = useState("");
+  const [password, setPassword] = useState("");
+  const [error, setError] = useState<string | null>(null);
+  const add = async () => {
+    setError(null);
+    try {
+      await api.put("/api/credentials", { site, username, password });
+      setSite("");
+      setUsername("");
+      setPassword("");
+      reload();
+    } catch (e: any) {
+      setError(e.message);
+    }
+  };
+  return (
+    <section className="card">
+      <h2>Site logins</h2>
+      {toggle}
+      <p className="muted small">
+        When the first page of an app asks to log in, the run types the login saved here for that site. With no login
+        saved, the run asks you in a dialog; choose "Continue without logging in" and it goes as far as it can without one.
+        A 2FA code is asked the same way, once: the browser session is then saved, so later runs and the generated tools
+        start logged in.
+      </p>
+      {credentials.length === 0 ? <p className="muted small">No saved logins.</p> : (
+        <table className="table">
+          <thead><tr><th>site</th><th>user</th><th>saved</th><th /></tr></thead>
+          <tbody>
+            {credentials.map((x: Json) => (
+              <tr key={x.host}>
+                <td><code>{x.host}</code></td><td>{x.username}</td>
+                <td className="small">{new Date(x.saved_at * 1000).toLocaleString()}</td>
+                <td><button className="btn" onClick={() => api.del(`/api/credentials/${encodeURIComponent(x.host)}`).then(reload).catch((e) => setError(e.message))}>Delete</button></td>
+              </tr>
+            ))}
+          </tbody>
+        </table>
+      )}
+      <form className="row" onSubmit={(e) => { e.preventDefault(); add(); }}>
+        <input aria-label="Site" placeholder="https://app.example.com" value={site} onChange={(e) => setSite(e.target.value)} />
+        <input aria-label="Login user" placeholder="user name" autoComplete="off" value={username} onChange={(e) => setUsername(e.target.value)} />
+        <input aria-label="Login password" placeholder="password" type="password" autoComplete="new-password" value={password} onChange={(e) => setPassword(e.target.value)} />
+        <button className="btn" type="submit" disabled={!site || !username || !password}>Save login</button>
+      </form>
+      {error && <p className="error small">{error}</p>}
+      <p className="muted small">Logins are kept in your data folder, readable by you only. They are typed into the site's own form and never sent to a model.</p>
+    </section>
   );
 }

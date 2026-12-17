@@ -39,6 +39,20 @@ const routes: Record<string, unknown> = {
     event("budget_reached", { cost_usd: 0.09, budget_usd: 0.1, reserve_usd: 0.01, todo_left: 14, next: ["menu 'Edit'", "menu item 'Preferences'"] }),
   ],
   "/api/runs/calc-3/l1": {},
+  "/api/runs/web-1": {
+    run: { ...run, id: "web-1", app: "event-desk", status: "paused", pause_reason: "otp" },
+    alive: true, control: { mode: "running", step_seq: 0, speed: 1 }, groups: [], slots: [],
+  },
+  "/api/runs/web-1/events": [event("login", { phase: "code", host: "127.0.0.1" })],
+  "/api/runs/web-1/l1": {},
+  "/api/runs/web-1/input": { input: { request_id: "r1", kind: "otp", host: "127.0.0.1", prompt: "We sent a 6 digit security code to your phone ending in 47.", digits: 6 } },
+  "/api/runs/web-2": {
+    run: { ...run, id: "web-2", app: "event-desk", status: "paused", pause_reason: "credentials" },
+    alive: true, control: { mode: "running", step_seq: 0, speed: 1 }, groups: [], slots: [],
+  },
+  "/api/runs/web-2/events": [],
+  "/api/runs/web-2/l1": {},
+  "/api/runs/web-2/input": { input: { request_id: "r2", kind: "credentials", host: "127.0.0.1", reason: "The first page of the app asks to log in.", user_label: "User name", pass_label: "Password" } },
   "/api/runs/calc-1/events": [
     event("observe", { step: 1, state_hash: "abc", window: "Calculator", screenshot: "runs/calc-1/shots/a.png", elements: 30, perception: "accessibility", slot: "slot1" }),
     event("action", { step: 1, describe: "click button '7'", ok: true, target: { bbox: [10, 10, 40, 30], name: "7" }, slot: "slot1" }),
@@ -61,9 +75,10 @@ const routes: Record<string, unknown> = {
   "/api/settings": {
     providers: [{ name: "anthropic", kind: "anthropic", enabled: true, reason: "API key found", tiers: { SMALL: "claude-haiku-5-5", MEDIUM: "claude-sonnet-5-5", LARGE: "claude-opus-5-5" } }],
     roles: [{ role: "explorer", configured: "ANTHROPIC.SMALL", model_id: "claude-haiku-5-5", params: { effort: "low" } }],
-    settings: { max_parallel_agents: 2, max_run_usd: 0.5, browser_sessions: true, human_mouse: "auto" }, pricing: {}, queue_backend: "hatchet",
+    settings: { max_parallel_agents: 2, max_run_usd: 0.5, browser_sessions: true, human_mouse: "auto", site_login: true }, pricing: {}, queue_backend: "hatchet",
     embedding: { provider: "local", model: "Qwen/Qwen3-Embedding-0.6B", dim: 1024 }, urls: { langfuse: "l", grafana: "g", api: "a" },
     sessions: [{ host: "bank.example", cookies: 3, origins: 1, saved_at: 1765000000 }],
+    credentials: [{ host: "intranet.example", username: "svc-nightskill", saved_at: 1765000000 }],
   },
 };
 
@@ -213,6 +228,51 @@ describe("pages render", () => {
     expect(screen.getByLabelText("use saved browser sessions")).toBeChecked();
     expect(screen.getByLabelText("move the mouse like a person")).toHaveValue("auto");
     expect(screen.getByText("bank.example")).toBeInTheDocument();
+    expect(screen.getByLabelText("log in to sites")).toBeChecked();
+    expect(screen.getByText("intranet.example")).toBeInTheDocument();
+    expect(screen.getByText("svc-nightskill")).toBeInTheDocument();
+    expect(screen.queryByText(/hunter2/)).not.toBeInTheDocument();
+  });
+
+  const posting = (posted: { path: string; body: any }[]) => vi.stubGlobal("fetch", vi.fn(async (input: string, init?: RequestInit) => {
+    const path = String(input).split("?")[0];
+    if (init?.method === "POST" || init?.method === "PUT") posted.push({ path, body: JSON.parse(String(init.body)) });
+    const body = routes[path] ?? (init?.method && init.method !== "GET" ? {} : undefined);
+    return { ok: body !== undefined, status: body === undefined ? 404 : 200, statusText: "x", json: async () => body ?? { detail: "nf" } };
+  }));
+
+  it("asks for the 2FA code a run waits on, and sends it", async () => {
+    const posted: { path: string; body: any }[] = [];
+    posting(posted);
+    at("/live/web-1");
+    const dialog = await screen.findByRole("dialog", { name: "Security code needed" });
+    expect(screen.getByText(/phone ending in 47/)).toBeInTheDocument();
+    fireEvent.change(screen.getByLabelText("Security code"), { target: { value: "482913" } });
+    fireEvent.click(screen.getByRole("button", { name: "Verify" }));
+    await waitFor(() => expect(posted).toContainEqual({ path: "/api/runs/web-1/input", body: { request_id: "r1", action: "submit", save: true, code: "482913" } }));
+    await waitFor(() => expect(dialog).not.toBeInTheDocument());
+  });
+
+  it("asks for a site's login, or goes on without it", async () => {
+    const posted: { path: string; body: any }[] = [];
+    posting(posted);
+    at("/live/web-2");
+    expect(await screen.findByRole("dialog", { name: "Log in" })).toBeInTheDocument();
+    expect(screen.getByRole("button", { name: "Log in" })).toBeDisabled();
+    fireEvent.click(screen.getByRole("button", { name: "Continue without logging in" }));
+    await waitFor(() => expect(posted).toContainEqual({ path: "/api/runs/web-2/input", body: { request_id: "r2", action: "skip", save: true } }));
+  });
+
+  it("saves a site login from settings", async () => {
+    const posted: { path: string; body: any }[] = [];
+    posting(posted);
+    at("/settings");
+    await screen.findByText("Site logins");
+    fireEvent.change(screen.getByLabelText("Site"), { target: { value: "https://intranet.example" } });
+    fireEvent.change(screen.getByLabelText("Login user"), { target: { value: "svc" } });
+    fireEvent.change(screen.getByLabelText("Login password"), { target: { value: "pw" } });
+    fireEvent.click(screen.getByRole("button", { name: "Save login" }));
+    await waitFor(() => expect(posted).toContainEqual({ path: "/api/credentials", body: { site: "https://intranet.example", username: "svc", password: "pw" } }));
   });
 });
 
@@ -233,6 +293,9 @@ describe("helpers", () => {
       .toBe("App restarted by the agent: stuck in a dialog (slot1)");
     expect(describeEvent(event("todo", { left: 5, done: 2, added: 3, screen: "Edit", next: ["menu 'View'"] }) as any))
       .toBe(`todo: 5 left, 2 done, +3 from "Edit". Next: menu 'View'`);
+    expect(describeEvent(event("login", { phase: "done", host: "desk.example", session_saved: true }) as any))
+      .toBe("login: logged in to desk.example, session saved (no 2FA next time)");
+    expect(describeEvent(event("input_answered", { kind: "otp", answer: "submit" }) as any)).toBe("you answered (code)");
   });
   it("streams Linux slots through noVNC and polls screenshots of Windows and macOS daemons", () => {
     const linux = { name: "slot1", index: 1, api_url: "http://desktop:7001", vnc_url: "http://x:6081/vnc.html", platform: "linux" };

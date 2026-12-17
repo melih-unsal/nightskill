@@ -330,3 +330,17 @@ def test_learn_lite_prints_fixable_problems_without_a_traceback(monkeypatch: pyt
     monkeypatch.setattr(lite, "run_lite", busy)
     res = CliRunner().invoke(cli.app, ["learn", "https://x.test/", "--lite"])
     assert res.exit_code == 1 and "--api-port" in res.output and "Traceback" not in res.output
+
+
+def test_with_the_control_room_up_a_login_question_is_answered_there_not_in_the_terminal(monkeypatch) -> None:
+    import io
+
+    from rich.console import Console
+
+    from nightskill.lite import ask_in_terminal
+
+    out = io.StringIO()
+    monkeypatch.setattr("builtins.input", lambda *a: pytest.fail("asked in the terminal"))
+    q = {"request_id": "r1", "kind": "otp", "host": "desk.example"}
+    assert ask_in_terminal(Console(file=out), q, ui=True) is None
+    assert "answer in the control room" in out.getvalue()
