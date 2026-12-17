@@ -264,3 +264,17 @@ def test_group_keys_stay_short_when_the_model_reuses_a_key():
         taken.add(unique_key("A", taken))
     assert "A" in taken and "A12" in taken and all(len(k) <= 8 for k in taken)
     assert unique_key("A''", {"A"}) == "A2" and unique_key("", set()) == "A"
+
+
+async def test_the_planner_gets_the_goal_the_run_was_started_with(fake_world):
+    _, llm = fake_world
+    seen: list[str] = []
+
+    def answer(messages, schema):  # noqa: ANN001, ARG001
+        seen.append(" ".join(str(m.content) for m in messages))
+        return orch.Plan(rationale="enough", done=True)
+
+    llm.answers["orchestrator"] = answer
+    run = await R.create_run("calculator", budget_usd=0.2, goal="Only learn the percent key")
+    await R.execute_run(run["id"])
+    assert seen and "Only learn the percent key" in seen[0]
