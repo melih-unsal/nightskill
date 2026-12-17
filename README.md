@@ -96,7 +96,7 @@ all the generated code in [`outputs/`](outputs) before installing anything.
 | [EspoCRM](outputs/espocrm/report.md) | open source CRM, real web app with a login | 67 | 181 (13) | **12** | $0.30 |
 | [osTicket](outputs/osticket/report.md) | open source help desk, staff panel with a login | 95 | 339 (65) | 6 | $0.38 |
 | [HomeBank](outputs/homebank/report.md) | personal finance desktop app | 50 | 165 (2) | **12** | $0.23 |
-| [LibreOffice Writer](outputs/libreoffice-writer/report.md) | large desktop app | 433 | 1133 (35) | 6 | $0.71 |
+| [LibreOffice Writer](outputs/libreoffice-writer/report.md) | large desktop app, four runs | 511 | 1589 (5) | **32** | $2.69 |
 | [AbiWord](outputs/abiword/report.md) | word processor | 49 | 152 (2) | 5 | $0.17 |
 | [LibreOffice Calc](outputs/libreoffice-calc/report.md) | large desktop app | 58 | 277 (86) | 4 | $0.06 |
 | [Gnumeric](outputs/gnumeric/report.md) | spreadsheet | 25 | 120 (2) | 3 | $0.21 |
@@ -105,6 +105,10 @@ all the generated code in [`outputs/`](outputs) before installing anything.
 | [regex101.com](outputs/regex101/report.md) | public web app | 94 | 482 (205) | 3 | $0.23 |
 | [Galculator](outputs/calculator/report.md) | calculator | 31 | 144 (2) | 12 | $0.16 |
 | [Todo](outputs/todo/report.md) | small web app | 4 | 34 (1) | 6 | $0.21 |
+
+LibreOffice Writer is four runs on one database, each starting from what the last one learned; its cost is the
+sum. The first shipped 11 tools, the last 32: tools verified before are tested again and kept, and new capabilities
+from the catalog are added. In the last two runs, 55 of 65 tools passed their test on the first try.
 
 Most runs also ended with an end to end check: Claude Code got the MCP server and a task, and had to answer it with
 the tools alone. All passed except AbiWord, where Claude read the word count dialog as empty. The regex101 and Calc
