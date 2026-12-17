@@ -8,6 +8,7 @@ export default function Settings() {
   const [values, setValues] = useState<Json>({});
   const [roles, setRoles] = useState<Record<string, string>>({});
   const [saved, setSaved] = useState<string | null>(null);
+  const [switched, setSwitched] = useState<string | null>(null);
   const [error, setError] = useState<string | null>(null);
 
   const load = () => api.get("/api/settings").then((d) => {
@@ -92,10 +93,17 @@ export default function Settings() {
         <h2>Saved browser sessions</h2>
         <label className="row">
           <input type="checkbox" aria-label="use saved browser sessions" checked={Boolean(values.browser_sessions)}
-            onChange={(e) => setValues({ ...values, browser_sessions: e.target.checked })} />
+            onChange={(e) => {
+              const on = e.target.checked;
+              setValues({ ...values, browser_sessions: on });
+              api.put("/api/settings", { settings: { browser_sessions: on } })
+                .then((d) => { setData(d); setSwitched(on ? "Saved sessions on." : "Saved sessions off."); setTimeout(() => setSwitched(null), 4000); })
+                .catch((err) => setError(err.message));
+            }} />
           <span>Use saved sessions: a run on a site starts its sandbox browser logged in as you</span>
+          {switched && <span className="ok small">{switched}</span>}
         </label>
-        <p className="muted small">Save a site's login from your own Chrome with <code>nightskill session export https://site --cdp http://127.0.0.1:9222</code>. Click Save to apply the switch.</p>
+        <p className="muted small">Save a site's login from your own Chrome with <code>nightskill session export https://site --cdp http://127.0.0.1:9222</code>.</p>
         {(data.sessions ?? []).length === 0 ? <p className="muted small">No saved sessions.</p> : (
           <table className="table">
             <thead><tr><th>site</th><th>cookies</th><th>storage origins</th><th>saved</th><th /></tr></thead>
