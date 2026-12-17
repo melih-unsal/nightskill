@@ -249,6 +249,10 @@ async def update_catalog(app: str, run_id: str | None = None, *, title: str = ""
     for start in range(0, len(paths), BATCH):
         batch = paths[start:start + BATCH]
         verdicts = await _ask_paths(app, title, goal, run_id, batch)
+        missed = [p for p in batch if p["key"] not in verdicts]
+        if missed:
+            # A model that skips ids has not judged them: ask once more for those alone.
+            verdicts.update(await _ask_paths(app, title, goal, run_id, missed))
         useful = [(p, verdicts[p["key"]]) for p in batch if p["key"] in verdicts
                   and verdicts[p["key"]].verdict.strip().lower() == "capability" and verdicts[p["key"]].title.strip()]
         vecs = await embed_documents([f"{v.title}. {v.description}" for _, v in useful]) if useful else []
@@ -277,7 +281,9 @@ async def update_catalog(app: str, run_id: str | None = None, *, title: str = ""
                 rows[idx].update(verdict="duplicate", duplicate_of=existing)
         for p in batch:
             v = verdicts.get(p["key"])
-            if v is None or v.verdict.strip().lower() != "capability" or not v.title.strip():
+            if v is None:
+                continue  # still unjudged: left out of the table, so the next update asks again
+            if v.verdict.strip().lower() != "capability" or not v.title.strip():
                 said = (v.verdict.strip().lower() if v else "") or "nothing"
                 rows.append({**_row(app, run_id, p, v, None),
                              "verdict": said if said in ("option", "navigation", "nothing") else "nothing"})

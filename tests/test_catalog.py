@@ -56,10 +56,11 @@ async def test_every_path_gets_a_verdict_and_copies_are_dropped(monkeypatch):
         if schema is C.SameAnswer:
             return None, C.SameAnswer(duplicates=["Q1"])
         out = []
-        for line in text.splitlines():
-            if not line.startswith("P"):
-                continue
+        ids = [line for line in text.splitlines() if line.startswith("P")]
+        for line in ids:
             pid = line.split(":")[0]
+            if "Tip of the Day" in line and len(ids) > 1:
+                continue  # skipped in a long batch: it has to be asked again on its own
             if "Tip of the Day" in line:
                 out.append(C.PathVerdict(id=pid, verdict="nothing"))
             elif "Word Count" in line:
@@ -72,6 +73,7 @@ async def test_every_path_gets_a_verdict_and_copies_are_dropped(monkeypatch):
 
     monkeypatch.setattr(C, "invoke", fake_invoke)
     counts = await C.update_catalog(APP, title="Writer", goal="learn it")
+    assert sum("Tip of the Day" in a for a in asked) == 2
     assert counts == {"capability": 2, "duplicate": 1, "option": 0, "navigation": 0, "nothing": 1}
     caps = await C.capabilities(APP)
     assert sorted(c["title"] for c in caps) == ["Count the words of the document", "Make the selected text bold"]
@@ -81,3 +83,23 @@ async def test_every_path_gets_a_verdict_and_copies_are_dropped(monkeypatch):
     assert not any((await C.update_catalog(APP)).values()) and not asked
     await C.mark_tried([caps[0]["id"]])
     assert [c["id"] for c in await C.capabilities(APP, untried=True)] == [caps[1]["id"]]
+
+
+OTHER = "writer-never-judged"
+
+
+@pytest.mark.usefixtures("db")
+async def test_a_path_the_model_never_judged_is_asked_again_later(monkeypatch):
+    await graph_store.upsert_state(OTHER, "r", window="Writer", elements=["e1 push button 'Save'"], run_id="r1",
+                                   screenshot=None)
+    await graph_store.add_edge(OTHER, "r", "r", click("push button", "Save"), "push button|Save", "saved", {}, "r1")
+    answers: list[list[C.PathVerdict]] = [[], [], [C.PathVerdict(id="P1", verdict="capability", title="Save the document",
+                                                                 description="Saves it.")]]
+
+    async def fake_invoke(ctx, messages, *, schema=None, **kw):  # noqa: ANN001, ARG001
+        return None, C.Verdicts(paths=answers.pop(0))
+
+    monkeypatch.setattr(C, "invoke", fake_invoke)
+    assert not any((await C.update_catalog(OTHER)).values())
+    assert await C.known_keys(OTHER) == set()
+    assert (await C.update_catalog(OTHER))["capability"] == 1
