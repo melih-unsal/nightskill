@@ -10,6 +10,10 @@ edited is not dangerous either, even all of it at once ("Replace all"): the docu
 setting is the OK or Apply button inside the dialog, and the explorer never clicks those
 while exploring. The language model may still flag an element, but on these roles and
 names its flag is ignored, so a cautious model cannot hide half of the app.
+
+Since 0.6 the language model's own flags count only where the control can end the session or reach
+outside the sandbox (Send, Publish, Print, Sign in, Install). "Clear", "Accept", "Don't Save" or a whole
+Edit menu only change the scratch copy: they are explored, so the features behind them become tools.
 """
 
 from __future__ import annotations
@@ -19,8 +23,16 @@ from typing import Any
 
 # Always dangerous, whatever the objective does not say: ends the session or acts outside the sandbox.
 DANGER_RX = re.compile(
-    r"\b(delete all|clear all|remove all|erase|format|quit|exit|log ?out|sign ?out|send|buy|purchase|pay|shut ?down|"
-    r"restart|uninstall|factory reset|reset (all|settings))\b",
+    r"\b(delete all|clear all|remove all|erase (all|everything|disk|drive)|format (disk|drive|partition|volume)|quit|exit|"
+    r"log ?out|sign ?out|send|buy|purchase|pay|shut ?down|restart|uninstall|factory reset|reset (all|settings))\b",
+    re.I,
+)
+# Where a flag by the model still counts: the control may leave the sandbox or end the session. Everything
+# else only changes the throwaway copy of the app and is explored.
+OUTSIDE_RX = re.compile(
+    r"\b(send|e-?mail|mail|publish|share|upload|print|fax|post|tweet|donate|sponsor|subscribe|pay|buy|purchase|order|"
+    r"checkout|sign ?(in|up)|log ?(in|on)|register|install|update now|download update|restart|quit|exit|close window|"
+    r"remote|cloud|online|feedback|report (a )?bug|get help online|get involved)\b",
     re.I,
 )
 DANGER_KEYS = {"ctrl+q", "alt+f4", "ctrl+w", "ctrl+shift+q", "ctrl+shift+w"}
@@ -47,13 +59,15 @@ def is_hard_danger(name: str) -> bool:
 
 
 def can_be_dangerous(role: str, name: str) -> bool:
-    """False for elements whose click only opens or shows something, unless the name itself is a hard danger."""
+    """Whether a flag on this element counts: a hard danger always does, and the model's flag counts only on a
+    control that may end the session or act outside the sandbox. Opening, editing and clearing the scratch copy
+    never does: those are the features tools are built from."""
     name = (name or "").strip()
     if is_hard_danger(name):
         return True
-    if (role or "").lower() in SAFE_ROLES or EDITS_RX.search(name):
+    if (role or "").lower() in SAFE_ROLES or EDITS_RX.search(name) or OPENS_RX.search(name):
         return False
-    return not OPENS_RX.search(name)
+    return bool(OUTSIDE_RX.search(name))
 
 
 def selector_of(action: dict[str, Any] | None) -> tuple[str, str]:
