@@ -15,6 +15,7 @@ import subprocess
 import tempfile
 import time
 from concurrent.futures import ThreadPoolExecutor
+from pathlib import Path
 from typing import Any
 
 from nightskill.drivers.base import (
@@ -113,7 +114,7 @@ class LinuxAtspiDriver(UIDriver):
     def _reset_sync(self) -> None:
         process = self.app.get("process")
         if process:
-            _run(["pkill", "-x", process])
+            _kill_on_display(process)
         if self.proc and self.proc.poll() is None:
             try:
                 os.killpg(self.proc.pid, 15)
@@ -127,7 +128,7 @@ class LinuxAtspiDriver(UIDriver):
     async def close(self) -> None:
         process = self.app.get("process")
         if process:
-            await self._call(_run, ["pkill", "-x", process])
+            await self._call(_kill_on_display, process)
 
     # Accessibility tree ----------------------------------------------------
     def _registry(self):  # noqa: ANN202
@@ -457,6 +458,28 @@ def _document_text(acc: Any, limit: int = 2000) -> str:
         if total >= limit:
             break
     return "\n".join(parts).strip()[:limit]
+
+
+def _kill_on_display(process: str, display: str | None = None) -> None:
+    """Stop the app's processes that run on this slot's display. Slots on one machine (several Xvfb displays)
+    run the same program: a plain pkill would close the app in every other slot as well."""
+    display = display if display is not None else os.environ.get("DISPLAY", "")
+    proc = Path("/proc")
+    if not display or not proc.is_dir():
+        _run(["pkill", "-x", process])
+        return
+    want = f"DISPLAY={display}".encode()
+    for d in proc.iterdir():
+        if not d.name.isdigit():
+            continue
+        try:
+            if (d / "comm").read_text().strip() != process[:15]:
+                continue
+            if want not in (d / "environ").read_bytes().split(b"\0"):
+                continue
+            os.kill(int(d.name), 15)
+        except (OSError, ValueError):
+            continue
 
 
 def _labelled_by(acc: Any) -> str:
