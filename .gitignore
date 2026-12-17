@@ -45,6 +45,8 @@ outputs/*
 !outputs/abiword/
 !outputs/gnumeric/
 !outputs/gedit/
+!outputs/espocrm/
+!outputs/osticket/
 !outputs/hub.json
 
 # Editors and OS
