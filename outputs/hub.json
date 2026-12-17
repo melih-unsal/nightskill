@@ -1,5 +1,5 @@
 {
-  "generated": "2026-12-14T22:46:50+00:00",
+  "generated": "2026-12-17T21:19:56+00:00",
   "apps": [
     {
       "name": "abiword",
@@ -201,6 +201,90 @@
         "skills/calculator-square-root/SKILL.md",
         "skills/calculator-square/SKILL.md",
         "skills/calculator-subtract/SKILL.md"
+      ]
+    },
+    {
+      "name": "espocrm",
+      "title": "EspoCRM",
+      "kind": "web",
+      "platform": "web",
+      "launch": "http://127.0.0.1:8201/",
+      "tools": [
+        {
+          "name": "espocrm_search_account",
+          "description": "Search the Accounts list by name and return the matching account rows (name, type, country)."
+        },
+        {
+          "name": "espocrm_list_cases",
+          "description": "Open the Cases list and return the case rows (name, number, status, priority, account)."
+        },
+        {
+          "name": "espocrm_open_account",
+          "description": "Open the detail view of an account from a search result list that is already showing, then return its fields. Use after espocrm_search_account has filtered the Accounts list by name."
+        },
+        {
+          "name": "espocrm_list_contacts",
+          "description": "Open the Contacts list and return its rows (name, account, email, phone)."
+        },
+        {
+          "name": "espocrm_list_leads",
+          "description": "Open the Leads list and return its rows (name, status, email, assigned user, created at)."
+        },
+        {
+          "name": "espocrm_open_case",
+          "description": "Open a case's detail view from the Cases list by its name and return its fields (status, account, priority, description)."
+        },
+        {
+          "name": "espocrm_list_account_cases",
+          "description": "Open an account's detail view and return the cases listed in its Support tab."
+        },
+        {
+          "name": "espocrm_sort_opportunities_by_stage",
+          "description": "Open the Opportunities list in List view, sort by Stage, and return the rows in stage order."
+        },
+        {
+          "name": "espocrm_list_accounts",
+          "description": "Open the Accounts list and return all account rows (name, website, type, country)."
+        },
+        {
+          "name": "espocrm_sort_cases_by_priority",
+          "description": "Open the Cases list, sort by Priority, and return the case rows in that order."
+        },
+        {
+          "name": "espocrm_open_contact",
+          "description": "Open a contact's detail view from the Contacts list by name and return its fields (account, email, phone)."
+        },
+        {
+          "name": "espocrm_open_lead",
+          "description": "Open a lead from the Leads list by name and return its detail fields."
+        }
+      ],
+      "cost_usd": 0.2951,
+      "screens": 67,
+      "actions": 181,
+      "run_id": "espocrm-12171951-629d",
+      "learned_at": "2026-12-17",
+      "files": [
+        "app_graph.json",
+        "mcp_server/ns_runtime.py",
+        "mcp_server/requirements.txt",
+        "mcp_server/server.py",
+        "mcp_server/tests/pytest.ini",
+        "mcp_server/tests/test_espocrm_tools.py",
+        "mcp_server/tool_specs.json",
+        "report.md",
+        "skills/espocrm-list-account-cases/SKILL.md",
+        "skills/espocrm-list-accounts/SKILL.md",
+        "skills/espocrm-list-cases/SKILL.md",
+        "skills/espocrm-list-contacts/SKILL.md",
+        "skills/espocrm-list-leads/SKILL.md",
+        "skills/espocrm-open-account/SKILL.md",
+        "skills/espocrm-open-case/SKILL.md",
+        "skills/espocrm-open-contact/SKILL.md",
+        "skills/espocrm-open-lead/SKILL.md",
+        "skills/espocrm-search-account/SKILL.md",
+        "skills/espocrm-sort-cases-by-priority/SKILL.md",
+        "skills/espocrm-sort-opportunities-by-stage/SKILL.md"
       ]
     },
     {
@@ -459,6 +543,60 @@
         "skills/libreoffice-writer-undo-last-typing/SKILL.md",
         "skills/libreoffice-writer-word-count-dialog/SKILL.md",
         "skills/libreoffice-writer-write-text/SKILL.md"
+      ]
+    },
+    {
+      "name": "osticket",
+      "title": "osTicket",
+      "kind": "web",
+      "platform": "web",
+      "launch": "http://127.0.0.1:8202/scp/login.php",
+      "tools": [
+        {
+          "name": "osticket_list_answered_tickets",
+          "description": "Use to list tickets in the Answered sub-queue of Open tickets. Returns the table rows."
+        },
+        {
+          "name": "osticket_search_tickets",
+          "description": "Use to search tickets by a keyword query from the staff panel. Returns the matching ticket rows."
+        },
+        {
+          "name": "osticket_list_organizations",
+          "description": "Use to list organizations in the staff panel. Returns the organization rows (Name, Users, Created, Last Updated)."
+        },
+        {
+          "name": "osticket_list_users",
+          "description": "Use to list all users in the User Directory sorted by a column (Name, Status, Created, Updated). Returns the user rows."
+        },
+        {
+          "name": "osticket_list_open_tickets",
+          "description": "List tickets in the Open queue (ticket number, last updated, subject, from, priority, assigned to). Returns table rows as JSON."
+        },
+        {
+          "name": "osticket_list_closed_tickets",
+          "description": "List tickets in the Closed queue. Returns table rows as JSON."
+        }
+      ],
+      "cost_usd": 0.3827,
+      "screens": 95,
+      "actions": 339,
+      "run_id": "osticket-12172049-2ded",
+      "learned_at": "2026-12-17",
+      "files": [
+        "app_graph.json",
+        "mcp_server/ns_runtime.py",
+        "mcp_server/requirements.txt",
+        "mcp_server/server.py",
+        "mcp_server/tests/pytest.ini",
+        "mcp_server/tests/test_osticket_tools.py",
+        "mcp_server/tool_specs.json",
+        "report.md",
+        "skills/osticket-list-answered-tickets/SKILL.md",
+        "skills/osticket-list-closed-tickets/SKILL.md",
+        "skills/osticket-list-open-tickets/SKILL.md",
+        "skills/osticket-list-organizations/SKILL.md",
+        "skills/osticket-list-users/SKILL.md",
+        "skills/osticket-search-tickets/SKILL.md"
       ]
     },
     {

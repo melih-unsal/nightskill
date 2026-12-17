@@ -87,6 +87,7 @@ class RunState(TypedDict, total=False):
     pending_groups: list[str]
     failed_tools: list[dict[str, Any]]
     repair_targets: list[str]
+    repair_only: bool  # a repair run (`nightskill repair`): after the repair round, generate
     generation: dict[str, Any]
     status: str
     open_before: int  # progress (see _progress) when the last round was planned
@@ -217,6 +218,8 @@ async def plan(state: RunState, config: RunnableConfig) -> dict[str, Any]:
     repairing = bool(state.get("failed_tools")) and state.get("repairs", 0) > 0
     stop = {"plan_done": True, "iteration": iteration, "pending_groups": []}
 
+    if not repairing and state.get("repair_only"):  # a repair run after its repair round: nothing else to explore
+        return stop
     open_items: list[dict[str, Any]] = []
     done_now = len(await todo.done_keys(app_name))
     if not repairing:

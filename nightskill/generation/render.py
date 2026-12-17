@@ -52,6 +52,21 @@ def step_text(step: dict[str, Any]) -> str:
     return f"{op.replace('_', ' ').capitalize()} {target}"
 
 
+NAV_ROLES = {"link", "tab", "page tab", "menuitem", "menu item"}
+
+
+def acts(t: ToolSpec) -> bool:
+    """A tool that acts and then reads: its test also checks that the read changed, or it proves nothing. Opening
+    a page by fixed links or tabs only goes somewhere: the page it reads may be the one the app starts on (a help
+    desk opens on its ticket queue), and that is the right answer, not a tool that did nothing."""
+    if not any(st.op == "read" for st in t.steps):
+        return False
+    moves = [st for st in t.steps if st.op not in ("read", "wait")]
+    navigation = all(st.op == "navigate" or (st.op == "click" and (st.role or "").lower() in NAV_ROLES
+                                             and "{" not in (st.name or "")) for st in moves)
+    return bool(moves) and not navigation
+
+
 def render_server(app: dict[str, Any], tools: list[ToolSpec], run_id: str) -> Path:
     d = out_dir(app["name"]) / "mcp_server"
     (d / "tests").mkdir(parents=True, exist_ok=True)
@@ -80,11 +95,13 @@ def render_server(app: dict[str, Any], tools: list[ToolSpec], run_id: str) -> Pa
                 "test_name": f"{t.name}_{i + 1}", "tool": t.name, "args": test_args(t, case), "setup": setup,
                 "contains": case.expect_contains, "equals": case.expect_equals,
                 # A tool that acts and then reads: its test also checks that the read changed, or it proves nothing.
-                "acts": any(st.op not in ("read", "wait") for st in t.steps) and any(st.op == "read" for st in t.steps),
+                "acts": acts(t),
                 # A tool that needs no setup is called a second time: it must reach its start state itself.
                 "repeat": not setup and any(st.op not in ("read", "wait") for st in t.steps),
                 # A lookup is also called with another input the app offers: the same answer means it ignores it.
                 "contrast": test_args(t, TestCase(args=case.contrast)) if case.contrast else None,
+                # ... and, for an option, its list of records must not hold a record of the other option only.
+                "options": case.options,
                 # A writing tool not known to be destructive: its test watches whether rows disappear.
                 "watch": not t.read_only and not t.destructive,
             })
@@ -93,6 +110,38 @@ def render_server(app: dict[str, Any], tools: list[ToolSpec], run_id: str) -> Pa
     )
     (d / "tests" / "pytest.ini").write_text("[pytest]\nasyncio_mode = auto\nasyncio_default_test_loop_scope = session\n")
     return d
+
+
+def failures(app_name: str) -> dict[str, dict[str, Any]]:
+    """The tools of a shipped server that failed when used (written by ns_runtime.record_failure): the latest
+    failure of each."""
+    path = out_dir(app_name) / "mcp_server" / "failures.jsonl"
+    out: dict[str, dict[str, Any]] = {}
+    if path.exists():
+        for line in path.read_text().splitlines():
+            try:
+                f = json.loads(line)
+            except ValueError:
+                continue
+            if f.get("tool"):
+                out[f["tool"]] = f
+    return out
+
+
+def forget_failures(app_name: str, tools: list[str]) -> None:
+    """Repaired tools: their old failures no longer apply."""
+    path = out_dir(app_name) / "mcp_server" / "failures.jsonl"
+    if not tools or not path.exists():
+        return
+    keep = [ln for ln in path.read_text().splitlines() if ln.strip() and _tool_of(ln) not in tools]
+    path.write_text("".join(f"{ln}\n" for ln in keep))
+
+
+def _tool_of(line: str) -> str | None:
+    try:
+        return json.loads(line).get("tool")
+    except ValueError:
+        return None
 
 
 def skill_dir_name(tool_name: str) -> str:

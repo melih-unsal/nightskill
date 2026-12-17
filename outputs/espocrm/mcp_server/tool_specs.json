@@ -1,0 +1,781 @@
+{
+  "espocrm_search_account": {
+    "name": "espocrm_search_account",
+    "description": "Search the Accounts list by name and return the matching account rows (name, type, country).",
+    "params": [
+      {
+        "name": "name",
+        "type": "string",
+        "description": "Account name or part of it, e.g. Woodgrove"
+      }
+    ],
+    "steps": [
+      {
+        "op": "click",
+        "role": "link",
+        "name": "Accounts",
+        "text": null,
+        "keys": null,
+        "param": null,
+        "clear": false,
+        "seconds": null,
+        "source": null,
+        "css": null
+      },
+      {
+        "op": "type",
+        "role": "textbox",
+        "name": "",
+        "text": "{name}",
+        "keys": null,
+        "param": null,
+        "clear": true,
+        "seconds": null,
+        "source": null,
+        "css": null
+      },
+      {
+        "op": "click",
+        "role": "button",
+        "name": "Search",
+        "text": null,
+        "keys": null,
+        "param": null,
+        "clear": false,
+        "seconds": null,
+        "source": null,
+        "css": null
+      },
+      {
+        "op": "read",
+        "role": null,
+        "name": null,
+        "text": null,
+        "keys": null,
+        "param": null,
+        "clear": false,
+        "seconds": null,
+        "source": "rows",
+        "css": null
+      }
+    ],
+    "returns": "Rows of the Accounts list matching the search text",
+    "tests": [
+      {
+        "args": [
+          {
+            "name": "name",
+            "value": "Woodgrove"
+          }
+        ],
+        "setup": [],
+        "expect_contains": "Woodgrove Bank",
+        "expect_equals": null,
+        "contrast": [
+          {
+            "name": "name",
+            "value": "zzqx no such entry"
+          }
+        ],
+        "options": null
+      }
+    ],
+    "evidence": [
+      1,
+      41,
+      7
+    ],
+    "confidence": 0.8
+  },
+  "espocrm_list_cases": {
+    "name": "espocrm_list_cases",
+    "description": "Open the Cases list and return the case rows (name, number, status, priority, account).",
+    "params": [],
+    "steps": [
+      {
+        "op": "click",
+        "role": "link",
+        "name": "Cases",
+        "text": null,
+        "keys": null,
+        "param": null,
+        "clear": false,
+        "seconds": null,
+        "source": null,
+        "css": null
+      },
+      {
+        "op": "read",
+        "role": null,
+        "name": null,
+        "text": null,
+        "keys": null,
+        "param": null,
+        "clear": false,
+        "seconds": null,
+        "source": "rows",
+        "css": null
+      }
+    ],
+    "returns": "Rows of the Cases list",
+    "tests": [
+      {
+        "args": [],
+        "setup": [],
+        "expect_contains": "Slow dashboard",
+        "expect_equals": null,
+        "contrast": null,
+        "options": null
+      }
+    ],
+    "evidence": [
+      37,
+      54
+    ],
+    "confidence": 0.85
+  },
+  "espocrm_open_account": {
+    "name": "espocrm_open_account",
+    "description": "Open the detail view of an account from a search result list that is already showing, then return its fields. Use after espocrm_search_account has filtered the Accounts list by name.",
+    "params": [
+      {
+        "name": "account_name",
+        "type": "string",
+        "description": "Exact account name shown as link in the Accounts list, e.g. Woodgrove Bank"
+      }
+    ],
+    "steps": [
+      {
+        "op": "click",
+        "role": "link",
+        "name": "{account_name}",
+        "text": null,
+        "keys": null,
+        "param": null,
+        "clear": false,
+        "seconds": null,
+        "source": null,
+        "css": null
+      },
+      {
+        "op": "read",
+        "role": null,
+        "name": null,
+        "text": null,
+        "keys": null,
+        "param": null,
+        "clear": false,
+        "seconds": null,
+        "source": "fields",
+        "css": null
+      }
+    ],
+    "returns": "JSON record of the account detail fields (Name, Website, Email, Phone, addresses)",
+    "tests": [
+      {
+        "args": [
+          {
+            "name": "account_name",
+            "value": "Woodgrove Bank"
+          }
+        ],
+        "setup": [
+          {
+            "tool": "espocrm_search_account",
+            "args": [
+              {
+                "name": "name",
+                "value": "Woodgrove"
+              }
+            ]
+          }
+        ],
+        "expect_contains": "Woodgrove Bank",
+        "expect_equals": null,
+        "contrast": null,
+        "options": null
+      }
+    ],
+    "evidence": [
+      1,
+      41,
+      3
+    ],
+    "confidence": 0.7
+  },
+  "espocrm_list_contacts": {
+    "name": "espocrm_list_contacts",
+    "description": "Open the Contacts list and return its rows (name, account, email, phone).",
+    "params": [],
+    "steps": [
+      {
+        "op": "click",
+        "role": "link",
+        "name": "Contacts",
+        "text": null,
+        "keys": null,
+        "param": null,
+        "clear": false,
+        "seconds": null,
+        "source": null,
+        "css": null
+      },
+      {
+        "op": "read",
+        "role": null,
+        "name": null,
+        "text": null,
+        "keys": null,
+        "param": null,
+        "clear": false,
+        "seconds": null,
+        "source": "rows",
+        "css": null
+      }
+    ],
+    "returns": "Contact rows as JSON records",
+    "tests": [
+      {
+        "args": [],
+        "setup": [],
+        "expect_contains": "Lucas Silva",
+        "expect_equals": null,
+        "contrast": null,
+        "options": null
+      }
+    ],
+    "evidence": [
+      14
+    ],
+    "confidence": 0.85
+  },
+  "espocrm_list_leads": {
+    "name": "espocrm_list_leads",
+    "description": "Open the Leads list and return its rows (name, status, email, assigned user, created at).",
+    "params": [],
+    "steps": [
+      {
+        "op": "click",
+        "role": "link",
+        "name": "Leads",
+        "text": null,
+        "keys": null,
+        "param": null,
+        "clear": false,
+        "seconds": null,
+        "source": null,
+        "css": null
+      },
+      {
+        "op": "read",
+        "role": null,
+        "name": null,
+        "text": null,
+        "keys": null,
+        "param": null,
+        "clear": false,
+        "seconds": null,
+        "source": "rows",
+        "css": null
+      }
+    ],
+    "returns": "Lead rows as JSON records",
+    "tests": [
+      {
+        "args": [],
+        "setup": [],
+        "expect_contains": "Test Lead",
+        "expect_equals": null,
+        "contrast": null,
+        "options": null
+      }
+    ],
+    "evidence": [
+      14,
+      16
+    ],
+    "confidence": 0.8
+  },
+  "espocrm_open_case": {
+    "name": "espocrm_open_case",
+    "description": "Open a case's detail view from the Cases list by its name and return its fields (status, account, priority, description).",
+    "params": [
+      {
+        "name": "case_name",
+        "type": "string",
+        "description": "Exact case name, e.g. Slow dashboard"
+      }
+    ],
+    "steps": [
+      {
+        "op": "click",
+        "role": "link",
+        "name": "Cases",
+        "text": null,
+        "keys": null,
+        "param": null,
+        "clear": false,
+        "seconds": null,
+        "source": null,
+        "css": null
+      },
+      {
+        "op": "click",
+        "role": "link",
+        "name": "{case_name}",
+        "text": null,
+        "keys": null,
+        "param": null,
+        "clear": false,
+        "seconds": null,
+        "source": null,
+        "css": null
+      },
+      {
+        "op": "read",
+        "role": null,
+        "name": null,
+        "text": null,
+        "keys": null,
+        "param": null,
+        "clear": false,
+        "seconds": null,
+        "source": "fields",
+        "css": null
+      }
+    ],
+    "returns": "Case detail fields as JSON",
+    "tests": [
+      {
+        "args": [
+          {
+            "name": "case_name",
+            "value": "Slow dashboard"
+          }
+        ],
+        "setup": [],
+        "expect_contains": "Woodgrove Bank",
+        "expect_equals": null,
+        "contrast": null,
+        "options": null
+      }
+    ],
+    "evidence": [
+      25,
+      28,
+      39
+    ],
+    "confidence": 0.85
+  },
+  "espocrm_list_account_cases": {
+    "name": "espocrm_list_account_cases",
+    "description": "Open an account's detail view and return the cases listed in its Support tab.",
+    "params": [
+      {
+        "name": "account_name",
+        "type": "string",
+        "description": "Account name, e.g. Woodgrove Bank"
+      }
+    ],
+    "steps": [
+      {
+        "op": "click",
+        "role": "link",
+        "name": "Accounts",
+        "text": null,
+        "keys": null,
+        "param": null,
+        "clear": false,
+        "seconds": null,
+        "source": null,
+        "css": null
+      },
+      {
+        "op": "click",
+        "role": "link",
+        "name": "{account_name}",
+        "text": null,
+        "keys": null,
+        "param": null,
+        "clear": false,
+        "seconds": null,
+        "source": null,
+        "css": null
+      },
+      {
+        "op": "click",
+        "role": "button",
+        "name": "Support",
+        "text": null,
+        "keys": null,
+        "param": null,
+        "clear": false,
+        "seconds": null,
+        "source": null,
+        "css": null
+      },
+      {
+        "op": "read",
+        "role": null,
+        "name": null,
+        "text": null,
+        "keys": null,
+        "param": null,
+        "clear": false,
+        "seconds": null,
+        "source": "rows",
+        "css": null
+      }
+    ],
+    "returns": "Case rows (name, number, status, priority) of the account",
+    "tests": [
+      {
+        "args": [
+          {
+            "name": "account_name",
+            "value": "Woodgrove Bank"
+          }
+        ],
+        "setup": [],
+        "expect_contains": "Slow dashboard",
+        "expect_equals": null,
+        "contrast": [
+          {
+            "name": "account_name",
+            "value": "Proseware Media"
+          }
+        ],
+        "options": [
+          "Woodgrove Bank",
+          "Proseware Media"
+        ]
+      }
+    ],
+    "evidence": [
+      25,
+      4
+    ],
+    "confidence": 0.8
+  },
+  "espocrm_sort_opportunities_by_stage": {
+    "name": "espocrm_sort_opportunities_by_stage",
+    "description": "Open the Opportunities list in List view, sort by Stage, and return the rows in stage order.",
+    "params": [],
+    "steps": [
+      {
+        "op": "click",
+        "role": "link",
+        "name": "Opportunities",
+        "text": null,
+        "keys": null,
+        "param": null,
+        "clear": false,
+        "seconds": null,
+        "source": null,
+        "css": null
+      },
+      {
+        "op": "click",
+        "role": "button",
+        "name": "List",
+        "text": null,
+        "keys": null,
+        "param": null,
+        "clear": false,
+        "seconds": null,
+        "source": null,
+        "css": null
+      },
+      {
+        "op": "click",
+        "role": "button",
+        "name": "Stage",
+        "text": null,
+        "keys": null,
+        "param": null,
+        "clear": false,
+        "seconds": null,
+        "source": null,
+        "css": null
+      },
+      {
+        "op": "read",
+        "role": null,
+        "name": null,
+        "text": null,
+        "keys": null,
+        "param": null,
+        "clear": false,
+        "seconds": null,
+        "source": "rows",
+        "css": null
+      }
+    ],
+    "returns": "Opportunity rows sorted by stage",
+    "tests": [
+      {
+        "args": [],
+        "setup": [],
+        "expect_contains": "Northwind renewal 2027",
+        "expect_equals": null,
+        "contrast": null,
+        "options": null
+      }
+    ],
+    "evidence": [
+      10,
+      8
+    ],
+    "confidence": 0.75
+  },
+  "espocrm_list_accounts": {
+    "name": "espocrm_list_accounts",
+    "description": "Open the Accounts list and return all account rows (name, website, type, country).",
+    "params": [],
+    "steps": [
+      {
+        "op": "click",
+        "role": "link",
+        "name": "Accounts",
+        "text": null,
+        "keys": null,
+        "param": null,
+        "clear": false,
+        "seconds": null,
+        "source": null,
+        "css": null
+      },
+      {
+        "op": "read",
+        "role": null,
+        "name": null,
+        "text": null,
+        "keys": null,
+        "param": null,
+        "clear": false,
+        "seconds": null,
+        "source": "rows",
+        "css": null
+      }
+    ],
+    "returns": "Account rows",
+    "tests": [
+      {
+        "args": [],
+        "setup": [],
+        "expect_contains": "Woodgrove Bank",
+        "expect_equals": null,
+        "contrast": null,
+        "options": null
+      }
+    ],
+    "evidence": [
+      2,
+      1
+    ],
+    "confidence": 0.85
+  },
+  "espocrm_sort_cases_by_priority": {
+    "name": "espocrm_sort_cases_by_priority",
+    "description": "Open the Cases list, sort by Priority, and return the case rows in that order.",
+    "params": [],
+    "steps": [
+      {
+        "op": "click",
+        "role": "link",
+        "name": "Cases",
+        "text": null,
+        "keys": null,
+        "param": null,
+        "clear": false,
+        "seconds": null,
+        "source": null,
+        "css": null
+      },
+      {
+        "op": "click",
+        "role": "button",
+        "name": "Priority",
+        "text": null,
+        "keys": null,
+        "param": null,
+        "clear": false,
+        "seconds": null,
+        "source": null,
+        "css": null
+      },
+      {
+        "op": "read",
+        "role": null,
+        "name": null,
+        "text": null,
+        "keys": null,
+        "param": null,
+        "clear": false,
+        "seconds": null,
+        "source": "rows",
+        "css": null
+      }
+    ],
+    "returns": "Case rows sorted by priority",
+    "tests": [
+      {
+        "args": [],
+        "setup": [],
+        "expect_contains": "Slow dashboard",
+        "expect_equals": null,
+        "contrast": null,
+        "options": null
+      }
+    ],
+    "evidence": [
+      37
+    ],
+    "confidence": 0.75
+  },
+  "espocrm_open_contact": {
+    "name": "espocrm_open_contact",
+    "description": "Open a contact's detail view from the Contacts list by name and return its fields (account, email, phone).",
+    "params": [
+      {
+        "name": "contact_name",
+        "type": "string",
+        "description": "Full name of the contact, e.g. Emma Novak"
+      }
+    ],
+    "steps": [
+      {
+        "op": "click",
+        "role": "link",
+        "name": "Contacts",
+        "text": null,
+        "keys": null,
+        "param": null,
+        "clear": false,
+        "seconds": null,
+        "source": null,
+        "css": null
+      },
+      {
+        "op": "click",
+        "role": "link",
+        "name": "{contact_name}",
+        "text": null,
+        "keys": null,
+        "param": null,
+        "clear": false,
+        "seconds": null,
+        "source": null,
+        "css": null
+      },
+      {
+        "op": "read",
+        "role": null,
+        "name": null,
+        "text": null,
+        "keys": null,
+        "param": null,
+        "clear": false,
+        "seconds": null,
+        "source": "fields",
+        "css": null
+      }
+    ],
+    "returns": "Contact detail fields",
+    "tests": [
+      {
+        "args": [
+          {
+            "name": "contact_name",
+            "value": "Emma Novak"
+          }
+        ],
+        "setup": [],
+        "expect_contains": "Proseware Media",
+        "expect_equals": null,
+        "contrast": null,
+        "options": null
+      }
+    ],
+    "evidence": [
+      64,
+      20
+    ],
+    "confidence": 0.8
+  },
+  "espocrm_open_lead": {
+    "name": "espocrm_open_lead",
+    "description": "Open a lead from the Leads list by name and return its detail fields.",
+    "params": [
+      {
+        "name": "lead_name",
+        "type": "string",
+        "description": "Lead name as in the list, e.g. 'Test Lead'"
+      }
+    ],
+    "steps": [
+      {
+        "op": "click",
+        "role": "link",
+        "name": "Leads",
+        "text": null,
+        "keys": null,
+        "param": null,
+        "clear": false,
+        "seconds": null,
+        "source": null,
+        "css": null
+      },
+      {
+        "op": "click",
+        "role": "link",
+        "name": "{lead_name}",
+        "text": null,
+        "keys": null,
+        "param": null,
+        "clear": false,
+        "seconds": null,
+        "source": null,
+        "css": null
+      },
+      {
+        "op": "read",
+        "role": null,
+        "name": null,
+        "text": null,
+        "keys": null,
+        "param": null,
+        "clear": false,
+        "seconds": null,
+        "source": "fields",
+        "css": null
+      }
+    ],
+    "returns": "Lead detail fields (name, email, status)",
+    "tests": [
+      {
+        "args": [
+          {
+            "name": "lead_name",
+            "value": "Test Lead"
+          }
+        ],
+        "setup": [
+          {
+            "tool": "espocrm_list_leads",
+            "args": []
+          }
+        ],
+        "expect_contains": "test@example.com",
+        "expect_equals": null,
+        "contrast": null,
+        "options": null
+      }
+    ],
+    "evidence": [
+      16,
+      19
+    ],
+    "confidence": 0.6
+  }
+}

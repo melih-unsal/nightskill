@@ -12,6 +12,7 @@ nightskill runs | status RUN | cost [RUN]        inspect runs and spend
 nightskill pause | resume | step | stop RUN      control a run (resume also works after a restart)
 nightskill speed RUN 2 | budget RUN 1.00         playback speed, raise the budget
 nightskill generate RUN                          re-run generation for a run
+nightskill repair APP [--tool T] [--lite]        relearn and retest the tools that stopped working on the app
 nightskill test APP [--e2e]                      run the generated tests on this machine
 nightskill install-skills APP [--agent A]        copy skills to claude, codex, gemini, copilot or all (asks first)
 nightskill hub | install APP [--agent A]         apps already learned, and their skills and MCP server
@@ -28,6 +29,9 @@ nightskill credentials set URL --user NAME       save a site's login (the passwo
 nightskill credentials list | delete HOST        saved logins (sites and user names, never passwords)
 nightskill login URL                             log in once from the terminal, 2FA included; saves the session
 ```
+
+`learn --lite` continues the app's last run when it did not finish (Ctrl-C, a crash); `--new` starts over.
+`repair` is explained in [When the app changes](outputs.md#when-the-app-changes).
 
 `access`, `captcha`, `session`, `credentials` and `login` are explained in [Hard to reach web apps](web-apps.md).
 

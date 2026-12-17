@@ -48,6 +48,9 @@ class TestCase(BaseModel):
     # Set by nightskill, never by the model: the same call with another input the app offers. A lookup that
     # answers both the same ignores its input, whatever the expected value says.
     contrast: SkipJsonSchema[list[ArgValue] | None] = None
+    # When the second input is another option (New next to Shipped): [tested option, other option]. A list
+    # of records answered for the tested option must not hold a record of the other one only.
+    options: SkipJsonSchema[list[str] | None] = None
 
 
 class ToolSpec(BaseModel):
@@ -196,15 +199,16 @@ def writes(spec: ToolSpec) -> bool:
 
 def lookup_params(spec: ToolSpec) -> dict[str, str]:
     """The inputs of a lookup that decide what it returns: "option" for one it clicks or chooses by name (a filter
-    link, a list entry), "query" for one it types into a search field."""
+    link, a list entry), "query" for one it only types into a search field. One it types and then clicks (search
+    an account, open it from the results) is an option: a query that matches nothing would leave nothing to click."""
     if writes(spec) or not any(st.op == "read" for st in spec.steps):
         return {}
     out: dict[str, str] = {}
     for st in spec.steps:
         if st.op in ("click", "double_click") and (m := re.fullmatch(r"\s*\{(\w+)\}\s*", st.name or "")):
-            out.setdefault(m.group(1), "option")
+            out[m.group(1)] = "option"
         elif st.op == "select" and (m := re.fullmatch(r"\s*\{(\w+)\}\s*", st.text or "")):
-            out.setdefault(m.group(1), "option")
+            out[m.group(1)] = "option"
         elif st.op == "type":
             for ph in re.findall(r"\{(\w+)\}", st.text or "") + ([st.param] if st.param else []):
                 out.setdefault(ph, "query")
@@ -218,7 +222,7 @@ def add_contrast(spec: ToolSpec, siblings: Callable[[str], list[str]]) -> None:
     that returns everything) passes any expectation taken from that list, but not this."""
     params = lookup_params(spec)
     for case in spec.tests:
-        case.contrast = None
+        case.contrast = case.options = None
         if case.setup:
             continue
         for a in case.args:
@@ -227,6 +231,7 @@ def add_contrast(spec: ToolSpec, siblings: Callable[[str], list[str]]) -> None:
                 (o for o in siblings(a.value) if o.strip().lower() != a.value.strip().lower()), None) if kind else None
             if other:
                 case.contrast = [ArgValue(name=x.name, value=other if x.name == a.name else x.value) for x in case.args]
+                case.options = [a.value, other] if kind == "option" else None
                 break
 
 

@@ -1,0 +1,365 @@
+{
+  "osticket_list_answered_tickets": {
+    "name": "osticket_list_answered_tickets",
+    "description": "Use to list tickets in the Answered sub-queue of Open tickets. Returns the table rows.",
+    "params": [],
+    "steps": [
+      {
+        "op": "navigate",
+        "role": null,
+        "name": null,
+        "text": "/scp/tickets.php?queue=3",
+        "keys": null,
+        "param": null,
+        "clear": false,
+        "seconds": null,
+        "source": null,
+        "css": null
+      },
+      {
+        "op": "read",
+        "role": null,
+        "name": null,
+        "text": null,
+        "keys": null,
+        "param": null,
+        "clear": false,
+        "seconds": null,
+        "source": "rows",
+        "css": null
+      }
+    ],
+    "returns": "JSON records of the answered tickets",
+    "tests": [
+      {
+        "args": [],
+        "setup": [],
+        "expect_contains": "Invoice 4471 shows the wrong amount",
+        "expect_equals": null,
+        "contrast": null,
+        "options": null
+      }
+    ],
+    "evidence": [
+      96,
+      88
+    ],
+    "confidence": 0.85
+  },
+  "osticket_search_tickets": {
+    "name": "osticket_search_tickets",
+    "description": "Use to search tickets by a keyword query from the staff panel. Returns the matching ticket rows.",
+    "params": [
+      {
+        "name": "query",
+        "type": "string",
+        "description": "Search text"
+      }
+    ],
+    "steps": [
+      {
+        "op": "navigate",
+        "role": null,
+        "name": null,
+        "text": "/scp/tickets.php?queue=1",
+        "keys": null,
+        "param": null,
+        "clear": false,
+        "seconds": null,
+        "source": null,
+        "css": null
+      },
+      {
+        "op": "click",
+        "role": "textbox",
+        "name": "query",
+        "text": null,
+        "keys": null,
+        "param": null,
+        "clear": false,
+        "seconds": null,
+        "source": null,
+        "css": "input[name=\"query\"]"
+      },
+      {
+        "op": "type",
+        "role": "textbox",
+        "name": "query",
+        "text": "{query}",
+        "keys": null,
+        "param": null,
+        "clear": true,
+        "seconds": null,
+        "source": null,
+        "css": null
+      },
+      {
+        "op": "key",
+        "role": null,
+        "name": null,
+        "text": null,
+        "keys": "Return",
+        "param": null,
+        "clear": false,
+        "seconds": null,
+        "source": null,
+        "css": null
+      },
+      {
+        "op": "read",
+        "role": null,
+        "name": null,
+        "text": null,
+        "keys": null,
+        "param": null,
+        "clear": false,
+        "seconds": null,
+        "source": "rows",
+        "css": null
+      }
+    ],
+    "returns": "Ticket rows matching the query",
+    "tests": [
+      {
+        "args": [
+          {
+            "name": "query",
+            "value": "Invoice"
+          }
+        ],
+        "setup": [],
+        "expect_contains": "Invoice 4471",
+        "expect_equals": null,
+        "contrast": [
+          {
+            "name": "query",
+            "value": "zzqx no such entry"
+          }
+        ],
+        "options": null
+      }
+    ],
+    "evidence": [
+      4,
+      15
+    ],
+    "confidence": 0.7
+  },
+  "osticket_list_organizations": {
+    "name": "osticket_list_organizations",
+    "description": "Use to list organizations in the staff panel. Returns the organization rows (Name, Users, Created, Last Updated).",
+    "params": [],
+    "steps": [
+      {
+        "op": "navigate",
+        "role": null,
+        "name": null,
+        "text": "/scp/orgs.php",
+        "keys": null,
+        "param": null,
+        "clear": false,
+        "seconds": null,
+        "source": null,
+        "css": null
+      },
+      {
+        "op": "read",
+        "role": null,
+        "name": null,
+        "text": null,
+        "keys": null,
+        "param": null,
+        "clear": false,
+        "seconds": null,
+        "source": "rows",
+        "css": null
+      }
+    ],
+    "returns": "Organization rows",
+    "tests": [
+      {
+        "args": [],
+        "setup": [],
+        "expect_contains": "osTicket",
+        "expect_equals": null,
+        "contrast": null,
+        "options": null
+      }
+    ],
+    "evidence": [
+      83
+    ],
+    "confidence": 0.7
+  },
+  "osticket_list_users": {
+    "name": "osticket_list_users",
+    "description": "Use to list all users in the User Directory sorted by a column (Name, Status, Created, Updated). Returns the user rows.",
+    "params": [
+      {
+        "name": "column",
+        "type": "string",
+        "description": "Name, Status, Created or Updated"
+      }
+    ],
+    "steps": [
+      {
+        "op": "navigate",
+        "role": null,
+        "name": null,
+        "text": "/scp/users.php",
+        "keys": null,
+        "param": null,
+        "clear": false,
+        "seconds": null,
+        "source": null,
+        "css": null
+      },
+      {
+        "op": "click",
+        "role": "link",
+        "name": "{column}",
+        "text": null,
+        "keys": null,
+        "param": null,
+        "clear": false,
+        "seconds": null,
+        "source": null,
+        "css": null
+      },
+      {
+        "op": "read",
+        "role": null,
+        "name": null,
+        "text": null,
+        "keys": null,
+        "param": null,
+        "clear": false,
+        "seconds": null,
+        "source": "rows",
+        "css": null
+      }
+    ],
+    "returns": "User rows sorted by the column",
+    "tests": [
+      {
+        "args": [
+          {
+            "name": "column",
+            "value": "Name"
+          }
+        ],
+        "setup": [],
+        "expect_contains": "Tom Becker",
+        "expect_equals": null,
+        "contrast": [
+          {
+            "name": "column",
+            "value": "Status"
+          }
+        ],
+        "options": [
+          "Name",
+          "Status"
+        ]
+      }
+    ],
+    "evidence": [
+      34,
+      43
+    ],
+    "confidence": 0.7
+  },
+  "osticket_list_open_tickets": {
+    "name": "osticket_list_open_tickets",
+    "description": "List tickets in the Open queue (ticket number, last updated, subject, from, priority, assigned to). Returns table rows as JSON.",
+    "params": [],
+    "steps": [
+      {
+        "op": "navigate",
+        "role": null,
+        "name": null,
+        "text": "/scp/tickets.php?queue=1",
+        "keys": null,
+        "param": null,
+        "clear": false,
+        "seconds": null,
+        "source": null,
+        "css": null
+      },
+      {
+        "op": "read",
+        "role": null,
+        "name": null,
+        "text": null,
+        "keys": null,
+        "param": null,
+        "clear": false,
+        "seconds": null,
+        "source": "rows",
+        "css": null
+      }
+    ],
+    "returns": "JSON rows of open tickets",
+    "tests": [
+      {
+        "args": [],
+        "setup": [],
+        "expect_contains": "Password reset email never arrives",
+        "expect_equals": null,
+        "contrast": null,
+        "options": null
+      }
+    ],
+    "evidence": [
+      2,
+      126
+    ],
+    "confidence": 0.8
+  },
+  "osticket_list_closed_tickets": {
+    "name": "osticket_list_closed_tickets",
+    "description": "List tickets in the Closed queue. Returns table rows as JSON.",
+    "params": [],
+    "steps": [
+      {
+        "op": "navigate",
+        "role": null,
+        "name": null,
+        "text": "/scp/tickets.php?queue=8",
+        "keys": null,
+        "param": null,
+        "clear": false,
+        "seconds": null,
+        "source": null,
+        "css": null
+      },
+      {
+        "op": "read",
+        "role": null,
+        "name": null,
+        "text": null,
+        "keys": null,
+        "param": null,
+        "clear": false,
+        "seconds": null,
+        "source": "rows",
+        "css": null
+      }
+    ],
+    "returns": "JSON rows of closed tickets",
+    "tests": [
+      {
+        "args": [],
+        "setup": [],
+        "expect_contains": "Request: dark mode",
+        "expect_equals": null,
+        "contrast": null,
+        "options": null
+      }
+    ],
+    "evidence": [
+      59
+    ],
+    "confidence": 0.85
+  }
+}

@@ -93,6 +93,8 @@ all the generated code in [`outputs/`](outputs) before installing anything.
 | App | What it is | Screens | Actions (dangerous) | Verified tools | Cost |
 | --- | --- | ---: | ---: | ---: | ---: |
 | [Acme CRM](outputs/admin-panel/report.md) | admin panel, no API ([source](nightskill/demo/acme_crm)) | 33 | 187 (12) | **9** | $1.29 |
+| [EspoCRM](outputs/espocrm/report.md) | open source CRM, real web app with a login | 67 | 181 (13) | **12** | $0.30 |
+| [osTicket](outputs/osticket/report.md) | open source help desk, staff panel with a login | 95 | 339 (65) | 6 | $0.38 |
 | [HomeBank](outputs/homebank/report.md) | personal finance desktop app | 50 | 165 (2) | **12** | $0.23 |
 | [LibreOffice Writer](outputs/libreoffice-writer/report.md) | large desktop app | 433 | 1133 (35) | 6 | $0.71 |
 | [AbiWord](outputs/abiword/report.md) | word processor | 49 | 152 (2) | 5 | $0.17 |

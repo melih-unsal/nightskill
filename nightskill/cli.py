@@ -169,6 +169,8 @@ def learn(
                                    "the run, until Ctrl-C"),
     show_browser: bool = typer.Option(False, "--show-browser", help="--lite: open the agents' browser as a window "
                                       "(sites with bot checks trust it more than a headless one)"),
+    new: bool = typer.Option(False, "--new", help="--lite: start a new run even if the last run of this app "
+                             "did not finish (by default it continues from its last checkpoint)"),
 ) -> None:
     """Start a learning run and open the live control room.
 
@@ -178,14 +180,14 @@ def learn(
         from nightskill.lite import LiteError, LiteOptions, run_lite
 
         opts = LiteOptions(api_port=api_port, daemon_port=daemon_port, budget_usd=budget, goal=goal,
-                           keep_open=keep_open, show_browser=show_browser, open_browser=not no_browser and not os.environ.get("NIGHTSKILL_NO_BROWSER"))
+                           keep_open=keep_open, show_browser=show_browser, new_run=new, open_browser=not no_browser and not os.environ.get("NIGHTSKILL_NO_BROWSER"))
         try:
             res = run_lite(app_name, opts, console)
         except LiteError as exc:
             console.print(f"[red]{exc}[/red]")
             raise typer.Exit(1) from exc
         except KeyboardInterrupt:
-            console.print("stopped")
+            console.print("stopped: run the same command again to continue, or add --new to start over")
             raise typer.Exit(130) from None
         raise typer.Exit(0 if res["status"] == "done" else 1)
     run = _req("POST", "/api/runs", json={"app": app_name, "budget_usd": budget, "goal": goal})
@@ -195,6 +197,50 @@ def learn(
     _open(f"{ui}/live/{run['id']}", no_browser)
     if follow:
         _follow(run["id"])
+
+
+@app.command()
+def repair(
+    app_name: str = typer.Argument(..., metavar="APP", help="The app whose tools stopped working"),
+    tool: Optional[list[str]] = typer.Option(None, "--tool", help="A tool to repair (repeatable). Default: every "
+                                             "tool that failed when used, from outputs/APP/mcp_server/failures.jsonl"),
+    budget: float = typer.Option(0.3, help="USD budget for the repair run"),
+    lite: bool = typer.Option(False, "--lite", help="Web apps without Docker, as with learn --lite"),
+    api_port: int = typer.Option(8100, help="--lite: port of the API and the control room"),
+    daemon_port: int = typer.Option(7201, help="--lite: port of the browser slot"),
+    no_browser: bool = typer.Option(False, "--no-browser", help="Do not open the control room"),
+) -> None:
+    """Relearn the tools that stopped working (the app changed) and test them again.
+
+    The generated server notes every tool call that failed on the app. This explores only what those tools need,
+    regenerates them and ships them again once their tests pass; the other tools stay as they are."""
+    from nightskill.generation.render import failures
+
+    found = failures(app_name)
+    names = list(tool or found)
+    if not names:
+        console.print(f"No tool of {app_name} has failed since it shipped. Name one with --tool to repair it anyway.")
+        raise typer.Exit(0)
+    reasons = {n: str((found.get(n) or {}).get("error") or "it no longer works on the app") for n in names}
+    for n, why in reasons.items():
+        console.print(f"[yellow]repair[/] {n}: {why[:160]}", soft_wrap=True)
+    if lite:
+        from nightskill.lite import LiteError, LiteOptions, run_lite
+
+        opts = LiteOptions(api_port=api_port, daemon_port=daemon_port, budget_usd=budget, repair=reasons,
+                           open_browser=not no_browser and not os.environ.get("NIGHTSKILL_NO_BROWSER"))
+        try:
+            res = run_lite(app_name, opts, console)
+        except LiteError as exc:
+            console.print(f"[red]{exc}[/red]")
+            raise typer.Exit(1) from exc
+        fixed = [n for n in names if n in res.get("verified", [])]
+        console.print(f"repaired {len(fixed)} of {len(names)}" + (f": {', '.join(fixed)}" if fixed else ""))
+        raise typer.Exit(0 if len(fixed) == len(names) else 1)
+    run = _req("POST", "/api/runs", json={"app": app_name, "budget_usd": budget, "repair": reasons})
+    console.print(f"Started repair run [bold]{run['id']}[/bold] for {', '.join(names)}.")
+    ui = os.environ.get("NIGHTSKILL_UI_URL", get_settings().ui_url).rstrip("/")
+    _open(f"{ui}/live/{run['id']}", no_browser)
 
 
 def _follow(run_id: str) -> None:
@@ -538,7 +584,12 @@ def doctor() -> None:
         bad += not ok
         console.print(("[green]ok  [/green] " if ok else "[red]down[/red] ") + f"{name:<16} {url}")
     providers()
-    raise typer.Exit(1 if bad else 0)
+    from nightskill.models.router import get_router
+
+    missing = get_router().local_model_problems()
+    for problem in missing:
+        console.print(f"[red]missing[/red] {problem}", soft_wrap=True)
+    raise typer.Exit(1 if bad or missing else 0)
 
 
 # Memory ------------------------------------------------------------------------------
@@ -707,6 +758,8 @@ def login_cmd(
 ) -> None:
     """Log in to a site once, here in the terminal, and save the session (2FA included).
 
+    A site that signs in with Google, Microsoft or a company SSO: add --headed and sign in yourself in the window.
+
     Uses the saved login for the site, else asks for it (the password without echo). When the site asks for a 2FA
     code, type the code you received. The browser session is then saved, so runs and the generated MCP tools start
     logged in and the site does not ask for a code again."""
@@ -716,6 +769,16 @@ def login_cmd(
     from nightskill.drivers.browser import BrowserDriver
 
     async def ask(kind: str, payload: dict[str, Any]) -> dict[str, Any] | None:
+        if kind == "sso":
+            if not headed:
+                console.print(f"[yellow]sign in[/] {payload.get('host')} signs in with {payload.get('provider')}: run "
+                              f"this again with --headed and sign in in the browser window it opens.")
+                return None
+            console.print(f"[yellow]sign in[/] Sign in with {payload.get('provider')} in the browser window.")
+            if payload.get("error"):
+                console.print(f"    {payload['error']}")
+            done = (await asyncio.to_thread(input, "    press Enter once you have signed in (or type skip): ")).strip()
+            return None if done.lower() in ("skip", "s", "n", "no") else {"action": "submit"}
         if kind == "otp":
             console.print(f"[yellow]2FA[/] {payload.get('prompt') or 'The site asks for a security code.'}")
             if payload.get("error"):

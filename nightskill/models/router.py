@@ -88,6 +88,20 @@ def _endpoint_reachable(base_url: str, ttl: float = 30.0) -> tuple[bool, str]:
     return ok, reason
 
 
+def served_models(base_url: str) -> list[str] | None:
+    """The model ids an OpenAI-compatible server (Ollama, vLLM) serves, or None when it does not answer."""
+    try:
+        r = httpx.get(base_url.rstrip("/") + "/models", timeout=3)
+        r.raise_for_status()
+        return [str(m.get("id")) for m in r.json().get("data", [])]
+    except Exception:  # noqa: BLE001 - not reachable or not a model list: nothing to compare
+        return None
+
+
+def _is_served(model: str, served: list[str]) -> bool:
+    return model in served or (":" not in model and f"{model}:latest" in served)
+
+
 class ModelRouter:
     def __init__(self, config: dict[str, Any] | None = None) -> None:
         self.config = config if config is not None else load_models_config()
@@ -205,6 +219,27 @@ class ModelRouter:
             except NoProviderAvailable as exc:
                 rows.append({"role": role, "configured": spec["model"], "error": str(exc)})
         return rows
+
+    def local_model_problems(self, served: Any = served_models) -> list[str]:
+        """Models that roles use on a local server (Ollama, vLLM) but the server does not have.
+
+        A missing model fails only when a role calls it, often late in a run: the vision model, for example, is
+        called only when a page has no usable text. Checked up front, the fix is one `ollama pull`.
+        """
+        need: dict[tuple[str, str], list[str]] = {}
+        for r in self.role_table():
+            p = r.get("provider")
+            if p and self.providers[p].get("kind") == "openai_compatible":
+                need.setdefault((p, r["model_id"]), []).append(r["role"])
+        problems, lists = [], {}
+        for (p, model), roles in need.items():
+            if p not in lists:
+                lists[p] = served(self._credentials(p)["base_url"])
+            if lists[p] is None or _is_served(model, lists[p]):
+                continue
+            fix = f"ollama pull {model}" if p == "ollama" else f"serve {model} there or set NIGHTSKILL_MODEL_{p.upper()}_*"
+            problems.append(f"{p}: {model} is missing (used by {', '.join(roles)}): {fix}")
+        return problems
 
     # Chat model construction ---------------------------------------------
     def chat_model(self, resolved: ResolvedModel, **overrides: Any) -> Any:
