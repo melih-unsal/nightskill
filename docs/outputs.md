@@ -49,3 +49,18 @@ generated tests add checks the model does not write and cannot argue with:
   but not this.
 
 Tools that change the app (save, add, delete) are not called with a second input.
+
+### Destructive and read-only tools
+
+Every tool in `server.py` carries MCP tool annotations, so a client such as Claude Code can ask before it runs a
+tool that removes data. They are set from what the tool does, not from a hand-kept list of names:
+
+- **`destructiveHint: true`** when a step clicks a control an explorer flagged as dangerous and never clicked
+  (it is in `app_graph.json`), a control or key that removes or wipes data ("Delete {title}", "Clear all",
+  ctrl+w), or the tool's own name says it removes something (`crm_remove_contact`, whatever request is behind it).
+- **Rows that disappear** in a tool's own test mark it destructive too: the test of every tool that changes the app
+  compares the rows on the screen before and after the call, and a tool that took rows away is marked, even when
+  its buttons have harmless names.
+- **`readOnlyHint: true`** for lookups that change nothing (search, filter, open, read).
+
+A destructive tool says so in its docstring and its `SKILL.md`, and `report.md` lists each one with the reason.

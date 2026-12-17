@@ -59,6 +59,10 @@ class ToolSpec(BaseModel):
     tests: list[TestCase] = Field(default_factory=list)
     evidence: list[int] = Field(default_factory=list, description="L2 ids that support the tool")
     confidence: float = 0.8
+    # Set by nightskill, never by the model: the MCP hints a client uses to ask before a tool runs.
+    read_only: SkipJsonSchema[bool | None] = None
+    destructive: SkipJsonSchema[bool | None] = None
+    destructive_why: SkipJsonSchema[str | None] = None
 
 
 class CodegenOutput(BaseModel):
@@ -361,3 +365,55 @@ def expectation_met(output: str, case: TestCase) -> bool:
     if case.expect_contains is not None:
         return case.expect_contains.strip().lower() in out.lower()
     return bool(out)
+
+
+# Controls and tool names that remove or wipe data. "remove_contact" is destructive whatever the HTTP method
+# behind it, so the tool's own name counts as much as the buttons it clicks.
+DESTROY_RX = re.compile(
+    r"(?<![a-z])(delete|remove|clear|erase|purge|wipe|trash|discard|drop|destroy|bulk|reset|empty|uninstall|"
+    r"cancel (order|subscription|account)|log ?out|sign ?out)(?![a-z])", re.I)
+
+
+def _named(pattern: str, name: str) -> bool:
+    """Whether a step's control name ("Delete {title}") can be the control `name` ("Delete Buy milk")."""
+    parts = re.split(r"\{\w+\}", pattern.strip())
+    return bool(re.fullmatch(".+?".join(re.escape(p) for p in parts), name.strip(), re.I))
+
+
+def annotate(spec: ToolSpec, flagged: set[tuple[str, str]] | None = None) -> ToolSpec:
+    """Set the MCP hints of a tool from what it does, not from a hand-kept list of names.
+
+    Destructive: a step clicks a control an explorer flagged as dangerous and never clicked (`flagged`, as
+    (role, name)), a control or key that removes or wipes data, or the tool's own name says it removes
+    something. A tool already marked destructive (its test saw rows disappear) stays destructive.
+    Read-only: the tool changes nothing (see `writes`) and is not destructive."""
+    from nightskill.agents.safety import DANGER_KEYS
+
+    why = spec.destructive_why if spec.destructive else None
+    for st in spec.steps:
+        if why:
+            break
+        if st.op == "key" and (st.keys or "").lower().replace(" ", "") in DANGER_KEYS:
+            why = f"presses {st.keys}"
+        elif st.op in ("click", "double_click", "select") and st.name:
+            hit = next((n for r, n in flagged or () if (not r or not st.role or r == st.role) and _named(st.name, n)), None)
+            if hit:
+                why = f"clicks {st.role or 'control'} '{hit}', which exploration flagged as dangerous"
+            elif DESTROY_RX.search(st.name):
+                why = f"clicks {st.role or 'control'} '{st.name}'"
+    if not why and DESTROY_RX.search(spec.name.replace("_", " ")):
+        why = f"its name says it removes data ({spec.name})"
+    spec.destructive = bool(why)
+    spec.destructive_why = why
+    spec.read_only = not why and not writes(spec)
+    return spec
+
+
+def mcp_annotations(spec: ToolSpec) -> dict[str, bool]:
+    """The ToolAnnotations of a rendered tool. Every tool drives one local app, so none is open-world."""
+    if spec.read_only is None and spec.destructive is None:
+        annotate(spec)
+    out = {"readOnlyHint": bool(spec.read_only), "openWorldHint": False}
+    if not spec.read_only:
+        out["destructiveHint"] = bool(spec.destructive)
+    return out
