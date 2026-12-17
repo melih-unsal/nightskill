@@ -209,3 +209,7 @@ def test_an_app_behind_a_login_is_named_after_the_app_not_its_login_page() -> No
     assert app_title("Sign in | Acme CRM") == "Acme CRM"
     assert app_title("regex101: build, test, and debug regex") == "regex101: build, test, and debug regex"
     assert web_name("127.0.0.1", "Event Budget Desk - Log In") == "event-budget-desk"
+    assert app_title("osTicket :: Agent Login") == "osTicket"  # a real help desk's staff panel
+    assert web_name("127.0.0.1", "osTicket :: Agent Login") == "osticket"
+    assert app_title("Staff sign in - Payroll") == "Payroll"
+    assert app_title("Agent Smith - Fan Club") == "Agent Smith - Fan Club"  # "Agent" alone is not a login
