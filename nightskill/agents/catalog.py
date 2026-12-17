@@ -221,8 +221,9 @@ async def _same(run_id: str | None, pairs: list[tuple[str, str]]) -> set[int]:
         [SystemMessage(content="You compare capabilities of one application."),
          HumanMessage(content="Each line pairs a new capability A with one already in the catalog B. Return the ids of "
                               "the pairs where A does the same thing as B (one tool would cover both, maybe with "
-                              "another argument value). Different settings, different effects or different targets "
-                              "are different capabilities.\n" + lines)],
+                              "another argument value). The same effect reached another way (a menu item, a toolbar "
+                              "button, a keyboard shortcut) is the same capability. Different settings, different "
+                              "effects or different targets are different capabilities.\n" + lines)],
         schema=SameAnswer,
     )
     return {int(q[1:]) - 1 for q in (parsed.duplicates if parsed else []) if re.fullmatch(r"Q\d+", q.strip().upper())}
