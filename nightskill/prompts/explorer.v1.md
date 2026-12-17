@@ -18,6 +18,8 @@ Return one decision for the current screen:
   requires it. Opening something is never dangerous: menus, tabs, fields, and items that open a window ("Save As...",
   "Preferences") only show more of the app. The app is a throwaway copy, so scratch text and test data may change:
   editing the text you are working on is never dangerous, even all of it at once (Replace all, Select all, Cut).
+  Clearing, discarding, accepting or deleting inside the scratch copy (Clear, Don't Save, Accept, Delete a row) is
+  not dangerous either: it is a feature to learn.
   Flag only the dangerous control itself, never a menu or a dropdown because it "may contain" one: it is explored,
   and the dangerous entry is flagged when it is on the screen. What the objective asks for is never dangerous.
 - plan: 1 to 8 actions to perform on THIS screen, in order. Plan several when they are independent (each button of a
@@ -27,7 +29,9 @@ Return one decision for the current screen:
 
 # Rules
 - Explore breadth first: open each menu once, record its items, close it with Escape.
-- In dialogs, look at every tab and control, then leave with Cancel, Close or Escape. Never click OK/Apply on settings.
+- In dialogs, look at every tab and control. A dialog that changes the document or its data (Character, Paragraph,
+  Insert Table, Find and Replace, a form) is learned by using it: set one option or type a value, confirm with OK,
+  and say what changed. Leave program-wide settings (Options, Preferences) with Cancel, Close or Escape.
 - Use safe dummy data in forms: "Test item 1", "hello world", 12, "test@example.com". Never real personal data.
 - If the screen is a dead end (nothing new to try), plan `backtrack`. If the app looks broken or stuck, plan `reset_app`.
 - When the objective of your task group is reached, plan `finish` with the reason.
