@@ -85,23 +85,24 @@ async def test_{{ case.test_name }}():
         "state it needs with its own steps (close a dialog, clear an entry), not rely on a fresh app")
 {% endif %}
 {% if case.contrast %}
+    args, other_args = {{ case.args | py }}, {{ case.contrast | py }}
     async with Client(server.mcp) as client:
-        other = await client.call_tool("{{ case.tool }}", {{ case.contrast | py }})
+        other = await client.call_tool("{{ case.tool }}", other_args)
     other = other.data if other.data is not None else (other.content[0].text if other.content else "")
     assert str(other).strip() != str(output).strip(), (
-        f"ignores its input: called with {{ case.contrast | py }} instead of {{ case.args | py }} it returned the same "
-        f"{output!r}. The tool must use its parameters (click or type the value it is given), or the result is not "
-        "for that input")
+        f"ignores its input: called with {other_args!r} instead of {args!r} it returned the same {output!r}. The "
+        "tool must use its parameters (click or type the value it is given), or the result is not for that input")
 {% endif %}
 {% if case.options %}
+    mine, theirs = {{ case.options[0] | py }}, {{ case.options[1] | py }}
     async with Client(server.mcp) as client:  # back to the first option, right after the other one
-        back = await client.call_tool("{{ case.tool }}", {{ case.args | py }})
+        back = await client.call_tool("{{ case.tool }}", args)
     back = back.data if back.data is not None else (back.content[0].text if back.content else "")
     for answer in (output, back):
-        wrong = leaked(answer, {{ case.options[0] | py }}, {{ case.options[1] | py }})
+        wrong = leaked(answer, mine, theirs)
         assert not wrong, (
-            f"shows records of another option: asked for {{ case.options[0] | py }}, it returned {wrong!r}, which "
-            f"show {{ case.options[1] | py }} and not {{ case.options[0] | py }}. The tool must return only what its "
-            "input selects (clear an earlier filter, read the filtered list)")
+            f"shows records of another option: asked for {mine!r}, it returned {wrong!r}, which show {theirs!r} and "
+            f"not {mine!r}. The tool must return only what its input selects (clear an earlier filter, read the "
+            "filtered list)")
 {% endif %}
 {% endfor %}
