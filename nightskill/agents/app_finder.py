@@ -97,13 +97,25 @@ def slug(text: str) -> str:
     return re.sub(r"[^a-z0-9]+", "-", (text or "").lower()).strip("-")[:40] or "app"
 
 
+LOGIN_TITLE_RE = re.compile(r"^(log ?in|log ?on|sign ?in|sign ?on|login|logon|signin|welcome|home|start page|"
+                            r"security (code|check)|verify|two.factor.*|2fa)$", re.I)
+
+
+def app_title(title: str) -> str:
+    """The app's name out of its first page's title: "Event Budget Desk - Log In" -> "Event Budget Desk".
+    An app behind a login shows its login page first, and that page names the login, not the app."""
+    parts = [p.strip() for p in re.split(r"\s+[-|:\u00b7\u2013\u2014]\s+", title or "") if p.strip()]
+    kept = [p for p in parts if not LOGIN_TITLE_RE.match(p)]
+    return " - ".join(kept) if kept else (title or "").strip()
+
+
 def web_name(host: str, title: str) -> str:
     """A short name for a web app: the site's own name from its host ("regex101.com" -> "regex101").
     The page title is often a whole sentence ("regex101: Online Regex Tester, Builder, ..."), and the
     name prefixes every tool, so a long one cuts tool names off in the middle of a word."""
     labels = [p for p in host.lower().split(".") if p and p not in ("www", "app", "web")]
     if host.replace(".", "").isdigit() or not labels:
-        return slug(title)[:24].strip("-") or "web-app"
+        return slug(app_title(title))[:24].strip("-") or "web-app"
     return slug(labels[-2] if len(labels) >= 2 else labels[0])[:24] or "web-app"
 
 
@@ -369,8 +381,9 @@ async def accept(c: Candidate) -> dict[str, Any]:
         parts = urllib.parse.urlparse(c.url or "")
         if parts.scheme not in ("http", "https") or not parts.netloc:
             raise FinderError("a web app needs an http or https link")
-        spec = {"title": c.title or parts.netloc, "kind": "web", "url": c.url, "reset": "",
-                "goal": c.goal or DEFAULT_GOAL.format(title=c.title or parts.netloc),
+        title = app_title(c.title or "") or parts.netloc
+        spec = {"title": title, "kind": "web", "url": c.url, "reset": "",
+                "goal": c.goal or DEFAULT_GOAL.format(title=title),
                 "tool_hint": c.tool_hint or "the most common tasks of the web app", "added_by": "app finder"}
         name = _unique_name(web_name(parts.hostname or "", c.title or ""), spec)
         save_user_app(name, spec)

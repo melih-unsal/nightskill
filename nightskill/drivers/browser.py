@@ -19,6 +19,7 @@ app are never followed, and `navigate` only opens pages of the same site.
 
 from __future__ import annotations
 
+import asyncio
 import json
 import os
 import re
@@ -370,6 +371,40 @@ HOVER_MENU_JS = """(el, m) => {
   return false;
 }"""
 # A confirm() that asks this is answered Cancel (with the always dangerous words of agents/safety.py).
+def _get_logger(name: str) -> Any:
+    """nightskill's logger, or the standard one in the sandbox image (it has the drivers and nothing else)."""
+    try:
+        from nightskill.log import get_logger
+    except ImportError:
+        import logging
+
+        class _Log:  # structlog style calls: log.warning("event", key=value)
+            def __init__(self, base: logging.Logger) -> None:
+                self.base = base
+
+            def __getattr__(self, level: str) -> Any:
+                return lambda event, **kw: getattr(self.base, level)("%s %s", event, kw)
+
+        return _Log(logging.getLogger(name))
+    return get_logger(name)
+
+
+def _mouse_mode(arg: Any) -> str:
+    """The human mouse setting: the driver's own argument, else the settings (else the environment)."""
+    try:
+        from nightskill.config import get_settings, mouse_mode
+    except ImportError:  # the sandbox image
+        value = os.environ.get("NIGHTSKILL_HUMAN_MOUSE", "auto") if arg is None else arg
+        text = str(value).strip().lower()
+        if text in ("auto", "always", "off"):
+            return text
+        return "always" if text in ("1", "true", "yes", "on") or value is True else "off"
+    return mouse_mode(get_settings().human_mouse if arg is None else arg)
+
+
+# What a confirm() must never be answered OK to, also where nightskill.agents.safety is not installed.
+CONFIRM_DANGER_RX = re.compile(r"\b(send|pay|purchase|transfer|submit (the )?order|log ?out|sign ?out|log ?off|"
+                               r"erase|wipe|reset all|terminate|close (the|your) account)\b", re.I)
 CONFIRM_NO_RX = re.compile(r"\b(delete|remove|discard|void|archive|permanently|cancel (the|this|your))\b", re.I)
 TEXT_ROLES = {"textbox", "combobox", "searchbox", "listitem"}  # what typing can go into (a list item edits in place)
 # Is the element under a notification? Checked where a click would land: its center.
@@ -405,7 +440,7 @@ def _trust_environment_cas() -> None:
 
         trust_in_browser()
     except Exception as exc:  # noqa: BLE001 - a missing tool must not stop the browser
-        from nightskill.log import get_logger
+        get_logger = _get_logger
 
         get_logger(__name__).warning("ca_trust_failed", error=str(exc))
 
@@ -486,9 +521,7 @@ class BrowserDriver(UIDriver):
         if session != self._session:
             self._session, self._session_added = session, False
         self.app = app
-        from nightskill.config import get_settings, mouse_mode
-
-        self.human_mouse = mouse_mode(get_settings().human_mouse if self._human_mouse_arg is None else self._human_mouse_arg)
+        self.human_mouse = _mouse_mode(self._human_mouse_arg)
         if self._pw is None:
             self._pw = await async_playwright().start()
         if self._browser is not None and not self._browser.is_connected():
@@ -536,7 +569,7 @@ class BrowserDriver(UIDriver):
             try:
                 return await self._pw.chromium.launch(headless=True, channel="chromium", **args)
             except Exception as exc:  # noqa: BLE001
-                from nightskill.log import get_logger
+                get_logger = _get_logger
 
                 get_logger(__name__).info("full_chromium_unavailable", error=str(exc).splitlines()[0][:200])
         return await self._pw.chromium.launch(headless=self.headless, **args)
@@ -649,10 +682,13 @@ class BrowserDriver(UIDriver):
         saved and an alert's message was lost. Alerts are read and closed. A confirm is answered OK unless it asks
         for something dangerous (delete, send, pay...), which is answered Cancel. A prompt is cancelled: there is
         nothing to type into it that the agent chose."""
-        from nightskill.agents.safety import is_hard_danger
-
         kind, text = dialog.type, " ".join((dialog.message or "").split())[:200]
-        risky = is_hard_danger(text) or bool(CONFIRM_NO_RX.search(text))
+        try:
+            from nightskill.agents.safety import is_hard_danger
+        except ImportError:  # the sandbox image has the drivers only
+            def is_hard_danger(_: str) -> bool:
+                return bool(CONFIRM_DANGER_RX.search(text))
+        risky = is_hard_danger(text) or bool(CONFIRM_NO_RX.search(text)) or bool(CONFIRM_DANGER_RX.search(text))
         accept = kind in ("alert", "beforeunload") or (kind == "confirm" and not risky)
         try:
             await (dialog.accept() if accept else dialog.dismiss())
@@ -778,6 +814,7 @@ class BrowserDriver(UIDriver):
             except Exception:  # noqa: BLE001 - a frame that is navigating or gone
                 continue
             self._frames[prefix] = frame
+            snap.frames.append(frame.url)
             for e in fd["elements"]:
                 e = dict(e)
                 e["attrs"] = {**e.get("attrs", {}), "frame": name}
@@ -796,6 +833,24 @@ class BrowserDriver(UIDriver):
         snap.messages = messages[:12]
         self._last = snap.elements
         return snap
+
+    async def _history(self, direction: str) -> None:
+        """Back or forward. In a frameset only a frame navigates and the page's own load never comes: go there
+        through the page's history and let settle() wait for the frame, instead of waiting for the page."""
+        page = self.page
+        if self._frames and len(self._frames) > 1:
+            # A page that answered a form (a WebForms postback) cannot be shown again without sending the form
+            # once more: the frame shows the browser's error page instead. Go one step further, at most a few.
+            for _ in range(4):
+                await page.evaluate("d => d === 'back' ? history.back() : history.forward()", direction)
+                await asyncio.sleep(0.6)
+                if not any(f.url.startswith("chrome-error://") for f in page.frames):
+                    break
+            return
+        try:
+            await (page.go_back if direction == "back" else page.go_forward)(wait_until="commit", timeout=8000)
+        except Exception:  # noqa: BLE001 - nothing to go back to, or the page answered slowly: settle() waits
+            pass
 
     async def _app_frames(self) -> list[tuple[Any, dict[str, float], str]]:
         """The visible frames of the page that belong to the app (same origin), with their box on the page."""
@@ -900,7 +955,7 @@ class BrowserDriver(UIDriver):
                 for combo in (action.keys or "").split():
                     history = HISTORY_KEYS.get(combo.lower())
                     if history:  # the browser's back and forward, also when a text field has the focus
-                        await (page.go_back if history == "back" else page.go_forward)(wait_until="domcontentloaded")
+                        await self._history(history)
                         continue
                     await page.keyboard.press(_pw_key(combo))
                 await self.settle()  # Return in a search box, alt+Left: the page changes after the key
@@ -1017,7 +1072,7 @@ class BrowserDriver(UIDriver):
                 self._looked_at, seen = "", []
             if seen:
                 self._watched[host] = seen
-                from nightskill.log import get_logger
+                get_logger = _get_logger
 
                 get_logger(__name__).info("human_mouse_on", host=host, watchers=seen)
                 return True

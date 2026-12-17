@@ -19,6 +19,7 @@ There is no API: everything is a page. Sessions are cookies that last 30 days, s
 from __future__ import annotations
 
 import argparse
+import json
 import html
 import secrets
 import threading
@@ -60,6 +61,7 @@ class Lab:
         self.code_for = ""  # the session token the code belongs to
         self.logins = 0  # password logins
         self.codes_asked = 0  # times a 2FA code was asked for
+        self.sms: list[tuple[str, str]] = []  # (time, text): the messages "sent to the phone"
         self.events = [
             {"id": 1, "name": "Spring Product Launch", "client": "Halvorsen Foods", "date": "2027-03-18", "budget": 48000},
             {"id": 2, "name": "Annual Partner Summit", "client": "Brightline Logistics", "date": "2027-05-06", "budget": 125000},
@@ -152,9 +154,10 @@ def make_handler(lab: Lab) -> type[BaseHTTPRequestHandler]:
             u = urlparse(self.path)
             path, q = u.path, {k: v[0] for k, v in parse_qs(u.query).items()}
             if path == "/_phone":
-                body = (f"<div class='box'><h2>Phone</h2><p class='note'>Messages</p>"
-                        f"<p id='sms'>{('Event Budget Desk: your security code is <b id=code>' + lab.code + '</b>') if lab.code else 'No messages'}</p></div>")
-                return self._send(_page("Phone", body))
+                return self._send(self._phone())
+            if path == "/_stats":
+                stats = {"logins": lab.logins, "codes_sent": lab.codes_asked, "sessions": len(lab.sessions)}
+                return self._send(json.dumps(stats).encode(), ctype="application/json")
             if path in ("/", "/Login.asp"):
                 if self._signed_in():
                     return self._redirect("/Default.asp")
@@ -163,6 +166,8 @@ def make_handler(lab: Lab) -> type[BaseHTTPRequestHandler]:
                 _, s = self._session()
                 if not s:
                     return self._redirect("/Login.asp")
+                if s.get("verified"):
+                    return self._redirect("/Default.asp")  # already past the code (the Back button)
                 return self._send(self._verify_page(q.get("err", "")))
             if not self._signed_in():
                 if path in ("/Default.asp",):
@@ -204,6 +209,7 @@ def make_handler(lab: Lab) -> type[BaseHTTPRequestHandler]:
                     lab.codes_asked += 1
                     lab.sessions[token] = {"user": USER, "verified": False, "expires": time.time() + SESSION_DAYS * 86400}
                     lab.code, lab.code_for = f"{secrets.randbelow(10**6):06d}", token
+                    lab.sms.append((time.strftime("%H:%M:%S"), f"Event Budget Desk: your security code is {lab.code}"))
                 cookie = f"ASPSESSIONID={token}; Path=/; Max-Age={SESSION_DAYS * 86400}; HttpOnly; SameSite=Lax"
                 return self._redirect("/Verify.asp", cookie)
             if path == "/Verify.asp":
@@ -247,6 +253,28 @@ def make_handler(lab: Lab) -> type[BaseHTTPRequestHandler]:
 <label for='txtPassword'>Password</label><input type='password' id='txtPassword' name='txtPassword' autocomplete='current-password'>
 <input type='submit' class='btn' id='btnLogin' value='Log In'>
 </form></div>""")
+
+        def _phone(self) -> bytes:
+            """A stand-in for the user's phone: the security codes the app sent, newest first."""
+            msgs = "".join(
+                f"<div class='sms'><div class='t'>{t}</div>{text.replace(lab.code, f'<b id=code>{lab.code}</b>') if lab.code and lab.code in text else text}</div>"
+                for t, text in reversed(lab.sms)) or "<p class='note'>No messages</p>"
+            return f"""<!DOCTYPE html><html><head><meta charset='utf-8'><title>Phone</title>
+<meta http-equiv='refresh' content='2'><style>
+body{{margin:0;background:#1d232b;font-family:-apple-system,Segoe UI,Helvetica,Arial,sans-serif;display:grid;place-items:center;min-height:100vh}}
+.phone{{width:300px;height:560px;background:#0b0d10;border-radius:36px;padding:14px;box-shadow:0 10px 40px #0008}}
+.screen{{background:#f2f3f5;border-radius:26px;height:100%;overflow:hidden;display:flex;flex-direction:column}}
+.bar{{background:#fff;padding:18px 16px 10px;font-weight:600;border-bottom:1px solid #ddd}}
+.list{{flex:1;padding:12px;overflow:auto}}
+.sms{{background:#e4e6eb;border-radius:16px;padding:10px 12px;margin:0 0 10px;font-size:14px;line-height:1.35}}
+.sms b{{font-size:20px;letter-spacing:2px;color:#0b57d0}}
+.t{{font-size:11px;color:#777;margin-bottom:2px}}
+.foot{{background:#fff;border-top:1px solid #ddd;padding:10px 14px;font-size:13px}}
+.foot b{{font-size:18px}} .note{{color:#777}}
+</style></head><body><div class='phone'><div class='screen'>
+<div class='bar'>Messages &middot; Event Budget Desk</div><div class='list'>{msgs}</div>
+<div class='foot' id='counter'>Security codes sent: <b id='codes'>{lab.codes_asked}</b></div>
+</div></div></body></html>""".encode()
 
         def _verify_page(self, err: str) -> bytes:
             msg = "<div class='err'>That code is not right. Check your phone and try again.</div>" if err else ""

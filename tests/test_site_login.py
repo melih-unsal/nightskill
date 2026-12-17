@@ -255,8 +255,10 @@ def test_frames_hover_menus_postbacks_dialogs_and_popups_of_a_classic_asp_app(st
                 assert r.ok, (kind, name, r.error)
                 return await drv.snapshot()
 
+            from nightskill.drivers.statehash import state_hash
+
             await act("click", "menuitem", "Events")  # a menu that opens on mouse over
-            await act("click", "link", "Event list")
+            event_list = state_hash(await act("click", "link", "Event list"))
             snap = await act("click", "link", "Summer Gala Dinner")  # javascript:__doPostBack
             assert any(e.name == "Save line" for e in snap.elements)
             await act("type", "textbox", "Item", "Live band")
@@ -266,6 +268,16 @@ def test_frames_hover_menus_postbacks_dialogs_and_popups_of_a_classic_asp_app(st
             assert any("confirm" in m and "(OK)" in m for m in snap.messages)
             assert lab.lines[3][-1] == {"item": "Live band", "supplier": "Blue Notes", "cost": 2400}
 
+            await act("click", "menuitem", "Invoices")
+            invoices = await act("click", "link", "Supplier invoices")
+            # The frameset keeps its address; the page in its content frame tells the screens apart.
+            assert any(u.endswith("/Invoices.asp") for u in invoices.frames) and state_hash(invoices) != event_list
+            # Back in a frameset: only the content frame navigates, and that is not a 30 s wait for the page.
+            started = asyncio.get_running_loop().time()
+            r = await drv.act(Action(kind="key", keys="alt+Left"))
+            assert r.ok and asyncio.get_running_loop().time() - started < 6
+            back = await drv.snapshot()
+            assert any(u.endswith("/Events.asp") for u in back.frames), (back.frames, [f.url for f in drv.page.frames])
             await act("click", "menuitem", "Invoices")
             await act("click", "link", "Supplier invoices")
             snap = await act("click", "link", "Preview")  # window.open: the driver follows the popup

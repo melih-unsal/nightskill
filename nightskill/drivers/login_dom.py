@@ -72,8 +72,10 @@ FIND_JS = r"""() => {
     fields.forEach((f, i) => tag(f, 'otp' + i));
     const form = fields[0].form || document.body;
     const submit = submitOf(form, /verify|continue|submit|sign ?in|log ?in|confirm|next|ok/i); tag(submit, 'submit');
+    const skip = new Set([label(fields[0]), errors()].filter(Boolean));  // the field's label and an error are not the prompt
     const prompt = (document.body.innerText || '').split('\n').map((t) => t.trim())
-      .filter((t) => t.length > 8 && t.length < 220 && /code|verif|authenticat|sent|phone|e-?mail|app/i.test(t)).slice(0, 2).join(' ');
+      .filter((t) => t.length > 8 && t.length < 220 && !skip.has(t) && /\s/.test(t) && /code|verif|authenticat|sent|phone|e-?mail|app/i.test(t))
+      .sort((a, b) => /sent|phone|e-?mail|app/i.test(b) - /sent|phone|e-?mail|app/i.test(a)).slice(0, 1).join(' ');
     return {stage: 'otp', digits: fields.length > 1 ? fields.length : (fields[0].maxLength > 0 && fields[0].maxLength < 12 ? fields[0].maxLength : 0),
             label: label(fields[0]), prompt, submit: !!submit, error: errors()};
   }

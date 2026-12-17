@@ -333,14 +333,18 @@ class Progress:
 def ask_in_terminal(console: Console, q: dict[str, Any], ui: bool) -> dict[str, Any] | None:
     """A run's question (a site's login, a 2FA code), asked here. The password is read without echo.
 
-    Without a terminal: None when the control room can answer, else a skip (the run goes on without a login).
+    With the control room up, it answers there (None). Without a terminal either: a skip (the run goes on without
+    a login).
     """
     import getpass
 
     rid = q["request_id"]
+    if ui:  # the control room shows the dialog: two places asking at once would only confuse
+        what = "the 2FA code" if q.get("kind") == "otp" else "the login"
+        console.print(f"[yellow]{'2FA' if q.get('kind') == 'otp' else 'login'}[/]{'    ' if q.get('kind') == 'otp' else '  '}"
+                      f"{q.get('host')} asks for {what}: answer in the control room (Live view)")
+        return None
     if not sys.stdin.isatty():
-        if ui:
-            return None
         return {"request_id": rid, "action": "skip"}
     try:
         if q.get("kind") == "otp":
