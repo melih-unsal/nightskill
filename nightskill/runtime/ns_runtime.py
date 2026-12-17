@@ -102,13 +102,19 @@ def snapshot() -> dict[str, Any]:
 
 
 def _act(action: dict[str, Any]) -> dict[str, Any]:
-    with _client() as c:
-        r = c.post("/act", json=action)
-        r.raise_for_status()
-        res = r.json()
-    if not res.get("ok"):
-        raise ToolError(f"{action.get('kind')} failed: {res.get('error')}")
-    return res
+    # Pages that draw themselves after they load (single page apps) show a control a moment after the click
+    # that opened them: a control not found yet is looked for again, for a few seconds.
+    deadline = time.monotonic() + float(os.environ.get("NIGHTSKILL_FIND_WAIT", "6"))
+    while True:
+        with _client() as c:
+            r = c.post("/act", json=action)
+            r.raise_for_status()
+            res = r.json()
+        if res.get("ok"):
+            return res
+        if not (action.get("selector") and "not found" in str(res.get("error"))) or time.monotonic() > deadline:
+            raise ToolError(f"{action.get('kind')} failed: {res.get('error')}")
+        time.sleep(0.5)
 
 
 def _fill(template: str | None, params: dict[str, Any]) -> str | None:
@@ -134,6 +140,10 @@ def _read(step: dict[str, Any], params: dict[str, Any]) -> str:
     # Counters and labels update a moment after the input that changed them (search results, totals).
     time.sleep(float(os.environ.get("NIGHTSKILL_READ_SETTLE", "0.4")))
     snap = snapshot()
+    deadline = time.monotonic() + float(os.environ.get("NIGHTSKILL_FIND_WAIT", "6"))
+    while not (snap.get("elements") or snap.get("texts")) and time.monotonic() < deadline:
+        time.sleep(0.5)  # a page still loading after the last click: nothing to read yet
+        snap = snapshot()
     source = step.get("source") or "text0"
     if source == "text0":
         return (snap.get("texts") or [""])[0]
@@ -147,7 +157,12 @@ def _read(step: dict[str, Any], params: dict[str, Any]) -> str:
             return _json(records)
         return _json(_items(snap))
     if source == "fields":
-        return _json(_fields(snap))
+        fields = _fields(snap)
+        if any(v not in ("", None, False) for v in fields.values()):
+            return _json(fields)
+        # A detail page shows its values as text next to their labels, not in fields (a comment box is all
+        # that holds a value): what the page says is the record.
+        return _json({**({"fields": fields} if fields else {}), "text": _content_texts(snap)})
     if source == "page":
         return _json(_page(snap))
     if source == "element":
@@ -225,6 +240,14 @@ def _fields(snap: dict[str, Any]) -> dict[str, Any]:
     return out
 
 
+def _content_texts(snap: dict[str, Any], limit: int = 40) -> list[str]:
+    """The page's texts without its menus: a text that is only the name of a link, a button or a menu entry
+    (Home, Accounts, Log Out) is navigation."""
+    nav = {(e.get("name") or "").strip() for e in snap.get("elements", [])
+           if e.get("role") in ("link", "button", "menuitem", "menu item", "tab", "page tab")}
+    return [t for t in snap.get("texts") or [] if t.strip() and t.strip() not in nav][:limit]
+
+
 def _page(snap: dict[str, Any]) -> dict[str, Any]:
     """What a page shows, as data: its confirmations, its fields and its table rows. Empty parts are left out."""
     out: dict[str, Any] = {"title": snap.get("window_title", "")}
@@ -232,7 +255,7 @@ def _page(snap: dict[str, Any]) -> dict[str, Any]:
         out["messages"] = snap["messages"]
     records = _records(snap)
     fields = _fields(snap) if not records or not snap.get("messages") else {}
-    if fields:
+    if fields and any(v not in ("", None, False) for v in fields.values()):
         out["fields"] = fields
     items = [] if records else _items(snap)
     if records:
@@ -246,8 +269,8 @@ def _page(snap: dict[str, Any]) -> dict[str, Any]:
               and t not in (snap.get("messages") or [])][:8]
     if status:
         out["status"] = status
-    if not (fields or records or items or status or snap.get("messages")):
-        out["text"] = (snap.get("texts") or [])[:20]
+    if not (out.get("fields") or records or items or status or snap.get("messages")):
+        out["text"] = _content_texts(snap, 20) or (snap.get("texts") or [])[:20]
     return out
 
 
@@ -291,6 +314,22 @@ def read_before(app: dict[str, Any], spec: dict[str, Any], params: dict[str, Any
         return None
 
 
+FAILURES = Path(__file__).resolve().parent / "failures.jsonl"
+
+
+def record_failure(app: dict[str, Any], spec: dict[str, Any], params: dict[str, Any], error: str) -> None:
+    """Notes a tool that no longer works on the app (a control it uses is gone or renamed), for
+    `nightskill repair`. Not during the generated tests: a failing test is not the app changing."""
+    if os.environ.get("PYTEST_CURRENT_TEST") or os.environ.get("NIGHTSKILL_NO_FAILURE_LOG"):
+        return
+    try:
+        with FAILURES.open("a") as f:
+            f.write(json.dumps({"app": app.get("name"), "tool": spec.get("name"), "params": params,
+                                "error": error[:500], "at": time.strftime("%Y-%m-%dT%H:%M:%S")}) + "\n")
+    except OSError:
+        pass
+
+
 def rows_now() -> tuple[str, list[str]] | None:
     """The window title and the rows or entries the screen shows now, or None when it cannot be read."""
     try:
@@ -319,4 +358,10 @@ def note_removed(tool: str, before: tuple[str, list[str]] | None, after: tuple[s
 
 def run_tool(app: dict[str, Any], spec: dict[str, Any], params: dict[str, Any]) -> str:
     launch(app)
-    return run_steps(spec["steps"], params)
+    try:
+        return run_steps(spec["steps"], params)
+    except ToolError as exc:
+        # The sandbox answered, the app did not do what the tool expects: the app may have changed.
+        record_failure(app, spec, params, str(exc))
+        raise ToolError(f"{exc}. If the app changed, `nightskill repair {app.get('name')}` relearns this tool "
+                        "and tests it again.") from exc

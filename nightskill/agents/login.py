@@ -11,6 +11,10 @@ errors, bot checks and cookie walls):
 4. When the app is reached, the browser's session is saved (nightskill/sessions.py). The next group, the next run
    and the generated tools start logged in, without the password or a code, until the site ends the session.
 
+5. An app that signs in through another site (Sign in with Google, Microsoft, Okta, a company SSO) is signed in by
+   you, never by nightskill: you are asked to sign in yourself, in the browser window of the run (--show-browser) or
+   with `nightskill login URL --headed` on your machine. The session is saved as in 4, and the run goes on with it.
+
 A saved login that the site refuses ("Invalid password") is asked for again. Nothing here calls a model: the form is
 found from its HTML (drivers/login_dom.py), and passwords and codes go only into the site's form.
 
@@ -60,9 +64,18 @@ async def login(driver: Any, url: str, ask: Ask | None, note: Callable[[str, dic
             await note(phase, data)
 
     st = found or await _state(driver)
+    if st.get("stage") == "sso":
+        return await _sign_in_yourself(driver, url, ask, say, st)
     if st.get("stage") not in ("login", "user"):
         return {"ok": True, "status": "not_needed", "note": "no login form on the first page"}
     host = sessions.host_of(url)
+    if sessions.lookup(url) is not None:
+        # The saved session no longer opens the app (the site ended it): log in afresh, without its old cookies.
+        sessions.delete(host)
+        if (await driver.page_op("login_reset")).get("ok"):
+            st = await _state(driver)
+            if st.get("stage") not in ("login", "user"):
+                return await login(driver, url, ask, note, found=st)
     cred = credentials.lookup(url)
     reason = "The first page of the app asks to log in."
     for _ in range(MAX_LOGIN_TRIES):
@@ -115,6 +128,43 @@ async def login(driver: Any, url: str, ask: Ask | None, note: Callable[[str, dic
     return {"ok": False, "status": "failed", "note": "the site refused the login three times"}
 
 
+SIGN_IN_STAGES = ("login", "user", "otp", "sso")
+
+
+async def _sign_in_yourself(driver: Any, url: str, ask: Ask | None, say: Callable[..., Awaitable[None]],
+                            st: dict[str, Any]) -> dict[str, Any]:
+    """Sign in through another site (Google, Microsoft, a company SSO): only you can, so you are asked to.
+
+    Either in the run's own browser window (the page goes on from where you leave it), or with `nightskill login URL
+    --headed` on your machine (which saves the session: the run then starts again with it)."""
+    host = sessions.host_of(url)
+    provider = st.get("provider") or "single sign-on"
+    how = (f"{host} signs in with {provider}. Sign in yourself: in the browser window of this run if you can see it "
+           f"(learn --show-browser), or run `nightskill login {url} --headed` on this machine. Then say you are done.")
+    if ask is None:
+        return {"ok": False, "status": "needs_sign_in",
+                "note": f"{host} signs in with {provider}: run `nightskill login {url} --headed` once and sign in there"}
+    before = sessions.lookup(url)
+    for tries in range(MAX_LOGIN_TRIES):
+        await say("sso", host=host, provider=provider)
+        got = await ask("sso", {"host": host, "url": url, "provider": provider, "how": how,
+                                "error": "the app still shows its sign in page" if tries else ""})
+        if not got or got.get("action") == "skip":
+            await say("declined", host=host)
+            return {"ok": False, "status": "declined", "note": "you chose to go on without signing in"}
+        now = await _state(driver)
+        if now.get("stage") not in SIGN_IN_STAGES:  # signed in in this browser: keep its session
+            saved = await driver.page_op("login_session")
+            state_ = sessions.for_site(saved.get("state") or {}, url) if saved.get("ok") else {}
+            if state_.get("cookies"):
+                sessions.save(host, state_)
+            await say("done", host=host, session_saved=bool(state_.get("cookies")))
+            return {"ok": True, "status": "logged_in", "note": f"signed in to {host} with {provider}"}
+        if sessions.lookup(url) and sessions.lookup(url) != before:  # signed in elsewhere: start again with it
+            return {"ok": True, "status": "relaunch", "note": f"signed in to {host} with {provider} (saved session)"}
+    return {"ok": False, "status": "failed", "note": f"{host} still asks to sign in with {provider}"}
+
+
 async def ensure_run_login(driver: Any, app_spec: dict[str, Any], run_id: str, agent_id: str | None = None,
                            group_id: str | None = None) -> dict[str, Any]:
     """Called when a group has the app on its screen: log in if its first page asks, once per run."""
@@ -132,7 +182,7 @@ async def ensure_run_login(driver: Any, app_spec: dict[str, Any], run_id: str, a
         return await human.ask(run_id, kind, payload, agent_id=agent_id)
 
     st = await _state(driver)
-    if st.get("stage") not in ("login", "user"):
+    if st.get("stage") not in ("login", "user", "sso"):
         if run_id not in _decisions and sessions.lookup(url):
             _decisions[run_id] = "logged_in"
             await note("session", {"host": sessions.host_of(url)})  # started logged in: no login, no 2FA
@@ -143,12 +193,18 @@ async def ensure_run_login(driver: Any, app_spec: dict[str, Any], run_id: str, a
             # Another group of this run logged in while this one waited: start again with its session.
             await driver.launch(app_spec)
             st = await _state(driver)
-            if st.get("stage") not in ("login", "user"):
+            if st.get("stage") not in SIGN_IN_STAGES:
                 return {"ok": True, "status": "logged_in", "note": "started with the session of this run's login"}
         if decided == "declined":
             await driver.page_op("login_guard", on=True)
             return {"ok": False, "status": "declined", "note": "you chose to go on without logging in"}
         res = await login(driver, url, ask, note, found=st)
+        if res["status"] == "relaunch":  # signed in outside this browser: the saved session opens the app
+            await driver.launch(app_spec)
+            st = await _state(driver)
+            ok = st.get("stage") not in SIGN_IN_STAGES
+            res = ({"ok": True, "status": "logged_in", "note": res["note"]} if ok else
+                   {"ok": False, "status": "failed", "note": "the saved session did not open the app"})
         if res["status"] == "logged_in":
             _decisions[run_id] = "logged_in"
         elif res["status"] in ("declined", "failed"):
@@ -170,4 +226,29 @@ def describe(p: dict[str, Any]) -> str:
         "done": f"logged in to {host}" + (", session saved (no 2FA next time)" if p.get("session_saved") else ""),
         "session": f"{host} opened with the saved session, no login needed",
         "declined": f"going on without logging in to {host}, as far as it can",
+        "sso": f"{host} signs in with {p.get('provider') or 'single sign-on'}: waiting for you to sign in",
     }.get(p.get("phase", ""), f"{p.get('phase')} {host}")
+
+
+async def refresh_login(driver: Any, app_spec: dict[str, Any]) -> dict[str, Any]:
+    """Before the generated tests run: they open the app with the saved session, which the site may have ended or
+    replaced since the run logged in (osTicket hands out a new session cookie and drops the old one). Open the app
+    as a test does; if it asks to log in, log in again with the saved login, else keep the browser's current
+    cookies. Nobody is asked: a login that needs you (a 2FA code, single sign-on) leaves the session as it is."""
+    from nightskill.config import get_settings
+
+    url = app_spec.get("url", "")
+    if app_spec.get("kind") != "web" or not get_settings().site_login or sessions.lookup(url) is None:
+        return {"ok": True, "status": "not_needed"}
+    try:
+        await driver.launch(app_spec)
+        st = await _state(driver)
+        if st.get("stage") in SIGN_IN_STAGES:
+            return await login(driver, url, None, found=st)
+        saved = await driver.page_op("login_session")
+        state_ = sessions.for_site(saved.get("state") or {}, url) if saved.get("ok") else {}
+        if state_.get("cookies"):
+            sessions.save(sessions.host_of(url), state_)
+        return {"ok": True, "status": "kept", "note": "the session still opens the app"}
+    except Exception as exc:  # noqa: BLE001 - the tests then say what is wrong
+        return {"ok": False, "status": "failed", "note": str(exc)}

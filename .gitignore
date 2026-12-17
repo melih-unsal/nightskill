@@ -45,6 +45,8 @@ outputs/*
 !outputs/abiword/
 !outputs/gnumeric/
 !outputs/gedit/
+!outputs/espocrm/
+!outputs/osticket/
 !outputs/hub.json
 
 # Editors and OS
@@ -60,3 +62,4 @@ outputs/*
 
 # The Acme CRM example builds its seed database inside its image
 nightskill/demo/acme_crm/seed.sqlite3
+failures.jsonl

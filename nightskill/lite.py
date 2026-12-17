@@ -55,6 +55,10 @@ class LiteOptions:
     # Screenshots stay the page's own pixels, never the rest of your screen.
     show_browser: bool = False
     data_dir: Path | None = None  # default: the settings' data_dir (NIGHTSKILL_DATA_DIR)
+    # A run of the same app that did not finish (Ctrl-C, a crash, a reboot) continues from its last checkpoint,
+    # unless this is set.
+    new_run: bool = False
+    repair: dict[str, str] | None = None  # `nightskill repair --lite`: {tool: why it fails}
     extra_env: dict[str, str] = field(default_factory=dict)
 
     @property
@@ -340,13 +344,19 @@ def ask_in_terminal(console: Console, q: dict[str, Any], ui: bool) -> dict[str, 
 
     rid = q["request_id"]
     if ui:  # the control room shows the dialog: two places asking at once would only confuse
-        what = "the 2FA code" if q.get("kind") == "otp" else "the login"
+        what = {"otp": "the 2FA code", "sso": f"you to sign in with {q.get('provider')}"}.get(q.get("kind"), "the login")
         console.print(f"[yellow]{'2FA' if q.get('kind') == 'otp' else 'login'}[/]{'    ' if q.get('kind') == 'otp' else '  '}"
                       f"{q.get('host')} asks for {what}: answer in the control room (Live view)")
         return None
     if not sys.stdin.isatty():
         return {"request_id": rid, "action": "skip"}
     try:
+        if q.get("kind") == "sso":
+            console.print(f"[yellow]sign in[/] {q.get('how')}", soft_wrap=True)
+            if q.get("error"):
+                console.print(f"         {q['error']}")
+            done = input("         press Enter once you have signed in (or type skip): ").strip().lower()
+            return {"request_id": rid, "action": "skip" if done in ("skip", "s", "n", "no") else "submit"}
         if q.get("kind") == "otp":
             console.print(f"[yellow]2FA[/]    {q.get('host')}: {q.get('prompt') or 'the site asks for a security code'}")
             if q.get("error"):
@@ -412,6 +422,46 @@ async def _api(c: httpx.AsyncClient, method: str, path: str, **kw: Any) -> Any:
     return r.json()
 
 
+UNFINISHED = ("running", "generating", "queued", "paused")
+INTERRUPTED = "interrupted: run the same command again to continue from the last checkpoint"
+
+
+async def unfinished_run(app_name: str) -> dict[str, Any] | None:
+    """The app's newest run that did not finish: its process was stopped or killed before the end.
+
+    A run that was running is marked paused first (nothing holds it any more), so resuming it continues from its
+    last checkpoint instead of from the start.
+    """
+    from sqlalchemy import select, update
+
+    from nightskill.db.engine import get_engine
+    from nightskill.db.tables import runs, task_groups
+
+    async with get_engine().begin() as conn:
+        row = (await conn.execute(select(runs).where(runs.c.app == app_name, runs.c.status.in_(UNFINISHED))
+                                  .order_by(runs.c.created_at.desc()).limit(1))).first()
+        if row is not None and row.status != "paused":
+            await conn.execute(update(runs).where(runs.c.id == row.id).values(status="paused", pause_reason=INTERRUPTED))
+            await conn.execute(update(task_groups).where(task_groups.c.run_id == row.id, task_groups.c.status == "running")
+                               .values(status="paused"))
+    return dict(row._mapping) if row is not None else None
+
+
+async def _start_run(c: httpx.AsyncClient, app_name: str, opts: LiteOptions, console: Console) -> dict[str, Any]:
+    """Continues the app's unfinished run, or starts a new one."""
+    old = None if opts.new_run or opts.repair else await unfinished_run(app_name)
+    if old is not None:
+        await _api(c, "POST", f"/api/runs/{old['id']}/control", json={"action": "resume"})
+        console.print(f"Continuing run [bold]{old['id']}[/] for [bold]{app_name}[/] from its last checkpoint "
+                      f"(spent ${float(old['cost_usd'] or 0):.2f} of ${float(old['budget_usd']):.2f}). "
+                      "Start over with --new.")
+        return (await _api(c, "GET", f"/api/runs/{old['id']}"))["run"]
+    run = await _api(c, "POST", "/api/runs", json={"app": app_name, "budget_usd": opts.budget_usd, "goal": opts.goal,
+                                                   **({"repair": opts.repair} if opts.repair else {})})
+    console.print(f"Started run [bold]{run['id']}[/] for [bold]{app_name}[/] (budget ${float(run['budget_usd']):.2f}).")
+    return run
+
+
 async def _run(target: str, opts: LiteOptions, console: Console, ui: Path | None) -> dict[str, Any]:
     from nightskill.api.main import app as api
     from nightskill.config import get_settings
@@ -430,10 +480,8 @@ async def _run(target: str, opts: LiteOptions, console: Console, ui: Path | None
         await server.start()  # creates the schema (init_db) and seeds the L0 memory
         app_name = await register_app(target)
         async with httpx.AsyncClient(base_url=opts.api_url, timeout=60) as c:
-            run = await _api(c, "POST", "/api/runs",
-                             json={"app": app_name, "budget_usd": opts.budget_usd, "goal": opts.goal})
+            run = await _start_run(c, app_name, opts, console)
             run_id = run["id"]
-            console.print(f"Started run [bold]{run_id}[/] for [bold]{app_name}[/] (budget ${float(run['budget_usd']):.2f}).")
             if ui is not None:
                 live = f"{opts.api_url}/live/{run_id}"
                 console.print(f"Live view: [bold cyan]{live}[/]")
@@ -453,7 +501,7 @@ async def _run(target: str, opts: LiteOptions, console: Console, ui: Path | None
                 if row["status"] in DONE:
                     finished = True
                     break
-                if row["status"] == "paused" and row.get("pause_reason") in ("credentials", "otp"):
+                if row["status"] == "paused" and row.get("pause_reason") in ("credentials", "otp", "sso"):
                     q = (await _api(c, "GET", f"/api/runs/{run_id}/input")).get("input")
                     if q and q["request_id"] not in asked:
                         asked.add(q["request_id"])
@@ -481,11 +529,12 @@ async def _run(target: str, opts: LiteOptions, console: Console, ui: Path | None
         if progress is not None:
             remove_local_listener(progress)
         await _stop_tasks()
-        if run_id is not None and not finished:  # Ctrl-C: the run's task is gone, do not leave it "running"
+        if run_id is not None and not finished:
+            # Ctrl-C: the run's task is gone, do not leave it "running". Paused, the same command continues it.
             from nightskill.api.main import _set_status
 
             with contextlib.suppress(Exception):
-                await _set_status(run_id, "stopped", None)
+                await _set_status(run_id, "paused", INTERRUPTED)
         await server.stop()
 
 
@@ -529,8 +578,11 @@ def run_lite(target: str, opts: LiteOptions, console: Console | None = None) -> 
     check_ports(opts)
     from nightskill.models.router import get_router
 
-    if not get_router(reload=True).enabled_providers():
+    router = get_router(reload=True)
+    if not router.enabled_providers():
         raise LiteError("no model provider: set ANTHROPIC_API_KEY (or OPENAI_API_KEY, GOOGLE_API_KEY) first")
+    for problem in router.local_model_problems():
+        console.print(f"[yellow]warning[/] {problem}", soft_wrap=True)
     ensure_chromium(console)
     if opts.show_browser:
         from nightskill.demo.run import has_screen

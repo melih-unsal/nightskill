@@ -163,7 +163,7 @@ SNAPSHOT_JS = r"""
     const form = el.closest('form, fieldset, [role=dialog], dialog');
     if (form && form !== el) {
       const lg = form.querySelector('legend, h1, h2, h3, [role=heading]');
-      return (form.getAttribute('aria-label') || (lg && textOf(lg)) || form.id || '').slice(0, 60);
+      return (form.getAttribute('aria-label') || (lg && textOf(lg)) || form.getAttribute('id') || '').slice(0, 60);
     }
     return '';
   };
@@ -660,7 +660,7 @@ class BrowserDriver(UIDriver):
     def _on_popup(self, popup: Any) -> None:
         """The app opened a window (window.open, a link to a new window): a person looks at it, so the agent
         does too. When it closes (its Close button, window.close()), the agent is back in the window under it."""
-        if self.page is None or popup is self.page:
+        if self.page is None or popup is self.page or popup.is_closed():
             return
         self._openers.append(self.page)
         self.page = popup
@@ -676,6 +676,27 @@ class BrowserDriver(UIDriver):
             self._requests, self._last, self._mouse = {}, [], None
         elif popup in self._openers:
             self._openers.remove(popup)
+
+    async def _live(self) -> None:
+        """A popup that closed itself before its close event came (or a window the app closed under the agent)
+        leaves self.page closed: every later step would fail with "Target page ... has been closed". Go back
+        to the newest window still open, or open the app again."""
+        if self.page is None or not self.page.is_closed():
+            return
+        while self._openers:
+            page = self._openers.pop()
+            if not page.is_closed():
+                self.page, self._requests, self._last, self._mouse = page, {}, [], None
+                return
+        if self._context is not None:
+            try:
+                self.page = await self._context.new_page()
+            except Exception:  # noqa: BLE001 - the context is gone too: start over
+                await self._new_page()
+                return
+            self._requests, self._last, self._mouse = {}, [], None
+            self._watch(self.page)
+            await self._goto(self.app["url"])
 
     async def _on_dialog(self, dialog: Any) -> None:
         """alert(), confirm(), prompt(): Playwright would dismiss each one, so a "Save this line?" confirm never
@@ -790,6 +811,7 @@ class BrowserDriver(UIDriver):
         if self.page is None:
             snap.error = "browser not launched"
             return snap
+        await self._live()
         try:
             data = await self.page.evaluate(SNAPSHOT_JS, {"prefix": "e"})
         except Exception as exc:  # noqa: BLE001
@@ -943,6 +965,8 @@ class BrowserDriver(UIDriver):
         return el
 
     async def act(self, action: Action) -> ActionResult:
+        if self.page is not None:
+            await self._live()
         page = self.page
         try:
             if self.app.get("no_login") and action.kind == "key" and any(
@@ -1026,6 +1050,10 @@ class BrowserDriver(UIDriver):
             await self.settle()
             return ActionResult(ok=True, target=el, point=el.center if el is not None else None)
         except Exception as exc:  # noqa: BLE001
+            if action.kind == "click" and page is not None and page.is_closed() and "closed" in str(exc):
+                # A Close button that closed its own window (window.close()) while the click was finishing:
+                # the click did its job, and the agent is back in the window under it.
+                return ActionResult(ok=True)
             return ActionResult(ok=False, error=_short_error(exc))
 
     async def _click(self, loc: Any) -> None:

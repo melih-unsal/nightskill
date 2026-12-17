@@ -12,6 +12,8 @@ generated code before installing anything.
 | App | What it is | Screens mapped | Actions seen (dangerous) | Verified tools | Cost of the run |
 | --- | --- | ---: | ---: | ---: | ---: |
 | [Acme CRM](https://github.com/melih-unsal/nightskill/blob/main/outputs/admin-panel/report.md) | internal admin panel, no API | 33 | 187 (12) | **9** | $1.29 |
+| [EspoCRM](https://github.com/melih-unsal/nightskill/blob/main/outputs/espocrm/report.md) | open source CRM, real web app with a login | 67 | 181 (13) | **12** | $0.30 |
+| [osTicket](https://github.com/melih-unsal/nightskill/blob/main/outputs/osticket/report.md) | open source help desk, staff panel with a login | 95 | 339 (65) | 6 | $0.38 |
 | [HomeBank](https://github.com/melih-unsal/nightskill/blob/main/outputs/homebank/report.md) | personal finance desktop app | 50 | 165 (2) | **12** | $0.23 |
 | [LibreOffice Writer](https://github.com/melih-unsal/nightskill/blob/main/outputs/libreoffice-writer/report.md) | large Linux desktop app | 433 | 1133 (35) | 6 | $0.71 |
 | [AbiWord](https://github.com/melih-unsal/nightskill/blob/main/outputs/abiword/report.md) | word processor | 49 | 152 (2) | 5 | $0.17 |

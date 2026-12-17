@@ -918,6 +918,16 @@ def test_a_lookup_test_gets_another_input_the_app_showed_next_to_it() -> None:
     assert unseen.tests[0].contrast is None  # no other option was seen: nothing is made up
 
 
+def test_a_subject_gets_another_subject_not_the_ticket_number_beside_it() -> None:
+    from nightskill.generation.pipeline import option_siblings
+
+    rows = ["e10 link '809857' href=tickets.php?id=1", "e11 link 'Cannot log in to the portal' href=tickets.php?id=1",
+            "e12 link '311402' href=tickets.php?id=2", "e13 link 'Invoice shows the wrong total' href=tickets.php?id=2"]
+    siblings = option_siblings([rows])
+    assert siblings("Cannot log in to the portal") == ["Invoice shows the wrong total"]
+    assert siblings("809857") == ["311402"]
+
+
 def test_a_tool_that_changes_the_app_gets_no_second_input() -> None:
     change = lookup("crm_change_status", [S.Step(op="click", role="link", name="{status}"),
                                           S.Step(op="click", role="button", name="Save"),
@@ -947,6 +957,91 @@ async def test_the_generated_test_calls_a_lookup_again_with_the_other_input(tmp_
     compile(test, "t.py", "exec")
     assert "{'status': 'Paid'}" in test and "ignores its input" in test
     assert json.loads((d / "tool_specs.json").read_text())["crm_filter_orders"]["tests"][0]["contrast"]
+
+
+
+def test_a_filter_test_must_not_return_records_of_the_other_option(tmp_path, monkeypatch) -> None:
+    monkeypatch.setattr(R, "out_dir", lambda name: tmp_path)
+    tool = lookup("crm_filter_orders", [S.Step(op="click", role="link", name="{status}"), S.Step(op="read", source="rows")],
+                  "status", "Shipped", "Shipped")
+    S.add_contrast(tool, lambda v: ["New"])
+    assert tool.tests[0].options == ["Shipped", "New"]
+    search = lookup("crm_search", [S.Step(op="type", role="textbox", name="", text="{q}"),
+                                   S.Step(op="click", role="button", name="Search"), S.Step(op="read", source="rows")],
+                    "q", "Ada", "Ada")
+    S.add_contrast(search, lambda v: [])
+    assert search.tests[0].options is None  # a query that matches nothing names no records to keep out
+    d = R.render_server({"name": "crm", "title": "CRM", "kind": "web", "url": "http://crm/"}, [tool], run_id="r")
+    src = (d / "tests" / "test_crm_tools.py").read_text()
+    assert "shows records of another option" in src
+    ns: dict = {}
+    exec(compile(src.split("\nimport pytest")[0] + "\n" + src[src.index("def records("):src.index("def check(")], "t", "exec"), ns)  # noqa: S102
+    leaked = ns["leaked"]
+    shipped = {"id": "7", "customer": "Tim", "status": "Shipped"}
+    new = {"id": "8", "customer": "Ada", "status": "New"}
+    assert leaked(json.dumps([shipped, new]), "Shipped", "New") == [new]  # a New order in the Shipped answer
+    assert leaked([shipped], "Shipped", "New") == []
+    assert leaked(json.dumps({"rows": [shipped, new]}), "shipped", "new") == [new]
+    assert leaked(json.dumps([new]), "Shipped", "New") == []  # no record says Shipped: nothing to compare with
+    assert leaked("Order 7 Shipped, Order 8 New", "Shipped", "New") == []  # plain text: no records, no claim
+    assert json.loads((d / "tool_specs.json").read_text())["crm_filter_orders"]["tests"][0]["options"] == ["Shipped", "New"]
+
+
+async def test_a_failing_second_input_check_says_why_instead_of_crashing(tmp_path, monkeypatch) -> None:
+    """The arguments are a dict: written into an f-string they once read as a format spec (ValueError)."""
+    monkeypatch.setattr(R, "out_dir", lambda name: tmp_path)
+    tool = lookup("crm_search", [S.Step(op="type", role="textbox", name="", text="{q}"),
+                                 S.Step(op="click", role="button", name="Search"), S.Step(op="read", source="rows")],
+                  "q", "Ada", "Ada")
+    S.add_contrast(tool, lambda v: [])
+    d = R.render_server({"name": "crm", "title": "CRM", "kind": "web", "url": "http://crm/"}, [tool], run_id="r")
+    src = (d / "tests" / "test_crm_tools.py").read_text()
+
+    class Answer:
+        data = '[{"name": "Ada Lovelace"}]'  # the same answer for any query: the tool ignores it
+
+    class FakeClient:
+        def __init__(self, *a): ...
+        async def __aenter__(self): return self
+        async def __aexit__(self, *a): return False
+        async def call_tool(self, name, args): return Answer()
+
+    import types
+    ns: dict = {"__name__": "gen", "__file__": str(d / "tests" / "gen.py")}
+    code = src.replace("import ns_runtime as rt  # noqa: E402", "").replace("import server  # noqa: E402", "")
+    exec(compile(code, "gen.py", "exec"), ns)  # noqa: S102
+    ns["Client"] = FakeClient
+    ns["rt"] = types.SimpleNamespace(reset_app=lambda app: None, read_before=lambda *a: None)
+    ns["server"] = types.SimpleNamespace(APP={}, mcp=None, SPECS={"crm_search": {}})
+    with pytest.raises(AssertionError, match="ignores its input: called with {'q': 'zzqx no such entry'}"):
+        await ns["test_crm_search_1"]()
+
+
+def test_a_name_typed_into_search_and_then_clicked_gets_another_real_name() -> None:
+    """EspoCRM: search an account, then open it from the results. A query that matches nothing left nothing to
+    click, and the tool failed its test instead of answering differently."""
+    tool = lookup("espocrm_open_account", [S.Step(op="click", role="link", name="Accounts"),
+                                           S.Step(op="type", role="textbox", name="Search", text="{account_name}"),
+                                           S.Step(op="click", role="link", name="{account_name}"),
+                                           S.Step(op="read", source="fields")], "account_name", "Woodgrove Bank", "Woodgrove")
+    assert S.lookup_params(tool) == {"account_name": "option"}
+    S.add_contrast(tool, lambda v: ["Proseware Media"])
+    assert tool.tests[0].contrast == [S.ArgValue(name="account_name", value="Proseware Media")]
+
+
+def test_opening_a_page_by_fixed_links_is_not_asked_to_change_what_it_reads() -> None:
+    """osTicket opens on its open ticket queue: Tickets > Open reads the same list, and that is right."""
+    queue = lookup("osticket_list_open", [S.Step(op="click", role="link", name="Tickets"),
+                                          S.Step(op="click", role="link", name="Open"), S.Step(op="read", source="rows")],
+                   "x", "y", "z")
+    assert not R.acts(queue)
+    opened = lookup("crm_open", [S.Step(op="click", role="link", name="{name}"), S.Step(op="read", source="fields")],
+                    "name", "Ada", "Ada")
+    pressed = lookup("calc_sqrt", [S.Step(op="click", role="button", name="sqrt"), S.Step(op="read", source="text0")],
+                     "x", "9", "3")
+    typed = lookup("crm_search", [S.Step(op="type", role="textbox", name="q", text="{q}"), S.Step(op="read", source="rows")],
+                   "q", "Ada", "Ada")
+    assert R.acts(opened) and R.acts(pressed) and R.acts(typed)
 
 
 async def test_tools_carry_mcp_hints_from_what_they_do(tmp_path, monkeypatch):

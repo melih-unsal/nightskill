@@ -28,7 +28,10 @@ def new_run_id(app: str) -> str:
     return f"{app[:12]}-{stamp}-{uuid.uuid4().hex[:4]}"
 
 
-async def create_run(app: str, budget_usd: float | None = None, goal: str | None = None) -> dict[str, Any]:
+async def create_run(app: str, budget_usd: float | None = None, goal: str | None = None,
+                     repair: dict[str, str] | None = None) -> dict[str, Any]:
+    """A learning run. With `repair` ({tool: why it fails}), a repair run: it explores only what those tools need
+    and regenerates only them; the other shipped tools stay as they are."""
     spec = get_app(app)  # raises KeyError for unknown apps
     settings = get_settings()
     run_id = new_run_id(app)
@@ -43,6 +46,7 @@ async def create_run(app: str, budget_usd: float | None = None, goal: str | None
             "max_parallel_agents": settings.max_parallel_agents,
             "max_steps_per_group": settings.max_steps_per_group,
             "roles": {r["role"]: r.get("alias") for r in get_router(reload=True).role_table()},
+            **({"repair": repair} if repair else {}),
         },
         "summary": {},
     }
@@ -51,6 +55,17 @@ async def create_run(app: str, budget_usd: float | None = None, goal: str | None
     await control.reset(run_id)
     await emit(run_id, "run_created", {"app": app, "budget_usd": row["budget_usd"]})
     return row
+
+
+def initial_state(run: dict[str, Any]) -> dict[str, Any]:
+    state: dict[str, Any] = {"run_id": run["id"], "app": run["app"], "goal": run["goal"], "iteration": 0, "repairs": 1,
+                             "history": []}
+    repair = (run.get("settings") or {}).get("repair")
+    if repair:  # start where a normal run's repair round starts: with the tools that fail and why
+        state["failed_tools"] = [{"name": n, "reason": why, "status": "failed", "needs_knowledge": True}
+                                 for n, why in repair.items()]
+        state["repair_only"] = True
+    return state
 
 
 @asynccontextmanager
@@ -94,10 +109,7 @@ async def execute_run(run_id: str) -> dict[str, Any]:
                     await emit(run_id, "run_resumed", {"next": list(existing.next)})
                     await graph.ainvoke(None, config)
                 else:
-                    await graph.ainvoke(
-                        {"run_id": run_id, "app": run["app"], "goal": run["goal"], "iteration": 0, "repairs": 1, "history": []},
-                        config,
-                    )
+                    await graph.ainvoke(initial_state(run), config)
             except control.StopRequested:
                 await set_run_status(run_id, "stopped")
                 await _close_groups(run_id, "stopped")

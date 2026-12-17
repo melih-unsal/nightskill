@@ -6,11 +6,14 @@ own frames count too (an old frameset app logs in inside a frame).
 
 Page operations (BrowserDriver.page_op, so they also work through the sandbox daemon):
 
-- `login_state`: where the page is: `{"stage": "login" | "user" | "otp" | "none", ...}`. "user" is the first step of
-  a two step login (only the user name on the page, the password comes next).
+- `login_state`: where the page is: `{"stage": "login" | "user" | "otp" | "sso" | "none", ...}`. "user" is the first
+  step of a two step login (only the user name on the page, the password comes next). "sso": the app signs in through
+  another site (Sign in with Google, Microsoft, Okta, ...), or the browser is on that site's sign in page. Nothing
+  is typed there: you sign in yourself (agents/login.py).
 - `login_fill(username, password)`: types them into the form and submits it (both steps of a two step login).
 - `otp_fill(code)`: types the code (one field, or one field per digit) and submits it.
 - `login_session`: the browser's cookies and storage, to keep the login (nightskill/sessions.py).
+- `login_reset`: forget the site's cookies and open the page again (a saved session the site no longer takes).
 - `login_guard(on)`: the user chose not to log in: the agents may look at the login form but not submit it.
 """
 
@@ -88,6 +91,22 @@ FIND_JS = r"""() => {
     const submit = submitOf(user.form || document.body, SUBMIT); tag(user, 'user'); tag(submit, 'submit');
     return {stage: 'user', user: true, user_label: label(user), submit: !!submit, error: errors()};
   }
+  // A sign in page whose only way in is another site: "Sign in with Google", "Continue with Microsoft", "Log in
+  // with SSO". A "Sign in with Google" button on a page that is open anyway is not a login: the page must say
+  // it is a sign in (its title or headings).
+  const PROVIDERS = [[/google/i, 'Google'], [/microsoft|azure|office ?365|entra/i, 'Microsoft'], [/github/i, 'GitHub'],
+    [/gitlab/i, 'GitLab'], [/apple/i, 'Apple'], [/okta/i, 'Okta'], [/auth0/i, 'Auth0'], [/onelogin/i, 'OneLogin'],
+    [/keycloak/i, 'Keycloak'], [/slack/i, 'Slack'], [/\bsso\b|single sign.?on|saml/i, 'single sign-on']];
+  const VIA = /(sign|log) ?(in|on)|continue|login/i;
+  const sso = [...document.querySelectorAll('button, a, [role=button], input[type=submit]')].filter(vis)
+    .map((b) => (b.innerText || b.value || b.getAttribute('aria-label') || b.title || '').replace(/\s+/g, ' ').trim())
+    .filter((t) => t && t.length < 60 && VIA.test(t) && PROVIDERS.some(([rx]) => rx.test(t)));
+  const titles = document.title + ' ' + [...document.querySelectorAll('h1, h2, h3, legend')].filter(vis)
+    .map((e) => e.innerText || '').join(' ');  // not the buttons: "Sign in with Google" itself says sign in
+  if (sso.length && /sign ?in|log ?in|log ?on|welcome back|sign ?on/i.test(titles)) {
+    const p = PROVIDERS.find(([rx]) => rx.test(sso[0]));
+    return {stage: 'sso', provider: p[1], label: sso[0], options: sso.slice(0, 5), error: errors()};
+  }
   return {stage: 'none'};
 }"""
 
@@ -113,8 +132,31 @@ def _frames(drv: Any) -> list[Any]:
     return out
 
 
+# Sites other apps sign in through. On their pages the browser is in the middle of a sign in, whatever form they show:
+# nothing is typed into them (the user name and password saved for the app are not theirs).
+PROVIDER_HOSTS = {
+    "accounts.google.com": "Google", "login.microsoftonline.com": "Microsoft", "login.live.com": "Microsoft",
+    "login.windows.net": "Microsoft", "github.com": "GitHub", "gitlab.com": "GitLab", "appleid.apple.com": "Apple",
+    "okta.com": "Okta", "oktapreview.com": "Okta", "auth0.com": "Auth0", "onelogin.com": "OneLogin",
+    "slack.com": "Slack", "id.atlassian.com": "Atlassian", "login.salesforce.com": "Salesforce",
+}
+
+
+def provider_of(page_url: str, app_url: str) -> str | None:
+    """The sign in provider whose site the browser is on, when it is not the app's own site."""
+    from urllib.parse import urlparse
+
+    page, app = (urlparse(page_url).hostname or "").lower(), (urlparse(app_url).hostname or "").lower()
+    if not page or page == app or app.endswith("." + page) or page.endswith("." + app):
+        return None
+    return next((name for h, name in PROVIDER_HOSTS.items() if page == h or page.endswith("." + h)), None)
+
+
 async def state(drv: Any) -> tuple[dict[str, Any], Any]:
     """Where the page is in a login, and the frame the form is in."""
+    provider = provider_of(getattr(drv.page, "url", "") or "", str((getattr(drv, "app", None) or {}).get("url") or ""))
+    if provider:
+        return {"stage": "sso", "provider": provider, "on_provider": True}, None
     for frame in _frames(drv):
         try:
             found = await frame.evaluate(FIND_JS)
@@ -205,11 +247,35 @@ async def session_state(drv: Any) -> dict[str, Any]:
     return {"ok": True, "state": state_}
 
 
+# A "Sign in with Google" button: after you chose not to sign in, the agents do not start one.
+SSO_BUTTON_JS = r"""(el) => { const t = ((el && (el.innerText || el.value || el.getAttribute('aria-label') || el.title)) || '')
+  .replace(/\s+/g, ' ').trim(); return t.length < 60 && /((sign|log) ?(in|on)|continue|login) (with|using|via)\b/i.test(t); }"""
+
+
+async def reset_session(drv: Any) -> dict[str, Any]:
+    """A saved session that the site has ended: its cookies only get in the way of a new login (a site that ties
+    its login form to the session, as osTicket does, refuses the form with an old cookie). Clear them, open the page
+    again, and the next session saved replaces it."""
+    context = getattr(drv, "_context", None)
+    if context is None:
+        return {"ok": False, "error": "no browser context"}
+    await context.clear_cookies()
+    drv._session, drv._session_added = None, False
+    url = drv.page.url if drv.page.url.startswith("http") else (drv.app or {}).get("url", "")
+    if url:
+        await drv.page.goto(url)
+        await _after(drv)
+    return {"ok": True}
+
+
 async def guarded(drv: Any, loc: Any | None = None) -> bool:
-    """Would this click or Enter submit a login form? Only asked when the user chose not to log in."""
+    """Would this click or Enter submit a login form, or start a sign in through another site? Only asked when the
+    user chose not to log in."""
+    if provider_of(getattr(drv.page, "url", "") or "", str((getattr(drv, "app", None) or {}).get("url") or "")):
+        return True  # on Google's (Microsoft's, ...) own sign in page: nothing to do there
     try:
         if loc is not None:
-            return bool(await loc.evaluate(GUARD_JS))
+            return bool(await loc.evaluate(GUARD_JS)) or bool(await loc.evaluate(SSO_BUTTON_JS))
         for frame in _frames(drv):
             if await frame.evaluate(f"() => ({GUARD_JS})(null)"):
                 return True
@@ -228,6 +294,8 @@ async def page_op(drv: Any, op: str, **kw: Any) -> dict[str, Any]:
         return await fill_code(drv, str(kw.get("code") or ""))
     if op == "login_session":
         return await session_state(drv)
+    if op == "login_reset":
+        return await reset_session(drv)
     if op == "login_guard":
         drv.app = {**drv.app, "no_login": bool(kw.get("on", True))}
         return {"ok": True}

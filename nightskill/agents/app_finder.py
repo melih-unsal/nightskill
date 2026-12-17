@@ -97,14 +97,16 @@ def slug(text: str) -> str:
     return re.sub(r"[^a-z0-9]+", "-", (text or "").lower()).strip("-")[:40] or "app"
 
 
-LOGIN_TITLE_RE = re.compile(r"^(log ?in|log ?on|sign ?in|sign ?on|login|logon|signin|welcome|home|start page|"
+LOGIN_TITLE_RE = re.compile(r"^((agent|staff|admin|administrator|user|member|customer|client|employee|partner|account)s?\s+)?"
+                            r"(log ?in|log ?on|sign ?in|sign ?on|login|logon|signin|welcome|home|start page|"
                             r"security (code|check)|verify|two.factor.*|2fa)$", re.I)
 
 
 def app_title(title: str) -> str:
-    """The app's name out of its first page's title: "Event Budget Desk - Log In" -> "Event Budget Desk".
+    """The app's name out of its first page's title: "Event Budget Desk - Log In" -> "Event Budget Desk",
+    "osTicket :: Agent Login" -> "osTicket".
     An app behind a login shows its login page first, and that page names the login, not the app."""
-    parts = [p.strip() for p in re.split(r"\s+[-|:\u00b7\u2013\u2014]\s+", title or "") if p.strip()]
+    parts = [p.strip() for p in re.split(r"\s+(?:::|[-|:\u00b7\u2013\u2014\u00bb])\s+", title or "") if p.strip()]
     kept = [p for p in parts if not LOGIN_TITLE_RE.match(p)]
     return " - ".join(kept) if kept else (title or "").strip()
 

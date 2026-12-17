@@ -45,6 +45,23 @@ the database. Logins are kept in `<data_dir>/credentials/<host>.json` and sessio
 readable by you alone. A service account with read only rights is a good idea for a run. Turn the whole feature off
 with the Settings switch or `NIGHTSKILL_SITE_LOGIN=false`.
 
+### Sign in with Google, Microsoft or your company's SSO
+
+Some apps have no login form of their own: their sign in page only offers "Sign in with Google", "Continue with
+Microsoft" or "Log in with SSO" (Okta, Auth0, Keycloak, SAML). nightskill never types a password into those sites.
+The run pauses and asks you to sign in yourself, in one of two ways:
+
+- In the run's own browser window, when you can see it (`nightskill learn URL --lite --show-browser`): sign in
+  there as you always do, 2FA and passkeys included, then press **I have signed in** (Enter in the terminal).
+- On your machine with `nightskill login URL --headed`: a browser window opens on the app, you sign in, and the
+  session is saved. Then press **I have signed in**; the run opens the app again with that session.
+
+Either way the session is saved as above, so the agents, the tool tests and the generated MCP tools go on signed in
+until the site ends it. Choose **Continue without signing in** and the agents explore what is open without it; they
+never click a "Sign in with ..." button and do nothing on the provider's own pages. A sign in page is recognised from
+the page alone: its title or heading says sign in and its only ways in are other sites, or the browser is on
+`accounts.google.com`, `login.microsoftonline.com`, an Okta or Auth0 domain and the like.
+
 ![A run asks for the login and the 2FA code of a classic ASP style app once; the exploration, the tool tests and Claude Code then reuse the saved session, and the phone gets no second code](site-login.gif)
 
 One real run on the Event Budget Desk demo, sped up in the middle ([mp4](site-login.mp4)).

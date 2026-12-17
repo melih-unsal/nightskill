@@ -502,3 +502,29 @@ async def test_snapshot_reads_tables_as_records_and_finds_controls_below_the_fol
     assert "_save" not in {e.name for e in snap.elements}  # out of view
     res = await driver.act(Action(kind="click", selector={"role": "button", "name": "_save"}))
     assert res.ok and await driver.page.title() == "saved"
+
+
+async def test_a_window_that_closed_unseen_hands_back_to_the_one_under_it(driver: BrowserDriver) -> None:
+    # A popup that closed before its close event reached the driver left self.page closed, and every later
+    # step failed with "Target page, context or browser has been closed".
+    popup = await driver._context.new_page()
+    driver._openers, driver.page = [driver.page], popup
+    await popup.close()
+    snap = await driver.snapshot()
+    assert not snap.error and snap.url == "http://app.test/" and not driver._openers
+
+
+async def test_the_app_opens_again_when_its_only_window_closed(driver: BrowserDriver) -> None:
+    await driver._context.route("http://app.test/**", lambda route: route.fulfill(
+        content_type="text/html", body="<title>Tasks</title><h1>Tasks</h1>"))
+    await driver.page.close()
+    snap = await driver.snapshot()
+    assert not snap.error and snap.url == "http://app.test/" and not driver.page.is_closed()
+
+
+async def test_a_form_with_a_field_named_id_does_not_break_the_snapshot(driver: BrowserDriver) -> None:
+    # osTicket's ticket page: <input name="id"> makes form.id that input, not a string.
+    await driver.page.set_content('<title>Ticket</title><form><input type="hidden" name="id" value="1">'
+                                  '<textarea aria-label="Reply"></textarea><button>Post Reply</button></form>')
+    snap = await driver.snapshot()
+    assert not snap.error and "Post Reply" in [e.name for e in snap.elements]

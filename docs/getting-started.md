@@ -18,7 +18,7 @@ When everything is healthy, the API prints where to go:
 
 ```text
 +----------------------------------------------------+
-|               nightskill 0.4.1 is up               |
+|               nightskill 0.5.0 is up               |
 +----------------------------------------------------+
 | Control room (UI):        http://localhost:5173    |
 | API:                      http://localhost:8000    |
@@ -54,12 +54,16 @@ Playwright does not have it yet. When a frontend build is found (`npm run build`
 | `--daemon-port` | 7201 | the browser slot (`nightskill daemon --web-only`) |
 | `--keep-open` | off | keep the API and the control room up after the run, until Ctrl-C |
 | `--no-browser` | off | do not open the live page |
+| `--new` | off | start a new run even when the app's last run did not finish |
 
 Everything lives in `<data dir>/lite/` (the database in `pgdata/`, the logs in `nightskill.log` and
 `daemon.log`), the tools in `outputs/<app>/`. Memory uses the hash embedder unless you set
 `NIGHTSKILL_EMBEDDING_PROVIDER`. When the budget runs out the run does not wait for you: it generates and
 tests the tools from what it learned. Desktop apps still need `docker compose up` (or `nightskill daemon`
 on a Windows or Mac machine), and so do Langfuse, Grafana and Hatchet.
+
+A run that did not finish (Ctrl-C, a crash, a reboot) is not lost. Run the same command again: it continues
+that run from its last checkpoint, with what it already spent and learned. `--new` starts over instead.
 
 ## Your first run
 

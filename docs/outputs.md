@@ -47,6 +47,10 @@ generated tests add checks the model does not write and cannot argue with:
   another order), or with a search that matches nothing. If both answers are the same, the tool ignores its input
   and fails, whatever the expected value says. A filter that ends on the unfiltered list passes "expect Shipped",
   but not this.
+- **It returns only what was asked**: a filter is called once more with the tested option, right after the other
+  one. When its answer is a list of records and some record shows the tested option ("Shipped"), no record may
+  show the other option ("New") instead. A filter that keeps the previous choice, or reads the list before it
+  updates, fails here even when its answers differ.
 
 Tools that change the app (save, add, delete) are not called with a second input.
 
@@ -64,3 +68,21 @@ tool that removes data. They are set from what the tool does, not from a hand-ke
 - **`readOnlyHint: true`** for lookups that change nothing (search, filter, open, read).
 
 A destructive tool says so in its docstring and its `SKILL.md`, and `report.md` lists each one with the reason.
+
+## When the app changes
+
+A tool clicks the app's own controls, so an update that renames or moves one breaks it. The generated server
+notices: a tool call that fails on the app (a control it uses is gone) is written to
+`mcp_server/failures.jsonl`, and the error the coding agent sees ends with what to run:
+
+```bash
+nightskill repair crm                      # every tool that failed since it shipped
+nightskill repair crm --tool crm_read_order --lite
+```
+
+A repair run starts where a normal run's repair round starts: with those tools and how each one failed. It explores
+only what they need, regenerates only them, and tests them again on a fresh copy of the app. A repaired tool ships
+again and its failures are forgotten; the other tools stay as they are. A tool that still fails is taken out of
+the server rather than shipped broken. On our small example site, moving the notes behind an "All notes" link
+broke `open_note`; the repair run added that click and shipped it again for $0.03.
+
