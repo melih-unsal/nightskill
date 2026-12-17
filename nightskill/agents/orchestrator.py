@@ -32,6 +32,7 @@ from pydantic import BaseModel, Field
 from sqlalchemy import insert, select, update
 
 from nightskill import control
+from nightskill.agents import catalog as capcat
 from nightskill.agents import graph_store, todo
 from nightskill.agents.access import ensure_run_access
 from nightskill.agents.login import ensure_run_login
@@ -50,7 +51,8 @@ from nightskill.sandbox.pool import app_platform, get_pool
 
 log = get_logger(__name__)
 RECURSION_LIMIT = 2000
-MAX_ROUNDS = 12  # planning rounds per run, a guard against a todo list that never shrinks
+MAX_ROUNDS = 30  # planning rounds per run, a guard against a todo list that never shrinks
+CAPS_PER_GROUP = 5  # capabilities one task group does end to end
 
 
 def reserve_usd(budget: float) -> float:
@@ -221,13 +223,15 @@ async def plan(state: RunState, config: RunnableConfig) -> dict[str, Any]:
     if not repairing and state.get("repair_only"):  # a repair run after its repair round: nothing else to explore
         return stop
     open_items: list[dict[str, Any]] = []
+    untried: list[dict[str, Any]] = []
     done_now = len(await todo.done_keys(app_name))
     if not repairing:
         if iteration > MAX_ROUNDS or await control.wrapping_up(run_id):
             return stop
         open_items = await todo.open_items(app_name)
         done_now = await _progress(app_name, done_now, open_items)
-        if iteration > 1 and open_items and done_now <= state.get("open_before", -1):
+        untried = await _untried_capabilities(run_id, app_name, app, goal)
+        if iteration > 1 and open_items and not untried and done_now <= state.get("open_before", -1):
             # Items are open but the last round clicked nothing new, found no new item and reached no new
             # screen: more rounds would only spend budget. A round that only found new things is progress.
             log.info("explore_stalled", run_id=run_id, open=len(open_items))
@@ -237,12 +241,12 @@ async def plan(state: RunState, config: RunnableConfig) -> dict[str, Any]:
             explore_left = row["budget_usd"] - reserve_usd(row["budget_usd"]) - row["cost_usd"]
             if explore_left > 0.002:
                 break
-            if not open_items or not await ask_to_continue(run_id, open_items):
+            if not (open_items or untried) or not await ask_to_continue(run_id, open_items):
                 return stop
     row = await _run_row(run_id)
     remaining = max(row["budget_usd"] - row["cost_usd"], 0.0)
     explore_left = remaining if repairing else max(remaining - reserve_usd(row["budget_usd"]), 0.0)
-    if not repairing and not open_items and iteration > settings.max_replans + 1:
+    if not repairing and not open_items and not untried and iteration > settings.max_replans + 1:
         return stop
 
     mm = MemoryManager(app_name, run_id, "orchestrator", budget_tokens=settings.l1_max_tokens)
@@ -258,6 +262,7 @@ async def plan(state: RunState, config: RunnableConfig) -> dict[str, Any]:
         l1=mm.render(), graph=await _graph_summary(app_name), history=history, repair=repair,
         remaining_usd=explore_left, max_groups=4 if iteration == 1 else 3, tools=catalog(), iteration=iteration,
         todo_count=len(open_items), todo_open=todo.summary(open_items, limit=20),
+        caps_count=len(untried), caps_open="\n".join(f"- {capcat.describe(c, with_route=False)}" for c in untried[:25]),
     )
     _, parsed = await invoke(
         CallContext(role="orchestrator", run_id=run_id, agent_id="orchestrator", tags=["plan"]),
@@ -289,6 +294,13 @@ async def plan(state: RunState, config: RunnableConfig) -> dict[str, Any]:
             tools=DEFAULT_TOOLS, max_steps=settings.max_steps_per_group,
         ))
     targets = {i: shares[i] if i < len(shares) else [] for i in range(len(planned))}
+    # Capabilities the catalog found and nobody did end to end yet get groups that do them with data: the
+    # click-everything pass shows what is there, these groups learn how to use it (fill, confirm, read back).
+    cap_groups = capability_groups(untried, max(1, settings.max_parallel_agents), len(existing) + len(planned))
+    for g, _ in cap_groups:
+        targets[len(planned)] = []
+        planned.append(g)
+    await capcat.mark_tried([c["id"] for _, caps in cap_groups for c in caps])
 
     new_ids: list[str] = []
     if planned:
@@ -331,6 +343,36 @@ async def plan(state: RunState, config: RunnableConfig) -> dict[str, Any]:
         "failed_tools": [] if repairing else state.get("failed_tools", []),
         "repair_targets": [f["name"] for f in state.get("failed_tools", [])] if repairing else state.get("repair_targets", []),
     }
+
+
+async def _untried_capabilities(run_id: str, app_name: str, app: dict[str, Any], goal: str) -> list[dict[str, Any]]:
+    """Brings the catalog up to date with what the last round explored and returns what nobody did yet."""
+    try:
+        await capcat.update_catalog(app_name, run_id, title=app.get("title", app_name), goal=goal)
+    except Exception as exc:  # noqa: BLE001 - the catalog helps planning; a failed update never stops a run
+        log.warning("catalog_update_failed", run_id=run_id, error=str(exc)[:300])
+    return await capcat.capabilities(app_name, untried=True, limit=200)
+
+
+def capability_groups(untried: list[dict[str, Any]], n: int, first_index: int) -> list[tuple[GroupPlan, list[dict[str, Any]]]]:
+    """Up to `n` task groups, each doing CAPS_PER_GROUP capabilities end to end."""
+    out = []
+    for i in range(min(n, -(-len(untried) // CAPS_PER_GROUP))):
+        caps = untried[i * CAPS_PER_GROUP:(i + 1) * CAPS_PER_GROUP]
+        if not caps:
+            break
+        lines = "\n".join(capcat.describe(c) for c in caps)
+        out.append((GroupPlan(
+            key=chr(ord("A") + (first_index + i) % 26), title=f"Use: {'; '.join(c['title'] for c in caps)}"[:200],
+            objective=("Do each of these tasks end to end, one after the other, with the example values: reach it by "
+                       "its route, fill its arguments, confirm (OK, Insert, Replace), then read what changed (the "
+                       "document text, a status, the numbers a dialog shows) and write down exactly which controls you "
+                       "used, in order, and what you saw. Type some sample text into the document first when a task "
+                       "acts on text (select it before formatting). Close dialogs with Escape before the next task.\n"
+                       + lines)[:1500],
+            tools=DEFAULT_TOOLS, max_steps=40,
+        ), caps))
+    return out
 
 
 class AppLaunchError(RuntimeError):
