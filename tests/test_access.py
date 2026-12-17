@@ -199,8 +199,10 @@ async def test_a_model_that_cannot_see_does_not_stop_the_run(monkeypatch) -> Non
 
 
 def test_a_local_provider_answers_the_access_look_with_its_vision_model(monkeypatch) -> None:
+    from nightskill.models import router as M
     from nightskill.models.router import ModelRouter
 
+    monkeypatch.setattr(M, "_endpoint_reachable", lambda url: (True, "reachable"))  # no Ollama needed
     monkeypatch.setenv("OLLAMA_BASE_URL", "http://127.0.0.1:11434/v1")
     monkeypatch.setenv("NIGHTSKILL_ROLE_ACCESS", "OLLAMA.SMALL")
     r = ModelRouter()
