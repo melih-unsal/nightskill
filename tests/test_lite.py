@@ -344,3 +344,89 @@ def test_with_the_control_room_up_a_login_question_is_answered_there_not_in_the_
     q = {"request_id": "r1", "kind": "otp", "host": "desk.example"}
     assert ask_in_terminal(Console(file=out), q, ui=True) is None
     assert "answer in the control room" in out.getvalue()
+
+
+# An interrupted run continues ------------------------------------------------------------------------
+
+
+def _fake_api(monkeypatch: pytest.MonkeyPatch, calls: list[tuple[str, str, Any]]) -> None:
+    async def api(c: Any, method: str, path: str, **kw: Any) -> Any:
+        calls.append((method, path, kw.get("json")))
+        if method == "POST" and path == "/api/runs":
+            return {"id": "new-run", "budget_usd": 1.0}
+        return {"run": {"id": path.split("/")[3], "status": "running", "budget_usd": 2.0, "cost_usd": 0.4}}
+
+    monkeypatch.setattr(lite, "_api", api)
+
+
+async def test_the_same_command_continues_the_apps_unfinished_run(monkeypatch: pytest.MonkeyPatch) -> None:
+    import io
+
+    from rich.console import Console
+
+    calls: list[tuple[str, str, Any]] = []
+    _fake_api(monkeypatch, calls)
+
+    async def unfinished(app_name: str) -> dict[str, Any]:
+        return {"id": "old-run", "app": app_name, "budget_usd": 2.0, "cost_usd": 0.4}
+
+    monkeypatch.setattr(lite, "unfinished_run", unfinished)
+    out = io.StringIO()
+    run = await lite._start_run(None, "espocrm", lite.LiteOptions(), Console(file=out, width=200))  # type: ignore[arg-type]
+    assert run["id"] == "old-run"
+    assert ("POST", "/api/runs/old-run/control", {"action": "resume"}) in calls
+    assert not any(p == "/api/runs" for _, p, _ in calls)
+    assert "Continuing run old-run" in out.getvalue() and "--new" in out.getvalue()
+
+
+async def test_new_starts_over_and_a_finished_app_gets_a_new_run(monkeypatch: pytest.MonkeyPatch) -> None:
+    import io
+
+    from rich.console import Console
+
+    async def unfinished(app_name: str) -> dict[str, Any] | None:
+        return {"id": "old-run", "budget_usd": 2.0, "cost_usd": 0.4} if app_name == "espocrm" else None
+
+    monkeypatch.setattr(lite, "unfinished_run", unfinished)
+    for app_name, opts in (("espocrm", lite.LiteOptions(new_run=True)), ("tiny-tasks", lite.LiteOptions())):
+        calls: list[tuple[str, str, Any]] = []
+        _fake_api(monkeypatch, calls)
+        run = await lite._start_run(None, app_name, opts, Console(file=io.StringIO()))  # type: ignore[arg-type]
+        assert run["id"] == "new-run"
+        assert [p for _, p, _ in calls] == ["/api/runs"]
+
+
+def test_learn_lite_new_flag(monkeypatch: pytest.MonkeyPatch) -> None:
+    from nightskill import cli
+
+    seen: dict[str, Any] = {}
+    monkeypatch.setattr(lite, "run_lite", lambda target, opts, console: seen.update(opts=opts) or {"status": "done"})
+    assert CliRunner().invoke(cli.app, ["learn", "https://x.test/", "--lite", "--no-browser"]).exit_code == 0
+    assert seen["opts"].new_run is False
+    assert CliRunner().invoke(cli.app, ["learn", "https://x.test/", "--lite", "--no-browser", "--new"]).exit_code == 0
+    assert seen["opts"].new_run is True
+
+
+@pytest.mark.db
+async def test_unfinished_run_finds_the_newest_run_a_killed_process_left(db: Any) -> None:  # noqa: ARG001
+    from datetime import datetime, timedelta, timezone
+
+    from sqlalchemy import delete, insert, select
+
+    from nightskill.db.engine import get_engine
+    from nightskill.db.tables import runs
+
+    now = datetime.now(timezone.utc)
+    rows = [("r-done", "done", 3), ("r-killed", "running", 2), ("r-old", "paused", 5), ("r-other", "running", 0)]
+    async with get_engine().begin() as conn:
+        await conn.execute(delete(runs).where(runs.c.id.in_([r[0] for r in rows])))
+        for rid, status, age in rows:
+            await conn.execute(insert(runs).values(id=rid, app="other" if rid == "r-other" else "resume-app",
+                                                   status=status, budget_usd=1.0, created_at=now - timedelta(hours=age)))
+    row = await lite.unfinished_run("resume-app")
+    assert row is not None and row["id"] == "r-killed"
+    async with get_engine().connect() as conn:
+        st = dict((await conn.execute(select(runs.c.id, runs.c.status).where(runs.c.id.like("r-%")))).all())
+    assert st["r-killed"] == "paused" and st["r-done"] == "done"  # nothing holds it now: resume continues it
+    assert st["r-other"] == "running"  # another app's run is not this command's business
+    assert await lite.unfinished_run("never-ran") is None

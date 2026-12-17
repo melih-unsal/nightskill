@@ -169,6 +169,8 @@ def learn(
                                    "the run, until Ctrl-C"),
     show_browser: bool = typer.Option(False, "--show-browser", help="--lite: open the agents' browser as a window "
                                       "(sites with bot checks trust it more than a headless one)"),
+    new: bool = typer.Option(False, "--new", help="--lite: start a new run even if the last run of this app "
+                             "did not finish (by default it continues from its last checkpoint)"),
 ) -> None:
     """Start a learning run and open the live control room.
 
@@ -178,14 +180,14 @@ def learn(
         from nightskill.lite import LiteError, LiteOptions, run_lite
 
         opts = LiteOptions(api_port=api_port, daemon_port=daemon_port, budget_usd=budget, goal=goal,
-                           keep_open=keep_open, show_browser=show_browser, open_browser=not no_browser and not os.environ.get("NIGHTSKILL_NO_BROWSER"))
+                           keep_open=keep_open, show_browser=show_browser, new_run=new, open_browser=not no_browser and not os.environ.get("NIGHTSKILL_NO_BROWSER"))
         try:
             res = run_lite(app_name, opts, console)
         except LiteError as exc:
             console.print(f"[red]{exc}[/red]")
             raise typer.Exit(1) from exc
         except KeyboardInterrupt:
-            console.print("stopped")
+            console.print("stopped: run the same command again to continue, or add --new to start over")
             raise typer.Exit(130) from None
         raise typer.Exit(0 if res["status"] == "done" else 1)
     run = _req("POST", "/api/runs", json={"app": app_name, "budget_usd": budget, "goal": goal})
