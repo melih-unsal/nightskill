@@ -120,3 +120,70 @@
   border-color: var(--ns-violet);
   background-color: var(--ns-violet);
 }
+
+/* The interactive pipeline (docs/pipeline.md, assets/pipeline.js) */
+.ns-pipe {
+  margin: 1.2rem 0 2rem;
+  padding: 1.2rem;
+  border-radius: 16px;
+  background: linear-gradient(160deg, #0d1330 0%, #141036 100%);
+  border: 1px solid #2a2f55;
+  color: #e5e9f5;
+}
+.ns-pipe-track {
+  display: grid;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  gap: 0.5rem;
+}
+@media (max-width: 40em) {
+  .ns-pipe-track { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+}
+.ns-pipe-stage {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 0.15rem;
+  padding: 0.6rem 0.7rem;
+  border-radius: 12px;
+  border: 1px solid #343b6b;
+  background: #121a3a;
+  color: inherit;
+  cursor: pointer;
+  text-align: left;
+  transition: transform 0.2s, border-color 0.2s, background 0.2s, box-shadow 0.2s;
+}
+.ns-pipe-stage:hover { transform: translateY(-2px); border-color: var(--ns-violet-soft); }
+.ns-pipe-stage:focus-visible { outline: 2px solid var(--ns-cyan); outline-offset: 2px; }
+.ns-pipe-stage.is-done { border-color: #3b8a9e; background: #10253a; }
+.ns-pipe-stage.is-active {
+  border-color: var(--ns-cyan);
+  background: linear-gradient(160deg, #1b2b5e, #2a1a63);
+  box-shadow: 0 0 0 3px rgba(34, 211, 238, 0.18), 0 8px 24px rgba(139, 92, 246, 0.25);
+}
+.ns-pipe-n {
+  font-size: 0.65rem;
+  font-weight: 700;
+  color: var(--ns-cyan);
+  letter-spacing: 0.08em;
+}
+.ns-pipe-t { font-size: 0.85rem; font-weight: 700; }
+.ns-pipe-s { font-size: 0.65rem; color: #a3acc6; }
+.ns-pipe-arrow { display: none; }
+.ns-pipe-controls { display: flex; gap: 0.5rem; margin: 0.9rem 0 0.4rem; }
+.ns-pipe-controls .md-button { margin: 0; font-size: 0.7rem; padding: 0.35em 1em; }
+.ns-pipe-panel {
+  min-height: 9.5rem;
+  padding: 0.2rem 0.3rem 0;
+}
+.ns-pipe-panel h3 { margin: 0.4rem 0 0.3rem; color: #fff; }
+.ns-pipe-panel p { margin: 0.35rem 0; font-size: 0.78rem; line-height: 1.55; color: #cfd5e8; }
+.ns-pipe-example {
+  padding: 0.5rem 0.7rem;
+  border-left: 3px solid var(--ns-cyan);
+  background: rgba(34, 211, 238, 0.07);
+  border-radius: 0 8px 8px 0;
+}
+@media (prefers-reduced-motion: reduce) {
+  .ns-pipe-stage { transition: none; }
+  .ns-pipe-stage:hover { transform: none; }
+}

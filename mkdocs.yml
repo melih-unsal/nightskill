@@ -59,6 +59,9 @@ theme:
 extra_css:
   - assets/extra.css
 
+extra_javascript:
+  - assets/pipeline.js
+
 extra:
   social:
     - icon: fontawesome/brands/github
@@ -103,6 +106,7 @@ nav:
       - FAQ: faq.md
   - Guides:
       - How it works: how-it-works.md
+      - The pipeline: pipeline.md
       - Operating systems: platforms.md
       - Hard to reach web apps: web-apps.md
       - The control room: control-room.md

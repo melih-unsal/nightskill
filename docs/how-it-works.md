@@ -44,11 +44,27 @@ budget and go on, or finish with what was learned.
   controls it showed ("showed menu item 'New', menu item 'Open...'"), so a menu that opens is never
   mistaken for "no visible change".
 - **Dangerous** means: ends the session (Quit, Log out, ctrl+q), acts outside the sandbox (Send, Buy, Pay,
-  Print) or wipes everything at once (Delete all). Those are never executed, only recorded as warnings.
-  Opening something is never dangerous: menus, tabs, fields and items that open a window ("Save As...",
+  Print, Sign in, Install) or wipes a disk (Format Drive). Those are never executed, only recorded as warnings.
+  A model may flag a control as risky, but the flag counts only when the control leaves the sandbox: inside
+  the scratch copy, Clear, Discard, Accept and Delete are explored like a user would use them. Opening
+  something is never dangerous: menus, tabs, fields and items that open a window ("Save As...",
   "Preferences") are always explored, even when the model would rather not
-  ([`nightskill/agents/safety.py`](https://github.com/melih-unsal/nightskill/blob/main/nightskill/agents/safety.py)). Inside dialogs the explorer leaves with
-  Cancel or Escape and never applies settings.
+  ([`nightskill/agents/safety.py`](https://github.com/melih-unsal/nightskill/blob/main/nightskill/agents/safety.py)). A dialog that changes the document is
+  filled and confirmed with OK; only program-wide settings are left with Cancel.
+
+**What was clicked becomes a catalog of capabilities.** Before each planning round and before codegen, every
+path of the app graph that is not in the catalog yet (the shortest route from the first screen, then one
+action) goes to a small model with what it changed and the controls of the screen it opened. The model says
+what the path is for: a capability with its arguments (example values, and the options a list or a group of
+radio buttons offers), a dialog option, navigation, or nothing. A capability close to one already in the
+catalog is a copy: very close by embedding similarity, or fairly close and confirmed by the model. The
+catalog lives in the table `app_capabilities` and is kept across runs
+([`nightskill/agents/catalog.py`](https://github.com/melih-unsal/nightskill/blob/main/nightskill/agents/catalog.py)).
+
+**Capabilities nobody has done become tasks.** The planner adds groups named "Use: ...", five capabilities
+each, that do every one end to end with sample data and confirm what changed. Codegen then builds one tool
+per capability from its recorded route, and every control a tool names must be one the exploration saw before
+any test runs. [The pipeline](pipeline.md) plays one capability through every stage.
 
 ## Choosing an app: the app finder
 
