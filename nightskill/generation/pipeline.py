@@ -98,7 +98,9 @@ async def result_targets(app: str) -> list[dict[str, Any]]:
                 item["examples"].append(f"{action}: {str(change.get('from'))[:40]!r} -> {str(change.get('to'))[:40]!r}")
     for item in found.values():
         # Only typing changed it: an input. A document typed into that Replace also changes is a result too.
-        item["input"] = item["count"] == item["typed"] or item["role"] in INPUT_ROLES
+        # Nearly only: a search field changed 51 times by typing and twice by keys that reached it while the
+        # explorer meant the document (Writer's Find and Replace) is an input all the same.
+        item["input"] = item["typed"] >= 0.9 * item["count"] or item["role"] in INPUT_ROLES
     return sorted(found.values(), key=lambda i: (i["input"], -(i["count"] - i["typed"]), -i["count"]))
 
 
