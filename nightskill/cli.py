@@ -23,12 +23,15 @@ from rich.table import Table
 
 from nightskill import __version__
 from nightskill.config import get_settings
+from nightskill.sessions import with_session
 
 # Never print local variables in tracebacks: they can hold API keys.
 app = typer.Typer(help="nightskill: your agents learn any app overnight, while you sleep.", no_args_is_help=True,
                   add_completion=False, pretty_exceptions_show_locals=False)
 memory_app = typer.Typer(help="Inspect and maintain the hierarchical memory.", no_args_is_help=True)
 app.add_typer(memory_app, name="memory")
+session_app = typer.Typer(help="Your logins from your own Chrome, for the sandbox browser.", no_args_is_help=True)
+app.add_typer(session_app, name="session")
 console = Console()
 
 
@@ -161,6 +164,8 @@ def learn(
     daemon_port: int = typer.Option(7201, help="--lite: port of the browser slot"),
     keep_open: bool = typer.Option(False, "--keep-open", help="--lite: keep the API and the control room up after "
                                    "the run, until Ctrl-C"),
+    show_browser: bool = typer.Option(False, "--show-browser", help="--lite: open the agents' browser as a window "
+                                      "(sites with bot checks trust it more than a headless one)"),
 ) -> None:
     """Start a learning run and open the live control room.
 
@@ -170,7 +175,7 @@ def learn(
         from nightskill.lite import LiteError, LiteOptions, run_lite
 
         opts = LiteOptions(api_port=api_port, daemon_port=daemon_port, budget_usd=budget, goal=goal,
-                           keep_open=keep_open, open_browser=not no_browser and not os.environ.get("NIGHTSKILL_NO_BROWSER"))
+                           keep_open=keep_open, show_browser=show_browser, open_browser=not no_browser and not os.environ.get("NIGHTSKILL_NO_BROWSER"))
         try:
             res = run_lite(app_name, opts, console)
         except LiteError as exc:
@@ -609,7 +614,7 @@ def access(
 
     async def go() -> dict[str, Any]:
         drv = BrowserDriver()
-        await drv.launch({"name": "access-check", "kind": "web", "url": url})
+        await drv.launch(with_session({"name": "access-check", "kind": "web", "url": url}))
         try:
             rt = AccessRuntime(driver=drv, ctx=CallContext(role="access", persist=False), max_usd=max_usd,
                                use_vision=vision, ledger=ledger, on_event=on_event)
@@ -632,9 +637,130 @@ def access(
     raise typer.Exit(0 if res.get("ok") else 1)
 
 
+@app.command()
+def captcha(
+    url: str = typer.Argument(..., help="A page with a CAPTCHA, e.g. https://nopecha.com/demo/textcaptcha"),
+    limit: int = typer.Option(6, help="Text CAPTCHAs to answer on the page at most"),
+    max_usd: float = typer.Option(0.10, help="Model spend limit for this page"),
+    record: str = typer.Option("", help="Record the browser into this folder (a .webm per page)"),
+    hold_s: float = typer.Option(2.0, help="Keep the browser open this long at the end (to watch or record it)"),
+    as_json: bool = typer.Option(False, "--json", help="Print the result as JSON"),
+) -> None:
+    """Open a page in a local browser and solve its CAPTCHAs with the vision model.
+
+    Text CAPTCHAs are read and typed in, "I am not a robot" boxes are ticked, image puzzles are answered.
+    Runs on this machine, without the API or a database. Spend is added to <data_dir>/spend_ledger.json."""
+    from nightskill.agents.access import SpendLedger
+    from nightskill.agents.captcha import Solver
+    from nightskill.drivers.browser import BrowserDriver
+    from nightskill.models.llm import CallContext
+
+    settings = get_settings()
+    ledger = SpendLedger(settings.data_dir / "spend_ledger.json", settings.global_max_usd)
+    ledger.check(max_usd)
+
+    async def on_event(kind: str, data: dict[str, Any]) -> None:
+        if not as_json:
+            detail = ", ".join(f"{k}={v}" for k, v in data.items() if v not in (None, ""))
+            console.print(f"[cyan]{kind:>8}[/] {detail}"[:300])
+
+    async def go() -> dict[str, Any]:
+        drv = BrowserDriver(record_video_dir=record or None)
+        await drv.launch(with_session({"name": "captcha", "kind": "web", "url": url}))
+        try:
+            await drv.page_op("wait", seconds=1.5)
+            solver = Solver(drv, CallContext(role="captcha", persist=False), max_usd=max_usd, limit=limit, on_event=on_event)
+            res = await solver.solve_page(url)
+            res["final_url"] = drv.page.url
+            res["final_title"] = await drv.page.title()
+            if hold_s > 0:
+                await asyncio.sleep(hold_s)
+            return res
+        finally:
+            await drv.close()
+
+    res = asyncio.run(go())
+    if res.get("cost_usd"):
+        ledger.add(float(res["cost_usd"]), f"captcha {url}")
+    if as_json:
+        console.print_json(json.dumps(res, default=str))
+    else:
+        if not res.get("found"):
+            console.print(f"[yellow]No CAPTCHA found[/] {res.get('skipped', '')}")
+        else:
+            for r in res.get("results", []):
+                color = "green" if r.get("status") in ("solved", "answered") else "red"
+                console.print(f"[{color}]{r.get('status', ''):>9}[/] {r.get('kind')} {r.get('id')} "
+                              f"{r.get('text') or ''} tries={r.get('tries') or r.get('rounds') or ''}")
+            console.print(f"{res.get('solved', 0)} of {len(res.get('results', []))} answered, {res.get('calls', 0)} model "
+                          f"calls, {_usd(res.get('cost_usd'))}. Now on {res.get('final_title')!r} ({res.get('final_url')})")
+    raise typer.Exit(0 if res.get("solved") else 1)
+
+
 def main() -> None:  # pragma: no cover
     app()
 
 
 if __name__ == "__main__":  # pragma: no cover
     sys.exit(main())
+
+
+# Saved browser sessions ----------------------------------------------------------
+
+
+@session_app.command("export")
+def session_export(
+    url: str = typer.Argument(..., help="the site, e.g. https://bank.example"),
+    cdp: str = typer.Option("http://127.0.0.1:9222", "--cdp", help="your Chrome's debugging address"),
+) -> None:
+    """Save one site's login from your running Chrome, for the sandbox browser.
+
+    Start Chrome with a debugging port and its own profile folder (Chrome 136+ refuses the port on the default one),
+    log in to the site there, then run this:
+
+        chrome --remote-debugging-port=9222 --user-data-dir=~/.nightskill/chrome
+    """
+    from nightskill import sessions
+
+    try:
+        state = asyncio.run(sessions.export_from_chrome(cdp, url))
+    except Exception as exc:  # noqa: BLE001
+        console.print(f"[red]Could not read the session from {cdp}[/red]: {str(exc).splitlines()[0][:300]}")
+        console.print("Is Chrome running with --remote-debugging-port? See: nightskill session export --help")
+        raise typer.Exit(1) from exc
+    if not state["cookies"] and not state["origins"]:
+        console.print(f"[yellow]That Chrome has no cookies or storage for {sessions.host_of(url)}.[/yellow] Log in there first.")
+        raise typer.Exit(1)
+    path = sessions.save(url, state)
+    console.print(f"Saved {len(state['cookies'])} cookies and {len(state['origins'])} storage origins to {path}")
+    console.print("This file is a key to your account: keep it out of repositories. "
+                  "Delete it with: nightskill session delete " + sessions.host_of(url))
+    if not sessions.enabled():
+        console.print("[yellow]Saved sessions are off[/yellow] (Settings page, or NIGHTSKILL_BROWSER_SESSIONS): runs will not use it.")
+
+
+@session_app.command("list")
+def session_list(as_json: bool = typer.Option(False, "--json")) -> None:
+    """The saved sessions (sites and counts, never cookie values)."""
+    from nightskill import sessions
+
+    rows = sessions.saved()
+    if as_json:
+        print(json.dumps({"enabled": sessions.enabled(), "sessions": rows}))
+        return
+    console.print(f"Saved sessions are {'on' if sessions.enabled() else 'off'}.")
+    table = Table("site", "cookies", "storage origins", "saved")
+    for r in rows:
+        table.add_row(r["host"], str(r["cookies"]), str(r["origins"]), time.strftime("%Y-%m-%d %H:%M", time.localtime(r["saved_at"])))
+    console.print(table)
+
+
+@session_app.command("delete")
+def session_delete(host: str = typer.Argument(..., help="the site, as `session list` shows it")) -> None:
+    """Delete a saved session."""
+    from nightskill import sessions
+
+    if not sessions.delete(host):
+        console.print(f"No saved session for {host}.")
+        raise typer.Exit(1)
+    console.print(f"Deleted the session for {sessions.host_of(host)}.")

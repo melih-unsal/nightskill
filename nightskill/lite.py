@@ -51,6 +51,9 @@ class LiteOptions:
     goal: str | None = None
     keep_open: bool = False  # keep the API and the control room up after the run, until Ctrl-C
     open_browser: bool = True
+    # The browser the agents drive opens as a window (sites trust a windowed browser more than a headless one).
+    # Screenshots stay the page's own pixels, never the rest of your screen.
+    show_browser: bool = False
     data_dir: Path | None = None  # default: the settings' data_dir (NIGHTSKILL_DATA_DIR)
     extra_env: dict[str, str] = field(default_factory=dict)
 
@@ -85,7 +88,8 @@ def lite_env(opts: LiteOptions, database_url: str, data_dir: Path, ui: bool) -> 
         "NIGHTSKILL_API_URL": opts.api_url,
         "NIGHTSKILL_UI_URL": opts.api_url if ui else "",
         "NIGHTSKILL_PUBLIC_HOST": opts.host,
-        "NIGHTSKILL_BROWSER_HEADLESS": "1",
+        "NIGHTSKILL_BROWSER_HEADLESS": "0" if opts.show_browser else "1",
+        "NIGHTSKILL_BROWSER_VIEWPORT": "1",
         # One browser slot: a second agent would only wait for it.
         "NIGHTSKILL_MAX_PARALLEL_AGENTS": "1",
         "NIGHTSKILL_LOG_FILE": str(lite_dir(data_dir) / "nightskill.log"),
@@ -480,6 +484,11 @@ def run_lite(target: str, opts: LiteOptions, console: Console | None = None) -> 
     if not get_router(reload=True).enabled_providers():
         raise LiteError("no model provider: set ANTHROPIC_API_KEY (or OPENAI_API_KEY, GOOGLE_API_KEY) first")
     ensure_chromium(console)
+    if opts.show_browser:
+        from nightskill.demo.run import has_screen
+
+        if not has_screen():
+            raise LiteError("--show-browser needs a screen (no DISPLAY here); run without it, or under xvfb-run")
     ui = find_ui_dist()
     console.print(f"nightskill lite: data in {folder}", soft_wrap=True)
     pg, db_url = start_postgres(folder / "pgdata")

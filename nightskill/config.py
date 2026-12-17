@@ -94,6 +94,19 @@ class Settings(BaseSettings):
     global_max_usd: float = 4.50  # hard stop over all runs ever recorded in the database
     # Access agent (agents/access.py): gets a web app past certificate errors, bot checks and overlays.
     access_max_usd: float = 0.03  # model spend per page it handles
+    # CAPTCHA solver (agents/captcha.py): a vision model reads text CAPTCHAs, picks the tiles of image puzzles
+    # and ticks "I am not a robot" boxes, so a check on the page does not stop a run.
+    captcha_solver: str = "full"  # full | checkbox (only tick boxes) | off
+    captcha_max_attempts: int = 3  # tries for one CAPTCHA (a new picture after a wrong answer is a new try)
+    captcha_max_usd: float = 0.10  # model spend for one page's CAPTCHAs
+    captcha_deny: str = ""  # comma separated host suffixes where CAPTCHAs are never solved (bank.example,.gov)
+    # Saved browser sessions (nightskill/sessions.py): a site's logins exported from your Chrome start the sandbox
+    # browser there as you. On by default; off on the Settings page or with NIGHTSKILL_BROWSER_SESSIONS=false.
+    browser_sessions: bool = True
+    # The browser's mouse moves and clicks the way a person's does (drivers/human_mouse.py): curved paths, Fitts's
+    # law timing, a spot on the button rather than its center, a held press. auto: only where it matters (a site
+    # with a bot detection script, a CAPTCHA, a saved login), direct and faster elsewhere. always | off.
+    human_mouse: str = "auto"
 
     # Memory.
     l0_min_occurrences: int = _alias("L0_MIN_OCCURRENCES", 3)
@@ -146,7 +159,26 @@ class Settings(BaseSettings):
         return int(w), int(h)
 
 
-# Settings the UI is allowed to change at runtime.
+def _bool(v: Any) -> bool:
+    if isinstance(v, str):
+        return v.strip().lower() in ("1", "true", "yes", "on")
+    return bool(v)
+
+
+MOUSE_MODES = ("auto", "always", "off")
+
+
+def mouse_mode(v: Any) -> str:
+    """auto | always | off; a switch's true and false mean always and off."""
+    text = str(v).strip().lower()
+    if text in MOUSE_MODES:
+        return text
+    if isinstance(v, bool) or text in ("1", "true", "yes", "on", "0", "false", "no", ""):
+        return "always" if _bool(v) else "off"
+    raise ValueError(f"human_mouse is one of {', '.join(MOUSE_MODES)}, not {v!r}")
+
+
+# Settings the UI is allowed to change at runtime. A bool is a switch on the Settings page.
 EDITABLE_SETTINGS = {
     "max_parallel_agents": int,
     "max_steps_per_group": int,
@@ -161,6 +193,8 @@ EDITABLE_SETTINGS = {
     "gen_min_confidence": float,
     "gen_max_tools": int,
     "gen_expand_rounds": int,
+    "browser_sessions": _bool,
+    "human_mouse": mouse_mode,
 }
 
 

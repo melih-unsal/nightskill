@@ -141,6 +141,7 @@ class ExplorerState(TypedDict, total=False):
     todo_nav: dict[str, int]
     objective_reached: str
     access_runs: int  # how often the access agent ran in this group (agents/access.py)
+    captcha_tries: dict[str, int]  # page -> how often the CAPTCHA solver ran on it in this group
     prev_controls: list[str]
     done: bool
     finish_reason: str
@@ -176,6 +177,10 @@ def _tools(state: ExplorerState) -> list[str]:
         for t in ("vision_click", "look_at_screen"):  # a check box in another origin's frame is only on the screenshot
             if t not in tools:
                 tools.append(t)
+        from nightskill.agents.captcha import enabled as captcha_enabled
+
+        if captcha_enabled() and "solve_captcha" not in tools:
+            tools.append("solve_captcha")
     return tools
 
 
@@ -183,6 +188,23 @@ async def _group_cost(group_id: str) -> float:
     async with get_engine().connect() as conn:
         r = (await conn.execute(select(task_groups.c.cost_usd).where(task_groups.c.id == group_id))).scalar_one_or_none()
     return float(r or 0.0)
+
+
+async def _solve_captcha(state: ExplorerState, rt: Runtime, url: str) -> dict[str, Any]:
+    """Run the CAPTCHA solver on the page: its steps are `captcha` events, its model calls count in the run."""
+    from nightskill.agents.captcha import solve_page
+
+    async def on_event(phase: str, data: dict[str, Any]) -> None:
+        await emit(state["run_id"], "captcha", {"phase": phase, "slot": rt.slot.get("name"), **data},
+                   agent_id=state["agent_id"], group_id=state["group"]["id"])
+
+    res = await solve_page(rt.driver, _ctx(state, "captcha"), url, on_event=on_event)
+    if res.get("found"):
+        lines = [f"{r.get('kind')}: {r.get('status')}" + (f" ({r['text']})" if r.get("text") else "") for r in res.get("results", [])]
+        await l3.write(run_id=state["run_id"], app=state["app"], kind="note", agent_id=state["agent_id"],
+                       group_id=state["group"]["id"], step=state.get("step", 0),
+                       text=f"CAPTCHA on {url}: " + ("; ".join(lines) or res.get("skipped") or res.get("error") or "nothing tried"))
+    return res
 
 
 # Nodes ------------------------------------------------------------------------
@@ -212,6 +234,19 @@ async def observe(state: ExplorerState, config: RunnableConfig) -> dict[str, Any
                            text=f"Page access: {access.get('kind')} ({'fixed' if access.get('ok') else 'not fixed'}): "
                                 f"{access.get('note', '')}")
             snap = await rt.driver.snapshot()
+
+    captcha_tries = dict(state.get("captcha_tries") or {})
+    if snap.platform == "web" and "solve_captcha" in _tools(state):
+        page = (snap.url or "").split("#")[0]
+        if captcha_tries.get(page, 0) < 2:
+            from nightskill.agents.captcha import has_captcha
+
+            if await has_captcha(rt.driver):
+                # A CAPTCHA on the page (a gate, a form's code): answer it before deciding anything here.
+                captcha_tries[page] = captcha_tries.get(page, 0) + 1
+                res = await _solve_captcha(state, rt, page)
+                state["vision_calls"] = state.get("vision_calls", 0) + int(res.get("calls") or 0)
+                snap = await rt.driver.snapshot()
 
     if off_app(snap, state["app_spec"]):
         # A redirect or a link that opened another site (docs.rs from crates.io), or an error page: the agent
@@ -303,7 +338,7 @@ async def observe(state: ExplorerState, config: RunnableConfig) -> dict[str, Any
     return {
         "prev_hash": state.get("cur_hash"), "cur_hash": h, "cur_raw": raw, "prev_view": view, "recent": recent, "trace": trace,
         "start_hash": state.get("start_hash") or h, "last_action": None, "vision_calls": vision_calls,
-        "prev_controls": controls, "access_runs": state.get("access_runs", 0),
+        "prev_controls": controls, "access_runs": state.get("access_runs", 0), "captcha_tries": captcha_tries,
     }
 
 
@@ -785,6 +820,12 @@ async def act(state: ExplorerState, config: RunnableConfig) -> dict[str, Any]:
         await rt.driver.reset()
         await emit(state["run_id"], "action", {"step": state.get("step", 0), "describe": "reset app"}, agent_id=state["agent_id"], group_id=gid)
         return {**update, "resets": state.get("resets", 0) + 1, "nav": [], "queue": []}
+    if tool == "solve_captcha":
+        res = await _solve_captcha(state, rt, (snap.url or "").split("#")[0])
+        await emit(state["run_id"], "action", {"step": state.get("step", 0), "describe": "solve the CAPTCHA",
+                                               "ok": bool(res.get("solved")), "slot": rt.slot.get("name")},
+                   agent_id=state["agent_id"], group_id=gid)
+        return {**update, "queue": [], "vision_calls": state.get("vision_calls", 0) + int(res.get("calls") or 0)}
     if tool == "vision_click":
         from nightskill.drivers.vision import locate
 

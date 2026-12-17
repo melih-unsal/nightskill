@@ -1,0 +1,114 @@
+[
+ {
+  "url": "http://127.0.0.1:38787/",
+  "found": true,
+  "solved": 1,
+  "cost_usd": 0.001416,
+  "calls": 1,
+  "final_url": "http://127.0.0.1:38787/members",
+  "final_title": "Members",
+  "answers": [
+   [
+    "solved",
+    "7YUEM",
+    [
+     "7YUEM"
+    ]
+   ]
+  ]
+ },
+ {
+  "url": "http://127.0.0.1:38787/signup",
+  "found": true,
+  "solved": 1,
+  "cost_usd": 0.001416,
+  "calls": 1,
+  "final_url": "http://127.0.0.1:38787/signup",
+  "final_title": "Sign up",
+  "answers": [
+   [
+    "answered",
+    "5ABV4",
+    [
+     "5ABV4"
+    ]
+   ]
+  ]
+ },
+ {
+  "url": "https://nopecha.com/demo/textcaptcha",
+  "found": true,
+  "solved": 8,
+  "cost_usd": 0.011134,
+  "calls": 8,
+  "final_url": "https://nopecha.com/demo/textcaptcha",
+  "final_title": "NopeCHA - Text CAPTCHA Demo",
+  "answers": [
+   [
+    "answered",
+    "55PSJ8",
+    [
+     "55PSJ8"
+    ]
+   ],
+   [
+    "answered",
+    "d2hm2",
+    [
+     "d2hm2"
+    ]
+   ],
+   [
+    "answered",
+    "1047",
+    [
+     "1047"
+    ]
+   ],
+   [
+    "answered",
+    "2B8V",
+    [
+     "2B8V"
+    ]
+   ],
+   [
+    "answered",
+    "AATMAG",
+    [
+     "AATMAG"
+    ]
+   ],
+   [
+    "answered",
+    "2b827",
+    [
+     "2b827"
+    ]
+   ],
+   [
+    "answered",
+    "3N6J6",
+    [
+     "3N6J6"
+    ]
+   ],
+   [
+    "answered",
+    "2XrDD",
+    [
+     "2XrDD"
+    ]
+   ]
+  ]
+ },
+ {
+  "lab_server_checks": [
+   {
+    "answer": "7YUEM",
+    "code": "7YUEM",
+    "ok": true
+   }
+  ]
+ }
+]

@@ -45,6 +45,9 @@ marks a link as dangerous even when its label only says "Account". Generated too
 their controls by that stable selector first, then by ARIA role and name, so they keep working when
 the page re-renders.
 
+Certificate errors behind a proxy, bot checks, CAPTCHAs, cookie walls and sites with strict risk controls have a
+page of their own: [Hard to reach web apps](web-apps.md).
+
 **Linux** needs nothing beyond `docker compose up`: the desktop container is the sandbox.
 
 **Windows.** Run the daemon on the Windows machine that should run the apps. Windows Sandbox is the

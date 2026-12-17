@@ -92,7 +92,11 @@ def test_lite_env_points_everything_at_this_process(clean_env: Path) -> None:
     assert s.api_url == "http://127.0.0.1:8123" and s.ui_url == "" and s.max_parallel_agents == 1
     assert s.embedding_provider == "voyage"
     assert s.log_file == str(clean_env / "lite" / "nightskill.log")
-    assert os.environ["NIGHTSKILL_BROWSER_HEADLESS"] == "1"
+    assert os.environ["NIGHTSKILL_BROWSER_HEADLESS"] == "1" and os.environ["NIGHTSKILL_BROWSER_VIEWPORT"] == "1"
+    import dataclasses
+
+    lite.apply_env(*lite.lite_env(dataclasses.replace(opts, show_browser=True), url, clean_env, ui=False))
+    assert os.environ["NIGHTSKILL_BROWSER_HEADLESS"] == "0"  # a window, still screenshotted as the page only
     slots = pool.configured_slots()
     assert [(sl.name, sl.api_url, sl.vnc_url) for sl in slots] == [("lite1", "http://127.0.0.1:7299", "")]
 
