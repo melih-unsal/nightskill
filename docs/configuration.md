@@ -22,6 +22,7 @@ Everything is documented in [`.env.example`](https://github.com/melih-unsal/nigh
 | `NIGHTSKILL_BROWSER_HEADLESS` | off | headless browser slot: screenshots and clicks use the page's viewport (lite mode sets it) |
 | `NIGHTSKILL_BROWSER_CDP_URL` | | drive your own running Chrome (`http://127.0.0.1:9222`) in a tab of its own: your logins, your IP |
 | `NIGHTSKILL_BROWSER_PROFILE_DIR` | | keep one browser profile on disk, so sites meet the same returning browser |
+| `NIGHTSKILL_BROWSER_SESSIONS` | `true` | start the sandbox browser with the site's login saved by `nightskill session export` (a switch on the Settings page too). Session files are in `<data_dir>/sessions`, readable by you only; they are keys to the accounts, keep them out of repositories |
 | `NIGHTSKILL_BROWSER_CHANNEL` | | `chrome` or `msedge`: the installed browser instead of Playwright's Chromium |
 | `NIGHTSKILL_CAPTCHA_SOLVER` | `full` | `full` answers CAPTCHAs, `checkbox` only ticks "I am not a robot" boxes, `off` |
 | `NIGHTSKILL_CAPTCHA_DENY` | | hosts where CAPTCHAs are never solved (`mybank.example,.gov`) |

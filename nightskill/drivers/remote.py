@@ -47,8 +47,11 @@ class RemoteDriver(UIDriver):
         return max(60.0, float(self._app.get("startup_timeout", 20)) + 30)
 
     async def launch(self, app: dict[str, Any]) -> None:
+        from nightskill.sessions import with_session
+
         self._app = app
-        await self._post("/launch", {"app": app}, timeout=self._startup_wait())
+        # A saved login for the site goes with the launch only (never into the run's state): nightskill/sessions.py.
+        await self._post("/launch", {"app": with_session(app)}, timeout=self._startup_wait())
 
     async def snapshot(self) -> Snapshot:
         r = await self.client.get("/snapshot")

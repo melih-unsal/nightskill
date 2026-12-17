@@ -267,7 +267,8 @@ def create_app(slot: int, web_only: bool = False) -> FastAPI:
                 state["driver"] = make_driver(body.app)
             elif state["app"] and state["app"].get("name") != body.app.get("name"):
                 await state["driver"].close()
-            state["app"] = body.app
+            # A saved login (storage_state) goes to the driver only, never into what this slot keeps or reports.
+            state["app"] = {k: v for k, v in body.app.items() if k != "storage_state"}
             drv = state["driver"]
             if body.app.get("kind") == "web":
                 await drv.launch(body.app)

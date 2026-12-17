@@ -74,7 +74,7 @@ export default function Settings() {
       <section className="card">
         <h2>Limits and memory thresholds</h2>
         <div className="form">
-          {Object.entries(values).map(([k, v]) => (
+          {Object.entries(values).filter(([, v]) => typeof v !== "boolean").map(([k, v]) => (
             <label key={k}>
               <span>{k}</span>
               <input type="number" step="any" value={String(v)} onChange={(e) => setValues({ ...values, [k]: Number(e.target.value) })} />
@@ -86,6 +86,31 @@ export default function Settings() {
           {saved && <span className="ok">{saved}</span>}
           {error && <span className="error">{error}</span>}
         </div>
+      </section>
+
+      <section className="card">
+        <h2>Saved browser sessions</h2>
+        <label className="row">
+          <input type="checkbox" aria-label="use saved browser sessions" checked={Boolean(values.browser_sessions)}
+            onChange={(e) => setValues({ ...values, browser_sessions: e.target.checked })} />
+          <span>Use saved sessions: a run on a site starts its sandbox browser logged in as you</span>
+        </label>
+        <p className="muted small">Save a site's login from your own Chrome with <code>nightskill session export https://site --cdp http://127.0.0.1:9222</code>. Click Save to apply the switch.</p>
+        {(data.sessions ?? []).length === 0 ? <p className="muted small">No saved sessions.</p> : (
+          <table className="table">
+            <thead><tr><th>site</th><th>cookies</th><th>storage origins</th><th>saved</th><th /></tr></thead>
+            <tbody>
+              {data.sessions.map((x: Json) => (
+                <tr key={x.host}>
+                  <td><code>{x.host}</code></td><td>{x.cookies}</td><td>{x.origins}</td>
+                  <td className="small">{new Date(x.saved_at * 1000).toLocaleString()}</td>
+                  <td><button className="btn" onClick={() => api.del(`/api/sessions/${encodeURIComponent(x.host)}`).then(load).catch((e) => setError(e.message))}>Delete</button></td>
+                </tr>
+              ))}
+            </tbody>
+          </table>
+        )}
+        <p className="muted small">A session file is a key to that account. It stays in your data folder (readable by you only) and is never part of a run's events or database.</p>
       </section>
 
       <section className="card small">

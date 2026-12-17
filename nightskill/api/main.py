@@ -16,6 +16,7 @@ from pydantic import BaseModel
 from sqlalchemy import and_, desc, func, select, update
 
 from nightskill import __version__, control
+from nightskill import sessions as browser_sessions
 from nightskill.config import EDITABLE_SETTINGS, get_settings, load_apps_config, save_overrides
 from nightskill.db.engine import get_engine, init_db
 from nightskill.db.tables import cost_entries, events, memory_l2, memory_l3, runs, skills, task_groups
@@ -594,6 +595,7 @@ async def get_settings_api() -> dict[str, Any]:
         "embedding": {"provider": s.embedding_provider, "model": s.embedding_model, "dim": s.embedding_dim},
         "urls": {"langfuse": s.langfuse_public_url, "grafana": s.grafana_url, "api": s.api_url},
         "screen": list(s.screen_size),
+        "sessions": browser_sessions.saved(),  # host and counts only, never cookie values
     }
 
 
@@ -614,6 +616,17 @@ async def put_settings(body: SettingsBody) -> dict[str, Any]:
                 raise HTTPException(400, str(exc)) from exc
     save_overrides(body.settings, body.roles)
     return await get_settings_api()
+
+
+@app.delete("/api/sessions/{host}")
+async def delete_session(host: str) -> dict[str, Any]:
+    try:
+        removed = browser_sessions.delete(host)
+    except ValueError as exc:
+        raise HTTPException(400, str(exc)) from exc
+    if not removed:
+        raise HTTPException(404, f"no saved session for {host}")
+    return {"ok": True, "sessions": browser_sessions.saved()}
 
 
 @app.get("/api/sandbox/slots")

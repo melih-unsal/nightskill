@@ -100,6 +100,9 @@ class Settings(BaseSettings):
     captcha_max_attempts: int = 3  # tries for one CAPTCHA (a new picture after a wrong answer is a new try)
     captcha_max_usd: float = 0.10  # model spend for one page's CAPTCHAs
     captcha_deny: str = ""  # comma separated host suffixes where CAPTCHAs are never solved (bank.example,.gov)
+    # Saved browser sessions (nightskill/sessions.py): a site's logins exported from your Chrome start the sandbox
+    # browser there as you. On by default; off on the Settings page or with NIGHTSKILL_BROWSER_SESSIONS=false.
+    browser_sessions: bool = True
 
     # Memory.
     l0_min_occurrences: int = _alias("L0_MIN_OCCURRENCES", 3)
@@ -152,7 +155,13 @@ class Settings(BaseSettings):
         return int(w), int(h)
 
 
-# Settings the UI is allowed to change at runtime.
+def _bool(v: Any) -> bool:
+    if isinstance(v, str):
+        return v.strip().lower() in ("1", "true", "yes", "on")
+    return bool(v)
+
+
+# Settings the UI is allowed to change at runtime. A bool is a switch on the Settings page.
 EDITABLE_SETTINGS = {
     "max_parallel_agents": int,
     "max_steps_per_group": int,
@@ -167,6 +176,7 @@ EDITABLE_SETTINGS = {
     "gen_min_confidence": float,
     "gen_max_tools": int,
     "gen_expand_rounds": int,
+    "browser_sessions": _bool,
 }
 
 

@@ -420,6 +420,10 @@ class BrowserDriver(UIDriver):
         self.viewport_only = self.headless or bool(self.cdp_url) or _env("NIGHTSKILL_BROWSER_VIEWPORT").lower() in (
             "1", "true", "yes", "on")
         self.app: dict[str, Any] = {}
+        # A saved login for the site (nightskill/sessions.py), given with the launch. Kept apart from self.app so
+        # it never shows up where the app spec goes (events, state, logs).
+        self._session: dict[str, Any] | None = None
+        self._session_added = False
         self._pw = None
         self._browser = None
         self._context = None
@@ -433,6 +437,10 @@ class BrowserDriver(UIDriver):
     async def launch(self, app: dict[str, Any]) -> None:
         from playwright.async_api import async_playwright
 
+        app = dict(app)
+        session = app.pop("storage_state", None)
+        if session != self._session:
+            self._session, self._session_added = session, False
         self.app = app
         if self._pw is None:
             self._pw = await async_playwright().start()
@@ -461,6 +469,10 @@ class BrowserDriver(UIDriver):
                     self._context = await self._pw.chromium.launch_persistent_context(
                         self.profile_dir, headless=self.headless, **args, **self._context_args())
                 await self._add_context_scripts()
+            if self._session and not self._session_added:
+                # A kept profile has its own cookies: the saved session's are added on top, once.
+                await self._context.add_cookies(self._session.get("cookies", []))
+                self._session_added = True
             await self._new_page()
             return
         if self._browser is None:
@@ -531,7 +543,10 @@ class BrowserDriver(UIDriver):
         else:
             if self._context is not None:
                 await self._context.close()
-            self._context = await self._browser.new_context(**self._context_args())
+            args = self._context_args()
+            if self._session:
+                args["storage_state"] = self._session  # cookies and local storage: the site knows you
+            self._context = await self._browser.new_context(**args)
             await self._add_context_scripts()
             self.page = await self._context.new_page()
         self._requests = {}

@@ -427,10 +427,31 @@ offers is the real thing: the browser a site already knows, on the network it al
 | Setting | What the site sees |
 | --- | --- |
 | `NIGHTSKILL_BROWSER_CDP_URL=http://127.0.0.1:9222` | your own Chrome, started with `--remote-debugging-port=9222`: your profile, your logins, your home IP. The agent works in a tab of its own and never closes your browser or your tabs. Chrome 136 and later accept the port only with a profile of its own (`--user-data-dir`) |
+| `nightskill session export URL --cdp http://127.0.0.1:9222` | your login, inside the sandbox browser. The site's cookies and storage are read once from your running Chrome and every later run on that site starts logged in as you, while the agents keep working in the sandbox. On by default; a switch on the Settings page (or `NIGHTSKILL_BROWSER_SESSIONS=false`) turns it off. See [Saved sessions](#saved-sessions) |
 | `NIGHTSKILL_BROWSER_PROFILE_DIR=~/.nightskill/profile` | one profile kept on disk: cookies, logins and history carry over from run to run, so the site meets a returning browser, not a new device each time. A reset keeps them too |
 | `NIGHTSKILL_BROWSER_CHANNEL=chrome` | the installed Google Chrome (or `msedge`) instead of Playwright's Chromium, with its own network stack |
 | `nightskill learn URL --lite --show-browser` | a window instead of a headless browser (screenshots are still only the page) |
 | running nightskill on your own computer | your home or office IP instead of a cloud one: lite mode and `nightskill daemon --web-only` run the browser where they run |
+
+### Saved sessions
+
+Copying a Chrome profile folder does not carry your logins: Chrome encrypts its cookies with a key of the operating
+system. So nightskill reads them from your running Chrome instead, one site at a time:
+
+```bash
+# 1. Chrome with a debugging port (Chrome 136+ wants a profile folder of its own for it); log in to the site there
+google-chrome --remote-debugging-port=9222 --user-data-dir=~/.nightskill/chrome
+# 2. save that site's session
+nightskill session export https://app.example --cdp http://127.0.0.1:9222
+nightskill session list            # sites and counts, never cookie values
+nightskill session delete app.example
+```
+
+Only that site's cookies and local storage are kept, in `<data_dir>/sessions/<host>.json`, readable by you alone.
+A run on the site (or a subdomain of it) then opens its sandbox browser with them. The session goes with the browser
+launch only: it is never part of a run's state, events, logs or database. The Settings page lists the saved
+sessions, deletes them, and has the switch that turns their use on (the default) or off. A session file is a key
+to the account: keep it out of repositories and backups you share.
 
 For such a site, you can also list it in `NIGHTSKILL_CAPTCHA_DENY`, keep one agent (`NIGHTSKILL_MAX_PARALLEL_AGENTS=1`, lite mode's default), keep the exploration read only, and prefer
 the site's own API (open banking) where there is one.
@@ -960,6 +981,7 @@ Everything is documented in [`.env.example`](.env.example). The most useful knob
 | `NIGHTSKILL_CAPTCHA_DENY` | | comma separated hosts where CAPTCHAs are never solved (`mybank.example,.gov`) |
 | `NIGHTSKILL_BROWSER_CDP_URL` | | drive your own running Chrome (`http://127.0.0.1:9222`) in a tab of its own |
 | `NIGHTSKILL_BROWSER_PROFILE_DIR` | | keep one browser profile on disk, so sites meet the same returning browser |
+| `NIGHTSKILL_BROWSER_SESSIONS` | `true` | use the sessions saved with `nightskill session export` (also a switch on the Settings page) |
 | `NIGHTSKILL_BROWSER_CHANNEL` | | `chrome` or `msedge`: the installed browser instead of Playwright's Chromium |
 
 Apps live in [`config/apps.yaml`](config/apps.yaml): how to launch and reset them, the learning goal and

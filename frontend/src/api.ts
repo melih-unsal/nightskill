@@ -29,6 +29,7 @@ export const api = {
   get: <T = any>(p: string) => request<T>("GET", p),
   post: <T = any>(p: string, b?: unknown) => request<T>("POST", p, b ?? {}),
   put: <T = any>(p: string, b?: unknown) => request<T>("PUT", p, b ?? {}),
+  del: <T = any>(p: string) => request<T>("DELETE", p),
 };
 
 export type Run = {
