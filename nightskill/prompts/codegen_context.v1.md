@@ -7,9 +7,11 @@ You turn what nightskill learned about the application "{{ app }}" ({{ title }})
 Each tool will be exposed through an MCP server and drives the real app through its accessibility tree.
 Wanted capabilities: {{ tool_hint or "(none named: build what the knowledge shows the app can do)" }}
 
-Use ONLY the knowledge below. A tool is allowed when the knowledge names its controls and the order of its steps; the
-whole sequence need not have been run once (every tool is tested in the real app before it ships). Cite the ids of the
-knowledge items (L2#id) that support it in `evidence`. Never guess control names: copy role and name exactly from the screens.
+Use ONLY the knowledge below and the catalog capabilities a task gives you (C#id). A tool is allowed when the knowledge
+or a capability's recorded route names its controls and the order of its steps; the whole sequence need not have been
+run once (every tool is tested in the real app before it ships). Cite the ids of the knowledge items (L2#id) that
+support it in `evidence`; a tool built from a capability sets `capability` to its id, and its recorded route is its
+evidence. Never guess control names: copy role and name exactly from the screens or the route.
 
 ## Step language
 - click / double_click: role + name of the control. name may use {param} placeholders, e.g. "Delete {title}".

@@ -180,7 +180,19 @@ def candidate_paths(states: list[dict[str, Any]], edges: list[dict[str, Any]], k
             "from_screen": (by_hash.get(e["from_hash"]) or {}).get("name") or (by_hash.get(e["from_hash"]) or {}).get("window", ""),
             "effect": e.get("description") or "",
         }
+    # The shortest route is often the emptiest screen: Page Break on an empty document shows "no visible change",
+    # on a page with text "Page 1 of 1 -> Pages 1 and 2 of 2". The effect that says the most is kept.
+    for e in edges:
+        k = action_key(e)
+        if k in best:
+            said = e.get("description") or ""
+            if _informative(said) > _informative(best[k]["effect"]):
+                best[k]["effect"] = said
     return sorted(best.values(), key=lambda p: (p["from_screen"], p["length"]))
+
+
+def _informative(effect: str) -> int:
+    return 0 if not effect or "no visible change" in effect else len(effect)
 
 
 def path_text(pid: str, p: dict[str, Any]) -> str:
@@ -334,15 +346,18 @@ async def _refresh(app: str, paths: list[dict[str, Any]]) -> None:
         return
     async with get_engine().begin() as conn:
         rows = {r.key: r for r in await conn.execute(
-            select(app_capabilities.c.key, app_capabilities.c.path, app_capabilities.c.controls)
-            .where(app_capabilities.c.app == app))}
+            select(app_capabilities.c.key, app_capabilities.c.path, app_capabilities.c.controls,
+                   app_capabilities.c.effect).where(app_capabilities.c.app == app))}
         for p in paths:
             r = rows.get(p["key"])
-            path, controls = p["path"][:12], p["controls"][:40]
-            if r is not None and (r.path != path or (controls and r.controls != controls)):
+            path, controls, effect = p["path"][:12], p["controls"][:40], p["effect"][:1000]
+            if r is not None and (r.path != path or (controls and r.controls != controls)
+                                  or _informative(effect) > _informative(r.effect or "")):
                 await conn.execute(update(app_capabilities)
                                    .where(and_(app_capabilities.c.app == app, app_capabilities.c.key == p["key"]))
-                                   .values(path=path, controls=controls or r.controls))
+                                   .values(path=path, controls=controls or r.controls,
+                                           effect=effect if _informative(effect) > _informative(r.effect or "")
+                                           else r.effect))
 
 
 def _row(app: str, run_id: str | None, p: dict[str, Any], v: PathVerdict | None, vec: list[float] | None) -> dict[str, Any]:
