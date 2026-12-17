@@ -12,16 +12,16 @@ from sqlalchemy import and_, desc, select, update
 from sqlalchemy.dialects.postgresql import insert as pg_insert
 
 from nightskill.agents import graph_store
-from nightskill.agents.safety import edge_blocked
 from nightskill.agents.login import refresh_login
+from nightskill.agents.safety import edge_blocked, selector_of
 from nightskill.config import get_app, get_settings
 from nightskill.db.engine import get_engine
 from nightskill.db.tables import cost_entries, memory_l2, memory_l3, runs, skills
 from nightskill.events import emit
 from nightskill.generation import render as R
-from nightskill.generation.specs import (QUERY_ROLES, SEARCH_NAME, CodegenOutput, ToolSpec, clean_name, repeats_other_tool, same_steps, setup_problem,
+from nightskill.generation.specs import (QUERY_ROLES, SEARCH_NAME, CodegenOutput, ToolSpec, annotate, clean_name, repeats_other_tool, same_steps, setup_problem,
                                          add_contrast, validate_spec)
-from nightskill.generation.testing import claude_e2e, e2e_case, run_pytest
+from nightskill.generation.testing import claude_e2e, e2e_case, removed_rows, run_pytest
 from nightskill.log import get_logger
 from nightskill.memory.l2 import consolidate_all
 from nightskill.models.llm import CallContext, invoke
@@ -229,6 +229,17 @@ def _test_fix_notes(failing: list[ToolSpec], ran: dict[str, Any], results: list[
             + (", ".join(f"{t.name}({', '.join(p.name for p in t.params)})" for t in usable or []) or "none"))
 
 
+async def flagged_controls(app: str) -> set[tuple[str, str]]:
+    """(role, name) of every control an explorer flagged as dangerous and did not click."""
+    out = set()
+    for e in await graph_store.all_edges(app):
+        if avoided(e):
+            role, name = selector_of(e["action"])
+            if name.strip():
+                out.add((role, name.strip()))
+    return out
+
+
 def avoided(edge: dict[str, Any]) -> bool:
     """A dangerous action nobody performed (works on database rows and on exported graph edges)."""
     return edge.get("to_hash", edge.get("to")) == "?" and edge_blocked(edge)
@@ -390,6 +401,7 @@ async def generate_for_run(run_id: str, app_name: str, only: list[str] | None = 
 
     await emit(run_id, "generation", {"phase": "codegen", "knowledge_items": len(allowed)})
     seen_css = await _seen_selectors(app_name)
+    flagged = await flagged_controls(app_name)
     held = await _held_data(app_name)
     seen_options = await _option_siblings(app_name)
 
@@ -453,6 +465,7 @@ async def generate_for_run(run_id: str, app_name: str, only: list[str] | None = 
                 ok.remove(t)
         for t in ok:
             add_contrast(t, siblings)
+            annotate(t, flagged)
         # A test that sets up with a tool rejected just above cannot run: it goes back with the others.
         changed = True
         while changed:
@@ -549,6 +562,12 @@ async def generate_for_run(run_id: str, app_name: str, only: list[str] | None = 
                 ran = await run_pytest(server_dir, slot.api_url, on_test=on_test,
                                        only=[t.name for t in pending] if round_ else None)
                 test_results.update(ran)
+                # A tool whose test saw rows disappear is destructive, whatever its buttons are called.
+                for name, why in removed_rows(server_dir).items():
+                    for t in candidates:
+                        if t.name == name and not t.destructive:
+                            t.destructive, t.destructive_why = True, why
+                            annotate(t, flagged)
                 for t in pending:
                     mine = {k: v for k, v in ran.items() if k.startswith(f"test_{t.name}_")}
                     if mine and all(v["passed"] for v in mine.values()):
@@ -585,6 +604,8 @@ async def generate_for_run(run_id: str, app_name: str, only: list[str] | None = 
                     reasons[t.name] = f"its test setup uses {', '.join(broken)}, which failed"
             new_verified = [t for t in candidates if status[t.name] == "verified"]
             verified = list({**kept, **{t.name: t for t in new_verified}}.values())
+            for t in verified:  # tools kept from earlier runs too: exploration may have flagged more since
+                annotate(t, flagged)
             # The shipped server and test suite only contain verified tools.
             server_dir = R.render_server(app, verified, run_id) if verified else server_dir
             if verified and (e2e if e2e is not None else True):
@@ -592,7 +613,7 @@ async def generate_for_run(run_id: str, app_name: str, only: list[str] | None = 
                 await refresh_login(driver, app)
                 e2e_result = await claude_e2e(app_name, server_dir, slot.api_url, task, expect)
     else:
-        verified = list(kept.values())
+        verified = [annotate(t, flagged) for t in kept.values()]
         if verified:  # nothing new passed validation: ship what was verified before
             server_dir = R.render_server(app, verified, run_id)
     for name in kept:
@@ -620,7 +641,8 @@ async def generate_for_run(run_id: str, app_name: str, only: list[str] | None = 
     tools_out = [
         {"name": t.name, "status": status.get(t.name) or ("failed" if t.name in rejected else "candidate"),
          "reason": reasons.get(t.name, ""), "description": t.description, "params": [p.model_dump() for p in t.params],
-         "evidence": t.evidence, "needs_knowledge": reasons.get(t.name, "").startswith("no supporting evidence")}
+         "evidence": t.evidence, "needs_knowledge": reasons.get(t.name, "").startswith("no supporting evidence"),
+         "destructive": bool(t.destructive), "destructive_why": t.destructive_why or ""}
         for t in all_tools
     ]
     report = await write_report(run_id, app, tools_out, l2_items, graph, e2e_result, test_results, missing)
@@ -739,6 +761,10 @@ async def write_report(run_id: str, app: dict[str, Any], tools: list[dict[str, A
             lines.append(f"| `{t['name']}` | {params} | {t['description']} |")
     else:
         lines.append("None yet.")
+    marked = [t for t in verified if t.get("destructive")]
+    if marked:
+        lines += ["", "Marked destructive (`destructiveHint`, so MCP clients ask before running them):", ""]
+        lines += [f"- `{t['name']}`: {t.get('destructive_why') or 'removes data'}" for t in marked]
     lines += ["", "## Skipped or failed", ""]
     lines += [f"- `{t['name']}`: {t['reason'] or t['status']}" for t in failed] or ["Nothing was skipped."]
     if missing:
