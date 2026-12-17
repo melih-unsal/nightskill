@@ -269,7 +269,12 @@ def validate_spec(spec: ToolSpec, allowed_evidence: set[int], results: list[dict
     # one (an editor's document). With several (a web page's result fields) a guess is often wrong: the model is
     # told which ones exist instead.
     controls = [r for r in results or [] if r.get("role") and not r.get("input")]
-    where = controls[0] if len(controls) == 1 else None
+
+    def weight(r: dict[str, Any]) -> int:  # changes by other actions than typing into it
+        return int(r.get("count") or 0) - int(r.get("typed") or 0)
+    # One control, or one that changes far more than the others (a document next to a font size field).
+    where = controls[0] if len(controls) == 1 or (
+        len(controls) > 1 and weight(controls[0]) >= max(5, 5 * max(weight(r) for r in controls[1:]))) else None
     options = " or ".join(f"{r['role']} '{r['name']}'" for r in controls[:3])
     status_text = any(not r.get("role") for r in results or [])  # results also show up as visible text
     typed_queries: set[tuple[str, str]] = set()

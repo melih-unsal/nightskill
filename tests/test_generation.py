@@ -362,6 +362,13 @@ def test_a_read_of_a_button_or_of_nothing_goes_to_where_results_appear():
         assert S.validate_spec(spec, {1}, document) is None
         assert (spec.steps[-1].role, spec.steps[-1].name) == ("text", "")
     assert "returns its label" in S.validate_spec(_replace_spec("push button", "Close"), {1})  # nothing known: rejected
+    # A document changed by 19 other actions next to a font size field changed by one: the document it is.
+    both = [{"role": "text", "name": "Document", "count": 52, "typed": 33, "examples": []},
+            {"role": "text", "name": "", "count": 3, "typed": 2, "examples": []}]
+    spec = _replace_spec("push button", "Redo")
+    assert S.validate_spec(spec, {1}, both) is None and spec.steps[-1].name == "Document"
+    even = [both[0], {"role": "label", "name": "Total", "count": 30, "typed": 0, "examples": []}]
+    assert "returns its label" in S.validate_spec(_replace_spec("push button", "Redo"), {1}, even)  # not guessed
 
 
 @pytest.mark.db
@@ -391,6 +398,14 @@ async def test_result_targets_come_from_what_changed(db):
     one = [r for r in found if r["role"] != "label"]
     assert S.validate_spec(spec, {1}, [{"role": "", "name": "", "count": 9, "examples": []}, *one]) is None
     assert spec.steps[-1].role == "text"  # only the document: the read goes there, never to "visible text"
+    # A search field typed into ten times, and once changed by keys the explorer meant for the document: an input.
+    for i in range(10):
+        await graph_store.add_edge("ed-results", "h4", "h4", {"kind": "type", "selector": {"role": "text", "name": "Find"}},
+                                   f"f{i}", "type into text 'Find' -> x",
+                                   {"changed": {"text:Find": {"from": f"w{i}", "to": f"w{i + 1}"}}}, "r")
+    await graph_store.add_edge("ed-results", "h4", "h4", {"kind": "key", "keys": "ctrl+v"}, "f-key", "press ctrl+v -> x",
+                               {"changed": {"text:Find": {"from": "w10", "to": "w10w10"}}}, "r")
+    assert next(r for r in await result_targets("ed-results") if r["name"] == "Find")["input"]
 
 
 @pytest.mark.db
