@@ -15,7 +15,7 @@ from nightskill.db.tables import events, task_groups
 from nightskill.drivers.base import Action, ActionResult, Element, Snapshot, UIDriver, resolve_selector
 from nightskill.sandbox.pool import Slot
 
-MENUS = {"File": ["New", "Open...", "Quit"], "Edit": ["Copy", "Insert Clipboard", "Preferences..."], "View": ["Zoom In", "Zoom Out"]}
+MENUS = {"File": ["New", "Open...", "Quit"], "Edit": ["Copy", "Share Online", "Preferences..."], "View": ["Zoom In", "Zoom Out"]}
 
 
 def el(name: str, role: str, path: str, states: list[str] | None = None) -> Element:
@@ -136,7 +136,7 @@ def narrow_explorer(messages, schema):  # noqa: ANN001
     if schema is GroupSummary:
         return GroupSummary(summary="explored the editor")
     text = str(messages[-1].content)
-    dangerous = [{"element_id": "insert_clipboard", "reason": "inserts unknown clipboard content"}] if "'Insert Clipboard'" in text else []
+    dangerous = [{"element_id": "share_online", "reason": "publishes the document online"}] if "'Share Online'" in text else []
     plan = [PlannedAction(tool="finish", reason="typing works")] if "Current screen" in text and "Editor" in text else []
     return ExplorerDecision(state_name="screen", state_summary="a screen", dangerous=dangerous, plan=plan)
 
@@ -178,8 +178,8 @@ async def test_the_todo_list_drives_exploration_past_a_narrow_plan(db, fake_llm,
     clicked = set(pool.drivers[0].clicks)
     # Every menu, every safe menu item and both tabs of the dialog the menus led to.
     assert {"File", "Edit", "View", "New", "Open...", "Copy", "Preferences...", "Zoom In", "Zoom Out", "General", "Advanced"} <= clicked
-    # Never: Quit (dangerous by name), Insert Clipboard (flagged by the model), OK (would apply settings).
-    assert not clicked & {"Quit", "Insert Clipboard", "OK"}
+    # Never: Quit (dangerous by name), Share Online (flagged by the model, it leaves the sandbox), OK (would apply settings).
+    assert not clicked & {"Quit", "Share Online", "OK"}
 
     async with get_engine().connect() as conn:
         rows = [r.payload for r in await conn.execute(
@@ -203,7 +203,15 @@ def test_opening_something_is_never_dangerous():
     assert not can_be_dangerous("menu item", "Save As...")
     assert not can_be_dangerous("text", "Name")
     assert not can_be_dangerous("page tab", "Advanced")
-    assert can_be_dangerous("push button", "Discard")  # the model's flag still counts on final actions
+    # The model's flag counts only where the control may leave the sandbox or end the session: clearing or
+    # discarding the scratch copy is a feature to learn, not a danger.
+    assert not can_be_dangerous("push button", "Discard")
+    assert not can_be_dangerous("push button", "Clear")
+    assert not can_be_dangerous("push button", "Accept")
+    assert not can_be_dangerous("menu", "Format")  # a menu of Writer, not formatting a disk
+    assert can_be_dangerous("menu item", "Send Feedback")
+    assert can_be_dangerous("push button", "Print")
+    assert can_be_dangerous("menu item", "Format Drive")
     # Editing the scratch text is what the tools are built from, even all of it at once.
     assert not can_be_dangerous("push button", "Replace All")
     assert not can_be_dangerous("check box", "Replace all in:")
@@ -299,7 +307,7 @@ async def test_the_run_goes_on_while_the_apps_todo_list_has_items(db, fake_llm, 
     assert later and all(g["title"].startswith("Unexplored: ") and g["targets"] for g in later)
     clicked = {c for d in pool.drivers for c in d.clicks}
     assert {"File", "Edit", "View", "New", "Open...", "Copy", "Preferences...", "Zoom In", "Zoom Out", "Advanced"} <= clicked
-    assert not clicked & {"Quit", "Insert Clipboard", "OK"}
+    assert not clicked & {"Quit", "Share Online", "OK"}
     assert await todo.open_items("editor2") == []
 
 
