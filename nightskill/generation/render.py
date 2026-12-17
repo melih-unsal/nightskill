@@ -52,6 +52,21 @@ def step_text(step: dict[str, Any]) -> str:
     return f"{op.replace('_', ' ').capitalize()} {target}"
 
 
+NAV_ROLES = {"link", "tab", "page tab", "menuitem", "menu item"}
+
+
+def acts(t: ToolSpec) -> bool:
+    """A tool that acts and then reads: its test also checks that the read changed, or it proves nothing. Opening
+    a page by fixed links or tabs only goes somewhere: the page it reads may be the one the app starts on (a help
+    desk opens on its ticket queue), and that is the right answer, not a tool that did nothing."""
+    if not any(st.op == "read" for st in t.steps):
+        return False
+    moves = [st for st in t.steps if st.op not in ("read", "wait")]
+    navigation = all(st.op == "navigate" or (st.op == "click" and (st.role or "").lower() in NAV_ROLES
+                                             and "{" not in (st.name or "")) for st in moves)
+    return bool(moves) and not navigation
+
+
 def render_server(app: dict[str, Any], tools: list[ToolSpec], run_id: str) -> Path:
     d = out_dir(app["name"]) / "mcp_server"
     (d / "tests").mkdir(parents=True, exist_ok=True)
@@ -79,7 +94,7 @@ def render_server(app: dict[str, Any], tools: list[ToolSpec], run_id: str) -> Pa
                 "test_name": f"{t.name}_{i + 1}", "tool": t.name, "args": test_args(t, case), "setup": setup,
                 "contains": case.expect_contains, "equals": case.expect_equals,
                 # A tool that acts and then reads: its test also checks that the read changed, or it proves nothing.
-                "acts": any(st.op not in ("read", "wait") for st in t.steps) and any(st.op == "read" for st in t.steps),
+                "acts": acts(t),
                 # A tool that needs no setup is called a second time: it must reach its start state itself.
                 "repeat": not setup and any(st.op not in ("read", "wait") for st in t.steps),
                 # A lookup is also called with another input the app offers: the same answer means it ignores it.
