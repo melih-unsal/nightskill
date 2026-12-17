@@ -141,8 +141,11 @@ and `todo`. Windows and macOS apps run through `nightskill daemon` on that machi
 ## How it works
 
 <p align="center">
-  <img src="docs/architecture.svg" alt="nightskill architecture: the control room, CLI and MCP clients, the API, queue, orchestrator, explorers, dreaming jobs and generator, the sandbox desktops, storage and models" width="100%">
+  <a href="https://melih-unsal.github.io/nightskill/pipeline/"><img src="docs/pipeline.svg" alt="The nightskill pipeline: launch, explore, catalog, dedupe, tasks, codegen, test, ship. Click to open the interactive version." width="100%"></a>
 </p>
+
+Click the pipeline for [the interactive version](https://melih-unsal.github.io/nightskill/pipeline/): each stage
+says what it does, and one Writer capability plays through all of them.
 
 1. A planner splits the app into task groups, and explorers work on them in parallel, each in its own sandbox desktop
    or browser.
@@ -150,12 +153,21 @@ and `todo`. Windows and macOS apps run through `nightskill daemon` on that machi
    Vision is a fallback for screens the tree does not describe, and every vision call is logged.
 3. Every menu, tab and button an explorer sees goes on a todo list. The run continues until that list is done or the
    budget runs out.
-4. Buttons that end the session or act outside the sandbox (Quit, Send, Pay, Delete all) are recorded as dangerous
-   and never pressed.
-5. Background jobs turn the raw log into shared memory while the agents work, so each agent builds on what the
+4. Only buttons that end the session or act outside the sandbox (Quit, Send, Print, Pay) are recorded as dangerous
+   and never pressed. Inside the scratch copy, explorers clear, delete and confirm dialogs like a user would.
+5. Every path of the app graph goes to a small model, which says what it is for: a capability with its arguments,
+   a dialog option, navigation, or nothing. Copies are dropped by similarity search and a model check, so a toolbar
+   button and its shortcut are one capability.
+6. Capabilities nobody has done yet become task groups: explorers do each one end to end with sample data.
+7. Background jobs turn the raw log into shared memory while the agents work, so each agent builds on what the
    others found ([Memory](docs/memory.md)).
-6. The generator writes tools only from well supported knowledge, tests each one on a fresh copy of the app, and
-   ships the ones that pass.
+8. The generator builds one tool per capability. Every control a tool names must be one the exploration saw, and
+   every test value must be one the screen offers, before any test runs. Each tool is tested on a fresh copy of the
+   app, on every free slot at once, and only the ones that pass ship.
+
+<p align="center">
+  <img src="docs/architecture.svg" alt="nightskill architecture: the control room, CLI and MCP clients, the API, queue, orchestrator, explorers, dreaming jobs and generator, the sandbox desktops, storage and models" width="100%">
+</p>
 
 Every run has a USD budget and can be paused, stepped, resumed or stopped from the UI or the CLI. The control room
 shows the agents live, a replay of every step, the memory, the cost of each model call and the generated tools.
