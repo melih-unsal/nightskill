@@ -195,15 +195,16 @@ def writes(spec: ToolSpec) -> bool:
 
 def lookup_params(spec: ToolSpec) -> dict[str, str]:
     """The inputs of a lookup that decide what it returns: "option" for one it clicks or chooses by name (a filter
-    link, a list entry), "query" for one it types into a search field."""
+    link, a list entry), "query" for one it only types into a search field. One it types and then clicks (search
+    an account, open it from the results) is an option: a query that matches nothing would leave nothing to click."""
     if writes(spec) or not any(st.op == "read" for st in spec.steps):
         return {}
     out: dict[str, str] = {}
     for st in spec.steps:
         if st.op in ("click", "double_click") and (m := re.fullmatch(r"\s*\{(\w+)\}\s*", st.name or "")):
-            out.setdefault(m.group(1), "option")
+            out[m.group(1)] = "option"
         elif st.op == "select" and (m := re.fullmatch(r"\s*\{(\w+)\}\s*", st.text or "")):
-            out.setdefault(m.group(1), "option")
+            out[m.group(1)] = "option"
         elif st.op == "type":
             for ph in re.findall(r"\{(\w+)\}", st.text or "") + ([st.param] if st.param else []):
                 out.setdefault(ph, "query")

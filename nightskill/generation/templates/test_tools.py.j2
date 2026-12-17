@@ -86,9 +86,12 @@ async def test_{{ case.test_name }}():
 {% endif %}
 {% if case.contrast %}
     args, other_args = {{ case.args | py }}, {{ case.contrast | py }}
-    async with Client(server.mcp) as client:
-        other = await client.call_tool("{{ case.tool }}", other_args)
-    other = other.data if other.data is not None else (other.content[0].text if other.content else "")
+    try:
+        async with Client(server.mcp) as client:
+            other = await client.call_tool("{{ case.tool }}", other_args)
+        other = other.data if other.data is not None else (other.content[0].text if other.content else "")
+    except Exception as exc:  # noqa: BLE001 - nothing found for the other input is a different answer
+        other = f"error: {exc}"
     assert str(other).strip() != str(output).strip(), (
         f"ignores its input: called with {other_args!r} instead of {args!r} it returned the same {output!r}. The "
         "tool must use its parameters (click or type the value it is given), or the result is not for that input")

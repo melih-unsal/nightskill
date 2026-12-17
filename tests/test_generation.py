@@ -1005,3 +1005,15 @@ async def test_a_failing_second_input_check_says_why_instead_of_crashing(tmp_pat
     ns["server"] = types.SimpleNamespace(APP={}, mcp=None, SPECS={"crm_search": {}})
     with pytest.raises(AssertionError, match="ignores its input: called with {'q': 'zzqx no such entry'}"):
         await ns["test_crm_search_1"]()
+
+
+def test_a_name_typed_into_search_and_then_clicked_gets_another_real_name() -> None:
+    """EspoCRM: search an account, then open it from the results. A query that matches nothing left nothing to
+    click, and the tool failed its test instead of answering differently."""
+    tool = lookup("espocrm_open_account", [S.Step(op="click", role="link", name="Accounts"),
+                                           S.Step(op="type", role="textbox", name="Search", text="{account_name}"),
+                                           S.Step(op="click", role="link", name="{account_name}"),
+                                           S.Step(op="read", source="fields")], "account_name", "Woodgrove Bank", "Woodgrove")
+    assert S.lookup_params(tool) == {"account_name": "option"}
+    S.add_contrast(tool, lambda v: ["Proseware Media"])
+    assert tool.tests[0].contrast == [S.ArgValue(name="account_name", value="Proseware Media")]
