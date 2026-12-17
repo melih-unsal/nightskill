@@ -226,6 +226,32 @@ app_todo = Table(
     _ts("created_at"),
 )
 
+# What the app can do, one row per path of the app graph (see agents/catalog.py): the language model read
+# the path and said what a user could do with it and with which arguments, or that it does nothing worth a
+# tool. A capability that repeats an earlier one (by embedding similarity, then by the model) points to it.
+app_capabilities = Table(
+    "app_capabilities",
+    metadata,
+    Column("id", BigInteger, primary_key=True, autoincrement=True),
+    Column("app", String(64), nullable=False, index=True),
+    Column("key", Text, nullable=False),  # the path's last action (role|name or key|keys): one row per path
+    Column("verdict", String(16), nullable=False, default="capability"),  # capability | duplicate | nothing
+    Column("title", Text, nullable=False, default=""),
+    Column("description", Text, nullable=False, default=""),
+    Column("params", J, nullable=False, default=list),  # [{name, type, description, example, options}]
+    Column("path", J, nullable=False, default=list),  # the recorded steps from the first screen: [{op, role, name, ...}]
+    Column("screen", Text, nullable=False, default=""),  # the window the path ends in
+    Column("controls", J, nullable=False, default=list),  # controls of the screen the path opens (fields, options)
+    Column("effect", Text, nullable=False, default=""),
+    Column("duplicate_of", BigInteger),
+    Column("tries", Integer, nullable=False, default=0),  # task groups sent to do it end to end
+    Column("tool", String(96)),  # the verified tool built from it
+    Column("embedding", Vector(EMBED_DIM)),
+    Column("run_id", String(32)),
+    _ts("created_at"),
+)
+Index("ix_app_capabilities_key", app_capabilities.c.app, app_capabilities.c.key, unique=True)
+
 skills = Table(
     "skills",
     metadata,
