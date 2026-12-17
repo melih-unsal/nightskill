@@ -60,7 +60,7 @@ class Param(BaseModel):
 
 class PathVerdict(BaseModel):
     id: str = Field(description="the path id, e.g. P3")
-    verdict: str = Field(description="capability, navigation or nothing")
+    verdict: str = Field(description="capability, option, navigation or nothing")
     title: str = Field(default="", description="what a user can do, as a short imperative: 'Make the selected text bold'")
     description: str = Field(default="", description="when to use it and what it returns or changes")
     params: list[Param] = Field(default_factory=list)
@@ -241,7 +241,7 @@ async def update_catalog(app: str, run_id: str | None = None, *, title: str = ""
     states = await graph_store.all_states(app)
     edges = await graph_store.all_edges(app)
     paths = candidate_paths(states, edges, await known_keys(app))[:max_paths]
-    counts = {"capability": 0, "duplicate": 0, "nothing": 0}
+    counts = {"capability": 0, "duplicate": 0, "option": 0, "navigation": 0, "nothing": 0}
     if not paths:
         return counts
     if run_id:
@@ -278,7 +278,9 @@ async def update_catalog(app: str, run_id: str | None = None, *, title: str = ""
         for p in batch:
             v = verdicts.get(p["key"])
             if v is None or v.verdict.strip().lower() != "capability" or not v.title.strip():
-                rows.append({**_row(app, run_id, p, v, None), "verdict": "nothing"})
+                said = (v.verdict.strip().lower() if v else "") or "nothing"
+                rows.append({**_row(app, run_id, p, v, None),
+                             "verdict": said if said in ("option", "navigation", "nothing") else "nothing"})
         async with get_engine().begin() as conn:
             for r in rows:
                 r.pop("_vec", None)
