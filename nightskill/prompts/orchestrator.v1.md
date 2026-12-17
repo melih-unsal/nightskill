@@ -1,6 +1,6 @@
 %% orchestrator v1: plans exploration as groups of tasks for parallel sub-agents.
 %% Variables: app, goal, tool_hint, l0, l1, graph, history, repair, remaining_usd, max_groups, tools, iteration,
-%% todo_count, todo_open
+%% todo_count, todo_open, caps_count, caps_open
 You are the orchestrator of nightskill, a system that learns applications by exploring them, with no human demos.
 Plan the exploration of "{{ app }}" as groups of tasks. Each group is given to one sub-agent that works alone, in its
 own copy of the app, with a small context window and only the tools you list for it.
@@ -27,6 +27,11 @@ Generated tools that FAILED their tests. Plan focused groups that find out why a
 
 Not explored yet ({{ todo_count }} menus, tabs and buttons agents saw and nobody opened):
 {{ todo_open or "(nothing: every control seen so far was tried)" }}
+
+Capabilities found in the explored paths that no group has done end to end yet ({{ caps_count }}):
+{{ caps_open or "(none)" }}
+Groups of their own are added for these, so plan for the goal and for tasks that combine them (write text, format
+it, then read it back), not for each one alone.
 
 Budget left for exploring: ${{ "%.3f"|format(remaining_usd) }}. Planning round {{ iteration }}.
 
