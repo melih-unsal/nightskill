@@ -55,6 +55,9 @@ class LiteOptions:
     # Screenshots stay the page's own pixels, never the rest of your screen.
     show_browser: bool = False
     data_dir: Path | None = None  # default: the settings' data_dir (NIGHTSKILL_DATA_DIR)
+    # A run of the same app that did not finish (Ctrl-C, a crash, a reboot) continues from its last checkpoint,
+    # unless this is set.
+    new_run: bool = False
     extra_env: dict[str, str] = field(default_factory=dict)
 
     @property
@@ -412,6 +415,45 @@ async def _api(c: httpx.AsyncClient, method: str, path: str, **kw: Any) -> Any:
     return r.json()
 
 
+UNFINISHED = ("running", "generating", "queued", "paused")
+INTERRUPTED = "interrupted: run the same command again to continue from the last checkpoint"
+
+
+async def unfinished_run(app_name: str) -> dict[str, Any] | None:
+    """The app's newest run that did not finish: its process was stopped or killed before the end.
+
+    A run that was running is marked paused first (nothing holds it any more), so resuming it continues from its
+    last checkpoint instead of from the start.
+    """
+    from sqlalchemy import select, update
+
+    from nightskill.db.engine import get_engine
+    from nightskill.db.tables import runs, task_groups
+
+    async with get_engine().begin() as conn:
+        row = (await conn.execute(select(runs).where(runs.c.app == app_name, runs.c.status.in_(UNFINISHED))
+                                  .order_by(runs.c.created_at.desc()).limit(1))).first()
+        if row is not None and row.status != "paused":
+            await conn.execute(update(runs).where(runs.c.id == row.id).values(status="paused", pause_reason=INTERRUPTED))
+            await conn.execute(update(task_groups).where(task_groups.c.run_id == row.id, task_groups.c.status == "running")
+                               .values(status="paused"))
+    return dict(row._mapping) if row is not None else None
+
+
+async def _start_run(c: httpx.AsyncClient, app_name: str, opts: LiteOptions, console: Console) -> dict[str, Any]:
+    """Continues the app's unfinished run, or starts a new one."""
+    old = None if opts.new_run else await unfinished_run(app_name)
+    if old is not None:
+        await _api(c, "POST", f"/api/runs/{old['id']}/control", json={"action": "resume"})
+        console.print(f"Continuing run [bold]{old['id']}[/] for [bold]{app_name}[/] from its last checkpoint "
+                      f"(spent ${float(old['cost_usd'] or 0):.2f} of ${float(old['budget_usd']):.2f}). "
+                      "Start over with --new.")
+        return (await _api(c, "GET", f"/api/runs/{old['id']}"))["run"]
+    run = await _api(c, "POST", "/api/runs", json={"app": app_name, "budget_usd": opts.budget_usd, "goal": opts.goal})
+    console.print(f"Started run [bold]{run['id']}[/] for [bold]{app_name}[/] (budget ${float(run['budget_usd']):.2f}).")
+    return run
+
+
 async def _run(target: str, opts: LiteOptions, console: Console, ui: Path | None) -> dict[str, Any]:
     from nightskill.api.main import app as api
     from nightskill.config import get_settings
@@ -430,10 +472,8 @@ async def _run(target: str, opts: LiteOptions, console: Console, ui: Path | None
         await server.start()  # creates the schema (init_db) and seeds the L0 memory
         app_name = await register_app(target)
         async with httpx.AsyncClient(base_url=opts.api_url, timeout=60) as c:
-            run = await _api(c, "POST", "/api/runs",
-                             json={"app": app_name, "budget_usd": opts.budget_usd, "goal": opts.goal})
+            run = await _start_run(c, app_name, opts, console)
             run_id = run["id"]
-            console.print(f"Started run [bold]{run_id}[/] for [bold]{app_name}[/] (budget ${float(run['budget_usd']):.2f}).")
             if ui is not None:
                 live = f"{opts.api_url}/live/{run_id}"
                 console.print(f"Live view: [bold cyan]{live}[/]")
@@ -481,11 +521,12 @@ async def _run(target: str, opts: LiteOptions, console: Console, ui: Path | None
         if progress is not None:
             remove_local_listener(progress)
         await _stop_tasks()
-        if run_id is not None and not finished:  # Ctrl-C: the run's task is gone, do not leave it "running"
+        if run_id is not None and not finished:
+            # Ctrl-C: the run's task is gone, do not leave it "running". Paused, the same command continues it.
             from nightskill.api.main import _set_status
 
             with contextlib.suppress(Exception):
-                await _set_status(run_id, "stopped", None)
+                await _set_status(run_id, "paused", INTERRUPTED)
         await server.stop()
 
 
