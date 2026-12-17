@@ -28,7 +28,12 @@ screen the route opens. Set `capability` to its id (the number after C#).
 - A route that opens a dialog ends with its confirm button (OK, Insert, Replace) and then a read of what changed.
   A capability that acts on selected text first selects it (ctrl+a in the document) in the tool's own steps, and
   its test writes the text with setup.
-- Skip a capability that only navigates or shows something no caller would want.
+- Skip a capability that only navigates or shows something no caller would want. Do not skip one because you
+  are unsure it works: every tool is tested on a fresh copy of the app and only the ones that pass ship. When the
+  effect does not show in the document text (a chart, an image, a page break), read what does show it: the status
+  bar, the visible text, or the window title.
+- Several capabilities that are steps of one task (open Find and Replace, type the search text, Replace All) are
+  one tool with their values as arguments; list the others in `missing` only when no tool covers them.
 {{ caps }}
 {% elif more %}
 These tools are built already (each with what it does):
