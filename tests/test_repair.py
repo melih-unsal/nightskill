@@ -85,3 +85,42 @@ def test_repair_command_sends_the_noted_failures(tmp_path: Path, monkeypatch) ->
     assert sent == [{"app": "crm", "budget_usd": 0.2, "repair": {"crm_filter_orders": "gone"}}]
     CliRunner().invoke(cli.app, ["repair", "crm", "--tool", "crm_read_order"])
     assert sent[-1]["repair"] == {"crm_read_order": "it no longer works on the app"}
+
+
+def test_a_control_a_page_draws_late_is_looked_for_again(monkeypatch) -> None:
+    answers = iter([{"ok": False, "error": "element not found in the current page: button 'All'"}, {"ok": True}])
+
+    class Resp:
+        def __init__(self, body: dict) -> None:
+            self.body = body
+
+        def raise_for_status(self) -> None: ...
+
+        def json(self) -> dict:
+            return self.body
+
+    class C:
+        def __enter__(self): return self
+        def __exit__(self, *a): return False
+        def post(self, path, json): return Resp(next(answers))
+
+    monkeypatch.setattr(rt, "_client", lambda: C())
+    monkeypatch.setattr(rt.time, "sleep", lambda s: None)
+    assert rt._act({"kind": "click", "selector": {"role": "button", "name": "All"}})["ok"]
+    monkeypatch.setenv("NIGHTSKILL_FIND_WAIT", "0")
+    answers = iter([{"ok": False, "error": "element not found"}])
+    with pytest.raises(rt.ToolError, match="not found"):
+        rt._act({"kind": "click", "selector": {"role": "button", "name": "Gone"}})
+
+
+def test_a_detail_page_that_shows_its_values_as_text_reads_as_its_text(monkeypatch) -> None:
+    snap = {"window_title": "Lucas Silva", "texts": ["Home", "Contacts", "Name Lucas Silva Accounts Woodgrove Bank",
+                                                      "Ops lead"],
+            "elements": [{"role": "link", "name": "Home"}, {"role": "link", "name": "Contacts"},
+                         {"role": "textbox", "name": "Write your comment here", "value": ""}]}
+    monkeypatch.setattr(rt, "snapshot", lambda: snap)
+    monkeypatch.setenv("NIGHTSKILL_READ_SETTLE", "0")
+    out = json.loads(rt._read({"op": "read", "source": "fields"}, {}))
+    assert out["text"] == ["Name Lucas Silva Accounts Woodgrove Bank", "Ops lead"]  # without the menu
+    snap["elements"][2]["value"] = "hello"
+    assert json.loads(rt._read({"op": "read", "source": "fields"}, {})) == {"Write your comment here": "hello"}
