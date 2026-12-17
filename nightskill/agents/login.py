@@ -69,6 +69,13 @@ async def login(driver: Any, url: str, ask: Ask | None, note: Callable[[str, dic
     if st.get("stage") not in ("login", "user"):
         return {"ok": True, "status": "not_needed", "note": "no login form on the first page"}
     host = sessions.host_of(url)
+    if sessions.lookup(url) is not None:
+        # The saved session no longer opens the app (the site ended it): log in afresh, without its old cookies.
+        sessions.delete(host)
+        if (await driver.page_op("login_reset")).get("ok"):
+            st = await _state(driver)
+            if st.get("stage") not in ("login", "user"):
+                return await login(driver, url, ask, note, found=st)
     cred = credentials.lookup(url)
     reason = "The first page of the app asks to log in."
     for _ in range(MAX_LOGIN_TRIES):
