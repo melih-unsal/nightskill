@@ -1017,3 +1017,18 @@ def test_a_name_typed_into_search_and_then_clicked_gets_another_real_name() -> N
     assert S.lookup_params(tool) == {"account_name": "option"}
     S.add_contrast(tool, lambda v: ["Proseware Media"])
     assert tool.tests[0].contrast == [S.ArgValue(name="account_name", value="Proseware Media")]
+
+
+def test_opening_a_page_by_fixed_links_is_not_asked_to_change_what_it_reads() -> None:
+    """osTicket opens on its open ticket queue: Tickets > Open reads the same list, and that is right."""
+    queue = lookup("osticket_list_open", [S.Step(op="click", role="link", name="Tickets"),
+                                          S.Step(op="click", role="link", name="Open"), S.Step(op="read", source="rows")],
+                   "x", "y", "z")
+    assert not R.acts(queue)
+    opened = lookup("crm_open", [S.Step(op="click", role="link", name="{name}"), S.Step(op="read", source="fields")],
+                    "name", "Ada", "Ada")
+    pressed = lookup("calc_sqrt", [S.Step(op="click", role="button", name="sqrt"), S.Step(op="read", source="text0")],
+                     "x", "9", "3")
+    typed = lookup("crm_search", [S.Step(op="type", role="textbox", name="q", text="{q}"), S.Step(op="read", source="rows")],
+                   "q", "Ada", "Ada")
+    assert R.acts(opened) and R.acts(pressed) and R.acts(typed)

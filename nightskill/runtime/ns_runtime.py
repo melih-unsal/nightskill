@@ -139,6 +139,10 @@ def _read(step: dict[str, Any], params: dict[str, Any]) -> str:
     # Counters and labels update a moment after the input that changed them (search results, totals).
     time.sleep(float(os.environ.get("NIGHTSKILL_READ_SETTLE", "0.4")))
     snap = snapshot()
+    deadline = time.monotonic() + float(os.environ.get("NIGHTSKILL_FIND_WAIT", "6"))
+    while not (snap.get("elements") or snap.get("texts")) and time.monotonic() < deadline:
+        time.sleep(0.5)  # a page still loading after the last click: nothing to read yet
+        snap = snapshot()
     source = step.get("source") or "text0"
     if source == "text0":
         return (snap.get("texts") or [""])[0]

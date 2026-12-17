@@ -124,3 +124,11 @@ def test_a_detail_page_that_shows_its_values_as_text_reads_as_its_text(monkeypat
     assert out["text"] == ["Name Lucas Silva Accounts Woodgrove Bank", "Ops lead"]  # without the menu
     snap["elements"][2]["value"] = "hello"
     assert json.loads(rt._read({"op": "read", "source": "fields"}, {})) == {"Write your comment here": "hello"}
+
+
+def test_a_read_waits_for_a_page_that_is_still_loading(monkeypatch) -> None:
+    pages = iter([{"window_title": "", "elements": [], "texts": []},
+                  {"window_title": "Ticket", "elements": [], "texts": ["Cannot log in to the portal"]}])
+    monkeypatch.setattr(rt, "snapshot", lambda: next(pages))
+    monkeypatch.setattr(rt.time, "sleep", lambda s: None)
+    assert rt._read({"op": "read", "source": "texts"}, {}) == "Cannot log in to the portal"
