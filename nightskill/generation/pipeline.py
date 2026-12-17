@@ -420,6 +420,21 @@ async def _existing_verified(app: str) -> list[ToolSpec]:
     return [ToolSpec.model_validate(v) for v in json.loads(path.read_text()).values()]
 
 
+async def _previous_verified(app: str) -> list[ToolSpec]:
+    """The tools the last generation verified (they ship now), from the database and the shipped server."""
+    found = {t.name: t for t in await _existing_verified(app)}
+    async with get_engine().connect() as conn:
+        rows = await conn.execute(select(skills.c.name, skills.c.spec)
+                                  .where(and_(skills.c.app == app, skills.c.status == "verified")))
+        for r in rows:
+            if r.name not in found:
+                try:
+                    found[r.name] = ToolSpec.model_validate(r.spec)
+                except ValueError:  # a spec of an older format: it is written again if still wanted
+                    continue
+    return list(found.values())
+
+
 async def generate_for_run(run_id: str, app_name: str, only: list[str] | None = None, e2e: bool | None = None) -> dict[str, Any]:
     app = get_app(app_name)
     prefix = app_name.replace("-", "_")
@@ -540,6 +555,15 @@ async def generate_for_run(run_id: str, app_name: str, only: list[str] | None = 
         candidates += fixed
         specs = [t for t in specs if t.name not in {f.name for f in fixed}] + fixed
         rejected = {n: still.get(n, r) for n, r in rejected.items() if n not in {f.name for f in fixed}}
+
+    if not only:
+        # Tools verified by an earlier run come back: tested again with this run's tools and kept if they still
+        # pass, so what a run learns adds up night after night instead of being written again from scratch.
+        for t in await _previous_verified(app_name):
+            twin = {same_steps(t)}
+            candidates = [c for c in candidates if c.name != t.name and same_steps(c) not in twin] + [annotate(t, flagged)]
+            specs = [x for x in specs if x.name != t.name and same_steps(x) not in twin] + [t]
+            rejected.pop(t.name, None)
 
     if missing and not only and len(specs) < 6:
         # The model left wanted capabilities out, often as "risky" or "not verified": one more look at just

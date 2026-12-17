@@ -798,8 +798,13 @@ async def test_more_rounds_build_tools_beyond_the_wanted_ones_up_to_the_cap(db, 
     from nightskill.memory.embeddings import embed_documents
     from nightskill.sandbox.pool import Slot
 
-    monkeypatch.setattr(type(get_settings()), "outputs_dir", tmp_path, raising=False)
-    capped = get_settings().model_copy(update={"gen_max_tools": 3, "gen_expand_rounds": 3})
+    capped = get_settings().model_copy(update={"gen_max_tools": 3, "gen_expand_rounds": 3, "outputs_dir": tmp_path})
+    monkeypatch.setattr(P.R, "get_settings", lambda: capped)  # no server shipped by another test comes back
+    from nightskill.db.engine import get_engine
+    from nightskill.db.tables import skills
+
+    async with get_engine().begin() as conn:  # nor tools another test verified in the shared database
+        await conn.execute(skills.delete().where(skills.c.app == "texteditor"))
     vec = (await embed_documents(["Write and undo in the editor"]))[0]
     l2_id, _ = await l2.store_inference(l2.Inference(kind="procedure", title="Write and undo", confidence=0.95, sources=[],
                                                      text="Type into the document; Edit > Undo takes the last edit back."),
@@ -853,6 +858,63 @@ async def test_more_rounds_build_tools_beyond_the_wanted_ones_up_to_the_cap(db, 
     assert len(calls) == 2  # the cap was reached: no third round
     assert "These tools are built already" in calls[1][1] and "texteditor_write_text(text)" in calls[1][1]
     assert len({system for system, _ in calls}) == 1 and "Write and undo" in calls[0][0]  # one cached context
+
+
+async def test_tools_verified_by_an_earlier_run_are_tested_again_and_kept(db, tmp_path, monkeypatch):
+    from contextlib import asynccontextmanager
+
+    import nightskill.generation.pipeline as P
+    from nightskill.config import get_settings
+    from nightskill.db.engine import get_engine
+    from nightskill.db.tables import skills
+    from nightskill.memory import l2
+    from nightskill.memory.embeddings import embed_documents
+    from nightskill.sandbox.pool import Slot
+
+    settings = get_settings().model_copy(update={"gen_max_tools": 4, "gen_expand_rounds": 0, "outputs_dir": tmp_path})
+    monkeypatch.setattr(P.R, "get_settings", lambda: settings)
+    monkeypatch.setattr(P, "get_settings", lambda: settings)
+    vec = (await embed_documents(["Write in the editor"]))[0]
+    l2_id, _ = await l2.store_inference(l2.Inference(kind="procedure", title="Write", confidence=0.95, sources=[],
+                                                     text="Type into the document."), "texteditor", "night-2", vec)
+    read = {"op": "read", "source": "element", "role": "text", "name": ""}
+    write = S.ToolSpec.model_validate({
+        "name": "texteditor_write_text", "description": "Use to write.", "returns": "text", "evidence": [l2_id],
+        "params": [{"name": "text", "type": "string", "description": "t"}],
+        "steps": [{"op": "type", "role": "text", "name": "", "text": "{text}", "clear": True}, read],
+        "tests": [{"args": [{"name": "text", "value": "hello"}], "expect_contains": "hello"}]})
+    undo = S.ToolSpec.model_validate({
+        "name": "texteditor_undo", "description": "Use to undo.", "returns": "text", "evidence": [999],
+        "steps": [{"op": "key", "keys": "ctrl+z"}, read],
+        "tests": [{"args": [], "expect_contains": "hello",
+                   "setup": [{"tool": "texteditor_write_text", "args": [{"name": "text", "value": "hello"}]}]}]})
+    async with get_engine().begin() as conn:  # verified on the first night, with evidence this night does not have
+        await conn.execute(skills.delete().where(skills.c.app == "texteditor"))
+        await conn.execute(skills.insert().values(app="texteditor", name=undo.name, description=undo.description,
+                                                  spec=undo.model_dump(), status="verified", run_id="night-1", source_l2=[]))
+    tested: list[str] = []
+
+    async def fake_invoke(ctx, messages, *, schema=None, **kw):  # noqa: ANN001, ARG001
+        return None, S.CodegenOutput.model_validate({"tools": [write] if "texteditor_write_text" not in str(messages[-1].content) else []})
+
+    async def fake_pytest(server_dir, url, timeout=900, on_test=None, only=None):  # noqa: ANN001, ARG001
+        code = (server_dir / "tests" / "test_texteditor_tools.py").read_text()
+        names = [n for n in ("test_texteditor_write_text_1", "test_texteditor_undo_1") if f"def {n}" in code]
+        tested.extend(names)
+        return {n: {"passed": True, "message": ""} for n in names}
+
+    class Pool:
+        @asynccontextmanager
+        async def acquire(self, **kw):  # noqa: ANN003, ARG002
+            yield Slot(name="slot1", index=1, api_url="http://fake", vnc_url=""), None
+
+    monkeypatch.setattr(P, "invoke", fake_invoke)
+    monkeypatch.setattr(P, "run_pytest", fake_pytest)
+    monkeypatch.setattr(P, "get_pool", lambda: Pool())
+    result = await P.generate_for_run("night-2", "texteditor", e2e=False)
+    assert "test_texteditor_undo_1" in tested  # tested again, not shipped on trust
+    assert sorted(t["name"] for t in result["tools"] if t["status"] == "verified") == ["texteditor_undo",
+                                                                                        "texteditor_write_text"]
 
 
 def test_a_parameter_no_step_uses_is_rejected():
