@@ -33,35 +33,13 @@ def check(output: str, contains: str | None, equals: str | None) -> bool:
     return bool(out)
 
 
-async def test_libreoffice_writer_save_as_1():
-    rt.reset_app(server.APP)
-    async with Client(server.mcp) as client:
-        await client.call_tool("libreoffice_writer_write_text", {'text': 'hello'})  # setup
-        before = rt.read_before(server.APP, server.SPECS["libreoffice_writer_save_as"], {'filename': 'testdoc'})
-        result = await client.call_tool("libreoffice_writer_save_as", {'filename': 'testdoc'})
-    output = result.data if result.data is not None else (result.content[0].text if result.content else "")
-    assert check(str(output), 'testdoc', None), f"got {output!r}"
-    assert before is None or str(before).strip() != str(output).strip(), (
-        f"inconclusive: the tool read {output!r}, the same as before it acted, so the test cannot tell whether "
-        "it did anything. Use args or a setup that make its effect show (the square root of 9, not of 0)")
-
-async def test_libreoffice_writer_undo_last_typing_1():
-    rt.reset_app(server.APP)
-    async with Client(server.mcp) as client:
-        await client.call_tool("libreoffice_writer_write_text", {'text': 'hello world'})  # setup
-        before = rt.read_before(server.APP, server.SPECS["libreoffice_writer_undo_last_typing"], {})
-        result = await client.call_tool("libreoffice_writer_undo_last_typing", {})
-    output = result.data if result.data is not None else (result.content[0].text if result.content else "")
-    assert check(str(output), '', None), f"got {output!r}"
-    assert before is None or str(before).strip() != str(output).strip(), (
-        f"inconclusive: the tool read {output!r}, the same as before it acted, so the test cannot tell whether "
-        "it did anything. Use args or a setup that make its effect show (the square root of 9, not of 0)")
-
 async def test_libreoffice_writer_write_text_1():
     rt.reset_app(server.APP)
     async with Client(server.mcp) as client:
         before = rt.read_before(server.APP, server.SPECS["libreoffice_writer_write_text"], {'text': 'hello world'})
+        shown = rt.rows_now()
         result = await client.call_tool("libreoffice_writer_write_text", {'text': 'hello world'})
+        rt.note_removed("libreoffice_writer_write_text", shown, rt.rows_now())
     output = result.data if result.data is not None else (result.content[0].text if result.content else "")
     assert check(str(output), 'hello world', None), f"got {output!r}"
     assert before is None or str(before).strip() != str(output).strip(), (
@@ -74,38 +52,454 @@ async def test_libreoffice_writer_write_text_1():
         f"not repeatable: called again right after the first call it returned {output!r}. A tool must reach the "
         "state it needs with its own steps (close a dialog, clear an entry), not rely on a fresh app")
 
-async def test_libreoffice_writer_bold_all_text_1():
+async def test_libreoffice_writer_count_words_1():
+    rt.reset_app(server.APP)
+    async with Client(server.mcp) as client:
+        await client.call_tool("libreoffice_writer_write_text", {'text': 'Test item 1 hello world.'})  # setup
+        before = rt.read_before(server.APP, server.SPECS["libreoffice_writer_count_words"], {})
+        result = await client.call_tool("libreoffice_writer_count_words", {})
+    output = result.data if result.data is not None else (result.content[0].text if result.content else "")
+    assert check(str(output), '5 words', None), f"got {output!r}"
+    assert before is None or str(before).strip() != str(output).strip(), (
+        f"inconclusive: the tool read {output!r}, the same as before it acted, so the test cannot tell whether "
+        "it did anything. Use args or a setup that make its effect show (the square root of 9, not of 0)")
+
+async def test_libreoffice_writer_find_text_1():
+    rt.reset_app(server.APP)
+    async with Client(server.mcp) as client:
+        await client.call_tool("libreoffice_writer_write_text", {'text': 'apple banana apple'})  # setup
+        before = rt.read_before(server.APP, server.SPECS["libreoffice_writer_find_text"], {'find_text': 'apple'})
+        result = await client.call_tool("libreoffice_writer_find_text", {'find_text': 'apple'})
+    output = result.data if result.data is not None else (result.content[0].text if result.content else "")
+    assert check(str(output), 'Selected', None), f"got {output!r}"
+    assert before is None or str(before).strip() != str(output).strip(), (
+        f"inconclusive: the tool read {output!r}, the same as before it acted, so the test cannot tell whether "
+        "it did anything. Use args or a setup that make its effect show (the square root of 9, not of 0)")
+
+async def test_libreoffice_writer_save_document_1():
     rt.reset_app(server.APP)
     async with Client(server.mcp) as client:
         await client.call_tool("libreoffice_writer_write_text", {'text': 'hello world'})  # setup
-        before = rt.read_before(server.APP, server.SPECS["libreoffice_writer_bold_all_text"], {})
-        result = await client.call_tool("libreoffice_writer_bold_all_text", {})
+        before = rt.read_before(server.APP, server.SPECS["libreoffice_writer_save_document"], {'file_name': 'my_document'})
+        shown = rt.rows_now()
+        result = await client.call_tool("libreoffice_writer_save_document", {'file_name': 'my_document'})
+        rt.note_removed("libreoffice_writer_save_document", shown, rt.rows_now())
+    output = result.data if result.data is not None else (result.content[0].text if result.content else "")
+    assert check(str(output), 'my_document', None), f"got {output!r}"
+    assert before is None or str(before).strip() != str(output).strip(), (
+        f"inconclusive: the tool read {output!r}, the same as before it acted, so the test cannot tell whether "
+        "it did anything. Use args or a setup that make its effect show (the square root of 9, not of 0)")
+
+async def test_libreoffice_writer_extend_selection_left_1():
+    rt.reset_app(server.APP)
+    async with Client(server.mcp) as client:
+        await client.call_tool("libreoffice_writer_write_text", {'text': 'hello world'})  # setup
+        before = rt.read_before(server.APP, server.SPECS["libreoffice_writer_extend_selection_left"], {})
+        result = await client.call_tool("libreoffice_writer_extend_selection_left", {})
+    output = result.data if result.data is not None else (result.content[0].text if result.content else "")
+    assert check(str(output), 'Selected: 1 word, 1 character', None), f"got {output!r}"
+    assert before is None or str(before).strip() != str(output).strip(), (
+        f"inconclusive: the tool read {output!r}, the same as before it acted, so the test cannot tell whether "
+        "it did anything. Use args or a setup that make its effect show (the square root of 9, not of 0)")
+
+async def test_libreoffice_writer_insert_page_break_1():
+    rt.reset_app(server.APP)
+    async with Client(server.mcp) as client:
+        await client.call_tool("libreoffice_writer_write_text", {'text': 'hello world'})  # setup
+        before = rt.read_before(server.APP, server.SPECS["libreoffice_writer_insert_page_break"], {})
+        result = await client.call_tool("libreoffice_writer_insert_page_break", {})
+    output = result.data if result.data is not None else (result.content[0].text if result.content else "")
+    assert check(str(output), 'Pages 1 and 2 of 2', None), f"got {output!r}"
+    assert before is None or str(before).strip() != str(output).strip(), (
+        f"inconclusive: the tool read {output!r}, the same as before it acted, so the test cannot tell whether "
+        "it did anything. Use args or a setup that make its effect show (the square root of 9, not of 0)")
+
+async def test_libreoffice_writer_insert_endnote_1():
+    rt.reset_app(server.APP)
+    async with Client(server.mcp) as client:
+        before = rt.read_before(server.APP, server.SPECS["libreoffice_writer_insert_endnote"], {})
+        shown = rt.rows_now()
+        result = await client.call_tool("libreoffice_writer_insert_endnote", {})
+        rt.note_removed("libreoffice_writer_insert_endnote", shown, rt.rows_now())
+    output = result.data if result.data is not None else (result.content[0].text if result.content else "")
+    assert check(str(output), 'Page', None), f"got {output!r}"
+    assert before is None or str(before).strip() != str(output).strip(), (
+        f"inconclusive: the tool read {output!r}, the same as before it acted, so the test cannot tell whether "
+        "it did anything. Use args or a setup that make its effect show (the square root of 9, not of 0)")
+    async with Client(server.mcp) as client:
+        again = await client.call_tool("libreoffice_writer_insert_endnote", {})
+    output = again.data if again.data is not None else (again.content[0].text if again.content else "")
+    assert check(str(output), 'Page', None), (
+        f"not repeatable: called again right after the first call it returned {output!r}. A tool must reach the "
+        "state it needs with its own steps (close a dialog, clear an entry), not rely on a fresh app")
+
+async def test_libreoffice_writer_open_word_count_dialog_1():
+    rt.reset_app(server.APP)
+    async with Client(server.mcp) as client:
+        await client.call_tool("libreoffice_writer_write_text", {'text': 'hello world'})  # setup
+        before = rt.read_before(server.APP, server.SPECS["libreoffice_writer_open_word_count_dialog"], {})
+        shown = rt.rows_now()
+        result = await client.call_tool("libreoffice_writer_open_word_count_dialog", {})
+        rt.note_removed("libreoffice_writer_open_word_count_dialog", shown, rt.rows_now())
+    output = result.data if result.data is not None else (result.content[0].text if result.content else "")
+    assert check(str(output), 'Words', None), f"got {output!r}"
+    assert before is None or str(before).strip() != str(output).strip(), (
+        f"inconclusive: the tool read {output!r}, the same as before it acted, so the test cannot tell whether "
+        "it did anything. Use args or a setup that make its effect show (the square root of 9, not of 0)")
+
+async def test_libreoffice_writer_make_text_bold_1():
+    rt.reset_app(server.APP)
+    async with Client(server.mcp) as client:
+        await client.call_tool("libreoffice_writer_write_text", {'text': 'hello world'})  # setup
+        before = rt.read_before(server.APP, server.SPECS["libreoffice_writer_make_text_bold"], {})
+        result = await client.call_tool("libreoffice_writer_make_text_bold", {})
     output = result.data if result.data is not None else (result.content[0].text if result.content else "")
     assert check(str(output), 'Selected: 2 words', None), f"got {output!r}"
     assert before is None or str(before).strip() != str(output).strip(), (
         f"inconclusive: the tool read {output!r}, the same as before it acted, so the test cannot tell whether "
         "it did anything. Use args or a setup that make its effect show (the square root of 9, not of 0)")
 
-async def test_libreoffice_writer_word_count_dialog_1():
+async def test_libreoffice_writer_set_line_spacing_1_15_1():
     rt.reset_app(server.APP)
     async with Client(server.mcp) as client:
-        await client.call_tool("libreoffice_writer_write_text", {'text': 'Test item 1 hello world'})  # setup
-        before = rt.read_before(server.APP, server.SPECS["libreoffice_writer_word_count_dialog"], {})
-        result = await client.call_tool("libreoffice_writer_word_count_dialog", {})
+        await client.call_tool("libreoffice_writer_write_text", {'text': 'hello world'})  # setup
+        before = rt.read_before(server.APP, server.SPECS["libreoffice_writer_set_line_spacing_1_15"], {})
+        result = await client.call_tool("libreoffice_writer_set_line_spacing_1_15", {})
     output = result.data if result.data is not None else (result.content[0].text if result.content else "")
-    assert check(str(output), 'Document', None), f"got {output!r}"
+    assert check(str(output), '2 words', None), f"got {output!r}"
     assert before is None or str(before).strip() != str(output).strip(), (
         f"inconclusive: the tool read {output!r}, the same as before it acted, so the test cannot tell whether "
         "it did anything. Use args or a setup that make its effect show (the square root of 9, not of 0)")
 
-async def test_libreoffice_writer_select_all_selection_count_1():
+async def test_libreoffice_writer_copy_selection_1():
     rt.reset_app(server.APP)
     async with Client(server.mcp) as client:
-        await client.call_tool("libreoffice_writer_write_text", {'text': 'Test item 1 hello world'})  # setup
-        before = rt.read_before(server.APP, server.SPECS["libreoffice_writer_select_all_selection_count"], {})
-        result = await client.call_tool("libreoffice_writer_select_all_selection_count", {})
+        await client.call_tool("libreoffice_writer_write_text", {'text': 'hello world'})  # setup
+        before = rt.read_before(server.APP, server.SPECS["libreoffice_writer_copy_selection"], {})
+        shown = rt.rows_now()
+        result = await client.call_tool("libreoffice_writer_copy_selection", {})
+        rt.note_removed("libreoffice_writer_copy_selection", shown, rt.rows_now())
+    output = result.data if result.data is not None else (result.content[0].text if result.content else "")
+    assert check(str(output), 'Selected: 2 words', None), f"got {output!r}"
+    assert before is None or str(before).strip() != str(output).strip(), (
+        f"inconclusive: the tool read {output!r}, the same as before it acted, so the test cannot tell whether "
+        "it did anything. Use args or a setup that make its effect show (the square root of 9, not of 0)")
+
+async def test_libreoffice_writer_undo_1():
+    rt.reset_app(server.APP)
+    async with Client(server.mcp) as client:
+        await client.call_tool("libreoffice_writer_write_text", {'text': 'hello world'})  # setup
+        before = rt.read_before(server.APP, server.SPECS["libreoffice_writer_undo"], {})
+        result = await client.call_tool("libreoffice_writer_undo", {})
+    output = result.data if result.data is not None else (result.content[0].text if result.content else "")
+    assert check(str(output), None, None), f"got {output!r}"
+    assert before is None or str(before).strip() != str(output).strip(), (
+        f"inconclusive: the tool read {output!r}, the same as before it acted, so the test cannot tell whether "
+        "it did anything. Use args or a setup that make its effect show (the square root of 9, not of 0)")
+
+async def test_libreoffice_writer_find_replace_1():
+    rt.reset_app(server.APP)
+    async with Client(server.mcp) as client:
+        await client.call_tool("libreoffice_writer_write_text", {'text': 'apple banana apple'})  # setup
+        before = rt.read_before(server.APP, server.SPECS["libreoffice_writer_find_replace"], {'find': 'apple', 'replace': 'pear'})
+        shown = rt.rows_now()
+        result = await client.call_tool("libreoffice_writer_find_replace", {'find': 'apple', 'replace': 'pear'})
+        rt.note_removed("libreoffice_writer_find_replace", shown, rt.rows_now())
+    output = result.data if result.data is not None else (result.content[0].text if result.content else "")
+    assert check(str(output), 'pear banana pear', None), f"got {output!r}"
+    assert before is None or str(before).strip() != str(output).strip(), (
+        f"inconclusive: the tool read {output!r}, the same as before it acted, so the test cannot tell whether "
+        "it did anything. Use args or a setup that make its effect show (the square root of 9, not of 0)")
+
+async def test_libreoffice_writer_find_all_1():
+    rt.reset_app(server.APP)
+    async with Client(server.mcp) as client:
+        await client.call_tool("libreoffice_writer_write_text", {'text': 'apple banana apple'})  # setup
+        before = rt.read_before(server.APP, server.SPECS["libreoffice_writer_find_all"], {'find_text': 'apple'})
+        result = await client.call_tool("libreoffice_writer_find_all", {'find_text': 'apple'})
     output = result.data if result.data is not None else (result.content[0].text if result.content else "")
     assert check(str(output), 'Selected', None), f"got {output!r}"
+    assert before is None or str(before).strip() != str(output).strip(), (
+        f"inconclusive: the tool read {output!r}, the same as before it acted, so the test cannot tell whether "
+        "it did anything. Use args or a setup that make its effect show (the square root of 9, not of 0)")
+
+async def test_libreoffice_writer_insert_comment_1():
+    rt.reset_app(server.APP)
+    async with Client(server.mcp) as client:
+        await client.call_tool("libreoffice_writer_write_text", {'text': 'Test item 1'})  # setup
+        before = rt.read_before(server.APP, server.SPECS["libreoffice_writer_insert_comment"], {})
+        shown = rt.rows_now()
+        result = await client.call_tool("libreoffice_writer_insert_comment", {})
+        rt.note_removed("libreoffice_writer_insert_comment", shown, rt.rows_now())
+    output = result.data if result.data is not None else (result.content[0].text if result.content else "")
+    assert check(str(output), 'Test item 1', None), f"got {output!r}"
+    assert before is None or str(before).strip() != str(output).strip(), (
+        f"inconclusive: the tool read {output!r}, the same as before it acted, so the test cannot tell whether "
+        "it did anything. Use args or a setup that make its effect show (the square root of 9, not of 0)")
+
+async def test_libreoffice_writer_new_text_document_1():
+    rt.reset_app(server.APP)
+    async with Client(server.mcp) as client:
+        before = rt.read_before(server.APP, server.SPECS["libreoffice_writer_new_text_document"], {})
+        shown = rt.rows_now()
+        result = await client.call_tool("libreoffice_writer_new_text_document", {})
+        rt.note_removed("libreoffice_writer_new_text_document", shown, rt.rows_now())
+    output = result.data if result.data is not None else (result.content[0].text if result.content else "")
+    assert check(str(output), 'Untitled', None), f"got {output!r}"
+    assert before is None or str(before).strip() != str(output).strip(), (
+        f"inconclusive: the tool read {output!r}, the same as before it acted, so the test cannot tell whether "
+        "it did anything. Use args or a setup that make its effect show (the square root of 9, not of 0)")
+    async with Client(server.mcp) as client:
+        again = await client.call_tool("libreoffice_writer_new_text_document", {})
+    output = again.data if again.data is not None else (again.content[0].text if again.content else "")
+    assert check(str(output), 'Untitled', None), (
+        f"not repeatable: called again right after the first call it returned {output!r}. A tool must reach the "
+        "state it needs with its own steps (close a dialog, clear an entry), not rely on a fresh app")
+
+async def test_libreoffice_writer_open_autotext_1():
+    rt.reset_app(server.APP)
+    async with Client(server.mcp) as client:
+        before = rt.read_before(server.APP, server.SPECS["libreoffice_writer_open_autotext"], {})
+        shown = rt.rows_now()
+        result = await client.call_tool("libreoffice_writer_open_autotext", {})
+        rt.note_removed("libreoffice_writer_open_autotext", shown, rt.rows_now())
+    output = result.data if result.data is not None else (result.content[0].text if result.content else "")
+    assert check(str(output), 'Header', None), f"got {output!r}"
+    assert before is None or str(before).strip() != str(output).strip(), (
+        f"inconclusive: the tool read {output!r}, the same as before it acted, so the test cannot tell whether "
+        "it did anything. Use args or a setup that make its effect show (the square root of 9, not of 0)")
+    async with Client(server.mcp) as client:
+        again = await client.call_tool("libreoffice_writer_open_autotext", {})
+    output = again.data if again.data is not None else (again.content[0].text if again.content else "")
+    assert check(str(output), 'Header', None), (
+        f"not repeatable: called again right after the first call it returned {output!r}. A tool must reach the "
+        "state it needs with its own steps (close a dialog, clear an entry), not rely on a fresh app")
+
+async def test_libreoffice_writer_save_as_1():
+    rt.reset_app(server.APP)
+    async with Client(server.mcp) as client:
+        await client.call_tool("libreoffice_writer_write_text", {'text': 'hello world'})  # setup
+        before = rt.read_before(server.APP, server.SPECS["libreoffice_writer_save_as"], {'file_name': 'test_doc'})
+        shown = rt.rows_now()
+        result = await client.call_tool("libreoffice_writer_save_as", {'file_name': 'test_doc'})
+        rt.note_removed("libreoffice_writer_save_as", shown, rt.rows_now())
+    output = result.data if result.data is not None else (result.content[0].text if result.content else "")
+    assert check(str(output), 'test_doc', None), f"got {output!r}"
+    assert before is None or str(before).strip() != str(output).strip(), (
+        f"inconclusive: the tool read {output!r}, the same as before it acted, so the test cannot tell whether "
+        "it did anything. Use args or a setup that make its effect show (the square root of 9, not of 0)")
+
+async def test_libreoffice_writer_insert_footnote_1():
+    rt.reset_app(server.APP)
+    async with Client(server.mcp) as client:
+        await client.call_tool("libreoffice_writer_write_text", {'text': 'Test item 1'})  # setup
+        before = rt.read_before(server.APP, server.SPECS["libreoffice_writer_insert_footnote"], {})
+        shown = rt.rows_now()
+        result = await client.call_tool("libreoffice_writer_insert_footnote", {})
+        rt.note_removed("libreoffice_writer_insert_footnote", shown, rt.rows_now())
+    output = result.data if result.data is not None else (result.content[0].text if result.content else "")
+    assert check(str(output), 'Page', None), f"got {output!r}"
+    assert before is None or str(before).strip() != str(output).strip(), (
+        f"inconclusive: the tool read {output!r}, the same as before it acted, so the test cannot tell whether "
+        "it did anything. Use args or a setup that make its effect show (the square root of 9, not of 0)")
+
+async def test_libreoffice_writer_insert_bookmark_1():
+    rt.reset_app(server.APP)
+    async with Client(server.mcp) as client:
+        await client.call_tool("libreoffice_writer_write_text", {'text': 'hello world'})  # setup
+        before = rt.read_before(server.APP, server.SPECS["libreoffice_writer_insert_bookmark"], {'name': 'MyMark'})
+        shown = rt.rows_now()
+        result = await client.call_tool("libreoffice_writer_insert_bookmark", {'name': 'MyMark'})
+        rt.note_removed("libreoffice_writer_insert_bookmark", shown, rt.rows_now())
+    output = result.data if result.data is not None else (result.content[0].text if result.content else "")
+    assert check(str(output), 'hello world', None), f"got {output!r}"
+    assert before is None or str(before).strip() != str(output).strip(), (
+        f"inconclusive: the tool read {output!r}, the same as before it acted, so the test cannot tell whether "
+        "it did anything. Use args or a setup that make its effect show (the square root of 9, not of 0)")
+
+async def test_libreoffice_writer_apply_font_color_1():
+    rt.reset_app(server.APP)
+    async with Client(server.mcp) as client:
+        await client.call_tool("libreoffice_writer_write_text", {'text': 'hello world'})  # setup
+        before = rt.read_before(server.APP, server.SPECS["libreoffice_writer_apply_font_color"], {})
+        shown = rt.rows_now()
+        result = await client.call_tool("libreoffice_writer_apply_font_color", {})
+        rt.note_removed("libreoffice_writer_apply_font_color", shown, rt.rows_now())
+    output = result.data if result.data is not None else (result.content[0].text if result.content else "")
+    assert check(str(output), 'Selected', None), f"got {output!r}"
+    assert before is None or str(before).strip() != str(output).strip(), (
+        f"inconclusive: the tool read {output!r}, the same as before it acted, so the test cannot tell whether "
+        "it did anything. Use args or a setup that make its effect show (the square root of 9, not of 0)")
+
+async def test_libreoffice_writer_highlight_text_1():
+    rt.reset_app(server.APP)
+    async with Client(server.mcp) as client:
+        await client.call_tool("libreoffice_writer_write_text", {'text': 'hello world'})  # setup
+        before = rt.read_before(server.APP, server.SPECS["libreoffice_writer_highlight_text"], {})
+        shown = rt.rows_now()
+        result = await client.call_tool("libreoffice_writer_highlight_text", {})
+        rt.note_removed("libreoffice_writer_highlight_text", shown, rt.rows_now())
+    output = result.data if result.data is not None else (result.content[0].text if result.content else "")
+    assert check(str(output), 'Selected', None), f"got {output!r}"
+    assert before is None or str(before).strip() != str(output).strip(), (
+        f"inconclusive: the tool read {output!r}, the same as before it acted, so the test cannot tell whether "
+        "it did anything. Use args or a setup that make its effect show (the square root of 9, not of 0)")
+
+async def test_libreoffice_writer_open_business_cards_1():
+    rt.reset_app(server.APP)
+    async with Client(server.mcp) as client:
+        before = rt.read_before(server.APP, server.SPECS["libreoffice_writer_open_business_cards"], {})
+        shown = rt.rows_now()
+        result = await client.call_tool("libreoffice_writer_open_business_cards", {})
+        rt.note_removed("libreoffice_writer_open_business_cards", shown, rt.rows_now())
+    output = result.data if result.data is not None else (result.content[0].text if result.content else "")
+    assert check(str(output), 'Label', None), f"got {output!r}"
+    assert before is None or str(before).strip() != str(output).strip(), (
+        f"inconclusive: the tool read {output!r}, the same as before it acted, so the test cannot tell whether "
+        "it did anything. Use args or a setup that make its effect show (the square root of 9, not of 0)")
+    async with Client(server.mcp) as client:
+        again = await client.call_tool("libreoffice_writer_open_business_cards", {})
+    output = again.data if again.data is not None else (again.content[0].text if again.content else "")
+    assert check(str(output), 'Label', None), (
+        f"not repeatable: called again right after the first call it returned {output!r}. A tool must reach the "
+        "state it needs with its own steps (close a dialog, clear an entry), not rely on a fresh app")
+
+async def test_libreoffice_writer_spelling_check_1():
+    rt.reset_app(server.APP)
+    async with Client(server.mcp) as client:
+        await client.call_tool("libreoffice_writer_write_text", {'text': 'helo wrld'})  # setup
+        before = rt.read_before(server.APP, server.SPECS["libreoffice_writer_spelling_check"], {})
+        shown = rt.rows_now()
+        result = await client.call_tool("libreoffice_writer_spelling_check", {})
+        rt.note_removed("libreoffice_writer_spelling_check", shown, rt.rows_now())
+    output = result.data if result.data is not None else (result.content[0].text if result.content else "")
+    assert check(str(output), 'Dictionary', None), f"got {output!r}"
+    assert before is None or str(before).strip() != str(output).strip(), (
+        f"inconclusive: the tool read {output!r}, the same as before it acted, so the test cannot tell whether "
+        "it did anything. Use args or a setup that make its effect show (the square root of 9, not of 0)")
+
+async def test_libreoffice_writer_find_next_1():
+    rt.reset_app(server.APP)
+    async with Client(server.mcp) as client:
+        await client.call_tool("libreoffice_writer_write_text", {'text': 'apple banana apple'})  # setup
+        before = rt.read_before(server.APP, server.SPECS["libreoffice_writer_find_next"], {'find_text': 'banana'})
+        result = await client.call_tool("libreoffice_writer_find_next", {'find_text': 'banana'})
+    output = result.data if result.data is not None else (result.content[0].text if result.content else "")
+    assert check(str(output), 'Selected', None), f"got {output!r}"
+    assert before is None or str(before).strip() != str(output).strip(), (
+        f"inconclusive: the tool read {output!r}, the same as before it acted, so the test cannot tell whether "
+        "it did anything. Use args or a setup that make its effect show (the square root of 9, not of 0)")
+
+async def test_libreoffice_writer_cut_found_text_1():
+    rt.reset_app(server.APP)
+    async with Client(server.mcp) as client:
+        await client.call_tool("libreoffice_writer_write_text", {'text': 'apple banana'})  # setup
+        before = rt.read_before(server.APP, server.SPECS["libreoffice_writer_cut_found_text"], {'find_text': 'apple'})
+        shown = rt.rows_now()
+        result = await client.call_tool("libreoffice_writer_cut_found_text", {'find_text': 'apple'})
+        rt.note_removed("libreoffice_writer_cut_found_text", shown, rt.rows_now())
+    output = result.data if result.data is not None else (result.content[0].text if result.content else "")
+    assert check(str(output), 'banana', None), f"got {output!r}"
+    assert before is None or str(before).strip() != str(output).strip(), (
+        f"inconclusive: the tool read {output!r}, the same as before it acted, so the test cannot tell whether "
+        "it did anything. Use args or a setup that make its effect show (the square root of 9, not of 0)")
+
+async def test_libreoffice_writer_redo_1():
+    rt.reset_app(server.APP)
+    async with Client(server.mcp) as client:
+        await client.call_tool("libreoffice_writer_write_text", {'text': 'hello world'})  # setup
+        await client.call_tool("libreoffice_writer_undo", {})  # setup
+        before = rt.read_before(server.APP, server.SPECS["libreoffice_writer_redo"], {})
+        shown = rt.rows_now()
+        result = await client.call_tool("libreoffice_writer_redo", {})
+        rt.note_removed("libreoffice_writer_redo", shown, rt.rows_now())
+    output = result.data if result.data is not None else (result.content[0].text if result.content else "")
+    assert check(str(output), 'hello', None), f"got {output!r}"
+    assert before is None or str(before).strip() != str(output).strip(), (
+        f"inconclusive: the tool read {output!r}, the same as before it acted, so the test cannot tell whether "
+        "it did anything. Use args or a setup that make its effect show (the square root of 9, not of 0)")
+
+async def test_libreoffice_writer_accessibility_check_1():
+    rt.reset_app(server.APP)
+    async with Client(server.mcp) as client:
+        await client.call_tool("libreoffice_writer_write_text", {'text': 'hello world'})  # setup
+        before = rt.read_before(server.APP, server.SPECS["libreoffice_writer_accessibility_check"], {})
+        shown = rt.rows_now()
+        result = await client.call_tool("libreoffice_writer_accessibility_check", {})
+        rt.note_removed("libreoffice_writer_accessibility_check", shown, rt.rows_now())
+    output = result.data if result.data is not None else (result.content[0].text if result.content else "")
+    assert check(str(output), 'Document title is not set', None), f"got {output!r}"
+    assert before is None or str(before).strip() != str(output).strip(), (
+        f"inconclusive: the tool read {output!r}, the same as before it acted, so the test cannot tell whether "
+        "it did anything. Use args or a setup that make its effect show (the square root of 9, not of 0)")
+
+async def test_libreoffice_writer_move_cursor_to_end_1():
+    rt.reset_app(server.APP)
+    async with Client(server.mcp) as client:
+        before = rt.read_before(server.APP, server.SPECS["libreoffice_writer_move_cursor_to_end"], {'text': 'hello world'})
+        shown = rt.rows_now()
+        result = await client.call_tool("libreoffice_writer_move_cursor_to_end", {'text': 'hello world'})
+        rt.note_removed("libreoffice_writer_move_cursor_to_end", shown, rt.rows_now())
+    output = result.data if result.data is not None else (result.content[0].text if result.content else "")
+    assert check(str(output), 'hello world', None), f"got {output!r}"
+    assert before is None or str(before).strip() != str(output).strip(), (
+        f"inconclusive: the tool read {output!r}, the same as before it acted, so the test cannot tell whether "
+        "it did anything. Use args or a setup that make its effect show (the square root of 9, not of 0)")
+    async with Client(server.mcp) as client:
+        again = await client.call_tool("libreoffice_writer_move_cursor_to_end", {'text': 'hello world'})
+    output = again.data if again.data is not None else (again.content[0].text if again.content else "")
+    assert check(str(output), 'hello world', None), (
+        f"not repeatable: called again right after the first call it returned {output!r}. A tool must reach the "
+        "state it needs with its own steps (close a dialog, clear an entry), not rely on a fresh app")
+
+async def test_libreoffice_writer_insert_chart_1():
+    rt.reset_app(server.APP)
+    async with Client(server.mcp) as client:
+        before = rt.read_before(server.APP, server.SPECS["libreoffice_writer_insert_chart"], {'text': 'hello world'})
+        shown = rt.rows_now()
+        result = await client.call_tool("libreoffice_writer_insert_chart", {'text': 'hello world'})
+        rt.note_removed("libreoffice_writer_insert_chart", shown, rt.rows_now())
+    output = result.data if result.data is not None else (result.content[0].text if result.content else "")
+    assert check(str(output), 'hello world', None), f"got {output!r}"
+    assert before is None or str(before).strip() != str(output).strip(), (
+        f"inconclusive: the tool read {output!r}, the same as before it acted, so the test cannot tell whether "
+        "it did anything. Use args or a setup that make its effect show (the square root of 9, not of 0)")
+    async with Client(server.mcp) as client:
+        again = await client.call_tool("libreoffice_writer_insert_chart", {'text': 'hello world'})
+    output = again.data if again.data is not None else (again.content[0].text if again.content else "")
+    assert check(str(output), 'hello world', None), (
+        f"not repeatable: called again right after the first call it returned {output!r}. A tool must reach the "
+        "state it needs with its own steps (close a dialog, clear an entry), not rely on a fresh app")
+
+async def test_libreoffice_writer_update_selected_style_1():
+    rt.reset_app(server.APP)
+    async with Client(server.mcp) as client:
+        before = rt.read_before(server.APP, server.SPECS["libreoffice_writer_update_selected_style"], {'text': 'Test item 1'})
+        shown = rt.rows_now()
+        result = await client.call_tool("libreoffice_writer_update_selected_style", {'text': 'Test item 1'})
+        rt.note_removed("libreoffice_writer_update_selected_style", shown, rt.rows_now())
+    output = result.data if result.data is not None else (result.content[0].text if result.content else "")
+    assert check(str(output), 'Test item 1', None), f"got {output!r}"
+    assert before is None or str(before).strip() != str(output).strip(), (
+        f"inconclusive: the tool read {output!r}, the same as before it acted, so the test cannot tell whether "
+        "it did anything. Use args or a setup that make its effect show (the square root of 9, not of 0)")
+    async with Client(server.mcp) as client:
+        again = await client.call_tool("libreoffice_writer_update_selected_style", {'text': 'Test item 1'})
+    output = again.data if again.data is not None else (again.content[0].text if again.content else "")
+    assert check(str(output), 'Test item 1', None), (
+        f"not repeatable: called again right after the first call it returned {output!r}. A tool must reach the "
+        "state it needs with its own steps (close a dialog, clear an entry), not rely on a fresh app")
+
+async def test_libreoffice_writer_new_style_from_selection_1():
+    rt.reset_app(server.APP)
+    async with Client(server.mcp) as client:
+        await client.call_tool("libreoffice_writer_write_text", {'text': 'Sample text for style'})  # setup
+        before = rt.read_before(server.APP, server.SPECS["libreoffice_writer_new_style_from_selection"], {'style_name': 'MyCustomStyle'})
+        shown = rt.rows_now()
+        result = await client.call_tool("libreoffice_writer_new_style_from_selection", {'style_name': 'MyCustomStyle'})
+        rt.note_removed("libreoffice_writer_new_style_from_selection", shown, rt.rows_now())
+    output = result.data if result.data is not None else (result.content[0].text if result.content else "")
+    assert check(str(output), 'words', None), f"got {output!r}"
     assert before is None or str(before).strip() != str(output).strip(), (
         f"inconclusive: the tool read {output!r}, the same as before it acted, so the test cannot tell whether "
         "it did anything. Use args or a setup that make its effect show (the square root of 9, not of 0)")
