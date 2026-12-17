@@ -9,6 +9,7 @@ Environment:
     NIGHTSKILL_DATA_DIR      nightskill's data folder, for the saved logins of web apps (by default the data
                              folder of the nightskill checkout this server was generated in)
     NIGHTSKILL_BROWSER_SESSIONS=0   open web apps without the saved login
+    NIGHTSKILL_EFFECTS_FILE  where generated tests note a tool that made rows disappear (set by nightskill)
 """
 
 from __future__ import annotations
@@ -327,6 +328,32 @@ def record_failure(app: dict[str, Any], spec: dict[str, Any], params: dict[str, 
                                 "error": error[:500], "at": time.strftime("%Y-%m-%dT%H:%M:%S")}) + "\n")
     except OSError:
         pass
+
+
+def rows_now() -> tuple[str, list[str]] | None:
+    """The window title and the rows or entries the screen shows now, or None when it cannot be read."""
+    try:
+        snap = snapshot()
+    except Exception:  # noqa: BLE001 - only an observation, never a failure
+        return None
+    records = _records(snap)
+    rows = [_json(r) for r in records] if records is not None else _items(snap)
+    return snap.get("window_title", ""), rows
+
+
+def note_removed(tool: str, before: tuple[str, list[str]] | None, after: tuple[str, list[str]] | None) -> bool:
+    """Whether rows that were on the screen before the tool ran are gone after it, on the same screen. When they
+    are, the tool is written to NIGHTSKILL_EFFECTS_FILE: nightskill then marks it destructive."""
+    if not before or not after or before[0] != after[0] or not before[1]:
+        return False
+    gone = [r for r in before[1] if r not in after[1]]
+    if not gone or len(after[1]) >= len(before[1]):
+        return False  # an edit changes a row, it does not take one away
+    path = os.environ.get("NIGHTSKILL_EFFECTS_FILE")
+    if path:
+        with open(path, "a", encoding="utf-8") as f:
+            f.write(json.dumps({"tool": tool, "removed": len(before[1]) - len(after[1]), "example": gone[0][:200]}) + "\n")
+    return True
 
 
 def run_tool(app: dict[str, Any], spec: dict[str, Any], params: dict[str, Any]) -> str:

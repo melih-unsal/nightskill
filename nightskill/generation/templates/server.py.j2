@@ -31,7 +31,7 @@ mcp = FastMCP(
 {% for t in tools %}
 
 
-@mcp.tool
+@mcp.tool(annotations={{ annotations[t.name] | py }})
 def {{ t.name }}({% for p in t.params %}{{ p.name }}: {{ py_types[p.type] }}{% if not loop.last %}, {% endif %}{% endfor %}) -> str:
     r"""{{ t.description | replace('"""', "'''") }}
 {% if t.params %}
@@ -43,6 +43,10 @@ def {{ t.name }}({% for p in t.params %}{{ p.name }}: {{ py_types[p.type] }}{% i
 {% endif %}
 
     Returns: {{ t.returns }}
+{% if t.destructive %}
+
+    Destructive: {{ t.destructive_why }}. Confirm with the user before calling it.
+{% endif %}
     """
     return rt.run_tool(APP, SPECS["{{ t.name }}"], { {%- for p in t.params %}"{{ p.name }}": {{ p.name }}{% if not loop.last %}, {% endif %}{% endfor -%} })
 {% endfor %}

@@ -13,7 +13,7 @@ from jinja2 import Environment, FileSystemLoader, StrictUndefined
 
 from nightskill import __version__
 from nightskill.config import get_settings
-from nightskill.generation.specs import PY_TYPES, ToolSpec
+from nightskill.generation.specs import PY_TYPES, ToolSpec, mcp_annotations
 
 TEMPLATES = Path(__file__).parent / "templates"
 _env = Environment(loader=FileSystemLoader(TEMPLATES), undefined=StrictUndefined, trim_blocks=True, lstrip_blocks=True,
@@ -70,13 +70,14 @@ def acts(t: ToolSpec) -> bool:
 def render_server(app: dict[str, Any], tools: list[ToolSpec], run_id: str) -> Path:
     d = out_dir(app["name"]) / "mcp_server"
     (d / "tests").mkdir(parents=True, exist_ok=True)
+    annotations = {t.name: mcp_annotations(t) for t in tools}
     spec_map = {t.name: t.model_dump() for t in tools}
     (d / "tool_specs.json").write_text(json.dumps(spec_map, indent=2))
     shutil.copy(Path(__file__).resolve().parent.parent / "runtime" / "ns_runtime.py", d / "ns_runtime.py")
     date = datetime.now(timezone.utc).strftime("%Y-%m-%d")
     server = _env.get_template("server.py.j2").render(
         app=app, app_json=json.dumps(app_runtime_spec(app)), tools=tools, py_types=PY_TYPES, run_id=run_id,
-        date=date, version=__version__,
+        date=date, version=__version__, annotations=annotations,
     )
     (d / "server.py").write_text(server)
     (d / "requirements.txt").write_text("fastmcp>=2.10\nhttpx>=0.27\npytest>=8\npytest-asyncio>=0.23\n")
@@ -101,6 +102,8 @@ def render_server(app: dict[str, Any], tools: list[ToolSpec], run_id: str) -> Pa
                 "contrast": test_args(t, TestCase(args=case.contrast)) if case.contrast else None,
                 # ... and, for an option, its list of records must not hold a record of the other option only.
                 "options": case.options,
+                # A writing tool not known to be destructive: its test watches whether rows disappear.
+                "watch": not t.read_only and not t.destructive,
             })
     (d / "tests" / f"test_{app['name'].replace('-', '_')}_tools.py").write_text(
         _env.get_template("test_tools.py.j2").render(app=app, cases=cases)

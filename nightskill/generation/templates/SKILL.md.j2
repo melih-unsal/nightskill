@@ -15,6 +15,11 @@ Status: **{{ status }}**{% if status == "verified" %} (generated tests passed ag
 Call `{{ t.name }}` on the `nightskill-{{ app.name }}` MCP server
 ({% for p in t.params %}`{{ p.name }}`: {{ p.description }}{% if not loop.last %}; {% endif %}{% endfor %}{% if not t.params %}no arguments{% endif %}).
 It returns: {{ t.returns }}
+{% if t.destructive %}
+
+**Destructive:** {{ t.destructive_why }}. The MCP server marks it with `destructiveHint`, so clients ask
+before running it. Confirm with the user before you call it.
+{% endif %}
 
 ## Steps (what the tool does in the app)
 
