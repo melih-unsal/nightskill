@@ -570,8 +570,11 @@ def run_lite(target: str, opts: LiteOptions, console: Console | None = None) -> 
     check_ports(opts)
     from nightskill.models.router import get_router
 
-    if not get_router(reload=True).enabled_providers():
+    router = get_router(reload=True)
+    if not router.enabled_providers():
         raise LiteError("no model provider: set ANTHROPIC_API_KEY (or OPENAI_API_KEY, GOOGLE_API_KEY) first")
+    for problem in router.local_model_problems():
+        console.print(f"[yellow]warning[/] {problem}", soft_wrap=True)
     ensure_chromium(console)
     if opts.show_browser:
         from nightskill.demo.run import has_screen
