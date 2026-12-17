@@ -163,7 +163,7 @@ SNAPSHOT_JS = r"""
     const form = el.closest('form, fieldset, [role=dialog], dialog');
     if (form && form !== el) {
       const lg = form.querySelector('legend, h1, h2, h3, [role=heading]');
-      return (form.getAttribute('aria-label') || (lg && textOf(lg)) || form.id || '').slice(0, 60);
+      return (form.getAttribute('aria-label') || (lg && textOf(lg)) || form.getAttribute('id') || '').slice(0, 60);
     }
     return '';
   };

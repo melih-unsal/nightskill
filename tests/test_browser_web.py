@@ -520,3 +520,11 @@ async def test_the_app_opens_again_when_its_only_window_closed(driver: BrowserDr
     await driver.page.close()
     snap = await driver.snapshot()
     assert not snap.error and snap.url == "http://app.test/" and not driver.page.is_closed()
+
+
+async def test_a_form_with_a_field_named_id_does_not_break_the_snapshot(driver: BrowserDriver) -> None:
+    # osTicket's ticket page: <input name="id"> makes form.id that input, not a string.
+    await driver.page.set_content('<title>Ticket</title><form><input type="hidden" name="id" value="1">'
+                                  '<textarea aria-label="Reply"></textarea><button>Post Reply</button></form>')
+    snap = await driver.snapshot()
+    assert not snap.error and "Post Reply" in [e.name for e in snap.elements]
