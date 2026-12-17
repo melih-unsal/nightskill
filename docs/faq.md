@@ -39,7 +39,9 @@ DOM). A vision model is the fallback for screens without a useful accessibility 
 
 Mostly, on ordinary sites. A vision model reads text CAPTCHAs and picks the tiles of image puzzles, "I am not a
 robot" boxes are ticked like a person, and checks that pass by themselves are waited for. On a CAPTCHA lab whose
-server checks the answer, every reading was right on the first try (10 of 10, about $0.0014 each).
+server checks the answer, every reading was right on the first try (10 of 10, about $0.0014 each). Image puzzles
+are another matter: on a "hard" reCAPTCHA, from a headless browser on a cloud IP, the model picked the right tiles
+and reCAPTCHA still refused every round, because it did not trust the browser.
 
 ## Will it trigger the risk controls of a bank or a similar site?
 

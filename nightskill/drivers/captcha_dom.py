@@ -139,6 +139,8 @@ async def find(drv: Any) -> list[dict[str, Any]]:
     for frame in page.frames:
         url = frame.url or ""
         if RECAPTCHA_ANCHOR.search(url):
+            if "size=invisible" in url:
+                continue  # the "protected by reCAPTCHA" badge: no box; its puzzle opens when the site asks for it
             fbox = await _frame_box(frame)
             if fbox:
                 box = await _locator_box(frame.locator("#recaptcha-anchor")) or [fbox[0] + 12, fbox[1] + fbox[3] // 2 - 14, 28, 28]

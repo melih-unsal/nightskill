@@ -307,3 +307,17 @@ def test_explorers_of_web_apps_get_the_tool_unless_the_solver_is_off(monkeypatch
     assert "solve_captcha" not in S._tools({"group": {"tools": ["click"]}, "app_spec": {"kind": "desktop"}})
     _settings(monkeypatch, captcha_solver="off")
     assert "solve_captcha" not in S._tools(state)
+
+
+async def test_a_puzzle_that_closes_with_its_box_empty_is_not_solved_and_the_box_is_ticked_again(monkeypatch) -> None:
+    async def fake_invoke(ctx, messages, schema=None, **kw):  # noqa: ANN001, ANN003
+        return _answer(C.GridPick(target="bus", tiles=[1]))
+
+    monkeypatch.setattr(C, "invoke", fake_invoke)
+    box = {"id": "c1", "kind": "recaptcha_checkbox", "box": [20, 20, 28, 28], "checked": False}
+    # tick -> puzzle -> verify closes it, box still empty (refused) -> tick again -> ticked at once
+    page = FakePage([[box], [box, _grid()], [box], [box], [{**box, "checked": True}]])
+    res = await C.Solver(page, _ctx()).solve_page()
+    assert res["results"][0]["status"] == "solved" and res["results"][0]["kind"] == "recaptcha_checkbox"
+    ticks = [kw for op, kw in page.ops if op == "click_point" and kw == {"x": 34, "y": 34}]
+    assert len(ticks) == 2

@@ -395,9 +395,16 @@ Measured on Claude Sonnet (the `captcha` role, `ANTHROPIC.MEDIUM`): on the CAPTC
 ([`nightskill/demo/captcha_lab.py`](nightskill/demo/captcha_lab.py), a members area whose server checks the answer)
 every reading its server checked was right on the first try, 10 of 10 (6 from `nightskill captcha` and the
 recording, 4 in a learning run that met the gate at the start of each task group), about $0.0014 each. On the [nopecha.com text CAPTCHA demo](https://nopecha.com/demo/textcaptcha),
-which mixes many styles but checks no answers, most readings match the pictures and the hardest ones do not. Image
-puzzles are covered by tests on fake pages; their success on live reCAPTCHA and hCaptcha also depends on how much
-the site trusts the browser and its IP, and was not measured.
+which mixes many styles but checks no answers, most readings match the pictures and the hardest ones do not.
+
+Image puzzles are where the site's trust decides, not the model. On the
+[nopecha.com reCAPTCHA demo](https://nopecha.com/demo/recaptcha) ("reCAPTCHA v2 Hard Difficulty"), from a headless
+browser on a cloud IP, the solver ticked the box, read every puzzle and clicked its tiles, and reCAPTCHA refused
+every round: 0 of 2 runs passed, after 10 and 12 puzzles, about $0.02 each
+([recording](docs/captcha/recaptcha-hard-live.mp4)). The answers were not the problem: asked about one of those
+puzzles on its own ("a fire hydrant"), the model named exactly the three tiles with a hydrant. A browser reCAPTCHA
+does not trust gets pictures blurred with noise and a new puzzle after every right answer. hCaptcha was not tested
+(its frames come from hosts this test environment does not reach).
 
 Try it on one page: `nightskill captcha https://nopecha.com/demo/textcaptcha` (`--record DIR` keeps a video).
 Settings: `NIGHTSKILL_CAPTCHA_SOLVER` (`full`, the default; `checkbox` only ticks boxes; `off`),

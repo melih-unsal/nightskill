@@ -251,8 +251,10 @@ class Solver:
             now = await self.find()
             puzzle = next((n for n in now if n["kind"] in PUZZLE_KINDS), None)
             if puzzle is not None and enabled(puzzle["kind"]):
-                res = await self.solve_puzzle(puzzle)
-                return {**res, "via": c["kind"]}
+                res = {**(await self.solve_puzzle(puzzle)), "via": c["kind"]}
+                if res["status"] != "expired" or not self._can_spend():
+                    return res
+                now = await self.find()  # the puzzle closed and the box is empty again: tick it once more
             box = next((n for n in now if n["kind"] == c["kind"]), None)
             if box is None or box.get("checked"):
                 return {"id": c["id"], "kind": c["kind"], "status": "solved"}
@@ -262,8 +264,10 @@ class Solver:
     # puzzles ------------------------------------------------------------------------------------
 
     async def solve_puzzle(self, c: dict[str, Any]) -> dict[str, Any]:
+        """A puzzle is solved when its box is ticked; one with no box (hCaptcha's own frame) when it closes.
+        A puzzle can ask for a second one (reCAPTCHA's "Next"): each counts as an attempt, up to twice the tries."""
         rounds = 0
-        for attempt in range(1, self.max_attempts + 1):
+        for attempt in range(1, 2 * self.max_attempts + 1):
             if c["kind"] == "recaptcha_grid" and c.get("tiles"):
                 rounds += await self._grid(c, attempt)
             else:
@@ -274,8 +278,11 @@ class Solver:
             now = await self.find()
             open_puzzle = next((n for n in now if n["kind"] == c["kind"]), None)
             box = next((n for n in now if n["kind"] in CHECKBOX_KINDS), None)
-            if open_puzzle is None or (box is not None and box.get("checked")):
+            if box is not None and box.get("checked"):
                 return {"id": c["id"], "kind": c["kind"], "status": "solved", "rounds": rounds}
+            if open_puzzle is None:
+                # Closed with its box still empty: the answer was refused or the puzzle timed out.
+                return {"id": c["id"], "kind": c["kind"], "status": "solved" if box is None else "expired", "rounds": rounds}
             c = open_puzzle
             if not self._can_spend():
                 return {"id": c["id"], "kind": c["kind"], "status": "budget", "rounds": rounds}
