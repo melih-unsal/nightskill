@@ -59,4 +59,13 @@ async def test_{{ case.test_name }}():
         f"not repeatable: called again right after the first call it returned {output!r}. A tool must reach the "
         "state it needs with its own steps (close a dialog, clear an entry), not rely on a fresh app")
 {% endif %}
+{% if case.contrast %}
+    async with Client(server.mcp) as client:
+        other = await client.call_tool("{{ case.tool }}", {{ case.contrast | py }})
+    other = other.data if other.data is not None else (other.content[0].text if other.content else "")
+    assert str(other).strip() != str(output).strip(), (
+        f"ignores its input: called with {{ case.contrast | py }} instead of {{ case.args | py }} it returned the same "
+        f"{output!r}. The tool must use its parameters (click or type the value it is given), or the result is not "
+        "for that input")
+{% endif %}
 {% endfor %}

@@ -6,6 +6,7 @@ import re
 from typing import Any, Callable, Literal
 
 from pydantic import BaseModel, Field
+from pydantic.json_schema import SkipJsonSchema
 
 
 class Step(BaseModel):
@@ -44,6 +45,9 @@ class TestCase(BaseModel):
     setup: list[SetupCall] = Field(default_factory=list)
     expect_contains: str | None = None
     expect_equals: str | None = None
+    # Set by nightskill, never by the model: the same call with another input the app offers. A lookup that
+    # answers both the same ignores its input, whatever the expected value says.
+    contrast: SkipJsonSchema[list[ArgValue] | None] = None
 
 
 class ToolSpec(BaseModel):
@@ -170,6 +174,56 @@ def creates_data(spec: ToolSpec) -> bool:
             continue
         return True
     return False
+
+
+# Buttons that store what a form holds: a tool that clicks one changes the app, it does not only look things up.
+# "_save" and "save-btn" too: a letter must not touch the word, an underscore may.
+STORE_NAME = re.compile(r"(?<![a-z])(save|submit|apply|update|add|create|delete|remove|confirm|ok|send|post|change|set)(?![a-z])", re.I)
+NO_MATCH = "zzqx no such entry"
+
+
+def writes(spec: ToolSpec) -> bool:
+    """Whether a tool changes the app. Typing into a field and then pressing Search is a lookup."""
+    clicks = [st.name or "" for st in spec.steps if st.op in ("click", "double_click")]
+    if any(STORE_NAME.search(n) for n in clicks):
+        return True
+    return creates_data(spec) and not any(SEARCH_NAME.search(n) for n in clicks)
+
+
+def lookup_params(spec: ToolSpec) -> dict[str, str]:
+    """The inputs of a lookup that decide what it returns: "option" for one it clicks or chooses by name (a filter
+    link, a list entry), "query" for one it types into a search field."""
+    if writes(spec) or not any(st.op == "read" for st in spec.steps):
+        return {}
+    out: dict[str, str] = {}
+    for st in spec.steps:
+        if st.op in ("click", "double_click") and (m := re.fullmatch(r"\s*\{(\w+)\}\s*", st.name or "")):
+            out.setdefault(m.group(1), "option")
+        elif st.op == "select" and (m := re.fullmatch(r"\s*\{(\w+)\}\s*", st.text or "")):
+            out.setdefault(m.group(1), "option")
+        elif st.op == "type":
+            for ph in re.findall(r"\{(\w+)\}", st.text or "") + ([st.param] if st.param else []):
+                out.setdefault(ph, "query")
+    return out
+
+
+def add_contrast(spec: ToolSpec, siblings: Callable[[str], list[str]]) -> None:
+    """Give each test of a lookup a second input: another option the app showed next to the tested one while it
+    was explored (Paid next to Shipped), or a query that matches nothing. The generated test calls the tool with
+    both and fails when the answers are the same: a tool that ignores its input (an unfiltered list, a search
+    that returns everything) passes any expectation taken from that list, but not this."""
+    params = lookup_params(spec)
+    for case in spec.tests:
+        case.contrast = None
+        if case.setup:
+            continue
+        for a in case.args:
+            kind = params.get(a.name)
+            other = NO_MATCH if kind == "query" else next(
+                (o for o in siblings(a.value) if o.strip().lower() != a.value.strip().lower()), None) if kind else None
+            if other:
+                case.contrast = [ArgValue(name=x.name, value=other if x.name == a.name else x.value) for x in case.args]
+                break
 
 
 def clean_name(name: str, prefix: str) -> str:

@@ -878,3 +878,72 @@ def test_the_app_graph_file_writes_each_control_once():
     assert back["elements"] == bar + ["text 'Document'"] and back["states"][1]["elements"] == [0, 1]
     assert [back["elements"][i] for i in back["states"][0]["elements"]] == graph["states"][0]["elements"]
     assert len(out.splitlines()) == 13  # one screen, transition or control per line
+
+
+# A lookup that ignores its input ---------------------------------------------------------------------------------
+
+ORDERS = ["e31 listitem 'Paid'", "e32 link 'Paid' href=/admin/crm/order/?status__exact=paid",
+          "e33 link 'Shipped' href=/admin/crm/order/?status__exact=shipped",
+          "e34 link 'All' href=/admin/crm/order/", "e40 link 'Order 3' href=/admin/crm/order/3/change/",
+          "e41 link 'Order 8' href=/admin/crm/order/8/change/",
+          "e52 combobox 'New Paid Shipped' value='New' #id_status options=New | Paid | Shipped in 'row 8'"]
+
+
+def lookup(name: str, steps: list[S.Step], param: str, value: str, expect: str) -> S.ToolSpec:
+    return S.ToolSpec(name=name, description="look up", params=[S.Param(name=param, type="string", description="")],
+                      steps=steps, returns="rows", evidence=[1],
+                      tests=[S.TestCase(args=[S.ArgValue(name=param, value=value)], expect_contains=expect)])
+
+
+def test_a_lookup_test_gets_another_input_the_app_showed_next_to_it() -> None:
+    from nightskill.generation.pipeline import option_siblings
+
+    siblings = option_siblings([ORDERS])
+    assert siblings("Shipped") == ["Paid", "New"]  # the filter link next to it, then the list box's other entries
+    assert siblings("Order 3") == ["Order 8"]  # the same page for another record
+    assert "All" not in siblings("Shipped")  # a link to another page is not another option
+    by_status = lookup("crm_filter_orders", [S.Step(op="click", role="link", name="Orders"),
+                                             S.Step(op="click", role="link", name="{status}"),
+                                             S.Step(op="read", source="rows")], "status", "Shipped", "Shipped")
+    S.add_contrast(by_status, siblings)
+    assert by_status.tests[0].contrast == [S.ArgValue(name="status", value="Paid")]
+    search = lookup("crm_search", [S.Step(op="type", role="textbox", name="", text="{name}"),
+                                   S.Step(op="click", role="button", name="Search"),
+                                   S.Step(op="read", source="rows")], "name", "Ada Lovelace", "Ada Lovelace")
+    S.add_contrast(search, siblings)
+    assert search.tests[0].contrast == [S.ArgValue(name="name", value=S.NO_MATCH)]  # a query that matches nothing
+    unseen = lookup("crm_filter_city", by_status.steps[:1] + [S.Step(op="click", role="link", name="{city}"),
+                                                               S.Step(op="read", source="rows")], "city", "Oslo", "x")
+    S.add_contrast(unseen, siblings)
+    assert unseen.tests[0].contrast is None  # no other option was seen: nothing is made up
+
+
+def test_a_tool_that_changes_the_app_gets_no_second_input() -> None:
+    change = lookup("crm_change_status", [S.Step(op="click", role="link", name="{status}"),
+                                          S.Step(op="click", role="button", name="Save"),
+                                          S.Step(op="read", source="page")], "status", "Paid", "changed")
+    S.add_contrast(change, lambda v: ["New"])
+    assert change.tests[0].contrast is None  # calling it twice would change the app twice
+    change.steps[1] = S.Step(op="click", role="button", name="_save")  # a Django admin's Save button
+    S.add_contrast(change, lambda v: ["New"])
+    assert change.tests[0].contrast is None
+    calc = multiply()
+    S.add_contrast(calc, lambda v: ["1"])
+    assert calc.tests[0].contrast is None
+
+
+def test_the_model_cannot_write_the_second_input() -> None:
+    schema = json.dumps(S.CodegenOutput.model_json_schema())
+    assert "contrast" not in schema
+
+
+async def test_the_generated_test_calls_a_lookup_again_with_the_other_input(tmp_path, monkeypatch) -> None:
+    monkeypatch.setattr(R, "out_dir", lambda name: tmp_path)
+    tool = lookup("crm_filter_orders", [S.Step(op="click", role="link", name="{status}"), S.Step(op="read", source="rows")],
+                  "status", "Shipped", "Shipped")
+    S.add_contrast(tool, lambda v: ["Paid"])
+    d = R.render_server({"name": "crm", "title": "CRM", "kind": "web", "url": "http://crm/"}, [tool], run_id="r")
+    test = (d / "tests" / "test_crm_tools.py").read_text()
+    compile(test, "t.py", "exec")
+    assert "{'status': 'Paid'}" in test and "ignores its input" in test
+    assert json.loads((d / "tool_specs.json").read_text())["crm_filter_orders"]["tests"][0]["contrast"]
