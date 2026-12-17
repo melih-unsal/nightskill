@@ -143,9 +143,10 @@ class LinuxAtspiDriver(UIDriver):
         for i in range(desktop.childCount):
             try:
                 a = desktop.getChildAtIndex(i)
-            except Exception:  # noqa: BLE001
+                name = (a.name or "") if a is not None else ""
+            except Exception:  # noqa: BLE001 - an app that just quit is still listed for a moment
                 continue
-            if a is not None and a.name and want and want in a.name.lower():
+            if name and want and want in name.lower():
                 return a
         return None
 
@@ -167,8 +168,8 @@ class LinuxAtspiDriver(UIDriver):
 
                 if states.contains(pyatspi.STATE_SHOWING) or w.getRoleName() in ("frame", "dialog", "window", "alert"):
                     frames.append(w)
-            except Exception:  # noqa: BLE001
-                frames.append(w)
+            except Exception:  # noqa: BLE001 - a window that closed while it was listed
+                continue
         return frames
 
     def _raise_window(self) -> None:
@@ -187,7 +188,16 @@ class LinuxAtspiDriver(UIDriver):
                 xdotool("windowactivate", ids[-1])
 
     async def snapshot(self) -> Snapshot:
-        return await self._call(self._snapshot_sync)
+        # A dialog that closes while its tree is read leaves objects that no longer exist ("object ... does
+        # not exist"): the next read sees the screen as it is now.
+        for attempt in range(3):
+            try:
+                return await self._call(self._snapshot_sync)
+            except Exception:  # noqa: BLE001
+                if attempt == 2:
+                    raise
+                await asyncio.sleep(0.4)
+        raise AssertionError("unreachable")
 
     def _snapshot_sync(self) -> Snapshot:
         import pyatspi
@@ -204,7 +214,10 @@ class LinuxAtspiDriver(UIDriver):
         counter = 0
         active_title = ""
         for fi, frame in enumerate(frames):
-            title = frame.name or ""
+            try:
+                title = frame.name or ""
+            except Exception:  # noqa: BLE001 - the window closed while it was read
+                continue
             snap.windows.append(title)
             try:
                 if frame.getState().contains(pyatspi.STATE_ACTIVE):
@@ -220,11 +233,11 @@ class LinuxAtspiDriver(UIDriver):
                     role = acc.getRoleName()
                     state_set = acc.getState()
                     showing = state_set.contains(pyatspi.STATE_SHOWING)
+                    name = (acc.name or "").strip()
                 except Exception:  # noqa: BLE001
                     continue
                 if depth > 0 and not showing:
                     continue
-                name = (acc.name or "").strip()
                 if role == DOCUMENT_ROLE:
                     name = "Document"  # its name is the file name, which changes on save: one stable name
                 if not name and role in ACTIONABLE_ROLES:
