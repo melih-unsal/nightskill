@@ -19,7 +19,7 @@ from nightskill.db.tables import cost_entries, memory_l2, memory_l3, runs, skill
 from nightskill.events import emit
 from nightskill.generation import render as R
 from nightskill.generation.specs import (QUERY_ROLES, SEARCH_NAME, CodegenOutput, ToolSpec, clean_name, repeats_other_tool, same_steps, setup_problem,
-                                         validate_spec)
+                                         add_contrast, validate_spec)
 from nightskill.generation.testing import claude_e2e, e2e_case, run_pytest
 from nightskill.log import get_logger
 from nightskill.memory.l2 import consolidate_all
@@ -265,6 +265,50 @@ async def _seen_selectors(app: str) -> set[str]:
     return out
 
 
+ELEMENT_LINE = re.compile(r"^e\d+ ([^']+?) '(.*?)'(?=\s|$)(.*)$")
+DIGITS = re.compile(r"\d+")
+
+
+def option_siblings(screens: list[list[str]]) -> Callable[[str], list[str]]:
+    """Other options a screen showed next to a value: links to the same page with another value in the address
+    (?status=paid next to ?status=shipped), the other entries of a list box, or controls of the same kind in the
+    same container. Only what the explorer really saw, so a test's second input is one the app offers."""
+    def siblings(value: str) -> list[str]:
+        v = value.strip().lower()
+        out: list[str] = []
+        for lines in screens:
+            parsed = [m.groups() for line in lines if (m := ELEMENT_LINE.match(line))]
+            for role, name, rest in parsed:
+                if " options=" in rest:
+                    opts = [o.strip() for o in rest.split(" options=", 1)[1].split(" in '")[0].split("|")]
+                    if v in [o.lower() for o in opts]:
+                        out += opts
+                if name.strip().lower() != v:
+                    continue
+                href = re.search(r"href=(\S+)", rest)
+                pattern = re.sub(re.escape(v), "{}", href.group(1), flags=re.I) if href else None
+                where = re.search(r" in '.*'", rest)
+                for r2, n2, rest2 in parsed:
+                    if r2 != role or not n2.strip():
+                        continue
+                    h2 = re.search(r"href=(\S+)", rest2)
+                    w2 = re.search(r" in '.*'", rest2)
+                    if pattern and "{}" in pattern:  # ?status=shipped next to ?status=paid
+                        if h2 and re.sub(re.escape(n2.strip()), "{}", h2.group(1), flags=re.I) == pattern:
+                            out.append(n2)
+                    elif href:  # /customer/3/change/ next to /customer/2/change/
+                        if h2 and h2.group(1) != href.group(1) and DIGITS.sub("#", h2.group(1)) == DIGITS.sub("#", href.group(1)):
+                            out.append(n2)
+                    elif where and w2 and w2.group(0) == where.group(0):  # entries of the same menu or list
+                        out.append(n2)
+        return list(dict.fromkeys(o for o in out if o.strip().lower() != v))
+    return siblings
+
+
+async def _option_siblings(app: str) -> Callable[[str], list[str]]:
+    return option_siblings([list(s["elements"] or []) for s in await graph_store.all_states(app)])
+
+
 async def _held_data(app: str) -> Callable[[str], bool]:
     """Whether a value is data the app already holds: shown on an explored screen, not typed in by the explorer
     (what the explorer typed may be gone when a test starts from a fresh app).
@@ -332,6 +376,10 @@ async def generate_for_run(run_id: str, app_name: str, only: list[str] | None = 
     await emit(run_id, "generation", {"phase": "codegen", "knowledge_items": len(allowed)})
     seen_css = await _seen_selectors(app_name)
     held = await _held_data(app_name)
+    seen_options = await _option_siblings(app_name)
+
+    def siblings(value: str) -> list[str]:  # only data the app holds: what the explorer created is gone after a reset
+        return [o for o in seen_options(value) if held(o)]
     skill_text = await _skill_candidates(app_name)
 
     missing: list[str] = []
@@ -388,6 +436,8 @@ async def generate_for_run(run_id: str, app_name: str, only: list[str] | None = 
             if problem:
                 bad[t.name] = problem
                 ok.remove(t)
+        for t in ok:
+            add_contrast(t, siblings)
         # A test that sets up with a tool rejected just above cannot run: it goes back with the others.
         changed = True
         while changed:
