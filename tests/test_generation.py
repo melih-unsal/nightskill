@@ -975,3 +975,33 @@ def test_a_filter_test_must_not_return_records_of_the_other_option(tmp_path, mon
     assert leaked(json.dumps([new]), "Shipped", "New") == []  # no record says Shipped: nothing to compare with
     assert leaked("Order 7 Shipped, Order 8 New", "Shipped", "New") == []  # plain text: no records, no claim
     assert json.loads((d / "tool_specs.json").read_text())["crm_filter_orders"]["tests"][0]["options"] == ["Shipped", "New"]
+
+
+async def test_a_failing_second_input_check_says_why_instead_of_crashing(tmp_path, monkeypatch) -> None:
+    """The arguments are a dict: written into an f-string they once read as a format spec (ValueError)."""
+    monkeypatch.setattr(R, "out_dir", lambda name: tmp_path)
+    tool = lookup("crm_search", [S.Step(op="type", role="textbox", name="", text="{q}"),
+                                 S.Step(op="click", role="button", name="Search"), S.Step(op="read", source="rows")],
+                  "q", "Ada", "Ada")
+    S.add_contrast(tool, lambda v: [])
+    d = R.render_server({"name": "crm", "title": "CRM", "kind": "web", "url": "http://crm/"}, [tool], run_id="r")
+    src = (d / "tests" / "test_crm_tools.py").read_text()
+
+    class Answer:
+        data = '[{"name": "Ada Lovelace"}]'  # the same answer for any query: the tool ignores it
+
+    class FakeClient:
+        def __init__(self, *a): ...
+        async def __aenter__(self): return self
+        async def __aexit__(self, *a): return False
+        async def call_tool(self, name, args): return Answer()
+
+    import types
+    ns: dict = {"__name__": "gen", "__file__": str(d / "tests" / "gen.py")}
+    code = src.replace("import ns_runtime as rt  # noqa: E402", "").replace("import server  # noqa: E402", "")
+    exec(compile(code, "gen.py", "exec"), ns)  # noqa: S102
+    ns["Client"] = FakeClient
+    ns["rt"] = types.SimpleNamespace(reset_app=lambda app: None, read_before=lambda *a: None)
+    ns["server"] = types.SimpleNamespace(APP={}, mcp=None, SPECS={"crm_search": {}})
+    with pytest.raises(AssertionError, match="ignores its input: called with {'q': 'zzqx no such entry'}"):
+        await ns["test_crm_search_1"]()
