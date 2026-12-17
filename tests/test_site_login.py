@@ -387,3 +387,147 @@ def test_generated_tools_open_the_app_with_the_saved_session(tmp_path: Path, mon
     monkeypatch.setattr(ns_runtime.time, "sleep", lambda s: None)
     ns_runtime.launch({"name": "desk", "kind": "web", "url": "https://desk.example/"}, force=True)
     assert posted[0]["app"]["storage_state"] == state
+
+
+# Sign in through another site (Google, Microsoft, SSO) ----------------------------------------------------------
+
+SSO_PAGE = ("<title>Acme Portal</title><h1>Sign in to Acme</h1><a href='#' id=g>Sign in with Google</a>"
+            "<button>Continue with Microsoft</button>")
+
+
+def test_a_sign_in_page_with_only_google_or_microsoft_is_recognised(chromium: None) -> None:
+    from nightskill.drivers.login_dom import state
+
+    pages = {
+        "sso": SSO_PAGE,
+        "open_page": "<title>Recipes</title><h1>Pasta</h1><a href='#'>Sign in with Google</a><p>Boil water.</p>",
+        "password_too": "<h1>Log in</h1><form><input name=user><input type=password name=pw><button>Log in</button></form>"
+                        "<a href='#'>Sign in with GitHub</a>",
+        "company_sso": "<h1>Welcome back</h1><button>Log in with SSO</button>",
+    }
+
+    async def go() -> dict[str, Any]:
+        from nightskill.drivers.browser import BrowserDriver
+
+        drv = BrowserDriver(headless=True, profile_dir="", cdp_url="", human_mouse="off")
+        await drv.launch({"name": "forms", "kind": "web", "url": "about:blank"})
+        out = {}
+        try:
+            for name, html in pages.items():
+                await drv.page.set_content(html)
+                found, _ = await state(drv)
+                out[name] = (found["stage"], found.get("provider"))
+        finally:
+            await drv.close()
+        return out
+
+    assert asyncio.run(go()) == {"sso": ("sso", "Google"), "open_page": ("none", None),
+                                 "password_too": ("login", None), "company_sso": ("sso", "single sign-on")}
+
+
+def test_the_providers_own_sign_in_page_is_never_typed_into() -> None:
+    from nightskill.drivers.login_dom import provider_of
+
+    assert provider_of("https://accounts.google.com/v3/signin/identifier?x=1", "https://portal.acme.example/") == "Google"
+    assert provider_of("https://login.microsoftonline.com/common/oauth2", "https://portal.acme.example/") == "Microsoft"
+    assert provider_of("https://acme.okta.com/login", "https://portal.acme.example/") == "Okta"
+    assert provider_of("https://github.com/login", "https://github.com/") is None  # learning GitHub itself
+    assert provider_of("https://portal.acme.example/home", "https://portal.acme.example/") is None
+
+
+def _sso_site() -> tuple[Any, str]:
+    import http.server
+    import threading
+
+    class Page(http.server.BaseHTTPRequestHandler):
+        def do_GET(self) -> None:
+            signed_in = "sid=ok" in (self.headers.get("Cookie") or "")
+            body = ("<title>Acme Portal</title><h1>Dashboard</h1><p>3 open orders</p>" if signed_in else SSO_PAGE).encode()
+            self.send_response(200)
+            self.send_header("Content-Type", "text/html")
+            self.end_headers()
+            self.wfile.write(body)
+
+        def log_message(self, *a: Any) -> None:
+            pass
+
+    srv = http.server.ThreadingHTTPServer(("127.0.0.1", 0), Page)
+    threading.Thread(target=srv.serve_forever, daemon=True).start()
+    return srv, f"http://127.0.0.1:{srv.server_address[1]}/"
+
+
+def test_you_sign_in_with_google_yourself_and_the_session_is_kept(store: Path, chromium: None) -> None:
+    srv, url = _sso_site()
+    asked: list[dict[str, Any]] = []
+
+    async def go() -> None:
+        drv = await _driver(url)
+        try:
+            async def ask(kind: str, payload: dict[str, Any]) -> dict[str, Any] | None:
+                asked.append({"kind": kind, **payload})
+                # You sign in in the run's browser window: the provider sends you back with a session cookie.
+                await drv.page.context.add_cookies([{"name": "sid", "value": "ok", "url": url}])
+                await drv.page.goto(url)
+                return {"action": "submit"}
+
+            res = await login(drv, url, ask)
+            assert res["status"] == "logged_in", res
+        finally:
+            await drv.close()
+
+    try:
+        asyncio.run(go())
+    finally:
+        srv.shutdown()
+    assert [a["kind"] for a in asked] == ["sso"] and asked[0]["provider"] == "Google"
+    assert "nightskill login" in asked[0]["how"] and "--headed" in asked[0]["how"]
+    assert any(c["name"] == "sid" for c in sessions.lookup(url)["cookies"])
+    assert credentials.lookup(url) is None  # nothing to type, nothing saved but the session
+
+
+def test_signing_in_elsewhere_or_going_on_without(store: Path, chromium: None) -> None:
+    srv, url = _sso_site()
+
+    async def go() -> list[str]:
+        out = []
+        drv = await _driver(url)
+        try:
+            async def elsewhere(kind: str, payload: dict[str, Any]) -> dict[str, Any] | None:
+                # `nightskill login URL --headed` on your machine saved the session meanwhile.
+                sessions.save("127.0.0.1", {"cookies": [{"name": "sid", "value": "ok", "domain": "127.0.0.1", "path": "/",
+                                                         "expires": -1, "httpOnly": False, "secure": False,
+                                                         "sameSite": "Lax"}], "origins": []})
+                return {"action": "submit"}
+
+            out.append((await login(drv, url, elsewhere))["status"])
+            out.append((await login(drv, url, lambda k, p: _skip()))["status"])
+            out.append((await login(drv, url, None))["status"])
+        finally:
+            await drv.close()
+        return out
+
+    try:
+        assert asyncio.run(go()) == ["relaunch", "declined", "needs_sign_in"]
+    finally:
+        srv.shutdown()
+
+
+async def _skip() -> dict[str, Any]:
+    return {"action": "skip"}
+
+
+def test_going_on_without_signing_in_never_starts_a_sign_in_with_google(chromium: None) -> None:
+    from nightskill.drivers.browser import NO_LOGIN
+
+    async def go() -> tuple[bool, bool]:
+        drv = await _driver("about:blank")
+        try:
+            await drv.page.set_content(SSO_PAGE + "<a href='#about'>About Acme</a>")
+            drv.app = {**drv.app, "no_login": True}
+            google = await drv.act(Action(kind="click", selector={"role": "link", "name": "Sign in with Google"}))
+            about = await drv.act(Action(kind="click", selector={"role": "link", "name": "About Acme"}))
+        finally:
+            await drv.close()
+        return google.ok or google.error != NO_LOGIN, about.ok
+
+    assert asyncio.run(go()) == (False, True)

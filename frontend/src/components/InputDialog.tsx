@@ -1,10 +1,13 @@
 import { useEffect, useState } from "react";
 import { api } from "../api";
 
-/** A question a run asks while it runs (see nightskill/human.py): a site's login, or a 2FA code. */
+/** A question a run asks while it runs (see nightskill/human.py): a site's login, a 2FA code, or to sign in
+ *  yourself through another site (Google, Microsoft, a company SSO). */
 export type InputQuestion = {
   request_id: string;
-  kind: "credentials" | "otp" | string;
+  kind: "credentials" | "otp" | "sso" | string;
+  provider?: string;
+  how?: string;
   host?: string;
   url?: string;
   reason?: string;
@@ -48,6 +51,27 @@ export default function InputDialog({ runId, question, onDone }: { runId: string
       setBusy(false);
     }
   };
+
+  if (question.kind === "sso") {
+    return (
+      <div className="modal" role="dialog" aria-label="Sign in needed">
+        <form className="card" onSubmit={(e) => { e.preventDefault(); send("submit"); }}>
+          <h2>Sign in to {question.host} with {question.provider || "single sign-on"}</h2>
+          <p>{question.how || `${question.host} signs in through another site. Sign in yourself, then say you are done.`}</p>
+          <p className="muted small">
+            nightskill never types a password into Google, Microsoft or your company's sign in page. The session you
+            start is saved, so the agents and the generated tools go on signed in.
+          </p>
+          {question.error && <p className="error">{question.error}</p>}
+          {error && <p className="error">{error}</p>}
+          <div className="row">
+            <button className="btn primary" type="submit" disabled={busy}>I have signed in</button>
+            <button className="btn" type="button" disabled={busy} onClick={() => send("skip")}>Continue without signing in</button>
+          </div>
+        </form>
+      </div>
+    );
+  }
 
   if (question.kind === "otp") {
     return (

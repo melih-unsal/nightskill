@@ -758,6 +758,8 @@ def login_cmd(
 ) -> None:
     """Log in to a site once, here in the terminal, and save the session (2FA included).
 
+    A site that signs in with Google, Microsoft or a company SSO: add --headed and sign in yourself in the window.
+
     Uses the saved login for the site, else asks for it (the password without echo). When the site asks for a 2FA
     code, type the code you received. The browser session is then saved, so runs and the generated MCP tools start
     logged in and the site does not ask for a code again."""
@@ -767,6 +769,16 @@ def login_cmd(
     from nightskill.drivers.browser import BrowserDriver
 
     async def ask(kind: str, payload: dict[str, Any]) -> dict[str, Any] | None:
+        if kind == "sso":
+            if not headed:
+                console.print(f"[yellow]sign in[/] {payload.get('host')} signs in with {payload.get('provider')}: run "
+                              f"this again with --headed and sign in in the browser window it opens.")
+                return None
+            console.print(f"[yellow]sign in[/] Sign in with {payload.get('provider')} in the browser window.")
+            if payload.get("error"):
+                console.print(f"    {payload['error']}")
+            done = (await asyncio.to_thread(input, "    press Enter once you have signed in (or type skip): ")).strip()
+            return None if done.lower() in ("skip", "s", "n", "no") else {"action": "submit"}
         if kind == "otp":
             console.print(f"[yellow]2FA[/] {payload.get('prompt') or 'The site asks for a security code.'}")
             if payload.get("error"):

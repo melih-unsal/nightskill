@@ -53,6 +53,13 @@ const routes: Record<string, unknown> = {
   "/api/runs/web-2/events": [],
   "/api/runs/web-2/l1": {},
   "/api/runs/web-2/input": { input: { request_id: "r2", kind: "credentials", host: "127.0.0.1", reason: "The first page of the app asks to log in.", user_label: "User name", pass_label: "Password" } },
+  "/api/runs/web-3": {
+    run: { ...run, id: "web-3", app: "portal", status: "paused", pause_reason: "sso" },
+    alive: true, control: { mode: "running", step_seq: 0, speed: 1 }, groups: [], slots: [],
+  },
+  "/api/runs/web-3/events": [],
+  "/api/runs/web-3/l1": {},
+  "/api/runs/web-3/input": { input: { request_id: "r3", kind: "sso", host: "portal.acme.example", provider: "Google", how: "portal.acme.example signs in with Google. Sign in yourself, then say you are done." } },
   "/api/runs/calc-1/events": [
     event("observe", { step: 1, state_hash: "abc", window: "Calculator", screenshot: "runs/calc-1/shots/a.png", elements: 30, perception: "accessibility", slot: "slot1" }),
     event("action", { step: 1, describe: "click button '7'", ok: true, target: { bbox: [10, 10, 40, 30], name: "7" }, slot: "slot1" }),
@@ -251,6 +258,16 @@ describe("pages render", () => {
     fireEvent.click(screen.getByRole("button", { name: "Verify" }));
     await waitFor(() => expect(posted).toContainEqual({ path: "/api/runs/web-1/input", body: { request_id: "r1", action: "submit", save: true, code: "482913" } }));
     await waitFor(() => expect(dialog).not.toBeInTheDocument());
+  });
+
+  it("asks you to sign in with Google yourself, and goes on when you have", async () => {
+    const posted: { path: string; body: any }[] = [];
+    posting(posted);
+    at("/live/web-3");
+    expect(await screen.findByRole("dialog", { name: "Sign in needed" })).toBeInTheDocument();
+    expect(screen.getByText(/never types a password into Google/)).toBeInTheDocument();
+    fireEvent.click(screen.getByRole("button", { name: "I have signed in" }));
+    await waitFor(() => expect(posted).toContainEqual({ path: "/api/runs/web-3/input", body: { request_id: "r3", action: "submit", save: true } }));
   });
 
   it("asks for a site's login, or goes on without it", async () => {
