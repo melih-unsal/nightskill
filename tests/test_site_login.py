@@ -83,7 +83,7 @@ async def _driver(url: str, **app: Any):
     return drv
 
 
-def test_login_asks_for_the_login_and_the_2fa_code_once_then_the_saved_session_skips_both(store: Path) -> None:
+def test_login_asks_for_the_login_and_the_2fa_code_once_then_the_saved_session_skips_both(store: Path, chromium: None) -> None:
     srv, lab = serve(0)
     url = f"http://127.0.0.1:{srv.server_address[1]}/"
     asked: list[str] = []
@@ -125,7 +125,7 @@ def test_login_asks_for_the_login_and_the_2fa_code_once_then_the_saved_session_s
         srv.shutdown()
 
 
-def test_a_saved_login_is_used_without_asking_and_a_wrong_one_is_asked_again(store: Path) -> None:
+def test_a_saved_login_is_used_without_asking_and_a_wrong_one_is_asked_again(store: Path, chromium: None) -> None:
     srv, lab = serve(0)
     url = f"http://127.0.0.1:{srv.server_address[1]}/"
     credentials.save(url, USER, "wrong password")
@@ -153,7 +153,7 @@ def test_a_saved_login_is_used_without_asking_and_a_wrong_one_is_asked_again(sto
     assert credentials.lookup(url)["password"] == PASSWORD  # the new one replaced the wrong one
 
 
-def test_without_anyone_to_ask_a_code_page_stops_with_a_note(store: Path) -> None:
+def test_without_anyone_to_ask_a_code_page_stops_with_a_note(store: Path, chromium: None) -> None:
     srv, _ = serve(0)
     url = f"http://127.0.0.1:{srv.server_address[1]}/"
     credentials.save(url, USER, PASSWORD)
@@ -172,7 +172,7 @@ def test_without_anyone_to_ask_a_code_page_stops_with_a_note(store: Path) -> Non
     assert res["status"] == "needs_code" and "nightskill login" in res["note"]
 
 
-def test_going_on_without_a_login_never_sends_the_login_form(store: Path) -> None:
+def test_going_on_without_a_login_never_sends_the_login_form(store: Path, chromium: None) -> None:
     srv, lab = serve(0)
     url = f"http://127.0.0.1:{srv.server_address[1]}/"
 
@@ -198,7 +198,7 @@ def test_going_on_without_a_login_never_sends_the_login_form(store: Path) -> Non
     assert lab.logins == 0
 
 
-def test_login_detection_leaves_ordinary_forms_alone() -> None:
+def test_login_detection_leaves_ordinary_forms_alone(chromium: None) -> None:
     from nightskill.drivers.login_dom import state
 
     pages = {
@@ -231,7 +231,7 @@ def test_login_detection_leaves_ordinary_forms_alone() -> None:
 # Classic ASP pages ---------------------------------------------------------------------------------------------
 
 
-def test_frames_hover_menus_postbacks_dialogs_and_popups_of_a_classic_asp_app(store: Path) -> None:
+def test_frames_hover_menus_postbacks_dialogs_and_popups_of_a_classic_asp_app(store: Path, chromium: None) -> None:
     srv, lab = serve(0)
     url = f"http://127.0.0.1:{srv.server_address[1]}/"
 
@@ -293,7 +293,7 @@ def test_frames_hover_menus_postbacks_dialogs_and_popups_of_a_classic_asp_app(st
         srv.shutdown()
 
 
-def test_a_dangerous_confirm_is_cancelled_and_an_alert_is_reported() -> None:
+def test_a_dangerous_confirm_is_cancelled_and_an_alert_is_reported(chromium: None) -> None:
     page = """<button onclick="r.textContent = confirm('Delete this event permanently?') ? 'deleted' : 'kept'">Delete</button>
 <button onclick="alert('Cost must be a number')">Check</button><p id=r></p>"""
 

@@ -34,7 +34,7 @@ asyncio.run(main())
 """
 
 
-def test_the_browser_driver_runs_with_only_what_the_sandbox_image_has(tmp_path: Path) -> None:
+def test_the_browser_driver_runs_with_only_what_the_sandbox_image_has(tmp_path: Path, chromium: None) -> None:
     image = tmp_path / "opt"
     (image / "nightskill").mkdir(parents=True)
     shutil.copy(ROOT / "nightskill" / "__init__.py", image / "nightskill")
