@@ -228,3 +228,27 @@ def describe(p: dict[str, Any]) -> str:
         "declined": f"going on without logging in to {host}, as far as it can",
         "sso": f"{host} signs in with {p.get('provider') or 'single sign-on'}: waiting for you to sign in",
     }.get(p.get("phase", ""), f"{p.get('phase')} {host}")
+
+
+async def refresh_login(driver: Any, app_spec: dict[str, Any]) -> dict[str, Any]:
+    """Before the generated tests run: they open the app with the saved session, which the site may have ended or
+    replaced since the run logged in (osTicket hands out a new session cookie and drops the old one). Open the app
+    as a test does; if it asks to log in, log in again with the saved login, else keep the browser's current
+    cookies. Nobody is asked: a login that needs you (a 2FA code, single sign-on) leaves the session as it is."""
+    from nightskill.config import get_settings
+
+    url = app_spec.get("url", "")
+    if app_spec.get("kind") != "web" or not get_settings().site_login or sessions.lookup(url) is None:
+        return {"ok": True, "status": "not_needed"}
+    try:
+        await driver.launch(app_spec)
+        st = await _state(driver)
+        if st.get("stage") in SIGN_IN_STAGES:
+            return await login(driver, url, None, found=st)
+        saved = await driver.page_op("login_session")
+        state_ = sessions.for_site(saved.get("state") or {}, url) if saved.get("ok") else {}
+        if state_.get("cookies"):
+            sessions.save(sessions.host_of(url), state_)
+        return {"ok": True, "status": "kept", "note": "the session still opens the app"}
+    except Exception as exc:  # noqa: BLE001 - the tests then say what is wrong
+        return {"ok": False, "status": "failed", "note": str(exc)}
