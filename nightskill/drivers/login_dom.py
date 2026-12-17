@@ -1,0 +1,232 @@
+"""The browser side of logging in (agents/login.py): find a login form or a 2FA code field, fill it, save the session.
+
+No model looks at a login page: the form is found from what HTML says (a password field, autocomplete, the field
+names and labels), and the user name, password and code are typed by this code only. Login forms in the app's
+own frames count too (an old frameset app logs in inside a frame).
+
+Page operations (BrowserDriver.page_op, so they also work through the sandbox daemon):
+
+- `login_state`: where the page is: `{"stage": "login" | "user" | "otp" | "none", ...}`. "user" is the first step of
+  a two step login (only the user name on the page, the password comes next).
+- `login_fill(username, password)`: types them into the form and submits it (both steps of a two step login).
+- `otp_fill(code)`: types the code (one field, or one field per digit) and submits it.
+- `login_session`: the browser's cookies and storage, to keep the login (nightskill/sessions.py).
+- `login_guard(on)`: the user chose not to log in: the agents may look at the login form but not submit it.
+"""
+
+from __future__ import annotations
+
+import random
+from typing import Any
+
+FIND_JS = r"""() => {
+  const vis = (el) => { const r = el.getBoundingClientRect(); const s = getComputedStyle(el);
+    return r.width > 2 && r.height > 2 && s.visibility !== 'hidden' && s.display !== 'none'; };
+  const label = (el) => !el ? '' : (((el.labels && el.labels[0] && el.labels[0].innerText) || el.getAttribute('aria-label')
+    || el.placeholder || el.name || el.id || '') + '').replace(/\s+/g, ' ').trim().slice(0, 60);
+  const words = (el) => [label(el), el.name, el.id, el.placeholder, el.getAttribute('aria-label')].join(' ');
+  const errors = () => [...document.querySelectorAll('[role=alert], .error, .err, .alert-danger, .alert-error, .validation-summary-errors, .text-danger, .field-validation-error, .errornote')]
+    .filter(vis).map((e) => e.innerText.replace(/\s+/g, ' ').trim()).filter(Boolean).join(' ').slice(0, 200);
+  const textInputs = (root) => [...root.querySelectorAll('input')].filter(vis)
+    .filter((i) => ['text', 'email', 'tel', 'number', ''].includes((i.getAttribute('type') || 'text').toLowerCase()));
+  const submitOf = (root, rx) => {
+    const btns = [...root.querySelectorAll('button, input[type=submit], input[type=button], input[type=image], [role=button], a')].filter(vis);
+    const name = (b) => (b.value || b.innerText || b.getAttribute('aria-label') || b.title || '').trim();
+    return btns.find((b) => (b.type === 'submit' || b.tagName === 'INPUT' && b.type === 'image') && !/forgot|reset|cancel|back/i.test(name(b)))
+      || btns.find((b) => rx.test(name(b)) && !/forgot|reset|cancel|back|create|register|sign ?up/i.test(name(b)));
+  };
+  document.querySelectorAll('[data-ns-login]').forEach((e) => e.removeAttribute('data-ns-login'));
+  const tag = (el, k) => { if (el) el.setAttribute('data-ns-login', k); };
+  const SUBMIT = /log ?in|sign ?in|log ?on|submit|continue|next|enter|go|verify|confirm|ok/i;
+  const pw = [...document.querySelectorAll('input[type=password]')].filter(vis);
+  if (pw.length) {
+    const pass = pw[0]; const form = pass.form || pass.closest('form') || document.body;
+    const inputs = textInputs(form);
+    const USER = /user|login|logon|e-?mail|account|uid|name|id\b/i;
+    let user = inputs.find((i) => /username|email/.test(i.autocomplete || '')) || inputs.find((i) => USER.test(words(i)));
+    if (!user) {
+      const before = inputs.filter((i) => i.compareDocumentPosition(pass) & Node.DOCUMENT_POSITION_FOLLOWING);
+      user = before[before.length - 1] || null;
+    }
+    const submit = submitOf(form, SUBMIT);
+    tag(user, 'user'); tag(pass, 'pass'); tag(submit, 'submit');
+    return {stage: 'login', user: !!user, user_label: label(user), pass_label: label(pass), submit: !!submit,
+            submit_label: submit ? (submit.value || submit.innerText || '').trim().slice(0, 40) : '', error: errors()};
+  }
+  const inputs = textInputs(document);
+  // A code: one field (autocomplete one-time-code, or named like a code), or one field per digit. A field only
+  // called "code" (a promo code, a zip code) counts when the page says a code was sent or is for verification.
+  const pageText = (document.title + ' ' + (document.body.innerText || '').slice(0, 3000));
+  const ABOUT_2FA = /sent|verif|authenticat|two.?(step|factor)|2fa|security|one.?time/i.test(pageText);
+  const STRONG = /otp|one.?time|2fa|two.?factor|mfa|verif|security.?code|auth\w*.?code|passcode/i;
+  const WEAK = /code|token|\bpin\b/i;
+  const singles = inputs.filter((i) => i.maxLength === 1);
+  let fields = [];
+  if (singles.length >= 4 && singles.length <= 8 && ABOUT_2FA) fields = singles;
+  else {
+    const f = inputs.find((i) => i.autocomplete === 'one-time-code') || inputs.find((i) => STRONG.test(words(i)))
+      || (ABOUT_2FA ? inputs.find((i) => WEAK.test(words(i))) : null);
+    if (f && inputs.length <= 3) fields = [f];
+  }
+  if (fields.length) {
+    fields.forEach((f, i) => tag(f, 'otp' + i));
+    const form = fields[0].form || document.body;
+    const submit = submitOf(form, /verify|continue|submit|sign ?in|log ?in|confirm|next|ok/i); tag(submit, 'submit');
+    const prompt = (document.body.innerText || '').split('\n').map((t) => t.trim())
+      .filter((t) => t.length > 8 && t.length < 220 && /code|verif|authenticat|sent|phone|e-?mail|app/i.test(t)).slice(0, 2).join(' ');
+    return {stage: 'otp', digits: fields.length > 1 ? fields.length : (fields[0].maxLength > 0 && fields[0].maxLength < 12 ? fields[0].maxLength : 0),
+            label: label(fields[0]), prompt, submit: !!submit, error: errors()};
+  }
+  // The first step of a two step login: only the user name, and the page's title, headings or button say it is a
+  // sign in (a newsletter box under a "Sign in" link in the header is not).
+  const heads = document.title + ' ' + [...document.querySelectorAll('h1, h2, legend, button, input[type=submit]')]
+    .filter(vis).map((e) => e.innerText || e.value || '').join(' ');
+  const user = inputs.length === 1 && (/username|email/.test(inputs[0].autocomplete || '') || /e-?mail|user/i.test(words(inputs[0]))) ? inputs[0] : null;
+  if (user && /sign ?in|log ?in|log ?on/i.test(heads)) {
+    const submit = submitOf(user.form || document.body, SUBMIT); tag(user, 'user'); tag(submit, 'submit');
+    return {stage: 'user', user: true, user_label: label(user), submit: !!submit, error: errors()};
+  }
+  return {stage: 'none'};
+}"""
+
+# Enter in a form that holds a password field submits a login: a run that was told not to log in may not.
+GUARD_JS = r"""(el) => { const a = el || document.activeElement; if (!a) return false;
+  const form = a.form || (a.closest && a.closest('form'));
+  return !!form && !!form.querySelector('input[type=password]'); }"""
+
+
+def _frames(drv: Any) -> list[Any]:
+    """The page and the app's own frames (same origin), where a login form can be."""
+    from urllib.parse import urlparse
+
+    page = drv.page
+    origin = urlparse(page.url)
+    out = [page.main_frame]
+    for frame in page.frames:
+        if frame is page.main_frame or frame.is_detached():
+            continue
+        u = urlparse(frame.url)
+        if (u.scheme, u.netloc) == (origin.scheme, origin.netloc):
+            out.append(frame)
+    return out
+
+
+async def state(drv: Any) -> tuple[dict[str, Any], Any]:
+    """Where the page is in a login, and the frame the form is in."""
+    for frame in _frames(drv):
+        try:
+            found = await frame.evaluate(FIND_JS)
+        except Exception:  # noqa: BLE001 - a frame that is navigating
+            continue
+        if found and found.get("stage") != "none":
+            return found, frame
+    return {"stage": "none"}, None
+
+
+async def _type_into(drv: Any, loc: Any, text: str) -> None:
+    """Click the field (with the person's mouse where that is on) and type, at a person's pace."""
+    click = getattr(drv, "_click_locator", None)
+    await (click(loc) if click else loc.click(timeout=4000))
+    try:
+        await loc.fill("", timeout=2000)
+    except Exception:  # noqa: BLE001
+        pass
+    await drv.page.keyboard.type(text, delay=random.randint(35, 85))
+
+
+async def _submit(drv: Any, frame: Any, field: Any) -> None:
+    btn = frame.locator("[data-ns-login=submit]")
+    if await btn.count():
+        click = getattr(drv, "_click_locator", None)
+        await (click(btn.first) if click else btn.first.click(timeout=4000))
+    else:
+        await field.press("Enter")
+    await _after(drv)
+
+
+async def _after(drv: Any) -> None:
+    """Wait for the page that answers the submit (a redirect, a frameset that loads its frames)."""
+    try:
+        await drv.page.wait_for_load_state("domcontentloaded", timeout=10000)
+    except Exception:  # noqa: BLE001
+        pass
+    settle = getattr(drv, "settle", None)
+    if settle:
+        await settle()
+    await drv.page.wait_for_timeout(300)
+
+
+async def fill_login(drv: Any, username: str, password: str) -> dict[str, Any]:
+    found, frame = await state(drv)
+    if found["stage"] == "user":  # two steps: the user name first, then the password on the next page
+        field = frame.locator("[data-ns-login=user]").first
+        await _type_into(drv, field, username)
+        await _submit(drv, frame, field)
+        found, frame = await state(drv)
+    if found["stage"] != "login":
+        return {"ok": False, "error": f"no login form on the page (it shows: {found['stage']})"}
+    if found.get("user"):
+        await _type_into(drv, frame.locator("[data-ns-login=user]").first, username)
+    pass_field = frame.locator("[data-ns-login=pass]").first
+    await _type_into(drv, pass_field, password)
+    await _submit(drv, frame, pass_field)
+    return {"ok": True}
+
+
+async def fill_code(drv: Any, code: str) -> dict[str, Any]:
+    found, frame = await state(drv)
+    if found["stage"] != "otp":
+        return {"ok": False, "error": "no code field on the page"}
+    code = "".join(code.split())
+    fields = frame.locator("[data-ns-login^=otp]")
+    n = await fields.count()
+    if n > 1:  # one field per digit
+        for i, ch in enumerate(code[:n]):
+            await _type_into(drv, frame.locator(f"[data-ns-login=otp{i}]").first, ch)
+        last = frame.locator(f"[data-ns-login=otp{n - 1}]").first
+    else:
+        last = frame.locator("[data-ns-login=otp0]").first
+        await _type_into(drv, last, code)
+    await _submit(drv, frame, last)
+    return {"ok": True}
+
+
+async def session_state(drv: Any) -> dict[str, Any]:
+    """The browser's whole storage_state. The caller keeps only the site's part (sessions.for_site): this module
+    runs in the sandbox image too, which has the drivers and nothing else of nightskill."""
+    context = getattr(drv, "_context", None)
+    if context is None:
+        return {"ok": False, "error": "no browser context"}
+    state_ = await context.storage_state()
+    # Keep it for this browser too: a reset starts a fresh context, and it should start logged in.
+    drv._session, drv._session_added = state_, True
+    return {"ok": True, "state": state_}
+
+
+async def guarded(drv: Any, loc: Any | None = None) -> bool:
+    """Would this click or Enter submit a login form? Only asked when the user chose not to log in."""
+    try:
+        if loc is not None:
+            return bool(await loc.evaluate(GUARD_JS))
+        for frame in _frames(drv):
+            if await frame.evaluate(f"() => ({GUARD_JS})(null)"):
+                return True
+    except Exception:  # noqa: BLE001
+        return False
+    return False
+
+
+async def page_op(drv: Any, op: str, **kw: Any) -> dict[str, Any]:
+    if op == "login_state":
+        found, _ = await state(drv)
+        return {"ok": True, **found}
+    if op == "login_fill":
+        return await fill_login(drv, str(kw.get("username") or ""), str(kw.get("password") or ""))
+    if op == "otp_fill":
+        return await fill_code(drv, str(kw.get("code") or ""))
+    if op == "login_session":
+        return await session_state(drv)
+    if op == "login_guard":
+        drv.app = {**drv.app, "no_login": bool(kw.get("on", True))}
+        return {"ok": True}
+    return {"ok": False, "error": f"unknown login operation {op!r}"}

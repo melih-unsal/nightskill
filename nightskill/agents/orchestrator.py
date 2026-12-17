@@ -34,6 +34,7 @@ from sqlalchemy import insert, select, update
 from nightskill import control
 from nightskill.agents import graph_store, todo
 from nightskill.agents.access import ensure_run_access
+from nightskill.agents.login import ensure_run_login
 from nightskill.agents.subagent import Runtime, build_graph as build_explorer, initial_state
 from nightskill.agents.tools import DEFAULT_TOOLS, catalog, validate
 from nightskill.config import get_app, get_settings
@@ -377,6 +378,8 @@ async def _run_group(run_id: str, app_spec: dict[str, Any], group: dict[str, Any
                 access = await ensure_run_access(driver, app_spec, run_id, agent_id, group["id"])
                 if not access.get("ok"):
                     raise AppLaunchError(f"'{app_spec['name']}' is not reachable in {slot.name}: {access.get('note')}")
+                # A first page that asks to log in: the saved login, or you are asked (and for a 2FA code).
+                await ensure_run_login(driver, app_spec, run_id, agent_id, group["id"])
             rt = Runtime(driver=driver, gate=gate, memory=MemoryManager(app_spec["name"], run_id, agent_id),
                          slot={"name": slot.name, "vnc_url": slot.vnc_url})
             config = {"configurable": {**thread["configurable"], "runtime": rt}, "recursion_limit": RECURSION_LIMIT}

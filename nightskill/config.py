@@ -107,6 +107,9 @@ class Settings(BaseSettings):
     # law timing, a spot on the button rather than its center, a held press. auto: only where it matters (a site
     # with a bot detection script, a CAPTCHA, a saved login), direct and faster elsewhere. always | off.
     human_mouse: str = "auto"
+    # Log in to an app whose first page asks for it (agents/login.py): with the login saved for the site on the
+    # Settings page, or asking you for it and for a 2FA code. Off: runs explore such an app logged out.
+    site_login: bool = True
 
     # Memory.
     l0_min_occurrences: int = _alias("L0_MIN_OCCURRENCES", 3)
@@ -195,6 +198,7 @@ EDITABLE_SETTINGS = {
     "gen_expand_rounds": int,
     "browser_sessions": _bool,
     "human_mouse": mouse_mode,
+    "site_login": _bool,
 }
 
 

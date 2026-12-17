@@ -15,7 +15,7 @@ from fastapi.responses import FileResponse, Response
 from pydantic import BaseModel
 from sqlalchemy import and_, desc, func, select, update
 
-from nightskill import __version__, control
+from nightskill import __version__, control, credentials, human
 from nightskill import sessions as browser_sessions
 from nightskill.config import EDITABLE_SETTINGS, get_settings, load_apps_config, save_overrides
 from nightskill.db.engine import get_engine, init_db
@@ -596,6 +596,7 @@ async def get_settings_api() -> dict[str, Any]:
         "urls": {"langfuse": s.langfuse_public_url, "grafana": s.grafana_url, "api": s.api_url},
         "screen": list(s.screen_size),
         "sessions": browser_sessions.saved(),  # host and counts only, never cookie values
+        "credentials": credentials.saved(),  # host and user name only, never the password
     }
 
 
@@ -630,6 +631,77 @@ async def delete_session(host: str) -> dict[str, Any]:
     if not removed:
         raise HTTPException(404, f"no saved session for {host}")
     return {"ok": True, "sessions": browser_sessions.saved()}
+
+
+class CredentialBody(BaseModel):
+    site: str
+    username: str
+    password: str
+
+
+@app.get("/api/credentials")
+async def list_credentials() -> dict[str, Any]:
+    return {"credentials": credentials.saved()}
+
+
+@app.put("/api/credentials")
+async def put_credential(body: CredentialBody) -> dict[str, Any]:
+    if not body.username or not body.password:
+        raise HTTPException(400, "a user name and a password are needed")
+    try:
+        credentials.save(body.site, body.username, body.password)
+    except ValueError as exc:
+        raise HTTPException(400, str(exc)) from exc
+    return {"ok": True, "credentials": credentials.saved()}
+
+
+@app.delete("/api/credentials/{host}")
+async def delete_credential(host: str) -> dict[str, Any]:
+    try:
+        removed = credentials.delete(host)
+    except ValueError as exc:
+        raise HTTPException(400, str(exc)) from exc
+    if not removed:
+        raise HTTPException(404, f"no saved login for {host}")
+    return {"ok": True, "credentials": credentials.saved()}
+
+
+# Questions a run asks you (a site's login, a 2FA code) -----------------------------
+
+
+class InputBody(BaseModel):
+    request_id: str
+    action: str = "submit"  # submit | skip
+    username: str | None = None
+    password: str | None = None
+    code: str | None = None
+    save: bool = True
+
+
+@app.get("/api/runs/{run_id}/input")
+async def run_input(run_id: str) -> dict[str, Any]:
+    return {"input": await human.pending(run_id)}
+
+
+@app.post("/api/runs/{run_id}/input")
+async def answer_input(run_id: str, body: InputBody) -> dict[str, Any]:
+    q = await human.pending(run_id)
+    if not q or q.get("request_id") != body.request_id:
+        raise HTTPException(409, "the run is not waiting for this answer any more")
+    data: dict[str, Any] = {"action": "skip" if body.action == "skip" else "submit", "save": body.save}
+    if data["action"] == "submit":
+        if q.get("kind") == "credentials":
+            if not body.username or not body.password:
+                raise HTTPException(400, "a user name and a password are needed")
+            data |= {"username": body.username, "password": body.password}
+        elif q.get("kind") == "otp":
+            code = (body.code or "").strip()
+            if not code:
+                raise HTTPException(400, "the code is empty")
+            data["code"] = code
+    if not await human.answer(run_id, body.request_id, data):
+        raise HTTPException(409, "the run is not waiting for this answer any more")
+    return {"ok": True}
 
 
 @app.get("/api/sandbox/slots")
