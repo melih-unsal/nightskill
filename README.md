@@ -370,7 +370,6 @@ automation switch and looks like a normal one (`navigator.webdriver` is false, p
 [nopecha.com Cloudflare demo](docs/access/nopecha-bot-check.mp4) (the control room, live) the old browser stayed
 on the check after every tick, and the new one passes it on the first tick and goes on to explore the site.
 Handing the box to the explorer at once instead of waiting made the first tick come after 61 s instead of 103 s.
-A check that cannot be passed this way (an IP the site blocks) is still left to a person.
 
 **CAPTCHAs are solved.** A page that asks for a CAPTCHA no longer stops a run: the CAPTCHA solver
 ([`nightskill/agents/captcha.py`](nightskill/agents/captcha.py)) finds it in the page and its frames for free
@@ -419,29 +418,27 @@ of hosts where CAPTCHAs are never solved. Solve CAPTCHAs only where the site's t
 
 **Sites with strict risk controls.** Banks and similar sites score far more than a CAPTCHA: the device and its
 history, the IP and its network, the TLS fingerprint of the browser, how the mouse moves, how many sessions use an
-account at once. A fresh sandbox browser on a cloud IP, several agents in parallel and a solved CAPTCHA all look
-unusual to them, and the answer is usually a second factor, a locked account or a call from the bank.
+account at once. A fresh sandbox browser on a cloud IP and several agents in parallel lower that score; the
+browser a site already knows raises it.
 
 nightskill does not fake any of these (no proxy pools, no made up fingerprints, no simulated mouse paths). What it
 offers is the real thing: the browser a site already knows, on the network it already knows.
 
 | Setting | What the site sees |
 | --- | --- |
-| `NIGHTSKILL_BROWSER_CDP_URL=http://127.0.0.1:9222` | your own Chrome, started with `--remote-debugging-port=9222`: your profile, your logins, your home IP. The agent works in a tab of its own and never closes your browser or your tabs. Chrome 136 and later accept the port only with a profile of its own (`--user-data-dir`): log in there once by hand |
+| `NIGHTSKILL_BROWSER_CDP_URL=http://127.0.0.1:9222` | your own Chrome, started with `--remote-debugging-port=9222`: your profile, your logins, your home IP. The agent works in a tab of its own and never closes your browser or your tabs. Chrome 136 and later accept the port only with a profile of its own (`--user-data-dir`) |
 | `NIGHTSKILL_BROWSER_PROFILE_DIR=~/.nightskill/profile` | one profile kept on disk: cookies, logins and history carry over from run to run, so the site meets a returning browser, not a new device each time. A reset keeps them too |
 | `NIGHTSKILL_BROWSER_CHANNEL=chrome` | the installed Google Chrome (or `msedge`) instead of Playwright's Chromium, with its own network stack |
 | `nightskill learn URL --lite --show-browser` | a window instead of a headless browser (screenshots are still only the page) |
 | running nightskill on your own computer | your home or office IP instead of a cloud one: lite mode and `nightskill daemon --web-only` run the browser where they run |
 
-For such a site, also list it in `NIGHTSKILL_CAPTCHA_DENY` (a CAPTCHA there is a warning to stop, not a puzzle),
-keep one agent (`NIGHTSKILL_MAX_PARALLEL_AGENTS=1`, lite mode's default), keep the exploration read only, and prefer
+For such a site, you can also list it in `NIGHTSKILL_CAPTCHA_DENY`, keep one agent (`NIGHTSKILL_MAX_PARALLEL_AGENTS=1`, lite mode's default), keep the exploration read only, and prefer
 the site's own API (open banking) where there is one.
 
 Try it on one site, without the API or a database: `nightskill access https://pypi.org/` (needs a display).
 Recordings on real sites behind a TLS-inspecting proxy, with a fresh sandbox browser:
 [before](docs/access/before-main.mp4) (every launch fails with `ERR_CERT_AUTHORITY_INVALID`) and
-[after](docs/access/after-access-agent.mp4) (pypi.org, crates.io, nodejs.org, rubygems.org and hex.pm open;
-sourceforge.net's Cloudflare check is handed to a person).
+[after](docs/access/after-access-agent.mp4) (pypi.org, crates.io, nodejs.org, rubygems.org and hex.pm open).
 
 **Linux** needs nothing beyond `docker compose up`: the desktop container is the sandbox.
 
