@@ -157,6 +157,27 @@ async def test_vision_locate_refines_the_first_guess_in_a_zoomed_crop(monkeypatc
     assert abs(out["x"] - 700) < 400 and abs(out["y"] - 400) < 300  # inside the crop around the first guess
 
 
+async def test_without_a_vision_model_the_explorer_goes_on_with_the_tree(monkeypatch) -> None:
+    import io
+
+    from PIL import Image
+
+    from nightskill.drivers import vision
+    from nightskill.models.llm import CallContext
+
+    buf = io.BytesIO()
+    Image.new("RGB", (64, 40), "white").save(buf, format="PNG")
+
+    async def missing(ctx, messages, schema=None, **kw):  # noqa: ANN001, ANN003
+        raise RuntimeError("Error code: 404 - model 'qwen2.5vl:7b' not found")
+
+    monkeypatch.setattr(vision, "invoke", missing)
+    ctx = CallContext(role="explorer", persist=False)
+    summary, elements = await vision.describe_screen(buf.getvalue(), ctx, "all controls")
+    assert elements == [] and "not available" in summary
+    assert (await vision.locate(buf.getvalue(), "the checkbox", ctx))["found"] is False
+
+
 def test_a_word_processor_page_reads_as_one_text_field() -> None:
     from nightskill.drivers.atspi import _document_text
 

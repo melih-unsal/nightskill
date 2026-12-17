@@ -179,8 +179,20 @@ async def look(state: AccessState, config: RunnableConfig) -> dict[str, Any]:
     if rt.ledger is not None:
         rt.ledger.check(LOOK_EST_USD)
     ctx = CallContext(**{**rt.ctx.__dict__, "role": "access", "vision": True})
-    raw, parsed = await invoke(ctx, [SystemMessage(content=render("access", mode="system")), _image_message(b64, prompt)],
-                               schema=AccessVerdict)
+    try:
+        raw, parsed = await invoke(ctx, [SystemMessage(content=render("access", mode="system")),
+                                         _image_message(b64, prompt)], schema=AccessVerdict)
+    except BudgetExceeded:
+        raise
+    except Exception as e:  # noqa: BLE001  a model without image input (a text only local model) or a provider error
+        # The look only confirms what the rules saw: without it the run goes on with their verdict, and does not
+        # try again with a model that cannot see.
+        rt.use_vision = False
+        log.warning("access_look_failed", error=str(e)[:300], url=status.get("url", ""))
+        await _event(rt, "look", {"step": state.get("step", 0), "kind": state.get("kind"), "usable": None,
+                                  "summary": f"no look: {str(e)[:160]}", "cost_usd": 0.0})
+        return {"looked_at": state.get("step", 0), "confirmed": state.get("kind") == "ok",
+                "history": _line(state, f"look failed ({str(e)[:120]}): the rules' verdict stands")}
     cost = float(raw.response_metadata.get("nightskill", {}).get("cost_usd", 0.0))
     if rt.ledger is not None:
         rt.ledger.add(cost, f"access look {status.get('url', '')}")

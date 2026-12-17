@@ -212,6 +212,7 @@ async def plan(state: RunState, config: RunnableConfig) -> dict[str, Any]:
     run_id, app_name = state["run_id"], state["app"]
     settings = get_settings()
     app = get_app(app_name)
+    goal = (state.get("goal") or app["goal"]).strip()  # `learn --goal` and the Runs page can override the app's goal
     iteration = state.get("iteration", 0) + 1
     repairing = bool(state.get("failed_tools")) and state.get("repairs", 0) > 0
     stop = {"plan_done": True, "iteration": iteration, "pending_groups": []}
@@ -242,7 +243,7 @@ async def plan(state: RunState, config: RunnableConfig) -> dict[str, Any]:
         return stop
 
     mm = MemoryManager(app_name, run_id, "orchestrator", budget_tokens=settings.l1_max_tokens)
-    await mm.load(f"{app['goal']} {app.get('tool_hint', '')}")
+    await mm.load(f"{goal} {app.get('tool_hint', '')}")
     history = "\n".join(
         f"- Group {h['key']} '{h['title']}' ({h['status']}, {h.get('steps', 0)} steps): {h.get('summary', '')[:300]}"
         + (f" Open questions: {'; '.join(h.get('open_questions', [])[:3])}" if h.get("open_questions") else "")
@@ -250,7 +251,7 @@ async def plan(state: RunState, config: RunnableConfig) -> dict[str, Any]:
     )
     repair = "\n".join(f"- {f['name']}: {f.get('reason', '')[:300]}" for f in state.get("failed_tools", [])) if repairing else ""
     prompt = render(
-        "orchestrator", app=app_name, goal=app["goal"], tool_hint=app.get("tool_hint", ""), l0=await render_l0(app_name),
+        "orchestrator", app=app_name, goal=goal, tool_hint=app.get("tool_hint", ""), l0=await render_l0(app_name),
         l1=mm.render(), graph=await _graph_summary(app_name), history=history, repair=repair,
         remaining_usd=explore_left, max_groups=4 if iteration == 1 else 3, tools=catalog(), iteration=iteration,
         todo_count=len(open_items), todo_open=todo.summary(open_items, limit=20),
@@ -262,7 +263,7 @@ async def plan(state: RunState, config: RunnableConfig) -> dict[str, Any]:
     )
     if parsed is None:
         parsed = Plan(rationale="fallback plan (planner output unreadable)", groups=[
-            GroupPlan(key="A", title=f"Explore {app_name}", objective=app["goal"], tools=DEFAULT_TOOLS, max_steps=20)
+            GroupPlan(key="A", title=f"Explore {app_name}", objective=goal, tools=DEFAULT_TOOLS, max_steps=20)
         ]) if iteration == 1 else Plan(rationale="planner output unreadable", done=True)
     if repairing and not parsed.groups:
         parsed.done = True

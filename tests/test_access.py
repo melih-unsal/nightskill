@@ -183,6 +183,32 @@ async def test_the_vision_model_closes_an_overlay_at_the_point_it_saw(monkeypatc
     assert res["cost_usd"] == pytest.approx(0.0006)
 
 
+async def test_a_model_that_cannot_see_does_not_stop_the_run(monkeypatch) -> None:
+    calls: list[str] = []
+
+    async def text_only(ctx, messages, schema=None, **kw):  # noqa: ANN001, ANN003
+        calls.append(ctx.role)
+        raise RuntimeError("Error code: 500 - image input is not supported")
+
+    monkeypatch.setattr(A, "invoke", text_only)
+    rt = _rt(FakeBrowser([_status()]))
+    rt.use_vision = True
+    res = await A.ensure_access(rt)
+    assert res["ok"] and calls == ["access"]  # one try, then the rules' verdict stands
+    assert rt.use_vision is False
+
+
+def test_a_local_provider_answers_the_access_look_with_its_vision_model(monkeypatch) -> None:
+    from nightskill.models import router as M
+    from nightskill.models.router import ModelRouter
+
+    monkeypatch.setattr(M, "_endpoint_reachable", lambda url: (True, "reachable"))  # no Ollama needed
+    monkeypatch.setenv("OLLAMA_BASE_URL", "http://127.0.0.1:11434/v1")
+    monkeypatch.setenv("NIGHTSKILL_ROLE_ACCESS", "OLLAMA.SMALL")
+    r = ModelRouter()
+    assert r.resolve("access").model_id == r.providers["ollama"]["vision_model"]
+
+
 async def test_the_model_is_not_called_beyond_the_budget(monkeypatch) -> None:
     async def never(*a, **k):  # noqa: ANN002, ANN003
         raise AssertionError("no model call expected")
