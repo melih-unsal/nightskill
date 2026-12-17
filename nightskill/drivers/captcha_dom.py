@@ -234,13 +234,19 @@ async def image(drv: Any, cid: str) -> bytes:
     return await drv.page.screenshot(type="png", clip={"x": x, "y": y, "width": w, "height": hgt})
 
 
+async def _click(drv: Any, loc: Any) -> None:
+    """The driver's own click: a person's mouse on a CAPTCHA (unless it is switched off), or a plain one."""
+    click = getattr(drv, "_click_locator", None)
+    await (click(loc, force=True) if click else loc.click(timeout=4000))
+
+
 async def answer(drv: Any, cid: str, text: str, submit: bool) -> dict[str, Any]:
     h = (getattr(drv, "_captchas", None) or {}).get(cid)
     if h is None or "input" not in h:
         return {"ok": False, "error": f"no text CAPTCHA {cid!r}"}
     frame, page = h["frame"], drv.page
     field = frame.locator(h["input"]).first
-    await field.click(timeout=4000)
+    await _click(drv, field)
     try:
         await field.fill("", timeout=2000)
     except Exception:  # noqa: BLE001
@@ -251,7 +257,7 @@ async def answer(drv: Any, cid: str, text: str, submit: bool) -> dict[str, Any]:
     if submit and h.get("submit"):
         await page.wait_for_timeout(300)
         before = await _picture_key(frame, h["image"])
-        await frame.locator(h["submit"]).first.click(timeout=4000)
+        await _click(drv, frame.locator(h["submit"]).first)
         submitted = True
         # The answer was sent: wait until the page leaves or shows a new picture, or the next look would still
         # see the old CAPTCHA and take a right answer for a wrong one.

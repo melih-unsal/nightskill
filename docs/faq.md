@@ -48,7 +48,8 @@ and reCAPTCHA still refused every round, because it did not trust the browser.
 It depends on how much the site trusts the browser; it was not tested on a bank. Such sites score the device and
 its history, the IP, the browser's TLS fingerprint, how the mouse moves and how many sessions use an account at
 once, far more than a CAPTCHA. A fresh sandbox browser and several agents in parallel lower that score; the browser
-a site already knows raises it. nightskill fakes none of these. It can use the real thing instead: your own Chrome with your
+a site already knows raises it. nightskill fakes neither the device nor the network. It moves the mouse the way a
+person does where a site watches it (`NIGHTSKILL_HUMAN_MOUSE=auto`, the default), and it can use the real thing for the rest: your own Chrome with your
 logins (`NIGHTSKILL_BROWSER_CDP_URL`), your login carried into the sandbox browser (`nightskill session export`), a profile kept from run to run (`NIGHTSKILL_BROWSER_PROFILE_DIR`), a window
 instead of a headless browser (`--show-browser`), and your own IP when it runs on your computer. On a hard
 reCAPTCHA, a windowed browser passed 4 of 4 runs where the headless one passed none. For such a site you can also list it in

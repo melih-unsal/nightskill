@@ -405,6 +405,7 @@ cloud IP, with the same model, only the browser changed:
 | headless, Playwright's `chrome-headless-shell` (lite mode before this change) | 0 of 4 | 8 to 14 puzzles each, every answer refused ([recording](docs/captcha/recaptcha-hard-live.mp4)) |
 | headless, the full Chromium (now the default without a window) | 1 of 3 | |
 | a window (the Docker sandbox desktop, or `--lite --show-browser`) | 4 of 4 | 1 to 9 puzzles, about $0.02 a run ([recording](docs/captcha/recaptcha-headed-live.mp4)) |
+| headless, the full Chromium, with the person's mouse | 0 of 2 | measured later the same day from the same IP; a third run did not load the widget. No gain here: on this test the headless browser and the cloud IP outweigh the mouse |
 
 The answers were not the problem: asked about one refused puzzle on its own ("a fire hydrant"), the model named
 exactly the three tiles with a hydrant. A browser reCAPTCHA does not trust gets pictures blurred with noise and a
@@ -421,8 +422,9 @@ history, the IP and its network, the TLS fingerprint of the browser, how the mou
 account at once. A fresh sandbox browser on a cloud IP and several agents in parallel lower that score; the
 browser a site already knows raises it.
 
-nightskill does not fake any of these (no proxy pools, no made up fingerprints, no simulated mouse paths). What it
-offers is the real thing: the browser a site already knows, on the network it already knows.
+nightskill does not fake the device or the network (no proxy pools, no made up fingerprints). What it offers is the
+real thing: the browser a site already knows, on the network it already knows. The mouse it moves the way a person
+does, since the agent acts in a person's place (below).
 
 | Setting | What the site sees |
 | --- | --- |
@@ -430,6 +432,7 @@ offers is the real thing: the browser a site already knows, on the network it al
 | `nightskill session export URL --cdp http://127.0.0.1:9222` | your login, inside the sandbox browser. The site's cookies and storage are read once from your running Chrome and every later run on that site starts logged in as you, while the agents keep working in the sandbox. On by default; a switch on the Settings page (or `NIGHTSKILL_BROWSER_SESSIONS=false`) turns it off. See [Saved sessions](#saved-sessions) |
 | `NIGHTSKILL_BROWSER_PROFILE_DIR=~/.nightskill/profile` | one profile kept on disk: cookies, logins and history carry over from run to run, so the site meets a returning browser, not a new device each time. A reset keeps them too |
 | `NIGHTSKILL_BROWSER_CHANNEL=chrome` | the installed Google Chrome (or `msedge`) instead of Playwright's Chromium, with its own network stack |
+| `NIGHTSKILL_HUMAN_MOUSE=auto` (the default) | a person's hand on the mouse: curved paths, slower near the target, a spot on the button rather than its center pixel, a held click, a wheel that turns a notch at a time. `auto` uses it only where it matters: on a site where a bot detection script or cookie is seen (reCAPTCHA, hCaptcha, Turnstile, Akamai, PerimeterX, DataDome, Kasada, Imperva), on CAPTCHAs, and with a saved login; elsewhere the mouse goes straight, which is faster. These scripts score the mouse from the first move, before any challenge shows, so `auto` looks for them as soon as a page opens rather than waiting for a CAPTCHA. `always` and `off` on the Settings page too |
 | `nightskill learn URL --lite --show-browser` | a window instead of a headless browser (screenshots are still only the page) |
 | running nightskill on your own computer | your home or office IP instead of a cloud one: lite mode and `nightskill daemon --web-only` run the browser where they run |
 
@@ -986,6 +989,7 @@ Everything is documented in [`.env.example`](.env.example). The most useful knob
 | `NIGHTSKILL_CAPTCHA_DENY` | | comma separated hosts where CAPTCHAs are never solved (`mybank.example,.gov`) |
 | `NIGHTSKILL_BROWSER_CDP_URL` | | drive your own running Chrome (`http://127.0.0.1:9222`) in a tab of its own |
 | `NIGHTSKILL_BROWSER_PROFILE_DIR` | | keep one browser profile on disk, so sites meet the same returning browser |
+| `NIGHTSKILL_HUMAN_MOUSE` | `auto` | move the mouse like a person: `auto` (where a bot detection script or cookie is seen, on CAPTCHAs, with a saved login), `always`, `off` |
 | `NIGHTSKILL_BROWSER_SESSIONS` | `true` | use the sessions saved with `nightskill session export` (also a switch on the Settings page) |
 | `NIGHTSKILL_BROWSER_CHANNEL` | | `chrome` or `msedge`: the installed browser instead of Playwright's Chromium |
 

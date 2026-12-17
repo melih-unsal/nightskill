@@ -158,7 +158,7 @@ class Solver:
         return list(res.get("captchas") or []) if res.get("ok") else []
 
     async def _click(self, x: float, y: float) -> None:
-        await self.driver.page_op("click_point", x=int(x), y=int(y))
+        await self.driver.page_op("click_point", x=int(x), y=int(y), human=True)  # a CAPTCHA watches the mouse
 
     async def _pause(self, s: float) -> None:
         await self.driver.page_op("wait", seconds=s)

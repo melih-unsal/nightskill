@@ -8,7 +8,7 @@ export default function Settings() {
   const [values, setValues] = useState<Json>({});
   const [roles, setRoles] = useState<Record<string, string>>({});
   const [saved, setSaved] = useState<string | null>(null);
-  const [switched, setSwitched] = useState<string | null>(null);
+  const [switched, setSwitched] = useState<{ key: string; text: string } | null>(null);
   const [error, setError] = useState<string | null>(null);
 
   const load = () => api.get("/api/settings").then((d) => {
@@ -31,6 +31,22 @@ export default function Settings() {
       setError(e.message);
     }
   };
+
+  // A switch saves on change: there is no Save button next to it.
+  const setSetting = (key: string, value: unknown, note: string) => {
+    setValues({ ...values, [key]: value });
+    api.put("/api/settings", { settings: { [key]: value } })
+      .then((d) => { setData(d); setSwitched({ key, text: note }); setTimeout(() => setSwitched(null), 4000); })
+      .catch((err) => setError(err.message));
+  };
+  const toggle = (key: string, label: string, text: string) => (
+    <label className="row">
+      <input type="checkbox" aria-label={label} checked={Boolean(values[key])}
+        onChange={(e) => setSetting(key, e.target.checked, e.target.checked ? "On." : "Off.")} />
+      <span>{text}</span>
+      {switched?.key === key && <span className="ok small">{switched.text}</span>}
+    </label>
+  );
 
   return (
     <div className="page">
@@ -75,7 +91,7 @@ export default function Settings() {
       <section className="card">
         <h2>Limits and memory thresholds</h2>
         <div className="form">
-          {Object.entries(values).filter(([, v]) => typeof v !== "boolean").map(([k, v]) => (
+          {Object.entries(values).filter(([, v]) => typeof v === "number").map(([k, v]) => (
             <label key={k}>
               <span>{k}</span>
               <input type="number" step="any" value={String(v)} onChange={(e) => setValues({ ...values, [k]: Number(e.target.value) })} />
@@ -90,19 +106,23 @@ export default function Settings() {
       </section>
 
       <section className="card">
-        <h2>Saved browser sessions</h2>
+        <h2>Browser</h2>
         <label className="row">
-          <input type="checkbox" aria-label="use saved browser sessions" checked={Boolean(values.browser_sessions)}
-            onChange={(e) => {
-              const on = e.target.checked;
-              setValues({ ...values, browser_sessions: on });
-              api.put("/api/settings", { settings: { browser_sessions: on } })
-                .then((d) => { setData(d); setSwitched(on ? "Saved sessions on." : "Saved sessions off."); setTimeout(() => setSwitched(null), 4000); })
-                .catch((err) => setError(err.message));
-            }} />
-          <span>Use saved sessions: a run on a site starts its sandbox browser logged in as you</span>
-          {switched && <span className="ok small">{switched}</span>}
+          <span>Move the mouse like a person</span>
+          <select aria-label="move the mouse like a person" value={String(values.human_mouse ?? "auto")}
+            onChange={(e) => setSetting("human_mouse", e.target.value, e.target.value)}>
+            <option value="auto">auto: where the site watches the mouse</option>
+            <option value="always">always</option>
+            <option value="off">off</option>
+          </select>
+          {switched?.key === "human_mouse" && <span className="ok small">{switched.text}</span>}
         </label>
+        <p className="muted small">A person's hand: curved paths, slower near the target, a spot on the button rather than its center, a held click. Auto turns it on for a site where a bot detection script or cookie is seen (reCAPTCHA, hCaptcha, Turnstile, Akamai, PerimeterX, DataDome, Kasada, Imperva), for CAPTCHAs and for a saved login; elsewhere the mouse goes straight, which is faster.</p>
+      </section>
+
+      <section className="card">
+        <h2>Saved browser sessions</h2>
+        {toggle("browser_sessions", "use saved browser sessions", "Use saved sessions: a run on a site starts its sandbox browser logged in as you")}
         <p className="muted small">Save a site's login from your own Chrome with <code>nightskill session export https://site --cdp http://127.0.0.1:9222</code>.</p>
         {(data.sessions ?? []).length === 0 ? <p className="muted small">No saved sessions.</p> : (
           <table className="table">

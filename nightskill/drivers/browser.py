@@ -402,8 +402,15 @@ class BrowserDriver(UIDriver):
 
     def __init__(self, screen: tuple[int, int] = (1280, 800), headless: bool | None = None,
                  record_video_dir: str | None = None, profile_dir: str | None = None, channel: str | None = None,
-                 cdp_url: str | None = None) -> None:
+                 cdp_url: str | None = None, human_mouse: bool | str | None = None) -> None:
         self.screen = screen
+        # The mouse travels and clicks the way a person's does (drivers/human_mouse.py). None: the setting, read
+        # at each launch, so the Settings page switch applies to the next run.
+        self._human_mouse_arg = human_mouse
+        self.human_mouse = "auto"  # auto | always | off
+        self._mouse: tuple[float, float] | None = None  # where the mouse is on the agent's page
+        self._watched: dict[str, list[str]] = {}  # host -> bot detection seen there (auto mode; kept for the run)
+        self._looked_at = ""  # the page url last looked at for it
         self.cdp_url = cdp_url if cdp_url is not None else _env("NIGHTSKILL_BROWSER_CDP_URL")
         self.profile_dir = profile_dir if profile_dir is not None else _env("NIGHTSKILL_BROWSER_PROFILE_DIR")
         self.channel = channel if channel is not None else _env("NIGHTSKILL_BROWSER_CHANNEL")
@@ -442,6 +449,9 @@ class BrowserDriver(UIDriver):
         if session != self._session:
             self._session, self._session_added = session, False
         self.app = app
+        from nightskill.config import get_settings, mouse_mode
+
+        self.human_mouse = mouse_mode(get_settings().human_mouse if self._human_mouse_arg is None else self._human_mouse_arg)
         if self._pw is None:
             self._pw = await async_playwright().start()
         if self._browser is not None and not self._browser.is_connected():
@@ -562,6 +572,7 @@ class BrowserDriver(UIDriver):
         except Exception:  # noqa: BLE001 - not Chromium: the access agent checks the site itself
             pass
         self._last = []  # element ids belong to the page that was snapshotted
+        self._mouse = None
         await self._goto(self.app["url"])
 
     async def _goto(self, url: str) -> None:
@@ -741,18 +752,18 @@ class BrowserDriver(UIDriver):
                 await self.settle()  # Return in a search box, alt+Left: the page changes after the key
                 return ActionResult(ok=True)
             if action.kind == "click_xy":
-                await page.mouse.click(*self._to_viewport(action.x or 0, action.y or 0))
+                await self._click_at(*self._to_viewport(action.x or 0, action.y or 0))
                 await self.settle()
                 return ActionResult(ok=True, point=(action.x or 0, action.y or 0))
             if action.kind == "type" and not action.selector and not action.element_id and action.x is not None:
-                await page.mouse.click(*self._to_viewport(action.x, action.y or 0))
+                await self._click_at(*self._to_viewport(action.x, action.y or 0))
                 await page.keyboard.type(action.text or "", delay=25)
                 return ActionResult(ok=True, point=(action.x, action.y or 0))
             if action.kind == "wait":
                 await page.wait_for_timeout(min(float(action.text or 1), 5) * 1000)
                 return ActionResult(ok=True)
             if action.kind == "scroll":
-                await page.mouse.wheel(0, 120 * (action.delta or 3))
+                await self._wheel(120 * (action.delta or 3))
                 return ActionResult(ok=True)
             if action.kind == "navigate":
                 return await self._navigate(action.text or "")
@@ -775,17 +786,14 @@ class BrowserDriver(UIDriver):
             if action.kind == "click" or action.kind == "focus":
                 await self._click(loc)
             elif action.kind == "double_click":
-                await loc.dblclick(timeout=4000)
+                await self._click_locator(loc, count=2)
             elif action.kind == "drag":
                 await loc.scroll_into_view_if_needed(timeout=4000)
                 box = await loc.bounding_box()
                 if box is None:
                     return ActionResult(ok=False, error="the element has no box to drag in", target=el)
                 x1, y1, x2, y2 = drag_points((box["x"], box["y"], box["width"], box["height"]), action.text)
-                await page.mouse.move(x1, y1)
-                await page.mouse.down()
-                await page.mouse.move(x2, y2, steps=12)
-                await page.mouse.up()
+                await self._drag((x1, y1), (x2, y2))
             elif action.kind == "type":
                 await self._click(loc)
                 if action.clear:
@@ -816,17 +824,143 @@ class BrowserDriver(UIDriver):
         except Exception:  # noqa: BLE001
             pass
         try:
-            await loc.click(timeout=4000)
+            await self._click_locator(loc)
         except Exception as exc:  # noqa: BLE001
             if "intercepts pointer events" not in str(exc) or not await loc.evaluate(NOTIFICATION_ON_TOP):
                 raise
             await loc.dispatch_event("click")
 
+    # The mouse (drivers/human_mouse.py) ------------------------------------------------------------------------
+
+    async def _hand(self, force: bool = False) -> bool:
+        """Whether this action moves the mouse like a person. auto: where something may be watching how the
+        visitor moves (a bot detection script or cookie seen on this site, during this run), where the browser
+        is someone's saved login, and for CAPTCHAs (force). Elsewhere the mouse goes straight, which is faster."""
+        if self.human_mouse == "off":
+            return False
+        if self.human_mouse == "always" or force or self._session:
+            return True
+        from urllib.parse import urlparse
+
+        from nightskill.drivers import human_mouse
+
+        url = self.page.url
+        host = urlparse(url).hostname or ""
+        if host in self._watched:
+            return True
+        if url != self._looked_at:
+            self._looked_at = url
+            try:
+                seen = list(await self.page.evaluate(human_mouse.WATCH_JS))
+                cookies = await self._context.cookies(url) if url.startswith("http") else []
+                seen += [w for w in human_mouse.watchers_in([c["name"] for c in cookies]) if w not in seen]
+            except Exception:  # noqa: BLE001 - a page that is navigating: look again at the next action
+                self._looked_at, seen = "", []
+            if seen:
+                self._watched[host] = seen
+                from nightskill.log import get_logger
+
+                get_logger(__name__).info("human_mouse_on", host=host, watchers=seen)
+                return True
+        return False
+
+    async def _move_to(self, x: float, y: float, size: float = 40.0, hand: bool = True) -> None:
+        """Moves the mouse to (x, y) in viewport pixels: along a person's path, or straight there."""
+        import asyncio
+
+        from nightskill.drivers import human_mouse
+
+        if not hand:
+            await self.page.mouse.move(x, y)
+            self._mouse = (x, y)
+            return
+        if self._mouse is None:
+            # The hand was somewhere on the page already: not on the top left pixel where a new page puts it.
+            import random
+
+            w, h = self.screen
+            self._mouse = (random.uniform(0.3, 0.7) * w, random.uniform(0.3, 0.7) * h)
+            await self.page.mouse.move(*self._mouse)
+        for px, py, pause in human_mouse.path(self._mouse, (x, y), size):
+            if pause:
+                await asyncio.sleep(pause)
+            await self.page.mouse.move(px, py)
+        self._mouse = (x, y)
+
+    async def _click_at(self, x: float, y: float, count: int = 1, size: float = 40.0, force: bool = False) -> None:
+        import asyncio
+
+        from nightskill.drivers import human_mouse
+
+        if not await self._hand(force):
+            await self.page.mouse.click(x, y, click_count=count)
+            self._mouse = (x, y)
+            return
+        await self._move_to(x, y, size)
+        await asyncio.sleep(human_mouse.think_s())
+        for i in range(1, count + 1):
+            await self.page.mouse.down(click_count=i)
+            await asyncio.sleep(human_mouse.press_s())
+            await self.page.mouse.up(click_count=i)
+            if i < count:
+                await asyncio.sleep(human_mouse.press_s())
+
+    async def _click_locator(self, loc: Any, count: int = 1, force: bool = False) -> None:
+        """Clicks an element. With the person's mouse: the hand travels to a spot on it first, then Playwright
+        clicks that same spot, so its checks (visible, enabled, not covered) still hold and the mouse does not jump."""
+        import asyncio
+
+        from nightskill.drivers import human_mouse
+
+        if not await self._hand(force):
+            await (loc.dblclick(timeout=4000) if count == 2 else loc.click(timeout=4000))
+            return
+        await loc.scroll_into_view_if_needed(timeout=4000)
+        box = await loc.bounding_box(timeout=4000)
+        if box is None or box["width"] < 1 or box["height"] < 1:
+            await (loc.dblclick(timeout=4000) if count == 2 else loc.click(timeout=4000))
+            return
+        x, y = human_mouse.point_in((box["x"], box["y"], box["width"], box["height"]))
+        await self._move_to(x, y, min(box["width"], box["height"]))
+        await asyncio.sleep(human_mouse.think_s())
+        pos = {"x": x - box["x"], "y": y - box["y"]}
+        delay = int(human_mouse.press_s() * 1000)
+        if count == 2:
+            await loc.dblclick(position=pos, delay=delay, timeout=4000)
+        else:
+            await loc.click(position=pos, delay=delay, timeout=4000)
+
+    async def _drag(self, start: tuple[float, float], end: tuple[float, float]) -> None:
+        hand = await self._hand()
+        await self._move_to(*start, hand=hand)
+        await self.page.mouse.down()
+        if hand:
+            await self._move_to(*end)
+        else:
+            await self.page.mouse.move(*end, steps=12)
+            self._mouse = end
+        await self.page.mouse.up()
+
+    async def _wheel(self, delta_px: float) -> None:
+        import asyncio
+
+        from nightskill.drivers import human_mouse
+
+        if not await self._hand():
+            await self.page.mouse.wheel(0, delta_px)
+            return
+        if self._mouse is None:
+            w, h = self.screen
+            await self._move_to(w * 0.5, h * 0.45)
+        for notch, pause in human_mouse.wheel_steps(delta_px):
+            await asyncio.sleep(pause)
+            await self.page.mouse.wheel(0, notch)
+
     async def _pick_option(self, loc: Any, text: str) -> None:
         """A combo box that is not a <select> (react-select, a searchable dropdown, a listbox button):
         open it, type to filter when it takes text, then click the option, the way a person does."""
         page = self.page
-        await loc.click(timeout=4000)
+        await self._click_locator(loc)
         await page.wait_for_timeout(250)
         option = await self._option(text)
         if option is None and await loc.evaluate(
@@ -839,7 +973,7 @@ class BrowserDriver(UIDriver):
             await page.keyboard.press("Escape")
             raise LookupError(f"no option {text!r} in the list this combo box opened"
                               + (f"; its options: {', '.join(shown)}" if shown else ""))
-        await option.click(timeout=4000)
+        await self._click_locator(option)
 
     async def _option(self, text: str) -> Any:
         """The visible option named text: an exact name first, then the only option that contains it."""
@@ -926,7 +1060,7 @@ class BrowserDriver(UIDriver):
             if not overlay or not overlay.get("buttons"):
                 return {"ok": False, "error": "no overlay with a close, reject or accept button"}
             b = overlay["buttons"][0]
-            await self.page.mouse.click(b["x"], b["y"])
+            await self._click_at(b["x"], b["y"])
             await self.settle()
             return {"ok": True, "clicked": b["name"]}
         if op.startswith("captcha_"):
@@ -935,8 +1069,7 @@ class BrowserDriver(UIDriver):
             return await captcha_dom.page_op(self, op, **kw)
         if op == "click_point":
             x, y = int(kw.get("x") or 0), int(kw.get("y") or 0)
-            await self.page.mouse.move(x, y, steps=8)
-            await self.page.mouse.click(x, y)
+            await self._click_at(x, y, force=bool(kw.get("human")))
             await self.settle()
             return {"ok": True, "point": [x, y]}
         return {"ok": False, "error": f"unknown page operation {op!r}"}

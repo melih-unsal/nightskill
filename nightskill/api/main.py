@@ -614,7 +614,10 @@ async def put_settings(body: SettingsBody) -> dict[str, Any]:
                 ModelRouter.parse_alias(alias)
             except ValueError as exc:
                 raise HTTPException(400, str(exc)) from exc
-    save_overrides(body.settings, body.roles)
+    try:
+        save_overrides(body.settings, body.roles)
+    except ValueError as exc:
+        raise HTTPException(400, str(exc)) from exc
     return await get_settings_api()
 
 

@@ -103,6 +103,10 @@ class Settings(BaseSettings):
     # Saved browser sessions (nightskill/sessions.py): a site's logins exported from your Chrome start the sandbox
     # browser there as you. On by default; off on the Settings page or with NIGHTSKILL_BROWSER_SESSIONS=false.
     browser_sessions: bool = True
+    # The browser's mouse moves and clicks the way a person's does (drivers/human_mouse.py): curved paths, Fitts's
+    # law timing, a spot on the button rather than its center, a held press. auto: only where it matters (a site
+    # with a bot detection script, a CAPTCHA, a saved login), direct and faster elsewhere. always | off.
+    human_mouse: str = "auto"
 
     # Memory.
     l0_min_occurrences: int = _alias("L0_MIN_OCCURRENCES", 3)
@@ -161,6 +165,19 @@ def _bool(v: Any) -> bool:
     return bool(v)
 
 
+MOUSE_MODES = ("auto", "always", "off")
+
+
+def mouse_mode(v: Any) -> str:
+    """auto | always | off; a switch's true and false mean always and off."""
+    text = str(v).strip().lower()
+    if text in MOUSE_MODES:
+        return text
+    if isinstance(v, bool) or text in ("1", "true", "yes", "on", "0", "false", "no", ""):
+        return "always" if _bool(v) else "off"
+    raise ValueError(f"human_mouse is one of {', '.join(MOUSE_MODES)}, not {v!r}")
+
+
 # Settings the UI is allowed to change at runtime. A bool is a switch on the Settings page.
 EDITABLE_SETTINGS = {
     "max_parallel_agents": int,
@@ -177,6 +194,7 @@ EDITABLE_SETTINGS = {
     "gen_max_tools": int,
     "gen_expand_rounds": int,
     "browser_sessions": _bool,
+    "human_mouse": mouse_mode,
 }
 
 
