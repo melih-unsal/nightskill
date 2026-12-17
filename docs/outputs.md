@@ -33,3 +33,19 @@ Every tool gets a test that runs against a fresh sandbox slot; only tools whose 
 nightskill test calculator           # generated pytest suite against http://localhost:7001
 nightskill test calculator --e2e     # plus a headless Claude Code check (skipped if `claude` is missing)
 ```
+
+### What a test checks
+
+The model that writes a tool also writes its test's expected value, so a test could share the tool's mistake. The
+generated tests add checks the model does not write and cannot argue with:
+
+- **The result is the expected one**, read from the real app after a fresh start.
+- **The tool did something**: a tool that acts must read something other than what was there before it acted.
+- **It is repeatable**: a tool that needs no setup is called a second time and must give the same result.
+- **It uses its input**: a lookup (a filter, a search, opening a record) is called again with another input
+  that the app really showed next to the tested one while it was explored (the "Paid" filter next to "Shipped",
+  another order), or with a search that matches nothing. If both answers are the same, the tool ignores its input
+  and fails, whatever the expected value says. A filter that ends on the unfiltered list passes "expect Shipped",
+  but not this.
+
+Tools that change the app (save, add, delete) are not called with a second input.
