@@ -1050,6 +1050,10 @@ class BrowserDriver(UIDriver):
             await self.settle()
             return ActionResult(ok=True, target=el, point=el.center if el is not None else None)
         except Exception as exc:  # noqa: BLE001
+            if action.kind == "click" and page is not None and page.is_closed() and "closed" in str(exc):
+                # A Close button that closed its own window (window.close()) while the click was finishing:
+                # the click did its job, and the agent is back in the window under it.
+                return ActionResult(ok=True)
             return ActionResult(ok=False, error=_short_error(exc))
 
     async def _click(self, loc: Any) -> None:
