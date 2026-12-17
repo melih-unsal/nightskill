@@ -13,6 +13,7 @@ from sqlalchemy.dialects.postgresql import insert as pg_insert
 
 from nightskill.agents import graph_store
 from nightskill.agents.safety import edge_blocked
+from nightskill.agents.login import refresh_login
 from nightskill.config import get_app, get_settings
 from nightskill.db.engine import get_engine
 from nightskill.db.tables import cost_entries, memory_l2, memory_l3, runs, skills
@@ -541,6 +542,10 @@ async def generate_for_run(run_id: str, app_name: str, only: list[str] | None = 
                 if not pending:
                     break
                 server_dir = R.render_server(app, testable, run_id)
+                # The tests open the app with the saved login: make sure it still opens it.
+                fresh = await refresh_login(driver, app)
+                if fresh["status"] not in ("not_needed", "kept"):
+                    log.info("test_login", run_id=run_id, **fresh)
                 ran = await run_pytest(server_dir, slot.api_url, on_test=on_test,
                                        only=[t.name for t in pending] if round_ else None)
                 test_results.update(ran)
@@ -584,6 +589,7 @@ async def generate_for_run(run_id: str, app_name: str, only: list[str] | None = 
             server_dir = R.render_server(app, verified, run_id) if verified else server_dir
             if verified and (e2e if e2e is not None else True):
                 task, expect = e2e_case(app_name, verified[0])
+                await refresh_login(driver, app)
                 e2e_result = await claude_e2e(app_name, server_dir, slot.api_url, task, expect)
     else:
         verified = list(kept.values())

@@ -559,3 +559,38 @@ def test_a_session_the_site_ended_is_dropped_before_logging_in_again(store: Path
     assert res["status"] == "logged_in", res
     cookies = sessions.lookup(url)["cookies"]
     assert not any(c["value"] == "ended-long-ago" for c in cookies)  # the new session replaced the old one
+
+
+def test_the_tests_get_a_session_that_still_opens_the_app(store: Path, chromium: None) -> None:
+    """Before the generated tests run, the saved session is checked: kept (with the browser's current cookies)
+    while it opens the app, logged in again when the site ended it. Nobody is there to give a 2FA code."""
+    from nightskill.agents.login import refresh_login
+
+    srv, lab = serve(0)
+    url = f"http://127.0.0.1:{srv.server_address[1]}/"
+    credentials.save("127.0.0.1", USER, PASSWORD)
+
+    async def ask(kind: str, payload: dict[str, Any]) -> dict[str, Any] | None:
+        return {"code": lab.code} if kind == "otp" else None
+
+    async def go() -> tuple[dict[str, Any], dict[str, Any]]:
+        drv = await _driver(url)
+        try:
+            assert (await login(drv, url, ask))["status"] == "logged_in"
+            app = {"name": "event-desk", "kind": "web", "url": url}
+            kept = await refresh_login(drv, {**app, "storage_state": sessions.lookup(url)})
+            sessions.save("127.0.0.1", {"cookies": [{"name": "ASPSESSIONID", "value": "ended", "domain": "127.0.0.1",
+                                                     "path": "/", "expires": -1, "httpOnly": False, "secure": False,
+                                                     "sameSite": "Lax"}], "origins": []})
+            await drv.page_op("login_reset")
+            ended = await refresh_login(drv, {**app, "storage_state": sessions.lookup(url)})
+            return kept, ended
+        finally:
+            await drv.close()
+
+    try:
+        kept, ended = asyncio.run(go())
+    finally:
+        srv.shutdown()
+    assert kept["status"] == "kept"
+    assert ended["status"] == "needs_code" and not ended["ok"]  # a code page with nobody to ask: stops, says why
