@@ -453,6 +453,11 @@ launch only: it is never part of a run's state, events, logs or database. The Se
 sessions, deletes them, and has the switch that turns their use on (the default) or off. A session file is a key
 to the account: keep it out of repositories and backups you share.
 
+<img src="docs/settings/settings-sessions.png" alt="The saved browser sessions card on the Settings page: the switch, and the saved sites with their cookie counts" width="820">
+
+The switch saves on click ([switched off](docs/settings/settings-sessions-off.png)). The whole page:
+[Settings](docs/settings/settings-full.png).
+
 For such a site, you can also list it in `NIGHTSKILL_CAPTCHA_DENY`, keep one agent (`NIGHTSKILL_MAX_PARALLEL_AGENTS=1`, lite mode's default), keep the exploration read only, and prefer
 the site's own API (open banking) where there is one.
 
