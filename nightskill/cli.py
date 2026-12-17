@@ -540,7 +540,12 @@ def doctor() -> None:
         bad += not ok
         console.print(("[green]ok  [/green] " if ok else "[red]down[/red] ") + f"{name:<16} {url}")
     providers()
-    raise typer.Exit(1 if bad else 0)
+    from nightskill.models.router import get_router
+
+    missing = get_router().local_model_problems()
+    for problem in missing:
+        console.print(f"[red]missing[/red] {problem}", soft_wrap=True)
+    raise typer.Exit(1 if bad or missing else 0)
 
 
 # Memory ------------------------------------------------------------------------------

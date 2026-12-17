@@ -128,3 +128,30 @@ def test_local_model_sends_classic_max_tokens(monkeypatch):
     model = router.chat_model(router.resolve("codegen"))
     assert model.max_tokens == 321
     assert model.extra_body["max_tokens"] == 321
+
+
+LOCAL = {
+    "providers": {
+        "ollama": {"kind": "openai_compatible", "base_url_env": "T_OLLAMA",
+                   "tiers": {"SMALL": "qwen3:4b-instruct", "MEDIUM": "qwen3:14b", "LARGE": "qwen3:32b"},
+                   "vision_model": "qwen2.5vl:7b"},
+    },
+    "roles": {"explorer": "OLLAMA.SMALL", "vision_fallback": "OLLAMA.SMALL", "codegen": "OLLAMA.MEDIUM"},
+    "pricing": {},
+}
+
+
+def test_a_local_model_that_is_not_pulled_is_reported_with_the_command(monkeypatch):
+    import nightskill.models.router as R
+
+    monkeypatch.setenv("T_OLLAMA", "http://ollama.test/v1")
+    monkeypatch.setattr(R, "_endpoint_reachable", lambda url: (True, "endpoint reachable"))
+    router = ModelRouter(LOCAL)
+    probs = router.local_model_problems(served=lambda url: ["qwen3:4b-instruct", "qwen3:14b"])
+    assert probs == ["ollama: qwen2.5vl:7b is missing (used by vision_fallback): ollama pull qwen2.5vl:7b"]
+    assert router.local_model_problems(served=lambda url: ["qwen3:4b-instruct", "qwen3:14b", "qwen2.5vl:7b"]) == []
+    assert router.local_model_problems(served=lambda url: None) == []  # no list to compare: nothing to say
+
+
+def test_cloud_providers_are_not_checked_for_pulled_models():
+    assert ModelRouter(CONFIG).local_model_problems(served=lambda url: pytest.fail("asked a cloud provider")) == []
