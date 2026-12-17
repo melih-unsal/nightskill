@@ -134,6 +134,7 @@ Each row is one real run on the small model tier, straight from the run's `repor
 
 | App | Kind | Screens mapped | Actions seen (dangerous) | Verified tools | Cost of the run |
 | --- | --- | ---: | ---: | ---: | ---: |
+| [EspoCRM](https://github.com/melih-unsal/nightskill/blob/main/outputs/espocrm/report.md) | real web app with a login | 67 | 181 (13) | 12 | $0.30 |
 | [Galculator](https://github.com/melih-unsal/nightskill/blob/main/outputs/calculator/report.md) | Linux desktop | 15 | 69 (16) | 5 | $0.034 |
 | [Mousepad](https://github.com/melih-unsal/nightskill/blob/main/outputs/texteditor/report.md) | Linux desktop | 77 | 284 (43) | 5 | $0.026 |
 | [Todo](https://github.com/melih-unsal/nightskill/blob/main/outputs/todo/report.md) | web app | 14 | 103 (35) | 5 | $0.047 |

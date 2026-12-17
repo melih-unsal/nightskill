@@ -1,5 +1,5 @@
 {
-  "generated": "2026-12-17T20:52:51+00:00",
+  "generated": "2026-12-17T21:19:56+00:00",
   "apps": [
     {
       "name": "abiword",
@@ -543,6 +543,60 @@
         "skills/libreoffice-writer-undo-last-typing/SKILL.md",
         "skills/libreoffice-writer-word-count-dialog/SKILL.md",
         "skills/libreoffice-writer-write-text/SKILL.md"
+      ]
+    },
+    {
+      "name": "osticket",
+      "title": "osTicket",
+      "kind": "web",
+      "platform": "web",
+      "launch": "http://127.0.0.1:8202/scp/login.php",
+      "tools": [
+        {
+          "name": "osticket_list_answered_tickets",
+          "description": "Use to list tickets in the Answered sub-queue of Open tickets. Returns the table rows."
+        },
+        {
+          "name": "osticket_search_tickets",
+          "description": "Use to search tickets by a keyword query from the staff panel. Returns the matching ticket rows."
+        },
+        {
+          "name": "osticket_list_organizations",
+          "description": "Use to list organizations in the staff panel. Returns the organization rows (Name, Users, Created, Last Updated)."
+        },
+        {
+          "name": "osticket_list_users",
+          "description": "Use to list all users in the User Directory sorted by a column (Name, Status, Created, Updated). Returns the user rows."
+        },
+        {
+          "name": "osticket_list_open_tickets",
+          "description": "List tickets in the Open queue (ticket number, last updated, subject, from, priority, assigned to). Returns table rows as JSON."
+        },
+        {
+          "name": "osticket_list_closed_tickets",
+          "description": "List tickets in the Closed queue. Returns table rows as JSON."
+        }
+      ],
+      "cost_usd": 0.3827,
+      "screens": 95,
+      "actions": 339,
+      "run_id": "osticket-12172049-2ded",
+      "learned_at": "2026-12-17",
+      "files": [
+        "app_graph.json",
+        "mcp_server/ns_runtime.py",
+        "mcp_server/requirements.txt",
+        "mcp_server/server.py",
+        "mcp_server/tests/pytest.ini",
+        "mcp_server/tests/test_osticket_tools.py",
+        "mcp_server/tool_specs.json",
+        "report.md",
+        "skills/osticket-list-answered-tickets/SKILL.md",
+        "skills/osticket-list-closed-tickets/SKILL.md",
+        "skills/osticket-list-open-tickets/SKILL.md",
+        "skills/osticket-list-organizations/SKILL.md",
+        "skills/osticket-list-users/SKILL.md",
+        "skills/osticket-search-tickets/SKILL.md"
       ]
     },
     {
