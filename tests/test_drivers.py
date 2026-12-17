@@ -273,3 +273,25 @@ def test_a_reset_stops_the_app_on_its_own_display_only():
         for p in (mine, other):
             p.kill()
             p.wait()
+
+
+async def test_a_snapshot_reads_again_when_a_closing_dialog_vanishes_under_it(monkeypatch):
+    from nightskill.drivers import atspi
+    from nightskill.drivers.base import Snapshot
+
+    drv = atspi.LinuxAtspiDriver.__new__(atspi.LinuxAtspiDriver)
+    calls = []
+
+    def sync():  # noqa: ANN202
+        calls.append(1)
+        if len(calls) == 1:
+            raise RuntimeError("atspi_error: object /org/a11y/atspi/accessible/2010 does not exist")
+        return Snapshot(app="writer", driver="atspi", screen=(1, 1))
+
+    async def call(fn, *a):  # noqa: ANN001, ANN202
+        return fn(*a)
+
+    monkeypatch.setattr(drv, "_snapshot_sync", sync, raising=False)
+    monkeypatch.setattr(drv, "_call", call, raising=False)
+    monkeypatch.setattr(atspi.asyncio, "sleep", lambda s: call(lambda: None))
+    assert (await drv.snapshot()).app == "writer" and len(calls) == 2
