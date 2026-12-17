@@ -36,6 +36,27 @@ def answer_matches(expect: str, answer: str) -> bool:
     return bool(want) and f" {want} " in f" {_plain(answer).replace('. ', ' ')} "
 
 
+def effects_file(server_dir: Path) -> Path:
+    return server_dir / "tests" / "effects.jsonl"
+
+
+def removed_rows(server_dir: Path) -> dict[str, str]:
+    """Tools whose test saw rows disappear from the screen, with what was removed, read once: the file is gone after."""
+    path = effects_file(server_dir)
+    out: dict[str, str] = {}
+    if not path.exists():
+        return out
+    for line in path.read_text(encoding="utf-8").splitlines():
+        try:
+            e = json.loads(line)
+        except ValueError:
+            continue
+        if e.get("tool"):
+            out.setdefault(e["tool"], f"its test saw {e.get('removed', 1)} row(s) disappear, e.g. {str(e.get('example', ''))[:120]}")
+    path.unlink()
+    return out
+
+
 async def run_pytest(server_dir: Path, sandbox_url: str, timeout: float = 900,
                      on_test: Callable[[str], Awaitable[None]] | None = None,
                      only: list[str] | None = None) -> dict[str, dict[str, Any]]:
@@ -47,7 +68,7 @@ async def run_pytest(server_dir: Path, sandbox_url: str, timeout: float = 900,
     with tempfile.TemporaryDirectory() as tmp:
         junit = Path(tmp) / "junit.xml"
         env = {**os.environ, "NIGHTSKILL_SANDBOX_URL": sandbox_url, "PYTHONDONTWRITEBYTECODE": "1",
-               "PYTHONUNBUFFERED": "1"}
+               "PYTHONUNBUFFERED": "1", "NIGHTSKILL_EFFECTS_FILE": str(effects_file(server_dir))}
         proc = await asyncio.create_subprocess_exec(
             sys.executable, "-m", "pytest", "-q", "-p", "no:cacheprovider", "-p", "nightskill.generation.pytest_progress",
             f"--junitxml={junit}", str(tests), *(["-k", " or ".join(f"test_{n}_" for n in only)] if only else []),

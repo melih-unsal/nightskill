@@ -947,3 +947,73 @@ async def test_the_generated_test_calls_a_lookup_again_with_the_other_input(tmp_
     compile(test, "t.py", "exec")
     assert "{'status': 'Paid'}" in test and "ignores its input" in test
     assert json.loads((d / "tool_specs.json").read_text())["crm_filter_orders"]["tests"][0]["contrast"]
+
+
+async def test_tools_carry_mcp_hints_from_what_they_do(tmp_path, monkeypatch):
+    add, delete = _todo_tools()
+    search = S.ToolSpec.model_validate({
+        "name": "todo_search", "description": "Use to find tasks.", "returns": "items",
+        "params": [{"name": "query", "type": "string", "description": "words"}],
+        "steps": [{"op": "type", "role": "search box", "name": "Search", "text": "{query}"}, {"op": "read", "source": "items"}],
+        "tests": [{"args": [{"name": "query", "value": "milk"}]}], "evidence": [1],
+    })
+    # A DELETE behind a harmless button: the tool's name still says it removes something.
+    remove = S.ToolSpec.model_validate({
+        "name": "crm_remove_contact", "description": "Use to drop a contact.", "returns": "page",
+        "params": [{"name": "name", "type": "string", "description": "contact"}],
+        "steps": [{"op": "click", "role": "link", "name": "{name}"}, {"op": "click", "role": "button", "name": "Yes, I'm sure"},
+                  {"op": "read", "source": "page"}],
+        "tests": [{"args": [{"name": "name", "value": "Ada"}]}], "evidence": [1],
+    })
+    # A control exploration flagged and never clicked, under a name no pattern knows.
+    archive = S.ToolSpec.model_validate({
+        "name": "crm_tidy", "description": "Use to tidy the list.", "returns": "page",
+        "steps": [{"op": "click", "role": "button", "name": "Tidy up"}, {"op": "read", "source": "page"}],
+        "tests": [{"args": []}], "evidence": [1],
+    })
+    flagged = {("button", "Tidy up")}
+    for t in (add, delete, search, remove, archive):
+        S.annotate(t, flagged)
+    assert (search.read_only, search.destructive) == (True, False)
+    assert (add.read_only, add.destructive) == (False, False)
+    assert delete.destructive and "Delete {title}" in delete.destructive_why
+    assert remove.destructive and "remove_contact" in remove.destructive_why
+    assert archive.destructive and "flagged" in archive.destructive_why
+    assert S._named("Delete {title}", "Delete Buy milk") and not S._named("Delete {title}", "Edit Buy milk")
+
+    # A tool whose test saw rows disappear stays destructive when it is annotated again.
+    add.destructive, add.destructive_why = True, "its test saw 1 row(s) disappear"
+    S.annotate(add, flagged)
+    assert add.destructive and not add.read_only
+
+    app = {"name": "todo", "title": "Todo", "kind": "web", "url": "http://todoapp/"}
+    add, delete = _todo_tools()
+    d = R.render_server(app, [S.annotate(add), S.annotate(delete), search], run_id="run-gen")
+    spec = importlib.util.spec_from_file_location("gen_todo_server", d / "server.py")
+    mod = importlib.util.module_from_spec(spec)
+    spec.loader.exec_module(mod)
+    async with Client(mod.mcp) as client:
+        hints = {t.name: t.model_dump(by_alias=True, mode="json")["annotations"] for t in await client.list_tools()}
+    assert hints["todo_delete"]["destructiveHint"] is True and hints["todo_delete"]["readOnlyHint"] is False
+    assert hints["todo_add"]["destructiveHint"] is False
+    assert hints["todo_search"]["readOnlyHint"] is True
+    assert "Confirm with the user" in (d / "server.py").read_text().split("def todo_delete")[1]
+    # The delete tool's test is not watched (it is known destructive); the add tool's is.
+    code = (d / "tests" / "test_todo_tools.py").read_text()
+    assert "rows_now" in code.split("async def test_todo_add_1")[1].split("async def")[0]
+    assert "rows_now" not in code.split("async def test_todo_delete_1")[1]
+
+
+def test_rows_that_disappear_mark_the_tool(tmp_path, monkeypatch):
+    from nightskill.generation.testing import effects_file, removed_rows
+    from nightskill.runtime import ns_runtime as rt
+
+    server_dir = tmp_path
+    (server_dir / "tests").mkdir()
+    monkeypatch.setenv("NIGHTSKILL_EFFECTS_FILE", str(effects_file(server_dir)))
+    assert not rt.note_removed("t_edit", ("Tasks", ["a", "b"]), ("Tasks", ["a", "c"]))  # an edit
+    assert not rt.note_removed("t_open", ("Tasks", ["a", "b"]), ("Task a", ["x"]))  # another screen
+    assert rt.note_removed("t_clear", ("Tasks", ["a", "b"]), ("Tasks", ["a"]))
+    found = removed_rows(server_dir)
+    assert list(found) == ["t_clear"] and "1 row(s)" in found["t_clear"]
+    assert removed_rows(server_dir) == {}  # read once

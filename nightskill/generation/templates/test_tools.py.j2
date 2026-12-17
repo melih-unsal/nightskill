@@ -43,7 +43,13 @@ async def test_{{ case.test_name }}():
 {% if case.acts %}
         before = rt.read_before(server.APP, server.SPECS["{{ case.tool }}"], {{ case.args | py }})
 {% endif %}
+{% if case.watch %}
+        shown = rt.rows_now()
+{% endif %}
         result = await client.call_tool("{{ case.tool }}", {{ case.args | py }})
+{% if case.watch %}
+        rt.note_removed("{{ case.tool }}", shown, rt.rows_now())
+{% endif %}
     output = result.data if result.data is not None else (result.content[0].text if result.content else "")
     assert check(str(output), {{ case.contains | py }}, {{ case.equals | py }}), f"got {output!r}"
 {% if case.acts %}
