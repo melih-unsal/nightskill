@@ -72,12 +72,12 @@ async def test_every_path_gets_a_verdict_and_copies_are_dropped(monkeypatch):
 
     monkeypatch.setattr(C, "invoke", fake_invoke)
     counts = await C.update_catalog(APP, title="Writer", goal="learn it")
-    assert counts == {"capability": 2, "duplicate": 1, "nothing": 1}
+    assert counts == {"capability": 2, "duplicate": 1, "option": 0, "navigation": 0, "nothing": 1}
     caps = await C.capabilities(APP)
     assert sorted(c["title"] for c in caps) == ["Count the words of the document", "Make the selected text bold"]
     assert "route: click menu" in C.describe(caps[0]) or "route: press" in C.describe(caps[0])
     # A second update asks about nothing: every path has its verdict.
     asked.clear()
-    assert await C.update_catalog(APP) == {"capability": 0, "duplicate": 0, "nothing": 0} and not asked
+    assert not any((await C.update_catalog(APP)).values()) and not asked
     await C.mark_tried([caps[0]["id"]])
     assert [c["id"] for c in await C.capabilities(APP, untried=True)] == [caps[1]["id"]]
