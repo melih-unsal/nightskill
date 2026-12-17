@@ -101,13 +101,19 @@ def snapshot() -> dict[str, Any]:
 
 
 def _act(action: dict[str, Any]) -> dict[str, Any]:
-    with _client() as c:
-        r = c.post("/act", json=action)
-        r.raise_for_status()
-        res = r.json()
-    if not res.get("ok"):
-        raise ToolError(f"{action.get('kind')} failed: {res.get('error')}")
-    return res
+    # Pages that draw themselves after they load (single page apps) show a control a moment after the click
+    # that opened them: a control not found yet is looked for again, for a few seconds.
+    deadline = time.monotonic() + float(os.environ.get("NIGHTSKILL_FIND_WAIT", "6"))
+    while True:
+        with _client() as c:
+            r = c.post("/act", json=action)
+            r.raise_for_status()
+            res = r.json()
+        if res.get("ok"):
+            return res
+        if not (action.get("selector") and "not found" in str(res.get("error"))) or time.monotonic() > deadline:
+            raise ToolError(f"{action.get('kind')} failed: {res.get('error')}")
+        time.sleep(0.5)
 
 
 def _fill(template: str | None, params: dict[str, Any]) -> str | None:
@@ -146,7 +152,12 @@ def _read(step: dict[str, Any], params: dict[str, Any]) -> str:
             return _json(records)
         return _json(_items(snap))
     if source == "fields":
-        return _json(_fields(snap))
+        fields = _fields(snap)
+        if any(v not in ("", None, False) for v in fields.values()):
+            return _json(fields)
+        # A detail page shows its values as text next to their labels, not in fields (a comment box is all
+        # that holds a value): what the page says is the record.
+        return _json({**({"fields": fields} if fields else {}), "text": _content_texts(snap)})
     if source == "page":
         return _json(_page(snap))
     if source == "element":
@@ -224,6 +235,14 @@ def _fields(snap: dict[str, Any]) -> dict[str, Any]:
     return out
 
 
+def _content_texts(snap: dict[str, Any], limit: int = 40) -> list[str]:
+    """The page's texts without its menus: a text that is only the name of a link, a button or a menu entry
+    (Home, Accounts, Log Out) is navigation."""
+    nav = {(e.get("name") or "").strip() for e in snap.get("elements", [])
+           if e.get("role") in ("link", "button", "menuitem", "menu item", "tab", "page tab")}
+    return [t for t in snap.get("texts") or [] if t.strip() and t.strip() not in nav][:limit]
+
+
 def _page(snap: dict[str, Any]) -> dict[str, Any]:
     """What a page shows, as data: its confirmations, its fields and its table rows. Empty parts are left out."""
     out: dict[str, Any] = {"title": snap.get("window_title", "")}
@@ -231,7 +250,7 @@ def _page(snap: dict[str, Any]) -> dict[str, Any]:
         out["messages"] = snap["messages"]
     records = _records(snap)
     fields = _fields(snap) if not records or not snap.get("messages") else {}
-    if fields:
+    if fields and any(v not in ("", None, False) for v in fields.values()):
         out["fields"] = fields
     items = [] if records else _items(snap)
     if records:
@@ -245,8 +264,8 @@ def _page(snap: dict[str, Any]) -> dict[str, Any]:
               and t not in (snap.get("messages") or [])][:8]
     if status:
         out["status"] = status
-    if not (fields or records or items or status or snap.get("messages")):
-        out["text"] = (snap.get("texts") or [])[:20]
+    if not (out.get("fields") or records or items or status or snap.get("messages")):
+        out["text"] = _content_texts(snap, 20) or (snap.get("texts") or [])[:20]
     return out
 
 
