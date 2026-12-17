@@ -251,3 +251,25 @@ def test_an_unnamed_field_takes_the_label_of_the_combo_box_next_to_it(monkeypatc
     assert atspi._labelled_by(find) == "Find" and atspi._labelled_by(replace) == "Replace"
     assert atspi._labelled_by(Acc("text", "Name:")) == "Name"
     assert atspi._labelled_by(Acc("push button")) == ""
+
+
+def test_a_reset_stops_the_app_on_its_own_display_only():
+    import subprocess
+    import sys
+    from pathlib import Path
+
+    from nightskill.drivers import atspi
+
+    # Two copies of one program on two displays: only the one on this slot's display stops.
+    code = "import time; time.sleep(30)"
+    mine = subprocess.Popen([sys.executable, "-c", code], env={"DISPLAY": ":41"})
+    other = subprocess.Popen([sys.executable, "-c", code], env={"DISPLAY": ":42"})
+    try:
+        name = Path(f"/proc/{mine.pid}/comm").read_text().strip()
+        atspi._kill_on_display(name, ":41")
+        assert mine.wait(timeout=5) == -15
+        assert other.poll() is None
+    finally:
+        for p in (mine, other):
+            p.kill()
+            p.wait()
