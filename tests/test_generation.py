@@ -981,6 +981,24 @@ async def test_tools_carry_mcp_hints_from_what_they_do(tmp_path, monkeypatch):
     assert archive.destructive and "flagged" in archive.destructive_why
     assert S._named("Delete {title}", "Delete Buy milk") and not S._named("Delete {title}", "Edit Buy milk")
 
+    # Seen in a real run: "Delete {title}" is a single delete, not the flagged "Delete all", and ticking a task's
+    # checkbox changes the app, so it is not read-only.
+    one = S.annotate(_todo_tools()[1], {("button", "Delete all")})
+    assert "Delete {title}" in one.destructive_why and "Delete all" not in one.destructive_why
+    tick = S.ToolSpec.model_validate({
+        "name": "todo_complete", "description": "Use to mark a task done.", "returns": "items",
+        "params": [{"name": "title", "type": "string", "description": "title"}],
+        "steps": [{"op": "click", "role": "link", "name": "All"}, {"op": "click", "role": "checkbox", "name": "Mark {title} as done"},
+                  {"op": "read", "source": "items"}],
+        "tests": [{"args": [{"name": "title", "value": "a"}]}], "evidence": [1],
+    })
+    assert S.annotate(tick).read_only is False and not tick.destructive
+    archive_one = tick.model_copy(update={"steps": [S.Step(op="click", role="button", name="Archive {title}")]})
+    assert S.annotate(archive_one).read_only is False
+    show = tick.model_copy(update={"steps": [S.Step(op="click", role="button", name="Show details"),
+                                             S.Step(op="read", source="page")]})
+    assert S.annotate(show).read_only is True
+
     # A tool whose test saw rows disappear stays destructive when it is annotated again.
     add.destructive, add.destructive_why = True, "its test saw 1 row(s) disappear"
     S.annotate(add, flagged)
