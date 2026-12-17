@@ -98,6 +98,11 @@ roles:
     max_tokens: 800
     effort: low
     thinking: disabled
+  cataloger:             # says what each path of the app graph is good for, with its arguments (agents/catalog.py)
+    model: ANTHROPIC.SMALL
+    max_tokens: 4000
+    effort: low
+    thinking: disabled
   codegen:
     model: ANTHROPIC.MEDIUM
     max_tokens: 8000      # the medium tier thinks adaptively, and the thinking counts toward this cap
