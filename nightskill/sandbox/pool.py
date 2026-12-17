@@ -177,6 +177,10 @@ class SandboxPool:
                 self._free.append(slot)
                 self._cond.notify_all()
 
+    def has_free(self, platform: str = "linux") -> bool:
+        """Whether a slot for `platform` is free now (acquire would not wait)."""
+        return any(slot_serves(s.platform, platform) for s in self._free)
+
     async def _take(self, platform: str = "linux") -> Slot:
         started = time.monotonic()
         async with self._cond:
