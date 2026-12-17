@@ -20,7 +20,7 @@ from nightskill.drivers.base import Element
 from nightskill.events import emit
 from nightskill.log import get_logger
 from nightskill.prompts import render
-from nightskill.models.llm import CallContext, invoke
+from nightskill.models.llm import BudgetExceeded, CallContext, invoke
 
 log = get_logger(__name__)
 
@@ -105,7 +105,13 @@ async def describe_screen(png: bytes, ctx: CallContext, question: str = "") -> t
     b64, sx, sy, (w, h) = prepare_image(png)
     prompt = render("vision", mode="describe", width=w, height=h, question=question)
     vctx = CallContext(**{**ctx.__dict__, "role": "vision_fallback", "vision": True})
-    _, parsed = await invoke(vctx, [SystemMessage(content=_system()), _image_message(b64, prompt)], schema=VisionScreen)
+    try:
+        _, parsed = await invoke(vctx, [SystemMessage(content=_system()), _image_message(b64, prompt)], schema=VisionScreen)
+    except BudgetExceeded:
+        raise
+    except Exception as exc:  # noqa: BLE001  no vision model (a text only local setup) or a provider error
+        log.warning("vision_unavailable", mode="describe", error=str(exc)[:200], run_id=ctx.run_id)
+        return f"vision is not available ({str(exc)[:120]}): go on with the accessibility tree", []
     if parsed is None:
         return "vision model returned no parsable answer", []
     elements = []
@@ -157,8 +163,14 @@ async def locate(png: bytes, description: str, ctx: CallContext) -> dict[str, An
     b64, sx, sy, (w, h) = prepare_image(png)
     prompt = render("vision", mode="locate", width=w, height=h, description=description)
     vctx = CallContext(**{**ctx.__dict__, "role": "vision_locate", "vision": True})
-    _, parsed = await invoke(vctx, [SystemMessage(content=_system()), _image_message(b64, prompt)], schema=VisionLocation)
     result = {"found": False, "x": 0, "y": 0, "confidence": 0.0}
+    try:
+        _, parsed = await invoke(vctx, [SystemMessage(content=_system()), _image_message(b64, prompt)], schema=VisionLocation)
+    except BudgetExceeded:
+        raise
+    except Exception as exc:  # noqa: BLE001  no vision model: the control is simply not found
+        log.warning("vision_unavailable", mode="locate", error=str(exc)[:200], run_id=ctx.run_id)
+        return result
     if parsed is not None and parsed.found:
         result = {"found": True, "x": int(parsed.x * sx), "y": int(parsed.y * sy), "confidence": parsed.confidence}
         try:

@@ -20,6 +20,9 @@ import httpx
 from nightskill.config import load_models_config
 from nightskill.log import get_logger
 
+# Roles that send a screenshot: a provider with a `vision_model` answers them with that model, not the tier's.
+VISION_ROLES = ("vision_fallback", "vision_locate", "captcha", "access")
+
 log = get_logger(__name__)
 
 TIERS = ("SMALL", "MEDIUM", "LARGE")
@@ -179,7 +182,7 @@ class ModelRouter:
             log.warning("model_fallback", requested=spec["model"], using=f"{provider.upper()}.{tier}", role=role_or_alias)
         kind = self.providers[provider].get("kind", provider)
         model_id = self.model_id(provider, tier)
-        if role_or_alias in ("vision_fallback", "vision_locate", "captcha") and self.providers[provider].get("vision_model"):
+        if role_or_alias in VISION_ROLES and self.providers[provider].get("vision_model"):
             model_id = self.providers[provider]["vision_model"]
         return ResolvedModel(
             requested=role_or_alias,
