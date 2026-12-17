@@ -61,8 +61,9 @@ const routes: Record<string, unknown> = {
   "/api/settings": {
     providers: [{ name: "anthropic", kind: "anthropic", enabled: true, reason: "API key found", tiers: { SMALL: "claude-haiku-5-5", MEDIUM: "claude-sonnet-5-5", LARGE: "claude-opus-5-5" } }],
     roles: [{ role: "explorer", configured: "ANTHROPIC.SMALL", model_id: "claude-haiku-5-5", params: { effort: "low" } }],
-    settings: { max_parallel_agents: 2, max_run_usd: 0.5 }, pricing: {}, queue_backend: "hatchet",
+    settings: { max_parallel_agents: 2, max_run_usd: 0.5, browser_sessions: true, human_mouse: "auto" }, pricing: {}, queue_backend: "hatchet",
     embedding: { provider: "local", model: "Qwen/Qwen3-Embedding-0.6B", dim: 1024 }, urls: { langfuse: "l", grafana: "g", api: "a" },
+    sessions: [{ host: "bank.example", cookies: 3, origins: 1, saved_at: 1765000000 }],
   },
 };
 
@@ -209,6 +210,9 @@ describe("pages render", () => {
     at("/settings");
     expect(await screen.findByText("Model providers")).toBeInTheDocument();
     expect(screen.getByLabelText("model for explorer")).toHaveValue("ANTHROPIC.SMALL");
+    expect(screen.getByLabelText("use saved browser sessions")).toBeChecked();
+    expect(screen.getByLabelText("move the mouse like a person")).toHaveValue("auto");
+    expect(screen.getByText("bank.example")).toBeInTheDocument();
   });
 });
 

@@ -35,6 +35,27 @@ Linux desktop apps (AT-SPI2), Windows apps (UI Automation), macOS apps (Accessib
 DOM). A vision model is the fallback for screens without a useful accessibility tree, such as a canvas. See
 [Operating systems](platforms.md).
 
+## Does it get past CAPTCHAs and bot checks?
+
+Mostly, on ordinary sites. A vision model reads text CAPTCHAs and picks the tiles of image puzzles, "I am not a
+robot" boxes are ticked like a person, and checks that pass by themselves are waited for. On a CAPTCHA lab whose
+server checks the answer, every reading was right on the first try (10 of 10, about $0.0014 each). Image puzzles
+are another matter: on a "hard" reCAPTCHA, from a headless browser on a cloud IP, the model picked the right tiles
+and reCAPTCHA still refused every round, because it did not trust the browser.
+
+## Will it trigger the risk controls of a bank or a similar site?
+
+It depends on how much the site trusts the browser; it was not tested on a bank. Such sites score the device and
+its history, the IP, the browser's TLS fingerprint, how the mouse moves and how many sessions use an account at
+once, far more than a CAPTCHA. A fresh sandbox browser and several agents in parallel lower that score; the browser
+a site already knows raises it. nightskill fakes neither the device nor the network. It moves the mouse the way a
+person does where a site watches it (`NIGHTSKILL_HUMAN_MOUSE=auto`, the default), and it can use the real thing for the rest: your own Chrome with your
+logins (`NIGHTSKILL_BROWSER_CDP_URL`), your login carried into the sandbox browser (`nightskill session export`), a profile kept from run to run (`NIGHTSKILL_BROWSER_PROFILE_DIR`), a window
+instead of a headless browser (`--show-browser`), and your own IP when it runs on your computer. On a hard
+reCAPTCHA, a windowed browser passed 4 of 4 runs where the headless one passed none. For such a site you can also list it in
+`NIGHTSKILL_CAPTCHA_DENY`, run one agent (`NIGHTSKILL_MAX_PARALLEL_AGENTS=1`), keep the exploration read only,
+and prefer the site's own API (open banking) where there is one.
+
 ## Is it safe to let agents click around?
 
 Agents run in a sandbox desktop. Actions that end the session, act outside the sandbox (send, buy, pay,

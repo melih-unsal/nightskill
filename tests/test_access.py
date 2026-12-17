@@ -138,7 +138,9 @@ async def test_a_check_widget_that_stays_does_not_stop_the_run() -> None:
     drv = FakeBrowser([widget], advance_on=set())
     res = await A.ensure_access(_rt(drv))
     assert res["ok"] and "explorer ticks it" in res["note"]
-    assert drv.ops == []  # a box a person ticks does not pass by itself: no waiting, no reload, no click
+    # A box a person ticks does not pass by itself: no waiting, no reload. The CAPTCHA solver looked (a read
+    # of the page, no click) and found nothing it can answer on this fake page.
+    assert [op for op, _ in drv.ops] == ["captcha_find"]
 
 
 async def test_rate_limits_back_off_and_reload(monkeypatch) -> None:
@@ -359,4 +361,5 @@ async def test_a_human_check_is_left_to_the_explorer_agents(monkeypatch) -> None
     rt.use_vision = True
     res = await A.ensure_access(rt)
     assert res["ok"] and "explorer agents" in res["note"]
-    assert not drv.ops  # no wait, no click: the page goes straight on
+    # No wait, no click: the page goes straight on (the CAPTCHA solver only read the page and found nothing).
+    assert [op for op, _ in drv.ops] == ["captcha_find"]

@@ -6,7 +6,7 @@ description: "The nightskill command line: start and control runs, inspect cost,
 
 ```text
 nightskill learn APP [--budget USD] [--follow]   start a run and open the live page
-nightskill learn URL --lite [--budget USD]       web apps without Docker, all in this process
+nightskill learn URL --lite [--show-browser]     web apps without Docker, all in this process
 nightskill demo [--headless]                     the example CRM, a browser slot and its learned tools, no Docker
 nightskill runs | status RUN | cost [RUN]        inspect runs and spend
 nightskill pause | resume | step | stop RUN      control a run (resume also works after a restart)
@@ -14,11 +14,19 @@ nightskill speed RUN 2 | budget RUN 1.00         playback speed, raise the budge
 nightskill generate RUN                          re-run generation for a run
 nightskill test APP [--e2e]                      run the generated tests on this machine
 nightskill install-skills APP [--agent A]        copy skills to claude, codex, gemini, copilot or all (asks first)
+nightskill hub | install APP [--agent A]         apps already learned, and their skills and MCP server
 nightskill memory l0 | search Q | grep P | promote | approve ID | reject ID
 nightskill providers | doctor | hello            check providers, services, slots and tracing
 nightskill daemon [--port 7101] [--host 0.0.0.0] serve this machine's desktop as a slot (Windows, macOS, Linux)
 nightskill daemon --web-only                     serve a browser slot for web apps only
+nightskill access URL                            open a web app locally and get past certificate errors, bot checks
+                                                 and overlays (spend capped by NIGHTSKILL_GLOBAL_MAX_USD)
+nightskill captcha URL [--record DIR]            open a page locally and solve its CAPTCHAs
+nightskill session export URL [--cdp ADDR]       save a site's login from your running Chrome
+nightskill session list | delete HOST            saved logins (sites and counts, never values)
 ```
+
+`access`, `captcha` and `session` are explained in [Hard to reach web apps](web-apps.md).
 
 The CLI talks to the API over HTTP, so it works the same on the host and inside the containers
 (`docker compose exec api nightskill runs`). `learn --lite` is the exception: it starts its own embedded

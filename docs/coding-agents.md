@@ -40,3 +40,28 @@ exact snippet.
 
 The tools drive the app in the sandbox desktop, so keep `docker compose up` running (or run the
 desktop service alone with `docker compose up desktop`).
+
+## The skill hub
+
+Apps that were already learned do not need to be learned again. Their verified tools are in
+[`outputs/`](https://github.com/melih-unsal/nightskill/tree/main/outputs), indexed in
+[`outputs/hub.json`](https://github.com/melih-unsal/nightskill/blob/main/outputs/hub.json):
+
+```bash
+nightskill hub                                   # every app in the hub, with its verified tools
+nightskill install admin-panel --agent claude    # skills + MCP server registration; asks first
+nightskill install texteditor --agent codex
+```
+
+`install` uses the outputs in your checkout, or downloads them from GitHub when you installed with pip. It copies
+the skills into the agent's folder, registers the MCP server with the agent's CLI (or prints the command), and says
+what the tools need to run:
+
+- Web apps need a browser slot: `nightskill daemon --web-only --port 7001`, no Docker. Pass `--app-url` if the app
+  runs somewhere else for you than where it was learned. For the Acme CRM, `nightskill demo` does all of it.
+- Desktop apps need the Docker desktop (`docker compose up desktop`), or `nightskill daemon` on the machine that has
+  the app.
+
+To add an app to the hub, learn it, copy `outputs/<app>` into the repo, run `python scripts/build_hub.py` and open a
+pull request.
+

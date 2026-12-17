@@ -70,6 +70,28 @@ STEALTH_JS = """
   } catch (e) {}
 })();
 """
+# Drawn only in recordings: a dot where the mouse is, and a ring where it clicks.
+CURSOR_JS = """
+(() => {
+  if (window !== window.top) return;
+  const add = () => {
+    const dot = document.createElement('div');
+    dot.style.cssText = 'position:fixed;z-index:2147483647;pointer-events:none;width:18px;height:18px;margin:-9px 0 0 -9px;' +
+      'border-radius:50%;background:rgba(239,68,68,.85);border:2px solid #fff;box-shadow:0 0 6px rgba(0,0,0,.5);left:-40px;top:-40px;transition:left .05s,top .05s';
+    document.documentElement.appendChild(dot);
+    addEventListener('mousemove', (e) => { dot.style.left = e.clientX + 'px'; dot.style.top = e.clientY + 'px'; }, true);
+    addEventListener('mousedown', (e) => {
+      const ring = document.createElement('div');
+      ring.style.cssText = 'position:fixed;z-index:2147483647;pointer-events:none;width:36px;height:36px;margin:-18px 0 0 -18px;' +
+        'border-radius:50%;border:3px solid rgba(239,68,68,.9);left:' + e.clientX + 'px;top:' + e.clientY + 'px;transition:all .5s;opacity:1';
+      document.documentElement.appendChild(ring);
+      requestAnimationFrame(() => { ring.style.transform = 'scale(1.8)'; ring.style.opacity = '0'; });
+      setTimeout(() => ring.remove(), 600);
+    }, true);
+  };
+  if (document.documentElement) add(); else addEventListener('DOMContentLoaded', add, {once: true});
+})();
+"""
 HISTORY_KEYS = {"alt+left": "back", "alt+right": "forward"}
 WAITED_FOR = {"document", "xhr", "fetch", "script", "stylesheet"}  # images and fonts do not change what can be clicked
 
@@ -361,16 +383,54 @@ def headless_default() -> bool:
     return os.environ.get("NIGHTSKILL_BROWSER_HEADLESS", "").strip().lower() in ("1", "true", "yes", "on")
 
 
+def _env(name: str) -> str:
+    return os.environ.get(name, "").strip()
+
+
 class BrowserDriver(UIDriver):
+    """A Chromium page the agents drive. Three ways to get the browser, from least to most like a person's:
+
+    * a fresh browser per app (the default): a clean, throwaway sandbox, new to every site each time;
+    * NIGHTSKILL_BROWSER_PROFILE_DIR: one browser profile kept on disk, so cookies, logins and history carry over
+      from run to run and a site meets the same returning browser. With NIGHTSKILL_BROWSER_CHANNEL=chrome (or
+      msedge) it is the installed Google Chrome itself, not Playwright's Chromium;
+    * NIGHTSKILL_BROWSER_CDP_URL: your own Chrome, already running with --remote-debugging-port, on your machine
+      and your network. The agent works in tabs of its own and never closes your browser.
+    """
+
     name = "browser"
 
-    def __init__(self, screen: tuple[int, int] = (1280, 800), headless: bool | None = None) -> None:
+    def __init__(self, screen: tuple[int, int] = (1280, 800), headless: bool | None = None,
+                 record_video_dir: str | None = None, profile_dir: str | None = None, channel: str | None = None,
+                 cdp_url: str | None = None, human_mouse: bool | str | None = None) -> None:
         self.screen = screen
+        # The mouse travels and clicks the way a person's does (drivers/human_mouse.py). None: the setting, read
+        # at each launch, so the Settings page switch applies to the next run.
+        self._human_mouse_arg = human_mouse
+        self.human_mouse = "auto"  # auto | always | off
+        self._mouse: tuple[float, float] | None = None  # where the mouse is on the agent's page
+        self._watched: dict[str, list[str]] = {}  # host -> bot detection seen there (auto mode; kept for the run)
+        self._looked_at = ""  # the page url last looked at for it
+        self.cdp_url = cdp_url if cdp_url is not None else _env("NIGHTSKILL_BROWSER_CDP_URL")
+        self.profile_dir = profile_dir if profile_dir is not None else _env("NIGHTSKILL_BROWSER_PROFILE_DIR")
+        self.channel = channel if channel is not None else _env("NIGHTSKILL_BROWSER_CHANNEL")
+        # Record every page as a video (a demo, a bug report). The mouse is drawn on the page, as a video of the
+        # page has no cursor of its own.
+        self.record_video_dir = record_video_dir
+        self._captchas: dict[str, Any] = {}  # what captcha_find saw (drivers/captcha_dom.py)
         # Headless: screenshots and coordinates are the page's viewport, not a desktop's screen. Used where
         # there is no sandbox desktop (lite mode): a headed browser on your own machine would make the
         # screenshots show your whole screen.
         self.headless = headless_default() if headless is None else headless
+        # Screenshots and clicks in the page's own pixels: no sandbox screen, or a browser that is someone's own
+        # window on their desktop (a full screen grab would show the rest of their screen).
+        self.viewport_only = self.headless or bool(self.cdp_url) or _env("NIGHTSKILL_BROWSER_VIEWPORT").lower() in (
+            "1", "true", "yes", "on")
         self.app: dict[str, Any] = {}
+        # A saved login for the site (nightskill/sessions.py), given with the launch. Kept apart from self.app so
+        # it never shows up where the app spec goes (events, state, logs).
+        self._session: dict[str, Any] | None = None
+        self._session_added = False
         self._pw = None
         self._browser = None
         self._context = None
@@ -384,34 +444,121 @@ class BrowserDriver(UIDriver):
     async def launch(self, app: dict[str, Any]) -> None:
         from playwright.async_api import async_playwright
 
+        app = dict(app)
+        session = app.pop("storage_state", None)
+        if session != self._session:
+            self._session, self._session_added = session, False
         self.app = app
+        from nightskill.config import get_settings, mouse_mode
+
+        self.human_mouse = mouse_mode(get_settings().human_mouse if self._human_mouse_arg is None else self._human_mouse_arg)
         if self._pw is None:
             self._pw = await async_playwright().start()
         if self._browser is not None and not self._browser.is_connected():
             # The browser crashed or was closed under us: start a new one instead of failing every launch.
             self._browser = self._context = self.page = None
+        if self.cdp_url:
+            if self._browser is None:
+                self._browser = await self._pw.chromium.connect_over_cdp(self.cdp_url)
+                contexts = self._browser.contexts
+                self._context = contexts[0] if contexts else await self._browser.new_context()
+            await self._new_page()
+            return
+        if self.profile_dir:
+            if self._context is None:
+                _trust_environment_cas()
+                args = self._launch_args()
+                if self.headless and "channel" not in args:
+                    args["channel"] = "chromium"  # the full browser, not the headless shell (see _launch_browser)
+                try:
+                    self._context = await self._pw.chromium.launch_persistent_context(
+                        self.profile_dir, headless=self.headless, **args, **self._context_args())
+                except Exception:
+                    if args.pop("channel", None) != "chromium":
+                        raise
+                    self._context = await self._pw.chromium.launch_persistent_context(
+                        self.profile_dir, headless=self.headless, **args, **self._context_args())
+                await self._add_context_scripts()
+            if self._session and not self._session_added:
+                # A kept profile has its own cookies: the saved session's are added on top, once.
+                await self._context.add_cookies(self._session.get("cookies", []))
+                self._session_added = True
+            await self._new_page()
+            return
         if self._browser is None:
             _trust_environment_cas()
-            w, h = self.screen
-            self._browser = await self._pw.chromium.launch(
-                headless=self.headless,
-                args=[f"--window-size={w},{h}", "--window-position=0,0", "--no-first-run", "--disable-infobars", "--test-type",
-                      *STEALTH_ARGS],
-                ignore_default_args=STEALTH_IGNORED_DEFAULT_ARGS,
-            )
+            self._browser = await self._launch_browser()
         await self._new_page()
 
-    async def _new_page(self) -> None:
-        if self._context is not None:
-            await self._context.close()
+    async def _launch_browser(self) -> Any:
+        args = self._launch_args()
+        if self.headless and not self.channel:
+            # Without a window, Playwright runs a separate, stripped build (chrome-headless-shell) that bot checks
+            # tell apart. The full Chromium runs headless too: on a hard reCAPTCHA it was let through where the
+            # shell never was. Fall back to the shell when only that one is installed.
+            try:
+                return await self._pw.chromium.launch(headless=True, channel="chromium", **args)
+            except Exception as exc:  # noqa: BLE001
+                from nightskill.log import get_logger
+
+                get_logger(__name__).info("full_chromium_unavailable", error=str(exc).splitlines()[0][:200])
+        return await self._pw.chromium.launch(headless=self.headless, **args)
+
+    def _launch_args(self) -> dict[str, Any]:
+        w, h = self.screen
+        out: dict[str, Any] = {
+            "args": [f"--window-size={w},{h}", "--window-position=0,0", "--no-first-run", "--disable-infobars", "--test-type",
+                     *STEALTH_ARGS],
+            "ignore_default_args": STEALTH_IGNORED_DEFAULT_ARGS,
+        }
+        if self.channel:
+            out["channel"] = self.channel  # chrome, msedge: the installed browser, with its own network stack
+        return out
+
+    def _context_args(self) -> dict[str, Any]:
+        out: dict[str, Any] = {}
+        if self.record_video_dir:
+            out = {"record_video_dir": self.record_video_dir, "record_video_size": {"width": self.screen[0], "height": self.screen[1]}}
         if self.headless:
-            w, h = self.screen
-            self._context = await self._browser.new_context(viewport={"width": w, "height": h})
+            out["viewport"] = {"width": self.screen[0], "height": self.screen[1]}
         else:
-            self._context = await self._browser.new_context(no_viewport=True)
+            out["no_viewport"] = True
+        return out
+
+    async def _add_context_scripts(self) -> None:
         await self._context.add_init_script(MUTATION_JS)
+        if self.record_video_dir:
+            await self._context.add_init_script(CURSOR_JS)
         await self._context.add_init_script(STEALTH_JS)
-        self.page = await self._context.new_page()
+
+    @property
+    def shared_context(self) -> bool:
+        """The context outlives a page: a kept profile, or someone's own browser. Never closed to reset."""
+        return bool(self.cdp_url or self.profile_dir)
+
+    async def _new_page(self) -> None:
+        if self.shared_context:
+            # Keep the profile (cookies, logins): only the agent's own tab is replaced.
+            blank = [p for p in self._context.pages if p.url == "about:blank"] if self.profile_dir else []
+            if self.page is None and blank:
+                self.page = blank[0]  # the empty tab a kept profile opens with: use it, not a second window
+            else:
+                if self.page is not None and not self.page.is_closed():
+                    await self.page.close()
+                self.page = await self._context.new_page()
+            if self.cdp_url:
+                # Someone's own Chrome: scripts go on the agent's tab only, never on their other tabs. It is a real
+                # browser, so it has no automation traces to hide.
+                await self.page.add_init_script(MUTATION_JS)
+        else:
+            if self._context is not None:
+                await self._context.close()
+            args = self._context_args()
+            if self._session:
+                args["storage_state"] = self._session  # cookies and local storage: the site knows you
+            self._context = await self._browser.new_context(**args)
+            await self._add_context_scripts()
+            self.page = await self._context.new_page()
         self._requests = {}
         self.page.on("request", self._request_started)
         self.page.on("requestfinished", self._request_ended)
@@ -425,6 +572,7 @@ class BrowserDriver(UIDriver):
         except Exception:  # noqa: BLE001 - not Chromium: the access agent checks the site itself
             pass
         self._last = []  # element ids belong to the page that was snapshotted
+        self._mouse = None
         await self._goto(self.app["url"])
 
     async def _goto(self, url: str) -> None:
@@ -482,18 +630,34 @@ class BrowserDriver(UIDriver):
         return time.monotonic() - start
 
     async def reset(self, hard: bool = False) -> None:
-        if hard and self._browser is not None:
+        if hard and self.profile_dir and self._context is not None:
+            await self._context.close()  # the profile stays on disk
+            self._context = self.page = None
+            await self.launch(self.app)
+            return
+        if hard and self._browser is not None and not self.cdp_url:
             await self._browser.close()
             self._browser = None
             await self.launch(self.app)
             return
-        await self._new_page()  # a fresh context clears cookies and localStorage
+        # A fresh context clears cookies and localStorage; a kept profile or your own browser keeps them.
+        await self._new_page()
 
     async def close(self) -> None:
         # The daemon keeps this driver after close() and launches the next web app with it: forget the
         # closed browser, or that launch reuses it and fails with TargetClosedError.
-        if self._browser is not None:
-            await self._browser.close()
+        if self.cdp_url:
+            # Someone's own browser: close the agent's tab and disconnect, never the browser.
+            if self.page is not None and not self.page.is_closed():
+                await self.page.close()
+        elif self.profile_dir:
+            if self._context is not None:
+                await self._context.close()  # writes the profile (and a recording)
+        else:
+            if self._context is not None and self.record_video_dir:
+                await self._context.close()  # a recording is written when its context closes
+            if self._browser is not None:
+                await self._browser.close()
         if self._pw is not None:
             await self._pw.stop()
         self._pw = self._browser = self._context = self.page = None
@@ -588,18 +752,18 @@ class BrowserDriver(UIDriver):
                 await self.settle()  # Return in a search box, alt+Left: the page changes after the key
                 return ActionResult(ok=True)
             if action.kind == "click_xy":
-                await page.mouse.click(*self._to_viewport(action.x or 0, action.y or 0))
+                await self._click_at(*self._to_viewport(action.x or 0, action.y or 0))
                 await self.settle()
                 return ActionResult(ok=True, point=(action.x or 0, action.y or 0))
             if action.kind == "type" and not action.selector and not action.element_id and action.x is not None:
-                await page.mouse.click(*self._to_viewport(action.x, action.y or 0))
+                await self._click_at(*self._to_viewport(action.x, action.y or 0))
                 await page.keyboard.type(action.text or "", delay=25)
                 return ActionResult(ok=True, point=(action.x, action.y or 0))
             if action.kind == "wait":
                 await page.wait_for_timeout(min(float(action.text or 1), 5) * 1000)
                 return ActionResult(ok=True)
             if action.kind == "scroll":
-                await page.mouse.wheel(0, 120 * (action.delta or 3))
+                await self._wheel(120 * (action.delta or 3))
                 return ActionResult(ok=True)
             if action.kind == "navigate":
                 return await self._navigate(action.text or "")
@@ -622,17 +786,14 @@ class BrowserDriver(UIDriver):
             if action.kind == "click" or action.kind == "focus":
                 await self._click(loc)
             elif action.kind == "double_click":
-                await loc.dblclick(timeout=4000)
+                await self._click_locator(loc, count=2)
             elif action.kind == "drag":
                 await loc.scroll_into_view_if_needed(timeout=4000)
                 box = await loc.bounding_box()
                 if box is None:
                     return ActionResult(ok=False, error="the element has no box to drag in", target=el)
                 x1, y1, x2, y2 = drag_points((box["x"], box["y"], box["width"], box["height"]), action.text)
-                await page.mouse.move(x1, y1)
-                await page.mouse.down()
-                await page.mouse.move(x2, y2, steps=12)
-                await page.mouse.up()
+                await self._drag((x1, y1), (x2, y2))
             elif action.kind == "type":
                 await self._click(loc)
                 if action.clear:
@@ -663,17 +824,143 @@ class BrowserDriver(UIDriver):
         except Exception:  # noqa: BLE001
             pass
         try:
-            await loc.click(timeout=4000)
+            await self._click_locator(loc)
         except Exception as exc:  # noqa: BLE001
             if "intercepts pointer events" not in str(exc) or not await loc.evaluate(NOTIFICATION_ON_TOP):
                 raise
             await loc.dispatch_event("click")
 
+    # The mouse (drivers/human_mouse.py) ------------------------------------------------------------------------
+
+    async def _hand(self, force: bool = False) -> bool:
+        """Whether this action moves the mouse like a person. auto: where something may be watching how the
+        visitor moves (a bot detection script or cookie seen on this site, during this run), where the browser
+        is someone's saved login, and for CAPTCHAs (force). Elsewhere the mouse goes straight, which is faster."""
+        if self.human_mouse == "off":
+            return False
+        if self.human_mouse == "always" or force or self._session:
+            return True
+        from urllib.parse import urlparse
+
+        from nightskill.drivers import human_mouse
+
+        url = self.page.url
+        host = urlparse(url).hostname or ""
+        if host in self._watched:
+            return True
+        if url != self._looked_at:
+            self._looked_at = url
+            try:
+                seen = list(await self.page.evaluate(human_mouse.WATCH_JS))
+                cookies = await self._context.cookies(url) if url.startswith("http") else []
+                seen += [w for w in human_mouse.watchers_in([c["name"] for c in cookies]) if w not in seen]
+            except Exception:  # noqa: BLE001 - a page that is navigating: look again at the next action
+                self._looked_at, seen = "", []
+            if seen:
+                self._watched[host] = seen
+                from nightskill.log import get_logger
+
+                get_logger(__name__).info("human_mouse_on", host=host, watchers=seen)
+                return True
+        return False
+
+    async def _move_to(self, x: float, y: float, size: float = 40.0, hand: bool = True) -> None:
+        """Moves the mouse to (x, y) in viewport pixels: along a person's path, or straight there."""
+        import asyncio
+
+        from nightskill.drivers import human_mouse
+
+        if not hand:
+            await self.page.mouse.move(x, y)
+            self._mouse = (x, y)
+            return
+        if self._mouse is None:
+            # The hand was somewhere on the page already: not on the top left pixel where a new page puts it.
+            import random
+
+            w, h = self.screen
+            self._mouse = (random.uniform(0.3, 0.7) * w, random.uniform(0.3, 0.7) * h)
+            await self.page.mouse.move(*self._mouse)
+        for px, py, pause in human_mouse.path(self._mouse, (x, y), size):
+            if pause:
+                await asyncio.sleep(pause)
+            await self.page.mouse.move(px, py)
+        self._mouse = (x, y)
+
+    async def _click_at(self, x: float, y: float, count: int = 1, size: float = 40.0, force: bool = False) -> None:
+        import asyncio
+
+        from nightskill.drivers import human_mouse
+
+        if not await self._hand(force):
+            await self.page.mouse.click(x, y, click_count=count)
+            self._mouse = (x, y)
+            return
+        await self._move_to(x, y, size)
+        await asyncio.sleep(human_mouse.think_s())
+        for i in range(1, count + 1):
+            await self.page.mouse.down(click_count=i)
+            await asyncio.sleep(human_mouse.press_s())
+            await self.page.mouse.up(click_count=i)
+            if i < count:
+                await asyncio.sleep(human_mouse.press_s())
+
+    async def _click_locator(self, loc: Any, count: int = 1, force: bool = False) -> None:
+        """Clicks an element. With the person's mouse: the hand travels to a spot on it first, then Playwright
+        clicks that same spot, so its checks (visible, enabled, not covered) still hold and the mouse does not jump."""
+        import asyncio
+
+        from nightskill.drivers import human_mouse
+
+        if not await self._hand(force):
+            await (loc.dblclick(timeout=4000) if count == 2 else loc.click(timeout=4000))
+            return
+        await loc.scroll_into_view_if_needed(timeout=4000)
+        box = await loc.bounding_box(timeout=4000)
+        if box is None or box["width"] < 1 or box["height"] < 1:
+            await (loc.dblclick(timeout=4000) if count == 2 else loc.click(timeout=4000))
+            return
+        x, y = human_mouse.point_in((box["x"], box["y"], box["width"], box["height"]))
+        await self._move_to(x, y, min(box["width"], box["height"]))
+        await asyncio.sleep(human_mouse.think_s())
+        pos = {"x": x - box["x"], "y": y - box["y"]}
+        delay = int(human_mouse.press_s() * 1000)
+        if count == 2:
+            await loc.dblclick(position=pos, delay=delay, timeout=4000)
+        else:
+            await loc.click(position=pos, delay=delay, timeout=4000)
+
+    async def _drag(self, start: tuple[float, float], end: tuple[float, float]) -> None:
+        hand = await self._hand()
+        await self._move_to(*start, hand=hand)
+        await self.page.mouse.down()
+        if hand:
+            await self._move_to(*end)
+        else:
+            await self.page.mouse.move(*end, steps=12)
+            self._mouse = end
+        await self.page.mouse.up()
+
+    async def _wheel(self, delta_px: float) -> None:
+        import asyncio
+
+        from nightskill.drivers import human_mouse
+
+        if not await self._hand():
+            await self.page.mouse.wheel(0, delta_px)
+            return
+        if self._mouse is None:
+            w, h = self.screen
+            await self._move_to(w * 0.5, h * 0.45)
+        for notch, pause in human_mouse.wheel_steps(delta_px):
+            await asyncio.sleep(pause)
+            await self.page.mouse.wheel(0, notch)
+
     async def _pick_option(self, loc: Any, text: str) -> None:
         """A combo box that is not a <select> (react-select, a searchable dropdown, a listbox button):
         open it, type to filter when it takes text, then click the option, the way a person does."""
         page = self.page
-        await loc.click(timeout=4000)
+        await self._click_locator(loc)
         await page.wait_for_timeout(250)
         option = await self._option(text)
         if option is None and await loc.evaluate(
@@ -686,7 +973,7 @@ class BrowserDriver(UIDriver):
             await page.keyboard.press("Escape")
             raise LookupError(f"no option {text!r} in the list this combo box opened"
                               + (f"; its options: {', '.join(shown)}" if shown else ""))
-        await option.click(timeout=4000)
+        await self._click_locator(option)
 
     async def _option(self, text: str) -> Any:
         """The visible option named text: an exact name first, then the only option that contains it."""
@@ -773,13 +1060,16 @@ class BrowserDriver(UIDriver):
             if not overlay or not overlay.get("buttons"):
                 return {"ok": False, "error": "no overlay with a close, reject or accept button"}
             b = overlay["buttons"][0]
-            await self.page.mouse.click(b["x"], b["y"])
+            await self._click_at(b["x"], b["y"])
             await self.settle()
             return {"ok": True, "clicked": b["name"]}
+        if op.startswith("captcha_"):
+            from nightskill.drivers import captcha_dom
+
+            return await captcha_dom.page_op(self, op, **kw)
         if op == "click_point":
             x, y = int(kw.get("x") or 0), int(kw.get("y") or 0)
-            await self.page.mouse.move(x, y, steps=8)
-            await self.page.mouse.click(x, y)
+            await self._click_at(x, y, force=bool(kw.get("human")))
             await self.settle()
             return {"ok": True, "point": [x, y]}
         return {"ok": False, "error": f"unknown page operation {op!r}"}
@@ -787,7 +1077,7 @@ class BrowserDriver(UIDriver):
     def _to_viewport(self, x: int, y: int) -> tuple[int, int]:
         # Screen to viewport: the inverse of the offset used in SNAPSHOT_JS. Approximate
         # (browser chrome height), only used for vision clicks. Headless, the screen is the viewport.
-        if self.headless:
+        if self.viewport_only:
             return x, y
         return x, max(0, y - 80)
 
@@ -795,7 +1085,7 @@ class BrowserDriver(UIDriver):
         # Full screen grab so the screenshot matches what the control room shows.
         import asyncio
 
-        if self.headless:  # no screen: the viewport is what the agent sees and clicks in
+        if self.viewport_only:  # no screen (or not ours): the viewport is what the agent sees and clicks in
             if self.page is None:
                 raise RuntimeError("browser not launched")
             return await self.page.screenshot(type="png")

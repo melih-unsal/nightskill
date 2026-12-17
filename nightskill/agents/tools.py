@@ -49,6 +49,15 @@ TOOLS: dict[str, ToolSpec] = {
             "Vision fallback: locate a control on the screenshot by description and click it.",
             cost="expensive",
         ),
+        ToolSpec(
+            "solve_captcha",
+            "perception",
+            "",
+            "Web apps: solve the CAPTCHA on this page (read a distorted code and type it, tick an 'I am not a robot' "
+            "box, pick the tiles of an image puzzle). Pages are solved on their own when they open; use this only "
+            "when a CAPTCHA is still on the screen.",
+            cost="expensive",
+        ),
         ToolSpec("memory_search", "memory", "text (query)", "Semantic search in what nightskill already knows (L2)."),
         ToolSpec("memory_grep", "memory", "text (regex)", "Exact text search in memory (ripgrep over L2 notes)."),
         ToolSpec("backtrack", "navigation", "", "Leave this screen: go back to the closest screen that still has unexplored actions."),
@@ -59,7 +68,7 @@ TOOLS: dict[str, ToolSpec] = {
 
 ACTION_TOOLS = {n for n, t in TOOLS.items() if t.category == "action"}
 DEFAULT_TOOLS = ["click", "double_click", "type", "key", "select", "drag", "memory_search", "memory_grep", "backtrack", "finish"]
-VISION_TOOLS = ["look_at_screen", "vision_click"]
+VISION_TOOLS = ["look_at_screen", "vision_click", "solve_captcha"]
 
 
 def validate(tools: list[str]) -> list[str]:
