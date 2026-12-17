@@ -84,6 +84,8 @@ def render_server(app: dict[str, Any], tools: list[ToolSpec], run_id: str) -> Pa
                 "repeat": not setup and any(st.op not in ("read", "wait") for st in t.steps),
                 # A lookup is also called with another input the app offers: the same answer means it ignores it.
                 "contrast": test_args(t, TestCase(args=case.contrast)) if case.contrast else None,
+                # ... and, for an option, its list of records must not hold a record of the other option only.
+                "options": case.options,
             })
     (d / "tests" / f"test_{app['name'].replace('-', '_')}_tools.py").write_text(
         _env.get_template("test_tools.py.j2").render(app=app, cases=cases)

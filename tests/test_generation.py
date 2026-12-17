@@ -947,3 +947,31 @@ async def test_the_generated_test_calls_a_lookup_again_with_the_other_input(tmp_
     compile(test, "t.py", "exec")
     assert "{'status': 'Paid'}" in test and "ignores its input" in test
     assert json.loads((d / "tool_specs.json").read_text())["crm_filter_orders"]["tests"][0]["contrast"]
+
+
+
+def test_a_filter_test_must_not_return_records_of_the_other_option(tmp_path, monkeypatch) -> None:
+    monkeypatch.setattr(R, "out_dir", lambda name: tmp_path)
+    tool = lookup("crm_filter_orders", [S.Step(op="click", role="link", name="{status}"), S.Step(op="read", source="rows")],
+                  "status", "Shipped", "Shipped")
+    S.add_contrast(tool, lambda v: ["New"])
+    assert tool.tests[0].options == ["Shipped", "New"]
+    search = lookup("crm_search", [S.Step(op="type", role="textbox", name="", text="{q}"),
+                                   S.Step(op="click", role="button", name="Search"), S.Step(op="read", source="rows")],
+                    "q", "Ada", "Ada")
+    S.add_contrast(search, lambda v: [])
+    assert search.tests[0].options is None  # a query that matches nothing names no records to keep out
+    d = R.render_server({"name": "crm", "title": "CRM", "kind": "web", "url": "http://crm/"}, [tool], run_id="r")
+    src = (d / "tests" / "test_crm_tools.py").read_text()
+    assert "shows records of another option" in src
+    ns: dict = {}
+    exec(compile(src.split("\nimport pytest")[0] + "\n" + src[src.index("def records("):src.index("def check(")], "t", "exec"), ns)  # noqa: S102
+    leaked = ns["leaked"]
+    shipped = {"id": "7", "customer": "Tim", "status": "Shipped"}
+    new = {"id": "8", "customer": "Ada", "status": "New"}
+    assert leaked(json.dumps([shipped, new]), "Shipped", "New") == [new]  # a New order in the Shipped answer
+    assert leaked([shipped], "Shipped", "New") == []
+    assert leaked(json.dumps({"rows": [shipped, new]}), "shipped", "new") == [new]
+    assert leaked(json.dumps([new]), "Shipped", "New") == []  # no record says Shipped: nothing to compare with
+    assert leaked("Order 7 Shipped, Order 8 New", "Shipped", "New") == []  # plain text: no records, no claim
+    assert json.loads((d / "tool_specs.json").read_text())["crm_filter_orders"]["tests"][0]["options"] == ["Shipped", "New"]

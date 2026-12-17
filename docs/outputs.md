@@ -47,5 +47,9 @@ generated tests add checks the model does not write and cannot argue with:
   another order), or with a search that matches nothing. If both answers are the same, the tool ignores its input
   and fails, whatever the expected value says. A filter that ends on the unfiltered list passes "expect Shipped",
   but not this.
+- **It returns only what was asked**: a filter is called once more with the tested option, right after the other
+  one. When its answer is a list of records and some record shows the tested option ("Shipped"), no record may
+  show the other option ("New") instead. A filter that keeps the previous choice, or reads the list before it
+  updates, fails here even when its answers differ.
 
 Tools that change the app (save, add, delete) are not called with a second input.
