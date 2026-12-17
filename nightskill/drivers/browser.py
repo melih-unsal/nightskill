@@ -70,6 +70,28 @@ STEALTH_JS = """
   } catch (e) {}
 })();
 """
+# Drawn only in recordings: a dot where the mouse is, and a ring where it clicks.
+CURSOR_JS = """
+(() => {
+  if (window !== window.top) return;
+  const add = () => {
+    const dot = document.createElement('div');
+    dot.style.cssText = 'position:fixed;z-index:2147483647;pointer-events:none;width:18px;height:18px;margin:-9px 0 0 -9px;' +
+      'border-radius:50%;background:rgba(239,68,68,.85);border:2px solid #fff;box-shadow:0 0 6px rgba(0,0,0,.5);left:-40px;top:-40px;transition:left .05s,top .05s';
+    document.documentElement.appendChild(dot);
+    addEventListener('mousemove', (e) => { dot.style.left = e.clientX + 'px'; dot.style.top = e.clientY + 'px'; }, true);
+    addEventListener('mousedown', (e) => {
+      const ring = document.createElement('div');
+      ring.style.cssText = 'position:fixed;z-index:2147483647;pointer-events:none;width:36px;height:36px;margin:-18px 0 0 -18px;' +
+        'border-radius:50%;border:3px solid rgba(239,68,68,.9);left:' + e.clientX + 'px;top:' + e.clientY + 'px;transition:all .5s;opacity:1';
+      document.documentElement.appendChild(ring);
+      requestAnimationFrame(() => { ring.style.transform = 'scale(1.8)'; ring.style.opacity = '0'; });
+      setTimeout(() => ring.remove(), 600);
+    }, true);
+  };
+  if (document.documentElement) add(); else addEventListener('DOMContentLoaded', add, {once: true});
+})();
+"""
 HISTORY_KEYS = {"alt+left": "back", "alt+right": "forward"}
 WAITED_FOR = {"document", "xhr", "fetch", "script", "stylesheet"}  # images and fonts do not change what can be clicked
 
@@ -364,8 +386,13 @@ def headless_default() -> bool:
 class BrowserDriver(UIDriver):
     name = "browser"
 
-    def __init__(self, screen: tuple[int, int] = (1280, 800), headless: bool | None = None) -> None:
+    def __init__(self, screen: tuple[int, int] = (1280, 800), headless: bool | None = None,
+                 record_video_dir: str | None = None) -> None:
         self.screen = screen
+        # Record every page as a video (a demo, a bug report). The mouse is drawn on the page, as a video of the
+        # page has no cursor of its own.
+        self.record_video_dir = record_video_dir
+        self._captchas: dict[str, Any] = {}  # what captcha_find saw (drivers/captcha_dom.py)
         # Headless: screenshots and coordinates are the page's viewport, not a desktop's screen. Used where
         # there is no sandbox desktop (lite mode): a headed browser on your own machine would make the
         # screenshots show your whole screen.
@@ -404,12 +431,17 @@ class BrowserDriver(UIDriver):
     async def _new_page(self) -> None:
         if self._context is not None:
             await self._context.close()
+        record: dict[str, Any] = {}
+        if self.record_video_dir:
+            record = {"record_video_dir": self.record_video_dir, "record_video_size": {"width": self.screen[0], "height": self.screen[1]}}
         if self.headless:
             w, h = self.screen
-            self._context = await self._browser.new_context(viewport={"width": w, "height": h})
+            self._context = await self._browser.new_context(viewport={"width": w, "height": h}, **record)
         else:
-            self._context = await self._browser.new_context(no_viewport=True)
+            self._context = await self._browser.new_context(no_viewport=True, **record)
         await self._context.add_init_script(MUTATION_JS)
+        if self.record_video_dir:
+            await self._context.add_init_script(CURSOR_JS)
         await self._context.add_init_script(STEALTH_JS)
         self.page = await self._context.new_page()
         self._requests = {}
@@ -492,6 +524,8 @@ class BrowserDriver(UIDriver):
     async def close(self) -> None:
         # The daemon keeps this driver after close() and launches the next web app with it: forget the
         # closed browser, or that launch reuses it and fails with TargetClosedError.
+        if self._context is not None and self.record_video_dir:
+            await self._context.close()  # a recording is written when its context closes
         if self._browser is not None:
             await self._browser.close()
         if self._pw is not None:
@@ -776,6 +810,10 @@ class BrowserDriver(UIDriver):
             await self.page.mouse.click(b["x"], b["y"])
             await self.settle()
             return {"ok": True, "clicked": b["name"]}
+        if op.startswith("captcha_"):
+            from nightskill.drivers import captcha_dom
+
+            return await captcha_dom.page_op(self, op, **kw)
         if op == "click_point":
             x, y = int(kw.get("x") or 0), int(kw.get("y") or 0)
             await self.page.mouse.move(x, y, steps=8)

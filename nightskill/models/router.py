@@ -35,6 +35,7 @@ ROLES = (
     "vision_locate",
     "app_finder",
     "access",
+    "captcha",
 )
 
 
@@ -178,7 +179,7 @@ class ModelRouter:
             log.warning("model_fallback", requested=spec["model"], using=f"{provider.upper()}.{tier}", role=role_or_alias)
         kind = self.providers[provider].get("kind", provider)
         model_id = self.model_id(provider, tier)
-        if role_or_alias in ("vision_fallback", "vision_locate") and self.providers[provider].get("vision_model"):
+        if role_or_alias in ("vision_fallback", "vision_locate", "captcha") and self.providers[provider].get("vision_model"):
             model_id = self.providers[provider]["vision_model"]
         return ResolvedModel(
             requested=role_or_alias,

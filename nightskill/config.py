@@ -94,6 +94,12 @@ class Settings(BaseSettings):
     global_max_usd: float = 4.50  # hard stop over all runs ever recorded in the database
     # Access agent (agents/access.py): gets a web app past certificate errors, bot checks and overlays.
     access_max_usd: float = 0.03  # model spend per page it handles
+    # CAPTCHA solver (agents/captcha.py): a vision model reads text CAPTCHAs, picks the tiles of image puzzles
+    # and ticks "I am not a robot" boxes, so a check on the page does not stop a run.
+    captcha_solver: str = "full"  # full | checkbox (only tick boxes) | off
+    captcha_max_attempts: int = 3  # tries for one CAPTCHA (a new picture after a wrong answer is a new try)
+    captcha_max_usd: float = 0.10  # model spend for one page's CAPTCHAs
+    captcha_deny: str = ""  # comma separated host suffixes where CAPTCHAs are never solved (bank.example,.gov)
 
     # Memory.
     l0_min_occurrences: int = _alias("L0_MIN_OCCURRENCES", 3)

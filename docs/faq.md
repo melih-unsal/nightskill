@@ -35,6 +35,21 @@ Linux desktop apps (AT-SPI2), Windows apps (UI Automation), macOS apps (Accessib
 DOM). A vision model is the fallback for screens without a useful accessibility tree, such as a canvas. See
 [Operating systems](platforms.md).
 
+## Does it get past CAPTCHAs and bot checks?
+
+Mostly, on ordinary sites. A vision model reads text CAPTCHAs and picks the tiles of image puzzles, "I am not a
+robot" boxes are ticked like a person, and checks that pass by themselves are waited for. On a CAPTCHA lab whose
+server checks the answer, every reading was right on the first try (10 of 10, about $0.0014 each).
+
+## Will it trigger the risk controls of a bank or a similar site?
+
+Probably, and it was not tested on one. Such sites score the device and its history, the IP, the browser's TLS
+fingerprint, how the mouse moves and how many sessions use an account at once, far more than a CAPTCHA. A fresh
+sandbox browser and several agents in parallel look unusual to them, and the usual answer is a second factor or a
+locked account. nightskill does not try to hide from these systems. For such a site: list it in
+`NIGHTSKILL_CAPTCHA_DENY`, run one agent (`NIGHTSKILL_MAX_PARALLEL_AGENTS=1`), keep the exploration read only,
+and prefer the site's own API (open banking) where there is one.
+
 ## Is it safe to let agents click around?
 
 Agents run in a sandbox desktop. Actions that end the session, act outside the sandbox (send, buy, pay,

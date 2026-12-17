@@ -370,7 +370,47 @@ automation switch and looks like a normal one (`navigator.webdriver` is false, p
 [nopecha.com Cloudflare demo](docs/access/nopecha-bot-check.mp4) (the control room, live) the old browser stayed
 on the check after every tick, and the new one passes it on the first tick and goes on to explore the site.
 Handing the box to the explorer at once instead of waiting made the first tick come after 61 s instead of 103 s.
-A check that cannot be passed this way (an IP the site blocks, a puzzle) is still left to a person.
+A check that cannot be passed this way (an IP the site blocks) is still left to a person.
+
+**CAPTCHAs are solved.** A page that asks for a CAPTCHA no longer stops a run: the CAPTCHA solver
+([`nightskill/agents/captcha.py`](nightskill/agents/captcha.py)) finds it in the page and its frames for free
+([`nightskill/drivers/captcha_dom.py`](nightskill/drivers/captcha_dom.py)), and a vision model answers only what
+needs eyes. It runs when the access agent sees a check and whenever an explorer opens a page that has one, and the
+explorer can call it as the `solve_captcha` tool.
+
+| CAPTCHA | What the solver does |
+| --- | --- |
+| a distorted code and a field ("Type the code you see") | the model reads the picture, the code is typed in. A form that holds nothing else is submitted; a new picture after the submit means a wrong reading, so it reads again (3 tries). In a larger form (a sign up) only the code's field is filled, the form stays the agent's |
+| an "I am not a robot" box (reCAPTCHA, hCaptcha, Turnstile) | ticked like a person, no model call |
+| "Select all images with ..." (reCAPTCHA) | the puzzle's picture goes to the model with each tile numbered on it; it names the tiles, they are clicked, tiles that fade in new pictures are looked at again, then Verify |
+| another image puzzle (hCaptcha, Arkose) | the model gives the points to click and the button that submits |
+
+<p align="center">
+  <a href="docs/captcha/captcha-solver.mp4"><img src="docs/captcha/captcha-solver.png" alt="The CAPTCHA solver: a code typed into a members area gate, and text CAPTCHAs of many styles answered on the nopecha.com demo" width="100%"></a>
+  <br>
+  <sub>The recording (<a href="docs/captcha/captcha-solver.mp4">mp4</a>, made by <a href="scripts/record_captcha_demo.py"><code>scripts/record_captcha_demo.py</code></a>, results in <a href="docs/captcha/captcha-solver.json">json</a>).</sub>
+</p>
+
+Measured on Claude Sonnet (the `captcha` role, `ANTHROPIC.MEDIUM`): on the CAPTCHA lab
+([`nightskill/demo/captcha_lab.py`](nightskill/demo/captcha_lab.py), a members area whose server checks the answer)
+every reading its server checked was right on the first try, 10 of 10 (6 from `nightskill captcha` and the
+recording, 4 in a learning run that met the gate at the start of each task group), about $0.0014 each. On the [nopecha.com text CAPTCHA demo](https://nopecha.com/demo/textcaptcha),
+which mixes many styles but checks no answers, most readings match the pictures and the hardest ones do not. Image
+puzzles are covered by tests on fake pages; their success on live reCAPTCHA and hCaptcha also depends on how much
+the site trusts the browser and its IP, and was not measured.
+
+Try it on one page: `nightskill captcha https://nopecha.com/demo/textcaptcha` (`--record DIR` keeps a video).
+Settings: `NIGHTSKILL_CAPTCHA_SOLVER` (`full`, the default; `checkbox` only ticks boxes; `off`),
+`NIGHTSKILL_CAPTCHA_MAX_ATTEMPTS`, `NIGHTSKILL_CAPTCHA_MAX_USD` (per page) and `NIGHTSKILL_CAPTCHA_DENY`, a list
+of hosts where CAPTCHAs are never solved. Solve CAPTCHAs only where the site's terms let you automate it.
+
+**Sites with strict risk controls.** Banks and similar sites score far more than a CAPTCHA: the device and its
+history, the IP and its network, the TLS fingerprint of the browser, how the mouse moves, how many sessions use an
+account at once. A fresh sandbox browser, several agents in parallel and a solved CAPTCHA all look unusual to them,
+and the answer is usually a second factor, a locked account or a call from the bank, not a page nightskill can
+learn. Beyond starting the browser without the automation switch (above), nightskill does not try to hide from
+these systems. For such a site, list it in `NIGHTSKILL_CAPTCHA_DENY`,
+run one agent (`NIGHTSKILL_MAX_PARALLEL_AGENTS=1`), and prefer the site's own API (open banking) where there is one.
 
 Try it on one site, without the API or a database: `nightskill access https://pypi.org/` (needs a display).
 Recordings on real sites behind a TLS-inspecting proxy, with a fresh sandbox browser:
@@ -892,6 +932,10 @@ Everything is documented in [`.env.example`](.env.example). The most useful knob
 | `NIGHTSKILL_EMBEDDING_PROVIDER` | `local` | `local` (Qwen3-Embedding-0.6B) or `voyage` |
 | `NIGHTSKILL_CA_BUNDLE` | empty | CA bundle the sandbox browser trusts, for a TLS-inspecting proxy (else `SSL_CERT_FILE` and the like) |
 | `NIGHTSKILL_ACCESS_MAX_USD` | `0.03` | vision model spend of the access agent per page |
+| `NIGHTSKILL_CAPTCHA_SOLVER` | `full` | `full` answers CAPTCHAs, `checkbox` only ticks "I am not a robot" boxes, `off` |
+| `NIGHTSKILL_CAPTCHA_MAX_ATTEMPTS` | `3` | tries for one CAPTCHA |
+| `NIGHTSKILL_CAPTCHA_MAX_USD` | `0.10` | model spend for the CAPTCHAs of one page |
+| `NIGHTSKILL_CAPTCHA_DENY` | | comma separated hosts where CAPTCHAs are never solved (`mybank.example,.gov`) |
 
 Apps live in [`config/apps.yaml`](config/apps.yaml): how to launch and reset them, the learning goal and
 hints for naming tools. Apps the app finder adds go to `data/apps.user.yaml` in the same format (a name in
@@ -917,6 +961,7 @@ nightskill daemon [--port 7101] [--host 0.0.0.0] serve this machine's desktop as
 nightskill daemon --web-only                     serve a browser slot for web apps only
 nightskill access URL                            open a web app locally and get it past certificate errors,
                                                  bot checks and overlays (spend capped by NIGHTSKILL_GLOBAL_MAX_USD)
+nightskill captcha URL [--record DIR]            open a page locally and solve its CAPTCHAs with the vision model
 ```
 
 The CLI talks to the API over HTTP, so it works the same on the host and inside the containers

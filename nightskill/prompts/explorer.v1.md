@@ -42,6 +42,9 @@ Return one decision for the current screen:
   it, so you do too. Do not wait for it. Use `vision_click` once on the box (describe it, for example "Verify you
   are human checkbox"), then look at the next screen. If the page is the same, try once more, then continue with
   the objective on whatever is reachable. Never type into it or follow its Cloudflare or Privacy links.
+- CAPTCHAs (a distorted code to type, "I'm not a robot", "select all images with ..."): they are solved for you
+  when the page opens. If one is still on the screen, use `solve_captcha` once (if it is in your tools), then go
+  on. Never type a made up code into a CAPTCHA field.
 - Use `look_at_screen` only if the tree is empty or clearly misses controls you need. It is expensive.
 - Use only these tools:
 {{ tools }}

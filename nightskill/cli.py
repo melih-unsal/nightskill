@@ -632,6 +632,66 @@ def access(
     raise typer.Exit(0 if res.get("ok") else 1)
 
 
+@app.command()
+def captcha(
+    url: str = typer.Argument(..., help="A page with a CAPTCHA, e.g. https://nopecha.com/demo/textcaptcha"),
+    limit: int = typer.Option(6, help="Text CAPTCHAs to answer on the page at most"),
+    max_usd: float = typer.Option(0.10, help="Model spend limit for this page"),
+    record: str = typer.Option("", help="Record the browser into this folder (a .webm per page)"),
+    hold_s: float = typer.Option(2.0, help="Keep the browser open this long at the end (to watch or record it)"),
+    as_json: bool = typer.Option(False, "--json", help="Print the result as JSON"),
+) -> None:
+    """Open a page in a local browser and solve its CAPTCHAs with the vision model.
+
+    Text CAPTCHAs are read and typed in, "I am not a robot" boxes are ticked, image puzzles are answered.
+    Runs on this machine, without the API or a database. Spend is added to <data_dir>/spend_ledger.json."""
+    from nightskill.agents.access import SpendLedger
+    from nightskill.agents.captcha import Solver
+    from nightskill.drivers.browser import BrowserDriver
+    from nightskill.models.llm import CallContext
+
+    settings = get_settings()
+    ledger = SpendLedger(settings.data_dir / "spend_ledger.json", settings.global_max_usd)
+    ledger.check(max_usd)
+
+    async def on_event(kind: str, data: dict[str, Any]) -> None:
+        if not as_json:
+            detail = ", ".join(f"{k}={v}" for k, v in data.items() if v not in (None, ""))
+            console.print(f"[cyan]{kind:>8}[/] {detail}"[:300])
+
+    async def go() -> dict[str, Any]:
+        drv = BrowserDriver(record_video_dir=record or None)
+        await drv.launch({"name": "captcha", "kind": "web", "url": url})
+        try:
+            await drv.page_op("wait", seconds=1.5)
+            solver = Solver(drv, CallContext(role="captcha", persist=False), max_usd=max_usd, limit=limit, on_event=on_event)
+            res = await solver.solve_page(url)
+            res["final_url"] = drv.page.url
+            res["final_title"] = await drv.page.title()
+            if hold_s > 0:
+                await asyncio.sleep(hold_s)
+            return res
+        finally:
+            await drv.close()
+
+    res = asyncio.run(go())
+    if res.get("cost_usd"):
+        ledger.add(float(res["cost_usd"]), f"captcha {url}")
+    if as_json:
+        console.print_json(json.dumps(res, default=str))
+    else:
+        if not res.get("found"):
+            console.print(f"[yellow]No CAPTCHA found[/] {res.get('skipped', '')}")
+        else:
+            for r in res.get("results", []):
+                color = "green" if r.get("status") in ("solved", "answered") else "red"
+                console.print(f"[{color}]{r.get('status', ''):>9}[/] {r.get('kind')} {r.get('id')} "
+                              f"{r.get('text') or ''} tries={r.get('tries') or r.get('rounds') or ''}")
+            console.print(f"{res.get('solved', 0)} of {len(res.get('results', []))} answered, {res.get('calls', 0)} model "
+                          f"calls, {_usd(res.get('cost_usd'))}. Now on {res.get('final_title')!r} ({res.get('final_url')})")
+    raise typer.Exit(0 if res.get("solved") else 1)
+
+
 def main() -> None:  # pragma: no cover
     app()
 

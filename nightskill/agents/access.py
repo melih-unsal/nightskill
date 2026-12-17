@@ -115,6 +115,7 @@ class AccessRuntime:
     ctx: CallContext
     max_usd: float = 0.03
     use_vision: bool = True
+    solve_captchas: bool = True  # run the CAPTCHA solver (agents/captcha.py) on a check widget
     ledger: SpendLedger | None = None
     on_event: Callable[[str, dict[str, Any]], Awaitable[None]] | None = None
     shots: list[bytes] = field(default_factory=list)
@@ -204,6 +205,22 @@ async def look(state: AccessState, config: RunnableConfig) -> dict[str, Any]:
     return out
 
 
+async def _solve_captcha(rt: AccessRuntime, state: AccessState) -> dict[str, Any]:
+    """The CAPTCHA solver on this page. Its spend has its own limit (NIGHTSKILL_CAPTCHA_MAX_USD), not the look's."""
+    from nightskill.agents.captcha import EST_CALL_USD, solve_page
+
+    if rt.ledger is not None:
+        rt.ledger.check(EST_CALL_USD)
+
+    async def on_event(phase: str, data: dict[str, Any]) -> None:
+        await _event(rt, "captcha_" + phase, data)
+
+    res = await solve_page(rt.driver, rt.ctx, (state.get("status") or {}).get("url", ""), on_event=on_event)
+    if rt.ledger is not None and res.get("cost_usd"):
+        rt.ledger.add(float(res["cost_usd"]), "access captcha")
+    return res
+
+
 async def fix(state: AccessState, config: RunnableConfig) -> dict[str, Any]:
     rt = _rt(config)
     kind = state.get("kind", "unknown")
@@ -233,6 +250,15 @@ async def fix(state: AccessState, config: RunnableConfig) -> dict[str, Any]:
                                "Verification is never turned off.")
         return {**out, "history": _line(state, f"trusted the CA {res.get('anchor') or res.get('issuer', '')} "
                                                f"(it signs {res.get('issuer', '')}) and restarted the browser")}
+    widget = kind == "human_check" or (kind == "auto_check" and "human check widget" in (state.get("why") or ""))
+    if widget and n == 0 and rt.solve_captchas:
+        # A CAPTCHA or a box: the solver answers it once here; what stays goes on to the explorer.
+        res = await _solve_captcha(rt, state)
+        if res.get("found"):
+            out["cost_usd"] = state.get("cost_usd", 0.0) + float(res.get("cost_usd") or 0.0)
+            out["llm_calls"] = state.get("llm_calls", 0) + int(res.get("calls") or 0)
+            return {**out, "history": _line(state, f"CAPTCHA solver: {res.get('solved', 0)} of "
+                                                   f"{len(res.get('results') or [])} solved")}
     if kind == "human_check":
         # Not the access agent's job: the explorer agents see the page and answer it as part of their task.
         return stop(True, "a human verification check is on the page; the explorer agents answer it")

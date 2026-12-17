@@ -45,6 +45,14 @@ marks a link as dangerous even when its label only says "Account". Generated too
 their controls by that stable selector first, then by ARIA role and name, so they keep working when
 the page re-renders.
 
+**CAPTCHAs** do not stop a run. The CAPTCHA solver finds them in the page and its frames without a model, then
+a vision model reads a distorted code (typed into its field), "I am not a robot" boxes are ticked like a person,
+and the model picks the tiles of a "select all images with ..." puzzle. It runs when a page opens and as the
+explorer's `solve_captcha` tool. Try it on one page with `nightskill captcha URL`, and see the
+[recording](https://github.com/melih-unsal/nightskill/blob/main/docs/captcha/captcha-solver.mp4).
+`NIGHTSKILL_CAPTCHA_SOLVER=checkbox` only ticks boxes, `off` turns it off, and `NIGHTSKILL_CAPTCHA_DENY` lists
+hosts where CAPTCHAs are never solved.
+
 **Linux** needs nothing beyond `docker compose up`: the desktop container is the sandbox.
 
 **Windows.** Run the daemon on the Windows machine that should run the apps. Windows Sandbox is the
