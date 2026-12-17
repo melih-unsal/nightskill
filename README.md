@@ -167,10 +167,15 @@ not a robot" boxes and image puzzles. In a browser, the mouse moves like a perso
 sites with strict risk controls, nightskill can work in your own Chrome, or carry your login from Chrome into the
 sandbox browser.
 
+#### Logins and 2FA
+
+<img src="docs/site-login.gif" alt="A run asks for the login and the 2FA code of a classic ASP style app once; the exploration, the tool tests and Claude Code then reuse the saved session, and the phone gets no second code" width="100%">
+
 When the first page asks to log in, the run uses the login you saved for the site, or asks you for it in a dialog.
 A 2FA code is asked the same way, once: the session is then kept, so later runs and the generated tools start
 logged in, without a new code. Older apps work too: framesets, menus that open on mouse over, WebForms postbacks,
-popup windows and `confirm()` dialogs (classic ASP, intranets).
+popup windows and `confirm()` dialogs (classic ASP, intranets). The recording above is one real run on such an
+app, sped up in the middle ([mp4](docs/site-login.mp4)).
 
 How it all works, what was measured, and the settings: [Hard to reach web apps](docs/web-apps.md).
 
