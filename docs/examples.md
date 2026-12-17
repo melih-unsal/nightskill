@@ -15,7 +15,7 @@ generated code before installing anything.
 | [EspoCRM](https://github.com/melih-unsal/nightskill/blob/main/outputs/espocrm/report.md) | open source CRM, real web app with a login | 67 | 181 (13) | **12** | $0.30 |
 | [osTicket](https://github.com/melih-unsal/nightskill/blob/main/outputs/osticket/report.md) | open source help desk, staff panel with a login | 95 | 339 (65) | 6 | $0.38 |
 | [HomeBank](https://github.com/melih-unsal/nightskill/blob/main/outputs/homebank/report.md) | personal finance desktop app | 50 | 165 (2) | **12** | $0.23 |
-| [LibreOffice Writer](https://github.com/melih-unsal/nightskill/blob/main/outputs/libreoffice-writer/report.md) | large Linux desktop app | 433 | 1133 (35) | 6 | $0.71 |
+| [LibreOffice Writer](https://github.com/melih-unsal/nightskill/blob/main/outputs/libreoffice-writer/report.md) | large Linux desktop app, four runs | 511 | 1589 (5) | **32** | $2.69 |
 | [AbiWord](https://github.com/melih-unsal/nightskill/blob/main/outputs/abiword/report.md) | word processor | 49 | 152 (2) | 5 | $0.17 |
 | [LibreOffice Calc](https://github.com/melih-unsal/nightskill/blob/main/outputs/libreoffice-calc/report.md) | large Linux desktop app | 58 | 277 (86) | 4 | $0.06 |
 | [Gnumeric](https://github.com/melih-unsal/nightskill/blob/main/outputs/gnumeric/report.md) | GNOME spreadsheet | 25 | 120 (2) | 3 | $0.21 |
@@ -25,7 +25,9 @@ generated code before installing anything.
 | [Galculator](https://github.com/melih-unsal/nightskill/blob/main/outputs/calculator/report.md) | Linux desktop calculator | 31 | 144 (2) | 12 | $0.16 |
 | [Todo](https://github.com/melih-unsal/nightskill/blob/main/outputs/todo/report.md) | small web app | 4 | 34 (1) | 6 | $0.21 |
 
-Acme CRM and Todo were regenerated with structured (JSON) outputs, and their cost includes those regenerations. The AbiWord end to end check failed (Claude read its word count dialog as empty); its tools passed their tests.
+LibreOffice Writer is four runs on one database, each starting from what the last one learned, and its cost is the
+sum: the first run shipped 11 tools and the last 32, because tools verified before are tested again and kept, and
+new capabilities from the catalog are added. Acme CRM and Todo were regenerated with structured (JSON) outputs, and their cost includes those regenerations. The AbiWord end to end check failed (Claude read its word count dialog as empty); its tools passed their tests.
 
 - **Screens mapped**: distinct screens in the app graph (a screen is identified by its structure, not its content).
 - **Actions seen (dangerous)**: actions tried or found, and how many were marked dangerous and never pressed.

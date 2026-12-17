@@ -1,5 +1,5 @@
 {
-  "generated": "2026-12-17T21:19:56+00:00",
+  "generated": "2026-12-17T22:16:16+00:00",
   "apps": [
     {
       "name": "abiword",
@@ -499,35 +499,139 @@
       "launch": "libreoffice --writer --norestore --nologo",
       "tools": [
         {
-          "name": "libreoffice_writer_save_as",
-          "description": "Save the document under a file name using Save As."
-        },
-        {
-          "name": "libreoffice_writer_undo_last_typing",
-          "description": "Undo the most recent action in the document using Ctrl+Z and return the remaining document text."
-        },
-        {
           "name": "libreoffice_writer_write_text",
-          "description": "Replace the document body with the given text and return the resulting document text."
+          "description": "Write text into the Writer document body, replacing any existing content. Returns the document text."
         },
         {
-          "name": "libreoffice_writer_bold_all_text",
-          "description": "Select all document text, make it bold, and return the status bar text showing the selection."
+          "name": "libreoffice_writer_count_words",
+          "description": "Count the words in the document using the Word Count dialog status; returns the status bar text with word and character counts."
         },
         {
-          "name": "libreoffice_writer_word_count_dialog",
-          "description": "Open Tools > Word Count, read the document and selection counts, then close the dialog."
+          "name": "libreoffice_writer_find_text",
+          "description": "Search the document for a word or phrase: opens Find and Replace, enters the search text and selects all matches. Returns the status bar text showing the selection count."
         },
         {
-          "name": "libreoffice_writer_select_all_selection_count",
-          "description": "Select all text in the Writer document body and return the status bar selection count (Selected: N words, M characters)."
+          "name": "libreoffice_writer_save_document",
+          "description": "Save the document under a file name via the Save As dialog in ODF Text Document (.odt) format. Returns the window title after saving."
+        },
+        {
+          "name": "libreoffice_writer_extend_selection_left",
+          "description": "Select the last character of the document text by pressing shift+Left at the end of the text; returns the status bar text with the selection count."
+        },
+        {
+          "name": "libreoffice_writer_insert_page_break",
+          "description": "Insert a page break at the end of the document text so new content starts on a new page. Returns the status bar text showing the page count (e.g. 'Pages 1 and 2 of 2')."
+        },
+        {
+          "name": "libreoffice_writer_insert_endnote",
+          "description": "Inserts an endnote at the cursor of the document. Returns the visible text."
+        },
+        {
+          "name": "libreoffice_writer_open_word_count_dialog",
+          "description": "Open Tools > Word Count and read the dialog's figures for words and characters, then close it. Returns the visible dialog text."
+        },
+        {
+          "name": "libreoffice_writer_make_text_bold",
+          "description": "Make all text in the document bold. Returns the status bar text showing the selection size."
+        },
+        {
+          "name": "libreoffice_writer_set_line_spacing_1_15",
+          "description": "Set the line spacing of all document text to 1.15 lines. Returns the status bar text of the document."
+        },
+        {
+          "name": "libreoffice_writer_copy_selection",
+          "description": "Select all document text and copy it to the clipboard. Returns the status bar text with the selection count."
+        },
+        {
+          "name": "libreoffice_writer_undo",
+          "description": "Revert the most recent edit of the Writer document with ctrl+z. Returns the document text after the undo."
+        },
+        {
+          "name": "libreoffice_writer_find_replace",
+          "description": "Replace every occurrence of a word or phrase in the Writer document with another text using Find and Replace. Returns the resulting document text."
+        },
+        {
+          "name": "libreoffice_writer_find_all",
+          "description": "Select every occurrence of a search text in the Writer document with Find and Replace. Returns the status bar text showing the selection, such as 'Selected: 2 words, 10 characters'."
+        },
+        {
+          "name": "libreoffice_writer_insert_comment",
+          "description": "Insert a comment at the cursor position of the Writer document. Returns the visible text of the window."
+        },
+        {
+          "name": "libreoffice_writer_new_text_document",
+          "description": "Create a new blank Writer text document via File > New > Text Document. Returns the window title of the new document."
+        },
+        {
+          "name": "libreoffice_writer_open_autotext",
+          "description": "Open the AutoText dialog listing stored AutoText entries, return the visible entries and close the dialog."
+        },
+        {
+          "name": "libreoffice_writer_save_as",
+          "description": "Save the current Writer document under a file name via the Save dialog (File > Save As). Returns the document window title, which then contains the new file name."
+        },
+        {
+          "name": "libreoffice_writer_insert_footnote",
+          "description": "Insert a footnote at the cursor position of the document. Returns the visible text, whose status bar shows the footnote added."
+        },
+        {
+          "name": "libreoffice_writer_insert_bookmark",
+          "description": "Insert a named bookmark at the cursor position of the Writer document. Returns the visible text of the Bookmark dialog area after inserting."
+        },
+        {
+          "name": "libreoffice_writer_apply_font_color",
+          "description": "Apply the current font color to all text in the Writer document. Returns the status bar text showing the selection size."
+        },
+        {
+          "name": "libreoffice_writer_highlight_text",
+          "description": "Highlight all text in the Writer document with the current highlighting color. Returns the status bar text showing the selection size."
+        },
+        {
+          "name": "libreoffice_writer_open_business_cards",
+          "description": "Open the Business Cards dialog from File > New > Business Cards, read its visible text, then close it with Cancel."
+        },
+        {
+          "name": "libreoffice_writer_spelling_check",
+          "description": "Open the Spelling dialog for the document text, read what it shows, then close it. Returns the visible text."
+        },
+        {
+          "name": "libreoffice_writer_find_next",
+          "description": "Find the next occurrence of a search text in the Writer document and select it. Returns the status bar text, which shows 'Selected: ...' when a match was found."
+        },
+        {
+          "name": "libreoffice_writer_cut_found_text",
+          "description": "Find a word or phrase in the Writer document and cut every match out of it; returns the remaining document text."
+        },
+        {
+          "name": "libreoffice_writer_redo",
+          "description": "Redo the most recently undone edit of the Writer document; returns the document text."
+        },
+        {
+          "name": "libreoffice_writer_accessibility_check",
+          "description": "Run Tools > Accessibility Check and return the issues listed in the sidebar."
+        },
+        {
+          "name": "libreoffice_writer_move_cursor_to_end",
+          "description": "Move the cursor to the end of the document and append the given text there. Returns the document text."
+        },
+        {
+          "name": "libreoffice_writer_insert_chart",
+          "description": "Insert a chart object into the document with some text before it. Returns the document text."
+        },
+        {
+          "name": "libreoffice_writer_update_selected_style",
+          "description": "Type text, select it and update the selected paragraph style from it. Returns the document text."
+        },
+        {
+          "name": "libreoffice_writer_new_style_from_selection",
+          "description": "Create a new paragraph style named style_name from the selected text. Returns the visible text afterwards."
         }
       ],
-      "cost_usd": 0.7131,
-      "screens": 433,
-      "actions": 1133,
-      "run_id": "libreoffice--12141555-c0e9",
-      "learned_at": "2026-12-14",
+      "cost_usd": 0.4857,
+      "screens": 511,
+      "actions": 1589,
+      "run_id": "libreoffice--12172204-738b",
+      "learned_at": "2026-12-17",
       "files": [
         "app_graph.json",
         "mcp_server/ns_runtime.py",
@@ -537,11 +641,37 @@
         "mcp_server/tests/test_libreoffice_writer_tools.py",
         "mcp_server/tool_specs.json",
         "report.md",
-        "skills/libreoffice-writer-bold-all-text/SKILL.md",
+        "skills/libreoffice-writer-accessibility-check/SKILL.md",
+        "skills/libreoffice-writer-apply-font-color/SKILL.md",
+        "skills/libreoffice-writer-copy-selection/SKILL.md",
+        "skills/libreoffice-writer-count-words/SKILL.md",
+        "skills/libreoffice-writer-cut-found-text/SKILL.md",
+        "skills/libreoffice-writer-extend-selection-left/SKILL.md",
+        "skills/libreoffice-writer-find-all/SKILL.md",
+        "skills/libreoffice-writer-find-next/SKILL.md",
+        "skills/libreoffice-writer-find-replace/SKILL.md",
+        "skills/libreoffice-writer-find-text/SKILL.md",
+        "skills/libreoffice-writer-highlight-text/SKILL.md",
+        "skills/libreoffice-writer-insert-bookmark/SKILL.md",
+        "skills/libreoffice-writer-insert-chart/SKILL.md",
+        "skills/libreoffice-writer-insert-comment/SKILL.md",
+        "skills/libreoffice-writer-insert-endnote/SKILL.md",
+        "skills/libreoffice-writer-insert-footnote/SKILL.md",
+        "skills/libreoffice-writer-insert-page-break/SKILL.md",
+        "skills/libreoffice-writer-make-text-bold/SKILL.md",
+        "skills/libreoffice-writer-move-cursor-to-end/SKILL.md",
+        "skills/libreoffice-writer-new-style-from-selection/SKILL.md",
+        "skills/libreoffice-writer-new-text-document/SKILL.md",
+        "skills/libreoffice-writer-open-autotext/SKILL.md",
+        "skills/libreoffice-writer-open-business-cards/SKILL.md",
+        "skills/libreoffice-writer-open-word-count-dialog/SKILL.md",
+        "skills/libreoffice-writer-redo/SKILL.md",
         "skills/libreoffice-writer-save-as/SKILL.md",
-        "skills/libreoffice-writer-select-all-selection-count/SKILL.md",
-        "skills/libreoffice-writer-undo-last-typing/SKILL.md",
-        "skills/libreoffice-writer-word-count-dialog/SKILL.md",
+        "skills/libreoffice-writer-save-document/SKILL.md",
+        "skills/libreoffice-writer-set-line-spacing-1-15/SKILL.md",
+        "skills/libreoffice-writer-spelling-check/SKILL.md",
+        "skills/libreoffice-writer-undo/SKILL.md",
+        "skills/libreoffice-writer-update-selected-style/SKILL.md",
         "skills/libreoffice-writer-write-text/SKILL.md"
       ]
     },
