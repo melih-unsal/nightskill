@@ -62,6 +62,7 @@ class ToolSpec(BaseModel):
     tests: list[TestCase] = Field(default_factory=list)
     evidence: list[int] = Field(default_factory=list, description="L2 ids that support the tool")
     confidence: float = 0.8
+    capability: int | None = Field(default=None, description="the C# id of the catalog capability this tool builds, if any")
     # Set by nightskill, never by the model: the MCP hints a client uses to ask before a tool runs.
     read_only: SkipJsonSchema[bool | None] = None
     destructive: SkipJsonSchema[bool | None] = None
@@ -257,7 +258,8 @@ def shows_value(st: "Step") -> bool:
 NOT_READABLE_ROLES = {"push button", "button", "menu", "menu item", "menuitem", "toggle button", "link", "page tab", "tab"}
 
 
-def validate_spec(spec: ToolSpec, allowed_evidence: set[int], results: list[dict[str, Any]] | None = None) -> str | None:
+def validate_spec(spec: ToolSpec, allowed_evidence: set[int], results: list[dict[str, Any]] | None = None,
+                  capabilities: set[int] | None = None) -> str | None:
     """Static checks before a spec is rendered. Returns a reason when rejected.
 
     `results` are the controls where the app shows results (see pipeline.result_targets), most used
@@ -273,7 +275,8 @@ def validate_spec(spec: ToolSpec, allowed_evidence: set[int], results: list[dict
     typed_queries: set[tuple[str, str]] = set()
     if not spec.steps:
         return "no steps"
-    if not any(e in allowed_evidence for e in spec.evidence):
+    # A tool built from a catalog capability is grounded in the recorded path it names.
+    if not any(e in allowed_evidence for e in spec.evidence) and not (capabilities and spec.capability in capabilities):
         return "no supporting evidence from confident knowledge"
     params = {p.name for p in spec.params}
     last_target = None
@@ -454,3 +457,58 @@ def mcp_annotations(spec: ToolSpec) -> dict[str, bool]:
     if not spec.read_only:
         out["destructiveHint"] = bool(spec.destructive)
     return out
+
+
+def seen_controls(lines: list[str]) -> dict[str, set[str]]:
+    """{role: {names}} of every control the exploration saw, from the element lines of the recorded screens."""
+    out: dict[str, set[str]] = {}
+    rx = re.compile(r"^e\d+\s+(.+?)(?:\s+'(.*)')?(?:\s+\[[^\]]*\])?\s*$")
+    for line in lines:
+        m = rx.match(line.strip())
+        if m:
+            out.setdefault(m.group(1).strip().lower(), set()).add((m.group(2) or "").strip())
+    return out
+
+
+def _close(name: str, names: set[str], n: int = 4) -> list[str]:
+    import difflib
+
+    return difflib.get_close_matches(name, sorted(x for x in names if x), n=n, cutoff=0.5)
+
+
+def grounding_problem(spec: ToolSpec, seen: dict[str, set[str]]) -> str | None:
+    """Every control a tool names must be one the exploration saw, with that role, and every test value of an
+    argument that picks a control by its name ("{style}") must be the name of one: a test that fails because an
+    argument names nothing on the screen says nothing about the tool. Returns what to fix, or None."""
+    if not seen:
+        return None
+    every = set().union(*seen.values())
+    for st in spec.steps:
+        if st.op not in ("click", "double_click", "type", "select") or not st.role or st.name is None:
+            continue
+        names = seen.get(st.role.lower(), set())
+        if "{" in st.name:
+            continue  # named after data or an argument ("Delete {title}"): the test values are checked below
+        if st.name in names or (st.op == "type" and st.name == ""):
+            continue
+        if st.name in every:
+            roles = sorted(r for r, ns in seen.items() if st.name in ns)
+            return f"'{st.name}' was seen as {' / '.join(roles)}, not as {st.role}: use the role the screen shows"
+        near = _close(st.name, names or every)
+        return (f"the exploration never saw a {st.role} named '{st.name}'"
+                + (f"; close names it saw: {near}" if near else "") + ". Copy names exactly from the route and the screens")
+    by_param: dict[str, str] = {}
+    for st in spec.steps:
+        m = re.fullmatch(r"\s*\{(\w+)\}\s*", st.name or "") if st.op in ("click", "double_click") and st.role else None
+        if m:
+            by_param.setdefault(m.group(1), st.role.lower())
+    for case in spec.tests:
+        if case.setup:
+            continue  # the setup creates what the argument names
+        for a in case.args:
+            role = by_param.get(a.name)
+            if role and seen.get(role) and a.value.strip() not in seen[role]:
+                near = _close(a.value.strip(), seen[role])
+                return (f"its test passes {a.name}={a.value!r}, but no {role} with that name was seen, so the click "
+                        f"finds nothing: use one the screens show" + (f", e.g. {near}" if near else ""))
+    return None

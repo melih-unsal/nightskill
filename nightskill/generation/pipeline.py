@@ -2,6 +2,8 @@
 
 from __future__ import annotations
 
+import asyncio
+import contextlib
 import json
 import re
 from datetime import datetime, timezone
@@ -11,6 +13,7 @@ from langchain_core.messages import HumanMessage, SystemMessage
 from sqlalchemy import and_, desc, select, update
 from sqlalchemy.dialects.postgresql import insert as pg_insert
 
+from nightskill.agents import catalog as capcat
 from nightskill.agents import graph_store
 from nightskill.agents.login import refresh_login
 from nightskill.agents.safety import edge_blocked, selector_of
@@ -19,7 +22,8 @@ from nightskill.db.engine import get_engine
 from nightskill.db.tables import cost_entries, memory_l2, memory_l3, runs, skills
 from nightskill.events import emit
 from nightskill.generation import render as R
-from nightskill.generation.specs import (QUERY_ROLES, SEARCH_NAME, CodegenOutput, ToolSpec, annotate, clean_name, repeats_other_tool, same_steps, setup_problem,
+from nightskill.generation.specs import (QUERY_ROLES, SEARCH_NAME, CodegenOutput, ToolSpec, annotate, clean_name, grounding_problem,
+                                         seen_controls, repeats_other_tool, same_steps, setup_problem,
                                          add_contrast, validate_spec)
 from nightskill.generation.testing import claude_e2e, e2e_case, removed_rows, run_pytest
 from nightskill.log import get_logger
@@ -33,6 +37,7 @@ log = get_logger(__name__)
 
 FIX_ROUNDS = 2  # test -> fix -> test again, for tools whose generated test failed
 CODEGEN_BATCH = 6  # tools in one codegen answer: more at once and the specs get sloppy or cut off
+CODEGEN_PARALLEL = 3  # codegen calls at once when building from the catalog
 READ_ROLES = {"text", "textbox", "entry", "spin button", "combo box", "label", "document", "paragraph", "terminal"}
 INPUT_ROLES = {"combo box", "spin button"}  # where the user types a query, rarely where a result shows
 _PATHLIKE = re.compile(r"^[\d.]+$")
@@ -107,6 +112,23 @@ def answers_to(retry: list[ToolSpec], asked: list[str]) -> list[ToolSpec]:
         t.name = name
         mine.append(t)
     return mine
+
+
+def render_caps(caps: list[dict[str, Any]]) -> str:
+    """Capabilities for codegen: each with its arguments, the recorded route and the controls of the screen
+    the route opens, so names and option values are copied, not guessed."""
+    out = []
+    for c in caps:
+        text = capcat.describe(c)
+        if c.get("description"):
+            text += f"\n    what it does: {c['description'][:300]}"
+        if c.get("effect"):
+            effect = re.sub(r"\s+", " ", c["effect"])[:300]
+            text += f"\n    seen when exploring: {effect}"
+        if c.get("controls"):
+            text += f"\n    controls of that screen: {'; '.join(c['controls'][:30])}"
+        out.append(text)
+    return "\n".join(out)
 
 
 def describe_tools(tools: Any) -> str:
@@ -408,6 +430,16 @@ async def generate_for_run(run_id: str, app_name: str, only: list[str] | None = 
     def siblings(value: str) -> list[str]:  # only data the app holds: what the explorer created is gone after a reset
         return [o for o in seen_options(value) if held(o)]
     skill_text = await _skill_candidates(app_name)
+    # The catalog says what every explored path is good for, with its arguments: codegen builds a tool for each
+    # capability from its recorded route, and every control a tool names must be one the exploration saw.
+    if not only:
+        try:
+            await capcat.update_catalog(app_name, run_id, title=app.get("title", app_name), goal=app.get("goal", ""))
+        except Exception as exc:  # noqa: BLE001 - without the catalog codegen still has the knowledge
+            log.warning("catalog_update_failed", run_id=run_id, error=str(exc)[:300])
+    caps = [] if only else await capcat.capabilities(app_name)
+    cap_ids = {c["id"] for c in caps}
+    seen_ui = seen_controls([line for st in await graph_store.all_states(app_name) for line in st["elements"] or []])
 
     missing: list[str] = []
 
@@ -421,9 +453,10 @@ async def generate_for_run(run_id: str, app_name: str, only: list[str] | None = 
 
     web = app.get("kind") == "web"
 
-    async def codegen(names: list[str], failures: str, second_look: str = "", more: str = "") -> list[ToolSpec]:
+    async def codegen(names: list[str], failures: str, second_look: str = "", more: str = "",
+                      from_caps: str = "") -> list[ToolSpec]:
         task = render("codegen", only=", ".join(names), failures=failures, second_look=second_look, more=more,
-                      batch=CODEGEN_BATCH)
+                      batch=CODEGEN_BATCH, caps=from_caps)
         _, parsed = await invoke(
             CallContext(role="codegen", run_id=run_id, agent_id="codegen", tags=["generate"]),
             [SystemMessage(content=context), HumanMessage(content=task)],
@@ -434,6 +467,8 @@ async def generate_for_run(run_id: str, app_name: str, only: list[str] | None = 
             missing[:] = [m for m in parsed.missing if m.strip()][:6]
         for t in out:
             t.name = clean_name(t.name, prefix)
+            if t.capability not in cap_ids:
+                t.capability = None
             for st in t.steps:
                 if st.css and st.css not in seen_css:
                     st.css = None  # invented: role and name still find the control
@@ -446,7 +481,8 @@ async def generate_for_run(run_id: str, app_name: str, only: list[str] | None = 
     def check(batch: list[ToolSpec], others: dict[str, ToolSpec]) -> tuple[list[ToolSpec], dict[str, str]]:
         ok, bad = [], {}
         for t in batch:
-            reason = validate_spec(t, allowed, results) or ("no test case" if not t.tests else None)
+            reason = (validate_spec(t, allowed, results, cap_ids) or grounding_problem(t, seen_ui)
+                      or ("no test case" if not t.tests else None))
             if reason:
                 bad[t.name] = reason
             else:
@@ -503,6 +539,51 @@ async def generate_for_run(run_id: str, app_name: str, only: list[str] | None = 
         rejected = {**rejected, **bad}
         specs += [t for t in extra if t.name in bad]
 
+    if caps and not only:
+        # One tool per capability of the catalog, in parallel batches, the ones groups did end to end first.
+        settings = get_settings()
+        built = {**kept, **{t.name: t for t in candidates}}
+        room = settings.gen_max_tools - len(built)
+        todo_caps = sorted((c for c in caps if not c.get("tool")), key=lambda c: (-int(c.get("tries") or 0), c["id"]))
+        batches = [todo_caps[i:i + CODEGEN_BATCH] for i in range(0, len(todo_caps), CODEGEN_BATCH)]
+        batches = batches[:max(0, -(-room // CODEGEN_BATCH))]
+        if batches:
+            await emit(run_id, "generation", {"phase": "codegen_catalog", "capabilities": sum(map(len, batches)),
+                                              "batches": len(batches)})
+            sem = asyncio.Semaphore(CODEGEN_PARALLEL)
+            known = describe_tools(built.values())
+
+            async def from_catalog(batch: list[dict[str, Any]]) -> list[ToolSpec]:
+                async with sem:
+                    try:
+                        return await codegen([], "", more=known, from_caps=render_caps(batch))
+                    except Exception as exc:  # noqa: BLE001 - one failed batch does not stop the others
+                        log.warning("codegen_catalog_failed", run_id=run_id, error=str(exc)[:300])
+                        return []
+
+            for extra in await asyncio.gather(*(from_catalog(b) for b in batches)):
+                built = {**kept, **{t.name: t for t in candidates}}
+                taken = {t.name for t in specs} | set(kept)
+                extra = [t for t in extra if t.name not in taken]
+                added, bad = check(extra, built)
+                added = added[:max(0, settings.gen_max_tools - len(built))]
+                candidates += added
+                specs += added + [t for t in extra if t.name in bad]
+                rejected = {**rejected, **bad}
+        if rejected:
+            # The catalog tools that failed the static checks get one fix, with the reasons.
+            fixable = {n: r for n, r in rejected.items() if any(t.name == n and t.capability for t in specs)}
+            for i in range(0, len(fixable), CODEGEN_BATCH):
+                names = list(fixable)[i:i + CODEGEN_BATCH]
+                notes = "\n".join(f"- {n}: {fixable[n]}" for n in names)
+                notes += "\n\nThe capabilities they build:\n" + render_caps(
+                    [c for c in caps if any(t.name in names and t.capability == c["id"] for t in specs)])
+                retry = await codegen(names, notes)
+                fixed, still = check(answers_to(retry, names), kept | {t.name: t for t in candidates})
+                candidates += fixed
+                specs = [t for t in specs if t.name not in {f.name for f in fixed}] + fixed
+                rejected = {n: still.get(n, r) for n, r in rejected.items() if n not in {f.name for f in fixed}}
+
     if not only:
         # The wanted capabilities are only where an app starts: a calculator also has memory, percent and
         # square root, an editor has undo and go to line. Further batches build what else the knowledge
@@ -532,12 +613,24 @@ async def generate_for_run(run_id: str, app_name: str, only: list[str] | None = 
     fixed_by_test: list[str] = []
     if candidates:
         await emit(run_id, "generation", {"phase": "testing", "tools": [t.name for t in candidates]})
-        async with get_pool().acquire(run_id=run_id, agent_id="verifier", platform=app_platform(app)) as (slot, driver):
+        async with contextlib.AsyncExitStack() as stack:
+            pool = get_pool()
+            slot, driver = await stack.enter_async_context(pool.acquire(run_id=run_id, agent_id="verifier",
+                                                                        platform=app_platform(app)))
+            # Tests of many tools take long (every test restarts the app): free slots of the same system share them.
+            slots = [slot]
+            has_free = getattr(pool, "has_free", lambda _platform: False)
+            while len(slots) < max(1, get_settings().max_parallel_agents) and has_free(app_platform(app)):
+                more, _ = await stack.enter_async_context(pool.acquire(run_id=run_id, agent_id=f"verifier{len(slots) + 1}",
+                                                                       platform=app_platform(app)))
+                slots.append(more)
 
-            async def on_test(test: str, slot_name: str = slot.name) -> None:
-                # Every generated test restarts the app first, so each one starts from a clean state.
-                tool = next((t.name for t in candidates if test.startswith(f"test_{t.name}_")), test)
-                await emit(run_id, "app_restart", {"slot": slot_name, "reason": "test", "detail": tool}, agent_id="verifier")
+            def on_test_in(slot_name: str) -> Callable[[str], Any]:
+                async def on_test(test: str) -> None:
+                    # Every generated test restarts the app first, so each one starts from a clean state.
+                    tool = next((t.name for t in candidates if test.startswith(f"test_{t.name}_")), test)
+                    await emit(run_id, "app_restart", {"slot": slot_name, "reason": "test", "detail": tool}, agent_id="verifier")
+                return on_test
 
             pending = list(candidates)
             for round_ in range(FIX_ROUNDS + 1):
@@ -555,12 +648,23 @@ async def generate_for_run(run_id: str, app_name: str, only: list[str] | None = 
                 if not pending:
                     break
                 server_dir = R.render_server(app, testable, run_id)
-                # The tests open the app with the saved login: make sure it still opens it.
+                # The tests open the app with the saved login: make sure it still opens it (one saved session
+                # serves every slot).
                 fresh = await refresh_login(driver, app)
                 if fresh["status"] not in ("not_needed", "kept"):
                     log.info("test_login", run_id=run_id, **fresh)
-                ran = await run_pytest(server_dir, slot.api_url, on_test=on_test,
-                                       only=[t.name for t in pending] if round_ else None)
+                names = [t.name for t in (pending if round_ else testable)]
+                shards = [names[i::len(slots)] for i in range(len(slots))]
+                parts = await asyncio.gather(*(
+                    run_pytest(server_dir, s.api_url, on_test=on_test_in(s.name), only=share if round_ or len(slots) > 1 else None,
+                               timeout=max(900.0, 90.0 * len(share)))
+                    for s, share in zip(slots, shards) if share))
+                ran = {}
+                for part in parts:
+                    for k, v in part.items():
+                        if k.startswith("__") and k in ran:
+                            v = {**v, "message": f"{ran[k]['message']} | {v['message']}"}
+                        ran[k] = v
                 test_results.update(ran)
                 # A tool whose test saw rows disappear is destructive, whatever its buttons are called.
                 for name, why in removed_rows(server_dir).items():
@@ -584,8 +688,13 @@ async def generate_for_run(run_id: str, app_name: str, only: list[str] | None = 
                 # The test said what went wrong: give it to codegen and test the fixed tools again.
                 await emit(run_id, "generation", {"phase": "test_fix", "round": round_ + 1, "tools": [t.name for t in failing]})
                 others = kept | {t.name: t for t in candidates if status.get(t.name) == "verified"}
-                retry = await codegen([t.name for t in failing], _test_fix_notes(failing, ran, results, list(others.values()),
-                                                                                await route_hints(app_name, ran)))
+                notes = _test_fix_notes(failing, ran, results, list(others.values()), await route_hints(app_name, ran))
+                built_from = [c for c in caps if any(t.capability == c["id"] for t in failing)]
+                if built_from:
+                    notes += "\n\nThe capabilities these tools build, with their recorded routes:\n" + render_caps(built_from)
+                retry = []
+                for i in range(0, len(failing), CODEGEN_BATCH):  # more than one batch fails when many tools are built
+                    retry += await codegen([t.name for t in failing[i:i + CODEGEN_BATCH]], notes)
                 fixed, still = check(answers_to(retry, [f.name for f in failing]), others)
                 for name, why in still.items():
                     reasons[name] = f"{reasons.get(name, '')[:300]} (fix rejected: {why})"
@@ -603,6 +712,9 @@ async def generate_for_run(run_id: str, app_name: str, only: list[str] | None = 
                     status[t.name] = "failed"
                     reasons[t.name] = f"its test setup uses {', '.join(broken)}, which failed"
             new_verified = [t for t in candidates if status[t.name] == "verified"]
+            for t in new_verified:
+                if t.capability:
+                    await capcat.mark_tool(app_name, t.capability, t.name)
             verified = list({**kept, **{t.name: t for t in new_verified}}.values())
             for t in verified:  # tools kept from earlier runs too: exploration may have flagged more since
                 annotate(t, flagged)

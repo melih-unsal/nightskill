@@ -1130,3 +1130,29 @@ def test_rows_that_disappear_mark_the_tool(tmp_path, monkeypatch):
     found = removed_rows(server_dir)
     assert list(found) == ["t_clear"] and "1 row(s)" in found["t_clear"]
     assert removed_rows(server_dir) == {}  # read once
+
+
+def test_a_tool_may_only_name_controls_the_exploration_saw():
+    seen = S.seen_controls(["e1 menu 'Format'", "e2 menu item 'Character...'", "e3 push button 'OK'",
+                            "e4 radio button '90 degrees'", "e5 radio button '270 degrees'", "e6 text 'Document' [editable]"])
+
+    def tool(steps, args=(), setup=()):
+        return S.ToolSpec.model_validate({
+            "name": "w_rotate", "description": "Use to rotate.", "returns": "the document",
+            "params": [{"name": "angle", "type": "string", "description": "angle"}],
+            "steps": steps, "evidence": [1],
+            "tests": [{"args": [{"name": "angle", "value": v} for v in args], "setup": list(setup)}]})
+
+    route = [{"op": "click", "role": "menu", "name": "Format"}, {"op": "click", "role": "menu item", "name": "Character..."},
+             {"op": "click", "role": "radio button", "name": "{angle}"}, {"op": "click", "role": "push button", "name": "OK"},
+             {"op": "read", "source": "element", "role": "text", "name": "Document"}]
+    assert S.grounding_problem(tool(route, ["90 degrees"]), seen) is None
+    # A made up control, with the close names the screens showed.
+    bad = tool([{**route[1], "name": "Characters"}, *route[2:]], ["90 degrees"])
+    assert "never saw a menu item named 'Characters'" in S.grounding_problem(bad, seen) and "Character..." in S.grounding_problem(bad, seen)
+    # The right name with the wrong role.
+    assert "seen as menu" in S.grounding_problem(tool([{"op": "click", "role": "push button", "name": "Format"}], ["90 degrees"]), seen)
+    # A test value that names no control: the click would find nothing, whatever the tool does.
+    assert "no radio button with that name" in S.grounding_problem(tool(route, ["45 degrees"]), seen)
+    # A setup that creates what the argument names is fine.
+    assert S.grounding_problem(tool(route, ["45 degrees"], [{"tool": "w_add", "args": []}]), seen) is None
