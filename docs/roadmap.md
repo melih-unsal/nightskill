@@ -8,5 +8,6 @@ description: "What is planned next for nightskill."
 - Ready made VM images (Windows, macOS) that start `nightskill daemon` on boot.
 - Learning from a recorded human demonstration, as a seed for the planner.
 - Skill versioning: re-learn an app after an update and diff the tools.
-- More apps out of the box (LibreOffice suite, GIMP, Thunderbird).
-- Sharing learned skills between users, signed and with their test reports.
+- More apps in the hub (Thunderbird, Inkscape, KeePassXC, internal web apps you send us), each with its run report.
+- Signed hub entries, and a way to submit the apps you learned to the hub.
+- A packaged control room in the pip wheel, so lite mode shows the live view without a frontend build.

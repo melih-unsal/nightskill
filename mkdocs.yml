@@ -104,6 +104,7 @@ nav:
   - Guides:
       - How it works: how-it-works.md
       - Operating systems: platforms.md
+      - Hard to reach web apps: web-apps.md
       - The control room: control-room.md
       - Memory: memory.md
       - Outputs: outputs.md
