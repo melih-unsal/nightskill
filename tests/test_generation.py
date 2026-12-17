@@ -676,6 +676,17 @@ def test_a_fix_under_a_new_name_still_fixes_the_tool():
     assert answers_to([], ["x"]) == []
 
 
+def test_a_fix_keeps_the_evidence_of_the_tool_it_fixes():
+    from nightskill.generation.pipeline import answers_to
+
+    old, fix = _web_spec([{"op": "read", "source": "texts"}]), _web_spec([{"op": "read", "source": "texts"}])
+    old.name = fix.name = "writer_write_text"
+    old.evidence, old.capability, fix.evidence = [3, 11], 7, []
+    (kept,) = answers_to([fix], ["writer_write_text"], [old])
+    assert kept.evidence == [3, 11] and kept.capability == 7
+    assert "evidence" not in (S.validate_spec(kept, {11}, []) or "")
+
+
 def _crate_tools():
     def tool(name, steps, args):
         return S.ToolSpec.model_validate({

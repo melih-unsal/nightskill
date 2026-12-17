@@ -102,15 +102,21 @@ async def result_targets(app: str) -> list[dict[str, Any]]:
     return sorted(found.values(), key=lambda i: (i["input"], -(i["count"] - i["typed"]), -i["count"]))
 
 
-def answers_to(retry: list[ToolSpec], asked: list[str]) -> list[ToolSpec]:
+def answers_to(retry: list[ToolSpec], asked: list[str], before: list[ToolSpec] | None = None) -> list[ToolSpec]:
     """The tools of a fix answer that fix the ones asked about. The model sometimes renames a tool while fixing
     it ("substitute_preview" comes back as "substitute"): an answer under a new name takes the place of an asked
-    name nobody answered, in order, so the fix is not thrown away."""
+    name nobody answered, in order, so the fix is not thrown away. A fix keeps the evidence and the capability
+    of the tool it fixes: the model often leaves them out of a fix, and the tool was grounded before."""
     mine = [t for t in retry if t.name in asked]
     left = [n for n in asked if n not in {t.name for t in mine}]
     for t, name in zip([t for t in retry if t.name not in asked], left):
         t.name = name
         mine.append(t)
+    old = {t.name: t for t in before or []}
+    for t in mine:
+        if t.name in old:
+            t.evidence = list(dict.fromkeys([*t.evidence, *old[t.name].evidence]))
+            t.capability = t.capability or old[t.name].capability
     return mine
 
 
@@ -522,7 +528,7 @@ async def generate_for_run(run_id: str, app_name: str, only: list[str] | None = 
         await emit(run_id, "generation", {"phase": "codegen_fix", "tools": list(rejected)})
         notes = "\n".join(f"- {n}: {r}" for n, r in rejected.items())
         retry = await codegen(list(rejected), notes)
-        fixed, still = check(answers_to(retry, list(rejected)), kept | {t.name: t for t in candidates})
+        fixed, still = check(answers_to(retry, list(rejected), specs), kept | {t.name: t for t in candidates})
         candidates += fixed
         specs = [t for t in specs if t.name not in {f.name for f in fixed}] + fixed
         rejected = {n: still.get(n, r) for n, r in rejected.items() if n not in {f.name for f in fixed}}
@@ -579,7 +585,7 @@ async def generate_for_run(run_id: str, app_name: str, only: list[str] | None = 
                 notes += "\n\nThe capabilities they build:\n" + render_caps(
                     [c for c in caps if any(t.name in names and t.capability == c["id"] for t in specs)])
                 retry = await codegen(names, notes)
-                fixed, still = check(answers_to(retry, names), kept | {t.name: t for t in candidates})
+                fixed, still = check(answers_to(retry, names, specs), kept | {t.name: t for t in candidates})
                 candidates += fixed
                 specs = [t for t in specs if t.name not in {f.name for f in fixed}] + fixed
                 rejected = {n: still.get(n, r) for n, r in rejected.items() if n not in {f.name for f in fixed}}
@@ -695,7 +701,7 @@ async def generate_for_run(run_id: str, app_name: str, only: list[str] | None = 
                 retry = []
                 for i in range(0, len(failing), CODEGEN_BATCH):  # more than one batch fails when many tools are built
                     retry += await codegen([t.name for t in failing[i:i + CODEGEN_BATCH]], notes)
-                fixed, still = check(answers_to(retry, [f.name for f in failing]), others)
+                fixed, still = check(answers_to(retry, [f.name for f in failing], failing), others)
                 for name, why in still.items():
                     reasons[name] = f"{reasons.get(name, '')[:300]} (fix rejected: {why})"
                 if not fixed:
