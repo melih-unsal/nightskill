@@ -344,13 +344,19 @@ def ask_in_terminal(console: Console, q: dict[str, Any], ui: bool) -> dict[str, 
 
     rid = q["request_id"]
     if ui:  # the control room shows the dialog: two places asking at once would only confuse
-        what = "the 2FA code" if q.get("kind") == "otp" else "the login"
+        what = {"otp": "the 2FA code", "sso": f"you to sign in with {q.get('provider')}"}.get(q.get("kind"), "the login")
         console.print(f"[yellow]{'2FA' if q.get('kind') == 'otp' else 'login'}[/]{'    ' if q.get('kind') == 'otp' else '  '}"
                       f"{q.get('host')} asks for {what}: answer in the control room (Live view)")
         return None
     if not sys.stdin.isatty():
         return {"request_id": rid, "action": "skip"}
     try:
+        if q.get("kind") == "sso":
+            console.print(f"[yellow]sign in[/] {q.get('how')}", soft_wrap=True)
+            if q.get("error"):
+                console.print(f"         {q['error']}")
+            done = input("         press Enter once you have signed in (or type skip): ").strip().lower()
+            return {"request_id": rid, "action": "skip" if done in ("skip", "s", "n", "no") else "submit"}
         if q.get("kind") == "otp":
             console.print(f"[yellow]2FA[/]    {q.get('host')}: {q.get('prompt') or 'the site asks for a security code'}")
             if q.get("error"):
@@ -495,7 +501,7 @@ async def _run(target: str, opts: LiteOptions, console: Console, ui: Path | None
                 if row["status"] in DONE:
                     finished = True
                     break
-                if row["status"] == "paused" and row.get("pause_reason") in ("credentials", "otp"):
+                if row["status"] == "paused" and row.get("pause_reason") in ("credentials", "otp", "sso"):
                     q = (await _api(c, "GET", f"/api/runs/{run_id}/input")).get("input")
                     if q and q["request_id"] not in asked:
                         asked.add(q["request_id"])
