@@ -134,6 +134,8 @@ def make_handler(lab: Lab) -> type[BaseHTTPRequestHandler]:
                 return self._send(_signup(lab.new()))
             if path == "/members":
                 return self._send(_page("Members", "<h1 class=ok>Verified: welcome in</h1><p>The CAPTCHA was answered right.</p>"))
+            if path not in ("/", "/index.html"):
+                return self._send(b"not found", "text/plain", 404)  # a favicon must not make a new code
             return self._send(_gate(lab.new()))
 
         def do_POST(self) -> None:  # noqa: N802

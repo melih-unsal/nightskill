@@ -20,6 +20,11 @@ Everything is documented in [`.env.example`](https://github.com/melih-unsal/nigh
 | `NIGHTSKILL_EMBEDDING_PROVIDER` | `local` | `local` (Qwen3-Embedding-0.6B) or `voyage` |
 | `NIGHTSKILL_REDIS_URL` | the compose Redis | `fakeredis://` is an in-process Redis (lite mode sets it) |
 | `NIGHTSKILL_BROWSER_HEADLESS` | off | headless browser slot: screenshots and clicks use the page's viewport (lite mode sets it) |
+| `NIGHTSKILL_BROWSER_CDP_URL` | | drive your own running Chrome (`http://127.0.0.1:9222`) in a tab of its own: your logins, your IP |
+| `NIGHTSKILL_BROWSER_PROFILE_DIR` | | keep one browser profile on disk, so sites meet the same returning browser |
+| `NIGHTSKILL_BROWSER_CHANNEL` | | `chrome` or `msedge`: the installed browser instead of Playwright's Chromium |
+| `NIGHTSKILL_CAPTCHA_SOLVER` | `full` | `full` answers CAPTCHAs, `checkbox` only ticks "I am not a robot" boxes, `off` |
+| `NIGHTSKILL_CAPTCHA_DENY` | | hosts where CAPTCHAs are never solved (`mybank.example,.gov`) |
 | `NIGHTSKILL_CLAUDE_E2E` | `true` | after the tests, try one verified tool end to end with the `claude` CLI when it is installed |
 | `NIGHTSKILL_LOG_FILE` | empty | write the JSON logs to this file instead of stdout |
 

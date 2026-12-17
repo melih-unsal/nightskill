@@ -250,10 +250,27 @@ async def answer(drv: Any, cid: str, text: str, submit: bool) -> dict[str, Any]:
     submitted = False
     if submit and h.get("submit"):
         await page.wait_for_timeout(300)
+        before = await _picture_key(frame, h["image"])
         await frame.locator(h["submit"]).first.click(timeout=4000)
         submitted = True
+        # The answer was sent: wait until the page leaves or shows a new picture, or the next look would still
+        # see the old CAPTCHA and take a right answer for a wrong one.
+        for _ in range(25):
+            await page.wait_for_timeout(200)
+            try:
+                if await _picture_key(frame, h["image"]) != before:
+                    break
+            except Exception:  # noqa: BLE001 - the frame navigated away: the page changed
+                break
     await drv.settle()
     return {"ok": True, "submitted": submitted}
+
+
+async def _picture_key(frame: Any, selector: str) -> str:
+    """What identifies the CAPTCHA picture shown now (its address, or a canvas's pixels), or "" when it is gone."""
+    return await frame.evaluate("""(sel) => { const e = document.querySelector(sel); if (!e) return '';
+        if (e.tagName === 'CANVAS') { try { return e.toDataURL().slice(-64); } catch (x) { return 'canvas'; } }
+        return e.currentSrc || e.src || ''; }""", selector) + "|" + frame.url
 
 
 async def page_op(drv: Any, op: str, **kw: Any) -> dict[str, Any]:

@@ -383,12 +383,30 @@ def headless_default() -> bool:
     return os.environ.get("NIGHTSKILL_BROWSER_HEADLESS", "").strip().lower() in ("1", "true", "yes", "on")
 
 
+def _env(name: str) -> str:
+    return os.environ.get(name, "").strip()
+
+
 class BrowserDriver(UIDriver):
+    """A Chromium page the agents drive. Three ways to get the browser, from least to most like a person's:
+
+    * a fresh browser per app (the default): a clean, throwaway sandbox, new to every site each time;
+    * NIGHTSKILL_BROWSER_PROFILE_DIR: one browser profile kept on disk, so cookies, logins and history carry over
+      from run to run and a site meets the same returning browser. With NIGHTSKILL_BROWSER_CHANNEL=chrome (or
+      msedge) it is the installed Google Chrome itself, not Playwright's Chromium;
+    * NIGHTSKILL_BROWSER_CDP_URL: your own Chrome, already running with --remote-debugging-port, on your machine
+      and your network. The agent works in tabs of its own and never closes your browser.
+    """
+
     name = "browser"
 
     def __init__(self, screen: tuple[int, int] = (1280, 800), headless: bool | None = None,
-                 record_video_dir: str | None = None) -> None:
+                 record_video_dir: str | None = None, profile_dir: str | None = None, channel: str | None = None,
+                 cdp_url: str | None = None) -> None:
         self.screen = screen
+        self.cdp_url = cdp_url if cdp_url is not None else _env("NIGHTSKILL_BROWSER_CDP_URL")
+        self.profile_dir = profile_dir if profile_dir is not None else _env("NIGHTSKILL_BROWSER_PROFILE_DIR")
+        self.channel = channel if channel is not None else _env("NIGHTSKILL_BROWSER_CHANNEL")
         # Record every page as a video (a demo, a bug report). The mouse is drawn on the page, as a video of the
         # page has no cursor of its own.
         self.record_video_dir = record_video_dir
@@ -397,6 +415,10 @@ class BrowserDriver(UIDriver):
         # there is no sandbox desktop (lite mode): a headed browser on your own machine would make the
         # screenshots show your whole screen.
         self.headless = headless_default() if headless is None else headless
+        # Screenshots and clicks in the page's own pixels: no sandbox screen, or a browser that is someone's own
+        # window on their desktop (a full screen grab would show the rest of their screen).
+        self.viewport_only = self.headless or bool(self.cdp_url) or _env("NIGHTSKILL_BROWSER_VIEWPORT").lower() in (
+            "1", "true", "yes", "on")
         self.app: dict[str, Any] = {}
         self._pw = None
         self._browser = None
@@ -417,33 +439,101 @@ class BrowserDriver(UIDriver):
         if self._browser is not None and not self._browser.is_connected():
             # The browser crashed or was closed under us: start a new one instead of failing every launch.
             self._browser = self._context = self.page = None
+        if self.cdp_url:
+            if self._browser is None:
+                self._browser = await self._pw.chromium.connect_over_cdp(self.cdp_url)
+                contexts = self._browser.contexts
+                self._context = contexts[0] if contexts else await self._browser.new_context()
+            await self._new_page()
+            return
+        if self.profile_dir:
+            if self._context is None:
+                _trust_environment_cas()
+                args = self._launch_args()
+                if self.headless and "channel" not in args:
+                    args["channel"] = "chromium"  # the full browser, not the headless shell (see _launch_browser)
+                try:
+                    self._context = await self._pw.chromium.launch_persistent_context(
+                        self.profile_dir, headless=self.headless, **args, **self._context_args())
+                except Exception:
+                    if args.pop("channel", None) != "chromium":
+                        raise
+                    self._context = await self._pw.chromium.launch_persistent_context(
+                        self.profile_dir, headless=self.headless, **args, **self._context_args())
+                await self._add_context_scripts()
+            await self._new_page()
+            return
         if self._browser is None:
             _trust_environment_cas()
-            w, h = self.screen
-            self._browser = await self._pw.chromium.launch(
-                headless=self.headless,
-                args=[f"--window-size={w},{h}", "--window-position=0,0", "--no-first-run", "--disable-infobars", "--test-type",
-                      *STEALTH_ARGS],
-                ignore_default_args=STEALTH_IGNORED_DEFAULT_ARGS,
-            )
+            self._browser = await self._launch_browser()
         await self._new_page()
 
-    async def _new_page(self) -> None:
-        if self._context is not None:
-            await self._context.close()
-        record: dict[str, Any] = {}
+    async def _launch_browser(self) -> Any:
+        args = self._launch_args()
+        if self.headless and not self.channel:
+            # Without a window, Playwright runs a separate, stripped build (chrome-headless-shell) that bot checks
+            # tell apart. The full Chromium runs headless too: on a hard reCAPTCHA it was let through where the
+            # shell never was. Fall back to the shell when only that one is installed.
+            try:
+                return await self._pw.chromium.launch(headless=True, channel="chromium", **args)
+            except Exception as exc:  # noqa: BLE001
+                from nightskill.log import get_logger
+
+                get_logger(__name__).info("full_chromium_unavailable", error=str(exc).splitlines()[0][:200])
+        return await self._pw.chromium.launch(headless=self.headless, **args)
+
+    def _launch_args(self) -> dict[str, Any]:
+        w, h = self.screen
+        out: dict[str, Any] = {
+            "args": [f"--window-size={w},{h}", "--window-position=0,0", "--no-first-run", "--disable-infobars", "--test-type",
+                     *STEALTH_ARGS],
+            "ignore_default_args": STEALTH_IGNORED_DEFAULT_ARGS,
+        }
+        if self.channel:
+            out["channel"] = self.channel  # chrome, msedge: the installed browser, with its own network stack
+        return out
+
+    def _context_args(self) -> dict[str, Any]:
+        out: dict[str, Any] = {}
         if self.record_video_dir:
-            record = {"record_video_dir": self.record_video_dir, "record_video_size": {"width": self.screen[0], "height": self.screen[1]}}
+            out = {"record_video_dir": self.record_video_dir, "record_video_size": {"width": self.screen[0], "height": self.screen[1]}}
         if self.headless:
-            w, h = self.screen
-            self._context = await self._browser.new_context(viewport={"width": w, "height": h}, **record)
+            out["viewport"] = {"width": self.screen[0], "height": self.screen[1]}
         else:
-            self._context = await self._browser.new_context(no_viewport=True, **record)
+            out["no_viewport"] = True
+        return out
+
+    async def _add_context_scripts(self) -> None:
         await self._context.add_init_script(MUTATION_JS)
         if self.record_video_dir:
             await self._context.add_init_script(CURSOR_JS)
         await self._context.add_init_script(STEALTH_JS)
-        self.page = await self._context.new_page()
+
+    @property
+    def shared_context(self) -> bool:
+        """The context outlives a page: a kept profile, or someone's own browser. Never closed to reset."""
+        return bool(self.cdp_url or self.profile_dir)
+
+    async def _new_page(self) -> None:
+        if self.shared_context:
+            # Keep the profile (cookies, logins): only the agent's own tab is replaced.
+            blank = [p for p in self._context.pages if p.url == "about:blank"] if self.profile_dir else []
+            if self.page is None and blank:
+                self.page = blank[0]  # the empty tab a kept profile opens with: use it, not a second window
+            else:
+                if self.page is not None and not self.page.is_closed():
+                    await self.page.close()
+                self.page = await self._context.new_page()
+            if self.cdp_url:
+                # Someone's own Chrome: scripts go on the agent's tab only, never on their other tabs. It is a real
+                # browser, so it has no automation traces to hide.
+                await self.page.add_init_script(MUTATION_JS)
+        else:
+            if self._context is not None:
+                await self._context.close()
+            self._context = await self._browser.new_context(**self._context_args())
+            await self._add_context_scripts()
+            self.page = await self._context.new_page()
         self._requests = {}
         self.page.on("request", self._request_started)
         self.page.on("requestfinished", self._request_ended)
@@ -514,20 +604,34 @@ class BrowserDriver(UIDriver):
         return time.monotonic() - start
 
     async def reset(self, hard: bool = False) -> None:
-        if hard and self._browser is not None:
+        if hard and self.profile_dir and self._context is not None:
+            await self._context.close()  # the profile stays on disk
+            self._context = self.page = None
+            await self.launch(self.app)
+            return
+        if hard and self._browser is not None and not self.cdp_url:
             await self._browser.close()
             self._browser = None
             await self.launch(self.app)
             return
-        await self._new_page()  # a fresh context clears cookies and localStorage
+        # A fresh context clears cookies and localStorage; a kept profile or your own browser keeps them.
+        await self._new_page()
 
     async def close(self) -> None:
         # The daemon keeps this driver after close() and launches the next web app with it: forget the
         # closed browser, or that launch reuses it and fails with TargetClosedError.
-        if self._context is not None and self.record_video_dir:
-            await self._context.close()  # a recording is written when its context closes
-        if self._browser is not None:
-            await self._browser.close()
+        if self.cdp_url:
+            # Someone's own browser: close the agent's tab and disconnect, never the browser.
+            if self.page is not None and not self.page.is_closed():
+                await self.page.close()
+        elif self.profile_dir:
+            if self._context is not None:
+                await self._context.close()  # writes the profile (and a recording)
+        else:
+            if self._context is not None and self.record_video_dir:
+                await self._context.close()  # a recording is written when its context closes
+            if self._browser is not None:
+                await self._browser.close()
         if self._pw is not None:
             await self._pw.stop()
         self._pw = self._browser = self._context = self.page = None
@@ -825,7 +929,7 @@ class BrowserDriver(UIDriver):
     def _to_viewport(self, x: int, y: int) -> tuple[int, int]:
         # Screen to viewport: the inverse of the offset used in SNAPSHOT_JS. Approximate
         # (browser chrome height), only used for vision clicks. Headless, the screen is the viewport.
-        if self.headless:
+        if self.viewport_only:
             return x, y
         return x, max(0, y - 80)
 
@@ -833,7 +937,7 @@ class BrowserDriver(UIDriver):
         # Full screen grab so the screenshot matches what the control room shows.
         import asyncio
 
-        if self.headless:  # no screen: the viewport is what the agent sees and clicks in
+        if self.viewport_only:  # no screen (or not ours): the viewport is what the agent sees and clicks in
             if self.page is None:
                 raise RuntimeError("browser not launched")
             return await self.page.screenshot(type="png")

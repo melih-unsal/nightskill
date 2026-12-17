@@ -253,6 +253,11 @@ async def lab_browser():
     srv.shutdown()
 
 
+async def _code_on_screen(drv: Any, lab: Any) -> str:
+    """The code of the picture the page shows (a browser can load a page twice: the lab then holds two codes)."""
+    return lab.codes[await drv.page.input_value("input[name=cid]")]
+
+
 async def test_the_browser_finds_the_lab_captcha_and_a_right_reading_opens_the_site(lab_browser, monkeypatch) -> None:
     drv, lab, base = lab_browser
     found = (await drv.page_op("captcha_find"))["captchas"]
@@ -265,7 +270,7 @@ async def test_the_browser_finds_the_lab_captcha_and_a_right_reading_opens_the_s
     readings = iter(["ZZZZZ", None])  # first wrong, then what the picture says
 
     async def fake_invoke(ctx, messages, schema=None, **kw):  # noqa: ANN001, ANN003
-        text = next(readings) or next(iter(lab.codes.values()))
+        text = next(readings) or await _code_on_screen(drv, lab)
         return _answer(C.TextReading(text=text.lower(), confidence=0.9))
 
     monkeypatch.setattr(C, "invoke", fake_invoke)
@@ -281,14 +286,16 @@ async def test_the_lab_signup_form_gets_the_code_but_is_left_to_the_agent(lab_br
     found = (await drv.page_op("captcha_find"))["captchas"]
     assert len(found) == 1 and not found[0]["submit_ok"]  # name and email are still empty
 
+    code = await _code_on_screen(drv, lab)
+
     async def fake_invoke(ctx, messages, schema=None, **kw):  # noqa: ANN001, ANN003
-        return _answer(C.TextReading(text=next(iter(lab.codes.values())), confidence=0.9))
+        return _answer(C.TextReading(text=code, confidence=0.9))
 
     monkeypatch.setattr(C, "invoke", fake_invoke)
     res = await C.Solver(drv, _ctx()).solve_page()
     assert res["results"][0]["status"] == "answered"
     assert drv.page.url.endswith("/signup") and lab.log == []
-    assert await drv.page.input_value("input[name=captcha_code]") == next(iter(lab.codes.values()))
+    assert await drv.page.input_value("input[name=captcha_code]") == code
 
 
 async def test_a_page_without_a_captcha_finds_none(lab_browser) -> None:

@@ -398,13 +398,19 @@ recording, 4 in a learning run that met the gate at the start of each task group
 which mixes many styles but checks no answers, most readings match the pictures and the hardest ones do not.
 
 Image puzzles are where the site's trust decides, not the model. On the
-[nopecha.com reCAPTCHA demo](https://nopecha.com/demo/recaptcha) ("reCAPTCHA v2 Hard Difficulty"), from a headless
-browser on a cloud IP, the solver ticked the box, read every puzzle and clicked its tiles, and reCAPTCHA refused
-every round: 0 of 2 runs passed, after 10 and 12 puzzles, about $0.02 each
-([recording](docs/captcha/recaptcha-hard-live.mp4)). The answers were not the problem: asked about one of those
-puzzles on its own ("a fire hydrant"), the model named exactly the three tiles with a hydrant. A browser reCAPTCHA
-does not trust gets pictures blurred with noise and a new puzzle after every right answer. hCaptcha was not tested
-(its frames come from hosts this test environment does not reach).
+[nopecha.com reCAPTCHA demo](https://nopecha.com/demo/recaptcha) ("reCAPTCHA v2 Hard Difficulty"), from the same
+cloud IP, with the same model, only the browser changed:
+
+| The browser | Runs passed | |
+| --- | ---: | --- |
+| headless, Playwright's `chrome-headless-shell` (lite mode before this change) | 0 of 4 | 8 to 14 puzzles each, every answer refused ([recording](docs/captcha/recaptcha-hard-live.mp4)) |
+| headless, the full Chromium (now the default without a window) | 1 of 3 | |
+| a window (the Docker sandbox desktop, or `--lite --show-browser`) | 4 of 4 | 1 to 9 puzzles, about $0.02 a run ([recording](docs/captcha/recaptcha-headed-live.mp4)) |
+
+The answers were not the problem: asked about one refused puzzle on its own ("a fire hydrant"), the model named
+exactly the three tiles with a hydrant. A browser reCAPTCHA does not trust gets pictures blurred with noise and a
+new puzzle after every right answer. hCaptcha was not tested (its frames come from hosts this test environment does
+not reach).
 
 Try it on one page: `nightskill captcha https://nopecha.com/demo/textcaptcha` (`--record DIR` keeps a video).
 Settings: `NIGHTSKILL_CAPTCHA_SOLVER` (`full`, the default; `checkbox` only ticks boxes; `off`),
@@ -413,11 +419,23 @@ of hosts where CAPTCHAs are never solved. Solve CAPTCHAs only where the site's t
 
 **Sites with strict risk controls.** Banks and similar sites score far more than a CAPTCHA: the device and its
 history, the IP and its network, the TLS fingerprint of the browser, how the mouse moves, how many sessions use an
-account at once. A fresh sandbox browser, several agents in parallel and a solved CAPTCHA all look unusual to them,
-and the answer is usually a second factor, a locked account or a call from the bank, not a page nightskill can
-learn. Beyond starting the browser without the automation switch (above), nightskill does not try to hide from
-these systems. For such a site, list it in `NIGHTSKILL_CAPTCHA_DENY`,
-run one agent (`NIGHTSKILL_MAX_PARALLEL_AGENTS=1`), and prefer the site's own API (open banking) where there is one.
+account at once. A fresh sandbox browser on a cloud IP, several agents in parallel and a solved CAPTCHA all look
+unusual to them, and the answer is usually a second factor, a locked account or a call from the bank.
+
+nightskill does not fake any of these (no proxy pools, no made up fingerprints, no simulated mouse paths). What it
+offers is the real thing: the browser a site already knows, on the network it already knows.
+
+| Setting | What the site sees |
+| --- | --- |
+| `NIGHTSKILL_BROWSER_CDP_URL=http://127.0.0.1:9222` | your own Chrome, started with `--remote-debugging-port=9222`: your profile, your logins, your home IP. The agent works in a tab of its own and never closes your browser or your tabs. Chrome 136 and later accept the port only with a profile of its own (`--user-data-dir`): log in there once by hand |
+| `NIGHTSKILL_BROWSER_PROFILE_DIR=~/.nightskill/profile` | one profile kept on disk: cookies, logins and history carry over from run to run, so the site meets a returning browser, not a new device each time. A reset keeps them too |
+| `NIGHTSKILL_BROWSER_CHANNEL=chrome` | the installed Google Chrome (or `msedge`) instead of Playwright's Chromium, with its own network stack |
+| `nightskill learn URL --lite --show-browser` | a window instead of a headless browser (screenshots are still only the page) |
+| running nightskill on your own computer | your home or office IP instead of a cloud one: lite mode and `nightskill daemon --web-only` run the browser where they run |
+
+For such a site, also list it in `NIGHTSKILL_CAPTCHA_DENY` (a CAPTCHA there is a warning to stop, not a puzzle),
+keep one agent (`NIGHTSKILL_MAX_PARALLEL_AGENTS=1`, lite mode's default), keep the exploration read only, and prefer
+the site's own API (open banking) where there is one.
 
 Try it on one site, without the API or a database: `nightskill access https://pypi.org/` (needs a display).
 Recordings on real sites behind a TLS-inspecting proxy, with a fresh sandbox browser:
@@ -943,6 +961,9 @@ Everything is documented in [`.env.example`](.env.example). The most useful knob
 | `NIGHTSKILL_CAPTCHA_MAX_ATTEMPTS` | `3` | tries for one CAPTCHA |
 | `NIGHTSKILL_CAPTCHA_MAX_USD` | `0.10` | model spend for the CAPTCHAs of one page |
 | `NIGHTSKILL_CAPTCHA_DENY` | | comma separated hosts where CAPTCHAs are never solved (`mybank.example,.gov`) |
+| `NIGHTSKILL_BROWSER_CDP_URL` | | drive your own running Chrome (`http://127.0.0.1:9222`) in a tab of its own |
+| `NIGHTSKILL_BROWSER_PROFILE_DIR` | | keep one browser profile on disk, so sites meet the same returning browser |
+| `NIGHTSKILL_BROWSER_CHANNEL` | | `chrome` or `msedge`: the installed browser instead of Playwright's Chromium |
 
 Apps live in [`config/apps.yaml`](config/apps.yaml): how to launch and reset them, the learning goal and
 hints for naming tools. Apps the app finder adds go to `data/apps.user.yaml` in the same format (a name in
@@ -954,7 +975,7 @@ another version with `NIGHTSKILL_PROMPT_<NAME>=v2`.
 
 ```text
 nightskill learn APP [--budget USD] [--follow]   start a run and open the live page
-nightskill learn URL --lite [--budget USD]       web apps without Docker, all in this process
+nightskill learn URL --lite [--show-browser]     web apps without Docker, all in this process
 nightskill demo [--headless]                     the example CRM, a browser slot and its learned tools, no Docker
 nightskill runs | status RUN | cost [RUN]        inspect runs and spend
 nightskill pause | resume | step | stop RUN      control a run (resume also works after a restart)

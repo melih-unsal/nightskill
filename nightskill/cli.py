@@ -161,6 +161,8 @@ def learn(
     daemon_port: int = typer.Option(7201, help="--lite: port of the browser slot"),
     keep_open: bool = typer.Option(False, "--keep-open", help="--lite: keep the API and the control room up after "
                                    "the run, until Ctrl-C"),
+    show_browser: bool = typer.Option(False, "--show-browser", help="--lite: open the agents' browser as a window "
+                                      "(sites with bot checks trust it more than a headless one)"),
 ) -> None:
     """Start a learning run and open the live control room.
 
@@ -170,7 +172,7 @@ def learn(
         from nightskill.lite import LiteError, LiteOptions, run_lite
 
         opts = LiteOptions(api_port=api_port, daemon_port=daemon_port, budget_usd=budget, goal=goal,
-                           keep_open=keep_open, open_browser=not no_browser and not os.environ.get("NIGHTSKILL_NO_BROWSER"))
+                           keep_open=keep_open, show_browser=show_browser, open_browser=not no_browser and not os.environ.get("NIGHTSKILL_NO_BROWSER"))
         try:
             res = run_lite(app_name, opts, console)
         except LiteError as exc:
