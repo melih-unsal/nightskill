@@ -21,8 +21,10 @@ _env = Environment(loader=FileSystemLoader(TEMPLATES), undefined=StrictUndefined
 _env.filters["py"] = repr  # Python literals in generated code (None, not JSON null)
 
 
-def out_dir(app: str) -> Path:
-    d = get_settings().outputs_dir / app
+def out_dir(app: str, root: Path | None = None) -> Path:
+    """The app's output folder: <outputs dir>/<app>, or `root` itself when given (the hub renders a combined app
+    straight into its own folder)."""
+    d = Path(root) if root is not None else get_settings().outputs_dir / app
     d.mkdir(parents=True, exist_ok=True)
     return d
 
@@ -67,8 +69,8 @@ def acts(t: ToolSpec) -> bool:
     return bool(moves) and not navigation
 
 
-def render_server(app: dict[str, Any], tools: list[ToolSpec], run_id: str) -> Path:
-    d = out_dir(app["name"]) / "mcp_server"
+def render_server(app: dict[str, Any], tools: list[ToolSpec], run_id: str, root: Path | None = None) -> Path:
+    d = (Path(root) if root is not None else out_dir(app["name"])) / "mcp_server"
     (d / "tests").mkdir(parents=True, exist_ok=True)
     annotations = {t.name: mcp_annotations(t) for t in tools}
     spec_map = {t.name: t.model_dump() for t in tools}
@@ -149,8 +151,8 @@ def skill_dir_name(tool_name: str) -> str:
 
 
 def render_skills(app: dict[str, Any], tools: list[ToolSpec], status: dict[str, str], run_id: str,
-                  warnings: list[str]) -> list[Path]:
-    root = out_dir(app["name"]) / "skills"
+                  warnings: list[str], root_dir: Path | None = None) -> list[Path]:
+    root = (Path(root_dir) if root_dir is not None else out_dir(app["name"])) / "skills"
     if root.exists():
         shutil.rmtree(root)
     paths = []

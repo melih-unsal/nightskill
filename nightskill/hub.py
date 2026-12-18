@@ -337,7 +337,7 @@ def publish(app: str, app_dir: Path, *, repo: str = UPSTREAM, run: Runner = run_
         stage(app_dir, target)
         if kept:  # an update keeps the people who gave the earlier version
             (target / CONTRIBUTORS).write_text(json.dumps({"contributors": kept}, indent=2) + "\n")
-    mine = sorted(json.loads((app_dir / "mcp_server" / "tool_specs.json").read_text()))
+    mine = merged.get("credit") or sorted(json.loads((app_dir / "mcp_server" / "tool_specs.json").read_text()))
     credit(target, login, mine, note)
     import yaml
 
