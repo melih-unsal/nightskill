@@ -1466,6 +1466,59 @@ def describe_cmd(
                   highlight=False)
 
 
+# Slack and WhatsApp -----------------------------------------------------------------------------------------
+
+chat_app = typer.Typer(help="Talk to nightskill from Slack or WhatsApp: start runs, approve tool calls, heal apps.",
+                       no_args_is_help=True)
+app.add_typer(chat_app, name="chat")
+
+
+@chat_app.command("serve")
+def chat_serve(
+    port: int = typer.Option(8787, help="Port of the webhook server"),
+    host: str = typer.Option("127.0.0.1", help="Put a tunnel or a reverse proxy with HTTPS in front of it"),
+) -> None:
+    """Answer Slack and WhatsApp messages (the webhooks of your Slack app and your WhatsApp Business number)."""
+    from nightskill import chat
+
+    try:
+        import uvicorn
+    except ImportError:
+        _fail(Problem("the chat server needs the server extra", 'pip install "nightskill[server]"'))
+    ready = chat.configured()
+    if not ready:
+        _fail(Problem("neither Slack nor WhatsApp is set up",
+                      "set NIGHTSKILL_SLACK_SIGNING_SECRET and NIGHTSKILL_SLACK_BOT_TOKEN (Slack), or the "
+                      "NIGHTSKILL_WHATSAPP_* variables (WhatsApp) in .env; the docs page Chat walks through it"))
+    for platform in ready:
+        users = os.environ.get("NIGHTSKILL_SLACK_ALLOWED_USERS" if platform == "slack"
+                               else "NIGHTSKILL_WHATSAPP_ALLOWED_NUMBERS", "")
+        console.print(f"{platform}: " + (f"answers {users}" if users.strip() else
+                                         "[yellow]nobody is allowed yet[/]: the bot tells each person the line to add"))
+    console.print(f"Webhooks on http://{host}:{port}: /slack/events, /slack/command, /whatsapp/webhook", highlight=False)
+    uvicorn.run(chat.create_app(), host=host, port=port, log_level="warning")
+
+
+@chat_app.command("try")
+def chat_try(text: str = typer.Argument(..., help="A message, as you would send it: approvals, learn todo 0.5")) -> None:
+    """Answer one message here, as the bot would, without Slack or WhatsApp."""
+    from nightskill import chat
+
+    async def main() -> None:
+        bot = chat.Bot()
+        done = asyncio.Event()
+
+        async def reply(msg: str) -> None:
+            console.print(msg, highlight=False, markup=False)
+            done.set()
+
+        console.print(await bot.handle(text, reply), highlight=False, markup=False)
+        if bot.tasks:  # heal and qa answer when they are done
+            await asyncio.wait(bot.tasks)
+
+    asyncio.run(main())
+
+
 # Export -----------------------------------------------------------------------------------------------------
 
 
