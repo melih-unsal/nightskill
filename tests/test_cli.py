@@ -20,6 +20,7 @@ def test_learn_posts_a_run_and_opens_the_live_page(monkeypatch):
     sent, opened = [], []
     monkeypatch.setattr(cli, "_req", lambda m, p, **kw: sent.append((m, p, kw)) or {"id": "calc-1", "budget_usd": 0.5})
     monkeypatch.setattr(cli.webbrowser, "open", lambda url, new=0: opened.append(url))
+    monkeypatch.setattr(cli, "_resolve_app", lambda q, **kw: q)  # the config files below "do not exist" either
     monkeypatch.setattr(cli.Path, "exists", lambda self: False)  # not inside a container
     monkeypatch.delenv("NIGHTSKILL_NO_BROWSER", raising=False)
     res = runner.invoke(cli.app, ["learn", "calculator", "--budget", "0.2", "--detach"])

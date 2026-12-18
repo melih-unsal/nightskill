@@ -51,7 +51,7 @@ def _usd(value: Any) -> str:
 
 def _req(method: str, path: str, **kw: Any) -> Any:
     try:
-        r = httpx.request(method, f"{_api()}{path}", timeout=30, **kw)
+        r = httpx.request(method, f"{_api()}{path}", timeout=kw.pop("timeout", 30), **kw)
     except (httpx.ConnectError, httpx.ConnectTimeout) as exc:
         _fail(api_unreachable(_api()))
         raise typer.Exit(2) from exc
@@ -182,6 +182,8 @@ def learn(
     new: bool = typer.Option(False, "--new", help="--lite: start a new run even if the last run of this app "
                              "did not finish (by default it continues from its last checkpoint)"),
     no_progress: bool = typer.Option(False, "--no-progress", help="Do not draw the live progress and cost line"),
+    yes: bool = typer.Option(False, "--yes", "-y", help="When APP is not an exact name, take the best match "
+                             "without asking (and install it, if it must be installed)"),
 ) -> None:
     """Start a learning run and open the live control room.
 
@@ -189,6 +191,7 @@ def learn(
     start first. The run happens in this process and prints its progress until it ends."""
     if no_progress:
         os.environ["NIGHTSKILL_NO_PROGRESS"] = "1"
+    app_name = _resolve_app(app_name, lite=lite, yes=yes)
     if lite:
         from nightskill.lite import LiteError, LiteOptions, run_lite
 
@@ -255,6 +258,89 @@ def repair(
     console.print(f"Started repair run [bold]{run['id']}[/bold] for {', '.join(names)}.")
     ui = os.environ.get("NIGHTSKILL_UI_URL", get_settings().ui_url).rstrip("/")
     _open(f"{ui}/live/{run['id']}", no_browser)
+
+
+def _pick(message: str, options: list[str], yes: bool) -> int | None:
+    """Asks which of `options` the user means: its index, or None for no."""
+    from rich.markup import escape
+
+    console.print(f"[yellow]?[/] {escape(message)}", soft_wrap=True)
+    for i, o in enumerate(options, 1):
+        console.print(f"  {i}) {escape(o)}", soft_wrap=True, highlight=False)
+    if yes:
+        console.print(f"Taking 1) {escape(options[0])} (--yes).", highlight=False)
+        return 0
+    answer = typer.prompt("Pick a number, or n for none", default="1").strip().lower()
+    if answer.isdigit() and 1 <= int(answer) <= len(options):
+        return int(answer) - 1
+    return None
+
+
+def _resolve_app(query: str, lite: bool = False, yes: bool = False) -> str:
+    """The app `nightskill learn QUERY` means: a configured name as it is, a typo after "did you mean", and a
+    description or a link through the app finder of the API (which installs an app only after a yes)."""
+    from nightskill import resolve
+    from nightskill.config import load_apps_config
+
+    apps = load_apps_config()
+    q = query.strip()
+    if q in apps or (lite and resolve.is_url(q)):
+        return q
+    close = resolve.close_apps(q, apps, kind="web" if lite else None)
+    if close:
+        i = _pick(f"There is no app named {q!r}. Did you mean:", [f"{n} ({apps[n].get('title') or n})" for n, _ in close],
+                  yes and close[0][1] >= 0.8)
+        if i is not None:
+            return close[i][0]
+    if lite:
+        web = ", ".join(sorted(n for n, a in apps.items() if a.get("kind") == "web"))
+        _fail(Problem(f"unknown web app {q!r}", f"pass its link (https://...) or one of the web apps: {web}"))
+    with console.status("Looking for the app (the app finder may ask a small model)..."):
+        found = _req("POST", "/api/apps/find", json={"query": q}, timeout=600)
+    cands = found.get("candidates") or []
+    if found.get("status") == "not_found" or not cands:
+        _fail(Problem(found.get("message") or f"no app matches {q!r}",
+                      "type the app's exact name (nightskill apps lists them), describe it in other words, or paste "
+                      "a link"))
+    if found.get("status") == "found" and len(cands) == 1:
+        c = cands[0]
+        console.print(found.get("message") or c.get("title"))
+    else:
+        i = _pick(found.get("message") or "Did you mean:", [resolve.describe_candidate(c) for c in cands], yes)
+        if i is None:
+            console.print("Nothing was started.")
+            raise typer.Exit(1)
+        c = cands[i]
+    if c.get("source") == "config" and c.get("app_name"):
+        return str(c["app_name"])
+    if c.get("install"):
+        console.print(f"Installing {c.get('title')} in the sandbox; this can take a few minutes.")
+    app = _req("POST", "/api/apps/accept", json={"candidate": c}, timeout=1500)
+    console.print(f"Added the app [bold]{app['name']}[/bold] ({app.get('title') or app['name']}).")
+    return str(app["name"])
+
+
+@app.command()
+def find(query: str = typer.Argument(..., help="An app's name, a description (\"a paint program\") or a link")) -> None:
+    """Find the app you mean, without starting anything: exact names, typos, descriptions and links."""
+    from rich.markup import escape
+
+    from nightskill import resolve
+    from nightskill.config import load_apps_config
+
+    apps = load_apps_config()
+    close = resolve.close_apps(query, apps)
+    for n, sc in close:
+        console.print(f"  {n} ({escape(apps[n].get('title') or n)})  match {sc:.0%}", highlight=False)
+    if close and close[0][1] == 1.0:
+        console.print(f"Start it with: nightskill learn {close[0][0]}")
+        return
+    found = _req("POST", "/api/apps/find", json={"query": query}, timeout=600)
+    console.print(f"[bold]{found.get('status')}[/bold]: {escape(found.get('message') or '')}", soft_wrap=True)
+    for c in found.get("candidates") or []:
+        console.print(f"  {escape(resolve.describe_candidate(c))}", soft_wrap=True, highlight=False)
+    if found.get("candidates"):
+        console.print(f"Start it with: nightskill learn {json.dumps(query)}")
 
 
 def _follow(run_id: str, interval: float = 3.0) -> dict[str, Any]:
