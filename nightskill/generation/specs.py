@@ -418,17 +418,24 @@ NOT_A_TOGGLE = re.compile(r"(?<![a-z])(ok|cancel|close|apply|insert|save|open|ne
                           r"remove|add|create|send|search|find|replace|select|more|undo|redo)(?![a-z])", re.I)
 
 
-def fix_toggle_steps(spec: ToolSpec, toggles: set[tuple[str, str]]) -> None:
+def fix_toggle_steps(spec: ToolSpec, toggles: set[tuple[str, str]],
+                     stateless: set[tuple[str, str]] | None = None) -> None:
     """A tool that ends by clicking a toggle (Align Center, Bold) and then reads the window title, its own button or
     nothing proves nothing: none of them changes. What it changed is the toggle's state. Its click is made to turn the
     toggle on (a second call leaves it on instead of turning it off again), it reads the state, and its tests expect
     it on; a tool with no arguments and no test gets that test.
 
     A toolbar button the exploration never saw checked counts too: a button that is no toggle reads "unchecked"
-    before and after, so its test fails as inconclusive instead of a wrong tool shipping."""
+    before and after, so its test fails as inconclusive instead of a wrong tool shipping.
+
+    `stateless` are buttons a test saw stay "unchecked" after this click (Freeze Panes): they show their effect
+    somewhere else, so they are left as plain clicks and the read the model chose."""
+    for st in spec.steps:
+        if st.state and (st.role, st.name) in (stateless or set()):
+            st.state = None
     acted = [st for st in spec.steps if st.op not in ("read", "wait", "key")]
     last = acted[-1] if acted else None
-    if last is None or last.op != "click" or not last.name or "{" in last.name:
+    if last is None or last.op != "click" or not last.name or "{" in last.name or (last.role, last.name) in (stateless or set()):
         return
     known = (last.role, last.name) in toggles
     reads = [st for st in spec.steps if st.op == "read"]
@@ -448,6 +455,16 @@ def fix_toggle_steps(spec: ToolSpec, toggles: set[tuple[str, str]]) -> None:
         spec.tests = [TestCase(args=[], expect_equals=want)]
 
 
+def uses_seen_controls(spec: ToolSpec, seen: dict[str, set[str]] | None) -> bool:
+    """Whether the tool clicks at least one control by a fixed name and every control it names was on the screens."""
+    if not seen:
+        return False
+    named = [st for st in spec.steps if st.op in ("click", "double_click", "type", "select") and st.role and st.name
+             and "{" not in st.name and not (st.role.lower() == CELL and CELL_ADDRESS.fullmatch(st.name))]
+    return any(st.op in ("click", "double_click") for st in named) and \
+        all(st.name in seen.get(st.role.lower(), set()) for st in named)
+
+
 def seen_toggles(lines: list[str]) -> set[tuple[str, str]]:
     """(role, name) of the controls the exploration saw checked: toggles, whatever their role says."""
     out = set()
@@ -459,7 +476,8 @@ def seen_toggles(lines: list[str]) -> set[tuple[str, str]]:
 
 
 def validate_spec(spec: ToolSpec, allowed_evidence: set[int], results: list[dict[str, Any]] | None = None,
-                  capabilities: set[int] | None = None, toggles: set[tuple[str, str]] | None = None) -> str | None:
+                  capabilities: set[int] | None = None, toggles: set[tuple[str, str]] | None = None,
+                  seen: dict[str, set[str]] | None = None, stateless: set[tuple[str, str]] | None = None) -> str | None:
     """Static checks before a spec is rendered. Returns a reason when rejected.
 
     `results` are the controls where the app shows results (see pipeline.result_targets), most used
@@ -486,9 +504,12 @@ def validate_spec(spec: ToolSpec, allowed_evidence: set[int], results: list[dict
         return "no steps"
     if any(r.get("role") == CELL for r in results or []):
         fix_cell_steps(spec)
-    fix_toggle_steps(spec, toggles or set())
-    # A tool built from a catalog capability is grounded in the recorded path it names.
-    if not any(e in allowed_evidence for e in spec.evidence) and not (capabilities and spec.capability in capabilities):
+    fix_toggle_steps(spec, toggles or set(), stateless)
+    # A tool built from a catalog capability is grounded in the recorded path it names, and one that only uses
+    # controls the screens showed (a toolbar's Underline next to the Bold an explorer clicked) in those controls:
+    # its test in the real app decides the rest.
+    if not any(e in allowed_evidence for e in spec.evidence) and not (capabilities and spec.capability in capabilities) \
+            and not uses_seen_controls(spec, seen):
         return "no supporting evidence from confident knowledge"
     params = {p.name for p in spec.params}
     last_target = None

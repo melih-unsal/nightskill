@@ -76,7 +76,14 @@ async def test_{{ case.test_name }}():
         rt.note_removed("{{ case.tool }}", shown, rt.rows_now())
 {% endif %}
     output = result.data if result.data is not None else (result.content[0].text if result.content else "")
+{% if case.acts %}
+    assert check(str(output), {{ case.contains | py }}, {{ case.equals | py }}), f"got {output!r}" + (
+        ", the same as before it acted: what it clicked changed nothing there, so that control may do something "
+        "else (a toolbar 'Clear' that clears formatting); try another route, such as a key or a menu command"
+        if before is not None and str(before).strip() == str(output).strip() else "")
+{% else %}
     assert check(str(output), {{ case.contains | py }}, {{ case.equals | py }}), f"got {output!r}"
+{% endif %}
 {% if case.acts %}
     assert before is None or str(before).strip() != str(output).strip(), (
         f"inconclusive: the tool read {output!r}, the same as before it acted, so the test cannot tell whether "
