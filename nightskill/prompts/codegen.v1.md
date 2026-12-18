@@ -1,6 +1,6 @@
 %% codegen v1: the task of one codegen call. The app, the knowledge and the rules are in codegen_context.v1.md,
 %% the cached system prompt, so every call of a generation reads them at the cache price.
-%% Variables: only, failures, second_look, more, batch, caps
+%% Variables: only, failures, second_look, more, batch, caps, retry
 {% if only %}
 Only produce specs for these tools (earlier versions failed their tests, fix them): {{ only }}
 {% if failures %}
@@ -17,6 +17,14 @@ the knowledge does not name at all.
 {% elif caps %}
 These tools are built already (each with what it does):
 {{ more }}
+{% if retry %}
+You were given the capabilities below before and built no tool for them, saying:
+{{ retry }}
+None of these is a reason to leave a capability out: an effect you cannot see is read where it shows (a cell, a
+toggle's state, a field of the dialog) or the test decides, a dialog is opened, filled with the arguments and
+confirmed, and value is the caller's to judge. Build one tool for each now. Leave one out only when a tool above does
+exactly the same thing, and then say which in `missing`.
+{% endif %}
 Build one tool for each capability below that none of the tools above does. Each was found on a recorded path
 through the app: the route is exactly what the exploration clicked, in order, and the controls are those of the
 screen the route opens. Set `capability` to its id (the number after C#).
@@ -28,10 +36,13 @@ screen the route opens. Set `capability` to its id (the number after C#).
 - A route that opens a dialog ends with its confirm button (OK, Insert, Replace) and then a read of what changed.
   A capability that acts on selected text first selects it (ctrl+a in the document) in the tool's own steps, and
   its test writes the text with setup.
-- Skip a capability that only navigates or shows something no caller would want. Do not skip one because you
-  are unsure it works: every tool is tested on a fresh copy of the app and only the ones that pass ship. When the
-  effect does not show in the document text (a chart, an image, a page break), read what does show it: the status
-  bar, the visible text, or the window title.
+- Skip a capability only when it does nothing but navigate. Never leave one out because its effect was not seen
+  while exploring, because you are unsure it works, because it seems of little value, or because it only opens a
+  dialog (open it, fill it with the arguments, confirm it): every tool is tested on a fresh copy of the app and only
+  the ones that pass ship. Read the effect where it shows: the cell of a sheet it wrote or changed (role 'table
+  cell', its address), the state of a toggle it turned on (Align Center, Bold: click with state "on", read with
+  source state), a field of a dialog, the status bar, or the visible text. The window title only shows which
+  window is open, never an edit.
 - Several capabilities that are steps of one task (open Find and Replace, type the search text, Replace All) are
   one tool with their values as arguments; list the others in `missing` only when no tool covers them.
 {{ caps }}
