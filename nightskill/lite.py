@@ -194,8 +194,11 @@ def start_daemon(opts: LiteOptions, log_path: Path, desktop_env: dict[str, str] 
     if not desktop and desktop_env is None:
         cmd.append("--web-only")
     env = {**os.environ, **(desktop_env or {})}
+    from nightskill.private_desktop import die_with_parent
+
     try:
-        return subprocess.Popen(cmd, stdout=out, stderr=subprocess.STDOUT, env=env)
+        return subprocess.Popen(cmd, stdout=out, stderr=subprocess.STDOUT, env=env,
+                                preexec_fn=die_with_parent if sys.platform.startswith("linux") else None)
     finally:
         out.close()  # the child has its own copy
 
