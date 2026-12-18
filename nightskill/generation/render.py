@@ -51,6 +51,8 @@ def step_text(step: dict[str, Any]) -> str:
         return f"Open the page `{step.get('text')}` of the app"
     if op == "select":
         return f"Choose `{step.get('text')}` in {target}"
+    if op == "click" and step.get("state"):
+        return f"Turn {target} {step['state']} (click it unless it is {step['state']} already)"
     return f"{op.replace('_', ' ').capitalize()} {target}"
 
 
@@ -63,7 +65,9 @@ def acts(t: ToolSpec) -> bool:
     desk opens on its ticket queue), and that is the right answer, not a tool that did nothing."""
     if not any(st.op == "read" for st in t.steps):
         return False
-    moves = [st for st in t.steps if st.op not in ("read", "wait")]
+    # Escape only closes what another tool left open: a tool that does nothing else is a lookup.
+    moves = [st for st in t.steps if st.op not in ("read", "wait")
+             and not (st.op == "key" and (st.keys or "").strip().lower() == "escape")]
     navigation = all(st.op == "navigate" or (st.op == "click" and (st.role or "").lower() in NAV_ROLES
                                              and "{" not in (st.name or "")) for st in moves)
     return bool(moves) and not navigation
