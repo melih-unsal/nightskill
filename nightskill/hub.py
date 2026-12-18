@@ -5,24 +5,47 @@ Agent Skills, the tests that verified them and the run report. `outputs/hub.json
 of the repository installs them from disk; a pip install downloads the files of one app from GitHub.
 
     nightskill hub                       list the apps
+    nightskill hub search "spreadsheet"  the apps and tools that match
     nightskill install gimp              copy the skills, then register the MCP server (asks first)
+    nightskill hub publish APP           share an app you learned: checked, then opened as a pull request
+
+Every file of an app is listed in the index with its SHA-256, and a download is checked against it.
 """
 
 from __future__ import annotations
 
+import hashlib
 import json
 import re
+import shutil
+import subprocess
+import tempfile
 from datetime import datetime, timezone
 from pathlib import Path
-from typing import Any
+from typing import Any, Callable
 
 import httpx
 
 from nightskill.config import get_settings
 
-RAW = "https://raw.githubusercontent.com/melih-unsal/nightskill/main/outputs"
+UPSTREAM = "melih-unsal/nightskill"
+RAW = f"https://raw.githubusercontent.com/{UPSTREAM}/main/outputs"
 INDEX = "hub.json"
 _SKIP = {"__pycache__", ".pytest_cache"}
+# Files a generated server writes while it is used: what happened on one machine, never part of the app.
+RUNTIME_FILES = {"failures.jsonl", "audit.jsonl", "approvals.json", "policy.json", "health.json", ".coverage"}
+MAX_FILE_BYTES = 10 * 1024 * 1024
+SECRET_PATTERNS = [
+    (re.compile(r"sk-ant-[A-Za-z0-9_\-]{20,}"), "an Anthropic API key"),
+    (re.compile(r"\bsk-(proj-)?[A-Za-z0-9]{32,}"), "an OpenAI API key"),
+    (re.compile(r"AIza[0-9A-Za-z_\-]{35}"), "a Google API key"),
+    (re.compile(r"\bAKIA[0-9A-Z]{16}\b"), "an AWS access key"),
+    (re.compile(r"\bgh[pousr]_[A-Za-z0-9]{36,}"), "a GitHub token"),
+    (re.compile(r"xox[baprs]-[A-Za-z0-9-]{10,}"), "a Slack token"),
+    (re.compile(r"-----BEGIN [A-Z ]*PRIVATE KEY-----"), "a private key"),
+    (re.compile(r'"storage_state"\s*:\s*\{\s*"cookies"'), "a saved browser session"),
+    (re.compile(r'"cookies"\s*:\s*\[\s*\{\s*"name"'), "browser cookies"),
+]
 
 
 def repo_outputs() -> Path | None:
@@ -35,7 +58,12 @@ def _files(app_dir: Path) -> list[str]:
     return sorted(
         str(p.relative_to(app_dir)) for p in app_dir.rglob("*")
         if p.is_file() and not (set(p.relative_to(app_dir).parts) & _SKIP) and p.suffix != ".pyc"
+        and p.name not in RUNTIME_FILES
     )
+
+
+def sha256(path: Path) -> str:
+    return hashlib.sha256(path.read_bytes()).hexdigest()
 
 
 def _report_numbers(report: str) -> dict[str, Any]:
@@ -66,9 +94,11 @@ def build_index(outputs: Path, apps: dict[str, dict[str, Any]] | None = None) ->
             "kind": app.get("kind", "desktop"),
             "platform": "web" if app.get("kind") == "web" else app.get("platform", "linux"),
             "launch": app.get("url") or app.get("launch", ""),
+            "about": " ".join((app.get("goal") or "").split())[:300],
             "tools": [{"name": s["name"], "description": s["description"]} for s in specs.values()],
             **_report_numbers(report),
-            "files": _files(d),
+            "files": (files := _files(d)),
+            "sha256": {f: sha256(d / f) for f in files},
         })
     return {"generated": datetime.now(timezone.utc).isoformat(timespec="seconds"), "apps": entries}
 
@@ -98,10 +128,159 @@ def fetch(name: str, dest_root: Path | None = None) -> Path:
     if local is not None and (local / name).exists():
         return local / name
     dest = (dest_root or get_settings().outputs_dir) / name
+    sums = e.get("sha256") or {}
     with httpx.Client(timeout=60, follow_redirects=True) as c:
         for rel in e["files"]:
+            if ".." in Path(rel).parts or Path(rel).is_absolute():
+                raise ValueError(f"the hub lists a file outside the app's folder: {rel}")
             r = c.get(f"{RAW}/{name}/{rel}")
             r.raise_for_status()
+            if rel in sums and hashlib.sha256(r.content).hexdigest() != sums[rel]:
+                raise ValueError(f"{name}/{rel} does not match the hub's checksum: the download was changed on the way. "
+                                 "Nothing of it was installed.")
             (dest / rel).parent.mkdir(parents=True, exist_ok=True)
             (dest / rel).write_bytes(r.content)
     return dest
+
+
+# search ------------------------------------------------------------------------------------------------------
+
+
+def _words(text: str) -> set[str]:
+    return {w for w in re.findall(r"[a-z0-9]+", (text or "").lower().replace("_", " ")) if len(w) > 1}
+
+
+def search(query: str, index: dict[str, Any] | None = None, limit: int = 10) -> list[dict[str, Any]]:
+    """The hub apps that match, best first: {"app": entry, "score": float, "tools": [names of matching tools]}.
+
+    An app's name or title counts most, then a tool's name, then a tool's description. A typo in the app's name
+    still matches ("libreofice")."""
+    from nightskill.resolve import score as name_score
+
+    index = index or load_index()
+    q = _words(query)
+    out = []
+    for e in index["apps"]:
+        head = name_score(query, e["name"], {"title": e.get("title", "")})
+        about = _words(e["name"].replace("-", " ")) | _words(e.get("title", ""))
+        sc = 3.0 * head if head >= 0.75 else 0.0
+        sc += 2.0 * len(q & about) / max(len(q), 1)
+        sc += 1.0 * len(q & (_words(e.get("about", "")) - about)) / max(len(q), 1)
+        tools = []
+        for t in e.get("tools", []):
+            tw = _words(t["name"]) | _words(t.get("description", ""))
+            hits = len(q & tw)
+            if hits:
+                tools.append((hits + len(q & _words(t["name"])), t["name"]))
+        if tools:
+            sc += max(h for h, _ in tools) / max(len(q), 1)
+        if sc > 0:
+            out.append({"app": e, "score": round(sc, 3), "tools": [n for _, n in sorted(tools, key=lambda x: -x[0])]})
+    return sorted(out, key=lambda r: -r["score"])[:limit]
+
+
+# publish ------------------------------------------------------------------------------------------------------
+
+REQUIRED = ("mcp_server/server.py", "mcp_server/tool_specs.json", "mcp_server/ns_runtime.py",
+            "mcp_server/requirements.txt", "report.md")
+
+
+def check(app_dir: Path) -> list[str]:
+    """What keeps an app's folder out of the hub: missing parts, untested tools, secrets, huge files."""
+    problems = [f"{rel} is missing" for rel in REQUIRED if not (app_dir / rel).exists()]
+    if problems:
+        return problems
+    try:
+        specs = json.loads((app_dir / "mcp_server" / "tool_specs.json").read_text())
+    except ValueError as exc:
+        return [f"mcp_server/tool_specs.json is not valid JSON: {exc}"]
+    if not specs:
+        problems.append("the app has no verified tools")
+    if not list((app_dir / "mcp_server" / "tests").glob("test_*.py")):
+        problems.append("mcp_server/tests has no tests")
+    skills = app_dir / "skills"
+    if not skills.is_dir() or not list(skills.glob("*/SKILL.md")):
+        problems.append("skills/ has no SKILL.md")
+    for rel in _files(app_dir):
+        path = app_dir / rel
+        if path.stat().st_size > MAX_FILE_BYTES:
+            problems.append(f"{rel} is larger than {MAX_FILE_BYTES // (1024 * 1024)} MB")
+            continue
+        try:
+            text = path.read_text(errors="ignore")
+        except OSError:
+            continue
+        for pattern, what in SECRET_PATTERNS:
+            if pattern.search(text):
+                problems.append(f"{rel} holds {what}: remove it before sharing")
+    return problems
+
+
+def stage(app_dir: Path, dest: Path) -> Path:
+    """A copy of the app's folder with only what the hub keeps (no caches, no logs of its use)."""
+    if dest.exists():
+        shutil.rmtree(dest)
+    for rel in _files(app_dir):
+        (dest / rel).parent.mkdir(parents=True, exist_ok=True)
+        shutil.copy2(app_dir / rel, dest / rel)
+    return dest
+
+
+Runner = Callable[[list[str], Path | None], str]
+
+
+def run_command(cmd: list[str], cwd: Path | None = None) -> str:
+    done = subprocess.run(cmd, cwd=cwd, capture_output=True, text=True)
+    if done.returncode != 0:
+        raise RuntimeError(f"`{' '.join(cmd[:3])}` failed: {(done.stderr or done.stdout).strip()[-400:]}")
+    return done.stdout.strip()
+
+
+def publish(app: str, app_dir: Path, *, repo: str = UPSTREAM, run: Runner = run_command,
+            workdir: Path | None = None, note: str = "", combine: Callable[[Path, Path], dict[str, Any]] | None = None,
+            ) -> dict[str, Any]:
+    """Opens a pull request that adds (or updates) `app` in the hub, from the user's own fork, with the GitHub CLI.
+
+    Returns {"login", "branch", "url", "tools"}. The app's folder is checked first (check()); the hub's index is
+    rebuilt in the pull request, so `nightskill hub` lists the app once it is merged. When the hub already has the
+    app, `combine(hub_folder, new_folder)` merges the two (the hub keeps the tools of both)."""
+    problems = check(app_dir)
+    if problems:
+        raise ValueError("; ".join(problems))
+    login = run(["gh", "api", "user", "--jq", ".login"], None).strip()
+    if not login:
+        raise RuntimeError("the GitHub CLI is not logged in")
+    run(["gh", "repo", "fork", repo, "--clone=false"], None)
+    tmp = Path(workdir or tempfile.mkdtemp(prefix="nightskill-publish-"))
+    clone = tmp / "hub"
+    run(["git", "clone", "--depth", "1", f"https://github.com/{repo}.git", str(clone)], None)
+    branch = f"hub/{app}-{datetime.now(timezone.utc).strftime('%Y%m%d%H%M%S')}"
+    run(["git", "checkout", "-b", branch], clone)
+    target = clone / "outputs" / app
+    existed = target.exists()
+    merged: dict[str, Any] = {}
+    if existed and combine is not None:
+        merged = combine(target, app_dir)
+    else:
+        stage(app_dir, target)
+    import yaml
+
+    apps_yaml = clone / "config" / "apps.yaml"
+    apps = (yaml.safe_load(apps_yaml.read_text()) or {}).get("apps", {}) if apps_yaml.exists() else {}
+    (clone / "outputs" / INDEX).write_text(json.dumps(build_index(clone / "outputs", apps), indent=2) + "\n")
+    tools = sorted(json.loads((target / "mcp_server" / "tool_specs.json").read_text()))
+    run(["git", "add", "-A", "outputs"], clone)
+    verb = "Update" if existed else "Add"
+    run(["git", "-c", "user.name=" + login, "-c", f"user.email={login}@users.noreply.github.com", "commit", "-q", "-m",
+         f"{verb} {app} in the hub: {len(tools)} verified tools"], clone)
+    run(["gh", "auth", "setup-git"], None)
+    run(["git", "push", "-q", f"https://github.com/{login}/{repo.split('/')[1]}.git", f"HEAD:{branch}"], clone)
+    body = (f"{verb}s **{app}** in the nightskill hub, learned and verified with nightskill.\n\n"
+            f"Tools ({len(tools)}): " + ", ".join(f"`{t}`" for t in tools) + "\n\n"
+            + (f"{note}\n\n" if note else "")
+            + (f"Combined with the hub's copy: {merged.get('summary')}\n\n" if merged.get("summary") else "")
+            + "Opened with `nightskill hub publish`. The run report is in `outputs/" + app + "/report.md`.")
+    url = run(["gh", "pr", "create", "--repo", repo, "--head", f"{login}:{branch}", "--base", "main",
+               "--title", f"{verb} {app} in the hub ({len(tools)} tools)", "--body", body], clone).strip()
+    return {"login": login, "branch": branch, "url": url.splitlines()[-1] if url else "", "tools": tools,
+            "updated": existed, "merged": merged}

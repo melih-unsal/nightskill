@@ -20,6 +20,8 @@ nightskill repair APP [--tool T] [--lite]        relearn and retest the tools th
 nightskill test APP [--e2e]                      run the generated tests on this machine
 nightskill install-skills APP [--agent A]        copy skills to claude, codex, gemini, copilot or all (asks first)
 nightskill hub | install APP [--agent A]         apps already learned, and their skills and MCP server
+nightskill hub search WORDS                      apps and tools in the hub that match ("word count")
+nightskill hub publish APP [--dry-run]           share an app you learned: checked, then a pull request
 nightskill memory l0 | search Q | grep P | promote | approve ID | reject ID
 nightskill providers | doctor | hello            check providers, services, slots and tracing
 nightskill doctor --fix [--local]                repair the browser, folders, .env and local models (asks first)
@@ -80,6 +82,17 @@ exploring  groups 2/5  steps 34  $0.12 of $0.50 [#####---------------] 24%  3:12
 The line turns yellow past 60% of the budget and red past 90%. `--detach` starts the run and returns;
 `--no-progress` (or `NIGHTSKILL_NO_PROGRESS=1`) hides the line. In a pipe or in CI nothing is drawn, and the cost
 is printed as a line each time another tenth of the budget is spent. Ctrl-C stops following, not the run.
+
+## Share what you learned
+
+`nightskill hub publish APP` shares an app you learned with everyone. The folder is checked first: every part is
+there, the tools have tests, no file is over 10 MB, and no file holds an API key, a token, a private key, a saved
+browser session or cookies. Then, with the GitHub CLI (`gh auth login` once), it forks the hub repository, adds the
+app under `outputs/`, rebuilds the index and opens a pull request. `--dry-run` only runs the checks. CI runs the
+same checks on every pull request, so a merged app installs for anyone with `nightskill install APP`.
+
+Every file in the hub's index has its SHA-256. `nightskill install` checks each download against it and installs
+nothing when one does not match.
 
 ## When something fails
 
