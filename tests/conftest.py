@@ -95,12 +95,13 @@ def fake_llm(monkeypatch):
         return raw, parsed
 
     import nightskill.agents.orchestrator as orch
+    import nightskill.agents.research as research
     import nightskill.agents.subagent as sub
     import nightskill.memory.l0 as l0
     import nightskill.memory.l2 as l2
     import nightskill.models.llm as llm
 
-    for mod in (llm, l0, l2, orch, sub):
+    for mod in (llm, l0, l2, orch, sub, research):
         monkeypatch.setattr(mod, "invoke", fake_invoke)
     fake_invoke.answers = answers  # type: ignore[attr-defined]
     fake_invoke.calls = calls  # type: ignore[attr-defined]

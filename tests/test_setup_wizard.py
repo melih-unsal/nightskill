@@ -63,6 +63,7 @@ def env_file(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> Path:
     monkeypatch.setenv("NIGHTSKILL_ENV_FILE", str(path))
     for p in wiz.PROVIDERS.values():
         monkeypatch.delenv(p["env"], raising=False)
+    monkeypatch.setenv("TAVILY_API_KEY", "tvly-set")  # the search step has its own tests (test_research.py)
     monkeypatch.setattr(lite, "chromium_installed", lambda: True)
     monkeypatch.setattr(wiz, "ollama_running", lambda *a, **k: False)
     return path

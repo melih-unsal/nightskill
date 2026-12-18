@@ -62,6 +62,7 @@ server = [
   "langfuse>=3.0",
   "fastmcp>=2.10",
   "fastembed>=0.4",
+  "ddgs>=9",
 ]
 # What runs inside the sandbox desktop container.
 sandbox = [
