@@ -117,6 +117,7 @@ nav:
       - Export to other formats: export.md
       - QA mode: qa.md
       - Teach by showing: record.md
+      - Slack and WhatsApp: chat.md
   - Reference:
       - Model providers: models.md
       - Local models: local-models.md

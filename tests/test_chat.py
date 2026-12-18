@@ -1,0 +1,310 @@
+"""Slack and WhatsApp: signed webhooks, allowed people, the commands, and messages when runs finish or a tool waits
+for an approval."""
+
+from __future__ import annotations
+
+import asyncio
+import hashlib
+import hmac
+import json
+import shutil
+import time
+from pathlib import Path
+from urllib.parse import urlencode
+
+import pytest
+from fastapi.testclient import TestClient
+from typer.testing import CliRunner
+
+from nightskill import chat as C
+from nightskill.cli import app as cli
+
+ROOT = Path(__file__).resolve().parent.parent
+SLACK_SECRET, WA_SECRET = "slack-secret", "wa-secret"
+
+
+class FakeBot(C.Bot):
+    """The real commands, with the nightskill API and the CLI stubbed."""
+
+    def __init__(self) -> None:
+        super().__init__(api="http://api.test")
+        self.runs_ = {"r1": {"id": "r1", "app": "todo", "status": "running", "cost_usd": 0.01, "budget_usd": 0.5}}
+        self.cli_calls: list[tuple[str, ...]] = []
+
+    async def _api(self, method, path, **kw):
+        if method == "POST" and path == "/api/runs":
+            run = {"id": "r2", "app": kw["json"]["app"], "status": "pending", "cost_usd": 0.0,
+                   "budget_usd": kw["json"].get("budget_usd", 1.0)}
+            self.runs_["r2"] = run
+            return run
+        if path == "/api/runs":
+            return list(self.runs_.values())
+        return self.runs_[path.rsplit("/", 1)[1]]
+
+    async def run_cli(self, *args, timeout=3600):
+        self.cli_calls.append(args)
+        return 0, "┏━━━━┓\n│ todo_add │ works │\nAll 6 tested tools of todo work.\n"
+
+
+def run(coro):
+    return asyncio.run(coro)
+
+
+# signatures and people ------------------------------------------------------------------------------------------
+
+
+def _slack_headers(body: bytes, secret: str = SLACK_SECRET, ts: int | None = None) -> dict[str, str]:
+    ts = ts or int(time.time())
+    mac = hmac.new(secret.encode(), f"v0:{ts}:".encode() + body, hashlib.sha256).hexdigest()
+    return {"X-Slack-Request-Timestamp": str(ts), "X-Slack-Signature": f"v0={mac}"}
+
+
+def _wa_headers(body: bytes, secret: str = WA_SECRET) -> dict[str, str]:
+    return {"X-Hub-Signature-256": "sha256=" + hmac.new(secret.encode(), body, hashlib.sha256).hexdigest()}
+
+
+def test_slack_signatures() -> None:
+    body = b'{"a":1}'
+    h = _slack_headers(body)
+    assert C.slack_signature_ok(body, h["X-Slack-Request-Timestamp"], h["X-Slack-Signature"], SLACK_SECRET)
+    assert not C.slack_signature_ok(b'{"a":2}', h["X-Slack-Request-Timestamp"], h["X-Slack-Signature"], SLACK_SECRET)
+    assert not C.slack_signature_ok(body, h["X-Slack-Request-Timestamp"], h["X-Slack-Signature"], "other")
+    old = _slack_headers(body, ts=int(time.time()) - 600)  # a replay
+    assert not C.slack_signature_ok(body, old["X-Slack-Request-Timestamp"], old["X-Slack-Signature"], SLACK_SECRET)
+    assert not C.slack_signature_ok(body, h["X-Slack-Request-Timestamp"], h["X-Slack-Signature"], "")
+
+
+def test_whatsapp_signatures() -> None:
+    body = b'{"entry":[]}'
+    assert C.whatsapp_signature_ok(body, _wa_headers(body)["X-Hub-Signature-256"], WA_SECRET)
+    assert not C.whatsapp_signature_ok(body + b" ", _wa_headers(body)["X-Hub-Signature-256"], WA_SECRET)
+    assert not C.whatsapp_signature_ok(body, "", WA_SECRET)
+
+
+def test_only_allowed_people(monkeypatch) -> None:
+    monkeypatch.delenv("NIGHTSKILL_SLACK_ALLOWED_USERS", raising=False)
+    assert not C.allowed("slack", "U1")  # nobody until the owner says so
+    monkeypatch.setenv("NIGHTSKILL_SLACK_ALLOWED_USERS", "U1, U2")
+    assert C.allowed("slack", "U2") and not C.allowed("slack", "U3")
+    monkeypatch.setenv("NIGHTSKILL_WHATSAPP_ALLOWED_NUMBERS", "+905551112233")
+    assert C.allowed("whatsapp", "905551112233")
+    assert "NIGHTSKILL_SLACK_ALLOWED_USERS=U3" in C.not_allowed("slack", "U3")
+
+
+# the commands ---------------------------------------------------------------------------------------------------
+
+
+def test_commands() -> None:
+    bot = FakeBot()
+    said: list[str] = []
+
+    async def reply(text: str) -> None:
+        said.append(text)
+
+    assert run(bot.handle("help", reply)).startswith("nightskill commands")
+    assert run(bot.handle("<@U0BOT> runs", reply)) == "r1  todo  running  $0.01"
+    out = run(bot.handle("learn todo $0.4", reply))
+    assert out.startswith("Started run r2 for todo (budget $0.40)") and "r2" in bot.watched
+    assert "is not a budget" in run(bot.handle("learn todo lots", reply))
+    assert run(bot.handle("status r1", reply)).startswith("Run r1 (todo): running")
+    assert "I do not know 'dance'" in run(bot.handle("dance", reply))
+    assert "word" in run(bot.handle("search word count", reply)) or "Nothing" in run(bot.handle("search word count", reply))
+
+
+def test_heal_and_qa_answer_when_done() -> None:
+    bot = FakeBot()
+    said: list[str] = []
+
+    async def reply(text: str) -> None:
+        said.append(text)
+
+    async def go() -> str:
+        first = await bot.handle("heal todo", reply)
+        await asyncio.gather(*bot.tasks)
+        return first
+
+    assert "Healing todo" in run(go())
+    assert bot.cli_calls == [("heal", "todo")]
+    assert said == ["heal: done\ntodo_add │ works\nAll 6 tested tools of todo work."]
+    run(bot.handle("qa http://x.test/", reply))
+
+
+def test_approvals_from_chat(tmp_path, monkeypatch) -> None:
+    from nightskill import approvals
+    from nightskill.runtime import ns_runtime as rt
+
+    d = tmp_path / "todo" / "mcp_server"
+    shutil.copytree(ROOT / "outputs" / "todo" / "mcp_server", d, ignore=shutil.ignore_patterns("__pycache__"))
+    monkeypatch.setattr(approvals, "server_dirs", lambda: [d])
+    monkeypatch.setattr(rt, "HERE", d)
+    monkeypatch.setattr(rt, "_off", lambda: False)
+    spec = {"name": "todo_delete", "destructive": True, "destructive_why": "clicks 'Delete'", "steps": []}
+    with pytest.raises(rt.ToolError):
+        rt.gate({"name": "todo"}, spec, {"title": "Buy milk"})
+    aid = approvals.requests()[0]["id"]
+
+    bot = FakeBot()
+    told: list[str] = []
+
+    async def notify(text: str) -> None:
+        told.append(text)
+
+    run(bot.poll(notify))
+    assert len(told) == 1 and f"approve {aid}" in told[0] and "todo_delete" in told[0]
+    run(bot.poll(notify))
+    assert len(told) == 1  # told once
+
+    async def reply(text: str) -> None:
+        pass
+
+    assert aid in run(bot.handle("approvals", reply))
+    assert run(bot.handle(f"approve {aid}", reply)).startswith("Approved todo_delete")
+    assert "already approved" in run(bot.handle(f"deny {aid}", reply))
+    assert "no request" in run(bot.handle("approve nope", reply))
+    assert rt.gate({"name": "todo"}, spec, {"title": "Buy milk"}) == "approved"
+
+
+def test_a_finished_run_is_announced_once() -> None:
+    bot = FakeBot()
+    said: list[str] = []
+
+    async def reply(text: str) -> None:
+        said.append(text)
+
+    run(bot.handle("learn todo 0.5", reply))
+    run(bot.poll(None))
+    assert said == []
+    bot.runs_["r2"].update(status="done", cost_usd=0.03,
+                           summary={"tools": [{"name": "todo_add", "status": "verified"},
+                                              {"name": "todo_x", "status": "failed"}]})
+    run(bot.poll(None))
+    assert said == ["Run r2 (todo): done, $0.03, 1 verified tools: todo_add"] and "r2" not in bot.watched
+    run(bot.poll(None))
+    assert len(said) == 1
+
+
+# the webhooks ---------------------------------------------------------------------------------------------------
+
+
+@pytest.fixture
+def server(monkeypatch):
+    monkeypatch.setenv("NIGHTSKILL_SLACK_SIGNING_SECRET", SLACK_SECRET)
+    monkeypatch.setenv("NIGHTSKILL_WHATSAPP_APP_SECRET", WA_SECRET)
+    monkeypatch.setenv("NIGHTSKILL_WHATSAPP_VERIFY_TOKEN", "verify-me")
+    monkeypatch.setenv("NIGHTSKILL_SLACK_ALLOWED_USERS", "U1")
+    monkeypatch.setenv("NIGHTSKILL_WHATSAPP_ALLOWED_NUMBERS", "905551112233")
+    sent: list[tuple[str, str, str]] = []
+
+    async def slack_post(channel, text, thread_ts=None):
+        sent.append(("slack", channel, text))
+
+    async def whatsapp_send(to, text):
+        sent.append(("whatsapp", to, text))
+
+    monkeypatch.setattr(C, "slack_post", slack_post)
+    monkeypatch.setattr(C, "whatsapp_send", whatsapp_send)
+    with TestClient(C.create_app(FakeBot(), poll_seconds=0, inline=True)) as client:
+        yield client, sent
+
+
+def test_slack_url_verification_and_bad_signatures(server) -> None:
+    client, _ = server
+    body = json.dumps({"type": "url_verification", "challenge": "abc"}).encode()
+    r = client.post("/slack/events", content=body, headers=_slack_headers(body))
+    assert r.json() == {"challenge": "abc"}
+    r = client.post("/slack/events", content=body, headers=_slack_headers(body, secret="wrong"))
+    assert r.status_code == 401
+
+
+def test_slack_mentions_are_answered_in_the_thread(server) -> None:
+    client, sent = server
+
+    def event(user: str, text: str, eid: str) -> bytes:
+        return json.dumps({"type": "event_callback", "event_id": eid, "event": {
+            "type": "app_mention", "user": user, "text": text, "channel": "C1", "ts": "1.1"}}).encode()
+
+    body = event("U1", "<@UBOT> runs", "E1")
+    assert client.post("/slack/events", content=body, headers=_slack_headers(body)).status_code == 200
+    client.post("/slack/events", content=body, headers=_slack_headers(body))  # Slack retries: answered once
+    body = event("U9", "<@UBOT> runs", "E2")
+    client.post("/slack/events", content=body, headers=_slack_headers(body))
+    bot = json.dumps({"type": "event_callback", "event_id": "E3", "event": {
+        "type": "message", "bot_id": "B1", "text": "runs", "channel": "C1"}}).encode()
+    client.post("/slack/events", content=bot, headers=_slack_headers(bot))  # its own messages: ignored
+    chatter = json.dumps({"type": "event_callback", "event_id": "E4", "event": {
+        "type": "message", "channel_type": "channel", "user": "U1", "text": "runs", "channel": "C1"}}).encode()
+    client.post("/slack/events", content=chatter, headers=_slack_headers(chatter))  # not addressed to the bot
+    dm = json.dumps({"type": "event_callback", "event_id": "E5", "event": {
+        "type": "message", "channel_type": "im", "user": "U1", "text": "runs", "channel": "D1", "ts": "2.1"}}).encode()
+    client.post("/slack/events", content=dm, headers=_slack_headers(dm))
+    assert sent == [("slack", "C1", "r1  todo  running  $0.01"),
+                    ("slack", "C1", C.not_allowed("slack", "U9")),
+                    ("slack", "D1", "r1  todo  running  $0.01")]
+
+
+def test_the_slash_command(server) -> None:
+    client, _ = server
+    body = urlencode({"user_id": "U1", "channel_id": "C1", "text": "learn todo 0.2"}).encode()
+    r = client.post("/slack/command", content=body, headers={**_slack_headers(body),
+                                                             "Content-Type": "application/x-www-form-urlencoded"})
+    assert r.status_code == 200 and r.json()["text"].startswith("Started run r2 for todo (budget $0.20)")
+
+
+def test_whatsapp_verify_and_messages(server) -> None:
+    client, sent = server
+    q = {"hub.mode": "subscribe", "hub.verify_token": "verify-me", "hub.challenge": "1234"}
+    assert client.get("/whatsapp/webhook", params=q).text == "1234"
+    assert client.get("/whatsapp/webhook", params={**q, "hub.verify_token": "no"}).status_code == 403
+
+    def msg(sender: str, text: str) -> bytes:
+        return json.dumps({"entry": [{"changes": [{"value": {"messages": [
+            {"from": sender, "type": "text", "text": {"body": text}}]}}]}]}).encode()
+
+    body = msg("905551112233", "status r1")
+    assert client.post("/whatsapp/webhook", content=body, headers=_wa_headers(body)).status_code == 200
+    body = msg("15550000000", "runs")
+    client.post("/whatsapp/webhook", content=body, headers=_wa_headers(body))
+    assert client.post("/whatsapp/webhook", content=body, headers=_wa_headers(body, "x")).status_code == 401
+    assert sent[0] == ("whatsapp", "905551112233", "Run r1 (todo): running, $0.01")
+    assert sent[1] == ("whatsapp", "15550000000", C.not_allowed("whatsapp", "15550000000"))
+    assert len(sent) == 2
+
+
+def test_the_real_senders_call_the_platform_apis(monkeypatch) -> None:
+    import httpx
+
+    calls = []
+
+    class Client:
+        def __init__(self, **kw):
+            pass
+
+        async def __aenter__(self):
+            return self
+
+        async def __aexit__(self, *a):
+            return False
+
+        async def post(self, url, json, headers):
+            calls.append((url, json, headers["Authorization"]))
+
+    monkeypatch.setattr(httpx, "AsyncClient", Client)
+    monkeypatch.setenv("NIGHTSKILL_SLACK_BOT_TOKEN", "xoxb-1")
+    monkeypatch.setenv("NIGHTSKILL_WHATSAPP_TOKEN", "wa-1")
+    monkeypatch.setenv("NIGHTSKILL_WHATSAPP_PHONE_NUMBER_ID", "123")
+    run(C.slack_post("C1", "hi", "1.1"))
+    run(C.whatsapp_send("905551112233", "hi"))
+    assert calls[0] == ("https://slack.com/api/chat.postMessage", {"channel": "C1", "text": "hi", "thread_ts": "1.1"},
+                        "Bearer xoxb-1")
+    assert calls[1] == ("https://graph.facebook.com/v21.0/123/messages",
+                        {"messaging_product": "whatsapp", "to": "905551112233", "type": "text", "text": {"body": "hi"}},
+                        "Bearer wa-1")
+
+
+def test_chat_commands_in_the_terminal(monkeypatch) -> None:
+    res = CliRunner().invoke(cli, ["chat", "try", "help"])
+    assert res.exit_code == 0 and "approve ID" in res.output
+    for var in ("NIGHTSKILL_SLACK_SIGNING_SECRET", "NIGHTSKILL_SLACK_BOT_TOKEN", "NIGHTSKILL_WHATSAPP_APP_SECRET"):
+        monkeypatch.delenv(var, raising=False)
+    res = CliRunner().invoke(cli, ["chat", "serve"])
+    assert res.exit_code != 0 and "neither Slack nor WhatsApp is set up" in res.output

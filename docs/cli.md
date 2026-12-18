@@ -34,6 +34,7 @@ nightskill export APP [--as FORMAT]              OpenAPI, OpenAI or Anthropic to
 nightskill qa URL|APP [--fail-on high]           find bugs instead of learning: errors, broken links, a11y
 nightskill record URL|APP --name TAG             do a task once in a browser window: it becomes a tool
 nightskill describe APP --name TAG "TEXT"        a skill from your words, using the app's tools
+nightskill chat serve | chat try "TEXT"           answer Slack and WhatsApp: runs, approvals, heal, qa
 nightskill memory l0 | search Q | grep P | promote | approve ID | reject ID
 nightskill providers | doctor | hello            check providers, services, slots and tracing
 nightskill doctor --fix [--local]                repair the browser, folders, .env and local models (asks first)
@@ -51,7 +52,7 @@ nightskill login URL                             log in once from the terminal, 
 
 `learn --lite` continues the app's last run when it did not finish (Ctrl-C, a crash); `--new` starts over.
 `repair`, `heal`, `schedule` and `diff` are explained in [When the app changes](outputs.md#when-the-app-changes). `policy`, `approvals` and
-`audit` are explained in [Safety and approvals](safety.md), `export` in [Export to other formats](export.md), `qa` in [QA mode](qa.md), `record` and `describe` in [Teach by showing](record.md).
+`audit` are explained in [Safety and approvals](safety.md), `export` in [Export to other formats](export.md), `qa` in [QA mode](qa.md), `record` and `describe` in [Teach by showing](record.md), `chat` in [Slack and WhatsApp](chat.md).
 
 `access`, `captcha`, `session`, `credentials` and `login` are explained in [Hard to reach web apps](web-apps.md).
 
