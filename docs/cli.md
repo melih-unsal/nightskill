@@ -23,6 +23,7 @@ nightskill hub | install APP [--agent A]         apps already learned, and their
 nightskill hub search WORDS                      apps and tools in the hub that match ("word count")
 nightskill hub publish APP [--dry-run]           share an app you learned: checked, then a pull request
 nightskill hub contributors                      everyone who taught the hub an app, most tools first
+nightskill hub combine APP FOLDER                combine another learned copy of APP into yours
 nightskill memory l0 | search Q | grep P | promote | approve ID | reject ID
 nightskill providers | doctor | hello            check providers, services, slots and tracing
 nightskill doctor --fix [--local]                repair the browser, folders, .env and local models (asks first)
@@ -91,6 +92,12 @@ there, the tools have tests, no file is over 10 MB, and no file holds an API key
 browser session or cookies. Then, with the GitHub CLI (`gh auth login` once), it forks the hub repository, adds the
 app under `outputs/`, rebuilds the index and opens a pull request. `--dry-run` only runs the checks. CI runs the
 same checks on every pull request, so a merged app installs for anyone with `nightskill install APP`.
+
+Runs of the same app rarely ship the same tools, so an app the hub already has is combined, not replaced:
+tools with the same steps become one (the hub's name stays, the tests of both are kept), new tools are added,
+and a tool with the same name but other steps is replaced by the newer one, which was verified on the app as it
+is now. The server, its tests and the skills are rendered again from the combined list, and `report.md` notes
+what each contribution added. `nightskill hub combine APP FOLDER` does the same on your machine.
 
 Your GitHub name goes with what you share. Each app keeps a `contributors.json` with who gave which tools, and an
 update keeps the earlier contributors. `nightskill hub` shows who taught each app, `nightskill install` thanks

@@ -764,6 +764,26 @@ def hub_contributors() -> None:
     console.print("Share an app you learned with: nightskill hub publish APP")
 
 
+@hub_app.command("combine")
+def hub_combine(
+    app_name: str = typer.Argument(..., metavar="APP", help="The app in the outputs dir to combine into"),
+    other: Path = typer.Argument(..., help="Another learned copy of the same app (its folder: mcp_server/, skills/)"),
+) -> None:
+    """Combine another learned copy of an app into yours: the tools of both, once each.
+
+    Runs rarely ship the same tools. Tools with the same steps become one (your name stays, the tests of both are
+    kept), new ones are added, and a tool with the same name but other steps is replaced by the other copy's."""
+    from nightskill.hub_merge import combine
+
+    mine = get_settings().outputs_dir / app_name
+    for folder in (mine, other):
+        if not (folder / "mcp_server" / "tool_specs.json").exists():
+            _fail(Problem(f"{folder} is not a learned app (no mcp_server/tool_specs.json)",
+                          "point at an app's output folder, the one with report.md, skills/ and mcp_server/"))
+    res = combine(mine, other)
+    console.print(f"Combined into {mine}: {res['summary']}. {len(res['tools'])} tools now.", soft_wrap=True)
+
+
 @hub_app.command("publish")
 def hub_publish(
     app_name: str = typer.Argument(..., metavar="APP", help="An app you learned (a folder in the outputs dir)"),
@@ -804,9 +824,13 @@ def hub_publish(
         raise typer.Exit(1)
     try:
         with console.status("Opening the pull request..."):
-            res = hub.publish(app_name, folder, repo=repo, note=note)
+            from nightskill.hub_merge import combine
+
+            res = hub.publish(app_name, folder, repo=repo, note=note, combine=combine)
     except (RuntimeError, ValueError) as exc:
         _fail(Problem(f"publishing failed: {exc}", "check `gh auth status`, then try again"))
+    if res.get("merged", {}).get("summary"):
+        console.print(f"The hub already had {app_name}: combined, {res['merged']['summary']}.", soft_wrap=True)
     console.print(f"[green]Thank you, @{res['login']}![/green] Pull request: {res['url']}")
     console.print(f"Once it is merged, anyone can install it with `nightskill install {app_name}`, and everyone who "
                   f"does is told that @{res['login']} taught nightskill these {len(res['tools'])} tools.")
