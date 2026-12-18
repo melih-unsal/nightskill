@@ -3,7 +3,7 @@
 Every message nightskill prints for a failure has the same two parts:
 
     error  Cannot reach the nightskill API at http://localhost:8000.
-    fix    Start it with `docker compose up`, or learn a web app without Docker: nightskill learn URL --lite
+    fix    Start it with `docker compose up`, or learn without Docker: nightskill learn URL --lite (or an app's name)
 
 `Problem` carries both. `explain()` turns the exceptions people hit most (no API, no model key, a busy port, a
 missing extra, a missing browser) into a Problem, so even an unexpected failure ends with a next step instead
@@ -62,8 +62,8 @@ def show(console: Any, what: str | BaseException, fix: str = "") -> None:
 
 def api_unreachable(url: str) -> Problem:
     return Problem(f"Cannot reach the nightskill API at {url}.",
-                   "Start it with `docker compose up`, or learn a web app without Docker: "
-                   "nightskill learn URL --lite. If the API runs elsewhere, set NIGHTSKILL_API_URL.", code=2)
+                   "Start it with `docker compose up`, or learn without Docker: "
+                   "nightskill learn URL --lite (or an app's name). If the API runs elsewhere, set NIGHTSKILL_API_URL.", code=2)
 
 
 def http_problem(status: int, detail: str, path: str = "") -> Problem:

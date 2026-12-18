@@ -165,12 +165,44 @@ async def test_a_link_becomes_a_web_app_entry(clean_env: Path, local_site: str) 
     assert await lite.register_app(local_site) == name  # the same link again: the same app, not tiny-tasks-2
 
 
-async def test_only_web_apps_run_in_lite_mode(clean_env: Path) -> None:
-    with pytest.raises(lite.LiteError, match="desktop app"):
+async def test_desktop_apps_run_in_lite_mode_only_when_installed_here(clean_env: Path, monkeypatch) -> None:
+    import nightskill.sandbox.daemon as daemon
+
+    monkeypatch.setattr(lite, "host_platform", lambda: "linux")
+    monkeypatch.setattr(daemon, "missing_programs", lambda launch: ["galculator"])
+    with pytest.raises(lite.LiteError, match="not installed on this computer"):
+        await lite.register_app("calculator")
+    monkeypatch.setattr(daemon, "missing_programs", lambda launch: [])
+    assert await lite.register_app("calculator") == "calculator"
+    assert lite.app_kind("calculator") == "desktop" and lite.app_kind("https://x.org") == "web"
+    monkeypatch.setattr(lite, "host_platform", lambda: "windows")
+    with pytest.raises(lite.LiteError, match="linux app and this computer runs windows"):
         await lite.register_app("calculator")
     with pytest.raises(lite.LiteError, match="unknown app"):
         await lite.register_app("no-such-app")
     assert lite.is_url("https://example.org/x") and lite.is_url("www.example.org") and not lite.is_url("todo")
+
+
+def test_a_desktop_app_needs_a_private_desktop_here_or_a_yes_on_a_mac(clean_env: Path, monkeypatch) -> None:
+    import nightskill.private_desktop as PD
+    import nightskill.sandbox.daemon as daemon
+
+    monkeypatch.setattr(daemon, "missing_programs", lambda launch: [])
+    opts = lite.LiteOptions()
+    assert lite.check_slot("https://x.org", opts) is False  # a web app: a browser slot
+    monkeypatch.setattr(lite, "host_platform", lambda: "linux")
+    monkeypatch.setattr(PD, "problems", lambda: ["xvfb"])
+    with pytest.raises(lite.LiteError, match="lacks xvfb") as err:
+        lite.check_slot("calculator", opts)
+    assert "sudo apt install" in err.value.fix
+    monkeypatch.setattr(PD, "problems", lambda: [])
+    assert lite.check_slot("calculator", opts) is True
+    monkeypatch.setattr(lite, "host_platform", lambda: "macos")
+    monkeypatch.setattr(lite, "check_desktop_app", lambda name: {"title": "Calculator"})
+    with pytest.raises(lite.LiteError, match="uses this Mac's screen"):
+        lite.check_slot("calculator", opts)
+    opts.use_screen = True
+    assert lite.check_slot("calculator", opts) is True
 
 
 async def test_an_unreachable_link_is_a_clear_error(clean_env: Path) -> None:

@@ -41,6 +41,7 @@ Gemini CLI, Copilot CLI or any MCP client can then use the app with one tool cal
 pip install "nightskill[lite]"
 nightskill init                                            # pick a model provider, check the key
 nightskill learn https://your.app --lite --connect claude  # learn, test, install into Claude Code
+nightskill learn slack --lite                              # or a name: the web app, or the app on this computer
 ```
 
 No key yet? `pip install "nightskill[demo]" && nightskill demo` gives Claude Code tested tools for an example
@@ -185,8 +186,9 @@ Details: [How it works](docs/how-it-works.md), [The control room](docs/control-r
 | You want | Install | Needs |
 | --- | --- | --- |
 | Web apps | `pip install "nightskill[lite]"` | Python 3.12 and one model key (or a [local model](docs/local-models.md)) |
+| Desktop apps on your Linux computer, no Docker | `pip install "nightskill[lite]"` | the same, plus `sudo apt install xvfb dbus-x11 at-spi2-core xdotool python3-gi python3-pyatspi libatk-adaptor` ([details](docs/getting-started.md#desktop-apps-without-docker)) |
 | The example, no key | `pip install "nightskill[demo]"` | Python 3.12 |
-| Desktop apps and the control room | `git clone`, then `docker compose up` | Docker with Compose v2, about 8 GB of free RAM |
+| Any desktop app, and the control room | `git clone`, then `docker compose up` | Docker with Compose v2, about 8 GB of free RAM |
 
 ```bash
 git clone https://github.com/melih-unsal/nightskill.git && cd nightskill

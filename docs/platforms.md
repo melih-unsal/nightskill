@@ -13,10 +13,15 @@ accessibility tree is missing or not useful for a screen.
 | Accessibility API | AT-SPI2 | UI Automation (UIA) | Accessibility API (AXUIElement) | the DOM: ARIA roles plus HTML hints |
 | Driver | [`atspi.py`](https://github.com/melih-unsal/nightskill/blob/main/nightskill/drivers/atspi.py) | [`windows_uia.py`](https://github.com/melih-unsal/nightskill/blob/main/nightskill/drivers/windows_uia.py) | [`mac_ax.py`](https://github.com/melih-unsal/nightskill/blob/main/nightskill/drivers/mac_ax.py) | [`browser.py`](https://github.com/melih-unsal/nightskill/blob/main/nightskill/drivers/browser.py) |
 | Input | xdotool | SendInput (pynput), UIA Invoke | CGEvent (pynput), AXPress | Playwright |
-| Sandbox | Docker desktop (Xvfb + noVNC), started by `docker compose up` | Windows Sandbox or a VM running `nightskill daemon` | macOS VM (tart, UTM) running `nightskill daemon` | the same Docker desktop |
+| Sandbox | Docker desktop (Xvfb + noVNC), started by `docker compose up`, or without Docker a private desktop on your computer (`--lite`) | Windows Sandbox or a VM running `nightskill daemon` | macOS VM (tart, UTM) running `nightskill daemon`, or your own screen (`--lite`, asks first) | the same Docker desktop, or a headless Chromium (`--lite`) |
 | Live view in the UI | noVNC stream | screenshots, refreshed every 1.5 s | screenshots, refreshed every 1.5 s | noVNC stream |
 | Vision fallback | yes | yes | yes | yes |
 | Example apps | `calculator`, `texteditor`, `libreoffice-calc` | `notepad-windows`, `calculator-windows` | `textedit-macos`, `calculator-macos` | `todo` |
+
+**Without Docker.** `nightskill learn APP --lite` learns a desktop app installed on your Linux computer on a
+private desktop: its own virtual screen, home folder and accessibility bus, so it never touches your screen and
+works under X11 and Wayland. See [Desktop apps without Docker](getting-started.md#desktop-apps-without-docker).
+`nightskill daemon --private --port 7001` keeps one up for the MCP server afterwards.
 
 All drivers produce the same snapshot (roles, names, values, states, boxes) and accept the same
 actions, so the explorer, the memory, the generated skills and the MCP servers do not change from one
