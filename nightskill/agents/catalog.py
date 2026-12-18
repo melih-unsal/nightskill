@@ -40,6 +40,8 @@ from nightskill.prompts import render
 log = get_logger(__name__)
 
 BATCH = 14  # paths per model call
+CHECK_BATCH = 12  # capabilities per second look
+CHECK_MAX = 120  # capabilities read again per catalog update
 DUPLICATE_SIM = 0.93  # this close to a capability already in the catalog: the same one, no question asked
 ASK_SIM = 0.6  # from here up to DUPLICATE_SIM the model decides
 KNOWN_SHOWN = 300  # capabilities the cataloger sees, so it can name a copy itself
@@ -70,6 +72,18 @@ class PathVerdict(BaseModel):
 
 class Verdicts(BaseModel):
     paths: list[PathVerdict] = Field(default_factory=list)
+
+
+class Check(BaseModel):
+    id: str = Field(description="the capability id, e.g. C12")
+    verdict: str = Field(description="ok, fix or wrong")
+    title: str = Field(default="", description="for fix: the title that fits the route")
+    description: str = Field(default="", description="for fix: when to use it and what it changes or returns")
+    params: list[Param] = Field(default_factory=list, description="for fix: the arguments that fit the route")
+
+
+class Checks(BaseModel):
+    capabilities: list[Check] = Field(default_factory=list)
 
 
 class SameAnswer(BaseModel):
@@ -135,6 +149,58 @@ def routes(states: list[dict[str, Any]], edges: list[dict[str, Any]]) -> dict[st
     return out
 
 
+# Clicks that pick content (a cell, a row) matter to what comes after them even when the window stays the same.
+ITEM_ROLES = {"table cell", "list item", "listitem", "tree item", "treeitem", "row", "option", "icon"}
+
+
+def _window(state: dict[str, Any] | None) -> str | None:
+    return None if state is None else (state.get("window") or "")
+
+
+def _skippable(edge: dict[str, Any]) -> bool:
+    """A step a route can leave out when a later one is already in reach: a click or a key that typed and picked
+    nothing (opening a dialog and closing it again with Escape is a detour, typing data is not)."""
+    action = edge.get("action") or {}
+    if action.get("kind") not in ("click", "key", "double_click"):
+        return False
+    role, _ = selector_of(action)
+    return role.lower() not in ITEM_ROLES
+
+
+def _in_reach(edge: dict[str, Any], here: dict[str, Any] | None, by_hash: dict[str, dict[str, Any]]) -> bool:
+    """Whether the edge's action can be done on the screen `here`: it was done in the same window, and its control
+    is on this screen (a shortcut needs only the window)."""
+    if here is None or _window(by_hash.get(edge["from_hash"])) != _window(here):
+        return False
+    action = edge.get("action") or {}
+    if action.get("kind") == "key":
+        return True
+    target = selector_of(action)
+    return bool(target[0] or target[1]) and target in {parse_line(x) for x in here.get("elements") or []}
+
+
+def refine(chain: list[dict[str, Any]], root: str, by_hash: dict[str, dict[str, Any]]) -> list[dict[str, Any]]:
+    """The route without the detours of the exploration. The shortest recorded route to a screen often passes
+    through steps that do not matter ("click Font Color" before Align Right, Spelling opened and closed with Escape
+    before Sort): a step is left out when a later step's control is already on the screen, in the same window, and
+    every step in between only clicked or pressed keys. Typing and picking a cell or a row are kept: what comes
+    after works on them. The last step, the capability itself, is always kept."""
+    kept: list[dict[str, Any]] = []
+    here = by_hash.get(root)
+    i = 0
+    while i < len(chain):
+        j = i
+        for k in range(i + 1, len(chain)):
+            if not _skippable(chain[k - 1]):
+                break
+            if _in_reach(chain[k], here, by_hash):
+                j = k
+        kept.append(chain[j])
+        here = by_hash.get(chain[j]["to_hash"])
+        i = j + 1
+    return kept
+
+
 def controls_of(state: dict[str, Any] | None, limit: int = 40, before: dict[str, Any] | None = None) -> list[str]:
     """The controls of a screen a user fills in or chooses from: fields, boxes, lists, tabs, buttons. With the
     screen `before` the action, the controls the action brought up come first: a dialog lists its fields after
@@ -156,10 +222,11 @@ def controls_of(state: dict[str, Any] | None, limit: int = 40, before: dict[str,
 
 
 def candidate_paths(states: list[dict[str, Any]], edges: list[dict[str, Any]], known: set[str]) -> list[dict[str, Any]]:
-    """One path per action not in the catalog yet: the shortest route to the screen it was done on, then it.
-    The same toolbar button seen on every screen is one path."""
+    """One path per action not in the catalog yet: the shortest route to the screen it was done on, then it,
+    without the exploration's detours (see refine). The same toolbar button seen on every screen is one path."""
     by_hash = {s["hash"]: s for s in states}
     route = routes(states, edges)
+    root = states[0]["hash"] if states else ""
     best: dict[str, dict[str, Any]] = {}
     for e in edges:
         if e["to_hash"] == "?" or edge_blocked(e) or is_navigation(e):
@@ -168,12 +235,18 @@ def candidate_paths(states: list[dict[str, Any]], edges: list[dict[str, Any]], k
         if not k or k.endswith("|") or k in known:
             continue
         before = route.get(e["from_hash"])
-        length = len(before) if before is not None else 99
-        if k in best and best[k]["length"] <= length:
+        # The same button clicked on many screens: the one whose cleaned route is shortest. Sort clicked while a
+        # spell check question was open has a longer cleaned route than Sort clicked on the sheet.
+        chain = refine([*(before or []), e], root, by_hash) if before is not None else [e]
+        length = len(chain) if before is not None else 99
+        # Equal routes: the one whose action showed something (Sort that opened its dialog, not Sort clicked
+        # behind a message box with no visible change).
+        rank = (length, not _informative(e.get("description") or ""))
+        if k in best and best[k]["rank"] <= rank:
             continue
         best[k] = {
-            "key": k, "length": length, "edge": e,
-            "path": [step_of(x) for x in (before or [])] + [step_of(e)],
+            "key": k, "length": length, "rank": rank, "edge": e,
+            "path": [step_of(x) for x in chain],
             "screen": by_hash.get(e["to_hash"], {}).get("window") or by_hash.get(e["from_hash"], {}).get("window", ""),
             "controls": controls_of(by_hash.get(e["to_hash"]), before=by_hash.get(e["from_hash"]))
             if e["to_hash"] != e["from_hash"] else [],
@@ -275,6 +348,7 @@ async def update_catalog(app: str, run_id: str | None = None, *, title: str = ""
     paths = [p for p in every if p["key"] not in known][:max_paths]
     counts = {"capability": 0, "duplicate": 0, "option": 0, "navigation": 0, "nothing": 0}
     if not paths:
+        await recheck(app, run_id, title=title)
         return counts
     if run_id:
         await emit(run_id, "catalog", {"phase": "describing", "paths": len(paths)}, agent_id="catalog")
@@ -334,9 +408,75 @@ async def update_catalog(app: str, run_id: str | None = None, *, title: str = ""
                 await conn.execute(pg_insert(app_capabilities).values(**r).on_conflict_do_nothing(
                     index_elements=[app_capabilities.c.app, app_capabilities.c.key]))
                 counts[r["verdict"]] = counts.get(r["verdict"], 0) + 1
+    await recheck(app, run_id, title=title)
     log.info("catalog_updated", app=app, run_id=run_id, **counts)
     if run_id:
         await emit(run_id, "catalog", {"phase": "done", **counts}, agent_id="catalog")
+    return counts
+
+
+def check_text(cap: dict[str, Any]) -> str:
+    params = "; ".join(f"{p['name']} ({p.get('type', 'string')})" + (f" one of {p['options'][:10]}" if p.get("options") else "")
+                       for p in cap.get("params") or []) or "none"
+    effect = re.sub(r"\s+", " ", cap.get("effect") or "")[:300]
+    controls = "; ".join((cap.get("controls") or [])[:25])
+    return (f"C{cap['id']}: {cap['title']} - {cap.get('description', '')[:200]}\n    arguments: {params}"
+            f"\n    route: {' > '.join(step_text(x) for x in cap.get('path') or [])}\n    result: {effect}"
+            + (f"\n    the screen it opened has: {controls}" if controls else ""))
+
+
+async def _ask_checks(run_id: str | None, title: str, caps: list[dict[str, Any]]) -> dict[int, Check]:
+    prompt = render("catalog_check", app=title, capabilities="\n".join(check_text(c) for c in caps))
+    _, parsed = await invoke(
+        CallContext(role="cataloger", run_id=run_id, agent_id="catalog", tags=["catalog", "check"]),
+        [SystemMessage(content="You check that each capability of an application matches the route that does it."),
+         HumanMessage(content=prompt)],
+        schema=Checks,
+    )
+    ids = {c["id"] for c in caps}
+    out: dict[int, Check] = {}
+    for c in (parsed.capabilities if parsed else []):
+        m = re.fullmatch(r"C#?(\d+)", c.id.strip().upper())
+        if m and int(m.group(1)) in ids:
+            out[int(m.group(1))] = c
+    return out
+
+
+async def recheck(app: str, run_id: str | None = None, *, title: str = "", limit: int = CHECK_MAX) -> dict[str, int]:
+    """A second look at capabilities whose route is new or was cleaned: the model reads the title next to the
+    route and keeps it, fixes it (title, description, arguments) or drops it when the route does nothing a user
+    would ask for. A capability the model skipped stays unchecked and is asked about at the next update."""
+    from nightskill.memory.embeddings import embed_documents
+
+    async with get_engine().connect() as conn:
+        rows = await conn.execute(select(app_capabilities).where(and_(
+            app_capabilities.c.app == app, app_capabilities.c.verdict == "capability",
+            app_capabilities.c.checked.is_(False))).order_by(app_capabilities.c.id).limit(limit))
+        caps = [{k: v for k, v in dict(r._mapping).items() if k != "embedding"} for r in rows]
+    counts = {"ok": 0, "fix": 0, "wrong": 0}
+    for start in range(0, len(caps), CHECK_BATCH):
+        batch = caps[start:start + CHECK_BATCH]
+        answers = await _ask_checks(run_id, title or app, batch)
+        fixes = [(i, a) for i, a in answers.items() if a.verdict.strip().lower() == "fix" and a.title.strip()]
+        vecs = await embed_documents([f"{a.title}. {a.description}" for _, a in fixes]) if fixes else []
+        new_vec = {i: v for (i, _), v in zip(fixes, vecs)}
+        async with get_engine().begin() as conn:
+            for cap_id, a in answers.items():
+                said = a.verdict.strip().lower()
+                values: dict[str, Any] = {"checked": True}
+                if said == "fix" and cap_id in new_vec:
+                    values.update(title=a.title[:300], description=a.description[:1000],
+                                  params=[x.model_dump() for x in a.params][:8], embedding=new_vec[cap_id])
+                elif said == "wrong":
+                    values.update(verdict="nothing")
+                else:
+                    said = "ok"
+                counts[said] += 1
+                await conn.execute(update(app_capabilities).where(app_capabilities.c.id == cap_id).values(**values))
+    if caps:
+        log.info("catalog_rechecked", app=app, run_id=run_id, **counts)
+        if run_id:
+            await emit(run_id, "catalog", {"phase": "rechecked", **counts}, agent_id="catalog")
     return counts
 
 
@@ -356,6 +496,8 @@ async def _refresh(app: str, paths: list[dict[str, Any]]) -> None:
                 await conn.execute(update(app_capabilities)
                                    .where(and_(app_capabilities.c.app == app, app_capabilities.c.key == p["key"]))
                                    .values(path=path, controls=controls or r.controls,
+                                           # a new route: whether the title fits it is asked again
+                                           **({"checked": False} if r.path != path else {}),
                                            effect=effect if _informative(effect) > _informative(r.effect or "")
                                            else r.effect))
 

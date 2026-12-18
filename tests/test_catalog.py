@@ -68,6 +68,9 @@ async def test_every_path_gets_a_verdict_and_copies_are_dropped(monkeypatch):
         asked.append(text)
         if schema is C.SameAnswer:
             return None, C.SameAnswer(duplicates=["Q1"])
+        if schema is C.Checks:  # the second look keeps every title
+            return None, C.Checks(capabilities=[C.Check(id=line.split(":")[0], verdict="ok")
+                                                for line in text.splitlines() if line.startswith("C")])
         out = []
         ids = [line for line in text.splitlines() if line.startswith("P")]
         for line in ids:
@@ -91,7 +94,8 @@ async def test_every_path_gets_a_verdict_and_copies_are_dropped(monkeypatch):
     caps = await C.capabilities(APP)
     assert sorted(c["title"] for c in caps) == ["Count the words of the document", "Make the selected text bold"]
     assert "route: click menu" in C.describe(caps[0]) or "route: press" in C.describe(caps[0])
-    # A second update asks about nothing: every path has its verdict.
+    assert sum("next to" in a or "Read each one again" in a for a in asked) == 1  # each capability read again once
+    # A second update asks about nothing: every path has its verdict, every capability was read again.
     asked.clear()
     assert not any((await C.update_catalog(APP)).values()) and not asked
     await C.mark_tried([caps[0]["id"]])
@@ -110,6 +114,8 @@ async def test_a_path_the_model_never_judged_is_asked_again_later(monkeypatch):
                                                                  description="Saves it.")]]
 
     async def fake_invoke(ctx, messages, *, schema=None, **kw):  # noqa: ANN001, ARG001
+        if schema is C.Checks:
+            return None, C.Checks()
         return None, C.Verdicts(paths=answers.pop(0))
 
     monkeypatch.setattr(C, "invoke", fake_invoke)
@@ -129,6 +135,8 @@ async def test_the_model_names_a_copy_of_a_capability_it_was_shown(monkeypatch):
     shown: list[str] = []
 
     async def first(ctx, messages, *, schema=None, **kw):  # noqa: ANN001, ARG001
+        if schema is C.Checks:
+            return None, C.Checks()
         return None, C.Verdicts(paths=[C.PathVerdict(id="P1", verdict="capability", title="Make the selected text bold",
                                                      description="Bold.")])
 
@@ -140,6 +148,8 @@ async def test_the_model_names_a_copy_of_a_capability_it_was_shown(monkeypatch):
     await graph_store.add_edge(SHORTCUTS, "r", "r", click("menu item", "Strong"), "menu item|Strong", "bold", {}, "r1")
 
     async def later(ctx, messages, *, schema=None, **kw):  # noqa: ANN001, ARG001
+        if schema is C.Checks:
+            return None, C.Checks()
         text = str(messages[-1].content)
         shown.append(text)
         out = []
@@ -166,3 +176,88 @@ async def test_the_model_names_a_copy_of_a_capability_it_was_shown(monkeypatch):
 
     bold["also"] = (await C.copies(SHORTCUTS))[bold["id"]]
     assert "also reached by: press ctrl+b" in render_caps([bold])
+
+
+def test_a_route_leaves_out_the_detours_of_the_exploration():
+    # Calc: the explorer clicked Font Color first, so the shortest recorded route to every later screen began
+    # with it. Undo was on the first screen all along; Row's menu needs the Row button; Fill Down needs the menu.
+    main = ["e1 push button 'Font Color'", "e2 push button 'Undo'", "e3 push button 'Row'", "e9 page tab 'Sheet1'"]
+    states = [{"hash": "root", "window": "Calc", "name": "Calc", "elements": main},
+              {"hash": "main", "window": "Calc", "name": "Calc", "elements": [*main, "e4 toggle button 'Clone'"]},
+              {"hash": "rowmenu", "window": "", "name": "Row menu", "elements": ["e5 menu item 'Fill Down'"]},
+              {"hash": "dlg", "window": "Sort", "name": "Sort", "elements": ["e6 push button 'OK'"]}]
+    edges = [
+        {"from_hash": "root", "to_hash": "main", "action": click("push button", "Font Color"), "description": "x"},
+        {"from_hash": "main", "to_hash": "main", "action": click("push button", "Undo"), "description": "undone"},
+        {"from_hash": "main", "to_hash": "rowmenu", "action": click("push button", "Row"), "description": "menu"},
+        {"from_hash": "rowmenu", "to_hash": "main", "action": click("menu item", "Fill Down"), "description": "filled"},
+        {"from_hash": "main", "to_hash": "main", "action": {"kind": "key", "keys": "ctrl+a"}, "description": "all"},
+        {"from_hash": "main", "to_hash": "main", "action": {"kind": "type", "selector": {"role": "page tab", "name": "Sheet1"},
+                                                            "text": "5\n"}, "description": "typed"},
+    ]
+    paths = {p["key"]: [C.step_text(s) for s in p["path"]] for p in C.candidate_paths(states, edges, set())}
+    assert paths["push button|Undo"] == ["click push button 'Undo'"]
+    assert paths["menu item|Fill Down"] == ["click push button 'Row'", "click menu item 'Fill Down'"]
+    assert paths["key|ctrl+a"] == ["press ctrl+a"]  # a shortcut works in the window it was pressed in
+    # Typing is never left out: what it typed is what the next step works on.
+    typed = [edges[0], edges[5]]
+    chain = C.refine([*typed, edges[1]], "root", {s["hash"]: s for s in states})
+    assert [e["description"] for e in chain] == ["typed", "undone"]
+    # A step that opened another window is kept even when the next control has the same name somewhere else.
+    states[0]["elements"] = [*main, "e6 push button 'OK'"]
+    sort = {"from_hash": "main", "to_hash": "dlg", "action": click("push button", "Sort"), "description": "opened"}
+    ok = {"from_hash": "dlg", "to_hash": "main", "action": click("push button", "OK"), "description": "sorted"}
+    assert [e["description"] for e in C.refine([sort, ok], "main", {s["hash"]: s for s in states})] == ["opened", "sorted"]
+    # A dialog opened and closed again with Escape on the way is a detour too.
+    esc = {"from_hash": "dlg", "to_hash": "main", "action": {"kind": "key", "keys": "Escape"}, "description": "closed"}
+    undo = {"from_hash": "main", "to_hash": "main", "action": click("push button", "Undo"), "description": "undone"}
+    assert [e["description"] for e in C.refine([sort, esc, undo], "main", {s["hash"]: s for s in states})] == ["undone"]
+
+
+@pytest.mark.usefixtures("db")
+async def test_a_capability_is_read_again_next_to_its_cleaned_route(monkeypatch):
+    from sqlalchemy import select
+
+    from nightskill.db.engine import get_engine
+    from nightskill.db.tables import app_capabilities
+
+    app = "catcheck"
+    rows = [("push button|Date", "Insert a hyperlink", [{"op": "click", "role": "push button", "name": "Date"}]),
+            ("push button|Undo", "Undo the last edit", [{"op": "click", "role": "push button", "name": "Undo"}]),
+            ("push button|Row", "Open the row menu", [{"op": "click", "role": "push button", "name": "Row"}]),
+            ("push button|Sort", "Sort the selection", [{"op": "click", "role": "push button", "name": "Sort"}])]
+    async with get_engine().begin() as conn:
+        for key, title, path in rows:
+            await conn.execute(app_capabilities.insert().values(app=app, key=key, title=title, description="d",
+                                                                params=[], path=path, controls=[], effect="x"))
+        ids = {r.key: r.id for r in await conn.execute(select(app_capabilities.c.key, app_capabilities.c.id)
+                                                        .where(app_capabilities.c.app == app))}
+    prompts: list[str] = []
+
+    async def fake_invoke(ctx, messages, *, schema=None, **kw):  # noqa: ANN001, ARG001
+        assert schema is C.Checks
+        prompts.append(str(messages[-1].content))
+        return None, C.Checks(capabilities=[
+            C.Check(id=f"C{ids['push button|Date']}", verdict="fix", title="Insert the current date",
+                    description="Puts today's date into the selected cell."),
+            C.Check(id=f"C{ids['push button|Undo']}", verdict="ok"),
+            C.Check(id=f"C{ids['push button|Row']}", verdict="wrong")])  # Sort was skipped
+
+    monkeypatch.setattr(C, "invoke", fake_invoke)
+    assert await C.recheck(app, title="Calc") == {"ok": 1, "fix": 1, "wrong": 1}
+    assert "route: click push button 'Date'" in prompts[0] and "Insert a hyperlink" in prompts[0]
+    async with get_engine().connect() as conn:
+        got = {r.key: r for r in await conn.execute(select(app_capabilities).where(app_capabilities.c.app == app))}
+    assert got["push button|Date"].title == "Insert the current date" and got["push button|Date"].checked
+    assert got["push button|Date"].embedding is not None
+    assert got["push button|Undo"].checked and got["push button|Undo"].title == "Undo the last edit"
+    assert got["push button|Row"].verdict == "nothing"
+    assert not got["push button|Sort"].checked  # not answered: asked again next time
+    prompts.clear()
+    assert await C.recheck(app, title="Calc") == {"ok": 0, "fix": 0, "wrong": 0}
+    assert "Sort the selection" in prompts[0] and "Undo the last edit" not in prompts[0]
+    # A route found again in another form is read again.
+    await C._refresh(app, [{"key": "push button|Undo", "path": [{"op": "key", "keys": "ctrl+z"}], "controls": [], "effect": "x"}])
+    async with get_engine().connect() as conn:
+        undo = (await conn.execute(select(app_capabilities).where(app_capabilities.c.key == "push button|Undo"))).first()
+    assert not undo.checked
