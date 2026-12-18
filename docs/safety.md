@@ -20,6 +20,10 @@ you     nightskill approve b358b8
 agent   todo_delete("Buy milk")      runs, once
 ```
 
+<video class="ns-video" src="../videos/claude.mp4" controls muted loop playsinline preload="metadata"
+       aria-label="Claude Code adds and completes tasks with the learned tools; the delete waits for nightskill approve"></video>
+<span class="ns-caption">Claude Code adds two tasks and completes one with the learned tools. The delete waits until <code>nightskill approve</code>, then runs once.</span>
+
 With `nightskill chat serve` running, the request also reaches you in [Slack or WhatsApp](chat.md), and
 `approve b358b8` there works the same. An approval is for one call: the same tool with the same arguments, within
 15 minutes. Other arguments make a new

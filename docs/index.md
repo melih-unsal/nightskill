@@ -25,9 +25,9 @@ client.</p>
 
 </div>
 
-<video class="ns-video" src="demo-crm.mp4" autoplay muted loop playsinline preload="metadata"
-       aria-label="nightskill learning an admin panel with no API: agents explore it in sandbox browsers, generate and test an MCP server, then Claude Code uses the tools"></video>
-<span class="ns-caption">A real run on an admin panel with no API, sped up: 9 tested MCP tools for $0.46, then Claude Code uses them.</span>
+<video class="ns-video" src="videos/nightskill-0.7.mp4" autoplay muted loop playsinline preload="metadata"
+       aria-label="Real runs of nightskill 0.7, sped up: it learns a todo web app and the Galculator desktop app without Docker, records a tool, Claude Code uses the tools with an approval before a delete, heal repairs three tools and qa lists the bugs of a shop"></video>
+<span class="ns-caption">Real runs, sped up: learn a web app and a desktop app without Docker, record a tool, use it from Claude Code with approvals, heal it, and sweep a site for bugs. The admin panel run is on <a href="examples/">Real runs</a>.</span>
 
 <div class="ns-stats">
   <div><b>13</b><span>apps in the hub, ready to install</span></div>

@@ -102,6 +102,10 @@ nightskill schedule crm --print            # only show the line; --remove stops 
 nightskill diff crm                        # what the last repair or run changed in the tools
 ```
 
+<video class="ns-video" src="../videos/heal.mp4" controls muted loop playsinline preload="metadata"
+       aria-label="nightskill heal: after the app renamed its controls, three broken tools are relearned and ship again"></video>
+<span class="ns-caption">The todo app renamed its controls and three tools broke. <code>nightskill heal todo --lite</code> found them, relearned only those three and shipped them again for $0.03.</span>
+
 A test that first calls another tool to set things up (a task to mark done before showing the done tasks) blames
 that other tool when it fails, so only the tool that broke is relearned. Every time a run, a repair or a combine
 replaces `tool_specs.json`, the earlier version is kept in `mcp_server/history/` (the last 20), and `nightskill diff
