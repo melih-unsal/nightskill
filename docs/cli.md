@@ -6,6 +6,8 @@ description: "The nightskill command line: start and control runs, inspect cost,
 
 ```text
 nightskill learn APP [--budget USD] [--detach]   start a run, open the live page and follow it
+nightskill learn "a paint program"               APP may be a typo or a description: "did you mean ...?"
+nightskill find QUERY                            the apps QUERY may mean, without starting anything
 nightskill learn URL --lite [--show-browser]     web apps without Docker, all in this process
 nightskill demo [--headless]                     the example CRM, a browser slot and its learned tools, no Docker
 nightskill runs | status RUN | cost [RUN]        inspect runs and spend
@@ -38,6 +40,14 @@ nightskill login URL                             log in once from the terminal, 
 The CLI talks to the API over HTTP, so it works the same on the host and inside the containers
 (`docker compose exec api nightskill runs`). `learn --lite` is the exception: it starts its own embedded
 Postgres, API and browser slot, see [Try it without Docker](getting-started.md#try-it-without-docker-web-apps).
+
+## Did you mean ...?
+
+`nightskill learn` takes what you would type on the Runs page. An exact name starts right away. A typo
+(`calculater`) is matched against the configured apps for free and asks "Did you mean calculator (Galculator)?".
+A description (`"a paint program"`) or a link goes to the app finder, which answers with candidates; an app that
+must be installed first is installed only after you pick it. `--yes` takes the best match without asking.
+In lite mode only web apps are matched, and a link is learned as it is.
 
 ## Progress and cost
 
