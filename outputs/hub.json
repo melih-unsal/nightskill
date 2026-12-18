@@ -1,5 +1,5 @@
 {
-  "generated": "2026-12-18T11:21:28+00:00",
+  "generated": "2026-12-18T11:26:55+00:00",
   "apps": [
     {
       "name": "abiword",
@@ -11,23 +11,44 @@
       "tools": [
         {
           "name": "abiword_word_count",
-          "description": "Count the words in the current document using Tools > Word Count. Returns the dialog text with the statistics, then closes the dialog."
+          "description": "Count the words in the current document using Tools > Word Count. Returns the dialog text with the statistics, then closes the dialog.",
+          "by": [
+            "melih-unsal"
+          ]
         },
         {
           "name": "abiword_toggle_bold",
-          "description": "Toggle the Bold formatting button and return the window title, which shows the modified mark."
+          "description": "Toggle the Bold formatting button and return the window title, which shows the modified mark.",
+          "by": [
+            "melih-unsal"
+          ]
         },
         {
           "name": "abiword_toggle_italic",
-          "description": "Toggle the Italic formatting button and return the window title, which shows the modified mark."
+          "description": "Toggle the Italic formatting button and return the window title, which shows the modified mark.",
+          "by": [
+            "melih-unsal"
+          ]
         },
         {
           "name": "abiword_toggle_underline",
-          "description": "Toggle the Underline formatting button and return the window title, which shows the modified mark."
+          "description": "Toggle the Underline formatting button and return the window title, which shows the modified mark.",
+          "by": [
+            "melih-unsal"
+          ]
         },
         {
           "name": "abiword_write_text",
-          "description": "Write text into the document body and return the word count shown by the Word Count dialog as confirmation."
+          "description": "Write text into the document body and return the word count shown by the Word Count dialog as confirmation.",
+          "by": [
+            "melih-unsal"
+          ]
+        }
+      ],
+      "contributors": [
+        {
+          "github": "melih-unsal",
+          "tools": 5
         }
       ],
       "cost_usd": 0.1672,
@@ -37,6 +58,7 @@
       "learned_at": "2026-12-14",
       "files": [
         "app_graph.json",
+        "contributors.json",
         "mcp_server/ns_runtime.py",
         "mcp_server/requirements.txt",
         "mcp_server/server.py",
@@ -52,6 +74,7 @@
       ],
       "sha256": {
         "app_graph.json": "a08792ea7696c21ecee5df3e0f62531f09afe99fe1f9b7875017e5f39f71a838",
+        "contributors.json": "66ad887dc17643af3c3a547eea420027a084963058a1ff4b482744c76fd50980",
         "mcp_server/ns_runtime.py": "935dc40d37b3713baaee889bc68db8cc1e1937fad107cec38960c73deabc024d",
         "mcp_server/requirements.txt": "92ec64cdffd761d398228fee785a418c7bd39a1ab24e7e0b61457ebb9e57c30d",
         "mcp_server/server.py": "6895ac2f86475bf537d1c2c5e5cc6e68d647f88fe60674033f1d368f09558f32",
@@ -76,39 +99,72 @@
       "tools": [
         {
           "name": "admin_panel_change_order_status",
-          "description": "Change an order's status and save; returns the confirmation message."
+          "description": "Change an order's status and save; returns the confirmation message.",
+          "by": [
+            "melih-unsal"
+          ]
         },
         {
           "name": "admin_panel_change_customer_status",
-          "description": "Change a customer's status (Lead, Active or Churned) and save; returns the confirmation."
+          "description": "Change a customer's status (Lead, Active or Churned) and save; returns the confirmation.",
+          "by": [
+            "melih-unsal"
+          ]
         },
         {
           "name": "admin_panel_add_customer",
-          "description": "Add a new customer with name, email, company, city and status; returns the confirmation."
+          "description": "Add a new customer with name, email, company, city and status; returns the confirmation.",
+          "by": [
+            "melih-unsal"
+          ]
         },
         {
           "name": "admin_panel_search_customers",
-          "description": "Search the Customers list by name and return the matching rows (name, email, company, city, status) as records."
+          "description": "Search the Customers list by name and return the matching rows (name, email, company, city, status) as records.",
+          "by": [
+            "melih-unsal"
+          ]
         },
         {
           "name": "admin_panel_read_customer",
-          "description": "Open a customer's change page from the Customers list and return its fields (name, email, company, city, status)."
+          "description": "Open a customer's change page from the Customers list and return its fields (name, email, company, city, status).",
+          "by": [
+            "melih-unsal"
+          ]
         },
         {
           "name": "admin_panel_list_orders_by_status",
-          "description": "List the orders that have a given status (New, Paid, Shipped or Cancelled) and return the rows."
+          "description": "List the orders that have a given status (New, Paid, Shipped or Cancelled) and return the rows.",
+          "by": [
+            "melih-unsal"
+          ]
         },
         {
           "name": "admin_panel_read_order",
-          "description": "Open an order from the Orders list and return its details (customer, product, quantity, total, status)."
+          "description": "Open an order from the Orders list and return its details (customer, product, quantity, total, status).",
+          "by": [
+            "melih-unsal"
+          ]
         },
         {
           "name": "admin_panel_update_customer_city",
-          "description": "Replace a customer's City on the change form and save; returns the confirmation message."
+          "description": "Replace a customer's City on the change form and save; returns the confirmation message.",
+          "by": [
+            "melih-unsal"
+          ]
         },
         {
           "name": "admin_panel_filter_customers_by_status",
-          "description": "List customers having a given status (Lead, Active or Churned) using the sidebar filter; returns the rows."
+          "description": "List customers having a given status (Lead, Active or Churned) using the sidebar filter; returns the rows.",
+          "by": [
+            "melih-unsal"
+          ]
+        }
+      ],
+      "contributors": [
+        {
+          "github": "melih-unsal",
+          "tools": 9
         }
       ],
       "cost_usd": 1.2898,
@@ -118,6 +174,7 @@
       "learned_at": "2026-12-14",
       "files": [
         "app_graph.json",
+        "contributors.json",
         "mcp_server/ns_runtime.py",
         "mcp_server/requirements.txt",
         "mcp_server/server.py",
@@ -137,6 +194,7 @@
       ],
       "sha256": {
         "app_graph.json": "18fad69174ec5f5265a487e296981b24e8705dc5648ddb63336b73a4c14351c4",
+        "contributors.json": "c0aee7b692845427fd878c078218c4d8aec6c783fcca5d60db5ad99d026d5931",
         "mcp_server/ns_runtime.py": "935dc40d37b3713baaee889bc68db8cc1e1937fad107cec38960c73deabc024d",
         "mcp_server/requirements.txt": "92ec64cdffd761d398228fee785a418c7bd39a1ab24e7e0b61457ebb9e57c30d",
         "mcp_server/server.py": "9943a06d8dd407050db3b2e335b37c59768c2849dffcf70469e7cbcf6cd13456",
@@ -165,51 +223,93 @@
       "tools": [
         {
           "name": "calculator_add",
-          "description": "Add two non-negative integers on the calculator and return the result shown on the display."
+          "description": "Add two non-negative integers on the calculator and return the result shown on the display.",
+          "by": [
+            "melih-unsal"
+          ]
         },
         {
           "name": "calculator_subtract",
-          "description": "Subtract the second non-negative integer from the first and return the result shown on the display."
+          "description": "Subtract the second non-negative integer from the first and return the result shown on the display.",
+          "by": [
+            "melih-unsal"
+          ]
         },
         {
           "name": "calculator_multiply",
-          "description": "Multiply two non-negative integers and return the product shown on the display."
+          "description": "Multiply two non-negative integers and return the product shown on the display.",
+          "by": [
+            "melih-unsal"
+          ]
         },
         {
           "name": "calculator_divide",
-          "description": "Divide the first non-negative integer by the second and return the quotient shown on the display."
+          "description": "Divide the first non-negative integer by the second and return the quotient shown on the display.",
+          "by": [
+            "melih-unsal"
+          ]
         },
         {
           "name": "calculator_square_root",
-          "description": "Compute the square root of a non-negative integer and return the result shown on the display."
+          "description": "Compute the square root of a non-negative integer and return the result shown on the display.",
+          "by": [
+            "melih-unsal"
+          ]
         },
         {
           "name": "calculator_percent",
-          "description": "Compute the % function applied to a number and return the display."
+          "description": "Compute the % function applied to a number and return the display.",
+          "by": [
+            "melih-unsal"
+          ]
         },
         {
           "name": "calculator_get_version",
-          "description": "Open Help > About and return the galculator version text, then close the dialog."
+          "description": "Open Help > About and return the galculator version text, then close the dialog.",
+          "by": [
+            "melih-unsal"
+          ]
         },
         {
           "name": "calculator_cosine",
-          "description": "Compute the cosine of a non-negative integer (angle in the current angle unit) in Scientific Mode and return the display value."
+          "description": "Compute the cosine of a non-negative integer (angle in the current angle unit) in Scientific Mode and return the display value.",
+          "by": [
+            "melih-unsal"
+          ]
         },
         {
           "name": "calculator_sine",
-          "description": "Compute the sine of a non-negative integer (angle in the current angle unit) in Scientific Mode and return the display value."
+          "description": "Compute the sine of a non-negative integer (angle in the current angle unit) in Scientific Mode and return the display value.",
+          "by": [
+            "melih-unsal"
+          ]
         },
         {
           "name": "calculator_factorial",
-          "description": "Compute the factorial (n!) of a non-negative integer in Scientific Mode and return the display value."
+          "description": "Compute the factorial (n!) of a non-negative integer in Scientific Mode and return the display value.",
+          "by": [
+            "melih-unsal"
+          ]
         },
         {
           "name": "calculator_square",
-          "description": "Square a non-negative integer using x^2 in Scientific Mode and return the display value."
+          "description": "Square a non-negative integer using x^2 in Scientific Mode and return the display value.",
+          "by": [
+            "melih-unsal"
+          ]
         },
         {
           "name": "calculator_clear",
-          "description": "Clear the calculator display and reset it to 0. Returns the display value after clearing."
+          "description": "Clear the calculator display and reset it to 0. Returns the display value after clearing.",
+          "by": [
+            "melih-unsal"
+          ]
+        }
+      ],
+      "contributors": [
+        {
+          "github": "melih-unsal",
+          "tools": 12
         }
       ],
       "cost_usd": 0.1591,
@@ -219,6 +319,7 @@
       "learned_at": "2026-12-14",
       "files": [
         "app_graph.json",
+        "contributors.json",
         "mcp_server/ns_runtime.py",
         "mcp_server/requirements.txt",
         "mcp_server/server.py",
@@ -241,6 +342,7 @@
       ],
       "sha256": {
         "app_graph.json": "49ec96c6a87cc531d367239156cb6e2394267f1c1c78864e8f784cd1204aeec3",
+        "contributors.json": "ce4d5aa07d19fb99facbe70eaee6f0ae35ae6fe6efb1308d554748b8b654288a",
         "mcp_server/ns_runtime.py": "161bfd2c725de50461876035b95aac182a8661ed6220d7c0a97d504eaf7ffa0a",
         "mcp_server/requirements.txt": "92ec64cdffd761d398228fee785a418c7bd39a1ab24e7e0b61457ebb9e57c30d",
         "mcp_server/server.py": "5a8326c5fd3cb55fae8cbfcd632439454357f8f664bb8308eae28245f9b0bf21",
@@ -272,51 +374,93 @@
       "tools": [
         {
           "name": "espocrm_search_account",
-          "description": "Search the Accounts list by name and return the matching account rows (name, type, country)."
+          "description": "Search the Accounts list by name and return the matching account rows (name, type, country).",
+          "by": [
+            "melih-unsal"
+          ]
         },
         {
           "name": "espocrm_list_cases",
-          "description": "Open the Cases list and return the case rows (name, number, status, priority, account)."
+          "description": "Open the Cases list and return the case rows (name, number, status, priority, account).",
+          "by": [
+            "melih-unsal"
+          ]
         },
         {
           "name": "espocrm_open_account",
-          "description": "Open the detail view of an account from a search result list that is already showing, then return its fields. Use after espocrm_search_account has filtered the Accounts list by name."
+          "description": "Open the detail view of an account from a search result list that is already showing, then return its fields. Use after espocrm_search_account has filtered the Accounts list by name.",
+          "by": [
+            "melih-unsal"
+          ]
         },
         {
           "name": "espocrm_list_contacts",
-          "description": "Open the Contacts list and return its rows (name, account, email, phone)."
+          "description": "Open the Contacts list and return its rows (name, account, email, phone).",
+          "by": [
+            "melih-unsal"
+          ]
         },
         {
           "name": "espocrm_list_leads",
-          "description": "Open the Leads list and return its rows (name, status, email, assigned user, created at)."
+          "description": "Open the Leads list and return its rows (name, status, email, assigned user, created at).",
+          "by": [
+            "melih-unsal"
+          ]
         },
         {
           "name": "espocrm_open_case",
-          "description": "Open a case's detail view from the Cases list by its name and return its fields (status, account, priority, description)."
+          "description": "Open a case's detail view from the Cases list by its name and return its fields (status, account, priority, description).",
+          "by": [
+            "melih-unsal"
+          ]
         },
         {
           "name": "espocrm_list_account_cases",
-          "description": "Open an account's detail view and return the cases listed in its Support tab."
+          "description": "Open an account's detail view and return the cases listed in its Support tab.",
+          "by": [
+            "melih-unsal"
+          ]
         },
         {
           "name": "espocrm_sort_opportunities_by_stage",
-          "description": "Open the Opportunities list in List view, sort by Stage, and return the rows in stage order."
+          "description": "Open the Opportunities list in List view, sort by Stage, and return the rows in stage order.",
+          "by": [
+            "melih-unsal"
+          ]
         },
         {
           "name": "espocrm_list_accounts",
-          "description": "Open the Accounts list and return all account rows (name, website, type, country)."
+          "description": "Open the Accounts list and return all account rows (name, website, type, country).",
+          "by": [
+            "melih-unsal"
+          ]
         },
         {
           "name": "espocrm_sort_cases_by_priority",
-          "description": "Open the Cases list, sort by Priority, and return the case rows in that order."
+          "description": "Open the Cases list, sort by Priority, and return the case rows in that order.",
+          "by": [
+            "melih-unsal"
+          ]
         },
         {
           "name": "espocrm_open_contact",
-          "description": "Open a contact's detail view from the Contacts list by name and return its fields (account, email, phone)."
+          "description": "Open a contact's detail view from the Contacts list by name and return its fields (account, email, phone).",
+          "by": [
+            "melih-unsal"
+          ]
         },
         {
           "name": "espocrm_open_lead",
-          "description": "Open a lead from the Leads list by name and return its detail fields."
+          "description": "Open a lead from the Leads list by name and return its detail fields.",
+          "by": [
+            "melih-unsal"
+          ]
+        }
+      ],
+      "contributors": [
+        {
+          "github": "melih-unsal",
+          "tools": 12
         }
       ],
       "cost_usd": 0.2951,
@@ -326,6 +470,7 @@
       "learned_at": "2026-12-17",
       "files": [
         "app_graph.json",
+        "contributors.json",
         "mcp_server/ns_runtime.py",
         "mcp_server/requirements.txt",
         "mcp_server/server.py",
@@ -348,6 +493,7 @@
       ],
       "sha256": {
         "app_graph.json": "0f77891d2a0f7384ebc38d420aa26a4cfbb17343b1d30dc44fef422c3f8d5dbd",
+        "contributors.json": "1665720b49051e87372aab55e41a6bb3eb18992362bed92fad8b681f538f57ad",
         "mcp_server/ns_runtime.py": "74c74c811be6b746eeab3d456a8202ad8ca122ebd02e2d9f91eb1ee3b24b118e",
         "mcp_server/requirements.txt": "92ec64cdffd761d398228fee785a418c7bd39a1ab24e7e0b61457ebb9e57c30d",
         "mcp_server/server.py": "93ac82af0d1e8a77bb12382d438e06de83b8c5062369f8380df39c1f9d6adaf4",
@@ -379,15 +525,30 @@
       "tools": [
         {
           "name": "gedit_write_text",
-          "description": "Write text into the current gedit document (replaces existing content) and return the document text."
+          "description": "Write text into the current gedit document (replaces existing content) and return the document text.",
+          "by": [
+            "melih-unsal"
+          ]
         },
         {
           "name": "gedit_find_replace_all",
-          "description": "Replace all occurrences of a search text with a replacement text in the current document and return the resulting document text."
+          "description": "Replace all occurrences of a search text with a replacement text in the current document and return the resulting document text.",
+          "by": [
+            "melih-unsal"
+          ]
         },
         {
           "name": "gedit_find_replace_count",
-          "description": "Find and replace all occurrences and return the status message showing how many were replaced (or that the text was not found)."
+          "description": "Find and replace all occurrences and return the status message showing how many were replaced (or that the text was not found).",
+          "by": [
+            "melih-unsal"
+          ]
+        }
+      ],
+      "contributors": [
+        {
+          "github": "melih-unsal",
+          "tools": 3
         }
       ],
       "cost_usd": 0.1125,
@@ -397,6 +558,7 @@
       "learned_at": "2026-12-14",
       "files": [
         "app_graph.json",
+        "contributors.json",
         "mcp_server/ns_runtime.py",
         "mcp_server/requirements.txt",
         "mcp_server/server.py",
@@ -410,6 +572,7 @@
       ],
       "sha256": {
         "app_graph.json": "3a8212b57dd6be811a11c1213e7bfa8dca45e16ff4a86a5e34bc126fa72da623",
+        "contributors.json": "8226c468ceb27e6c04e4cc3811dd64a12d5fdf79fe7af0e385e9e9ff2c6dc5bd",
         "mcp_server/ns_runtime.py": "935dc40d37b3713baaee889bc68db8cc1e1937fad107cec38960c73deabc024d",
         "mcp_server/requirements.txt": "92ec64cdffd761d398228fee785a418c7bd39a1ab24e7e0b61457ebb9e57c30d",
         "mcp_server/server.py": "a8ca51c508fa16bb0d76ca36b8727dafaef47ec2215a670c07bb9082c0842a8a",
@@ -432,15 +595,30 @@
       "tools": [
         {
           "name": "gnumeric_read_function_list",
-          "description": "Open the Function Selector dialog and return the names of the available spreadsheet functions with their descriptions, then close the dialog without inserting anything."
+          "description": "Open the Function Selector dialog and return the names of the available spreadsheet functions with their descriptions, then close the dialog without inserting anything.",
+          "by": [
+            "melih-unsal"
+          ]
         },
         {
           "name": "gnumeric_read_chart_types",
-          "description": "Open the chart wizard and return the list of available chart types, then cancel the wizard."
+          "description": "Open the chart wizard and return the list of available chart types, then cancel the wizard.",
+          "by": [
+            "melih-unsal"
+          ]
         },
         {
           "name": "gnumeric_new_workbook",
-          "description": "Create a new workbook with the New toolbar button and return the window title of the new workbook."
+          "description": "Create a new workbook with the New toolbar button and return the window title of the new workbook.",
+          "by": [
+            "melih-unsal"
+          ]
+        }
+      ],
+      "contributors": [
+        {
+          "github": "melih-unsal",
+          "tools": 3
         }
       ],
       "cost_usd": 0.2072,
@@ -450,6 +628,7 @@
       "learned_at": "2026-12-14",
       "files": [
         "app_graph.json",
+        "contributors.json",
         "mcp_server/ns_runtime.py",
         "mcp_server/requirements.txt",
         "mcp_server/server.py",
@@ -463,6 +642,7 @@
       ],
       "sha256": {
         "app_graph.json": "b98580937208831ecdc53a284adc6d6554b9c7dd4e56183868640ea869465244",
+        "contributors.json": "4749b25ab09d1ca2466404e449cd7f4e619710f318c9d8a4b0e3fde6620a51d2",
         "mcp_server/ns_runtime.py": "935dc40d37b3713baaee889bc68db8cc1e1937fad107cec38960c73deabc024d",
         "mcp_server/requirements.txt": "92ec64cdffd761d398228fee785a418c7bd39a1ab24e7e0b61457ebb9e57c30d",
         "mcp_server/server.py": "3e4b4cecd83d4f40dd4b8d86b0628127ff4b1f6d70f39c882ac3d9311384d3c0",
@@ -485,51 +665,93 @@
       "tools": [
         {
           "name": "homebank_list_payees",
-          "description": "List the payees known in HomeBank by opening the Manage Payees screen. Returns the payee names."
+          "description": "List the payees known in HomeBank by opening the Manage Payees screen. Returns the payee names.",
+          "by": [
+            "melih-unsal"
+          ]
         },
         {
           "name": "homebank_list_categories",
-          "description": "List the categories and subcategories of HomeBank by opening the Manage Categories screen. Returns the category names."
+          "description": "List the categories and subcategories of HomeBank by opening the Manage Categories screen. Returns the category names.",
+          "by": [
+            "melih-unsal"
+          ]
         },
         {
           "name": "homebank_list_all_transactions",
-          "description": "List transactions of all accounts via Transactions > Show all... Returns the rows of the transaction table."
+          "description": "List transactions of all accounts via Transactions > Show all... Returns the rows of the transaction table.",
+          "by": [
+            "melih-unsal"
+          ]
         },
         {
           "name": "homebank_list_currencies",
-          "description": "List the currencies and exchange rates defined in HomeBank (Manage > Currencies). Returns the rows of the currencies table."
+          "description": "List the currencies and exchange rates defined in HomeBank (Manage > Currencies). Returns the rows of the currencies table.",
+          "by": [
+            "melih-unsal"
+          ]
         },
         {
           "name": "homebank_list_assignments",
-          "description": "List the keyword-to-payee assignment rules (Manage > Assignments). Returns the rules table rows."
+          "description": "List the keyword-to-payee assignment rules (Manage > Assignments). Returns the rules table rows.",
+          "by": [
+            "melih-unsal"
+          ]
         },
         {
           "name": "homebank_list_scheduled_transactions",
-          "description": "List the scheduled recurring transactions (Manage > Scheduled/Template). Returns the table rows."
+          "description": "List the scheduled recurring transactions (Manage > Scheduled/Template). Returns the table rows.",
+          "by": [
+            "melih-unsal"
+          ]
         },
         {
           "name": "homebank_list_tags",
-          "description": "List the tags defined in HomeBank (Manage > Tags). Returns the tag names."
+          "description": "List the tags defined in HomeBank (Manage > Tags). Returns the tag names.",
+          "by": [
+            "melih-unsal"
+          ]
         },
         {
           "name": "homebank_read_budget",
-          "description": "Read the monthly budget table per category (Manage > Budget (table view)). Returns the table rows."
+          "description": "Read the monthly budget table per category (Manage > Budget (table view)). Returns the table rows.",
+          "by": [
+            "melih-unsal"
+          ]
         },
         {
           "name": "homebank_read_statistics_report",
-          "description": "Open the Statistics Report from the Reports menu and return its fields (date range, period, totals for expense, income and total). Closes the report afterwards."
+          "description": "Open the Statistics Report from the Reports menu and return its fields (date range, period, totals for expense, income and total). Closes the report afterwards.",
+          "by": [
+            "melih-unsal"
+          ]
         },
         {
           "name": "homebank_read_trend_time_report",
-          "description": "Open the Trend Time report from the Reports menu and return its fields (date range, interval and options). Closes it afterwards."
+          "description": "Open the Trend Time report from the Reports menu and return its fields (date range, interval and options). Closes it afterwards.",
+          "by": [
+            "melih-unsal"
+          ]
         },
         {
           "name": "homebank_read_budget_manage",
-          "description": "Open Manage Budget from Manage > Budget... and return the category budget rows (Expense/Income categories). Closes it afterwards."
+          "description": "Open Manage Budget from Manage > Budget... and return the category budget rows (Expense/Income categories). Closes it afterwards.",
+          "by": [
+            "melih-unsal"
+          ]
         },
         {
           "name": "homebank_read_balance_report",
-          "description": "Open the Balance report and return its visible content."
+          "description": "Open the Balance report and return its visible content.",
+          "by": [
+            "melih-unsal"
+          ]
+        }
+      ],
+      "contributors": [
+        {
+          "github": "melih-unsal",
+          "tools": 12
         }
       ],
       "cost_usd": 0.2264,
@@ -539,6 +761,7 @@
       "learned_at": "2026-12-14",
       "files": [
         "app_graph.json",
+        "contributors.json",
         "mcp_server/ns_runtime.py",
         "mcp_server/requirements.txt",
         "mcp_server/server.py",
@@ -561,6 +784,7 @@
       ],
       "sha256": {
         "app_graph.json": "487b5df83460aeb24a4a4068d5447b48e4a1109aa458d4021a82e4c8e10fb21e",
+        "contributors.json": "37e3c9fcbb94005562e1923ca52e887a452146b99177e5473f5fb7cdbd3be138",
         "mcp_server/ns_runtime.py": "935dc40d37b3713baaee889bc68db8cc1e1937fad107cec38960c73deabc024d",
         "mcp_server/requirements.txt": "92ec64cdffd761d398228fee785a418c7bd39a1ab24e7e0b61457ebb9e57c30d",
         "mcp_server/server.py": "b552e05f3259fe6cb08fb4baabc5d7b01f2c1965834ba7b228e2abfa0c2162e8",
@@ -592,19 +816,37 @@
       "tools": [
         {
           "name": "libreoffice_calc_navigate_to_cell",
-          "description": "Use before setting or reading a cell to move the selection to a cell reference such as B1. Returns the Name Box display, which should read the target reference."
+          "description": "Use before setting or reading a cell to move the selection to a cell reference such as B1. Returns the Name Box display, which should read the target reference.",
+          "by": [
+            "melih-unsal"
+          ]
         },
         {
           "name": "libreoffice_calc_read_cell",
-          "description": "Use to read the current content of a cell. Navigates to the cell via the Name Box and returns the text of the formula bar field."
+          "description": "Use to read the current content of a cell. Navigates to the cell via the Name Box and returns the text of the formula bar field.",
+          "by": [
+            "melih-unsal"
+          ]
         },
         {
           "name": "libreoffice_calc_set_cell",
-          "description": "Set the value of the currently selected cell in LibreOffice Calc. Use after navigating to the target cell. The cell must be selected first via libreoffice_calc_navigate_to_cell; this tool only types the value and commits it with Return. Returns the content read back from the Name Box/cell after commit."
+          "description": "Set the value of the currently selected cell in LibreOffice Calc. Use after navigating to the target cell. The cell must be selected first via libreoffice_calc_navigate_to_cell; this tool only types the value and commits it with Return. Returns the content read back from the Name Box/cell after commit.",
+          "by": [
+            "melih-unsal"
+          ]
         },
         {
           "name": "libreoffice_calc_enter_formula",
-          "description": "Enter a formula into the currently selected cell of LibreOffice Calc. Use after navigating to the target cell with libreoffice_calc_navigate_to_cell. Types the formula starting with '=' and commits it with Return. Returns the formula text read back from the cell."
+          "description": "Enter a formula into the currently selected cell of LibreOffice Calc. Use after navigating to the target cell with libreoffice_calc_navigate_to_cell. Types the formula starting with '=' and commits it with Return. Returns the formula text read back from the cell.",
+          "by": [
+            "melih-unsal"
+          ]
+        }
+      ],
+      "contributors": [
+        {
+          "github": "melih-unsal",
+          "tools": 4
         }
       ],
       "cost_usd": 0.0605,
@@ -612,6 +854,7 @@
       "learned_at": "2026-12-11",
       "files": [
         "app_graph.json",
+        "contributors.json",
         "mcp_server/ns_runtime.py",
         "mcp_server/requirements.txt",
         "mcp_server/server.py",
@@ -626,6 +869,7 @@
       ],
       "sha256": {
         "app_graph.json": "dc80bde1b3e1f0f0c282f7604033a09709684798718c05edbb2f997d0e7657b8",
+        "contributors.json": "9055027aab3c1b5dcf69068411c677b3b47591e2617cfc99c2a3258c14e8a98c",
         "mcp_server/ns_runtime.py": "97cd20bd39139bc089451b2e0e54a904d073a5f4684f5d33c4f34439bf398be5",
         "mcp_server/requirements.txt": "92ec64cdffd761d398228fee785a418c7bd39a1ab24e7e0b61457ebb9e57c30d",
         "mcp_server/server.py": "44ad351a0478f17d35b6043c914155b44f3187c0110c9968d61fa75eaed89a4f",
@@ -649,131 +893,233 @@
       "tools": [
         {
           "name": "libreoffice_writer_write_text",
-          "description": "Write text into the Writer document body, replacing any existing content. Returns the document text."
+          "description": "Write text into the Writer document body, replacing any existing content. Returns the document text.",
+          "by": [
+            "melih-unsal"
+          ]
         },
         {
           "name": "libreoffice_writer_count_words",
-          "description": "Count the words in the document using the Word Count dialog status; returns the status bar text with word and character counts."
+          "description": "Count the words in the document using the Word Count dialog status; returns the status bar text with word and character counts.",
+          "by": [
+            "melih-unsal"
+          ]
         },
         {
           "name": "libreoffice_writer_find_text",
-          "description": "Search the document for a word or phrase: opens Find and Replace, enters the search text and selects all matches. Returns the status bar text showing the selection count."
+          "description": "Search the document for a word or phrase: opens Find and Replace, enters the search text and selects all matches. Returns the status bar text showing the selection count.",
+          "by": [
+            "melih-unsal"
+          ]
         },
         {
           "name": "libreoffice_writer_save_document",
-          "description": "Save the document under a file name via the Save As dialog in ODF Text Document (.odt) format. Returns the window title after saving."
+          "description": "Save the document under a file name via the Save As dialog in ODF Text Document (.odt) format. Returns the window title after saving.",
+          "by": [
+            "melih-unsal"
+          ]
         },
         {
           "name": "libreoffice_writer_extend_selection_left",
-          "description": "Select the last character of the document text by pressing shift+Left at the end of the text; returns the status bar text with the selection count."
+          "description": "Select the last character of the document text by pressing shift+Left at the end of the text; returns the status bar text with the selection count.",
+          "by": [
+            "melih-unsal"
+          ]
         },
         {
           "name": "libreoffice_writer_insert_page_break",
-          "description": "Insert a page break at the end of the document text so new content starts on a new page. Returns the status bar text showing the page count (e.g. 'Pages 1 and 2 of 2')."
+          "description": "Insert a page break at the end of the document text so new content starts on a new page. Returns the status bar text showing the page count (e.g. 'Pages 1 and 2 of 2').",
+          "by": [
+            "melih-unsal"
+          ]
         },
         {
           "name": "libreoffice_writer_insert_endnote",
-          "description": "Inserts an endnote at the cursor of the document. Returns the visible text."
+          "description": "Inserts an endnote at the cursor of the document. Returns the visible text.",
+          "by": [
+            "melih-unsal"
+          ]
         },
         {
           "name": "libreoffice_writer_open_word_count_dialog",
-          "description": "Open Tools > Word Count and read the dialog's figures for words and characters, then close it. Returns the visible dialog text."
+          "description": "Open Tools > Word Count and read the dialog's figures for words and characters, then close it. Returns the visible dialog text.",
+          "by": [
+            "melih-unsal"
+          ]
         },
         {
           "name": "libreoffice_writer_make_text_bold",
-          "description": "Make all text in the document bold. Returns the status bar text showing the selection size."
+          "description": "Make all text in the document bold. Returns the status bar text showing the selection size.",
+          "by": [
+            "melih-unsal"
+          ]
         },
         {
           "name": "libreoffice_writer_set_line_spacing_1_15",
-          "description": "Set the line spacing of all document text to 1.15 lines. Returns the status bar text of the document."
+          "description": "Set the line spacing of all document text to 1.15 lines. Returns the status bar text of the document.",
+          "by": [
+            "melih-unsal"
+          ]
         },
         {
           "name": "libreoffice_writer_copy_selection",
-          "description": "Select all document text and copy it to the clipboard. Returns the status bar text with the selection count."
+          "description": "Select all document text and copy it to the clipboard. Returns the status bar text with the selection count.",
+          "by": [
+            "melih-unsal"
+          ]
         },
         {
           "name": "libreoffice_writer_undo",
-          "description": "Revert the most recent edit of the Writer document with ctrl+z. Returns the document text after the undo."
+          "description": "Revert the most recent edit of the Writer document with ctrl+z. Returns the document text after the undo.",
+          "by": [
+            "melih-unsal"
+          ]
         },
         {
           "name": "libreoffice_writer_find_replace",
-          "description": "Replace every occurrence of a word or phrase in the Writer document with another text using Find and Replace. Returns the resulting document text."
+          "description": "Replace every occurrence of a word or phrase in the Writer document with another text using Find and Replace. Returns the resulting document text.",
+          "by": [
+            "melih-unsal"
+          ]
         },
         {
           "name": "libreoffice_writer_find_all",
-          "description": "Select every occurrence of a search text in the Writer document with Find and Replace. Returns the status bar text showing the selection, such as 'Selected: 2 words, 10 characters'."
+          "description": "Select every occurrence of a search text in the Writer document with Find and Replace. Returns the status bar text showing the selection, such as 'Selected: 2 words, 10 characters'.",
+          "by": [
+            "melih-unsal"
+          ]
         },
         {
           "name": "libreoffice_writer_insert_comment",
-          "description": "Insert a comment at the cursor position of the Writer document. Returns the visible text of the window."
+          "description": "Insert a comment at the cursor position of the Writer document. Returns the visible text of the window.",
+          "by": [
+            "melih-unsal"
+          ]
         },
         {
           "name": "libreoffice_writer_new_text_document",
-          "description": "Create a new blank Writer text document via File > New > Text Document. Returns the window title of the new document."
+          "description": "Create a new blank Writer text document via File > New > Text Document. Returns the window title of the new document.",
+          "by": [
+            "melih-unsal"
+          ]
         },
         {
           "name": "libreoffice_writer_open_autotext",
-          "description": "Open the AutoText dialog listing stored AutoText entries, return the visible entries and close the dialog."
+          "description": "Open the AutoText dialog listing stored AutoText entries, return the visible entries and close the dialog.",
+          "by": [
+            "melih-unsal"
+          ]
         },
         {
           "name": "libreoffice_writer_save_as",
-          "description": "Save the current Writer document under a file name via the Save dialog (File > Save As). Returns the document window title, which then contains the new file name."
+          "description": "Save the current Writer document under a file name via the Save dialog (File > Save As). Returns the document window title, which then contains the new file name.",
+          "by": [
+            "melih-unsal"
+          ]
         },
         {
           "name": "libreoffice_writer_insert_footnote",
-          "description": "Insert a footnote at the cursor position of the document. Returns the visible text, whose status bar shows the footnote added."
+          "description": "Insert a footnote at the cursor position of the document. Returns the visible text, whose status bar shows the footnote added.",
+          "by": [
+            "melih-unsal"
+          ]
         },
         {
           "name": "libreoffice_writer_insert_bookmark",
-          "description": "Insert a named bookmark at the cursor position of the Writer document. Returns the visible text of the Bookmark dialog area after inserting."
+          "description": "Insert a named bookmark at the cursor position of the Writer document. Returns the visible text of the Bookmark dialog area after inserting.",
+          "by": [
+            "melih-unsal"
+          ]
         },
         {
           "name": "libreoffice_writer_apply_font_color",
-          "description": "Apply the current font color to all text in the Writer document. Returns the status bar text showing the selection size."
+          "description": "Apply the current font color to all text in the Writer document. Returns the status bar text showing the selection size.",
+          "by": [
+            "melih-unsal"
+          ]
         },
         {
           "name": "libreoffice_writer_highlight_text",
-          "description": "Highlight all text in the Writer document with the current highlighting color. Returns the status bar text showing the selection size."
+          "description": "Highlight all text in the Writer document with the current highlighting color. Returns the status bar text showing the selection size.",
+          "by": [
+            "melih-unsal"
+          ]
         },
         {
           "name": "libreoffice_writer_open_business_cards",
-          "description": "Open the Business Cards dialog from File > New > Business Cards, read its visible text, then close it with Cancel."
+          "description": "Open the Business Cards dialog from File > New > Business Cards, read its visible text, then close it with Cancel.",
+          "by": [
+            "melih-unsal"
+          ]
         },
         {
           "name": "libreoffice_writer_spelling_check",
-          "description": "Open the Spelling dialog for the document text, read what it shows, then close it. Returns the visible text."
+          "description": "Open the Spelling dialog for the document text, read what it shows, then close it. Returns the visible text.",
+          "by": [
+            "melih-unsal"
+          ]
         },
         {
           "name": "libreoffice_writer_find_next",
-          "description": "Find the next occurrence of a search text in the Writer document and select it. Returns the status bar text, which shows 'Selected: ...' when a match was found."
+          "description": "Find the next occurrence of a search text in the Writer document and select it. Returns the status bar text, which shows 'Selected: ...' when a match was found.",
+          "by": [
+            "melih-unsal"
+          ]
         },
         {
           "name": "libreoffice_writer_cut_found_text",
-          "description": "Find a word or phrase in the Writer document and cut every match out of it; returns the remaining document text."
+          "description": "Find a word or phrase in the Writer document and cut every match out of it; returns the remaining document text.",
+          "by": [
+            "melih-unsal"
+          ]
         },
         {
           "name": "libreoffice_writer_redo",
-          "description": "Redo the most recently undone edit of the Writer document; returns the document text."
+          "description": "Redo the most recently undone edit of the Writer document; returns the document text.",
+          "by": [
+            "melih-unsal"
+          ]
         },
         {
           "name": "libreoffice_writer_accessibility_check",
-          "description": "Run Tools > Accessibility Check and return the issues listed in the sidebar."
+          "description": "Run Tools > Accessibility Check and return the issues listed in the sidebar.",
+          "by": [
+            "melih-unsal"
+          ]
         },
         {
           "name": "libreoffice_writer_move_cursor_to_end",
-          "description": "Move the cursor to the end of the document and append the given text there. Returns the document text."
+          "description": "Move the cursor to the end of the document and append the given text there. Returns the document text.",
+          "by": [
+            "melih-unsal"
+          ]
         },
         {
           "name": "libreoffice_writer_insert_chart",
-          "description": "Insert a chart object into the document with some text before it. Returns the document text."
+          "description": "Insert a chart object into the document with some text before it. Returns the document text.",
+          "by": [
+            "melih-unsal"
+          ]
         },
         {
           "name": "libreoffice_writer_update_selected_style",
-          "description": "Type text, select it and update the selected paragraph style from it. Returns the document text."
+          "description": "Type text, select it and update the selected paragraph style from it. Returns the document text.",
+          "by": [
+            "melih-unsal"
+          ]
         },
         {
           "name": "libreoffice_writer_new_style_from_selection",
-          "description": "Create a new paragraph style named style_name from the selected text. Returns the visible text afterwards."
+          "description": "Create a new paragraph style named style_name from the selected text. Returns the visible text afterwards.",
+          "by": [
+            "melih-unsal"
+          ]
+        }
+      ],
+      "contributors": [
+        {
+          "github": "melih-unsal",
+          "tools": 32
         }
       ],
       "cost_usd": 0.4857,
@@ -783,6 +1129,7 @@
       "learned_at": "2026-12-17",
       "files": [
         "app_graph.json",
+        "contributors.json",
         "mcp_server/ns_runtime.py",
         "mcp_server/requirements.txt",
         "mcp_server/server.py",
@@ -825,6 +1172,7 @@
       ],
       "sha256": {
         "app_graph.json": "0ec7130a4831b463de1f9d2dd6de19909d8c2dfa97e42d4d5630652078fef37b",
+        "contributors.json": "ae437692b107e38a5d2aa31210ec63a42f83a9f35804665c65d070f55ee79642",
         "mcp_server/ns_runtime.py": "0c1a06e799163fc24a8e4b19175516a56e1a3d6320f4f5ede8c24c3008f46bac",
         "mcp_server/requirements.txt": "92ec64cdffd761d398228fee785a418c7bd39a1ab24e7e0b61457ebb9e57c30d",
         "mcp_server/server.py": "e69f011b9ca1b5e640fbe6651785506ef2ec70648c4badedac0414e6e9a6b080",
@@ -876,27 +1224,51 @@
       "tools": [
         {
           "name": "osticket_list_answered_tickets",
-          "description": "Use to list tickets in the Answered sub-queue of Open tickets. Returns the table rows."
+          "description": "Use to list tickets in the Answered sub-queue of Open tickets. Returns the table rows.",
+          "by": [
+            "melih-unsal"
+          ]
         },
         {
           "name": "osticket_search_tickets",
-          "description": "Use to search tickets by a keyword query from the staff panel. Returns the matching ticket rows."
+          "description": "Use to search tickets by a keyword query from the staff panel. Returns the matching ticket rows.",
+          "by": [
+            "melih-unsal"
+          ]
         },
         {
           "name": "osticket_list_organizations",
-          "description": "Use to list organizations in the staff panel. Returns the organization rows (Name, Users, Created, Last Updated)."
+          "description": "Use to list organizations in the staff panel. Returns the organization rows (Name, Users, Created, Last Updated).",
+          "by": [
+            "melih-unsal"
+          ]
         },
         {
           "name": "osticket_list_users",
-          "description": "Use to list all users in the User Directory sorted by a column (Name, Status, Created, Updated). Returns the user rows."
+          "description": "Use to list all users in the User Directory sorted by a column (Name, Status, Created, Updated). Returns the user rows.",
+          "by": [
+            "melih-unsal"
+          ]
         },
         {
           "name": "osticket_list_open_tickets",
-          "description": "List tickets in the Open queue (ticket number, last updated, subject, from, priority, assigned to). Returns table rows as JSON."
+          "description": "List tickets in the Open queue (ticket number, last updated, subject, from, priority, assigned to). Returns table rows as JSON.",
+          "by": [
+            "melih-unsal"
+          ]
         },
         {
           "name": "osticket_list_closed_tickets",
-          "description": "List tickets in the Closed queue. Returns table rows as JSON."
+          "description": "List tickets in the Closed queue. Returns table rows as JSON.",
+          "by": [
+            "melih-unsal"
+          ]
+        }
+      ],
+      "contributors": [
+        {
+          "github": "melih-unsal",
+          "tools": 6
         }
       ],
       "cost_usd": 0.3827,
@@ -906,6 +1278,7 @@
       "learned_at": "2026-12-17",
       "files": [
         "app_graph.json",
+        "contributors.json",
         "mcp_server/ns_runtime.py",
         "mcp_server/requirements.txt",
         "mcp_server/server.py",
@@ -922,6 +1295,7 @@
       ],
       "sha256": {
         "app_graph.json": "a8c8bf728a6af354701ea175bf09babb69d6af6dcbd3bba52fa8cf9d18452238",
+        "contributors.json": "58c33d7fcf5499196efc60c120b167e8a80bf3216c74b649dbd79763eb23ac76",
         "mcp_server/ns_runtime.py": "74c74c811be6b746eeab3d456a8202ad8ca122ebd02e2d9f91eb1ee3b24b118e",
         "mcp_server/requirements.txt": "92ec64cdffd761d398228fee785a418c7bd39a1ab24e7e0b61457ebb9e57c30d",
         "mcp_server/server.py": "c54ccf7c1212d40d5f77a98da86eaa43f2784dc6070c5433b2c145b410f6d5e7",
@@ -947,15 +1321,30 @@
       "tools": [
         {
           "name": "regex101_count_matches",
-          "description": "Use to count regex matches in a test string on the main regex101 editor. Type the pattern and the test string, then read the match count shown in the results button. Returns the match count text (e.g. '2 matches')."
+          "description": "Use to count regex matches in a test string on the main regex101 editor. Type the pattern and the test string, then read the match count shown in the results button. Returns the match count text (e.g. '2 matches').",
+          "by": [
+            "melih-unsal"
+          ]
         },
         {
           "name": "regex101_substitute",
-          "description": "Use to replace regex matches in a text with a replacement on the Substitution tab. Type pattern, test string and replacement, then read the substitution result. Returns the resulting text."
+          "description": "Use to replace regex matches in a text with a replacement on the Substitution tab. Type pattern, test string and replacement, then read the substitution result. Returns the resulting text.",
+          "by": [
+            "melih-unsal"
+          ]
         },
         {
           "name": "regex101_switch_flavor",
-          "description": "Use to switch the regex engine flavor (e.g. JavaScript, Python, Golang, Java, Rust, POSIX ERE) on the main editor. Returns the flavor button label confirming the choice."
+          "description": "Use to switch the regex engine flavor (e.g. JavaScript, Python, Golang, Java, Rust, POSIX ERE) on the main editor. Returns the flavor button label confirming the choice.",
+          "by": [
+            "melih-unsal"
+          ]
+        }
+      ],
+      "contributors": [
+        {
+          "github": "melih-unsal",
+          "tools": 3
         }
       ],
       "cost_usd": 0.2272,
@@ -965,6 +1354,7 @@
       "learned_at": "2026-12-11",
       "files": [
         "app_graph.json",
+        "contributors.json",
         "mcp_server/ns_runtime.py",
         "mcp_server/requirements.txt",
         "mcp_server/server.py",
@@ -978,6 +1368,7 @@
       ],
       "sha256": {
         "app_graph.json": "28fa77e0418fd8406d9524fbd515cbdf2e4e4c278dcec5d8266d56ab6e795b1b",
+        "contributors.json": "dad1d66244dd5655e0cc4d395294373b1969bd72778dc86365577bdb4e686f90",
         "mcp_server/ns_runtime.py": "f681a1b1d0025688499874ab6136ca394df909a4d8d2ffa448af6a8712055239",
         "mcp_server/requirements.txt": "92ec64cdffd761d398228fee785a418c7bd39a1ab24e7e0b61457ebb9e57c30d",
         "mcp_server/server.py": "0639d741d5f0f03e754f7ebca3b56cf89e7c51f89af01d49d171749c71f2099e",
@@ -1000,35 +1391,65 @@
       "tools": [
         {
           "name": "texteditor_write_text",
-          "description": "Type text into the Mousepad document. Text is appended at the end of existing content. Returns the document text afterwards."
+          "description": "Type text into the Mousepad document. Text is appended at the end of existing content. Returns the document text afterwards.",
+          "by": [
+            "melih-unsal"
+          ]
         },
         {
           "name": "texteditor_find_replace_once",
-          "description": "Replace the first occurrence of a search string with a replacement in the document using the Find and Replace dialog. Returns the document text afterwards."
+          "description": "Replace the first occurrence of a search string with a replacement in the document using the Find and Replace dialog. Returns the document text afterwards.",
+          "by": [
+            "melih-unsal"
+          ]
         },
         {
           "name": "texteditor_save_as",
-          "description": "Save the current document under a file path via File > Save As. Returns the window title showing the saved path."
+          "description": "Save the current document under a file path via File > Save As. Returns the window title showing the saved path.",
+          "by": [
+            "melih-unsal"
+          ]
         },
         {
           "name": "texteditor_clear_document",
-          "description": "Delete all text in the document using Edit > Select All followed by Edit > Delete Selection. Returns the document text afterwards (empty)."
+          "description": "Delete all text in the document using Edit > Select All followed by Edit > Delete Selection. Returns the document text afterwards (empty).",
+          "by": [
+            "melih-unsal"
+          ]
         },
         {
           "name": "texteditor_convert_to_uppercase",
-          "description": "Convert all text in the Mousepad document to uppercase using Edit > Select All then Edit > Convert > To Uppercase. Returns the document text afterwards."
+          "description": "Convert all text in the Mousepad document to uppercase using Edit > Select All then Edit > Convert > To Uppercase. Returns the document text afterwards.",
+          "by": [
+            "melih-unsal"
+          ]
         },
         {
           "name": "texteditor_convert_to_lowercase",
-          "description": "Convert all text in the Mousepad document to lowercase using Edit > Select All then Edit > Convert > To Lowercase. Returns the document text afterwards."
+          "description": "Convert all text in the Mousepad document to lowercase using Edit > Select All then Edit > Convert > To Lowercase. Returns the document text afterwards.",
+          "by": [
+            "melih-unsal"
+          ]
         },
         {
           "name": "texteditor_convert_to_title_case",
-          "description": "Convert all text in the Mousepad document to Title Case. Returns the document text afterwards."
+          "description": "Convert all text in the Mousepad document to Title Case. Returns the document text afterwards.",
+          "by": [
+            "melih-unsal"
+          ]
         },
         {
           "name": "texteditor_convert_to_opposite_case",
-          "description": "Swap the case of every letter in the Mousepad document (upper becomes lower and the reverse). Returns the document text afterwards."
+          "description": "Swap the case of every letter in the Mousepad document (upper becomes lower and the reverse). Returns the document text afterwards.",
+          "by": [
+            "melih-unsal"
+          ]
+        }
+      ],
+      "contributors": [
+        {
+          "github": "melih-unsal",
+          "tools": 8
         }
       ],
       "cost_usd": 0.132,
@@ -1038,6 +1459,7 @@
       "learned_at": "2026-12-14",
       "files": [
         "app_graph.json",
+        "contributors.json",
         "mcp_server/ns_runtime.py",
         "mcp_server/requirements.txt",
         "mcp_server/server.py",
@@ -1056,6 +1478,7 @@
       ],
       "sha256": {
         "app_graph.json": "66ad35dadd8d93521132ccce3ec7f4a7e8d996c6a64f2256055ebb6b7d982822",
+        "contributors.json": "5084a2bfd159817684e64f042dc972347425f9cd94efb6fc24833ad7b2d59917",
         "mcp_server/ns_runtime.py": "93cce73e8875fd22eeeb67d302a4c79e1b33cdb96dd6fc116473dfa328d84e1b",
         "mcp_server/requirements.txt": "92ec64cdffd761d398228fee785a418c7bd39a1ab24e7e0b61457ebb9e57c30d",
         "mcp_server/server.py": "36a6119fbf536a4c36419f2ff41a9127e7aa18c263043ea7c95abdb271aedcbd",
@@ -1083,27 +1506,51 @@
       "tools": [
         {
           "name": "todo_add",
-          "description": "Add a new task to the list by its title. Returns the visible text of the task list after adding."
+          "description": "Add a new task to the list by its title. Returns the visible text of the task list after adding.",
+          "by": [
+            "melih-unsal"
+          ]
         },
         {
           "name": "todo_mark_done",
-          "description": "Mark an existing task as done by its title. Returns the visible text showing the updated items-left counter."
+          "description": "Mark an existing task as done by its title. Returns the visible text showing the updated items-left counter.",
+          "by": [
+            "melih-unsal"
+          ]
         },
         {
           "name": "todo_delete",
-          "description": "Delete one task by its title using its row delete button. Returns the visible text of the remaining list."
+          "description": "Delete one task by its title using its row delete button. Returns the visible text of the remaining list.",
+          "by": [
+            "melih-unsal"
+          ]
         },
         {
           "name": "todo_show_active",
-          "description": "Switch to the Active view and return the tasks that are not yet done, with the items-left counter."
+          "description": "Switch to the Active view and return the tasks that are not yet done, with the items-left counter.",
+          "by": [
+            "melih-unsal"
+          ]
         },
         {
           "name": "todo_list",
-          "description": "List the tasks currently shown in the todo app under the All filter. Returns the task rows as items."
+          "description": "List the tasks currently shown in the todo app under the All filter. Returns the task rows as items.",
+          "by": [
+            "melih-unsal"
+          ]
         },
         {
           "name": "todo_show_completed",
-          "description": "Show only the completed tasks (Completed filter) and return them as items."
+          "description": "Show only the completed tasks (Completed filter) and return them as items.",
+          "by": [
+            "melih-unsal"
+          ]
+        }
+      ],
+      "contributors": [
+        {
+          "github": "melih-unsal",
+          "tools": 6
         }
       ],
       "cost_usd": 0.2136,
@@ -1113,6 +1560,7 @@
       "learned_at": "2026-12-14",
       "files": [
         "app_graph.json",
+        "contributors.json",
         "mcp_server/ns_runtime.py",
         "mcp_server/requirements.txt",
         "mcp_server/server.py",
@@ -1129,6 +1577,7 @@
       ],
       "sha256": {
         "app_graph.json": "cfc6246be0c174f67259ca5f02e6b0bb762a5913780c590f36a8a002ab72f18d",
+        "contributors.json": "f98d027357250f172973559dfbf6c786c0b60c93876a58f4b5b49fcfcdc30853",
         "mcp_server/ns_runtime.py": "935dc40d37b3713baaee889bc68db8cc1e1937fad107cec38960c73deabc024d",
         "mcp_server/requirements.txt": "92ec64cdffd761d398228fee785a418c7bd39a1ab24e7e0b61457ebb9e57c30d",
         "mcp_server/server.py": "f815815af4f4c0fb2857468c50c0683952544a71f3ede6426ccc6f0d9c90f0ad",

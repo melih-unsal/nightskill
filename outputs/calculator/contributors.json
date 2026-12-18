@@ -1,0 +1,22 @@
+{
+  "contributors": [
+    {
+      "github": "melih-unsal",
+      "tools": [
+        "calculator_add",
+        "calculator_clear",
+        "calculator_cosine",
+        "calculator_divide",
+        "calculator_factorial",
+        "calculator_get_version",
+        "calculator_multiply",
+        "calculator_percent",
+        "calculator_sine",
+        "calculator_square",
+        "calculator_square_root",
+        "calculator_subtract"
+      ],
+      "at": "2026-12-14"
+    }
+  ]
+}

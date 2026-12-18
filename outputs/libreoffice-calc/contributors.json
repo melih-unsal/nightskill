@@ -1,0 +1,14 @@
+{
+  "contributors": [
+    {
+      "github": "melih-unsal",
+      "tools": [
+        "libreoffice_calc_enter_formula",
+        "libreoffice_calc_navigate_to_cell",
+        "libreoffice_calc_read_cell",
+        "libreoffice_calc_set_cell"
+      ],
+      "at": "2026-12-11"
+    }
+  ]
+}

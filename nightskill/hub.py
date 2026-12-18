@@ -88,6 +88,11 @@ def build_index(outputs: Path, apps: dict[str, dict[str, Any]] | None = None) ->
         app = json.loads(json.loads(m.group(1))) if (m := re.search(r"^APP = json\.loads\((\".*\")\)$", server, re.M)) else {}
         app = {**(apps or {}).get(d.name, {}), **app}
         report = (d / "report.md").read_text() if (d / "report.md").exists() else ""
+        people = contributors(d)
+        by_tool: dict[str, list[str]] = {}
+        for c in people:
+            for t in c.get("tools", []):
+                by_tool.setdefault(t, []).append(c["github"])
         entries.append({
             "name": d.name,
             "title": app.get("title", d.name),
@@ -95,7 +100,9 @@ def build_index(outputs: Path, apps: dict[str, dict[str, Any]] | None = None) ->
             "platform": "web" if app.get("kind") == "web" else app.get("platform", "linux"),
             "launch": app.get("url") or app.get("launch", ""),
             "about": " ".join((app.get("goal") or "").split())[:300],
-            "tools": [{"name": s["name"], "description": s["description"]} for s in specs.values()],
+            "tools": [{"name": s["name"], "description": s["description"],
+                       **({"by": by_tool[s["name"]]} if s["name"] in by_tool else {})} for s in specs.values()],
+            "contributors": [{"github": c["github"], "tools": len(c.get("tools", []))} for c in people],
             **_report_numbers(report),
             "files": (files := _files(d)),
             "sha256": {f: sha256(d / f) for f in files},
@@ -141,6 +148,65 @@ def fetch(name: str, dest_root: Path | None = None) -> Path:
             (dest / rel).parent.mkdir(parents=True, exist_ok=True)
             (dest / rel).write_bytes(r.content)
     return dest
+
+
+# contributors ------------------------------------------------------------------------------------------------
+
+CONTRIBUTORS = "contributors.json"
+
+
+def contributors(app_dir: Path) -> list[dict[str, Any]]:
+    """Who taught nightskill this app: [{"github", "tools": [names], "at"}], in the order they contributed."""
+    path = app_dir / CONTRIBUTORS
+    if not path.exists():
+        return []
+    try:
+        data = json.loads(path.read_text())
+    except ValueError:
+        return []
+    return [c for c in data.get("contributors", []) if isinstance(c, dict) and c.get("github")]
+
+
+def credit(app_dir: Path, github: str, tools: list[str], note: str = "") -> list[dict[str, Any]]:
+    """Adds `github` as a contributor of `tools` to the app's contributors.json (once per person; their tools are
+    added to what they gave before). Returns the list."""
+    people = contributors(app_dir)
+    me = next((c for c in people if c["github"].lower() == github.lower()), None)
+    if me is None:
+        me = {"github": github, "tools": [], "at": datetime.now(timezone.utc).strftime("%Y-%m-%d")}
+        people.append(me)
+    me["tools"] = sorted(set(me.get("tools", [])) | set(tools))
+    if note:
+        me["note"] = note[:200]
+    (app_dir / CONTRIBUTORS).write_text(json.dumps({"contributors": people}, indent=2) + "\n")
+    return people
+
+
+def thanks(entry: dict[str, Any], limit: int = 3) -> list[str]:
+    """The lines that thank the people behind a hub app, for the terminal: "@ada: 4 tools (todo_add, ...)"."""
+    by_person: dict[str, list[str]] = {}
+    for t in entry.get("tools", []):
+        for who in t.get("by", []):
+            by_person.setdefault(who, []).append(t["name"])
+    for c in entry.get("contributors", []):
+        by_person.setdefault(c["github"], [])
+    lines = []
+    for who, tools in sorted(by_person.items(), key=lambda x: -len(x[1])):
+        shown = ", ".join(tools[:limit]) + (", ..." if len(tools) > limit else "")
+        lines.append(f"@{who}: {len(tools)} tool{'s' if len(tools) != 1 else ''}" + (f" ({shown})" if tools else ""))
+    return lines
+
+
+def leaderboard(index: dict[str, Any] | None = None) -> list[dict[str, Any]]:
+    """Everyone who contributed to the hub: [{"github", "apps", "tools"}], most tools first."""
+    index = index or load_index()
+    people: dict[str, dict[str, Any]] = {}
+    for e in index["apps"]:
+        for c in e.get("contributors", []):
+            p = people.setdefault(c["github"], {"github": c["github"], "apps": [], "tools": 0})
+            p["apps"].append(e["name"])
+            p["tools"] += int(c.get("tools") or 0)
+    return sorted(people.values(), key=lambda p: (-p["tools"], p["github"]))
 
 
 # search ------------------------------------------------------------------------------------------------------
@@ -196,6 +262,11 @@ def check(app_dir: Path) -> list[str]:
         return [f"mcp_server/tool_specs.json is not valid JSON: {exc}"]
     if not specs:
         problems.append("the app has no verified tools")
+    if (app_dir / CONTRIBUTORS).exists():
+        try:
+            json.loads((app_dir / CONTRIBUTORS).read_text())
+        except ValueError:
+            problems.append(f"{CONTRIBUTORS} is not valid JSON")
     if not list((app_dir / "mcp_server" / "tests").glob("test_*.py")):
         problems.append("mcp_server/tests has no tests")
     skills = app_dir / "skills"
@@ -262,7 +333,12 @@ def publish(app: str, app_dir: Path, *, repo: str = UPSTREAM, run: Runner = run_
     if existed and combine is not None:
         merged = combine(target, app_dir)
     else:
+        kept = contributors(target) if existed else []
         stage(app_dir, target)
+        if kept:  # an update keeps the people who gave the earlier version
+            (target / CONTRIBUTORS).write_text(json.dumps({"contributors": kept}, indent=2) + "\n")
+    mine = sorted(json.loads((app_dir / "mcp_server" / "tool_specs.json").read_text()))
+    credit(target, login, mine, note)
     import yaml
 
     apps_yaml = clone / "config" / "apps.yaml"
@@ -279,7 +355,7 @@ def publish(app: str, app_dir: Path, *, repo: str = UPSTREAM, run: Runner = run_
             f"Tools ({len(tools)}): " + ", ".join(f"`{t}`" for t in tools) + "\n\n"
             + (f"{note}\n\n" if note else "")
             + (f"Combined with the hub's copy: {merged.get('summary')}\n\n" if merged.get("summary") else "")
-            + "Opened with `nightskill hub publish`. The run report is in `outputs/" + app + "/report.md`.")
+            + f"Contributed by @{login}. Opened with `nightskill hub publish`. The run report is in `outputs/{app}/report.md`.")
     url = run(["gh", "pr", "create", "--repo", repo, "--head", f"{login}:{branch}", "--base", "main",
                "--title", f"{verb} {app} in the hub ({len(tools)} tools)", "--body", body], clone).strip()
     return {"login": login, "branch": branch, "url": url.splitlines()[-1] if url else "", "tools": tools,

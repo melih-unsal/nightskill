@@ -229,6 +229,20 @@ def learn(
         console.print(f"Follow it with: nightskill status {run['id']}")
 
 
+def _thank(entry: dict[str, Any]) -> None:
+    """Thanks the people who taught nightskill a hub app, by name, before it is installed."""
+    from rich.markup import escape
+
+    from nightskill import hub
+
+    lines = hub.thanks(entry)
+    if not lines:
+        return
+    console.print(f"[magenta]Thank you[/magenta] to the people who taught nightskill {escape(entry.get('title') or '')}:")
+    for line in lines:
+        console.print(f"  [magenta]{escape(line)}[/magenta]", highlight=False)
+
+
 def _connect_agents(agent: str) -> list[str]:
     from nightskill.generation.install import AGENTS
 
@@ -701,11 +715,12 @@ def hub_list() -> None:
 
     index = hub.load_index()
     table = Table(title="nightskill hub: learned apps, ready to install")
-    for col in ("app", "kind", "verified tools", "screens", "learning cost"):
+    for col in ("app", "kind", "verified tools", "screens", "learning cost", "taught by"):
         table.add_column(col)
     for e in index["apps"]:
+        by = ", ".join(f"@{c['github']}" for c in e.get("contributors", [])[:3])
         table.add_row(f"{e['name']} ({e['title']})", e["platform"], str(len(e["tools"])), str(e.get("screens", "")),
-                      _usd(e.get("cost_usd")))
+                      _usd(e.get("cost_usd")), by)
     console.print(table)
     console.print("Search it with: nightskill hub search WORDS. Install an app with: nightskill install APP --agent claude")
 
@@ -727,11 +742,26 @@ def hub_search(query: list[str] = typer.Argument(..., help="Words: an app, a tas
     for r in found:
         e = r["app"]
         by_name = {t["name"]: t for t in e.get("tools", [])}
-        console.print(f"[bold]{e['name']}[/bold] ({escape(e.get('title', ''))}, {len(e.get('tools', []))} tools)",
-                      highlight=False)
+        by = ", ".join(f"@{c['github']}" for c in e.get("contributors", [])[:3])
+        console.print(f"[bold]{e['name']}[/bold] ({escape(e.get('title', ''))}, {len(e.get('tools', []))} tools"
+                      + (f", taught by {by}" if by else "") + ")", highlight=False)
         for name in r["tools"][:4]:
             console.print(f"  {name}: {escape(by_name[name].get('description', '')[:100])}", highlight=False)
     console.print(f"Install one with: nightskill install {found[0]['app']['name']} --agent claude")
+
+
+@hub_app.command("contributors")
+def hub_contributors() -> None:
+    """The people who taught nightskill the apps in the hub, most tools first."""
+    from nightskill import hub
+
+    table = Table(title="nightskill hub: thank you to everyone who shared an app")
+    for col in ("contributor", "tools", "apps"):
+        table.add_column(col)
+    for p in hub.leaderboard():
+        table.add_row(f"@{p['github']}", str(p["tools"]), ", ".join(p["apps"]))
+    console.print(table)
+    console.print("Share an app you learned with: nightskill hub publish APP")
 
 
 @hub_app.command("publish")
@@ -777,8 +807,9 @@ def hub_publish(
             res = hub.publish(app_name, folder, repo=repo, note=note)
     except (RuntimeError, ValueError) as exc:
         _fail(Problem(f"publishing failed: {exc}", "check `gh auth status`, then try again"))
-    console.print(f"[green]Thank you![/green] Pull request: {res['url']}")
-    console.print("Once it is merged, anyone can install it with: nightskill install " + app_name)
+    console.print(f"[green]Thank you, @{res['login']}![/green] Pull request: {res['url']}")
+    console.print(f"Once it is merged, anyone can install it with `nightskill install {app_name}`, and everyone who "
+                  f"does is told that @{res['login']} taught nightskill these {len(res['tools'])} tools.")
 
 
 @app.command("install")
@@ -803,6 +834,7 @@ def install_from_hub(
     console.print(f"[bold]{e['title']}[/bold]: {len(e['tools'])} verified tools")
     for t in e["tools"]:
         console.print(f"  {t['name']}: {t['description'][:110]}")
+    _thank(e)
     if not yes and not typer.confirm(f"Install them for {AGENTS[agent]['label']} (skills into {skills_dir(agent)})?"):
         raise typer.Exit(1)
     folder = hub.fetch(app_name)

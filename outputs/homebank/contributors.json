@@ -1,0 +1,22 @@
+{
+  "contributors": [
+    {
+      "github": "melih-unsal",
+      "tools": [
+        "homebank_list_all_transactions",
+        "homebank_list_assignments",
+        "homebank_list_categories",
+        "homebank_list_currencies",
+        "homebank_list_payees",
+        "homebank_list_scheduled_transactions",
+        "homebank_list_tags",
+        "homebank_read_balance_report",
+        "homebank_read_budget",
+        "homebank_read_budget_manage",
+        "homebank_read_statistics_report",
+        "homebank_read_trend_time_report"
+      ],
+      "at": "2026-12-14"
+    }
+  ]
+}
