@@ -1,0 +1,19 @@
+{
+  "contributors": [
+    {
+      "github": "melih-unsal",
+      "tools": [
+        "admin_panel_add_customer",
+        "admin_panel_change_customer_status",
+        "admin_panel_change_order_status",
+        "admin_panel_filter_customers_by_status",
+        "admin_panel_list_orders_by_status",
+        "admin_panel_read_customer",
+        "admin_panel_read_order",
+        "admin_panel_search_customers",
+        "admin_panel_update_customer_city"
+      ],
+      "at": "2026-12-14"
+    }
+  ]
+}

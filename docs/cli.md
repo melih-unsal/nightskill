@@ -22,6 +22,7 @@ nightskill install-skills APP [--agent A]        copy skills to claude, codex, g
 nightskill hub | install APP [--agent A]         apps already learned, and their skills and MCP server
 nightskill hub search WORDS                      apps and tools in the hub that match ("word count")
 nightskill hub publish APP [--dry-run]           share an app you learned: checked, then a pull request
+nightskill hub contributors                      everyone who taught the hub an app, most tools first
 nightskill memory l0 | search Q | grep P | promote | approve ID | reject ID
 nightskill providers | doctor | hello            check providers, services, slots and tracing
 nightskill doctor --fix [--local]                repair the browser, folders, .env and local models (asks first)
@@ -90,6 +91,15 @@ there, the tools have tests, no file is over 10 MB, and no file holds an API key
 browser session or cookies. Then, with the GitHub CLI (`gh auth login` once), it forks the hub repository, adds the
 app under `outputs/`, rebuilds the index and opens a pull request. `--dry-run` only runs the checks. CI runs the
 same checks on every pull request, so a merged app installs for anyone with `nightskill install APP`.
+
+Your GitHub name goes with what you share. Each app keeps a `contributors.json` with who gave which tools, and an
+update keeps the earlier contributors. `nightskill hub` shows who taught each app, `nightskill install` thanks
+them by name before it installs, and `nightskill hub contributors` lists everyone:
+
+```text
+Thank you to the people who taught nightskill HomeBank:
+  @ada: 12 tools (homebank_list_payees, homebank_list_categories, homebank_list_all_transactions, ...)
+```
 
 Every file in the hub's index has its SHA-256. `nightskill install` checks each download against it and installs
 nothing when one does not match.

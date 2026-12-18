@@ -1,0 +1,42 @@
+{
+  "contributors": [
+    {
+      "github": "melih-unsal",
+      "tools": [
+        "libreoffice_writer_accessibility_check",
+        "libreoffice_writer_apply_font_color",
+        "libreoffice_writer_copy_selection",
+        "libreoffice_writer_count_words",
+        "libreoffice_writer_cut_found_text",
+        "libreoffice_writer_extend_selection_left",
+        "libreoffice_writer_find_all",
+        "libreoffice_writer_find_next",
+        "libreoffice_writer_find_replace",
+        "libreoffice_writer_find_text",
+        "libreoffice_writer_highlight_text",
+        "libreoffice_writer_insert_bookmark",
+        "libreoffice_writer_insert_chart",
+        "libreoffice_writer_insert_comment",
+        "libreoffice_writer_insert_endnote",
+        "libreoffice_writer_insert_footnote",
+        "libreoffice_writer_insert_page_break",
+        "libreoffice_writer_make_text_bold",
+        "libreoffice_writer_move_cursor_to_end",
+        "libreoffice_writer_new_style_from_selection",
+        "libreoffice_writer_new_text_document",
+        "libreoffice_writer_open_autotext",
+        "libreoffice_writer_open_business_cards",
+        "libreoffice_writer_open_word_count_dialog",
+        "libreoffice_writer_redo",
+        "libreoffice_writer_save_as",
+        "libreoffice_writer_save_document",
+        "libreoffice_writer_set_line_spacing_1_15",
+        "libreoffice_writer_spelling_check",
+        "libreoffice_writer_undo",
+        "libreoffice_writer_update_selected_style",
+        "libreoffice_writer_write_text"
+      ],
+      "at": "2026-12-17"
+    }
+  ]
+}

@@ -1,0 +1,16 @@
+{
+  "contributors": [
+    {
+      "github": "melih-unsal",
+      "tools": [
+        "osticket_list_answered_tickets",
+        "osticket_list_closed_tickets",
+        "osticket_list_open_tickets",
+        "osticket_list_organizations",
+        "osticket_list_users",
+        "osticket_search_tickets"
+      ],
+      "at": "2026-12-17"
+    }
+  ]
+}

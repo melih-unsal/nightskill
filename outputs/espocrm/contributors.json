@@ -1,0 +1,22 @@
+{
+  "contributors": [
+    {
+      "github": "melih-unsal",
+      "tools": [
+        "espocrm_list_account_cases",
+        "espocrm_list_accounts",
+        "espocrm_list_cases",
+        "espocrm_list_contacts",
+        "espocrm_list_leads",
+        "espocrm_open_account",
+        "espocrm_open_case",
+        "espocrm_open_contact",
+        "espocrm_open_lead",
+        "espocrm_search_account",
+        "espocrm_sort_cases_by_priority",
+        "espocrm_sort_opportunities_by_stage"
+      ],
+      "at": "2026-12-17"
+    }
+  ]
+}

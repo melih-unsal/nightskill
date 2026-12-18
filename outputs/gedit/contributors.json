@@ -1,0 +1,13 @@
+{
+  "contributors": [
+    {
+      "github": "melih-unsal",
+      "tools": [
+        "gedit_find_replace_all",
+        "gedit_find_replace_count",
+        "gedit_write_text"
+      ],
+      "at": "2026-12-14"
+    }
+  ]
+}
