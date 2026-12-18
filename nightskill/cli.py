@@ -10,6 +10,7 @@ from __future__ import annotations
 import asyncio
 import json
 import os
+import re
 import sys
 import time
 import webbrowser
@@ -183,12 +184,19 @@ def learn(
                              "did not finish (by default it continues from its last checkpoint)"),
     no_progress: bool = typer.Option(False, "--no-progress", help="Do not draw the live progress and cost line"),
     yes: bool = typer.Option(False, "--yes", "-y", help="When APP is not an exact name, take the best match "
-                             "without asking (and install it, if it must be installed)"),
+                             "without asking (and install it, if it must be installed); with --connect, connect "
+                             "without asking"),
+    connect: Optional[str] = typer.Option(None, "--connect", "-c", metavar="AGENT",
+                                          help="When the run ends, copy the skills into this coding agent and "
+                                          "register the MCP server: claude, codex, gemini, copilot or all"),
 ) -> None:
-    """Start a learning run and open the live control room.
+    """Start a learning run, follow it, and (with --connect) give its tools to your coding agent.
 
     With --lite, APP may be a link (nightskill learn https://some.site --lite): no Docker, no API to
-    start first. The run happens in this process and prints its progress until it ends."""
+    start first. The run happens in this process and prints its progress until it ends.
+
+    One command from a link to tools in Claude Code: nightskill learn https://your.app --lite --connect claude"""
+    agents = _connect_agents(connect) if connect else []
     if no_progress:
         os.environ["NIGHTSKILL_NO_PROGRESS"] = "1"
     app_name = _resolve_app(app_name, lite=lite, yes=yes)
@@ -205,16 +213,97 @@ def learn(
         except KeyboardInterrupt:
             console.print("stopped: run the same command again to continue, or add --new to start over")
             raise typer.Exit(130) from None
+        if agents and res["status"] == "done":
+            _connect(res["app"], agents, Path(res["outputs"]), yes)
         raise typer.Exit(0 if res["status"] == "done" else 1)
     run = _req("POST", "/api/runs", json={"app": app_name, "budget_usd": budget, "goal": goal})
     console.print(f"Started run [bold]{run['id']}[/bold] for [bold]{app_name}[/bold] "
                   f"(budget {_usd(run['budget_usd'])}).")
     ui = os.environ.get("NIGHTSKILL_UI_URL", get_settings().ui_url).rstrip("/")
     _open(f"{ui}/live/{run['id']}", no_browser)
-    if follow:
-        _follow(run["id"])
+    if follow or agents:
+        r = _follow(run["id"])
+        if agents and r.get("status") == "done":
+            _connect(app_name, agents, get_settings().outputs_dir / app_name, yes)
     else:
         console.print(f"Follow it with: nightskill status {run['id']}")
+
+
+def _connect_agents(agent: str) -> list[str]:
+    from nightskill.generation.install import AGENTS
+
+    if agent == "all":
+        from nightskill.setup_wizard import agents_installed
+
+        found = agents_installed()
+        if not found:
+            _fail(Problem("none of Claude Code, Codex, Gemini CLI or Copilot CLI is installed here",
+                          "install one of them, or leave out --connect and use nightskill install-skills later"))
+        return found
+    if agent not in AGENTS:
+        _fail(Problem(f"unknown agent {agent!r} for --connect", f"use one of {', '.join(AGENTS)}, or all", code=2))
+    return [agent]
+
+
+def _register_mcp(app_name: str, agent: str, server: str, sandbox_url: str = "http://localhost:7001",
+                  app_url: str | None = None, yes: bool = False) -> bool:
+    """Registers the app's MCP server with the agent's own `mcp add` when its CLI is here (asking first), else
+    prints the command. True when it was registered."""
+    import shlex
+    import shutil
+    import subprocess
+
+    from nightskill.generation.install import mcp_setup
+
+    cmd = mcp_setup(app_name, agent, server, sandbox_url, app_url)
+    cli = {"claude": "claude", "codex": "codex", "gemini": "gemini"}.get(agent)
+    if cli and shutil.which(cli) and (yes or typer.confirm(f"Register the MCP server with `{cli} mcp add`?", default=True)):
+        done = subprocess.run(shlex.split(cmd), capture_output=True, text=True)
+        if done.returncode == 0:
+            console.print("MCP server registered.")
+            return True
+        show(console, f"`{cli} mcp add` failed: {done.stderr.strip()[:300]}", "run the command below by hand")
+    console.print("Register the MCP server with:")
+    print(cmd)  # plain print: a wrapped command cannot be pasted
+    return False
+
+
+def _connect(app_name: str, agents: list[str], folder: Path, yes: bool, sandbox_url: str = "http://localhost:7001",
+             app_url: str | None = None) -> None:
+    """The end of `learn --connect`: the skills into each agent's folder, the MCP server registered, and the
+    first thing to ask."""
+    from nightskill.generation.install import AGENTS, install
+    from nightskill.setup_wizard import example_prompt
+
+    specs_file = folder / "mcp_server" / "tool_specs.json"
+    if not specs_file.exists():
+        show(console, f"{app_name} has no verified tools to connect yet", f"see why in {folder / 'report.md'}")
+        return
+    tools = list(json.loads(specs_file.read_text()).values())
+    server = str(folder.resolve() / "mcp_server" / "server.py")
+    for agent in agents:
+        label = AGENTS[agent]["label"]
+        if not yes and not typer.confirm(f"Connect the {len(tools)} {app_name} tools to {label} "
+                                         "(copy the skills, register the MCP server)?", default=True):
+            continue
+        try:
+            res = install(app_name, agent=agent, outputs=folder.parent)
+        except FileNotFoundError as exc:
+            show(console, str(exc), f"install {label}, or connect another agent with --connect")
+            continue
+        console.print(f"{label}: {len(res['installed'])} skills in {res['target']}", soft_wrap=True)
+        _register_mcp(app_name, agent, server, sandbox_url, app_url, yes)
+    title = app_name
+    if m := re.search(r'^APP = json\.loads\((".*")\)$', (folder / "mcp_server" / "server.py").read_text(), re.M):
+        spec = json.loads(json.loads(m.group(1)))
+        title = spec.get("title") or app_name
+        if spec.get("kind") == "web":
+            console.print("The tools drive the app through a browser slot: keep one running with "
+                          "`nightskill daemon --web-only --port 7001`.")
+    from rich.markup import escape
+
+    ask = json.dumps(example_prompt(app_name, title, tools))
+    console.print(f"\nTry it: [bold]{escape(agents[0] if agents else 'claude')} {escape(ask)}[/bold]", soft_wrap=True)
 
 
 @app.command()
@@ -619,12 +708,8 @@ def install_from_hub(
     yes: bool = typer.Option(False, "--yes", "-y", help="Do not ask for confirmation"),
 ) -> None:
     """Install a learned app from the hub: its Agent Skills and its MCP server, for a coding agent."""
-    import shlex
-    import shutil
-    import subprocess
-
     from nightskill import hub
-    from nightskill.generation.install import AGENTS, check_agent, install, mcp_setup, skills_dir
+    from nightskill.generation.install import AGENTS, check_agent, install, skills_dir
 
     try:
         check_agent(agent)
@@ -647,14 +732,7 @@ def install_from_hub(
     for p in res["skipped"]:
         console.print(f"[yellow]skipped[/yellow] {p}", soft_wrap=True)
     server = str(folder.resolve() / "mcp_server" / "server.py")
-    cmd = mcp_setup(app_name, agent, server, sandbox_url, app_url)
-    cli = {"claude": "claude", "codex": "codex", "gemini": "gemini"}.get(agent)
-    if cli and shutil.which(cli) and (yes or typer.confirm(f"Register the MCP server with `{cli} mcp add`?")):
-        done = subprocess.run(shlex.split(cmd), capture_output=True, text=True)
-        console.print("MCP server registered." if done.returncode == 0 else f"[red]{done.stderr.strip()[:300]}[/red]")
-    else:
-        console.print("Register the MCP server with:")
-        print(cmd)
+    _register_mcp(app_name, agent, server, sandbox_url, app_url, yes)
     if e.get("kind") == "web":
         where = app_url or e.get("launch", "")
         daemon = (f"Start a browser slot with `nightskill daemon --web-only --port 7001` (no Docker needed); "
@@ -685,33 +763,134 @@ def demo(
 
 
 @app.command()
-def doctor() -> None:
-    """Check every service the stack needs."""
-    from nightskill.sandbox.pool import configured_slots
+def doctor(
+    fix: bool = typer.Option(False, "--fix", help="Repair what can be repaired here: the browser, the folders, the "
+                             ".env file, missing local models (asks before each)"),
+    yes: bool = typer.Option(False, "--yes", "-y", help="With --fix: repair without asking"),
+    services: bool = typer.Option(True, "--services/--local", help="Also check the Docker stack's services "
+                                  "(--local: only what this machine needs, as for lite mode)"),
+) -> None:
+    """Check what nightskill needs, and with --fix repair it."""
+    from nightskill.setup_wizard import local_checks
 
-    s = get_settings()
-    checks = [
-        ("API", f"{_api()}/api/health"),
-        ("UI", s.ui_url),
-        ("Langfuse", f"{s.langfuse_public_url}/api/public/health"),
-        ("Grafana", f"{s.grafana_url}/api/health"),
-    ]
-    checks += [(f"Slot {sl.name}", f"{sl.api_url}/health") for sl in configured_slots()]
     bad = 0
-    for name, url in checks:
-        try:
-            ok = httpx.get(url, timeout=4).status_code < 400
-        except httpx.HTTPError:
-            ok = False
-        bad += not ok
-        console.print(("[green]ok  [/green] " if ok else "[red]down[/red] ") + f"{name:<16} {url}")
-    providers()
-    from nightskill.models.router import get_router
+    if services:
+        from nightskill.sandbox.pool import configured_slots
 
-    missing = get_router().local_model_problems()
-    for problem in missing:
-        console.print(f"[red]missing[/red] {problem}", soft_wrap=True)
-    raise typer.Exit(1 if bad or missing else 0)
+        s = get_settings()
+        checks = [
+            ("API", f"{_api()}/api/health"),
+            ("UI", s.ui_url),
+            ("Langfuse", f"{s.langfuse_public_url}/api/public/health"),
+            ("Grafana", f"{s.grafana_url}/api/health"),
+        ]
+        checks += [(f"Slot {sl.name}", f"{sl.api_url}/health") for sl in configured_slots()]
+        down = []
+        for name, url in checks:
+            try:
+                ok = httpx.get(url, timeout=4).status_code < 400
+            except httpx.HTTPError:
+                ok = False
+            bad += not ok
+            if not ok:
+                down.append(name)
+            console.print(("[green]ok  [/green] " if ok else "[red]down[/red] ") + f"{name:<20} {url}")
+        if down:
+            console.print("[cyan]fix[/]  start the stack with `docker compose up -d` (or check these without Docker "
+                          "with `nightskill doctor --local`, for lite mode)", highlight=False)
+    failed = []
+    for c in local_checks():
+        console.print(("[green]ok  [/green] " if c.ok else "[red]no  [/red] ") + f"{c.name:<20} {c.detail}",
+                      soft_wrap=True, highlight=False)
+        if c.ok:
+            continue
+        if fix and c.apply is not None and (yes or typer.confirm(f"  fix: {c.fix}?", default=True)):
+            try:
+                console.print(f"[green]fixed[/] {c.apply()}", soft_wrap=True, highlight=False)
+                continue
+            except Exception as exc:  # noqa: BLE001 - report it and go on with the next check
+                show(console, f"could not fix {c.name}: {exc}", c.fix)
+        else:
+            console.print(f"[cyan]fix[/]  {c.fix}" + ("" if fix or c.apply is None else "  (or: nightskill doctor --fix)"),
+                          soft_wrap=True, highlight=False)
+        failed.append(c.name)
+    if services:
+        providers()
+    raise typer.Exit(1 if bad or failed else 0)
+
+
+@app.command()
+def init(
+    provider: Optional[str] = typer.Option(None, help="anthropic, openai, google or ollama (asked when not given)"),
+    yes: bool = typer.Option(False, "--yes", "-y", help="Keep a key that is already set, install the browser "
+                             "without asking"),
+) -> None:
+    """Set nightskill up in one go: a model provider and its key (checked), the browser, and the next command.
+
+    The key is written to the .env file nightskill reads, readable by you only. Set NIGHTSKILL_ENV_FILE to use
+    another file."""
+    import getpass
+
+    from nightskill import setup_wizard as wiz
+
+    path = wiz.env_file()
+    current = wiz.read_env(path)
+    found = wiz.found_keys(current)
+    console.print(f"[bold]nightskill {__version__} setup[/bold]  (settings file: {path})", highlight=False)
+    if found and (yes or provider is None) and not (provider and provider not in found):
+        for name, where in found.items():
+            console.print(f"[green]ok[/]   {wiz.PROVIDERS[name]['label']} key found in the {where}")
+        chosen = None
+    else:
+        names = list(wiz.PROVIDERS) + ["ollama"]
+        chosen = provider
+        if chosen is None:
+            ollama = wiz.ollama_running()
+            labels = [wiz.PROVIDERS[n]["label"] for n in wiz.PROVIDERS] + [
+                "Ollama, local models, no key" + (" (running here)" if ollama else " (not running here)")]
+            i = _pick("Which model provider should the agents use?", labels, False)
+            if i is None:
+                raise typer.Exit(1)
+            chosen = names[i]
+        if chosen not in names:
+            _fail(Problem(f"unknown provider {chosen!r}", f"use one of {', '.join(names)}", code=2))
+    if chosen == "ollama":
+        url = typer.prompt("Ollama address", default=wiz.OLLAMA_URL).rstrip("/")
+        if not wiz.ollama_running(url):
+            show(console, f"Ollama does not answer at {url}", "start it (`ollama serve`), then run `nightskill init` "
+                 "again; `nightskill doctor --fix` pulls the models the roles need")
+        wiz.set_env(path, {"OLLAMA_BASE_URL": f"{url}/v1"})
+        console.print(f"[green]saved[/] OLLAMA_BASE_URL in {path}. Route roles to it on the Settings page or in "
+                      "config/models.yaml (see docs/local-models.md).", soft_wrap=True)
+    elif chosen:
+        p = wiz.PROVIDERS[chosen]
+        console.print(f"Get a key at {p['where']}", highlight=False)
+        key = (os.environ.get("NIGHTSKILL_INIT_KEY") or getpass.getpass(f"{p['env']} (hidden): ")).strip()
+        if not key:
+            _fail(Problem("No key given.", f"run `nightskill init` again and paste the key from {p['where']}"))
+        ok, why = wiz.check_key(chosen, key)
+        if not ok:
+            _fail(Problem(f"{p['label']}: {why}.", f"check the key at {p['where']} and run `nightskill init` again"))
+        wiz.set_env(path, {p["env"]: key})
+        console.print(f"[green]ok[/]   {why}; saved {p['env']} in {path} (readable by you only)", soft_wrap=True)
+    try:
+        from nightskill.lite import chromium_installed, ensure_chromium
+
+        if chromium_installed():
+            console.print("[green]ok[/]   the browser for web apps (Chromium) is installed")
+        elif yes or typer.confirm("Install the browser for web apps (Chromium, about 150 MB)?", default=True):
+            ensure_chromium(console)
+    except Exception:  # noqa: BLE001 - Playwright is an extra
+        console.print('[yellow]note[/] web apps without Docker need the lite extra: pip install "nightskill[lite]"')
+    agents = wiz.agents_installed()
+    from nightskill.generation.install import AGENTS
+
+    console.print("[green]ok[/]   coding agents here: " + (", ".join(AGENTS[a]["label"] for a in agents) or "none found"))
+    target = agents[0] if agents else "claude"
+    console.print("\nNext, one of:")
+    console.print("  nightskill demo                                       tools for an example CRM, no key needed")
+    console.print(f"  nightskill learn https://your.app --lite --connect {target}   learn your web app and connect it")
+    console.print("  nightskill hub                                        apps already learned, ready to install")
 
 
 # Memory ------------------------------------------------------------------------------
