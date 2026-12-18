@@ -93,6 +93,7 @@ def build_context(dest: Path) -> Path:
     """A build context with what the Dockerfile copies: docker/desktop and the slot daemon's code."""
     root = build_files()
     shutil.copytree(root / "docker" / "desktop", dest / "docker" / "desktop")
+    shutil.copy2(root / "docker" / "with-proxy-ca.sh", dest / "docker" / "with-proxy-ca.sh")
     pkg = dest / "nightskill"
     pkg.mkdir(parents=True)
     shutil.copy2(HERE / "__init__.py", pkg / "__init__.py")
@@ -102,20 +103,52 @@ def build_context(dest: Path) -> Path:
     return dest
 
 
-def ensure_image(say: Callable[[str], None] = print, build: Callable[[list[str]], int] | None = None) -> str:
+# What a failed build printed, and what to do about it.
+CERT_ERRORS = ("CERTIFICATE_VERIFY_FAILED", "self-signed certificate", "self signed certificate",
+               "unable to get local issuer certificate", "SELF_SIGNED_CERT_IN_CHAIN", "UNABLE_TO_GET_ISSUER_CERT")
+BUILDKIT_ERRORS = ("requires BuildKit", "buildx component is missing", "unknown flag: --secret")
+
+
+def build_command(ctx: Path, ca: Path | None = None) -> list[str]:
+    """docker build of the sandbox image. Behind a TLS-inspecting proxy its CA goes in as the build secret
+    proxy_ca: pip and the Playwright download trust it (docker/with-proxy-ca.sh), and the image does not keep it."""
+    cmd = ["docker", "build", "-t", BASE_IMAGE, "-f", str(ctx / "docker" / "desktop" / "Dockerfile")]
+    if ca is not None:
+        cmd += ["--secret", f"id=proxy_ca,src={ca}"]
+    return [*cmd, str(ctx)]
+
+
+def build_fix(output: str, ca: Path | None) -> str:
+    """What to do after a failed image build, from its output."""
+    if any(e.lower() in output.lower() for e in CERT_ERRORS):
+        if ca is not None:
+            return (f"a proxy re-signs HTTPS and the CAs in {ca} do not include its CA: set NIGHTSKILL_CA_BUNDLE to a "
+                    "PEM file with your proxy's CA (your IT team has it, or export it from the browser), then run "
+                    "the command again")
+        return ("a proxy re-signs HTTPS: set NIGHTSKILL_CA_BUNDLE to a PEM file with your proxy's CA (your IT team "
+                "has it, or export it from the browser), then run the command again")
+    if any(e.lower() in output.lower() for e in BUILDKIT_ERRORS):
+        return ("the image needs BuildKit: install Docker's buildx plugin (it comes with Docker Desktop and docker-ce), "
+                "then run the command again")
+    return "see the output above; check the network, then run the command again"
+
+
+def ensure_image(say: Callable[[str], None] = print,
+                 build: Callable[[list[str]], tuple[int, str] | int] | None = None) -> str:
     """The sandbox image, built first when this computer does not have it (a few minutes, once per version)."""
     require_docker()
     img = image()
     if image_exists(img):
         return img
-    say(f"Building the sandbox image {BASE_IMAGE} (once per nightskill version; it takes a few minutes)...")
+    ca = ca_bundle()
+    say(f"Building the sandbox image {BASE_IMAGE} (once per nightskill version; it takes a few minutes)"
+        + (f", trusting the CAs in {ca}" if ca else "") + "...")
     with tempfile.TemporaryDirectory(prefix="nightskill-image-") as tmp:
         ctx = build_context(Path(tmp))
-        cmd = ["docker", "build", "-t", BASE_IMAGE, "-f", str(ctx / "docker" / "desktop" / "Dockerfile"), str(ctx)]
-        code = (build or _stream)(cmd)
+        res = (build or _stream)(build_command(ctx, ca))
+    code, output = res if isinstance(res, tuple) else (res, "")
     if code != 0:
-        raise SandboxError(f"building the sandbox image failed (docker build exit code {code})",
-                           "see the output above; check the network, then run the command again")
+        raise SandboxError(f"building the sandbox image failed (docker build exit code {code})", build_fix(output, ca))
     return BASE_IMAGE
 
 
@@ -129,9 +162,22 @@ def ca_bundle() -> Path | None:
     return None
 
 
-def _stream(cmd: list[str]) -> int:
-    """Runs a command with its output on this terminal (docker build shows its own progress)."""
-    return subprocess.run(cmd).returncode
+def _stream(cmd: list[str]) -> tuple[int, str]:
+    """Runs a command with its output on this terminal (docker build shows its own progress); returns its exit
+    code and the last lines it printed."""
+    import collections
+    import sys
+
+    env = {**os.environ, "DOCKER_BUILDKIT": "1"}  # RUN --mount needs BuildKit (the default since Docker 23)
+    tail: collections.deque[str] = collections.deque(maxlen=300)
+    with subprocess.Popen(cmd, stdout=subprocess.PIPE, stderr=subprocess.STDOUT, text=True, errors="replace",
+                          env=env) as proc:
+        assert proc.stdout is not None
+        for line in proc.stdout:
+            sys.stdout.write(line)
+            sys.stdout.flush()
+            tail.append(line)
+    return proc.returncode, "".join(tail)
 
 
 class Sandbox:
