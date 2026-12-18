@@ -69,9 +69,9 @@ apps:
     startup_timeout: 60
     reset: rm -rf "$HOME/.config/libreoffice"
     goal: >
-      Learn the spreadsheet: selecting cells through the Name Box, typing values and formulas,
-      reading cell values, and the main menus.
-    tool_hint: go to any cell by its reference (B2) through the Name Box; set the value of a given cell; read the value of a given cell; enter a formula into a given cell and read its result.
+      Learn the spreadsheet: selecting a cell by clicking it (its address is its name), typing values and
+      formulas into cells, reading cell values, formatting the selected cells from the toolbar, and the main menus.
+    tool_hint: set the value of a given cell (B2); read the value of a given cell; enter a formula into a given cell and read its result; align, format, sort, copy and clear the selected cells.
 
   # --- Windows (UI Automation). Needs a Windows slot: `nightskill daemon` on Windows. ---
   notepad-windows:
