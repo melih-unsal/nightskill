@@ -490,3 +490,43 @@ async def test_unfinished_run_finds_the_newest_run_a_killed_process_left(db: Any
     assert st["r-killed"] == "paused" and st["r-done"] == "done"  # nothing holds it now: resume continues it
     assert st["r-other"] == "running"  # another app's run is not this command's business
     assert await lite.unfinished_run("never-ran") is None
+
+
+def test_a_pgvector_that_crashes_postgres_stops_with_the_fix(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:
+    import psycopg
+
+    from nightskill import lite as L
+
+    def crash(*a: Any, **kw: Any) -> Any:
+        raise psycopg.OperationalError("consuming input failed: server closed the connection unexpectedly")
+
+    monkeypatch.setattr(psycopg, "connect", crash)
+    (tmp_path / "log").write_text("LOG:  server process (PID 9) was terminated by signal 4: Illegal instruction\n")
+    with pytest.raises(L.LiteError) as err:
+        L.check_pgvector("postgresql://x", tmp_path)
+    assert "AVX-512" in err.value.what and "!=0.7.2" in err.value.fix
+    (tmp_path / "log").write_text("FATAL: something else\n")
+    monkeypatch.setattr("importlib.metadata.version", lambda name: "0.7.1")
+    with pytest.raises(L.LiteError) as err:
+        L.check_pgvector("postgresql://x", tmp_path)
+    assert "could not load pgvector" in err.value.what and str(tmp_path / "log") in err.value.fix
+
+
+def test_as_root_postgres_must_reach_its_files(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:
+    from nightskill import lite as L
+
+    closed = tmp_path / "closed"
+    (closed / "venv").mkdir(parents=True)
+    closed.chmod(0o700)
+    open_dir = tmp_path / "open"
+    open_dir.mkdir()
+    tmp_path.chmod(0o755)
+    above = L.unreachable_for_others(tmp_path)  # pytest's own temp root may be closed: what is below it then
+    assert L.unreachable_for_others(closed / "venv") == (above or closed)
+    assert L.unreachable_for_others(open_dir / "data" / "pgdata") == above
+    monkeypatch.setattr(L.os, "geteuid", lambda: 0)
+    with pytest.raises(L.LiteError) as err:
+        L.check_postgres_user_access(open_dir / "data" / "pgdata", closed / "venv")
+    assert "pgserver" in err.value.what and str(above or closed) in err.value.what
+    monkeypatch.setattr(L.os, "geteuid", lambda: 1000)
+    L.check_postgres_user_access(open_dir / "data" / "pgdata", closed / "venv")  # not root: nothing to check

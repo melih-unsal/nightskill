@@ -190,8 +190,76 @@ def start_postgres(pgdata: Path) -> tuple[Any, str]:
         except ImportError as exc:
             raise LiteError("lite mode needs its extra, which is not installed", 'pip install "nightskill[lite]"') from exc
         pgdata.parent.mkdir(parents=True, exist_ok=True)
+        check_postgres_user_access(pgdata, Path(pgserver.__file__).parent)
         server = pgserver.get_server(pgdata, cleanup_mode="stop")
+    check_pgvector(server.get_uri(database="postgres"), pgdata)
     return server, server.get_uri(database="postgres", driver="psycopg")
+
+
+# The user the embedded Postgres runs as when nightskill runs as root (Postgres refuses to run as root).
+PG_USER = "pgserver"
+
+
+def unreachable_for_others(path: Path) -> Path | None:
+    """The first folder on the way to `path` that a user other than its owner cannot enter, or None."""
+    import stat
+
+    p = path.resolve()
+    for d in [*reversed(p.parents), p] if p.is_dir() else reversed(p.parents):
+        try:
+            mode = d.stat().st_mode
+        except OSError:
+            break  # not made yet: what is above it decides
+        if not mode & stat.S_IXOTH:
+            return d
+    return None
+
+
+def check_postgres_user_access(pgdata: Path, install: Path) -> None:
+    """As root the embedded Postgres runs as the user pgserver: it must reach its programs and its data."""
+    if sys.platform == "win32" or os.geteuid() != 0:
+        return
+    for what, path in (("its programs", install), ("its data", pgdata.parent)):
+        if blocked := unreachable_for_others(path):
+            raise LiteError(f"nightskill runs as root, so its embedded Postgres runs as the user {PG_USER}, which "
+                            f"cannot open {blocked} ({what}: {path})",
+                            "run nightskill as a normal user, or install it and run it from folders other users can "
+                            f"enter (not under {blocked}), e.g. a venv in /opt and NIGHTSKILL_DATA_DIR=/var/lib/nightskill")
+
+
+# pixeltable-pgserver 0.7.2 ships a pgvector built with AVX-512 instructions where it does not check the CPU, so
+# CREATE EXTENSION vector kills Postgres on CPUs without AVX-512 (most desktop and laptop CPUs).
+BAD_PGSERVER = {"0.7.2"}
+
+
+def check_pgvector(uri: str, pgdata: Path) -> None:
+    """Creates pgvector in the embedded Postgres now, so a pgvector that cannot run on this computer stops the run
+    with what to do, not with a traceback from the API's start."""
+    import psycopg
+
+    try:
+        with psycopg.connect(uri, autocommit=True, connect_timeout=30) as conn:
+            conn.execute("CREATE EXTENSION IF NOT EXISTS vector")
+            conn.execute("SELECT '[1,2,3]'::vector <=> '[3,2,1]'::vector")
+        return
+    except psycopg.Error as exc:
+        error = str(exc).strip().splitlines()[0] if str(exc).strip() else type(exc).__name__
+    from importlib.metadata import PackageNotFoundError, version
+
+    try:
+        pgserver_version = version("pixeltable-pgserver")
+    except PackageNotFoundError:
+        pgserver_version = "?"
+    log = ""
+    with contextlib.suppress(OSError):
+        log = (pgdata / "log").read_text(errors="replace")[-4000:]
+    fix = (f'pip install "pixeltable-pgserver>=0.7.1,!=0.7.2" (pixeltable-pgserver {pgserver_version} is installed), '
+           "then run the command again")
+    if "Illegal instruction" in log or "signal 4" in log or pgserver_version in BAD_PGSERVER:
+        raise LiteError(f"the embedded Postgres crashed loading pgvector: pixeltable-pgserver {pgserver_version} was "
+                        "built for CPUs with AVX-512, which this computer does not have", fix)
+    raise LiteError(f"the embedded Postgres could not load pgvector ({error})",
+                    f"see {pgdata / 'log'}; if it names an illegal instruction: {fix}")
 
 
 def chromium_installed() -> bool:

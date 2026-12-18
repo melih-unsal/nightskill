@@ -4,7 +4,7 @@ build-backend = "hatchling.build"
 
 [project]
 name = "nightskill"
-version = "0.7.4"
+version = "0.7.5"
 description = "Your agents learn any app overnight, while you sleep: verified Agent Skills and MCP servers for any desktop or web app."
 readme = { file = "docs/pypi.md", content-type = "text/markdown" }
 license = "Apache-2.0"
@@ -95,7 +95,8 @@ macos = [
 # verifying the generated tools.
 lite = [
   "nightskill[server,sandbox]",
-  "pixeltable-pgserver>=0.7.2",
+  # 0.7.2 ships a pgvector that needs AVX-512 and kills Postgres on most desktop CPUs (lite.check_pgvector).
+  "pixeltable-pgserver>=0.7.1,!=0.7.2",
   "fakeredis>=2.26",
   "pytest>=8",
   "pytest-asyncio>=0.23",

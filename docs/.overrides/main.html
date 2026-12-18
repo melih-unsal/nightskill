@@ -1,6 +1,21 @@
 {% extends "base.html" %}
 
 {% block extrahead %}
+  <script>
+    // The theme keeps the repository facts (latest release, stars, forks) for the whole browser session, so a tab
+    // kept open or restored by the browser shows an old release (v0.4.1 long after v0.7.4). Keep them an hour.
+    (function () {
+      try {
+        var stamp = "nightskill.source_checked", now = Date.now();
+        if (now - (+sessionStorage.getItem(stamp) || 0) < 3600e3) return;
+        for (var i = sessionStorage.length - 1; i >= 0; i--) {
+          var key = sessionStorage.key(i);
+          if (key && key.slice(-9) === ".__source") sessionStorage.removeItem(key);
+        }
+        sessionStorage.setItem(stamp, String(now));
+      } catch (e) {}
+    })();
+  </script>
   {% set title = (page.title ~ " - " ~ config.site_name) if page and page.title and not page.is_homepage else config.site_name ~ ": your agents learn any app overnight" %}
   {% set description = (page.meta.description if page and page.meta and page.meta.description else config.site_description) | trim %}
   {% set image = config.site_url ~ "social-preview.png" %}
