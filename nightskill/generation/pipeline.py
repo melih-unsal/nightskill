@@ -272,6 +272,9 @@ def _test_fix_notes(failing: list[ToolSpec], ran: dict[str, Any], results: list[
         label = [n for n in names if any(f"got {n!r}" in (v or {}).get("message", "") for v in ran.values())]
         hint = f"\n  The read returned {label[0]!r}, the name of a control: the result is not in that control." if label else ""
         mine = " ".join((ran.get(f"test_{t.name}_{i}") or {}).get("message", "") for i in range(1, len(t.tests) + 1))
+        if "got 'unchecked'" in mine and any(st.state for st in t.steps):
+            hint += ("\n  The button stayed 'unchecked' after the click: it shows no checked state, so read its effect "
+                     "where it shows instead (a cell, a menu item, a dialog field), or what the click opened.")
         hint += "".join(f"\n  {h}" for key, h in (routes or {}).items() if f"page: {key}" in mine or f"screen: {key}" in mine)
         notes.append(f"- {t.name}: steps [{steps}]\n  " + "\n  ".join(tests) + hint)
     where = render_results(results)
@@ -491,6 +494,7 @@ async def generate_for_run(run_id: str, app_name: str, only: list[str] | None = 
     lines = [line for st in await graph_store.all_states(app_name) for line in st["elements"] or []]
     seen_ui = seen_controls(lines)
     toggles = seen_toggles(lines)
+    stateless: set[tuple[str, str]] = set()  # buttons a test saw stay unchecked after a state click
 
     missing: list[str] = []
 
@@ -540,7 +544,7 @@ async def generate_for_run(run_id: str, app_name: str, only: list[str] | None = 
     def check(batch: list[ToolSpec], others: dict[str, ToolSpec]) -> tuple[list[ToolSpec], dict[str, str]]:
         ok, bad = [], {}
         for t in batch:
-            reason = (validate_spec(t, allowed, results, cap_ids, toggles) or grounding_problem(t, seen_ui)
+            reason = (validate_spec(t, allowed, results, cap_ids, toggles, seen_ui, stateless) or grounding_problem(t, seen_ui)
                       or (NO_TEST if not t.tests else None))
             if reason:
                 bad[t.name] = reason
@@ -772,6 +776,9 @@ async def generate_for_run(run_id: str, app_name: str, only: list[str] | None = 
                         general = ran.get("__error__") or ran.get("__timeout__")
                         reasons[t.name] = (msgs[0] if msgs else (general or {}).get("message", "test did not run"))[:600]
                 failing = [t for t in pending if status[t.name] == "failed"]
+                for t in failing:
+                    if "got 'unchecked'" in reasons.get(t.name, ""):
+                        stateless.update((st.role, st.name) for st in t.steps if st.state)
                 if not failing or round_ == FIX_ROUNDS:
                     break
                 # The test said what went wrong: give it to codegen and test the fixed tools again.

@@ -66,6 +66,8 @@ A test must show the tool's effect: what the tool reads after acting has to diff
 before, or the test fails as inconclusive. A fresh calculator shows 0, so the square root of 0, clearing a
 display that is already 0, or choosing the option that is already selected prove nothing: set up a value first
 (enter 9, then take the square root and expect 3) or pick another option.
+An action whose effect does not show by itself (copy to the clipboard) is built with the step that shows it: a copy
+tool takes the place to copy to as well, pastes there (ctrl+v) and reads that place.
 A tool must also work when it is called twice in a row, and after any other tool: a test without setup calls it a
 second time and expects the same result. So a tool starts by reaching the state it needs with its own steps (press
 Escape to close a dialog another tool left open, clear an entry it types into when the app keeps old values), and a

@@ -1634,3 +1634,40 @@ def test_a_toggle_tool_without_a_test_gets_one():
     spec.tests, spec.params = [], [S.Param(name="cell", type="string", description="c")]
     S.validate_spec(spec, {1}, [])
     assert spec.tests == []
+
+
+def test_a_button_that_stays_unchecked_is_left_a_plain_click():
+    # Calc's Freeze Panes reports no checked state: after its test read 'unchecked', the fix is not made a toggle again.
+    spec = _align({"op": "read", "source": "window"})
+    spec.steps[1].state = "on"
+    stateless = {("push button", "Align Center")}
+    assert S.validate_spec(spec, {1}, [], stateless=stateless) is None
+    assert spec.steps[1].state is None and spec.steps[-1].source == "window"
+    assert spec.tests[0].expect_contains == "LibreOffice Calc"
+
+
+def test_a_tool_that_only_clicks_seen_controls_needs_no_evidence():
+    # Underline was on the toolbar next to Bold, but no recorded path clicked it.
+    spec = _align({"op": "read", "source": "state", "role": "push button", "name": "Align Center"})
+    spec.evidence = []
+    assert S.validate_spec(spec, {1}, []) == "no supporting evidence from confident knowledge"
+    spec = _align({"op": "read", "source": "state", "role": "push button", "name": "Align Center"})
+    spec.evidence = []
+    assert S.validate_spec(spec, {1}, [], seen={"push button": {"Align Center"}}) is None
+    # A control nobody saw still needs evidence.
+    spec = _align({"op": "read", "source": "state", "role": "push button", "name": "Align Center"})
+    spec.evidence = []
+    assert S.validate_spec(spec, {1}, [], seen={"push button": {"Bold"}}) is not None
+
+
+def test_a_test_that_reads_the_same_value_says_the_control_may_do_something_else(tmp_path):
+    spec = S.ToolSpec.model_validate({
+        "name": "calc_clear", "description": "Use to clear a cell.", "returns": "the cell",
+        "evidence": [1], "params": [{"name": "cell", "type": "string", "description": "c"}],
+        "steps": [{"op": "click", "role": "table cell", "name": "{cell}"}, {"op": "click", "role": "push button", "name": "Clear"},
+                  {"op": "read", "source": "element", "role": "table cell", "name": "{cell}"}],
+        "tests": [{"args": [{"name": "cell", "value": "B2"}], "expect_equals": ""}]})
+    d = R.render_server({"name": "calc", "title": "Calc", "kind": "desktop"}, [spec], run_id="r", root=tmp_path)
+    code = (d / "tests" / "test_calc_tools.py").read_text()
+    compile(code, "t.py", "exec")
+    assert "may do something" in code
