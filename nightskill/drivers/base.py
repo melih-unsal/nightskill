@@ -76,6 +76,38 @@ def drag_points(box: tuple[float, float, float, float], text: str | None) -> tup
 WEB_HINTS = ("css", "href", "placeholder", "type", "options", "context", "expanded", "required", "repeat")
 
 
+SHORT_ID = re.compile(r"^e\d+\s+")
+QUOTED = re.compile(r"'(?:[^'\\]|\\.)*'|\"(?:[^\"\\]|\\.)*\"")
+
+
+def parse_short(line: str) -> tuple[str, str, str]:
+    """(role, name, rest) of a line Element.short() wrote: "e1 textbox 'New task title' [focused] #new-todo
+    in 'new-form'" gives ('textbox', 'New task title', "[focused] #new-todo in 'new-form'"). The name is the
+    first quoted text right after the role words; a line with no name has an empty one."""
+    import ast
+
+    text = SHORT_ID.sub("", line.strip(), count=1)
+    role_words: list[str] = []
+    pos = 0
+    for m in re.finditer(r"\S+", text):
+        word = m.group(0)
+        if word[0] in "'\"[#(" or "=" in word or (word == "in" and text[m.end():].lstrip()[:1] in "'\""):
+            pos = m.start()
+            break
+        role_words.append(word)
+        pos = m.end()
+    rest = text[pos:].strip()
+    name = ""
+    q = QUOTED.match(rest)
+    if q:
+        try:
+            name = str(ast.literal_eval(q.group(0)))
+        except (ValueError, SyntaxError):
+            name = q.group(0)[1:-1]
+        rest = rest[q.end():].strip()
+    return " ".join(role_words), name, rest
+
+
 class Element(BaseModel):
     id: str  # short id valid for one snapshot, e.g. "e12" (accessibility) or "v3" (vision)
     role: str

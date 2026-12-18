@@ -31,6 +31,7 @@ from nightskill.agents import graph_store
 from nightskill.agents.safety import edge_blocked, selector_of
 from nightskill.db.engine import get_engine
 from nightskill.db.tables import app_capabilities
+from nightskill.drivers.base import parse_short
 from nightskill.events import emit
 from nightskill.log import get_logger
 from nightskill.models.llm import CallContext, invoke
@@ -48,7 +49,6 @@ NAV_NAME = re.compile(r"^(ok|cancel|close|back|next|previous|help|yes|no|done|ap
                       r"show more|show less|collapse|expand)$", re.I)
 NAV_KEYS = {"escape", "tab", "shift+tab", "return", "up", "down", "left", "right", "home", "end", "page_up",
             "page_down", "alt", "f10"}
-LINE = re.compile(r"^e\d+\s+(.+?)(?:\s+'(.*)')?(?:\s+\[[^\]]*\])?\s*$")
 
 
 class Param(BaseModel):
@@ -78,10 +78,10 @@ class SameAnswer(BaseModel):
 
 def parse_line(line: str) -> tuple[str, str]:
     """('push button', 'Save') from an element line of a state: "e12 push button 'Save' [focused]"."""
-    m = LINE.match(line.strip())
-    if not m:
+    if not re.match(r"^e\d+\s", line.strip()):
         return "", ""
-    return m.group(1).strip(), (m.group(2) or "").strip()
+    role, name, _ = parse_short(line)
+    return role, name.strip()
 
 
 def action_key(edge: dict[str, Any]) -> str:

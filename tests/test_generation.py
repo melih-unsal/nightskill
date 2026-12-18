@@ -1312,3 +1312,24 @@ def test_a_tool_may_only_name_controls_the_exploration_saw():
     assert "no radio button with that name" in S.grounding_problem(tool(route, ["45 degrees"]), seen)
     # A setup that creates what the argument names is fine.
     assert S.grounding_problem(tool(route, ["45 degrees"], [{"tool": "w_add", "args": []}]), seen) is None
+
+
+def test_web_element_lines_with_hints_after_the_name_count_as_seen():
+    """A web screen line carries flags, #id, href= and in '...' after the name: the control is still seen."""
+    from nightskill.agents.catalog import parse_line
+    from nightskill.drivers.base import Element, parse_short
+
+    lines = ["e1 textbox 'New task title' [focused,editable] #new-todo placeholder=What needs to be done? in 'new-form'",
+             "e3 link 'All' href=/#/", "e6 cell in 'row 1'", "e7 menu item \"Don't save\""]
+    seen = S.seen_controls(lines)
+    assert seen["textbox"] == {"New task title"} and seen["link"] == {"All"}
+    assert seen["cell"] == {""} and seen["menu item"] == {"Don't save"}
+    assert parse_line(lines[0]) == ("textbox", "New task title")
+    el = Element(id="e4", role="push button", name="It's 'x'", states=["focused"], attrs={"context": "form", "href": "/a"})
+    assert parse_short(el.short())[:2] == ("push button", "It's 'x'")
+    spec = S.ToolSpec.model_validate({
+        "name": "todo_add", "description": "Use to add a task.", "returns": "the list",
+        "params": [{"name": "title", "type": "string", "description": "title"}],
+        "steps": [{"op": "type", "role": "textbox", "name": "New task title", "text": "{title}"},
+                  {"op": "click", "role": "link", "name": "All"}], "evidence": [1]})
+    assert S.grounding_problem(spec, seen) is None
