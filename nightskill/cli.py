@@ -683,9 +683,20 @@ def install_skills(
         raise typer.Exit(1)
 
 
-@app.command("hub")
-def hub_list() -> None:
+hub_app = typer.Typer(help="The skill hub: apps already learned, ready to install; search it, share yours.")
+app.add_typer(hub_app, name="hub")
+
+
+@hub_app.callback(invoke_without_command=True)
+def hub_main(ctx: typer.Context) -> None:
     """List the apps that were already learned and can be installed with `nightskill install APP`."""
+    if ctx.invoked_subcommand is None:
+        hub_list()
+
+
+@hub_app.command("list")
+def hub_list() -> None:
+    """List the apps of the hub with their verified tools."""
     from nightskill import hub
 
     index = hub.load_index()
@@ -696,7 +707,78 @@ def hub_list() -> None:
         table.add_row(f"{e['name']} ({e['title']})", e["platform"], str(len(e["tools"])), str(e.get("screens", "")),
                       _usd(e.get("cost_usd")))
     console.print(table)
-    console.print("Install one with: nightskill install APP --agent claude")
+    console.print("Search it with: nightskill hub search WORDS. Install an app with: nightskill install APP --agent claude")
+
+
+@hub_app.command("search")
+def hub_search(query: list[str] = typer.Argument(..., help="Words: an app, a task (\"pivot table\"), a tool name"),
+               limit: int = typer.Option(10, help="Show at most this many apps")) -> None:
+    """Find apps and tools in the hub by what they do."""
+    from rich.markup import escape
+
+    from nightskill import hub
+
+    text = " ".join(query)
+    found = hub.search(text, limit=limit)
+    if not found:
+        _fail(Problem(f"nothing in the hub matches {text!r}",
+                      f"try other words, or learn it yourself: nightskill learn {json.dumps(text)}"))
+    by_name = {}
+    for r in found:
+        e = r["app"]
+        by_name = {t["name"]: t for t in e.get("tools", [])}
+        console.print(f"[bold]{e['name']}[/bold] ({escape(e.get('title', ''))}, {len(e.get('tools', []))} tools)",
+                      highlight=False)
+        for name in r["tools"][:4]:
+            console.print(f"  {name}: {escape(by_name[name].get('description', '')[:100])}", highlight=False)
+    console.print(f"Install one with: nightskill install {found[0]['app']['name']} --agent claude")
+
+
+@hub_app.command("publish")
+def hub_publish(
+    app_name: str = typer.Argument(..., metavar="APP", help="An app you learned (a folder in the outputs dir)"),
+    repo: str = typer.Option("melih-unsal/nightskill", help="The hub repository"),
+    note: str = typer.Option("", help="A line for the pull request (what you tried the tools on, the app's version)"),
+    dry_run: bool = typer.Option(False, "--dry-run", help="Only check the folder and show what would be shared"),
+    yes: bool = typer.Option(False, "--yes", "-y", help="Do not ask for confirmation"),
+) -> None:
+    """Share an app you learned with everyone: it is checked, then opened as a pull request to the hub.
+
+    Needs the GitHub CLI (`gh`), logged in. Your fork of the hub repository is used; nothing is pushed to the hub
+    itself. The folder is checked first: every part is there, the tools have tests, and no key, token, saved
+    session or cookie is in any file."""
+    import shutil
+
+    from nightskill import hub
+
+    folder = get_settings().outputs_dir / app_name
+    if not folder.is_dir():
+        _fail(Problem(f"there is no learned app {app_name!r} in {folder.parent}",
+                      f"learn it first (nightskill learn {app_name}), then publish it"))
+    problems = hub.check(folder)
+    if problems:
+        _fail(Problem(f"{app_name} cannot go to the hub yet: " + "; ".join(problems),
+                      "fix those in the app's folder (re-run `nightskill generate RUN` for missing parts), then try again"))
+    specs = json.loads((folder / "mcp_server" / "tool_specs.json").read_text())
+    files = hub._files(folder)
+    console.print(f"[green]ok[/] {app_name}: {len(specs)} verified tools, {len(files)} files, no secrets found")
+    for name in specs:
+        console.print(f"  {name}", highlight=False)
+    if dry_run:
+        console.print("Dry run: nothing was shared.")
+        return
+    if not shutil.which("gh"):
+        _fail(Problem("publishing needs the GitHub CLI (gh), which is not installed",
+                      "install it from https://cli.github.com and log in with `gh auth login`"))
+    if not yes and not typer.confirm(f"Open a pull request that shares {app_name} with the hub ({repo})?", default=True):
+        raise typer.Exit(1)
+    try:
+        with console.status("Opening the pull request..."):
+            res = hub.publish(app_name, folder, repo=repo, note=note)
+    except (RuntimeError, ValueError) as exc:
+        _fail(Problem(f"publishing failed: {exc}", "check `gh auth status`, then try again"))
+    console.print(f"[green]Thank you![/green] Pull request: {res['url']}")
+    console.print("Once it is merged, anyone can install it with: nightskill install " + app_name)
 
 
 @app.command("install")

@@ -1,5 +1,5 @@
 {
-  "generated": "2026-12-17T22:16:16+00:00",
+  "generated": "2026-12-18T11:21:28+00:00",
   "apps": [
     {
       "name": "abiword",
@@ -7,6 +7,7 @@
       "kind": "desktop",
       "platform": "linux",
       "launch": "abiword",
+      "about": "Learn the word processor: typing text in the document, reading the document text, Find and Replace, making text bold, the word count dialog and saving the document to ~/Documents. Never change the preferences.",
       "tools": [
         {
           "name": "abiword_word_count",
@@ -48,7 +49,22 @@
         "skills/abiword-toggle-underline/SKILL.md",
         "skills/abiword-word-count/SKILL.md",
         "skills/abiword-write-text/SKILL.md"
-      ]
+      ],
+      "sha256": {
+        "app_graph.json": "a08792ea7696c21ecee5df3e0f62531f09afe99fe1f9b7875017e5f39f71a838",
+        "mcp_server/ns_runtime.py": "935dc40d37b3713baaee889bc68db8cc1e1937fad107cec38960c73deabc024d",
+        "mcp_server/requirements.txt": "92ec64cdffd761d398228fee785a418c7bd39a1ab24e7e0b61457ebb9e57c30d",
+        "mcp_server/server.py": "6895ac2f86475bf537d1c2c5e5cc6e68d647f88fe60674033f1d368f09558f32",
+        "mcp_server/tests/pytest.ini": "cebdc9ab7501b884aefd675a8312e9c55e7d4c92d6fe930b72b5c60aa92edd44",
+        "mcp_server/tests/test_abiword_tools.py": "a07b05d87e5b1f2a7bb0ccbb0794e3148391f79a372d99b29396edbea8b3c603",
+        "mcp_server/tool_specs.json": "35c290007f130dd9472c3035f2ede9c6fd1a8e313119272c31e8620955f2719c",
+        "report.md": "9a83c41eddebed777c49b9ff066c443ca3aff45bc209bd6aaaa698ce5695b5ea",
+        "skills/abiword-toggle-bold/SKILL.md": "4fc6de857ed9b63250ce019cf4cd264acacaf3612b43bbac00976ba964525ffa",
+        "skills/abiword-toggle-italic/SKILL.md": "4e13bef4fb3cb6ed3d29aaf08a52b16b088ef7a23257bd8fbc45eb8c637208ad",
+        "skills/abiword-toggle-underline/SKILL.md": "433f3107a2f11f5a56caa674aa0750ed5fcb58d45700e9cf2665b6766db3d9b0",
+        "skills/abiword-word-count/SKILL.md": "ed640c282bf180c7d94f4dabccbe25d0ad04d6841a02f577808f1e44d39842bc",
+        "skills/abiword-write-text/SKILL.md": "ea6b0764bb0945038c18cdbd85146be14bdf91b5a963bac77994e2ef3b27e1ce"
+      }
     },
     {
       "name": "admin-panel",
@@ -56,6 +72,7 @@
       "kind": "web",
       "platform": "web",
       "launch": "http://127.0.0.1:8091/admin/",
+      "about": "Learn the Acme CRM admin panel, an internal tool with no API: the customer list, searching customers, filtering customers by status, adding a customer, changing a customer's status or city, reading a customer's details and orders, the order list, and changing an order's status. Never delete anything",
       "tools": [
         {
           "name": "admin_panel_change_order_status",
@@ -117,7 +134,26 @@
         "skills/admin-panel-read-order/SKILL.md",
         "skills/admin-panel-search-customers/SKILL.md",
         "skills/admin-panel-update-customer-city/SKILL.md"
-      ]
+      ],
+      "sha256": {
+        "app_graph.json": "18fad69174ec5f5265a487e296981b24e8705dc5648ddb63336b73a4c14351c4",
+        "mcp_server/ns_runtime.py": "935dc40d37b3713baaee889bc68db8cc1e1937fad107cec38960c73deabc024d",
+        "mcp_server/requirements.txt": "92ec64cdffd761d398228fee785a418c7bd39a1ab24e7e0b61457ebb9e57c30d",
+        "mcp_server/server.py": "9943a06d8dd407050db3b2e335b37c59768c2849dffcf70469e7cbcf6cd13456",
+        "mcp_server/tests/pytest.ini": "cebdc9ab7501b884aefd675a8312e9c55e7d4c92d6fe930b72b5c60aa92edd44",
+        "mcp_server/tests/test_admin_panel_tools.py": "d95374467c2e263a125a9f6a2e3a9698cc39111afb14519d6203bb752fa35b28",
+        "mcp_server/tool_specs.json": "1fb3d95b6a022f35b7da756e15249fed180ab7f920b4121443af559042621b73",
+        "report.md": "c6421c1ef439b3ef0045960297ef2472a2c23bd1a02beabf9524854f387f35a9",
+        "skills/admin-panel-add-customer/SKILL.md": "de866002e86d92d455c39d96ac371bd2f0ef27a7a0edf642476f91f002aacbbe",
+        "skills/admin-panel-change-customer-status/SKILL.md": "449a31b858cfdc55f6bd22dca28ce5e494ae571be4110683dd36588ff44cd5e1",
+        "skills/admin-panel-change-order-status/SKILL.md": "2ba51e0ef3ba2105daa27d986d06ecfb3dcc55c5aa7848309b7d308aaee0bd64",
+        "skills/admin-panel-filter-customers-by-status/SKILL.md": "ecde44dec7770ce2f6d47f93ae321930e53dc71863a967ac3a07429f727ed6af",
+        "skills/admin-panel-list-orders-by-status/SKILL.md": "702210076ab5fa8ffa9d15c4e3620010a1c04f928b75653d3b501fa32c9e2871",
+        "skills/admin-panel-read-customer/SKILL.md": "99ebc42ba5fcf611665acb479286882d0388ae491ed912ba0cc6bb7dc5239bc9",
+        "skills/admin-panel-read-order/SKILL.md": "788566b533c30dbf3e948c46398c5aa7eff76e31f19603e9793bd7106aa54e85",
+        "skills/admin-panel-search-customers/SKILL.md": "18b88b3d3657d75370ce076addcb61eaebc773d63ce0694044a48c3b6fc5dcd3",
+        "skills/admin-panel-update-customer-city/SKILL.md": "8cc32364f8969b91cbfbd63f299a008fcf922a5439fcb4036c5d333cd3862115"
+      }
     },
     {
       "name": "calculator",
@@ -125,6 +161,7 @@
       "kind": "desktop",
       "platform": "linux",
       "launch": "galculator",
+      "about": "Learn the basic calculator: the number pad, the arithmetic operators, equals, clearing, and where the result is shown. Learn the menus (modes, preferences) without changing settings.",
       "tools": [
         {
           "name": "calculator_add",
@@ -201,7 +238,29 @@
         "skills/calculator-square-root/SKILL.md",
         "skills/calculator-square/SKILL.md",
         "skills/calculator-subtract/SKILL.md"
-      ]
+      ],
+      "sha256": {
+        "app_graph.json": "49ec96c6a87cc531d367239156cb6e2394267f1c1c78864e8f784cd1204aeec3",
+        "mcp_server/ns_runtime.py": "161bfd2c725de50461876035b95aac182a8661ed6220d7c0a97d504eaf7ffa0a",
+        "mcp_server/requirements.txt": "92ec64cdffd761d398228fee785a418c7bd39a1ab24e7e0b61457ebb9e57c30d",
+        "mcp_server/server.py": "5a8326c5fd3cb55fae8cbfcd632439454357f8f664bb8308eae28245f9b0bf21",
+        "mcp_server/tests/pytest.ini": "cebdc9ab7501b884aefd675a8312e9c55e7d4c92d6fe930b72b5c60aa92edd44",
+        "mcp_server/tests/test_calculator_tools.py": "9bcf8666c15d7111c5739ff4a3f4d279db1f5ada04332eb97808e04c0147f898",
+        "mcp_server/tool_specs.json": "b9be47f405a7cec0112d75f3e746a6264bbfaac84164069f96a15c0d1d8e3318",
+        "report.md": "939d4b181166c24203a1a30d3779bec80d6d1af8a684d7475e111b0c957eafda",
+        "skills/calculator-add/SKILL.md": "0388405aaa4a4fe93e0ef57baf1cc03dd876c900deee1d39995decd67158c845",
+        "skills/calculator-clear/SKILL.md": "03c5693c2715c563241f6c4bd0795c55c56312bdb02f4b3353931f864dc1b406",
+        "skills/calculator-cosine/SKILL.md": "72a65f539daa448a19fd6b2cc7750de9e9504b93b676d64ce59a5f12502a55c4",
+        "skills/calculator-divide/SKILL.md": "77d6f56b7806f62baeac0a389f4888d8df639f4274c80418e55810946d8d7be4",
+        "skills/calculator-factorial/SKILL.md": "db80023aa3b995a16beccf0ce5c107ac2b0967814395bf48179daae471466289",
+        "skills/calculator-get-version/SKILL.md": "28b8844556ac518aebdcd825b53cf907c9dc0076d8cbcda9d436abbbac99b83a",
+        "skills/calculator-multiply/SKILL.md": "a9bfe05fe8160ecd4c208e7595e1e7f233807c70b4c6cf55980fd31ba8dabba6",
+        "skills/calculator-percent/SKILL.md": "7a4aa31bc6ccdb900437b233929119cd690b786e2306b1b4fa2018f6df0be5fe",
+        "skills/calculator-sine/SKILL.md": "1b09262edd6037d271d674768adddba1c16feaebcc8b0235c15ac13e19aec580",
+        "skills/calculator-square-root/SKILL.md": "e51f2fe91b8dda43656c8912c97b8ca6e0488c0f21595d5b34c6ed33cd6e494a",
+        "skills/calculator-square/SKILL.md": "81b6978bb66a418181157fd12bc5f2d1197f351ebe5e99b98f54f3907b213769",
+        "skills/calculator-subtract/SKILL.md": "dc6f4241ccb98351dba1dfda8dbf0b31e41fd4f89906101746cb4cfd74f4c699"
+      }
     },
     {
       "name": "espocrm",
@@ -209,6 +268,7 @@
       "kind": "web",
       "platform": "web",
       "launch": "http://127.0.0.1:8201/",
+      "about": "",
       "tools": [
         {
           "name": "espocrm_search_account",
@@ -285,7 +345,29 @@
         "skills/espocrm-search-account/SKILL.md",
         "skills/espocrm-sort-cases-by-priority/SKILL.md",
         "skills/espocrm-sort-opportunities-by-stage/SKILL.md"
-      ]
+      ],
+      "sha256": {
+        "app_graph.json": "0f77891d2a0f7384ebc38d420aa26a4cfbb17343b1d30dc44fef422c3f8d5dbd",
+        "mcp_server/ns_runtime.py": "74c74c811be6b746eeab3d456a8202ad8ca122ebd02e2d9f91eb1ee3b24b118e",
+        "mcp_server/requirements.txt": "92ec64cdffd761d398228fee785a418c7bd39a1ab24e7e0b61457ebb9e57c30d",
+        "mcp_server/server.py": "93ac82af0d1e8a77bb12382d438e06de83b8c5062369f8380df39c1f9d6adaf4",
+        "mcp_server/tests/pytest.ini": "cebdc9ab7501b884aefd675a8312e9c55e7d4c92d6fe930b72b5c60aa92edd44",
+        "mcp_server/tests/test_espocrm_tools.py": "b915bd8fe779b9e01ee9e08ed99a8212d29bc360f4a705460956e030e03331f2",
+        "mcp_server/tool_specs.json": "a3574eca89f44829f13b0867aae20cddd110c3eff32c7555202b3a5f0b28da6d",
+        "report.md": "e9531ed496409bb4ae8ab340a7fe17b8dada3614a5a0e3144850f8a911ba47a0",
+        "skills/espocrm-list-account-cases/SKILL.md": "64ffb0f2dd8a1579672892a154cb70bd0b3ad4b7588f392b83c46876b7a5b716",
+        "skills/espocrm-list-accounts/SKILL.md": "4ff7f22a325719b2ea64fa22cc288b891f44ffad4a2aa43d828a1e269d2d2928",
+        "skills/espocrm-list-cases/SKILL.md": "22db85f248ad101afe37b5ab9d508daf976968c14a65e7408b67c310ea8edc1d",
+        "skills/espocrm-list-contacts/SKILL.md": "f429b54af268418ec65ee91216c4fd1ef22520765c43ee0d660601277b8b4589",
+        "skills/espocrm-list-leads/SKILL.md": "d18de61bd425b4ab357fbc8b019f1420d59ee9de85ce32185105ec2b01494676",
+        "skills/espocrm-open-account/SKILL.md": "a7832a8f86562cd62c9e94cb368ec05216f475bdd0e8fc7f19730414a9c62481",
+        "skills/espocrm-open-case/SKILL.md": "76386fc12bf51e07c7b611f6247ca1734ba252db9779b6919c064d083d6ae441",
+        "skills/espocrm-open-contact/SKILL.md": "6481089bd9a206131928c64ad8b70932366d8052209dfa64ce7c37a9d3bb4d8a",
+        "skills/espocrm-open-lead/SKILL.md": "383f7423e8ded5899e4af79ae7a7b3574cef128e37be85412579842ba9984a6f",
+        "skills/espocrm-search-account/SKILL.md": "620ef374deb6469e0ee9795104e0b5fd69298486788a4f42a0a65d523e4d6ad8",
+        "skills/espocrm-sort-cases-by-priority/SKILL.md": "18454c34e878f2074ad2357229f044ed23483752d31759a9690ceba081412ff7",
+        "skills/espocrm-sort-opportunities-by-stage/SKILL.md": "7bc0c4736f332459903e7802d3df1daf5b7eefd9005582648daf8cccece43411"
+      }
     },
     {
       "name": "gedit",
@@ -293,6 +375,7 @@
       "kind": "desktop",
       "platform": "linux",
       "launch": "gedit",
+      "about": "Learn the GNOME text editor: typing text in the document, reading the document text, the main menu, find and replace, saving a document to ~/Documents, and the document statistics. Never change the preferences.",
       "tools": [
         {
           "name": "gedit_write_text",
@@ -324,7 +407,20 @@
         "skills/gedit-find-replace-all/SKILL.md",
         "skills/gedit-find-replace-count/SKILL.md",
         "skills/gedit-write-text/SKILL.md"
-      ]
+      ],
+      "sha256": {
+        "app_graph.json": "3a8212b57dd6be811a11c1213e7bfa8dca45e16ff4a86a5e34bc126fa72da623",
+        "mcp_server/ns_runtime.py": "935dc40d37b3713baaee889bc68db8cc1e1937fad107cec38960c73deabc024d",
+        "mcp_server/requirements.txt": "92ec64cdffd761d398228fee785a418c7bd39a1ab24e7e0b61457ebb9e57c30d",
+        "mcp_server/server.py": "a8ca51c508fa16bb0d76ca36b8727dafaef47ec2215a670c07bb9082c0842a8a",
+        "mcp_server/tests/pytest.ini": "cebdc9ab7501b884aefd675a8312e9c55e7d4c92d6fe930b72b5c60aa92edd44",
+        "mcp_server/tests/test_gedit_tools.py": "998a7fa4f2d543d902d71f8ada62d3212d087673ddb8cf6a7c908fff8b602dc3",
+        "mcp_server/tool_specs.json": "1d1cc2135910228c0fffe7b7e2c13247f9f9896a0f2b321efc83ecce2b53c313",
+        "report.md": "08fa05547a07842cc927de38daff1c9ff47a44189fde7f26178b240dde6bdacb",
+        "skills/gedit-find-replace-all/SKILL.md": "e3c726ae41ee939a9daaefc104688ca4e5f07c310876ef11ffdf37148789ff74",
+        "skills/gedit-find-replace-count/SKILL.md": "b84fc9d80f8a79bb5eb6a89dab17f323d286f4de153904ccedb5ea262c23b151",
+        "skills/gedit-write-text/SKILL.md": "46b91c7dbd47873f07c1460cdcc0f6111507c7f121f3a4cfdeed5a4c3a02df42"
+      }
     },
     {
       "name": "gnumeric",
@@ -332,6 +428,7 @@
       "kind": "desktop",
       "platform": "linux",
       "launch": "gnumeric",
+      "about": "Learn the spreadsheet: selecting a cell by typing its address, typing values and formulas, reading cell values, sorting a range, and saving the workbook to ~/Documents.",
       "tools": [
         {
           "name": "gnumeric_read_function_list",
@@ -363,7 +460,20 @@
         "skills/gnumeric-new-workbook/SKILL.md",
         "skills/gnumeric-read-chart-types/SKILL.md",
         "skills/gnumeric-read-function-list/SKILL.md"
-      ]
+      ],
+      "sha256": {
+        "app_graph.json": "b98580937208831ecdc53a284adc6d6554b9c7dd4e56183868640ea869465244",
+        "mcp_server/ns_runtime.py": "935dc40d37b3713baaee889bc68db8cc1e1937fad107cec38960c73deabc024d",
+        "mcp_server/requirements.txt": "92ec64cdffd761d398228fee785a418c7bd39a1ab24e7e0b61457ebb9e57c30d",
+        "mcp_server/server.py": "3e4b4cecd83d4f40dd4b8d86b0628127ff4b1f6d70f39c882ac3d9311384d3c0",
+        "mcp_server/tests/pytest.ini": "cebdc9ab7501b884aefd675a8312e9c55e7d4c92d6fe930b72b5c60aa92edd44",
+        "mcp_server/tests/test_gnumeric_tools.py": "718af9f97a4e69c2239d791dbb418ed5fe45f74042c0e70ff4436c91323d0209",
+        "mcp_server/tool_specs.json": "4ad1a5fec86bfb5fe5920ce8c23179185a4ed8c87d88670fd2204e0f6f744e9b",
+        "report.md": "dbd530bff6c58f2bfccbfbca00d1a13daabc7b9d18118700c3a2d6710610d32a",
+        "skills/gnumeric-new-workbook/SKILL.md": "dd1c010251b682932f1027fd7ea625edff969c7c6cdb92056b9fc21e75220ea1",
+        "skills/gnumeric-read-chart-types/SKILL.md": "3c023f567bef5ecfc21b4f5f1356261c67ac031dabd2da96daeba1335a0de55d",
+        "skills/gnumeric-read-function-list/SKILL.md": "c387f34674bcee1946cf6751a47c0970f891f04acfc22450f118c0ebd346acc8"
+      }
     },
     {
       "name": "homebank",
@@ -371,6 +481,7 @@
       "kind": "desktop",
       "platform": "linux",
       "launch": "mkdir -p \"$HOME/.config/homebank\" \"$HOME/Documents\"; printf \"[General]\\nShowSplash=false\\nShowWelcome=false\\nLoadLast=false\\n\" > \"$HOME/.config/homebank/preferences\"; cp /usr/share/homebank/datas/example.xhb \"$HOME/Documents/household.xhb\"; homebank \"$HOME/Documents/household.xhb\"",
+      "about": "Learn the personal finance app on its sample household file: the accounts and their balances, opening an account's transactions, adding a transaction (date, payee, amount, category), the payees and categories, and the reports. Never delete an account.",
       "tools": [
         {
           "name": "homebank_list_payees",
@@ -447,7 +558,29 @@
         "skills/homebank-read-budget/SKILL.md",
         "skills/homebank-read-statistics-report/SKILL.md",
         "skills/homebank-read-trend-time-report/SKILL.md"
-      ]
+      ],
+      "sha256": {
+        "app_graph.json": "487b5df83460aeb24a4a4068d5447b48e4a1109aa458d4021a82e4c8e10fb21e",
+        "mcp_server/ns_runtime.py": "935dc40d37b3713baaee889bc68db8cc1e1937fad107cec38960c73deabc024d",
+        "mcp_server/requirements.txt": "92ec64cdffd761d398228fee785a418c7bd39a1ab24e7e0b61457ebb9e57c30d",
+        "mcp_server/server.py": "b552e05f3259fe6cb08fb4baabc5d7b01f2c1965834ba7b228e2abfa0c2162e8",
+        "mcp_server/tests/pytest.ini": "cebdc9ab7501b884aefd675a8312e9c55e7d4c92d6fe930b72b5c60aa92edd44",
+        "mcp_server/tests/test_homebank_tools.py": "17db1cd34cb56bcf24aa466e2337b8090761a87423112f9231b92ae6dc75325d",
+        "mcp_server/tool_specs.json": "eecdb4c753b33cec5929df237c02b6fdfdf366e77ea26cbd3f235d0c782e3813",
+        "report.md": "a2972ea43f7ac44c94d6439df5c75366ed363bf057e92948e92476459379770d",
+        "skills/homebank-list-all-transactions/SKILL.md": "60fde739e7c64244f4e3e24100aa39500847607ad6e7fbaa11a4d95ad00340cf",
+        "skills/homebank-list-assignments/SKILL.md": "71fda279c90349398595a88bd84086240972e481c74329cbe24dc0bb5834fe58",
+        "skills/homebank-list-categories/SKILL.md": "69356051102b1a82124e60637305ab3cec048baeb058c7a7fd9a9037a202836a",
+        "skills/homebank-list-currencies/SKILL.md": "893d7ef742de60fdd3cfd06ee2e657b815e059103bf5be90be731987dc849028",
+        "skills/homebank-list-payees/SKILL.md": "b022e99c10ed89e4fab0b7f48cbf3a1235e9f6eb6184ff9ff136b6114430209b",
+        "skills/homebank-list-scheduled-transactions/SKILL.md": "4705adc0a4e299f9c4f1e9d16fe7beee9eab5f870012bc0deed299df69a51be3",
+        "skills/homebank-list-tags/SKILL.md": "98cba57fa0d002f4bdd09031632a4ad4fe66fd4cf9fa7363c5deff9407f72d76",
+        "skills/homebank-read-balance-report/SKILL.md": "06265b149678622774370b545304924b67302a79c750ec2efdf097ee067e81d1",
+        "skills/homebank-read-budget-manage/SKILL.md": "aea29e8b027f560916a274a24713783614f29a46c7a0491d4e138d25cd11269f",
+        "skills/homebank-read-budget/SKILL.md": "64bd03654e9abfdaa96156f865c7e24c7fb45411af9c4c9395a4e092bec729aa",
+        "skills/homebank-read-statistics-report/SKILL.md": "32b1d9cc4cd7c0e81ecb3a0ca7a85b07f376661c03cf8a3f2c753f9b59c2dada",
+        "skills/homebank-read-trend-time-report/SKILL.md": "205e78973ee74313f5cee0a806c5226f56770bff39b3ae5247b37b9d0b6a714b"
+      }
     },
     {
       "name": "libreoffice-calc",
@@ -455,6 +588,7 @@
       "kind": "desktop",
       "platform": "linux",
       "launch": "libreoffice --calc --norestore --nologo",
+      "about": "Learn the spreadsheet: selecting cells through the Name Box, typing values and formulas, reading cell values, and the main menus.",
       "tools": [
         {
           "name": "libreoffice_calc_navigate_to_cell",
@@ -489,7 +623,21 @@
         "skills/libreoffice-calc-navigate-to-cell/SKILL.md",
         "skills/libreoffice-calc-read-cell/SKILL.md",
         "skills/libreoffice-calc-set-cell/SKILL.md"
-      ]
+      ],
+      "sha256": {
+        "app_graph.json": "dc80bde1b3e1f0f0c282f7604033a09709684798718c05edbb2f997d0e7657b8",
+        "mcp_server/ns_runtime.py": "97cd20bd39139bc089451b2e0e54a904d073a5f4684f5d33c4f34439bf398be5",
+        "mcp_server/requirements.txt": "92ec64cdffd761d398228fee785a418c7bd39a1ab24e7e0b61457ebb9e57c30d",
+        "mcp_server/server.py": "44ad351a0478f17d35b6043c914155b44f3187c0110c9968d61fa75eaed89a4f",
+        "mcp_server/tests/pytest.ini": "cebdc9ab7501b884aefd675a8312e9c55e7d4c92d6fe930b72b5c60aa92edd44",
+        "mcp_server/tests/test_libreoffice_calc_tools.py": "8974fdadd6ab7961c5d520ff3143a6e03ea4306de0073b0eb42ff5bb9ccd6b75",
+        "mcp_server/tool_specs.json": "6ac5e88640c2c89dcaecab35b9db32fbf4cd2068516b846d236ccda2f0e59560",
+        "report.md": "df168f962026bd756469d85f9bdaa4bf8fe999d7945dd39dfdf07ead86135369",
+        "skills/libreoffice-calc-enter-formula/SKILL.md": "33671a035e2ef31b6a42fdf3871165e3aa86e76992ebd5ce33e28c5067b72055",
+        "skills/libreoffice-calc-navigate-to-cell/SKILL.md": "80a65658f81f343c889906786dc5f9a5306e28ccf4e46e5fbff4e6c8db9a782c",
+        "skills/libreoffice-calc-read-cell/SKILL.md": "651d39b896f11860a3a47f11046c078e96f8b1777696c23b4edb9f1d041538b1",
+        "skills/libreoffice-calc-set-cell/SKILL.md": "fe3dc58a00b715cf8f1d7884d4ac553fcd5f7167cf64910ce99b3cd6de08a3aa"
+      }
     },
     {
       "name": "libreoffice-writer",
@@ -497,6 +645,7 @@
       "kind": "desktop",
       "platform": "linux",
       "launch": "libreoffice --writer --norestore --nologo",
+      "about": "Learn the word processor: typing text in the document, reading the document text, Find and Replace, making selected text bold, the word count dialog, saving the document to ~/Documents and exporting it as PDF. Never change the program options.",
       "tools": [
         {
           "name": "libreoffice_writer_write_text",
@@ -673,7 +822,49 @@
         "skills/libreoffice-writer-undo/SKILL.md",
         "skills/libreoffice-writer-update-selected-style/SKILL.md",
         "skills/libreoffice-writer-write-text/SKILL.md"
-      ]
+      ],
+      "sha256": {
+        "app_graph.json": "0ec7130a4831b463de1f9d2dd6de19909d8c2dfa97e42d4d5630652078fef37b",
+        "mcp_server/ns_runtime.py": "0c1a06e799163fc24a8e4b19175516a56e1a3d6320f4f5ede8c24c3008f46bac",
+        "mcp_server/requirements.txt": "92ec64cdffd761d398228fee785a418c7bd39a1ab24e7e0b61457ebb9e57c30d",
+        "mcp_server/server.py": "e69f011b9ca1b5e640fbe6651785506ef2ec70648c4badedac0414e6e9a6b080",
+        "mcp_server/tests/pytest.ini": "cebdc9ab7501b884aefd675a8312e9c55e7d4c92d6fe930b72b5c60aa92edd44",
+        "mcp_server/tests/test_libreoffice_writer_tools.py": "92d8d84e5826f54f0ba97d8097fc85f97b3287b71738539f2467bd1c9769cc9c",
+        "mcp_server/tool_specs.json": "a1b62ff10cd6cdcaf32782556da778fcad2c4bc2ce41755f22718fec27415126",
+        "report.md": "5594cb711d90c684b469312a59e04f8722a84d3717051a9be37ada6b9dc0cf50",
+        "skills/libreoffice-writer-accessibility-check/SKILL.md": "e126e647803ef1df2aed4833155c447db3be6b9f1200f1be72686da83cdea436",
+        "skills/libreoffice-writer-apply-font-color/SKILL.md": "c52ef0da49ee93ecdc9b93a043223ce7093e346c9d83e7395deb37e89207d5c3",
+        "skills/libreoffice-writer-copy-selection/SKILL.md": "557345b758dd32607bfe3d34d513fa6bd0bc82bee2bf8165ef265acf653ef34c",
+        "skills/libreoffice-writer-count-words/SKILL.md": "f746b7934454531257b638ad76d9607f32b8b69fb7cbf0efc846cfb6775673a0",
+        "skills/libreoffice-writer-cut-found-text/SKILL.md": "e858909750a7812c0b992fcf03d0c8ee7b171dcf91c99ca40a7aa501bdd8bff2",
+        "skills/libreoffice-writer-extend-selection-left/SKILL.md": "f6a4ef70506464fba661313a564a20ec4c1b186329610f3faa5fc53a324ac3de",
+        "skills/libreoffice-writer-find-all/SKILL.md": "240880b9369613f08ba3041072110678a96ba00b2931298a1971e48d30bd838b",
+        "skills/libreoffice-writer-find-next/SKILL.md": "55090ad37e7259bfd20e877a182be731b7e43c72693e89443ff981ef46f84d30",
+        "skills/libreoffice-writer-find-replace/SKILL.md": "1d5b49e01b73f2a9bb8ebf90648533abbff666c51da8df8f9228fe548a4f69d5",
+        "skills/libreoffice-writer-find-text/SKILL.md": "819584e71f6e1fad795601d2206979f3c2df9833ced86d9df36be2a1564aa644",
+        "skills/libreoffice-writer-highlight-text/SKILL.md": "1e52e2ea5dc29cd577532a7642c7d43ae1384fcfc077f7e9c33179369f3217dc",
+        "skills/libreoffice-writer-insert-bookmark/SKILL.md": "8a604f9d2337a85a143e43101447758176c09cbfbb4aea5b8df51908029a8b38",
+        "skills/libreoffice-writer-insert-chart/SKILL.md": "7fa70be80cfaf8bf3a29d0a6395bb7cd4026b6369d9c69a7e288e2312aff8439",
+        "skills/libreoffice-writer-insert-comment/SKILL.md": "49243832a965590e70a7ef6288d32c926b77a3e4e4a7c331388b2ea90927fb93",
+        "skills/libreoffice-writer-insert-endnote/SKILL.md": "eef84cd28550aee7949a6b3de298e7054039b813e06d1af8a0f83907d3fa86b2",
+        "skills/libreoffice-writer-insert-footnote/SKILL.md": "3c77e3c4ba9e73475560fca5b2dc1f60eef526f8c771aeca00317b6c4a793287",
+        "skills/libreoffice-writer-insert-page-break/SKILL.md": "e2ee05684d75d7b4ef0f5998bedf8343ad85bebb116c1eb0ec1ba7d5b14b9ff8",
+        "skills/libreoffice-writer-make-text-bold/SKILL.md": "4d6f83988b77b81ffb6155c73486b179463bfed161c7a637abaea1be5a5b35f4",
+        "skills/libreoffice-writer-move-cursor-to-end/SKILL.md": "a3824bdbe21a5b395771f1cb24a40956abaf178ae1abbb6309030cd9356c0289",
+        "skills/libreoffice-writer-new-style-from-selection/SKILL.md": "a09f3a1741b8d04f266b4f2361c91b3b5c9775510165dc9e6c80134be1bfcb80",
+        "skills/libreoffice-writer-new-text-document/SKILL.md": "a1d7707778ac2b69be5b1bb3410baa27d695a908bc6f099a78cd86651a2cd136",
+        "skills/libreoffice-writer-open-autotext/SKILL.md": "8770e3198925198dcda520f4a24bc5573cb3ff25df9bc41a96baa1ef44c440dc",
+        "skills/libreoffice-writer-open-business-cards/SKILL.md": "3cabc6a442163b1fe705f668aa984b2ab8fe62e7d87b59cb76d1b814e933def0",
+        "skills/libreoffice-writer-open-word-count-dialog/SKILL.md": "a951b15aa67ceb1b282a526b4967d7ac38e8152ef07e74aad4762e2ae96cd426",
+        "skills/libreoffice-writer-redo/SKILL.md": "d78ed1aff6e14e8668cff46a1d679974be964405546a8c8a778b73d06d725c1b",
+        "skills/libreoffice-writer-save-as/SKILL.md": "2b9ffcf6772947b94b473203942ed19735560ea547f337feb978e961f22a4963",
+        "skills/libreoffice-writer-save-document/SKILL.md": "9d70569fb6fd71e978478b0b35feae3a3c2ad6ba03874a42a3b09dec659a539e",
+        "skills/libreoffice-writer-set-line-spacing-1-15/SKILL.md": "6a173fd540e8e299a0e43eb82df3cdd5504f9e8e7259292bf16ad0d4440829ab",
+        "skills/libreoffice-writer-spelling-check/SKILL.md": "929cd36cfcdc2b5fb1ddf41241069798deee76c0add29f5fbba6ec232c16eb14",
+        "skills/libreoffice-writer-undo/SKILL.md": "98a29ff376f6b933f3e59d8f112ed228081389a5c6e12df66da72897b1bc9bb7",
+        "skills/libreoffice-writer-update-selected-style/SKILL.md": "2a7af60ff45d86f7754eefb91e30071997a033e414e1a064e640217ce2a8f638",
+        "skills/libreoffice-writer-write-text/SKILL.md": "68fd5b490be3f97a260a34940a55db4e20f722a47c535ab22b92e1b8e91f3856"
+      }
     },
     {
       "name": "osticket",
@@ -681,6 +872,7 @@
       "kind": "web",
       "platform": "web",
       "launch": "http://127.0.0.1:8202/scp/login.php",
+      "about": "",
       "tools": [
         {
           "name": "osticket_list_answered_tickets",
@@ -727,7 +919,23 @@
         "skills/osticket-list-organizations/SKILL.md",
         "skills/osticket-list-users/SKILL.md",
         "skills/osticket-search-tickets/SKILL.md"
-      ]
+      ],
+      "sha256": {
+        "app_graph.json": "a8c8bf728a6af354701ea175bf09babb69d6af6dcbd3bba52fa8cf9d18452238",
+        "mcp_server/ns_runtime.py": "74c74c811be6b746eeab3d456a8202ad8ca122ebd02e2d9f91eb1ee3b24b118e",
+        "mcp_server/requirements.txt": "92ec64cdffd761d398228fee785a418c7bd39a1ab24e7e0b61457ebb9e57c30d",
+        "mcp_server/server.py": "c54ccf7c1212d40d5f77a98da86eaa43f2784dc6070c5433b2c145b410f6d5e7",
+        "mcp_server/tests/pytest.ini": "cebdc9ab7501b884aefd675a8312e9c55e7d4c92d6fe930b72b5c60aa92edd44",
+        "mcp_server/tests/test_osticket_tools.py": "f60f47a9212be088842df95aae0247f727c1ab9d2e5cdf151b5eb64d07f2e868",
+        "mcp_server/tool_specs.json": "76d6d66fb7a8d804d02cc339e88558aac491db4a461a8058f62d444db696f835",
+        "report.md": "2c9d21fa764955ce2d0b9e738437425be274901501e4e7467fa907214ac38d09",
+        "skills/osticket-list-answered-tickets/SKILL.md": "f95f9e0da28aa6eb041295c4a25e7e3330f9d97cf4253b0458b84a7a0d27efe7",
+        "skills/osticket-list-closed-tickets/SKILL.md": "682de53e60eaa5a3986c7eeb983d1213f094173787840413e24e6d7d23da5b85",
+        "skills/osticket-list-open-tickets/SKILL.md": "6d8f00abb32d0280dab4616b805f1d07a9fd19659722e3751dc683a6e8cc3da4",
+        "skills/osticket-list-organizations/SKILL.md": "f5dd83c4d2dd18cb4cdcf4af026594545c620c31ca557dbef9e13091806ed42b",
+        "skills/osticket-list-users/SKILL.md": "4856385146b4854cf01125e7b9186e65429eab3411617199acb6a250f2ab7771",
+        "skills/osticket-search-tickets/SKILL.md": "41cf296894ca9778daf740ec1fd60f284e1f3b713b7f937cb29879d34ce5ca48"
+      }
     },
     {
       "name": "regex101",
@@ -735,6 +943,7 @@
       "kind": "web",
       "platform": "web",
       "launch": "https://regex101.com",
+      "about": "",
       "tools": [
         {
           "name": "regex101_count_matches",
@@ -766,7 +975,20 @@
         "skills/regex101-count-matches/SKILL.md",
         "skills/regex101-substitute/SKILL.md",
         "skills/regex101-switch-flavor/SKILL.md"
-      ]
+      ],
+      "sha256": {
+        "app_graph.json": "28fa77e0418fd8406d9524fbd515cbdf2e4e4c278dcec5d8266d56ab6e795b1b",
+        "mcp_server/ns_runtime.py": "f681a1b1d0025688499874ab6136ca394df909a4d8d2ffa448af6a8712055239",
+        "mcp_server/requirements.txt": "92ec64cdffd761d398228fee785a418c7bd39a1ab24e7e0b61457ebb9e57c30d",
+        "mcp_server/server.py": "0639d741d5f0f03e754f7ebca3b56cf89e7c51f89af01d49d171749c71f2099e",
+        "mcp_server/tests/pytest.ini": "cebdc9ab7501b884aefd675a8312e9c55e7d4c92d6fe930b72b5c60aa92edd44",
+        "mcp_server/tests/test_regex101_tools.py": "d6e9f1f35e722fe2ced8dcdfbd5b0756e3564d0f0a8216fb2b9f7f1d02181973",
+        "mcp_server/tool_specs.json": "1ba28a805477ae81d93d6222343cd355b809ce1bc1e47bfcd01fbb763a3b08ec",
+        "report.md": "2bfdbcf9ce2c8843c5d9e0b404d05d11f95e77e5e1311959b8f8b015b03b1d83",
+        "skills/regex101-count-matches/SKILL.md": "62542e9571a433217f529d418eb4e9ef3c0086d219559ef13bc1b4c5abedc76c",
+        "skills/regex101-substitute/SKILL.md": "94a30ac7f1eec85abd4126657dfca7853d2f1c0ac861836e5b7a1dd8e81b52e4",
+        "skills/regex101-switch-flavor/SKILL.md": "a2b2cf2c7189d34764ac8b510ad5d362b159ab7432661e855fff4c465e8a487d"
+      }
     },
     {
       "name": "texteditor",
@@ -774,6 +996,7 @@
       "kind": "desktop",
       "platform": "linux",
       "launch": "gsettings set org.xfce.mousepad.preferences.file session-restore never; mousepad",
+      "about": "Learn the text editor: typing text in the document, the File, Edit and Search menus, saving a document to ~/Documents, find and replace, and reading the document text.",
       "tools": [
         {
           "name": "texteditor_write_text",
@@ -830,7 +1053,25 @@
         "skills/texteditor-find-replace-once/SKILL.md",
         "skills/texteditor-save-as/SKILL.md",
         "skills/texteditor-write-text/SKILL.md"
-      ]
+      ],
+      "sha256": {
+        "app_graph.json": "66ad35dadd8d93521132ccce3ec7f4a7e8d996c6a64f2256055ebb6b7d982822",
+        "mcp_server/ns_runtime.py": "93cce73e8875fd22eeeb67d302a4c79e1b33cdb96dd6fc116473dfa328d84e1b",
+        "mcp_server/requirements.txt": "92ec64cdffd761d398228fee785a418c7bd39a1ab24e7e0b61457ebb9e57c30d",
+        "mcp_server/server.py": "36a6119fbf536a4c36419f2ff41a9127e7aa18c263043ea7c95abdb271aedcbd",
+        "mcp_server/tests/pytest.ini": "cebdc9ab7501b884aefd675a8312e9c55e7d4c92d6fe930b72b5c60aa92edd44",
+        "mcp_server/tests/test_texteditor_tools.py": "d8605753bdef263fa193f573f613fd32d20ec58b3d5017b3822a09bd1771171e",
+        "mcp_server/tool_specs.json": "9e1d54c4980c8d9e10e6b2ab8ecaac1032c8286db834d1b772b59cd5b3b37f5b",
+        "report.md": "711657a3caf4f52853da857c68342c007588a4b589e0cbfa28affdb38efdd091",
+        "skills/texteditor-clear-document/SKILL.md": "484acfcecf13bc70f8381e08f7f988725cad938a5eba04efee74cd1d2c5978e3",
+        "skills/texteditor-convert-to-lowercase/SKILL.md": "eb1c655d7a99bac2433b246ff90686f5e327d96d61ce5964cc3c2ca91028ebf8",
+        "skills/texteditor-convert-to-opposite-case/SKILL.md": "0cbe74bd1231b79c1a8cef92a89464a1b1e09f3947045b42469579f72dbd4adc",
+        "skills/texteditor-convert-to-title-case/SKILL.md": "296078f3111b959b7b605f428c0f2d42ac084cf11af116f00198b5b3a669bbce",
+        "skills/texteditor-convert-to-uppercase/SKILL.md": "01fc1792f141c3bd2487f9bc52b74b3c31db791e2ea71ebb815cd0748d0fcf8c",
+        "skills/texteditor-find-replace-once/SKILL.md": "2e8ab8228b50529a81fd8412083484f1fe8fc28d5e41b7561f00cdca0a2708b5",
+        "skills/texteditor-save-as/SKILL.md": "6873bb15362f6d201fe81dd0e6d8fd02c8c35db4f008a746c2e9b90f6f207484",
+        "skills/texteditor-write-text/SKILL.md": "689602e2e2ae6c0627b55236a873af3223d42c6f531d2e7bcd01dbdb52e8e1f2"
+      }
     },
     {
       "name": "todo",
@@ -838,6 +1079,7 @@
       "kind": "web",
       "platform": "web",
       "launch": "http://127.0.0.1:8090/",
+      "about": "Learn the task list web app: adding a task, marking it done, deleting a single task, filtering, and reading the list. Never press \"Delete all\".",
       "tools": [
         {
           "name": "todo_add",
@@ -884,7 +1126,23 @@
         "skills/todo-mark-done/SKILL.md",
         "skills/todo-show-active/SKILL.md",
         "skills/todo-show-completed/SKILL.md"
-      ]
+      ],
+      "sha256": {
+        "app_graph.json": "cfc6246be0c174f67259ca5f02e6b0bb762a5913780c590f36a8a002ab72f18d",
+        "mcp_server/ns_runtime.py": "935dc40d37b3713baaee889bc68db8cc1e1937fad107cec38960c73deabc024d",
+        "mcp_server/requirements.txt": "92ec64cdffd761d398228fee785a418c7bd39a1ab24e7e0b61457ebb9e57c30d",
+        "mcp_server/server.py": "f815815af4f4c0fb2857468c50c0683952544a71f3ede6426ccc6f0d9c90f0ad",
+        "mcp_server/tests/pytest.ini": "cebdc9ab7501b884aefd675a8312e9c55e7d4c92d6fe930b72b5c60aa92edd44",
+        "mcp_server/tests/test_todo_tools.py": "7dd65692c1273ca9b3ee0bb7e630ab3f7a2d5248f4fa7d0e77a0bf3f041600f8",
+        "mcp_server/tool_specs.json": "598bb7fe51fd69c25cfc06c3995a73f8ed8723f71784a612ddbb9721c04e4de2",
+        "report.md": "02a865f09f355f2b12a4d5d66138aad126bffb2bb6b0873b6967ca4f7802b2e8",
+        "skills/todo-add/SKILL.md": "b82d4a3a1ced4754cf3b96994adad1e3c7d105f58410fc25c0644fc69bcd8deb",
+        "skills/todo-delete/SKILL.md": "95949da7453ef17c6a7994e2f971b03572c801bb9ca8fe25d5ab4ba5b243d62d",
+        "skills/todo-list/SKILL.md": "b86a33ce9046f9715302802d7f664cf3db7043852f92c64883669e72cb342c3b",
+        "skills/todo-mark-done/SKILL.md": "9b78ad771b31d163bb64193ca6d57d11a856f4437c0d1679ce8abbe9e8636fe9",
+        "skills/todo-show-active/SKILL.md": "43e61913a1ef111335a15593194637b5c257ddc809c9d0801ad17b63d345f6ba",
+        "skills/todo-show-completed/SKILL.md": "0fcdb2a2f5d819c52a2b811ecb199e1337b5135ad182d0d2e2dcee77d5bf1345"
+      }
     }
   ]
 }
