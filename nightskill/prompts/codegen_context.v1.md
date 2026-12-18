@@ -69,7 +69,11 @@ Escape to close a dialog another tool left open, clear an entry it types into wh
 tool that opens a dialog to read it closes it again before it ends.
 
 ## Names
-Tool names are snake_case and start with "{{ app_prefix }}_", for example {{ app_prefix }}_add. Descriptions say when to
+Tool names are snake_case and start with "{{ app_prefix }}_", for example {{ app_prefix }}_add. Keep them short: a verb
+and one to three words after the prefix ({{ app_prefix }}_add_task, {{ app_prefix }}_list_orders), never the
+control's kind ("button", "dialog") or filler ("the", "current"). Descriptions are one plain sentence that says what
+the tool does, then one that says what it returns; name another tool only when it must be called first. Leave out
+the clicks and keys the tool makes: the agent that calls it does not need them. Descriptions say when to
 use the tool and what it returns, for the agent that will call it. They never ask the caller to prepare the app
 ("use on a fresh app", "the display must show 0"): the tool does that itself. One tool does one thing a user would ask for; two tools that differ only in the
 values they type are one tool with a parameter.
