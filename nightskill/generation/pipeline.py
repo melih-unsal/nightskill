@@ -38,7 +38,11 @@ log = get_logger(__name__)
 
 FIX_ROUNDS = 2  # test -> fix -> test again, for tools whose generated test failed
 CODEGEN_BATCH = 6  # tools in one codegen answer: more at once and the specs get sloppy or cut off
-CODEGEN_PARALLEL = 3  # codegen calls at once when building from the catalog
+CODEGEN_PARALLEL = 3
+# The reason a tool with no test is sent back with: the model leaves tests out when it saw no effect to expect.
+NO_TEST = ("no test case: give it one, with argument values the screens offer and the value the tool reads after it "
+           "acts (a cell it wrote, a toggle's state 'checked', a field of the dialog); when it acts on data, a `setup` "
+           "with another tool that writes that data first")  # codegen calls at once when building from the catalog
 READ_ROLES = {"text", "textbox", "entry", "spin button", "combo box", "label", "document", "paragraph", "terminal",
               "table cell"}
 CELL = "table cell"
@@ -537,7 +541,7 @@ async def generate_for_run(run_id: str, app_name: str, only: list[str] | None = 
         ok, bad = [], {}
         for t in batch:
             reason = (validate_spec(t, allowed, results, cap_ids, toggles) or grounding_problem(t, seen_ui)
-                      or ("no test case" if not t.tests else None))
+                      or (NO_TEST if not t.tests else None))
             if reason:
                 bad[t.name] = reason
             else:

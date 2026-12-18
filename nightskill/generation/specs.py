@@ -412,23 +412,40 @@ def fix_cell_steps(spec: ToolSpec) -> None:
     spec.steps = steps
 
 
+TOGGLE_LIKE = {"push button", "toggle button", "check box", "checkbox"}
+# Buttons that confirm, close or open something: what they did is elsewhere, never their own state.
+NOT_A_TOGGLE = re.compile(r"(?<![a-z])(ok|cancel|close|apply|insert|save|open|new|print|help|next|back|yes|no|delete|"
+                          r"remove|add|create|send|search|find|replace|select|more|undo|redo)(?![a-z])", re.I)
+
+
 def fix_toggle_steps(spec: ToolSpec, toggles: set[tuple[str, str]]) -> None:
-    """A tool that ends by clicking a toggle (Align Center, Bold) and then reads the window title or all the text
-    proves nothing: neither changes. What it changed is the toggle's state. Its click is made to turn the toggle on
-    (a second call leaves it on instead of turning it off again), it reads the state, and its tests expect it on."""
+    """A tool that ends by clicking a toggle (Align Center, Bold) and then reads the window title, its own button or
+    nothing proves nothing: none of them changes. What it changed is the toggle's state. Its click is made to turn the
+    toggle on (a second call leaves it on instead of turning it off again), it reads the state, and its tests expect
+    it on; a tool with no arguments and no test gets that test.
+
+    A toolbar button the exploration never saw checked counts too: a button that is no toggle reads "unchecked"
+    before and after, so its test fails as inconclusive instead of a wrong tool shipping."""
     acted = [st for st in spec.steps if st.op not in ("read", "wait", "key")]
     last = acted[-1] if acted else None
-    if last is None or last.op != "click" or (last.role, last.name) not in toggles:
+    if last is None or last.op != "click" or not last.name or "{" in last.name:
         return
+    known = (last.role, last.name) in toggles
     reads = [st for st in spec.steps if st.op == "read"]
-    if reads and not (reads[-1].source in ("window", "text0", "texts", None)
-                      or (reads[-1].source == "element" and (reads[-1].role, reads[-1].name) == (last.role, last.name))):
+    own = bool(reads) and reads[-1].source == "element" and (reads[-1].role, reads[-1].name) == (last.role, last.name)
+    if known:
+        if reads and not (reads[-1].source in ("window", "text0", "texts", None) or own):
+            return
+    elif not ((last.role or "").lower() in TOGGLE_LIKE and not NOT_A_TOGGLE.search(last.name)
+              and (not reads or own or reads[-1].source == "window")):
         return
     last.state = last.state or "on"
     spec.steps = [st for st in spec.steps if st.op != "read"] + [Step(op="read", source="state", role=last.role, name=last.name)]
     want = "checked" if last.state == "on" else "unchecked"
     for case in spec.tests:
         case.expect_contains, case.expect_equals = None, want
+    if not spec.tests and not spec.params:
+        spec.tests = [TestCase(args=[], expect_equals=want)]
 
 
 def seen_toggles(lines: list[str]) -> set[tuple[str, str]]:
@@ -469,8 +486,7 @@ def validate_spec(spec: ToolSpec, allowed_evidence: set[int], results: list[dict
         return "no steps"
     if any(r.get("role") == CELL for r in results or []):
         fix_cell_steps(spec)
-    if toggles:
-        fix_toggle_steps(spec, toggles)
+    fix_toggle_steps(spec, toggles or set())
     # A tool built from a catalog capability is grounded in the recorded path it names.
     if not any(e in allowed_evidence for e in spec.evidence) and not (capabilities and spec.capability in capabilities):
         return "no supporting evidence from confident knowledge"
