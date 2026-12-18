@@ -1532,3 +1532,17 @@ def test_a_test_may_click_any_cell_a_parameter_names():
     assert S.grounding_problem(spec, seen) is None
     spec.tests[0].args[0].value = "Total"
     assert "no table cell with that name was seen" in S.grounding_problem(spec, seen)
+
+
+def test_a_control_line_with_a_value_names_the_control_alone():
+    # A field that holds a value was read as named "Decimal' value='1", so a tool that types into Decimal was refused
+    # as using a control the exploration never saw.
+    lines = ["e111 text 'Decimal' value='1' [editable]", "e5 push button 'Undo' [insensitive]", "e6 push button [focused]",
+             "e7 link \"Don't\" href=/x", "e8 textbox 'Search' #q placeholder=Find", "e9 table cell 'A1' value='5'",
+             "e92 push button 'Align Center' [focused,checked]"]
+    seen = S.seen_controls(lines)
+    assert seen["text"] == {"Decimal"} and seen["push button"] == {"Undo", "", "Align Center"}
+    assert seen["link"] == {"Don't"} and seen["textbox"] == {"Search"} and seen["table cell"] == {"A1"}
+    assert S.seen_toggles(lines) == {("push button", "Align Center")}
+    assert S.parse_element_line("e151 text 'For_mula:' value='=SUM()' [focused,editable]") == (
+        "text", "For_mula:", {"focused", "editable"})

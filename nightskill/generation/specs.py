@@ -433,12 +433,11 @@ def fix_toggle_steps(spec: ToolSpec, toggles: set[tuple[str, str]]) -> None:
 
 def seen_toggles(lines: list[str]) -> set[tuple[str, str]]:
     """(role, name) of the controls the exploration saw checked: toggles, whatever their role says."""
-    rx = re.compile(r"^e\d+\s+(.+?)\s+'(.*)'\s+\[([^\]]*)\]\s*$")
     out = set()
     for line in lines:
-        m = rx.match(line.strip())
-        if m and "checked" in re.split(r"[,\s]+", m.group(3)):
-            out.add((m.group(1).strip().lower(), m.group(2).strip()))
+        parsed = parse_element_line(line)
+        if parsed and parsed[1] and "checked" in parsed[2]:
+            out.add((parsed[0], parsed[1]))
     return out
 
 
@@ -669,6 +668,19 @@ def mcp_annotations(spec: ToolSpec) -> dict[str, bool]:
     if not spec.read_only:
         out["destructiveHint"] = bool(spec.destructive)
     return out
+
+
+def parse_element_line(line: str) -> tuple[str, str, set[str]] | None:
+    """(role, name, flags) of one element line of a recorded screen: "e111 text 'Decimal' value='1' [editable]"."""
+    from nightskill.drivers.base import parse_short
+
+    if not re.match(r"^e\d+\s", line.strip()):
+        return None
+    role, name, rest = parse_short(line)
+    if not role:
+        return None
+    flags = re.search(r"(?:^|\s)\[([a-z, ]+)\]", rest)
+    return role.lower(), name.strip(), {f.strip() for f in flags.group(1).split(",")} if flags else set()
 
 
 def seen_controls(lines: list[str]) -> dict[str, set[str]]:
