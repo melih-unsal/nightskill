@@ -114,6 +114,16 @@ tool with a test, like the learned ones. `nightskill describe` turns a few sente
 Yes, from Slack or WhatsApp: `nightskill chat serve` starts runs, tells you when they finish and lets you approve
 tool calls. See [Slack and WhatsApp](chat.md).
 
+## Lite mode stops with "server closed the connection unexpectedly"
+
+That was pixeltable-pgserver 0.7.2, the embedded Postgres of lite mode: its pgvector was built with AVX-512
+instructions, so Postgres crashed at `CREATE EXTENSION vector` on CPUs without AVX-512 (most desktop and laptop
+CPUs). nightskill 0.7.5 skips that version; `pip install -U "nightskill[lite]"` replaces it. When a pgvector cannot
+run on your computer, lite mode now stops before the run with what to do.
+
+As root, the embedded Postgres runs as the user `pgserver`, so nightskill and its data must be in folders other
+users can enter (not under `/root`); lite mode checks that first too.
+
 ## Is it free?
 
 Yes. nightskill is open source under the Apache License 2.0. You pay only your model provider, or nothing

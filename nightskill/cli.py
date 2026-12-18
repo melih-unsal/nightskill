@@ -706,7 +706,10 @@ def _host_ready(app_name: str, yes: bool) -> None:
         want += [pkg] + (["python3-gi", "libatk-adaptor"] if pkg == "python3-pyatspi" else [])
     spec = load_apps_config().get(app_name) or {}
     want += [p for p in missing_programs(spec.get("launch") or "") if L.apt_has(p)]
-    want = list(dict.fromkeys(want))
+    from nightskill.sandbox import local_apps
+
+    # Installed already (python3-pyatspi for another Python than this one): apt cannot help, the run says what can.
+    want = [p for p in dict.fromkeys(want) if not local_apps.is_installed(p)]
     if not want:
         return
     cmd = f"sudo apt-get install {' '.join(want)}"
