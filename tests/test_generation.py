@@ -1546,3 +1546,71 @@ def test_a_control_line_with_a_value_names_the_control_alone():
     assert S.seen_toggles(lines) == {("push button", "Align Center")}
     assert S.parse_element_line("e151 text 'For_mula:' value='=SUM()' [focused,editable]") == (
         "text", "For_mula:", {"focused", "editable"})
+
+
+@pytest.mark.db
+async def test_a_catalog_capability_left_out_is_asked_for_again(db, tmp_path, monkeypatch):
+    from contextlib import asynccontextmanager
+
+    import nightskill.generation.pipeline as P
+    from nightskill.config import get_settings
+    from nightskill.memory import l2
+    from nightskill.memory.embeddings import embed_documents
+    from nightskill.sandbox.pool import Slot
+
+    monkeypatch.setattr(type(get_settings()), "outputs_dir", tmp_path, raising=False)
+    vec = (await embed_documents(["Freeze panes"]))[0]
+    l2_id, _ = await l2.store_inference(l2.Inference(kind="fact", title="Freeze panes", confidence=0.95, sources=[],
+                                                     text="The Freeze Panes button freezes rows."), "sheetapp", "run-cat", vec)
+    cap = {"id": 7, "title": "Freeze panes", "description": "Freeze the rows above the cursor.", "params": [],
+           "path": [{"op": "click", "role": "push button", "name": "Freeze Panes"}], "controls": [],
+           "effect": "no visible change", "tries": 0, "tool": None}
+
+    async def no_update(*a, **kw):  # noqa: ANN002, ANN003
+        return {}
+
+    async def caps(app, **kw):  # noqa: ANN001, ANN003
+        return [dict(cap)]
+
+    async def copies(app):  # noqa: ANN001
+        return {}
+
+    freeze = {"name": "sheetapp_freeze_panes", "description": "Use it.", "returns": "state", "evidence": [l2_id], "capability": 7,
+              "steps": [{"op": "click", "role": "push button", "name": "Freeze Panes"}, {"op": "read", "source": "texts"}],
+              "tests": [{"args": [], "expect_contains": "Freeze panes are on"}]}
+    prompts: list[str] = []
+
+    async def fake_invoke(ctx, messages, *, schema=None, **kw):  # noqa: ANN001, ARG001
+        prompt = str(messages[-1].content)
+        prompts.append(prompt)
+        if "You were given the capabilities below before" in prompt:
+            return None, S.CodegenOutput.model_validate({"tools": [freeze]})
+        if "Set `capability` to its id" in prompt:  # a cautious model leaves it out
+            return None, S.CodegenOutput.model_validate({"tools": [], "missing": ["C#7 Freeze panes: no visible effect seen"]})
+        return None, S.CodegenOutput.model_validate({"tools": [], "missing": []})
+
+    async def fake_pytest(server_dir, url, timeout=900, on_test=None, only=None):  # noqa: ANN001, ARG001
+        return {"test_sheetapp_freeze_panes_1": {"passed": True, "message": ""}}
+
+    class Pool:
+        @asynccontextmanager
+        async def acquire(self, **kw):  # noqa: ANN003, ARG002
+            yield Slot(name="slot1", index=1, api_url="http://fake", vnc_url=""), None
+
+    async def mark(*a):  # noqa: ANN002
+        return None
+
+    monkeypatch.setattr(P, "invoke", fake_invoke)
+    monkeypatch.setattr(P, "run_pytest", fake_pytest)
+    monkeypatch.setattr(P, "get_pool", lambda: Pool())
+    monkeypatch.setattr(P.capcat, "update_catalog", no_update)
+    monkeypatch.setattr(P.capcat, "capabilities", caps)
+    monkeypatch.setattr(P.capcat, "copies", copies)
+    monkeypatch.setattr(P.capcat, "mark_tool", mark)
+    monkeypatch.setattr(P, "get_app", lambda name: {"name": name, "title": "Sheet", "kind": "desktop", "goal": "", "tool_hint": ""})
+    result = await P.generate_for_run("run-cat", "sheetapp", e2e=False)
+
+    assert {t["name"]: t["status"] for t in result["tools"]} == {"sheetapp_freeze_panes": "verified"}
+    again = next(p for p in prompts if "You were given the capabilities below before" in p)
+    assert "C#7 Freeze panes: no visible effect seen" in again and "C#7 Freeze panes" in again.split("saying:")[1]
+    assert result["missing"] == []  # the catalog's answers do not overwrite what is missing of the wanted capabilities
