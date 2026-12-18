@@ -86,3 +86,12 @@ again and its failures are forgotten; the other tools stay as they are. A tool t
 the server rather than shipped broken. On our small example site, moving the notes behind an "All notes" link
 broke `open_note`; the repair run added that click and shipped it again for $0.03.
 
+## Tool names and descriptions
+
+Every tool name and description is read by the coding agent each time it picks a tool, so they are kept short.
+A new tool's name is the app prefix and the words that say what it does: filler (`the`, `current`) and the kind of
+control (`button`, `dialog`) are dropped, so `writer_open_word_count_dialog` ships as `writer_open_word_count`. Its
+description is the sentence that says what it does, a sentence naming a tool to call first when there is one, and
+the sentence that says what it returns; the clicks and keys the tool makes are left out. Tools shipped by earlier
+runs keep their names, since agents may already call them.
+
