@@ -295,3 +295,31 @@ async def test_a_snapshot_reads_again_when_a_closing_dialog_vanishes_under_it(mo
     monkeypatch.setattr(drv, "_call", call, raising=False)
     monkeypatch.setattr(atspi.asyncio, "sleep", lambda s: call(lambda: None))
     assert (await drv.snapshot()).app == "writer" and len(calls) == 2
+
+
+def test_a_new_window_is_swept_once_so_its_toolbars_report_where_they_are(monkeypatch):
+    """LibreOffice reports its toolbar buttons 25 px too high until the mouse first passes over them."""
+    import sys
+    import types
+
+    from nightskill.drivers import atspi
+
+    monkeypatch.setitem(sys.modules, "pyatspi", types.SimpleNamespace(DESKTOP_COORDS=0))
+    frame = types.SimpleNamespace(queryComponent=lambda: types.SimpleNamespace(
+        getExtents=lambda coords: types.SimpleNamespace(x=0, y=0, width=1280, height=800)))
+    moves: list[tuple[str, ...]] = []
+    monkeypatch.setattr(atspi, "xdotool", lambda *a: moves.append(a) or "")
+    monkeypatch.setattr(atspi.time, "sleep", lambda s: None)
+    drv = atspi.LinuxAtspiDriver.__new__(atspi.LinuxAtspiDriver)
+    drv._click_mode = "mouse"
+    drv._frames = lambda: [frame]
+    drv._settle_geometry()
+    sweep = moves[0]
+    ys = [int(sweep[i + 2]) for i in range(0, len(sweep), 5)]
+    assert ys[0] == 10 and ys[-1] >= 780 and all(sweep[i + 1] == "640" for i in range(0, len(sweep), 5))
+    assert moves[1] == ("mousemove", "1278", "798")  # parked in a corner, off the toolbars
+    moves.clear()
+    drv._click_mode = "action"  # clicks that do not use the mouse need no sweep
+    drv._settle_geometry()
+    assert moves == []
+

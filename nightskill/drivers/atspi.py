@@ -94,6 +94,7 @@ class LinuxAtspiDriver(UIDriver):
             if self._find_app() is not None and self._frames():
                 time.sleep(0.6)
                 self._raise_window()
+                self._settle_geometry()
                 return
             code = self.proc.poll()
             if code not in (None, 0):
@@ -107,6 +108,35 @@ class LinuxAtspiDriver(UIDriver):
                 )
             time.sleep(0.3)
         raise RuntimeError(f"App '{self.app.get('name')}' did not appear on the accessibility bus")
+
+    def _settle_geometry(self) -> None:
+        """Let a new window report where its controls really are.
+
+        Right after it opens, LibreOffice reports its toolbar buttons where they were before the window manager
+        framed the window (25 px too high), until the mouse first passes over them: a click at the reported
+        place would land on the menu bar and do nothing. The mouse goes once down the window, then out of it.
+        """
+        if self._click_mode != "mouse":
+            return
+        for frame in self._frames():
+            try:
+                import pyatspi
+
+                ext = frame.queryComponent().getExtents(pyatspi.DESKTOP_COORDS)
+            except Exception:  # noqa: BLE001
+                continue
+            if ext.width < 50 or ext.height < 50:
+                continue
+            x = ext.x + ext.width // 2
+            moves = [arg for y in range(ext.y + 10, ext.y + ext.height, 20)
+                     for arg in ("mousemove", str(x), str(y), "sleep", "0.02")]
+            try:
+                xdotool(*moves)
+                xdotool("mousemove", str(max(0, ext.x + ext.width - 2)), str(max(0, ext.y + ext.height - 2)))
+            except Exception:  # noqa: BLE001 - no pointer to move: nothing to settle
+                return
+            time.sleep(0.3)
+            return
 
     async def reset(self, hard: bool = False) -> None:
         await self._call(self._reset_sync)
