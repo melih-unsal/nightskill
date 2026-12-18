@@ -1,0 +1,16 @@
+{
+  "contributors": [
+    {
+      "github": "melih-unsal",
+      "tools": [
+        "todo_add",
+        "todo_delete",
+        "todo_list",
+        "todo_mark_done",
+        "todo_show_active",
+        "todo_show_completed"
+      ],
+      "at": "2026-12-14"
+    }
+  ]
+}

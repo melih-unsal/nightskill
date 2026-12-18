@@ -1,0 +1,15 @@
+{
+  "contributors": [
+    {
+      "github": "melih-unsal",
+      "tools": [
+        "abiword_toggle_bold",
+        "abiword_toggle_italic",
+        "abiword_toggle_underline",
+        "abiword_word_count",
+        "abiword_write_text"
+      ],
+      "at": "2026-12-14"
+    }
+  ]
+}

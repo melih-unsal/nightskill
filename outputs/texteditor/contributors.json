@@ -1,0 +1,18 @@
+{
+  "contributors": [
+    {
+      "github": "melih-unsal",
+      "tools": [
+        "texteditor_clear_document",
+        "texteditor_convert_to_lowercase",
+        "texteditor_convert_to_opposite_case",
+        "texteditor_convert_to_title_case",
+        "texteditor_convert_to_uppercase",
+        "texteditor_find_replace_once",
+        "texteditor_save_as",
+        "texteditor_write_text"
+      ],
+      "at": "2026-12-14"
+    }
+  ]
+}

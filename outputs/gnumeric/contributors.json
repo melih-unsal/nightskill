@@ -1,0 +1,13 @@
+{
+  "contributors": [
+    {
+      "github": "melih-unsal",
+      "tools": [
+        "gnumeric_new_workbook",
+        "gnumeric_read_chart_types",
+        "gnumeric_read_function_list"
+      ],
+      "at": "2026-12-14"
+    }
+  ]
+}
