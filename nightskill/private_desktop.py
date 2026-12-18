@@ -1,0 +1,151 @@
+"""A private desktop on this Linux machine: what one Docker sandbox slot is, without Docker.
+
+    nightskill learn calculator --lite          a desktop app, learned on a private desktop
+    nightskill daemon --private --port 7001     serve one for the learned tools
+
+The agents never touch your screen, your mouse or your keyboard. The app runs on its own X display (Xvfb, which
+works under Wayland too), with its own HOME, D-Bus session and accessibility (AT-SPI) bus, so it starts like a
+new install: your own settings and documents are not used, and closing it never closes the copy you have open.
+
+Needs, once: sudo apt install xvfb dbus-x11 at-spi2-core xdotool python3-gi python3-pyatspi libatk-adaptor
+"""
+
+from __future__ import annotations
+
+import os
+import re
+import shutil
+import signal
+import subprocess
+import sys
+import time
+from pathlib import Path
+
+APT = "sudo apt install xvfb dbus-x11 at-spi2-core xdotool python3-gi python3-pyatspi libatk-adaptor"
+PROGRAMS = {"Xvfb": "xvfb", "dbus-launch": "dbus-x11", "xdotool": "xdotool"}
+BUS_LAUNCHERS = ("/usr/libexec/at-spi-bus-launcher", "/usr/lib/at-spi2-core/at-spi-bus-launcher",
+                 "/usr/lib/at-spi-bus-launcher", "/usr/lib64/at-spi-bus-launcher")
+SCREEN = "1280x800"
+# What GTK, Qt, LibreOffice and Electron need to report their windows to the accessibility bus.
+A11Y_ENV = {
+    "NO_AT_BRIDGE": "0", "GTK_MODULES": "gail:atk-bridge", "QT_ACCESSIBILITY": "1",
+    "QT_LINUX_ACCESSIBILITY_ALWAYS_ON": "1", "ACCESSIBILITY_ENABLED": "1", "GNOME_ACCESSIBILITY": "1",
+    "GTK_A11Y": "atspi", "SAL_USE_VCLPLUGIN": "gtk3",
+}
+
+
+def bus_launcher() -> str | None:
+    return next((p for p in BUS_LAUNCHERS if os.path.exists(p)), None)
+
+
+def pyatspi_ok(python: str | None = None) -> bool:
+    """Whether the daemon's Python can read the accessibility tree (with the system's PyGObject when it has to)."""
+    code = "from nightskill.drivers.system_gi import ensure_pyatspi; ensure_pyatspi()"
+    try:
+        r = subprocess.run([python or sys.executable, "-c", code], capture_output=True, timeout=60)
+    except (OSError, subprocess.TimeoutExpired):
+        return False
+    return r.returncode == 0
+
+
+def problems() -> list[str]:
+    """What this machine lacks to run a private desktop, as package names; [] when it has everything."""
+    if not sys.platform.startswith("linux"):
+        return []
+    missing = [pkg for prog, pkg in PROGRAMS.items() if shutil.which(prog) is None]
+    if bus_launcher() is None:
+        missing.append("at-spi2-core")
+    if not pyatspi_ok():
+        missing.append("python3-pyatspi")
+    return missing
+
+
+def fix_for(missing: list[str]) -> str:
+    extra = ""
+    if "python3-pyatspi" in missing:
+        extra = (" PyGObject comes from the system: nightskill finds it when this Python has the system's version"
+                 f" (python3 --version), so for Python {sys.version_info.major}.{sys.version_info.minor} use that"
+                 " version, or `pip install PyGObject pyatspi` in this environment.")
+    return f"install them once: {APT}.{extra}"
+
+
+def free_display(start: int = 70) -> int:
+    for n in range(start, start + 200):
+        if not os.path.exists(f"/tmp/.X11-unix/X{n}") and not os.path.exists(f"/tmp/.X{n}-lock"):
+            return n
+    raise RuntimeError("no free X display number between :70 and :270")
+
+
+class PrivateDesktop:
+    """Start with .start(home), use .env for the processes that should run on it, .stop() at the end."""
+
+    def __init__(self, screen: str = SCREEN) -> None:
+        self.screen = screen
+        self.display = ""
+        self.env: dict[str, str] = {}
+        self._procs: list[subprocess.Popen] = []
+        self._dbus_pid: int | None = None
+
+    def start(self, home: Path, log_dir: Path | None = None) -> dict[str, str]:
+        home = Path(home)
+        (home / ".config").mkdir(parents=True, exist_ok=True)
+        (home / "Documents").mkdir(parents=True, exist_ok=True)
+        log_dir = Path(log_dir or home)
+        log_dir.mkdir(parents=True, exist_ok=True)
+        n = free_display()
+        self.display = f":{n}"
+        self._spawn(["Xvfb", self.display, "-screen", "0", f"{self.screen}x24", "-nolisten", "tcp", "-ac",
+                     "+extension", "RANDR"], log_dir / "xvfb.log", os.environ.copy())
+        for _ in range(100):
+            if os.path.exists(f"/tmp/.X11-unix/X{n}"):
+                break
+            time.sleep(0.1)
+        else:
+            self.stop()
+            raise RuntimeError(f"the private display {self.display} did not start, see {log_dir / 'xvfb.log'}")
+        runtime = home / ".runtime"
+        runtime.mkdir(mode=0o700, exist_ok=True)
+        env = {k: v for k, v in os.environ.items() if k not in ("DBUS_SESSION_BUS_ADDRESS", "WAYLAND_DISPLAY",
+                                                                 "AT_SPI_BUS_ADDRESS", "XDG_SESSION_TYPE")}
+        env.update(DISPLAY=self.display, HOME=str(home), XDG_CONFIG_HOME=str(home / ".config"),
+                   XDG_RUNTIME_DIR=str(runtime), XDG_SESSION_TYPE="x11", **A11Y_ENV)
+        out = subprocess.run(["dbus-launch", "--sh-syntax"], env=env, capture_output=True, text=True, timeout=20).stdout
+        addr = re.search(r"DBUS_SESSION_BUS_ADDRESS='([^']+)'", out)
+        pid = re.search(r"DBUS_SESSION_BUS_PID=(\d+)", out)
+        if not addr:
+            self.stop()
+            raise RuntimeError("dbus-launch did not start a session bus for the private desktop")
+        env["DBUS_SESSION_BUS_ADDRESS"] = addr.group(1)
+        self._dbus_pid = int(pid.group(1)) if pid else None
+        launcher = bus_launcher()
+        if launcher:
+            self._spawn([launcher, "--launch-immediately"], log_dir / "atspi.log", env)
+            time.sleep(0.6)
+        subprocess.run(["gsettings", "set", "org.gnome.desktop.interface", "toolkit-accessibility", "true"],
+                       env=env, capture_output=True, timeout=10) if shutil.which("gsettings") else None
+        for wm in ("openbox", "xfwm4", "metacity"):  # a window manager gives windows focus; optional
+            if shutil.which(wm):
+                self._spawn([wm], log_dir / "wm.log", env)
+                break
+        self.env = env
+        return env
+
+    def _spawn(self, cmd: list[str], log: Path, env: dict[str, str]) -> None:
+        self._procs.append(subprocess.Popen(cmd, stdout=log.open("ab"), stderr=subprocess.STDOUT, env=env,
+                                            start_new_session=True))
+
+    def stop(self) -> None:
+        for p in reversed(self._procs):
+            if p.poll() is None:
+                p.terminate()
+                try:
+                    p.wait(timeout=5)
+                except subprocess.TimeoutExpired:
+                    p.kill()
+        self._procs.clear()
+        if self._dbus_pid:
+            try:
+                os.kill(self._dbus_pid, signal.SIGTERM)
+            except OSError:
+                pass
+            self._dbus_pid = None

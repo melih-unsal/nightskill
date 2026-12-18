@@ -35,6 +35,13 @@ Linux desktop apps (AT-SPI2), Windows apps (UI Automation), macOS apps (Accessib
 DOM). A vision model is the fallback for screens without a useful accessibility tree, such as a canvas. See
 [Operating systems](platforms.md).
 
+## Do I need Docker?
+
+No, for a web app or a desktop app installed on your Linux computer: `nightskill learn NAME --lite` runs
+everything in one process, and a desktop app runs on a private desktop, not on your screen
+([Try it without Docker](getting-started.md#try-it-without-docker)). Docker gives you the control room with
+Langfuse and Grafana, and the ready made Linux desktop with the example apps.
+
 ## Does it get past CAPTCHAs and bot checks?
 
 Mostly, on ordinary sites. A vision model reads text CAPTCHAs and picks the tiles of image puzzles, "I am not a

@@ -11,6 +11,8 @@ nightskill learn APP [--budget USD] [--detach]   start a run, open the live page
 nightskill learn "a paint program"               APP may be a typo or a description: "did you mean ...?"
 nightskill find QUERY                            the apps QUERY may mean, without starting anything
 nightskill learn URL --lite [--show-browser]     web apps without Docker, all in this process
+nightskill learn NAME --lite                     a name: the web app, or the app installed on this computer
+nightskill daemon --private [--port 7001]        a private desktop (Linux) where desktop apps and their tools run
 nightskill demo [--headless]                     the example CRM, a browser slot and its learned tools, no Docker
 nightskill runs | status RUN | cost [RUN]        inspect runs and spend
 nightskill pause | resume | step | stop RUN      control a run (resume also works after a restart)
@@ -59,7 +61,7 @@ nightskill login URL                             log in once from the terminal, 
 
 The CLI talks to the API over HTTP, so it works the same on the host and inside the containers
 (`docker compose exec api nightskill runs`). `learn --lite` is the exception: it starts its own embedded
-Postgres, API and browser slot, see [Try it without Docker](getting-started.md#try-it-without-docker-web-apps).
+Postgres, API and sandbox slot (a browser, or a private desktop for a desktop app), see [Try it without Docker](getting-started.md#try-it-without-docker).
 
 ## From nothing to tools in one command
 
@@ -83,7 +85,9 @@ mode), and `--fix` repairs what it can here: it installs Chromium, creates the d
 (`calculater`) is matched against the configured apps for free and asks "Did you mean calculator (Galculator)?".
 A description (`"a paint program"`) or a link goes to the app finder, which answers with candidates; an app that
 must be installed first is installed only after you pick it. `--yes` takes the best match without asking.
-In lite mode only web apps are matched, and a link is learned as it is.
+In lite mode a link is learned as it is. A name is matched against the configured apps that run here, the apps
+installed on this computer and the web (`slack` offers the Slack app and https://app.slack.com), and you pick one.
+When the API is not running, `learn` says so and offers `--lite`, and `find` still answers from the configured apps.
 
 ## Progress and cost
 
@@ -145,7 +149,7 @@ Every failure is printed as two lines: what happened, and what to do about it.
 
 ```text
 error  Cannot reach the nightskill API at http://localhost:8000.
-fix    Start it with `docker compose up`, or learn a web app without Docker: nightskill learn URL --lite.
+fix    Start it with `docker compose up`, or learn without Docker: nightskill learn URL --lite (or an app's name).
 ```
 
 A missing extra names the `pip install` that adds it, a busy port names the option that moves it, and an error

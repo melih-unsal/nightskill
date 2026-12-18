@@ -1,7 +1,7 @@
 """Self-healing: check that the learned tools still work on the app, relearn the ones that broke, on a schedule.
 
     nightskill heal todo --check-only     run the tools' tests and write health.json
-    nightskill heal todo --lite           relearn and retest the broken tools (web apps without Docker)
+    nightskill heal todo --lite           relearn and retest the broken tools without Docker
     nightskill schedule todo --at 03:00   every night, from cron (Linux, macOS) or the Task Scheduler (Windows)
     nightskill diff todo                  what changed in the tools since the last version
 

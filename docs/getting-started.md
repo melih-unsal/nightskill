@@ -30,16 +30,17 @@ When everything is healthy, the API prints where to go:
 
 Logins: Langfuse `admin@nightskill.local` / `nightskill`, Grafana is open read only (admin / `nightskill`).
 
-## Try it without Docker (web apps)
+## Try it without Docker
 
-For a web app you only need Python 3.12 and a model key. Lite mode runs everything in one process: an
-embedded Postgres with pgvector, an in-memory Redis, the inline queue, the API and a headless Chromium from
-Playwright as the only sandbox slot.
+For a web app, or a desktop app installed on your Linux computer, you only need Python 3.12 and a model key. Lite
+mode runs everything in one process: an embedded Postgres with pgvector, an in-memory Redis, the inline queue, the
+API and one sandbox slot (a headless Chromium for a web app, a private desktop for a desktop app).
 
 ```bash
 pip install "nightskill[lite]"         # or: uvx --from "nightskill[lite]" nightskill learn ...
 nightskill init                        # pick a model provider, check its key, install the browser
 nightskill learn https://some.site --lite --budget 0.5
+nightskill learn slack --lite          # a name works too: the web app, or the app installed here
 ```
 
 `nightskill init` saves the key in `.env`, readable by you only; `export ANTHROPIC_API_KEY=...` works too. Add
@@ -47,8 +48,16 @@ nightskill learn https://some.site --lite --budget 0.5
 that agent and its MCP server registered, after you say yes. No key yet? `pip install "nightskill[demo]"` and
 `nightskill demo` run an example admin panel with its learned tools.
 
-The link becomes an app entry in `data/apps.user.yaml` (the same one the app finder makes); the name of a web
-app in `config/apps.yaml` works too. The terminal shows the plan, every step and the test results, and at
+The link becomes an app entry in `data/apps.user.yaml` (the same one the app finder makes); the name of an app in
+`config/apps.yaml` works too. Any other name is looked up twice: in the apps installed on this computer (the menu
+entries of Linux, snap and flatpak included, or `/Applications` on a Mac) and on the web (a small model call, or
+`name.com` style guesses without a key). When both answer, you pick:
+
+```text
+? There is no app named 'slack' yet. Did you mean:
+  1. Slack, the app installed on this computer (slack)
+  2. Slack on the web: https://app.slack.com (you will be asked to sign in)
+``` The terminal shows the plan, every step and the test results, and at
 the end the cost, the verified tools and the outputs folder. Chromium is installed on the first run if
 Playwright does not have it yet. When a frontend build is found (`npm run build` in `frontend/`, or
 `NIGHTSKILL_UI_DIST`), the control room is served on the API's port and the live page opens.
@@ -64,8 +73,37 @@ Playwright does not have it yet. When a frontend build is found (`npm run build`
 Everything lives in `<data dir>/lite/` (the database in `pgdata/`, the logs in `nightskill.log` and
 `daemon.log`), the tools in `outputs/<app>/`. Memory uses the hash embedder unless you set
 `NIGHTSKILL_EMBEDDING_PROVIDER`. When the budget runs out the run does not wait for you: it generates and
-tests the tools from what it learned. Desktop apps still need `docker compose up` (or `nightskill daemon`
-on a Windows or Mac machine), and so do Langfuse, Grafana and Hatchet.
+tests the tools from what it learned. Langfuse, Grafana and Hatchet still need `docker compose up`.
+
+### Desktop apps without Docker
+
+On Linux, lite mode starts the app on a **private desktop**: its own virtual screen (Xvfb), home folder and
+accessibility bus. The agents click and type there, never on your screen, and it works under X11 and Wayland
+alike. The terminal says where it runs:
+
+```text
+Private desktop :70 on http://127.0.0.1:7201 (the app runs there, not on your screen)
+```
+
+It needs a few system packages, which `nightskill learn ... --lite` and `nightskill doctor --local` name when one
+is missing:
+
+```bash
+sudo apt install xvfb dbus-x11 at-spi2-core xdotool python3-gi python3-pyatspi libatk-adaptor
+```
+
+A Python from conda, pyenv or a venv works too: nightskill uses the system `python3-pyatspi` when its build matches
+your Python. The app must be installed on this computer; its program and window class come from its menu entry
+and are saved in `data/apps.user.yaml`. After the run, the MCP server needs the app somewhere to run, so keep a
+private desktop up for it:
+
+```bash
+nightskill daemon --private --port 7001
+```
+
+On a Mac there is no private desktop: lite mode asks first, then uses your own screen, so do not touch the mouse
+during the run (or run `nightskill daemon` in a macOS VM, see [Operating systems](platforms.md)). Windows apps
+need the daemon on a Windows machine or Windows Sandbox.
 
 A run that did not finish (Ctrl-C, a crash, a reboot) is not lost. Run the same command again: it continues
 that run from its last checkpoint, with what it already spent and learned. `--new` starts over instead.
