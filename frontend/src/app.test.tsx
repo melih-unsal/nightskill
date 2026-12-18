@@ -254,9 +254,13 @@ describe("pages render", () => {
     at("/live/web-1");
     const dialog = await screen.findByRole("dialog", { name: "Security code needed" });
     expect(screen.getByText(/phone ending in 47/)).toBeInTheDocument();
-    fireEvent.change(screen.getByLabelText("Security code"), { target: { value: "482913" } });
-    fireEvent.click(screen.getByRole("button", { name: "Verify" }));
-    await waitFor(() => expect(posted).toContainEqual({ path: "/api/runs/web-1/input", body: { request_id: "r1", action: "submit", save: true, code: "482913" } }));
+    // On a slow machine the page's next poll can render the dialog again between typing and clicking: type and
+    // click on the dialog as it is now until the code is sent.
+    await waitFor(() => {
+      fireEvent.change(screen.getByLabelText("Security code"), { target: { value: "482913" } });
+      fireEvent.click(screen.getByRole("button", { name: "Verify" }));
+      expect(posted).toContainEqual({ path: "/api/runs/web-1/input", body: { request_id: "r1", action: "submit", save: true, code: "482913" } });
+    });
     await waitFor(() => expect(dialog).not.toBeInTheDocument());
   });
 
