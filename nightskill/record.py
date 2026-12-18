@@ -158,12 +158,77 @@ async def record_session(url: str, wait_for_enter: bool = True) -> list[dict[str
     rec = Recorder(url)
     await rec.start()
     waits = [asyncio.create_task(rec.closed.wait())]
-    if wait_for_enter:
-        waits.append(asyncio.create_task(asyncio.to_thread(input)))
-    await asyncio.wait(waits, return_when=asyncio.FIRST_COMPLETED)
-    for w in waits:
-        w.cancel()
+    enter = EnterKey() if wait_for_enter else None
+    if enter is not None:
+        waits.append(asyncio.create_task(enter.pressed.wait()))
+    try:
+        await asyncio.wait(waits, return_when=asyncio.FIRST_COMPLETED)
+    finally:
+        for w in waits:
+            w.cancel()
+        if enter is not None:
+            enter.close()
     return await rec.stop()
+
+
+class EnterKey:
+    """`pressed` is set when Enter is pressed in the terminal. No thread blocks in input(): Python waits for such a
+    thread at exit, so closing the window would leave the program waiting for an Enter. On Linux and macOS the
+    event loop watches stdin; on Windows a short polling thread reads the console and stops at close()."""
+
+    def __init__(self) -> None:
+        import sys
+
+        self.pressed = asyncio.Event()
+        self._loop = asyncio.get_running_loop()
+        self._fd: int | None = None
+        self._stop = None
+        if sys.platform == "win32":
+            import threading
+
+            if not sys.stdin or not sys.stdin.isatty():
+                return
+            self._stop = threading.Event()
+            threading.Thread(target=self._poll_console, name="nightskill-record-enter", daemon=True).start()
+            return
+        try:
+            fd = sys.stdin.fileno()
+            self._loop.add_reader(fd, self._read, fd)
+            self._fd = fd
+        except (AttributeError, OSError, ValueError, NotImplementedError):  # no stdin: only the window ends it
+            pass
+
+    def _read(self, fd: int) -> None:
+        import os
+
+        try:
+            data = os.read(fd, 1024)
+        except OSError:
+            data = b""
+        if not data:  # end of input: stop watching, the window still ends the recording
+            self.close()
+        elif b"\n" in data or b"\r" in data:
+            self.pressed.set()
+
+    def _poll_console(self) -> None:  # pragma: no cover - Windows
+        import msvcrt
+        import time as _time
+
+        while self._stop is not None and not self._stop.is_set():
+            if msvcrt.kbhit() and msvcrt.getwch() in "\r\n":
+                self._loop.call_soon_threadsafe(self.pressed.set)
+                return
+            _time.sleep(0.1)
+
+    def close(self) -> None:
+        if self._fd is not None:
+            try:
+                self._loop.remove_reader(self._fd)
+            except (OSError, ValueError):
+                pass
+            self._fd = None
+        if self._stop is not None:
+            self._stop.set()
 
 
 # events -> a tool ----------------------------------------------------------------------------------------------
@@ -246,9 +311,15 @@ def tool_spec(app: str, tag: str, description: str, events: list[dict[str, Any]]
 # saving ---------------------------------------------------------------------------------------------------------
 
 
-def app_name_for(url: str) -> str:
-    host = urlparse(url).netloc
-    return re.sub(r"[^a-z0-9]+", "-", host.lower()).strip("-")[:24] or "web-app"
+def app_name_for(url: str, apps: dict[str, Any] | None = None) -> str:
+    """The app a link belongs to: a configured or learned web app at the same address, else a new name from its
+    host (http://localhost:3000/x gives localhost-3000)."""
+    host = urlparse(url if "://" in url else f"https://{url}").netloc.lower()
+    for name, cfg in (apps or {}).items():
+        at = str((cfg or {}).get("url") or "")
+        if (cfg or {}).get("kind") == "web" and at and urlparse(at if "://" in at else f"https://{at}").netloc.lower() == host:
+            return name
+    return re.sub(r"[^a-z0-9]+", "-", host).strip("-")[:24] or "web-app"
 
 
 def _app(app_dir: Path, name: str, url: str | None) -> dict[str, Any]:
