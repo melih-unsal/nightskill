@@ -27,7 +27,8 @@ PAGES = {
 <script>console.error("cart failed to load")</script>
 </body></html>""",
     "/about": """<!doctype html><html lang="en"><head><title>About</title></head><body>
-<p>Total: NaN items</p><a href="/">Home</a>
+<p>Total: NaN items</p><p>Oops, [object Object]</p><a href="/">Home</a>
+<pre><code>raise ValueError  # Internal Server Error</code></pre><p hidden>Something went wrong</p>
 <script>fetch('/api/missing')</script>
 </body></html>""",
 }
@@ -137,6 +138,9 @@ def test_a_crawl_finds_the_bugs_and_never_clicks_danger(shop) -> None:
     assert {"js-exception", "console-error", "http-error", "error-text", "a11y"} <= kinds, res.findings
     whats = " | ".join(f.what for f in res.findings)
     assert "404 /broken" in whats and "500 /api/missing" in whats and "NaN" in whats
+    [shown] = [f for f in res.findings if f.kind == "error-text"]  # one per page, code and hidden text left out
+    assert shown.page.endswith("/about") and "NaN" in shown.detail and "[object Object]" in shown.detail
+    assert "Internal Server Error" not in shown.detail and "went wrong" not in shown.detail
     assert "an image has no alt text" in whats and "a button has no name" in whats and "field has no label" in whats
     crash = next(f for f in res.findings if f.kind == "js-exception")
     assert crash.steps[-1] == "click the button 'Show details'"

@@ -41,6 +41,17 @@ ERROR_TEXT_RX = re.compile(
     r"(Traceback \(most recent call last\)|Internal Server Error|Fatal error:|Uncaught [A-Z]\w*Error|"
     r"Unhandled (exception|rejection)|SQLSTATE\[|syntax error at or near|Warning: \w+\(\)|NullPointerException|"
     r"\[object Object\]|\bundefined is not\b|(?<![\w.])NaN(?![\w.])|Something went wrong)", re.I)
+# The text a user sees, without code (docs and tutorials quote error messages in code, the app does not show them).
+VISIBLE_TEXT_JS = r"""() => {
+  const w = document.createTreeWalker(document.body, NodeFilter.SHOW_TEXT), out = [];
+  for (let n; (n = w.nextNode());) {
+    const e = n.parentElement;
+    if (!e || e.closest('code, kbd, samp, script, style, noscript, template')) continue;
+    if (e.checkVisibility && !e.checkVisibility()) continue;
+    out.push(n.nodeValue);
+  }
+  return out.join(' ');
+}"""
 SKIP_LINK_RX = re.compile(r"\.(pdf|zip|gz|tar|exe|dmg|msi|png|jpe?g|gif|svg|mp4|mp3|csv|xlsx?|docx?)(\?|$)", re.I)
 
 A11Y_JS = r"""() => {
@@ -229,11 +240,12 @@ async def crawl(start: str, max_pages: int = 30, click: bool = True, max_clicks:
 
 async def _inspect(page: Any, res: QAResult, path: list[str]) -> None:
     try:
-        text = await page.inner_text("body", timeout=3000)
+        text = await page.evaluate(VISIBLE_TEXT_JS)
     except Exception:  # noqa: BLE001
         text = ""
-    for snippet in error_texts(text):
-        res.add(Finding("error-text", f"the page shows an error: {snippet[:100]}", page.url, snippet, path))
+    if snippets := error_texts(text):  # one finding per page, with every error it shows
+        res.add(Finding("error-text", f"the page shows an error: {snippets[0][:100]}", page.url,
+                        " | ".join(snippets), path))
     try:
         for what, where in await page.evaluate(A11Y_JS):
             res.add(Finding("a11y", what, page.url, where, path))
