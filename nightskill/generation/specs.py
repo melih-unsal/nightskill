@@ -399,6 +399,7 @@ def fix_cell_steps(spec: ToolSpec) -> None:
                 continue
         if st.op in ("click", "double_click", "type") and st.role == CELL and st.name:
             current = st.name
+            skip = st.op == "type" and is_return(nxt)  # typing into a cell ends the edit
         elif st.op == "type" and current and (not st.role or st.role in NOT_READABLE_ROLES):
             # Typed at the sheet's tab, where the focus was: the keys went to the selected cell.
             st = st.model_copy(update={"role": CELL, "name": current})
@@ -480,6 +481,8 @@ def validate_spec(spec: ToolSpec, allowed_evidence: set[int], results: list[dict
         if st.op == "read" and st.source == "element" and not st.role and last_target is not None:
             # "Read what I just typed into": the element of the previous step.
             st.role, st.name = last_target.role, last_target.name
+        if st.op == "read" and st.source == "state" and not st.role and last_target is not None and last_target.op == "click":
+            st.role, st.name = last_target.role, last_target.name  # the toggle it just clicked
         if st.op == "read" and st.source == "element" and where and (not st.role or (st.role in NOT_READABLE_ROLES and not shows_value(st))):
             st.role, st.name = where["role"], where["name"]
         if st.op == "read" and st.source == "element" and status_text and (st.role, st.name) in typed_queries:
@@ -511,7 +514,13 @@ def validate_spec(spec: ToolSpec, allowed_evidence: set[int], results: list[dict
     for p in spec.params:
         if not p.name.isidentifier():
             return f"bad parameter name {p.name}"
-    typed = {(st.role, st.name) for st in spec.steps if st.op == "type" and st.role}
+    if spec.steps[-1].op == "read" and spec.steps[-1].source == "state":
+        for case in spec.tests:
+            # "checked" is in "unchecked": a state is expected whole.
+            if (case.expect_contains or "").strip().lower() in ("checked", "unchecked"):
+                case.expect_contains, case.expect_equals = None, case.expect_contains.strip().lower()
+    # A cell a formula was typed into shows its result, not the formula: reading it back is reading the result.
+    typed = {(st.role, st.name) for st in spec.steps if st.op == "type" and st.role and st.role != CELL}
     for st in spec.steps:
         if st.op != "read" or st.source != "element" or (st.role, st.name) not in typed:
             continue
