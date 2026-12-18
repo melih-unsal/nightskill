@@ -51,7 +51,7 @@ Tools that delete or overwrite data wait for your approval before they run: the 
 and `nightskill approve ID` lets that one call through. `nightskill policy APP` changes what runs, asks you
 first, or never runs; see [Safety and approvals](safety.md).
 
-<video class="ns-video" src="../videos/claude.mp4" controls muted loop playsinline preload="metadata"
+<video class="ns-video" src="../videos/claude.mp4" poster="../videos/posters/claude.jpg" controls muted loop playsinline preload="metadata"
        aria-label="Claude Code adds and completes tasks with the learned tools; the delete waits for nightskill approve"></video>
 <span class="ns-caption">Claude Code using the tools of a learned todo app, with a delete that waits for your approval.</span>
 

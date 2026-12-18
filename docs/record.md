@@ -23,7 +23,7 @@ Recorded crm_add_contact (5 steps, arguments: contact_name)
   5. read page
 ```
 
-<video class="ns-video" src="../videos/record.mp4" controls muted loop playsinline preload="metadata"
+<video class="ns-video" src="../videos/record.mp4" poster="../videos/posters/record.jpg" controls muted loop playsinline preload="metadata"
        aria-label="nightskill record: a task done once in a browser window becomes the tool todo_add_done"></video>
 <span class="ns-caption">A real recording: add a task and tick it in the window, close the window, and <code>todo_add_done</code> is a tool with 4 steps.</span>
 

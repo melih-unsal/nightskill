@@ -14,10 +14,10 @@ hide:
 
 # Turn any app into verified MCP tools and Agent Skills
 
-<p class="ns-lead">Point nightskill at a desktop app on <b>Linux, Windows or macOS</b>, or at a web app. A team of
-agents explores it in a sandbox, remembers what works, and turns that knowledge into <b>verified Agent
-Skills</b> and a ready to use <b>MCP server</b> for Claude Code, Codex, Gemini CLI, Copilot CLI or any MCP
-client.</p>
+<p class="ns-lead">Point nightskill at a web app, or a desktop app on <b>Linux, Windows or macOS</b>, even one with
+no API. Agents explore it once in a sandbox and write an <b>MCP server</b> and <b>Agent Skills</b> for it, and every
+tool is <b>tested on the real app</b> before it ships. Claude Code, Codex, Gemini CLI, Copilot CLI or any MCP client
+then uses the app with one tool call per task.</p>
 
 [Get started :material-rocket-launch:](getting-started.md){ .md-button .md-button--primary }
 [See real runs](examples.md){ .md-button }
@@ -25,9 +25,17 @@ client.</p>
 
 </div>
 
-<video class="ns-video" src="videos/nightskill-0.7.mp4" autoplay muted loop playsinline preload="metadata"
-       aria-label="Real runs of nightskill 0.7, sped up: it learns a todo web app and the Galculator desktop app without Docker, records a tool, Claude Code uses the tools with an approval before a delete, heal repairs three tools and qa lists the bugs of a shop"></video>
-<span class="ns-caption">Real runs, sped up: learn a web app and a desktop app without Docker, record a tool, use it from Claude Code with approvals, heal it, and sweep a site for bugs. The admin panel run is on <a href="examples/">Real runs</a>.</span>
+<div class="ns-install" markdown>
+
+```bash
+pip install "nightskill[lite]" && nightskill learn https://your.app --lite --connect claude
+```
+
+</div>
+
+<video class="ns-video" src="videos/hero.mp4" poster="videos/posters/hero.jpg" autoplay muted loop playsinline preload="metadata"
+       aria-label="A real run, sped up: nightskill learn todo --lite verifies 8 tools in 3.8 minutes for $0.08 and connects them to Claude Code; then Claude Code adds and completes tasks, and a delete waits until nightskill approve"></video>
+<span class="ns-caption">Real runs, sped up: a todo app becomes 8 tested tools for $0.08 without Docker, then Claude Code uses them and a delete waits for your approval. <a href="#new-in-07">More videos below</a>, or the <a href="videos/nightskill-0.7.mp4">2.5 minute tour</a>.</span>
 
 <div class="ns-stats">
   <div><b>13</b><span>apps in the hub, ready to install</span></div>
@@ -35,6 +43,63 @@ client.</p>
   <div><b>under $0.40</b><span>to learn 11 of those 13 apps</span></div>
   <div><b>4</b><span>desktops: Linux, Windows, macOS, web</span></div>
 </div>
+
+## New in 0.7
+
+Every video is a real run, recorded for this release and sped up where the agents work.
+
+=== ":material-web: Learn without Docker"
+
+    <video class="ns-video" src="videos/learn.mp4" poster="videos/posters/learn.jpg" controls muted loop playsinline preload="none"
+           aria-label="nightskill learn todo --lite --connect claude: 8 tools verified and connected to Claude Code"></video>
+
+    `pip install "nightskill[lite]"` runs everything in one process: no Docker, no database to set up. A link or a
+    name is enough, and `--connect claude` ends with the tools in your agent. Here: 8 verified tools in 3.8 minutes
+    for $0.08. [Quick start :octicons-arrow-right-24:](getting-started.md#try-it-without-docker)
+
+=== ":material-monitor: Desktop apps"
+
+    <video class="ns-video" src="videos/desktop.mp4" poster="videos/posters/desktop.jpg" controls muted loop playsinline preload="none"
+           aria-label="nightskill learn galculator --lite: the installed app is found by its name and learned on a private desktop"></video>
+
+    `nightskill learn galculator --lite` finds the app installed on this computer by its name and runs it on a
+    private desktop, so the agents never touch your screen. Here: 12 verified tools for $0.27.
+    [Desktop apps without Docker :octicons-arrow-right-24:](getting-started.md#desktop-apps-without-docker)
+
+=== ":material-gesture-tap: Teach by showing"
+
+    <video class="ns-video" src="videos/record.mp4" poster="videos/posters/record.jpg" controls muted loop playsinline preload="none"
+           aria-label="nightskill record: a task done once in a browser window becomes a tool"></video>
+
+    `nightskill record URL` opens a window. Do the task once and close it: the steps become a tool, what you typed
+    becomes its arguments, and its test runs like any other. [Teach by showing :octicons-arrow-right-24:](record.md)
+
+=== ":material-shield-check: Approvals"
+
+    <video class="ns-video" src="videos/claude.mp4" poster="videos/posters/claude.jpg" controls muted loop playsinline preload="none"
+           aria-label="Claude Code uses the tools; a delete waits for nightskill approve"></video>
+
+    Claude Code adds and completes tasks with one tool call each. The delete is destructive, so it waits until you run
+    `nightskill approve`, then runs once. Every call is in the audit log.
+    [Safety and approvals :octicons-arrow-right-24:](safety.md)
+
+=== ":material-autorenew: Heal"
+
+    <video class="ns-video" src="videos/heal.mp4" poster="videos/posters/heal.jpg" controls muted loop playsinline preload="none"
+           aria-label="nightskill heal: three tools broken by an app update are relearned"></video>
+
+    The app renamed its controls and three tools broke. `nightskill heal todo --lite` tested every tool, relearned
+    only those three and shipped them again for $0.03. Schedule it nightly with `nightskill schedule`.
+    [When the app changes :octicons-arrow-right-24:](outputs.md#when-the-app-changes)
+
+=== ":material-bug-check: QA"
+
+    <video class="ns-video" src="videos/qa.mp4" poster="videos/posters/qa.jpg" controls muted loop playsinline preload="none"
+           aria-label="nightskill qa lists the bugs of a small shop"></video>
+
+    `nightskill qa URL` walks a site and lists its bugs: errors on the page, failed requests, broken links and
+    accessibility issues, with JUnit XML for CI. No model, no cost. Here: 14 findings in 4.3 seconds.
+    [QA mode :octicons-arrow-right-24:](qa.md)
 
 ## Why
 

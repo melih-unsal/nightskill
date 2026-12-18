@@ -104,20 +104,21 @@ nav:
       - Quick start: getting-started.md
       - Real runs: examples.md
       - FAQ: faq.md
-  - Guides:
+  - Learn apps:
       - How it works: how-it-works.md
       - The pipeline: pipeline.md
       - Operating systems: platforms.md
       - Hard to reach web apps: web-apps.md
+      - Teach by showing: record.md
       - The control room: control-room.md
       - Memory: memory.md
-      - Outputs: outputs.md
+  - Use the tools:
+      - Outputs and healing: outputs.md
       - Use with coding agents: coding-agents.md
       - Safety and approvals: safety.md
       - Export to other formats: export.md
-      - QA mode: qa.md
-      - Teach by showing: record.md
       - Slack and WhatsApp: chat.md
+      - "QA mode: find bugs": qa.md
   - Reference:
       - Model providers: models.md
       - Local models: local-models.md
@@ -128,4 +129,5 @@ nav:
       - Development: development.md
       - Roadmap: roadmap.md
   - Blog:
+      - "nightskill 0.7: no Docker, desktop apps, record, approvals, heal, QA": blog/nightskill-0-7.md
       - "Your agents can learn any app overnight": blog/agents-learn-any-app-overnight.md
