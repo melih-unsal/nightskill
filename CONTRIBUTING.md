@@ -34,13 +34,33 @@ Model calls in tests are faked by the `fake_llm` fixture; please keep it that wa
 - Every model call goes through `nightskill.models.llm.invoke` with a role, so it is routed, traced in
   Langfuse and counted against the budgets. Never call a provider SDK directly.
 - New background work is a task in `nightskill/queue/tasks.py`, so it runs on Hatchet and Celery alike.
-- Docs: plain, clear English.
+- Docs: plain, clear English, and the docs page of a feature in the same pull request as the feature.
+- Errors the user sees say what happened and what to do next (`nightskill.errors.Problem`).
+- A command that installs, registers or deletes something asks first, unless `--yes`.
 
-## Adding an app
+## Sharing an app you learned
+
+The easiest contribution needs no code. Learn an app, then share it:
+
+```bash
+nightskill hub publish APP --dry-run     # only the checks: every part there, tests, no keys or sessions
+nightskill hub publish APP               # forks, adds outputs/APP, rebuilds the index, opens a pull request
+```
+
+Your GitHub name is saved in the app's `contributors.json` with the tools you gave, and `nightskill install`
+thanks you by name. If the hub already has the app, your tools are combined with the ones there.
+
+## Adding an app to learn
 
 Add an entry to `config/apps.yaml` with how to launch, find and reset it, a learning goal and a tool hint.
 Desktop apps must expose an accessibility tree (GTK, Qt with AT-SPI, or a browser). Open a pull request
 with the `report.md` nightskill produced for it.
+
+## Issues
+
+[Open an issue](https://github.com/melih-unsal/nightskill/issues/new/choose) with one of the templates: a bug, an
+app you want learned (or one you tried, and what it learned), or an idea. For a bug, `nightskill doctor` output
+and the run's `report.md` help most. Never paste API keys, passwords or saved sessions.
 
 ## Pull requests
 

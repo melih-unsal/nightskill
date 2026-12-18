@@ -47,7 +47,7 @@ for a while before it needs it. A run without it still works on pages with text;
 
 ## Which model on which machine
 
-What we measured, on a learning run of the [demo CRM](../nightskill/demo/acme_crm):
+What we measured, on a learning run of the [demo CRM](https://github.com/melih-unsal/nightskill/tree/main/nightskill/demo/acme_crm):
 
 | Machine | Explorer model | One explorer call | Run |
 | --- | --- | --- | --- |

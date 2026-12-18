@@ -1,0 +1,34 @@
+name: An app
+description: An app you want nightskill to learn, or one you tried and what it learned.
+labels: [app]
+body:
+  - type: input
+    id: app
+    attributes:
+      label: The app
+      description: Its name and a link, for example "KeePassXC, https://keepassxc.org".
+    validations:
+      required: true
+  - type: dropdown
+    id: kind
+    attributes:
+      label: Kind
+      options:
+        - web app
+        - Linux desktop app
+        - Windows desktop app
+        - macOS desktop app
+    validations:
+      required: true
+  - type: textarea
+    id: tasks
+    attributes:
+      label: What your agent should do with it
+      description: A few tasks, for example "add an entry", "find the password of a site".
+    validations:
+      required: true
+  - type: textarea
+    id: tried
+    attributes:
+      label: If you tried it
+      description: The verified tools, the cost, and what was skipped or failed (from report.md). If it went well, `nightskill hub publish APP` shares it.

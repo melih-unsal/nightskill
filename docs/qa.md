@@ -18,7 +18,7 @@ It needs no model and costs nothing. A headless Chromium visits the app's pages 
 | kind | severity | what |
 |---|---|---|
 | `js-exception` | high | an uncaught exception in the page |
-| `error-text` | high | an error shown to the user: a stack trace, "Internal Server Error", `NaN`, `[object Object]` |
+| `error-text` | high | an error shown to the user: a stack trace, `Internal Server Error`, `NaN`, `[object Object]` (one finding per page; text in code and hidden text are left out, so a docs page that quotes an error is not one) |
 | `http-error` | medium (high for 5xx) | a request of the app that answered 4xx or 5xx; a broken link is one |
 | `request-failed` | medium | a request that got no answer, a page that did not load |
 | `console-error` | medium | `console.error` output |
