@@ -78,6 +78,9 @@ def test_save_adds_the_tool_and_keeps_the_others(tmp_path) -> None:
 
 def test_a_new_app_from_a_link(tmp_path) -> None:
     assert R.app_name_for("http://localhost:3000/app") == "localhost-3000"
+    apps = {"crm": {"kind": "web", "url": "http://localhost:3000/"}, "calc": {"kind": "desktop", "launch": "x"}}
+    assert R.app_name_for("http://localhost:3000/app/new", apps) == "crm"  # the configured app at that address
+    assert R.app_name_for("http://localhost:4000/", apps) == "localhost-4000"
     spec, _ = R.save(tmp_path / "localhost-3000", "add", "Add a task.", "http://localhost:3000/", EVENTS[:3])
     assert spec.name == "localhost_3000_add"
     assert (tmp_path / "localhost-3000" / "mcp_server" / "server.py").exists()
@@ -218,3 +221,66 @@ def test_recordings_are_never_published() -> None:
     from nightskill.hub import _SKIP
 
     assert "recordings" in _SKIP
+
+
+class _Window:
+    """A recorder whose window the user closes after `after` seconds (None: never)."""
+
+    after: float | None = 0.1
+
+    def __init__(self, url: str) -> None:
+        self.closed = asyncio.Event()
+
+    async def start(self) -> None:
+        if self.after is not None:
+            asyncio.get_running_loop().call_later(self.after, self.closed.set)
+
+    async def stop(self) -> list:
+        return [{"op": "click", "role": "button", "name": "Add"}]
+
+
+def test_the_window_or_an_enter_ends_the_recording(monkeypatch: pytest.MonkeyPatch) -> None:
+    import os
+    import sys
+
+    r, w = os.pipe()
+    monkeypatch.setattr(sys, "stdin", os.fdopen(r, "r"))
+    monkeypatch.setattr(R, "Recorder", _Window)
+    assert asyncio.run(asyncio.wait_for(R.record_session("http://x"), 5))  # closed, nobody pressed Enter
+
+    class Open(_Window):
+        after = None
+
+    monkeypatch.setattr(R, "Recorder", Open)
+
+    async def enter_later() -> list:
+        asyncio.get_running_loop().call_later(0.1, os.write, w, b"\n")
+        return await R.record_session("http://x")
+
+    assert asyncio.run(asyncio.wait_for(enter_later(), 5))  # Enter in the terminal
+    os.close(w)
+
+
+def test_closing_the_window_exits_at_once_with_a_terminal(tmp_path) -> None:
+    """With a real terminal on stdin, closing the window ends the program: nothing waits for an Enter."""
+    import os
+    import pty
+    import subprocess
+    import sys
+    import time
+
+    code = ("import asyncio, sys; sys.path.insert(0, sys.argv[1]); import test_record as T; "
+            "from nightskill import record as R; R.Recorder = T._Window; "
+            "print(len(asyncio.run(R.record_session('http://x'))), flush=True)")
+    master, slave = pty.openpty()
+    proc = subprocess.Popen([sys.executable, "-c", code, os.path.dirname(__file__)], stdin=slave,
+                            stdout=subprocess.PIPE, text=True)
+    os.close(slave)
+    try:
+        start = time.monotonic()
+        out, _ = proc.communicate(timeout=20)
+        assert out.strip() == "1" and proc.returncode == 0 and time.monotonic() - start < 20
+    finally:
+        os.close(master)
+        if proc.poll() is None:
+            proc.kill()
