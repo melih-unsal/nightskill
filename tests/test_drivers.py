@@ -343,3 +343,51 @@ def test_a_sheet_lists_the_cells_on_screen_that_hold_a_value(monkeypatch):
 
     table = types.SimpleNamespace(queryTable=lambda: types.SimpleNamespace(nRows=1048576, nColumns=16384, getAccessibleAt=cell))
     assert atspi._shown_cells(table) == [0, 16384, 16386, 2 * 16384, 3 * 16384]
+
+
+def test_a_cell_address_gives_its_row_and_column():
+    from nightskill.drivers.atspi import cell_index
+
+    assert cell_index("A1") == (0, 0)
+    assert cell_index("c7") == (6, 2)
+    assert cell_index("AB12") == (11, 27)
+    assert cell_index("Total") is None and cell_index("A0") is None
+
+
+def test_an_empty_cell_on_screen_is_found_by_its_address_and_filled(monkeypatch):
+    import sys
+    import types
+
+    from nightskill.drivers import atspi
+    from nightskill.drivers.base import Action
+
+    monkeypatch.setitem(sys.modules, "pyatspi", types.SimpleNamespace(
+        STATE_SHOWING="showing", STATE_FOCUSED="focused", STATE_CHECKED="checked", STATE_SELECTED="selected",
+        STATE_EXPANDED="expanded", STATE_EDITABLE="editable", STATE_SENSITIVE="sensitive", DESKTOP_COORDS=0))
+    monkeypatch.setattr(atspi, "_screen_size", lambda: (1280, 800))
+    monkeypatch.setattr(atspi.time, "sleep", lambda s: None)
+    keys: list[tuple] = []
+    monkeypatch.setattr(atspi, "xdotool", lambda *a: keys.append(a) or "")
+
+    def cell(r: int, c: int):  # noqa: ANN202
+        states = {"showing", "editable", "sensitive"} if r < 30 and c < 15 else {"editable", "sensitive"}
+        return types.SimpleNamespace(
+            name=f"{chr(65 + c)}{r + 1}", getState=lambda: types.SimpleNamespace(contains=lambda s: s in states),
+            queryComponent=lambda: types.SimpleNamespace(getExtents=lambda _: types.SimpleNamespace(
+                x=50 + 80 * c, y=200 + 20 * r, width=80, height=20)),
+            queryText=lambda: types.SimpleNamespace(characterCount=0))
+
+    table = types.SimpleNamespace(queryTable=lambda: types.SimpleNamespace(nRows=1048576, nColumns=16384, getAccessibleAt=cell))
+    drv = atspi.LinuxAtspiDriver.__new__(atspi.LinuxAtspiDriver)
+    drv._last, drv._last_ts, drv._click_mode = [], 1e18, "mouse"
+    drv._tables = [(table, "0.3", "Untitled 1")]
+    drv._snapshot_sync = lambda: None
+    el, _ = drv._cell("C7")
+    assert (el.role, el.name, el.bbox) == ("table cell", "C7", (210, 320, 80, 20))
+    assert drv._cell("Z99") == (None, None)  # not on screen
+    res = drv._act_sync(Action(kind="type", selector={"role": "table cell", "name": "C7"}, text="=2+3", clear=True))
+    assert res.ok
+    # A click on the cell, Delete (never ctrl+a: that selects the whole sheet), the text, then Return to end the edit.
+    assert [k for k in keys if k[0] in ("click", "key", "type")] == [
+        ("click", "--repeat", "1", "1"), ("key", "--clearmodifiers", "Delete"), ("type", "--delay", "25", "--", "=2+3"),
+        ("key", "--clearmodifiers", "Return")]
