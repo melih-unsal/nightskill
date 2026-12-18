@@ -1522,3 +1522,13 @@ def test_a_state_read_without_a_control_reads_the_toggle_just_clicked():
     assert S.validate_spec(spec, {1}, []) is None
     assert (spec.steps[-1].role, spec.steps[-1].name) == ("push button", "Align Center")
     assert (spec.tests[0].expect_equals, spec.tests[0].expect_contains) == ("checked", None)
+
+
+def test_a_test_may_click_any_cell_a_parameter_names():
+    spec = _cell_tool([{"op": "click", "role": "table cell", "name": "{cell}"},
+                       {"op": "read", "source": "element", "role": "table cell", "name": "{cell}"}], params=("cell",),
+                      tests=[{"args": [{"name": "cell", "value": "B2"}], "expect_contains": "42"}])
+    seen = {"table cell": {"A1", "B1"}}
+    assert S.grounding_problem(spec, seen) is None
+    spec.tests[0].args[0].value = "Total"
+    assert "no table cell with that name was seen" in S.grounding_problem(spec, seen)
