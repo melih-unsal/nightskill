@@ -21,7 +21,7 @@
   <br>
   <sub>Real runs, sped up. The 2.5 minute tour of 0.7, with desktop apps, record mode, healing and QA: <a href="docs/videos/nightskill-0.7.mp4">video</a>.</sub>
   <br>
-  <sub>If it saves your agent a screenshot loop, a star helps other developers find it.</sub>
+  <sub>If it saves your agent a screenshot loop, a star ⭐ helps other developers find it.</sub>
 </p>
 
 <p align="center">
@@ -225,7 +225,7 @@ Contributions are welcome, and the easiest one needs no code: learn an app you u
 nightskill learned about an app are just as useful: [open an issue](https://github.com/melih-unsal/nightskill/issues/new/choose).
 
 For code, [CONTRIBUTING.md](CONTRIBUTING.md) has the setup, the tests and the conventions. If nightskill taught
-your agent an app, a star helps other developers find the project.
+your agent an app, a star ⭐ helps other developers find the project.
 
 ## License
 
