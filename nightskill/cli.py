@@ -318,6 +318,72 @@ def learn(
         console.print(f"Follow it with: nightskill status {run['id']}")
 
 
+def _read_targets(targets: Optional[list[str]], targets_file: Optional[Path]) -> list[str]:
+    """--target values and the lines of --targets-file (blank lines and # comments skipped), in order."""
+    out = [t.strip() for t in targets or [] if t.strip()]
+    if targets_file is not None:
+        try:
+            lines = targets_file.read_text().splitlines()
+        except OSError as exc:
+            _fail(Problem(f"cannot read {targets_file}: {exc.strerror}", "give a text file with one task per line",
+                          code=2))
+        out += [ln.strip().lstrip("-*0123456789.) ").strip() for ln in lines
+                if ln.strip() and not ln.strip().startswith("#")]
+    seen: set[str] = set()
+    return [t for t in out if t and not (t.lower() in seen or seen.add(t.lower()))]
+
+
+@app.command()
+def research(
+    app_name: str = typer.Argument(..., metavar="APP", help="An app name from config/apps.yaml, or a link"),
+    target: Optional[list[str]] = typer.Option(None, "--target", "-t", help="A task you want learned (repeatable)"),
+    targets_file: Optional[Path] = typer.Option(None, "--targets-file", help="A text file with one task per line"),
+    refresh: bool = typer.Option(False, "--refresh", help="Search again even if a recent brief is kept"),
+    as_json: bool = typer.Option(False, "--json", help="Print the brief as JSON"),
+) -> None:
+    """What a learning run reads about an app before it clicks anything: what the app is for, the tasks people do
+    with it and where they are, and what must never be done for real (sending, posting, deleting).
+
+    Searches with Tavily (TAVILY_API_KEY, 1000 free searches a month), Brave Search (BRAVE_API_KEY) or DuckDuckGo
+    (no key, best effort). `nightskill init` sets a key up. The brief is kept for two weeks."""
+    import asyncio
+
+    from rich.markup import escape
+
+    from nightskill import search as web
+    from nightskill.agents import research as rs
+    from nightskill.config import load_apps_config
+    from nightskill.log import configure_logging
+
+    configure_logging("cli", level="WARNING")
+    targets = _read_targets(target, targets_file)
+    apps = load_apps_config()
+    spec = {"name": app_name, **apps[app_name]} if app_name in apps else None
+    try:
+        provider = web.configured()
+    except web.SearchError as exc:
+        _fail(Problem(str(exc), "set NIGHTSKILL_SEARCH_PROVIDER to tavily, brave, duckduckgo or none", code=2))
+    if not as_json:
+        console.print(f"Researching [bold]{escape(app_name)}[/bold] (search: {provider})", highlight=False)
+    try:
+        r = asyncio.run(rs.research_app(app_name, spec, targets=targets, refresh=refresh, persist=False,
+                                        on_step=None if as_json else lambda m: console.print(f"  {escape(m)}",
+                                                                                             highlight=False)))
+    except Exception as exc:  # noqa: BLE001 - a model error, shown as a problem with its fix
+        _fail(exc)
+    if as_json:
+        print(json.dumps(rs.as_json(r), indent=2))
+        return
+    console.print(escape(rs.brief_text(r)), soft_wrap=True, highlight=False)
+    if r.brief.sources:
+        console.print("Sources: " + ", ".join(r.brief.sources[:6]), soft_wrap=True, highlight=False)
+    if r.note:
+        show(console, f"search: {r.note}", "set TAVILY_API_KEY (free at https://app.tavily.com) with `nightskill "
+             "init`, or BRAVE_API_KEY")
+    console.print(f"[dim]{len(r.queries)} searches, {_usd(r.cost_usd)}, kept in {rs.cache_path(r.app)}[/dim]",
+                  highlight=False)
+
+
 def _thank(entry: dict[str, Any]) -> None:
     """Thanks the people who taught nightskill a hub app, by name, before it is installed."""
     from rich.markup import escape
@@ -1308,6 +1374,17 @@ def doctor(
             console.print(f"[cyan]fix[/]  {c.fix}" + ("" if fix or c.apply is None else "  (or: nightskill doctor --fix)"),
                           soft_wrap=True, highlight=False)
         failed.append(c.name)
+    from nightskill import search as web
+
+    try:
+        engine = web.configured()
+        note = {"none": "turned off (NIGHTSKILL_SEARCH_PROVIDER=none): runs do not read about the app first",
+                "duckduckgo": "DuckDuckGo, no key: it often blocks scripts; a free Tavily key makes research "
+                              "reliable (nightskill init)"}.get(engine, f"{web.PROVIDERS[engine]['label']}, key set")
+        console.print(("[green]ok  [/green] " if engine in ("tavily", "brave") else "[yellow]note[/] ")
+                      + f"{'web research':<20} {note}", soft_wrap=True, highlight=False)
+    except web.SearchError as exc:
+        console.print(f"[yellow]note[/] {'web research':<20} {exc}", soft_wrap=True, highlight=False)
     if sys.platform.startswith("linux"):
         from nightskill import private_desktop as PD
 
@@ -1377,6 +1454,7 @@ def init(
             _fail(Problem(f"{p['label']}: {why}.", f"check the key at {p['where']} and run `nightskill init` again"))
         wiz.set_env(path, {p["env"]: key})
         console.print(f"[green]ok[/]   {why}; saved {p['env']} in {path} (readable by you only)", soft_wrap=True)
+    _init_search(path, current, yes)
     try:
         from nightskill.lite import chromium_installed, ensure_chromium
 
@@ -1395,6 +1473,52 @@ def init(
     console.print("  nightskill demo                                       tools for an example CRM, no key needed")
     console.print(f"  nightskill learn https://your.app --lite --connect {target}   learn your web app and connect it")
     console.print("  nightskill hub                                        apps already learned, ready to install")
+
+
+def _init_search(path: Path, current: dict[str, str], yes: bool) -> None:
+    """The web search the research agent uses before a run: a key found is kept, else one is asked for (Tavily
+    first: 1000 free searches a month), else DuckDuckGo without a key."""
+    import getpass
+
+    from nightskill import search as web
+    from nightskill import setup_wizard as wiz
+
+    found = wiz.found_search_keys(current)
+    if found:
+        for name, where in found.items():
+            console.print(f"[green]ok[/]   {web.PROVIDERS[name]['label']} key found in the {where} (web research "
+                          "before each run)", highlight=False)
+        return
+    if yes:
+        console.print("[yellow]note[/] no search key: runs research apps with DuckDuckGo, which often blocks "
+                      "scripts. A free Tavily key (https://app.tavily.com) makes it reliable: nightskill init",
+                      soft_wrap=True, highlight=False)
+        return
+    console.print("Before it clicks anything, nightskill reads about the app on the web (what it is for, the tasks "
+                  "people do with it). That needs a search key.", soft_wrap=True)
+    names = ["tavily", "brave", "duckduckgo"]
+    labels = [web.PROVIDERS[n]["label"] for n in names]
+    i = _pick("Which web search should the research use?", labels, False)
+    chosen = names[i] if i is not None else "duckduckgo"
+    if chosen == "duckduckgo":
+        wiz.set_env(path, {"NIGHTSKILL_SEARCH_PROVIDER": "duckduckgo"})
+        console.print("[yellow]note[/] DuckDuckGo needs no key but often answers scripts with a bot check; then the "
+                      "research uses what the model knows. Add a key later with `nightskill init`.", soft_wrap=True)
+        return
+    p = web.PROVIDERS[chosen]
+    var = p["env"][0]
+    console.print(f"Get a key at {p['where']}", highlight=False)
+    key = (os.environ.get("NIGHTSKILL_INIT_SEARCH_KEY") or getpass.getpass(f"{var} (hidden, empty to skip): ")).strip()
+    if not key:
+        console.print("skipped: the research uses DuckDuckGo until a key is set", highlight=False)
+        return
+    ok, why = web.check_key(chosen, key)
+    if not ok:
+        show(console, f"{p['label']}: {why}", f"check the key at {p['where']} and run `nightskill init` again")
+        return
+    wiz.set_env(path, {var: key})
+    console.print(f"[green]ok[/]   {why}; saved {var} in {path} (readable by you only)", soft_wrap=True,
+                  highlight=False)
 
 
 # Safety: policies, approvals and the audit log -------------------------------------------------------------

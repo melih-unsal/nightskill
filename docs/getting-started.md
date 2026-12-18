@@ -38,12 +38,14 @@ API and one sandbox slot (a headless Chromium for a web app, a private desktop f
 
 ```bash
 pip install "nightskill[lite]"         # or: uvx --from "nightskill[lite]" nightskill learn ...
-nightskill init                        # pick a model provider, check its key, install the browser
+nightskill init                        # pick a model provider and a web search, check the keys, get the browser
 nightskill learn https://some.site --lite --budget 0.5
 nightskill learn slack --lite          # a name works too: the web app, or the app installed here
 ```
 
-`nightskill init` saves the key in `.env`, readable by you only; `export ANTHROPIC_API_KEY=...` works too. Add
+`nightskill init` saves the key in `.env`, readable by you only; `export ANTHROPIC_API_KEY=...` works too. It also
+asks for a search key (a free [Tavily](https://app.tavily.com) key is enough): before it clicks anything, a run reads
+about the app on the web, see [Research before clicking](research.md). Add
 `--connect claude` (or `codex`, `gemini`, `copilot`, `all`) and the run ends with the verified skills copied into
 that agent and its MCP server registered, after you say yes. No key yet? `pip install "nightskill[demo]"` and
 `nightskill demo` run an example admin panel with its learned tools.
