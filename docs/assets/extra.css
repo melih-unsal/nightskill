@@ -187,3 +187,25 @@
   .ns-pipe-stage { transition: none; }
   .ns-pipe-stage:hover { transform: none; }
 }
+
+/* Home: the one line install under the buttons */
+.ns-install {
+  max-width: 46rem;
+  margin: 0 auto 1.4rem;
+}
+.ns-install pre {
+  margin: 0;
+}
+.ns-install pre > code {
+  border-radius: 12px;
+  border: 1px solid rgba(139, 92, 246, 0.35);
+  font-size: 0.78rem;
+}
+
+/* Home: the video tabs of a release */
+.md-typeset .tabbed-set .ns-video {
+  margin: 0.4rem 0 0.6rem;
+}
+.md-typeset .tabbed-labels > label {
+  font-weight: 600;
+}

@@ -20,7 +20,7 @@ you     nightskill approve b358b8
 agent   todo_delete("Buy milk")      runs, once
 ```
 
-<video class="ns-video" src="../videos/claude.mp4" controls muted loop playsinline preload="metadata"
+<video class="ns-video" src="../videos/claude.mp4" poster="../videos/posters/claude.jpg" controls muted loop playsinline preload="metadata"
        aria-label="Claude Code adds and completes tasks with the learned tools; the delete waits for nightskill approve"></video>
 <span class="ns-caption">Claude Code adds two tasks and completes one with the learned tools. The delete waits until <code>nightskill approve</code>, then runs once.</span>
 
