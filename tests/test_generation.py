@@ -1501,3 +1501,24 @@ def test_web_element_lines_with_hints_after_the_name_count_as_seen():
         "steps": [{"op": "type", "role": "textbox", "name": "New task title", "text": "{title}"},
                   {"op": "click", "role": "link", "name": "All"}], "evidence": [1]})
     assert S.grounding_problem(spec, seen) is None
+
+
+def test_a_formula_typed_into_a_cell_is_read_from_that_cell():
+    spec = _cell_tool([{"op": "key", "keys": "Escape"}, {"op": "click", "role": "table cell", "name": "{cell}"},
+                       {"op": "type", "role": "table cell", "name": "{cell}", "text": "{formula}", "clear": True},
+                       {"op": "key", "keys": "Return"}, {"op": "read", "source": "element", "role": "table cell", "name": "{cell}"}],
+                      params=("cell", "formula"),
+                      tests=[{"args": [{"name": "cell", "value": "C1"}, {"name": "formula", "value": "=2+3"}],
+                              "expect_contains": "5"}])
+    spec.returns = "the calculated result of the formula in the cell"
+    assert S.validate_spec(spec, {1}, CELLS) is None
+    assert [st.op for st in spec.steps] == ["key", "click", "type", "read"]  # no Return: typing ended the edit
+
+
+def test_a_state_read_without_a_control_reads_the_toggle_just_clicked():
+    spec = _align({"op": "read", "source": "state"})
+    spec.steps[1].state = "on"
+    spec.tests[0].expect_contains = "checked"
+    assert S.validate_spec(spec, {1}, []) is None
+    assert (spec.steps[-1].role, spec.steps[-1].name) == ("push button", "Align Center")
+    assert (spec.tests[0].expect_equals, spec.tests[0].expect_contains) == ("checked", None)
