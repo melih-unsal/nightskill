@@ -33,13 +33,16 @@ from typing import Any
 import httpx
 from rich.console import Console
 
+from nightskill.errors import Problem
+
 LITE_SLOT = "lite1"
 LITE_SLOT_INDEX = 201
 DONE = ("done", "failed", "stopped")
 
 
-class LiteError(RuntimeError):
-    """A problem the user can fix (a busy port, a missing extra, a desktop app): printed without a traceback."""
+class LiteError(Problem):
+    """A problem the user can fix (a busy port, a missing extra, a desktop app): printed without a traceback,
+    as what happened and what to do."""
 
 
 @dataclass
@@ -130,7 +133,7 @@ def port_free(host: str, port: int) -> bool:
 def check_ports(opts: LiteOptions) -> None:
     for what, port, flag in (("API", opts.api_port, "--api-port"), ("browser slot", opts.daemon_port, "--daemon-port")):
         if not port_free(opts.host, port):
-            raise LiteError(f"port {port} for the {what} is in use: pick another one with {flag}")
+            raise LiteError(f"port {port} for the {what} is in use", f"pick another one with {flag}, or stop what runs there")
 
 
 def is_url(target: str) -> bool:
@@ -149,7 +152,7 @@ def start_postgres(pgdata: Path) -> tuple[Any, str]:
         try:
             import pixeltable_pgserver as pgserver
         except ImportError as exc:
-            raise LiteError('lite mode needs its extra: pip install "nightskill[lite]"') from exc
+            raise LiteError("lite mode needs its extra, which is not installed", 'pip install "nightskill[lite]"') from exc
         pgdata.parent.mkdir(parents=True, exist_ok=True)
         server = pgserver.get_server(pgdata, cleanup_mode="stop")
     return server, server.get_uri(database="postgres", driver="psycopg")
@@ -159,7 +162,7 @@ def chromium_installed() -> bool:
     try:
         from playwright.sync_api import sync_playwright
     except ImportError as exc:
-        raise LiteError('lite mode needs Playwright: pip install "nightskill[lite]"') from exc
+        raise LiteError("lite mode needs Playwright, which is not installed", 'pip install "nightskill[lite]"') from exc
     with sync_playwright() as p:
         return Path(p.chromium.executable_path).exists()
 
@@ -170,7 +173,7 @@ def ensure_chromium(console: Console) -> None:
     console.print("Installing Chromium for Playwright (once): python -m playwright install chromium")
     res = subprocess.run([sys.executable, "-m", "playwright", "install", "chromium"])
     if res.returncode != 0 or not chromium_installed():
-        raise LiteError("could not install Chromium: run `python -m playwright install chromium` "
+        raise LiteError("could not install Chromium", "run `python -m playwright install chromium` "
                         "(on Linux maybe with --with-deps) and try again")
 
 
@@ -192,12 +195,12 @@ async def wait_http(url: str, proc: subprocess.Popen | None = None, timeout: flo
     async with httpx.AsyncClient(timeout=2, headers={"X-Nightskill-Token": token} if token else None) as c:
         while time.monotonic() < end:
             if proc is not None and proc.poll() is not None:
-                raise LiteError(f"the browser slot exited (code {proc.returncode}); see the log in the lite folder")
+                raise LiteError(f"the browser slot exited (code {proc.returncode})", "its log, daemon.log in the lite folder, says why; `nightskill doctor --fix` installs a missing browser")
             with contextlib.suppress(httpx.HTTPError):
                 if (await c.get(url)).status_code == 200:
                     return
             await asyncio.sleep(0.3)
-    raise LiteError(f"{url} did not answer within {timeout:.0f}s")
+    raise LiteError(f"{url} did not answer within {timeout:.0f}s", "run the command again; if it keeps failing, the logs in the lite folder say why")
 
 
 def stop_process(proc: subprocess.Popen | None) -> None:
@@ -264,11 +267,11 @@ async def register_app(target: str) -> str:
         return app["name"]
     apps = load_apps_config()
     if target not in apps:
-        raise LiteError(f"unknown app {target!r}: pass a link (https://...) or one of the web apps in "
+        raise LiteError(f"unknown app {target!r}", "pass a link (https://...) or one of the web apps in "
                         f"config/apps.yaml ({', '.join(sorted(n for n, a in apps.items() if a.get('kind') == 'web'))})")
     if apps[target].get("kind") != "web":
-        raise LiteError(f"{target} is a desktop app: lite mode learns web apps. Desktop apps need the sandbox "
-                        "desktop (docker compose up) or `nightskill daemon` on a Windows or Mac machine.")
+        raise LiteError(f"{target} is a desktop app: lite mode learns web apps", "desktop apps need the sandbox "
+                        "desktop (docker compose up) or `nightskill daemon` on a Windows or Mac machine")
     return target
 
 
@@ -398,9 +401,9 @@ class _Server:
         while not self.server.started:
             if self.task.done():
                 exc = self.task.exception() if not self.task.cancelled() else None
-                raise LiteError(f"the API did not start: {exc!r}; see the log in the lite folder")
+                raise LiteError(f"the API did not start: {exc!r}", "nightskill.log in the lite folder says why")
             if time.monotonic() > end:
-                raise LiteError("the API did not start in time; see the log in the lite folder")
+                raise LiteError("the API did not start in time", "nightskill.log in the lite folder says why")
             await asyncio.sleep(0.1)
 
     async def stop(self) -> None:
@@ -418,7 +421,10 @@ async def _api(c: httpx.AsyncClient, method: str, path: str, **kw: Any) -> Any:
             detail = r.json().get("detail", r.text)
         except ValueError:
             detail = r.text
-        raise LiteError(f"{r.status_code}: {detail}")
+        from nightskill.errors import http_problem
+
+        p = http_problem(r.status_code, str(detail), path)
+        raise LiteError(p.what, p.fix)
     return r.json()
 
 
@@ -580,7 +586,8 @@ def run_lite(target: str, opts: LiteOptions, console: Console | None = None) -> 
 
     router = get_router(reload=True)
     if not router.enabled_providers():
-        raise LiteError("no model provider: set ANTHROPIC_API_KEY (or OPENAI_API_KEY, GOOGLE_API_KEY) first")
+        raise LiteError("no model provider is set up", "set ANTHROPIC_API_KEY (or OPENAI_API_KEY, GOOGLE_API_KEY), "
+                        "or run a local model with Ollama")
     for problem in router.local_model_problems():
         console.print(f"[yellow]warning[/] {problem}", soft_wrap=True)
     ensure_chromium(console)
@@ -588,7 +595,7 @@ def run_lite(target: str, opts: LiteOptions, console: Console | None = None) -> 
         from nightskill.demo.run import has_screen
 
         if not has_screen():
-            raise LiteError("--show-browser needs a screen (no DISPLAY here); run without it, or under xvfb-run")
+            raise LiteError("--show-browser needs a screen and there is none here (no DISPLAY)", "run without it, or under xvfb-run")
     ui = find_ui_dist()
     console.print(f"nightskill lite: data in {folder}", soft_wrap=True)
     pg, db_url = start_postgres(folder / "pgdata")
