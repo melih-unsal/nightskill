@@ -115,8 +115,9 @@ def test_busy_port_is_reported_with_the_flag_to_change_it() -> None:
         s.listen()
         busy = s.getsockname()[1]
         assert not lite.port_free("127.0.0.1", busy)
-        with pytest.raises(lite.LiteError, match="--daemon-port"):
+        with pytest.raises(lite.LiteError, match="in use") as err:
             lite.check_ports(lite.LiteOptions(api_port=0, daemon_port=busy))
+        assert "--daemon-port" in err.value.fix
 
 
 def test_config_dir_falls_back_to_the_copy_in_the_wheel(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:

@@ -117,7 +117,7 @@ Issues = "https://github.com/melih-unsal/nightskill/issues"
 Changelog = "https://github.com/melih-unsal/nightskill/releases"
 
 [project.scripts]
-nightskill = "nightskill.cli:app"
+nightskill = "nightskill.cli:main"
 
 [tool.hatch.build.targets.wheel]
 packages = ["nightskill"]

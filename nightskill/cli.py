@@ -23,6 +23,7 @@ from rich.table import Table
 
 from nightskill import __version__
 from nightskill.config import get_settings
+from nightskill.errors import Problem, api_unreachable, explain, http_problem, run_cli, show
 from nightskill.sessions import with_session
 
 # Never print local variables in tracebacks: they can hold API keys.
@@ -51,18 +52,26 @@ def _usd(value: Any) -> str:
 def _req(method: str, path: str, **kw: Any) -> Any:
     try:
         r = httpx.request(method, f"{_api()}{path}", timeout=30, **kw)
+    except (httpx.ConnectError, httpx.ConnectTimeout) as exc:
+        _fail(api_unreachable(_api()))
+        raise typer.Exit(2) from exc
     except httpx.HTTPError as exc:
-        console.print(f"[red]Cannot reach the nightskill API at {_api()}[/red] ({exc.__class__.__name__}).")
-        console.print("Start the stack with [bold]docker compose up[/bold] (or set NIGHTSKILL_API_URL).")
+        _fail(explain(exc))
         raise typer.Exit(2) from exc
     if r.status_code >= 400:
         try:
             detail = r.json().get("detail", r.text)
         except ValueError:
             detail = r.text
-        console.print(f"[red]{r.status_code}[/red] {detail}")
-        raise typer.Exit(1)
+        _fail(http_problem(r.status_code, str(detail), path))
     return r.json()
+
+
+def _fail(p: Problem | BaseException, fix: str = "") -> None:
+    """Prints what happened and what to do, then ends the command with the problem's exit code."""
+    p = explain(p) if not isinstance(p, Problem) else p
+    show(console, p.what, fix or p.fix)
+    raise typer.Exit(p.code)
 
 
 def _open(url: str, no_browser: bool) -> None:
@@ -184,8 +193,7 @@ def learn(
         try:
             res = run_lite(app_name, opts, console)
         except LiteError as exc:
-            console.print(f"[red]{exc}[/red]")
-            raise typer.Exit(1) from exc
+            _fail(exc)
         except KeyboardInterrupt:
             console.print("stopped: run the same command again to continue, or add --new to start over")
             raise typer.Exit(130) from None
@@ -232,8 +240,7 @@ def repair(
         try:
             res = run_lite(app_name, opts, console)
         except LiteError as exc:
-            console.print(f"[red]{exc}[/red]")
-            raise typer.Exit(1) from exc
+            _fail(exc)
         fixed = [n for n in names if n in res.get("verified", [])]
         console.print(f"repaired {len(fixed)} of {len(names)}" + (f": {', '.join(fixed)}" if fixed else ""))
         raise typer.Exit(0 if len(fixed) == len(names) else 1)
@@ -405,8 +412,9 @@ def test_outputs(
 
     server_dir = get_settings().outputs_dir / app_name / "mcp_server"
     if not (server_dir / "server.py").exists():
-        console.print(f"[red]No generated MCP server at {server_dir}[/red]")
-        raise typer.Exit(1)
+        _fail(Problem(f"No generated MCP server for {app_name} at {server_dir}.",
+                      f"Learn it first (nightskill learn {app_name}), or get it from the hub (nightskill install "
+                      f"{app_name})."))
     results = asyncio.run(run_pytest(server_dir, sandbox_url))
     ok = all(v["passed"] for v in results.values()) and bool(results)
     for name, v in sorted(results.items()):
@@ -442,12 +450,11 @@ def install_skills(
     from nightskill.generation.install import AGENTS, install, mcp_setup, skills_dir
 
     if agent != "all" and agent not in AGENTS:
-        console.print(f"[red]unknown agent {agent!r}[/red]: use {', '.join(AGENTS)} or all")
-        raise typer.Exit(2)
+        _fail(Problem(f"unknown agent {agent!r}", f"use one of {', '.join(AGENTS)}, or all", code=2))
     agents = [a for a in AGENTS if Path(AGENTS[a]["home"]).expanduser().exists()] if agent == "all" else [agent]
     if not agents:
-        console.print("[red]none of Claude Code, Codex, Gemini CLI or Copilot CLI is installed here[/red]")
-        raise typer.Exit(1)
+        _fail(Problem("none of Claude Code, Codex, Gemini CLI or Copilot CLI is installed here",
+                      "install one of them, or copy the skills to a folder of your choice with --target"))
     dests = {a: (target or skills_dir(a)) for a in agents}
     where = ", ".join(f"{dests[a]} ({AGENTS[a]['label']})" for a in agents)
     if not yes and not typer.confirm(f"Copy the {app_name} skills into {where}?"):
@@ -458,7 +465,8 @@ def install_skills(
         try:
             res = install(app_name, target, agent=a)
         except FileNotFoundError as exc:
-            console.print(f"[red]{exc}[/red]")
+            show(console, str(exc), f"learn it first (nightskill learn {app_name}), or install it from the hub "
+                 f"(nightskill install {app_name})")
             failed = True
             continue
         for p in res["installed"]:
@@ -506,9 +514,10 @@ def install_from_hub(
     try:
         check_agent(agent)
         e = hub.entry(app_name)
-    except (KeyError, ValueError) as exc:
-        console.print(f"[red]{exc.args[0]}[/red]")
-        raise typer.Exit(2)
+    except ValueError as exc:
+        _fail(Problem(exc.args[0], f"use one of {', '.join(AGENTS)}", code=2))
+    except KeyError as exc:
+        _fail(Problem(exc.args[0], f"pick one of those, or learn it yourself: nightskill learn {app_name}", code=2))
     console.print(f"[bold]{e['title']}[/bold]: {len(e['tools'])} verified tools")
     for t in e["tools"]:
         console.print(f"  {t['name']}: {t['description'][:110]}")
@@ -518,8 +527,7 @@ def install_from_hub(
     try:
         res = install(app_name, agent=agent, outputs=folder.parent)
     except FileNotFoundError as exc:
-        console.print(f"[red]{exc}[/red]")
-        raise typer.Exit(1)
+        _fail(Problem(str(exc), f"install {AGENTS[agent]['label']} first, or pick another agent with --agent"))
     console.print(f"installed {len(res['installed'])} skills into {res['target']}")
     for p in res["skipped"]:
         console.print(f"[yellow]skipped[/yellow] {p}", soft_wrap=True)
@@ -558,8 +566,7 @@ def demo(
         run_demo(DemoOptions(crm_port=crm_port, daemon_port=daemon_port, show_browser=not headless,
                              register=not no_register), console)
     except DemoError as exc:
-        console.print(f"[red]{exc}[/red]")
-        raise typer.Exit(1)
+        _fail(exc)
 
 
 @app.command()
@@ -839,8 +846,7 @@ def credentials_set(
 
     password = os.environ.get("NIGHTSKILL_SITE_PASSWORD") or getpass.getpass("Password: ")
     if not password:
-        console.print("No password given.")
-        raise typer.Exit(1)
+        _fail(Problem("No password given.", "type it when asked, or set NIGHTSKILL_SITE_PASSWORD"))
     path = credentials.save(site, user, password)
     console.print(f"Saved the login for {path.stem} (readable by you only).")
 
@@ -856,8 +862,10 @@ def credentials_delete(host: str = typer.Argument(..., help="the site, as `crede
     console.print("Deleted.")
 
 
-def main() -> None:  # pragma: no cover
-    app()
+def main() -> None:  # pragma: no cover - the console script
+    """The `nightskill` command: an unexpected failure ends with what happened and what to do, not a traceback
+    (NIGHTSKILL_DEBUG=1 shows it)."""
+    run_cli(app, console)
 
 
 if __name__ == "__main__":  # pragma: no cover
@@ -884,9 +892,9 @@ def session_export(
     try:
         state = asyncio.run(sessions.export_from_chrome(cdp, url))
     except Exception as exc:  # noqa: BLE001
-        console.print(f"[red]Could not read the session from {cdp}[/red]: {str(exc).splitlines()[0][:300]}")
-        console.print("Is Chrome running with --remote-debugging-port? See: nightskill session export --help")
-        raise typer.Exit(1) from exc
+        _fail(Problem(f"Could not read the session from {cdp}: {(str(exc).splitlines() or [''])[0][:300]}",
+                      "start Chrome with --remote-debugging-port=9222 and log in there first; "
+                      "`nightskill session export --help` shows how"))
     if not state["cookies"] and not state["origins"]:
         console.print(f"[yellow]That Chrome has no cookies or storage for {sessions.host_of(url)}.[/yellow] Log in there first.")
         raise typer.Exit(1)
