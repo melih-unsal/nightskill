@@ -511,13 +511,16 @@ class BrowserDriver(UIDriver):
         self.http_status: int | None = None  # HTTP status of the last page the main frame loaded
         self.cert_chain: list[str] = []
 
-    async def launch(self, app: dict[str, Any]) -> None:
+    async def launch(self, app: dict[str, Any], keep: bool = False) -> None:
+        """Open the app. keep: the same app is open already, so go on in its browser (a new tab, the same cookies
+        and local storage) instead of a clean one."""
         from playwright.async_api import async_playwright
 
         app = dict(app)
         session = app.pop("storage_state", None)
         if session is None and app.get("name") == self.app.get("name"):
             session = self._session  # a hard reset of the same app keeps the login it has (agents/login.py)
+        keep = keep and app.get("name") == self.app.get("name") and session == self._session
         if session != self._session:
             self._session, self._session_added = session, False
         self.app = app
@@ -558,7 +561,7 @@ class BrowserDriver(UIDriver):
         if self._browser is None:
             _trust_environment_cas()
             self._browser = await self._launch_browser()
-        await self._new_page()
+        await self._new_page(keep=keep)
 
     async def _launch_browser(self) -> Any:
         args = self._launch_args()
@@ -606,14 +609,16 @@ class BrowserDriver(UIDriver):
         """The context outlives a page: a kept profile, or someone's own browser. Never closed to reset."""
         return bool(self.cdp_url or self.profile_dir)
 
-    async def _new_page(self) -> None:
+    async def _new_page(self, keep: bool = False) -> None:
+        # keep: the app's browser goes on, with its cookies and local storage, when it is still open.
+        keep = keep and self._context is not None and self.page is not None and not self.page.is_closed()
         if self._openers:
             # Popups the app opened go with the page that opened them.
             for popup in [self.page, *self._openers[1:]]:
                 if popup is not None and not popup.is_closed():
                     await popup.close()
             self.page, self._openers = self._openers[0], []
-        if self.shared_context:
+        if self.shared_context or keep:
             # Keep the profile (cookies, logins): only the agent's own tab is replaced.
             blank = [p for p in self._context.pages if p.url == "about:blank"] if self.profile_dir else []
             if self.page is None and blank:
