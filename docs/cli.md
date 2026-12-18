@@ -5,6 +5,8 @@ description: "The nightskill command line: start and control runs, inspect cost,
 # Command line
 
 ```text
+nightskill init                                  pick a model provider, check its key, install the browser
+nightskill learn URL --lite --connect claude     learn, test, then copy the skills and register the MCP server
 nightskill learn APP [--budget USD] [--detach]   start a run, open the live page and follow it
 nightskill learn "a paint program"               APP may be a typo or a description: "did you mean ...?"
 nightskill find QUERY                            the apps QUERY may mean, without starting anything
@@ -20,6 +22,7 @@ nightskill install-skills APP [--agent A]        copy skills to claude, codex, g
 nightskill hub | install APP [--agent A]         apps already learned, and their skills and MCP server
 nightskill memory l0 | search Q | grep P | promote | approve ID | reject ID
 nightskill providers | doctor | hello            check providers, services, slots and tracing
+nightskill doctor --fix [--local]                repair the browser, folders, .env and local models (asks first)
 nightskill daemon [--port 7101] [--host 0.0.0.0] serve this machine's desktop as a slot (Windows, macOS, Linux)
 nightskill daemon --web-only                     serve a browser slot for web apps only
 nightskill access URL                            open a web app locally and get past certificate errors, bot checks
@@ -40,6 +43,22 @@ nightskill login URL                             log in once from the terminal, 
 The CLI talks to the API over HTTP, so it works the same on the host and inside the containers
 (`docker compose exec api nightskill runs`). `learn --lite` is the exception: it starts its own embedded
 Postgres, API and browser slot, see [Try it without Docker](getting-started.md#try-it-without-docker-web-apps).
+
+## From nothing to tools in one command
+
+```bash
+pip install "nightskill[lite]"
+nightskill init                                          # provider, key (checked, saved readable by you only), browser
+nightskill learn https://your.app --lite --connect claude
+```
+
+`--connect AGENT` (claude, codex, gemini, copilot or all) waits for the run, then copies the verified skills into the
+agent's folder, registers the MCP server with the agent's own `mcp add` (asking first, unless `--yes`), and prints a
+first thing to ask, for example `claude "Use the nightskill-todo tools to add a new task to the list by its title"`.
+
+`nightskill doctor` checks the services and what this machine needs; `--local` checks only this machine (lite
+mode), and `--fix` repairs what it can here: it installs Chromium, creates the data and outputs folders, copies
+`.env.example` to `.env`, and pulls missing Ollama models.
 
 ## Did you mean ...?
 
