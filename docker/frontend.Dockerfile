@@ -2,7 +2,9 @@
 FROM node:20-alpine AS build
 WORKDIR /ui
 COPY frontend/package.json frontend/package-lock.json ./
-RUN npm ci --no-audit --no-fund
+# Behind a TLS-inspecting proxy, npm trusts its CA given as the build secret proxy_ca (docker/with-proxy-ca.sh).
+COPY docker/with-proxy-ca.sh /usr/local/bin/with-proxy-ca
+RUN --mount=type=secret,id=proxy_ca with-proxy-ca npm ci --no-audit --no-fund
 COPY frontend/ ./
 RUN npm run build
 

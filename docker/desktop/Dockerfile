@@ -20,11 +20,15 @@ RUN apt-get update && apt-get install -y --no-install-recommends \
     && if [ "$INSTALL_LIBREOFFICE" = "true" ]; then apt-get install -y --no-install-recommends libreoffice-calc libreoffice-writer libreoffice-gtk3; fi \
     && rm -rf /var/lib/apt/lists/*
 
+# Behind a TLS-inspecting proxy, pip and the Playwright download trust its CA when the build gets it as the secret
+# proxy_ca (docker/with-proxy-ca.sh; nightskill and docker compose pass NIGHTSKILL_CA_BUNDLE). It is not kept.
+COPY docker/with-proxy-ca.sh /usr/local/bin/with-proxy-ca
 # The venv sees the system pyatspi (it is only packaged by the distribution).
-RUN python3 -m venv --system-site-packages /opt/venv \
-    && /opt/venv/bin/pip install --no-cache-dir \
+RUN --mount=type=secret,id=proxy_ca \
+    python3 -m venv --system-site-packages /opt/venv \
+    && with-proxy-ca /opt/venv/bin/pip install --no-cache-dir \
        "fastapi>=0.115" "uvicorn>=0.30" "mss>=9" "pillow>=10" "playwright>=1.45" "pydantic>=2.8" \
-    && /opt/venv/bin/playwright install --with-deps chromium \
+    && with-proxy-ca /opt/venv/bin/playwright install --with-deps chromium \
     && rm -rf /var/lib/apt/lists/*
 
 RUN useradd -m -s /bin/bash sandbox
