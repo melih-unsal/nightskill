@@ -78,7 +78,11 @@ def saved_session(url: str) -> dict[str, Any] | None:
 
 
 def launch(app: dict[str, Any], force: bool = False) -> None:
-    """Launch the app once per process (or again when force=True: a clean state)."""
+    """Launch the app once per process (or again when force=True: a clean state).
+
+    The first launch of a process goes on with a web app that is open in the slot already, so its data stays:
+    an agent's next session (a new MCP server process) sees the task the last one added, even in an app that
+    keeps it in the browser's local storage. force=True starts clean (a test)."""
     if app["name"] in _launched and not force:
         return
     url = os.environ.get("NIGHTSKILL_APP_URL")
@@ -89,7 +93,7 @@ def launch(app: dict[str, Any], force: bool = False) -> None:
         if state:
             app = {**app, "storage_state": state}
     with _client() as c:
-        r = c.post("/launch", json={"app": app})
+        r = c.post("/launch", json={"app": app, "keep": not force})
         if r.status_code >= 400:
             raise ToolError(f"could not launch {app['name']}: {r.text[:200]}")
     _launched.add(app["name"])

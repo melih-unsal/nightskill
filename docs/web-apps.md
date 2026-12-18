@@ -177,7 +177,7 @@ and network the site already knows:
 | --- | --- |
 | `NIGHTSKILL_BROWSER_CDP_URL=http://127.0.0.1:9222` | your own Chrome, with your profile, logins and IP. The agent works in a tab of its own and never closes your browser. Chrome 136+ opens the port only with its own `--user-data-dir` |
 | `nightskill session export URL` | your login inside the sandbox browser ([below](#your-login-in-the-sandbox-browser)) |
-| `NIGHTSKILL_BROWSER_PROFILE_DIR=~/.nightskill/profile` | the same returning browser on every run: cookies, logins and history stay, even across resets |
+| `NIGHTSKILL_BROWSER_PROFILE_DIR=~/.nightskill/profile` | the same returning browser on every run: cookies, logins and history stay, even across resets and daemon restarts |
 | `NIGHTSKILL_BROWSER_CHANNEL=chrome` | installed Google Chrome (or `msedge`) instead of Playwright's Chromium |
 | `NIGHTSKILL_HUMAN_MOUSE=auto` | a mouse that moves like a person's ([below](#a-mouse-that-moves-like-a-persons)) |
 | `--lite --show-browser` | a window instead of a headless browser |

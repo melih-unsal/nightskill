@@ -41,6 +41,12 @@ exact snippet.
 The tools drive the app in the sandbox desktop, so keep `docker compose up` running (or run the
 desktop service alone with `docker compose up desktop`).
 
+A web app stays open in its browser between your agent's sessions. Every session starts the MCP server again, and
+its first tool call goes on in the browser the app is open in, with the same cookies and local storage: a task
+added in one session is there in the next, even in an app that keeps its data in the browser. Only the generated
+tests start from a clean browser. A restart of the daemon starts a clean one too, unless
+`NIGHTSKILL_BROWSER_PROFILE_DIR` keeps the browser on disk.
+
 Tools that delete or overwrite data wait for your approval before they run: the agent tells you the request id,
 and `nightskill approve ID` lets that one call through. `nightskill policy APP` changes what runs, asks you
 first, or never runs; see [Safety and approvals](safety.md).
