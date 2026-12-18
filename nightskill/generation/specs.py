@@ -18,7 +18,8 @@ class Step(BaseModel):
     param: str | None = None
     clear: bool = False
     seconds: float | None = None
-    source: Literal["text0", "texts", "element", "items", "rows", "fields", "page", "window"] | None = None
+    source: Literal["text0", "texts", "element", "items", "rows", "fields", "page", "window", "state"] | None = None
+    state: Literal["on", "off"] | None = Field(default=None, description="click on a toggle: only when it is not on (or off) already")
     css: str | None = Field(default=None, description="web only: stable selector shown on the screen (#id, [data-testid=...])")
 
 
@@ -353,11 +354,95 @@ def shows_value(st: "Step") -> bool:
 
 
 CELL_ADDRESS = re.compile(r"[A-Z]{1,3}[1-9]\d{0,6}")
+CELL = "table cell"
 NOT_READABLE_ROLES = {"push button", "button", "menu", "menu item", "menuitem", "toggle button", "link", "page tab", "tab"}
+CELL_PARAM = re.compile(r"^(cell|address|cell_address|cell_ref|ref|reference|target|target_cell|at)$", re.I)
+
+
+def cell_params(spec: ToolSpec) -> list[str]:
+    """Parameters that name a cell of a sheet: every test gives them an address ("B2"), or, with no test value,
+    their name says so ("cell")."""
+    out = []
+    for p in spec.params:
+        values = [a.value.strip() for c in spec.tests for a in c.args if a.name == p.name]
+        if (values and all(CELL_ADDRESS.fullmatch(v.upper()) for v in values)) or (not values and CELL_PARAM.match(p.name)):
+            out.append(p.name)
+    return out
+
+
+def fix_cell_steps(spec: ToolSpec) -> None:
+    """Point a spreadsheet tool at its cell. Calc shows no Name Box to a tool and a sheet's cells are where its
+    results appear, but codegen keeps writing the routes the explorer took by keyboard: type the address into the
+    Name Box and press Return, type the value into what had the focus (the sheet's tab), read that tab back. Each
+    becomes the cell itself: select it by clicking table cell '{cell}', type into it, read it."""
+    params = cell_params(spec)
+
+    def is_return(st: Step | None) -> bool:
+        return st is not None and st.op == "key" and (st.keys or "").strip().lower() in ("return", "enter", "kp_enter")
+
+    current: str | None = None  # the cell the tool is on, as a step name ("{cell}" or "B2")
+    steps: list[Step] = []
+    skip = False
+    for i, st in enumerate(spec.steps):
+        if skip:
+            skip = False
+            continue
+        nxt = spec.steps[i + 1] if i + 1 < len(spec.steps) else None
+        if st.op == "type" and st.role != CELL and is_return(nxt):
+            m = re.fullmatch(r"\s*\{(\w+)\}\s*", st.text or "")
+            address = ("{" + m.group(1) + "}" if m and m.group(1) in params
+                       else (st.text or "").strip() if CELL_ADDRESS.fullmatch((st.text or "").strip()) else None)
+            if address:
+                # The address typed into a field, then Return: that selects the cell.
+                current, skip = address, True
+                steps.append(Step(op="click", role=CELL, name=address))
+                continue
+        if st.op in ("click", "double_click", "type") and st.role == CELL and st.name:
+            current = st.name
+        elif st.op == "type" and current and (not st.role or st.role in NOT_READABLE_ROLES):
+            # Typed at the sheet's tab, where the focus was: the keys went to the selected cell.
+            st = st.model_copy(update={"role": CELL, "name": current})
+            skip = is_return(nxt)  # typing into a cell ends the edit: a Return would move the cursor down
+        elif st.op == "read" and st.source == "element" and (not st.role or (st.role in NOT_READABLE_ROLES and not shows_value(st))):
+            target = current or ("{" + params[0] + "}" if len(params) == 1 else None)
+            if target:
+                st = st.model_copy(update={"role": CELL, "name": target})
+        steps.append(st)
+    spec.steps = steps
+
+
+def fix_toggle_steps(spec: ToolSpec, toggles: set[tuple[str, str]]) -> None:
+    """A tool that ends by clicking a toggle (Align Center, Bold) and then reads the window title or all the text
+    proves nothing: neither changes. What it changed is the toggle's state. Its click is made to turn the toggle on
+    (a second call leaves it on instead of turning it off again), it reads the state, and its tests expect it on."""
+    acted = [st for st in spec.steps if st.op not in ("read", "wait", "key")]
+    last = acted[-1] if acted else None
+    if last is None or last.op != "click" or (last.role, last.name) not in toggles:
+        return
+    reads = [st for st in spec.steps if st.op == "read"]
+    if reads and not (reads[-1].source in ("window", "text0", "texts", None)
+                      or (reads[-1].source == "element" and (reads[-1].role, reads[-1].name) == (last.role, last.name))):
+        return
+    last.state = last.state or "on"
+    spec.steps = [st for st in spec.steps if st.op != "read"] + [Step(op="read", source="state", role=last.role, name=last.name)]
+    want = "checked" if last.state == "on" else "unchecked"
+    for case in spec.tests:
+        case.expect_contains, case.expect_equals = None, want
+
+
+def seen_toggles(lines: list[str]) -> set[tuple[str, str]]:
+    """(role, name) of the controls the exploration saw checked: toggles, whatever their role says."""
+    rx = re.compile(r"^e\d+\s+(.+?)\s+'(.*)'\s+\[([^\]]*)\]\s*$")
+    out = set()
+    for line in lines:
+        m = rx.match(line.strip())
+        if m and "checked" in re.split(r"[,\s]+", m.group(3)):
+            out.add((m.group(1).strip().lower(), m.group(2).strip()))
+    return out
 
 
 def validate_spec(spec: ToolSpec, allowed_evidence: set[int], results: list[dict[str, Any]] | None = None,
-                  capabilities: set[int] | None = None) -> str | None:
+                  capabilities: set[int] | None = None, toggles: set[tuple[str, str]] | None = None) -> str | None:
     """Static checks before a spec is rendered. Returns a reason when rejected.
 
     `results` are the controls where the app shows results (see pipeline.result_targets), most used
@@ -382,6 +467,10 @@ def validate_spec(spec: ToolSpec, allowed_evidence: set[int], results: list[dict
     typed_queries: set[tuple[str, str]] = set()
     if not spec.steps:
         return "no steps"
+    if any(r.get("role") == CELL for r in results or []):
+        fix_cell_steps(spec)
+    if toggles:
+        fix_toggle_steps(spec, toggles)
     # A tool built from a catalog capability is grounded in the recorded path it names.
     if not any(e in allowed_evidence for e in spec.evidence) and not (capabilities and spec.capability in capabilities):
         return "no supporting evidence from confident knowledge"
@@ -405,8 +494,10 @@ def validate_spec(spec: ToolSpec, allowed_evidence: set[int], results: list[dict
             return f"step {st.op} has no role"
         if st.op == "navigate" and not (st.text or "").startswith("/"):
             return "navigate takes the path of a page of the app, starting with /, never another site"
-        if st.op == "read" and st.source == "element" and not st.role:
-            return "read of an element needs its role"
+        if st.op == "read" and st.source in ("element", "state") and not st.role:
+            return "read of an element needs its role" if st.source == "element" else "read of a state needs its role"
+        if st.state and not (st.op == "click" and st.role):
+            return "state is only for a click on a toggle"
         if st.op == "read" and st.source == "element" and st.role in NOT_READABLE_ROLES and not shows_value(st):
             return (f"read of a {st.role} returns its label, not a result: read "
                     + (f"where results appear ({options}, source element) or the visible text (source texts)" if options
@@ -444,6 +535,11 @@ def validate_spec(spec: ToolSpec, allowed_evidence: set[int], results: list[dict
                     f"read where the result appears: {hint}")
         return (f"it says it returns {spec.returns!r} but reads back {st.role} '{st.name}', the field it typed into, "
                 f"which only holds its input: read where the result appears: {hint}")
+    for case in spec.tests:
+        if not case.setup and case.expect_equals is not None and not case.expect_equals.strip():
+            # An empty cell or field reads as '' in a fresh app, whatever the tool did.
+            return ("its test expects an empty result, which a fresh app gives whatever the tool did: set up a value "
+                    "with another tool of this answer and expect that value")
     reads_page = any(st.op == "read" and st.source in ("texts", "page") for st in spec.steps)
     for case in spec.tests:
         expected = (case.expect_contains or "").strip()

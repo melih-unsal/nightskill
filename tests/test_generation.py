@@ -309,10 +309,124 @@ def test_a_tool_may_name_any_cell_of_a_sheet():
     assert S.grounding_problem(spec, seen) is None
     spec.steps[0].name = "Total"
     assert "never saw a table cell named 'Total'" in S.grounding_problem(spec, seen)
-    # A read that names no control is not pointed at "a cell": which one is the tool's to say.
+    # A read that names no control is pointed at the cell the tool selected, and the value typed at the sheet's tab
+    # goes into that cell.
     cells = [{"role": "table cell", "name": "<cell address, e.g. A1>", "count": 30, "typed": 0, "examples": []}]
+    spec.steps[0].name = "C7"
     spec.steps[-1].role, spec.steps[-1].name = None, None
-    assert "read where results appear (table cell '<cell address" in S.validate_spec(spec, {1}, cells)
+    assert S.validate_spec(spec, {1}, cells) is None
+    assert [(st.op, st.role, st.name) for st in spec.steps] == [
+        ("click", "table cell", "C7"), ("type", "table cell", "C7"), ("read", "table cell", "C7")]
+    # With no cell of its own, which cell to read is the tool's to say: never guessed.
+    alone = S.ToolSpec.model_validate({
+        "name": "calc_sum", "description": "Use to read the sum.", "returns": "value", "evidence": [1],
+        "steps": [{"op": "click", "role": "push button", "name": "Sum"}, {"op": "read", "source": "element"}],
+        "tests": [{"args": [], "expect_contains": "42"}]})
+    assert "read where results appear (table cell '<cell address" in S.validate_spec(alone, {1}, cells)
+
+
+CELLS = [{"role": "table cell", "name": "<cell address, e.g. A1>", "count": 30, "typed": 0, "examples": []}]
+
+
+def _cell_tool(steps, params=("cell", "value"), tests=None):
+    return S.ToolSpec.model_validate({
+        "name": "calc_set", "description": "Use to set a cell.", "returns": "Content of the cell", "evidence": [1],
+        "params": [{"name": p, "type": "string", "description": p} for p in params], "steps": steps,
+        "tests": tests or [{"args": [{"name": "cell", "value": "A1"}, {"name": "value", "value": "42"}],
+                            "expect_contains": "42"}]})
+
+
+def test_the_name_box_route_becomes_the_cell_itself():
+    # What codegen wrote for Calc: the Name Box, which a tool never sees, then the sheet's tab as the place to type
+    # and to read. The tool selects, fills and reads the cell instead.
+    spec = _cell_tool([
+        {"op": "key", "keys": "Escape"}, {"op": "key", "keys": "ctrl+shift+F5"},
+        {"op": "type", "role": "text", "name": "Name Box", "text": "{cell}", "clear": True}, {"op": "key", "keys": "Return"},
+        {"op": "type", "role": "page tab", "name": "Sheet1", "text": "{value}"}, {"op": "key", "keys": "Return"},
+        {"op": "read", "source": "element", "role": "page tab", "name": "Sheet1"}])
+    assert S.validate_spec(spec, {1}, CELLS) is None
+    assert [(st.op, st.role, st.name, st.text) for st in spec.steps if st.op != "key"] == [
+        ("click", "table cell", "{cell}", None), ("type", "table cell", "{cell}", "{value}"),
+        ("read", "table cell", "{cell}", None)]
+    assert [st.keys for st in spec.steps if st.op == "key"] == ["Escape", "ctrl+shift+F5"]  # no Return after typing
+
+
+def test_a_cell_reader_reads_the_cell_its_parameter_names():
+    spec = _cell_tool([{"op": "key", "keys": "Escape"}, {"op": "read", "source": "element"}], params=("cell",),
+                      tests=[{"args": [{"name": "cell", "value": "A1"}], "expect_contains": "42"}])
+    assert S.validate_spec(spec, {1}, CELLS) is None
+    assert (spec.steps[-1].role, spec.steps[-1].name) == ("table cell", "{cell}")
+    # Without the sheet's cells among the places results appear, nothing is rewritten.
+    plain = _cell_tool([{"op": "read", "source": "element"}], params=("cell",),
+                       tests=[{"args": [{"name": "cell", "value": "A1"}], "expect_contains": "42"}])
+    assert S.validate_spec(plain, {1}, []) == "read of an element needs its role"
+
+
+def test_an_empty_expectation_without_setup_is_refused():
+    spec = _cell_tool([{"op": "read", "source": "element", "role": "table cell", "name": "{cell}"}], params=("cell",),
+                      tests=[{"args": [{"name": "cell", "value": "A1"}], "expect_equals": ""}])
+    assert "expects an empty result" in S.validate_spec(spec, {1}, CELLS)
+
+
+def _align(read):
+    return S.ToolSpec.model_validate({
+        "name": "calc_align_center", "description": "Use to center the selected cells.", "returns": "window title",
+        "evidence": [1], "steps": [{"op": "key", "keys": "Escape"}, {"op": "click", "role": "push button", "name": "Align Center"},
+                                   read], "tests": [{"args": [], "expect_contains": "LibreOffice Calc"}]})
+
+
+def test_a_tool_that_clicks_a_toggle_turns_it_on_and_reads_its_state():
+    toggles = S.seen_toggles(["e92 push button 'Align Center' [checked]", "e93 push button 'Align Left'",
+                              "e5 check box 'Wrap' [focused, checked]", "e6 toggle button 'Bold' [focused]"])
+    assert toggles == {("push button", "Align Center"), ("check box", "Wrap")}
+    spec = _align({"op": "read", "source": "window"})
+    assert S.validate_spec(spec, {1}, [], toggles=toggles) is None
+    assert spec.steps[1].state == "on"
+    assert (spec.steps[-1].source, spec.steps[-1].role, spec.steps[-1].name) == ("state", "push button", "Align Center")
+    assert (spec.tests[0].expect_equals, spec.tests[0].expect_contains) == ("checked", None)
+    # A control never seen checked is no toggle: the window title read stays, and the test proves nothing.
+    other = _align({"op": "read", "source": "window"})
+    assert S.validate_spec(other, {1}, [], toggles={("push button", "Bold")}) is None
+    assert other.steps[1].state is None and other.steps[-1].source == "window"
+    # A tool that reads something else after the toggle (a cell) keeps its read.
+    cell = _align({"op": "read", "source": "element", "role": "table cell", "name": "A1"})
+    S.validate_spec(cell, {1}, [], toggles=toggles)
+    assert cell.steps[-1].source == "element" and cell.steps[1].state is None
+
+
+def test_state_is_only_for_a_click():
+    spec = _align({"op": "read", "source": "window"})
+    spec.steps[0].state = "on"
+    assert S.validate_spec(spec, {1}, []) == "state is only for a click on a toggle"
+
+
+def test_runtime_turns_a_toggle_on_only_once(monkeypatch):
+    from nightskill.runtime import ns_runtime as rt
+
+    monkeypatch.setenv("NIGHTSKILL_READ_SETTLE", "0")
+    monkeypatch.setenv("NIGHTSKILL_STEP_DELAY", "0")
+    on: list[str] = []
+    monkeypatch.setattr(rt, "snapshot", lambda: {"elements": [
+        {"role": "push button", "name": "Align Center", "states": ["checked"] if on else []}], "texts": ["x"]})
+    monkeypatch.setattr(rt, "_act", lambda action: on.append(action["selector"]["name"]) or {"ok": True})
+    steps = [{"op": "click", "role": "push button", "name": "Align Center", "state": "on"},
+             {"op": "read", "source": "state", "role": "push button", "name": "Align Center"}]
+    assert rt.run_steps(steps, {}) == "checked"
+    assert rt.run_steps(steps, {}) == "checked"  # already on: not clicked off again
+    assert on == ["Align Center"]
+    assert rt.run_steps([{**steps[0], "state": "off"}, steps[1]], {}) == "checked"  # the fake stays on once clicked
+    assert on == ["Align Center", "Align Center"]
+
+
+def test_a_reader_that_only_presses_escape_is_a_lookup():
+    from nightskill.generation.render import acts
+
+    reader = _cell_tool([{"op": "key", "keys": "Escape"}, {"op": "read", "source": "element", "role": "table cell",
+                                                         "name": "{cell}"}], params=("cell",))
+    assert not acts(reader)
+    writer = _cell_tool([{"op": "type", "role": "table cell", "name": "{cell}", "text": "{value}"},
+                         {"op": "read", "source": "element", "role": "table cell", "name": "{cell}"}])
+    assert acts(writer)
 
 
 def test_render_refuses_a_setup_tool_that_is_not_shipped():

@@ -26,6 +26,9 @@ evidence. Never guess control names: copy role and name exactly from the screens
 - select: role + name of a combo box, text = option. Works for every combo box, a plain list or a searchable
   dropdown (web): never click a combo box and then its option instead.
 - wait: seconds.
+- click with state "on" or "off": a toggle (a check box, or a button the screens show as [checked], such as Bold or
+  Align Center) is clicked only when it is not in that state already, so the tool can be called twice. A tool that
+  sets a toggle uses it, then reads the toggle with source state.
 - read: returns a value. source is one of: text0 (first visible text, e.g. a calculator display), texts (all visible
   text), element (value of the control role + name, e.g. a document text area or a code editor), items (names of list
   items, and of entries marked "(one of N alike entries)": results, references; on a page with a data table it
@@ -34,7 +37,7 @@ evidence. Never guess control names: copy role and name exactly from the screens
   one JSON record: a detail page, a form), page (the page as JSON: its confirmation or error messages, its fields and
   its table rows), window (window title). Return data, not page text: a tool that lists or searches records ends
   with rows, one that shows one record with fields, one that changes something on a web page with page (it holds the
-  confirmation). Use text0 or texts only for a value that is plain text on screen (a calculator display), never for a
+  confirmation), state (whether the control role + name is on: "checked" or "unchecked"). Use text0 or texts only for a value that is plain text on screen (a calculator display), never for a
   web page, whose visible text includes its header and menus. Every tool that produces information must end with a read. A read with source element always
   needs the role and the name of that control, exactly as on the screen; an unnamed document area is role "text"
   with name "" (empty string).

@@ -171,6 +171,12 @@ def _read(step: dict[str, Any], params: dict[str, Any]) -> str:
         return _json({**({"fields": fields} if fields else {}), "text": _content_texts(snap)})
     if source == "page":
         return _json(_page(snap))
+    if source == "state":
+        # A toggle (Align Center, Bold, a check box): whether it is on now.
+        el = _find(snap, _selector(step, params))
+        if el is None:
+            raise ToolError(f"element {_selector(step, params)} not found to read its state")
+        return "checked" if "checked" in (el.get("states") or []) else "unchecked"
     if source == "element":
         want = _selector(step, params)
         same = [e for e in snap.get("elements", []) if e["role"] == want["role"]]
@@ -188,6 +194,18 @@ def _read(step: dict[str, Any], params: dict[str, Any]) -> str:
             return ""  # a sheet lists the cells that hold a value: one not listed is empty
         raise ToolError(f"element {want} not found to read")
     raise ToolError(f"unknown read source {source}")
+
+
+def _find(snap: dict[str, Any], want: dict[str, Any]) -> dict[str, Any] | None:
+    same = [e for e in snap.get("elements", []) if e["role"] == want["role"]]
+    return next((e for e in same if e["name"] == want["name"]), None) \
+        or next((e for e in same if (e.get("name") or "").strip().lower() == want["name"].strip().lower()), None)
+
+
+def _is_on(step: dict[str, Any], params: dict[str, Any]) -> bool | None:
+    """Whether the toggle a step clicks is on now, or None when it is not on the screen yet."""
+    el = _find(snapshot(), _selector(step, params))
+    return None if el is None else "checked" in (el.get("states") or [])
 
 
 def _json(value: Any) -> str:
@@ -288,7 +306,9 @@ def run_steps(steps: list[dict[str, Any]], params: dict[str, Any]) -> str:
     output = "ok"
     for step in steps:
         op = step["op"]
-        if op in ("click", "double_click", "select", "drag"):
+        if op == "click" and step.get("state") in ("on", "off") and _is_on(step, params) == (step["state"] == "on"):
+            pass  # the toggle is already as the tool wants it: a click would turn it back
+        elif op in ("click", "double_click", "select", "drag"):
             _act({"kind": op, "selector": _selector(step, params), "text": _fill(step.get("text"), params)})
         elif op == "type":
             _act({"kind": "type", "selector": _selector(step, params), "text": _fill(step.get("text"), params),

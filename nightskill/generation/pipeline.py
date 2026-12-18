@@ -25,7 +25,7 @@ from nightskill.generation import render as R
 from nightskill.generation.specs import (QUERY_ROLES, SEARCH_NAME, CodegenOutput, ToolSpec, annotate, clean_name, grounding_problem,
                                          simplify_batch,
                                          seen_controls, repeats_other_tool, same_steps, setup_problem,
-                                         add_contrast, validate_spec)
+                                         add_contrast, seen_toggles, validate_spec)
 from nightskill.generation.testing import claude_e2e, e2e_case, removed_rows, run_pytest
 from nightskill.log import get_logger
 from nightskill.memory.l2 import consolidate_all
@@ -163,7 +163,8 @@ def render_results(results: list[dict[str, Any]]) -> str:
     def where(r: dict[str, Any]) -> str:
         if r["role"] == CELL:
             return ("a cell of the sheet (read source element, role 'table cell', name the cell's address such as "
-                    "'A1' or a {param}; an empty cell reads as '')")
+                    "'A1' or a {param}; an empty cell reads as ''. Any cell on screen is also selected with click and "
+                    "filled with type, role 'table cell' and its address: typing ends the edit, no Return needed)")
         return f"{r['role']} '{r['name']}' (read source element)" if r["role"] else "visible text (read source texts)"
 
     outputs = [r for r in results if not r.get("input")][:6]
@@ -483,7 +484,9 @@ async def generate_for_run(run_id: str, app_name: str, only: list[str] | None = 
     for c in caps:
         c["also"] = also.get(c["id"], [])
     cap_ids = {c["id"] for c in caps}
-    seen_ui = seen_controls([line for st in await graph_store.all_states(app_name) for line in st["elements"] or []])
+    lines = [line for st in await graph_store.all_states(app_name) for line in st["elements"] or []]
+    seen_ui = seen_controls(lines)
+    toggles = seen_toggles(lines)
 
     missing: list[str] = []
 
@@ -529,7 +532,7 @@ async def generate_for_run(run_id: str, app_name: str, only: list[str] | None = 
     def check(batch: list[ToolSpec], others: dict[str, ToolSpec]) -> tuple[list[ToolSpec], dict[str, str]]:
         ok, bad = [], {}
         for t in batch:
-            reason = (validate_spec(t, allowed, results, cap_ids) or grounding_problem(t, seen_ui)
+            reason = (validate_spec(t, allowed, results, cap_ids, toggles) or grounding_problem(t, seen_ui)
                       or ("no test case" if not t.tests else None))
             if reason:
                 bad[t.name] = reason
