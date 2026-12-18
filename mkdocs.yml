@@ -114,6 +114,7 @@ nav:
       - Outputs: outputs.md
       - Use with coding agents: coding-agents.md
       - Safety and approvals: safety.md
+      - Export to other formats: export.md
   - Reference:
       - Model providers: models.md
       - Local models: local-models.md
