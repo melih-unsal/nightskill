@@ -54,7 +54,8 @@ def pytest_collection_modifyitems(config, items):  # noqa: ANN001
     for item in items:
         if "llm" in item.keywords and not run_llm:
             item.add_marker(pytest.mark.skip(reason="set NIGHTSKILL_RUN_LLM_TESTS=1 to call a real model"))
-        if "db" in item.keywords:
+        # The `db` mark, or the `db` fixture used without it (usefixtures("db")): both need PostgreSQL.
+        if "db" in item.keywords or "db" in getattr(item, "fixturenames", ()):
             pg = _pg_available() if pg is None else pg
             if not pg:
                 item.add_marker(pytest.mark.skip(reason="PostgreSQL on localhost:5439 not reachable (docker compose up postgres)"))
