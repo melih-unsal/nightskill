@@ -178,6 +178,8 @@ def test_install_into_every_coding_agent(tmp_path, monkeypatch):
     server = "/opt/my repo/outputs/calculator/mcp_server/server.py"
     assert mcp_setup("calculator", "claude", server).startswith("claude mcp add nightskill-calculator -e NIGHTSKILL_SANDBOX_URL=")
     assert mcp_setup("calculator", "codex", server).endswith("-- python '/opt/my repo/outputs/calculator/mcp_server/server.py'")
+    conda = mcp_setup("calculator", "claude", server, python="/home/me/miniconda3/envs/ns 312/bin/python")
+    assert conda.endswith("-- '/home/me/miniconda3/envs/ns 312/bin/python' '/opt/my repo/outputs/calculator/mcp_server/server.py'")
     assert mcp_setup("calculator", "gemini", server).startswith("gemini mcp add -s user -e NIGHTSKILL_SANDBOX_URL=")
     copilot = mcp_setup("calculator", "copilot", server)
     assert copilot.startswith("# add to ~/.copilot/mcp-config.json") and '"type": "local"' in copilot
