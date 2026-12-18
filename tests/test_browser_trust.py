@@ -4,6 +4,7 @@ from __future__ import annotations
 
 import asyncio
 import json
+import os
 import socket
 import subprocess
 import tempfile
@@ -136,3 +137,41 @@ def test_a_shown_browser_can_still_screenshot_only_the_page(monkeypatch) -> None
     assert BrowserDriver(headless=False, cdp_url="").viewport_only
     monkeypatch.setenv("NIGHTSKILL_BROWSER_VIEWPORT", "")
     assert not BrowserDriver(headless=False, cdp_url="").viewport_only
+
+
+@pytest.fixture
+def todo_site():
+    import functools
+    import http.server
+    import threading
+
+    folder = Path(__file__).resolve().parent.parent / "docker" / "todoapp"
+    handler = functools.partial(http.server.SimpleHTTPRequestHandler, directory=str(folder))
+    handler.log_message = lambda *a: None
+    srv = http.server.ThreadingHTTPServer(("127.0.0.1", 0), handler)
+    threading.Thread(target=srv.serve_forever, daemon=True).start()
+    yield f"http://127.0.0.1:{srv.server_address[1]}/"
+    srv.shutdown()
+
+
+@pytest.mark.skipif(not os.environ.get("DISPLAY"), reason="a kept profile in a window needs a screen")
+async def test_a_kept_profile_in_a_window_launches_again_and_again(todo_site, tmp_path: Path) -> None:
+    """Every MCP server process launches the app again. Closing the window's only tab before opening the next one
+    left the window without tabs, and by the fourth launch no tab opened ('Failed to open a new tab')."""
+    from nightskill.drivers.base import Action
+
+    drv = BrowserDriver(headless=False, profile_dir=str(tmp_path / "profile"))
+    try:
+        await _launch(drv, todo_site)
+        await drv.act(Action(kind="type", role="textbox", name="New task title", text="Pay rent"))
+        await drv.act(Action(kind="key", keys="Return"))
+        await drv.act(Action(kind="click", role="checkbox", name="Mark Pay rent as done"))
+        for _ in range(4):
+            await drv.launch({"name": "todo", "kind": "web", "url": todo_site})
+            await drv.snapshot()
+        await drv.page.evaluate("() => localStorage.setItem('kept', 'yes')")
+        await drv.launch({"name": "todo", "kind": "web", "url": todo_site})
+        assert await drv.page.evaluate("() => localStorage.getItem('kept')") == "yes"  # the same profile
+        assert len(drv._context.pages) == 1  # the old tab was closed, the window stayed
+    finally:
+        await drv.close()

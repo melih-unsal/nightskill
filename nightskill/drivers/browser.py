@@ -619,9 +619,12 @@ class BrowserDriver(UIDriver):
             if self.page is None and blank:
                 self.page = blank[0]  # the empty tab a kept profile opens with: use it, not a second window
             else:
-                if self.page is not None and not self.page.is_closed():
-                    await self.page.close()
+                old = self.page
+                # The new tab first: closing the last tab of a kept profile closes its window, and then no new
+                # tab opens ("Failed to open a new tab").
                 self.page = await self._context.new_page()
+                if old is not None and not old.is_closed():
+                    await old.close()
             if self.cdp_url:
                 # Someone's own Chrome: scripts go on the agent's tab only, never on their other tabs. It is a real
                 # browser, so it has no automation traces to hide.
