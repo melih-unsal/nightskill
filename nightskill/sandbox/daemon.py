@@ -38,6 +38,10 @@ from nightskill.drivers.base import Action, ActionResult, Snapshot, UIDriver
 
 class LaunchBody(BaseModel):
     app: dict[str, Any]
+    # A web app already open in this slot goes on where it is: a new tab in the same browser, so its cookies and
+    # local storage stay (a tool call from a new MCP server process sees what the last one did). False: a clean
+    # browser, for a test or an explorer.
+    keep: bool = False
 
 
 class ResetBody(BaseModel):
@@ -271,7 +275,10 @@ def create_app(slot: int, web_only: bool = False) -> FastAPI:
             state["app"] = {k: v for k, v in body.app.items() if k != "storage_state"}
             drv = state["driver"]
             if body.app.get("kind") == "web":
-                await drv.launch(body.app)
+                if body.keep:
+                    await drv.launch(body.app, keep=True)
+                else:
+                    await drv.launch(body.app)
             else:
                 # A previous instance is killed so every launch starts from a clean, known state.
                 drv.app = body.app
