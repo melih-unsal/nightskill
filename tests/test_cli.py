@@ -22,7 +22,7 @@ def test_learn_posts_a_run_and_opens_the_live_page(monkeypatch):
     monkeypatch.setattr(cli.webbrowser, "open", lambda url, new=0: opened.append(url))
     monkeypatch.setattr(cli.Path, "exists", lambda self: False)  # not inside a container
     monkeypatch.delenv("NIGHTSKILL_NO_BROWSER", raising=False)
-    res = runner.invoke(cli.app, ["learn", "calculator", "--budget", "0.2"])
+    res = runner.invoke(cli.app, ["learn", "calculator", "--budget", "0.2", "--detach"])
     assert res.exit_code == 0, res.output
     assert sent[0][:2] == ("POST", "/api/runs") and sent[0][2]["json"]["budget_usd"] == 0.2
     assert opened == ["http://localhost:5173/live/calc-1"]
