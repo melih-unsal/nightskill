@@ -1143,6 +1143,34 @@ def audit_cmd(app_name: str = typer.Argument(..., metavar="APP"), limit: int = t
     console.print(table)
 
 
+# Export -----------------------------------------------------------------------------------------------------
+
+
+@app.command("export")
+def export_cmd(
+    app_name: str = typer.Argument(..., metavar="APP"),
+    as_: list[str] = typer.Option(["all"], "--as", help="openapi, openai, anthropic, python, cli, rest or all "
+                                  "(repeatable)"),
+    out: Optional[Path] = typer.Option(None, "--out", help="Folder to write to (default outputs/APP/export)"),
+    port: int = typer.Option(8765, help="The port the rest server listens on, and openapi.json names"),
+) -> None:
+    """Export the tools of APP to OpenAPI, OpenAI or Anthropic tool schemas, a Python module, a CLI or a REST server."""
+    from nightskill import approvals, export
+
+    _server_or_fail(app_name)
+    formats = None if "all" in as_ else [f.strip() for x in as_ for f in x.split(",") if f.strip()]
+    try:
+        written = export.export(approvals.server_dir(app_name).parent, formats, out, port)
+    except export.ExportError as exc:
+        _fail(Problem(str(exc), f"nightskill export {app_name} --as all writes every format", code=2))
+    table = Table("format", "file", "use it")
+    for fmt, path in written:
+        table.add_row(fmt, str(path), export.usage(app_name, fmt, path))
+    console.print(table)
+    console.print("The python, cli and rest files drive the app through the sandbox, like the MCP server, with the "
+                  f"same policy and approvals (nightskill policy {app_name}).", highlight=False)
+
+
 # Memory ------------------------------------------------------------------------------
 
 
