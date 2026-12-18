@@ -20,7 +20,9 @@ you     nightskill approve b358b8
 agent   todo_delete("Buy milk")      runs, once
 ```
 
-An approval is for one call: the same tool with the same arguments, within 15 minutes. Other arguments make a new
+With `nightskill chat serve` running, the request also reaches you in [Slack or WhatsApp](chat.md), and
+`approve b358b8` there works the same. An approval is for one call: the same tool with the same arguments, within
+15 minutes. Other arguments make a new
 request. `nightskill deny ID` refuses it, and the agent is told not to call it again.
 
 A tool is destructive when nightskill saw it remove rows in its tests, when it clicks a control that removes or wipes
