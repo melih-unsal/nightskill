@@ -261,3 +261,47 @@ async def test_a_capability_is_read_again_next_to_its_cleaned_route(monkeypatch)
     async with get_engine().connect() as conn:
         undo = (await conn.execute(select(app_capabilities).where(app_capabilities.c.key == "push button|Undo"))).first()
     assert not undo.checked
+
+
+def test_a_command_with_no_visible_change_is_not_wrong():
+    def cap(step, effect="click push button 'X' -> no visible change"):
+        return {"path": [step], "effect": effect}
+
+    click = {"op": "click", "role": "push button", "name": "Freeze Panes"}
+    assert C.acts_unseen(cap(click))
+    assert C.acts_unseen(cap({"op": "click", "role": "menu item", "name": "Copy"}))
+    assert C.acts_unseen(cap({"op": "key", "keys": "ctrl+c"}))
+    # What it showed is there to judge, and leaving a dialog or moving the cursor is no command.
+    assert not C.acts_unseen(cap(click, "opened screen 'Freeze'"))
+    assert not C.acts_unseen(cap({"op": "click", "role": "push button", "name": "Close"}))
+    assert not C.acts_unseen(cap({"op": "key", "keys": "Escape"}))
+    assert not C.acts_unseen(cap({"op": "click", "role": "menu", "name": "Edit"}))
+
+
+@pytest.mark.usefixtures("db")
+async def test_a_checker_cannot_drop_a_command_whose_effect_was_not_seen(monkeypatch):
+    from sqlalchemy import select
+
+    from nightskill.db.engine import get_engine
+    from nightskill.db.tables import app_capabilities
+
+    app = "catunseen"
+    rows = [("push button|Freeze Panes", "Freeze panes", "click push button 'Freeze Panes' -> no visible change"),
+            ("push button|About", "Show the About box", "click push button 'About' -> opened screen 'About'")]
+    async with get_engine().begin() as conn:
+        for key, title, effect in rows:
+            await conn.execute(app_capabilities.insert().values(
+                app=app, key=key, title=title, description="d", params=[], controls=[], effect=effect,
+                path=[{"op": "click", "role": "push button", "name": key.split("|")[1]}]))
+        ids = {r.key: r.id for r in await conn.execute(select(app_capabilities.c.key, app_capabilities.c.id)
+                                                        .where(app_capabilities.c.app == app))}
+
+    async def fake_invoke(ctx, messages, *, schema=None, **kw):  # noqa: ANN001, ARG001
+        return None, C.Checks(capabilities=[C.Check(id=f"C{i}", verdict="wrong") for i in ids.values()])
+
+    monkeypatch.setattr(C, "invoke", fake_invoke)
+    assert await C.recheck(app, title="Calc") == {"ok": 1, "fix": 0, "wrong": 1}
+    async with get_engine().connect() as conn:
+        got = {r.key: r for r in await conn.execute(select(app_capabilities).where(app_capabilities.c.app == app))}
+    assert got["push button|Freeze Panes"].verdict == "capability" and got["push button|Freeze Panes"].checked
+    assert got["push button|About"].verdict == "nothing"
