@@ -1547,6 +1547,36 @@ def export_cmd(
                   f"same policy and approvals (nightskill policy {app_name}).", highlight=False)
 
 
+@app.command("badge")
+def badge_cmd(
+    app_name: str = typer.Argument(..., metavar="APP"),
+    fmt: str = typer.Option("markdown", "--format", help="markdown, html or rst"),
+    live: Optional[bool] = typer.Option(None, "--live/--static", help="live: a badge that follows the hub's "
+                                        "badge.json (apps in the hub); static: a fixed one (default: live when "
+                                        "APP is in the hub)"),
+) -> None:
+    """Write the "learned by nightskill" badge of APP and print the snippet for its README."""
+    from nightskill import approvals, badge, hub
+
+    _server_or_fail(app_name)
+    if fmt not in badge.FORMATS:
+        _fail(Problem(f"unknown format {fmt!r}", f"use one of: {', '.join(badge.FORMATS)}", code=2))
+    app_dir = approvals.server_dir(app_name).parent
+    try:
+        hub.entry(app_name)
+        in_hub = True
+    except Exception:  # not in the hub, or the hub cannot be read: a static badge works anywhere
+        in_hub = False
+    live = in_hub if live is None else live
+    svg_path, json_path = badge.write(app_dir)
+    console.print(f"Wrote {svg_path} and {json_path} ({badge.message(app_dir)}).", highlight=False, soft_wrap=True)
+    console.print("Paste this into the app's README:\n", highlight=False)
+    print(badge.snippet(app_name, app_dir, live, fmt))
+    if not in_hub:
+        console.print(f"\nShare the app (nightskill hub publish {app_name}) and the badge can link to its hub page "
+                      "and update itself as the tools grow.", highlight=False)
+
+
 # Memory ------------------------------------------------------------------------------
 
 

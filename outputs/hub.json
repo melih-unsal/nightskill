@@ -1,5 +1,5 @@
 {
-  "generated": "2026-12-18T11:47:16+00:00",
+  "generated": "2026-12-18T12:30:19+00:00",
   "apps": [
     {
       "name": "abiword",
@@ -58,6 +58,8 @@
       "learned_at": "2026-12-14",
       "files": [
         "app_graph.json",
+        "badge.json",
+        "badge.svg",
         "contributors.json",
         "mcp_server/ns_runtime.py",
         "mcp_server/requirements.txt",
@@ -74,6 +76,8 @@
       ],
       "sha256": {
         "app_graph.json": "a08792ea7696c21ecee5df3e0f62531f09afe99fe1f9b7875017e5f39f71a838",
+        "badge.json": "8614f9dbeaf665cd9bbc82c5b07d5d51995264766da9f3563faef0c011c4ca87",
+        "badge.svg": "df4a79c2548441fe29910a80a06e507ba27ae8850b065d36dacb34477dcb33dd",
         "contributors.json": "66ad887dc17643af3c3a547eea420027a084963058a1ff4b482744c76fd50980",
         "mcp_server/ns_runtime.py": "d5a800ea53bc4601dbbf51e3ac005424c603a81f7d3b641deafe01b8348a0491",
         "mcp_server/requirements.txt": "92ec64cdffd761d398228fee785a418c7bd39a1ab24e7e0b61457ebb9e57c30d",
@@ -174,6 +178,8 @@
       "learned_at": "2026-12-14",
       "files": [
         "app_graph.json",
+        "badge.json",
+        "badge.svg",
         "contributors.json",
         "mcp_server/ns_runtime.py",
         "mcp_server/requirements.txt",
@@ -194,6 +200,8 @@
       ],
       "sha256": {
         "app_graph.json": "18fad69174ec5f5265a487e296981b24e8705dc5648ddb63336b73a4c14351c4",
+        "badge.json": "52a60e9d07aa776ce5faf937af8e204dde47bdce95d11dd12e74742597bd090d",
+        "badge.svg": "a146e578c314867131ce96c174e62ccbcf5c1b3807e0be0d4c3033c90e868e03",
         "contributors.json": "c0aee7b692845427fd878c078218c4d8aec6c783fcca5d60db5ad99d026d5931",
         "mcp_server/ns_runtime.py": "d5a800ea53bc4601dbbf51e3ac005424c603a81f7d3b641deafe01b8348a0491",
         "mcp_server/requirements.txt": "92ec64cdffd761d398228fee785a418c7bd39a1ab24e7e0b61457ebb9e57c30d",
@@ -319,6 +327,8 @@
       "learned_at": "2026-12-14",
       "files": [
         "app_graph.json",
+        "badge.json",
+        "badge.svg",
         "contributors.json",
         "mcp_server/ns_runtime.py",
         "mcp_server/requirements.txt",
@@ -342,6 +352,8 @@
       ],
       "sha256": {
         "app_graph.json": "49ec96c6a87cc531d367239156cb6e2394267f1c1c78864e8f784cd1204aeec3",
+        "badge.json": "8348acf17515962df5b302d250081671e2b641a282b37df5ea73dcafaab447f8",
+        "badge.svg": "2c39d014f37fbf6f06dedfb50614ce63ac20821744898392877c0d4c38f816be",
         "contributors.json": "ce4d5aa07d19fb99facbe70eaee6f0ae35ae6fe6efb1308d554748b8b654288a",
         "mcp_server/ns_runtime.py": "d5a800ea53bc4601dbbf51e3ac005424c603a81f7d3b641deafe01b8348a0491",
         "mcp_server/requirements.txt": "92ec64cdffd761d398228fee785a418c7bd39a1ab24e7e0b61457ebb9e57c30d",
@@ -470,6 +482,8 @@
       "learned_at": "2026-12-17",
       "files": [
         "app_graph.json",
+        "badge.json",
+        "badge.svg",
         "contributors.json",
         "mcp_server/ns_runtime.py",
         "mcp_server/requirements.txt",
@@ -493,6 +507,8 @@
       ],
       "sha256": {
         "app_graph.json": "0f77891d2a0f7384ebc38d420aa26a4cfbb17343b1d30dc44fef422c3f8d5dbd",
+        "badge.json": "8348acf17515962df5b302d250081671e2b641a282b37df5ea73dcafaab447f8",
+        "badge.svg": "2c39d014f37fbf6f06dedfb50614ce63ac20821744898392877c0d4c38f816be",
         "contributors.json": "1665720b49051e87372aab55e41a6bb3eb18992362bed92fad8b681f538f57ad",
         "mcp_server/ns_runtime.py": "d5a800ea53bc4601dbbf51e3ac005424c603a81f7d3b641deafe01b8348a0491",
         "mcp_server/requirements.txt": "92ec64cdffd761d398228fee785a418c7bd39a1ab24e7e0b61457ebb9e57c30d",
@@ -558,6 +574,8 @@
       "learned_at": "2026-12-14",
       "files": [
         "app_graph.json",
+        "badge.json",
+        "badge.svg",
         "contributors.json",
         "mcp_server/ns_runtime.py",
         "mcp_server/requirements.txt",
@@ -572,6 +590,8 @@
       ],
       "sha256": {
         "app_graph.json": "3a8212b57dd6be811a11c1213e7bfa8dca45e16ff4a86a5e34bc126fa72da623",
+        "badge.json": "cd1e973cb97fe62becd187e37b7e63cdd6ece4ad3eaa0a49ca2024125ca85499",
+        "badge.svg": "c495096e9c4064929559d3205a580beab7ada537a2e564ca609d5a7a6da71178",
         "contributors.json": "8226c468ceb27e6c04e4cc3811dd64a12d5fdf79fe7af0e385e9e9ff2c6dc5bd",
         "mcp_server/ns_runtime.py": "d5a800ea53bc4601dbbf51e3ac005424c603a81f7d3b641deafe01b8348a0491",
         "mcp_server/requirements.txt": "92ec64cdffd761d398228fee785a418c7bd39a1ab24e7e0b61457ebb9e57c30d",
@@ -628,6 +648,8 @@
       "learned_at": "2026-12-14",
       "files": [
         "app_graph.json",
+        "badge.json",
+        "badge.svg",
         "contributors.json",
         "mcp_server/ns_runtime.py",
         "mcp_server/requirements.txt",
@@ -642,6 +664,8 @@
       ],
       "sha256": {
         "app_graph.json": "b98580937208831ecdc53a284adc6d6554b9c7dd4e56183868640ea869465244",
+        "badge.json": "cd1e973cb97fe62becd187e37b7e63cdd6ece4ad3eaa0a49ca2024125ca85499",
+        "badge.svg": "c495096e9c4064929559d3205a580beab7ada537a2e564ca609d5a7a6da71178",
         "contributors.json": "4749b25ab09d1ca2466404e449cd7f4e619710f318c9d8a4b0e3fde6620a51d2",
         "mcp_server/ns_runtime.py": "d5a800ea53bc4601dbbf51e3ac005424c603a81f7d3b641deafe01b8348a0491",
         "mcp_server/requirements.txt": "92ec64cdffd761d398228fee785a418c7bd39a1ab24e7e0b61457ebb9e57c30d",
@@ -761,6 +785,8 @@
       "learned_at": "2026-12-14",
       "files": [
         "app_graph.json",
+        "badge.json",
+        "badge.svg",
         "contributors.json",
         "mcp_server/ns_runtime.py",
         "mcp_server/requirements.txt",
@@ -784,6 +810,8 @@
       ],
       "sha256": {
         "app_graph.json": "487b5df83460aeb24a4a4068d5447b48e4a1109aa458d4021a82e4c8e10fb21e",
+        "badge.json": "8348acf17515962df5b302d250081671e2b641a282b37df5ea73dcafaab447f8",
+        "badge.svg": "2c39d014f37fbf6f06dedfb50614ce63ac20821744898392877c0d4c38f816be",
         "contributors.json": "37e3c9fcbb94005562e1923ca52e887a452146b99177e5473f5fb7cdbd3be138",
         "mcp_server/ns_runtime.py": "d5a800ea53bc4601dbbf51e3ac005424c603a81f7d3b641deafe01b8348a0491",
         "mcp_server/requirements.txt": "92ec64cdffd761d398228fee785a418c7bd39a1ab24e7e0b61457ebb9e57c30d",
@@ -854,6 +882,8 @@
       "learned_at": "2026-12-11",
       "files": [
         "app_graph.json",
+        "badge.json",
+        "badge.svg",
         "contributors.json",
         "mcp_server/ns_runtime.py",
         "mcp_server/requirements.txt",
@@ -869,6 +899,8 @@
       ],
       "sha256": {
         "app_graph.json": "dc80bde1b3e1f0f0c282f7604033a09709684798718c05edbb2f997d0e7657b8",
+        "badge.json": "df740c45799683224a63eddfa94373cb0be784a748a19b93aa03dfe18b8017ab",
+        "badge.svg": "ced590bb4fcdb896bd2ad1977e6ecd7d829914a8bd1dfe218043e79b7d4cae68",
         "contributors.json": "9055027aab3c1b5dcf69068411c677b3b47591e2617cfc99c2a3258c14e8a98c",
         "mcp_server/ns_runtime.py": "d5a800ea53bc4601dbbf51e3ac005424c603a81f7d3b641deafe01b8348a0491",
         "mcp_server/requirements.txt": "92ec64cdffd761d398228fee785a418c7bd39a1ab24e7e0b61457ebb9e57c30d",
@@ -1129,6 +1161,8 @@
       "learned_at": "2026-12-17",
       "files": [
         "app_graph.json",
+        "badge.json",
+        "badge.svg",
         "contributors.json",
         "mcp_server/ns_runtime.py",
         "mcp_server/requirements.txt",
@@ -1172,6 +1206,8 @@
       ],
       "sha256": {
         "app_graph.json": "0ec7130a4831b463de1f9d2dd6de19909d8c2dfa97e42d4d5630652078fef37b",
+        "badge.json": "452560d2fe8bb9934a815eb87ef88fb5969e00530361d99539db60e03b797c55",
+        "badge.svg": "4bb27d821eb790a9c582c05d9c0d00a9a82a013b4d802490e950fd9d5f09221d",
         "contributors.json": "ae437692b107e38a5d2aa31210ec63a42f83a9f35804665c65d070f55ee79642",
         "mcp_server/ns_runtime.py": "d5a800ea53bc4601dbbf51e3ac005424c603a81f7d3b641deafe01b8348a0491",
         "mcp_server/requirements.txt": "92ec64cdffd761d398228fee785a418c7bd39a1ab24e7e0b61457ebb9e57c30d",
@@ -1278,6 +1314,8 @@
       "learned_at": "2026-12-17",
       "files": [
         "app_graph.json",
+        "badge.json",
+        "badge.svg",
         "contributors.json",
         "mcp_server/ns_runtime.py",
         "mcp_server/requirements.txt",
@@ -1295,6 +1333,8 @@
       ],
       "sha256": {
         "app_graph.json": "a8c8bf728a6af354701ea175bf09babb69d6af6dcbd3bba52fa8cf9d18452238",
+        "badge.json": "65412d184900238f898725a7db252c94a4c187daa7c733c95819191dd0ef43f6",
+        "badge.svg": "27cf8c4a9b47290c6c4f667517c52eced6d9afc908cba0ace78db0647cad6d85",
         "contributors.json": "58c33d7fcf5499196efc60c120b167e8a80bf3216c74b649dbd79763eb23ac76",
         "mcp_server/ns_runtime.py": "d5a800ea53bc4601dbbf51e3ac005424c603a81f7d3b641deafe01b8348a0491",
         "mcp_server/requirements.txt": "92ec64cdffd761d398228fee785a418c7bd39a1ab24e7e0b61457ebb9e57c30d",
@@ -1354,6 +1394,8 @@
       "learned_at": "2026-12-11",
       "files": [
         "app_graph.json",
+        "badge.json",
+        "badge.svg",
         "contributors.json",
         "mcp_server/ns_runtime.py",
         "mcp_server/requirements.txt",
@@ -1368,6 +1410,8 @@
       ],
       "sha256": {
         "app_graph.json": "28fa77e0418fd8406d9524fbd515cbdf2e4e4c278dcec5d8266d56ab6e795b1b",
+        "badge.json": "cd1e973cb97fe62becd187e37b7e63cdd6ece4ad3eaa0a49ca2024125ca85499",
+        "badge.svg": "c495096e9c4064929559d3205a580beab7ada537a2e564ca609d5a7a6da71178",
         "contributors.json": "dad1d66244dd5655e0cc4d395294373b1969bd72778dc86365577bdb4e686f90",
         "mcp_server/ns_runtime.py": "d5a800ea53bc4601dbbf51e3ac005424c603a81f7d3b641deafe01b8348a0491",
         "mcp_server/requirements.txt": "92ec64cdffd761d398228fee785a418c7bd39a1ab24e7e0b61457ebb9e57c30d",
@@ -1459,6 +1503,8 @@
       "learned_at": "2026-12-14",
       "files": [
         "app_graph.json",
+        "badge.json",
+        "badge.svg",
         "contributors.json",
         "mcp_server/ns_runtime.py",
         "mcp_server/requirements.txt",
@@ -1478,6 +1524,8 @@
       ],
       "sha256": {
         "app_graph.json": "66ad35dadd8d93521132ccce3ec7f4a7e8d996c6a64f2256055ebb6b7d982822",
+        "badge.json": "f4e34b1b86d51e36cc1d2257fefedd7689902abe7a203820a07d4b24224f1878",
+        "badge.svg": "ab710a2d08fd8766a0e4ad53ae40788b878a584d2d35758bc6db5303be7160e2",
         "contributors.json": "5084a2bfd159817684e64f042dc972347425f9cd94efb6fc24833ad7b2d59917",
         "mcp_server/ns_runtime.py": "d5a800ea53bc4601dbbf51e3ac005424c603a81f7d3b641deafe01b8348a0491",
         "mcp_server/requirements.txt": "92ec64cdffd761d398228fee785a418c7bd39a1ab24e7e0b61457ebb9e57c30d",
@@ -1560,6 +1608,8 @@
       "learned_at": "2026-12-14",
       "files": [
         "app_graph.json",
+        "badge.json",
+        "badge.svg",
         "contributors.json",
         "mcp_server/ns_runtime.py",
         "mcp_server/requirements.txt",
@@ -1577,6 +1627,8 @@
       ],
       "sha256": {
         "app_graph.json": "cfc6246be0c174f67259ca5f02e6b0bb762a5913780c590f36a8a002ab72f18d",
+        "badge.json": "65412d184900238f898725a7db252c94a4c187daa7c733c95819191dd0ef43f6",
+        "badge.svg": "27cf8c4a9b47290c6c4f667517c52eced6d9afc908cba0ace78db0647cad6d85",
         "contributors.json": "f98d027357250f172973559dfbf6c786c0b60c93876a58f4b5b49fcfcdc30853",
         "mcp_server/ns_runtime.py": "d5a800ea53bc4601dbbf51e3ac005424c603a81f7d3b641deafe01b8348a0491",
         "mcp_server/requirements.txt": "92ec64cdffd761d398228fee785a418c7bd39a1ab24e7e0b61457ebb9e57c30d",

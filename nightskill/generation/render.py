@@ -79,6 +79,9 @@ def render_server(app: dict[str, Any], tools: list[ToolSpec], run_id: str, root:
 
     snapshot(d, text)
     (d / "tool_specs.json").write_text(text)
+    from nightskill.badge import write as write_badge  # "learned by nightskill: N tools"
+
+    write_badge(d.parent)
     shutil.copy(Path(__file__).resolve().parent.parent / "runtime" / "ns_runtime.py", d / "ns_runtime.py")
     date = datetime.now(timezone.utc).strftime("%Y-%m-%d")
     server = _env.get_template("server.py.j2").render(
