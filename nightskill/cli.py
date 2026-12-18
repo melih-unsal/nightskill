@@ -310,7 +310,7 @@ def _register_mcp(app_name: str, agent: str, server: str, sandbox_url: str = "ht
 
     from nightskill.generation.install import mcp_setup
 
-    cmd = mcp_setup(app_name, agent, server, sandbox_url, app_url)
+    cmd = mcp_setup(app_name, agent, server, sandbox_url, app_url, python=sys.executable)
     cli = {"claude": "claude", "codex": "codex", "gemini": "gemini"}.get(agent)
     if cli and shutil.which(cli) and (yes or typer.confirm(f"Register the MCP server with `{cli} mcp add`?", default=True)):
         done = subprocess.run(shlex.split(cmd), capture_output=True, text=True)
@@ -841,7 +841,7 @@ def install_skills(
         for p in res["skipped"]:
             console.print(f"[yellow]skipped[/yellow] {p}", soft_wrap=True)
         console.print(f"\nTo use the tools from {AGENTS[a]['label']}, register the MCP server:")
-        print(mcp_setup(app_name, a, server) + "\n")  # plain print: a wrapped command cannot be pasted
+        print(mcp_setup(app_name, a, server, python=sys.executable) + "\n")  # plain print: a wrapped command cannot be pasted
     if failed:
         raise typer.Exit(1)
 
