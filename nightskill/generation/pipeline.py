@@ -23,6 +23,7 @@ from nightskill.db.tables import cost_entries, memory_l2, memory_l3, runs, skill
 from nightskill.events import emit
 from nightskill.generation import render as R
 from nightskill.generation.specs import (QUERY_ROLES, SEARCH_NAME, CodegenOutput, ToolSpec, annotate, clean_name, grounding_problem,
+                                         simplify_batch,
                                          seen_controls, repeats_other_tool, same_steps, setup_problem,
                                          add_contrast, validate_spec)
 from nightskill.generation.testing import claude_e2e, e2e_case, removed_rows, run_pytest
@@ -498,6 +499,10 @@ async def generate_for_run(run_id: str, app_name: str, only: list[str] | None = 
             missing[:] = [m for m in parsed.missing if m.strip()][:6]
         for t in out:
             t.name = clean_name(t.name, prefix)
+        # Short names and plain descriptions: the agent reads every one of them to pick a tool. Tools shipped by
+        # earlier runs keep their names (agents may already call them).
+        simplify_batch(out, prefix, set(kept))
+        for t in out:
             if t.capability not in cap_ids:
                 t.capability = None
             for st in t.steps:

@@ -243,6 +243,103 @@ def clean_name(name: str, prefix: str) -> str:
     return n[:60]
 
 
+# Words that make a tool name longer without saying more: "open_word_count_dialog" is "open_word_count".
+NAME_FILLER = {"the", "a", "an", "this", "that", "currently", "current", "button", "dialog", "dialogue", "window",
+               "using", "via", "tool", "then", "and_return"}
+NAME_MAX = 48
+
+
+def simple_name(name: str, prefix: str) -> str:
+    """A short tool name: the app prefix, then the words that say what it does. Filler words go, a word repeated
+    right after itself goes, and a long name is cut at a word, never inside one. Applying it twice changes
+    nothing."""
+    n = clean_name(name, prefix)
+    rest = n[len(prefix) + 1:].split("_")
+    words = [w for w in rest if w and w not in NAME_FILLER] or [w for w in rest if w]
+    out: list[str] = []
+    for w in words:
+        if not out or out[-1] != w:
+            out.append(w)
+    head = prefix.split("_")
+    while out and len(out) > 1 and out[: len(head)] == head:  # "calc_calc_add" said the app twice
+        out = out[len(head):]
+    name = f"{prefix}_{'_'.join(out)}"
+    while len(name) > NAME_MAX and len(out) > 1:
+        out = out[:-1]
+        name = f"{prefix}_{'_'.join(out)}"
+    return name
+
+
+DESCRIPTION_MAX = 240
+_LEAD = re.compile(r"^(use (this tool )?to|this tool|a tool (that|to)|tool (that|to)|call this to|lets you)\s+", re.I)
+
+
+_ABBREV = re.compile(r"\b(e\.g|i\.e|etc|vs|approx|incl|no|fig)\.$", re.I)
+
+
+def split_sentences(text: str) -> list[str]:
+    """Sentences of a description. Never after "e.g." and the like, and never inside parentheses."""
+    out, start, depth = [], 0, 0
+    for i, ch in enumerate(text):
+        if ch in "([":
+            depth += 1
+        elif ch in ")]":
+            depth = max(0, depth - 1)
+        elif ch in ".!?" and depth == 0 and i + 2 < len(text) and text[i + 1] == " " and text[i + 2].isupper() \
+                and not _ABBREV.search(text[start:i + 1]):
+            out.append(text[start:i + 1].strip())
+            start = i + 2
+    out.append(text[start:].strip())
+    return [x for x in out if x]
+
+
+def simple_description(text: str, prefix: str = "") -> str:
+    """What the tool does in a sentence or two, for the agent that picks it: the first sentence, a sentence that
+    names another tool of the app (what to call first), and the sentence that says what it returns. Steps the
+    tool takes by itself ("Type the pattern, then read ...") are left out: the agent does not need them."""
+    text = " ".join((text or "").split())
+    if not text:
+        return text
+    sentences = split_sentences(text)
+    first = _LEAD.sub("", sentences[0])
+    first = first[:1].upper() + first[1:]
+    keep = [first]
+    for x in sentences[1:]:
+        if prefix and re.search(rf"\b{re.escape(prefix)}_\w+", x) and x not in keep:
+            keep.append(x)
+    returns = next((x for x in sentences[1:] if re.search(r"\breturns?\b", x, re.I)), None)
+    if returns and returns not in keep:
+        keep.append(returns)
+    out = " ".join(keep)
+    while len(out) > DESCRIPTION_MAX and len(keep) > 1:  # the first sentence always stays whole
+        keep.pop(-2 if len(keep) > 2 else -1)
+        out = " ".join(keep)
+    return out if out.endswith((".", "!", "?")) else out + "."
+
+
+def simplify_batch(tools: list["ToolSpec"], prefix: str, taken: set[str] | None = None) -> dict[str, str]:
+    """Gives a batch of new tools short names and descriptions, and points their tests' setup calls at the new
+    names. A short name another tool already has keeps the longer one. Returns {old name: new name}."""
+    taken = set(taken or ())
+    renames: dict[str, str] = {}
+    for t in tools:
+        short = simple_name(t.name, prefix)
+        if short != t.name and short not in taken and short not in renames.values():
+            renames[t.name] = short
+            t.name = short
+        taken.add(t.name)
+        t.description = simple_description(t.description, prefix)
+    if renames:
+        for t in tools:
+            for case in t.tests:
+                for call in case.setup:
+                    call.tool = renames.get(call.tool, renames.get(clean_name(call.tool, prefix), call.tool))
+            # A description that names a renamed tool names it as it ships.
+            for old, new in renames.items():
+                t.description = re.sub(rf"\b{re.escape(old)}\b", new, t.description)
+    return renames
+
+
 QUERY_ROLES = {"combo box", "spin button", "search box"}  # fields a tool types its own input into
 # A tool that says it returns a computed value (a count, a result) must not read back its own input.
 RESULT_WORDS = re.compile(r"\b(counts?|counter|match(es)?|results?|number|total|occurrences?|found|status|output|preview|"
