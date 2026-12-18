@@ -36,8 +36,9 @@ def test_demo_names_the_missing_extra(monkeypatch) -> None:
         return real(name, *a, **kw)
 
     monkeypatch.setattr("builtins.__import__", fake)
-    with pytest.raises(demo.DemoError, match=r'nightskill\[demo\]'):
+    with pytest.raises(demo.DemoError, match="django") as err:
         demo.check_extras()
+    assert 'nightskill[demo]' in err.value.fix
 
 
 def test_demo_registers_the_server_with_this_python(tmp_path: Path, monkeypatch) -> None:

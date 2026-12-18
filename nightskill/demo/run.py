@@ -27,12 +27,14 @@ from pathlib import Path
 import httpx
 from rich.console import Console
 
+from nightskill.errors import Problem
+
 APP = "admin-panel"
 CRM_DIR = Path(__file__).parent / "acme_crm"
 QUESTION = "Which Acme CRM customers are leads? Make Linus Torvalds active."
 
 
-class DemoError(RuntimeError):
+class DemoError(Problem):
     """A problem the user can fix (a missing extra, a busy port): printed without a traceback."""
 
 
@@ -68,7 +70,7 @@ def check_extras() -> None:
         except ImportError:
             missing.append(package)
     if missing:
-        raise DemoError(f"the demo needs {', '.join(missing)}: pip install \"nightskill[demo]\"")
+        raise DemoError(f"the demo needs {', '.join(missing)}, which is not installed", 'pip install "nightskill[demo]"')
 
 
 def has_screen() -> bool:
@@ -91,7 +93,8 @@ def seed_crm(folder: Path, console: Console) -> None:
                               capture_output=True, text=True)
         if done.returncode != 0:
             (folder / "seed.sqlite3").unlink(missing_ok=True)
-            raise DemoError(f"could not build the CRM database: {(done.stderr or done.stdout).strip()[-400:]}")
+            raise DemoError(f"could not build the CRM database: {(done.stderr or done.stdout).strip()[-400:]}",
+                            'reinstall the extra (pip install "nightskill[demo]") and run the demo again')
 
 
 def start_crm(opts: DemoOptions, folder: Path) -> subprocess.Popen:
@@ -114,14 +117,16 @@ def wait_http(url: str, proc: subprocess.Popen, what: str, log: Path, timeout: f
     while time.time() < end:
         if proc.poll() is not None:
             tail = log.read_text(errors="replace")[-600:] if log.exists() else ""
-            raise DemoError(f"{what} stopped (exit {proc.returncode}). Its log, {log}:\n{tail}")
+            raise DemoError(f"{what} stopped (exit {proc.returncode}). Its log, {log}:\n{tail}",
+                            "the end of its log above says why; fix that, then run the demo again")
         try:
             if httpx.get(url, timeout=2).status_code < 500:
                 return
         except httpx.HTTPError:
             pass
         time.sleep(0.5)
-    raise DemoError(f"{what} did not answer on {url} within {int(timeout)} s (log: {log})")
+    raise DemoError(f"{what} did not answer on {url} within {int(timeout)} s",
+                    f"its log, {log}, says why; run the demo again once it is fixed")
 
 
 def stop(proc: subprocess.Popen | None) -> None:
@@ -138,7 +143,7 @@ def check_port(host: str, port: int, flag: str) -> None:
     from nightskill.lite import port_free
 
     if not port_free(host, port):
-        raise DemoError(f"port {port} is in use: stop what runs there, or pick another with {flag}")
+        raise DemoError(f"port {port} is in use", f"stop what runs there, or pick another with {flag}")
 
 
 def install_tools(opts: DemoOptions, console: Console) -> tuple[Path, str, bool]:
@@ -199,7 +204,7 @@ def run_demo(opts: DemoOptions, console: Console | None = None) -> None:
             time.sleep(1)
             for proc, what, log in ((crm, "The CRM", "crm.log"), (daemon, "The browser slot", "daemon.log")):
                 if proc.poll() is not None:
-                    raise DemoError(f"{what} stopped (log: {folder / log})")
+                    raise DemoError(f"{what} stopped", f"its log, {folder / log}, says why")
     except KeyboardInterrupt:
         console.print("\nDemo stopped.")
     finally:

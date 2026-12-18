@@ -38,3 +38,16 @@ nightskill login URL                             log in once from the terminal, 
 The CLI talks to the API over HTTP, so it works the same on the host and inside the containers
 (`docker compose exec api nightskill runs`). `learn --lite` is the exception: it starts its own embedded
 Postgres, API and browser slot, see [Try it without Docker](getting-started.md#try-it-without-docker-web-apps).
+
+## When something fails
+
+Every failure is printed as two lines: what happened, and what to do about it.
+
+```text
+error  Cannot reach the nightskill API at http://localhost:8000.
+fix    Start it with `docker compose up`, or learn a web app without Docker: nightskill learn URL --lite.
+```
+
+A missing extra names the `pip install` that adds it, a busy port names the option that moves it, and an error
+of the API names the command that helps (`nightskill runs` for an unknown run). Set `NIGHTSKILL_DEBUG=1` to see
+the full traceback of an unexpected failure.
