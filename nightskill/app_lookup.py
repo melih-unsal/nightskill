@@ -13,6 +13,8 @@ import asyncio
 import os
 import plistlib
 import re
+import shutil
+import subprocess
 import sys
 from pathlib import Path
 from typing import Any
@@ -105,8 +107,9 @@ def desktop_candidates(query: str, entries: list[dict[str, Any]] | None = None, 
     return out[:limit]
 
 
-def desktop_spec(entry: dict[str, Any]) -> dict[str, Any]:
-    """The app entry (data/apps.user.yaml) of an app installed here."""
+def desktop_spec(entry: dict[str, Any], platform: str | None = None) -> dict[str, Any]:
+    """The app entry (data/apps.user.yaml) of an app installed here (or, with platform "linux", in the sandbox
+    container)."""
     from nightskill.agents.app_finder import DEFAULT_GOAL
     from nightskill.sandbox.local_apps import INTERPRETERS
 
@@ -114,7 +117,7 @@ def desktop_spec(entry: dict[str, Any]) -> dict[str, Any]:
     if process in INTERPRETERS:
         raise ValueError(f"{entry['name']} runs inside {process}, so nightskill cannot tell it apart from its own "
                          "processes; add it to config/apps.yaml with a process name by hand")
-    platform = "macos" if sys.platform == "darwin" else "linux"
+    platform = platform or ("macos" if sys.platform == "darwin" else "linux")
     spec: dict[str, Any] = {"title": entry["name"], "kind": "desktop", "platform": platform, "launch": entry["launch"],
                             "process": process, "wm_class": entry.get("wm_class") or process, "reset": "",
                             "startup_timeout": 60, "goal": DEFAULT_GOAL.format(title=entry["name"]),
@@ -124,15 +127,86 @@ def desktop_spec(entry: dict[str, Any]) -> dict[str, Any]:
     return spec
 
 
-def save_desktop(entry: dict[str, Any]) -> str:
-    """Saves the app installed here as an app nightskill can learn; returns its name."""
+def save_desktop(entry: dict[str, Any], platform: str | None = None) -> str:
+    """Saves the app installed here (or in the sandbox) as an app nightskill can learn; returns its name."""
     from nightskill.agents.app_finder import _unique_name, slug
     from nightskill.config import save_user_app
 
-    spec = desktop_spec(entry)
+    spec = desktop_spec(entry, platform)
     name = _unique_name(slug(entry.get("program") or entry["name"])[:24].strip("-") or "app", spec)
     save_user_app(name, spec)
     return name
+
+
+# Apps apt can install on this computer ---------------------------------------------------------------------
+
+
+def apt_candidates(query: str, limit: int = 3) -> list[dict[str, Any]]:
+    """Debian/Ubuntu packages, not installed yet, that `query` may mean: the package of that exact name first, then
+    the search hits whose name has the query in it. From the package lists this computer has (no sudo, no update)."""
+    if not sys.platform.startswith("linux") or shutil.which("apt-cache") is None:
+        return []
+    from nightskill.sandbox import local_apps
+
+    q = "-".join(re.findall(r"[a-z0-9+.]+", query.lower()))  # "gnome mines" is the package gnome-mines
+    if not local_apps.PACKAGE_RE.match(q):
+        return []
+    found: dict[str, str] = {}
+    try:
+        show = subprocess.run(["apt-cache", "show", "--no-all-versions", q], capture_output=True, text=True, timeout=30)
+        if show.returncode == 0 and (m := re.search(r"^Description(?:-en)?: (.+)$", show.stdout, re.M)):
+            found[q] = m.group(1)
+        hits = subprocess.run(["apt-cache", "search", "--names-only", "--", re.escape(q)], capture_output=True,
+                              text=True, timeout=30)
+    except (OSError, subprocess.TimeoutExpired):
+        return []
+    for line in hits.stdout.splitlines():
+        pkg, _, summary = line.partition(" - ")
+        if local_apps.PACKAGE_RE.match(pkg) and not local_apps._NOT_APPS.search(pkg) and pkg not in found:
+            found[pkg] = summary.strip()
+        if len(found) >= 12:
+            break
+    ranked = sorted(found.items(), key=lambda kv: (kv[0] != q, len(kv[0])))
+    out = [{"kind": "apt", "package": p, "summary": sm, "title": p, "exact": p == q} for p, sm in ranked
+           if not local_apps.is_installed(p)]
+    return out[:limit]
+
+
+def apt_has(package: str) -> bool:
+    """Whether apt on this computer knows a package of this name."""
+    if shutil.which("apt-cache") is None:
+        return False
+    try:
+        return subprocess.run(["apt-cache", "show", "--no-all-versions", package], capture_output=True,
+                              timeout=30).returncode == 0
+    except (OSError, subprocess.TimeoutExpired):
+        return False
+
+
+def apt_install_here(packages: str | list[str], run: Any = None) -> int:
+    """`sudo apt-get install PACKAGE...` on this terminal: sudo asks for the password here and the install waits
+    for it. Returns the exit code."""
+    from nightskill.sandbox import local_apps
+
+    names = [packages] if isinstance(packages, str) else list(packages)
+    for package in names:
+        if not local_apps.PACKAGE_RE.match(package):
+            raise ValueError(f"{package!r} is not a package name")
+    cmd = ["apt-get", "install", "-y", "--no-install-recommends", *names]
+    if os.geteuid() != 0:
+        cmd = ["sudo", *cmd]
+    return int((run or subprocess.run)(cmd).returncode)
+
+
+def new_entries(before: list[dict[str, Any]], package: str) -> list[dict[str, Any]]:
+    """The menu entries an install added (or, when the package was there already, the ones named after it)."""
+    ids = {e["desktop_id"] for e in before}
+    now = installed_here()
+    added = [e for e in now if e["desktop_id"] not in ids]
+    if added:
+        return added
+    want = package.split("-")[0]
+    return [e for e in now if want in (e.get("program") or "").lower() or want in e["desktop_id"].lower()]
 
 
 # Web apps ---------------------------------------------------------------------------------------------------
