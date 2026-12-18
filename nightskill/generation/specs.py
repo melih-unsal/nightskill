@@ -723,6 +723,8 @@ def grounding_problem(spec: ToolSpec, seen: dict[str, set[str]]) -> str | None:
             continue  # the setup creates what the argument names
         for a in case.args:
             role = by_param.get(a.name)
+            if role == CELL and CELL_ADDRESS.fullmatch(a.value.strip().upper()):
+                continue  # any address is a cell of the sheet
             if role and seen.get(role) and a.value.strip() not in seen[role]:
                 near = _close(a.value.strip(), seen[role])
                 return (f"its test passes {a.name}={a.value!r}, but no {role} with that name was seen, so the click "
