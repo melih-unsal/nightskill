@@ -31,6 +31,7 @@ nightskill approvals | approve ID | deny ID      tool calls waiting for your app
 nightskill policy APP [--mode M]                 which tools run, ask you first or never run
 nightskill audit APP                             the last tool calls of APP and how they went
 nightskill export APP [--as FORMAT]              OpenAPI, OpenAI or Anthropic tools, a Python module, a CLI, REST
+nightskill qa URL|APP [--fail-on high]           find bugs instead of learning: errors, broken links, a11y
 nightskill memory l0 | search Q | grep P | promote | approve ID | reject ID
 nightskill providers | doctor | hello            check providers, services, slots and tracing
 nightskill doctor --fix [--local]                repair the browser, folders, .env and local models (asks first)
@@ -48,7 +49,7 @@ nightskill login URL                             log in once from the terminal, 
 
 `learn --lite` continues the app's last run when it did not finish (Ctrl-C, a crash); `--new` starts over.
 `repair`, `heal`, `schedule` and `diff` are explained in [When the app changes](outputs.md#when-the-app-changes). `policy`, `approvals` and
-`audit` are explained in [Safety and approvals](safety.md), `export` in [Export to other formats](export.md).
+`audit` are explained in [Safety and approvals](safety.md), `export` in [Export to other formats](export.md), `qa` in [QA mode](qa.md).
 
 `access`, `captcha`, `session`, `credentials` and `login` are explained in [Hard to reach web apps](web-apps.md).
 

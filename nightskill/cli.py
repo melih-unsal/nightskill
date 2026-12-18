@@ -1312,6 +1312,72 @@ def diff_cmd(
         console.print(f"Last check {h['at']}: {len(h['working'])} working, {len(h['failing'])} broken.", highlight=False)
 
 
+# QA -----------------------------------------------------------------------------------------------------------
+
+
+@app.command()
+def qa(
+    target: str = typer.Argument(..., metavar="URL|APP", help="A web app's link, or a configured or learned web app"),
+    pages: int = typer.Option(30, "--pages", help="Visit at most this many pages"),
+    click: bool = typer.Option(True, "--click/--no-click", help="Click the buttons that are safe to click"),
+    slow_ms: int = typer.Option(3000, "--slow-ms", help="A page slower than this is a finding"),
+    fail_on: str = typer.Option("high", "--fail-on", help="Exit 1 on a finding this bad or worse: high, medium, low "
+                                "or never"),
+    out: Optional[Path] = typer.Option(None, "--out", help="Folder for the reports (default outputs/qa/NAME)"),
+    show_browser: bool = typer.Option(False, "--show-browser", help="Watch the browser while it tests"),
+) -> None:
+    """Test a web app for bugs and gaps instead of learning it: errors, broken links, failed requests, slow pages,
+    unlabeled controls. No model, no cost; writes a report, JSON and JUnit XML."""
+    from urllib.parse import urlparse
+
+    from nightskill import qa as Q
+    from nightskill.config import load_apps_config
+    from nightskill.resolve import is_url
+
+    if fail_on not in ("high", "medium", "low", "never"):
+        _fail(Problem(f"unknown level {fail_on!r}", "use --fail-on high, medium, low or never", code=2))
+    apps = load_apps_config()
+    learned = get_settings().outputs_dir / target
+    if is_url(target):
+        url, name = target, urlparse(target).netloc.replace(":", "-") or "site"
+    elif target in apps and apps[target].get("kind") == "web" and apps[target].get("url"):
+        url, name = os.environ.get("NIGHTSKILL_APP_URL") or apps[target]["url"], target
+    elif target in apps:
+        _fail(Problem(f"{target} is a desktop app, and QA mode tests web apps for now",
+                      "pass a web app's link, or check a desktop app's tools with nightskill heal " + target, code=2))
+    else:
+        _fail(Problem(f"unknown app {target!r}", "pass the web app's link (https://...), or a name from nightskill apps",
+                      code=2))
+    out = out or get_settings().outputs_dir / "qa" / name
+    console.print(f"Testing {url}: up to {pages} pages" + (", clicking safe buttons" if click else "") + "...",
+                  highlight=False)
+    try:
+        with console.status("") as status:
+            res = Q.run(url, max_pages=pages, click=click, slow_ms=slow_ms, headless=not show_browser,
+                        on_page=lambda n, u: status.update(f"page {n}: {u}"))
+    except Exception as exc:  # noqa: BLE001
+        problem = explain(exc)
+        _fail(problem if problem.fix else Problem(f"the browser could not test {url}: {exc}",
+                                                  "nightskill doctor --fix installs the browser"))
+    if learned.is_dir():
+        for gap in Q.gaps(learned):
+            res.add(gap)
+    files = Q.write(res, out, name)
+    c = res.counts()
+    table = Table("severity", "kind", "what", "page")
+    colors = {"high": "red", "medium": "yellow", "low": "dim"}
+    from rich.markup import escape
+
+    for f in res.findings[:25]:
+        table.add_row(f"[{colors[f.severity]}]{f.severity}[/]", f.kind, escape(f.what[:70]), escape(f.page[-40:]))
+    if res.findings:
+        console.print(table)
+    console.print(f"{len(res.pages)} pages, {c['high']} high, {c['medium']} medium, {c['low']} low "
+                  f"({res.seconds}s). Report: {files['report']}", highlight=False)
+    console.print(f"For CI: {files['junit']} (JUnit), {files['findings']} (JSON)", highlight=False)
+    raise typer.Exit(1 if Q.fails(res, fail_on) else 0)
+
+
 # Export -----------------------------------------------------------------------------------------------------
 
 
