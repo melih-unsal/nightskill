@@ -101,21 +101,24 @@ def _shell_path(path: str) -> str:
 
 
 def mcp_setup(app: str, agent: str, server: str, sandbox_url: str = "http://localhost:7001",
-              app_url: str | None = None) -> str:
+              app_url: str | None = None, python: str = "python") -> str:
     """How to register the app's MCP server with `agent`: a shell command, or a JSON snippet for Copilot.
 
-    `server` is the path of outputs/<app>/mcp_server/server.py on the user's machine.
+    `server` is the path of outputs/<app>/mcp_server/server.py on the user's machine, `python` the interpreter
+    that runs it there: the CLI passes its own (sys.executable), which has the server's packages, because a bare
+    `python` may not exist (Ubuntu, macOS) or may be another environment's.
     """
     name = f"nightskill-{app}"
     envs = {"NIGHTSKILL_SANDBOX_URL": sandbox_url} | ({"NIGHTSKILL_APP_URL": app_url} if app_url else {})
     path = _shell_path(server)
+    py = python if python == "python" else shlex.quote(python)
     if check_agent(agent) == "claude":
-        return f"claude mcp add {name} " + " ".join(f"-e {k}={v}" for k, v in envs.items()) + f" -- python {path}"
+        return f"claude mcp add {name} " + " ".join(f"-e {k}={v}" for k, v in envs.items()) + f" -- {py} {path}"
     if agent == "codex":
-        return f"codex mcp add {name} " + " ".join(f"--env {k}={v}" for k, v in envs.items()) + f" -- python {path}"
+        return f"codex mcp add {name} " + " ".join(f"--env {k}={v}" for k, v in envs.items()) + f" -- {py} {path}"
     if agent == "gemini":
-        return "gemini mcp add -s user " + " ".join(f"-e {k}={v}" for k, v in envs.items()) + f" {name} python {path}"
-    snippet = {"mcpServers": {name: {"type": "local", "command": "python", "args": [server],
+        return "gemini mcp add -s user " + " ".join(f"-e {k}={v}" for k, v in envs.items()) + f" {name} {py} {path}"
+    snippet = {"mcpServers": {name: {"type": "local", "command": python, "args": [server],
                                      "env": envs, "tools": ["*"]}}}
     head = "# add to ~/.copilot/mcp-config.json" + (" ($PWD: your nightskill folder)" if server.startswith("$PWD") else "")
     return head + "\n" + json.dumps(snippet, indent=2)
