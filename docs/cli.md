@@ -152,6 +152,6 @@ error  Cannot reach the nightskill API at http://localhost:8000.
 fix    Start it with `docker compose up`, or learn without Docker: nightskill learn URL --lite (or an app's name).
 ```
 
-A missing extra names the `pip install` that adds it, a busy port names the option that moves it, and an error
+A missing extra names the `pip install` that adds it, a port you chose that is busy names the option that moves it (a busy default port moves to a free one by itself), and an error
 of the API names the command that helps (`nightskill runs` for an unknown run). Set `NIGHTSKILL_DEBUG=1` to see
 the full traceback of an unexpected failure.

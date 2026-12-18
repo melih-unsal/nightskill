@@ -4,6 +4,7 @@ from __future__ import annotations
 
 import asyncio
 import http.server
+import io
 import os
 import socket
 import threading
@@ -14,6 +15,7 @@ import pytest
 import yaml
 from fastapi import FastAPI
 from fastapi.testclient import TestClient
+from rich.console import Console
 from typer.testing import CliRunner
 
 from nightskill import events, lite
@@ -116,8 +118,33 @@ def test_busy_port_is_reported_with_the_flag_to_change_it() -> None:
         busy = s.getsockname()[1]
         assert not lite.port_free("127.0.0.1", busy)
         with pytest.raises(lite.LiteError, match="in use") as err:
-            lite.check_ports(lite.LiteOptions(api_port=0, daemon_port=busy))
+            lite.check_ports(lite.LiteOptions(api_port=0, daemon_port=busy, ports_given=frozenset({"daemon"})))
         assert "--daemon-port" in err.value.fix
+
+
+def test_a_busy_default_port_moves_to_the_next_free_one() -> None:
+    # Another run (or any program) on 8100 used to stop `nightskill learn APP --lite` with "port 8100 is in use".
+    with socket.socket() as a, socket.socket() as b:
+        a.bind(("127.0.0.1", 0))
+        a.listen()
+        busy = a.getsockname()[1]
+        b.bind(("127.0.0.1", 0))
+        b.listen()
+        out = io.StringIO()
+        opts = lite.LiteOptions(api_port=busy, daemon_port=b.getsockname()[1])
+        lite.check_ports(opts, Console(file=out, width=200))
+        assert opts.api_port != busy and lite.port_free("127.0.0.1", opts.api_port)
+        assert opts.daemon_port not in (busy, b.getsockname()[1], opts.api_port)
+        assert f"Port {busy} is in use: the API runs on {opts.api_port}." in out.getvalue()
+        assert opts.api_url == f"http://127.0.0.1:{opts.api_port}"
+
+
+def test_the_cli_pins_only_the_ports_it_was_given() -> None:
+    from nightskill.cli import _lite_ports
+
+    assert lite.LiteOptions(**_lite_ports(None, None)).ports_given == frozenset()
+    opts = lite.LiteOptions(**_lite_ports(8200, None))
+    assert (opts.api_port, opts.daemon_port, opts.ports_given) == (8200, 7201, frozenset({"api"}))
 
 
 def test_config_dir_falls_back_to_the_copy_in_the_wheel(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:

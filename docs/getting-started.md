@@ -18,7 +18,7 @@ When everything is healthy, the API prints where to go:
 
 ```text
 +----------------------------------------------------+
-|               nightskill 0.7.1 is up               |
+|               nightskill 0.7.2 is up               |
 +----------------------------------------------------+
 | Control room (UI):        http://localhost:5173    |
 | API:                      http://localhost:8000    |
@@ -68,11 +68,14 @@ Playwright does not have it yet. When a frontend build is found (`npm run build`
 
 | Option | Default | |
 | --- | --- | --- |
-| `--api-port` | 8100 | API and control room |
-| `--daemon-port` | 7201 | the browser slot (`nightskill daemon --web-only`) |
+| `--api-port` | 8100, or the next free port | API and control room |
+| `--daemon-port` | 7201, or the next free port | the browser slot (`nightskill daemon --web-only`) |
 | `--keep-open` | off | keep the API and the control room up after the run, until Ctrl-C |
 | `--no-browser` | off | do not open the live page |
 | `--new` | off | start a new run even when the app's last run did not finish |
+
+When another program (or another run) has a default port, the run takes the next free one and says so. A port
+you give with `--api-port` or `--daemon-port` is kept, and the run stops if it is taken.
 
 Everything lives in `<data dir>/lite/` (the database in `pgdata/`, the logs in `nightskill.log` and
 `daemon.log`), the tools in `outputs/<app>/`. Memory uses the hash embedder unless you set
