@@ -48,7 +48,7 @@ sandbox browsers, the code generator writes and tests an MCP server, and nine to
 $0.46. Then Claude Code answers "Which of our customers are still leads? Mark Barbara Liskov as active." with
 two tool calls.
 
-<video class="ns-video" src="../demo-crm.mp4" controls muted loop playsinline preload="metadata"
+<video class="ns-video" src="../demo-crm.mp4" poster="../videos/posters/demo-crm.jpg" controls muted loop playsinline preload="metadata"
        aria-label="nightskill learning the Acme CRM admin panel"></video>
 
 ## A desktop app: Mousepad
@@ -57,7 +57,7 @@ Asked for "a text editor" in plain words. The app finder picks Mousepad, two age
 dialogs in parallel sandbox desktops, and the verified tools come out (five in the run on the video, eight in
 the latest run).
 
-<video class="ns-video" src="../demo.mp4" controls muted loop playsinline preload="metadata"
+<video class="ns-video" src="../demo.mp4" poster="../videos/posters/demo.jpg" controls muted loop playsinline preload="metadata"
        aria-label="nightskill learning Mousepad"></video>
 
 ## A web app: regex101.com
@@ -66,7 +66,7 @@ The same flow on a public web site, sped up about 47 times: 17 minutes of explor
 agents type patterns, switch the regex flavor, open the substitution and unit test pages, and avoid Save &
 Share, sign in and the Pro upsells. Three tools came out verified: count matches, substitute and switch flavor.
 
-<video class="ns-video" src="../demo-web.mp4" controls muted loop playsinline preload="metadata"
+<video class="ns-video" src="../demo-web.mp4" poster="../videos/posters/demo-web.jpg" controls muted loop playsinline preload="metadata"
        aria-label="nightskill learning regex101.com"></video>
 
 What did not ship, and why, is in its
