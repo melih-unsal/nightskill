@@ -10,6 +10,7 @@ from __future__ import annotations
 import asyncio
 import io
 import os
+import re
 import shlex
 import subprocess
 import tempfile
@@ -97,6 +98,20 @@ def _shown_cells(table: Any, rows: int = 80, cols: int = 40) -> list[int]:
     return found
 
 
+CELL_ADDRESS = re.compile(r"^([A-Z]{1,3})([1-9]\d{0,6})$")
+
+
+def cell_index(address: str) -> tuple[int, int] | None:
+    """(row, column) of a cell address from 0: 'A1' is (0, 0), 'AB12' is (11, 27). None for anything else."""
+    m = CELL_ADDRESS.match((address or "").strip().upper())
+    if not m:
+        return None
+    col = 0
+    for ch in m.group(1):
+        col = col * 26 + ord(ch) - ord("A") + 1
+    return int(m.group(2)) - 1, col - 1
+
+
 class LinuxAtspiDriver(UIDriver):
     name = "atspi"
 
@@ -106,6 +121,7 @@ class LinuxAtspiDriver(UIDriver):
         self.proc: subprocess.Popen | None = None
         self._last: list[tuple[Element, Any]] = []  # elements of the last snapshot with their accessibles
         self._last_ts = 0.0
+        self._tables: list[tuple[Any, str, str]] = []  # spreadsheet tables of the last snapshot: (accessible, path, window)
         self._click_mode = os.environ.get("NIGHTSKILL_CLICK_MODE", "mouse")  # mouse | action
 
     async def _call(self, fn, *args):  # noqa: ANN001, ANN202
@@ -280,6 +296,7 @@ class LinuxAtspiDriver(UIDriver):
             self._last = []
             return snap
         pairs: list[tuple[Element, Any]] = []
+        tables: list[tuple[Any, str, str]] = []
         texts: list[str] = []
         counter = 0
         active_title = ""
@@ -330,6 +347,7 @@ class LinuxAtspiDriver(UIDriver):
                     # Large tables and lists: cap children so a 10k row view cannot blow up the snapshot.
                     children = list(range(min(n, 200)))
                     if role == "table" and n > 200:
+                        tables.append((acc, path, title))
                         # A spreadsheet's table has a child for every cell of the sheet: the first 200 are its first
                         # row. The cells on screen that hold a value, and the cursor's cell, are read too: they are
                         # where a spreadsheet shows what a tool did.
@@ -345,7 +363,35 @@ class LinuxAtspiDriver(UIDriver):
         snap.elements = [p[0] for p in pairs]
         snap.texts = texts[:40]
         self._last, self._last_ts = pairs, time.time()
+        self._tables = tables
         return snap
+
+    def _cell(self, address: str) -> tuple[Element | None, Any]:
+        """A sheet's cell by its address, when it is on screen. A snapshot lists only the cells of a sheet that
+        hold a value (and its first row): an empty cell is reached by its row and column, so a tool can select
+        or fill any cell it can see."""
+        import pyatspi
+
+        rc = cell_index(address)
+        if rc is None:
+            return None, None
+        w, h = _screen_size()
+        for table, path, window in self._tables:
+            try:
+                t = table.queryTable()
+                if rc[0] >= t.nRows or rc[1] >= t.nColumns:
+                    continue
+                cell = t.getAccessibleAt(*rc)
+                states = cell.getState()
+                if not states.contains(pyatspi.STATE_SHOWING):
+                    continue
+                el = self._element(cell, "table cell", (cell.name or "").strip() or address.upper(), states,
+                                   f"{path}.{rc[0] * t.nColumns + rc[1]}", window, w, h)
+            except Exception:  # noqa: BLE001 - the sheet closed or scrolled while it was read
+                continue
+            if el is not None and el.bbox is not None:
+                return el, cell
+        return None, None
 
     def _element(self, acc, role, name, state_set, path, window, sw, sh) -> Element | None:  # noqa: ANN001, PLR0913
         import pyatspi
@@ -431,6 +477,8 @@ class LinuxAtspiDriver(UIDriver):
             self._snapshot_sync()
             if action.selector:
                 el = resolve_selector([p[0] for p in self._last], action.selector)
+        if el is None and action.selector and action.selector.get("role") == "table cell":
+            return self._cell(str(action.selector.get("name") or ""))
         if el is None:
             return None, None
         acc = next((p[1] for p in self._last if p[0] is el), None)
@@ -491,12 +539,17 @@ class LinuxAtspiDriver(UIDriver):
                 time.sleep(0.3)
                 return ActionResult(ok=True, target=el, point=point)
             if action.kind == "type":
+                cell = el.role == "table cell"
                 self._click(el, acc)
                 time.sleep(0.15)
                 if action.clear:
-                    xdotool("key", "--clearmodifiers", "ctrl+a")
-                    xdotool("key", "BackSpace")
+                    # In a sheet ctrl+a selects every cell: Delete empties the one cell instead.
+                    xdotool("key", "--clearmodifiers", *(["Delete"] if cell else ["ctrl+a", "BackSpace"]))
                 xdotool("type", "--delay", "25", "--", action.text or "")
+                if cell:
+                    # Text typed into a cell is only its value once the edit is ended: a read right after would
+                    # find the cell still empty, and a formula still unworked.
+                    xdotool("key", "--clearmodifiers", "Return")
                 time.sleep(0.2)
                 return ActionResult(ok=True, target=el, point=point)
             return ActionResult(ok=False, error=f"unsupported action {action.kind}")
