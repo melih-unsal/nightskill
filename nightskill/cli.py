@@ -1540,9 +1540,9 @@ def _teach_target(target: str, app: Optional[str]) -> tuple[str, Optional[str]]:
     from nightskill.record import app_name_for
     from nightskill.resolve import is_url
 
-    if is_url(target):
-        return app or app_name_for(target), target
     apps = load_apps_config()
+    if is_url(target):
+        return app or app_name_for(target, apps), target
     learned = get_settings().outputs_dir / target
     cfg = apps.get(target) or {}
     if cfg and cfg.get("kind") != "web" and not (learned / "mcp_server").is_dir():
@@ -1593,7 +1593,8 @@ def record(
     console.print(f"[green]Recorded[/] {spec.name} ({len(spec.steps)} steps"
                   + (f", arguments: {', '.join(p.name for p in spec.params)}" if spec.params else "") + ")")
     for i, st in enumerate(spec.steps, 1):
-        console.print(f"  {i}. {escape(st.op)} {escape(' '.join(str(x) for x in (st.role, st.name or st.css, st.text or st.keys) if x))}",
+        what = " ".join(str(x) for x in (st.role, st.name or st.css, st.text or st.keys) if x)
+        console.print(f"  {i}. {escape(st.op)} {escape(what or ('the page' if st.op == 'read' else ''))}".rstrip(),
                       highlight=False)
     console.print(f"Saved in {rec}. Test it: nightskill test {app_}  Use it: nightskill install-skills {app_}",
                   highlight=False)
