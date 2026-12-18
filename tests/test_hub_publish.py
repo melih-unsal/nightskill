@@ -1,0 +1,155 @@
+"""The hub: search it, check a download against its checksum, and share an app as a pull request."""
+
+from __future__ import annotations
+
+import json
+import shutil
+from pathlib import Path
+
+import httpx
+import pytest
+from typer.testing import CliRunner
+
+from nightskill import hub
+from nightskill.cli import app as cli
+
+ROOT = Path(__file__).resolve().parent.parent
+
+
+def _copy(app: str, dest: Path) -> Path:
+    shutil.copytree(ROOT / "outputs" / app, dest / app, ignore=shutil.ignore_patterns("__pycache__", ".pytest_cache"),
+                    dirs_exist_ok=True)
+    return dest / app
+
+
+def test_search_finds_apps_by_name_typo_task_and_what_they_are() -> None:
+    index = json.loads((ROOT / "outputs" / hub.INDEX).read_text())
+    assert hub.search("regex", index)[0]["app"]["name"] == "regex101"
+    assert hub.search("libreofice writer", index)[0]["app"]["name"] == "libreoffice-writer"
+    word = hub.search("word count", index)
+    assert {r["app"]["name"] for r in word[:2]} == {"abiword", "libreoffice-writer"}
+    assert "abiword_word_count" in word[0]["tools"] + word[1]["tools"]
+    assert "libreoffice-calc" in [r["app"]["name"] for r in hub.search("spreadsheet", index)]
+    assert hub.search("zzqx nothing", index) == []
+
+
+def test_every_file_has_a_checksum_in_the_index() -> None:
+    index = json.loads((ROOT / "outputs" / hub.INDEX).read_text())
+    for e in index["apps"]:
+        assert set(e["sha256"]) == set(e["files"])
+        f = e["files"][0]
+        assert e["sha256"][f] == hub.sha256(ROOT / "outputs" / e["name"] / f)
+
+
+def test_a_download_that_does_not_match_its_checksum_is_refused(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:
+    index = {"apps": [{"name": "todo", "files": ["report.md"], "sha256": {"report.md": "0" * 64}}]}
+    monkeypatch.setattr(hub, "repo_outputs", lambda: None)
+    monkeypatch.setattr(hub, "load_index", lambda: index)
+
+    def transport(req: httpx.Request) -> httpx.Response:
+        return httpx.Response(200, content=b"changed on the way")
+
+    real = httpx.Client
+    monkeypatch.setattr(hub.httpx, "Client", lambda **kw: real(transport=httpx.MockTransport(transport), **kw))
+    with pytest.raises(ValueError, match="checksum"):
+        hub.fetch("todo", tmp_path)
+    index["apps"][0]["sha256"]["report.md"] = __import__("hashlib").sha256(b"changed on the way").hexdigest()
+    assert (hub.fetch("todo", tmp_path) / "report.md").read_bytes() == b"changed on the way"
+    index["apps"][0]["files"] = ["../escape.txt"]
+    with pytest.raises(ValueError, match="outside"):
+        hub.fetch("todo", tmp_path)
+
+
+def test_check_refuses_secrets_missing_parts_and_untested_apps(tmp_path: Path) -> None:
+    app = _copy("todo", tmp_path)
+    assert hub.check(app) == []
+    (app / "mcp_server" / "failures.jsonl").write_text('{"tool": "todo_add"}\n')
+    assert "mcp_server/failures.jsonl" not in hub._files(app)  # what happened on one machine stays there
+    (app / "notes.txt").write_text("my key sk-ant-api03-" + "x" * 40)
+    (app / "session.json").write_text('{"storage_state": {"cookies": []}}')
+    problems = hub.check(app)
+    assert any("notes.txt holds an Anthropic API key" in p for p in problems)
+    assert any("session.json holds a saved browser session" in p for p in problems)
+    shutil.rmtree(app / "mcp_server" / "tests")
+    assert "mcp_server/tests has no tests" in hub.check(app)
+    (app / "report.md").unlink()
+    assert hub.check(app) == ["report.md is missing"]
+
+
+class FakeGitHub:
+    """Stands in for `gh` and `git`: records the commands, clones a local copy of the hub."""
+
+    def __init__(self, hub_copy: Path) -> None:
+        self.hub_copy = hub_copy
+        self.calls: list[list[str]] = []
+
+    def __call__(self, cmd: list[str], cwd: Path | None) -> str:
+        self.calls.append(cmd)
+        if cmd[:3] == ["gh", "api", "user"]:
+            return "ada"
+        if cmd[:2] == ["git", "clone"]:
+            shutil.copytree(self.hub_copy, Path(cmd[-1]))
+        if cmd[:3] == ["gh", "pr", "create"]:
+            return "https://github.com/melih-unsal/nightskill/pull/99"
+        return ""
+
+
+def _hub_copy(tmp_path: Path) -> Path:
+    repo = tmp_path / "upstream"
+    (repo / "config").mkdir(parents=True)
+    shutil.copy(ROOT / "config" / "apps.yaml", repo / "config" / "apps.yaml")
+    _copy("calculator", repo / "outputs")
+    return repo
+
+
+def test_publish_opens_a_pull_request_from_the_users_fork(tmp_path: Path) -> None:
+    gh = FakeGitHub(_hub_copy(tmp_path))
+    mine = _copy("todo", tmp_path / "mine")
+    res = hub.publish("todo", mine, run=gh, workdir=tmp_path / "work", note="tried on TodoMVC 1.2")
+    assert res["url"].endswith("/pull/99") and res["login"] == "ada" and not res["updated"]
+    clone = tmp_path / "work" / "hub"
+    index = json.loads((clone / "outputs" / hub.INDEX).read_text())
+    assert {e["name"] for e in index["apps"]} == {"calculator", "todo"}
+    assert (clone / "outputs" / "todo" / "mcp_server" / "server.py").exists()
+    cmds = [" ".join(c[:3]) for c in gh.calls]
+    assert "gh repo fork" in cmds and "gh pr create" in cmds
+    push = next(c for c in gh.calls if c[:2] == ["git", "push"])
+    assert push[3] == "https://github.com/ada/nightskill.git" and push[4].startswith("HEAD:hub/todo-")
+    pr = next(c for c in gh.calls if c[:3] == ["gh", "pr", "create"])
+    body = pr[pr.index("--body") + 1]
+    assert "`todo_add`" in body and "tried on TodoMVC 1.2" in body and pr[pr.index("--head") + 1].startswith("ada:")
+
+
+def test_publish_refuses_a_folder_with_a_secret_before_any_command(tmp_path: Path) -> None:
+    gh = FakeGitHub(_hub_copy(tmp_path))
+    mine = _copy("todo", tmp_path / "mine")
+    (mine / "report.md").write_text("token ghp_" + "a" * 36)
+    with pytest.raises(ValueError, match="GitHub token"):
+        hub.publish("todo", mine, run=gh, workdir=tmp_path / "work")
+    assert gh.calls == []
+
+
+def test_the_cli_searches_and_checks_before_publishing(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:
+    from nightskill.config import get_settings
+
+    res = CliRunner().invoke(cli, ["hub", "search", "word", "count"])
+    assert res.exit_code == 0 and "abiword_word_count" in res.output
+    res = CliRunner().invoke(cli, ["hub", "search", "zzqx"])
+    assert res.exit_code == 1 and "nightskill learn" in res.output
+    res = CliRunner().invoke(cli, ["hub"])
+    assert res.exit_code == 0 and "learned apps, ready to install" in res.output
+    _copy("todo", get_settings().outputs_dir)
+    res = CliRunner().invoke(cli, ["hub", "publish", "todo", "--dry-run"])
+    assert res.exit_code == 0 and "6 verified tools" in res.output and "no secrets found" in res.output
+    monkeypatch.setenv("PATH", str(tmp_path))  # no gh here
+    res = CliRunner().invoke(cli, ["hub", "publish", "todo", "--yes"])
+    assert res.exit_code == 1 and "cli.github.com" in res.output
+    res = CliRunner().invoke(cli, ["hub", "publish", "nope"])
+    assert res.exit_code == 1 and "nightskill learn nope" in res.output
+
+
+def test_every_app_in_the_hub_passes_the_publish_check() -> None:
+    # A pull request that adds an app to outputs/ runs this in CI: no secrets, every part there, tests included.
+    for d in sorted((ROOT / "outputs").iterdir()):
+        if (d / "mcp_server" / "tool_specs.json").exists():
+            assert hub.check(d) == [], d.name
