@@ -352,6 +352,7 @@ def shows_value(st: "Step") -> bool:
     return bool(re.match(r"^[^:{}]{2,40}:\s*(\{\w+\}|[^:{}]{1,60})\s*$", st.name or ""))
 
 
+CELL_ADDRESS = re.compile(r"[A-Z]{1,3}[1-9]\d{0,6}")
 NOT_READABLE_ROLES = {"push button", "button", "menu", "menu item", "menuitem", "toggle button", "link", "page tab", "tab"}
 
 
@@ -366,12 +367,16 @@ def validate_spec(spec: ToolSpec, allowed_evidence: set[int], results: list[dict
     # one (an editor's document). With several (a web page's result fields) a guess is often wrong: the model is
     # told which ones exist instead.
     controls = [r for r in results or [] if r.get("role") and not r.get("input")]
+    # A sheet's cells are one place results show in, but which cell is the tool's to say: never guessed.
+    pointable = [r for r in controls if r.get("role") != "table cell"]
 
     def weight(r: dict[str, Any]) -> int:  # changes by other actions than typing into it
         return int(r.get("count") or 0) - int(r.get("typed") or 0)
     # One control, or one that changes far more than the others (a document next to a font size field).
     where = controls[0] if len(controls) == 1 or (
         len(controls) > 1 and weight(controls[0]) >= max(5, 5 * max(weight(r) for r in controls[1:]))) else None
+    if where not in pointable:
+        where = None
     options = " or ".join(f"{r['role']} '{r['name']}'" for r in controls[:3])
     status_text = any(not r.get("role") for r in results or [])  # results also show up as visible text
     typed_queries: set[tuple[str, str]] = set()
@@ -595,6 +600,8 @@ def grounding_problem(spec: ToolSpec, seen: dict[str, set[str]]) -> str | None:
             continue  # named after data or an argument ("Delete {title}"): the test values are checked below
         if st.name in names or (st.op == "type" and st.name == ""):
             continue
+        if st.role.lower() == "table cell" and CELL_ADDRESS.fullmatch(st.name):
+            continue  # a sheet lists only the cells that hold a value: any address is a cell
         if st.name in every:
             roles = sorted(r for r, ns in seen.items() if st.name in ns)
             return f"'{st.name}' was seen as {' / '.join(roles)}, not as {st.role}: use the role the screen shows"

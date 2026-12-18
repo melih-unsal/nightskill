@@ -57,6 +57,46 @@ def take_screenshot_png() -> bytes:
         return buf.getvalue()
 
 
+MAX_SHOWN_CELLS = 300
+
+
+def _shown_cells(table: Any, rows: int = 80, cols: int = 40) -> list[int]:
+    """Child indexes of a large table's cells on screen that hold a value or have the focus.
+
+    Walks the table by row and column from the top left while cells are showing: a sheet scrolled away from A1
+    is not read (its first cells are not showing), which only costs the values, never a wrong one."""
+    import pyatspi
+
+    try:
+        t = table.queryTable()
+        ncols = t.nColumns
+    except Exception:  # noqa: BLE001 - not a table that tells its cells
+        return []
+    found: list[int] = []
+    for r in range(min(rows, t.nRows)):
+        row_shown = False
+        for c in range(min(cols, ncols)):
+            try:
+                cell = t.getAccessibleAt(r, c)
+                states = cell.getState()
+            except Exception:  # noqa: BLE001
+                break
+            if not states.contains(pyatspi.STATE_SHOWING):
+                break
+            row_shown = True
+            try:
+                text = cell.queryText().getText(0, -1)
+            except Exception:  # noqa: BLE001
+                text = ""
+            if text.strip() or states.contains(pyatspi.STATE_FOCUSED):
+                found.append(r * ncols + c)
+                if len(found) >= MAX_SHOWN_CELLS:
+                    return found
+        if not row_shown:
+            break
+    return found
+
+
 class LinuxAtspiDriver(UIDriver):
     name = "atspi"
 
@@ -288,7 +328,13 @@ class LinuxAtspiDriver(UIDriver):
                     except Exception:  # noqa: BLE001
                         n = 0
                     # Large tables and lists: cap children so a 10k row view cannot blow up the snapshot.
-                    for ci in reversed(range(min(n, 200))):
+                    children = list(range(min(n, 200)))
+                    if role == "table" and n > 200:
+                        # A spreadsheet's table has a child for every cell of the sheet: the first 200 are its first
+                        # row. The cells on screen that hold a value, and the cursor's cell, are read too: they are
+                        # where a spreadsheet shows what a tool did.
+                        children += [i for i in _shown_cells(acc) if i not in children]
+                    for ci in reversed(children):
                         try:
                             child = acc.getChildAtIndex(ci)
                         except Exception:  # noqa: BLE001

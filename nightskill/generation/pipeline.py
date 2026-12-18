@@ -39,7 +39,10 @@ log = get_logger(__name__)
 FIX_ROUNDS = 2  # test -> fix -> test again, for tools whose generated test failed
 CODEGEN_BATCH = 6  # tools in one codegen answer: more at once and the specs get sloppy or cut off
 CODEGEN_PARALLEL = 3  # codegen calls at once when building from the catalog
-READ_ROLES = {"text", "textbox", "entry", "spin button", "combo box", "label", "document", "paragraph", "terminal"}
+READ_ROLES = {"text", "textbox", "entry", "spin button", "combo box", "label", "document", "paragraph", "terminal",
+              "table cell"}
+CELL = "table cell"
+CELL_NAME = "<cell address, e.g. A1>"
 INPUT_ROLES = {"combo box", "spin button"}  # where the user types a query, rarely where a result shows
 _PATHLIKE = re.compile(r"^[\d.]+$")
 _TEXT_KEY = re.compile(r"^text\d+$")
@@ -89,14 +92,20 @@ async def result_targets(app: str) -> list[dict[str, Any]]:
             else:
                 name = "" if _PATHLIKE.match(rest) else rest
             own = typed_into == (role, name) and bool(role)
-            if not own and change.get("from") in (None, "None"):
+            if role == CELL:
+                # Every cell of a sheet is one place results show in: an empty cell is not listed, so one that
+                # was not there before was empty, and now holds what the action did.
+                name, own = CELL_NAME, False
+            elif not own and change.get("from") in (None, "None"):
                 continue  # it appeared (a panel opened), it did not change
             item = found.setdefault((role, name), {"role": role, "name": name, "count": 0, "typed": 0, "examples": []})
             item["count"] += 1
             item["typed"] += own
             if len(item["examples"]) < 2 and change.get("to") and not own:
                 action = e["description"].split(" -> ")[0][:70]
-                item["examples"].append(f"{action}: {str(change.get('from'))[:40]!r} -> {str(change.get('to'))[:40]!r}")
+                cell = f"{rest} " if role == CELL else ""
+                was = "" if cell and change.get("from") in (None, "None") else str(change.get("from"))  # an empty cell
+                item["examples"].append(f"{action}: {cell}{was[:40]!r} -> {str(change.get('to'))[:40]!r}")
     for item in found.values():
         # Only typing changed it: an input. A document typed into that Replace also changes is a result too.
         # Nearly only: a search field changed 51 times by typing and twice by keys that reached it while the
@@ -152,6 +161,9 @@ def describe_tools(tools: Any) -> str:
 
 def render_results(results: list[dict[str, Any]]) -> str:
     def where(r: dict[str, Any]) -> str:
+        if r["role"] == CELL:
+            return ("a cell of the sheet (read source element, role 'table cell', name the cell's address such as "
+                    "'A1' or a {param}; an empty cell reads as '')")
         return f"{r['role']} '{r['name']}' (read source element)" if r["role"] else "visible text (read source texts)"
 
     outputs = [r for r in results if not r.get("input")][:6]

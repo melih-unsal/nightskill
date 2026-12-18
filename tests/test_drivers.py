@@ -323,3 +323,23 @@ def test_a_new_window_is_swept_once_so_its_toolbars_report_where_they_are(monkey
     drv._settle_geometry()
     assert moves == []
 
+
+def test_a_sheet_lists_the_cells_on_screen_that_hold_a_value(monkeypatch):
+    import sys
+    import types
+
+    from nightskill.drivers import atspi
+
+    monkeypatch.setitem(sys.modules, "pyatspi", types.SimpleNamespace(STATE_SHOWING="showing", STATE_FOCUSED="focused"))
+    values = {(0, 0): "5", (1, 0): "7", (2, 0): "12", (1, 2): "x"}
+
+    def cell(r: int, c: int):  # noqa: ANN202
+        states = {"showing"} if r < 30 and c < 15 else set()
+        if (r, c) == (3, 0):
+            states.add("focused")
+        return types.SimpleNamespace(
+            getState=lambda: types.SimpleNamespace(contains=lambda s: s in states),
+            queryText=lambda: types.SimpleNamespace(getText=lambda a, b: values.get((r, c), "")))
+
+    table = types.SimpleNamespace(queryTable=lambda: types.SimpleNamespace(nRows=1048576, nColumns=16384, getAccessibleAt=cell))
+    assert atspi._shown_cells(table) == [0, 16384, 16386, 2 * 16384, 3 * 16384]
