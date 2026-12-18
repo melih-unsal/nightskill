@@ -235,8 +235,10 @@ Haiku and the code generator on Claude Sonnet.
 pip install "nightskill[lite]"
 nightskill init                                            # pick a model provider, check the key
 nightskill learn https://your.app --lite --connect claude  # learn, test, install into Claude Code
+nightskill learn slack --lite                              # or a name: the web app, or the app on this computer
 ```
 
-Desktop apps and the full control room run with `docker compose up`; the quick start has both.
+A desktop app installed on your Linux computer is learned on a private desktop, without Docker. The full control
+room runs with `docker compose up`; the quick start has both.
 
 [Read the quick start :octicons-arrow-right-24:](getting-started.md){ .md-button .md-button--primary }

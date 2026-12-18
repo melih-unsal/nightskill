@@ -33,6 +33,7 @@ def apps(monkeypatch: pytest.MonkeyPatch) -> None:
     import nightskill.config as config
 
     monkeypatch.setattr(config, "load_apps_config", lambda: APPS)
+    monkeypatch.setattr(cli, "_api_up", lambda: True)
 
 
 def test_a_typo_asks_did_you_mean_and_starts_the_pick(apps: None, monkeypatch: pytest.MonkeyPatch) -> None:
@@ -89,8 +90,16 @@ def test_no_match_says_how_to_name_the_app(apps: None, monkeypatch: pytest.Monke
     assert "error  Nothing in apt matches." in res.output and "nightskill apps" in res.output
 
 
-def test_lite_mode_matches_web_apps_only_and_without_the_api(apps: None, monkeypatch: pytest.MonkeyPatch) -> None:
+def test_lite_mode_matches_without_the_api(apps: None, monkeypatch: pytest.MonkeyPatch) -> None:
+    from nightskill import app_lookup
+
     seen: dict[str, Any] = {}
+
+    async def no_web(q: str, use_model: bool = True) -> list:
+        return []
+
+    monkeypatch.setattr(app_lookup, "desktop_candidates", lambda q, entries=None, limit=3: [])
+    monkeypatch.setattr(app_lookup, "web_candidates", no_web)
     monkeypatch.setattr(cli, "_req", lambda *a, **k: pytest.fail("lite mode must not call an API"))
     monkeypatch.setattr(lite, "run_lite", lambda target, opts, console: seen.update(target=target) or {"status": "done"})
     res = CliRunner().invoke(cli.app, ["learn", "task list", "--lite", "--no-browser", "--yes"])
@@ -99,7 +108,49 @@ def test_lite_mode_matches_web_apps_only_and_without_the_api(apps: None, monkeyp
     assert res.exit_code == 0, res.output
     assert seen["target"] == "todo"
     res = CliRunner().invoke(cli.app, ["learn", "nothing-like-it", "--lite"])
-    assert res.exit_code == 1 and "unknown web app" in res.output and "todo" in res.output
+    assert res.exit_code == 1 and "no app named 'nothing-like-it'" in res.output and "https://" in res.output
+
+
+def test_lite_offers_the_app_installed_here_and_the_web_app(apps: None, monkeypatch: pytest.MonkeyPatch,
+                                                           tmp_path: Any) -> None:
+    from nightskill import app_lookup
+
+    entry = {"desktop_id": "slack", "name": "Slack", "generic_name": "", "comment": "Team communication",
+             "launch": "slack", "program": "slack", "categories": [], "keywords": [], "wm_class": "Slack"}
+
+    async def web(q: str, use_model: bool = True) -> list:
+        return [{"kind": "web", "title": "Slack", "url": "https://app.slack.com", "login": True}]
+
+    seen: dict[str, Any] = {}
+    saved: dict[str, Any] = {}
+    monkeypatch.setattr(app_lookup, "installed_here", lambda: [entry])
+    monkeypatch.setattr(app_lookup, "web_candidates", web)
+    import nightskill.config as config
+
+    monkeypatch.setattr(config, "save_user_app", lambda name, spec: saved.update({name: spec}))
+    monkeypatch.setattr(lite, "run_lite", lambda target, opts, console: seen.update(target=target) or {"status": "done"})
+    monkeypatch.setattr(lite, "app_kind", lambda target: "web")
+    res = CliRunner().invoke(cli.app, ["learn", "slack", "--lite", "--no-browser"], input="2\n")
+    assert res.exit_code == 0, res.output
+    assert "1) Slack, the app installed on this computer (slack)" in res.output
+    assert "2) Slack on the web: https://app.slack.com (you will be asked to sign in)" in res.output
+    assert seen["target"] == "https://app.slack.com"
+    res = CliRunner().invoke(cli.app, ["learn", "slack", "--lite", "--no-browser"], input="1\n")
+    assert res.exit_code == 0, res.output
+    assert seen["target"] == "slack" and saved["slack"]["kind"] == "desktop" and saved["slack"]["process"] == "slack"
+    res = CliRunner().invoke(cli.app, ["learn", "slack", "--lite", "--no-browser"], input="n\n")
+    assert res.exit_code == 1 and "Nothing was started." in res.output
+    res = CliRunner().invoke(cli.app, ["learn", "slack", "--lite", "--no-browser"], input="maybe\n2\n")
+    assert res.exit_code == 0 and "Type a number from 1 to 2, or n for none." in res.output
+    assert seen["target"] == "https://app.slack.com"
+    res = CliRunner().invoke(cli.app, ["learn", "slack", "--lite", "--no-browser"], input="y\n")
+    assert res.exit_code == 0 and seen["target"] == "slack"  # a yes takes the first
+
+
+def test_without_the_api_learn_says_how_to_do_it_without_docker(apps: None, monkeypatch: pytest.MonkeyPatch) -> None:
+    monkeypatch.setattr(cli, "_api_up", lambda: False)
+    res = CliRunner().invoke(cli.app, ["learn", "slack"])
+    assert res.exit_code == 1 and "nightskill learn slack --lite" in res.output
 
 
 def test_find_lists_matches_without_starting_anything(apps: None, monkeypatch: pytest.MonkeyPatch) -> None:
@@ -107,3 +158,16 @@ def test_find_lists_matches_without_starting_anything(apps: None, monkeypatch: p
     res = CliRunner().invoke(cli.app, ["find", "calculator"])
     assert res.exit_code == 0 and "calculator (Galculator)  match 100%" in res.output
     assert "nightskill learn calculator" in res.output
+
+
+def test_find_answers_from_the_known_apps_when_the_api_is_not_running(apps: None, monkeypatch: pytest.MonkeyPatch) -> None:
+    import httpx
+
+    def down(*a: Any, **k: Any) -> Any:
+        raise httpx.ConnectError("refused")
+
+    monkeypatch.setattr(httpx, "get", down)
+    monkeypatch.setattr(cli, "_req", lambda *a, **k: pytest.fail("no app finder without the API"))
+    res = CliRunner().invoke(cli.app, ["find", "calculater"])
+    assert res.exit_code == 0 and "calculator (Galculator)" in res.output
+    assert "Start it with: nightskill learn calculator" in res.output and "error" not in res.output

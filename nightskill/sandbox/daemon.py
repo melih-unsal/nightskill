@@ -361,6 +361,13 @@ def main() -> None:
 
 
 def serve(slot: int, port: int, host: str = "0.0.0.0", web_only: bool = False) -> None:
+    if not web_only and host_platform() == "linux":
+        from nightskill.drivers.system_gi import ensure_pyatspi
+
+        try:  # a conda env or a venv: the accessibility bindings of the system's Python, when its version matches
+            ensure_pyatspi()
+        except ImportError:
+            pass  # web apps still work; a desktop app reports what is missing when it launches
     uvicorn.run(create_app(slot, web_only), host=host, port=port, log_level="warning")
 
 

@@ -59,6 +59,7 @@ ERP screen, a government or bank portal, a desktop program.
 pip install "nightskill[lite]"
 nightskill init                                            # pick a model provider, check the key
 nightskill learn https://your.app --lite --connect claude  # learn, test, install into Claude Code
+nightskill learn slack --lite                              # or a name: the web app, or the app on this computer
 ```
 
 No key yet? `pip install "nightskill[demo]"` and `nightskill demo` give Claude Code tested tools for an example
@@ -81,10 +82,11 @@ admin panel, with no API key and no Docker.
 
 ## What this package is
 
-The command line, the skill hub, lite mode (web apps in one process: embedded Postgres, headless Chromium, no
-Docker) and `nightskill daemon`, which serves a **Windows** or **macOS** desktop as a sandbox slot
-(`pip install "nightskill[windows]"` or `pip install "nightskill[macos]"`). Desktop apps on Linux and the full
-control room run as services from the repository:
+The command line, the skill hub, lite mode (one process, no Docker: embedded Postgres, a headless Chromium for
+web apps, and a private desktop for the apps installed on your Linux computer) and `nightskill daemon`, which
+serves a **Windows** or **macOS** desktop as a sandbox slot (`pip install "nightskill[windows]"` or
+`pip install "nightskill[macos]"`). The full control room and the ready made Linux desktop run as services from
+the repository:
 
 ```bash
 git clone https://github.com/melih-unsal/nightskill.git && cd nightskill

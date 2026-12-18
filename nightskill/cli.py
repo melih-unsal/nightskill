@@ -11,6 +11,7 @@ import asyncio
 import json
 import os
 import re
+import shlex
 import shutil
 import subprocess
 import sys
@@ -122,6 +123,9 @@ def daemon(
     host: str = typer.Option("127.0.0.1", help="Use 0.0.0.0 to accept connections from another machine or a VM"),
     slot: int = typer.Option(101, help="Slot number shown in logs"),
     web_only: bool = typer.Option(False, "--web-only", help="Serve a browser for web apps only (no desktop needed)"),
+    private: bool = typer.Option(False, "--private", help="Linux: serve a private desktop (its own display, HOME "
+                                 "and accessibility bus) instead of this screen: what tools of desktop apps learned "
+                                 "with --lite use"),
 ) -> None:
     """Serve this machine's desktop as a sandbox slot (Linux, Windows or macOS).
 
@@ -150,9 +154,25 @@ def daemon(
             import uiautomation  # noqa: F401
         except ImportError:
             console.print('[red]uiautomation missing[/red]: pip install "nightskill[windows]"')
-    what = "web browser" if web_only else f"{plat} desktop"
+    desk = None
+    if private and not web_only:
+        from nightskill import private_desktop as PD
+        from nightskill.config import get_settings
+
+        if plat != "linux":
+            _fail(Problem("--private works on Linux only", "on Windows and macOS run the daemon in a VM or Windows "
+                          "Sandbox, see docs/platforms.md"))
+        if missing := PD.problems():
+            _fail(Problem(f"a private desktop needs {', '.join(missing)}", PD.fix_for(missing)))
+        desk = PD.PrivateDesktop()
+        os.environ.update(desk.start(Path(get_settings().data_dir) / "private-desktop" / f"slot{slot}"))
+    what = "web browser" if web_only else (f"private desktop {desk.display}" if desk else f"{plat} desktop")
     console.print(f"nightskill daemon: {what} on http://{host}:{port} (slot {slot})")
-    serve(slot, port, host, web_only=web_only)
+    try:
+        serve(slot, port, host, web_only=web_only)
+    finally:
+        if desk:
+            desk.stop()
 
 
 @app.command()
@@ -186,8 +206,8 @@ def learn(
     no_browser: bool = typer.Option(False, "--no-browser", help="Do not open the control room"),
     follow: bool = typer.Option(True, "--follow/--detach", "-f/-d", help="Follow the run with a live progress line "
                                 "and its cost until it ends (default), or start it and return"),
-    lite: bool = typer.Option(False, "--lite", help="Web apps without Docker: everything in this process "
-                              '(pip install "nightskill[lite]")'),
+    lite: bool = typer.Option(False, "--lite", help="Without Docker: everything in this process, for a "
+                              'web app or an app installed here (pip install "nightskill[lite]")'),
     api_port: int = typer.Option(8100, help="--lite: port of the API and the control room"),
     daemon_port: int = typer.Option(7201, help="--lite: port of the browser slot"),
     keep_open: bool = typer.Option(False, "--keep-open", help="--lite: keep the API and the control room up after "
@@ -220,6 +240,7 @@ def learn(
         opts = LiteOptions(api_port=api_port, daemon_port=daemon_port, budget_usd=budget, goal=goal,
                            keep_open=keep_open, show_browser=show_browser, new_run=new,
                            open_browser=not no_browser and not os.environ.get("NIGHTSKILL_NO_BROWSER"))
+        opts.use_screen = _ok_to_use_screen(app_name, yes)
         try:
             res = run_lite(app_name, opts, console)
         except LiteError as exc:
@@ -328,6 +349,9 @@ def _connect(app_name: str, agents: list[str], folder: Path, yes: bool, sandbox_
         if spec.get("kind") == "web":
             console.print("The tools drive the app through a browser slot: keep one running with "
                           "`nightskill daemon --web-only --port 7001`.")
+        elif sys.platform.startswith("linux"):
+            console.print("The tools drive the app on a private desktop: keep one running with "
+                          "`nightskill daemon --private --port 7001`.")
     from rich.markup import escape
 
     ask = json.dumps(example_prompt(app_name, title, tools))
@@ -340,7 +364,7 @@ def repair(
     tool: Optional[list[str]] = typer.Option(None, "--tool", help="A tool to repair (repeatable). Default: every "
                                              "tool that failed when used, from outputs/APP/mcp_server/failures.jsonl"),
     budget: float = typer.Option(0.3, help="USD budget for the repair run"),
-    lite: bool = typer.Option(False, "--lite", help="Web apps without Docker, as with learn --lite"),
+    lite: bool = typer.Option(False, "--lite", help="Without Docker, as with learn --lite"),
     api_port: int = typer.Option(8100, help="--lite: port of the API and the control room"),
     daemon_port: int = typer.Option(7201, help="--lite: port of the browser slot"),
     no_browser: bool = typer.Option(False, "--no-browser", help="Do not open the control room"),
@@ -360,6 +384,27 @@ def repair(
     _repair(app_name, reasons, budget, lite, api_port, daemon_port, no_browser)
 
 
+def _quiet_logs() -> None:
+    """Commands that print their own results keep the library's info logs (a pytest tail) off the terminal."""
+    from nightskill.log import configure_logging
+
+    configure_logging("cli", level="WARNING")
+
+
+def _ok_to_use_screen(app_name: str, yes: bool) -> bool:
+    """A desktop app in lite mode on a Mac runs on this screen: say so and ask first. Elsewhere nothing to ask."""
+    from nightskill.lite import app_kind, host_platform
+
+    if app_kind(app_name) != "desktop" or host_platform() != "macos":
+        return False
+    console.print("[yellow]note[/]  On a Mac the agents use this screen, mouse and keyboard while they work with "
+                  "the app, and the app's own data may change. Do not use the computer meanwhile; a VM is "
+                  "safer (docs/platforms.md).", soft_wrap=True)
+    if not (yes or typer.confirm("Go on?", default=False)):
+        raise typer.Exit(1)
+    return True
+
+
 def _repair(app_name: str, reasons: dict[str, str], budget: float, lite: bool, api_port: int, daemon_port: int,
             no_browser: bool) -> None:
     """A repair run for these tools, each with why it needs one."""
@@ -371,6 +416,7 @@ def _repair(app_name: str, reasons: dict[str, str], budget: float, lite: bool, a
 
         opts = LiteOptions(api_port=api_port, daemon_port=daemon_port, budget_usd=budget, repair=reasons,
                            open_browser=not no_browser and not os.environ.get("NIGHTSKILL_NO_BROWSER"))
+        opts.use_screen = _ok_to_use_screen(app_name, False)
         try:
             res = run_lite(app_name, opts, console)
         except LiteError as exc:
@@ -397,10 +443,73 @@ def _pick(message: str, options: list[str], yes: bool) -> int | None:
     if yes:
         console.print(f"Taking 1) {escape(options[0])} (--yes).", highlight=False)
         return 0
-    answer = typer.prompt("Pick a number, or n for none", default="1").strip().lower()
-    if answer.isdigit() and 1 <= int(answer) <= len(options):
-        return int(answer) - 1
+    for _ in range(3):
+        answer = typer.prompt("Pick a number, or n for none", default="1").strip().lower()
+        if answer.isdigit() and 1 <= int(answer) <= len(options):
+            return int(answer) - 1
+        if answer in ("y", "yes"):  # a yes takes the first, as the default does
+            return 0
+        if answer in ("n", "no", "none", "q"):
+            return None
+        console.print(f"Type a number from 1 to {len(options)}, or n for none.", highlight=False)
     return None
+
+
+def _api_up() -> bool:
+    try:
+        return httpx.get(f"{_api()}/api/health", timeout=3).status_code < 500
+    except httpx.HTTPError:
+        return False
+
+
+def _resolve_lite(q: str, apps: dict[str, Any], yes: bool) -> str:
+    """`learn NAME --lite` for a name nightskill does not know yet: the apps installed on this computer and the
+    web apps it may mean, in one "did you mean" list. Nothing starts before a pick."""
+    import asyncio
+
+    from nightskill import app_lookup as L
+    from nightskill import resolve
+    from nightskill.lite import host_platform
+    from nightskill.sandbox.daemon import missing_programs
+
+    here = host_platform()
+
+    def runs_here(a: dict[str, Any]) -> bool:
+        if a.get("kind", "desktop") == "web":
+            return True
+        return here != "windows" and (a.get("platform") or "linux") == here and not missing_programs(a.get("launch") or "")
+
+    options: list[tuple[str, Any, str, float]] = []
+    for n, sc in resolve.close_apps(q, {n: a for n, a in apps.items() if runs_here(a)}):
+        a = apps[n]
+        where = "web app" if a.get("kind") == "web" else "installed on this computer"
+        options.append(("config", n, f"{n} ({a.get('title') or n}, {where})", sc))
+    known = {apps[n].get("process") or (apps[n].get("launch") or "").split(" ")[0] for _, n, _, _ in options}
+    with console.status(f"Looking for {q!r} on this computer and on the web..."):
+        desk = [c for c in L.desktop_candidates(q) if c["entry"].get("program") not in known] if here != "windows" else []
+        web = asyncio.run(L.web_candidates(q))
+    options += [("desktop", c["entry"], L.describe(c), c["score"]) for c in desk]
+    options += [("web", c["url"], L.describe(c), 0.75) for c in web]
+    if not options:
+        _fail(Problem(f"no app named {q!r} on this computer, and no web app found for it",
+                      "pass its link: nightskill learn https://... --lite, or check the name (nightskill apps lists "
+                      "the ones nightskill knows)"))
+    i = _pick(f"There is no app named {q!r} yet. Did you mean:", [o[2] for o in options],
+              yes and (len(options) == 1 or options[0][3] >= 0.9))
+    if i is None:
+        console.print("Nothing was started.")
+        raise typer.Exit(1)
+    kind, value, _, _ = options[i]
+    if kind == "config":
+        return str(value)
+    if kind == "web":
+        return str(value)
+    try:
+        name = L.save_desktop(value)
+    except ValueError as exc:
+        _fail(Problem(str(exc), "add the app to config/apps.yaml by hand (docs/configuration.md)"))
+    console.print(f"Added the app [bold]{name}[/bold] ({value['name']}).")
+    return name
 
 
 def _resolve_app(query: str, lite: bool = False, yes: bool = False) -> str:
@@ -420,8 +529,11 @@ def _resolve_app(query: str, lite: bool = False, yes: bool = False) -> str:
         if i is not None:
             return close[i][0]
     if lite:
-        web = ", ".join(sorted(n for n, a in apps.items() if a.get("kind") == "web"))
-        _fail(Problem(f"unknown web app {q!r}", f"pass its link (https://...) or one of the web apps: {web}"))
+        return _resolve_lite(q, apps, yes)
+    if not _api_up():
+        _fail(Problem(f"the nightskill API is not running at {_api()} (it comes with `docker compose up`)",
+                      f"learn it without Docker: nightskill learn {shlex.quote(q)} --lite (a web app, or an app "
+                      "installed on this computer)"))
     with console.status("Looking for the app (the app finder may ask a small model)..."):
         found = _req("POST", "/api/apps/find", json={"query": q}, timeout=600)
     cands = found.get("candidates") or []
@@ -462,6 +574,12 @@ def find(query: str = typer.Argument(..., help="An app's name, a description (\"
     if close and close[0][1] == 1.0:
         console.print(f"Start it with: nightskill learn {close[0][0]}")
         return
+    if close:  # the app finder also looks at what the sandbox has installed, but these already answer without it
+        try:
+            httpx.get(f"{_api()}/api/health", timeout=2)
+        except httpx.HTTPError:
+            console.print(f"Start it with: nightskill learn {close[0][0]}  (web apps: add --lite)", highlight=False)
+            return
     found = _req("POST", "/api/apps/find", json={"query": query}, timeout=600)
     console.print(f"[bold]{found.get('status')}[/bold]: {escape(found.get('message') or '')}", soft_wrap=True)
     for c in found.get("candidates") or []:
@@ -650,6 +768,7 @@ def test_outputs(
     e2e: bool = typer.Option(False, "--e2e", help="Also run the headless `claude` CLI end-to-end test"),
 ) -> None:
     """Run the generated tests of an app (and optionally the Claude Code e2e test) on this machine."""
+    _quiet_logs()
     from nightskill.generation.testing import claude_e2e, e2e_case, run_pytest
 
     server_dir = get_settings().outputs_dir / app_name / "mcp_server"
@@ -900,7 +1019,8 @@ def install_from_hub(
         daemon = (f"Start a browser slot with `nightskill daemon --web-only --port 7001` (no Docker needed); "
                   f"the tools open {where}" + ("" if app_url else " (change it with --app-url)") + ".")
     else:
-        daemon = ("Start one on the machine that has the app (`nightskill daemon --port 7001`), "
+        daemon = ("Start one on the machine that has the app (`nightskill daemon --port 7001`; on Linux "
+                  "`nightskill daemon --private --port 7001` keeps it off your screen), "
                   "or use the Docker desktop (`docker compose up desktop`).")
     console.print(
         f"\nThe tools drive {e['title']} through a nightskill daemon. {daemon} The server needs: "
@@ -976,6 +1096,16 @@ def doctor(
             console.print(f"[cyan]fix[/]  {c.fix}" + ("" if fix or c.apply is None else "  (or: nightskill doctor --fix)"),
                           soft_wrap=True, highlight=False)
         failed.append(c.name)
+    if sys.platform.startswith("linux"):
+        from nightskill import private_desktop as PD
+
+        missing = PD.problems()
+        if missing:  # only desktop apps need it, so it is a note and not a failure
+            console.print(f"[yellow]note[/] {'desktop apps':<20} without Docker they run on a private desktop, which "
+                          f"needs {', '.join(missing)}: {PD.fix_for(missing)}", soft_wrap=True, highlight=False)
+        else:
+            console.print(f"[green]ok  [/green] {'desktop apps':<20} a private desktop is ready (nightskill learn APP "
+                          "--lite)", soft_wrap=True, highlight=False)
     if services:
         providers()
     raise typer.Exit(1 if bad or failed else 0)
@@ -1188,8 +1318,8 @@ def _health_table(health: dict) -> None:
 def heal(
     app_name: str = typer.Argument(..., metavar="APP"),
     check_only: bool = typer.Option(False, "--check-only", help="Only test the tools and write health.json"),
-    lite: bool = typer.Option(False, "--lite", help="Web apps without Docker: start a browser slot for the tests "
-                              "and repair as with repair --lite"),
+    lite: bool = typer.Option(False, "--lite", help="Without Docker: start a browser slot (a private desktop for "
+                              "a desktop app) for the tests and repair as with repair --lite"),
     sandbox_url: str = typer.Option("http://localhost:7001", help="Sandbox slot to test against (without --lite)"),
     budget: float = typer.Option(0.3, help="USD budget for the repair run"),
     daemon_port: int = typer.Option(7201, help="--lite: port of the browser slot"),
@@ -1197,35 +1327,40 @@ def heal(
     no_browser: bool = typer.Option(False, "--no-browser", help="Do not open the control room"),
 ) -> None:
     """Test every tool of APP on the app now, and relearn the ones that broke (the app changed)."""
+    _quiet_logs()
     from nightskill import approvals
     from nightskill import heal as H
     from nightskill.generation.render import failures
 
     _server_or_fail(app_name)
     server_dir = approvals.server_dir(app_name)
-    daemon = None
+    daemon = desk = None
     if lite:
         from nightskill.config import get_settings as settings
-        from nightskill.lite import LiteError, LiteOptions, ensure_chromium, lite_dir, start_daemon, stop_process, wait_http
+        from nightskill.lite import LiteError, LiteOptions, check_slot, ensure_chromium, lite_dir, start_slot
 
         opts = LiteOptions(daemon_port=daemon_port)
-        sandbox_url = f"http://{opts.host}:{daemon_port}"
+        opts.use_screen = _ok_to_use_screen(app_name, False)
+        sandbox_url = opts.daemon_url
         try:
-            ensure_chromium(console)
-            daemon = start_daemon(opts, lite_dir(Path(settings().data_dir)) / "heal-daemon.log")
-            asyncio.run(wait_http(f"{sandbox_url}/health", daemon))
+            desktop = check_slot(app_name, opts)
+            if not desktop:
+                ensure_chromium(console)
+            daemon, desk, where = start_slot(opts, lite_dir(Path(settings().data_dir)), desktop, "heal-daemon.log")
         except LiteError as exc:
-            stop_process(daemon)
             _fail(exc)
+        console.print(where, soft_wrap=True)
     try:
         with console.status(f"Testing the tools of {app_name} on the app..."):
             health = H.check(server_dir, sandbox_url)
     finally:
         if daemon is not None:
-            stop_process(daemon)
+            from nightskill.lite import stop_slot
+
+            stop_slot(daemon, desk)
     if health["error"] and not health["working"] and not health["failing"]:
         _fail(Problem(f"the tests of {app_name} did not run: {health['error'].strip().splitlines()[-1][:200]}",
-                      "start the sandbox (docker compose up), or use --lite for a web app"))
+                      "start the sandbox (docker compose up), or use --lite"))
     _health_table(health)
     broken = {**{t: str(f.get("error") or "failed for an agent") for t, f in failures(app_name).items()},
               **health["failing"]}
@@ -1244,7 +1379,7 @@ def heal(
 def schedule(
     app_name: str = typer.Argument(..., metavar="APP"),
     at: str = typer.Option("03:00", "--at", help="Time of day, HH:MM, on this machine's clock"),
-    lite: bool = typer.Option(False, "--lite", help="Heal with --lite (web apps without Docker)"),
+    lite: bool = typer.Option(False, "--lite", help="Heal with --lite (without Docker)"),
     budget: float = typer.Option(0.3, help="USD budget of each repair"),
     print_only: bool = typer.Option(False, "--print", help="Only print the line; change nothing"),
     remove: bool = typer.Option(False, "--remove", help="Stop healing APP on a schedule"),
