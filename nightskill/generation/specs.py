@@ -563,12 +563,14 @@ def mcp_annotations(spec: ToolSpec) -> dict[str, bool]:
 
 def seen_controls(lines: list[str]) -> dict[str, set[str]]:
     """{role: {names}} of every control the exploration saw, from the element lines of the recorded screens."""
+    from nightskill.drivers.base import parse_short
+
     out: dict[str, set[str]] = {}
-    rx = re.compile(r"^e\d+\s+(.+?)(?:\s+'(.*)')?(?:\s+\[[^\]]*\])?\s*$")
     for line in lines:
-        m = rx.match(line.strip())
-        if m:
-            out.setdefault(m.group(1).strip().lower(), set()).add((m.group(2) or "").strip())
+        if re.match(r"^e\d+\s", line.strip()):
+            role, name, _ = parse_short(line)
+            if role:
+                out.setdefault(role.lower(), set()).add(name.strip())
     return out
 
 
