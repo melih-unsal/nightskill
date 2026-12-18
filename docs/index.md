@@ -30,9 +30,9 @@ client.</p>
 <span class="ns-caption">A real run on an admin panel with no API, sped up: 9 tested MCP tools for $0.46, then Claude Code uses them.</span>
 
 <div class="ns-stats">
-  <div><b>11</b><span>apps learned in the real runs table</span></div>
-  <div><b>71</b><span>verified tools across those runs</span></div>
-  <div><b>$0.06 to $0.71</b><span>model cost of one learning run</span></div>
+  <div><b>13</b><span>apps in the hub, ready to install</span></div>
+  <div><b>115</b><span>verified tools across those apps</span></div>
+  <div><b>under $0.40</b><span>to learn 11 of those 13 apps</span></div>
   <div><b>4</b><span>desktops: Linux, Windows, macOS, web</span></div>
 </div>
 
@@ -128,27 +128,115 @@ ERP screen, a government or bank portal, a desktop program.
 
 </div>
 
+## After the tools ship
+
+<div class="grid cards" markdown>
+
+-   :material-shield-check:{ .lg .middle } **Safe by default**
+
+    ---
+
+    Tools that delete or overwrite data wait for your approval. Pick what runs, what asks and what never
+    runs, per app, and read the log of every call.
+
+    [:octicons-arrow-right-24: Safety and approvals](safety.md)
+
+-   :material-autorenew:{ .lg .middle } **Heals itself**
+
+    ---
+
+    When the app changes, `nightskill heal` tests every tool and repairs the broken ones. Schedule it nightly,
+    and `nightskill diff` shows what changed.
+
+    [:octicons-arrow-right-24: When the app changes](outputs.md#when-the-app-changes)
+
+-   :material-store:{ .lg .middle } **A hub of learned apps**
+
+    ---
+
+    Install an app someone already learned with one command, share yours as a pull request, and your name
+    goes with the tools you taught.
+
+    [:octicons-arrow-right-24: The skill hub](coding-agents.md#the-skill-hub)
+
+-   :material-gesture-tap:{ .lg .middle } **Teach by showing**
+
+    ---
+
+    Do a task once in a browser window, and it becomes a tested tool. Or describe a skill in your own words,
+    built from the tools the app already has.
+
+    [:octicons-arrow-right-24: Teach by showing](record.md)
+
+-   :material-bug-check:{ .lg .middle } **QA mode**
+
+    ---
+
+    The same explorers, looking for bugs: console errors, broken links, failed requests and accessibility
+    issues, with a JUnit file for CI.
+
+    [:octicons-arrow-right-24: QA mode](qa.md)
+
+-   :material-export:{ .lg .middle } **Not only MCP**
+
+    ---
+
+    Export the tools to OpenAPI, OpenAI or Anthropic tool schemas, a Python module, a CLI or a REST server,
+    with the same approvals.
+
+    [:octicons-arrow-right-24: Export to other formats](export.md)
+
+-   :material-cellphone-message:{ .lg .middle } **From your phone**
+
+    ---
+
+    Start runs, hear when they finish and approve tool calls from Slack or WhatsApp.
+
+    [:octicons-arrow-right-24: Slack and WhatsApp](chat.md)
+
+-   :material-check-circle-outline:{ .lg .middle } **Show it off**
+
+    ---
+
+    Every learned app gets a "learned by nightskill" badge for its README, with the number of tools.
+
+    [:octicons-arrow-right-24: The badge](cli.md#the-learned-by-nightskill-badge)
+
+-   :material-console:{ .lg .middle } **Easy from the first command**
+
+    ---
+
+    `nightskill init` sets up the model and the browser, `learn --connect claude` ends with the tools in your
+    agent, and every error says what happened and what to do next.
+
+    [:octicons-arrow-right-24: Command line](cli.md)
+
+</div>
+
 ## Real runs, real numbers
 
-Each row is one real run on the small model tier, straight from the run's `report.md`.
+Each row is a real run (LibreOffice Writer: four), straight from its `report.md`. The explorers ran on Claude
+Haiku and the code generator on Claude Sonnet.
 
-| App | Kind | Screens mapped | Actions seen (dangerous) | Verified tools | Cost of the run |
+| App | What it is | Screens mapped | Actions seen (dangerous) | Verified tools | Cost of the run |
 | --- | --- | ---: | ---: | ---: | ---: |
-| [EspoCRM](https://github.com/melih-unsal/nightskill/blob/main/outputs/espocrm/report.md) | real web app with a login | 67 | 181 (13) | 12 | $0.30 |
-| [Galculator](https://github.com/melih-unsal/nightskill/blob/main/outputs/calculator/report.md) | Linux desktop | 15 | 69 (16) | 5 | $0.034 |
-| [Mousepad](https://github.com/melih-unsal/nightskill/blob/main/outputs/texteditor/report.md) | Linux desktop | 77 | 284 (43) | 5 | $0.026 |
-| [Todo](https://github.com/melih-unsal/nightskill/blob/main/outputs/todo/report.md) | web app | 14 | 103 (35) | 5 | $0.047 |
-| [LibreOffice Calc](https://github.com/melih-unsal/nightskill/blob/main/outputs/libreoffice-calc/report.md) | large Linux desktop app | 58 | 277 (86) | 4 | $0.060 |
-| [regex101.com](https://github.com/melih-unsal/nightskill/blob/main/outputs/regex101/report.md) | public web app | 94 | 482 (205) | 3 | $0.227 |
+| [Acme CRM](https://github.com/melih-unsal/nightskill/blob/main/outputs/admin-panel/report.md) | internal admin panel, no API | 33 | 187 (12) | **9** | $1.29 |
+| [EspoCRM](https://github.com/melih-unsal/nightskill/blob/main/outputs/espocrm/report.md) | open source CRM, real web app with a login | 67 | 181 (13) | **12** | $0.30 |
+| [HomeBank](https://github.com/melih-unsal/nightskill/blob/main/outputs/homebank/report.md) | personal finance desktop app | 50 | 165 (2) | **12** | $0.23 |
+| [LibreOffice Writer](https://github.com/melih-unsal/nightskill/blob/main/outputs/libreoffice-writer/report.md) | large Linux desktop app, four runs | 511 | 1589 (5) | **32** | $2.69 |
+| [regex101.com](https://github.com/melih-unsal/nightskill/blob/main/outputs/regex101/report.md) | public web app | 94 | 482 (205) | 3 | $0.23 |
+| [Galculator](https://github.com/melih-unsal/nightskill/blob/main/outputs/calculator/report.md) | Linux desktop calculator | 31 | 144 (2) | 12 | $0.16 |
 
 [More about these runs, with a web app video :octicons-arrow-right-24:](examples.md)
 
 ## Three commands
 
 ```bash
-git clone https://github.com/melih-unsal/nightskill.git && cd nightskill
-cp .env.example .env        # add one key, for example ANTHROPIC_API_KEY=...
-docker compose up           # then open http://localhost:5173 and type the app to learn
+pip install "nightskill[lite]"
+nightskill init                                            # pick a model provider, check the key
+nightskill learn https://your.app --lite --connect claude  # learn, test, install into Claude Code
 ```
+
+Desktop apps and the full control room run with `docker compose up`; the quick start has both.
 
 [Read the quick start :octicons-arrow-right-24:](getting-started.md){ .md-button .md-button--primary }

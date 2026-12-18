@@ -66,6 +66,9 @@ what the tools need to run:
 - Desktop apps need the Docker desktop (`docker compose up desktop`), or `nightskill daemon` on the machine that has
   the app.
 
-To add an app to the hub, learn it, copy `outputs/<app>` into the repo, run `python scripts/build_hub.py` and open a
-pull request.
+Search before you learn: `nightskill hub search "spreadsheet"` lists the apps and tools that match.
+
+To add an app you learned, run `nightskill hub publish APP`: it checks the folder (no keys, tokens or saved
+sessions), then opens a pull request with your GitHub name on the tools. An app the hub already has is combined
+with yours, not replaced. See [Share what you learned](cli.md#share-what-you-learned).
 

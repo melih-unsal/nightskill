@@ -62,6 +62,10 @@ Agents run in a sandbox desktop. Actions that end the session, act outside the s
 print) or wipe everything at once are marked dangerous and never executed; links that leave a web app are
 never followed. The app finder installs nothing without your yes. You can pause, step or stop a run at any time.
 
+The generated tools are careful too: a tool that deletes or overwrites data waits for your approval before it
+runs, and every call is logged. `nightskill policy APP` sets what runs, what asks first and what never runs. See
+[Safety and approvals](safety.md).
+
 ## Which models does it use?
 
 Any of Anthropic, OpenAI and Google Gemini, or local models through Ollama or vLLM, chosen per role. The
@@ -78,6 +82,26 @@ Copilot CLI with one command. See [Use with coding agents](coding-agents.md).
 
 It does not ship. The report lists every tool that failed with the reason (for example the value it read
 instead of the expected one), and the orchestrator plans a repair round for tools whose tests failed.
+
+A tool that worked can break later, when the app changes. `nightskill heal APP` tests every tool on the app as it
+is now and repairs the broken ones; `nightskill schedule APP --at 03:00` does it every night, and
+`nightskill diff APP` shows what changed. See [When the app changes](outputs.md#when-the-app-changes).
+
+## Can I use the tools without MCP?
+
+Yes. `nightskill export APP` writes them as an OpenAPI document, OpenAI or Anthropic tool schemas, a Python module,
+a command line program or a small REST server. See [Export to other formats](export.md).
+
+## Can I teach it a task myself?
+
+Yes. `nightskill record URL --name TAG` opens a browser window: do the task once, close the window, and it becomes a
+tool with a test, like the learned ones. `nightskill describe` turns a few sentences into a skill. See
+[Teach by showing](record.md).
+
+## Can I use it from my phone?
+
+Yes, from Slack or WhatsApp: `nightskill chat serve` starts runs, tells you when they finish and lets you approve
+tool calls. See [Slack and WhatsApp](chat.md).
 
 ## Is it free?
 

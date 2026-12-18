@@ -38,9 +38,14 @@ Playwright as the only sandbox slot.
 
 ```bash
 pip install "nightskill[lite]"         # or: uvx --from "nightskill[lite]" nightskill learn ...
-export ANTHROPIC_API_KEY=...
+nightskill init                        # pick a model provider, check its key, install the browser
 nightskill learn https://some.site --lite --budget 0.5
 ```
+
+`nightskill init` saves the key in `.env`, readable by you only; `export ANTHROPIC_API_KEY=...` works too. Add
+`--connect claude` (or `codex`, `gemini`, `copilot`, `all`) and the run ends with the verified skills copied into
+that agent and its MCP server registered, after you say yes. No key yet? `pip install "nightskill[demo]"` and
+`nightskill demo` run an example admin panel with its learned tools.
 
 The link becomes an app entry in `data/apps.user.yaml` (the same one the app finder makes); the name of a web
 app in `config/apps.yaml` works too. The terminal shows the plan, every step and the test results, and at
@@ -109,7 +114,10 @@ Apps the app finder adds are kept in `data/apps.user.yaml`; hand written ones go
 
 ## Next steps
 
+- [Use with coding agents](coding-agents.md): install the skills, or apps someone already learned from the hub.
+- [Safety and approvals](safety.md): which tools run, which ask you first, and the log of every call.
+- [When the app changes](outputs.md#when-the-app-changes): heal broken tools, nightly if you want.
+- [Teach by showing](record.md): do a task once in a browser window, and it becomes a tool.
 - [How it works](how-it-works.md): the planner, the explorers and the safety rules.
 - [Operating systems](platforms.md): learn Windows and macOS apps through a small daemon.
-- [Use with coding agents](coding-agents.md): Claude Code, Codex, Gemini CLI and Copilot CLI.
 - [Local models](local-models.md): run everything with Ollama or vLLM.

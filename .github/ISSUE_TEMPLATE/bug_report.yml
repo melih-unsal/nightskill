@@ -1,0 +1,51 @@
+name: Bug report
+description: Something did not work as the docs say.
+labels: [bug]
+body:
+  - type: markdown
+    attributes:
+      value: Thanks for reporting. Never paste API keys, passwords, cookies or saved sessions here.
+  - type: textarea
+    id: what
+    attributes:
+      label: What happened
+      description: The command you ran and what it printed (the "error" and "fix" lines help most).
+      render: text
+    validations:
+      required: true
+  - type: textarea
+    id: expected
+    attributes:
+      label: What you expected
+    validations:
+      required: true
+  - type: input
+    id: version
+    attributes:
+      label: nightskill version
+      description: The output of `nightskill version`.
+    validations:
+      required: true
+  - type: dropdown
+    id: mode
+    attributes:
+      label: How you run it
+      options:
+        - pip, lite mode (--lite)
+        - docker compose
+        - nightskill daemon on Windows
+        - nightskill daemon on macOS
+        - other
+    validations:
+      required: true
+  - type: textarea
+    id: doctor
+    attributes:
+      label: nightskill doctor
+      description: The output of `nightskill doctor` (or `nightskill doctor --local` in lite mode).
+      render: text
+  - type: textarea
+    id: report
+    attributes:
+      label: Anything else
+      description: The app, the run's report.md, a screenshot.
