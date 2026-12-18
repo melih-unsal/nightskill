@@ -96,6 +96,18 @@ def version() -> None:
     console.print(__version__)
 
 
+def _print_version(value: bool) -> None:
+    if value:
+        console.print(__version__)
+        raise typer.Exit()
+
+
+@app.callback()
+def _main(show_version: bool = typer.Option(False, "--version", "-V", is_eager=True, callback=_print_version,
+                                            help="Print the version and exit.")) -> None:
+    """nightskill: your agents learn any app overnight, while you sleep."""
+
+
 @app.command()
 def serve(host: str = "0.0.0.0", port: int = 8000) -> None:
     """Run the API (REST + WebSocket)."""
