@@ -67,7 +67,11 @@ and prefer the site's own API (open banking) where there is one.
 
 Agents run in a sandbox desktop. Actions that end the session, act outside the sandbox (send, buy, pay,
 print) or wipe everything at once are marked dangerous and never executed; links that leave a web app are
-never followed. The app finder installs nothing without your yes. You can pause, step or stop a run at any time.
+never followed. The app finder installs nothing without your yes.
+
+With the Docker stack, or `nightskill learn APP --sandbox`, the app runs in a container that sees none of your
+files. Plain `--lite` runs a desktop app on a private desktop on your computer: off your screen, but as you, with
+your files. You can pause, step or stop a run at any time.
 
 The generated tools are careful too: a tool that deletes or overwrites data waits for your approval before it
 runs, and every call is logged. `nightskill policy APP` sets what runs, what asks first and what never runs. See

@@ -12,7 +12,9 @@ nightskill learn "a paint program"               APP may be a typo or a descript
 nightskill find QUERY                            the apps QUERY may mean, without starting anything
 nightskill learn URL --lite [--show-browser]     web apps without Docker, all in this process
 nightskill learn NAME --lite                     a name: the web app, or the app installed on this computer
+nightskill learn NAME --sandbox                  lite mode with the app in a Docker container, not on this computer
 nightskill daemon --private [--port 7001]        a private desktop (Linux) where desktop apps and their tools run
+nightskill daemon --sandbox [--port 7001]        the sandbox container where apps learned with --sandbox run
 nightskill demo [--headless]                     the example CRM, a browser slot and its learned tools, no Docker
 nightskill runs | status RUN | cost [RUN]        inspect runs and spend
 nightskill pause | resume | step | stop RUN      control a run (resume also works after a restart)
@@ -87,6 +89,9 @@ A description (`"a paint program"`) or a link goes to the app finder, which answ
 must be installed first is installed only after you pick it. `--yes` takes the best match without asking.
 In lite mode a link is learned as it is. A name is matched against the configured apps that run here, the apps
 installed on this computer and the web (`slack` offers the Slack app and https://app.slack.com), and you pick one.
+On Linux the apt packages of that name are offered too: one you pick is installed with `sudo apt-get install`, and
+sudo asks for your password in the terminal. With `--sandbox` the list holds the apps of the sandbox container and
+the apt packages it can install, and a package is installed in the container, never on this computer.
 When the API is not running, `learn` says so and offers `--lite`, and `find` still answers from the configured apps.
 
 ## Progress and cost

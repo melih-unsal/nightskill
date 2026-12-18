@@ -48,7 +48,9 @@ COPY nightskill/drivers /opt/nightskill/nightskill/drivers
 COPY nightskill/sandbox /opt/nightskill/nightskill/sandbox
 RUN chmod +x /opt/desktop/*.sh && mkdir -p /tmp/.X11-unix && chmod 1777 /tmp/.X11-unix
 
-ENV PYTHONPATH=/opt/nightskill DESKTOP_SLOTS=2 SCREEN=1280x800
+# Debian puts games (gnome-mines, ...) in /usr/games: apps installed later must launch by name too.
+ENV PYTHONPATH=/opt/nightskill DESKTOP_SLOTS=2 SCREEN=1280x800 \
+    PATH=/usr/local/sbin:/usr/local/bin:/usr/sbin:/usr/bin:/sbin:/bin:/usr/local/games:/usr/games
 USER sandbox
 WORKDIR /home/sandbox
 EXPOSE 6081 6082 6083 6084 7001 7002 7003 7004
