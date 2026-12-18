@@ -246,6 +246,8 @@ app_capabilities = Table(
     Column("duplicate_of", BigInteger),
     Column("tries", Integer, nullable=False, default=0),  # task groups sent to do it end to end
     Column("tool", String(96)),  # the verified tool built from it
+    # The model read the title again next to the cleaned route and said it fits (or fixed it).
+    Column("checked", Boolean, nullable=False, default=False),
     Column("embedding", Vector(EMBED_DIM)),
     Column("run_id", String(32)),
     _ts("created_at"),
