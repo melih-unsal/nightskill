@@ -40,8 +40,10 @@ ERP screen, a government or bank portal, a desktop program.
 | App | What it is | Verified tools | Cost of the run |
 | --- | --- | ---: | ---: |
 | Acme CRM | internal admin panel, no API | 9 | $1.29 |
+| EspoCRM | open source CRM, real web app with a login | 12 | $0.30 |
+| osTicket | open source help desk, staff panel with a login | 6 | $0.38 |
 | HomeBank | personal finance desktop app | 12 | $0.23 |
-| LibreOffice Writer | large Linux desktop app | 6 | $0.71 |
+| LibreOffice Writer | large Linux desktop app, four runs | 32 | $2.69 |
 | AbiWord | word processor | 5 | $0.17 |
 | LibreOffice Calc | large Linux desktop app | 4 | $0.06 |
 | Gnumeric | GNOME spreadsheet | 3 | $0.21 |
@@ -51,40 +53,47 @@ ERP screen, a government or bank portal, a desktop program.
 | Galculator | Linux desktop calculator | 12 | $0.16 |
 | Todo | small web app | 6 | $0.21 |
 
+## Quick start
+
+```bash
+pip install "nightskill[lite]"
+nightskill init                                            # pick a model provider, check the key
+nightskill learn https://your.app --lite --connect claude  # learn, test, install into Claude Code
+```
+
+No key yet? `pip install "nightskill[demo]"` and `nightskill demo` give Claude Code tested tools for an example
+admin panel, with no API key and no Docker.
+
+## What you can do
+
+| | Command |
+| --- | --- |
+| Learn an app: a name, a description or a link | `nightskill learn calculator` |
+| Install one someone already learned | `nightskill hub search "spreadsheet"`, `nightskill install admin-panel` |
+| Share yours, with your name on its tools | `nightskill hub publish APP` |
+| Teach a task by doing it once in a browser | `nightskill record APP --name refund` |
+| Decide which tools run, ask you first or never run | `nightskill policy APP`, `nightskill approve ID`, `nightskill audit APP` |
+| Test every tool and repair the broken ones, nightly | `nightskill heal APP`, `nightskill schedule APP --at 03:00` |
+| Find bugs instead of learning | `nightskill qa URL` |
+| Use the tools outside MCP | `nightskill export APP --as openapi` (or openai, anthropic, python, cli, rest) |
+| Start runs and approve calls from Slack or WhatsApp | `nightskill chat serve` |
+| A "learned by nightskill" badge for the app's README | `nightskill badge APP` |
+
 ## What this package is
 
-nightskill runs as a set of services (API, worker, sandbox desktops, Postgres, the control room UI) started
-with `docker compose up` from the repository. This package gives you:
-
-- the `nightskill` command line, which talks to that API: start and control runs, follow the cost, run the
-  generated tests and install the skills into your coding agent,
-- the skill hub: `nightskill hub` lists apps that were already learned, and `nightskill install APP` puts
-  their skills and MCP server into your coding agent,
-- lite mode, `nightskill learn URL --lite`: a web app learned in one process, with no Docker,
-- `nightskill daemon`, which serves a **Windows** or **macOS** desktop as a sandbox slot
-  (`pip install "nightskill[windows]"` or `pip install "nightskill[macos]"`),
-- the extras the services use (`nightskill[server]`, `nightskill[sandbox]`).
-
-## Quick start
+The command line, the skill hub, lite mode (web apps in one process: embedded Postgres, headless Chromium, no
+Docker) and `nightskill daemon`, which serves a **Windows** or **macOS** desktop as a sandbox slot
+(`pip install "nightskill[windows]"` or `pip install "nightskill[macos]"`). Desktop apps on Linux and the full
+control room run as services from the repository:
 
 ```bash
 git clone https://github.com/melih-unsal/nightskill.git && cd nightskill
 cp .env.example .env        # add one key, for example ANTHROPIC_API_KEY=...
 docker compose up           # then open http://localhost:5173
-
-pip install nightskill
-nightskill learn calculator --budget 0.10
-nightskill install-skills calculator --agent claude
 ```
 
-Web apps without Docker, everything in one process (embedded Postgres, headless Chromium):
-
-```bash
-pip install "nightskill[lite]"
-ANTHROPIC_API_KEY=... nightskill learn https://some.site --lite --budget 0.5
-```
-
-See the [quick start](https://melih-unsal.github.io/nightskill/getting-started/) for the details.
+See the [quick start](https://melih-unsal.github.io/nightskill/getting-started/) and the
+[command line](https://melih-unsal.github.io/nightskill/cli/) for the details.
 
 ## License
 
