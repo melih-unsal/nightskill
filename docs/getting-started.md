@@ -48,6 +48,10 @@ nightskill learn slack --lite          # a name works too: the web app, or the a
 that agent and its MCP server registered, after you say yes. No key yet? `pip install "nightskill[demo]"` and
 `nightskill demo` run an example admin panel with its learned tools.
 
+<video class="ns-video" src="../videos/learn.mp4" controls muted loop playsinline preload="metadata"
+       aria-label="nightskill learn todo --lite --connect claude: the agents explore a todo app, 8 tools are verified and connected to Claude Code"></video>
+<span class="ns-caption">A real run, sped up: <code>nightskill learn todo --lite --connect claude</code> verifies 8 tools in 3.8 minutes for $0.08 and connects them to Claude Code.</span>
+
 The link becomes an app entry in `data/apps.user.yaml` (the same one the app finder makes); the name of an app in
 `config/apps.yaml` works too. Any other name is looked up twice: in the apps installed on this computer (the menu
 entries of Linux, snap and flatpak included, or `/Applications` on a Mac) and on the web (a small model call, or
@@ -84,6 +88,10 @@ alike. The terminal says where it runs:
 ```text
 Private desktop :70 on http://127.0.0.1:7201 (the app runs there, not on your screen)
 ```
+
+<video class="ns-video" src="../videos/desktop.mp4" controls muted loop playsinline preload="metadata"
+       aria-label="nightskill learn galculator --lite: the app found on this computer runs on a private desktop while the agents learn it"></video>
+<span class="ns-caption">A real run on Galculator, sped up: the name finds the installed app, the agents work on a private desktop (right) and 12 tools are verified for $0.27.</span>
 
 It needs a few system packages, which `nightskill learn ... --lite` and `nightskill doctor --local` name when one
 is missing:

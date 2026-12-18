@@ -16,9 +16,9 @@
 <h3 align="center">Turn any app, even one with no API, into tested MCP tools your coding agent can call.</h3>
 
 <p align="center">
-  <img src="docs/demo-crm.gif" alt="nightskill learning an admin panel with no API: agents explore the Acme CRM in two sandbox browsers, generate and test an MCP server, 9 verified tools for $0.46, then Claude Code answers a question about customers with two tool calls" width="100%">
+  <img src="docs/videos/nightskill-0.7.gif" alt="Real runs of nightskill 0.7, sped up: it learns a todo web app and the Galculator desktop app without Docker, turns a task done once in a browser window into a tool, Claude Code uses the tools and waits for nightskill approve before a delete, heal repairs three tools after the app changed, and qa lists the bugs of a small shop" width="100%">
   <br>
-  <sub>One real run, sped up: an admin panel with no API becomes 9 tested MCP tools for $0.46, and Claude Code uses them (<a href="docs/demo-crm.mp4">mp4</a>).</sub>
+  <sub>Real runs, sped up: learn a web app and a desktop app without Docker, record a tool, let Claude Code use it with approvals, heal it after the app changed, and sweep a site for bugs (<a href="docs/videos/nightskill-0.7.mp4">full video</a>).</sub>
 </p>
 
 <p align="center">
@@ -91,12 +91,12 @@ Those agents fit one-off tasks. nightskill is for the apps your agents use every
 
 | | Command | What it does |
 | --- | --- | --- |
-| Learn an app | `nightskill learn calculator` | a name, a description ("a paint program") or a link; it asks "did you mean ...?" when unsure |
+| Learn an app | `nightskill learn calculator` | a name, a description ("a paint program") or a link; it asks "did you mean ...?" when unsure ([web app](docs/videos/learn.mp4), [desktop app](docs/videos/desktop.mp4)) |
 | Install a learned one | `nightskill install admin-panel` | 13 apps and 115 verified tools are already in the [hub](#the-skill-hub) |
-| Teach by showing | `nightskill record APP --name refund` | do a task once in a browser window; it becomes a tested tool |
-| Decide what runs | `nightskill policy APP` | tools that delete or overwrite wait for `nightskill approve ID`; `audit` shows every call ([Safety](docs/safety.md)) |
-| Keep tools working | `nightskill schedule APP --at 03:00` | every night: test each tool, repair the broken ones, `diff` what changed ([Healing](docs/outputs.md#when-the-app-changes)) |
-| Find bugs instead | `nightskill qa URL` | console errors, broken links, failed requests, accessibility issues; JUnit for CI ([QA mode](docs/qa.md)) |
+| Teach by showing | `nightskill record APP --name refund` | do a task once in a browser window; it becomes a tested tool ([video](docs/videos/record.mp4)) |
+| Decide what runs | `nightskill policy APP` | tools that delete or overwrite wait for `nightskill approve ID`; `audit` shows every call ([Safety](docs/safety.md), [video](docs/videos/claude.mp4)) |
+| Keep tools working | `nightskill schedule APP --at 03:00` | every night: test each tool, repair the broken ones, `diff` what changed ([Healing](docs/outputs.md#when-the-app-changes), [video](docs/videos/heal.mp4)) |
+| Find bugs instead | `nightskill qa URL` | console errors, broken links, failed requests, accessibility issues; JUnit for CI ([QA mode](docs/qa.md), [video](docs/videos/qa.mp4)) |
 | Use the tools anywhere | `nightskill export APP --as openapi` | OpenAPI, OpenAI or Anthropic tool schemas, a Python module, a CLI or a REST server ([Export](docs/export.md)) |
 | Work from your phone | `nightskill chat serve` | start runs, hear when they finish and approve tool calls from Slack or WhatsApp ([Chat](docs/chat.md)) |
 | Show it off | `nightskill badge APP` | a "learned by nightskill: N tools" badge for the app's README |
@@ -132,7 +132,8 @@ from the catalog are added. In the last two runs, 55 of 65 tools passed their te
 
 Most runs also ended with an end to end check: Claude Code got the MCP server and a task, and had to answer it with
 the tools alone. All passed except AbiWord, where Claude read the word count dialog as empty. The regex101 and Calc
-runs are older and had no check. Recordings: [regex101.com](docs/demo-web.gif) and [Mousepad](docs/demo.gif).
+runs are older and had no check. Recordings: [Acme CRM](docs/demo-crm.gif) ([mp4](docs/demo-crm.mp4)),
+[regex101.com](docs/demo-web.gif) and [Mousepad](docs/demo.gif).
 
 One thing that does not work yet: GTK2 apps such as GIMP 2.10 do not report open menus to the accessibility API.
 GTK3, GTK4, Qt, LibreOffice, Electron and web apps work.
