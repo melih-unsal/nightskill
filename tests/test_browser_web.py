@@ -449,7 +449,8 @@ async def test_browser_shows_no_automation_traces(tmp_path) -> None:
     """A bot check reads the traces of an automated browser and then never lets the page through."""
     page = tmp_path / "p.html"
     page.write_text("<!doctype html><title>t</title><p>hi</p>")
-    d = BrowserDriver()
+    # Headless, like the driver fixture: a headed browser needs a display, and without one this test only skipped.
+    d = BrowserDriver(headless=True, profile_dir="", cdp_url="")
     try:
         try:
             await d.launch({"url": page.as_uri()})
