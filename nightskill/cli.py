@@ -11,6 +11,8 @@ import asyncio
 import json
 import os
 import re
+import shutil
+import subprocess
 import sys
 import time
 import webbrowser
@@ -343,6 +345,13 @@ def repair(
         console.print(f"No tool of {app_name} has failed since it shipped. Name one with --tool to repair it anyway.")
         raise typer.Exit(0)
     reasons = {n: str((found.get(n) or {}).get("error") or "it no longer works on the app") for n in names}
+    _repair(app_name, reasons, budget, lite, api_port, daemon_port, no_browser)
+
+
+def _repair(app_name: str, reasons: dict[str, str], budget: float, lite: bool, api_port: int, daemon_port: int,
+            no_browser: bool) -> None:
+    """A repair run for these tools, each with why it needs one."""
+    names = list(reasons)
     for n, why in reasons.items():
         console.print(f"[yellow]repair[/] {n}: {why[:160]}", soft_wrap=True)
     if lite:
@@ -356,6 +365,9 @@ def repair(
             _fail(exc)
         fixed = [n for n in names if n in res.get("verified", [])]
         console.print(f"repaired {len(fixed)} of {len(names)}" + (f": {', '.join(fixed)}" if fixed else ""))
+        from nightskill.heal import mark_repaired
+
+        mark_repaired(get_settings().outputs_dir / app_name / "mcp_server", fixed)
         raise typer.Exit(0 if len(fixed) == len(names) else 1)
     run = _req("POST", "/api/runs", json={"app": app_name, "budget_usd": budget, "repair": reasons})
     console.print(f"Started repair run [bold]{run['id']}[/bold] for {', '.join(names)}.")
@@ -1141,6 +1153,163 @@ def audit_cmd(app_name: str = typer.Argument(..., metavar="APP"), limit: int = t
                       r.get("decision", ""), "[green]ok[/]" if r.get("ok") else f"[red]{escape(r.get('error', '')[:50])}[/]",
                       str(r.get("seconds", "")))
     console.print(table)
+
+
+# Self-healing -----------------------------------------------------------------------------------------------
+
+
+def _health_table(health: dict) -> None:
+    from rich.markup import escape
+
+    table = Table("tool", "now", "why")
+    for t in health["working"]:
+        table.add_row(t, "[green]works[/]", "")
+    for t, why in health["failing"].items():
+        table.add_row(t, "[red]broken[/]", escape(why[:120]))
+    for t in health.get("untested") or []:
+        blocked = t in (health.get("blocked") or [])
+        table.add_row(t, "[dim]not tested[/]", "its test needs a broken tool first" if blocked else "it has no test")
+    console.print(table)
+
+
+@app.command()
+def heal(
+    app_name: str = typer.Argument(..., metavar="APP"),
+    check_only: bool = typer.Option(False, "--check-only", help="Only test the tools and write health.json"),
+    lite: bool = typer.Option(False, "--lite", help="Web apps without Docker: start a browser slot for the tests "
+                              "and repair as with repair --lite"),
+    sandbox_url: str = typer.Option("http://localhost:7001", help="Sandbox slot to test against (without --lite)"),
+    budget: float = typer.Option(0.3, help="USD budget for the repair run"),
+    daemon_port: int = typer.Option(7201, help="--lite: port of the browser slot"),
+    api_port: int = typer.Option(8100, help="--lite: port of the API during the repair"),
+    no_browser: bool = typer.Option(False, "--no-browser", help="Do not open the control room"),
+) -> None:
+    """Test every tool of APP on the app now, and relearn the ones that broke (the app changed)."""
+    from nightskill import approvals
+    from nightskill import heal as H
+    from nightskill.generation.render import failures
+
+    _server_or_fail(app_name)
+    server_dir = approvals.server_dir(app_name)
+    daemon = None
+    if lite:
+        from nightskill.config import get_settings as settings
+        from nightskill.lite import LiteError, LiteOptions, ensure_chromium, lite_dir, start_daemon, stop_process, wait_http
+
+        opts = LiteOptions(daemon_port=daemon_port)
+        sandbox_url = f"http://{opts.host}:{daemon_port}"
+        try:
+            ensure_chromium(console)
+            daemon = start_daemon(opts, lite_dir(Path(settings().data_dir)) / "heal-daemon.log")
+            asyncio.run(wait_http(f"{sandbox_url}/health", daemon))
+        except LiteError as exc:
+            stop_process(daemon)
+            _fail(exc)
+    try:
+        with console.status(f"Testing the tools of {app_name} on the app..."):
+            health = H.check(server_dir, sandbox_url)
+    finally:
+        if daemon is not None:
+            stop_process(daemon)
+    if health["error"] and not health["working"] and not health["failing"]:
+        _fail(Problem(f"the tests of {app_name} did not run: {health['error'].strip().splitlines()[-1][:200]}",
+                      "start the sandbox (docker compose up), or use --lite for a web app"))
+    _health_table(health)
+    broken = {**{t: str(f.get("error") or "failed for an agent") for t, f in failures(app_name).items()},
+              **health["failing"]}
+    if not broken:
+        console.print(f"[green]All {len(health['working'])} tested tools of {app_name} work.[/] "
+                      f"(health.json, {health['seconds']}s)", highlight=False)
+        raise typer.Exit(0)
+    console.print(f"{len(broken)} broken: {', '.join(broken)}", highlight=False)
+    if check_only:
+        console.print(f"Repair them with: nightskill heal {app_name}" + (" --lite" if lite else ""))
+        raise typer.Exit(1)
+    _repair(app_name, broken, budget, lite, api_port, daemon_port, no_browser)
+
+
+@app.command()
+def schedule(
+    app_name: str = typer.Argument(..., metavar="APP"),
+    at: str = typer.Option("03:00", "--at", help="Time of day, HH:MM, on this machine's clock"),
+    lite: bool = typer.Option(False, "--lite", help="Heal with --lite (web apps without Docker)"),
+    budget: float = typer.Option(0.3, help="USD budget of each repair"),
+    print_only: bool = typer.Option(False, "--print", help="Only print the line; change nothing"),
+    remove: bool = typer.Option(False, "--remove", help="Stop healing APP on a schedule"),
+    yes: bool = typer.Option(False, "--yes", "-y", help="Do not ask for confirmation"),
+) -> None:
+    """Heal APP every day: cron on Linux and macOS, the Task Scheduler on Windows."""
+    from nightskill import heal as H
+
+    if remove:
+        if H.remove_schedule(app_name):
+            console.print(f"{app_name} is no longer healed on a schedule.")
+        else:
+            console.print(f"{app_name} was not scheduled.")
+        return
+    _server_or_fail(app_name)
+    try:
+        hour, minute = H.parse_time(at)
+    except ValueError as exc:
+        _fail(Problem(str(exc), "nightskill schedule APP --at 03:00", code=2))
+    cwd = Path.cwd()
+    log = Path(get_settings().data_dir).resolve() / "logs" / f"heal-{app_name}.log"
+    if os.name == "nt":
+        entry: str | list[str] = H.schtasks_args(app_name, hour, minute, lite, budget, cwd, log)
+        shown = subprocess.list2cmdline(entry)
+    else:
+        entry = H.cron_line(app_name, hour, minute, lite, budget, cwd, log)
+        shown = entry
+    console.print(shown, soft_wrap=True, highlight=False, markup=False)
+    if print_only:
+        return
+    if os.name != "nt" and not shutil.which("crontab"):
+        _fail(Problem("crontab is not installed on this machine",
+                      "add the line above to your scheduler by hand, or install cron"))
+    if not yes and not typer.confirm(f"Heal {app_name} every day at {hour:02d}:{minute:02d}?"):
+        raise typer.Exit(1)
+    log.parent.mkdir(parents=True, exist_ok=True)
+    try:
+        where = H.install_schedule(app_name, entry)
+    except (OSError, subprocess.CalledProcessError) as exc:
+        _fail(Problem(f"could not add the schedule: {exc}", "add the line above to your scheduler by hand"))
+    console.print(f"Added to {where}. The log goes to {log}; nightskill heal {app_name} --check-only runs it now.",
+                  highlight=False)
+
+
+@app.command("diff")
+def diff_cmd(
+    app_name: str = typer.Argument(..., metavar="APP"),
+    back: int = typer.Option(1, "--back", help="Compare with this many versions ago"),
+) -> None:
+    """What changed in the tools of APP since an earlier version (a repair, a regeneration, a combine)."""
+    from rich.markup import escape
+
+    from nightskill import approvals
+    from nightskill import heal as H
+
+    _server_or_fail(app_name)
+    d = approvals.server_dir(app_name)
+    vs = H.versions(d)
+    if not vs:
+        console.print(f"{app_name} has one version of its tools so far: a repair or a new run keeps the earlier one.")
+        return
+    old_path = vs[-min(back, len(vs))]
+    changes = H.diff(json.loads(old_path.read_text()), json.loads((d / "tool_specs.json").read_text()))
+    console.print(f"{app_name}: now vs {old_path.stem.removeprefix('tool_specs-')} ({len(vs)} earlier versions)",
+                  highlight=False)
+    if not any(changes.values()):
+        console.print("No change.")
+        return
+    for t in changes["added"]:
+        console.print(f"[green]+ {t}[/]")
+    for t in changes["removed"]:
+        console.print(f"[red]- {t}[/]")
+    for t, what in changes["changed"].items():
+        console.print(f"[yellow]~ {t}[/]: {escape('; '.join(what))}", soft_wrap=True)
+    h = H.last_health(d)
+    if h:
+        console.print(f"Last check {h['at']}: {len(h['working'])} working, {len(h['failing'])} broken.", highlight=False)
 
 
 # Export -----------------------------------------------------------------------------------------------------

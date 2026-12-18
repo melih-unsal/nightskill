@@ -1,0 +1,242 @@
+"""Self-healing: check that the learned tools still work on the app, relearn the ones that broke, on a schedule.
+
+    nightskill heal todo --check-only     run the tools' tests and write health.json
+    nightskill heal todo --lite           relearn and retest the broken tools (web apps without Docker)
+    nightskill schedule todo --at 03:00   every night, from cron (Linux, macOS) or the Task Scheduler (Windows)
+    nightskill diff todo                  what changed in the tools since the last version
+
+A tool is broken when its generated test fails now, or when it failed for an agent (failures.jsonl, written by
+the runtime). `heal` repairs both, through the same run as `nightskill repair`.
+"""
+
+from __future__ import annotations
+
+import json
+import os
+import re
+import shlex
+import shutil
+import subprocess
+import sys
+import time
+from pathlib import Path
+from typing import Any
+
+HISTORY = "history"
+KEEP = 20  # earlier versions of tool_specs.json kept per app
+
+
+# health -------------------------------------------------------------------------------------------------------
+
+
+def tool_of(test: str, tools: list[str]) -> str | None:
+    """The tool a generated test checks: test_todo_add_1 checks todo_add."""
+    name = re.sub(r"_\d+$", "", test.removeprefix("test_"))
+    return name if name in tools else next((t for t in sorted(tools, key=len, reverse=True)
+                                            if test.removeprefix("test_").startswith(t + "_")), None)
+
+
+def summarize(results: dict[str, dict[str, Any]], tools: list[str]) -> dict[str, Any]:
+    """{ok, working, failing: {tool: why}, tests, error} from the results of the generated tests."""
+    failing: dict[str, str] = {}
+    working: set[str] = set()
+    blocked: set[str] = set()
+    error = ""
+    for test, r in results.items():
+        if test.startswith("__"):  # the tests did not run at all (a timeout, an import error)
+            error = r.get("message", "")
+            continue
+        tool = tool_of(test, tools)
+        if tool is None:
+            continue
+        if r.get("passed"):
+            working.add(tool)
+            continue
+        why = (r.get("message") or "its test failed").strip().splitlines()[0][:300]
+        # A test that first calls another tool to set things up (a task to mark done) fails with that tool: the
+        # other tool is broken, this one is only not tested.
+        m = re.search(r"Error calling tool '(\w+)'", why)
+        why = re.sub(r"^[\w.]*Error: Error calling tool '\w+': ", "", why)
+        if m and m.group(1) != tool and m.group(1) in tools:
+            failing.setdefault(m.group(1), why)
+            blocked.add(tool)
+        else:
+            failing.setdefault(tool, why)
+    working -= set(failing)
+    blocked -= set(failing) | working
+    return {"ok": not failing and not error and bool(working), "working": sorted(working), "failing": failing,
+            "untested": sorted(set(tools) - working - set(failing)), "blocked": sorted(blocked), "tests": len(results),
+            "error": error[:1500]}
+
+
+def check(server_dir: Path, sandbox_url: str) -> dict[str, Any]:
+    """Runs the generated tests of an app and writes health.json next to its server."""
+    import asyncio
+
+    from nightskill.generation.testing import run_pytest
+
+    tools = list(json.loads((server_dir / "tool_specs.json").read_text()))
+    started = time.monotonic()
+    results = asyncio.run(run_pytest(server_dir, sandbox_url))
+    health = {"at": time.strftime("%Y-%m-%dT%H:%M:%S"), "app": server_dir.parent.name,
+              **summarize(results, tools), "seconds": round(time.monotonic() - started, 1)}
+    (server_dir / "health.json").write_text(json.dumps(health, indent=2) + "\n")
+    return health
+
+
+def last_health(server_dir: Path) -> dict[str, Any] | None:
+    try:
+        return json.loads((server_dir / "health.json").read_text())
+    except (OSError, ValueError):
+        return None
+
+
+def mark_repaired(server_dir: Path, tools: list[str]) -> None:
+    """After a repair verified these tools on the app, health.json says they work."""
+    health = last_health(server_dir)
+    if not health or not tools:
+        return
+    for t in tools:
+        health["failing"].pop(t, None)
+        if t not in health["working"]:
+            health["working"].append(t)
+    health["working"].sort()
+    health["repaired"] = sorted(set(health.get("repaired") or []) | set(tools))
+    health["ok"] = not health["failing"] and not health.get("error")
+    (server_dir / "health.json").write_text(json.dumps(health, indent=2) + "\n")
+
+
+# history and diff ---------------------------------------------------------------------------------------------
+
+
+def snapshot(server_dir: Path, new_text: str) -> Path | None:
+    """Keeps the current tool_specs.json in history/ before it is replaced by a different one."""
+    current = server_dir / "tool_specs.json"
+    if not current.exists():
+        return None
+    old = current.read_text()
+    try:
+        if json.loads(old) == json.loads(new_text):
+            return None
+    except ValueError:
+        pass
+    hist = server_dir / HISTORY
+    hist.mkdir(exist_ok=True)
+    path = hist / f"tool_specs-{time.strftime('%Y%m%d-%H%M%S')}.json"
+    n = 1
+    while path.exists():
+        n += 1
+        path = hist / f"tool_specs-{time.strftime('%Y%m%d-%H%M%S')}-{n}.json"
+    path.write_text(old)
+    for stale in versions(server_dir)[:-KEEP]:
+        stale.unlink()
+    return path
+
+
+def versions(server_dir: Path) -> list[Path]:
+    """Earlier versions of the tools, oldest first."""
+    hist = server_dir / HISTORY
+    return sorted(hist.glob("tool_specs-*.json"), key=lambda p: p.stat().st_mtime_ns) if hist.is_dir() else []
+
+
+def _steps(spec: dict[str, Any]) -> list[str]:
+    out = []
+    for st in spec.get("steps") or []:
+        target = " ".join(str(st.get(k)) for k in ("role", "name", "text", "keys", "source") if st.get(k))
+        out.append(f"{st.get('op')} {target}".strip())
+    return out
+
+
+def diff(old: dict[str, Any], new: dict[str, Any]) -> dict[str, Any]:
+    """{added, removed, changed: {tool: [what changed]}} between two versions of tool_specs.json."""
+    changed: dict[str, list[str]] = {}
+    for name in sorted(set(old) & set(new)):
+        a, b = old[name], new[name]
+        what = []
+        if (a.get("description") or "").strip() != (b.get("description") or "").strip():
+            what.append("description")
+        pa = [(p["name"], p.get("type")) for p in a.get("params") or []]
+        pb = [(p["name"], p.get("type")) for p in b.get("params") or []]
+        if pa != pb:
+            what.append(f"arguments: {', '.join(n for n, _ in pa) or 'none'} -> {', '.join(n for n, _ in pb) or 'none'}")
+        sa, sb = _steps(a), _steps(b)
+        if sa != sb:
+            gone = [s for s in sa if s not in sb]
+            new_ = [s for s in sb if s not in sa]
+            what.append("steps" + (f": - {'; '.join(gone[:3])}" if gone else "") + (f" + {'; '.join(new_[:3])}" if new_ else ""))
+        if bool(a.get("destructive")) != bool(b.get("destructive")):
+            what.append("now destructive" if b.get("destructive") else "no longer destructive")
+        if what:
+            changed[name] = what
+    return {"added": sorted(set(new) - set(old)), "removed": sorted(set(old) - set(new)), "changed": changed}
+
+
+# schedule ------------------------------------------------------------------------------------------------------
+
+MARK = "# nightskill heal"
+
+
+def heal_command(app: str, lite: bool, budget: float) -> list[str]:
+    exe = shutil.which("nightskill") or f"{sys.executable} -m nightskill.cli"
+    head = shlex.split(exe) if " " in exe else [exe]
+    return [*head, "heal", app, *(["--lite"] if lite else []), "--budget", f"{budget:g}", "--no-browser"]
+
+
+def cron_line(app: str, hour: int, minute: int, lite: bool, budget: float, cwd: Path, log: Path) -> str:
+    cmd = " ".join(shlex.quote(c) for c in heal_command(app, lite, budget))
+    return (f"{minute} {hour} * * * cd {shlex.quote(str(cwd))} && NIGHTSKILL_NO_BROWSER=1 {cmd} "
+            f">> {shlex.quote(str(log))} 2>&1 {MARK} {app}")
+
+
+def schtasks_args(app: str, hour: int, minute: int, lite: bool, budget: float, cwd: Path, log: Path) -> list[str]:
+    cmd = subprocess.list2cmdline(heal_command(app, lite, budget))
+    return ["schtasks", "/Create", "/F", "/SC", "DAILY", "/TN", f"nightskill-heal-{app}", "/ST", f"{hour:02d}:{minute:02d}",
+            "/TR", f'cmd /c "cd /d {cwd} && set NIGHTSKILL_NO_BROWSER=1 && {cmd} >> {log} 2>&1"']
+
+
+def parse_time(at: str) -> tuple[int, int]:
+    m = re.fullmatch(r"(\d{1,2}):(\d{2})", at.strip())
+    if not m or int(m.group(1)) > 23 or int(m.group(2)) > 59:
+        raise ValueError(f"{at!r} is not a time of day: use HH:MM, for example 03:00")
+    return int(m.group(1)), int(m.group(2))
+
+
+def _crontab() -> str:
+    r = subprocess.run(["crontab", "-l"], capture_output=True, text=True)
+    return r.stdout if r.returncode == 0 else ""
+
+
+def _write_crontab(text: str) -> None:
+    subprocess.run(["crontab", "-"], input=text, text=True, check=True)
+
+
+def without(crontab: str, app: str) -> str:
+    keep = [ln for ln in crontab.splitlines() if not ln.rstrip().endswith(f"{MARK} {app}")]
+    return "\n".join(keep) + ("\n" if keep else "")
+
+
+def install_schedule(app: str, line_or_args: str | list[str]) -> str:
+    """Adds (or replaces) the nightly heal of `app`. Returns where it went."""
+    if isinstance(line_or_args, list):
+        subprocess.run(line_or_args, check=True, capture_output=True, text=True)
+        return f"the Task Scheduler (nightskill-heal-{app})"
+    _write_crontab(without(_crontab(), app) + line_or_args + "\n")
+    return "your crontab"
+
+
+def remove_schedule(app: str) -> bool:
+    if os.name == "nt":
+        r = subprocess.run(["schtasks", "/Delete", "/F", "/TN", f"nightskill-heal-{app}"], capture_output=True)
+        return r.returncode == 0
+    current = _crontab()
+    if f"{MARK} {app}" not in current:
+        return False
+    _write_crontab(without(current, app))
+    return True
+
+
+def scheduled(app: str) -> str | None:
+    """The installed schedule line of `app`, if any (cron only)."""
+    if os.name == "nt" or not shutil.which("crontab"):
+        return None
+    return next((ln for ln in _crontab().splitlines() if ln.rstrip().endswith(f"{MARK} {app}")), None)

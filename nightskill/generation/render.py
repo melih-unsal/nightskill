@@ -74,7 +74,11 @@ def render_server(app: dict[str, Any], tools: list[ToolSpec], run_id: str, root:
     (d / "tests").mkdir(parents=True, exist_ok=True)
     annotations = {t.name: mcp_annotations(t) for t in tools}
     spec_map = {t.name: t.model_dump() for t in tools}
-    (d / "tool_specs.json").write_text(json.dumps(spec_map, indent=2))
+    text = json.dumps(spec_map, indent=2)
+    from nightskill.heal import snapshot  # the tools as they were, for `nightskill diff`
+
+    snapshot(d, text)
+    (d / "tool_specs.json").write_text(text)
     shutil.copy(Path(__file__).resolve().parent.parent / "runtime" / "ns_runtime.py", d / "ns_runtime.py")
     date = datetime.now(timezone.utc).strftime("%Y-%m-%d")
     server = _env.get_template("server.py.j2").render(

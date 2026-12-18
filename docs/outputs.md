@@ -86,6 +86,25 @@ again and its failures are forgotten; the other tools stay as they are. A tool t
 the server rather than shipped broken. On our small example site, moving the notes behind an "All notes" link
 broke `open_note`; the repair run added that click and shipped it again for $0.03.
 
+### Healing on a schedule
+
+Waiting for an agent to hit a broken tool is not needed: `nightskill heal` runs every tool's generated test on the
+app now and repairs what broke, together with what failed for an agent.
+
+```bash
+nightskill heal crm --check-only           # test the tools, write mcp_server/health.json, repair nothing
+nightskill heal crm --lite                 # test, then repair the broken ones (web apps without Docker)
+nightskill schedule crm --at 03:00 --lite  # every day at 3 am: cron on Linux and macOS, Task Scheduler on Windows
+nightskill schedule crm --print            # only show the line; --remove stops it
+nightskill diff crm                        # what the last repair or run changed in the tools
+```
+
+A test that first calls another tool to set things up (a task to mark done before showing the done tasks) blames
+that other tool when it fails, so only the tool that broke is relearned. Every time a run, a repair or a combine
+replaces `tool_specs.json`, the earlier version is kept in `mcp_server/history/` (the last 20), and `nightskill diff
+crm --back 2` compares with an older one. `health.json` and `history/` stay on your machine: they are never
+published to the hub.
+
 ## Tool names and descriptions
 
 Every tool name and description is read by the coding agent each time it picks a tool, so they are kept short.

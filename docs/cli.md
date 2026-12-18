@@ -18,6 +18,9 @@ nightskill speed RUN 2 | budget RUN 1.00         playback speed, raise the budge
 nightskill generate RUN                          re-run generation for a run
 nightskill repair APP [--tool T] [--lite]        relearn and retest the tools that stopped working on the app
 nightskill test APP [--e2e]                      run the generated tests on this machine
+nightskill heal APP [--check-only] [--lite]      test every tool on the app now and repair the broken ones
+nightskill schedule APP --at 03:00 [--lite]      heal every day (cron, or the Task Scheduler on Windows)
+nightskill diff APP [--back N]                   what changed in the tools since an earlier version
 nightskill install-skills APP [--agent A]        copy skills to claude, codex, gemini, copilot or all (asks first)
 nightskill hub | install APP [--agent A]         apps already learned, and their skills and MCP server
 nightskill hub search WORDS                      apps and tools in the hub that match ("word count")
@@ -44,7 +47,7 @@ nightskill login URL                             log in once from the terminal, 
 ```
 
 `learn --lite` continues the app's last run when it did not finish (Ctrl-C, a crash); `--new` starts over.
-`repair` is explained in [When the app changes](outputs.md#when-the-app-changes). `policy`, `approvals` and
+`repair`, `heal`, `schedule` and `diff` are explained in [When the app changes](outputs.md#when-the-app-changes). `policy`, `approvals` and
 `audit` are explained in [Safety and approvals](safety.md), `export` in [Export to other formats](export.md).
 
 `access`, `captcha`, `session`, `credentials` and `login` are explained in [Hard to reach web apps](web-apps.md).
