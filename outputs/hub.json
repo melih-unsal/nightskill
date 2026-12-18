@@ -1,5 +1,5 @@
 {
-  "generated": "2026-12-18T11:26:55+00:00",
+  "generated": "2026-12-18T11:47:16+00:00",
   "apps": [
     {
       "name": "abiword",
@@ -75,7 +75,7 @@
       "sha256": {
         "app_graph.json": "a08792ea7696c21ecee5df3e0f62531f09afe99fe1f9b7875017e5f39f71a838",
         "contributors.json": "66ad887dc17643af3c3a547eea420027a084963058a1ff4b482744c76fd50980",
-        "mcp_server/ns_runtime.py": "935dc40d37b3713baaee889bc68db8cc1e1937fad107cec38960c73deabc024d",
+        "mcp_server/ns_runtime.py": "d5a800ea53bc4601dbbf51e3ac005424c603a81f7d3b641deafe01b8348a0491",
         "mcp_server/requirements.txt": "92ec64cdffd761d398228fee785a418c7bd39a1ab24e7e0b61457ebb9e57c30d",
         "mcp_server/server.py": "6895ac2f86475bf537d1c2c5e5cc6e68d647f88fe60674033f1d368f09558f32",
         "mcp_server/tests/pytest.ini": "cebdc9ab7501b884aefd675a8312e9c55e7d4c92d6fe930b72b5c60aa92edd44",
@@ -195,7 +195,7 @@
       "sha256": {
         "app_graph.json": "18fad69174ec5f5265a487e296981b24e8705dc5648ddb63336b73a4c14351c4",
         "contributors.json": "c0aee7b692845427fd878c078218c4d8aec6c783fcca5d60db5ad99d026d5931",
-        "mcp_server/ns_runtime.py": "935dc40d37b3713baaee889bc68db8cc1e1937fad107cec38960c73deabc024d",
+        "mcp_server/ns_runtime.py": "d5a800ea53bc4601dbbf51e3ac005424c603a81f7d3b641deafe01b8348a0491",
         "mcp_server/requirements.txt": "92ec64cdffd761d398228fee785a418c7bd39a1ab24e7e0b61457ebb9e57c30d",
         "mcp_server/server.py": "9943a06d8dd407050db3b2e335b37c59768c2849dffcf70469e7cbcf6cd13456",
         "mcp_server/tests/pytest.ini": "cebdc9ab7501b884aefd675a8312e9c55e7d4c92d6fe930b72b5c60aa92edd44",
@@ -343,7 +343,7 @@
       "sha256": {
         "app_graph.json": "49ec96c6a87cc531d367239156cb6e2394267f1c1c78864e8f784cd1204aeec3",
         "contributors.json": "ce4d5aa07d19fb99facbe70eaee6f0ae35ae6fe6efb1308d554748b8b654288a",
-        "mcp_server/ns_runtime.py": "161bfd2c725de50461876035b95aac182a8661ed6220d7c0a97d504eaf7ffa0a",
+        "mcp_server/ns_runtime.py": "d5a800ea53bc4601dbbf51e3ac005424c603a81f7d3b641deafe01b8348a0491",
         "mcp_server/requirements.txt": "92ec64cdffd761d398228fee785a418c7bd39a1ab24e7e0b61457ebb9e57c30d",
         "mcp_server/server.py": "5a8326c5fd3cb55fae8cbfcd632439454357f8f664bb8308eae28245f9b0bf21",
         "mcp_server/tests/pytest.ini": "cebdc9ab7501b884aefd675a8312e9c55e7d4c92d6fe930b72b5c60aa92edd44",
@@ -494,7 +494,7 @@
       "sha256": {
         "app_graph.json": "0f77891d2a0f7384ebc38d420aa26a4cfbb17343b1d30dc44fef422c3f8d5dbd",
         "contributors.json": "1665720b49051e87372aab55e41a6bb3eb18992362bed92fad8b681f538f57ad",
-        "mcp_server/ns_runtime.py": "74c74c811be6b746eeab3d456a8202ad8ca122ebd02e2d9f91eb1ee3b24b118e",
+        "mcp_server/ns_runtime.py": "d5a800ea53bc4601dbbf51e3ac005424c603a81f7d3b641deafe01b8348a0491",
         "mcp_server/requirements.txt": "92ec64cdffd761d398228fee785a418c7bd39a1ab24e7e0b61457ebb9e57c30d",
         "mcp_server/server.py": "93ac82af0d1e8a77bb12382d438e06de83b8c5062369f8380df39c1f9d6adaf4",
         "mcp_server/tests/pytest.ini": "cebdc9ab7501b884aefd675a8312e9c55e7d4c92d6fe930b72b5c60aa92edd44",
@@ -573,7 +573,7 @@
       "sha256": {
         "app_graph.json": "3a8212b57dd6be811a11c1213e7bfa8dca45e16ff4a86a5e34bc126fa72da623",
         "contributors.json": "8226c468ceb27e6c04e4cc3811dd64a12d5fdf79fe7af0e385e9e9ff2c6dc5bd",
-        "mcp_server/ns_runtime.py": "935dc40d37b3713baaee889bc68db8cc1e1937fad107cec38960c73deabc024d",
+        "mcp_server/ns_runtime.py": "d5a800ea53bc4601dbbf51e3ac005424c603a81f7d3b641deafe01b8348a0491",
         "mcp_server/requirements.txt": "92ec64cdffd761d398228fee785a418c7bd39a1ab24e7e0b61457ebb9e57c30d",
         "mcp_server/server.py": "a8ca51c508fa16bb0d76ca36b8727dafaef47ec2215a670c07bb9082c0842a8a",
         "mcp_server/tests/pytest.ini": "cebdc9ab7501b884aefd675a8312e9c55e7d4c92d6fe930b72b5c60aa92edd44",
@@ -643,7 +643,7 @@
       "sha256": {
         "app_graph.json": "b98580937208831ecdc53a284adc6d6554b9c7dd4e56183868640ea869465244",
         "contributors.json": "4749b25ab09d1ca2466404e449cd7f4e619710f318c9d8a4b0e3fde6620a51d2",
-        "mcp_server/ns_runtime.py": "935dc40d37b3713baaee889bc68db8cc1e1937fad107cec38960c73deabc024d",
+        "mcp_server/ns_runtime.py": "d5a800ea53bc4601dbbf51e3ac005424c603a81f7d3b641deafe01b8348a0491",
         "mcp_server/requirements.txt": "92ec64cdffd761d398228fee785a418c7bd39a1ab24e7e0b61457ebb9e57c30d",
         "mcp_server/server.py": "3e4b4cecd83d4f40dd4b8d86b0628127ff4b1f6d70f39c882ac3d9311384d3c0",
         "mcp_server/tests/pytest.ini": "cebdc9ab7501b884aefd675a8312e9c55e7d4c92d6fe930b72b5c60aa92edd44",
@@ -785,7 +785,7 @@
       "sha256": {
         "app_graph.json": "487b5df83460aeb24a4a4068d5447b48e4a1109aa458d4021a82e4c8e10fb21e",
         "contributors.json": "37e3c9fcbb94005562e1923ca52e887a452146b99177e5473f5fb7cdbd3be138",
-        "mcp_server/ns_runtime.py": "935dc40d37b3713baaee889bc68db8cc1e1937fad107cec38960c73deabc024d",
+        "mcp_server/ns_runtime.py": "d5a800ea53bc4601dbbf51e3ac005424c603a81f7d3b641deafe01b8348a0491",
         "mcp_server/requirements.txt": "92ec64cdffd761d398228fee785a418c7bd39a1ab24e7e0b61457ebb9e57c30d",
         "mcp_server/server.py": "b552e05f3259fe6cb08fb4baabc5d7b01f2c1965834ba7b228e2abfa0c2162e8",
         "mcp_server/tests/pytest.ini": "cebdc9ab7501b884aefd675a8312e9c55e7d4c92d6fe930b72b5c60aa92edd44",
@@ -870,7 +870,7 @@
       "sha256": {
         "app_graph.json": "dc80bde1b3e1f0f0c282f7604033a09709684798718c05edbb2f997d0e7657b8",
         "contributors.json": "9055027aab3c1b5dcf69068411c677b3b47591e2617cfc99c2a3258c14e8a98c",
-        "mcp_server/ns_runtime.py": "97cd20bd39139bc089451b2e0e54a904d073a5f4684f5d33c4f34439bf398be5",
+        "mcp_server/ns_runtime.py": "d5a800ea53bc4601dbbf51e3ac005424c603a81f7d3b641deafe01b8348a0491",
         "mcp_server/requirements.txt": "92ec64cdffd761d398228fee785a418c7bd39a1ab24e7e0b61457ebb9e57c30d",
         "mcp_server/server.py": "44ad351a0478f17d35b6043c914155b44f3187c0110c9968d61fa75eaed89a4f",
         "mcp_server/tests/pytest.ini": "cebdc9ab7501b884aefd675a8312e9c55e7d4c92d6fe930b72b5c60aa92edd44",
@@ -1173,7 +1173,7 @@
       "sha256": {
         "app_graph.json": "0ec7130a4831b463de1f9d2dd6de19909d8c2dfa97e42d4d5630652078fef37b",
         "contributors.json": "ae437692b107e38a5d2aa31210ec63a42f83a9f35804665c65d070f55ee79642",
-        "mcp_server/ns_runtime.py": "0c1a06e799163fc24a8e4b19175516a56e1a3d6320f4f5ede8c24c3008f46bac",
+        "mcp_server/ns_runtime.py": "d5a800ea53bc4601dbbf51e3ac005424c603a81f7d3b641deafe01b8348a0491",
         "mcp_server/requirements.txt": "92ec64cdffd761d398228fee785a418c7bd39a1ab24e7e0b61457ebb9e57c30d",
         "mcp_server/server.py": "e69f011b9ca1b5e640fbe6651785506ef2ec70648c4badedac0414e6e9a6b080",
         "mcp_server/tests/pytest.ini": "cebdc9ab7501b884aefd675a8312e9c55e7d4c92d6fe930b72b5c60aa92edd44",
@@ -1296,7 +1296,7 @@
       "sha256": {
         "app_graph.json": "a8c8bf728a6af354701ea175bf09babb69d6af6dcbd3bba52fa8cf9d18452238",
         "contributors.json": "58c33d7fcf5499196efc60c120b167e8a80bf3216c74b649dbd79763eb23ac76",
-        "mcp_server/ns_runtime.py": "74c74c811be6b746eeab3d456a8202ad8ca122ebd02e2d9f91eb1ee3b24b118e",
+        "mcp_server/ns_runtime.py": "d5a800ea53bc4601dbbf51e3ac005424c603a81f7d3b641deafe01b8348a0491",
         "mcp_server/requirements.txt": "92ec64cdffd761d398228fee785a418c7bd39a1ab24e7e0b61457ebb9e57c30d",
         "mcp_server/server.py": "c54ccf7c1212d40d5f77a98da86eaa43f2784dc6070c5433b2c145b410f6d5e7",
         "mcp_server/tests/pytest.ini": "cebdc9ab7501b884aefd675a8312e9c55e7d4c92d6fe930b72b5c60aa92edd44",
@@ -1369,7 +1369,7 @@
       "sha256": {
         "app_graph.json": "28fa77e0418fd8406d9524fbd515cbdf2e4e4c278dcec5d8266d56ab6e795b1b",
         "contributors.json": "dad1d66244dd5655e0cc4d395294373b1969bd72778dc86365577bdb4e686f90",
-        "mcp_server/ns_runtime.py": "f681a1b1d0025688499874ab6136ca394df909a4d8d2ffa448af6a8712055239",
+        "mcp_server/ns_runtime.py": "d5a800ea53bc4601dbbf51e3ac005424c603a81f7d3b641deafe01b8348a0491",
         "mcp_server/requirements.txt": "92ec64cdffd761d398228fee785a418c7bd39a1ab24e7e0b61457ebb9e57c30d",
         "mcp_server/server.py": "0639d741d5f0f03e754f7ebca3b56cf89e7c51f89af01d49d171749c71f2099e",
         "mcp_server/tests/pytest.ini": "cebdc9ab7501b884aefd675a8312e9c55e7d4c92d6fe930b72b5c60aa92edd44",
@@ -1479,7 +1479,7 @@
       "sha256": {
         "app_graph.json": "66ad35dadd8d93521132ccce3ec7f4a7e8d996c6a64f2256055ebb6b7d982822",
         "contributors.json": "5084a2bfd159817684e64f042dc972347425f9cd94efb6fc24833ad7b2d59917",
-        "mcp_server/ns_runtime.py": "93cce73e8875fd22eeeb67d302a4c79e1b33cdb96dd6fc116473dfa328d84e1b",
+        "mcp_server/ns_runtime.py": "d5a800ea53bc4601dbbf51e3ac005424c603a81f7d3b641deafe01b8348a0491",
         "mcp_server/requirements.txt": "92ec64cdffd761d398228fee785a418c7bd39a1ab24e7e0b61457ebb9e57c30d",
         "mcp_server/server.py": "36a6119fbf536a4c36419f2ff41a9127e7aa18c263043ea7c95abdb271aedcbd",
         "mcp_server/tests/pytest.ini": "cebdc9ab7501b884aefd675a8312e9c55e7d4c92d6fe930b72b5c60aa92edd44",
@@ -1578,7 +1578,7 @@
       "sha256": {
         "app_graph.json": "cfc6246be0c174f67259ca5f02e6b0bb762a5913780c590f36a8a002ab72f18d",
         "contributors.json": "f98d027357250f172973559dfbf6c786c0b60c93876a58f4b5b49fcfcdc30853",
-        "mcp_server/ns_runtime.py": "935dc40d37b3713baaee889bc68db8cc1e1937fad107cec38960c73deabc024d",
+        "mcp_server/ns_runtime.py": "d5a800ea53bc4601dbbf51e3ac005424c603a81f7d3b641deafe01b8348a0491",
         "mcp_server/requirements.txt": "92ec64cdffd761d398228fee785a418c7bd39a1ab24e7e0b61457ebb9e57c30d",
         "mcp_server/server.py": "f815815af4f4c0fb2857468c50c0683952544a71f3ede6426ccc6f0d9c90f0ad",
         "mcp_server/tests/pytest.ini": "cebdc9ab7501b884aefd675a8312e9c55e7d4c92d6fe930b72b5c60aa92edd44",

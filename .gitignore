@@ -63,3 +63,5 @@ outputs/*
 # The Acme CRM example builds its seed database inside its image
 nightskill/demo/acme_crm/seed.sqlite3
 failures.jsonl
+audit.jsonl
+approvals.json

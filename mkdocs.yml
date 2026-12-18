@@ -113,6 +113,7 @@ nav:
       - Memory: memory.md
       - Outputs: outputs.md
       - Use with coding agents: coding-agents.md
+      - Safety and approvals: safety.md
   - Reference:
       - Model providers: models.md
       - Local models: local-models.md
