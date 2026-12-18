@@ -5,11 +5,12 @@ description: "The nightskill command line: start and control runs, inspect cost,
 # Command line
 
 ```text
-nightskill init                                  pick a model provider, check its key, install the browser
+nightskill init                                  pick a model provider and a web search, check the keys, install the browser
 nightskill learn URL --lite --connect claude     learn, test, then copy the skills and register the MCP server
 nightskill learn APP [--budget USD] [--detach]   start a run, open the live page and follow it
 nightskill learn "a paint program"               APP may be a typo or a description: "did you mean ...?"
 nightskill find QUERY                            the apps QUERY may mean, without starting anything
+nightskill research APP [-t TASK] [--json]       what a run reads about the app first: its tasks, what never to do
 nightskill learn URL --lite [--show-browser]     web apps without Docker, all in this process
 nightskill learn NAME --lite                     a name: the web app, or the app installed on this computer
 nightskill learn NAME --sandbox                  lite mode with the app in a Docker container, not on this computer
@@ -60,6 +61,7 @@ nightskill login URL                             log in once from the terminal, 
 `audit` are explained in [Safety and approvals](safety.md), `export` in [Export to other formats](export.md), `qa` in [QA mode](qa.md), `record` and `describe` in [Teach by showing](record.md), `chat` in [Slack and WhatsApp](chat.md).
 
 `access`, `captcha`, `session`, `credentials` and `login` are explained in [Hard to reach web apps](web-apps.md).
+`research` is explained in [Research before clicking](research.md).
 
 The CLI talks to the API over HTTP, so it works the same on the host and inside the containers
 (`docker compose exec api nightskill runs`). `learn --lite` is the exception: it starts its own embedded

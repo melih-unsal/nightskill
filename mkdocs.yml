@@ -106,6 +106,7 @@ nav:
       - FAQ: faq.md
   - Learn apps:
       - How it works: how-it-works.md
+      - Research before clicking: research.md
       - The pipeline: pipeline.md
       - Operating systems: platforms.md
       - Hard to reach web apps: web-apps.md

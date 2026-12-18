@@ -83,6 +83,23 @@ def found_keys(file_values: dict[str, str] | None = None) -> dict[str, str]:
     return out
 
 
+def found_search_keys(file_values: dict[str, str] | None = None) -> dict[str, str]:
+    """search provider -> where its key was found ("environment" or ".env")."""
+    from nightskill.search import PROVIDERS as SEARCH
+
+    file_values = file_values or {}
+    out = {}
+    for name, p in SEARCH.items():
+        for var in p["env"]:
+            if os.environ.get(var):
+                out[name] = "environment"
+                break
+            if file_values.get(var):
+                out[name] = ".env"
+                break
+    return out
+
+
 def ollama_running(url: str = OLLAMA_URL, client: httpx.Client | None = None) -> bool:
     try:
         c = client or httpx.Client(timeout=2)

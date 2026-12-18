@@ -21,7 +21,12 @@ from nightskill.config import load_models_config
 from nightskill.log import get_logger
 
 # Roles that send a screenshot: a provider with a `vision_model` answers them with that model, not the tier's.
-VISION_ROLES = ("vision_fallback", "vision_locate", "captcha", "access")
+VISION_ROLES = ("vision_fallback", "vision_locate", "captcha", "access", "home_reader")
+# Roles added after a release: used when the models.yaml in the folder nightskill runs in predates them.
+BUILTIN_ROLES: dict[str, dict[str, Any]] = {
+    "researcher": {"model": "ANTHROPIC.SMALL", "max_tokens": 4000, "effort": "low", "thinking": "disabled"},
+    "home_reader": {"model": "ANTHROPIC.SMALL", "max_tokens": 2000, "effort": "low", "thinking": "disabled"},
+}
 
 log = get_logger(__name__)
 
@@ -155,6 +160,8 @@ class ModelRouter:
 
     def role_spec(self, role: str) -> dict[str, Any]:
         raw = os.environ.get(f"NIGHTSKILL_ROLE_{role.upper()}") or self.roles.get(role)
+        if raw is None and role in BUILTIN_ROLES:  # a models.yaml from before the role existed
+            raw = BUILTIN_ROLES[role]
         if raw is None:
             raise KeyError(f"Unknown role '{role}'. Known roles: {', '.join(self.roles)}")
         if isinstance(raw, str):
