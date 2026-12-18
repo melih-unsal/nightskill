@@ -69,6 +69,9 @@ class LiteOptions:
     # A Mac has no private desktop: the agents use the real screen, mouse and keyboard, only after the user said yes.
     use_screen: bool = False
     extra_env: dict[str, str] = field(default_factory=dict)
+    # The ports the user chose (--api-port, --daemon-port): "api", "daemon". A default port that is taken moves to
+    # a free one; a chosen one is kept, and a run on it fails with what to do.
+    ports_given: frozenset[str] = frozenset()
 
     @property
     def api_url(self) -> str:
@@ -136,10 +139,35 @@ def port_free(host: str, port: int) -> bool:
     return True
 
 
-def check_ports(opts: LiteOptions) -> None:
-    for what, port, flag in (("API", opts.api_port, "--api-port"), ("browser slot", opts.daemon_port, "--daemon-port")):
-        if not port_free(opts.host, port):
+def next_free_port(host: str, port: int, taken: set[int] | None = None) -> int:
+    """The first free port after `port` (the next hundred), else one the system picks."""
+    for p in range(port + 1, min(port + 100, 65535)):
+        if p not in (taken or set()) and port_free(host, p):
+            return p
+    with socket.socket(socket.AF_INET, socket.SOCK_STREAM) as s:
+        s.bind((host, 0))
+        return int(s.getsockname()[1])
+
+
+def check_ports(opts: LiteOptions, console: Console | None = None, which: tuple[str, ...] = ("api", "daemon")) -> None:
+    """Makes sure the run's ports are free. A default port in use (another run, another program) moves to the next
+    free one, so two runs can go at once; a port the user chose is kept, and in use it is an error."""
+    used: set[int] = set()
+    for key, what, attr, flag in (("api", "API", "api_port", "--api-port"),
+                                  ("daemon", "browser slot", "daemon_port", "--daemon-port")):
+        if key not in which:
+            continue
+        port = getattr(opts, attr)
+        if port not in used and port_free(opts.host, port):
+            used.add(port)
+            continue
+        if key in opts.ports_given:
             raise LiteError(f"port {port} for the {what} is in use", f"pick another one with {flag}, or stop what runs there")
+        new = next_free_port(opts.host, port, used)
+        if console is not None:
+            console.print(f"Port {port} is in use: the {what} runs on {new}.", highlight=False)
+        setattr(opts, attr, new)
+        used.add(new)
 
 
 def is_url(target: str) -> bool:
@@ -686,7 +714,7 @@ def run_lite(target: str, opts: LiteOptions, console: Console | None = None) -> 
     data_dir = Path(get_settings().data_dir).resolve()
     folder = lite_dir(data_dir)
     folder.mkdir(parents=True, exist_ok=True)
-    check_ports(opts)
+    check_ports(opts, console)
     from nightskill.models.router import get_router
 
     router = get_router(reload=True)

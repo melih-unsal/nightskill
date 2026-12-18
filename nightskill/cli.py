@@ -214,8 +214,10 @@ def learn(
                                 "and its cost until it ends (default), or start it and return"),
     lite: bool = typer.Option(False, "--lite", help="Without Docker: everything in this process, for a "
                               'web app or an app installed here (pip install "nightskill[lite]")'),
-    api_port: int = typer.Option(8100, help="--lite: port of the API and the control room"),
-    daemon_port: int = typer.Option(7201, help="--lite: port of the browser slot"),
+    api_port: Optional[int] = typer.Option(None, help="--lite: port of the API and the control room "
+                                           "(default 8100, or the next free one)"),
+    daemon_port: Optional[int] = typer.Option(None, help="--lite: port of the browser slot (default 7201, or the next "
+                                              "free one)"),
     keep_open: bool = typer.Option(False, "--keep-open", help="--lite: keep the API and the control room up after "
                                    "the run, until Ctrl-C"),
     show_browser: bool = typer.Option(False, "--show-browser", help="--lite: open the agents' browser as a window "
@@ -243,7 +245,7 @@ def learn(
     if lite:
         from nightskill.lite import LiteError, LiteOptions, run_lite
 
-        opts = LiteOptions(api_port=api_port, daemon_port=daemon_port, budget_usd=budget, goal=goal,
+        opts = LiteOptions(**_lite_ports(api_port, daemon_port), budget_usd=budget, goal=goal,
                            keep_open=keep_open, show_browser=show_browser, new_run=new,
                            open_browser=not no_browser and not os.environ.get("NIGHTSKILL_NO_BROWSER"))
         opts.use_screen = _ok_to_use_screen(app_name, yes)
@@ -371,8 +373,10 @@ def repair(
                                              "tool that failed when used, from outputs/APP/mcp_server/failures.jsonl"),
     budget: float = typer.Option(0.3, help="USD budget for the repair run"),
     lite: bool = typer.Option(False, "--lite", help="Without Docker, as with learn --lite"),
-    api_port: int = typer.Option(8100, help="--lite: port of the API and the control room"),
-    daemon_port: int = typer.Option(7201, help="--lite: port of the browser slot"),
+    api_port: Optional[int] = typer.Option(None, help="--lite: port of the API and the control room "
+                                           "(default 8100, or the next free one)"),
+    daemon_port: Optional[int] = typer.Option(None, help="--lite: port of the browser slot (default 7201, or the next "
+                                              "free one)"),
     no_browser: bool = typer.Option(False, "--no-browser", help="Do not open the control room"),
 ) -> None:
     """Relearn the tools that stopped working (the app changed) and test them again.
@@ -411,7 +415,18 @@ def _ok_to_use_screen(app_name: str, yes: bool) -> bool:
     return True
 
 
-def _repair(app_name: str, reasons: dict[str, str], budget: float, lite: bool, api_port: int, daemon_port: int,
+def _lite_ports(api_port: int | None, daemon_port: int | None) -> dict[str, Any]:
+    """LiteOptions arguments for the ports a command was given: the ones left out keep their defaults, and move
+    to a free port when another program (or another run) has them."""
+    out: dict[str, Any] = {"ports_given": frozenset(k for k, v in (("api", api_port), ("daemon", daemon_port)) if v)}
+    if api_port:
+        out["api_port"] = api_port
+    if daemon_port:
+        out["daemon_port"] = daemon_port
+    return out
+
+
+def _repair(app_name: str, reasons: dict[str, str], budget: float, lite: bool, api_port: int | None, daemon_port: int | None,
             no_browser: bool) -> None:
     """A repair run for these tools, each with why it needs one."""
     names = list(reasons)
@@ -420,7 +435,7 @@ def _repair(app_name: str, reasons: dict[str, str], budget: float, lite: bool, a
     if lite:
         from nightskill.lite import LiteError, LiteOptions, run_lite
 
-        opts = LiteOptions(api_port=api_port, daemon_port=daemon_port, budget_usd=budget, repair=reasons,
+        opts = LiteOptions(**_lite_ports(api_port, daemon_port), budget_usd=budget, repair=reasons,
                            open_browser=not no_browser and not os.environ.get("NIGHTSKILL_NO_BROWSER"))
         opts.use_screen = _ok_to_use_screen(app_name, False)
         try:
@@ -1328,8 +1343,10 @@ def heal(
                               "a desktop app) for the tests and repair as with repair --lite"),
     sandbox_url: str = typer.Option("http://localhost:7001", help="Sandbox slot to test against (without --lite)"),
     budget: float = typer.Option(0.3, help="USD budget for the repair run"),
-    daemon_port: int = typer.Option(7201, help="--lite: port of the browser slot"),
-    api_port: int = typer.Option(8100, help="--lite: port of the API during the repair"),
+    daemon_port: Optional[int] = typer.Option(None, help="--lite: port of the browser slot (default 7201, or the next "
+                                              "free one)"),
+    api_port: Optional[int] = typer.Option(None, help="--lite: port of the API during the repair (default 8100, or "
+                                           "the next free one)"),
     no_browser: bool = typer.Option(False, "--no-browser", help="Do not open the control room"),
 ) -> None:
     """Test every tool of APP on the app now, and relearn the ones that broke (the app changed)."""
@@ -1343,12 +1360,14 @@ def heal(
     daemon = desk = None
     if lite:
         from nightskill.config import get_settings as settings
-        from nightskill.lite import LiteError, LiteOptions, check_slot, ensure_chromium, lite_dir, start_slot
+        from nightskill.lite import (LiteError, LiteOptions, check_ports, check_slot, ensure_chromium, lite_dir,
+                                     start_slot)
 
-        opts = LiteOptions(daemon_port=daemon_port)
+        opts = LiteOptions(**_lite_ports(None, daemon_port))
         opts.use_screen = _ok_to_use_screen(app_name, False)
-        sandbox_url = opts.daemon_url
         try:
+            check_ports(opts, console, which=("daemon",))
+            sandbox_url = opts.daemon_url
             desktop = check_slot(app_name, opts)
             if not desktop:
                 ensure_chromium(console)
