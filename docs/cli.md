@@ -24,6 +24,9 @@ nightskill hub search WORDS                      apps and tools in the hub that 
 nightskill hub publish APP [--dry-run]           share an app you learned: checked, then a pull request
 nightskill hub contributors                      everyone who taught the hub an app, most tools first
 nightskill hub combine APP FOLDER                combine another learned copy of APP into yours
+nightskill approvals | approve ID | deny ID      tool calls waiting for your approval, and your answer
+nightskill policy APP [--mode M]                 which tools run, ask you first or never run
+nightskill audit APP                             the last tool calls of APP and how they went
 nightskill memory l0 | search Q | grep P | promote | approve ID | reject ID
 nightskill providers | doctor | hello            check providers, services, slots and tracing
 nightskill doctor --fix [--local]                repair the browser, folders, .env and local models (asks first)
@@ -40,7 +43,8 @@ nightskill login URL                             log in once from the terminal, 
 ```
 
 `learn --lite` continues the app's last run when it did not finish (Ctrl-C, a crash); `--new` starts over.
-`repair` is explained in [When the app changes](outputs.md#when-the-app-changes).
+`repair` is explained in [When the app changes](outputs.md#when-the-app-changes). `policy`, `approvals` and
+`audit` are explained in [Safety and approvals](safety.md).
 
 `access`, `captcha`, `session`, `credentials` and `login` are explained in [Hard to reach web apps](web-apps.md).
 

@@ -19,6 +19,7 @@ SPEC = {"name": "crm_filter_orders", "steps": [{"op": "click", "role": "link", "
 def test_a_tool_that_fails_on_the_app_is_noted_with_how_to_repair_it(tmp_path: Path, monkeypatch) -> None:
     monkeypatch.delenv("PYTEST_CURRENT_TEST", raising=False)
     monkeypatch.setattr(rt, "FAILURES", tmp_path / "failures.jsonl")
+    monkeypatch.setattr(rt, "HERE", tmp_path)  # the policy and the audit log of this test stay in tmp_path
     monkeypatch.setattr(rt, "launch", lambda app: None)
 
     def gone(steps: Any, params: Any) -> str:

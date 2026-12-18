@@ -135,8 +135,10 @@ async def claude_e2e(app_name: str, server_dir: Path, sandbox_url: str, task: st
     if not claude:
         return {"status": "skipped", "reason": "the `claude` CLI is not installed on this machine"}
     server_name = f"nightskill-{app_name}"
+    # A check of the tools, not a user: no approval is asked and nothing goes to the audit log.
+    server_env = {"NIGHTSKILL_SANDBOX_URL": sandbox_url, "NIGHTSKILL_POLICY": "off"}
     cfg = {"mcpServers": {server_name: {
-        "command": sys.executable, "args": [str(server_dir / "server.py")], "env": {"NIGHTSKILL_SANDBOX_URL": sandbox_url},
+        "command": sys.executable, "args": [str(server_dir / "server.py")], "env": server_env,
     }}}
     with tempfile.TemporaryDirectory() as tmp:
         cfg_path = Path(tmp) / "mcp.json"

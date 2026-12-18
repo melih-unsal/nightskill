@@ -1031,6 +1031,118 @@ def init(
     console.print("  nightskill hub                                        apps already learned, ready to install")
 
 
+# Safety: policies, approvals and the audit log -------------------------------------------------------------
+
+
+def _server_or_fail(app_name: str) -> None:
+    from nightskill import approvals
+
+    try:
+        approvals.server_dir(app_name)
+    except FileNotFoundError as exc:
+        _fail(Problem(str(exc), f"learn it (nightskill learn {app_name}) or install it (nightskill install {app_name})"))
+
+
+@app.command()
+def policy(
+    app_name: str = typer.Argument(..., metavar="APP"),
+    mode: Optional[str] = typer.Option(None, help="ask-destructive (default): destructive tools wait for your "
+                                       "approval; ask-writes: every tool that changes the app does; read-only: only "
+                                       "tools that read run; allow: every tool runs"),
+    allow: Optional[list[str]] = typer.Option(None, help="Tools that always run (a name or a pattern, repeatable)"),
+    ask: Optional[list[str]] = typer.Option(None, help="Tools that always wait for your approval"),
+    deny: Optional[list[str]] = typer.Option(None, help="Tools that never run"),
+    audit: Optional[bool] = typer.Option(None, "--audit/--no-audit", help="Keep a line per tool call in audit.jsonl"),
+    reset: bool = typer.Option(False, "--reset", help="Back to the default policy"),
+) -> None:
+    """Show or change which tools of APP run, wait for your approval, or never run."""
+    from nightskill import approvals
+
+    _server_or_fail(app_name)
+    changing = any(x is not None for x in (mode, allow, ask, deny, audit)) or reset
+    if changing:
+        try:
+            approvals.set_policy(app_name, mode, allow, ask, deny, audit, reset)
+        except ValueError as exc:
+            _fail(Problem(str(exc), "nightskill policy --help explains the modes", code=2))
+    p = approvals.get_policy(app_name)
+    console.print(f"[bold]{app_name}[/bold] policy: mode {p['mode']}, audit {'on' if p['audit'] else 'off'}"
+                  + "".join(f", {k} {', '.join(p[k])}" for k in ("allow", "ask", "deny") if p[k]), highlight=False)
+    table = Table("tool", "decision", "why")
+    colors = {"allow": "green", "ask": "yellow", "deny": "red"}
+    for name, verdict, why in approvals.explain(app_name):
+        table.add_row(name, f"[{colors[verdict]}]{'asks you' if verdict == 'ask' else verdict}[/]", why)
+    console.print(table)
+
+
+@app.command("approvals")
+def approvals_list(all_: bool = typer.Option(False, "--all", help="Also the decided ones")) -> None:
+    """Tool calls waiting for your approval, in every app on this machine."""
+    from rich.markup import escape
+
+    from nightskill import approvals
+
+    rows = approvals.requests(None if all_ else "pending")
+    if not rows:
+        console.print("No tool call is waiting for your approval.")
+        return
+    table = Table("id", "app", "tool", "arguments", "why", "status", "asked")
+    for a in rows:
+        table.add_row(a["id"], a["app"], a["tool"], escape(json.dumps(a.get("params") or {})[:80]),
+                      escape(a.get("why", "")[:60]), a.get("status", ""),
+                      time.strftime("%H:%M:%S", time.localtime(float(a.get("created", 0)))))
+    console.print(table)
+    console.print("Approve one with: nightskill approve ID  (or deny it: nightskill deny ID)")
+
+
+def _decide(aid: str, approve: bool) -> None:
+    from nightskill import approvals
+
+    try:
+        a = approvals.decide_request(aid, approve)
+    except KeyError as exc:
+        _fail(Problem(exc.args[0], "`nightskill approvals` lists the waiting requests"))
+    except ValueError as exc:
+        _fail(Problem(str(exc), "`nightskill approvals --all` shows every request"))
+    if approve:
+        console.print(f"[green]approved[/] {a['tool']} with {json.dumps(a.get('params') or {})}: it runs once when the "
+                      f"agent calls it again within {a['valid_minutes']} minutes.", highlight=False)
+    else:
+        console.print(f"[red]denied[/] {a['tool']}: the agent is told not to call it again.", highlight=False)
+
+
+@app.command()
+def approve(request_id: str = typer.Argument(..., metavar="ID")) -> None:
+    """Let a waiting tool call run (once, with the same arguments)."""
+    _decide(request_id, True)
+
+
+@app.command()
+def deny(request_id: str = typer.Argument(..., metavar="ID")) -> None:
+    """Refuse a waiting tool call."""
+    _decide(request_id, False)
+
+
+@app.command("audit")
+def audit_cmd(app_name: str = typer.Argument(..., metavar="APP"), limit: int = typer.Option(20)) -> None:
+    """The last tool calls of APP: when, which tool, with what, the decision, and how it went."""
+    from rich.markup import escape
+
+    from nightskill import approvals
+
+    _server_or_fail(app_name)
+    rows = approvals.audit_log(app_name, limit)
+    if not rows:
+        console.print(f"No tool of {app_name} was called yet (or the audit log is off: nightskill policy {app_name}).")
+        return
+    table = Table("at", "tool", "arguments", "decision", "result", "s")
+    for r in rows:
+        table.add_row(r.get("at", ""), r.get("tool", ""), escape(json.dumps(r.get("params") or {})[:60]),
+                      r.get("decision", ""), "[green]ok[/]" if r.get("ok") else f"[red]{escape(r.get('error', '')[:50])}[/]",
+                      str(r.get("seconds", "")))
+    console.print(table)
+
+
 # Memory ------------------------------------------------------------------------------
 
 

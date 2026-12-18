@@ -10,13 +10,19 @@ Environment:
                              folder of the nightskill checkout this server was generated in)
     NIGHTSKILL_BROWSER_SESSIONS=0   open web apps without the saved login
     NIGHTSKILL_EFFECTS_FILE  where generated tests note a tool that made rows disappear (set by nightskill)
+    NIGHTSKILL_POLICY_FILE   the policy that decides which tools run, which wait for your approval and which never
+                             run (default: policy.json next to this file; see `nightskill policy`)
+    NIGHTSKILL_POLICY=off    no policy, no approvals, no audit log (nightskill's own tool checks use it)
 """
 
 from __future__ import annotations
 
+import fnmatch
+import hashlib
 import json
 import os
 import re
+import secrets
 import time
 from pathlib import Path
 from typing import Any
@@ -102,18 +108,19 @@ def snapshot() -> dict[str, Any]:
 
 
 def _act(action: dict[str, Any]) -> dict[str, Any]:
-    # A busy app redraws a moment late: a control it has not shown yet gets two more looks before the step fails.
-    for wait in (0.6, 1.5, None):
+    # Pages that draw themselves after they load (single page apps) show a control a moment after the click
+    # that opened them: a control not found yet is looked for again, for a few seconds.
+    deadline = time.monotonic() + float(os.environ.get("NIGHTSKILL_FIND_WAIT", "6"))
+    while True:
         with _client() as c:
             r = c.post("/act", json=action)
             r.raise_for_status()
             res = r.json()
-        if res.get("ok") or wait is None or not action.get("selector") or "not found" not in str(res.get("error")):
-            break
-        time.sleep(wait)
-    if not res.get("ok"):
-        raise ToolError(f"{action.get('kind')} failed: {res.get('error')}")
-    return res
+        if res.get("ok"):
+            return res
+        if not (action.get("selector") and "not found" in str(res.get("error"))) or time.monotonic() > deadline:
+            raise ToolError(f"{action.get('kind')} failed: {res.get('error')}")
+        time.sleep(0.5)
 
 
 def _fill(template: str | None, params: dict[str, Any]) -> str | None:
@@ -139,6 +146,10 @@ def _read(step: dict[str, Any], params: dict[str, Any]) -> str:
     # Counters and labels update a moment after the input that changed them (search results, totals).
     time.sleep(float(os.environ.get("NIGHTSKILL_READ_SETTLE", "0.4")))
     snap = snapshot()
+    deadline = time.monotonic() + float(os.environ.get("NIGHTSKILL_FIND_WAIT", "6"))
+    while not (snap.get("elements") or snap.get("texts")) and time.monotonic() < deadline:
+        time.sleep(0.5)  # a page still loading after the last click: nothing to read yet
+        snap = snapshot()
     source = step.get("source") or "text0"
     if source == "text0":
         return (snap.get("texts") or [""])[0]
@@ -152,7 +163,12 @@ def _read(step: dict[str, Any], params: dict[str, Any]) -> str:
             return _json(records)
         return _json(_items(snap))
     if source == "fields":
-        return _json(_fields(snap))
+        fields = _fields(snap)
+        if any(v not in ("", None, False) for v in fields.values()):
+            return _json(fields)
+        # A detail page shows its values as text next to their labels, not in fields (a comment box is all
+        # that holds a value): what the page says is the record.
+        return _json({**({"fields": fields} if fields else {}), "text": _content_texts(snap)})
     if source == "page":
         return _json(_page(snap))
     if source == "element":
@@ -230,6 +246,14 @@ def _fields(snap: dict[str, Any]) -> dict[str, Any]:
     return out
 
 
+def _content_texts(snap: dict[str, Any], limit: int = 40) -> list[str]:
+    """The page's texts without its menus: a text that is only the name of a link, a button or a menu entry
+    (Home, Accounts, Log Out) is navigation."""
+    nav = {(e.get("name") or "").strip() for e in snap.get("elements", [])
+           if e.get("role") in ("link", "button", "menuitem", "menu item", "tab", "page tab")}
+    return [t for t in snap.get("texts") or [] if t.strip() and t.strip() not in nav][:limit]
+
+
 def _page(snap: dict[str, Any]) -> dict[str, Any]:
     """What a page shows, as data: its confirmations, its fields and its table rows. Empty parts are left out."""
     out: dict[str, Any] = {"title": snap.get("window_title", "")}
@@ -237,7 +261,7 @@ def _page(snap: dict[str, Any]) -> dict[str, Any]:
         out["messages"] = snap["messages"]
     records = _records(snap)
     fields = _fields(snap) if not records or not snap.get("messages") else {}
-    if fields:
+    if fields and any(v not in ("", None, False) for v in fields.values()):
         out["fields"] = fields
     items = [] if records else _items(snap)
     if records:
@@ -251,8 +275,8 @@ def _page(snap: dict[str, Any]) -> dict[str, Any]:
               and t not in (snap.get("messages") or [])][:8]
     if status:
         out["status"] = status
-    if not (fields or records or items or status or snap.get("messages")):
-        out["text"] = (snap.get("texts") or [])[:20]
+    if not (out.get("fields") or records or items or status or snap.get("messages")):
+        out["text"] = _content_texts(snap, 20) or (snap.get("texts") or [])[:20]
     return out
 
 
@@ -296,6 +320,22 @@ def read_before(app: dict[str, Any], spec: dict[str, Any], params: dict[str, Any
         return None
 
 
+FAILURES = Path(__file__).resolve().parent / "failures.jsonl"
+
+
+def record_failure(app: dict[str, Any], spec: dict[str, Any], params: dict[str, Any], error: str) -> None:
+    """Notes a tool that no longer works on the app (a control it uses is gone or renamed), for
+    `nightskill repair`. Not during the generated tests: a failing test is not the app changing."""
+    if os.environ.get("PYTEST_CURRENT_TEST") or os.environ.get("NIGHTSKILL_NO_FAILURE_LOG"):
+        return
+    try:
+        with FAILURES.open("a") as f:
+            f.write(json.dumps({"app": app.get("name"), "tool": spec.get("name"), "params": params,
+                                "error": error[:500], "at": time.strftime("%Y-%m-%dT%H:%M:%S")}) + "\n")
+    except OSError:
+        pass
+
+
 def rows_now() -> tuple[str, list[str]] | None:
     """The window title and the rows or entries the screen shows now, or None when it cannot be read."""
     try:
@@ -322,6 +362,186 @@ def note_removed(tool: str, before: tuple[str, list[str]] | None, after: tuple[s
     return True
 
 
+# Safety: the policy, approvals and the audit log -----------------------------------------------------------------
+
+HERE = Path(__file__).resolve().parent
+MODES = ("ask-destructive", "ask-writes", "read-only", "allow")
+DEFAULT_POLICY: dict[str, Any] = {"mode": "ask-destructive", "allow": [], "ask": [], "deny": [], "audit": True}
+APPROVAL_TTL = 15 * 60  # an approval is for one call, within this many seconds
+
+
+def _off() -> bool:
+    return bool(os.environ.get("PYTEST_CURRENT_TEST")) or \
+        os.environ.get("NIGHTSKILL_POLICY", "").lower() in ("off", "0", "false", "no")
+
+
+def policy_path() -> Path:
+    return Path(os.environ.get("NIGHTSKILL_POLICY_FILE") or HERE / "policy.json")
+
+
+def load_policy() -> dict[str, Any]:
+    try:
+        data = json.loads(policy_path().read_text())
+    except (OSError, ValueError):
+        data = {}
+    out = {**DEFAULT_POLICY, **{k: v for k, v in data.items() if k in DEFAULT_POLICY}}
+    if out["mode"] not in MODES:
+        out["mode"] = DEFAULT_POLICY["mode"]
+    return out
+
+
+# Tools learned before nightskill marked them: their name and the controls they click tell what they do.
+_DESTROY_RX = re.compile(
+    r"(?<![a-z])(delete|remove|clear|erase|purge|wipe|trash|discard|drop|destroy|bulk|reset|empty|uninstall|"
+    r"cancel (order|subscription|account)|log ?out|sign ?out)(?![a-z])", re.I)
+_LOOKUP_RX = re.compile(r"^[a-z0-9]+_(list|show|get|find|search|read|view|count|lookup|check)(_|$)")
+
+
+def hints(spec: dict[str, Any]) -> tuple[bool, bool, str]:
+    """(read_only, destructive, why) of a tool, from its tool_specs.json entry. A tool without the marks (learned by
+    an older nightskill) is destructive when its name or a control it clicks says it removes data, and read-only
+    only when its name says it is a lookup."""
+    name = spec.get("name") or ""
+    destructive, why = spec.get("destructive"), spec.get("destructive_why") or ""
+    if destructive is None:
+        clicks = [st.get("name") or "" for st in spec.get("steps") or []
+                  if st.get("op") in ("click", "double_click", "select")]
+        hit = next((c for c in clicks if _DESTROY_RX.search(c)), None)
+        if hit:
+            destructive, why = True, f"clicks '{hit}'"
+        elif _DESTROY_RX.search(name.replace("_", " ")):
+            destructive, why = True, f"its name says it removes data ({name})"
+        else:
+            destructive = False
+    read_only = spec.get("read_only")
+    if read_only is None:
+        read_only = not destructive and bool(_LOOKUP_RX.match(name))
+    return bool(read_only), bool(destructive), why
+
+
+def decide(spec: dict[str, Any], policy: dict[str, Any] | None = None) -> tuple[str, str]:
+    """("allow" | "ask" | "deny", why) for one tool. Named rules first (deny, then allow, then ask), then the mode:
+
+    ask-destructive  tools that delete or overwrite data wait for your approval (the default)
+    ask-writes       every tool that changes the app waits for your approval
+    read-only        only tools that only read run
+    allow            every tool runs
+    """
+    p = policy or load_policy()
+    name = spec.get("name") or ""
+
+    def hit(key: str) -> bool:
+        return any(fnmatch.fnmatchcase(name, pat) for pat in p.get(key) or [])
+
+    if hit("deny"):
+        return "deny", "the policy denies this tool"
+    if hit("allow"):
+        return "allow", "the policy allows this tool"
+    if hit("ask"):
+        return "ask", "the policy asks for your approval for this tool"
+    read_only, destructive, why = hints(spec)
+    if p["mode"] == "read-only" and not read_only:
+        return "deny", "the policy is read-only and this tool changes the app"
+    if p["mode"] == "ask-writes" and not read_only:
+        return "ask", "the policy asks for your approval before a tool changes the app"
+    if p["mode"] == "ask-destructive" and destructive:
+        return "ask", f"this tool is destructive ({why or 'it deletes or overwrites data'})"
+    return "allow", ""
+
+
+def approvals_path() -> Path:
+    return HERE / "approvals.json"
+
+
+def _approvals() -> dict[str, dict[str, Any]]:
+    try:
+        return json.loads(approvals_path().read_text())
+    except (OSError, ValueError):
+        return {}
+
+
+def _save_approvals(data: dict[str, dict[str, Any]]) -> None:
+    now = time.time()
+    keep = {k: v for k, v in data.items() if now - float(v.get("created", now)) < 7 * 24 * 3600}
+    approvals_path().write_text(json.dumps(keep, indent=2))
+
+
+def call_key(tool: str, params: dict[str, Any]) -> str:
+    return hashlib.sha256(json.dumps([tool, params], sort_keys=True, default=str).encode()).hexdigest()[:16]
+
+
+def gate(app: dict[str, Any], spec: dict[str, Any], params: dict[str, Any]) -> str:
+    """Raises ToolError when the policy stops the call: denied, or waiting for the user's approval. An approved call
+    runs once: the same tool with the same arguments, within 15 minutes of the approval."""
+    if _off():
+        return "allow"
+    verdict, why = decide(spec)
+    if verdict == "allow":
+        return "allow"
+    tool = spec.get("name") or "tool"
+    if verdict == "deny":
+        raise ToolError(f"{tool} did not run: {why}. To change that, the user runs `nightskill policy "
+                        f"{app.get('name')}`.")
+    key, now = call_key(tool, params), time.time()
+    data = _approvals()
+    for aid, a in data.items():
+        if a.get("key") != key:
+            continue
+        if a.get("status") == "approved" and now - float(a.get("decided", 0)) < APPROVAL_TTL:
+            a["status"], a["used"] = "used", now
+            _save_approvals(data)
+            return "approved"
+        if a.get("status") == "pending":
+            raise ToolError(f"{tool} is still waiting for the user's approval (request {aid}). Ask the user to run "
+                            f"`nightskill approve {aid}`, then call it again with the same arguments.")
+        if a.get("status") == "denied" and now - float(a.get("decided", 0)) < APPROVAL_TTL:
+            raise ToolError(f"The user denied {tool} with these arguments (request {aid}). Do not call it again.")
+    aid = secrets.token_hex(3)
+    data[aid] = {"key": key, "app": app.get("name"), "tool": tool, "params": params, "why": why,
+                 "status": "pending", "created": now}
+    _save_approvals(data)
+    raise ToolError(f"{tool} needs the user's approval before it runs: {why}. Ask the user to approve request {aid} "
+                    f"(`nightskill approve {aid}`), then call it again with "
+                    "the same arguments.")
+
+
+def audit(app: dict[str, Any], spec: dict[str, Any], params: dict[str, Any], verdict: str, ok: bool, error: str,
+          seconds: float) -> None:
+    """One line per call in audit.jsonl next to this file: what ran, with what, and how it went."""
+    if _off() or not load_policy().get("audit", True):
+        return
+    short = {k: (v if len(str(v)) <= 200 else str(v)[:200] + "...") for k, v in params.items()}
+    try:
+        with (HERE / "audit.jsonl").open("a") as f:
+            f.write(json.dumps({"at": time.strftime("%Y-%m-%dT%H:%M:%S"), "app": app.get("name"),
+                                "tool": spec.get("name"), "params": short, "decision": verdict, "ok": ok,
+                                "error": error[:300], "seconds": round(seconds, 2)}, default=str) + "\n")
+    except OSError:
+        pass
+
+
 def run_tool(app: dict[str, Any], spec: dict[str, Any], params: dict[str, Any]) -> str:
-    launch(app)
-    return run_steps(spec["steps"], params)
+    started = time.monotonic()
+    try:
+        verdict = gate(app, spec, params)
+    except ToolError as exc:
+        audit(app, spec, params, "denied" if "did not run" in str(exc) else "waiting", False, str(exc), 0)
+        raise
+    try:
+        launch(app)
+    except Exception as exc:  # the sandbox is down, the app did not start: the audit log still has the call
+        audit(app, spec, params, verdict, False, str(exc), time.monotonic() - started)
+        raise
+    try:
+        out = run_steps(spec["steps"], params)
+    except ToolError as exc:
+        # The sandbox answered, the app did not do what the tool expects: the app may have changed.
+        record_failure(app, spec, params, str(exc))
+        audit(app, spec, params, verdict, False, str(exc), time.monotonic() - started)
+        raise ToolError(f"{exc}. If the app changed, `nightskill repair {app.get('name')}` relearns this tool "
+                        "and tests it again.") from exc
+    except Exception as exc:  # the sandbox is down, a timeout: the audit log still says the call was tried
+        audit(app, spec, params, verdict, False, str(exc), time.monotonic() - started)
+        raise
+    audit(app, spec, params, verdict, True, "", time.monotonic() - started)
+    return out
