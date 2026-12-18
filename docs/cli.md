@@ -5,7 +5,7 @@ description: "The nightskill command line: start and control runs, inspect cost,
 # Command line
 
 ```text
-nightskill learn APP [--budget USD] [--follow]   start a run and open the live page
+nightskill learn APP [--budget USD] [--detach]   start a run, open the live page and follow it
 nightskill learn URL --lite [--show-browser]     web apps without Docker, all in this process
 nightskill demo [--headless]                     the example CRM, a browser slot and its learned tools, no Docker
 nightskill runs | status RUN | cost [RUN]        inspect runs and spend
@@ -38,6 +38,19 @@ nightskill login URL                             log in once from the terminal, 
 The CLI talks to the API over HTTP, so it works the same on the host and inside the containers
 (`docker compose exec api nightskill runs`). `learn --lite` is the exception: it starts its own embedded
 Postgres, API and browser slot, see [Try it without Docker](getting-started.md#try-it-without-docker-web-apps).
+
+## Progress and cost
+
+`nightskill learn` follows the run until it ends: the groups print as they change, and a live line at the bottom
+shows the phase, the groups done, the steps, and the cost against the budget:
+
+```text
+exploring  groups 2/5  steps 34  $0.12 of $0.50 [#####---------------] 24%  3:12
+```
+
+The line turns yellow past 60% of the budget and red past 90%. `--detach` starts the run and returns;
+`--no-progress` (or `NIGHTSKILL_NO_PROGRESS=1`) hides the line. In a pipe or in CI nothing is drawn, and the cost
+is printed as a line each time another tenth of the budget is spent. Ctrl-C stops following, not the run.
 
 ## When something fails
 

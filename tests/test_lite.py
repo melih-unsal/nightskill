@@ -316,7 +316,7 @@ def test_learn_without_lite_still_talks_to_the_api(monkeypatch: pytest.MonkeyPat
 
     monkeypatch.setattr(cli, "_req", fake_req)
     monkeypatch.setattr(lite, "run_lite", lambda *a, **k: pytest.fail("lite mode without --lite"))
-    res = CliRunner().invoke(cli.app, ["learn", "calculator", "--no-browser"])
+    res = CliRunner().invoke(cli.app, ["learn", "calculator", "--no-browser", "--detach"])
     assert res.exit_code == 0, res.output
     assert calls == [("POST", "/api/runs", {"app": "calculator", "budget_usd": None, "goal": None})]
     assert "Started run calc-1" in res.output

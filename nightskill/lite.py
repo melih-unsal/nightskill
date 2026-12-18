@@ -62,6 +62,7 @@ class LiteOptions:
     # unless this is set.
     new_run: bool = False
     repair: dict[str, str] | None = None  # `nightskill repair --lite`: {tool: why it fails}
+    progress: bool | None = None  # the live status line with the cost: None = on in a terminal
     extra_env: dict[str, str] = field(default_factory=dict)
 
     @property
@@ -281,16 +282,24 @@ async def register_app(target: str) -> str:
 class Progress:
     """Prints a run's events in the terminal as they happen (they are emitted in this process)."""
 
-    def __init__(self, console: Console, run_id: str) -> None:
+    def __init__(self, console: Console, run_id: str, budget_usd: float = 0.0, bar: bool | None = None) -> None:
+        from nightskill.progress import RunBar
+
         self.console = console
         self.run_id = run_id
         self.groups: dict[str, str] = {}
         self.cost = 0.0
         self.budget_reached = asyncio.Event()
+        # The live line at the bottom: phase, groups, steps and the cost against the budget (on in a terminal).
+        self.bar = RunBar(console, budget_usd, enabled=bar)
 
     def __call__(self, event: dict[str, Any]) -> None:
         if event.get("run_id") != self.run_id:
             return
+        try:
+            self.bar.on_event(event)
+        except Exception:  # noqa: BLE001 - the status line never stops a run
+            pass
         try:
             line = self.line(event)
         except Exception:  # noqa: BLE001 - a progress line never stops a run
@@ -496,7 +505,8 @@ async def _run(target: str, opts: LiteOptions, console: Console, ui: Path | None
                         import webbrowser
 
                         webbrowser.open(live, new=2)
-            progress = Progress(console, run_id)
+            progress = Progress(console, run_id, float(run.get("budget_usd") or 0), bar=opts.progress)
+            progress.bar.start()
             add_local_listener(progress)
             wrapped = False
             asked: set[str] = set()
@@ -504,6 +514,7 @@ async def _run(target: str, opts: LiteOptions, console: Console, ui: Path | None
             while True:
                 row = (await _api(c, "GET", f"/api/runs/{run_id}"))["run"]
                 progress.cost = float(row.get("cost_usd") or 0)
+                progress.bar.update(cost=progress.cost, budget=float(row.get("budget_usd") or 0))
                 if row["status"] in DONE:
                     finished = True
                     break
@@ -521,6 +532,7 @@ async def _run(target: str, opts: LiteOptions, console: Console, ui: Path | None
                     wrapped = True
                 await asyncio.sleep(2)
             skills = await _api(c, "GET", f"/api/apps/{app_name}/skills")
+        progress.bar.stop()
         verified = [s["name"] for s in skills if s.get("status") == "verified"]
         out = {"run_id": run_id, "app": app_name, "status": row["status"], "cost_usd": float(row.get("cost_usd") or 0),
                "seconds": time.monotonic() - started, "verified": verified, "error": row.get("error"),
@@ -533,6 +545,7 @@ async def _run(target: str, opts: LiteOptions, console: Console, ui: Path | None
         return out
     finally:
         if progress is not None:
+            progress.bar.stop()
             remove_local_listener(progress)
         await _stop_tasks()
         if run_id is not None and not finished:

@@ -169,7 +169,8 @@ def learn(
     budget: Optional[float] = typer.Option(None, help="USD budget for this run (default NIGHTSKILL_MAX_RUN_USD)"),
     goal: Optional[str] = typer.Option(None, help="Override the learning goal"),
     no_browser: bool = typer.Option(False, "--no-browser", help="Do not open the control room"),
-    follow: bool = typer.Option(False, "--follow", "-f", help="Print progress until the run ends"),
+    follow: bool = typer.Option(True, "--follow/--detach", "-f/-d", help="Follow the run with a live progress line "
+                                "and its cost until it ends (default), or start it and return"),
     lite: bool = typer.Option(False, "--lite", help="Web apps without Docker: everything in this process "
                               '(pip install "nightskill[lite]")'),
     api_port: int = typer.Option(8100, help="--lite: port of the API and the control room"),
@@ -180,16 +181,20 @@ def learn(
                                       "(sites with bot checks trust it more than a headless one)"),
     new: bool = typer.Option(False, "--new", help="--lite: start a new run even if the last run of this app "
                              "did not finish (by default it continues from its last checkpoint)"),
+    no_progress: bool = typer.Option(False, "--no-progress", help="Do not draw the live progress and cost line"),
 ) -> None:
     """Start a learning run and open the live control room.
 
     With --lite, APP may be a link (nightskill learn https://some.site --lite): no Docker, no API to
     start first. The run happens in this process and prints its progress until it ends."""
+    if no_progress:
+        os.environ["NIGHTSKILL_NO_PROGRESS"] = "1"
     if lite:
         from nightskill.lite import LiteError, LiteOptions, run_lite
 
         opts = LiteOptions(api_port=api_port, daemon_port=daemon_port, budget_usd=budget, goal=goal,
-                           keep_open=keep_open, show_browser=show_browser, new_run=new, open_browser=not no_browser and not os.environ.get("NIGHTSKILL_NO_BROWSER"))
+                           keep_open=keep_open, show_browser=show_browser, new_run=new,
+                           open_browser=not no_browser and not os.environ.get("NIGHTSKILL_NO_BROWSER"))
         try:
             res = run_lite(app_name, opts, console)
         except LiteError as exc:
@@ -205,6 +210,8 @@ def learn(
     _open(f"{ui}/live/{run['id']}", no_browser)
     if follow:
         _follow(run["id"])
+    else:
+        console.print(f"Follow it with: nightskill status {run['id']}")
 
 
 @app.command()
@@ -250,19 +257,41 @@ def repair(
     _open(f"{ui}/live/{run['id']}", no_browser)
 
 
-def _follow(run_id: str) -> None:
-    last = None
-    while True:
-        d = _req("GET", f"/api/runs/{run_id}")
-        r = d["run"]
-        line = (f"{r['status']:<8} cost ${float(r['cost_usd']):.4f} / {_usd(r['budget_usd'])}  groups "
-                + ", ".join(f"{g['title'][:24]}:{g['status']}" for g in d["groups"]))
-        if line != last:
-            console.print(line)
-            last = line
-        if r["status"] in ("done", "failed", "stopped"):
-            return
-        time.sleep(3)
+def _follow(run_id: str, interval: float = 3.0) -> dict[str, Any]:
+    """Prints a run's groups as they change, with a live line of its progress and cost, until it ends.
+
+    Ctrl-C only stops following: the run goes on."""
+    from nightskill.progress import RunBar
+
+    seen: dict[str, str] = {}
+    bar = RunBar(console).start()
+    r: dict[str, Any] = {}
+    try:
+        while True:
+            d = _req("GET", f"/api/runs/{run_id}")
+            r = d["run"]
+            groups = d.get("groups") or []
+            for g in groups:
+                if seen.get(g["id"]) != g["status"]:
+                    seen[g["id"]] = g["status"]
+                    console.print(f"[cyan]group[/]  {g['title'][:60]}: {g['status']}", highlight=False)
+            phase = {"running": "exploring", "generating": "generating"}.get(r["status"], r["status"])
+            bar.update(cost=float(r.get("cost_usd") or 0), budget=float(r.get("budget_usd") or 0), phase=phase,
+                       groups_total=len(groups), steps=sum(int(g.get("steps") or 0) for g in groups),
+                       groups_done=sum(g["status"] in ("done", "failed", "skipped") for g in groups))
+            if r["status"] in ("done", "failed", "stopped"):
+                break
+            time.sleep(interval)
+    except KeyboardInterrupt:
+        bar.stop()
+        console.print(f"Stopped following; the run goes on. See it with: nightskill status {run_id}")
+        raise typer.Exit(0) from None
+    finally:
+        bar.stop()
+    color = "green" if r.get("status") == "done" else "red"
+    console.print(f"[{color}]{r.get('status')}[/] cost ${float(r.get('cost_usd') or 0):.4f} of "
+                  f"{_usd(r.get('budget_usd'))}. Outputs: nightskill status {run_id}")
+    return r
 
 
 @app.command()
