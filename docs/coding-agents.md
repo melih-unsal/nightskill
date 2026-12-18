@@ -41,6 +41,10 @@ exact snippet.
 The tools drive the app in the sandbox desktop, so keep `docker compose up` running (or run the
 desktop service alone with `docker compose up desktop`).
 
+Tools that delete or overwrite data wait for your approval before they run: the agent tells you the request id,
+and `nightskill approve ID` lets that one call through. `nightskill policy APP` changes what runs, asks you
+first, or never runs; see [Safety and approvals](safety.md).
+
 ## The skill hub
 
 Apps that were already learned do not need to be learned again. Their verified tools are in
