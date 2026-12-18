@@ -14,6 +14,8 @@ For every id answer:
   related to any task).
 
 Judge by what the last control is for in this kind of app, not only by the recorded result: Bold with nothing
-selected shows no change, but it is still "Make the selected text bold". One answer per id, in the order given.
+selected shows no change, but it is still "Make the selected text bold". "no visible change" is never a reason for
+wrong: Freeze Panes, Copy, Clear or Increase Decimals on an empty sheet show nothing and are still capabilities.
+One answer per id, in the order given.
 
 {{ capabilities }}

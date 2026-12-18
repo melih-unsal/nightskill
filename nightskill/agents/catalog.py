@@ -415,6 +415,25 @@ async def update_catalog(app: str, run_id: str | None = None, *, title: str = ""
     return counts
 
 
+ACTING_ROLES = {"push button", "button", "toggle button", "menu item", "menuitem", "check menu item", "radio menu item",
+                "check box", "checkbox"}
+LEAVING_NAMES = re.compile(r"^(close|cancel|ok|help|exit|quit|back|next|previous|more|less)\b", re.I)
+
+
+def acts_unseen(cap: dict[str, Any]) -> bool:
+    """A route that ends by pressing a button, a menu command or a shortcut, with no visible change: the command did
+    something the screen does not show (Freeze Panes, Copy, Increase Decimals on an empty sheet). A checker that calls
+    it wrong judges the empty screen, not the command."""
+    path = cap.get("path") or []
+    last = path[-1] if path else {}
+    if "no visible change" not in (cap.get("effect") or ""):
+        return False
+    if last.get("op") == "key":
+        return (last.get("keys") or "").lower() not in ("escape", "return", "tab", "up", "down", "left", "right")
+    return (last.get("op") in ("click", "double_click") and (last.get("role") or "").lower() in ACTING_ROLES
+            and not LEAVING_NAMES.match((last.get("name") or "").strip()))
+
+
 def check_text(cap: dict[str, Any]) -> str:
     params = "; ".join(f"{p['name']} ({p.get('type', 'string')})" + (f" one of {p['options'][:10]}" if p.get("options") else "")
                        for p in cap.get("params") or []) or "none"
@@ -457,6 +476,7 @@ async def recheck(app: str, run_id: str | None = None, *, title: str = "", limit
     for start in range(0, len(caps), CHECK_BATCH):
         batch = caps[start:start + CHECK_BATCH]
         answers = await _ask_checks(run_id, title or app, batch)
+        by_id = {c["id"]: c for c in batch}
         fixes = [(i, a) for i, a in answers.items() if a.verdict.strip().lower() == "fix" and a.title.strip()]
         vecs = await embed_documents([f"{a.title}. {a.description}" for _, a in fixes]) if fixes else []
         new_vec = {i: v for (i, _), v in zip(fixes, vecs)}
@@ -467,6 +487,10 @@ async def recheck(app: str, run_id: str | None = None, *, title: str = "", limit
                 if said == "fix" and cap_id in new_vec:
                     values.update(title=a.title[:300], description=a.description[:1000],
                                   params=[x.model_dump() for x in a.params][:8], embedding=new_vec[cap_id])
+                elif said == "wrong" and acts_unseen(by_id.get(cap_id, {})):
+                    # Freeze Panes, Cut, Clear on an empty sheet show nothing: what they did is not on the screen,
+                    # not proof they do nothing. The test of the tool built from it decides.
+                    said = "ok"
                 elif said == "wrong":
                     values.update(verdict="nothing")
                 else:
