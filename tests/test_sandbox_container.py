@@ -145,6 +145,9 @@ def test_a_private_desktop_gets_what_it_lacks_with_sudo(monkeypatch: pytest.Monk
     monkeypatch.setattr(PD, "problems", lambda: ["xvfb", "python3-pyatspi"])
     monkeypatch.setattr(daemon, "missing_programs", lambda launch: ["galculator"])
     monkeypatch.setattr(L, "apt_has", lambda p: True)
+    from nightskill.sandbox import local_apps
+
+    monkeypatch.setattr(local_apps, "is_installed", lambda p: False)
     installs: list[list[str]] = []
     monkeypatch.setattr(L, "apt_install_here", lambda pkgs: installs.append(pkgs) or 0)
     cli._host_ready("calculator", yes=True)
@@ -268,3 +271,16 @@ def test_every_image_build_can_get_the_proxy_ca() -> None:
                 assert "--mount=type=secret,id=proxy_ca" in line and "with-proxy-ca" in line, (df, line[:80])
     assert compose.count("secrets: [proxy_ca]") == len(builds)
     assert "file: ${NIGHTSKILL_CA_BUNDLE:-./docker/desktop/no-ca-bundle.txt}" in compose
+
+
+def test_packages_installed_already_are_not_offered_again(monkeypatch: pytest.MonkeyPatch) -> None:
+    from nightskill import private_desktop as PD
+    from nightskill.sandbox import daemon, local_apps
+
+    monkeypatch.setattr("nightskill.lite.host_platform", lambda: "linux")
+    monkeypatch.setattr("shutil.which", lambda n: "/x/" + n)
+    monkeypatch.setattr(PD, "problems", lambda: ["python3-pyatspi"])  # installed, but for another Python
+    monkeypatch.setattr(daemon, "missing_programs", lambda launch: [])
+    monkeypatch.setattr(local_apps, "is_installed", lambda p: True)
+    monkeypatch.setattr(L, "apt_install_here", lambda pkgs: pytest.fail("apt cannot help here"))
+    cli._host_ready("calculator", yes=True)
