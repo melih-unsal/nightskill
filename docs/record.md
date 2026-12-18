@@ -23,6 +23,10 @@ Recorded crm_add_contact (5 steps, arguments: contact_name)
   5. read page
 ```
 
+<video class="ns-video" src="../videos/record.mp4" controls muted loop playsinline preload="metadata"
+       aria-label="nightskill record: a task done once in a browser window becomes the tool todo_add_done"></video>
+<span class="ns-caption">A real recording: add a task and tick it in the window, close the window, and <code>todo_add_done</code> is a tool with 4 steps.</span>
+
 - The text you typed becomes the tool's arguments, named after their fields (`contact_name`), with what you typed
   as the example its test uses.
 - A control named after something you typed ("Remove Ada Lovelace") follows the argument ("Remove
