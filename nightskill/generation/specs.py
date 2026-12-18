@@ -414,7 +414,7 @@ def fix_cell_steps(spec: ToolSpec) -> None:
 
 TOGGLE_LIKE = {"push button", "toggle button", "check box", "checkbox"}
 # Buttons that confirm, close or open something: what they did is elsewhere, never their own state.
-NOT_A_TOGGLE = re.compile(r"(?<![a-z])(ok|cancel|close|apply|insert|save|open|new|print|help|next|back|yes|no|delete|"
+NOT_A_TOGGLE = re.compile(r"(?<![a-z])(ok|cancel|close|apply|insert|save|open|new|print|help|next|back|finish|yes|no|delete|"
                           r"remove|add|create|send|search|find|replace|select|more|undo|redo)(?![a-z])", re.I)
 
 
@@ -453,6 +453,19 @@ def fix_toggle_steps(spec: ToolSpec, toggles: set[tuple[str, str]],
         case.expect_contains, case.expect_equals = None, want
     if not spec.tests and not spec.params:
         spec.tests = [TestCase(args=[], expect_equals=want)]
+
+
+def fix_roles(spec: ToolSpec, seen: dict[str, set[str]] | None) -> None:
+    """A control named with a role the screens never gave it ('Align Center' as a toggle button when it was seen as a
+    push button) gets the one role it was seen with: the name says which control is meant."""
+    if not seen:
+        return
+    for st in spec.steps:
+        if not st.role or not st.name or "{" in st.name or st.name in seen.get(st.role.lower(), set()):
+            continue
+        roles = [r for r, names in seen.items() if st.name in names]
+        if len(roles) == 1:
+            st.role = roles[0]
 
 
 def uses_seen_controls(spec: ToolSpec, seen: dict[str, set[str]] | None) -> bool:
@@ -504,6 +517,10 @@ def validate_spec(spec: ToolSpec, allowed_evidence: set[int], results: list[dict
         return "no steps"
     if any(r.get("role") == CELL for r in results or []):
         fix_cell_steps(spec)
+    fix_roles(spec, seen)
+    for st in spec.steps:
+        if st.state and (st.op != "click" or NOT_A_TOGGLE.search(st.name or "")):
+            st.state = None  # "on" is how a click leaves a toggle: on a read, or on an OK or Finish, it means nothing
     fix_toggle_steps(spec, toggles or set(), stateless)
     # A tool built from a catalog capability is grounded in the recorded path it names, and one that only uses
     # controls the screens showed (a toolbar's Underline next to the Bold an explorer clicked) in those controls:

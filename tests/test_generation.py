@@ -404,7 +404,8 @@ def test_a_tool_that_clicks_a_toggle_turns_it_on_and_reads_its_state():
 def test_state_is_only_for_a_click():
     spec = _align({"op": "read", "source": "window"})
     spec.steps[0].state = "on"
-    assert S.validate_spec(spec, {1}, []) == "state is only for a click on a toggle"
+    assert S.validate_spec(spec, {1}, []) is None
+    assert spec.steps[0].state is None  # a key press is not left as a toggle
 
 
 def test_runtime_turns_a_toggle_on_only_once(monkeypatch):
@@ -1671,3 +1672,21 @@ def test_a_test_that_reads_the_same_value_says_the_control_may_do_something_else
     code = (d / "tests" / "test_calc_tools.py").read_text()
     compile(code, "t.py", "exec")
     assert "may do something" in code
+
+
+def test_a_control_named_with_the_wrong_role_gets_the_one_it_was_seen_with():
+    spec = _align({"op": "read", "source": "state", "role": "toggle button", "name": "Align Center"})
+    spec.steps[1].role = "toggle button"
+    assert S.validate_spec(spec, {1}, [], seen={"push button": {"Align Center"}}) is None
+    assert spec.steps[1].role == spec.steps[-1].role == "push button"
+
+
+def test_a_state_on_a_read_or_a_finish_button_is_dropped():
+    # What codegen wrote for Bold, and for a chart wizard's Finish.
+    spec = _align({"op": "read", "source": "state", "role": "push button", "name": "Align Center", "state": "on"})
+    assert S.validate_spec(spec, {1}, []) is None
+    assert spec.steps[-1].state is None
+    spec = _align({"op": "read", "source": "window"})
+    spec.steps[1].name, spec.steps[1].state = "Finish", "on"
+    assert S.validate_spec(spec, {1}, []) is None
+    assert spec.steps[1].state is None and spec.steps[-1].source == "window"

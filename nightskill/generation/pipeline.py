@@ -580,6 +580,7 @@ async def generate_for_run(run_id: str, app_name: str, only: list[str] | None = 
 
     specs = await codegen(only or [], await _failure_notes(app_name, only or [], await _repair_reasons(run_id)))
     candidates, rejected = check(specs, kept)
+    fix_tried: set[str] = set(rejected)  # every rejected tool gets one fix with its reasons, wherever it was built
     if rejected:
         # One cheap second try for specs that failed the static checks, with the reasons.
         await emit(run_id, "generation", {"phase": "codegen_fix", "tools": list(rejected)})
@@ -663,7 +664,10 @@ async def generate_for_run(run_id: str, app_name: str, only: list[str] | None = 
                     take(extra)
         if rejected:
             # The catalog tools that failed the static checks get one fix, with the reasons.
-            fixable = {n: r for n, r in rejected.items() if any(t.name == n and t.capability for t in specs)}
+            fixable = {n: r for n, r in rejected.items() if n not in fix_tried and any(t.name == n and t.capability for t in specs)}
+            fix_tried.update(fixable)
+            if fixable:
+                await emit(run_id, "generation", {"phase": "codegen_fix", "tools": list(fixable)})
             for i in range(0, len(fixable), CODEGEN_BATCH):
                 names = list(fixable)[i:i + CODEGEN_BATCH]
                 notes = "\n".join(f"- {n}: {fixable[n]}" for n in names)
@@ -695,6 +699,24 @@ async def generate_for_run(run_id: str, app_name: str, only: list[str] | None = 
             rejected = {**rejected, **bad}
             if not added:
                 break
+        # The tools of the later batches that failed the static checks (no test, a misspelled role) get their fix
+        # too: they are as likely to work as the first ones.
+        late = {n: r for n, r in rejected.items() if n not in fix_tried and any(t.name == n for t in specs)}
+        fix_tried.update(late)
+        if late:
+            await emit(run_id, "generation", {"phase": "codegen_fix", "tools": list(late)})
+        for i in range(0, len(late), CODEGEN_BATCH):
+            names = list(late)[i:i + CODEGEN_BATCH]
+            notes = "\n".join(f"- {n}: {late[n]}" for n in names)
+            from_caps = [c for c in caps if any(t.name in names and t.capability == c["id"] for t in specs)]
+            if from_caps:
+                notes += "\n\nThe capabilities they build:\n" + render_caps(from_caps)
+            retry = await codegen(names, notes)
+            fixed, still = check(answers_to(retry, names, specs), kept | {t.name: t for t in candidates})
+            fixed = fixed[:max(0, get_settings().gen_max_tools - len(kept) - len(candidates))]
+            candidates += fixed
+            specs = [t for t in specs if t.name not in {f.name for f in fixed}] + fixed
+            rejected = {n: still.get(n, r) for n, r in rejected.items() if n not in {f.name for f in fixed}}
 
     status: dict[str, str] = {}
     reasons: dict[str, str] = dict(rejected)
