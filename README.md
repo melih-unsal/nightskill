@@ -10,15 +10,18 @@
   <img alt="Python 3.12" src="https://img.shields.io/badge/python-3.12-22d3ee">
   <img alt="Linux, Windows, macOS" src="https://img.shields.io/badge/OS-Linux%20%7C%20Windows%20%7C%20macOS-a78bfa">
   <img alt="MCP" src="https://img.shields.io/badge/output-MCP%20%2B%20Agent%20Skills-f472b6">
+  <a href="https://github.com/langchain-ai/langgraph"><img alt="Built with LangGraph" src="https://img.shields.io/badge/built%20with-LangGraph-1c3c3c"></a>
   <a href="https://www.tensorblock.co/mcp/servers/github-melih-unsal-nightskill-c7da9ffd"><img alt="Indexed on TensorBlock MCP Index" src="https://mcp-index.tensorblock.co/v1/servers/github-melih-unsal-nightskill-c7da9ffd/badge.svg" height="20"></a>
 </p>
 
 <h3 align="center">Turn any app, even one with no API, into tested MCP tools your coding agent can call.</h3>
 
 <p align="center">
-  <img src="docs/videos/nightskill-0.7.gif" alt="Real runs of nightskill 0.7, sped up: it learns a todo web app and the Galculator desktop app without Docker, turns a task done once in a browser window into a tool, Claude Code uses the tools and waits for nightskill approve before a delete, heal repairs three tools after the app changed, and qa lists the bugs of a small shop" width="100%">
+  <img src="docs/videos/hero.gif" alt="A real run, sped up: nightskill learn todo --lite verifies 8 tools in 3.8 minutes for $0.08 and connects them to Claude Code; then Claude Code adds and completes tasks with one tool call each, and a delete waits until the user runs nightskill approve" width="100%">
   <br>
-  <sub>Real runs, sped up: learn a web app and a desktop app without Docker, record a tool, let Claude Code use it with approvals, heal it after the app changed, and sweep a site for bugs (<a href="docs/videos/nightskill-0.7.mp4">full video</a>).</sub>
+  <sub>Real runs, sped up. The 2.5 minute tour of 0.7, with desktop apps, record mode, healing and QA: <a href="docs/videos/nightskill-0.7.mp4">video</a>.</sub>
+  <br>
+  <sub>If it saves your agent a screenshot loop, a star helps other developers find it.</sub>
 </p>
 
 <p align="center">
@@ -30,10 +33,9 @@
   <a href="https://melih-unsal.github.io/nightskill/">Documentation</a>
 </p>
 
-nightskill learns an app once and gives your coding agent tools for it. Point it at a web app, or a desktop app on
-Linux, Windows or macOS. A few agents explore the app in a sandbox, and nightskill turns what they learned into an
-MCP server and Agent Skills. Every tool is tested on a fresh copy of the app before it ships. Claude Code, Codex,
-Gemini CLI, Copilot CLI or any MCP client can then use the app with one tool call per task.
+nightskill explores a web or desktop app once, in a sandbox, and writes an MCP server and Agent Skills for it.
+Every tool is tested on a fresh copy of the app before it ships. Claude Code, Codex, Gemini CLI or any MCP client
+then uses the app with one tool call per task, instead of a screenshot loop.
 
 ## Quick start
 
@@ -97,12 +99,11 @@ Those agents fit one-off tasks. nightskill is for the apps your agents use every
 | Decide what runs | `nightskill policy APP` | tools that delete or overwrite wait for `nightskill approve ID`; `audit` shows every call ([Safety](docs/safety.md), [video](docs/videos/claude.mp4)) |
 | Keep tools working | `nightskill schedule APP --at 03:00` | every night: test each tool, repair the broken ones, `diff` what changed ([Healing](docs/outputs.md#when-the-app-changes), [video](docs/videos/heal.mp4)) |
 | Find bugs instead | `nightskill qa URL` | console errors, broken links, failed requests, accessibility issues; JUnit for CI ([QA mode](docs/qa.md), [video](docs/videos/qa.mp4)) |
-| Use the tools anywhere | `nightskill export APP --as openapi` | OpenAPI, OpenAI or Anthropic tool schemas, a Python module, a CLI or a REST server ([Export](docs/export.md)) |
-| Work from your phone | `nightskill chat serve` | start runs, hear when they finish and approve tool calls from Slack or WhatsApp ([Chat](docs/chat.md)) |
-| Show it off | `nightskill badge APP` | a "learned by nightskill: N tools" badge for the app's README |
 
-When something fails, the message says what happened and what to do next. `nightskill doctor --fix` repairs the
-browser, folders and settings after asking. Every command: [Command line](docs/cli.md).
+Also: [export](docs/export.md) the tools as OpenAPI, OpenAI or Anthropic tool schemas, a CLI or a REST server; start
+runs and approve tool calls from [Slack or WhatsApp](docs/chat.md); add a "learned by nightskill" badge to an app's
+README with `nightskill badge APP`. When something fails, the message says what happened and what to do next, and
+`nightskill doctor --fix` repairs the setup after asking. Every command: [Command line](docs/cli.md).
 
 ## Real runs
 
@@ -125,6 +126,9 @@ all the generated code in [`outputs/`](outputs) before installing anything.
 | [regex101.com](outputs/regex101/report.md) | public web app | 94 | 482 (205) | 3 | $0.23 |
 | [Galculator](outputs/calculator/report.md) | calculator | 31 | 144 (2) | 12 | $0.16 |
 | [Todo](outputs/todo/report.md) | small web app | 4 | 34 (1) | 6 | $0.21 |
+
+The runs in the 0.7 videos are newer, in lite mode with no Docker: Todo gave 8 verified tools for $0.08 and
+Galculator 12 for $0.27.
 
 LibreOffice Writer is four runs on one database, each starting from what the last one learned; its cost is the
 sum. The first shipped 11 tools, the last 32: tools verified before are tested again and kept, and new capabilities
@@ -179,7 +183,10 @@ asked once, then the session is kept ([Hard to reach web apps](docs/web-apps.md)
   <img src="docs/site-login.gif" alt="A run asks for the login and the 2FA code of a classic ASP style app once; the exploration, the tool tests and Claude Code then reuse the saved session, and the phone gets no second code" width="80%">
 </p>
 
-Details: [How it works](docs/how-it-works.md), [The control room](docs/control-room.md),
+Built with [LangGraph](https://github.com/langchain-ai/langgraph) for the agents and their checkpoints,
+[Playwright](https://playwright.dev) and each operating system's accessibility API to see and drive the apps,
+[FastMCP](https://github.com/jlowin/fastmcp) for the generated servers, and Postgres with pgvector for the shared
+memory. Details: [How it works](docs/how-it-works.md), [The control room](docs/control-room.md),
 [Operating systems](docs/platforms.md).
 
 ## Installation
