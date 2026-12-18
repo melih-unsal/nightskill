@@ -4,6 +4,7 @@ import os
 import plistlib
 import shutil
 import subprocess
+import time
 import sys
 from pathlib import Path
 
@@ -128,3 +129,22 @@ def test_a_private_desktop_starts_and_stops(tmp_path: Path) -> None:
     finally:
         desk.stop()
     assert subprocess.run(["xdpyinfo", "-display", desk.display], capture_output=True).returncode != 0
+
+
+@pytest.mark.skipif(not sys.platform.startswith("linux") or PD.problems() != [] or not shutil.which("xdpyinfo"),
+                    reason="needs xvfb, dbus-x11, at-spi2-core, xdotool, pyatspi and xdpyinfo")
+def test_a_killed_nightskill_leaves_no_private_desktop_behind(tmp_path: Path) -> None:
+    code = ("import sys, time; from pathlib import Path; from nightskill.private_desktop import PrivateDesktop\n"
+            "d = PrivateDesktop(); d.start(Path(sys.argv[1])); print(d.display, flush=True); time.sleep(60)")
+    proc = subprocess.Popen([sys.executable, "-c", code, str(tmp_path / "home")], stdout=subprocess.PIPE, text=True)
+    display = proc.stdout.readline().strip()
+    assert display.startswith(":")
+    assert subprocess.run(["xdpyinfo", "-display", display], capture_output=True).returncode == 0
+    proc.kill()  # kill -9: no finally, no atexit
+    proc.wait()
+    for _ in range(50):
+        if subprocess.run(["xdpyinfo", "-display", display], capture_output=True).returncode != 0:
+            break
+        time.sleep(0.1)
+    else:
+        raise AssertionError(f"the private display {display} outlived the process that started it")

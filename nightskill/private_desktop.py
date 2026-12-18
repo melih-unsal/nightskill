@@ -76,6 +76,20 @@ def free_display(start: int = 70) -> int:
     raise RuntimeError("no free X display number between :70 and :270")
 
 
+PR_SET_PDEATHSIG = 1
+
+
+def die_with_parent() -> None:
+    """In a child before it runs: Linux sends it SIGTERM when nightskill exits, however it exits (kill -9 too), so
+    a stopped run or daemon never leaves its private desktop behind."""
+    try:
+        import ctypes
+
+        ctypes.CDLL(None, use_errno=True).prctl(PR_SET_PDEATHSIG, signal.SIGTERM)
+    except Exception:  # noqa: BLE001 - not Linux, or no prctl: stop() still cleans up
+        pass
+
+
 class PrivateDesktop:
     """Start with .start(home), use .env for the processes that should run on it, .stop() at the end."""
 
@@ -109,7 +123,7 @@ class PrivateDesktop:
                                                                  "AT_SPI_BUS_ADDRESS", "XDG_SESSION_TYPE")}
         env.update(DISPLAY=self.display, HOME=str(home), XDG_CONFIG_HOME=str(home / ".config"),
                    XDG_RUNTIME_DIR=str(runtime), XDG_SESSION_TYPE="x11", **A11Y_ENV)
-        out = subprocess.run(["dbus-launch", "--sh-syntax"], env=env, capture_output=True, text=True, timeout=20).stdout
+        out = subprocess.run(["dbus-launch", "--sh-syntax", "--exit-with-x11"], env=env, capture_output=True, text=True, timeout=20).stdout
         addr = re.search(r"DBUS_SESSION_BUS_ADDRESS='([^']+)'", out)
         pid = re.search(r"DBUS_SESSION_BUS_PID=(\d+)", out)
         if not addr:
@@ -132,7 +146,7 @@ class PrivateDesktop:
 
     def _spawn(self, cmd: list[str], log: Path, env: dict[str, str]) -> None:
         self._procs.append(subprocess.Popen(cmd, stdout=log.open("ab"), stderr=subprocess.STDOUT, env=env,
-                                            start_new_session=True))
+                                            start_new_session=True, preexec_fn=die_with_parent))
 
     def stop(self) -> None:
         for p in reversed(self._procs):

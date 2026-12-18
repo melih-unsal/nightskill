@@ -166,6 +166,12 @@ def daemon(
             _fail(Problem(f"a private desktop needs {', '.join(missing)}", PD.fix_for(missing)))
         desk = PD.PrivateDesktop()
         os.environ.update(desk.start(Path(get_settings().data_dir) / "private-desktop" / f"slot{slot}"))
+        import signal
+
+        def _exit(signum: int, frame: object) -> None:
+            raise SystemExit(0)  # a kill or a service stop ends like Ctrl-C: the desktop is stopped below
+
+        signal.signal(signal.SIGTERM, _exit)
     what = "web browser" if web_only else (f"private desktop {desk.display}" if desk else f"{plat} desktop")
     console.print(f"nightskill daemon: {what} on http://{host}:{port} (slot {slot})")
     try:
