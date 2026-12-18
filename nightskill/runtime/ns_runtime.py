@@ -181,7 +181,11 @@ def _read(step: dict[str, Any], params: dict[str, Any]) -> str:
         for e in found:
             # An empty field reads as "", not as its name: "Replacement" is not what a cleared box holds.
             value = e.get("value")
+            if want["role"] == "table cell":
+                return value or ""  # a cell's name is its address: an empty cell holds ""
             return value if value is not None else (e.get("name") or "")
+        if want["role"] == "table cell" and want["name"]:
+            return ""  # a sheet lists the cells that hold a value: one not listed is empty
         raise ToolError(f"element {want} not found to read")
     raise ToolError(f"unknown read source {source}")
 
