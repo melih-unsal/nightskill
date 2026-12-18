@@ -31,8 +31,9 @@ from nightskill.config import get_settings
 UPSTREAM = "melih-unsal/nightskill"
 RAW = f"https://raw.githubusercontent.com/{UPSTREAM}/main/outputs"
 INDEX = "hub.json"
-# export: `nightskill export` writes it again; history: the earlier tools of this machine (`nightskill diff`)
-_SKIP = {"__pycache__", ".pytest_cache", "export", "history"}
+# export: `nightskill export` writes it again; history: the earlier tools of this machine (`nightskill diff`);
+# recordings: what someone typed while recording (the tool made from it is shared, its raw events are not)
+_SKIP = {"__pycache__", ".pytest_cache", "export", "history", "recordings"}
 # Files a generated server writes while it is used: what happened on one machine, never part of the app.
 RUNTIME_FILES = {"failures.jsonl", "audit.jsonl", "approvals.json", "policy.json", "health.json", ".coverage"}
 MAX_FILE_BYTES = 10 * 1024 * 1024

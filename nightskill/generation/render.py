@@ -174,4 +174,6 @@ def render_skills(app: dict[str, Any], tools: list[ToolSpec], status: dict[str, 
         )
         (d / "SKILL.md").write_text(content)
         paths.append(d)
-    return paths
+    from nightskill.record import write_described  # skills described by hand stay when the tools change
+
+    return paths + write_described(root.parent, root)

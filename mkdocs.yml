@@ -116,6 +116,7 @@ nav:
       - Safety and approvals: safety.md
       - Export to other formats: export.md
       - QA mode: qa.md
+      - Teach by showing: record.md
   - Reference:
       - Model providers: models.md
       - Local models: local-models.md

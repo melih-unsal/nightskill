@@ -1378,6 +1378,94 @@ def qa(
     raise typer.Exit(1 if Q.fails(res, fail_on) else 0)
 
 
+# Teach by demonstration -------------------------------------------------------------------------------------
+
+
+def _teach_target(target: str, app: Optional[str]) -> tuple[str, Optional[str]]:
+    """(app name, url) for record and describe: a link, a configured web app or a learned app."""
+    from nightskill.config import load_apps_config
+    from nightskill.record import app_name_for
+    from nightskill.resolve import is_url
+
+    if is_url(target):
+        return app or app_name_for(target), target
+    apps = load_apps_config()
+    learned = get_settings().outputs_dir / target
+    cfg = apps.get(target) or {}
+    if cfg and cfg.get("kind") != "web" and not (learned / "mcp_server").is_dir():
+        _fail(Problem(f"{target} is a desktop app, and recording works in web apps for now",
+                      f"describe the task instead: nightskill describe {target} --name TAG \"what to do\"", code=2))
+    if cfg or learned.is_dir():
+        url = os.environ.get("NIGHTSKILL_APP_URL") or cfg.get("url")
+        if not url and (learned / "mcp_server" / "server.py").exists():
+            from nightskill.export import load
+
+            url = load(learned)[0].get("url")
+        return app or target, url
+    _fail(Problem(f"unknown app {target!r}", "pass the web app's link (https://...), or a name from nightskill apps",
+                  code=2))
+    raise AssertionError  # unreachable: _fail exits
+
+
+@app.command()
+def record(
+    target: str = typer.Argument(..., metavar="URL|APP"),
+    name: str = typer.Option(..., "--name", "-n", help="A short tag for what you will do (add-contact)"),
+    describe_: str = typer.Option("", "--describe", "-d", help="What it does, in a sentence (the tool's description)"),
+    app_name: Optional[str] = typer.Option(None, "--app", help="The app to add it to (default: from the link)"),
+) -> None:
+    """Teach by demonstration: do a task once in a browser window, and it becomes a tool and a skill of the app."""
+    from rich.markup import escape
+
+    from nightskill import record as R
+
+    app_, url = _teach_target(target, app_name)
+    if not url:
+        _fail(Problem(f"no link for {app_}", "pass the app's link: nightskill record https://... --app " + app_, code=2))
+    if sys.platform.startswith("linux") and not (os.environ.get("DISPLAY") or os.environ.get("WAYLAND_DISPLAY")):
+        _fail(Problem("recording opens a browser window, and this machine has no screen (DISPLAY is not set)",
+                      f"run it on your desktop, or describe the task instead: nightskill describe {app_} --name {name} "
+                      "\"...\""))
+    console.print(f"Opening {url}. Do the task once in the window, then close it (or press Enter here).",
+                  highlight=False)
+    try:
+        events = asyncio.run(R.record_session(url))
+    except Exception as exc:  # noqa: BLE001
+        _fail(explain(exc))
+    try:
+        spec, rec = R.save(get_settings().outputs_dir / app_, name, describe_ or f"{name.replace('-', ' ')} in {app_}",
+                           url, events)
+    except R.RecordError as exc:
+        _fail(Problem(str(exc), "record again, and click, type or choose something in the window"))
+    console.print(f"[green]Recorded[/] {spec.name} ({len(spec.steps)} steps"
+                  + (f", arguments: {', '.join(p.name for p in spec.params)}" if spec.params else "") + ")")
+    for i, st in enumerate(spec.steps, 1):
+        console.print(f"  {i}. {escape(st.op)} {escape(' '.join(str(x) for x in (st.role, st.name or st.css, st.text or st.keys) if x))}",
+                      highlight=False)
+    console.print(f"Saved in {rec}. Test it: nightskill test {app_}  Use it: nightskill install-skills {app_}",
+                  highlight=False)
+
+
+@app.command("describe")
+def describe_cmd(
+    target: str = typer.Argument(..., metavar="APP"),
+    text: str = typer.Argument(..., help="What to do, step by step, in your words"),
+    name: str = typer.Option(..., "--name", "-n", help="A short tag for the skill (weekly-report)"),
+) -> None:
+    """Teach by description: write a skill from your words, for the agent to follow with the app's tools."""
+    from nightskill import record as R
+
+    app_, _ = _teach_target(target, None)
+    try:
+        R.describe(get_settings().outputs_dir / app_, name, text)
+    except R.RecordError as exc:
+        _fail(Problem(str(exc), f"nightskill describe {app_} --name {name} \"Every Friday, list the open tickets, ...\"",
+                      code=2))
+    skill = get_settings().outputs_dir / app_ / "skills"
+    console.print(f"[green]Described[/] {name}: a skill in {skill}. Use it: nightskill install-skills {app_}",
+                  highlight=False)
+
+
 # Export -----------------------------------------------------------------------------------------------------
 
 
