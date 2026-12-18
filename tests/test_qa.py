@@ -99,6 +99,11 @@ def test_error_texts() -> None:
     assert Q.error_texts("Total: NaN items") == ["Total: NaN items"]
     assert Q.error_texts("Traceback (most recent call last): File x")[0].startswith("Traceback")
     assert Q.error_texts("Bananas and NaNcy") == [] and Q.error_texts("version 1.NaN") == []
+    long = "Our products today: Desk lamp $24.00, Office chair: $NaN, Standing desk $310.00 and more in store soon, with free delivery on every order over fifty dollars"
+    (err, context), = Q.error_hits(long)
+    assert err == "NaN" and context.startswith("...") and context.endswith("...")
+    words = long.split()
+    assert all(w in words for w in context.strip(".").split())  # whole words only, no "oducts"
 
 
 def test_reports_and_ci_exit() -> None:

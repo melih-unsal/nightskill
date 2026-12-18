@@ -79,7 +79,7 @@ A11Y_JS = r"""() => {
     if (['hidden', 'submit', 'button', 'reset', 'image'].includes(type) || !shown(el)) continue;
     const labelled = (el.id && document.querySelector(`label[for="${CSS.escape(el.id)}"]`)) || el.closest('label') ||
                      el.getAttribute('aria-label') || el.getAttribute('aria-labelledby') || el.getAttribute('title');
-    if (!labelled) out.push([`a ${el.tagName.toLowerCase()} field has no label` + (el.placeholder ? ' (only a placeholder)' : ''), where(el)]);
+    if (!labelled) out.push([`${/^[aeiou]/.test(el.tagName.toLowerCase()) ? 'an' : 'a'} ${el.tagName.toLowerCase()} field has no label` + (el.placeholder ? ' (only a placeholder)' : ''), where(el)]);
   }
   const ids = {};
   for (const el of document.querySelectorAll('[id]')) ids[el.id] = (ids[el.id] || 0) + 1;
@@ -155,13 +155,25 @@ def click_ok(name: str) -> bool:
                              name, re.I))
 
 
+def error_hits(text: str) -> list[tuple[str, str]]:
+    """(the error, its context) for each error message a page shows. The context starts and ends on whole words:
+    "Office chair: $NaN Home", not "oducts Desk lamp ... $NaN H"."""
+    out = []
+    text = text or ""
+    for m in ERROR_TEXT_RX.finditer(text):
+        a, b = max(0, m.start() - 40), min(len(text), m.end() + 60)
+        if a > 0 and not text[a - 1].isspace():
+            a = next((i + 1 for i in range(a, m.start()) if text[i].isspace()), m.start())
+        if b < len(text) and not text[b].isspace():
+            b = next((i for i in range(b, m.end(), -1) if text[i - 1].isspace()), m.end())
+        context = " ".join(text[a:b].split())
+        out.append((m.group(0), ("..." if a > 0 else "") + context + ("..." if b < len(text) else "")))
+    return out[:5]
+
+
 def error_texts(text: str) -> list[str]:
     """The error messages a page shows, each with a little of its context."""
-    out = []
-    for m in ERROR_TEXT_RX.finditer(text or ""):
-        a, b = max(0, m.start() - 40), min(len(text), m.end() + 60)
-        out.append(" ".join(text[a:b].split()))
-    return out[:5]
+    return [context for _, context in error_hits(text)]
 
 
 # the crawl --------------------------------------------------------------------------------------------------------
@@ -243,9 +255,10 @@ async def _inspect(page: Any, res: QAResult, path: list[str]) -> None:
         text = await page.evaluate(VISIBLE_TEXT_JS)
     except Exception:  # noqa: BLE001
         text = ""
-    if snippets := error_texts(text):  # one finding per page, with every error it shows
-        res.add(Finding("error-text", f"the page shows an error: {snippets[0][:100]}", page.url,
-                        " | ".join(snippets), path))
+    if hits := error_hits(text):  # one finding per page, with every error it shows
+        shown = ", ".join(dict.fromkeys(repr(e) for e, _ in hits))
+        res.add(Finding("error-text", f"the page shows {shown}: {hits[0][1][:100]}", page.url,
+                        " | ".join(c for _, c in hits), path))
     try:
         for what, where in await page.evaluate(A11Y_JS):
             res.add(Finding("a11y", what, page.url, where, path))
