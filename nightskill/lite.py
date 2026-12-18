@@ -72,6 +72,8 @@ class LiteOptions:
     # The ports the user chose (--api-port, --daemon-port): "api", "daemon". A default port that is taken moves to
     # a free one; a chosen one is kept, and a run on it fails with what to do.
     ports_given: frozenset[str] = frozenset()
+    # --sandbox: the app runs in the sandbox desktop container (Docker), not on this computer.
+    sandbox: bool = False
 
     @property
     def api_url(self) -> str:
@@ -323,9 +325,10 @@ def check_desktop_app(name: str) -> dict[str, Any]:
     return spec
 
 
-async def register_app(target: str) -> str:
+async def register_app(target: str, sandbox: bool = False) -> str:
     """The name of the app to learn. A link becomes a web app entry in data/apps.user.yaml (the same entry
-    the Runs page's app finder makes); a name must be a configured app (a desktop one must run here)."""
+    the Runs page's app finder makes); a name must be a configured app (a desktop one must run here, or with
+    `sandbox` in the sandbox container, which start_slot checked)."""
     from nightskill.agents.app_finder import FinderError, _find_url, accept
     from nightskill.config import load_apps_config
 
@@ -343,7 +346,7 @@ async def register_app(target: str) -> str:
     if target not in apps:
         raise LiteError(f"unknown app {target!r}", "pass a link (https://...) or one of the web apps in "
                         f"config/apps.yaml ({', '.join(sorted(n for n, a in apps.items() if a.get('kind') == 'web'))})")
-    if apps[target].get("kind", "desktop") != "web":
+    if apps[target].get("kind", "desktop") != "web" and not sandbox:
         check_desktop_app(target)
     return target
 
@@ -565,7 +568,7 @@ async def _run(target: str, opts: LiteOptions, console: Console, ui: Path | None
     finished = False
     try:
         await server.start()  # creates the schema (init_db) and seeds the L0 memory
-        app_name = await register_app(target)
+        app_name = await register_app(target, opts.sandbox)
         async with httpx.AsyncClient(base_url=opts.api_url, timeout=60) as c:
             run = await _start_run(c, app_name, opts, console)
             run_id = run["id"]
@@ -658,6 +661,8 @@ def check_slot(target: str, opts: LiteOptions) -> bool:
     packages of a private desktop, on a Mac a yes to using this screen. Raises LiteError with the fix."""
     if app_kind(target) != "desktop":
         return False
+    if opts.sandbox:  # the container runs it: checked there once it is up (start_slot)
+        return True
     spec = check_desktop_app(target.strip())
     if host_platform() == "linux":
         from nightskill import private_desktop as PD
@@ -671,13 +676,15 @@ def check_slot(target: str, opts: LiteOptions) -> bool:
     return True
 
 
-def start_slot(opts: LiteOptions, folder: Path, desktop: bool,
-               log_name: str = "daemon.log") -> tuple[subprocess.Popen, Any, str]:
+def start_slot(opts: LiteOptions, folder: Path, desktop: bool, log_name: str = "daemon.log",
+               target: str | None = None, say: Any = print) -> tuple[subprocess.Popen, Any, str]:
     """The sandbox slot of a lite run: a browser, or for a desktop app a private desktop on Linux (this screen on a
     Mac). Returns (daemon, private desktop or None, where it runs); stop both with stop_slot."""
     desk: Any = None
     desk_env = None
     daemon: subprocess.Popen | None = None
+    if opts.sandbox:
+        return None, *start_sandbox(opts, target, say)  # type: ignore[return-value]
     try:
         if desktop and host_platform() == "linux":
             from nightskill.private_desktop import PrivateDesktop
@@ -693,6 +700,27 @@ def start_slot(opts: LiteOptions, folder: Path, desktop: bool,
              else f"Desktop slot (this screen) on {opts.daemon_url}" if desktop
              else f"Browser slot {LITE_SLOT} on {opts.daemon_url}")
     return daemon, desk, where
+
+
+def start_sandbox(opts: LiteOptions, target: str | None = None, say: Any = print) -> tuple[Any, str]:
+    """The sandbox desktop container on opts.daemon_port, after checking it can run `target`."""
+    from nightskill import sandbox_container as SC
+    from nightskill.config import load_apps_config
+
+    try:
+        img = SC.ensure_image(say)
+        box = SC.Sandbox(opts.daemon_port).start(img)
+    except SC.SandboxError as exc:
+        raise LiteError(exc.what, exc.fix) from exc
+    spec = load_apps_config().get((target or "").strip())
+    if spec and spec.get("kind", "desktop") != "web":
+        ok, why = box.can_run(spec)
+        if not ok:
+            box.stop()
+            raise LiteError(f"{spec.get('title') or target} cannot run in the sandbox: {why}",
+                            f"run `nightskill learn {target} --lite --sandbox` with the app's name to pick a package "
+                            "to install in it, or leave out --sandbox")
+    return box, f"Sandbox container {box.name} on {box.url} (the app runs there, not on this computer)"
 
 
 def stop_slot(daemon: subprocess.Popen | None, desk: Any) -> None:
@@ -724,7 +752,7 @@ def run_lite(target: str, opts: LiteOptions, console: Console | None = None) -> 
     for problem in router.local_model_problems():
         console.print(f"[yellow]warning[/] {problem}", soft_wrap=True)
     desktop = check_slot(target, opts)
-    if not desktop:
+    if not desktop and not opts.sandbox:  # the sandbox container has its own browser
         ensure_chromium(console)
     if opts.show_browser:
         from nightskill.demo.run import has_screen
@@ -738,7 +766,7 @@ def run_lite(target: str, opts: LiteOptions, console: Console | None = None) -> 
     desk: Any = None
     try:
         apply_env(*lite_env(opts, db_url, data_dir, ui is not None))
-        daemon, desk, where = start_slot(opts, folder, desktop)
+        daemon, desk, where = start_slot(opts, folder, desktop, target=target, say=console.print)
         console.print(f"{where}, API on {opts.api_url}"
                       + ("" if ui else " (no control room build found: `npm run build` in frontend/ to get one)"))
         return asyncio.run(_run(target, opts, console, ui))

@@ -18,7 +18,7 @@ When everything is healthy, the API prints where to go:
 
 ```text
 +----------------------------------------------------+
-|               nightskill 0.7.2 is up               |
+|               nightskill 0.7.3 is up               |
 +----------------------------------------------------+
 | Control room (UI):        http://localhost:5173    |
 | API:                      http://localhost:8000    |
@@ -73,6 +73,7 @@ Playwright does not have it yet. When a frontend build is found (`npm run build`
 | `--keep-open` | off | keep the API and the control room up after the run, until Ctrl-C |
 | `--no-browser` | off | do not open the live page |
 | `--new` | off | start a new run even when the app's last run did not finish |
+| `--sandbox` | off | run the app in the sandbox container (Docker), not on this computer: see below |
 
 When another program (or another run) has a default port, the run takes the next free one and says so. A port
 you give with `--api-port` or `--daemon-port` is kept, and the run stops if it is taken.
@@ -96,12 +97,16 @@ Private desktop :70 on http://127.0.0.1:7201 (the app runs there, not on your sc
        aria-label="nightskill learn galculator --lite: the app found on this computer runs on a private desktop while the agents learn it"></video>
 <span class="ns-caption">A real run on Galculator, sped up: the name finds the installed app, the agents work on a private desktop (right) and 12 tools are verified for $0.27.</span>
 
-It needs a few system packages, which `nightskill learn ... --lite` and `nightskill doctor --local` name when one
-is missing:
+It needs a few system packages. When one is missing (or the app itself, when apt has it), `nightskill learn ...
+--lite` names them and offers to install them with `sudo apt-get install`: sudo asks for your password in the
+terminal and the run waits for it. Say no and it stops with the command to run yourself:
 
 ```bash
 sudo apt install xvfb dbus-x11 at-spi2-core xdotool python3-gi python3-pyatspi libatk-adaptor
 ```
+
+A name that is no app on this computer but an apt package (`nightskill learn "gnome mines" --lite`) is offered
+in the "did you mean" list too, and installed the same way after a yes.
 
 A Python from conda, pyenv or a venv works too: nightskill uses the system `python3-pyatspi` when its build matches
 your Python. The app must be installed on this computer; its program and window class come from its menu entry
@@ -115,6 +120,29 @@ nightskill daemon --private --port 7001
 On a Mac there is no private desktop: lite mode asks first, then uses your own screen, so do not touch the mouse
 during the run (or run `nightskill daemon` in a macOS VM, see [Operating systems](platforms.md)). Windows apps
 need the daemon on a Windows machine or Windows Sandbox.
+
+### The app in a sandbox container
+
+The private desktop keeps the agents off your screen, but the app still runs as you, with your files. To keep it
+off this computer altogether, add `--sandbox` (it implies `--lite`; it needs Docker, nothing else of the stack):
+
+```bash
+nightskill learn gnumeric --sandbox
+nightskill learn "gnome mines" --sandbox     # not in the sandbox yet: installed in it with apt
+```
+
+Only the stack's desktop container starts, on `127.0.0.1`: its own display, accessibility bus and browser,
+LibreOffice and a few small apps, and none of your files. The API, the database and the agents stay in this
+process as in any lite run. The first run builds the image from the files that ship with nightskill (a few
+minutes, once per version). An app it lacks is installed **in the container** with apt (never on this computer),
+and the container is saved as a local image (`nightskill-desktop:<version>-apps`) so later runs and the tools
+find it. Web apps work too: they open in the container's browser.
+
+After the run, the MCP server needs the container to drive the app:
+
+```bash
+nightskill daemon --sandbox --port 7001     # add --vnc-port 6081 to watch its screen in a browser
+```
 
 A run that did not finish (Ctrl-C, a crash, a reboot) is not lost. Run the same command again: it continues
 that run from its last checkpoint, with what it already spent and learned. `--new` starts over instead.

@@ -125,6 +125,7 @@ def test_lite_offers_the_app_installed_here_and_the_web_app(apps: None, monkeypa
     saved: dict[str, Any] = {}
     monkeypatch.setattr(app_lookup, "installed_here", lambda: [entry])
     monkeypatch.setattr(app_lookup, "web_candidates", web)
+    monkeypatch.setattr(app_lookup, "apt_candidates", lambda q: [])  # this computer's apt has a "slack" package
     import nightskill.config as config
 
     monkeypatch.setattr(config, "save_user_app", lambda name, spec: saved.update({name: spec}))

@@ -126,6 +126,10 @@ def daemon(
     private: bool = typer.Option(False, "--private", help="Linux: serve a private desktop (its own display, HOME "
                                  "and accessibility bus) instead of this screen: what tools of desktop apps learned "
                                  "with --lite use"),
+    sandbox: bool = typer.Option(False, "--sandbox", help="Serve the sandbox desktop container (Docker) on PORT "
+                                 "instead: what tools of apps learned with --sandbox use"),
+    vnc_port: Optional[int] = typer.Option(None, help="--sandbox: also publish the container's screen (noVNC) on "
+                                           "this port"),
 ) -> None:
     """Serve this machine's desktop as a sandbox slot (Linux, Windows or macOS).
 
@@ -133,6 +137,9 @@ def daemon(
     add it to NIGHTSKILL_EXTRA_SLOTS on the nightskill stack, for example
     win1=http://host.docker.internal:7101.
     """
+    if sandbox:
+        _daemon_sandbox(port, vnc_port)
+        return
     from nightskill.sandbox.daemon import host_platform, serve
 
     plat = host_platform()
@@ -181,6 +188,36 @@ def daemon(
             desk.stop()
 
 
+def _daemon_sandbox(port: int, vnc_port: int | None) -> None:
+    """`nightskill daemon --sandbox`: the sandbox container on 127.0.0.1:PORT until Ctrl-C."""
+    import signal
+    import time
+
+    from nightskill import sandbox_container as SC
+
+    def _exit(signum: int, frame: object) -> None:
+        raise KeyboardInterrupt
+
+    signal.signal(signal.SIGTERM, _exit)
+    try:
+        img = SC.ensure_image(console.print)
+        box = SC.Sandbox(port, vnc_port).start(img)
+    except SC.SandboxError as exc:
+        _fail(exc)
+    screen = f", its screen on http://127.0.0.1:{vnc_port}/vnc.html" if vnc_port else ""
+    console.print(f"nightskill daemon: sandbox container {box.name} ({box.image}) on {box.url}{screen}. "
+                  "Ctrl-C stops it.", soft_wrap=True)
+    try:
+        while box.running():
+            time.sleep(2)
+        show(console, f"the sandbox container {box.name} stopped", f"see docker logs {box.name}")
+        raise typer.Exit(1)
+    except KeyboardInterrupt:
+        pass
+    finally:
+        box.stop()
+
+
 @app.command()
 def worker() -> None:
     """Run the background worker (learning runs, dreaming jobs, generation)."""
@@ -224,6 +261,9 @@ def learn(
                                       "(sites with bot checks trust it more than a headless one)"),
     new: bool = typer.Option(False, "--new", help="--lite: start a new run even if the last run of this app "
                              "did not finish (by default it continues from its last checkpoint)"),
+    sandbox: bool = typer.Option(False, "--sandbox", help="Lite mode with the app in a sandbox container (Docker): "
+                                 "only the desktop container of the stack runs, the app runs in it and not on this "
+                                 "computer, and an app it lacks is installed in it with apt"),
     no_progress: bool = typer.Option(False, "--no-progress", help="Do not draw the live progress and cost line"),
     yes: bool = typer.Option(False, "--yes", "-y", help="When APP is not an exact name, take the best match "
                              "without asking (and install it, if it must be installed); with --connect, connect "
@@ -237,18 +277,24 @@ def learn(
     With --lite, APP may be a link (nightskill learn https://some.site --lite): no Docker, no API to
     start first. The run happens in this process and prints its progress until it ends.
 
-    One command from a link to tools in Claude Code: nightskill learn https://your.app --lite --connect claude"""
+    One command from a link to tools in Claude Code: nightskill learn https://your.app --lite --connect claude
+
+    With --sandbox (lite mode with Docker for the app alone) the app runs in a container, not on this computer:
+    nightskill learn gnumeric --sandbox"""
     agents = _connect_agents(connect) if connect else []
     if no_progress:
         os.environ["NIGHTSKILL_NO_PROGRESS"] = "1"
-    app_name = _resolve_app(app_name, lite=lite, yes=yes)
+    lite = lite or sandbox
+    app_name = _resolve_app(app_name, lite=lite, yes=yes, sandbox=sandbox)
     if lite:
         from nightskill.lite import LiteError, LiteOptions, run_lite
 
         opts = LiteOptions(**_lite_ports(api_port, daemon_port), budget_usd=budget, goal=goal,
-                           keep_open=keep_open, show_browser=show_browser, new_run=new,
+                           keep_open=keep_open, show_browser=show_browser, new_run=new, sandbox=sandbox,
                            open_browser=not no_browser and not os.environ.get("NIGHTSKILL_NO_BROWSER"))
-        opts.use_screen = _ok_to_use_screen(app_name, yes)
+        if not sandbox:
+            _host_ready(app_name, yes)
+        opts.use_screen = False if sandbox else _ok_to_use_screen(app_name, yes)
         try:
             res = run_lite(app_name, opts, console)
         except LiteError as exc:
@@ -257,7 +303,7 @@ def learn(
             console.print("stopped: run the same command again to continue, or add --new to start over")
             raise typer.Exit(130) from None
         if agents and res["status"] == "done":
-            _connect(res["app"], agents, Path(res["outputs"]), yes)
+            _connect(res["app"], agents, Path(res["outputs"]), yes, sandbox=sandbox)
         raise typer.Exit(0 if res["status"] == "done" else 1)
     run = _req("POST", "/api/runs", json={"app": app_name, "budget_usd": budget, "goal": goal})
     console.print(f"Started run [bold]{run['id']}[/bold] for [bold]{app_name}[/bold] "
@@ -326,7 +372,7 @@ def _register_mcp(app_name: str, agent: str, server: str, sandbox_url: str = "ht
 
 
 def _connect(app_name: str, agents: list[str], folder: Path, yes: bool, sandbox_url: str = "http://localhost:7001",
-             app_url: str | None = None) -> None:
+             app_url: str | None = None, sandbox: bool = False) -> None:
     """The end of `learn --connect`: the skills into each agent's folder, the MCP server registered, and the
     first thing to ask."""
     from nightskill.generation.install import AGENTS, install
@@ -354,7 +400,10 @@ def _connect(app_name: str, agents: list[str], folder: Path, yes: bool, sandbox_
     if m := re.search(r'^APP = json\.loads\((".*")\)$', (folder / "mcp_server" / "server.py").read_text(), re.M):
         spec = json.loads(json.loads(m.group(1)))
         title = spec.get("title") or app_name
-        if spec.get("kind") == "web":
+        if sandbox:
+            console.print("The tools drive the app in the sandbox container: keep one running with "
+                          "`nightskill daemon --sandbox --port 7001`.")
+        elif spec.get("kind") == "web":
             console.print("The tools drive the app through a browser slot: keep one running with "
                           "`nightskill daemon --web-only --port 7001`.")
         elif sys.platform.startswith("linux"):
@@ -373,6 +422,8 @@ def repair(
                                              "tool that failed when used, from outputs/APP/mcp_server/failures.jsonl"),
     budget: float = typer.Option(0.3, help="USD budget for the repair run"),
     lite: bool = typer.Option(False, "--lite", help="Without Docker, as with learn --lite"),
+    sandbox: bool = typer.Option(False, "--sandbox", help="Lite mode with the app in the sandbox container, as with "
+                                 "learn --sandbox"),
     api_port: Optional[int] = typer.Option(None, help="--lite: port of the API and the control room "
                                            "(default 8100, or the next free one)"),
     daemon_port: Optional[int] = typer.Option(None, help="--lite: port of the browser slot (default 7201, or the next "
@@ -391,7 +442,7 @@ def repair(
         console.print(f"No tool of {app_name} has failed since it shipped. Name one with --tool to repair it anyway.")
         raise typer.Exit(0)
     reasons = {n: str((found.get(n) or {}).get("error") or "it no longer works on the app") for n in names}
-    _repair(app_name, reasons, budget, lite, api_port, daemon_port, no_browser)
+    _repair(app_name, reasons, budget, lite or sandbox, api_port, daemon_port, no_browser, sandbox)
 
 
 def _quiet_logs() -> None:
@@ -427,7 +478,7 @@ def _lite_ports(api_port: int | None, daemon_port: int | None) -> dict[str, Any]
 
 
 def _repair(app_name: str, reasons: dict[str, str], budget: float, lite: bool, api_port: int | None, daemon_port: int | None,
-            no_browser: bool) -> None:
+            no_browser: bool, sandbox: bool = False) -> None:
     """A repair run for these tools, each with why it needs one."""
     names = list(reasons)
     for n, why in reasons.items():
@@ -435,9 +486,9 @@ def _repair(app_name: str, reasons: dict[str, str], budget: float, lite: bool, a
     if lite:
         from nightskill.lite import LiteError, LiteOptions, run_lite
 
-        opts = LiteOptions(**_lite_ports(api_port, daemon_port), budget_usd=budget, repair=reasons,
+        opts = LiteOptions(**_lite_ports(api_port, daemon_port), budget_usd=budget, repair=reasons, sandbox=sandbox,
                            open_browser=not no_browser and not os.environ.get("NIGHTSKILL_NO_BROWSER"))
-        opts.use_screen = _ok_to_use_screen(app_name, False)
+        opts.use_screen = False if sandbox else _ok_to_use_screen(app_name, False)
         try:
             res = run_lite(app_name, opts, console)
         except LiteError as exc:
@@ -511,6 +562,12 @@ def _resolve_lite(q: str, apps: dict[str, Any], yes: bool) -> str:
         web = asyncio.run(L.web_candidates(q))
     options += [("desktop", c["entry"], L.describe(c), c["score"]) for c in desk]
     options += [("web", c["url"], L.describe(c), 0.75) for c in web]
+    if here == "linux":
+        with console.status(f"Looking for {q!r} in the apt packages..."):
+            apt = L.apt_candidates(q)
+        options += [("apt", p["package"], f"{p['package']}: not installed, install it with apt (sudo asks for your "
+                     "password)" + (f", {p['summary']}" if p.get("summary") else ""), 0.9 if p.get("exact") else 0.6)
+                    for p in apt]
     if not options:
         _fail(Problem(f"no app named {q!r} on this computer, and no web app found for it",
                       "pass its link: nightskill learn https://... --lite, or check the name (nightskill apps lists "
@@ -525,6 +582,8 @@ def _resolve_lite(q: str, apps: dict[str, Any], yes: bool) -> str:
         return str(value)
     if kind == "web":
         return str(value)
+    if kind == "apt":
+        value = _apt_install_app(str(value), yes)
     try:
         name = L.save_desktop(value)
     except ValueError as exc:
@@ -533,7 +592,134 @@ def _resolve_lite(q: str, apps: dict[str, Any], yes: bool) -> str:
     return name
 
 
-def _resolve_app(query: str, lite: bool = False, yes: bool = False) -> str:
+def _apt_install_app(package: str, yes: bool) -> dict[str, Any]:
+    """Installs a package on this computer with `sudo apt-get install` (sudo asks for the password on this terminal
+    and the install waits for it); returns the app it added."""
+    from nightskill import app_lookup as L
+
+    cmd = f"sudo apt-get install {package}"
+    if not (yes or typer.confirm(f"Install {package} on this computer with `{cmd}`? sudo asks for your password.",
+                                 default=True)):
+        console.print("Nothing was installed or started.")
+        raise typer.Exit(1)
+    before = L.installed_here()
+    console.print(f"Running `{cmd}`; type your password when sudo asks for it.", highlight=False)
+    code = L.apt_install_here(package)
+    if code != 0:
+        _fail(Problem(f"apt-get install {package} failed (exit code {code})",
+                      f"see the output above, install it yourself ({cmd}), then run the command again"))
+    entries = L.new_entries(before, package)
+    if not entries:
+        _fail(Problem(f"{package} was installed but has no app with a window (no menu entry)",
+                      "pick another package, or add the app to config/apps.yaml by hand (docs/configuration.md)"))
+    return entries[0] if len(entries) == 1 else entries[_pick(f"{package} added these apps. Which one?",
+                                                              [e["name"] for e in entries], yes) or 0]
+
+
+def _resolve_sandbox(q: str, apps: dict[str, Any], yes: bool) -> str:
+    """`learn NAME --sandbox` for a name nightskill does not know yet: the configured apps the sandbox can run, the
+    apps the sandbox has, the web apps and the Debian packages it may mean, in one "did you mean" list. A package
+    is installed in the container (never on this computer) and kept in the local sandbox image."""
+    import asyncio
+
+    from nightskill import app_lookup as L
+    from nightskill import resolve
+    from nightskill import sandbox_container as SC
+    from nightskill.lite import next_free_port
+
+    runs = {n: a for n, a in apps.items() if a.get("kind", "desktop") == "web" or (a.get("platform") or "linux") == "linux"}
+    options: list[tuple[str, Any, str, float]] = []
+    for n, sc in resolve.close_apps(q, runs):
+        a = apps[n]
+        where = "web app" if a.get("kind") == "web" else "desktop app, in the sandbox"
+        options.append(("config", n, f"{n} ({a.get('title') or n}, {where})", sc))
+    try:
+        img = SC.ensure_image(console.print)
+        with console.status("Starting the sandbox container..."):
+            box = SC.Sandbox(next_free_port("127.0.0.1", 7290)).start(img)
+    except SC.SandboxError as exc:
+        _fail(exc)
+    try:
+        known = {apps[n].get("process") for _, n, _, _ in options}
+        with console.status(f"Looking for {q!r} in the sandbox, in its apt packages and on the web..."):
+            have = [c for c in L.desktop_candidates(q, box.installed()) if c["entry"].get("program") not in known]
+            pkgs = [p for p in box.search(q) if not p.get("installed")]
+            pkgs.sort(key=lambda p: (not p.get("exact"), len(p["package"])))
+            web = asyncio.run(L.web_candidates(q))
+        options += [("box", c["entry"], f"{c['title']}, the app in the sandbox ({c['entry'].get('program')})",
+                     c["score"]) for c in have]
+        options += [("web", c["url"], L.describe(c), 0.75) for c in web]
+        options += [("apt", p["package"], SC.describe_package(p), 0.9 if p.get("exact") else 0.6) for p in pkgs[:3]]
+        options.sort(key=lambda o: -o[3])
+        if not options:
+            _fail(Problem(f"no app named {q!r} in the sandbox or its apt packages, and no web app found for it",
+                          "pass its link: nightskill learn https://... --sandbox, or check the name"))
+        i = _pick(f"There is no app named {q!r} yet. Did you mean:", [o[2] for o in options],
+                  yes and (len(options) == 1 or options[0][3] >= 0.9))
+        if i is None:
+            console.print("Nothing was started.")
+            raise typer.Exit(1)
+        kind, value, _, _ = options[i]
+        if kind in ("config", "web"):
+            return str(value)
+        if kind == "apt":
+            console.print(f"Installing {value} in the sandbox container (not on this computer); this can take a few "
+                          "minutes.", highlight=False)
+            try:
+                entries = box.install(str(value))
+            except SC.SandboxError as exc:
+                _fail(exc)
+            if not entries:
+                _fail(Problem(f"{value} was installed in the sandbox but has no app with a window (no menu entry)",
+                              "pick another package"))
+            value = entries[0] if len(entries) == 1 else entries[_pick(f"{value} added these apps. Which one?",
+                                                                       [e["name"] for e in entries], yes) or 0]
+            with console.status("Keeping it in the local sandbox image..."):
+                kept = box.keep()
+            console.print(f"Installed; the next sandboxes start from {kept}.", highlight=False)
+        try:
+            name = L.save_desktop(value, platform="linux")
+        except ValueError as exc:
+            _fail(Problem(str(exc), "add the app to config/apps.yaml by hand (docs/configuration.md)"))
+        console.print(f"Added the app [bold]{name}[/bold] ({value['name']}, in the sandbox).")
+        return name
+    finally:
+        box.stop()
+
+
+def _host_ready(app_name: str, yes: bool) -> None:
+    """Linux, a desktop app on a private desktop: what this computer lacks for it (the private desktop's packages,
+    the app itself), installed with `sudo apt-get install` after a yes; sudo asks for the password here."""
+    import shutil
+
+    from nightskill import app_lookup as L
+    from nightskill.config import load_apps_config
+    from nightskill.lite import app_kind, host_platform
+
+    if host_platform() != "linux" or app_kind(app_name) != "desktop" or shutil.which("apt-get") is None:
+        return
+    from nightskill import private_desktop as PD
+    from nightskill.sandbox.daemon import missing_programs
+
+    want: list[str] = []
+    for pkg in PD.problems():
+        want += [pkg] + (["python3-gi", "libatk-adaptor"] if pkg == "python3-pyatspi" else [])
+    spec = load_apps_config().get(app_name) or {}
+    want += [p for p in missing_programs(spec.get("launch") or "") if L.apt_has(p)]
+    want = list(dict.fromkeys(want))
+    if not want:
+        return
+    cmd = f"sudo apt-get install {' '.join(want)}"
+    console.print(f"[yellow]note[/]  To learn {spec.get('title') or app_name} here this computer needs "
+                  f"{', '.join(want)}.", soft_wrap=True)
+    if not (yes or typer.confirm(f"Install them with `{cmd}`? sudo asks for your password.", default=True)):
+        return  # the run then stops with what to do
+    console.print(f"Running `{cmd}`; type your password when sudo asks for it.", highlight=False)
+    if code := L.apt_install_here(want):
+        show(console, f"apt-get install failed (exit code {code})", f"see the output above, or run `{cmd}` yourself")
+
+
+def _resolve_app(query: str, lite: bool = False, yes: bool = False, sandbox: bool = False) -> str:
     """The app `nightskill learn QUERY` means: a configured name as it is, a typo after "did you mean", and a
     description or a link through the app finder of the API (which installs an app only after a yes)."""
     from nightskill import resolve
@@ -543,6 +729,8 @@ def _resolve_app(query: str, lite: bool = False, yes: bool = False) -> str:
     q = query.strip()
     if q in apps or (lite and resolve.is_url(q)):
         return q
+    if sandbox:
+        return _resolve_sandbox(q, apps, yes)
     close = resolve.close_apps(q, apps, kind="web" if lite else None)
     if close:
         i = _pick(f"There is no app named {q!r}. Did you mean:", [f"{n} ({apps[n].get('title') or n})" for n, _ in close],
