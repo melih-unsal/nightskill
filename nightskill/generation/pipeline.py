@@ -501,17 +501,21 @@ async def generate_for_run(run_id: str, app_name: str, only: list[str] | None = 
     web = app.get("kind") == "web"
 
     async def codegen(names: list[str], failures: str, second_look: str = "", more: str = "",
-                      from_caps: str = "") -> list[ToolSpec]:
+                      from_caps: str = "", left_out: list[str] | None = None, retry: str = "") -> list[ToolSpec]:
         task = render("codegen", only=", ".join(names), failures=failures, second_look=second_look, more=more,
-                      batch=CODEGEN_BATCH, caps=from_caps)
+                      batch=CODEGEN_BATCH, caps=from_caps, retry=retry)
         _, parsed = await invoke(
             CallContext(role="codegen", run_id=run_id, agent_id="codegen", tags=["generate"]),
             [SystemMessage(content=context), HumanMessage(content=task)],
             schema=CodegenOutput,
         )
         out = (parsed.tools if parsed else [])[:CODEGEN_BATCH]
-        if parsed and not names:
+        if parsed and not (names or more or from_caps):
+            # Only the answers about the wanted capabilities (the first one, then its second look) say which are
+            # missing: a catalog batch answers for its own capabilities, and used to overwrite this list with them.
             missing[:] = [m for m in parsed.missing if m.strip()][:6]
+        if parsed and left_out is not None:
+            left_out.extend(m for m in parsed.missing if m.strip())
         for t in out:
             t.name = clean_name(t.name, prefix)
         # Short names and plain descriptions: the agent reads every one of them to pick a tool. Tools shipped by
@@ -613,15 +617,19 @@ async def generate_for_run(run_id: str, app_name: str, only: list[str] | None = 
             sem = asyncio.Semaphore(CODEGEN_PARALLEL)
             known = describe_tools(built.values())
 
-            async def from_catalog(batch: list[dict[str, Any]]) -> list[ToolSpec]:
+            left_out: list[str] = []
+
+            async def from_catalog(batch: list[dict[str, Any]], retry: str = "") -> list[ToolSpec]:
                 async with sem:
                     try:
-                        return await codegen([], "", more=known, from_caps=render_caps(batch))
+                        return await codegen([], "", more=describe_tools({**kept, **{t.name: t for t in candidates}}.values())
+                                             if retry else known, from_caps=render_caps(batch), left_out=left_out, retry=retry)
                     except Exception as exc:  # noqa: BLE001 - one failed batch does not stop the others
                         log.warning("codegen_catalog_failed", run_id=run_id, error=str(exc)[:300])
                         return []
 
-            for extra in await asyncio.gather(*(from_catalog(b) for b in batches)):
+            def take(extra: list[ToolSpec]) -> None:
+                nonlocal candidates, specs, rejected
                 built = {**kept, **{t.name: t for t in candidates}}
                 taken = {t.name for t in specs} | set(kept)
                 extra = [t for t in extra if t.name not in taken]
@@ -630,6 +638,21 @@ async def generate_for_run(run_id: str, app_name: str, only: list[str] | None = 
                 candidates += added
                 specs += added + [t for t in extra if t.name in bad]
                 rejected = {**rejected, **bad}
+
+            for extra in await asyncio.gather(*(from_catalog(b) for b in batches)):
+                take(extra)
+            # The model leaves capabilities out as "no visible effect", "low value" or "only opens a dialog", and
+            # differently on every run: those it answered nothing for are asked once more, with its own reasons.
+            answered = {t.capability for t in specs if t.capability}
+            skipped = [c for b in batches for c in b if c["id"] not in answered]
+            room = settings.gen_max_tools - len(kept) - len(candidates)
+            if skipped and room > 0:
+                await emit(run_id, "generation", {"phase": "codegen_catalog_retry", "capabilities": [c["id"] for c in skipped]})
+                why = "\n".join(f"- {m[:300]}" for m in left_out
+                                 if any(re.search(rf"\bC#?{c['id']}\b", m) or c["title"].lower() in m.lower() for c in skipped))
+                again = [skipped[i:i + CODEGEN_BATCH] for i in range(0, len(skipped), CODEGEN_BATCH)][:max(1, -(-room // CODEGEN_BATCH))]
+                for extra in await asyncio.gather(*(from_catalog(b, retry=why or "(no reason given)") for b in again)):
+                    take(extra)
         if rejected:
             # The catalog tools that failed the static checks get one fix, with the reasons.
             fixable = {n: r for n, r in rejected.items() if any(t.name == n and t.capability for t in specs)}
