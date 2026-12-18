@@ -27,6 +27,7 @@ nightskill hub search WORDS                      apps and tools in the hub that 
 nightskill hub publish APP [--dry-run]           share an app you learned: checked, then a pull request
 nightskill hub contributors                      everyone who taught the hub an app, most tools first
 nightskill hub combine APP FOLDER                combine another learned copy of APP into yours
+nightskill badge APP [--format html]             the "learned by nightskill" badge for the app's README
 nightskill approvals | approve ID | deny ID      tool calls waiting for your approval, and your answer
 nightskill policy APP [--mode M]                 which tools run, ask you first or never run
 nightskill audit APP                             the last tool calls of APP and how they went
@@ -119,6 +120,21 @@ them by name before it installs, and `nightskill hub contributors` lists everyon
 Thank you to the people who taught nightskill HomeBank:
   @ada: 12 tools (homebank_list_payees, homebank_list_categories, homebank_list_all_transactions, ...)
 ```
+
+## The "learned by nightskill" badge
+
+Show in an app's README that AI agents can use it, and how many tools they get:
+
+![learned by nightskill: 6 tools](https://img.shields.io/badge/learned%20by%20nightskill-6%20tools-6f42c1)
+
+```bash
+nightskill badge todo                   # Markdown; --format html or --format rst
+```
+
+Every learned app has a `badge.svg` and a `badge.json` next to its report, written whenever its tools are. The
+command writes them again and prints the snippet to paste. For an app in the hub the badge reads the hub's
+`badge.json` through shields.io, so it updates itself as the tools grow, and links to the app's page in the hub.
+Any other app gets a static badge that needs no hosting (`--static` forces one, `--live` the other).
 
 Every file in the hub's index has its SHA-256. `nightskill install` checks each download against it and installs
 nothing when one does not match.

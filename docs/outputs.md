@@ -19,6 +19,9 @@ outputs/calculator/
     └── tests/test_calculator_tools.py
 ```
 
+Next to the report, `badge.svg` and `badge.json` are the app's "learned by nightskill: N tools" badge, for its
+README ([`nightskill badge APP`](cli.md#the-learned-by-nightskill-badge) prints the snippet).
+
 <p align="center">
   <img class="ns-shot" src="../screenshots/learned.png" alt="Learned page: five verified tools generated for the todo web app, each with its description, parameters and L2 evidence" width="85%">
   <br>
