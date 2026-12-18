@@ -285,6 +285,36 @@ def test_runtime_reads_an_empty_field_as_empty(monkeypatch):
     assert rt._read({"source": "element", "role": "button", "name": "Flavor: PCRE2 (PHP)"}, {}) == "Flavor: Python"
 
 
+def test_runtime_reads_a_sheet_cell_by_its_address(monkeypatch):
+    from nightskill.runtime import ns_runtime as rt
+
+    monkeypatch.setenv("NIGHTSKILL_READ_SETTLE", "0")
+    monkeypatch.setattr(rt, "snapshot", lambda: {"elements": [
+        {"role": "table cell", "name": "A3", "value": "12"},
+        {"role": "table cell", "name": "A4", "value": None}], "texts": []})
+    assert rt._read({"source": "element", "role": "table cell", "name": "{cell}"}, {"cell": "A3"}) == "12"
+    assert rt._read({"source": "element", "role": "table cell", "name": "A4"}, {}) == ""  # the cursor's empty cell
+    assert rt._read({"source": "element", "role": "table cell", "name": "B9"}, {}) == ""  # not listed: empty
+
+
+def test_a_tool_may_name_any_cell_of_a_sheet():
+    spec = S.ToolSpec.model_validate({
+        "name": "calc_put", "description": "Use to put a value.", "returns": "value", "evidence": [1],
+        "params": [{"name": "value", "type": "string", "description": "v"}],
+        "steps": [{"op": "click", "role": "table cell", "name": "C7"}, {"op": "type", "role": "page tab", "name": "Sheet1",
+                                                                         "text": "{value}"},
+                  {"op": "read", "source": "element", "role": "table cell", "name": "C7"}],
+        "tests": [{"args": [{"name": "value", "value": "42"}], "expect_contains": "42"}]})
+    seen = {"table cell": {"A1", "B1"}, "page tab": {"Sheet1"}}
+    assert S.grounding_problem(spec, seen) is None
+    spec.steps[0].name = "Total"
+    assert "never saw a table cell named 'Total'" in S.grounding_problem(spec, seen)
+    # A read that names no control is not pointed at "a cell": which one is the tool's to say.
+    cells = [{"role": "table cell", "name": "<cell address, e.g. A1>", "count": 30, "typed": 0, "examples": []}]
+    spec.steps[-1].role, spec.steps[-1].name = None, None
+    assert "read where results appear (table cell '<cell address" in S.validate_spec(spec, {1}, cells)
+
+
 def test_render_refuses_a_setup_tool_that_is_not_shipped():
     _, delete = _todo_tools()
     with pytest.raises(ValueError, match="todo_add"):
@@ -406,6 +436,30 @@ async def test_result_targets_come_from_what_changed(db):
     await graph_store.add_edge("ed-results", "h4", "h4", {"kind": "key", "keys": "ctrl+v"}, "f-key", "press ctrl+v -> x",
                                {"changed": {"text:Find": {"from": "w10", "to": "w10w10"}}}, "r")
     assert next(r for r in await result_targets("ed-results") if r["name"] == "Find")["input"]
+
+
+@pytest.mark.db
+async def test_a_sheet_cell_that_got_a_value_is_where_results_appear(db):
+    from nightskill.agents import graph_store
+    from nightskill.drivers.statehash import describe_effect, volatile_view
+    from nightskill.drivers.base import Element, Snapshot
+    from nightskill.generation.pipeline import render_results, result_targets
+
+    def view(cells: dict[str, str | None]) -> dict[str, str]:
+        els = [Element(id=f"e{i}", role="table cell", name=n, value=v, actions=["click"]) for i, (n, v) in enumerate(cells.items())]
+        return volatile_view(Snapshot(app="calc", driver="atspi", screen=(1, 1), elements=els, texts=["Sum: 0"]))
+
+    before = view({"A1": "5", "A2": "7", "A3": None})
+    after = view({"A1": "5", "A2": "7", "A3": "12", "A4": None})
+    effect = describe_effect(before, after)
+    assert effect["changed"] == {"table cell:A3": {"from": None, "to": "12"}}  # an empty cell is not in the view
+    for i in range(3):
+        await graph_store.add_edge("calc-cells", "h1", "h1", {"kind": "type", "selector": {"role": "page tab", "name": "Sheet1"}},
+                                   f"k{i}", "type '=A1+A2' into page tab 'Sheet1' -> x", effect, "r")
+    found = await result_targets("calc-cells")
+    assert (found[0]["role"], found[0]["count"], found[0]["input"]) == ("table cell", 3, False)
+    shown = render_results(found)
+    assert "a cell of the sheet (read source element, role 'table cell'" in shown and "A3 '' -> '12'" in shown
 
 
 @pytest.mark.db

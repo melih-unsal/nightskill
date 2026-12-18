@@ -18,6 +18,7 @@ from nightskill.drivers.base import Element, Snapshot
 ITEM_ROLES = {"list item", "listitem", "table cell", "tree item", "treeitem", "row", "option", "icon"}
 _DIGITS = re.compile(r"\d+")
 _SPACES = re.compile(r"\s+")
+_ADDRESS = re.compile(r"^[A-Z]{1,3}[1-9]\d{0,6}$")
 
 
 def normalize_text(text: str) -> str:
@@ -119,6 +120,9 @@ def near_same(a: dict, b: dict) -> bool:
     return diff <= NEAR_MAX_DIFF and diff <= NEAR_MAX_SHARE * max(1, len(ea | eb))
 
 
+MAX_CELLS_VIEWED = 40
+
+
 def volatile_view(snapshot: Snapshot) -> dict[str, str]:
     """The content that the hash ignores: used to describe the effect of an action."""
     view: dict[str, str] = {}
@@ -127,7 +131,12 @@ def volatile_view(snapshot: Snapshot) -> dict[str, str]:
     for e in snapshot.elements:
         if e.value and e.role in ("text", "textbox", "entry", "spin button", "combo box", "label"):
             view[f"{e.role}:{e.name or e.path}"] = e.value[:200]
-    items = [e.name for e in snapshot.elements if is_item(e) and e.name]
+    # A spreadsheet's cells: a value that appears in a cell is what an action did ("table cell:A3" = "12").
+    cells = [e for e in snapshot.elements if e.role == "table cell" and e.value and e.name]
+    for e in cells[:MAX_CELLS_VIEWED]:
+        view[f"table cell:{e.name}"] = e.value[:200]
+    # A spreadsheet names its cells by address (A1): that they are listed is not content, their values are.
+    items = [e.name for e in snapshot.elements if is_item(e) and e.name and not (e.role == "table cell" and _ADDRESS.match(e.name))]
     if items:
         view["items"] = " | ".join(items[:10])[:300]
     return view
