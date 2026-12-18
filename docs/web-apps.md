@@ -96,6 +96,12 @@ Verification stays on: a site no trusted CA signed still fails, and leaf certifi
 Set `NIGHTSKILL_CA_BUNDLE` when none of those variables is set. It needs `certutil` (`libnss3-tools`, already in the
 desktop image). Both NSS locations (`~/.pki/nssdb` and `~/.local/share/pki/nssdb`) are kept in step.
 
+The images build behind such a proxy too. `docker compose build` and the first `nightskill learn APP --sandbox`
+hand the CA of `NIGHTSKILL_CA_BUNDLE` (or `SSL_CERT_FILE`, `REQUESTS_CA_BUNDLE`, ...) to the build as a BuildKit
+secret, and pip, uv, npm and the Playwright download trust it
+([`docker/with-proxy-ca.sh`](https://github.com/melih-unsal/nightskill/blob/main/docker/with-proxy-ca.sh)). The
+secret is not kept in any image. A build that fails on a certificate error says to set `NIGHTSKILL_CA_BUNDLE`.
+
 Recordings with a fresh sandbox browser: [before](access/before-main.mp4) (every launch fails) and
 [after](access/after-access-agent.mp4) (pypi.org, crates.io, nodejs.org, rubygems.org and hex.pm open).
 

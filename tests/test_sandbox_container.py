@@ -224,3 +224,47 @@ def test_learn_sandbox_installs_a_package_in_the_container_and_keeps_it(monkeypa
 def test_daemon_sandbox_is_documented() -> None:
     res = runner.invoke(cli.app, ["daemon", "--help"])
     assert "--sandbox" in re.sub(r"\x1b\[[0-9;]*m", "", res.output)
+
+
+def test_behind_a_proxy_the_build_gets_its_ca_as_a_secret(tmp_path: Path) -> None:
+    ca = tmp_path / "ca.pem"
+    cmd = SC.build_command(tmp_path, ca)
+    assert cmd[cmd.index("--secret") + 1] == f"id=proxy_ca,src={ca}" and cmd[-1] == str(tmp_path)
+    assert "--secret" not in SC.build_command(tmp_path, None)
+
+
+def test_a_failed_build_says_what_to_do() -> None:
+    out = "Could not fetch URL https://pypi.org/simple/fastapi/: [SSL: CERTIFICATE_VERIFY_FAILED] self-signed"
+    assert "set NIGHTSKILL_CA_BUNDLE" in SC.build_fix(out, None)
+    assert "/x/ca.pem do not include its CA" in SC.build_fix(out, Path("/x/ca.pem"))
+    assert "buildx" in SC.build_fix("ERROR: BuildKit is enabled but the buildx component is missing", None)
+    assert "check the network" in SC.build_fix("E: Unable to locate package", None)
+
+
+def test_the_build_trusts_the_secret_ca_and_keeps_nothing(tmp_path: Path) -> None:
+    script = ROOT / "docker" / "with-proxy-ca.sh"
+    show = 'echo "$PIP_CERT|$NODE_EXTRA_CA_CERTS"; grep -c "BEGIN CERTIFICATE" "$PIP_CERT"'
+    ca = tmp_path / "proxy.pem"
+    ca.write_text("-----BEGIN CERTIFICATE-----\nAAAA\n-----END CERTIFICATE-----\n")
+    res = subprocess.run(["sh", str(script), "sh", "-c", show], capture_output=True, text=True,
+                         env={"PATH": "/usr/bin:/bin", "PROXY_CA_FILE": str(ca)})
+    assert res.returncode == 0, res.stderr
+    pem, extra = res.stdout.splitlines()[0].split("|")
+    assert extra == str(ca) and int(res.stdout.splitlines()[1]) >= 1
+    assert not Path(pem).exists()  # removed after the command
+    res = subprocess.run(["sh", str(script), "sh", "-c", 'echo "[$PIP_CERT]"; exit 3'], capture_output=True, text=True,
+                         env={"PATH": "/usr/bin:/bin", "PROXY_CA_FILE": str(tmp_path / "none")})
+    assert res.stdout.strip() == "[]" and res.returncode == 3  # no secret: as it is, with its exit code
+
+
+def test_every_image_build_can_get_the_proxy_ca() -> None:
+    compose = (ROOT / "docker-compose.yml").read_text()
+    builds = re.findall(r"dockerfile: (docker/[\w./-]+)", compose)
+    assert len(builds) >= 4
+    for df in builds:
+        text = (ROOT / df).read_text()
+        for line in re.findall(r"^RUN .*(?:\n\s+.*)*", text, re.M):
+            if re.search(r"\b(pip install|npm ci|npm install|playwright install)\b", line):
+                assert "--mount=type=secret,id=proxy_ca" in line and "with-proxy-ca" in line, (df, line[:80])
+    assert compose.count("secrets: [proxy_ca]") == len(builds)
+    assert "file: ${NIGHTSKILL_CA_BUNDLE:-./docker/desktop/no-ca-bundle.txt}" in compose

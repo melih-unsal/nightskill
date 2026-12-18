@@ -18,7 +18,7 @@ When everything is healthy, the API prints where to go:
 
 ```text
 +----------------------------------------------------+
-|               nightskill 0.7.3 is up               |
+|               nightskill 0.7.4 is up               |
 +----------------------------------------------------+
 | Control room (UI):        http://localhost:5173    |
 | API:                      http://localhost:8000    |
@@ -134,7 +134,8 @@ nightskill learn "gnome mines" --sandbox     # not in the sandbox yet: installed
 Only the stack's desktop container starts, on `127.0.0.1`: its own display, accessibility bus and browser,
 LibreOffice and a few small apps, and none of your files. The API, the database and the agents stay in this
 process as in any lite run. The first run builds the image from the files that ship with nightskill (a few
-minutes, once per version). An app it lacks is installed **in the container** with apt (never on this computer),
+minutes, once per version). Behind a proxy that re-signs HTTPS, set `NIGHTSKILL_CA_BUNDLE` to its CA and the
+build trusts it ([details](web-apps.md#behind-a-tls-inspecting-proxy)). An app it lacks is installed **in the container** with apt (never on this computer),
 and the container is saved as a local image (`nightskill-desktop:<version>-apps`) so later runs and the tools
 find it. Web apps work too: they open in the container's browser.
 

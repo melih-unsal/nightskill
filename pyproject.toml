@@ -4,7 +4,7 @@ build-backend = "hatchling.build"
 
 [project]
 name = "nightskill"
-version = "0.7.3"
+version = "0.7.4"
 description = "Your agents learn any app overnight, while you sleep: verified Agent Skills and MCP servers for any desktop or web app."
 readme = { file = "docs/pypi.md", content-type = "text/markdown" }
 license = "Apache-2.0"
@@ -129,10 +129,11 @@ exclude = ["**/__pycache__"]
 "config" = "nightskill/_config"
 # What `learn --sandbox` builds its container from (nightskill/sandbox_container.py).
 "docker/desktop" = "nightskill/_docker_root/docker/desktop"
+"docker/with-proxy-ca.sh" = "nightskill/_docker_root/docker/with-proxy-ca.sh"
 
 # The source distribution holds what builds and tests the package, not the docs videos, outputs or the UI.
 [tool.hatch.build.targets.sdist]
-include = ["/nightskill", "/tests", "/config", "/docker/desktop", "/docs/pypi.md", "/README.md", "/LICENSE", "/pyproject.toml"]
+include = ["/nightskill", "/tests", "/config", "/docker/desktop", "/docker/with-proxy-ca.sh", "/docs/pypi.md", "/README.md", "/LICENSE", "/pyproject.toml"]
 exclude = ["**/__pycache__"]
 
 [tool.pytest.ini_options]

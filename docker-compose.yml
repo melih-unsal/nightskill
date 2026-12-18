@@ -288,6 +288,7 @@ services:
     build:
       context: .
       dockerfile: docker/desktop/Dockerfile
+      secrets: [proxy_ca]
       args:
         INSTALL_LIBREOFFICE: ${INSTALL_LIBREOFFICE:-true}
         ALLOW_APP_INSTALL: ${ALLOW_APP_INSTALL:-true}
@@ -321,7 +322,7 @@ services:
 
   # Acme CRM: a Django admin with no API, the kind of internal tool nightskill is for (app `admin-panel`).
   adminpanel:
-    build: { context: ., dockerfile: docker/adminpanel/Dockerfile }
+    build: { context: ., dockerfile: docker/adminpanel/Dockerfile, secrets: [proxy_ca] }
     restart: unless-stopped
     ports: ["127.0.0.1:${ADMINPANEL_PORT:-8091}:8000"]
     healthcheck:
@@ -332,7 +333,7 @@ services:
 
   # --- nightskill ----------------------------------------------------------------
   api:
-    build: { context: ., dockerfile: docker/python.Dockerfile }
+    build: { context: ., dockerfile: docker/python.Dockerfile, secrets: [proxy_ca] }
     image: nightskill-python:latest
     restart: unless-stopped
     user: "${UID:-1000}:${GID:-1000}"
@@ -377,7 +378,7 @@ services:
       start_period: 120s
 
   frontend:
-    build: { context: ., dockerfile: docker/frontend.Dockerfile }
+    build: { context: ., dockerfile: docker/frontend.Dockerfile, secrets: [proxy_ca] }
     image: nightskill-frontend:latest
     restart: unless-stopped
     depends_on:
@@ -436,6 +437,12 @@ services:
       timeout: 5s
       retries: 60
       start_period: 120s
+
+# Behind a TLS-inspecting proxy the image builds trust its CA (NIGHTSKILL_CA_BUNDLE): a build secret, used by
+# docker/with-proxy-ca.sh for pip, uv, npm and the Playwright download, and not kept in the images.
+secrets:
+  proxy_ca:
+    file: ${NIGHTSKILL_CA_BUNDLE:-./docker/desktop/no-ca-bundle.txt}
 
 volumes:
   postgres_data:
