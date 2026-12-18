@@ -7,8 +7,9 @@ description: {{ description }}
 
 {{ t.description }}
 
-Learned automatically by nightskill from {{ app.title }} (run `{{ run_id }}`, {{ date }}).
-Status: **{{ status }}**{% if status == "verified" %} (generated tests passed against a fresh app instance){% endif %}.
+{% if status == "recorded" %}Recorded by hand in {{ app.title }} with `nightskill record` ({{ date }}).
+Status: **recorded** (run `nightskill test {{ app.name }}` to check it on a fresh app instance).{% else %}Learned automatically by nightskill from {{ app.title }} (run `{{ run_id }}`, {{ date }}).
+Status: **{{ status }}**{% if status == "verified" %} (generated tests passed against a fresh app instance){% endif %}.{% endif %}
 
 ## Fastest way: the MCP tool
 
