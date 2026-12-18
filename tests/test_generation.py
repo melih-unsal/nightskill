@@ -386,10 +386,15 @@ def test_a_tool_that_clicks_a_toggle_turns_it_on_and_reads_its_state():
     assert spec.steps[1].state == "on"
     assert (spec.steps[-1].source, spec.steps[-1].role, spec.steps[-1].name) == ("state", "push button", "Align Center")
     assert (spec.tests[0].expect_equals, spec.tests[0].expect_contains) == ("checked", None)
-    # A control never seen checked is no toggle: the window title read stays, and the test proves nothing.
+    # A toolbar button never seen checked is read by its state too: one that is no toggle reads "unchecked" before
+    # and after, and its test fails as inconclusive. A button that confirms or closes something is left alone.
     other = _align({"op": "read", "source": "window"})
-    assert S.validate_spec(other, {1}, [], toggles={("push button", "Bold")}) is None
-    assert other.steps[1].state is None and other.steps[-1].source == "window"
+    assert S.validate_spec(other, {1}, [], toggles=set()) is None
+    assert other.steps[1].state == "on" and other.steps[-1].source == "state"
+    insert = _align({"op": "read", "source": "window"})
+    insert.steps[1].name = "Insert"
+    assert S.validate_spec(insert, {1}, [], toggles=set()) is None
+    assert insert.steps[1].state is None and insert.steps[-1].source == "window"
     # A tool that reads something else after the toggle (a cell) keeps its read.
     cell = _align({"op": "read", "source": "element", "role": "table cell", "name": "A1"})
     S.validate_spec(cell, {1}, [], toggles=toggles)
@@ -819,7 +824,7 @@ async def test_a_tool_whose_setup_tool_was_rejected_does_not_break_the_run(db, t
     base = {"description": "Use it.", "returns": "text", "params": [], "evidence": [l2_id]}
     # The flag tool has no test (rejected, and so is its retry); the flavor tool sets up with it.
     flag = {**base, "name": "texteditor_toggle_flag", "steps": [{"op": "click", "role": "push button", "name": "g"},
-                                                                {"op": "read", "source": "element", "role": "push button", "name": "g"}],
+                                                                {"op": "read", "source": "texts"}],
             "tests": []}  # no test case: rejected whatever the database holds
     flavor = {**base, "name": "texteditor_switch_flavor", "steps": [{"op": "click", "role": "push button", "name": "Python"},
                                                                     {"op": "read", "source": "texts"}],
@@ -1616,3 +1621,16 @@ async def test_a_catalog_capability_left_out_is_asked_for_again(db, tmp_path, mo
     again = next(p for p in prompts if "You were given the capabilities below before" in p)
     assert "C#7 Freeze panes: no visible effect seen" in again and "C#7 Freeze panes" in again.split("saying:")[1]
     assert result["missing"] == []  # the catalog's answers do not overwrite what is missing of the wanted capabilities
+
+
+def test_a_toggle_tool_without_a_test_gets_one():
+    # What codegen wrote for Calc's alignment: no test, because it saw no effect to expect.
+    spec = _align({"op": "read", "source": "element", "role": "push button", "name": "Align Center"})
+    spec.tests = []
+    assert S.validate_spec(spec, {1}, []) is None
+    assert [(c.args, c.expect_equals) for c in spec.tests] == [([], "checked")]
+    # A tool with arguments needs a test with values: that is not made up.
+    spec = _align({"op": "read", "source": "window"})
+    spec.tests, spec.params = [], [S.Param(name="cell", type="string", description="c")]
+    S.validate_spec(spec, {1}, [])
+    assert spec.tests == []

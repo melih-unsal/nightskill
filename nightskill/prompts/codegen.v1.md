@@ -29,6 +29,7 @@ Build one tool for each capability below that none of the tools above does. Each
 through the app: the route is exactly what the exploration clicked, in order, and the controls are those of the
 screen the route opens. Set `capability` to its id (the number after C#).
 - Copy every role and name from the route and the controls, letter for letter. Never invent a control.
+- Every tool has at least one test. A tool without one is not tested and never ships.
 - Its arguments are the ones listed. A value typed into a field becomes a type step with {param}; a value chosen
   from a list becomes a select step, or a click on the control named {param}. Test values must be ones the screen
   offers (the options listed, the names of controls on that screen), never made up, so a test cannot fail because
