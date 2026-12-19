@@ -12,6 +12,7 @@ copyright: Apache License 2.0. Copyright Melih Ünsal and contributors.
 
 docs_dir: docs
 exclude_docs: |
+  hooks/
   tasks.md
   social-preview.html
   pypi.md
@@ -61,6 +62,11 @@ extra_css:
 
 extra_javascript:
   - assets/pipeline.js
+  - assets/hub.js
+
+# Builds the Hub page from outputs/hub.json (docs/hooks/hub_page.py).
+hooks:
+  - docs/hooks/hub_page.py
 
 extra:
   social:
@@ -113,6 +119,7 @@ nav:
       - Teach by showing: record.md
       - The control room: control-room.md
       - Memory: memory.md
+  - Hub: hub.md
   - Use the tools:
       - Outputs and healing: outputs.md
       - Use with coding agents: coding-agents.md
