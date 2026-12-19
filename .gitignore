@@ -8,6 +8,7 @@ data/*
 !data/.gitkeep
 node_modules/
 frontend/dist/
+nightskill/_ui/
 *.egg-info/
 .coverage
 outputs/*/mcp_server/tests/__pycache__/

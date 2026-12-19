@@ -87,6 +87,9 @@ input, select, textarea { background: #050811; color: var(--text); border: 1px s
   background: radial-gradient(600px 200px at 0% 0%, rgba(139, 92, 246, 0.2), transparent), var(--panel); }
 .hero h1 { font-size: 24px; }
 .start { display: flex; gap: 8px; align-items: center; flex-wrap: wrap; }
+.start .targets { flex: 1 1 100%; display: flex; flex-direction: column; gap: 4px; }
+.start .targets textarea { width: 100%; resize: vertical; font: inherit; padding: 8px 10px; border-radius: 8px;
+  border: 1px solid var(--line); background: var(--panel2); color: inherit; }
 .hero > div:first-child { flex: 1 1 360px; }
 .finder { flex: 1 1 520px; display: flex; flex-direction: column; gap: 8px; }
 .finder .start input { flex: 1; min-width: 280px; }
