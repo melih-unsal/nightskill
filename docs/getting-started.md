@@ -18,7 +18,7 @@ When everything is healthy, the API prints where to go:
 
 ```text
 +----------------------------------------------------+
-|               nightskill 0.8.6 is up               |
+|               nightskill 0.8.7 is up               |
 +----------------------------------------------------+
 | Control room (UI):        http://localhost:5173    |
 | API:                      http://localhost:8000    |
@@ -117,12 +117,8 @@ in the "did you mean" list too, and installed the same way after a yes.
 
 A Python from conda, pyenv or a venv works too: nightskill uses the system `python3-pyatspi` when its build matches
 your Python. The app must be installed on this computer; its program and window class come from its menu entry
-and are saved in `data/apps.user.yaml`. After the run, the MCP server needs the app somewhere to run, so keep a
-private desktop up for it:
-
-```bash
-nightskill daemon --private --port 7001
-```
+and are saved in `data/apps.user.yaml`. After the run, the tools start a private desktop for the app by themselves,
+off your screen, when your agent first uses them.
 
 On a Mac there is no private desktop: lite mode asks first, then uses your own screen, so do not touch the mouse
 during the run (or run `nightskill daemon` in a macOS VM, see [Operating systems](platforms.md)). Windows apps
@@ -146,10 +142,11 @@ build trusts it ([details](web-apps.md#behind-a-tls-inspecting-proxy)). An app i
 and the container is saved as a local image (`nightskill-desktop:<version>-apps`) so later runs and the tools
 find it. Web apps work too: they open in the container's browser.
 
-After the run, the MCP server needs the container to drive the app:
+After the run, the tools start the container by themselves when your agent first uses them. To watch its screen in a
+browser, start it yourself before that:
 
 ```bash
-nightskill daemon --sandbox --port 7001     # add --vnc-port 6081 to watch its screen in a browser
+nightskill daemon --sandbox --port 7001 --vnc-port 6081
 ```
 
 A run that did not finish (Ctrl-C, a crash, a reboot) is not lost. Run the same command again: it continues

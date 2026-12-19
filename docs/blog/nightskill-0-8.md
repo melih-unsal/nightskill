@@ -172,3 +172,23 @@ nightskill init        # finds TAVILY_API_KEY or BRAVE_API_KEY, or offers DuckDu
 
 - **Not tied to one person.** A task such as "send a message to Ada" sometimes came back as a tool that could write to
   Ada only. The person is now always an argument of a tool that sends.
+
+## 0.8.7: nothing to start
+
+- **Just ask your agent.** A learned tool opens its app by itself, in the background and from any folder, and closes it
+  after half an hour without use. No `nightskill daemon` to keep running, no tool to name. `NIGHTSKILL_AUTOSTART=0`
+  turns it off; desktop apps on macOS and Windows still need `nightskill daemon`.
+- **Signed in once is enough.** The tools use the sign-in you gave `learn --account`, wherever they are called from. They
+  used to look for it in the daemon's own folder and could show a QR code again.
+- **Your account is not reloaded.** A run in your own account opens the page once, instead of again before the first
+  look, every task and the test.
+- **Approvals.** `nightskill approve ID` works in any folder, and an approval is kept when the app could not be opened.
+  A tool that only opens a chat no longer asks for one, once the app is learned again.
+
+Apps you already learned get this without learning again. Stop the daemon you started by hand, then, in the folder you
+learned in:
+
+```bash
+pip install -U "nightskill[lite]"
+nightskill install-skills whatsapp
+```
