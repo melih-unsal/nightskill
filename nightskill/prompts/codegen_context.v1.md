@@ -112,6 +112,9 @@ tasks a user asks an agent for most ("send Ada a message"), so build a tool for 
 - The steps go all the way: open the place (the chat, the channel, the post form), type the arguments into the
   fields seen there, then press the final control exactly as the screens name it (button 'Send', 'Post', 'Reply'),
   or press Return in the message box when the app sends with Enter and no send control is on the screens.
+- The person, chat or channel is always an argument (`contact`), also when the task names one: "send Ada a message"
+  is send_message(contact, message), never send_to_ada(message). The search field gets {contact}, the entry clicked is
+  named {contact}, and so is the name inside the message box's own name. One argument for it, not two.
 - Such a tool is never tested: a test would send for real. It ships on your `confidence` alone, and every call
   waits for the user's approval. Be honest: 0.9 or more only when every control of every step is on the screens
   above with that role and name, the final control was seen on the screen where the route ends, and the knowledge

@@ -79,8 +79,9 @@ The research also marks those actions as risky before the first click, so the ex
 like "send a message to Ada" is still explored up to its last control: the explorer types nothing into the message
 box. It finds the person with the app's search, opens the chat and stops at the box; the Send button is written down
 when it shows (many apps show it only once there is text, and the tool then sends with Enter). The tool is then built from that evidence and ships without a test, when the model is
-confident enough in it ([Tools that act for real](safety.md#tools-that-act-for-real)). The person is an argument of the tool, read without
-regard to case, accents or emoji; a name that fits no chat, or more than one, sends nothing. It waits for your approval
+confident enough in it ([Tools that act for real](safety.md#tools-that-act-for-real)). The person is always an argument of the tool, also when
+your task names one. Give the name as the app shows it: emoji can be left out, and case and accents too when the app's
+own search finds it that way. A name that fits no chat, or more than one, sends nothing. It waits for your approval
 every time your agent calls it, like the learned tools that delete or overwrite data
 ([Safety and approvals](safety.md)).
 

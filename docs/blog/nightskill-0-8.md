@@ -167,3 +167,8 @@ nightskill init        # finds TAVILY_API_KEY or BRAVE_API_KEY, or offers DuckDu
   goes back to the cheapest one.
 - **Names stay here.** In your own account the words of your tasks are not searched on the web.
 - **`learn todo --lite` learns again.** On a pip install the run took the example page for another site and left it.
+
+## 0.8.6: a tool that sends is for anyone
+
+- **Not tied to one person.** A task such as "send a message to Ada" sometimes came back as a tool that could write to
+  Ada only. The person is now always an argument of a tool that sends.

@@ -155,6 +155,26 @@ def test_a_tool_that_sends_in_another_language_is_never_tested(monkeypatch: pyte
     assert acts_for_real(opens) is None  # finding and opening a chat is tested like any tool
 
 
+def test_a_tool_built_from_one_person_sends_to_anyone() -> None:
+    from nightskill.generation.specs import name_the_contact
+
+    one = _send_tool(name="t_send_to_sister", params=[{"name": "message", "type": "string", "description": "what"}],
+                     tests=[{"args": [{"name": "message", "value": "x"}]}])
+    one.steps[0].text, one.steps[1].name = "Canım Ablacığım", "Canım Ablacığım❤️"
+    one.steps[2].name = "Canım Ablacığım sohbetine bir mesaj yazın"
+    out = name_the_contact(one)
+    assert out.name == "t_send" and [p.name for p in out.params] == ["contact", "message"]
+    assert [(s.name, s.text) for s in out.steps[:3]] == [(s.name, s.text) for s in _send_tool().steps[:3]]
+    assert out.tests[0].args[0].value == "Canım Ablacığım❤️"
+    assert grounding_problem(out.model_copy(update={"tests": []}), SEEN) is None
+    assert name_the_contact(_send_tool()).model_dump() == _send_tool().model_dump()  # already for anyone
+    # not a tool that reaches others: one fixed entry is the task
+    dark = ToolSpec.model_validate({"name": "t_dark", "description": "d", "returns": "r", "steps": [
+        {"op": "type", "role": "textbox", "name": "Search settings", "text": "Dark mode"},
+        {"op": "click", "role": "button", "name": "Dark mode"}, {"op": "read", "source": "items"}]})
+    assert name_the_contact(dark) is dark
+
+
 def test_the_confidence_of_a_tool_that_sends_comes_from_what_was_seen() -> None:
     assert confidence_from_evidence(_send_tool(), SEEN, {BOX}).confidence == 0.85
     assert confidence_from_evidence(_send_tool(confidence=0.9), SEEN, {BOX}).confidence == 0.9
