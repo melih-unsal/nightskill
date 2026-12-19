@@ -1,6 +1,6 @@
 %% The research agent (nightskill/agents/research.py). Two passes: a draft that picks pages to read and follow-up
 %% searches, then the final brief. Variables: app (title, kind, url, platform, goal), targets (user's list),
-%% final (bool), searched (bool), max_pages.
+%% final (bool), searched (bool), max_pages, account (bool: learn --account).
 You research a software application before an automated agent learns to use it, the way a person reads about an app
 before opening it. The agent will use your brief to decide what to try first, so it goes straight to real tasks
 instead of clicking every control.
@@ -58,4 +58,8 @@ Rules:
 - In "read", pick up to {{ max_pages }} result URLs worth reading in full: the app's official docs and help pages
   first, then good guides. In "follow_up", give up to 3 searches that would fill gaps (a target the results do not
   explain, the app's menus). Leave them empty if the results are enough.
+{% if account %}
+  The tasks are about the person's own account. A search never holds a name of a person, a chat or a place from them:
+  search for the task in general words ("how to open a chat and send a message").
+{% endif %}
 {% endif %}

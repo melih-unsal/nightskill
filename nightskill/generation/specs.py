@@ -8,6 +8,8 @@ from typing import Any, Callable, Literal
 from pydantic import BaseModel, Field
 from pydantic.json_schema import SkipJsonSchema
 
+from nightskill.drivers.words import OUTWARD_RX, fold
+
 
 class Step(BaseModel):
     op: Literal["click", "double_click", "type", "key", "click_each_char", "select", "drag", "navigate", "read", "wait"]
@@ -769,11 +771,6 @@ def changes_state(spec: ToolSpec) -> bool:
 
 # Controls that reach other people or spend money: a test would do it for real, so a tool that presses one is
 # built from the evidence and ships untested when its confidence is high enough, never tested.
-OUTWARD_RX = re.compile(
-    r"\b(send|post|publish|share|reply|replies|react|reaction|forward (to|message)|invite|upload|retweet|repost|tweet|"
-    r"pay|buy|purchase|place (the )?order|checkout|donate|transfer money|huddle)\b",
-    re.I,
-)
 ENTER_KEYS_RX = re.compile(r"(^|\+)(return|enter|kp_enter)$", re.I)
 
 
@@ -781,26 +778,68 @@ def acts_for_real(spec: ToolSpec) -> str | None:
     """Why calling the tool would act for real, so its test must not run: it presses a control that reaches other
     people (Send, Post, Reply...), presses Enter in a message box, or, in a run in your own account
     (learn --account), presses a control that changes the account (Delete, Archive, Leave...). None otherwise."""
-    from nightskill.drivers.base import ACCOUNT_DANGER_RX, COMPOSER_RX, SEARCH_RX, account_mode
+    from nightskill.drivers.base import account_mode
+    from nightskill.drivers.words import ACCOUNT_DANGER_RX, COMPOSER_RX, MESSAGE_RX, SEARCH_RX
 
     account = account_mode()
     last_typed = None
     for st in spec.steps:
-        name = st.name or ""
+        # The control's name, and what the page calls it whatever language it shows ("compose-box-input").
+        name = " ".join(x for x in (st.name, re.sub(r"[\W_]+", " ", st.css or "").strip()) if x)
+        lookup = (st.role or "").lower() in QUERY_ROLES | {"searchbox"}
+        looks_up, says_message = bool(SEARCH_RX.search(name)), bool(MESSAGE_RX.search(name))
+        # "Search messages" is a search, "Message Ara" is not: in your own account the doubtful one is not tested.
+        message = not lookup and (says_message and (account or not looks_up) or bool(COMPOSER_RX.search(name)) and not looks_up)
         if st.op == "type":
-            last_typed = name
+            # In your own account, Enter after typing anywhere but in a search may send, whatever the field is called.
+            last_typed = name if message or (account and not lookup and not looks_up) else None
+            if account and message:
+                return f"writes into '{st.name or name}', where others may see it"
         if st.op in ("click", "double_click", "select"):
             label = f"{name} {st.text or ''}" if st.op == "select" else name
             if m := OUTWARD_RX.search(label):
                 return f"presses '{name}' ({m.group(0).lower()}), which reaches other people"
             if account and (m := ACCOUNT_DANGER_RX.search(label)) and not SEARCH_RX.search(label):
                 return f"presses '{name}' ({m.group(0).lower()}), which changes your account"
-        if st.op == "key" and last_typed is not None and any(ENTER_KEYS_RX.search(k) for k in (st.keys or "").split()) \
-                and COMPOSER_RX.search(last_typed) and not SEARCH_RX.search(last_typed):
+        if st.op == "key" and last_typed is not None and any(ENTER_KEYS_RX.search(k) for k in (st.keys or "").split()):
             return f"presses Enter in '{last_typed}', which sends it"
-        if st.op == "type" and "\n" in (st.text or "") and COMPOSER_RX.search(name):
+        if st.op == "type" and "\n" in (st.text or "") and message:
             return f"types a line break into '{name}', which sends it"
     return None
+
+
+SEEN_CONFIDENCE = 0.85
+
+
+def confidence_from_evidence(spec: ToolSpec, seen: dict[str, set[str]], seen_css: set[str]) -> ToolSpec:
+    """A tool that acts for real ships on its confidence, and the model's number for the same evidence moves a few
+    points from run to run. What can be checked is checked here: when every control it clicks or types into was on a
+    recorded screen, and it ends with a control that was seen or with Return in a message field, which is how
+    messengers send, the confidence is at least SEEN_CONFIDENCE. It never lowers the model's own."""
+    from nightskill.drivers.words import COMPOSER_RX, MESSAGE_RX
+
+    last_typed = ""
+    for st in spec.steps:
+        if st.op in ("read", "wait"):
+            continue
+        if st.op == "key":
+            keys = (st.keys or "").split()
+            if any(ENTER_KEYS_RX.search(k) for k in keys) and not (MESSAGE_RX.search(last_typed) or COMPOSER_RX.search(last_typed)):
+                return spec
+            continue
+        if st.op not in ("click", "double_click", "type", "select") or not st.role:
+            return spec
+        names = seen.get(st.role.lower(), set())
+        pattern = fold(re.sub(r"\{\w+\}", "\0", st.name or "")).split("\0")
+        match = re.compile(".+".join(re.escape(p) for p in pattern))
+        if not (st.css and st.css in seen_css) and not any(n and match.fullmatch(fold(n)) for n in names):
+            return spec
+        if st.op == "type":
+            last_typed = f"{st.name or ''} {re.sub(r'[^a-zA-Z]+', ' ', st.css or '')}"
+    if spec.confidence < SEEN_CONFIDENCE:
+        spec.confidence = SEEN_CONFIDENCE
+        spec.confidence_why = f"every control it uses was on a recorded screen. {spec.confidence_why or ''}".strip()
+    return spec
 
 
 UNTESTED_NOTE = "Not tested, since it acts for real"
@@ -877,6 +916,10 @@ def grounding_problem(spec: ToolSpec, seen: dict[str, set[str]]) -> str | None:
             continue  # named after data or an argument ("Delete {title}"): the test values are checked below
         if st.name in names or (st.op == "type" and st.name == ""):
             continue
+        same = {n for n in names if fold(n) == fold(st.name)} if fold(st.name) else set()
+        if len(same) == 1:  # written without its emoji or accents: the control's own name, as the screen shows it
+            st.name = same.pop()
+            continue
         if st.role.lower() == "table cell" and CELL_ADDRESS.fullmatch(st.name):
             continue  # a sheet lists only the cells that hold a value: any address is a cell
         if st.name in every:
@@ -897,7 +940,8 @@ def grounding_problem(spec: ToolSpec, seen: dict[str, set[str]]) -> str | None:
             role = by_param.get(a.name)
             if role == CELL and CELL_ADDRESS.fullmatch(a.value.strip().upper()):
                 continue  # any address is a cell of the sheet
-            if role and seen.get(role) and a.value.strip() not in seen[role]:
+            if role and seen.get(role) and a.value.strip() not in seen[role] \
+                    and fold(a.value) not in {fold(n) for n in seen[role]}:
                 near = _close(a.value.strip(), seen[role])
                 return (f"its test passes {a.name}={a.value!r}, but no {role} with that name was seen, so the click "
                         f"finds nothing: use one the screens show" + (f", e.g. {near}" if near else ""))

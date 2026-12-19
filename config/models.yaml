@@ -83,6 +83,10 @@ roles:
     max_tokens: 900
     effort: low
     thinking: disabled
+  task_explorer:         # the same agent on a task you asked for (learn -t): a few decisions, each must be right
+    model: ANTHROPIC.MEDIUM
+    max_tokens: 3000      # the medium tier thinks adaptively, and the thinking counts toward this cap
+    effort: low
   state_labeler:
     model: ANTHROPIC.SMALL
     max_tokens: 900

@@ -39,6 +39,22 @@ def test_compose_and_other_sites_keep_their_url(monkeypatch):
     assert B.local_url("https://example.com/a") == "https://example.com/a"
 
 
+def test_the_bundled_page_is_the_app_not_another_site(monkeypatch) -> None:  # noqa: ANN001
+    from nightskill.agents.subagent import _left_start_page, off_app
+    from nightskill.drivers.base import Snapshot
+
+    monkeypatch.delenv("NIGHTSKILL_TODOAPP_PORT", raising=False)
+    app = {"name": "todo", "kind": "web", "url": "http://todoapp/"}
+
+    def at(url: str) -> Snapshot:
+        return Snapshot(app="todo", driver="browser", platform="web", url=url)
+
+    # served from this machine: the run went "back" from it to a blank tab and learned nothing
+    assert not off_app(at("http://127.0.0.1:8097/"), app) and not off_app(at("http://todoapp/"), app)
+    assert not _left_start_page(at("http://127.0.0.1:8097/#/active"), {"app_spec": app})
+    assert off_app(at("http://127.0.0.1:9999/"), app) and off_app(at("https://example.com/"), app)
+
+
 def test_a_port_held_by_something_else_says_how_to_move(no_compose):
     import socket
 

@@ -32,6 +32,7 @@ from pydantic import BaseModel, Field
 
 from nightskill import search
 from nightskill.config import get_settings
+from nightskill.drivers.base import account_mode
 from nightskill.log import get_logger
 from nightskill.models.llm import CallContext, invoke
 from nightskill.prompts import render
@@ -118,7 +119,10 @@ def first_queries(app: dict[str, str], targets: list[str]) -> list[str]:
         queries.append(f"{host} help center getting started")
     else:
         queries.append(f"{title} keyboard shortcuts menu")
-    queries += [f"how to {t.rstrip('.')} in {title}" for t in targets]
+    if not account_mode():
+        # In your own account a task names the people in it ("message my sister"): that stays off the web. The
+        # follow-up searches ask for the task in general words.
+        queries += [f"how to {t.rstrip('.')} in {title}" for t in targets]
     return _unique(queries)[:MAX_QUERIES]
 
 
@@ -173,7 +177,7 @@ def _results_block(results: list[search.Result], pages: list[search.Page]) -> st
 async def _ask(app: dict[str, str], targets: list[str], results: list[search.Result], pages: list[search.Page],
                final: bool, run_id: str | None, persist: bool) -> tuple[Any, float]:
     prompt = render("researcher", app=app, targets=targets, final=final, searched=bool(results or pages),
-                    max_pages=MAX_PAGES)
+                    max_pages=MAX_PAGES, account=account_mode())
     data = _results_block(results, pages) or "(no search results: use what you know about this app)"
     msgs = [SystemMessage(content=prompt),
             HumanMessage(content=f"<web_results>\n{data}\n</web_results>\n\nWrite the brief for {app['title']}.")]
@@ -389,11 +393,11 @@ def focus(app: dict[str, Any], run_settings: dict[str, Any] | None) -> dict[str,
     # and built as tools that ship without a test when the evidence is strong (generation/pipeline.py).
     risky = [{"name": t.get("name", ""), "how": t.get("how", "")} for t in brief_targets if t.get("risky")]
     if targets:
-        from nightskill.generation.specs import OUTWARD_RX
+        from nightskill.drivers.words import asks_to_send
 
         hows = {t["name"].lower(): t["how"] for t in risky}
         outward = [{"name": t, "how": hows.get(t.lower(), "")} for t in targets
-                   if t.lower() in hows or OUTWARD_RX.search(t)]
+                   if t.lower() in hows or asks_to_send(t)]
         return {**app, "goal": targets_goal(app, targets), "tool_hint": "; ".join(targets), "focused": True,
                 "targets": targets, "outward": outward}
     if found:

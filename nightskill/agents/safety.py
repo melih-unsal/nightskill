@@ -21,6 +21,8 @@ from __future__ import annotations
 import re
 from typing import Any
 
+from nightskill.drivers.words import HARD_RX
+
 # Always dangerous, whatever the objective does not say: ends the session or acts outside the sandbox.
 DANGER_RX = re.compile(
     r"\b(delete all|clear all|remove all|erase (all|everything|disk|drive)|format (disk|drive|partition|volume)|quit|exit|"
@@ -54,8 +56,13 @@ EDITS_RX = re.compile(
 )
 
 
+def hard_danger(text: str) -> re.Match[str] | None:
+    """The always dangerous word in `text` (Send, Buy, Log out, Delete all), in any language nightskill knows."""
+    return DANGER_RX.search(text or "") or HARD_RX.search(text or "")
+
+
 def is_hard_danger(name: str) -> bool:
-    return bool(DANGER_RX.search(name or ""))
+    return hard_danger(name) is not None
 
 
 def can_be_dangerous(role: str, name: str) -> bool:

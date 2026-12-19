@@ -24,6 +24,7 @@ from nightskill.log import get_logger
 VISION_ROLES = ("vision_fallback", "vision_locate", "captcha", "access", "home_reader")
 # Roles added after a release: used when the models.yaml in the folder nightskill runs in predates them.
 BUILTIN_ROLES: dict[str, dict[str, Any]] = {
+    "task_explorer": {"model": "ANTHROPIC.MEDIUM", "max_tokens": 3000, "effort": "low"},
     "researcher": {"model": "ANTHROPIC.SMALL", "max_tokens": 4000, "effort": "low", "thinking": "disabled"},
     "home_reader": {"model": "ANTHROPIC.SMALL", "max_tokens": 2000, "effort": "low", "thinking": "disabled"},
 }
@@ -34,6 +35,7 @@ TIERS = ("SMALL", "MEDIUM", "LARGE")
 ROLES = (
     "orchestrator",
     "explorer",
+    "task_explorer",
     "state_labeler",
     "memory_consolidator",
     "l0_promoter",

@@ -1,0 +1,55 @@
+<!doctype html>
+<html lang="tr"><head><meta charset="utf-8"><title>Mesajlar</title>
+<!-- A messenger in Turkish with the page structure of a real one: chat rows that are plain clickable divs whose
+     text is the contact, the time and the last message (which changes), a search field whose placeholder goes
+     away once it holds text, a rich text message box, and a send button that shows only while the box has text.
+     Every person in it is invented. window.sent holds what was sent; with ?log=1 it is posted to /sent too. -->
+<style>
+ body{margin:0;font:14px sans-serif;display:flex;height:100vh} #side{width:420px;border-right:1px solid #ccc;overflow:auto}
+ .row{padding:8px;border-bottom:1px solid #eee} .hit{cursor:pointer} .hit span{display:block} #main{flex:1;display:flex;flex-direction:column}
+ #log{flex:1;overflow:auto} .msg{padding:6px} .box{border:1px solid #999;min-height:24px;flex:1;padding:4px} footer>div{display:flex;cursor:pointer}
+ #splash{position:fixed;inset:0;background:#fff;display:flex;align-items:center;justify-content:center;z-index:9}
+</style></head><body>
+<div id="splash"><div>Sohbetleriniz yükleniyor</div></div>
+<nav><button aria-label="Sohbetler">S</button><button aria-label="Aramalar">A</button><button aria-label="Siz">P</button></nav>
+<div id="side">
+  <header><button aria-label="Yeni sohbet">+</button></header>
+  <div><input id="_r_5_" type="text" placeholder="Aratın veya yeni sohbet başlatın"><span id="clear"></span></div>
+  <div><button>Tümü</button><button>Okunmamış</button><button>Gruplar</button></div>
+  <div role="grid" id="list"></div>
+</div>
+<div id="main"></div>
+<script>
+const q0 = document.getElementById("_r_5_");
+const people = [["Komşular","Ali: Asansör bakımda"],["Canım Ablacığım","https://video.example/izle/2133765948465467786?a=slJXzeBk3UBc0G0"],
+  ["Canım Ablacığım Aile Grubu","Veli: Pazar günü geliyoruz"],["Muhasebe - Ece","ben teşekkür ederim"],["Kargo Şube","Paketiniz yola çıktı, takip numaranız 4481922"]];
+const hidden = [["Zeynep Kuzen","görüşürüz"],["Tekin Usta","yarın uğrarım"]];  // further down: only a search shows them
+const chats = {}; window.sent = [];
+const tick = Number(localStorage.tick || 0) + 1; localStorage.tick = tick;
+people[1][1] = `yeni mesaj ${tick}: ` + people[1][1];  // the last message is another one at every visit
+const el = (tag, at = {}, ...kids) => { const e = document.createElement(tag); for (const k in at) k === 'on' ? e.addEventListener('click', at[k]) : e.setAttribute(k, at[k]); e.append(...kids); return e; };
+const fold = s => s.toLocaleLowerCase('tr');
+function rows(q) {
+  const all = q ? [...people, ...hidden].filter(p => fold(p[0]).includes(fold(q))) : people;
+  list.replaceChildren(...all.map(([n, last]) => el('div', {role: 'row', class: 'row'}, el('div', {}, el('div', {class: 'hit', on: () => open_(n)},
+    el('span', {title: n + (n === 'Canım Ablacığım' ? '❤️' : ''), dir: 'auto'}, n), el('span', {}, 'Dün'), el('span', {title: last}, last))))));
+}
+function intro() { main.replaceChildren(el('section', {}, el('div', {}, 'Sesli arama özelliği artık kullanılabilir'),
+  ...['Belgeyi gönder', 'Kişi ekle', 'Yeni arama'].map(t => el('div', {role: 'listitem'}, el('button', {}, t))))); }
+function open_(n) {
+  const log = el('div', {id: 'log'}); const box = el('div', {class: 'box', contenteditable: 'true', role: 'textbox', 'data-testid': 'compose-box-input', 'aria-label': `${n} sohbetine bir mesaj yazın`});
+  const right = el('span');
+  const draw = () => log.replaceChildren(...(chats[n] = chats[n] || ['Merhaba 11:45', 'Aynen 11:46', 'Tamam 11:50']).map(t => el('div', {class: 'msg', role: 'listitem'}, t)));
+  const send = () => { const t = box.innerText.trim(); if (!t) return; (chats[n] = chats[n] || []).push(t + ' 12:00'); window.sent.push([n, t]); box.textContent = ''; draw(); mic();
+    if (location.search.includes('log=1')) fetch('/sent', {method: 'POST', body: JSON.stringify([n, t])}); };
+  const mic = () => { const has = box.innerText.trim(); right.replaceChildren(has ? el('button', {'aria-label': 'Gönder', on: send}, el('span', {'data-icon': 'send'}, '>')) : el('button', {'aria-label': 'Sesli mesaj'}, 'o')); };
+  box.addEventListener('input', mic); box.addEventListener('keydown', e => { if (e.key === 'Enter' && !e.shiftKey) { e.preventDefault(); send(); } });
+  main.replaceChildren(el('header', {}, el('button', {'data-testid': 'conversation-info'}, n), el('button', {'aria-label': 'Görüntülü arama'}, 'v'), el('button', {'aria-label': 'Sesli arama'}, 'c'), el('button', {'aria-label': 'Ara'}, 's')),
+    log, el('footer', {}, el('div', {}, el('button', {'aria-label': 'Ekle'}, '+'), box, right)));
+  draw(); mic(); box.focus();
+}
+q0.addEventListener('input', () => { q0.value ? q0.removeAttribute('placeholder') : q0.setAttribute('placeholder', 'Aratın veya yeni sohbet başlatın');
+  clear.replaceChildren(...(q0.value ? [el('button', {on: () => { q0.value = ''; q0.dispatchEvent(new Event('input')); }}, 'End icon button')] : [])); setTimeout(() => rows(q0.value), 250); });
+document.addEventListener('keydown', e => { if (e.key === 'Escape') intro(); });
+setTimeout(() => { splash.remove(); rows(''); intro(); }, Number(new URLSearchParams(location.search).get('splash') || 0));
+</script></body></html>
