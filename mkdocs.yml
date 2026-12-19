@@ -137,5 +137,6 @@ nav:
       - Development: development.md
       - Roadmap: roadmap.md
   - Blog:
+      - "nightskill 0.8: research first, then learn only what you need": blog/nightskill-0-8.md
       - "nightskill 0.7: no Docker, desktop apps, record, approvals, heal, QA": blog/nightskill-0-7.md
       - "Your agents can learn any app overnight": blog/agents-learn-any-app-overnight.md

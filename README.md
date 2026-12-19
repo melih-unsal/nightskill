@@ -44,7 +44,12 @@ pip install "nightskill[lite]"
 nightskill init                                            # pick a model provider, check the key
 nightskill learn https://your.app --lite --connect claude  # learn, test, install into Claude Code
 nightskill learn slack --lite                              # or a name: the web app, or the app on this computer
+nightskill learn gimp --lite -t "scale the image" -t "export the image as png"   # only what you need
 ```
+
+Before the first click, a small research agent reads about the app on the web (Tavily, Brave or DuckDuckGo) and
+one vision call reads its home screen, so the explorers go straight to the tasks and never press Send, Post or
+Delete in a real account. See [Web research](docs/research.md).
 
 No key yet? `pip install "nightskill[demo]" && nightskill demo` gives Claude Code tested tools for an example
 admin panel, with no API key and no Docker. Then ask it:
@@ -94,6 +99,7 @@ Those agents fit one-off tasks. nightskill is for the apps your agents use every
 | | Command | What it does |
 | --- | --- | --- |
 | Learn an app | `nightskill learn calculator` | a name, a description ("a paint program") or a link; it asks "did you mean ...?" when unsure ([web app](docs/videos/learn.mp4), [desktop app](docs/videos/desktop.mp4)) |
+| Learn only what you need | `nightskill learn gimp -t "flip the image"` | the run learns those tasks and stops when every one is reached; `nightskill research APP` shows what it found on the web first ([Web research](docs/research.md)) |
 | Install a learned one | `nightskill install admin-panel` | 13 apps and 115 verified tools are already in the [hub](#the-skill-hub) |
 | Teach by showing | `nightskill record APP --name refund` | do a task once in a browser window; it becomes a tested tool ([video](docs/videos/record.mp4)) |
 | Decide what runs | `nightskill policy APP` | tools that delete or overwrite wait for `nightskill approve ID`; `audit` shows every call ([Safety](docs/safety.md), [video](docs/videos/claude.mp4)) |
@@ -139,8 +145,10 @@ the tools alone. All passed except AbiWord, where Claude read the word count dia
 runs are older and had no check. Recordings: [Acme CRM](docs/demo-crm.gif) ([mp4](docs/demo-crm.mp4)),
 [regex101.com](docs/demo-web.gif) and [Mousepad](docs/demo.gif).
 
-One thing that does not work yet: GTK2 apps such as GIMP 2.10 do not report open menus to the accessibility API.
-GTK3, GTK4, Qt, LibreOffice, Electron and web apps work.
+In 0.8, runs learn what you ask for. [GIMP 2.10](docs/research.md) with four targets (flip, rotate 90 degrees,
+scale, export as PNG): 5 verified tools, nothing skipped, 10.3 minutes, $0.16. Excalidraw with four targets (draw
+a rectangle, add a text label, change the stroke color, export as PNG): 4 verified tools, 6 minutes, $0.10.
+GTK2 apps such as GIMP 2.10 work now too, as do GTK3, GTK4, Qt, LibreOffice, Electron and web apps.
 
 ## The skill hub
 

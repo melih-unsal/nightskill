@@ -1,0 +1,95 @@
+---
+description: "What is new in nightskill 0.8: research before the first click, learn only the tasks you name, a first look at the home screen, GIMP and other GTK2 apps, and the skill hub on the docs site."
+---
+
+# nightskill 0.8: research first, then learn only what you need
+
+nightskill turns an app, even one with no API, into tested MCP tools and Agent Skills for your coding agent. Until
+0.7 it learned an app by clicking: everything on the first screen, then everything on the screens that opened.
+That finds the controls, but not what people use the app for. 0.8 changes how a run starts.
+
+## Learn only what you need
+
+```bash
+nightskill learn gimp --lite -t "flip the image horizontally" -t "rotate the image 90 degrees" \
+                             -t "scale the image" -t "export the image as png"
+```
+
+Name the tasks you want with `-t` (or `--targets-file`, one per line). The run plans a group for each, does each
+one end to end, and stops when every one is reached. The tools it builds are for those tasks only. Without `-t` it
+learns everything, as before, starting with the tasks people use the app for most.
+
+A target counts as reached when a group finishes it, when the planner reports it, or when a group ran the command
+that does it on the way (Image > Transform > Flip Horizontally for "flip the image horizontally").
+
+## Research before the first click
+
+A person learning Photoshop reads about it first. A run now starts with a small research agent that searches the
+web for what the app is for, the tasks people do with it and how (menu paths, shortcuts), and the actions that
+would be harmful in a real account:
+
+```bash
+nightskill research slack
+```
+
+On Slack it marks sending a message, replying in a thread, reacting, uploading a file, starting a huddle, editing
+or deleting a message and changing the profile photo as risky: the explorers learn where those are and how to fill
+them in, and stop before the final click. On Instagram, liking, following, posting, commenting and changing the
+profile are risky. Deleting a note the agent wrote itself in a local app is not.
+
+Search uses [Tavily](https://app.tavily.com) by default (1000 free searches a month, about 150 apps), the
+[Brave Search API](https://api-dashboard.search.brave.com), or DuckDuckGo with no key. `nightskill init` finds the
+keys you already have. A brief costs about $0.003, takes about 20 seconds, and is kept for two weeks.
+`--no-research` skips it. See [Web research](../research.md).
+
+## A first look at the home screen
+
+Then the app is opened once and a vision model reads its first screen together with the brief: where each task
+starts, what to handle first (a dialog, a login wall, a tour), and what a fresh copy needs before any task works.
+GIMP opens with no image, so its Image menu does nothing: every group now starts by creating a blank image with
+File > New. The first look waits for a splash screen to go.
+
+The [pipeline](../pipeline.md) now starts with these two stages.
+
+## Real apps, real fixes
+
+Every number here is a real run in lite mode, with Claude Haiku exploring and Claude Sonnet writing the code.
+
+| App | Targets | Verified tools | Time | Cost |
+| --- | --- | ---: | ---: | ---: |
+| GIMP 2.10 | flip, rotate 90 degrees, scale, export as PNG | 5, nothing skipped | 10.3 min | $0.16 |
+| Excalidraw | draw a rectangle, add a text label, change the stroke color, export as PNG | 4, nothing skipped | 6.0 min | $0.10 |
+
+A full run of an app without targets takes about 15 minutes and $0.24.
+
+Learning GIMP found the problems a toy app never shows, and 0.8 fixes them:
+
+- GTK2 apps such as GIMP 2.10 never mark an open menu's items as showing. An item now counts as shown
+  when it lies inside a visible popup menu window.
+- Typing into a one-line field or a number field sets its value, as in a browser: 1080 and 540 no longer make
+  1080540.
+- With a dialog open over a big main window, the dialog's controls are listed first, and unnamed icon buttons are
+  named by their tooltip ("Delete this layer").
+- Save and Export dialogs open in a folder on a fresh desktop, so a typed file name is saved.
+- Prompts an earlier session left behind (Image Recovery, "Restore pages?") are dismissed without restoring.
+
+## The skill hub on the docs site
+
+The [Hub](../hub.md) page lists every app and tool in the hub, with a search box, the install command, and who
+taught each app. It is rebuilt whenever the hub changes and after every release. Installing needs only nightskill:
+
+```bash
+pip install nightskill
+nightskill install calculator --agent claude
+```
+
+`nightskill install` now installs what the app's MCP server needs too. The GitHub account whose pull request adds
+an app or a tool to the hub is credited on the page, next to each tool it added: `nightskill hub publish APP`
+opens that pull request for you.
+
+## Upgrade
+
+```bash
+pip install -U "nightskill[lite]"
+nightskill init        # finds TAVILY_API_KEY or BRAVE_API_KEY, or offers DuckDuckGo
+```
