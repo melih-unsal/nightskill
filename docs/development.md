@@ -12,6 +12,16 @@ NIGHTSKILL_RUN_LLM_TESTS=1 pytest -m llm                 # one real, very cheap 
 cd frontend && npm install && npm test                   # UI smoke tests
 ```
 
+CI also tests what `pip install nightskill` gets: it builds the wheel, installs it with `[demo]` and with `[lite]`
+in clean venvs outside the checkout, and runs `scripts/wheel_smoke.py` (the demo CRM's tools through MCP, and
+`daemon --web-only` with no `DISPLAY` driving the example todo app). Windows and macOS install the wheel and run
+`nightskill --version`. To run the smoke test yourself:
+
+```bash
+uv build && uv venv /tmp/w && uv pip install --python /tmp/w/bin/python "$(ls dist/*.whl)[demo]"
+cd /tmp && PATH=/tmp/w/bin:$PATH /tmp/w/bin/python -I ~/nightskill/scripts/wheel_smoke.py demo
+```
+
 Project layout:
 
 ```

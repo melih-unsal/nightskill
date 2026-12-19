@@ -20,7 +20,7 @@ from fastmcp import FastMCP
 sys.path.insert(0, str(Path(__file__).parent))
 import ns_runtime as rt  # noqa: E402
 
-APP = json.loads("{\"name\": \"todo\", \"title\": \"Tasks (TodoMVC style web app)\", \"kind\": \"web\", \"url\": \"http://127.0.0.1:8090/\"}")
+APP = json.loads("{\"name\": \"todo\", \"title\": \"Tasks (TodoMVC style web app)\", \"kind\": \"web\", \"url\": \"http://todoapp/\"}")
 SPECS = json.loads((Path(__file__).parent / "tool_specs.json").read_text())
 
 mcp = FastMCP(
