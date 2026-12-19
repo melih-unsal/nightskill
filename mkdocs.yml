@@ -109,7 +109,6 @@ nav:
   - Getting started:
       - Quick start: getting-started.md
       - Real runs: examples.md
-      - Benchmark: benchmark.md
       - FAQ: faq.md
   - Learn apps:
       - How it works: how-it-works.md
