@@ -8,6 +8,7 @@ description: "The nightskill command line: start and control runs, inspect cost,
 nightskill init                                  pick a model provider and a web search, check the keys, install the browser
 nightskill learn URL --lite --connect claude     learn, test, then copy the skills and register the MCP server
 nightskill learn APP [--budget USD] [--detach]   start a run, open the live page and follow it
+nightskill learn APP -t TASK [-t TASK ...]       learn only these tasks, stop when they are reached (--targets-file F)
 nightskill learn "a paint program"               APP may be a typo or a description: "did you mean ...?"
 nightskill find QUERY                            the apps QUERY may mean, without starting anything
 nightskill research APP [-t TASK] [--json]       what a run reads about the app first: its tasks, what never to do

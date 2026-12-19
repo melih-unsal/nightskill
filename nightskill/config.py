@@ -88,6 +88,8 @@ class Settings(BaseSettings):
     max_steps_per_group: int = 40
     action_delay_s: float = 0.6
     max_replans: int = 2
+    # Before a run clicks anything: read about the app on the web and look at its first screen (agents/research.py).
+    research: bool = True
 
     # Cost control.
     max_run_usd: float = 0.50

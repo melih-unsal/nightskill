@@ -106,6 +106,7 @@ class GroupSummary(BaseModel):
 
 
 class ExplorerState(TypedDict, total=False):
+    review: bool  # a task group's plan ran out: look at the screen once more (read the result, then finish)
     run_id: str
     app: str
     app_spec: dict[str, Any]
@@ -498,6 +499,7 @@ async def _llm_decide(state: ExplorerState, rt: Runtime, tried: set[str], todo_t
         known=await _known_text(state["app"], state["cur_hash"], tried),
         perception=rt.perception, screen=snap.compact(90), todo=todo_text,
         dangerous_known=_dangerous_here(snap, await _known_dangerous(state["app"])),
+        task=bool((group.get("budget") or {}).get("focused")),
     )
     calls = 0
     tool_results = ""
@@ -597,7 +599,10 @@ async def _track_todo(state: ExplorerState, rt: Runtime, snap: Snapshot, h: str,
         objective = state["group"]["objective"]
         items = todo.screen_items(snap, h, lambda el: _is_dangerous(el, objective))
         await todo.remember(state["app"], items, snap.window_title, state["run_id"])
-        todo_list, added = todo.merge(todo_list, items, done)
+        if not (state["group"].get("budget") or {}).get("focused"):
+            # A group of a run for the user's targets does its task and stops: what else it sees is kept for later
+            # runs (the app's todo list above), not clicked now.
+            todo_list, added = todo.merge(todo_list, items, done)
     before = len(todo_list)
     todo_list, removed = todo.prune(todo_list, done, tries)
     finished = sum(1 for i in state.get("todo", []) if i["key"] in done)
@@ -661,19 +666,25 @@ async def _choose(state: ExplorerState, rt: Runtime, snap: Snapshot, tracking: d
     if nav:
         return {"pending": nav.pop(0), "nav": nav}
 
-    # 2. The rest of the plan made for this exact screen (a sequence: repeats are intended).
-    queue = list(state.get("queue", [])) if state.get("queue_hash") == h else []
+    # 2. The rest of the plan made for this exact screen (a sequence: repeats are intended). A group doing a task
+    # for the user keeps its plan when the screen changes (the display shows the number just typed): its actions
+    # name controls by selector, and its last step is `finish`, which says the task was done.
+    task = bool(budget.get("focused"))
+    queue = list(state.get("queue", [])) if state.get("queue_hash") == h or task else []
     while queue:
         item = queue.pop(0)
         action, _, err = _to_action(item, snap) if item["tool"] in ACTION_TOOLS else (None, None, None)
         if item["tool"] in ACTION_TOOLS and (err or action is None):
             continue
-        return {"pending": item, "queue": queue, "queue_hash": h}
+        return {"pending": item, "queue": queue, "queue_hash": h,
+                **({"review": True} if task and not queue and item["tool"] in ACTION_TOOLS else {})}
+    review = task and bool(state.get("review"))
 
     # 3. What this agent, or another one, planned earlier for this screen and nobody tried (free).
     decided = list(state.get("decided", []))
     shared = (await graph_store.get_state(state["app"], h) or {}).get("priorities") or []
-    for item in [*state.get("plans", {}).get(h, []), *[p["item"] for p in shared if p.get("item")]]:
+    # (A task group skips this: other agents' untried actions are exploring, not its task.)
+    for item in [] if task else [*state.get("plans", {}).get(h, []), *[p["item"] for p in shared if p.get("item")]]:
         if item["tool"] not in ACTION_TOOLS:
             continue
         action, _, err = _to_action(item, snap)
@@ -685,17 +696,19 @@ async def _choose(state: ExplorerState, rt: Runtime, snap: Snapshot, tracking: d
     last = state.get("last_action") or {}
     toggled = ((last.get("action") or {}).get("selector") or {}).get("role") in TOGGLE_ROLES
     again = f"{h}|{last.get('key')}" if toggled else None
-    if h not in decided or (again and again not in decided):
+    if h not in decided or (again and again not in decided) or review:
         decision, calls = await _llm_decide(state, rt, tried, todo.summary(tracking["todo"]))
         decided += [k for k in (h, again) if k and k not in decided]
-        update: dict[str, Any] = {"llm_calls": state.get("llm_calls", 0) + calls, "decided": decided}
+        update: dict[str, Any] = {"llm_calls": state.get("llm_calls", 0) + calls, "decided": decided, "review": False,
+                                  **({"queue": []} if task else {})}
         if decision is not None:
             queue_items = await _apply_decision(state, rt, decision, tried)
             update["skills"] = [*state.get("skills", []), *[s.model_dump() for s in decision.skill_candidates]]
             update["plans"] = {**state.get("plans", {}), h: queue_items}
             if queue_items:
                 first, rest = queue_items[0], queue_items[1:]
-                return {**update, "pending": first, "queue": rest, "queue_hash": h}
+                return {**update, "pending": first, "queue": rest, "queue_hash": h,
+                        "review": task and not rest and first["tool"] in ACTION_TOOLS}
         # What the model just flagged as dangerous is off the list before anything is clicked from it.
         tracking["todo"], _ = todo.prune(tracking["todo"], await todo.done_keys(state["app"]), tracking["todo_tries"])
         here = _todo_here(snap, h, tracking)
@@ -806,7 +819,9 @@ async def act(state: ExplorerState, config: RunnableConfig) -> dict[str, Any]:
                                                  "slot": rt.slot.get("name")},
                        agent_id=state["agent_id"], group_id=gid)
             return {**update, "queue": [], "objective_reached": reason}
-        return {**update, "done": True, "finish_reason": reason}
+        # "objective reached" first: the orchestrator reads it to know the group's task was done (agents/research.py).
+        return {**update, "done": True,
+                "finish_reason": reason if reason.startswith("objective reached") else f"objective reached ({reason})"}
     if tool == "backtrack":
         tried_map = {k: set(v) for k, v in state.get("tried", {}).items()}
         nav = await _navigation(state, rt, tried_map)

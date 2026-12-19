@@ -28,6 +28,9 @@ os.environ.update({
     "NIGHTSKILL_EMBEDDING_DIM": "1024",
     "LANGFUSE_PUBLIC_KEY": "",
     "LANGFUSE_SECRET_KEY": "",
+    # Runs in tests do not read about the app on the web first (tests/test_research.py turns it on).
+    "NIGHTSKILL_RESEARCH": "false",
+    "NIGHTSKILL_SEARCH_PROVIDER": "none",
 })
 
 import pytest  # noqa: E402
