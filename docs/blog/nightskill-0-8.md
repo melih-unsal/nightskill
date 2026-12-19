@@ -108,3 +108,23 @@ nightskill init        # finds TAVILY_API_KEY or BRAVE_API_KEY, or offers DuckDu
   for one (hidden, Enter to skip), checks it and saves it in `.env`.
 - **Fixes.** A run whose tools all failed no longer leaves them behind for the next run to keep as verified, and an
   app named like a number (`127.0.0.1`) gets tool names that are Python names.
+
+## 0.8.2: a clean pip install that works
+
+- **The todo example works from pip.** `nightskill learn todo --lite` serves the bundled page on `127.0.0.1`, during
+  the run and later for its tools; Docker Compose is unchanged.
+- **An app it cannot reach stops the run early.** A link whose host does not resolve, or where nothing answers,
+  ends the run before anything is planned, with the reason. Slow pages, bot checks and logins work as before.
+- **No screen, no problem.** `nightskill daemon --web-only` opens the browser headless when the machine has no
+  display, and an error starts with its real cause.
+- **Claude Code everywhere.** `--connect claude` registers the MCP server for every folder (`-s user`), and connecting
+  the same app again replaces it instead of failing.
+- **An honest `doctor`.** It uses the same provider check as `learn`, says once when no role has a model, suggests
+  `nightskill init --provider ollama` when Ollama runs but is not set up, and skips the Docker services check on a
+  pip install.
+- **Choices are enums.** A parameter whose options the run saw on screen (a status: Lead, Active, Churned) is an
+  enum in the tool's schema, so a wrong value fails before the app is touched.
+- **Names.** Long app names are cut at a word, not in the middle of one; names already in use do not change.
+- **Tested as you install it.** CI installs the wheel in clean environments with `[demo]` and `[lite]`, calls tools
+  over MCP with no API key, and installs on Windows and macOS.
+- **A shorter README.** The details moved to the [documentation](../index.md).
