@@ -482,10 +482,31 @@ async def test_the_browser_answers_permission_queries_as_chrome_does(data: Path,
     # Signed in as you, the page runs as in the window you signed in from: nothing of nightskill's is added.
     accounts.profile_dir(syncing_site)
     accounts.mark_signed_in(syncing_site)
-    drv = BrowserDriver(headless=True, profile_dir="", cdp_url="")
-    await drv.launch({"name": "chat", "kind": "web", "url": syncing_site})
-    try:
-        assert drv.account_profile
-        assert await drv.page.evaluate(probe) == [True, "function", True]
-    finally:
-        await drv.close()
+    for given in ("", str(accounts.profile_dir(syncing_site))):  # found by the site, or handed over by learn --lite
+        drv = BrowserDriver(headless=True, profile_dir=given, cdp_url="")
+        await drv.launch({"name": "chat", "kind": "web", "url": syncing_site})
+        try:
+            assert drv.account_profile
+            assert await drv.page.evaluate(probe) == [True, "function", True]
+        finally:
+            await drv.close()
+
+
+def test_a_kept_profile_is_told_apart_from_any_other(data: Path, tmp_path: Path) -> None:
+    assert accounts.is_account_profile(accounts.profile_dir("https://web.whatsapp.com/"))
+    assert not accounts.is_account_profile(tmp_path / "browser")
+    assert not accounts.is_account_profile("")
+
+
+def test_session_delete_says_where_it_looked(data: Path) -> None:
+    from typer.testing import CliRunner
+
+    from nightskill import cli
+
+    res = CliRunner().invoke(cli.app, ["session", "delete", "web.whatsapp.com"])
+    assert res.exit_code == 1 and str(data / "accounts") in res.output.replace("\n", "")
+    accounts.profile_dir("https://web.whatsapp.com/")
+    accounts.mark_signed_in("https://web.whatsapp.com/")
+    res = CliRunner().invoke(cli.app, ["session", "delete", "web.whatsapp.com"])
+    assert res.exit_code == 0 and "signed-in window" in res.output
+    assert not accounts.signed_in("https://web.whatsapp.com/")

@@ -2600,5 +2600,7 @@ def session_delete(host: str = typer.Argument(..., help="the site, as `session l
     if sessions.delete(host):
         console.print(f"Deleted the session for {sessions.host_of(host)}.")
     elif not forgot:
-        console.print(f"No saved session for {host}.")
+        console.print(f"No saved session for {host} in {accounts.accounts_dir()}. Sign-ins are kept in the data "
+                      "folder of the folder you ran learn in: run this there, or set NIGHTSKILL_DATA_DIR to it.",
+                      soft_wrap=True, highlight=False)
         raise typer.Exit(1)
