@@ -101,6 +101,20 @@ nightskill badge my-app                       # a "learned by nightskill" badge 
 | [Command line](https://melih-unsal.github.io/nightskill/cli/) | learn, record, heal, policy, qa, hub and the rest |
 | [How it works](https://melih-unsal.github.io/nightskill/how-it-works/) | the pipeline, memory and the control room |
 
+## Citation
+
+If you use nightskill in your research or your work, please cite it:
+
+```bibtex
+@software{unsal_nightskill_2026,
+  author  = {Unsal, Melih},
+  title   = {nightskill: Turn Any App into Tested MCP Tools and Agent Skills},
+  year    = {2026},
+  url     = {https://github.com/melih-unsal/nightskill},
+  license = {Apache-2.0}
+}
+```
+
 ## Contributing
 
 Learn an app you use and share it with `nightskill hub publish APP`, or
