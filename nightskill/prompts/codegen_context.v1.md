@@ -56,6 +56,17 @@ Web apps: when the screen shows a stable selector next to a control (#new-todo, 
 `css` as well as role and name. Do not invent selectors, and leave css empty when none is shown. Controls inside a
 list row are named after their row (for example button 'Delete {title}'): use the name with the parameter.
 
+## People, chats, files and records
+A tool about one of them takes it as an argument ({contact}, {file}), also when the task names one ("message Ada"
+is send_message(contact, message), and its description gives that name as the example), and finds it by the app's
+search first: type
+{contact} into the search field with clear=true, click the entry named "{contact}", then go on. The list on the screen
+shows only some of them, in an order that changes, so a tool that clicks without searching fails for the others.
+An entry of a list is named by what comes right after its role; what it `shows` (a time, the last message) changes and
+is never part of a step. Names are matched without emoji, accents and case, so the entry is named "{contact}" alone,
+also when the screens show an emoji after it: never a second argument or a fixed emoji for that. A field whose name holds the argument ("Message Ada") is named with it ("Message {contact}")
+and with its `css` when one is shown. The task may name someone with a case ending: the test value is the entry's name.
+
 ## Tests
 Give 1 or 2 tests per tool: args as name/value pairs (values as strings) and the expected output: expect_contains
 (a substring of the read result) or expect_equals. Use simple safe values (2 and 3, "Test task 1", "hello world").
@@ -106,6 +117,8 @@ tasks a user asks an agent for most ("send Ada a message"), so build a tool for 
   above with that role and name, the final control was seen on the screen where the route ends, and the knowledge
   or the task's "how" agrees; 0.7 to 0.85 when one step is inferred (Return instead of a send button that only
   appears after typing, a field the screens show under a slightly different name); below 0.6 when you guess.
+  A message box in a messenger sends with Return: with the box and the way to open the chat on the screens, and no
+  send control because nothing is typed there while exploring, that is 0.85.
   The exploration never types into a message box{% if account %} or presses a control that changes the account{% endif %}
   on purpose, so "refused" or "not done" there is the safety rule, not a sign that the control does not work: it
   lowers nothing when the box and the final control are on the screens.

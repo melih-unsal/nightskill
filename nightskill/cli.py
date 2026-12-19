@@ -640,7 +640,7 @@ def _connect(app_name: str, agents: list[str], folder: Path, yes: bool, sandbox_
                           f"`nightskill daemon --private{' --account' if account else ''} --port 7001`.")
     from rich.markup import escape
 
-    ask = json.dumps(example_prompt(app_name, title, tools))
+    ask = json.dumps(example_prompt(app_name, title, tools), ensure_ascii=False)
     console.print(f"\nTry it: [bold]{escape(agents[0] if agents else 'claude')} {escape(ask)}[/bold]", soft_wrap=True)
 
 
@@ -1775,7 +1775,7 @@ def approvals_list(all_: bool = typer.Option(False, "--all", help="Also the deci
         return
     table = Table("id", "app", "tool", "arguments", "why", "status", "asked")
     for a in rows:
-        table.add_row(a["id"], a["app"], a["tool"], escape(json.dumps(a.get("params") or {})[:80]),
+        table.add_row(a["id"], a["app"], a["tool"], escape(json.dumps(a.get("params") or {}, ensure_ascii=False)[:80]),
                       escape(a.get("why", "")[:60]), a.get("status", ""),
                       time.strftime("%H:%M:%S", time.localtime(float(a.get("created", 0)))))
     console.print(table)
@@ -1783,6 +1783,8 @@ def approvals_list(all_: bool = typer.Option(False, "--all", help="Also the deci
 
 
 def _decide(aid: str, approve: bool) -> None:
+    from rich.markup import escape
+
     from nightskill import approvals
 
     try:
@@ -1792,8 +1794,9 @@ def _decide(aid: str, approve: bool) -> None:
     except ValueError as exc:
         _fail(Problem(str(exc), "`nightskill approvals --all` shows every request"))
     if approve:
-        console.print(f"[green]approved[/] {a['tool']} with {json.dumps(a.get('params') or {})}: it runs once when the "
-                      f"agent calls it again within {a['valid_minutes']} minutes.", highlight=False)
+        args = escape(json.dumps(a.get("params") or {}, ensure_ascii=False))  # what you approve, in its own letters
+        console.print(f"[green]approved[/] {a['tool']} with {args}: it runs once when the agent calls it again within "
+                      f"{a['valid_minutes']} minutes.", highlight=False)
     else:
         console.print(f"[red]denied[/] {a['tool']}: the agent is told not to call it again.", highlight=False)
 
@@ -1824,7 +1827,7 @@ def audit_cmd(app_name: str = typer.Argument(..., metavar="APP"), limit: int = t
         return
     table = Table("at", "tool", "arguments", "decision", "result", "s")
     for r in rows:
-        table.add_row(r.get("at", ""), r.get("tool", ""), escape(json.dumps(r.get("params") or {})[:60]),
+        table.add_row(r.get("at", ""), r.get("tool", ""), escape(json.dumps(r.get("params") or {}, ensure_ascii=False)[:60]),
                       r.get("decision", ""), "[green]ok[/]" if r.get("ok") else f"[red]{escape(r.get('error', '')[:50])}[/]",
                       str(r.get("seconds", "")))
     console.print(table)

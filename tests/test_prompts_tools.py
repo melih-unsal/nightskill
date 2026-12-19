@@ -5,7 +5,7 @@ from nightskill.prompts import prompt_version, render
 
 
 def test_explorer_prompt_has_seven_few_shot_examples_and_tools():
-    text = render("explorer", l0="- rule one", tools=T.render_tools(T.DEFAULT_TOOLS))
+    text = render("explorer", l0="- rule one", tools=T.render_tools(T.DEFAULT_TOOLS), account=False)
     assert len(re.findall(r"(?im)^#+\s*example\s+\d", text)) == 7
     assert "rule one" in text
     assert "click" in text and "%%" not in text
@@ -41,5 +41,5 @@ def test_tool_validation_always_keeps_finish_and_backtrack():
 def test_explorers_dismiss_what_an_earlier_session_left():
     """GIMP shows Image Recovery after every restart of a slot: pressing Recover reopened old images and cost a
     group its steps."""
-    text = render("explorer", l0="", tools=T.render_tools(T.DEFAULT_TOOLS))
+    text = render("explorer", l0="", tools=T.render_tools(T.DEFAULT_TOOLS), account=False)
     assert "Image Recovery" in text and "without restoring" in text

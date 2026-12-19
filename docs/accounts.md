@@ -71,13 +71,20 @@ clicks and types, not left to the model, so it holds for every agent and for the
 | Any key that is not a plain navigation key (Escape, Tab, arrows, Page Up and Down, Home, End, Ctrl+A, Ctrl+C, Ctrl+F, Ctrl+K) | single keys are shortcuts in many apps: Gmail deletes a mail with `#` |
 | A click on a bare screen point | an unnamed icon may be Send |
 
+The names are known in several languages (English, Turkish, German, French, Spanish, Portuguese, Italian, Dutch and
+more), and the check does not rest on words alone: a send icon counts as Send, and any rich text field that is not a
+search counts as a message box, whatever the app calls it.
+
 The research also marks those actions as risky before the first click, so the explorers do not plan them. A task
 like "send a message to Ada" is still explored up to its last control: the explorer types nothing into the message
-box, but it finds the box and the Send button (in the element tree, or in a screenshot when the tree does not name
-it) and writes them down. The tool is then built from that evidence and ships without a test, when the model is
-confident enough in it ([Tools that act for real](safety.md#tools-that-act-for-real)). It waits for your approval
+box. It finds the person with the app's search, opens the chat and stops at the box; the Send button is written down
+when it shows (many apps show it only once there is text, and the tool then sends with Enter). The tool is then built from that evidence and ships without a test, when the model is
+confident enough in it ([Tools that act for real](safety.md#tools-that-act-for-real)). The person is an argument of the tool, read without
+regard to case, accents or emoji; a name that fits no chat, or more than one, sends nothing. It waits for your approval
 every time your agent calls it, like the learned tools that delete or overwrite data
 ([Safety and approvals](safety.md)).
+
+In your account the words of your tasks are not searched on the web, since they may name people.
 
 What stays on your computer: the sign-in (it is never typed by nightskill or sent to a model) and the window's
 profile. What does not: to decide what to click, the agents send the app's accessibility tree, and sometimes a

@@ -101,6 +101,16 @@ def local_url(url: str) -> str:
     return urlunparse(parsed._replace(scheme=base.scheme, netloc=base.netloc))
 
 
+def same_page(url: str) -> str:
+    """`url` with the address of a bundled page put back to its Compose host: `http://127.0.0.1:8097/` is the app
+    `http://todoapp/`, not another site the agent was sent to."""
+    parsed = urlparse(url or "")
+    for host, name in PAGES.items():
+        if parsed.netloc == f"127.0.0.1:{port(name)}":
+            return urlunparse(parsed._replace(netloc=host))
+    return url
+
+
 def stop_all() -> None:
     with _lock:
         for server in _servers.values():

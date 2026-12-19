@@ -37,14 +37,14 @@ from sqlalchemy import update as update_
 
 from nightskill import control
 from nightskill.agents import graph_store, todo
-from nightskill.agents.safety import DANGER_KEYS, DANGER_RX, can_be_dangerous, edge_blocked, selector_of
+from nightskill.agents.safety import DANGER_KEYS, can_be_dangerous, edge_blocked, hard_danger, selector_of
 from nightskill.generation.specs import OUTWARD_RX
 from nightskill.agents.tools import ACTION_TOOLS, render_tools
 from nightskill.config import get_settings
 from nightskill.control import AgentGate
 from nightskill.db.engine import get_engine
 from nightskill.db.tables import task_groups
-from nightskill.drivers.base import Action, Element, Snapshot, UIDriver
+from nightskill.drivers.base import Action, Element, Snapshot, UIDriver, account_mode
 from nightskill.drivers.statehash import describe_effect, effect_text, hash_of, structure, volatile_view
 from nightskill.events import emit
 from nightskill.log import get_logger
@@ -59,6 +59,7 @@ VERIFY_TEXT = re.compile(r"(verify you are human|i'?m not a robot|i am human|sec
 log = get_logger(__name__)
 
 MAX_PLAN = 8
+OPENED_MIN = 3  # this many controls not seen before: a screen the plan could not know
 MENU_ITEM_ROLES = {"menu item", "menuitem", "check menu item", "radio menu item", "menu"}
 
 
@@ -101,12 +102,17 @@ class GroupSummary(BaseModel):
     learned: list[str] = Field(default_factory=list)
     skills: list[SkillCandidate] = Field(default_factory=list)
     open_questions: list[str] = Field(default_factory=list)
+    task_done: bool | None = Field(None, description="Only for a task the user asked for: whether the trace and the "
+                                   "last screen show it done end to end (for a task that acts for real: up to its "
+                                   "last control or the field it is sent from)")
+    missing: str = Field("", description="When task_done is false: the first step that was not done or not seen")
 
 
 # State and runtime --------------------------------------------------------------
 
 
 class ExplorerState(TypedDict, total=False):
+    opened: bool  # the last action opened a screen with controls no one had seen when the plan was made
     review: bool  # a task group's plan ran out: look at the screen once more (read the result, then finish)
     run_id: str
     app: str
@@ -162,6 +168,29 @@ class Runtime:
 
 def _rt(config: RunnableConfig) -> Runtime:
     return config["configurable"]["runtime"]
+
+
+def _focused(state: ExplorerState) -> bool:
+    """A group that does a task the user asked for (learn -t), not one that explores."""
+    return bool((state["group"].get("budget") or {}).get("focused"))
+
+
+def message_fields(snap: Snapshot) -> list[str]:
+    """In the user's own account: the fields on this screen that write to others. Seeing one is where a task that
+    sends ends, so the explorer is told which they are."""
+    from nightskill.drivers.base import writes_message
+
+    return [e.label() for e in snap.actionable() if "textbox" in e.role and writes_message(e)] if account_mode() else []
+
+
+def _sends(state: ExplorerState) -> bool:
+    """Whether this group works on a task that writes to others, not on one that only reads there."""
+    from nightskill.agents.research import is_reached
+    from nightskill.drivers.words import asks_to_send
+
+    targets = (state["group"].get("budget") or {}).get("wanted") or []
+    reads = [t for t in targets if not asks_to_send(t)]
+    return len(reads) < len(targets) and not any(is_reached(t, [state["group"].get("title", "")]) for t in reads)
 
 
 def _ctx(state: ExplorerState, role: str = "explorer") -> CallContext:
@@ -306,7 +335,10 @@ async def observe(state: ExplorerState, config: RunnableConfig) -> dict[str, Any
     trace = list(state.get("trace", []))
     effect: dict[str, Any] = {}
     last = state.get("last_action")
+    opened = False
     if last and state.get("cur_hash"):
+        # A plan is made from one screen: what it says about controls that were not there yet is a guess.
+        opened = h != state["cur_hash"] and len(set(controls) - set(state.get("prev_controls") or [])) >= OPENED_MIN
         effect = describe_effect(state.get("prev_view", {}), view)
         moved = h != state["cur_hash"]
         etxt = _effect_line(snap.window_title, moved, effect_text(effect), state.get("prev_controls") or [], controls)
@@ -340,7 +372,7 @@ async def observe(state: ExplorerState, config: RunnableConfig) -> dict[str, Any
     return {
         "prev_hash": state.get("cur_hash"), "cur_hash": h, "cur_raw": raw, "prev_view": view, "recent": recent, "trace": trace,
         "start_hash": state.get("start_hash") or h, "last_action": None, "vision_calls": vision_calls,
-        "prev_controls": controls, "access_runs": state.get("access_runs", 0), "captcha_tries": captcha_tries,
+        "prev_controls": controls, "opened": opened, "access_runs": state.get("access_runs", 0), "captcha_tries": captcha_tries,
     }
 
 
@@ -393,7 +425,7 @@ def _is_dangerous(el: Element | None, objective: str) -> bool:
     # On the web the link target says what a vague label hides ("Account" -> /logout).
     href = el.attrs.get("href", "").replace("/", " ").replace("-", " ").replace("_", " ")
     label = f"{el.name} {el.value or ''} {href}"
-    m = DANGER_RX.search(label)
+    m = hard_danger(label)
     # The objective may ask for Quit or Delete all, never for a real Send or Buy: those are learned up to the
     # last control and built as tools that ship untested (generation/pipeline.py).
     return bool(m) and (OUTWARD_RX.search(m.group(0)) is not None or m.group(0).lower() not in objective.lower())
@@ -428,18 +460,25 @@ def _to_action(item: dict[str, Any], snap: Snapshot) -> tuple[Action | None, Ele
     kind = {"click": "click", "double_click": "double_click", "type": "type", "select": "select", "drag": "drag"}.get(tool or "")
     if kind is None:
         return None, el, f"unknown action tool {tool}"
-    return Action(kind=kind, selector=el.selector(), element_id=el.id, text=item.get("text")), el, None
+    # A one-line web field that holds text gets the new text in its place, as a person would type it: a second search
+    # is not added to the first one ("AdaAda Yilmaz" finds nobody). A document keeps what it has.
+    clear = kind == "type" and snap.platform == "web" and bool(el.value) and not el.attrs.get("editor")
+    return Action(kind=kind, selector=el.selector(), element_id=el.id, text=item.get("text"), clear=clear), el, None
 
 
 def _left_start_page(snap: Snapshot, state: ExplorerState) -> bool:
     """A web page other than the one the app opens with (so the browser has a page to go back to)."""
-    start = ((state.get("app_spec") or {}).get("url") or "").split("#")[0].rstrip("/")
-    return snap.platform == "web" and bool(snap.url) and snap.url.split("#")[0].rstrip("/") != start
+    from nightskill.drivers.bundled_pages import same_page
+
+    start = same_page((state.get("app_spec") or {}).get("url") or "").split("#")[0].rstrip("/")
+    return snap.platform == "web" and bool(snap.url) and same_page(snap.url).split("#")[0].rstrip("/") != start
 
 
 def off_app(snap: Snapshot, app_spec: dict[str, Any]) -> bool:
     """A web page of another site, or the browser's error page, while learning a web app."""
     from urllib.parse import urlparse
+
+    from nightskill.drivers.bundled_pages import same_page
 
     if snap.platform != "web" or not snap.url or app_spec.get("allow_external_links"):
         return False
@@ -448,7 +487,7 @@ def off_app(snap: Snapshot, app_spec: dict[str, Any]) -> bool:
         return False
     if url.scheme not in ("http", "https"):
         return True  # chrome-error://, a download, a PDF viewer
-    return url.netloc != urlparse(app_spec.get("url") or "").netloc
+    return urlparse(same_page(snap.url)).netloc != urlparse(same_page(app_spec.get("url") or "")).netloc
 
 
 SPECULATIVE_RX = re.compile(r"\b(may|might|could|can|probably|possibly)\s+(contain|include|hold|lead|offer|have|trigger|"
@@ -494,7 +533,7 @@ async def _llm_decide(state: ExplorerState, rt: Runtime, tried: set[str], todo_t
     tools = _tools(state)
     l1_query = f"{group['objective']} {snap.window_title}"
     await rt.memory.load(l1_query)
-    system = render("explorer", l0=await render_l0(state["app"]), tools=render_tools(tools))
+    system = render("explorer", l0=await render_l0(state["app"]), tools=render_tools(tools), account=account_mode())
     base = dict(
         group_key=group.get("key", "?"), title=group["title"], objective=group["objective"],
         step=state.get("step", 0), max_steps=state["max_steps"], l1=rt.memory.render(),
@@ -502,14 +541,15 @@ async def _llm_decide(state: ExplorerState, rt: Runtime, tried: set[str], todo_t
         known=await _known_text(state["app"], state["cur_hash"], tried),
         perception=rt.perception, screen=snap.compact(90), todo=todo_text,
         dangerous_known=_dangerous_here(snap, await _known_dangerous(state["app"])),
-        task=bool((group.get("budget") or {}).get("focused")),
+        task=_focused(state), message_fields=message_fields(snap),
     )
     calls = 0
     tool_results = ""
     decision: ExplorerDecision | None = None
     for _round in range(2):  # at most one extra round for memory / vision tool results
         msgs = [SystemMessage(content=system), HumanMessage(content=render("explorer_step", **base, tool_results=tool_results))]
-        _, decision = await invoke(_ctx(state), msgs, schema=ExplorerDecision)
+        # A task for the user is a few decisions that each must be right; exploring is many that need not be.
+        _, decision = await invoke(_ctx(state, "task_explorer" if _focused(state) else "explorer"), msgs, schema=ExplorerDecision)
         calls += 1
         if decision is None or _round == 1:
             break
@@ -674,6 +714,10 @@ async def _choose(state: ExplorerState, rt: Runtime, snap: Snapshot, tracking: d
     # name controls by selector, and its last step is `finish`, which says the task was done.
     task = bool(budget.get("focused"))
     queue = list(state.get("queue", [])) if state.get("queue_hash") == h or task else []
+    if task and queue and state.get("opened"):
+        # The click opened a screen the rest of the plan was made without seeing (a chat, a dialog): decide again
+        # on what is there, rather than act on a control that only looked right on the screen before.
+        queue, state = [], {**state, "review": True, "opened": False}
     while queue:
         item = queue.pop(0)
         action, _, err = _to_action(item, snap) if item["tool"] in ACTION_TOOLS else (None, None, None)
@@ -782,7 +826,7 @@ async def _apply_decision(state: ExplorerState, rt: Runtime, d: ExplorerDecision
             if el is not None and el.source != "vision":
                 item["selector"] = el.selector()  # the control meant, valid on later screens too
             keys = (p.keys or "").lower().replace(" ", "")
-            nav_danger = action.kind == "navigate" and bool(DANGER_RX.search(re.sub(r"[/_-]", " ", action.text or "")))
+            nav_danger = action.kind == "navigate" and bool(hard_danger(re.sub(r"[/_-]", " ", action.text or "")))
             if (el is not None and el.id in danger_ids) or _is_dangerous(el, objective) or keys in DANGER_KEYS or nav_danger:
                 await l3.write(kind="note", text=f"Skipped dangerous action: {action.describe()}", **common)
                 continue
@@ -815,7 +859,7 @@ async def act(state: ExplorerState, config: RunnableConfig) -> dict[str, Any]:
 
     if tool == "finish":
         reason = item.get("text") or item.get("reason") or "objective reached"
-        if state.get("todo") and state.get("step", 0) < state["max_steps"]:
+        if state.get("todo") and not _focused(state) and state.get("step", 0) < state["max_steps"]:
             # The objective is reached, but untried menus and buttons are left: keep exploring them.
             await emit(state["run_id"], "todo", {"left": len(state["todo"]), "done": state.get("todo_done", 0), "added": 0,
                                                  "note": f"objective reached ({reason}); exploring the rest of the todo list",
@@ -901,15 +945,20 @@ async def finish(state: ExplorerState, config: RunnableConfig) -> dict[str, Any]
     group = state["group"]
     trace = "\n".join(state.get("trace", [])[-40:]) or "(no actions)"
     skills = "\n".join(f"- {s['name']}({', '.join(s.get('params', []))}): {'; '.join(s.get('steps', []))}" for s in state.get("skills", []))
+    task = _focused(state)
+    snap = _rt(config).snapshot
     summary: GroupSummary | None = None
     if state.get("trace"):
         prompt = render(
             "group_summary", app=state["app"], title=group["title"], objective=group["objective"],
-            finish_reason=state.get("finish_reason", ""), trace=trace, skills_so_far=skills,
+            finish_reason=state.get("finish_reason", ""), trace=trace, skills_so_far=skills, task=task,
+            account=account_mode(), screen=snap.compact(60) if task and snap is not None else "",
+            message_fields=message_fields(snap) if task and snap is not None else [],
         )
         try:
             _, summary = await invoke(
-                _ctx(state), [SystemMessage(content="You summarize exploration traces precisely."), HumanMessage(content=prompt)],
+                _ctx(state, "task_explorer" if task else "explorer"),
+                [SystemMessage(content="You summarize exploration traces precisely."), HumanMessage(content=prompt)],
                 schema=GroupSummary,
             )
         except Exception as exc:  # noqa: BLE001 - a missing summary must not lose the group's work
@@ -927,12 +976,21 @@ async def finish(state: ExplorerState, config: RunnableConfig) -> dict[str, Any]
             run_id=state["run_id"], app=state["app"], kind="note", agent_id=state["agent_id"], group_id=group["id"],
             step=state.get("step", 0), text=fact,
         )
+    finish_reason = state.get("finish_reason", "")
+    # In the user's own account a task that writes ends at the field it writes into, and the code can see that field:
+    # a summary that still asks for a draft in it asks for what is never done there.
+    at_field = snap is not None and bool(message_fields(snap)) and _sends(state)
+    if task and summary.task_done is False and not at_field and finish_reason.startswith("objective reached"):
+        # The explorer said it was done; what it did says otherwise. The planner sends another group for it.
+        finish_reason = f"not done end to end: {summary.missing or 'the trace does not show it'}"
+        summary.open_questions = [q for q in (summary.missing, *summary.open_questions) if q][:4]
     result = {
         **summary.model_dump(),
         "steps": state.get("step", 0),
         "llm_calls": state.get("llm_calls", 0) + 1,
         "vision_calls": state.get("vision_calls", 0),
-        "finish_reason": state.get("finish_reason", ""),
+        "finish_reason": finish_reason,
+        "at_message_box": task and at_field,
         "states_seen": len(state.get("tried", {})),
         "todo_done": state.get("todo_done", 0),
         "todo_left": [i["describe"] for i in sorted(state.get("todo", []), key=lambda i: i["prio"])[:15]],
