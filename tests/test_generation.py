@@ -1732,3 +1732,25 @@ def test_a_setup_named_with_another_word_finds_the_shipped_tool():
     assert flip.tests[0].setup[0].tool == "gimp_new_image"
     flip.tests[0].setup[0].tool = "gimp_open_image"
     assert "not a verified tool" in S.setup_problem(flip, {"gimp_new_image": new})
+
+
+def test_tool_names_of_an_app_named_like_a_number_are_python_names() -> None:
+    from nightskill.generation.pipeline import tool_prefix
+    from nightskill.generation.specs import clean_name
+
+    assert tool_prefix("127-0-0-1") == "app_127_0_0_1"
+    assert tool_prefix("gimp-2-10") == "gimp_2_10"
+    assert clean_name("Read last message", tool_prefix("127-0-0-1")).isidentifier()
+
+
+def test_a_server_whose_tools_all_failed_does_not_ship(tmp_path) -> None:
+    from nightskill.generation import render as R
+
+    d = tmp_path / "mcp_server"
+    (d / "tests").mkdir(parents=True)
+    (d / "history").mkdir()
+    for f in ("tool_specs.json", "server.py", "tests/test_app_tools.py", "history/tool_specs-1.json", "ns_runtime.py"):
+        (d / f).write_text("{}")
+    R.unship(d)
+    assert sorted(p.relative_to(d).as_posix() for p in d.rglob("*") if p.is_file()) == [
+        "history/tool_specs-1.json", "ns_runtime.py"]

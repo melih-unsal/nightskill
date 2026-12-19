@@ -467,12 +467,18 @@ async def _run_settings(run_id: str) -> dict[str, Any]:
     return dict(row.settings or {}) if row is not None else {}
 
 
+def tool_prefix(app_name: str) -> str:
+    """The start of the app's tool names: a Python name (127-0-0-1 becomes app_127_0_0_1, not a number)."""
+    prefix = re.sub(r"\W", "_", app_name) or "app"
+    return f"app_{prefix}" if prefix[0].isdigit() else prefix
+
+
 async def generate_for_run(run_id: str, app_name: str, only: list[str] | None = None, e2e: bool | None = None) -> dict[str, Any]:
     from nightskill.agents.research import focus
 
     # With the user's targets the tools to build are those tasks; otherwise the research's tasks join the hint.
     app = focus(get_app(app_name), await _run_settings(run_id))
-    prefix = app_name.replace("-", "_")
+    prefix = tool_prefix(app_name)
     # A repair round regenerates only the failed tools: tools verified before stay shipped.
     # A tool under repair is not kept: it failed, and ships again only if its new version passes.
     kept = {t.name: t for t in await _existing_verified(app_name) if t.name not in only} if only else {}
@@ -864,7 +870,12 @@ async def generate_for_run(run_id: str, app_name: str, only: list[str] | None = 
             for t in verified:  # tools kept from earlier runs too: exploration may have flagged more since
                 annotate(t, flagged)
             # The shipped server and test suite only contain verified tools.
-            server_dir = R.render_server(app, verified, run_id) if verified else server_dir
+            if verified:
+                server_dir = R.render_server(app, verified, run_id)
+            elif not only and server_dir is not None:
+                # Nothing passed: the server written for the tests does not ship. Left in place, its tools read
+                # as verified ones to the next run, which kept them instead of its own.
+                R.unship(server_dir)
             if verified and (e2e if e2e is not None else True):
                 task, expect = e2e_case(app_name, verified[0])
                 await refresh_login(driver, app)
