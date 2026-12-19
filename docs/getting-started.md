@@ -18,7 +18,7 @@ When everything is healthy, the API prints where to go:
 
 ```text
 +----------------------------------------------------+
-|               nightskill 0.8.1 is up               |
+|               nightskill 0.8.2 is up               |
 +----------------------------------------------------+
 | Control room (UI):        http://localhost:5173    |
 | API:                      http://localhost:8000    |
@@ -154,6 +154,50 @@ nightskill daemon --sandbox --port 7001     # add --vnc-port 6081 to watch its s
 
 A run that did not finish (Ctrl-C, a crash, a reboot) is not lost. Run the same command again: it continues
 that run from its last checkpoint, with what it already spent and learned. `--new` starts over instead.
+
+## Which install
+
+| You want | Install | Needs |
+| --- | --- | --- |
+| Web apps | `pip install "nightskill[lite]"` | Python 3.12 and one model key (or a [local model](local-models.md)) |
+| Desktop apps on your Linux computer, no Docker | `pip install "nightskill[lite]"` | the same, plus the packages in [Desktop apps without Docker](#desktop-apps-without-docker) |
+| The example, no key | `pip install "nightskill[demo]"` | Python 3.12 |
+| Any desktop app, and the control room | `git clone`, then `docker compose up` | Docker with Compose v2, about 8 GB of free RAM |
+
+Windows and macOS apps run through `nightskill daemon` on that machine ([Operating systems](platforms.md)).
+
+## Learn only what you need
+
+Name the tasks you want with `-t` (`--target`), in your words: the run learns only those and ends when every one is
+reached. Repeat `-t`, or give a file with one task per line (`--targets-file tasks.txt`). Without any,
+`nightskill learn` asks "Is there anything in particular you want nightskill to learn?" in the terminal (press
+Enter to learn the whole app), and the Runs page of the control room has the same optional field.
+
+```bash
+nightskill learn gimp --lite -t "scale the image" -t "export the image as png"
+```
+
+Apps you are signed in to, such as Slack or WhatsApp, are learned with `--account`, in a separate window on your
+computer, without sending or changing anything: see [Your own account](accounts.md). Tasks that act for real
+(send, post, delete) are learned up to the last control and ship untested when the model is confident enough: see
+[Tools that act for real](safety.md#tools-that-act-for-real).
+
+## What you can do
+
+| | Command | What it does |
+| --- | --- | --- |
+| Learn an app | `nightskill learn calculator` | a name, a description ("a paint program") or a link; it asks "did you mean ...?" when unsure |
+| Learn only what you need | `nightskill learn gimp -t "flip the image"` | the run learns those tasks and stops when every one is reached; `nightskill research APP` shows what it found on the web first ([Web research](research.md)) |
+| Learn it signed in as you | `nightskill learn slack --lite --account` | Slack, WhatsApp and other apps with a sign-in, in a separate window on your computer ([Your own account](accounts.md)) |
+| Install a learned one | `nightskill install admin-panel` | apps already learned are in the [hub](hub.md) |
+| Teach by showing | `nightskill record APP --name refund` | do a task once in a browser window; it becomes a tested tool ([Teach by showing](record.md)) |
+| Decide what runs | `nightskill policy APP` | tools that delete or overwrite wait for `nightskill approve ID`; `audit` shows every call ([Safety](safety.md)) |
+| Keep tools working | `nightskill schedule APP --at 03:00` | every night: test each tool, repair the broken ones, `diff` what changed ([Healing](outputs.md#when-the-app-changes)) |
+| Find bugs instead | `nightskill qa URL` | console errors, broken links, failed requests, accessibility issues; JUnit for CI ([QA mode](qa.md)) |
+
+Also: [export](export.md) the tools as OpenAPI, OpenAI or Anthropic tool schemas, a CLI or a REST server; start
+runs and approve tool calls from [Slack or WhatsApp](chat.md); add a "learned by nightskill" badge to an app's
+README with `nightskill badge APP`. Every command: [Command line](cli.md).
 
 ## Your first run
 
