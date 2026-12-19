@@ -4,7 +4,7 @@ build-backend = "hatchling.build"
 
 [project]
 name = "nightskill"
-version = "0.8.0"
+version = "0.8.1"
 description = "Your agents learn any app overnight, while you sleep: verified Agent Skills and MCP servers for any desktop or web app."
 readme = { file = "docs/pypi.md", content-type = "text/markdown" }
 license = "Apache-2.0"
@@ -124,6 +124,8 @@ nightskill = "nightskill.cli:main"
 [tool.hatch.build.targets.wheel]
 packages = ["nightskill"]
 exclude = ["**/__pycache__"]
+# The built control room (frontend/dist), copied here by the release workflow; not in git.
+artifacts = ["nightskill/_ui/**"]
 
 # Installed from PyPI there is no checkout: the default config (models, apps, L0 seed) ships inside the
 # package and is used when the folder nightskill runs in has no config/ (see config._default_config_dir).
