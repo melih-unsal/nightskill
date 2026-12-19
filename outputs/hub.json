@@ -1,5 +1,5 @@
 {
-  "generated": "2026-12-19T14:05:46+00:00",
+  "generated": "2026-12-19T14:08:07+00:00",
   "apps": [
     {
       "name": "abiword",
@@ -1549,7 +1549,7 @@
       "title": "Tasks (TodoMVC style web app)",
       "kind": "web",
       "platform": "web",
-      "launch": "http://127.0.0.1:8090/",
+      "launch": "http://todoapp/",
       "about": "Learn the task list web app: adding a task, marking it done, deleting a single task, filtering, and reading the list. Never press \"Delete all\".",
       "tools": [
         {
@@ -1632,7 +1632,7 @@
         "contributors.json": "f98d027357250f172973559dfbf6c786c0b60c93876a58f4b5b49fcfcdc30853",
         "mcp_server/ns_runtime.py": "d5a800ea53bc4601dbbf51e3ac005424c603a81f7d3b641deafe01b8348a0491",
         "mcp_server/requirements.txt": "92ec64cdffd761d398228fee785a418c7bd39a1ab24e7e0b61457ebb9e57c30d",
-        "mcp_server/server.py": "f815815af4f4c0fb2857468c50c0683952544a71f3ede6426ccc6f0d9c90f0ad",
+        "mcp_server/server.py": "b09959c779f91e222d136d173411fde4369442bd6703bc7211dad07e0916e4dd",
         "mcp_server/tests/pytest.ini": "cebdc9ab7501b884aefd675a8312e9c55e7d4c92d6fe930b72b5c60aa92edd44",
         "mcp_server/tests/test_todo_tools.py": "7dd65692c1273ca9b3ee0bb7e630ab3f7a2d5248f4fa7d0e77a0bf3f041600f8",
         "mcp_server/tool_specs.json": "598bb7fe51fd69c25cfc06c3995a73f8ed8723f71784a612ddbb9721c04e4de2",

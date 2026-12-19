@@ -73,3 +73,70 @@ jobs:
         run: npx tsc -b
       - name: Test
         run: npm test
+
+  # What `pip install nightskill` gets: the wheel, in a clean venv outside the checkout, with no API key.
+  wheel:
+    name: Wheel smoke test (${{ matrix.extra }})
+    runs-on: ubuntu-latest
+    timeout-minutes: 25
+    strategy:
+      fail-fast: false
+      matrix:
+        extra: [demo, lite]
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: astral-sh/setup-uv@v6
+        with:
+          python-version: "3.12"
+
+      # The sdist first and the wheel from it, as the release builds them.
+      - name: Build
+        run: uv build --out-dir "$RUNNER_TEMP/dist"
+
+      - name: Install the wheel in a clean venv
+        working-directory: ${{ runner.temp }}
+        run: |
+          uv venv --python 3.12 wheel-venv
+          uv pip install --python wheel-venv/bin/python "$(ls dist/*.whl)[${{ matrix.extra }}]"
+          wheel-venv/bin/python -m playwright install --with-deps chromium
+
+      # demo: the CRM, its browser slot and one read and one write tool through MCP.
+      # lite: `daemon --web-only` with no DISPLAY, and the example todo app's tools through MCP.
+      - name: Smoke test
+        working-directory: ${{ runner.temp }}
+        run: |
+          unset DISPLAY WAYLAND_DISPLAY NIGHTSKILL_BROWSER_HEADLESS
+          export PATH="$PWD/wheel-venv/bin:$PATH"
+          wheel-venv/bin/python -I "$GITHUB_WORKSPACE/scripts/wheel_smoke.py" ${{ matrix.extra == 'demo' && 'demo' || 'web-only' }}
+
+  install:
+    name: Install on ${{ matrix.os }}
+    runs-on: ${{ matrix.os }}
+    timeout-minutes: 15
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [windows-latest, macos-latest]
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+
+      - name: Build the wheel
+        shell: bash
+        run: |
+          python -m pip install --quiet build
+          python -m build --wheel --outdir "$RUNNER_TEMP/dist"
+
+      - name: Install it and run nightskill --version
+        shell: bash
+        working-directory: ${{ runner.temp }}
+        run: |
+          python -m venv v
+          if [ -d v/Scripts ]; then BIN=v/Scripts; else BIN=v/bin; fi
+          "$BIN/python" -m pip install --quiet dist/*.whl
+          "$BIN/nightskill" --version
+          "$BIN/nightskill" --help > /dev/null
