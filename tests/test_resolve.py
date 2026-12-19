@@ -172,3 +172,14 @@ def test_find_answers_from_the_known_apps_when_the_api_is_not_running(apps: None
     res = CliRunner().invoke(cli.app, ["find", "calculater"])
     assert res.exit_code == 0 and "calculator (Galculator)" in res.output
     assert "Start it with: nightskill learn calculator" in res.output and "error" not in res.output
+
+
+def test_a_name_without_its_version_is_almost_exact():
+    """`nightskill learn gimp --yes` takes the installed gimp-2.10 without asking: --yes picks only a match of 0.9 or
+    more, and the program's name without its version number is one."""
+    from nightskill.resolve import score
+
+    assert score("gimp", "gimp-2.10", {"title": "GNU Image Manipulation Program"}) >= 0.9
+    assert score("python", "python3.12", {}) >= 0.9
+    assert score("gimp", "gimp", {}) == 1.0
+    assert score("2", "gimp-2.10", {}) < 0.7

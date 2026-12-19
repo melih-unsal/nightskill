@@ -12,6 +12,7 @@ import io
 import os
 import re
 import shlex
+import shutil
 import subprocess
 import tempfile
 import time
@@ -300,6 +301,7 @@ class LinuxAtspiDriver(UIDriver):
         texts: list[str] = []
         counter = 0
         active_title = ""
+        popups = _Popups(self.app.get("wm_class") or self.app.get("process") or "")
         for fi, frame in enumerate(frames):
             try:
                 title = frame.name or ""
@@ -311,10 +313,10 @@ class LinuxAtspiDriver(UIDriver):
                     active_title = title
             except Exception:  # noqa: BLE001
                 pass
-            stack = [(frame, f"{fi}", 0)]
+            stack = [(frame, f"{fi}", 0, "")]
             seen = 0
             while stack and seen < MAX_NODES:
-                acc, path, depth = stack.pop()
+                acc, path, depth, parent_role = stack.pop()
                 seen += 1
                 try:
                     role = acc.getRoleName()
@@ -324,11 +326,12 @@ class LinuxAtspiDriver(UIDriver):
                 except Exception:  # noqa: BLE001
                     continue
                 if depth > 0 and not showing:
-                    continue
+                    if parent_role != "menu" or not _open_menu_item(acc, state_set, popups):
+                        continue
                 if role == DOCUMENT_ROLE:
                     name = "Document"  # its name is the file name, which changes on save: one stable name
                 if not name and role in ACTIONABLE_ROLES:
-                    name = _labelled_by(acc)
+                    name = _labelled_by(acc) or _described(acc)
                 el = self._element(acc, role, name, state_set, path, title, w, h)
                 if el is not None:
                     if el.actions:
@@ -358,7 +361,7 @@ class LinuxAtspiDriver(UIDriver):
                         except Exception:  # noqa: BLE001
                             continue
                         if child is not None:
-                            stack.append((child, f"{path}.{ci}", depth + 1))
+                            stack.append((child, f"{path}.{ci}", depth + 1, role))
         snap.window_title = active_title or (snap.windows[-1] if snap.windows else "")
         snap.elements = [p[0] for p in pairs]
         snap.texts = texts[:40]
@@ -540,9 +543,13 @@ class LinuxAtspiDriver(UIDriver):
                 return ActionResult(ok=True, target=el, point=point)
             if action.kind == "type":
                 cell = el.role == "table cell"
-                self._click(el, acc)
-                time.sleep(0.15)
-                if action.clear:
+                if not _has_focus(acc):  # a click would drop the selection the agent just made (ctrl+a)
+                    self._click(el, acc)
+                    time.sleep(0.15)
+                # Typing into a one-line field sets its value, as in a browser: the old value would join the new one
+                # (1080 and 540 make 1080540; GIMP's file name 'Untitled.png' and 'test.png' make test.png.png).
+                # A document or a multi-line text keeps its text, and a sheet's cell only clears when asked.
+                if action.clear or (not cell and (el.role == "spin button" or _single_line(acc))):
                     # In a sheet ctrl+a selects every cell: Delete empties the one cell instead.
                     xdotool("key", "--clearmodifiers", *(["Delete"] if cell else ["ctrl+a", "BackSpace"]))
                 xdotool("type", "--delay", "25", "--", action.text or "")
@@ -583,6 +590,81 @@ class LinuxAtspiDriver(UIDriver):
 
 
 DOCUMENT_ROLE = "document text"
+
+
+def _described(acc: Any) -> str:
+    """A control's tooltip, as its name when it has none: GIMP's icon buttons are known only by it ("Delete this
+    layer", "Lock pixels"). The first line, without the shortcut hints that follow."""
+    try:
+        text = (acc.description or "").strip()
+    except Exception:  # noqa: BLE001
+        return ""
+    return text.splitlines()[0].strip()[:80] if text else ""
+
+
+def _single_line(acc: Any) -> bool:
+    import pyatspi
+
+    try:
+        return bool(acc.getState().contains(pyatspi.STATE_SINGLE_LINE))
+    except Exception:  # noqa: BLE001
+        return False
+
+
+def _has_focus(acc: Any) -> bool:
+    import pyatspi
+
+    try:
+        return bool(acc.getState().contains(pyatspi.STATE_FOCUSED))
+    except Exception:  # noqa: BLE001
+        return False
+
+
+class _Popups:
+    """The menus open on the screen, as X windows: GTK2 apps (GIMP 2.10, Inkscape 0.92) never set SHOWING on the
+    items of a popup menu, open or not, and keep a closed menu's last position. An item counts as shown when it lies
+    in a visible window of the app whose type is a popup or dropdown menu. Read once per snapshot, and only when a
+    snapshot has such an item."""
+
+    MENU_TYPES = ("_NET_WM_WINDOW_TYPE_POPUP_MENU", "_NET_WM_WINDOW_TYPE_DROPDOWN_MENU")
+
+    def __init__(self, wm_class: str) -> None:
+        self.wm_class = wm_class
+        self._rects: list[tuple[int, int, int, int]] | None = None
+
+    def rects(self) -> list[tuple[int, int, int, int]]:
+        if self._rects is None:
+            self._rects = []
+            if self.wm_class and shutil.which("xprop"):
+                try:
+                    ids = xdotool("search", "--onlyvisible", "--class", self.wm_class).split()
+                    for wid in ids[:30]:
+                        kind = _run(["xprop", "-id", wid, "_NET_WM_WINDOW_TYPE"]).stdout
+                        if any(t in kind for t in self.MENU_TYPES):
+                            geo = xdotool("getwindowgeometry", wid)
+                            pos = re.search(r"Position: (-?\d+),(-?\d+)", geo)
+                            size = re.search(r"Geometry: (\d+)x(\d+)", geo)
+                            if pos and size:
+                                self._rects.append((int(pos[1]), int(pos[2]), int(size[1]), int(size[2])))
+                except Exception:  # noqa: BLE001 - no X tools: such items stay hidden, as before
+                    pass
+        return self._rects
+
+    def contain(self, x: float, y: float) -> bool:
+        return any(rx <= x < rx + rw and ry <= y < ry + rh for rx, ry, rw, rh in self.rects())
+
+
+def _open_menu_item(acc: Any, state_set: Any, popups: _Popups) -> bool:
+    """An item of a GTK2 menu that is open on the screen (see _Popups)."""
+    import pyatspi
+
+    if not state_set.contains(pyatspi.STATE_VISIBLE):
+        return False
+    try:
+        ext = acc.queryComponent().getExtents(pyatspi.DESKTOP_COORDS)
+    except Exception:  # noqa: BLE001
+        return False
+    return ext.width > 1 and ext.height > 1 and popups.contain(ext.x + ext.width / 2, ext.y + ext.height / 2)
 
 
 def _document_text(acc: Any, limit: int = 2000) -> str:

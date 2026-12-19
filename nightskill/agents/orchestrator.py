@@ -45,7 +45,7 @@ from nightskill.agents.subagent import Runtime, build_graph as build_explorer, i
 from nightskill.agents.tools import DEFAULT_TOOLS, catalog, validate
 from nightskill.config import get_app, get_settings
 from nightskill.db.engine import get_engine
-from nightskill.db.tables import runs, task_groups
+from nightskill.db.tables import events, runs, task_groups
 from nightskill.events import emit
 from nightskill.log import get_logger, log_context
 from nightskill.memory.l0 import render_l0
@@ -94,6 +94,9 @@ class HomeLook(BaseModel):
     order: list[str] = Field(default_factory=list, description="The tasks in the order worth exploring them")
     notes: str = Field("", description="Anything the planner must know: a dialog to close first, a login wall, "
                        "a tour, an empty state")
+    first: str = Field("", description="What every group must do first on this screen before the tasks can be done, "
+                       "in the app itself: 'close the Tip of the Day dialog', 'create a blank image with File > New, "
+                       "then OK' when no document is open; '' when the tasks can start here")
 
 
 class RunState(TypedDict, total=False):
@@ -116,6 +119,7 @@ class RunState(TypedDict, total=False):
     brief: str  # what research found about the app (empty: no research), for the planner
     home: str  # what the first screen shows and where the tasks start
     avoid: list[str]  # actions never to complete in this app, from the research
+    start: str  # what every group does first on a fresh copy (create a blank image), from the first look or research
     no_research: bool  # `learn --no-research`
 
 
@@ -253,6 +257,23 @@ def _controls_text(snap: Any, limit: int = 80) -> str:
     return "\n".join(lines + ([f"Text on screen: {' | '.join(texts)}"] if texts else [])) or "(no accessible controls)"
 
 
+async def _settled(driver: Any, wait_s: float = 45.0, every_s: float = 1.5) -> Any:
+    """The app's screen once it stops changing: a slow app shows a splash screen first (GIMP loads its plug-ins for
+    half a minute), and the first look must see the window the explorers will use. Waits until two snapshots in a
+    row list the same controls, at least one of them; gives up after `wait_s` with the last snapshot."""
+    loop = asyncio.get_running_loop()
+    end = loop.time() + wait_s
+    before: tuple[tuple[str, str], ...] | None = None
+    while True:
+        snap = await driver.snapshot()
+        seen = tuple(sorted((e.role, (e.name or "").strip()) for e in (snap.actionable() if hasattr(snap, "actionable")
+                                                                        else [])))
+        if seen and seen == before or loop.time() >= end:
+            return snap
+        before = seen
+        await asyncio.sleep(every_s)
+
+
 async def look_at_home(run_id: str, app_spec: dict[str, Any], brief: str, targets: list[str]) -> HomeLook | None:
     """Opens the app once, as the first group would, and lets a vision model read its first screen together with
     the research brief: where each task starts, what to do first (a dialog, a login wall). None when it fails."""
@@ -268,8 +289,8 @@ async def look_at_home(run_id: str, app_spec: dict[str, Any], brief: str, target
                 access = await ensure_run_access(driver, app_spec, run_id, agent_id)
                 if access.get("ok"):
                     await ensure_run_login(driver, app_spec, run_id, agent_id)
+            snap = await _settled(driver)
             png = await driver.screenshot()
-            snap = await driver.snapshot()
         b64, _, _, _ = prepare_image(png)
         text = render("home_reader", app=app_spec.get("title") or app_spec["name"], brief=brief or "(no research)",
                       targets=targets, controls=_controls_text(snap))
@@ -301,6 +322,8 @@ def home_text(h: HomeLook | None) -> str:
         lines.append("Suggested order: " + "; ".join(h.order[:15]))
     if h.notes.strip():
         lines.append("Note: " + h.notes.strip())
+    if h.first.strip():
+        lines.append("First, in every group: " + h.first.strip())
     return "\n".join(lines)
 
 
@@ -339,7 +362,31 @@ async def research_node(state: RunState, config: RunnableConfig) -> dict[str, An
     if home is not None:
         await _merge_run_settings(run_id, home=home.model_dump())
     await set_run_status(run_id, "running")
-    return {"brief": brief, "home": home_text(home), "avoid": list(r.brief.avoid)}
+    start = ((home.first if home is not None else "") or r.brief.start).strip()
+    return {"brief": brief, "home": home_text(home), "avoid": list(r.brief.avoid), "start": start[:300]}
+
+
+COMMAND_ROLES = ("menu item", "push button", "button", "check menu item", "radio menu item", "tool bar item")
+
+
+async def _done_in_passing(run_id: str, targets: list[str], ignore: set[str] | None = None) -> list[str]:
+    """Targets a group did on the way: a successful click on a command that runs at once (a menu item or button
+    whose name has no "...", which would only open a dialog) and names the target, such as 'Flip Horizontally' for
+    'flip the image horizontally'. A group that did three targets and ran out of steps on the fourth did three."""
+    from nightskill.agents import research as rs
+
+    if not targets:
+        return []
+    async with get_engine().connect() as conn:
+        rows = await conn.execute(select(events.c.payload).where(events.c.run_id == run_id,
+                                                                 events.c.type == "action"))
+        names = set()
+        for (p,) in rows:
+            t = (p or {}).get("target") or {}
+            name = str(t.get("name") or "").strip()
+            if p.get("ok") and t.get("role") in COMMAND_ROLES and name and not name.endswith(("...", "\u2026")):
+                names.add(name)
+    return [t for t in targets if any(rs.relevant(n, [t], strong=True, ignore=ignore or set()) for n in names)]
 
 
 async def plan(state: RunState, config: RunnableConfig) -> dict[str, Any]:
@@ -354,6 +401,10 @@ async def plan(state: RunState, config: RunnableConfig) -> dict[str, Any]:
     for h in state.get("history", []):  # a group planned for a task that reached its objective did the task
         if h.get("status") == "done" and str(h.get("finish_reason") or "").startswith("objective reached"):
             reached += [t for t in wanted if rs.is_reached(t, [h.get("title", "")]) and not rs.is_reached(t, reached)]
+    generic = rs.generic_words(wanted, app.get("title") or app_name)  # 'image' in GIMP says nothing
+    if wanted and state.get("history"):
+        reached += [t for t in await _done_in_passing(run_id, [t for t in wanted if not rs.is_reached(t, reached)],
+                                                      generic) if not rs.is_reached(t, reached)]
     unreached = [t for t in wanted if not rs.is_reached(t, reached)]
     iteration = state.get("iteration", 0) + 1
     repairing = bool(state.get("failed_tools")) and state.get("repairs", 0) > 0
@@ -376,8 +427,8 @@ async def plan(state: RunState, config: RunnableConfig) -> dict[str, Any]:
         done_now = await _progress(app_name, done_now, open_items)
         untried = await _untried_capabilities(run_id, app_name, app, goal)
         if wanted:  # a focused run leaves alone what is not about its tasks
-            open_items = [i for i in open_items if rs.relevant(i.get("describe", ""), unreached)]
-            untried = [c for c in untried if rs.relevant(c.get("title", ""), unreached, strong=True)]
+            open_items = [i for i in open_items if rs.relevant(i.get("describe", ""), unreached, ignore=generic)]
+            untried = [c for c in untried if rs.relevant(c.get("title", ""), unreached, strong=True, ignore=generic)]
         if iteration > 1 and open_items and not untried and done_now <= state.get("open_before", -1):
             # Items are open but the last round clicked nothing new, found no new item and reached no new
             # screen: more rounds would only spend budget. A round that only found new things is progress.
@@ -459,6 +510,11 @@ async def plan(state: RunState, config: RunnableConfig) -> dict[str, Any]:
         planned.append(g)
     await capcat.mark_tried([c["id"] for _, caps in cap_groups for c in caps])
 
+    start = (state.get("start") or "").strip()
+    if start:  # a fresh copy is not ready for the tasks (no image open): every group makes it ready first
+        lead = f"First, unless it is already done on the screen: {start}\n"
+        planned = [g.model_copy(update={"objective": lead + g.objective[:1500 - len(lead)]})
+                   if not g.objective.startswith(lead) else g for g in planned]
     avoid = [a for a in state.get("avoid") or [] if a.strip()]
     if avoid:  # the research's final actions that reach other people or cannot be undone, in every group
         rule = ("\nNever complete these in this app (find them, fill them in if you must, then cancel or close): "

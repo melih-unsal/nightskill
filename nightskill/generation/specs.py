@@ -415,7 +415,8 @@ def fix_cell_steps(spec: ToolSpec) -> None:
 TOGGLE_LIKE = {"push button", "toggle button", "check box", "checkbox"}
 # Buttons that confirm, close or open something: what they did is elsewhere, never their own state.
 NOT_A_TOGGLE = re.compile(r"(?<![a-z])(ok|cancel|close|apply|insert|save|open|new|print|help|next|back|finish|yes|no|delete|"
-                          r"remove|add|create|send|search|find|replace|select|more|undo|redo)(?![a-z])", re.I)
+                          r"remove|add|create|send|search|find|replace|select|more|undo|redo|export|import|scale|resize|convert|crop|"
+                          r"rename|run|submit|done|continue|accept|confirm|start|load|merge|flatten|go)(?![a-z])", re.I)
 
 
 def fix_toggle_steps(spec: ToolSpec, toggles: set[tuple[str, str]],
@@ -438,6 +439,8 @@ def fix_toggle_steps(spec: ToolSpec, toggles: set[tuple[str, str]],
     if last is None or last.op != "click" or not last.name or "{" in last.name or (last.role, last.name) in (stateless or set()):
         return
     known = (last.role, last.name) in toggles
+    if not known and any(st.op == "click" and (st.name or "").rstrip().endswith(("...", "\u2026")) for st in acted[:-1]):
+        return  # the button that confirms a dialog the tool opened (Image > Scale Image..., then Scale): no toggle
     reads = [st for st in spec.steps if st.op == "read"]
     own = bool(reads) and reads[-1].source == "element" and (reads[-1].role, reads[-1].name) == (last.role, last.name)
     if known:

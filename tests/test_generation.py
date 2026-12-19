@@ -1690,3 +1690,20 @@ def test_a_state_on_a_read_or_a_finish_button_is_dropped():
     spec.steps[1].name, spec.steps[1].state = "Finish", "on"
     assert S.validate_spec(spec, {1}, []) is None
     assert spec.steps[1].state is None and spec.steps[-1].source == "window"
+
+
+def test_the_button_that_confirms_a_dialog_is_no_toggle():
+    """GIMP's Image > Scale Image... then Scale: the tool read the window title (it shows the new size), and it was
+    turned into a read of the Scale button's state, which is gone once the dialog closes."""
+    spec = S.ToolSpec.model_validate({
+        "name": "gimp_scale_image", "description": "Use to scale the image.", "returns": "window title",
+        "evidence": [1], "params": [{"name": "width", "type": "string", "description": "new width"}],
+        "steps": [{"op": "click", "role": "menu", "name": "Image"},
+                  {"op": "click", "role": "menu item", "name": "Scale Image..."},
+                  {"op": "type", "role": "spin button", "name": "Width", "text": "{width}"},
+                  {"op": "click", "role": "push button", "name": "Resample"},
+                  {"op": "read", "source": "window"}],
+        "tests": [{"args": [{"name": "width", "value": "400"}], "expect_contains": "400x"}]})
+    assert S.validate_spec(spec, {1}, [], toggles=set()) is None
+    assert spec.steps[3].state is None and spec.steps[-1].source == "window"
+    assert S.NOT_A_TOGGLE.search("Scale") and S.NOT_A_TOGGLE.search("Export") and not S.NOT_A_TOGGLE.search("Bold")

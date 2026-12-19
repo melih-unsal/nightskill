@@ -20,3 +20,8 @@ Say what the screen shows, whether someone is signed in (for an app with account
 screen (the control to click first, by its visible name), a good order to explore the tasks in (those that start
 here first, those that need others first after them), and anything that must be handled first: a dialog, a cookie
 banner, a tour, a login wall, an empty state that needs sample data. Only name controls you can see.
+
+In "first", say what every group must do on this screen before the tasks can be done, in the app itself: close a
+dialog, or create a blank document when none is open (an image editor whose Image menu needs an image: "create a
+blank image with File > New, then OK"). Leave it empty when the tasks can start right here. If the screen is still
+a splash or loading screen, say so in "screen" and leave "first" to the research brief.
