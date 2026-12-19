@@ -1,7 +1,16 @@
-%% explorer_step v1: the user message of one explorer decision. Variables: ..., todo and dangerous_known (may be empty).
+%% explorer_step v1: the user message of one explorer decision. Variables: ..., todo and dangerous_known (may be empty),
+%% task (a group of a run for the user's targets).
 Task group {{ group_key }}: {{ title }}
 Objective: {{ objective }}
 Step {{ step }} of at most {{ max_steps }}.
+{% if task %}
+
+This group does a task the user asked for, end to end. Do the whole sequence even on a screen other agents already
+explored: press controls again as the task needs (earlier tries by other agents do not count for this task), never
+backtrack before it is done, and do not explore anything the task does not need. Plan the whole sequence at once
+when you can. When the result shows on the screen, add one short observation with the controls you used and the
+result, and plan `finish`; do not press anything again once the task is done.
+{% endif %}
 
 Relevant memory (L1, from earlier runs and other agents):
 {{ l1 }}

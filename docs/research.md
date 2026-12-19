@@ -29,6 +29,42 @@ The brief says:
 The planner starts from those tasks, so exploration goes after what users actually do, and the tools that come out
 match them. A run of Slack, for example, goes straight for messages, threads, status and search.
 
+## Learn only what you need
+
+An app like GIMP or Photoshop has far more to learn than one person uses. List your tasks and the run learns those
+and stops when they are reached:
+
+```text
+nightskill learn gimp --lite -t "remove the background of a photo" -t "resize an image to 800 pixels wide"
+nightskill learn calculator --lite --targets-file my-tasks.txt     # one task per line, # comments allowed
+```
+
+With targets:
+
+- the research looks up how to do each one, and the first look at the app says where each starts;
+- the planner makes one group per task (or per two tasks on the same screen); each group does its task end to end
+  with example values, writes down the controls it used, and finishes; it does not wander into other menus;
+- a task counts as reached when its group finished it, or when the planner says an earlier group did it on the way;
+- the run ends when every task is reached (or after a few rounds that reach nothing new), and the tools built are
+  those tasks, without the usual extra batches.
+
+On Galculator, three targets (multiply two numbers, square root, memory store and recall) took 3 to 7 minutes and
+$0.05 to $0.09 and gave a verified tool for each, where learning the whole app took about 15 minutes and $0.24.
+
+Without targets the run still learns everything, but it starts from the tasks the research found instead of
+clicking every control first.
+
+## What a run does first
+
+```text
+research   web search, the brief                  nightskill research APP shows the same
+first look the app is opened once; a vision model reads its first screen with the brief: where each task
+           starts, what to handle first (a dialog, a login wall, a tour)
+plan       groups for the tasks, then exploring and generating as before
+```
+
+`--no-research` (or `NIGHTSKILL_RESEARCH=false`) skips both and explores as before.
+
 ## How it searches
 
 The research agent makes three to eleven searches (one more per task you list), reads the two or three most useful

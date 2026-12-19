@@ -1,0 +1,220 @@
+"""Learning what the user asks for: `learn -t TASK`, research before the first click, the first look."""
+
+from __future__ import annotations
+
+import io
+from typing import Any
+
+import pytest
+from sqlalchemy import select
+
+from nightskill.agents import orchestrator as orch
+from nightskill.agents import research as rs
+from nightskill.agents import runs as R
+from nightskill.db.engine import get_engine
+from nightskill.db.tables import events, runs, task_groups
+from tests.test_explorer_todo import FakeEditor, Pool, narrow_explorer
+
+
+def test_words_and_relevance_ignore_filler() -> None:
+    assert rs.words("Send a message to the channel") == {"send", "message", "channel"}
+    assert rs.relevant("menu item 'Copy'", ["copy text"])
+    assert not rs.relevant("menu 'View'", ["copy text", "send messages"])
+    assert rs.relevant("push button 'Messages'", ["send a message"])  # plural matches
+    target = ["multiply two numbers and read the result"]
+    assert not rs.relevant("Show the result of the entered calculation", target, strong=True)
+    assert rs.relevant("Multiply two numbers", target, strong=True)
+    assert rs.relevant("Recall a stored number from memory", ["store a number in memory and recall it"], strong=True)
+
+
+@pytest.mark.parametrize("target,reached,ok", [
+    ("crop an image", ["Crop an image"], True),
+    ("resize an image to 800 pixels wide", ["resize the image to 800 pixels wide with Image > Scale"], True),
+    ("add text on an image", ["crop an image"], False),
+    ("set my status to lunch", ["set status"], False),
+    ("set my status to lunch", ["status set to lunch"], True),
+])
+def test_a_target_is_reached_when_the_planner_says_so_in_its_words(target: str, reached: list[str], ok: bool) -> None:
+    assert rs.is_reached(target, reached) is ok
+
+
+def test_focus_builds_only_the_user_targets_else_adds_the_research_tasks() -> None:
+    app = {"name": "gimp", "title": "GIMP", "goal": "Learn GIMP", "tool_hint": "open an image"}
+    f = rs.focus(app, {"targets": ["crop an image", "add text"]})
+    assert f["focused"] and f["tool_hint"] == "crop an image; add text"
+    assert f["goal"].startswith("Learn to do exactly these tasks in GIMP")
+    research = {"brief": {"targets": [{"name": "crop an image"}, {"name": "export a PNG"}]}}
+    f = rs.focus(app, {"research": research})
+    assert not f["focused"] and f["tool_hint"] == "open an image; crop an image; export a PNG"
+    assert rs.focus(app, {})["tool_hint"] == "open an image"
+
+
+def test_the_planner_prompt_lists_targets_brief_and_first_look() -> None:
+    from nightskill.prompts import render
+
+    text = render("orchestrator", app="gimp", goal="g", tool_hint="t", l0="", l1="", graph="", history="", repair="",
+                  remaining_usd=0.1, max_groups=3, tools="", iteration=2, todo_count=0, todo_open="", caps_count=0,
+                  caps_open="", brief="GIMP: raster image editor.", home="The empty image window.",
+                  targets=["crop an image", "add text"], unreached=["add text"], reached=["crop an image"])
+    assert "GIMP: raster image editor." in text and "The empty image window." in text
+    assert "- crop an image (reached)" in text and "- add text\n" in text
+    assert "The user asked for these tasks ONLY" in text and "Reached so far: crop an image." in text
+    plain = render("orchestrator", app="x", goal="g", tool_hint="t", l0="", l1="", graph="", history="", repair="",
+                   remaining_usd=0.1, max_groups=3, tools="", iteration=1, todo_count=0, todo_open="", caps_count=0,
+                   caps_open="", brief="", home="", targets=[], unreached=[], reached=[])
+    assert "ONLY" not in plain and "research on the web" not in plain and "Exploring goes on by itself" in plain
+
+
+def test_the_status_line_counts_targets_and_shows_research() -> None:
+    from rich.console import Console
+
+    from nightskill.progress import RunBar
+
+    bar = RunBar(Console(file=io.StringIO()), 0.5, enabled=False)
+    bar.on_event({"type": "research", "payload": {"phase": "step", "message": "search"}})
+    assert bar.phase == "researching"
+    bar.on_event({"type": "plan", "payload": {"groups": [], "targets": [{"name": "a", "reached": True},
+                                                                         {"name": "b", "reached": False}]}})
+    assert "targets 1/2" in bar.text()
+
+
+def test_lite_prints_the_research_and_the_first_look() -> None:
+    from rich.console import Console
+
+    from nightskill.lite import Progress
+
+    p = Progress(Console(file=io.StringIO()), "r1", 0.5, bar=False)
+    line = p.line({"type": "research", "payload": {"phase": "done", "category": "team messenger", "searched": True,
+                                                   "targets": [{"name": "send a message"}, {"name": "set [status]"}]}})
+    assert "team messenger: 2 tasks from the web: send a message; set \\[status]" in line
+    assert "first look" in p.line({"type": "home", "payload": {"screen": "A channel list"}})
+    line = p.line({"type": "plan", "payload": {"done": True, "groups": [], "targets": [{"name": "a", "reached": True}]}})
+    assert "every target reached (targets reached 1/1)" in line
+
+
+def test_learn_passes_targets_and_no_research_to_lite(monkeypatch: pytest.MonkeyPatch, tmp_path) -> None:
+    from typer.testing import CliRunner
+
+    from nightskill import cli, lite
+
+    seen: dict[str, Any] = {}
+    monkeypatch.setattr(cli, "_resolve_app", lambda name, **k: name)
+    monkeypatch.setattr(cli, "_host_ready", lambda *a, **k: None)
+    monkeypatch.setattr(cli, "_ok_to_use_screen", lambda *a, **k: False)
+
+    def fake_run(app_name, opts, console):  # noqa: ANN001, ARG001
+        seen.update(app=app_name, targets=opts.targets, research=opts.research)
+        return {"status": "done", "app": app_name, "outputs": str(tmp_path)}
+
+    monkeypatch.setattr(lite, "run_lite", fake_run)
+    f = tmp_path / "tasks.txt"
+    f.write_text("crop an image\n")
+    res = CliRunner().invoke(cli.app, ["learn", "gimp", "--lite", "-t", "add text", "--targets-file", str(f),
+                                       "--no-research", "--no-browser"])
+    assert res.exit_code == 0, res.output
+    assert seen == {"app": "gimp", "targets": ["add text", "crop an image"], "research": False}
+
+
+# A whole focused run on the fake editor ---------------------------------------------------------------
+
+
+def _png() -> bytes:
+    from PIL import Image
+
+    buf = io.BytesIO()
+    Image.new("RGB", (64, 40), "white").save(buf, format="PNG")
+    return buf.getvalue()
+
+
+class PngEditor(FakeEditor):
+    async def screenshot(self) -> bytes:
+        return _png()
+
+
+class PngPool(Pool):
+    from contextlib import asynccontextmanager
+
+    @asynccontextmanager
+    async def acquire(self, *, run_id, agent_id, group_id=None, platform="linux"):  # noqa: ANN001, ARG002
+        from nightskill.sandbox.pool import Slot
+
+        d = PngEditor()
+        self.drivers.append(d)
+        yield Slot(name="slot1", index=1, api_url="http://fake", vnc_url="http://fake/vnc"), d
+
+
+@pytest.mark.db
+async def test_a_focused_run_researches_looks_plans_its_targets_and_ends_when_they_are_reached(db, fake_llm, monkeypatch):
+    pool = PngPool()
+    monkeypatch.setattr(orch, "get_pool", lambda: pool)
+    import nightskill.config as config
+    import nightskill.generation.pipeline as pipeline
+
+    generated: list[str] = []
+
+    async def no_generation(run_id, app_name, only=None, e2e=None):  # noqa: ANN001, ARG001
+        generated.append(app_name)
+        return {"verified": 0, "failed": 0, "tools": []}
+
+    monkeypatch.setattr(pipeline, "generate_for_run", no_generation)
+    settings = config.get_settings()
+    monkeypatch.setattr(type(settings), "action_delay_s", 0.0, raising=False)
+    real_settings = config.get_settings
+    monkeypatch.setattr(orch, "get_settings", lambda: real_settings().model_copy(update={"research": True}))
+    real_get_app = config.get_app
+    editor = {"name": "editor", "title": "Editor", "kind": "desktop", "goal": "Learn typing", "launch": "true"}
+    monkeypatch.setattr(orch, "get_app", lambda name: editor if name == "editor" else real_get_app(name))
+    monkeypatch.setattr(R, "get_app", lambda name: editor if name == "editor" else real_get_app(name))
+
+    fake_llm.answers["researcher"] = rs.AppBrief(
+        summary="A text editor.", category="text editor", features=["editing"],
+        targets=[rs.Target(name="copy text", how="Edit > Copy"), rs.Target(name="share online", risky=True)],
+        avoid=["Share Online"])
+    fake_llm.answers["home_reader"] = orch.HomeLook(screen="An editor with File, Edit and View menus.",
+                                                    starts=["copy text: the Edit menu"], order=["copy text"])
+    prompts: list[str] = []
+
+    def planner(messages, schema):  # noqa: ANN001, ARG001
+        prompts.append(str(messages[-1].content))
+        if len(prompts) == 1:
+            return orch.Plan(rationale="the target", groups=[
+                orch.GroupPlan(key="A", title="Copy text", objective="Copy text with Edit > Copy", tools=["click", "key"],
+                               max_steps=10)])
+        # The group "Copy text" reached its objective: that target is reached without the planner saying so. The
+        # planner reports the other one (learned on the way).
+        return orch.Plan(rationale="paste is done too", reached=["Paste the text"], groups=[
+            orch.GroupPlan(key="B", title="Explore View", objective="Open View", tools=["click"])])
+
+    fake_llm.answers["orchestrator"] = planner
+    fake_llm.answers["explorer"] = narrow_explorer
+
+    run = await R.create_run("editor", budget_usd=0.3, targets=["copy text", "paste text"])
+    assert run["goal"].startswith("Learn to do exactly these tasks in Editor")
+    assert run["settings"]["targets"] == ["copy text", "paste text"]
+    assert await R.execute_run(run["id"]) == {"status": "done"}
+
+    assert fake_llm.calls[:2] == ["researcher", "home_reader"]  # before any plan
+    assert "A text editor." in prompts[0] and "An editor with File, Edit and View menus." in prompts[0]
+    assert "The user asked for these tasks ONLY" in prompts[0] and "- copy text\n" in prompts[0]
+    assert "- copy text (reached)" in prompts[1] and "- paste text\n" in prompts[1]
+    assert len(prompts) == 2 and generated == ["editor"]  # every target reached: no group B
+    async with get_engine().connect() as conn:
+        groups = [dict(r._mapping) for r in await conn.execute(
+            select(task_groups).where(task_groups.c.run_id == run["id"]))]
+        kinds = [r.type for r in await conn.execute(select(events.c.type).where(events.c.run_id == run["id"]))]
+        row = (await conn.execute(select(runs).where(runs.c.id == run["id"]))).first()
+    assert [g["title"] for g in groups if not g["title"].startswith("Unexplored")] == ["Copy text"]
+    assert not any("View" in g["title"] for g in groups)  # nothing outside the target
+    assert all("Never complete these in this app" in g["objective"] and "Share Online" in g["objective"] for g in groups)
+    assert "research" in kinds and "home" in kinds
+    assert row.settings["research"]["brief"]["category"] == "text editor"
+    assert row.settings["home"]["starts"] == ["copy text: the Edit menu"]
+
+
+@pytest.mark.db
+async def test_a_run_without_research_goes_straight_to_planning(db, fake_llm, monkeypatch):
+    run = await R.create_run("calculator", budget_usd=0.1, research=False)
+    state = R.initial_state(run)
+    assert state["no_research"] is True
+    out = await orch.research_node({**state}, {})
+    assert out == {"brief": "", "home": "", "avoid": []} and fake_llm.calls == []

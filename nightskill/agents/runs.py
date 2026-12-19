@@ -29,16 +29,21 @@ def new_run_id(app: str) -> str:
 
 
 async def create_run(app: str, budget_usd: float | None = None, goal: str | None = None,
-                     repair: dict[str, str] | None = None) -> dict[str, Any]:
+                     repair: dict[str, str] | None = None, targets: list[str] | None = None,
+                     research: bool = True) -> dict[str, Any]:
     """A learning run. With `repair` ({tool: why it fails}), a repair run: it explores only what those tools need
-    and regenerates only them; the other shipped tools stay as they are."""
+    and regenerates only them; the other shipped tools stay as they are. With `targets` (tasks the user wants),
+    the run learns those tasks only and ends when they are reached."""
+    from nightskill.agents.research import targets_goal
+
     spec = get_app(app)  # raises KeyError for unknown apps
     settings = get_settings()
     run_id = new_run_id(app)
+    targets = [t.strip() for t in targets or [] if t and t.strip()][:30]
     row = {
         "id": run_id,
         "app": app,
-        "goal": goal or spec["goal"].strip(),
+        "goal": goal or (targets_goal(spec, targets) if targets else spec["goal"].strip()),
         "status": "queued",
         "budget_usd": float(budget_usd if budget_usd is not None else settings.max_run_usd),
         "cost_usd": 0.0,
@@ -47,19 +52,25 @@ async def create_run(app: str, budget_usd: float | None = None, goal: str | None
             "max_steps_per_group": settings.max_steps_per_group,
             "roles": {r["role"]: r.get("alias") for r in get_router(reload=True).role_table()},
             **({"repair": repair} if repair else {}),
+            **({"targets": targets} if targets else {}),
+            **({"research": False} if not research else {}),
         },
         "summary": {},
     }
     async with get_engine().begin() as conn:
         await conn.execute(insert(runs).values(**row))
     await control.reset(run_id)
-    await emit(run_id, "run_created", {"app": app, "budget_usd": row["budget_usd"]})
+    await emit(run_id, "run_created", {"app": app, "budget_usd": row["budget_usd"], "targets": targets})
     return row
 
 
 def initial_state(run: dict[str, Any]) -> dict[str, Any]:
     state: dict[str, Any] = {"run_id": run["id"], "app": run["app"], "goal": run["goal"], "iteration": 0, "repairs": 1,
                              "history": []}
+    if (run.get("settings") or {}).get("research") is False:
+        state["no_research"] = True
+    if (run.get("settings") or {}).get("targets"):
+        state["targets"] = list(run["settings"]["targets"])
     repair = (run.get("settings") or {}).get("repair")
     if repair:  # start where a normal run's repair round starts: with the tools that fail and why
         state["failed_tools"] = [{"name": n, "reason": why, "status": "failed", "needs_knowledge": True}
@@ -144,7 +155,7 @@ async def recover_interrupted_runs() -> list[str]:
     async with get_engine().begin() as conn:
         rows = await conn.execute(
             update(runs)
-            .where(runs.c.status.in_(["running", "generating", "queued"]))
+            .where(runs.c.status.in_(["running", "researching", "generating", "queued"]))
             .values(status="paused", pause_reason="worker restarted: resume to continue from the last checkpoint")
             .returning(runs.c.id)
         )
