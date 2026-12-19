@@ -63,6 +63,9 @@ class AppBrief(BaseModel):
     targets: list[Target] = Field(default_factory=list, description="Tasks to learn, most common first")
     avoid: list[str] = Field(default_factory=list, description="Actions a learning run must not complete in this "
                              "app because they reach other people or cannot be undone")
+    start: str = Field("", description="What a fresh copy of the app needs before most tasks can be done, and how "
+                       "to make it in the app itself: 'create a blank image with File > New, then OK' for an image "
+                       "editor that opens with no image; '' when the tasks work on the first screen")
     ui_terms: list[str] = Field(default_factory=list, description="Names the app uses for its parts (channel, "
                                 "thread, layer, workspace), so the explorer recognises them on screen")
     sources: list[str] = Field(default_factory=list, description="URLs the brief relies on")
@@ -295,6 +298,8 @@ def brief_text(r: Research, limit: int = 20) -> str:
         lines.append("(from the model's own knowledge, no web search)")
     if b.features:
         lines.append("Features: " + "; ".join(b.features[:12]))
+    if b.start.strip():
+        lines.append("Before the tasks: " + b.start.strip())
     if b.ui_terms:
         lines.append("The app calls its parts: " + ", ".join(b.ui_terms[:20]))
     if b.targets:
@@ -327,12 +332,29 @@ def words(text: str) -> set[str]:
     return out
 
 
-def relevant(text: str, targets: list[str], strong: bool = False) -> bool:
+def generic_words(targets: list[str], app_title: str = "") -> set[str]:
+    """Words that cannot tell a control's task apart: those in the app's name, and those in more than half of the
+    targets. In GIMP 'image' is both, and 'Flatten Image' is not about 'scale the image'."""
+    out = words(app_title)
+    if len(targets) >= 2:
+        counts: dict[str, int] = {}
+        for t in targets:
+            for w in words(t):
+                counts[w] = counts.get(w, 0) + 1
+        out |= {w for w, n in counts.items() if n * 2 > len(targets)}
+    return out
+
+
+def relevant(text: str, targets: list[str], strong: bool = False, ignore: set[str] | frozenset[str] = frozenset()) -> bool:
     """Whether `text` is about one of the targets. A control ('menu item Copy') needs one meaningful word in common
-    with a target; with `strong` (a capability: 'Recall a stored number from memory') half the target's words."""
-    ws = words(text)
+    with a target; with `strong` (a capability: 'Recall a stored number from memory') half the target's words.
+    Words in `ignore` (generic_words) do not count, unless a target has no other words."""
+    every = words(text)
     for t in targets:
-        tw = words(t)
+        tw = words(t) - ignore
+        ws = every - ignore
+        if not tw:
+            tw, ws = words(t), every
         if len(ws & tw) >= (max(1, (len(tw) + 1) // 2) if strong else 1):
             return True
     return False

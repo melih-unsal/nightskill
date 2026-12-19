@@ -39,7 +39,9 @@ Rules:
 - There are no search results. Write the brief from what you know about this app, keep it to what you are sure of,
   and leave "how" empty where you are not sure.
 {% endif %}
-- "how" is short: a menu path ("Edit > Preferences"), a button or icon name, a shortcut, the screen it is on.
+- "how" is short: a menu path ("Edit > Preferences"), a button or icon name, a shortcut, the screen it is on. Give
+  the shortest reliable way, and prefer typing a value over picking it from a long list: a file type usually comes
+  from the name's extension ("File > Export As, type a name ending in .png, Export, then Export again").
 - Mark a target risky when doing it for real reaches other people, spends money or cannot be undone: sending or
   posting, liking or reacting, commenting, inviting, following, deleting the person's existing data, buying, logging
   out, changing an account's security, and changing what other people see of the account (profile photo, name, bio,
@@ -47,6 +49,9 @@ Rules:
   learns where these are and how to fill them in, and stops before the final click. Deleting or editing something
   the agent made itself in a local app (a note, a file, a cell) is not risky.
 - "avoid" lists such final actions in this app's own words ("Send", "Post", "Like", "Delete workspace").
+- "start" says what a fresh copy of the app needs before the tasks can be done and how to make it inside the app
+  (an image editor opens with no image: "create a blank image with File > New, then OK"; a spreadsheet needs a few
+  cells of data). Leave it empty when the tasks work on the first screen. Never ask for files on disk.
 - ui_terms are the names the app gives its parts (channel, thread, workspace, layer, cell), at most 20.
 - Never invent URLs: sources are result URLs you used.
 {% if not final %}

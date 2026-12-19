@@ -33,8 +33,9 @@ def is_url(text: str) -> bool:
 
 
 def score(query: str, name: str, spec: dict[str, Any]) -> float:
-    """How well `query` names the app: 1.0 for its exact name or title, about 0.8 for a typo, 0.7 when every
-    word of the query is in the app's title or goal ("calc" for LibreOffice Calc)."""
+    """How well `query` names the app: 1.0 for its exact name or title, 0.95 for its name without a version
+    number (gimp for gimp-2.10), about 0.8 for a typo, 0.7 when every word of the query is in the app's title or
+    goal ("calc" for LibreOffice Calc)."""
     q = norm(query)
     if not q:
         return 0.0
@@ -42,6 +43,9 @@ def score(query: str, name: str, spec: dict[str, Any]) -> float:
     exact = {norm(name), norm(title), norm(re.sub(r"\(.*?\)", "", title))}
     if q in exact:
         return 1.0
+    # the program without its version: "gimp" for gimp-2.10, "python" for python3.12
+    if q in {norm(re.sub(r"[-_ ]?v?\d+(\.\d+)*$", "", n)) for n in (name, title)}:
+        return 0.95
     best = max(difflib.SequenceMatcher(None, q, n).ratio() for n in exact if n)
     qw = words(query)
     about = words(title) | words(name.replace("-", " ")) | words(spec.get("goal") or "")

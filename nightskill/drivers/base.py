@@ -219,7 +219,18 @@ class Snapshot(BaseModel):
             lines.append("visible text: " + " | ".join(t[:60] for t in self.texts[:20]))
         acts = self.actionable()
         lines.append(f"actionable elements ({len(acts)}):")
-        for e in acts[:max_elements]:
+        # The window in front first: with a dialog open over a big main window (GIMP's Export Image), the dialog's
+        # own controls would otherwise come after the main window's and be cut off.
+        front = [e for e in acts if e.window and e.window == self.window_title] if len(self.windows) > 1 else []
+        if front and len(front) < len(acts):
+            rest = [e for e in acts if e.window != self.window_title]
+            acts = front + rest
+            heads = {0: f"  in the window in front, {self.window_title!r}:", len(front): "  in the other windows:"}
+        else:
+            heads = {}
+        for i, e in enumerate(acts[:max_elements]):
+            if i in heads:
+                lines.append(heads[i])
             lines.append("  " + e.short())
         if len(acts) > max_elements:
             lines.append(f"  ... {len(acts) - max_elements} more")
