@@ -10,13 +10,14 @@ the vision fallback, when the accessibility tree is missing or useless.
 from __future__ import annotations
 
 import os
-
 import re
 import time
 from abc import ABC, abstractmethod
 from typing import Any, Literal
 
 from pydantic import BaseModel, Field
+
+from nightskill.drivers.words import ACCOUNT_DANGER_RX, COMPOSER_RX, MESSAGE_RX, SEARCH_RX, fold
 
 ACTIONABLE_ROLES = {
     "push button",
@@ -75,7 +76,7 @@ def drag_points(box: tuple[float, float, float, float], text: str | None) -> tup
     return x + fx1 * w, y + fy1 * h, x + fx2 * w, y + fy2 * h
 
 # Web element hints shown to the agent, in this order (see BrowserDriver).
-WEB_HINTS = ("css", "href", "placeholder", "type", "options", "context", "expanded", "required", "repeat")
+WEB_HINTS = ("detail", "icon", "css", "href", "placeholder", "type", "options", "context", "expanded", "required", "repeat")
 
 
 SHORT_ID = re.compile(r"^e\d+\s+")
@@ -136,6 +137,8 @@ class Element(BaseModel):
         sel = {"role": self.role, "name": self.name, "path": self.path, "window": self.window}
         if self.attrs.get("css"):
             sel["css"] = self.attrs["css"]
+        if self.attrs.get("detail"):
+            sel["entry"] = True  # one of a list that moves: its place says nothing about which one it is
         return sel
 
     def label(self) -> str:
@@ -146,7 +149,7 @@ class Element(BaseModel):
         """One line per element, the format agents see."""
         parts = [self.id, self.role]
         if self.name:
-            parts.append(repr(self.name[:60]))
+            parts.append(repr(self.name[:CUT_NAME]))
         if self.value and self.value != self.name:
             parts.append(f"value={self.value[:60]!r}")
         flags = [s for s in self.states if s in ("checked", "selected", "focused", "expanded", "insensitive", "editable")]
@@ -158,6 +161,8 @@ class Element(BaseModel):
                 continue
             if key == "css":
                 parts.append(v)
+            elif key == "detail":  # an entry of a list: what it shows now, next to the name it keeps
+                parts.append(f"shows {v[:60]!r}")
             elif key == "context":
                 parts.append(f"in {v[:50]!r}")
             elif key == "href":
@@ -291,16 +296,6 @@ class ActionResult(BaseModel):
 # typing into a message box, Enter outside a search field, and clicks on bare screen points (an unnamed icon may
 # be Send). The run still opens, reads and searches everything.
 ACCOUNT_ENV = "NIGHTSKILL_ACCOUNT_MODE"
-ACCOUNT_DANGER_RX = re.compile(
-    r"\b(send|post|publish|share|reply|replies|react|reaction|forward|delete|remove|archive|leave|block|report|"
-    r"invite|kick|ban|mute|unsubscribe|subscribe|upload|attach|submit|pin|star|call|huddle|join|follow|unfollow|"
-    r"like|comment|retweet|repost|pay|buy|purchase|order|transfer|log ?out|sign ?out|log ?off|unlink|deactivate|"
-    r"clear (chat|history|messages)|edit message|mark (all )?as read|save)\b",
-    re.I,
-)
-COMPOSER_RX = re.compile(r"\b(message|reply|comment|post|chat|compose|write|thread|caption|status|what'?s on your "
-                         r"mind|type (a|your)|draft|note to)\b", re.I)
-SEARCH_RX = re.compile(r"\b(search|find|filter|jump to|go to|look ?up|query)\b", re.I)
 SEARCH_ROLES = {"search box", "searchbox", "combo box", "combobox", "spin button"}
 ENTER_KEYS = {"return", "enter", "kp_enter"}
 # Keys that only move around or look things up. Any other key may be an app's shortcut in your account (Gmail
@@ -317,12 +312,25 @@ def account_mode() -> bool:
 
 def _label(el: "Element") -> str:
     a = el.attrs or {}
-    return " ".join(x for x in (el.name, a.get("placeholder", ""), a.get("href", "").replace("/", " ").replace("-", " "),
-                                a.get("aria", ""), a.get("title", "")) if x)
+    # What the page calls the control whatever language it shows: an icon's name ("send"), a test id ("compose-box").
+    marks = [re.sub(r"[\W_]+", " ", a.get(k, "")) for k in ("icon", "css", "href")]
+    return " ".join(x for x in (el.name, a.get("placeholder", ""), a.get("aria", ""), a.get("title", ""), *marks) if x)
 
 
 def _is_search(el: "Element | None") -> bool:
-    return el is not None and ((el.role or "").lower() in SEARCH_ROLES or bool(SEARCH_RX.search(_label(el))))
+    if el is None:
+        return False
+    if (el.role or "").lower() in SEARCH_ROLES or el.attrs.get("type") == "search" or el.attrs.get("search"):
+        return True
+    if el.attrs.get("editor") and MESSAGE_RX.search(_label(el)):
+        return False  # a message box, also when the person it writes to has a name that reads like a search
+    return bool(SEARCH_RX.search(_label(el)))
+
+
+def writes_message(el: "Element") -> bool:
+    """A field that is not a search and writes something others may read: named like a message box, or any rich or
+    many-line text field, whatever its name says in whatever language."""
+    return not _is_search(el) and (bool(el.attrs.get("editor")) or bool(COMPOSER_RX.search(_label(el))))
 
 
 def account_refusal(driver: Any, action: "Action", el: "Element | None" = None) -> str | None:
@@ -357,7 +365,7 @@ def account_refusal(driver: Any, action: "Action", el: "Element | None" = None) 
     if kind == "type":
         search = _is_search(el)
         driver._account_search = search
-        if not search and COMPOSER_RX.search(label):
+        if writes_message(el):
             return f"typing into '{el.name or label}' writes a message: {why}"
     return None
 
@@ -392,6 +400,9 @@ class UIDriver(ABC):
 ENTRY_ROLES = {"link", "listitem", "list item", "row", "table row", "cell", "table cell", "option", "heading"}
 
 
+CUT_NAME = 60  # Element.short() shows this many characters of a name
+
+
 def resolve_selector(elements: list[Element], selector: dict[str, Any]) -> Element | None:
     """Find an element by path first, then by role and name. Used by every driver."""
     if not selector:
@@ -413,6 +424,18 @@ def resolve_selector(elements: list[Element], selector: dict[str, Any]) -> Eleme
         loose = [e for e in elements if e.name.strip().lower() == str(name).strip().lower()]
         if loose:
             return loose[0]
+        # As a person retypes it: "canim ablacigim" is "Canım Ablacığım❤️". Two different ones that read the same
+        # are not guessed between.
+        want = fold(str(name))
+        same = [e for e in elements if e.role == role and want and fold(e.name) == want]
+        if same and len({e.name for e in same}) == 1:
+            return same[0]
+        if len(str(name)) >= CUT_NAME:
+            # Screens list long names cut short (Element.short), and a name copied from there is the same control.
+            cut = [e for e in elements if e.role == role and (e.name.startswith(str(name)) or fold(
+                f"{e.name} {e.attrs.get('detail', '')}").startswith(want))]
+            if cut and len({e.name for e in cut}) == 1:
+                return cut[0]
         if role in ENTRY_ROLES and len(str(name).strip()) > 1:
             # A list entry is named after its data and more ("rails 8.1.4 Full-stack framework. 831,370,423"):
             # a tool names it by the data alone. The first entry that starts with the whole word is the one.
@@ -431,9 +454,9 @@ def resolve_selector(elements: list[Element], selector: dict[str, Any]) -> Eleme
             shown = [e for e in elements if e.role == role and e.name.startswith(label.group(1) + ":")]
             if len(shown) == 1:
                 return shown[0]
-    if path:
+    if path and not (name and selector.get("entry")):
         for e in elements:
-            if e.path == path:
+            if e.path == path and not (name and e.attrs.get("detail")):  # another entry took the place: not this one
                 return e
     if role and not name and not path:
         # Unnamed element (e.g. the main text area): the first one with that role.

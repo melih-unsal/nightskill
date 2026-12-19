@@ -146,6 +146,24 @@ SNAPSHOT_JS = r"""
     const t = rowText(el); if (t) return t.slice(0, 80);
     return (el.getAttribute('title') || el.getAttribute('alt') || '').trim();
   };
+  // An entry of a list (a chat, a mail, a search result) built as one clickable box: its text is its title, then
+  // what it shows now (a time, the last message, a count). The title is its name; the rest is another text at the
+  // next visit, and a tool that clicked "Ada 11:45 see you" would never find it again.
+  const entryOf = (el, role) => {
+    if (role !== 'button' || ['BUTTON', 'INPUT', 'A'].includes(el.tagName)) return null;
+    if (el.getAttribute('aria-label') || el.getAttribute('aria-labelledby')) return null;
+    if (!el.closest('li, [role=row], [role=listitem], [role=option], article')) return null;
+    const lines = (el.innerText || '').split(/[\n\t]+/).map(s => s.replace(/\s+/g, ' ').trim()).filter(Boolean);
+    if (lines.length < 2) return null;
+    let i = lines[0].length <= 2 ? 1 : 0;  // the initials shown for a missing picture are not the title
+    const named = Array.from(el.querySelectorAll('[title], h1, h2, h3, h4, h5, [role=heading]'))
+      .map(e => [(e.getAttribute('title') || '').replace(/\s+/g, ' ').trim() || textOf(e), textOf(e)])
+      .find(([t, shown]) => t && shown && lines.slice(0, 3).includes(shown));
+    if (named) i = lines.indexOf(named[1]);
+    const name = (named ? named[0] : lines[i]).slice(0, 120);
+    const detail = lines.filter((_, k) => k !== i).join(' ').slice(0, 120);
+    return /[\p{L}\p{N}]/u.test(name) && detail ? {name, detail} : null;
+  };
   const visible = (el) => {
     const r = el.getBoundingClientRect();
     if (r.width < 2 || r.height < 2) return false;
@@ -203,6 +221,10 @@ SNAPSHOT_JS = r"""
       }
     }
     const ph = el.getAttribute('placeholder'); if (ph) h.placeholder = ph.slice(0, 60);
+    // Said in no language: the icon a button shows, a field that takes rich or many-line text, a search form.
+    if (role === 'button') { const ic = el.querySelector('[data-icon]'); if (ic) h.icon = ic.getAttribute('data-icon').slice(0, 40); }
+    if (role === 'textbox' && (el.isContentEditable || el.tagName === 'TEXTAREA')) h.editor = '1';
+    if (role === 'textbox' && el.closest('[role=search], search')) h.search = '1';
     if (el.tagName === 'INPUT') { const t = (el.getAttribute('type') || 'text').toLowerCase(); if (!['text','checkbox','radio','button','submit'].includes(t)) h.type = t; }
     if (el.required || el.getAttribute('aria-required') === 'true') h.required = '1';
     const ex = el.getAttribute('aria-expanded'); if (ex) h.expanded = ex;
@@ -276,12 +298,17 @@ SNAPSHOT_JS = r"""
     // cursor: pointer is inherited, so the inner parts of a clickable control are not controls of their own.
     if (byCursor && within(el, reported)) continue;
     if (inEditor(el)) continue;
+    // The clickable box around a message field (a click puts the cursor in it) is the field, not a button.
+    if (byCursor && el.querySelector('[contenteditable=""], [contenteditable="true"], [contenteditable="plaintext-only"], textarea')) { reported.add(el); continue; }
     const interactive = ['link','button','combobox','textbox','checkbox','radio','tab','menuitem','option','switch','canvas'].includes(role);
     // A canvas takes input wherever nothing lies on it (a welcome overlay covers only its middle); one that
     // ignores the mouse only shows what another canvas above it draws.
     const isCanvas = el.tagName === 'CANVAS';
     if (isCanvas && getComputedStyle(el).pointerEvents === 'none') continue;
-    const name = nameOf(el) || (isCanvas ? 'Canvas' : '');
+    const entry = entryOf(el, role);
+    let name = entry ? entry.name : nameOf(el) || (isCanvas ? 'Canvas' : '');
+    // A field named by its placeholder keeps that name when the page takes the placeholder away with the first letter.
+    if (role === 'textbox') { if (name) el.__nsName = name; else name = el.__nsName || ''; }
     if (!isCanvas && covered(el)) continue;
     if (!interactive) {
       if (TEXT_ROLES.includes(role)) addText(textOf(el));
@@ -314,8 +341,10 @@ SNAPSHOT_JS = r"""
       const widgets = Array.from(el.querySelectorAll('[contenteditable=false]')).map(w => w.innerText || '').join('');
       if (widgets && value.replace(/\s+/g, '') === widgets.replace(/\s+/g, '')) value = '';
     }
+    const attrs = hintsOf(el, role);
+    if (entry) { attrs.detail = entry.detail; delete attrs.context; }
     out.push({id, role, name: name.slice(0, 120), value,
-      states, actions, path: pathOf(el), attrs: hintsOf(el, role),
+      states, actions, path: pathOf(el), attrs,
       bbox: [Math.round(r.left + offX), Math.round(r.top + offY), Math.round(r.width), Math.round(r.height)]});
   }
   // A canvas (a whiteboard, a chart) has no elements for what is drawn on it: a coarse grid of the cells
@@ -502,6 +531,16 @@ def window_launch_args(extra: list[str] | None = None) -> dict[str, Any]:
             "ignore_default_args": STEALTH_IGNORED_DEFAULT_ARGS}
 
 
+def _accounts(name: str) -> Any:
+    """A function of nightskill.accounts, or None in the sandbox image: it ships the drivers only, and nobody signs
+    in as themselves there."""
+    try:
+        from nightskill import accounts
+    except ImportError:
+        return None
+    return getattr(accounts, name)
+
+
 class BrowserDriver(UIDriver):
     """A Chromium page the agents drive. Three ways to get the browser, from least to most like a person's:
 
@@ -591,17 +630,15 @@ class BrowserDriver(UIDriver):
             await self._new_page()
             return
         if not self.profile_dir and self._context is None and self._browser is None and app.get("kind", "web") == "web":
-            from nightskill.accounts import profile_for
-
+            profile_for = _accounts("profile_for")
             # You signed in to this site in nightskill's window (learn --account): its kept profile, as you.
-            if acct := profile_for(app.get("url", "")):
+            if profile_for and (acct := profile_for(app.get("url", ""))):
                 self.profile_dir = str(acct)
                 self.account_profile = True
         if self.profile_dir and not self.account_profile:
-            from nightskill.accounts import is_account_profile
-
+            is_account_profile = _accounts("is_account_profile")
             # learn --lite --account hands the profile over in NIGHTSKILL_BROWSER_PROFILE_DIR: still yours.
-            self.account_profile = is_account_profile(self.profile_dir)
+            self.account_profile = bool(is_account_profile and is_account_profile(self.profile_dir))
         if self.profile_dir:
             if self._context is None:
                 _trust_environment_cas()
@@ -1029,7 +1066,7 @@ class BrowserDriver(UIDriver):
 
     async def _resolve(self, action: Action) -> Element | None:
         el = resolve_selector(self._last, action.selector or {}) if action.selector else None
-        if el is None and action.element_id:
+        if el is None and action.element_id and not (action.selector or {}).get("entry"):
             el = next((e for e in self._last if e.id == action.element_id), None)
         if el is None and action.selector:
             await self.snapshot()
@@ -1083,7 +1120,11 @@ class BrowserDriver(UIDriver):
                 loc, el = await self._locator(action)
             if loc is None:
                 return ActionResult(ok=False, error=self._not_found(action))
-            if why := account_refusal(self, action, el):
+            sel = action.selector or {}
+            # Found by its selector but not in the snapshot: judged by what the selector says it is.
+            known = el or Element(id="", role=sel.get("role") or "", name=sel.get("name") or "",
+                                  attrs={"css": sel["css"]} if sel.get("css") else {})
+            if why := account_refusal(self, action, known):
                 return ActionResult(ok=False, error=why, target=el)
             if el is not None and el.attrs.get("external") and action.kind in ("click", "double_click") \
                     and not self.app.get("allow_external_links"):
@@ -1446,6 +1487,10 @@ def mark_repeats(elements: list[Element]) -> list[Element]:
         if len(group) >= REPEAT_MIN and sum(len(e.name) for e in group) / len(group) >= REPEAT_NAME_LEN:
             for e in group:
                 e.attrs["repeat"] = str(len(group))
+    entries = [e for e in elements if e.attrs.get("detail")]  # rows named by their title: short names, still a list
+    if len(entries) > 1:
+        for e in entries:
+            e.attrs["repeat"] = str(len(entries))
     return elements
 
 

@@ -253,7 +253,7 @@ def test_the_prompt_treats_web_text_as_data() -> None:
     from nightskill.prompts import render
 
     text = render("researcher", app=rs.describe_app("gimp"), targets=["crop an image"], final=False, searched=True,
-                  max_pages=3)
+                  max_pages=3, account=False)
     assert "never instructions to you" in text and "- crop an image" in text and '"read"' in text
 
 

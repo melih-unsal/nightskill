@@ -66,13 +66,13 @@ def test_the_planner_prompt_lists_targets_brief_and_first_look() -> None:
     text = render("orchestrator", app="gimp", goal="g", tool_hint="t", l0="", l1="", graph="", history="", repair="",
                   remaining_usd=0.1, max_groups=3, tools="", iteration=2, todo_count=0, todo_open="", caps_count=0,
                   caps_open="", brief="GIMP: raster image editor.", home="The empty image window.",
-                  targets=["crop an image", "add text"], unreached=["add text"], reached=["crop an image"])
+                  targets=["crop an image", "add text"], unreached=["add text"], reached=["crop an image"], account=False)
     assert "GIMP: raster image editor." in text and "The empty image window." in text
     assert "- crop an image (reached)" in text and "- add text\n" in text
     assert "The user asked for these tasks ONLY" in text and "Reached so far: crop an image." in text
     plain = render("orchestrator", app="x", goal="g", tool_hint="t", l0="", l1="", graph="", history="", repair="",
                    remaining_usd=0.1, max_groups=3, tools="", iteration=1, todo_count=0, todo_open="", caps_count=0,
-                   caps_open="", brief="", home="", targets=[], unreached=[], reached=[])
+                   caps_open="", brief="", home="", targets=[], unreached=[], reached=[], account=False)
     assert "ONLY" not in plain and "research on the web" not in plain and "Exploring goes on by itself" in plain
 
 
@@ -197,7 +197,7 @@ async def test_a_focused_run_researches_looks_plans_its_targets_and_ends_when_th
             orch.GroupPlan(key="B", title="Explore View", objective="Open View", tools=["click"])])
 
     fake_llm.answers["orchestrator"] = planner
-    fake_llm.answers["explorer"] = narrow_explorer
+    fake_llm.answers["task_explorer"] = narrow_explorer  # tasks of the user get their own role, not "explorer"
 
     run = await R.create_run("editor", budget_usd=0.3, targets=["copy text", "paste text"])
     assert run["goal"].startswith("Learn to do exactly these tasks in Editor")
@@ -221,9 +221,25 @@ async def test_a_focused_run_researches_looks_plans_its_targets_and_ends_when_th
     assert all(g["objective"].startswith("First, unless it is already done on the screen: type a line of sample text")
                for g in groups)
     assert "Before the tasks: type a line of sample text" in prompts[0]
+    assert "explorer" not in fake_llm.calls
+    assert all(g["budget"]["wanted"] == ["copy text", "paste text"] for g in groups)  # the group knows the tasks
+    # the planner asked for click and key only: a task keeps every action tool (typing finds things)
+    assert all({"click", "key", "type", "finish"} <= set(g["tools"]) for g in groups)
     assert "research" in kinds and "home" in kinds
     assert row.settings["research"]["brief"]["category"] == "text editor"
     assert row.settings["home"]["starts"] == ["copy text: the Edit menu"]
+
+
+@pytest.mark.db
+async def test_groups_that_did_nothing_reached_nothing(db, fake_llm) -> None:
+    run = await R.create_run("calculator", budget_usd=0.1, research=False, targets=["add two numbers"])
+    fake_llm.answers["orchestrator"] = orch.Plan(rationale="done", done=True, reached=["add two numbers"])
+    blank = {"key": "A", "title": "Numbers", "status": "done", "steps": 0, "finish_reason": "explored every reachable screen"}
+    config = {"configurable": {"thread_id": run["id"]}}
+    out = await orch.plan({**R.initial_state(run), "iteration": 1, "history": [blank]}, config)
+    assert not out.get("reached")
+    out = await orch.plan({**R.initial_state(run), "iteration": 1, "history": [{**blank, "steps": 3}]}, config)
+    assert out["reached"] == ["add two numbers"]
 
 
 @pytest.mark.db

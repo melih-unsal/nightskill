@@ -23,6 +23,7 @@ from nightskill.db.tables import cost_entries, memory_l2, memory_l3, runs, skill
 from nightskill.events import emit
 from nightskill.generation import render as R
 from nightskill.generation.specs import (QUERY_ROLES, SEARCH_NAME, CodegenOutput, ToolSpec, acts_for_real, annotate, clean_name,
+                                         confidence_from_evidence,
                                          grounding_problem, mark_untested,
                                          simplify_batch,
                                          seen_controls, repeats_other_tool, same_steps, setup_problem,
@@ -769,6 +770,8 @@ async def generate_for_run(run_id: str, app_name: str, only: list[str] | None = 
         why = t.untested or acts_for_real(t)
         if not why:
             continue
+        if t.name not in kept:
+            confidence_from_evidence(t, seen_ui, seen_css)
         mark_untested(t, why)
         if t.name in kept:
             kept.pop(t.name)

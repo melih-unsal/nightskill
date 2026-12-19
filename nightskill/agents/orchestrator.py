@@ -46,6 +46,8 @@ from nightskill.agents.tools import DEFAULT_TOOLS, catalog, validate
 from nightskill.config import get_app, get_settings
 from nightskill.db.engine import get_engine
 from nightskill.db.tables import events, runs, task_groups
+from nightskill.drivers.base import account_mode
+from nightskill.drivers.words import asks_to_send
 from nightskill.events import emit
 from nightskill.log import get_logger, log_context
 from nightskill.memory.l0 import render_l0
@@ -381,6 +383,11 @@ def reached_by_groups(history: list[dict[str, Any]], wanted: list[str], reached:
             about = [t for t in wanted if rs.is_reached(t, [h.get("title", "")])]
             if len(about) == 1 and not rs.is_reached(about[0], out):
                 out.append(about[0])
+            # "Open the chat and find its message box" is the whole task of sending in the user's own account: the
+            # title does not say so in the user's words, the screen it ended on does.
+            sends = [t for t in wanted if asks_to_send(t) and not rs.is_reached(t, out)]
+            if not about and h.get("at_message_box") and len(sends) == 1:
+                out.append(sends[0])
     return out
 
 
@@ -481,7 +488,7 @@ async def plan(state: RunState, config: RunnableConfig) -> dict[str, Any]:
         todo_count=len(open_items), todo_open=todo.summary(open_items, limit=20),
         caps_count=len(untried), caps_open="\n".join(f"- {capcat.describe(c, with_route=False)}" for c in untried[:25]),
         brief=state.get("brief") or "", home=state.get("home") or "", targets=wanted, unreached=unreached,
-        reached=reached,
+        reached=reached, account=account_mode(),
     )
     _, parsed = await invoke(
         CallContext(role="orchestrator", run_id=run_id, agent_id="orchestrator", tags=["plan"]),
@@ -495,10 +502,14 @@ async def plan(state: RunState, config: RunnableConfig) -> dict[str, Any]:
     if repairing and not parsed.groups:
         parsed.done = True
     if not repairing:  # what the planner says earlier groups did end to end
-        reached += [r for r in parsed.reached if r.strip() and not rs.is_reached(r, reached)]
+        # Groups that did nothing (a blank page) reached nothing, whatever the planner reads into their titles.
+        acted = any(int(h.get("steps") or 0) or str(h.get("finish_reason") or "").startswith("objective reached")
+                    for h in state.get("history", []))
+        reached += [r for r in (parsed.reached if acted else []) if r.strip() and not rs.is_reached(r, reached)]
         unreached = [t for t in wanted if not rs.is_reached(t, reached)]
         if wanted and not unreached:
-            parsed.done, parsed.groups = True, []
+            # Every task the user asked for is done: what else the app has is not explored in this run.
+            parsed.done, parsed.groups, open_items, untried = True, [], [], []
 
     existing = await groups_of(run_id)
     planned = [] if parsed.done and not repairing else list(parsed.groups[:4])
@@ -550,9 +561,12 @@ async def plan(state: RunState, config: RunnableConfig) -> dict[str, Any]:
             steps = int(g.max_steps or 15) + (10 if targets[idx] else 0)  # room for the todo share
             rows.append({
                 "id": gid, "run_id": run_id, "key": key, "title": g.title[:200], "objective": g.objective[:1500],
-                "tools": validate(g.tools or DEFAULT_TOOLS), "depends_on": g.depends_on, "status": "pending",
+                # A task for the user keeps every action tool: a planner that left out `type` for "read a chat" also
+                # took away the search that finds the chat, and the agent's typing was dropped without a word.
+                "tools": validate([*(g.tools or []), *DEFAULT_TOOLS] if wanted or not g.tools else g.tools),
+                "depends_on": g.depends_on, "status": "pending",
                 "budget": {"max_steps": max(5, min(steps, settings.max_steps_per_group)), "max_usd": per_group_usd,
-                           **({"focused": True} if wanted else {})},
+                           **({"focused": True, "wanted": wanted} if wanted else {})},
                 "plan_version": iteration, "targets": targets[idx],
             })
         for r in rows:  # map dependency keys to the renamed keys of this round
