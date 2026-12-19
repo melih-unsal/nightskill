@@ -1,5 +1,5 @@
 {
-  "generated": "2026-12-18T12:30:19+00:00",
+  "generated": "2026-12-19T14:05:46+00:00",
   "apps": [
     {
       "name": "abiword",
@@ -205,10 +205,10 @@
         "contributors.json": "c0aee7b692845427fd878c078218c4d8aec6c783fcca5d60db5ad99d026d5931",
         "mcp_server/ns_runtime.py": "d5a800ea53bc4601dbbf51e3ac005424c603a81f7d3b641deafe01b8348a0491",
         "mcp_server/requirements.txt": "92ec64cdffd761d398228fee785a418c7bd39a1ab24e7e0b61457ebb9e57c30d",
-        "mcp_server/server.py": "9943a06d8dd407050db3b2e335b37c59768c2849dffcf70469e7cbcf6cd13456",
+        "mcp_server/server.py": "c9069097b821ffa02d9bd8f253c0e9f0b2458992dd09e50bdab022cff8d52d33",
         "mcp_server/tests/pytest.ini": "cebdc9ab7501b884aefd675a8312e9c55e7d4c92d6fe930b72b5c60aa92edd44",
         "mcp_server/tests/test_admin_panel_tools.py": "d95374467c2e263a125a9f6a2e3a9698cc39111afb14519d6203bb752fa35b28",
-        "mcp_server/tool_specs.json": "1fb3d95b6a022f35b7da756e15249fed180ab7f920b4121443af559042621b73",
+        "mcp_server/tool_specs.json": "639bccbc5fef5d4b991d1b7139b25812bc1fbd6e091e526c7e2eb5a810344811",
         "report.md": "c6421c1ef439b3ef0045960297ef2472a2c23bd1a02beabf9524854f387f35a9",
         "skills/admin-panel-add-customer/SKILL.md": "de866002e86d92d455c39d96ac371bd2f0ef27a7a0edf642476f91f002aacbbe",
         "skills/admin-panel-change-customer-status/SKILL.md": "449a31b858cfdc55f6bd22dca28ce5e494ae571be4110683dd36588ff44cd5e1",
@@ -840,7 +840,7 @@
       "kind": "desktop",
       "platform": "linux",
       "launch": "libreoffice --calc --norestore --nologo",
-      "about": "Learn the spreadsheet: selecting cells through the Name Box, typing values and formulas, reading cell values, and the main menus.",
+      "about": "Learn the spreadsheet: selecting a cell by clicking it (its address is its name), typing values and formulas into cells, reading cell values, formatting the selected cells from the toolbar, and the main menus.",
       "tools": [
         {
           "name": "libreoffice_calc_navigate_to_cell",
