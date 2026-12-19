@@ -774,6 +774,44 @@ def changes_state(spec: ToolSpec) -> bool:
 ENTER_KEYS_RX = re.compile(r"(^|\+)(return|enter|kp_enter)$", re.I)
 
 
+def name_the_contact(spec: ToolSpec) -> ToolSpec:
+    """A tool that reaches others, for anyone: built from a run that wrote to one person, it sometimes comes back with
+    that person in its steps (search 'Ada', click 'Ada ❤️') and only the message as an argument. The name becomes the
+    first argument, and the test keeps the person the run saw. A tool that does not act for real stays as it is:
+    searching the settings for 'Dark mode' and opening it is one task."""
+    from nightskill.drivers.words import SEARCH_RX
+
+    typed = next((i for i, s in enumerate(spec.steps) if s.op == "type" and s.text and "{" not in s.text
+                  and SEARCH_RX.search(s.name or "")), None)
+    if typed is None or not acts_for_real(spec):
+        return spec
+    who = fold(spec.steps[typed].text)
+    opened = next((s.name for s in spec.steps[typed + 1:] if s.op in ("click", "double_click") and s.name
+                   and "{" not in s.name and who and who in fold(s.name)), None)
+    if opened is None:
+        return spec
+    arg = next(a for a in ("contact", "recipient", "chat_name") if a not in {p.name for p in spec.params})
+    text = spec.steps[typed].text or ""
+    # longest first: the entry's own name ("Ada ❤️") holds what was typed ("Ada")
+    literals = sorted({opened, text}, key=len, reverse=True)
+
+    def open_up(value: str | None) -> str | None:
+        for lit in literals:
+            value = re.sub(rf"(?<!\w){re.escape(lit)}(?!\w)", f"{{{arg}}}", value) if value else value
+        return value
+
+    out = spec.model_copy(deep=True)
+    out.steps[typed].text = f"{{{arg}}}"
+    for s in out.steps[typed + 1:]:
+        s.name = open_up(s.name)
+    out.params.insert(0, Param(name=arg, type="string", description="The person or chat to open, as the app names it."))
+    for case in out.tests:
+        case.args.insert(0, ArgValue(name=arg, value=opened))
+    out.name = re.sub(r"_to_\w+$", "", out.name)
+    out.description = f"For any {arg.replace('_', ' ')}: {open_up(out.description)}".replace(f"{{{arg}}}", f"the {arg.replace('_', ' ')}")
+    return out
+
+
 def acts_for_real(spec: ToolSpec) -> str | None:
     """Why calling the tool would act for real, so its test must not run: it presses a control that reaches other
     people (Send, Post, Reply...), presses Enter in a message box, or, in a run in your own account
