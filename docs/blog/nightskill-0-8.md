@@ -192,3 +192,18 @@ learned in:
 pip install -U "nightskill[lite]"
 nightskill install-skills whatsapp
 ```
+
+## 0.8.8: learned apps update themselves, and "sent" means sent
+
+- **`pip install -U` is all.** The apps you already learned get the new version by themselves; the
+  `nightskill install-skills` step of 0.8.7 is no longer needed. Coming from 0.8.7 or older, run any `nightskill` command
+  once, in any folder, and start a new session of your agent:
+
+```bash
+pip install -U "nightskill[lite]"
+nightskill version
+```
+
+- **A tool that sends says so.** It now answers `"status": "sent"` with the chat and the message, once the app shows the
+  message and its box is empty. When it cannot see that, it says "not confirmed" and why, so your agent neither guesses
+  nor sends twice. This works for the messengers you already learned.
