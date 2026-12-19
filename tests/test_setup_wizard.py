@@ -132,6 +132,27 @@ def test_doctor_and_learn_agree_on_the_model_provider(env_file: Path, monkeypatc
     router.get_router(reload=True)
 
 
+def test_doctor_without_the_docker_stack_packages_checks_this_machine(env_file: Path, monkeypatch: pytest.MonkeyPatch) -> None:
+    import sys
+
+    monkeypatch.setitem(sys.modules, "nightskill.sandbox.pool", None)  # pip install "nightskill[demo]": no redis
+    monkeypatch.setenv("ANTHROPIC_API_KEY", "x")
+    res = CliRunner().invoke(cli.app, ["doctor"])
+    assert res.exception is None or isinstance(res.exception, SystemExit), res.output
+    assert "skip Docker stack" in " ".join(res.output.split()) and "ok   model provider" in res.output
+
+
+def test_doctor_says_once_that_no_role_has_a_model(env_file: Path, monkeypatch: pytest.MonkeyPatch) -> None:
+    monkeypatch.delenv("OLLAMA_BASE_URL", raising=False)
+    monkeypatch.delenv("VLLM_BASE_URL", raising=False)
+    res = CliRunner().invoke(cli.app, ["providers"])
+    out = " ".join(res.output.split())
+    assert out.count("no role has a model") == 1 and "explorer" not in out  # not one row per role
+    monkeypatch.setenv("ANTHROPIC_API_KEY", "x")
+    res = CliRunner().invoke(cli.app, ["providers"])
+    assert "explorer" in res.output and "no role has a model" not in res.output
+
+
 def _outputs(tmp_path: Path) -> Path:
     out = tmp_path / "outputs"
     shutil.copytree(ROOT / "outputs" / "todo", out / "todo", ignore=shutil.ignore_patterns("__pycache__", ".pytest_cache"))

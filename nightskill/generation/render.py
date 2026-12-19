@@ -13,7 +13,7 @@ from jinja2 import Environment, FileSystemLoader, StrictUndefined
 
 from nightskill import __version__
 from nightskill.config import get_settings
-from nightskill.generation.specs import PY_TYPES, ToolSpec, mcp_annotations
+from nightskill.generation.specs import ToolSpec, mcp_annotations, py_type
 
 TEMPLATES = Path(__file__).parent / "templates"
 _env = Environment(loader=FileSystemLoader(TEMPLATES), undefined=StrictUndefined, trim_blocks=True, lstrip_blocks=True,
@@ -89,7 +89,8 @@ def render_server(app: dict[str, Any], tools: list[ToolSpec], run_id: str, root:
     shutil.copy(Path(__file__).resolve().parent.parent / "runtime" / "ns_runtime.py", d / "ns_runtime.py")
     date = datetime.now(timezone.utc).strftime("%Y-%m-%d")
     server = _env.get_template("server.py.j2").render(
-        app=app, app_json=json.dumps(app_runtime_spec(app)), tools=tools, py_types=PY_TYPES, run_id=run_id,
+        app=app, app_json=json.dumps(app_runtime_spec(app)), tools=tools, py_type=py_type, run_id=run_id,
+        literal=any(p.options for t in tools for p in t.params),
         date=date, version=__version__, annotations=annotations,
     )
     (d / "server.py").write_text(server)

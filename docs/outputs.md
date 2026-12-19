@@ -125,3 +125,8 @@ description is the sentence that says what it does, a sentence naming a tool to 
 the sentence that says what it returns; the clicks and keys the tool makes are left out. Tools shipped by earlier
 runs keep their names, since agents may already call them.
 
+
+An argument that picks one of a fixed set of controls by its name (the filter links All, Active and Completed, a
+status list) lists them as an enum in the tool's schema, when every one of them was seen while exploring. The
+coding agent sees the allowed values, and a value outside them is refused before the app is touched. Free text and
+data (task titles, names) stay plain strings.

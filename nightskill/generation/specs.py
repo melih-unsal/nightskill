@@ -27,6 +27,10 @@ class Param(BaseModel):
     name: str
     type: Literal["string", "number", "integer"]
     description: str
+    options: list[str] | None = Field(None, description="Only for an argument that picks one of a fixed set of controls "
+                                      "by its name (filter links All/Active/Completed, a status list Lead/Active/"
+                                      "Churned): every name, copied exactly from the screens. Leave out for free text "
+                                      "and for data (task titles, names, ids)")
 
 
 class ArgValue(BaseModel):
@@ -84,6 +88,30 @@ class CodegenOutput(BaseModel):
 
 
 PY_TYPES = {"string": "str", "number": "float", "integer": "int"}
+
+
+def py_type(p: Param) -> str:
+    """The Python annotation of a tool argument in server.py: a Literal for a fixed set of options, so the MCP schema
+    lists them (an enum) and a value outside it is refused before the app is touched."""
+    if p.options:
+        return "Literal[" + ", ".join(repr(o) for o in p.options) + "]"
+    return PY_TYPES[p.type]
+
+
+def ground_options(spec: ToolSpec, seen: dict[str, set[str]]) -> None:
+    """Keep a parameter's `options` only when they are sure: the tool picks a control by the argument alone ("{status}"
+    as a click's name or a select's option), every option was seen as a control while exploring, and every test value
+    is one of them. Anything less and the argument stays free text, as before."""
+    every = set().union(*seen.values()) if seen else set()
+    for p in spec.params:
+        opts = list(dict.fromkeys(o.strip() for o in p.options or [] if o.strip()))
+        whole = re.compile(rf"\s*\{{{re.escape(p.name)}\}}\s*")
+        picks = any((st.op in ("click", "double_click") and whole.fullmatch(st.name or ""))
+                    or (st.op == "select" and whole.fullmatch(st.text or "")) for st in spec.steps)
+        tested = {a.value for case in spec.tests for a in case.args if a.name == p.name}
+        sure = (p.type == "string" and len(opts) >= 2 and picks and bool(every) and all(o in every for o in opts)
+                and tested <= set(opts))
+        p.options = opts if sure else None
 
 
 def coerce(value: str, type_: str) -> Any:
