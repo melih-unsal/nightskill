@@ -9,6 +9,8 @@ the vision fallback, when the accessibility tree is missing or useless.
 
 from __future__ import annotations
 
+import os
+
 import re
 import time
 from abc import ABC, abstractmethod
@@ -282,6 +284,82 @@ class ActionResult(BaseModel):
     error: str | None = None
     target: Element | None = None  # resolved element, for the UI overlay
     point: tuple[int, int] | None = None  # where the pointer went, for the overlay
+
+
+# learn --account: the app is your own account, not a throwaway copy. Whatever an agent plans or a generated
+# test does, the driver refuses what would act in it for real: a click on Send, Post, Reply, Delete and the like,
+# typing into a message box, Enter outside a search field, and clicks on bare screen points (an unnamed icon may
+# be Send). The run still opens, reads and searches everything.
+ACCOUNT_ENV = "NIGHTSKILL_ACCOUNT_MODE"
+ACCOUNT_DANGER_RX = re.compile(
+    r"\b(send|post|publish|share|reply|replies|react|reaction|forward|delete|remove|archive|leave|block|report|"
+    r"invite|kick|ban|mute|unsubscribe|subscribe|upload|attach|submit|pin|star|call|huddle|join|follow|unfollow|"
+    r"like|comment|retweet|repost|pay|buy|purchase|order|transfer|log ?out|sign ?out|log ?off|unlink|deactivate|"
+    r"clear (chat|history|messages)|edit message|mark (all )?as read|save)\b",
+    re.I,
+)
+COMPOSER_RX = re.compile(r"\b(message|reply|comment|post|chat|compose|write|thread|caption|status|what'?s on your "
+                         r"mind|type (a|your)|draft|note to)\b", re.I)
+SEARCH_RX = re.compile(r"\b(search|find|filter|jump to|go to|look ?up|query)\b", re.I)
+SEARCH_ROLES = {"search box", "searchbox", "combo box", "combobox", "spin button"}
+ENTER_KEYS = {"return", "enter", "kp_enter"}
+# Keys that only move around or look things up. Any other key may be an app's shortcut in your account (Gmail
+# deletes a mail with #, archives with e): refused.
+SAFE_KEYS = {"escape", "esc", "tab", "shift+tab", "up", "down", "left", "right", "page_up", "page_down", "pageup",
+             "pagedown", "prior", "next", "home", "end", "ctrl+a", "ctrl+c", "ctrl+f", "ctrl+k", "ctrl+home",
+             "ctrl+end", "alt+left", "alt+right", "f5", "space", "shift+up", "shift+down", "arrowup", "arrowdown",
+             "arrowleft", "arrowright", "backspace", "ctrl+backspace"}
+
+
+def account_mode() -> bool:
+    return os.environ.get(ACCOUNT_ENV, "").strip().lower() in ("1", "true", "yes", "on")
+
+
+def _label(el: "Element") -> str:
+    a = el.attrs or {}
+    return " ".join(x for x in (el.name, a.get("placeholder", ""), a.get("href", "").replace("/", " ").replace("-", " "),
+                                a.get("aria", ""), a.get("title", "")) if x)
+
+
+def _is_search(el: "Element | None") -> bool:
+    return el is not None and ((el.role or "").lower() in SEARCH_ROLES or bool(SEARCH_RX.search(_label(el))))
+
+
+def account_refusal(driver: Any, action: "Action", el: "Element | None" = None) -> str | None:
+    """Why the action must not run in your own account (learn --account), or None. Call it before acting, once
+    without the element and once with it when one was found. Off unless NIGHTSKILL_ACCOUNT_MODE is set."""
+    if not account_mode():
+        return None
+    why = "not done in your own account (learn --account)"
+    kind = action.kind
+    if kind == "key":
+        combos = [k.lower() for k in (action.keys or "").split()]
+        for c in combos:
+            if c.split("+")[-1] in ENTER_KEYS:
+                if not getattr(driver, "_account_search", False):
+                    return f"Enter outside a search field may send: {why}"
+            elif c not in SAFE_KEYS:
+                return f"the key {c} may be a shortcut that changes the account: {why}"
+        return None
+    if kind == "click_xy" or (kind == "type" and el is None and action.x is not None):
+        return f"a click on a bare screen point may hit Send: {why}"
+    if kind == "type" and "\n" in (action.text or ""):
+        return f"a line break in a message box sends it: {why}"
+    if el is None:
+        return None
+    label = _label(el)
+    if kind in ("click", "double_click", "select", "focus", "drag"):
+        driver._account_search = False  # the focus moves: a chat opened after a search focuses its message box
+        m = ACCOUNT_DANGER_RX.search(f"{label} {action.text or ''}" if kind == "select" else label)
+        if m and not _is_search(el):
+            return f"{el.role} '{el.name}' ({m.group(0)}) would act in the account: {why}"
+        return None
+    if kind == "type":
+        search = _is_search(el)
+        driver._account_search = search
+        if not search and COMPOSER_RX.search(label):
+            return f"typing into '{el.name or label}' writes a message: {why}"
+    return None
 
 
 class UIDriver(ABC):

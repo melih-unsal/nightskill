@@ -103,8 +103,13 @@ def file_chooser_in_home(home: Path) -> None:
 class PrivateDesktop:
     """Start with .start(home), use .env for the processes that should run on it, .stop() at the end."""
 
-    def __init__(self, screen: str = SCREEN) -> None:
+    def __init__(self, screen: str = SCREEN, visible: bool = False, own_home: bool = False, title: str = "") -> None:
+        # visible: a window on this screen (Xephyr) instead of an unseen display (Xvfb). own_home: the apps run
+        # with your HOME and settings, so they are the copies you are signed in to (learn --account).
         self.screen = screen
+        self.visible = visible
+        self.own_home = own_home
+        self.title = title or "nightskill"
         self.display = ""
         self.env: dict[str, str] = {}
         self._procs: list[subprocess.Popen] = []
@@ -112,28 +117,34 @@ class PrivateDesktop:
 
     def start(self, home: Path, log_dir: Path | None = None) -> dict[str, str]:
         home = Path(home)
-        (home / ".config").mkdir(parents=True, exist_ok=True)
-        (home / "Documents").mkdir(parents=True, exist_ok=True)
-        file_chooser_in_home(home)
         log_dir = Path(log_dir or home)
         log_dir.mkdir(parents=True, exist_ok=True)
+        if not self.own_home:  # your own HOME is left as it is: no folders made, no settings changed
+            (home / ".config").mkdir(parents=True, exist_ok=True)
+            (home / "Documents").mkdir(parents=True, exist_ok=True)
+            file_chooser_in_home(home)
         n = free_display()
         self.display = f":{n}"
-        self._spawn(["Xvfb", self.display, "-screen", "0", f"{self.screen}x24", "-nolisten", "tcp", "-ac",
-                     "+extension", "RANDR"], log_dir / "xvfb.log", os.environ.copy())
+        if self.visible:
+            self._spawn(["Xephyr", self.display, "-screen", self.screen, "-title", self.title, "-nolisten", "tcp",
+                         "-ac", "-resizeable", "+extension", "RANDR"], log_dir / "xephyr.log", os.environ.copy())
+        else:
+            self._spawn(["Xvfb", self.display, "-screen", "0", f"{self.screen}x24", "-nolisten", "tcp", "-ac",
+                         "+extension", "RANDR"], log_dir / "xvfb.log", os.environ.copy())
         for _ in range(100):
             if os.path.exists(f"/tmp/.X11-unix/X{n}"):
                 break
             time.sleep(0.1)
         else:
             self.stop()
-            raise RuntimeError(f"the private display {self.display} did not start, see {log_dir / 'xvfb.log'}")
-        runtime = home / ".runtime"
+            raise RuntimeError(f"the private display {self.display} did not start, see {log_dir / ('xephyr.log' if self.visible else 'xvfb.log')}")
+        runtime = (log_dir if self.own_home else home) / ".runtime"
         runtime.mkdir(mode=0o700, exist_ok=True)
         env = {k: v for k, v in os.environ.items() if k not in ("DBUS_SESSION_BUS_ADDRESS", "WAYLAND_DISPLAY",
                                                                  "AT_SPI_BUS_ADDRESS", "XDG_SESSION_TYPE")}
-        env.update(DISPLAY=self.display, HOME=str(home), XDG_CONFIG_HOME=str(home / ".config"),
-                   XDG_RUNTIME_DIR=str(runtime), XDG_SESSION_TYPE="x11", **A11Y_ENV)
+        env.update(DISPLAY=self.display, XDG_RUNTIME_DIR=str(runtime), XDG_SESSION_TYPE="x11", **A11Y_ENV)
+        if not self.own_home:
+            env.update(HOME=str(home), XDG_CONFIG_HOME=str(home / ".config"))
         out = subprocess.run(["dbus-launch", "--sh-syntax", "--exit-with-x11"], env=env, capture_output=True, text=True, timeout=20).stdout
         addr = re.search(r"DBUS_SESSION_BUS_ADDRESS='([^']+)'", out)
         pid = re.search(r"DBUS_SESSION_BUS_PID=(\d+)", out)
@@ -146,7 +157,7 @@ class PrivateDesktop:
         if launcher:
             self._spawn([launcher, "--launch-immediately"], log_dir / "atspi.log", env)
             time.sleep(0.6)
-        if shutil.which("gsettings"):
+        if shutil.which("gsettings") and not self.own_home:  # gsettings would change your own settings
             subprocess.run(["gsettings", "set", "org.gnome.desktop.interface", "toolkit-accessibility", "true"],
                            env=env, capture_output=True, timeout=10)
             # GTK 3 apps read the same choice from GSettings (see file_chooser_in_home)

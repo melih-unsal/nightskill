@@ -43,13 +43,29 @@ then uses the app with one tool call per task, instead of a screenshot loop.
 pip install "nightskill[lite]"
 nightskill init                                            # pick a model provider, check the key
 nightskill learn https://your.app --lite --connect claude  # learn, test, install into Claude Code
-nightskill learn slack --lite                              # or a name: the web app, or the app on this computer
+nightskill learn slack --lite --account                    # a name; --account: signed in as you, in its own window
 nightskill learn gimp --lite -t "scale the image" -t "export the image as png"   # only what you need
 ```
 
-Before the first click, a small research agent reads about the app on the web (Tavily, Brave or DuckDuckGo) and
-one vision call reads its home screen, so the explorers go straight to the tasks and never press Send, Post or
-Delete in a real account. See [Web research](docs/research.md).
+**Targets (`-t`, `--target`).** Name the tasks you want, in your words: the run learns only those and ends when every
+one is reached. Repeat `-t`, or give a file with one task per line (`--targets-file tasks.txt`). Without any,
+`nightskill learn` asks "Is there anything in particular you want nightskill to learn?" in the terminal (press
+Enter to learn the whole app), and the Runs page of the control room has the same optional field.
+
+**Tavily.** Before the first click, a small research agent reads about the app on the web and one vision call reads
+its home screen, so the explorers go straight to the tasks and never press Send, Post or Delete in a real account.
+The research works best with a free [Tavily](https://app.tavily.com) key (1000 searches a month). When none is
+found, `nightskill learn` says what it is for and asks for one (hidden, Enter to skip), checks it and saves it in
+`.env`; without one it uses DuckDuckGo, which often blocks scripts. Set it yourself with
+`export TAVILY_API_KEY=tvly-...` or `nightskill init`; Brave Search (`BRAVE_API_KEY`) works too. See
+[Web research](docs/research.md).
+
+**Signed in as you (`--account`).** Slack, WhatsApp and other apps that show little before a sign-in can be learned
+with your account, on your own computer, in a separate window: a web app opens in a browser window that nightskill
+keeps for the site (sign in once; WhatsApp: scan the QR code), and a desktop app on Linux runs with your own HOME
+on a private desktop shown as a window. `nightskill learn` asks for such apps. In your account the run only opens,
+reads and searches: the driver itself refuses Send, Post, Reply, Delete, typing into a message box and Enter
+outside a search field, so nothing is sent or changed for real. See [Your own account](docs/accounts.md).
 
 No key yet? `pip install "nightskill[demo]" && nightskill demo` gives Claude Code tested tools for an example
 admin panel, with no API key and no Docker. Then ask it:
@@ -100,6 +116,7 @@ Those agents fit one-off tasks. nightskill is for the apps your agents use every
 | --- | --- | --- |
 | Learn an app | `nightskill learn calculator` | a name, a description ("a paint program") or a link; it asks "did you mean ...?" when unsure ([web app](docs/videos/learn.mp4), [desktop app](docs/videos/desktop.mp4)) |
 | Learn only what you need | `nightskill learn gimp -t "flip the image"` | the run learns those tasks and stops when every one is reached; `nightskill research APP` shows what it found on the web first ([Web research](docs/research.md)) |
+| Learn it signed in as you | `nightskill learn slack --lite --account` | Slack, WhatsApp and other apps with a sign-in, in a separate window on your computer ([Your own account](docs/accounts.md)) |
 | Install a learned one | `nightskill install admin-panel` | 13 apps and 115 verified tools are already in the [hub](#the-skill-hub) |
 | Teach by showing | `nightskill record APP --name refund` | do a task once in a browser window; it becomes a tested tool ([video](docs/videos/record.mp4)) |
 | Decide what runs | `nightskill policy APP` | tools that delete or overwrite wait for `nightskill approve ID`; `audit` shows every call ([Safety](docs/safety.md), [video](docs/videos/claude.mp4)) |

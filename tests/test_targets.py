@@ -296,3 +296,105 @@ def test_a_group_for_several_targets_does_not_reach_them_by_its_title():
     assert orch.reached_by_groups(one, wanted, ["flip it horizontally"]) == ["flip it horizontally", "scale the image"]
     stuck = [{"status": "done", "finish_reason": "step budget (20) used", "title": "Scale the image"}]
     assert orch.reached_by_groups(stuck, wanted, []) == []
+
+
+def _lite_learn(monkeypatch: pytest.MonkeyPatch, tmp_path, ask: bool) -> dict[str, Any]:
+    from nightskill import cli, lite
+
+    seen: dict[str, Any] = {}
+    monkeypatch.setattr(cli, "_resolve_app", lambda name, **k: name)
+    monkeypatch.setattr(cli, "_host_ready", lambda *a, **k: None)
+    monkeypatch.setattr(cli, "_ok_to_use_screen", lambda *a, **k: False)
+    monkeypatch.setattr(cli, "_interactive", lambda: ask)
+
+    def fake_run(app_name, opts, console):  # noqa: ANN001, ARG001
+        seen.update(app=app_name, targets=opts.targets, research=opts.research)
+        return {"status": "done", "app": app_name, "outputs": str(tmp_path)}
+
+    monkeypatch.setattr(lite, "run_lite", fake_run)
+    return seen
+
+
+def test_learn_asks_what_to_learn_when_no_target_is_given(monkeypatch: pytest.MonkeyPatch, tmp_path) -> None:
+    from typer.testing import CliRunner
+
+    from nightskill import cli
+
+    seen = _lite_learn(monkeypatch, tmp_path, ask=True)
+    res = CliRunner().invoke(cli.app, ["learn", "gimp", "--lite", "--no-research", "--no-browser"],
+                             input="crop an image\n- add text; Crop an image\n\n")
+    assert res.exit_code == 0, res.output
+    assert "anything in particular" in res.output and "only these 2" in res.output
+    assert seen["targets"] == ["crop an image", "add text"]
+    # Enter at once: the whole app, as before
+    res = CliRunner().invoke(cli.app, ["learn", "gimp", "--lite", "--no-research", "--no-browser"], input="\n")
+    assert res.exit_code == 0 and seen["targets"] == [] and "whole app" in res.output
+
+
+def test_learn_does_not_ask_with_targets_yes_or_without_a_terminal(monkeypatch: pytest.MonkeyPatch, tmp_path) -> None:
+    from typer.testing import CliRunner
+
+    from nightskill import cli
+
+    seen = _lite_learn(monkeypatch, tmp_path, ask=True)
+    res = CliRunner().invoke(cli.app, ["learn", "gimp", "--lite", "--no-research", "--no-browser", "-t", "add text"])
+    assert res.exit_code == 0 and "anything in particular" not in res.output and seen["targets"] == ["add text"]
+    res = CliRunner().invoke(cli.app, ["learn", "gimp", "--lite", "--no-research", "--no-browser", "--yes"])
+    assert res.exit_code == 0 and "anything in particular" not in res.output and seen["targets"] == []
+    _lite_learn(monkeypatch, tmp_path, ask=False)
+    res = CliRunner().invoke(cli.app, ["learn", "gimp", "--lite", "--no-research", "--no-browser"])
+    assert res.exit_code == 0 and "anything in particular" not in res.output
+
+
+def _no_search_keys(monkeypatch: pytest.MonkeyPatch, tmp_path) -> Any:
+    env = tmp_path / ".env"
+    monkeypatch.setenv("NIGHTSKILL_ENV_FILE", str(env))
+    for var in ("NIGHTSKILL_SEARCH_PROVIDER", "TAVILY_API_KEY", "BRAVE_API_KEY", "BRAVE_SEARCH_API_KEY"):
+        monkeypatch.delenv(var, raising=False)
+    return env
+
+
+def test_learn_asks_for_a_tavily_key_and_saves_it(monkeypatch: pytest.MonkeyPatch, tmp_path) -> None:
+    import getpass
+    import os
+
+    from typer.testing import CliRunner
+
+    from nightskill import cli
+    from nightskill import search as web
+
+    seen = _lite_learn(monkeypatch, tmp_path, ask=True)
+    env = _no_search_keys(monkeypatch, tmp_path)
+    monkeypatch.setattr(getpass, "getpass", lambda prompt="": "tvly-test-key")
+    checked = []
+    monkeypatch.setattr(web, "check_key", lambda name, key, client=None: checked.append((name, key)) or (True, "key works"))
+    res = CliRunner().invoke(cli.app, ["learn", "gimp", "--lite", "--no-browser", "-t", "crop"])
+    assert res.exit_code == 0, res.output
+    assert "No Tavily key found" in res.output and "1000 free searches" in res.output
+    assert checked == [("tavily", "tvly-test-key")]
+    assert "TAVILY_API_KEY=" in env.read_text() and os.environ["TAVILY_API_KEY"] == "tvly-test-key"
+    assert seen["research"] is True
+    monkeypatch.delenv("TAVILY_API_KEY")
+
+
+def test_learn_goes_on_without_a_tavily_key(monkeypatch: pytest.MonkeyPatch, tmp_path) -> None:
+    import getpass
+
+    from typer.testing import CliRunner
+
+    from nightskill import cli
+
+    _lite_learn(monkeypatch, tmp_path, ask=True)
+    env = _no_search_keys(monkeypatch, tmp_path)
+    monkeypatch.setattr(getpass, "getpass", lambda prompt="": "")
+    res = CliRunner().invoke(cli.app, ["learn", "gimp", "--lite", "--no-browser", "-t", "crop"])
+    assert res.exit_code == 0 and "Going on with DuckDuckGo" in res.output and not env.exists()
+    # a key found, a provider chosen or --no-research: no question
+    for extra, var in ((["-t", "crop"], ("TAVILY_API_KEY", "x")), (["-t", "crop"], ("NIGHTSKILL_SEARCH_PROVIDER", "duckduckgo")),
+                       (["-t", "crop", "--no-research"], None)):
+        if var:
+            monkeypatch.setenv(*var)
+        res = CliRunner().invoke(cli.app, ["learn", "gimp", "--lite", "--no-browser", *extra])
+        assert res.exit_code == 0 and "No Tavily key found" not in res.output
+        if var:
+            monkeypatch.delenv(var[0])

@@ -130,6 +130,9 @@ def daemon(
                                  "instead: what tools of apps learned with --sandbox use"),
     vnc_port: Optional[int] = typer.Option(None, help="--sandbox: also publish the container's screen (noVNC) on "
                                            "this port"),
+    account: bool = typer.Option(False, "--account", help="--private: the apps run with your own HOME (signed in as "
+                                 "you) on a private desktop shown as a window (Xephyr): what tools of apps learned "
+                                 "with --lite --account use"),
 ) -> None:
     """Serve this machine's desktop as a sandbox slot (Linux, Windows or macOS).
 
@@ -171,8 +174,14 @@ def daemon(
                           "Sandbox, see docs/platforms.md"))
         if missing := PD.problems():
             _fail(Problem(f"a private desktop needs {', '.join(missing)}", PD.fix_for(missing)))
-        desk = PD.PrivateDesktop()
-        os.environ.update(desk.start(Path(get_settings().data_dir) / "private-desktop" / f"slot{slot}"))
+        if account:
+            from nightskill.accounts import xephyr_problem
+
+            if problem := xephyr_problem():
+                _fail(Problem(f"--account: {problem}", "run it in your desktop session"))
+        desk = PD.PrivateDesktop(visible=account, own_home=account, title=f"nightskill slot {slot}")
+        folder = Path(get_settings().data_dir) / "private-desktop" / f"slot{slot}"
+        os.environ.update(desk.start(Path.home() if account else folder, folder))
         import signal
 
         def _exit(signum: int, frame: object) -> None:
@@ -278,6 +287,9 @@ def learn(
     connect: Optional[str] = typer.Option(None, "--connect", "-c", metavar="AGENT",
                                           help="When the run ends, copy the skills into this coding agent and "
                                           "register the MCP server: claude, codex, gemini, copilot or all"),
+    account: Optional[bool] = typer.Option(None, "--account/--no-account", help="--lite on your own computer: "
+                                           "use the app signed in as you, in a separate window (Slack, WhatsApp "
+                                           "and other apps that need a sign-in). Asked by default for such apps"),
 ) -> None:
     """Start a learning run, follow it, and (with --connect) give its tools to your coding agent.
 
@@ -296,12 +308,20 @@ def learn(
         os.environ["NIGHTSKILL_NO_PROGRESS"] = "1"
     lite = lite or sandbox
     app_name = _resolve_app(app_name, lite=lite, yes=yes, sandbox=sandbox)
+    ask = _interactive() and not yes
+    if ask and not no_research:
+        _ask_search_key(lite)
+    if ask and not targets and not goal:
+        targets = _ask_targets(app_name)
+    if account and not lite:
+        _fail(Problem("--account works with --lite, on your own computer", "add --lite", code=2))
+    use_account = _account_choice(app_name, account, ask, sandbox) if lite else False
     if lite:
         from nightskill.lite import LiteError, LiteOptions, run_lite
 
         opts = LiteOptions(**_lite_ports(api_port, daemon_port), budget_usd=budget, goal=goal,
                            keep_open=keep_open, show_browser=show_browser, new_run=new, sandbox=sandbox,
-                           targets=targets, research=not no_research,
+                           targets=targets, research=not no_research, account=use_account,
                            open_browser=not no_browser and not os.environ.get("NIGHTSKILL_NO_BROWSER"))
         if not sandbox:
             _host_ready(app_name, yes)
@@ -314,7 +334,7 @@ def learn(
             console.print("stopped: run the same command again to continue, or add --new to start over")
             raise typer.Exit(130) from None
         if agents and res["status"] == "done":
-            _connect(res["app"], agents, Path(res["outputs"]), yes, sandbox=sandbox)
+            _connect(res["app"], agents, Path(res["outputs"]), yes, sandbox=sandbox, account=use_account)
         raise typer.Exit(0 if res["status"] == "done" else 1)
     run = _req("POST", "/api/runs", json={"app": app_name, "budget_usd": budget, "goal": goal,
                                           **({"targets": targets} if targets else {}),
@@ -329,6 +349,127 @@ def learn(
             _connect(app_name, agents, get_settings().outputs_dir / app_name, yes)
     else:
         console.print(f"Follow it with: nightskill status {run['id']}")
+
+
+_NEEDS_SIGN_IN: set[str] = set()  # web apps picked in "did you mean" that the finder said ask for a sign-in
+
+
+def _account_choice(app_name: str, account: Optional[bool], ask: bool, sandbox: bool) -> bool:
+    """learn --lite: whether to use the app signed in as you, in a separate window. --account or --no-account
+    decides; else, for an app that shows little before a sign-in (Slack, WhatsApp...), the question."""
+    from nightskill import accounts
+    from nightskill.config import load_apps_config
+    from nightskill.demo.run import has_screen
+    from nightskill.lite import app_kind, host_platform
+    from nightskill.resolve import is_url
+
+    if sandbox:
+        if account:
+            _fail(Problem("--account uses your own computer, and --sandbox keeps the app away from it",
+                          "leave out one of them", code=2))
+        return False
+    if account is not None:
+        return account
+    if not ask or not has_screen():
+        return False
+    spec = load_apps_config().get(app_name) or ({"url": app_name} if is_url(app_name) else {})
+    if not (app_name in _NEEDS_SIGN_IN or accounts.needs_account(app_name, spec)):
+        return False
+    kind, here = app_kind(app_name), host_platform()
+    if kind == "desktop" and here != "linux":
+        return False  # a Mac: already the app on this screen; Windows: no desktop apps in lite mode
+    from rich.markup import escape
+
+    title = escape(spec.get("title") or app_name)
+    where = ("a browser window of its own (not your browser: your tabs are not touched). You sign in there once; "
+             "later runs and the learned tools stay signed in" if kind == "web" else
+             "a separate window that shows a private desktop, where the app runs with your own HOME: the copy you "
+             "are already signed in to (quit it first)")
+    console.print(f"[yellow]?[/] {title} shows little before you sign in. nightskill can learn it signed in as you, "
+                  f"on this computer, in {where}. The run only opens, reads and searches: nightskill itself refuses "
+                  "Send, Post, Reply, Delete and typing a message there. What is on screen goes to your model "
+                  "provider, so a test workspace keeps your real chats out of it.", soft_wrap=True, highlight=False)
+    return typer.confirm("Use it signed in as you, in a separate window?", default=True)
+
+
+def _interactive() -> bool:
+    """Whether a person is at the terminal to answer a question (not a script, a pipe or CI)."""
+    if os.environ.get("NIGHTSKILL_NO_ASK") or os.environ.get("CI"):
+        return False
+    try:
+        return sys.stdin.isatty() and sys.stdout.isatty()
+    except (AttributeError, ValueError):
+        return False
+
+
+def _ask_targets(app_name: str) -> list[str]:
+    """`learn` without --target: asks whether there is anything in particular to learn. The answers become the
+    run's targets; an empty first answer learns the whole app."""
+    from rich.markup import escape
+
+    console.print(f"[yellow]?[/] Is there anything in particular you want nightskill to learn in "
+                  f"[bold]{escape(app_name)}[/bold]? Type one task per line, in your words (for example: "
+                  "export the page as PDF). Press Enter on an empty line to start; press Enter now to learn "
+                  "the whole app.", soft_wrap=True, highlight=False)
+    out: list[str] = []
+    while len(out) < 20:
+        try:
+            line = typer.prompt(f"Task {len(out) + 1}", default="", show_default=False).strip()
+        except (EOFError, typer.Abort):
+            break
+        if not line:
+            break
+        parts = [re.sub(r"^\s*(?:[-*]|\d+[.)])\s*", "", p) for p in line.split(";")]
+        out += [t for t in _read_targets(parts, None) if t.lower() not in {o.lower() for o in out}]
+    if out:
+        console.print(f"Learning only these {len(out)} task(s); the run ends when every one is reached.",
+                      highlight=False)
+    else:
+        console.print("Learning the whole app.", highlight=False)
+    return out
+
+
+TAVILY_WHY = ("Before it clicks anything, nightskill reads about the app on the web: what it is for, where its "
+              "main tasks are, and what must never be done for real (sending, posting, deleting). With Tavily "
+              "this research is reliable and costs nothing (1000 free searches a month, a key at "
+              "https://app.tavily.com); without a key it uses DuckDuckGo, which often blocks scripts, and then "
+              "only what the model already knows.")
+
+
+def _ask_search_key(lite: bool = True) -> None:
+    """At the start of `learn`: no search key found and no provider chosen, so say why Tavily helps and ask for
+    a key. A key given is checked and saved in the .env file; none, and the run goes on with DuckDuckGo."""
+    import getpass
+
+    from nightskill import search as web
+    from nightskill import setup_wizard as wiz
+
+    if (os.environ.get("NIGHTSKILL_SEARCH_PROVIDER") or "").strip() or wiz.found_search_keys():
+        return
+    path = wiz.env_file()
+    console.print(f"[yellow]note[/] No Tavily key found. {TAVILY_WHY}", soft_wrap=True, highlight=False)
+    try:
+        key = getpass.getpass("TAVILY_API_KEY (hidden; Enter to go on without it): ").strip()
+    except (EOFError, KeyboardInterrupt):
+        key = ""
+    if not key:
+        console.print("Going on with DuckDuckGo. Set NIGHTSKILL_SEARCH_PROVIDER=duckduckgo to stop this question, "
+                      "or add a key later with `nightskill init`.", soft_wrap=True, highlight=False)
+        return
+    ok, why = web.check_key("tavily", key)
+    if not ok:
+        show(console, f"Tavily: {why}", "check the key at https://app.tavily.com; this run goes on with DuckDuckGo")
+        return
+    try:
+        wiz.set_env(path, {"TAVILY_API_KEY": key})
+        where = f"saved TAVILY_API_KEY in {path} (readable by you only)"
+    except OSError as exc:
+        where = f"could not save it in {path} ({exc.strerror}); set TAVILY_API_KEY yourself to keep it"
+    os.environ["TAVILY_API_KEY"] = key
+    console.print(f"[green]ok[/]   {why}; {where}", soft_wrap=True, highlight=False)
+    if not lite:
+        console.print("The API reads it when it starts: restart the stack (docker compose up -d) for runs to use "
+                      "it.", soft_wrap=True, highlight=False)
 
 
 def _read_targets(targets: Optional[list[str]], targets_file: Optional[Path]) -> list[str]:
@@ -451,7 +592,7 @@ def _register_mcp(app_name: str, agent: str, server: str, sandbox_url: str = "ht
 
 
 def _connect(app_name: str, agents: list[str], folder: Path, yes: bool, sandbox_url: str = "http://localhost:7001",
-             app_url: str | None = None, sandbox: bool = False) -> None:
+             app_url: str | None = None, sandbox: bool = False, account: bool = False) -> None:
     """The end of `learn --connect`: the skills into each agent's folder, the MCP server registered, and the
     first thing to ask."""
     from nightskill.generation.install import AGENTS, install
@@ -483,11 +624,16 @@ def _connect(app_name: str, agents: list[str], folder: Path, yes: bool, sandbox_
             console.print("The tools drive the app in the sandbox container: keep one running with "
                           "`nightskill daemon --sandbox --port 7001`.")
         elif spec.get("kind") == "web":
+            from nightskill.accounts import profile_for
+
             console.print("The tools drive the app through a browser slot: keep one running with "
                           "`nightskill daemon --web-only --port 7001`.")
+            if profile_for(spec.get("url") or ""):
+                console.print("It opens the site signed in as you (the window you signed in to). Add "
+                              "NIGHTSKILL_BROWSER_HEADLESS=0 before it to watch it work.", soft_wrap=True)
         elif sys.platform.startswith("linux"):
             console.print("The tools drive the app on a private desktop: keep one running with "
-                          "`nightskill daemon --private --port 7001`.")
+                          f"`nightskill daemon --private{' --account' if account else ''} --port 7001`.")
     from rich.markup import escape
 
     ask = json.dumps(example_prompt(app_name, title, tools))
@@ -641,6 +787,7 @@ def _resolve_lite(q: str, apps: dict[str, Any], yes: bool) -> str:
         web = asyncio.run(L.web_candidates(q))
     options += [("desktop", c["entry"], L.describe(c), c["score"]) for c in desk]
     options += [("web", c["url"], L.describe(c), 0.75) for c in web]
+    _NEEDS_SIGN_IN.update(c["url"] for c in web if c.get("login"))
     if here == "linux":
         with console.status(f"Looking for {q!r} in the apt packages..."):
             apt = L.apt_candidates(q)
@@ -2410,25 +2557,33 @@ def session_export(
 @session_app.command("list")
 def session_list(as_json: bool = typer.Option(False, "--json")) -> None:
     """The saved sessions (sites and counts, never cookie values)."""
-    from nightskill import sessions
+    from nightskill import accounts, sessions
 
     rows = sessions.saved()
+    windows = accounts.saved()
     if as_json:
-        print(json.dumps({"enabled": sessions.enabled(), "sessions": rows}))
+        print(json.dumps({"enabled": sessions.enabled(), "sessions": rows, "signed_in_windows": windows}))
         return
     console.print(f"Saved sessions are {'on' if sessions.enabled() else 'off'}.")
     table = Table("site", "cookies", "storage origins", "saved")
     for r in rows:
         table.add_row(r["host"], str(r["cookies"]), str(r["origins"]), time.strftime("%Y-%m-%d %H:%M", time.localtime(r["saved_at"])))
+    for w in windows:
+        table.add_row(w["host"], "signed-in window (learn --account)", "", time.strftime("%Y-%m-%d %H:%M",
+                                                                                          time.localtime(w["saved_at"])))
     console.print(table)
 
 
 @session_app.command("delete")
 def session_delete(host: str = typer.Argument(..., help="the site, as `session list` shows it")) -> None:
-    """Delete a saved session."""
-    from nightskill import sessions
+    """Delete a saved session, and the site's window profile you signed in to with learn --account."""
+    from nightskill import accounts, sessions
 
-    if not sessions.delete(host):
+    forgot = accounts.forget(host)
+    if forgot:
+        console.print(f"Deleted nightskill's signed-in window for {sessions.host_of(host)}.")
+    if sessions.delete(host):
+        console.print(f"Deleted the session for {sessions.host_of(host)}.")
+    elif not forgot:
         console.print(f"No saved session for {host}.")
         raise typer.Exit(1)
-    console.print(f"Deleted the session for {sessions.host_of(host)}.")
