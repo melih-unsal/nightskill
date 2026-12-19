@@ -93,3 +93,18 @@ opens that pull request for you.
 pip install -U "nightskill[lite]"
 nightskill init        # finds TAVILY_API_KEY or BRAVE_API_KEY, or offers DuckDuckGo
 ```
+
+## 0.8.1: your own account, and a few questions first
+
+- **Signed in as you, in its own window.** `nightskill learn slack --lite --account` (or a link such as
+  `https://web.whatsapp.com`) learns an app with your account on your own computer. A web app opens in a browser
+  window nightskill keeps for the site: sign in once (WhatsApp: scan the QR code), and later runs and the learned
+  tools stay signed in. On Linux a desktop app runs with your own HOME on a private desktop shown as a window. The
+  driver itself refuses Send, Post, Reply, Delete, typing into a message box and Enter outside a search field, so
+  the run only opens, reads and searches. See [Your own account](../accounts.md).
+- **It asks what to learn.** Without `-t`, `nightskill learn` asks whether there is anything in particular to learn;
+  the Runs page of the control room has the same optional field, and the control room now ships in the pip package.
+- **It asks for a Tavily key.** When no search key is found, `learn` says in a few lines what Tavily is for and asks
+  for one (hidden, Enter to skip), checks it and saves it in `.env`.
+- **Fixes.** A run whose tools all failed no longer leaves them behind for the next run to keep as verified, and an
+  app named like a number (`127.0.0.1`) gets tool names that are Python names.
