@@ -10,6 +10,7 @@ export default function Runs() {
   const [app, setApp] = useState<ReadyApp | null>(null);
   const [defaultBudget, setDefaultBudget] = useState<number | null>(null);
   const [budget, setBudget] = useState("");
+  const [targets, setTargets] = useState("");
   const [error, setError] = useState<string | null>(null);
   const [overview, setOverview] = useState<Record<string, number>>({});
   const nav = useNavigate();
@@ -32,7 +33,10 @@ export default function Runs() {
     if (!app) return;
     setError(null);
     try {
-      const run = await api.post<Run>("/api/runs", { app: app.name, budget_usd: budget ? Number(budget) : null });
+      const wanted = parseTargets(targets);
+      const run = await api.post<Run>("/api/runs", {
+        app: app.name, budget_usd: budget ? Number(budget) : null, ...(wanted.length ? { targets: wanted } : {}),
+      });
       nav(`/live/${run.id}`);
     } catch (e: any) {
       setError(e.message);
@@ -54,6 +58,12 @@ export default function Runs() {
             <span>Learn <strong>{app.title}</strong></span>
             <input aria-label="Budget USD" placeholder={defaultBudget != null ? `budget $${defaultBudget.toFixed(2)} (default)` : "budget $ (default)"} value={budget} onChange={(e) => setBudget(e.target.value)} size={14} />
             <button className="btn primary" onClick={start}>Start learning</button>
+            <label className="targets">
+              <span>What should it learn? <span className="muted">(optional)</span></span>
+              <textarea aria-label="Tasks to learn" rows={3} value={targets} onChange={(e) => setTargets(e.target.value)}
+                placeholder={"One task per line, for example:\nexport the image as PNG\nscale the image\nLeave it empty to learn the whole app."} />
+              <span className="muted">The run learns only these tasks and stops when every one is reached.</span>
+            </label>
           </div>
         )}
         {error && <p className="error">{error}</p>}
@@ -95,4 +105,18 @@ export default function Runs() {
       </section>
     </div>
   );
+}
+
+/** The tasks typed into the targets field: one per line (or separated by ";"), list marks and blank lines left out. */
+export function parseTargets(text: string): string[] {
+  const seen = new Set<string>();
+  const out: string[] = [];
+  for (const line of text.split(/[\n;]/)) {
+    const t = line.replace(/^\s*(?:[-*]|\d+[.)])\s*/, "").trim();
+    if (t && !seen.has(t.toLowerCase())) {
+      seen.add(t.toLowerCase());
+      out.push(t);
+    }
+  }
+  return out;
 }

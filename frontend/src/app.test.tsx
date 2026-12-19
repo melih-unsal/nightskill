@@ -132,6 +132,21 @@ describe("pages render", () => {
     expect(await screen.findByRole("button", { name: "Start learning" })).toBeInTheDocument();
     expect(posted).toEqual(["/api/apps/find", "/api/apps/accept"]);
     expect(screen.getByPlaceholderText("budget $0.50 (default)")).toBeInTheDocument();
+    // What to learn is optional: the tasks typed there go with the run, one per line
+    expect(screen.getByText("What should it learn?")).toBeInTheDocument();
+    const runsBefore = routes["/api/runs"];
+    routes["/api/runs"] = { ...run, id: "gn-1", app: "gnumeric" };
+    const sent: unknown[] = [];
+    const fetchMock = globalThis.fetch as unknown as ReturnType<typeof vi.fn>;
+    const inner = fetchMock.getMockImplementation()!;
+    fetchMock.mockImplementation(async (input: string, init?: RequestInit) => {
+      if (init?.method === "POST" && String(input).endsWith("/api/runs")) sent.push(JSON.parse(String(init.body)));
+      return inner(input, init);
+    });
+    fireEvent.change(screen.getByLabelText("Tasks to learn"), { target: { value: "- sum a column\n\n2. sort rows; sum a column" } });
+    fireEvent.click(screen.getByRole("button", { name: "Start learning" }));
+    await waitFor(() => expect(sent).toEqual([{ app: "gnumeric", budget_usd: null, targets: ["sum a column", "sort rows"] }]));
+    routes["/api/runs"] = runsBefore;
     delete routes["/api/apps/find"];
     delete routes["/api/apps/accept"];
   });
