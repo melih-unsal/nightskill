@@ -1,5 +1,5 @@
 """The comparison benchmark: the same 10 tasks for an agent with nightskill tools, with Playwright MCP, and with
-computer use. Plan and results: docs/benchmark.md.
+computer use. Results go to scripts/bench/results/runs.jsonl (not kept in git).
 
     ANTHROPIC_API_KEY=... python scripts/bench/run.py --arms A,B,C --tasks 2 --repeats 1   # a dry run
     ANTHROPIC_API_KEY=... python scripts/bench/run.py --repeats 3 --budget 60              # the full run
