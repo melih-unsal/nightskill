@@ -32,7 +32,7 @@ def todo(tmp_path) -> Path:
 def test_load_reads_the_app_and_its_tools(todo) -> None:
     app, tools = E.load(todo)
     assert app == {"name": "todo", "title": "Tasks (TodoMVC style web app)", "kind": "web",
-                   "url": "http://127.0.0.1:8090/"}
+                   "url": "http://todoapp/"}
     assert [t["name"] for t in tools][:2] == ["todo_add", "todo_mark_done"]
     with pytest.raises(E.ExportError, match="no generated MCP server"):
         E.load(todo.parent)
