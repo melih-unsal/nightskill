@@ -176,7 +176,7 @@ def test_install_into_every_coding_agent(tmp_path, monkeypatch):
         install("calculator", agent="cursor-ish")
 
     server = "/opt/my repo/outputs/calculator/mcp_server/server.py"
-    assert mcp_setup("calculator", "claude", server).startswith("claude mcp add nightskill-calculator -e NIGHTSKILL_SANDBOX_URL=")
+    assert mcp_setup("calculator", "claude", server).startswith("claude mcp add -s user nightskill-calculator -e NIGHTSKILL_SANDBOX_URL=")
     assert mcp_setup("calculator", "codex", server).endswith("-- python '/opt/my repo/outputs/calculator/mcp_server/server.py'")
     conda = mcp_setup("calculator", "claude", server, python="/home/me/miniconda3/envs/ns 312/bin/python")
     assert conda.endswith("-- '/home/me/miniconda3/envs/ns 312/bin/python' '/opt/my repo/outputs/calculator/mcp_server/server.py'")

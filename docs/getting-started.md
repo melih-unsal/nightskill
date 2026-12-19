@@ -54,6 +54,11 @@ that agent and its MCP server registered, after you say yes. No key yet? `pip in
        aria-label="nightskill learn todo --lite --connect claude: the agents explore a todo app, 8 tools are verified and connected to Claude Code"></video>
 <span class="ns-caption">A real run, sped up: <code>nightskill learn todo --lite --connect claude</code> verifies 8 tools in 3.8 minutes for $0.08 and connects them to Claude Code.</span>
 
+`todo` is an example task list that ships with nightskill: outside Docker Compose, the browser slot serves it on
+`http://127.0.0.1:8097/` (`NIGHTSKILL_TODOAPP_PORT`), during the run and later for its tools
+(`nightskill daemon --web-only`). A link whose host does not resolve, or where nothing answers, stops the run
+before anything is planned, with the reason.
+
 The link becomes an app entry in `data/apps.user.yaml` (the same one the app finder makes); the name of an app in
 `config/apps.yaml` works too. Any other name is looked up twice: in the apps installed on this computer (the menu
 entries of Linux, snap and flatpak included, or `/Applications` on a Mac) and on the web (a small model call, or

@@ -134,10 +134,13 @@ artifacts = ["nightskill/_ui/**"]
 # What `learn --sandbox` builds its container from (nightskill/sandbox_container.py).
 "docker/desktop" = "nightskill/_docker_root/docker/desktop"
 "docker/with-proxy-ca.sh" = "nightskill/_docker_root/docker/with-proxy-ca.sh"
+# The example task list (http://todoapp/ in config/apps.yaml), served on 127.0.0.1 outside Compose
+# (nightskill/drivers/bundled_pages.py). Inside the drivers package, so the sandbox container has it too.
+"docker/todoapp" = "nightskill/drivers/_pages/todoapp"
 
 # The source distribution holds what builds and tests the package, not the docs videos, outputs or the UI.
 [tool.hatch.build.targets.sdist]
-include = ["/nightskill", "/tests", "/config", "/docker/desktop", "/docker/with-proxy-ca.sh", "/docs/pypi.md", "/README.md", "/LICENSE", "/pyproject.toml"]
+include = ["/nightskill", "/tests", "/config", "/docker/desktop", "/docker/todoapp", "/docker/with-proxy-ca.sh", "/docs/pypi.md", "/README.md", "/LICENSE", "/pyproject.toml"]
 # The wheel is built from the sdist: the built control room (not in git) must be in it too.
 artifacts = ["nightskill/_ui/**"]
 exclude = ["**/__pycache__"]

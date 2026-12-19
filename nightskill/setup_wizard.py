@@ -153,17 +153,31 @@ class Check:
         self.name, self.ok, self.detail, self.fix, self.apply = name, ok, detail, fix, apply
 
 
+def provider_check() -> Check:
+    """Whether a run can call a model: the same test `nightskill learn` makes before it starts (the providers the
+    router enables), so doctor never says ok to a setup that learn then refuses."""
+    try:
+        from nightskill.models.router import get_router
+
+        enabled = get_router(reload=True).enabled_providers()
+    except Exception as exc:  # noqa: BLE001 - a broken models.yaml is a finding, not a crash
+        return Check("model provider", False, f"the model settings cannot be read: {exc}"[:200], "run `nightskill init`")
+    if enabled:
+        return Check("model provider", True, ", ".join(enabled))
+    if ollama_running():
+        return Check("model provider", False, "Ollama runs here, but nightskill is not set up to use it",
+                     "nightskill init --provider ollama")
+    return Check("model provider", False, "none found",
+                 "run `nightskill init` to set a key (ANTHROPIC_API_KEY, OPENAI_API_KEY or GOOGLE_API_KEY), or start "
+                 "Ollama and run `nightskill init --provider ollama`")
+
+
 def local_checks() -> list[Check]:
     """What a run on this machine needs, whatever the mode: a model, folders, the browser, the .env file."""
     from nightskill.config import ROOT, get_settings
 
     s = get_settings()
-    checks: list[Check] = []
-    keys = found_keys(read_env(env_file()))
-    ollama = bool(os.environ.get("OLLAMA_BASE_URL")) or ollama_running()
-    checks.append(Check("model provider", bool(keys) or ollama,
-                        ", ".join(f"{k} ({v})" for k, v in keys.items()) or ("Ollama" if ollama else "none found"),
-                        "run `nightskill init` to set a key (or start Ollama)"))
+    checks: list[Check] = [provider_check()]
     for label, folder in (("data folder", Path(s.data_dir)), ("outputs folder", Path(s.outputs_dir))):
         ok = folder.is_dir() and os.access(folder, os.W_OK)
         checks.append(Check(label, ok, str(folder), f"create it: mkdir -p {folder}",
