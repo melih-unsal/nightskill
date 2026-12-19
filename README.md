@@ -101,6 +101,13 @@ nightskill export my-app --as openapi,rest    # OpenAPI, OpenAI or Anthropic too
 nightskill badge my-app                       # a "learned by nightskill" badge for the app's README
 ```
 
+**Connecting an app later.** `--connect claude` gives the tools to Claude Code at the end of `learn`. If you left it out,
+`nightskill install-skills my-app` does the same afterwards: it copies the skills and prints the command that registers
+the tools (`--agent codex`, `gemini`, `copilot` or `all` for other agents).
+
+**Updating.** `pip install -U "nightskill[lite]"` is all. The apps you already learned update themselves, without
+learning them again.
+
 ## Learn more
 
 | | |

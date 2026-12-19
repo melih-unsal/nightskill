@@ -9,6 +9,7 @@ from pydantic import BaseModel, Field
 from pydantic.json_schema import SkipJsonSchema
 
 from nightskill.drivers.words import OUTWARD_RX, fold
+from nightskill.runtime.ns_runtime import _written
 
 
 class Step(BaseModel):
@@ -916,6 +917,9 @@ def mark_untested(spec: ToolSpec, why: str) -> ToolSpec:
     if UNTESTED_NOTE not in spec.description:
         spec.description = (f"{spec.description.rstrip()} {UNTESTED_NOTE} (it {why}); built from the controls seen "
                             f"while exploring, confidence {spec.confidence:.2f}. Confirm with the user before calling it.")
+    if _written([s.model_dump() for s in spec.steps]) is not None and "`status`" not in spec.returns:
+        spec.returns = ('`status`: "sent" when the app shows the message as sent, else "not confirmed" and why; '
+                        f"`screen`: {spec.returns}")
     return spec
 
 

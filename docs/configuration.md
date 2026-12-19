@@ -14,6 +14,7 @@ Everything is documented in [`.env.example`](https://github.com/melih-unsal/nigh
 | `NIGHTSKILL_EXTRA_SLOTS` | empty | Windows and macOS daemons, `name=url` pairs separated by commas |
 | `NIGHTSKILL_DAEMON_TOKEN` | empty | shared token for those daemons (`X-Nightskill-Token`) |
 | `NIGHTSKILL_AUTOSTART` | `1` | `0`: the learned tools never start a daemon themselves (set it in the MCP server's environment) |
+| `NIGHTSKILL_AUTO_UPDATE` | `1` | `0`: learned apps keep the runtime they were made with after an update of nightskill |
 | `NIGHTSKILL_MAX_RUN_USD` | `0.50` | budget per run |
 | `L0_MIN_OCCURRENCES` | `3` | times an L2 item must be seen to become an L0 candidate |
 | `L0_MIN_CONFIDENCE` | `0.8` | confidence an L2 item needs to become an L0 candidate |

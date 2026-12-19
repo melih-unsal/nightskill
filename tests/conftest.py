@@ -25,6 +25,7 @@ os.environ.update({
     "NIGHTSKILL_DATA_DIR": str(_TMP / "data"),
     "NIGHTSKILL_OUTPUTS_DIR": str(_TMP / "outputs"),
     "NIGHTSKILL_SERVERS_FILE": str(_TMP / "servers.json"),  # not the list in your home folder
+    "NIGHTSKILL_AUTO_UPDATE": "0",  # nor the apps your agents use (tests/test_updates.py)
     "NIGHTSKILL_AUTOSTART": "0",  # a test that needs a daemon starts it (tests/test_autostart.py)
     "NIGHTSKILL_EMBEDDING_PROVIDER": "hash",
     "NIGHTSKILL_EMBEDDING_DIM": "1024",

@@ -92,6 +92,10 @@ own search finds it that way. A name that fits no chat, or more than one, sends 
 every time your agent calls it, like the learned tools that delete or overwrite data
 ([Safety and approvals](safety.md)).
 
+The tool answers with a `status`: "sent" when the app shows the message and its box is empty, with the chat it went to.
+Otherwise it says "not confirmed" and why, and your agent reads the chat before it tries again. Whether the message was
+delivered or read is not checked.
+
 In your account the words of your tasks are not searched on the web, since they may name people.
 
 What stays on your computer: the sign-in (it is never typed by nightskill or sent to a model) and the window's

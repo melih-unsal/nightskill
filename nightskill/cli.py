@@ -107,6 +107,15 @@ def _print_version(value: bool) -> None:
 def _main(show_version: bool = typer.Option(False, "--version", "-V", is_eager=True, callback=_print_version,
                                             help="Print the version and exit.")) -> None:
     """nightskill: your agents learn any app overnight, while you sleep."""
+    from nightskill.generation.install import update_learned_apps
+
+    try:
+        updated = update_learned_apps()
+    except Exception:  # noqa: BLE001  (never in the way of the command itself)
+        return
+    if updated:  # on stderr: the output of the command may be JSON
+        Console(stderr=True).print(f"[dim]Updated the tools of {', '.join(updated)} to nightskill {__version__}: your "
+                                   "agent uses them from its next session.[/dim]", soft_wrap=True, highlight=False)
 
 
 @app.command()
