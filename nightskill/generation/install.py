@@ -15,6 +15,7 @@ from __future__ import annotations
 
 import json
 import os
+import re
 import shlex
 import shutil
 from pathlib import Path
@@ -22,14 +23,16 @@ from typing import Any
 
 from nightskill.config import get_settings
 
+RUNTIME = Path(__file__).resolve().parent.parent / "runtime" / "ns_runtime.py"
 MARK = "Learned automatically by nightskill"  # in every generated SKILL.md: only such folders are replaced
 
 AGENTS: dict[str, dict[str, str]] = {
-    "claude": {"label": "Claude Code", "dir": "~/.claude/skills", "home": "~/.claude"},
-    "codex": {"label": "Codex", "dir": "~/.agents/skills", "home": "~/.codex",
+    "claude": {"label": "Claude Code", "dir": "~/.claude/skills", "home": "~/.claude", "mcp": "~/.claude.json"},
+    "codex": {"label": "Codex", "dir": "~/.agents/skills", "home": "~/.codex", "mcp": "~/.codex/config.toml",
               "note": "The shared Agent Skills folder: Gemini CLI and GitHub Copilot CLI read it too."},
-    "gemini": {"label": "Gemini CLI", "dir": "~/.gemini/skills", "home": "~/.gemini"},
-    "copilot": {"label": "GitHub Copilot CLI", "dir": "~/.copilot/skills", "home": "~/.copilot"},
+    "gemini": {"label": "Gemini CLI", "dir": "~/.gemini/skills", "home": "~/.gemini", "mcp": "~/.gemini/settings.json"},
+    "copilot": {"label": "GitHub Copilot CLI", "dir": "~/.copilot/skills", "home": "~/.copilot",
+                "mcp": "~/.copilot/mcp-config.json"},
 }
 
 
@@ -56,17 +59,43 @@ def _ours(folder: Path) -> bool:
 
 
 def refresh_runtime(app_dir: Path) -> bool:
-    """Gives the MCP server of an app learned by an older nightskill this version's runtime (ns_runtime.py), which
-    starts the app's daemon by itself. Not in a nightskill checkout, whose outputs/ are the hub's files."""
-    from nightskill.hub import repo_outputs
+    """Gives the MCP server of an app learned by an older nightskill this version's runtime (ns_runtime.py). Not the
+    apps of the hub in a nightskill checkout."""
+    from nightskill.runtime.ns_runtime import renew
 
-    mine = Path(__file__).resolve().parent.parent / "runtime" / "ns_runtime.py"
-    theirs = app_dir / "mcp_server" / "ns_runtime.py"
-    root = repo_outputs()
-    if not theirs.is_file() or theirs.read_bytes() == mine.read_bytes() or (root and root.resolve() in theirs.resolve().parents):
-        return False
-    shutil.copy(mine, theirs)
-    return True
+    return renew(app_dir / "mcp_server" / "ns_runtime.py", RUNTIME)
+
+
+def registered_servers() -> list[Path]:
+    """The mcp_server folders of the learned apps that your coding agents have registered, wherever you learned them."""
+    found = []
+    for a in AGENTS.values():
+        try:
+            text = Path(a["mcp"]).expanduser().read_text(encoding="utf-8")
+        except (OSError, ValueError):
+            continue
+        for quoted in re.findall(r'"[^"\n]*mcp_server[\\/]+server\.py"', text):
+            try:
+                found.append(Path(json.loads(quoted)).parent)  # (a TOML string escapes as a JSON one)
+            except ValueError:
+                continue
+    return found
+
+
+def update_learned_apps() -> list[str]:
+    """After an update of nightskill: the apps learned before it get its runtime, in this folder and in any other one
+    an agent uses them from. Returns their names."""
+    from nightskill.approvals import server_dirs
+    from nightskill.runtime.ns_runtime import auto_update
+
+    if not auto_update():
+        return []
+    done = []
+    for d in dict.fromkeys([*server_dirs(), *registered_servers()]):
+        theirs = d / "ns_runtime.py"
+        if (d / "tool_specs.json").is_file() and theirs.is_file() and refresh_runtime(d.parent):
+            done.append(d.parent.name)
+    return done
 
 
 def starts_itself(app_dir: Path) -> bool:

@@ -258,3 +258,40 @@ def test_a_signed_out_site_is_named_as_the_reason(machine: str) -> None:
     app = {"name": "chat", "title": "Chat", "kind": "web", "url": "https://chat.example/", "account": True}
     assert "QR code" in rt._nothing_done(app, {"name": "chat_open"}, {}, "allow")
     assert rt._nothing_done({**app, "account": None}, {"name": "chat_open"}, {}, "allow") == ""
+
+
+def send_tool(*ending: dict[str, Any]) -> dict[str, Any]:
+    box = {"op": "type", "role": "textbox", "name": "{contact} sohbetine bir mesaj yazın", "text": "{message}",
+           "css": '[data-testid="compose-box-input"]'}
+    return {"name": "chat_send", "untested": "writes to others", "steps": [
+        {"op": "type", "role": "textbox", "name": "Aratın veya yeni sohbet başlatın", "text": "{contact}", "clear": True},
+        {"op": "click", "role": "button", "name": "{contact}"}, box, *ending, {"op": "read", "source": "page"}]}
+
+
+def test_a_tool_that_sends_says_whether_it_did(machine: str, site: Any, monkeypatch: pytest.MonkeyPatch, chromium: None) -> None:
+    monkeypatch.setenv("NIGHTSKILL_POLICY", "off")
+    app = {"name": "chat", "title": "Chat", "kind": "web", "url": site[0]}
+    send, forgot = send_tool({"op": "key", "keys": "Return"}), send_tool({"op": "key", "keys": "Shift"})
+
+    def call(tool: dict[str, Any], message: str, to: str = "Zeynep Kuzen") -> dict[str, Any]:
+        return json.loads(rt.run_tool(app, tool, {"contact": to, "message": message}))
+
+    out = call(send, "Akşam *geliyorum*  ❤️")
+    assert (out["status"], out["to"]) == ("sent", "Zeynep Kuzen") and "Do not call the tool again" in out["detail"]
+    assert list(out)[0] == "status" and any("geliyorum" in i for i in out["screen"]["items"])
+    assert call(send, "Akşam geliyorum")["status"] == "sent"  # the same words again: counted, not only found
+    assert call(send, "Tekin Usta", "Tekin Usta")["status"] == "sent"  # the search field holds these words too
+    out = call(forgot, "Tamam")  # already in the chat, from before
+    assert out["status"] == "not confirmed" and "still in its box" in out["detail"]
+
+
+def test_a_send_that_cannot_be_seen_is_not_called_sent(monkeypatch: pytest.MonkeyPatch) -> None:
+    monkeypatch.setattr(rt.time, "sleep", lambda s: None)
+    monkeypatch.setattr(rt, "_act", lambda a: {"ok": True})
+    monkeypatch.setattr(rt, "snapshot", lambda: {"elements": [], "texts": ["Yükleniyor"]})
+    tool, args = send_tool({"op": "key", "keys": "Return"}), {"contact": "Ada", "message": "selam"}
+    out = json.loads(rt.run_outward(tool["steps"], args))
+    assert out["status"] == "not confirmed" and "to" not in out and "Read the chat" in out["detail"]
+    # no message typed before the click (a delete, a like): the tool's own reading, as before
+    click = [{"op": "click", "role": "button", "name": "Like"}, {"op": "read", "source": "texts"}]
+    assert rt.run_outward(click, {}) == "Yükleniyor"

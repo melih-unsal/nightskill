@@ -47,6 +47,12 @@ half an hour without a call. Its log is `data/daemon/<port>.log`. With the Docke
 
 Ask in your own words ("add milk to my tasks"); you do not have to name the tools.
 
+Each learned app has its own copy of the file that drives the app (`mcp_server/ns_runtime.py`). After
+`pip install -U nightskill` a server renews its copy when your agent starts it, and any `nightskill` command renews the
+copies of the apps in the current folder and of those registered with your agents. Nothing is learned again, and your
+policies and approvals stay. Apps learned before 0.8.8 need that one command, `nightskill version` for example; from
+then on it happens by itself. `NIGHTSKILL_AUTO_UPDATE=0` turns it off.
+
 A web app stays open in its browser between your agent's sessions. Every session starts the MCP server again, and
 its first tool call goes on in the browser the app is open in, with the same cookies and local storage: a task
 added in one session is there in the next, even in an app that keeps its data in the browser. Only the generated
