@@ -134,6 +134,18 @@ ERP screen, a government or bank portal, a desktop program.
 | Risky buttons | found the hard way | marked dangerous while learning and never pressed |
 | Works with | one agent framework | any MCP client, plus Agent Skills for Claude Code, Codex, Gemini CLI, Copilot CLI |
 
+Compared with the other ways an agent can use an app:
+
+| | Computer use agents | Browser agents (browser-use, Stagehand) | Playwright MCP | nightskill |
+| --- | --- | --- | --- | --- |
+| Apps | desktop and web | web | web | desktop and web |
+| Per task | a model call for every step | a model call for every step | a model call for every step | one tool call |
+| Before you rely on it | try it and see | try it and see | try it and see | every tool passed a test on the real app |
+| What you keep | nothing | nothing, or a script you write | nothing | an MCP server, skills and tests in your repo |
+| Sees the app through | pixels | the DOM | the accessibility snapshot | the accessibility tree, and vision when that is not enough |
+
+Those agents fit one-off tasks. nightskill is for the apps your agents use every day.
+
 ## What makes it work
 
 <div class="grid cards" markdown>

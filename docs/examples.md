@@ -33,6 +33,13 @@ new capabilities from the catalog are added. Acme CRM and Todo were regenerated 
 - **Actions seen (dangerous)**: actions tried or found, and how many were marked dangerous and never pressed.
 - **Verified tools**: tools whose generated test passed against a fresh instance of the app, twice in a row. Only those ship.
 
+The runs in the 0.7 videos are newer, in lite mode with no Docker: Todo gave 8 verified tools for $0.08 and
+Galculator 12 for $0.27.
+
+In 0.8, runs learn what you ask for. [GIMP 2.10](research.md) with four targets (flip, rotate 90 degrees, scale,
+export as PNG): 5 verified tools, nothing skipped, 10.3 minutes, $0.16. Excalidraw with four targets (draw a
+rectangle, add a text label, change the stroke color, export as PNG): 4 verified tools, 6 minutes, $0.10.
+
 Every generated tool comes with an
 [Agent Skill](https://github.com/melih-unsal/nightskill/blob/main/outputs/calculator/skills/calculator-add/SKILL.md)
 that explains it to your coding agent, the
