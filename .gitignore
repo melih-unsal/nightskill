@@ -66,3 +66,4 @@ nightskill/demo/acme_crm/seed.sqlite3
 failures.jsonl
 audit.jsonl
 approvals.json
+scripts/bench/results/
