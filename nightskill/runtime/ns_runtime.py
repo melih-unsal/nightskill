@@ -3,6 +3,8 @@
 This single file is copied next to every generated `server.py`, so a generated
 server only needs `fastmcp` and `httpx`. It drives the app through the same
 sandbox daemon (and therefore the same UIDriver layer) used during exploration.
+After `pip install -U nightskill` the copies renew themselves: a server when it starts, all of them at the next
+`nightskill` command.
 
 Environment:
     NIGHTSKILL_SANDBOX_URL   sandbox slot daemon, default http://localhost:7001. When nothing runs there and it is
@@ -11,6 +13,7 @@ Environment:
     NIGHTSKILL_DAEMON        the options it is started with (default: --web-only for a web app, --private for a
                              Linux desktop app)
     NIGHTSKILL_AUTOSTART=0   never start one
+    NIGHTSKILL_AUTO_UPDATE=0 keep this file as it is when a newer nightskill is installed
     NIGHTSKILL_DATA_DIR      nightskill's data folder, for the saved logins of web apps (by default the data
                              folder of the nightskill checkout this server was generated in)
     NIGHTSKILL_BROWSER_SESSIONS=0   open web apps without the saved login
@@ -40,6 +43,7 @@ from urllib.parse import urlparse
 
 import httpx
 
+VERSION = "0.8.8"  # of the nightskill this file came with (tests/test_updates.py: the package's own)
 SANDBOX_URL = os.environ.get("NIGHTSKILL_SANDBOX_URL", "http://localhost:7001").rstrip("/")
 _launched: set[str] = set()
 _moved_to = ""  # the daemon this process found on the next port, when the one at the usual address runs other apps
@@ -48,6 +52,54 @@ _acted = False  # whether the tool running now did anything in the app yet
 
 class ToolError(RuntimeError):
     pass
+
+
+def _version_of(source: str) -> tuple[int, ...]:
+    """The version a runtime says it has; () before 0.8.8, which did not say."""
+    m = re.search(r'^VERSION = "(\d+(?:\.\d+)*)', source, re.M)
+    return tuple(int(n) for n in m.group(1).split(".")) if m else ()
+
+
+def in_hub(app_dir: Path) -> bool:
+    """Whether this app's folder is one of the hub's own, in a nightskill checkout: its files are not changed."""
+    try:
+        return app_dir.name in [a["name"] for a in json.loads((app_dir.parent / "hub.json").read_text())["apps"]]
+    except (OSError, ValueError, KeyError, TypeError):
+        return False
+
+
+def renew(copy: Path, newest: Path) -> bool:
+    """Replaces a learned app's copy of this file when `newest` is of a later version. True when it did."""
+    tmp = copy.with_name(f".{copy.name}.{os.getpid()}")
+    try:
+        new = newest.read_text(encoding="utf-8")
+        if _version_of(new) <= _version_of(copy.read_text(encoding="utf-8")) or in_hub(copy.resolve().parent.parent):
+            return False
+        tmp.write_text(new, encoding="utf-8")
+        os.replace(tmp, copy)  # at once: another session may be reading it
+        return True
+    except (OSError, ValueError):  # a read-only folder: it goes on as it is
+        tmp.unlink(missing_ok=True)
+        return False
+
+
+def auto_update() -> bool:
+    return os.environ.get("NIGHTSKILL_AUTO_UPDATE", "").strip().lower() not in ("0", "false", "no", "off")
+
+
+def _renew_myself() -> bool:
+    import importlib.util
+
+    if not auto_update():
+        return False
+    try:
+        spec = importlib.util.find_spec("nightskill")
+    except (ImportError, ValueError):
+        return False
+    if spec is None or not spec.origin:
+        return False
+    newest, me = Path(spec.origin).with_name("runtime") / "ns_runtime.py", Path(__file__)
+    return newest.resolve() != me.resolve() and renew(me, newest)
 
 
 def _base_url() -> str:
@@ -465,6 +517,81 @@ def _page(snap: dict[str, Any]) -> dict[str, Any]:
     return out
 
 
+TEXT_ROLES = ("textbox", "entry", "text", "searchbox", "combobox")
+
+
+def _written(steps: list[dict[str, Any]]) -> int | None:
+    """The step of a tool that sends which writes the message: the last one typed before the key or click that sends."""
+    last = max((i for i, st in enumerate(steps) if st.get("op") == "type"), default=None)
+    return last if last is not None and any(st.get("op") in ("key", "click") for st in steps[last + 1:]) else None
+
+
+def _holds(text: Any, message: str) -> bool:
+    """Whether a text of the app has the message in it, by its letters and digits: an app shows "*hi*  there" in bold,
+    draws an emoji as a picture and cuts a long text."""
+    letters = re.sub(r"[\W_]+", "", _plain(message))[:80]
+    if letters:
+        return letters in re.sub(r"[\W_]+", "", _plain(text))
+    return bool(message.strip()) and message.strip() in str(text or "")
+
+
+def _receipt(step: dict[str, Any], params: dict[str, Any], before: dict[str, Any]) -> dict[str, Any]:
+    """Whether the message went, from what the app shows: the agent has to know that it is done, and a second call
+    would send it twice. "sent" is said only when the message is on the page and no longer in its box."""
+    message, box = _fill(step.get("text"), params) or "", _selector(step, params)
+
+    def shown(snap: dict[str, Any]) -> int:
+        names = [e.get("name") for e in snap.get("elements", []) if e.get("role") not in TEXT_ROLES]
+        return sum(_holds(t, message) for t in [*names, *(snap.get("texts") or [])])
+
+    there, named, waiting, seen = shown(before), False, False, False
+    for wait in (0, 0.5, 1, 1.5, 2):  # the app draws the sent message a moment later
+        time.sleep(wait)
+        snap = snapshot()
+        mine = [e for e in snap.get("elements", []) if e.get("role") in TEXT_ROLES and (
+            _plain(e.get("name")) == _plain(box["name"]) or (box.get("css") and (e.get("attrs") or {}).get("css") == box["css"]))]
+        named = any(_plain(e.get("name")) == _plain(box["name"]) for e in mine)
+        waiting, seen = any(_holds(e.get("value"), message) for e in mine), shown(snap) > there
+        if seen and not waiting:
+            break
+    out = {"status": "sent" if seen and not waiting else "not confirmed", "message": message}
+    to = [p for p in re.findall(r"\{(\w+)\}", step.get("name") or "") if p in params]
+    if to and named:  # the open chat's own box took it ("Message Ada")
+        out["to"] = _fmt(params[to[0]])
+    if out["status"] == "sent":
+        out["detail"] = "Done: the app shows the message as sent. Do not call the tool again for it. " \
+                        "Whether it was delivered or read is not known."
+    elif waiting:
+        out["detail"] = "The text is still in its box, so it does not look sent. Tell the user."
+    else:
+        out["detail"] = "Every step ran, but the message was not seen on the page. Read the chat before you try again: " \
+                        "it may have been sent."
+    return out
+
+
+def run_outward(steps: list[dict[str, Any]], params: dict[str, Any]) -> str:
+    """A tool that acts for real (a message, a post): what it did first, then what its last step read."""
+    at = _written(steps)
+    if at is None:
+        return run_steps(steps, params)
+    run_steps(steps[:at], params)
+    try:
+        before = snapshot()
+    except Exception:  # noqa: BLE001 - only an observation
+        before = {}
+    shown = run_steps(steps[at:], params)
+    try:
+        receipt = _receipt(steps[at], params, before)
+    except Exception:  # noqa: BLE001 - the steps ran: a page that cannot be read now is no failure of the tool
+        receipt = {"status": "not confirmed", "detail": "Every step ran, but the page could not be read afterwards. "
+                                                        "Read the chat before you try again: it may have been sent."}
+    try:
+        screen = json.loads(shown)
+    except ValueError:
+        screen = shown
+    return _json({**receipt, "screen": screen})
+
+
 def run_steps(steps: list[dict[str, Any]], params: dict[str, Any]) -> str:
     output = "ok"
     for step in steps:
@@ -785,7 +912,7 @@ def run_tool(app: dict[str, Any], spec: dict[str, Any], params: dict[str, Any]) 
         audit(app, spec, params, verdict, False, str(exc), time.monotonic() - started)
         raise ToolError(f"{str(exc).rstrip('.')}.{_nothing_done(app, spec, params, verdict)}") from exc
     try:
-        out = run_steps(spec["steps"], params)
+        out = (run_outward if spec.get("untested") else run_steps)(spec["steps"], params)
     except ToolError as exc:
         # The sandbox answered, the app did not do what the tool expects: the app may have changed.
         record_failure(app, spec, params, str(exc))
@@ -798,3 +925,7 @@ def run_tool(app: dict[str, Any], spec: dict[str, Any], params: dict[str, Any]) 
         raise
     audit(app, spec, params, verdict, True, "", time.monotonic() - started)
     return out
+
+
+if _renew_myself():  # nightskill was updated: this session already runs the new file
+    exec(compile(Path(__file__).read_text(encoding="utf-8"), __file__, "exec"), globals())
