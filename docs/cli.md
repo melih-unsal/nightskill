@@ -16,6 +16,7 @@ nightskill learn URL --lite [--show-browser]     web apps without Docker, all in
 nightskill learn NAME --lite                     a name: the web app, or the app installed on this computer
 nightskill learn NAME --sandbox                  lite mode with the app in a Docker container, not on this computer
 nightskill learn NAME --lite --account           signed in as you, in a separate window on this computer
+# The tools of apps learned with --lite start their own daemon in the background. By hand, to keep one up:
 nightskill daemon --private [--port 7001]        a private desktop (Linux) where desktop apps and their tools run
 nightskill daemon --private --account            the same with your own HOME, shown as a window (Xephyr)
 nightskill daemon --sandbox [--port 7001]        the sandbox container where apps learned with --sandbox run

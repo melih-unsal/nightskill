@@ -25,7 +25,9 @@ import os
 import re
 import sys
 import time
+from pathlib import Path
 from typing import Any
+from urllib.parse import urlparse
 
 from nightskill.drivers.atspi import take_screenshot_png
 from nightskill.drivers.base import (
@@ -531,6 +533,10 @@ def window_launch_args(extra: list[str] | None = None) -> dict[str, Any]:
             "ignore_default_args": STEALTH_IGNORED_DEFAULT_ARGS}
 
 
+# Chromium opens a profile once: what it says when another browser has it.
+IN_USE_RX = re.compile(r"ProcessSingleton|profile (?:appears to be|is already) in use|existing browser session", re.I)
+
+
 def _accounts(name: str) -> Any:
     """A function of nightskill.accounts, or None in the sandbox image: it ships the drivers only, and nobody signs
     in as themselves there."""
@@ -571,6 +577,8 @@ class BrowserDriver(UIDriver):
         self.account_profile = False  # the window you signed in to with learn --account (accounts.py)
         self.cdp_url = cdp_url if cdp_url is not None else _env("NIGHTSKILL_BROWSER_CDP_URL")
         self.profile_dir = profile_dir if profile_dir is not None else _env("NIGHTSKILL_BROWSER_PROFILE_DIR")
+        self._given_profile = self.profile_dir
+        self._start_url = ""
         self.channel = channel if channel is not None else _env("NIGHTSKILL_BROWSER_CHANNEL")
         # Record every page as a video (a demo, a bug report). The mouse is drawn on the page, as a video of the
         # page has no cursor of its own.
@@ -610,9 +618,12 @@ class BrowserDriver(UIDriver):
 
             app["url"] = local_url(app["url"])  # the example todo app outside Compose: served from here
         session = app.pop("storage_state", None)
+        account, reload = str(app.pop("account_profile", "") or ""), bool(app.pop("reload", False))
         if session is None and app.get("name") == self.app.get("name"):
             session = self._session  # a hard reset of the same app keeps the login it has (agents/login.py)
+        same_app = app.get("name") == self.app.get("name") and app.get("url") == self.app.get("url")
         keep = keep and app.get("name") == self.app.get("name") and session == self._session
+        in_place = same_app and session == self._session and not reload
         if session != self._session:
             self._session, self._session_added = session, False
         self.app = app
@@ -632,13 +643,19 @@ class BrowserDriver(UIDriver):
         if not self.profile_dir and self._context is None and self._browser is None and app.get("kind", "web") == "web":
             profile_for = _accounts("profile_for")
             # You signed in to this site in nightskill's window (learn --account): its kept profile, as you.
-            if profile_for and (acct := profile_for(app.get("url", ""))):
+            if acct := self._sent_profile(account, app.get("url", "")) or (profile_for and profile_for(app.get("url", ""))):
                 self.profile_dir = str(acct)
                 self.account_profile = True
         if self.profile_dir and not self.account_profile:
             is_account_profile = _accounts("is_account_profile")
             # learn --lite --account hands the profile over in NIGHTSKILL_BROWSER_PROFILE_DIR: still yours.
             self.account_profile = bool(is_account_profile and is_account_profile(self.profile_dir))
+        if in_place and self.account_profile and await self._still_there():
+            # Your own account: loading the site again resets nothing, it only makes a messenger sync once more. A
+            # tool call goes on with the page as it is; a run or a test starts from its first screen.
+            if not keep:
+                await self._first_screen()
+            return
         if self.profile_dir:
             if self._context is None:
                 _trust_environment_cas()
@@ -648,11 +665,16 @@ class BrowserDriver(UIDriver):
                 try:
                     self._context = await self._pw.chromium.launch_persistent_context(
                         self.profile_dir, headless=self.headless, **args, **self._context_args())
-                except Exception:
+                except Exception as exc:
+                    if IN_USE_RX.search(str(exc)):
+                        raise RuntimeError(f"nightskill's window for {urlparse(app.get('url', '')).hostname} is open in "
+                                           "another nightskill (a learning run, or a `nightskill daemon` in a terminal): "
+                                           "let it end or stop it, then try again") from exc
                     if args.pop("channel", None) != "chromium":
                         raise
                     self._context = await self._pw.chromium.launch_persistent_context(
                         self.profile_dir, headless=self.headless, **args, **self._context_args())
+                self._context.on("close", self._window_closed)
                 await self._add_context_scripts()
             if self._session and not self._session_added:
                 # A kept profile has its own cookies: the saved session's are added on top, once.
@@ -664,6 +686,54 @@ class BrowserDriver(UIDriver):
             _trust_environment_cas()
             self._browser = await self._launch_browser()
         await self._new_page(keep=keep)
+
+    def _sent_profile(self, path: str, url: str) -> Path | None:
+        """The signed-in window a learned tool sent with its launch: only a folder nightskill keeps for this very site
+        (<data dir>/accounts/<site>/browser), made when the app was never signed in to here."""
+        if not path:
+            return None
+        p, host = Path(path), (urlparse(url).hostname or "").lower()
+        site = p.parent.name
+        if p.name != "browser" or p.parent.parent.name != "accounts" or not (host == site or host.endswith(f".{site}")):
+            return None
+        p.mkdir(parents=True, exist_ok=True)
+        for d in (p.parent.parent, p.parent, p):
+            os.chmod(d, 0o700)
+        return p
+
+    def _window_closed(self, context: Any) -> None:
+        if context is self._context:  # you closed the window: the next launch opens it again
+            self._context = self.page = None
+            self._openers = []
+
+    @property
+    def is_open(self) -> bool:
+        return self.page is not None and not self.page.is_closed()
+
+    async def _still_there(self) -> bool:
+        """The app's page is open, loaded and answering, on the app's own site."""
+        if not self.is_open or self.load_error or (self.http_status or 200) >= 400:
+            return False
+        if urlparse(self.page.url).netloc != urlparse(self.app["url"]).netloc:
+            return False
+        try:
+            return bool(await asyncio.wait_for(self.page.evaluate("() => !!document.body"), 3))
+        except Exception:  # noqa: BLE001 - a page that hangs or crashed is loaded again
+            return False
+
+    async def _first_screen(self) -> None:
+        """Back to the screen the app opens with, without loading it: Escape closes the chat, the menu, the search."""
+        for popup in [w for w in (self.page, *self._openers[1:]) if self._openers]:
+            if not popup.is_closed():
+                await popup.close()
+        if self._openers:
+            self.page, self._openers = self._openers[0], []
+        for _ in range(2):
+            await self.page.keyboard.press("Escape")
+            await self.settle()
+        self._last, self._dialog_log = [], []
+        if self.page.url.split("#")[0] not in (self.app["url"].split("#")[0], self._start_url.split("#")[0]):
+            await self._goto(self.app["url"])
 
     async def _launch_browser(self) -> Any:
         args = self._launch_args()
@@ -757,6 +827,7 @@ class BrowserDriver(UIDriver):
         self._last = []  # element ids belong to the page that was snapshotted
         self._mouse = None
         await self._goto(self.app["url"])
+        self._start_url = self.page.url  # where the site took us ("/mail/u/0/")
 
     def _watch(self, page: Any) -> None:
         page.on("request", self._request_started)
@@ -914,6 +985,8 @@ class BrowserDriver(UIDriver):
             await self._pw.stop()
         self._pw = self._browser = self._context = self.page = None
         self._last = []
+        if self.account_profile:  # the next app has its own window, or none
+            self.profile_dir, self.account_profile = self._given_profile, False
 
     async def snapshot(self) -> Snapshot:
         snap = Snapshot(app=self.app.get("name", ""), driver=self.name, screen=self.screen, platform="web")

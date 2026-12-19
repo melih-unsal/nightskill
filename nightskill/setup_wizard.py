@@ -135,11 +135,14 @@ def agents_installed() -> list[str]:
 
 def example_prompt(app: str, title: str, tools: list[dict[str, Any]]) -> str:
     """A first thing to ask the coding agent, from the app's first tool: shows the tools are there."""
+    title = re.sub(r"\s*\(.*\)$", "", title)
     if not tools:
         return f"What can you do in {title} with the nightskill-{app} tools?"
     first = (tools[0].get("description") or tools[0].get("name") or "").split(". ")[0].rstrip(".")
-    first = first[:1].lower() + first[1:]
-    return f"Use the nightskill-{app} tools to {first}"
+    verb, _, rest = first.partition(" ")
+    if verb.endswith("s") and not verb.endswith("ss"):  # "Opens a chat" -> "open a chat", "Searches" -> "search"
+        verb = verb[:-2] if verb.endswith(("sses", "shes", "ches", "xes")) else verb[:-1]
+    return f"In {title}, {verb[:1].lower()}{verb[1:]} {rest}".strip()
 
 
 # doctor --fix -------------------------------------------------------------------------------------------

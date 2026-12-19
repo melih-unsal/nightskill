@@ -38,11 +38,17 @@ nightskill session delete web.whatsapp.com
 nightskill learn whatsapp --lite --account
 ```
 
-The learned tools use it too: `nightskill daemon --web-only --port 7001` opens the site with that profile, so your
-coding agent works in your account (add `NIGHTSKILL_BROWSER_HEADLESS=0` to watch it).
+The learned tools use it too, and you start nothing: ask your coding agent ("Tell Ada on WhatsApp that I am on my
+way"), and the first call opens the site with that profile, in the background and from any folder. It stays open for
+the next call and closes after half an hour without one. Opening the site in your own browser does nothing for the
+tools, and the window shows a QR code or a sign-in page only when the site signed you out: sign in there once, and it
+is kept.
+
+Your account's page is not loaded again and again: a run opens the site once, and goes back to its first screen with
+Escape between the first look, the task and the test.
 
 The sign-in is kept in the data folder of the folder you run `learn` in (`./data` for a pip install, or
-`NIGHTSKILL_DATA_DIR`), so run `nightskill session ...` from that same folder.
+`NIGHTSKILL_DATA_DIR`). The tools know where that is; `nightskill session ...` looks in the folder you run it in.
 
 `nightskill session list` shows the sites you signed in to; `nightskill session delete web.whatsapp.com` deletes
 the window's profile and its sign-in (unlink the device in WhatsApp as well). `NIGHTSKILL_BROWSER_SESSIONS=false`
@@ -56,7 +62,8 @@ turns their use off.
 | macOS | Lite mode already uses the app on this screen, signed in as you; it asks before it starts. |
 | Windows | Desktop apps are not learned in lite mode: learn the web version with `--account`. |
 
-The learned tools of a Linux desktop app run the same way: `nightskill daemon --private --account --port 7001`.
+The learned tools of a Linux desktop app start it the same way, in its window on your screen. On a Mac they use the app
+on this screen, so you start that yourself: `nightskill daemon --port 7001`.
 
 ## Safety
 

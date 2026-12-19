@@ -79,6 +79,9 @@ class ToolSpec(BaseModel):
     read_only: SkipJsonSchema[bool | None] = None
     destructive: SkipJsonSchema[bool | None] = None
     destructive_why: SkipJsonSchema[str | None] = None
+    # Set by nightskill: controls flagged as dangerous that an argument picking an entry ("{contact}") must not name.
+    # The runtime asks for your approval when a call does.
+    never: SkipJsonSchema[list[str] | None] = None
     # Set by nightskill: why the tool ships without a test (it acts for real), when it does.
     untested: SkipJsonSchema[str | None] = None
 
@@ -708,6 +711,19 @@ def _named(pattern: str, name: str) -> bool:
     return bool(re.fullmatch(".+?".join(re.escape(p) for p in parts), name.strip(), re.I))
 
 
+def _searched_for(spec: ToolSpec, click: Step) -> bool:
+    """Whether the click opens what the tool searched for: "{contact}" after {contact} was typed into the search. Its
+    name could be anything, "Send file" too, but it is an entry: the value is checked when the tool is called."""
+    from nightskill.drivers.words import SEARCH_RX
+
+    arg = (click.name or "").strip()
+    if not re.fullmatch(r"\{\w+\}", arg):
+        return False
+    before = spec.steps[:next((i for i, s in enumerate(spec.steps) if s is click), 0)]
+    return any(s.op == "type" and s.text == arg and ((s.role or "").lower() in QUERY_ROLES or SEARCH_RX.search(s.name or ""))
+               for s in before)
+
+
 def annotate(spec: ToolSpec, flagged: set[tuple[str, str]] | None = None) -> ToolSpec:
     """Set the MCP hints of a tool from what it does, not from a hand-kept list of names.
 
@@ -733,14 +749,20 @@ def annotate(spec: ToolSpec, flagged: set[tuple[str, str]] | None = None) -> Too
             why = f"presses {st.keys}"
         elif st in clicks and DESTROY_RX.search(st.name or ""):
             why = f"clicks {st.role or 'control'} '{st.name}'"
+    never: list[str] = []
     for st in clicks:
-        hit = next((n for r, n in flagged or () if (not r or not st.role or r == st.role) and _named(st.name, n)), None)
+        hits = [n for r, n in flagged or () if (not r or not st.role or r == st.role) and _named(st.name, n)]
+        if hits and _searched_for(spec, st):
+            never += [n for n in hits if n not in never]
+            continue
+        hit = next(iter(hits), None)
         if not why and hit:
             why = f"clicks {st.role or 'control'} '{st.name}', which can be '{hit}', flagged as dangerous by exploration"
     if not why and DESTROY_RX.search(spec.name.replace("_", " ")):
         why = f"its name says it removes data ({spec.name})"
     spec.destructive = bool(why)
     spec.destructive_why = why
+    spec.never = never[:200] or None
     spec.read_only = not why and not changes_state(spec)
     return spec
 

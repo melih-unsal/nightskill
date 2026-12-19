@@ -141,6 +141,74 @@ def test_a_denied_tool_never_runs_and_nothing_is_asked(server) -> None:
     assert approvals.requests() == []
 
 
+def test_an_approved_call_that_did_nothing_keeps_its_approval(server, monkeypatch) -> None:
+    app, args = {"name": "todo", "title": "Tasks"}, {"title": "a"}
+
+    def call() -> None:
+        with pytest.raises(rt.ToolError) as err:
+            rt.run_tool(app, DELETE, args)
+        said.append(str(err.value))
+
+    def down(app: dict) -> None:
+        raise rt.ToolError("Tasks is not running")
+
+    said: list[str] = []
+    call()
+    (asked,) = approvals.requests()
+    approvals.decide_request(asked["id"], True)
+    monkeypatch.setattr(rt, "launch", down)
+    call()
+    assert "approval still stands" in said[-1]
+    monkeypatch.setattr(rt, "launch", lambda app: None)
+
+    def steps(done: bool):  # noqa: ANN202
+        def run(*a):  # noqa: ANN002, ANN202
+            rt._acted = done
+            raise rt.ToolError("element not found")
+        return run
+
+    monkeypatch.setattr(rt, "run_steps", steps(False))
+    call()
+    assert "approval still stands" in said[-1]  # the first control was not there: nothing was clicked
+    monkeypatch.setattr(rt, "run_steps", steps(True))
+    call()
+    assert "still stands" not in said[-1]  # it had begun: the approval is spent, so it never runs twice
+    call()
+    assert "needs the user's approval" in said[-1]
+
+
+def test_you_approve_from_any_folder(server, monkeypatch, tmp_path) -> None:
+    from nightskill import config
+    from nightskill.config import get_settings
+
+    with pytest.raises(rt.ToolError):
+        rt.run_tool({"name": "todo"}, DELETE, {"title": "a"})
+    rt.servers_file().unlink()  # a request from before the runtime was renewed
+    with pytest.raises(rt.ToolError, match="still waiting"):
+        rt.run_tool({"name": "todo"}, DELETE, {"title": "a"})
+    elsewhere = get_settings().model_copy(update={"outputs_dir": tmp_path / "another-folder" / "outputs"})
+    monkeypatch.setattr(config, "get_settings", lambda: elsewhere)
+    (asked,) = approvals.requests()
+    assert approvals.decide_request(asked["id"], True)["tool"] == DELETE["name"]
+
+
+def test_a_tool_that_opens_a_found_entry_asks_only_when_it_names_a_flagged_control(server) -> None:
+    from nightskill.generation.specs import ToolSpec, annotate
+
+    steps = [{"op": "type", "role": "textbox", "name": "Aratın", "text": "{contact}"},
+             {"op": "click", "role": "button", "name": "{contact}"}, {"op": "read", "source": "items"}]
+    spec = {"name": "chat_open", "description": "d", "returns": "r", "steps": steps,
+            "params": [{"name": "contact", "type": "string", "description": "who"}]}
+    flagged = {("button", "Belgeyi gönder"), ("button", "Sil")}
+    t = annotate(ToolSpec.model_validate(spec), flagged)
+    assert not t.destructive and sorted(t.never or []) == ["Belgeyi gönder", "Sil"]
+    assert rt.gate({"name": "chat"}, t.model_dump(), {"contact": "Ada"}) == "allow"
+    with pytest.raises(rt.ToolError, match="Belgeyi gönder"):
+        rt.gate({"name": "chat"}, t.model_dump(), {"contact": "belgeyi gonder"})
+    # not searched for first: any button can be named, so every call asks, as before
+    assert annotate(ToolSpec.model_validate({**spec, "steps": steps[1:]}), flagged).destructive
+
+
 def test_off_skips_the_policy(server, monkeypatch) -> None:
     _policy(server, mode="read-only")
     monkeypatch.setenv("NIGHTSKILL_POLICY", "off")
@@ -252,7 +320,7 @@ def test_a_call_that_never_reached_the_app_is_still_in_the_audit_log(server, mon
         raise ConnectionRefusedError("[Errno 111] Connection refused")
 
     monkeypatch.setattr(rt, "launch", down)
-    with pytest.raises(ConnectionRefusedError):
+    with pytest.raises(rt.ToolError, match="refused"):
         rt.run_tool({"name": "todo"}, LIST, {})
     (row,) = approvals.audit_log("todo")
     assert row["tool"] == "todo_list" and row["ok"] is False and "refused" in row["error"]

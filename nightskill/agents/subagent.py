@@ -249,7 +249,7 @@ async def observe(state: ExplorerState, config: RunnableConfig) -> dict[str, Any
         log.warning("snapshot_error", error=snap.error, agent_id=state["agent_id"])
         await emit(state["run_id"], "app_restart", {"slot": rt.slot.get("name"), "reason": "recover", "detail": snap.error[:200]},
                    agent_id=state["agent_id"], group_id=state["group"]["id"])
-        await rt.driver.launch(state["app_spec"])
+        await rt.driver.launch({**state["app_spec"], "reload": True})
         snap = await rt.driver.snapshot()
 
     if snap.platform == "web" and state.get("access_runs", 0) < 2:
