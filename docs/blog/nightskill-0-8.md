@@ -128,3 +128,16 @@ nightskill init        # finds TAVILY_API_KEY or BRAVE_API_KEY, or offers DuckDu
 - **Tested as you install it.** CI installs the wheel in clean environments with `[demo]` and `[lite]`, calls tools
   over MCP with no API key, and installs on Windows and macOS.
 - **A shorter README.** The details moved to the [documentation](../index.md).
+
+## 0.8.3: WhatsApp with your account
+
+- **The sign-in is saved whole.** After you press Enter, the sign-in window stays open until the site has stopped
+  loading and saving your data (at most two minutes), then closes by itself. WhatsApp Web syncs your chats right
+  after the QR code; a window closed in the middle left a half saved profile, and the run then opened WhatsApp on
+  "An unexpected error occurred".
+- **The same browser as the window you signed in from.** In your own account the run browser starts with the same
+  settings and adds no scripts of its own. Elsewhere, the notification permission fix keeps the browser's own
+  answer, which WhatsApp Web listens to.
+- **An app that shows its own error stops the run.** An error card with a Reload button is never clicked: the page is
+  reloaded twice, and if the error stays the run ends before planning, saying to run
+  `nightskill session delete web.whatsapp.com` and sign in again. See [Your own account](../accounts.md).
