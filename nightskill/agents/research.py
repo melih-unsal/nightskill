@@ -310,3 +310,62 @@ def brief_text(r: Research, limit: int = 20) -> str:
 
 def as_json(r: Research) -> dict[str, Any]:
     return json.loads(r.model_dump_json())
+
+
+# What a run learns: the user's targets, else everything with the research's targets first ----------------------
+
+_STOP = {"a", "an", "the", "to", "of", "in", "on", "and", "or", "for", "with", "my", "your", "it", "into", "from",
+         "how", "do", "set", "use", "using", "new", "this", "that", "app", "at", "by", "as", "is"}
+
+
+def words(text: str) -> set[str]:
+    out = set()
+    for w in "".join(c.lower() if c.isalnum() else " " for c in text).split():
+        if w in _STOP or len(w) < 2:
+            continue
+        out.add(w[:-1] if len(w) > 4 and w.endswith("s") else w)  # messages ~ message
+    return out
+
+
+def relevant(text: str, targets: list[str], strong: bool = False) -> bool:
+    """Whether `text` is about one of the targets. A control ('menu item Copy') needs one meaningful word in common
+    with a target; with `strong` (a capability: 'Recall a stored number from memory') half the target's words."""
+    ws = words(text)
+    for t in targets:
+        tw = words(t)
+        if len(ws & tw) >= (max(1, (len(tw) + 1) // 2) if strong else 1):
+            return True
+    return False
+
+
+def is_reached(target: str, reached: list[str]) -> bool:
+    """Whether the planner said `target` was done end to end (it may word it a little differently)."""
+    tw = words(target)
+    for r in reached:
+        if r.strip().lower() == target.strip().lower():
+            return True
+        rw = words(r)
+        if tw and len(tw & rw) >= max(1, (len(tw) * 2 + 2) // 3):
+            return True
+    return False
+
+
+def targets_goal(app: dict[str, Any], targets: list[str]) -> str:
+    return (f"Learn to do exactly these tasks in {app.get('title') or app.get('name')}, end to end, and nothing "
+            f"else: {'; '.join(targets)}.")
+
+
+def focus(app: dict[str, Any], run_settings: dict[str, Any] | None) -> dict[str, Any]:
+    """The app spec as a run sees it. With the user's targets: the goal is to learn those tasks and the tools to
+    build are those tasks. Without: the app's goal, and its tool hint grown with the tasks the research found."""
+    s = run_settings or {}
+    targets = [t for t in s.get("targets") or [] if t.strip()]
+    research = s.get("research") or {}
+    found = [t.get("name", "") for t in (research.get("brief") or {}).get("targets") or []]
+    if targets:
+        return {**app, "goal": targets_goal(app, targets), "tool_hint": "; ".join(targets), "focused": True,
+                "targets": targets}
+    if found:
+        hint = "; ".join(x for x in [str(app.get("tool_hint") or "").strip(), "; ".join(found[:15])] if x)
+        return {**app, "tool_hint": hint, "focused": False, "targets": []}
+    return {**app, "focused": False, "targets": []}

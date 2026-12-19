@@ -1,7 +1,12 @@
 """Orchestrator: a task list agent in the style of deep research (not a ReAct loop).
 
-    plan -> dispatch (parallel sub-agents) -> plan (re-plan) ... -> generate -> verify
-         -> [repair: plan focused groups for failed tools -> dispatch -> generate] -> finalize
+    research (web search + a look at the first screen) -> plan -> dispatch (parallel sub-agents) -> plan ...
+         -> generate -> verify -> [repair: plan focused groups for failed tools -> dispatch -> generate] -> finalize
+
+Research first: before anything is clicked, a research agent (agents/research.py) reads about the app on the web
+and lists the tasks people do with it, and a vision model looks at the app's first screen with that list. The
+planner starts from those tasks instead of clicking every control. With targets from the user (`learn -t TASK`)
+the run learns only those tasks and ends when the planner reports them all reached.
 
 Like open_deep_research's supervisor, `dispatch` runs one sub-agent graph per
 ready task group with asyncio.gather, each on its own sandbox slot and with its
@@ -45,7 +50,7 @@ from nightskill.events import emit
 from nightskill.log import get_logger, log_context
 from nightskill.memory.l0 import render_l0
 from nightskill.memory.l1 import MemoryManager
-from nightskill.models.llm import CallContext, invoke
+from nightskill.models.llm import BudgetExceeded, CallContext, invoke
 from nightskill.prompts import render
 from nightskill.sandbox.pool import app_platform, get_pool
 
@@ -76,6 +81,19 @@ class Plan(BaseModel):
     rationale: str
     done: bool = False
     groups: list[GroupPlan] = Field(default_factory=list)
+    reached: list[str] = Field(default_factory=list, description="Tasks from the task list that earlier groups did "
+                               "end to end, with the controls they used written down")
+
+
+class HomeLook(BaseModel):
+    screen: str = Field(description="What the first screen shows, in two or three sentences")
+    signed_in: bool | None = Field(None, description="For an app with accounts: whether someone is signed in; "
+                                   "null when the app has no accounts")
+    starts: list[str] = Field(default_factory=list, description="Tasks from the list whose first step is on this "
+                              "screen, each as 'task: the control to start from'")
+    order: list[str] = Field(default_factory=list, description="The tasks in the order worth exploring them")
+    notes: str = Field("", description="Anything the planner must know: a dialog to close first, a login wall, "
+                       "a tour, an empty state")
 
 
 class RunState(TypedDict, total=False):
@@ -93,6 +111,12 @@ class RunState(TypedDict, total=False):
     generation: dict[str, Any]
     status: str
     open_before: int  # progress (see _progress) when the last round was planned
+    targets: list[str]  # the user's tasks (`learn -t`): learn only these, end when they are reached
+    reached: list[str]  # tasks the planner reported done end to end
+    brief: str  # what research found about the app (empty: no research), for the planner
+    home: str  # what the first screen shows and where the tasks start
+    avoid: list[str]  # actions never to complete in this app, from the research
+    no_research: bool  # `learn --no-research`
 
 
 # Helpers ---------------------------------------------------------------------
@@ -211,26 +235,149 @@ def unique_key(wanted: str, taken: set[str]) -> str:
         key = f"{base}{n}"[:8]
     return key
 
+async def _merge_run_settings(run_id: str, **values: Any) -> None:
+    row = await _run_row(run_id)
+    merged = {**(row.get("settings") or {}), **values}
+    async with get_engine().begin() as conn:
+        await conn.execute(update(runs).where(runs.c.id == run_id).values(settings=merged))
+
+
+def _controls_text(snap: Any, limit: int = 80) -> str:
+    """The controls and texts of a snapshot, one per line, for a model that also sees the screenshot."""
+    lines = []
+    for e in (snap.actionable() if hasattr(snap, "actionable") else [])[:limit]:
+        name = (e.name or "").strip()
+        if name:
+            lines.append(f"- {e.role} '{name[:80]}'")
+    texts = [t.strip()[:120] for t in getattr(snap, "texts", []) or [] if t.strip()][:30]
+    return "\n".join(lines + ([f"Text on screen: {' | '.join(texts)}"] if texts else [])) or "(no accessible controls)"
+
+
+async def look_at_home(run_id: str, app_spec: dict[str, Any], brief: str, targets: list[str]) -> HomeLook | None:
+    """Opens the app once, as the first group would, and lets a vision model read its first screen together with
+    the research brief: where each task starts, what to do first (a dialog, a login wall). None when it fails."""
+    from nightskill.drivers.vision import _image_message, prepare_image
+
+    agent_id = "home"
+    try:
+        async with get_pool().acquire(run_id=run_id, agent_id=agent_id, platform=app_platform(app_spec)) as (slot, driver):
+            await emit(run_id, "app_restart", {"slot": slot.name, "reason": "home", "detail": "first look"},
+                       agent_id=agent_id)
+            await _launch_with_retries(driver, app_spec, slot.name)
+            if app_spec.get("kind") == "web":
+                access = await ensure_run_access(driver, app_spec, run_id, agent_id)
+                if access.get("ok"):
+                    await ensure_run_login(driver, app_spec, run_id, agent_id)
+            png = await driver.screenshot()
+            snap = await driver.snapshot()
+        b64, _, _, _ = prepare_image(png)
+        text = render("home_reader", app=app_spec.get("title") or app_spec["name"], brief=brief or "(no research)",
+                      targets=targets, controls=_controls_text(snap))
+        _, parsed = await invoke(
+            CallContext(role="home_reader", run_id=run_id, agent_id=agent_id, tags=["home"], vision=True),
+            [SystemMessage(content="You look at an application's first screen before it is explored. Answer with "
+                                   "the structured result only."), _image_message(b64, text)],
+            schema=HomeLook,
+        )
+    except (control.StopRequested, BudgetExceeded):
+        raise
+    except Exception as exc:  # noqa: BLE001 - the first look helps planning; the groups still open the app
+        log.warning("home_look_failed", run_id=run_id, error=error_text(exc)[:300])
+        return None
+    if parsed is not None:
+        await emit(run_id, "home", parsed.model_dump(), agent_id=agent_id)
+    return parsed
+
+
+def home_text(h: HomeLook | None) -> str:
+    if h is None:
+        return ""
+    lines = [h.screen.strip()]
+    if h.signed_in is not None:
+        lines.append("Signed in." if h.signed_in else "Not signed in.")
+    if h.starts:
+        lines.append("Where tasks start on this screen: " + "; ".join(h.starts[:15]))
+    if h.order:
+        lines.append("Suggested order: " + "; ".join(h.order[:15]))
+    if h.notes.strip():
+        lines.append("Note: " + h.notes.strip())
+    return "\n".join(lines)
+
+
+async def research_node(state: RunState, config: RunnableConfig) -> dict[str, Any]:
+    """Before anything is clicked: read about the app on the web, then look at its first screen."""
+    from nightskill.agents import research as rs
+
+    run_id, app_name = state["run_id"], state["app"]
+    if state.get("repair_only") or "brief" in state:  # a repair run, or done before a restart
+        return {}
+    if not get_settings().research or state.get("no_research"):  # NIGHTSKILL_RESEARCH=false, --no-research
+        return {"brief": "", "home": "", "avoid": []}
+    app = get_app(app_name)
+    targets = list(state.get("targets") or [])
+    await set_run_status(run_id, "researching")
+
+    async def step(message: str) -> None:
+        await emit(run_id, "research", {"phase": "step", "message": message}, agent_id="research", persist=False)
+
+    loop = asyncio.get_running_loop()
+    try:
+        r = await rs.research_app(app_name, app, targets=targets, run_id=run_id,
+                                  on_step=lambda m: loop.create_task(step(m)))
+    except (control.StopRequested, BudgetExceeded):
+        raise
+    except Exception as exc:  # noqa: BLE001 - research helps; a run without it explores as before
+        log.warning("research_failed", run_id=run_id, error=error_text(exc)[:300])
+        await emit(run_id, "research", {"phase": "failed", "error": error_text(exc)[:300]}, agent_id="research")
+        return {"brief": "", "home": "", "avoid": []}
+    brief = rs.brief_text(r)
+    await _merge_run_settings(run_id, research=rs.as_json(r))
+    await emit(run_id, "research", {"phase": "done", "provider": r.provider, "searched": r.searched,
+                                    "note": r.note, "cost_usd": r.cost_usd, "queries": r.queries,
+                                    **r.brief.model_dump()}, agent_id="research")
+    home = await look_at_home(run_id, app, brief, targets or r.target_names()[:20])
+    if home is not None:
+        await _merge_run_settings(run_id, home=home.model_dump())
+    await set_run_status(run_id, "running")
+    return {"brief": brief, "home": home_text(home), "avoid": list(r.brief.avoid)}
+
+
 async def plan(state: RunState, config: RunnableConfig) -> dict[str, Any]:
+    from nightskill.agents import research as rs
+
     run_id, app_name = state["run_id"], state["app"]
     settings = get_settings()
     app = get_app(app_name)
     goal = (state.get("goal") or app["goal"]).strip()  # `learn --goal` and the Runs page can override the app's goal
+    wanted = list(state.get("targets") or [])  # the user's tasks: learn only these
+    reached = list(state.get("reached") or [])
+    for h in state.get("history", []):  # a group planned for a task that reached its objective did the task
+        if h.get("status") == "done" and str(h.get("finish_reason") or "").startswith("objective reached"):
+            reached += [t for t in wanted if rs.is_reached(t, [h.get("title", "")]) and not rs.is_reached(t, reached)]
+    unreached = [t for t in wanted if not rs.is_reached(t, reached)]
     iteration = state.get("iteration", 0) + 1
     repairing = bool(state.get("failed_tools")) and state.get("repairs", 0) > 0
     stop = {"plan_done": True, "iteration": iteration, "pending_groups": []}
 
     if not repairing and state.get("repair_only"):  # a repair run after its repair round: nothing else to explore
         return stop
+    # The user's targets are the tools to build; otherwise the research's tasks join the app's tool hint.
+    app = rs.focus(app, {"targets": wanted, "research": ((await _run_row(run_id)).get("settings") or {}).get("research")})
     open_items: list[dict[str, Any]] = []
     untried: list[dict[str, Any]] = []
     done_now = len(await todo.done_keys(app_name))
     if not repairing:
         if iteration > MAX_ROUNDS or await control.wrapping_up(run_id):
             return stop
+        if wanted and not unreached:
+            log.info("targets_reached", run_id=run_id, targets=len(wanted))
+            return stop
         open_items = await todo.open_items(app_name)
         done_now = await _progress(app_name, done_now, open_items)
         untried = await _untried_capabilities(run_id, app_name, app, goal)
+        if wanted:  # a focused run leaves alone what is not about its tasks
+            open_items = [i for i in open_items if rs.relevant(i.get("describe", ""), unreached)]
+            untried = [c for c in untried if rs.relevant(c.get("title", ""), unreached, strong=True)]
         if iteration > 1 and open_items and not untried and done_now <= state.get("open_before", -1):
             # Items are open but the last round clicked nothing new, found no new item and reached no new
             # screen: more rounds would only spend budget. A round that only found new things is progress.
@@ -241,13 +388,16 @@ async def plan(state: RunState, config: RunnableConfig) -> dict[str, Any]:
             explore_left = row["budget_usd"] - reserve_usd(row["budget_usd"]) - row["cost_usd"]
             if explore_left > 0.002:
                 break
-            if not (open_items or untried) or not await ask_to_continue(run_id, open_items):
+            left = open_items or [{"describe": t} for t in unreached]
+            if not (left or untried) or not await ask_to_continue(run_id, left):
                 return stop
     row = await _run_row(run_id)
     remaining = max(row["budget_usd"] - row["cost_usd"], 0.0)
     explore_left = remaining if repairing else max(remaining - reserve_usd(row["budget_usd"]), 0.0)
-    if not repairing and not open_items and not untried and iteration > settings.max_replans + 1:
+    if not repairing and not open_items and not untried and iteration > settings.max_replans + 1 and not unreached:
         return stop
+    if not repairing and wanted and iteration > settings.max_replans + 3:
+        return stop  # a focused run that did not reach a task in this many rounds will not by planning more
 
     mm = MemoryManager(app_name, run_id, "orchestrator", budget_tokens=settings.l1_max_tokens)
     await mm.load(f"{goal} {app.get('tool_hint', '')}")
@@ -263,6 +413,8 @@ async def plan(state: RunState, config: RunnableConfig) -> dict[str, Any]:
         remaining_usd=explore_left, max_groups=4 if iteration == 1 else 3, tools=catalog(), iteration=iteration,
         todo_count=len(open_items), todo_open=todo.summary(open_items, limit=20),
         caps_count=len(untried), caps_open="\n".join(f"- {capcat.describe(c, with_route=False)}" for c in untried[:25]),
+        brief=state.get("brief") or "", home=state.get("home") or "", targets=wanted, unreached=unreached,
+        reached=reached,
     )
     _, parsed = await invoke(
         CallContext(role="orchestrator", run_id=run_id, agent_id="orchestrator", tags=["plan"]),
@@ -275,6 +427,11 @@ async def plan(state: RunState, config: RunnableConfig) -> dict[str, Any]:
         ]) if iteration == 1 else Plan(rationale="planner output unreadable", done=True)
     if repairing and not parsed.groups:
         parsed.done = True
+    if not repairing:  # what the planner says earlier groups did end to end
+        reached += [r for r in parsed.reached if r.strip() and not rs.is_reached(r, reached)]
+        unreached = [t for t in wanted if not rs.is_reached(t, reached)]
+        if wanted and not unreached:
+            parsed.done, parsed.groups = True, []
 
     existing = await groups_of(run_id)
     planned = [] if parsed.done and not repairing else list(parsed.groups[:4])
@@ -302,6 +459,11 @@ async def plan(state: RunState, config: RunnableConfig) -> dict[str, Any]:
         planned.append(g)
     await capcat.mark_tried([c["id"] for _, caps in cap_groups for c in caps])
 
+    avoid = [a for a in state.get("avoid") or [] if a.strip()]
+    if avoid:  # the research's final actions that reach other people or cannot be undone, in every group
+        rule = ("\nNever complete these in this app (find them, fill them in if you must, then cancel or close): "
+                + "; ".join(avoid[:10]))[:400]
+        planned = [g.model_copy(update={"objective": g.objective[:1500 - len(rule)] + rule}) for g in planned]
     new_ids: list[str] = []
     if planned:
         per_group_usd = round(max(explore_left * 0.9 / len(planned), 0.005), 4)
@@ -317,7 +479,8 @@ async def plan(state: RunState, config: RunnableConfig) -> dict[str, Any]:
             rows.append({
                 "id": gid, "run_id": run_id, "key": key, "title": g.title[:200], "objective": g.objective[:1500],
                 "tools": validate(g.tools or DEFAULT_TOOLS), "depends_on": g.depends_on, "status": "pending",
-                "budget": {"max_steps": max(5, min(steps, settings.max_steps_per_group)), "max_usd": per_group_usd},
+                "budget": {"max_steps": max(5, min(steps, settings.max_steps_per_group)), "max_usd": per_group_usd,
+                           **({"focused": True} if wanted else {})},
                 "plan_version": iteration, "targets": targets[idx],
             })
         for r in rows:  # map dependency keys to the renamed keys of this round
@@ -330,7 +493,9 @@ async def plan(state: RunState, config: RunnableConfig) -> dict[str, Any]:
     await emit(
         run_id, "plan",
         {"iteration": iteration, "rationale": parsed.rationale, "done": not new_ids, "todo_left": len(open_items),
-         "groups": await groups_of(run_id)},
+         "groups": await groups_of(run_id),
+         "targets": [{"name": t, "reached": rs.is_reached(t, reached)} for t in wanted],
+         "reached": reached[:40]},
         agent_id="orchestrator",
     )
     log.info("plan_ready", run_id=run_id, iteration=iteration, groups=len(new_ids), todo_left=len(open_items))
@@ -339,6 +504,7 @@ async def plan(state: RunState, config: RunnableConfig) -> dict[str, Any]:
         "plan_done": not new_ids and not repairing,
         "pending_groups": new_ids,
         "open_before": done_now,
+        "reached": reached,
         "repairs": state.get("repairs", 0) - (1 if repairing else 0),
         "failed_tools": [] if repairing else state.get("failed_tools", []),
         "repair_targets": [f["name"] for f in state.get("failed_tools", [])] if repairing else state.get("repair_targets", []),
@@ -555,11 +721,13 @@ def _after_generate(state: RunState) -> str:
 
 def build_graph() -> StateGraph:
     g = StateGraph(RunState)
+    g.add_node("research", research_node)
     g.add_node("plan", plan)
     g.add_node("dispatch", dispatch)
     g.add_node("generate", generate)
     g.add_node("finalize", finalize)
-    g.add_edge(START, "plan")
+    g.add_edge(START, "research")
+    g.add_edge("research", "plan")
     g.add_conditional_edges("plan", _after_plan, {"dispatch": "dispatch", "generate": "generate"})
     g.add_edge("dispatch", "plan")
     g.add_conditional_edges("generate", _after_generate, {"plan": "plan", "finalize": "finalize"})

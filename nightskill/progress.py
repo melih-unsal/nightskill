@@ -55,6 +55,7 @@ class RunBar:
         self.groups_total = 0
         self.steps = 0
         self.verified: int | None = None
+        self.targets: tuple[int, int] | None = None  # (reached, total) for a run with the user's targets
         self.started = started if started is not None else time.monotonic()
         self._live: Live | None = None
         self._printed_tenth = -1
@@ -88,8 +89,14 @@ class RunBar:
         t, p = event.get("type"), event.get("payload") or {}
         if t == "plan":
             groups = p.get("groups") or []
+            if p.get("targets"):
+                self.targets = (sum(bool(x.get("reached")) for x in p["targets"]), len(p["targets"]))
             self.update(phase="exploring", groups_total=len(groups),
                         groups_done=sum(g.get("status") in ("done", "failed", "skipped") for g in groups))
+        elif t == "research" and p.get("phase") in ("step", "done"):
+            self.update(phase="researching")
+        elif t == "home":
+            self.update(phase="first look")
         elif t == "group_status" and p.get("status") in ("done", "failed", "skipped"):
             self.update(groups_done=min(self.groups_done + 1, max(self.groups_total, self.groups_done + 1)))
         elif t == "action":
@@ -111,6 +118,8 @@ class RunBar:
 
     def text(self) -> str:
         parts = [f"{self.phase:<10}"]
+        if self.targets:
+            parts.append(f"targets {self.targets[0]}/{self.targets[1]}")
         if self.groups_total:
             parts.append(f"groups {self.groups_done}/{self.groups_total}")
         if self.steps:

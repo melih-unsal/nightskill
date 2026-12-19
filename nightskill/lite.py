@@ -74,6 +74,9 @@ class LiteOptions:
     ports_given: frozenset[str] = frozenset()
     # --sandbox: the app runs in the sandbox desktop container (Docker), not on this computer.
     sandbox: bool = False
+    # --target: the tasks to learn; the run ends when they are reached. Empty: learn everything.
+    targets: list[str] = field(default_factory=list)
+    research: bool = True  # --no-research: no web research and no first look before exploring
 
     @property
     def api_url(self) -> str:
@@ -452,13 +455,30 @@ class Progress:
 
     def line(self, event: dict[str, Any]) -> str | None:
         t, p = event["type"], event.get("payload") or {}
+        from rich.markup import escape
+
+        if t == "research":
+            if p.get("phase") == "step":
+                return f"[cyan]research[/] {escape(str(p.get('message') or ''))[:150]}"
+            if p.get("phase") == "failed":
+                return f"[yellow]research[/] failed, exploring without it: {escape(str(p.get('error') or ''))[:150]}"
+            if p.get("phase") == "done":
+                names = [x.get("name", "") for x in p.get("targets") or []]
+                how = "from the web" if p.get("searched") else "from what the model knows (no web search)"
+                return (f"[cyan]research[/] {escape(str(p.get('category') or ''))}: {len(names)} tasks {how}: "
+                        + escape("; ".join(names[:8])) + (" ..." if len(names) > 8 else ""))
+        if t == "home":
+            return f"[cyan]first look[/] {escape(str(p.get('screen') or ''))[:200]}"
         if t == "plan":
             for g in p.get("groups") or []:
                 self.groups[g["id"]] = g.get("title", g["id"])
+            targets = p.get("targets") or []
+            reached = f" (targets reached {sum(bool(x.get('reached')) for x in targets)}/{len(targets)})" if targets else ""
             if p.get("done"):
-                return "[cyan]plan[/]   nothing left to explore"
+                return ("[cyan]plan[/]   every target reached" if targets and all(x.get("reached") for x in targets)
+                        else "[cyan]plan[/]   nothing left to explore") + reached
             todo = [g.get("title", "") for g in p.get("groups") or [] if g.get("status") == "pending"]
-            return f"[cyan]plan[/]   round {p.get('iteration')}: " + ("; ".join(todo) or "no new groups")
+            return f"[cyan]plan[/]   round {p.get('iteration')}{reached}: " + escape("; ".join(todo) or "no new groups")
         if t == "group_status":
             title = self.groups.get(event.get("group_id") or "", event.get("group_id") or "")
             return f"[cyan]group[/]  {title}: {p.get('status')}"
@@ -580,7 +600,7 @@ async def _api(c: httpx.AsyncClient, method: str, path: str, **kw: Any) -> Any:
     return r.json()
 
 
-UNFINISHED = ("running", "generating", "queued", "paused")
+UNFINISHED = ("running", "researching", "generating", "queued", "paused")
 INTERRUPTED = "interrupted: run the same command again to continue from the last checkpoint"
 
 
@@ -608,6 +628,9 @@ async def unfinished_run(app_name: str) -> dict[str, Any] | None:
 async def _start_run(c: httpx.AsyncClient, app_name: str, opts: LiteOptions, console: Console) -> dict[str, Any]:
     """Continues the app's unfinished run, or starts a new one."""
     old = None if opts.new_run or opts.repair else await unfinished_run(app_name)
+    if old is not None and list((old.get("settings") or {}).get("targets") or []) != list(opts.targets):
+        console.print(f"The unfinished run {old['id']} learns other tasks: starting a new run.")
+        old = None
     if old is not None:
         await _api(c, "POST", f"/api/runs/{old['id']}/control", json={"action": "resume"})
         console.print(f"Continuing run [bold]{old['id']}[/] for [bold]{app_name}[/] from its last checkpoint "
@@ -615,7 +638,9 @@ async def _start_run(c: httpx.AsyncClient, app_name: str, opts: LiteOptions, con
                       "Start over with --new.")
         return (await _api(c, "GET", f"/api/runs/{old['id']}"))["run"]
     run = await _api(c, "POST", "/api/runs", json={"app": app_name, "budget_usd": opts.budget_usd, "goal": opts.goal,
-                                                   **({"repair": opts.repair} if opts.repair else {})})
+                                                   **({"repair": opts.repair} if opts.repair else {}),
+                                                   **({"targets": opts.targets} if opts.targets else {}),
+                                                   **({"research": False} if not opts.research else {})})
     console.print(f"Started run [bold]{run['id']}[/] for [bold]{app_name}[/] (budget ${float(run['budget_usd']):.2f}).")
     return run
 

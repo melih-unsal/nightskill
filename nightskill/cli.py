@@ -246,6 +246,13 @@ def learn(
                                    help="App name from config/apps.yaml, e.g. calculator (with --lite also a link)"),
     budget: Optional[float] = typer.Option(None, help="USD budget for this run (default NIGHTSKILL_MAX_RUN_USD)"),
     goal: Optional[str] = typer.Option(None, help="Override the learning goal"),
+    target: Optional[list[str]] = typer.Option(None, "--target", "-t", help="A task to learn, in your words "
+                                               "(repeatable). The run learns only these and ends when they are "
+                                               "reached; without any it learns the whole app"),
+    targets_file: Optional[Path] = typer.Option(None, "--targets-file", help="A text file with one task to learn "
+                                                "per line"),
+    no_research: bool = typer.Option(False, "--no-research", help="Do not read about the app on the web and "
+                                     "look at its first screen before exploring"),
     no_browser: bool = typer.Option(False, "--no-browser", help="Do not open the control room"),
     follow: bool = typer.Option(True, "--follow/--detach", "-f/-d", help="Follow the run with a live progress line "
                                 "and its cost until it ends (default), or start it and return"),
@@ -279,9 +286,12 @@ def learn(
 
     One command from a link to tools in Claude Code: nightskill learn https://your.app --lite --connect claude
 
+    Only some tasks: nightskill learn gimp --lite -t "crop an image" -t "resize an image to 800 pixels wide"
+
     With --sandbox (lite mode with Docker for the app alone) the app runs in a container, not on this computer:
     nightskill learn gnumeric --sandbox"""
     agents = _connect_agents(connect) if connect else []
+    targets = _read_targets(target, targets_file)
     if no_progress:
         os.environ["NIGHTSKILL_NO_PROGRESS"] = "1"
     lite = lite or sandbox
@@ -291,6 +301,7 @@ def learn(
 
         opts = LiteOptions(**_lite_ports(api_port, daemon_port), budget_usd=budget, goal=goal,
                            keep_open=keep_open, show_browser=show_browser, new_run=new, sandbox=sandbox,
+                           targets=targets, research=not no_research,
                            open_browser=not no_browser and not os.environ.get("NIGHTSKILL_NO_BROWSER"))
         if not sandbox:
             _host_ready(app_name, yes)
@@ -305,7 +316,9 @@ def learn(
         if agents and res["status"] == "done":
             _connect(res["app"], agents, Path(res["outputs"]), yes, sandbox=sandbox)
         raise typer.Exit(0 if res["status"] == "done" else 1)
-    run = _req("POST", "/api/runs", json={"app": app_name, "budget_usd": budget, "goal": goal})
+    run = _req("POST", "/api/runs", json={"app": app_name, "budget_usd": budget, "goal": goal,
+                                          **({"targets": targets} if targets else {}),
+                                          **({"research": False} if no_research else {})})
     console.print(f"Started run [bold]{run['id']}[/bold] for [bold]{app_name}[/bold] "
                   f"(budget {_usd(run['budget_usd'])}).")
     ui = os.environ.get("NIGHTSKILL_UI_URL", get_settings().ui_url).rstrip("/")
@@ -1378,9 +1391,10 @@ def doctor(
 
     try:
         engine = web.configured()
-        note = {"none": "turned off (NIGHTSKILL_SEARCH_PROVIDER=none): runs do not read about the app first",
-                "duckduckgo": "DuckDuckGo, no key: it often blocks scripts; a free Tavily key makes research "
-                              "reliable (nightskill init)"}.get(engine, f"{web.PROVIDERS[engine]['label']}, key set")
+        notes = {"none": "no web search (NIGHTSKILL_SEARCH_PROVIDER=none): the research uses what the model knows",
+                 "duckduckgo": "DuckDuckGo, no key: it often blocks scripts; a free Tavily key makes research "
+                               "reliable (nightskill init)"}
+        note = notes.get(engine) or f"{web.PROVIDERS[engine]['label']}, key set"
         console.print(("[green]ok  [/green] " if engine in ("tavily", "brave") else "[yellow]note[/] ")
                       + f"{'web research':<20} {note}", soft_wrap=True, highlight=False)
     except web.SearchError as exc:

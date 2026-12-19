@@ -140,6 +140,8 @@ class RunCreate(BaseModel):
     budget_usd: float | None = None
     goal: str | None = None
     repair: dict[str, str] | None = None  # {tool: why it fails}: relearn and regenerate only these tools
+    targets: list[str] | None = None  # tasks to learn; the run ends when they are reached (default: everything)
+    research: bool = True  # read about the app on the web and look at its first screen before exploring
 
 
 @app.post("/api/runs")
@@ -160,7 +162,8 @@ async def create_run(body: RunCreate) -> dict[str, Any]:
         # Agents would only stare at an empty desktop and spend the budget re-planning.
         raise HTTPException(400, f"'{body.app}' cannot run here: {avail['reason']}")
     try:
-        run = await _create(body.app, body.budget_usd, body.goal, repair=body.repair)
+        run = await _create(body.app, body.budget_usd, body.goal, repair=body.repair, targets=body.targets,
+                            research=body.research)
     except KeyError as exc:
         raise HTTPException(404, str(exc)) from exc
     await get_queue().enqueue("learn_run", {"run_id": run["id"]})

@@ -458,8 +458,20 @@ async def _previous_verified(app: str) -> list[ToolSpec]:
     return list(found.values())
 
 
+async def _run_settings(run_id: str) -> dict[str, Any]:
+    try:
+        async with get_engine().connect() as conn:
+            row = (await conn.execute(select(runs.c.settings).where(runs.c.id == run_id))).first()
+    except Exception:  # noqa: BLE001 - generation without a run row (tests, a replayed run) uses the app's spec
+        return {}
+    return dict(row.settings or {}) if row is not None else {}
+
+
 async def generate_for_run(run_id: str, app_name: str, only: list[str] | None = None, e2e: bool | None = None) -> dict[str, Any]:
-    app = get_app(app_name)
+    from nightskill.agents.research import focus
+
+    # With the user's targets the tools to build are those tasks; otherwise the research's tasks join the hint.
+    app = focus(get_app(app_name), await _run_settings(run_id))
     prefix = app_name.replace("-", "_")
     # A repair round regenerates only the failed tools: tools verified before stay shipped.
     # A tool under repair is not kept: it failed, and ships again only if its new version passes.
@@ -487,6 +499,10 @@ async def generate_for_run(run_id: str, app_name: str, only: list[str] | None = 
         except Exception as exc:  # noqa: BLE001 - without the catalog codegen still has the knowledge
             log.warning("catalog_update_failed", run_id=run_id, error=str(exc)[:300])
     caps = [] if only else await capcat.capabilities(app_name)
+    if app.get("focused"):  # a run for the user's targets builds tools for those tasks only
+        from nightskill.agents.research import relevant
+
+        caps = [c for c in caps if relevant(c.get("title", ""), app["targets"], strong=True)]
     also = await capcat.copies(app_name) if caps else {}
     for c in caps:
         c["also"] = also.get(c["id"], [])
@@ -612,6 +628,13 @@ async def generate_for_run(run_id: str, app_name: str, only: list[str] | None = 
         rejected = {**rejected, **bad}
         specs += [t for t in extra if t.name in bad]
 
+    if caps and not only and app.get("focused"):
+        # A run for the user's targets: a target a tool already covers needs no second tool from the catalog.
+        from nightskill.agents.research import relevant
+
+        built_text = [f"{t.name.replace('_', ' ')} {t.description}" for t in [*kept.values(), *candidates]]
+        covered = [g for g in app["targets"] if any(relevant(b, [g], strong=True) for b in built_text)]
+        caps = [c for c in caps if not any(relevant(c.get("title", ""), [g], strong=True) for g in covered)]
     if caps and not only:
         # One tool per capability of the catalog, in parallel batches, the ones groups did end to end first.
         settings = get_settings()
@@ -679,7 +702,8 @@ async def generate_for_run(run_id: str, app_name: str, only: list[str] | None = 
                 specs = [t for t in specs if t.name not in {f.name for f in fixed}] + fixed
                 rejected = {n: still.get(n, r) for n, r in rejected.items() if n not in {f.name for f in fixed}}
 
-    if not only:
+    if not only and not app.get("focused"):
+        # A run for the user's targets builds those and stops there.
         # The wanted capabilities are only where an app starts: a calculator also has memory, percent and
         # square root, an editor has undo and go to line. Further batches build what else the knowledge
         # supports, every one tested like the others, until a batch brings nothing new or the cap is reached.
