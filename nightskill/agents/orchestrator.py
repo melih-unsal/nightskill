@@ -366,6 +366,21 @@ async def research_node(state: RunState, config: RunnableConfig) -> dict[str, An
     return {"brief": brief, "home": home_text(home), "avoid": list(r.brief.avoid), "start": start[:300]}
 
 
+def reached_by_groups(history: list[dict[str, Any]], wanted: list[str], reached: list[str]) -> list[str]:
+    """`reached` plus the targets of groups planned for one target that reached their objective. A group for several
+    targets ("Flip, rotate and scale the image") may claim all of them after doing one: each of those counts only
+    when its command was run (_done_in_passing) or the planner reports it."""
+    from nightskill.agents import research as rs
+
+    out = list(reached)
+    for h in history:
+        if h.get("status") == "done" and str(h.get("finish_reason") or "").startswith("objective reached"):
+            about = [t for t in wanted if rs.is_reached(t, [h.get("title", "")])]
+            if len(about) == 1 and not rs.is_reached(about[0], out):
+                out.append(about[0])
+    return out
+
+
 COMMAND_ROLES = ("menu item", "push button", "button", "check menu item", "radio menu item", "tool bar item")
 
 
@@ -398,9 +413,7 @@ async def plan(state: RunState, config: RunnableConfig) -> dict[str, Any]:
     goal = (state.get("goal") or app["goal"]).strip()  # `learn --goal` and the Runs page can override the app's goal
     wanted = list(state.get("targets") or [])  # the user's tasks: learn only these
     reached = list(state.get("reached") or [])
-    for h in state.get("history", []):  # a group planned for a task that reached its objective did the task
-        if h.get("status") == "done" and str(h.get("finish_reason") or "").startswith("objective reached"):
-            reached += [t for t in wanted if rs.is_reached(t, [h.get("title", "")]) and not rs.is_reached(t, reached)]
+    reached = reached_by_groups(state.get("history", []), wanted, reached)
     generic = rs.generic_words(wanted, app.get("title") or app_name)  # 'image' in GIMP says nothing
     if wanted and state.get("history"):
         reached += [t for t in await _done_in_passing(run_id, [t for t in wanted if not rs.is_reached(t, reached)],

@@ -1248,6 +1248,12 @@ def test_a_lookup_test_gets_another_input_the_app_showed_next_to_it() -> None:
                                                                S.Step(op="read", source="rows")], "city", "Oslo", "x")
     S.add_contrast(unseen, siblings)
     assert unseen.tests[0].contrast is None  # no other option was seen: nothing is made up
+    # GIMP's Scale Image typed a width: text there would not convert to the number argument (the run crashed)
+    width = lookup("gimp_scale", [S.Step(op="type", role="spin button", name="Width", text="{width}"),
+                                  S.Step(op="read", source="window")], "width", "400", "400")
+    width.params[0].type = "integer"
+    S.add_contrast(width, siblings)
+    assert width.tests[0].contrast is None
 
 
 def test_a_subject_gets_another_subject_not_the_ticket_number_beside_it() -> None:
@@ -1707,3 +1713,22 @@ def test_the_button_that_confirms_a_dialog_is_no_toggle():
     assert S.validate_spec(spec, {1}, [], toggles=set()) is None
     assert spec.steps[3].state is None and spec.steps[-1].source == "window"
     assert S.NOT_A_TOGGLE.search("Scale") and S.NOT_A_TOGGLE.search("Export") and not S.NOT_A_TOGGLE.search("Bold")
+
+
+def test_a_setup_named_with_another_word_finds_the_shipped_tool():
+    """GIMP: flip, rotate and scale were set up with gimp_create_image and export with gimp_create_blank_image,
+    while the tool codegen made is gimp_new_image: none of the four was tested."""
+    new = S.ToolSpec.model_validate({
+        "name": "gimp_new_image", "description": "Use to create a blank image.", "returns": "window title",
+        "evidence": [1], "steps": [{"op": "key", "keys": "ctrl+n"}, {"op": "click", "role": "push button", "name": "OK"},
+                                   {"op": "read", "source": "window"}],
+        "tests": [{"args": [], "expect_contains": "1920x1080"}]})
+    flip = S.ToolSpec.model_validate({
+        "name": "gimp_flip_horizontal", "description": "Use to flip the image.", "returns": "window title",
+        "evidence": [1], "steps": [{"op": "click", "role": "menu item", "name": "Flip Horizontally"},
+                                   {"op": "read", "source": "window"}],
+        "tests": [{"args": [], "setup": [{"tool": "gimp_create_blank_image", "args": []}], "expect_contains": "GIMP"}]})
+    assert S.setup_problem(flip, {"gimp_new_image": new}) is None
+    assert flip.tests[0].setup[0].tool == "gimp_new_image"
+    flip.tests[0].setup[0].tool = "gimp_open_image"
+    assert "not a verified tool" in S.setup_problem(flip, {"gimp_new_image": new})
