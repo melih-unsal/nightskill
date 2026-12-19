@@ -15,7 +15,9 @@ nightskill research APP [-t TASK] [--json]       what a run reads about the app 
 nightskill learn URL --lite [--show-browser]     web apps without Docker, all in this process
 nightskill learn NAME --lite                     a name: the web app, or the app installed on this computer
 nightskill learn NAME --sandbox                  lite mode with the app in a Docker container, not on this computer
+nightskill learn NAME --lite --account           signed in as you, in a separate window on this computer
 nightskill daemon --private [--port 7001]        a private desktop (Linux) where desktop apps and their tools run
+nightskill daemon --private --account            the same with your own HOME, shown as a window (Xephyr)
 nightskill daemon --sandbox [--port 7001]        the sandbox container where apps learned with --sandbox run
 nightskill demo [--headless]                     the example CRM, a browser slot and its learned tools, no Docker
 nightskill runs | status RUN | cost [RUN]        inspect runs and spend
@@ -58,6 +60,12 @@ nightskill login URL                             log in once from the terminal, 
 ```
 
 `learn --lite` continues the app's last run when it did not finish (Ctrl-C, a crash); `--new` starts over.
+
+In a terminal, `learn` asks two things before it starts, when it needs to: a Tavily key when no search key is
+found ([Research before clicking](research.md#how-it-searches)), and "Is there anything in particular you want
+nightskill to learn?" when no `-t` was given. For Slack, WhatsApp and other apps with a sign-in it also asks
+whether to use your account in a separate window ([Your own account](accounts.md)). `--yes`, a script or
+`NIGHTSKILL_NO_ASK=1` asks nothing.
 `repair`, `heal`, `schedule` and `diff` are explained in [When the app changes](outputs.md#when-the-app-changes). `policy`, `approvals` and
 `audit` are explained in [Safety and approvals](safety.md), `export` in [Export to other formats](export.md), `qa` in [QA mode](qa.md), `record` and `describe` in [Teach by showing](record.md), `chat` in [Slack and WhatsApp](chat.md).
 

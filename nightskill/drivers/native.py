@@ -29,6 +29,7 @@ from nightskill.drivers.base import (
     ACTIONABLE_ROLES,
     TEXT_ROLES,
     Action,
+    account_refusal,
     ActionResult,
     Element,
     Snapshot,
@@ -335,6 +336,8 @@ class NativeDriver(UIDriver):
         return el, next((p[1] for p in self._last if p[0] is el), None)
 
     def _act_sync(self, action: Action) -> ActionResult:
+        if why := account_refusal(self, action):
+            return ActionResult(ok=False, error=why)
         io_ = self._io()
         try:
             if action.kind == "key":
@@ -360,6 +363,8 @@ class NativeDriver(UIDriver):
             el, node = self._resolve(action)
             if el is None:
                 return ActionResult(ok=False, error="element not found in the current screen")
+            if why := account_refusal(self, action, el):
+                return ActionResult(ok=False, error=why, target=el)
             point = el.center
             if action.kind in ("click", "double_click", "focus", "select"):
                 self._click(el, node, double=action.kind == "double_click")
