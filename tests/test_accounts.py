@@ -275,3 +275,217 @@ async def test_the_browser_does_not_press_send_in_your_account(data: Path, monke
         assert await drv.page.title() == "opened"
     finally:
         await drv.close()
+
+
+# An app that shows its own error, and the sign-in that left it half saved -------------------------------------
+
+
+def _first_look_pool(monkeypatch: pytest.MonkeyPatch, access: dict[str, Any]) -> list[str]:
+    from contextlib import asynccontextmanager
+    from types import SimpleNamespace
+
+    from nightskill.agents import orchestrator as orch
+
+    seen: list[str] = []
+
+    class Pool:
+        @asynccontextmanager
+        async def acquire(self, **kw: Any):  # noqa: ANN202, ARG002
+            yield SimpleNamespace(name="slot1", vnc_url=""), object()
+
+    async def launched(driver: Any, app: Any, slot: str) -> None:  # noqa: ARG001
+        seen.append("launch")
+
+    async def checked(driver: Any, app: Any, run_id: Any, agent_id: Any = None, group_id: Any = None) -> dict:  # noqa: ARG001
+        seen.append("access")
+        return access
+
+    async def no_event(*a: Any, **kw: Any) -> None:  # noqa: ARG001
+        pass
+
+    async def login(*a: Any, **kw: Any) -> None:  # noqa: ARG001
+        seen.append("login")
+
+    monkeypatch.setattr(orch, "get_pool", lambda: Pool())
+    monkeypatch.setattr(orch, "_launch_with_retries", launched)
+    monkeypatch.setattr(orch, "ensure_run_access", checked)
+    monkeypatch.setattr(orch, "ensure_run_login", login)
+    monkeypatch.setattr(orch, "emit", no_event)
+    return seen
+
+
+async def test_a_signed_in_app_that_shows_an_error_stops_the_run_before_planning(data: Path,
+                                                                                   monkeypatch: pytest.MonkeyPatch) -> None:
+    from nightskill.agents import orchestrator as orch
+
+    url = "https://web.whatsapp.com/"
+    accounts.profile_dir(url)
+    accounts.mark_signed_in(url)
+    seen = _first_look_pool(monkeypatch, {"ok": False, "kind": "app_error", "note": (
+        "the app shows an error: 'Beklenmeyen bir hata olu\u015ftu.', and reloading did not help")})
+    with pytest.raises(orch.AppShowsError) as err:
+        await orch.look_at_home("r1", {"name": "whatsapp", "kind": "web", "url": url}, "", ["send a message"])
+    msg = str(err.value)
+    assert "Nothing was planned or explored" in msg
+    assert "nightskill session delete web.whatsapp.com" in msg and "--account" in msg
+    assert seen == ["launch", "access"]  # no sign-in step, no look at the error card
+    assert isinstance(err.value, orch.AppUnreachable)  # research_node lets it fail the run
+
+
+async def test_an_app_without_your_account_that_shows_an_error_says_to_check_it(data: Path,
+                                                                                 monkeypatch: pytest.MonkeyPatch) -> None:
+    from nightskill.agents import orchestrator as orch
+
+    _first_look_pool(monkeypatch, {"ok": False, "kind": "app_error",
+                                   "note": "the app shows an error: 'Something went wrong'"})
+    with pytest.raises(orch.AppShowsError) as err:
+        await orch.look_at_home("r1", {"name": "site", "kind": "web", "url": "https://example.com/"}, "", [])
+    assert "session delete" not in str(err.value) and "Open it in your browser" in str(err.value)
+
+
+async def test_other_access_problems_still_leave_the_first_look_to_fail_softly(data: Path,
+                                                                               monkeypatch: pytest.MonkeyPatch) -> None:
+    from nightskill.agents import orchestrator as orch
+
+    seen = _first_look_pool(monkeypatch, {"ok": False, "kind": "blocked", "note": "HTTP 403"})
+    assert await orch.look_at_home("r1", {"name": "site", "kind": "web", "url": "https://example.com/"}, "", []) is None
+    assert seen == ["launch", "access"]
+
+
+def test_the_run_browser_keeps_playwrights_disabled_features() -> None:
+    from nightskill.drivers.browser import BrowserDriver, window_launch_args
+
+    # A second --disable-features would replace Playwright's own list: the run browser would then differ from
+    # the window you signed in from.
+    for args in (window_launch_args()["args"], BrowserDriver(headless=True, profile_dir="", cdp_url="")._launch_args()["args"]):
+        assert not [a for a in args if a.startswith("--disable-features")]
+        assert "--disable-blink-features=AutomationControlled" in args
+
+
+SYNC_PAGE = """<!doctype html><html><head><title>Chat</title></head><body><div id=app>Loading</div><script>
+const show = (t) => { document.getElementById('app').innerHTML = t; };
+if (localStorage.getItem('sync') === 'started') {
+  show('<div role=dialog>An unexpected error occurred. <button onclick="location.reload()">Reload</button></div>');
+} else if (localStorage.getItem('sync') === 'done') {
+  show('<h1>Your chats</h1><button>Ada</button><button>Bob</button><input placeholder="Search">');
+} else {
+  localStorage.setItem('sync', 'started');
+  show('Syncing your chats');
+  (async () => {
+    for (let i = 0; i < 8; i++) {
+      const r = await fetch('/chunk?i=' + i);
+      localStorage.setItem('chunk' + i, await r.text());
+    }
+    localStorage.setItem('sync', 'done');
+    show('<h1>Your chats</h1>');
+  })();
+}
+</script></body></html>"""
+
+
+@pytest.fixture
+def syncing_site() -> Iterator[str]:
+    """A site that, right after you sign in, keeps downloading your data for about three seconds, and shows an
+    error card when it finds a sync that started but never finished: WhatsApp Web, after a window closed too soon."""
+    import http.server
+    import threading
+    import time
+
+    class H(http.server.BaseHTTPRequestHandler):
+        def do_GET(self) -> None:  # noqa: N802
+            if self.path.startswith("/chunk"):
+                time.sleep(0.35)
+                body = b"x" * 2000
+                ctype = "text/plain"
+            else:
+                body, ctype = SYNC_PAGE.encode(), "text/html"
+            self.send_response(200)
+            self.send_header("Content-Type", ctype)
+            self.send_header("Content-Length", str(len(body)))
+            self.end_headers()
+            self.wfile.write(body)
+
+        def log_message(self, *a: Any) -> None:
+            pass
+
+    srv = http.server.ThreadingHTTPServer(("127.0.0.1", 0), H)
+    threading.Thread(target=srv.serve_forever, daemon=True).start()
+    try:
+        yield f"http://127.0.0.1:{srv.server_address[1]}/"
+    finally:
+        srv.shutdown()
+
+
+async def _sign_in_and_open(site: str) -> tuple[str, str]:
+    import time
+
+    from nightskill.drivers.browser import BrowserDriver
+    from nightskill.drivers.page_access import classify
+
+    def enter(prompt: str) -> str:  # noqa: ARG001 - you scan the QR code and press Enter at once
+        time.sleep(0.5)
+        return ""
+
+    try:
+        assert await accounts.sign_in_window(site, accounts.profile_dir(site), say=lambda m: None, wait=enter,
+                                             headless=True)
+    except Exception as exc:  # noqa: BLE001
+        pytest.skip(f"no browser: {exc}")
+    drv = BrowserDriver(headless=True, profile_dir="", cdp_url="")
+    await drv.launch({"name": "chat", "kind": "web", "url": site})
+    try:
+        assert drv.account_profile
+        await drv.page.wait_for_timeout(300)
+        return classify(await drv.page_status())
+    finally:
+        await drv.close()
+
+
+async def test_the_sign_in_window_stays_open_until_the_site_saved_your_data(data: Path, syncing_site: str,
+                                                                            monkeypatch: pytest.MonkeyPatch) -> None:
+    pytest.importorskip("playwright.async_api")
+    monkeypatch.setattr(accounts, "SETTLE_QUIET_S", 1.0)
+    monkeypatch.setattr(accounts, "SETTLE_MIN_S", 0.5)
+    monkeypatch.setattr(accounts, "SETTLE_MAX_S", 30.0)
+    kind, why = await _sign_in_and_open(syncing_site)
+    assert kind == "ok", why
+
+
+async def test_a_window_closed_while_the_site_syncs_leaves_the_error_the_run_then_stops_on(
+        data: Path, syncing_site: str, monkeypatch: pytest.MonkeyPatch) -> None:
+    pytest.importorskip("playwright.async_api")
+
+    async def at_once(page: Any, **kw: Any) -> bool:  # noqa: ARG001 - the window closing right after Enter
+        return True
+
+    monkeypatch.setattr(accounts, "settle", at_once)
+    kind, why = await _sign_in_and_open(syncing_site)
+    assert kind == "app_error", why
+
+
+async def test_the_browser_answers_permission_queries_as_chrome_does(data: Path, syncing_site: str) -> None:
+    pytest.importorskip("playwright.async_api")
+    from nightskill.drivers.browser import BrowserDriver
+
+    probe = ("() => navigator.permissions.query({name: 'notifications'}).then((s) => [s instanceof PermissionStatus,"
+             " typeof s.addEventListener, String(navigator.permissions.query).includes('[native code]')])")
+    drv = BrowserDriver(headless=True, profile_dir="", cdp_url="")
+    try:
+        await drv.launch({"name": "t", "kind": "web", "url": syncing_site})
+    except Exception as exc:  # noqa: BLE001
+        pytest.skip(f"no browser: {exc}")
+    try:
+        # WhatsApp Web calls addEventListener on the answer: a plain object in its place broke the app.
+        assert await drv.page.evaluate(probe) == [True, "function", False]
+    finally:
+        await drv.close()
+    # Signed in as you, the page runs as in the window you signed in from: nothing of nightskill's is added.
+    accounts.profile_dir(syncing_site)
+    accounts.mark_signed_in(syncing_site)
+    drv = BrowserDriver(headless=True, profile_dir="", cdp_url="")
+    await drv.launch({"name": "chat", "kind": "web", "url": syncing_site})
+    try:
+        assert drv.account_profile
+        assert await drv.page.evaluate(probe) == [True, "function", True]
+    finally:
+        await drv.close()

@@ -47,6 +47,7 @@ log = get_logger(__name__)
 MAX_STEPS = 12
 AUTO_CHECK_WAITS = (3, 4, 5, 6)  # seconds; a JavaScript bot check usually finishes within 5 to 15 seconds
 BACKOFF = (3, 10)  # rate limits and network errors: wait, then reload
+APP_ERROR_RELOADS = (3, 8)  # an app that failed to start: wait, then reload, twice
 LOOK_EST_USD = 0.002  # a generous estimate of one look (a screenshot is about 1500 input tokens)
 FATAL = {"cert_error", "network_error", "blocked", "auto_check", "rate_limited"}
 
@@ -296,6 +297,15 @@ async def fix(state: AccessState, config: RunnableConfig) -> dict[str, Any]:
         res = await rt.driver.page_op("reload")
         await _event(rt, "fix", {"step": step, "kind": kind, "op": "reload", "after_s": BACKOFF[n]})
         return {**out, "history": _line(state, f"waited {BACKOFF[n]}s and reloaded ({res.get('load_error') or 'loaded'})")}
+    if kind == "app_error":
+        # Never click around an error card (in your own account a button may do more than close it): reload.
+        if n >= len(APP_ERROR_RELOADS):
+            return stop(False, f"{state.get('why', '')}, and reloading did not help")
+        await rt.driver.page_op("wait", seconds=APP_ERROR_RELOADS[n])
+        res = await rt.driver.page_op("reload")
+        await _event(rt, "fix", {"step": step, "kind": kind, "op": "reload", "after_s": APP_ERROR_RELOADS[n]})
+        return {**out, "history": _line(state, f"the app showed an error: waited {APP_ERROR_RELOADS[n]}s and "
+                                               f"reloaded ({res.get('load_error') or 'loaded'})")}
     if kind == "overlay":
         verdict = state.get("verdict") or {}
         if n == 0:

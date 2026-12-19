@@ -29,7 +29,8 @@ from typing import Any
 from urllib.parse import urlparse
 from urllib.request import getproxies, proxy_bypass
 
-KINDS = ("ok", "cert_error", "network_error", "auto_check", "human_check", "rate_limited", "overlay", "blocked", "unknown")
+KINDS = ("ok", "cert_error", "network_error", "auto_check", "human_check", "rate_limited", "overlay", "blocked",
+         "app_error", "unknown")
 
 CERT_ERRORS = re.compile(r"ERR_CERT_|ERR_SSL_|SSL_ERROR|NET::ERR_CERT|certificate", re.I)
 NET_ERRORS = re.compile(r"ERR_(NAME_NOT_RESOLVED|CONNECTION_\w+|TUNNEL_CONNECTION_FAILED|PROXY_\w+|TIMED_OUT|"
@@ -48,6 +49,15 @@ AUTO_CHECK_TITLES = re.compile(r"^(just a moment|one moment|please wait|checking
 AUTO_CHECK_TEXT = re.compile(r"(checking (if the site connection is secure|your browser)|performing security verification|"
                              r"verifying you are human|enable javascript and cookies to continue|"
                              r"this process is automatic|ddos protection by)", re.I)
+# The app itself failed to start and says so, often on a card with a Reload button: WhatsApp Web's "An unexpected
+# error occurred" ("Beklenmeyen bir hata olustu" in Turkish). A reload may fix it; exploring it never does.
+APP_ERROR_TEXT = re.compile(
+    r"(an unexpected error|unexpected error (has )?occurred|something went wrong|an error (has )?occurred|"
+    r"beklenmeyen bir hata|bir hata olu[s\u015f]tu|bir [s\u015f]eyler ters gitti|"
+    r"ein (unerwarteter )?fehler ist aufgetreten|une erreur (inattendue )?(s'est produite|est survenue)|"
+    r"(se produjo|ha ocurrido) un error|si [e\u00e8] verificato un errore|ocorreu um erro)", re.I)
+APP_ERROR_MAX_TEXT = 600  # a whole page that is mostly that message, not an article that mentions an error
+
 # Frames of a check widget: a bot check page that holds one is told apart from a plain one.
 HUMAN_FRAMES = re.compile(r"challenges\.cloudflare\.com/.+turnstile|/cdn-cgi/challenge-platform/.+/(turnstile|managed)|"
                           r"hcaptcha\.com|recaptcha/(api2|enterprise)/(anchor|bframe)|captcha-delivery\.com|"
@@ -94,6 +104,9 @@ def classify(status: dict[str, Any]) -> tuple[str, str]:
         return "rate_limited", f"HTTP {code}" if code == 429 else "the page says to slow down"
     if code in (401, 403, 451) or (BLOCK_TEXT.search(title) or (BLOCK_TEXT.search(text) and len(text) < 1500)):
         return "blocked", f"HTTP {code}: {title or text[:80]}"
+    overlay_text = ((status.get("overlay") or {}).get("text") or "").strip()
+    if APP_ERROR_TEXT.search(overlay_text) or (len(text.strip()) < APP_ERROR_MAX_TEXT and APP_ERROR_TEXT.search(text)):
+        return "app_error", f"the app shows an error: {(overlay_text or text.strip())[:100]!r}"
     if status.get("overlay"):
         return "overlay", f"something covers the page: {status['overlay'].get('text', '')[:80]!r}"
     if code and code >= 500:
