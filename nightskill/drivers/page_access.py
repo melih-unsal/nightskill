@@ -34,6 +34,14 @@ KINDS = ("ok", "cert_error", "network_error", "auto_check", "human_check", "rate
 CERT_ERRORS = re.compile(r"ERR_CERT_|ERR_SSL_|SSL_ERROR|NET::ERR_CERT|certificate", re.I)
 NET_ERRORS = re.compile(r"ERR_(NAME_NOT_RESOLVED|CONNECTION_\w+|TUNNEL_CONNECTION_FAILED|PROXY_\w+|TIMED_OUT|"
                         r"INTERNET_DISCONNECTED|ADDRESS_UNREACHABLE|EMPTY_RESPONSE|NETWORK_CHANGED|ABORTED)")
+# Load errors that waiting does not fix: the host does not resolve, nothing listens there, the address is wrong.
+# A run stops on one of these before planning (agents/orchestrator.check_reachable); a timeout, a reset
+# connection or a proxy hiccup is retried by the access agent instead.
+PERMANENT_NET_ERRORS = re.compile(r"ERR_(NAME_NOT_RESOLVED|NAME_RESOLUTION_FAILED|CONNECTION_REFUSED|ADDRESS_UNREACHABLE|"
+                                  r"ADDRESS_INVALID|INVALID_URL|UNKNOWN_URL_SCHEME|DISALLOWED_URL_SCHEME)")
+PERMANENT_WHY = {"NAME_NOT_RESOLVED": "its host name does not resolve", "NAME_RESOLUTION_FAILED": "its host name does not resolve",
+                 "CONNECTION_REFUSED": "nothing accepts connections at that address",
+                 "ADDRESS_UNREACHABLE": "that address cannot be reached from here"}
 # Bot checks that finish on their own when the browser waits (a JavaScript check).
 AUTO_CHECK_TITLES = re.compile(r"^(just a moment|one moment|please wait|checking your browser|attention required|"
                                r"ddos-guard|security check)\b", re.I)
@@ -47,6 +55,16 @@ HUMAN_FRAMES = re.compile(r"challenges\.cloudflare\.com/.+turnstile|/cdn-cgi/cha
 RATE_TEXT = re.compile(r"(too many requests|rate limit(ed)?|slow down|try again (later|in \d+))", re.I)
 BLOCK_TEXT = re.compile(r"(access denied|you have been blocked|request blocked|forbidden|error 1020|not authorized to "
                         r"access|host not in allowlist)", re.I)
+
+
+def permanent_network_error(status: dict[str, Any]) -> str | None:
+    """Why the page cannot load for good ("its host name does not resolve (net::ERR_NAME_NOT_RESOLVED)"), or None
+    for a page that loaded, or failed in a way that a wait may fix."""
+    m = PERMANENT_NET_ERRORS.search(status.get("load_error") or "")
+    if not m:
+        return None
+    why = PERMANENT_WHY.get(m.group(1), "the address is not valid")
+    return f"{why} (net::{m.group(0)})"
 
 
 def classify(status: dict[str, Any]) -> tuple[str, str]:

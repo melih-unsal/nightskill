@@ -47,3 +47,30 @@ def test_install_skills_for_another_agent(tmp_path):
 def test_install_skills_asks_first(tmp_path):
     res = runner.invoke(cli.app, ["install-skills", "calculator", "--target", str(tmp_path / "skills")], input="n\n")
     assert res.exit_code == 1 and not (tmp_path / "skills").exists()
+
+
+def test_connecting_claude_registers_for_every_folder_and_again_replaces_it(monkeypatch):
+    import subprocess
+    from types import SimpleNamespace
+
+    registered: dict[str, str] = {}
+    ran: list[list[str]] = []
+
+    def fake_run(args, **kw):  # noqa: ANN001, ANN003, ARG001 - `claude mcp add/remove` with a user scope
+        ran.append(args)
+        name = next(a for a in args if a.startswith("nightskill-"))
+        if args[2] == "remove":
+            registered.pop(name, None)
+            return SimpleNamespace(returncode=0, stdout="", stderr="")
+        assert args[3:5] == ["-s", "user"]  # not the folder `learn --connect` happened to run in
+        if name in registered:
+            return SimpleNamespace(returncode=1, stdout="", stderr=f"MCP server {name} already exists in user config")
+        registered[name] = args[-1]
+        return SimpleNamespace(returncode=0, stdout="", stderr="")
+
+    monkeypatch.setattr(subprocess, "run", fake_run)
+    monkeypatch.setattr("shutil.which", lambda cli_name: f"/usr/bin/{cli_name}")
+    assert cli._register_mcp("todo", "claude", "/a/server.py", yes=True)
+    assert cli._register_mcp("todo", "claude", "/b/server.py", yes=True)  # the second time: no error
+    assert registered == {"nightskill-todo": "/b/server.py"}
+    assert [a[2] for a in ran] == ["add", "add", "remove", "add"]

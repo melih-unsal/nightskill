@@ -115,6 +115,23 @@ def test_doctor_fix_creates_what_is_missing(env_file: Path, tmp_path: Path, monk
         _base_settings.cache_clear()
 
 
+def test_doctor_and_learn_agree_on_the_model_provider(env_file: Path, monkeypatch: pytest.MonkeyPatch) -> None:
+    from nightskill.models import router
+
+    monkeypatch.delenv("OLLAMA_BASE_URL", raising=False)
+    monkeypatch.setattr(wiz, "ollama_running", lambda *a, **k: True)  # Ollama runs, nightskill is not set up for it
+    assert router.get_router(reload=True).enabled_providers() == []
+    check = wiz.provider_check()
+    assert not check.ok and "not set up to use it" in check.detail and check.fix == "nightskill init --provider ollama"
+    with pytest.raises(lite.LiteError) as err:
+        lite.run_lite("todo", lite.LiteOptions())
+    assert "not set up to use it" in str(err.value) and "nightskill init --provider ollama" in err.value.fix
+    monkeypatch.setenv("ANTHROPIC_API_KEY", "x")
+    check = wiz.provider_check()
+    assert check.ok and "anthropic" in check.detail
+    router.get_router(reload=True)
+
+
 def _outputs(tmp_path: Path) -> Path:
     out = tmp_path / "outputs"
     shutil.copytree(ROOT / "outputs" / "todo", out / "todo", ignore=shutil.ignore_patterns("__pycache__", ".pytest_cache"))
@@ -131,7 +148,7 @@ def test_learn_lite_connect_installs_the_skills_and_says_what_to_ask(tmp_path: P
     res = CliRunner().invoke(cli.app, ["learn", "todo", "--lite", "--connect", "claude", "--yes", "--no-browser"])
     assert res.exit_code == 0, res.output
     assert (skills / "todo-add" / "SKILL.md").exists()
-    assert "claude mcp add nightskill-todo" in res.output
+    assert "claude mcp add -s user nightskill-todo" in res.output
     assert "nightskill daemon --web-only --port 7001" in res.output
     assert 'Try it: claude "Use the nightskill-todo tools to add a new task' in res.output
 

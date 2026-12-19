@@ -910,10 +910,12 @@ def run_lite(target: str, opts: LiteOptions, console: Console | None = None) -> 
     check_ports(opts, console)
     from nightskill.models.router import get_router
 
+    from nightskill.setup_wizard import provider_check
+
+    provider = provider_check()  # the same check `nightskill doctor` shows
+    if not provider.ok:
+        raise LiteError(f"no model provider is set up: {provider.detail}", provider.fix)
     router = get_router(reload=True)
-    if not router.enabled_providers():
-        raise LiteError("no model provider is set up", "set ANTHROPIC_API_KEY (or OPENAI_API_KEY, GOOGLE_API_KEY), "
-                        "or run a local model with Ollama")
     for problem in router.local_model_problems():
         console.print(f"[yellow]warning[/] {problem}", soft_wrap=True)
     desktop = check_slot(target, opts)

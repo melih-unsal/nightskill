@@ -113,7 +113,8 @@ def mcp_setup(app: str, agent: str, server: str, sandbox_url: str = "http://loca
     path = _shell_path(server)
     py = python if python == "python" else shlex.quote(python)
     if check_agent(agent) == "claude":
-        return f"claude mcp add {name} " + " ".join(f"-e {k}={v}" for k, v in envs.items()) + f" -- {py} {path}"
+        # -s user: every folder the user opens Claude Code in, not only the one `learn --connect` ran in.
+        return f"claude mcp add -s user {name} " + " ".join(f"-e {k}={v}" for k, v in envs.items()) + f" -- {py} {path}"
     if agent == "codex":
         return f"codex mcp add {name} " + " ".join(f"--env {k}={v}" for k, v in envs.items()) + f" -- {py} {path}"
     if agent == "gemini":
@@ -122,6 +123,13 @@ def mcp_setup(app: str, agent: str, server: str, sandbox_url: str = "http://loca
                                      "env": envs, "tools": ["*"]}}}
     head = "# add to ~/.copilot/mcp-config.json" + (" ($PWD: your nightskill folder)" if server.startswith("$PWD") else "")
     return head + "\n" + json.dumps(snippet, indent=2)
+
+
+def mcp_remove(app: str, agent: str) -> str | None:
+    """The command that unregisters the app's MCP server, so connecting the same app again replaces it."""
+    name = f"nightskill-{app}"
+    return {"claude": f"claude mcp remove -s user {name}", "codex": f"codex mcp remove {name}",
+            "gemini": f"gemini mcp remove -s user {name}"}.get(agent)
 
 
 def host_commands(app: str, agent: str, repo: str = "$PWD") -> dict[str, str]:

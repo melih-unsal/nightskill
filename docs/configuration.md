@@ -19,7 +19,7 @@ Everything is documented in [`.env.example`](https://github.com/melih-unsal/nigh
 | `L1_MAX_TOKENS` | `600` | token budget of each agent's L1 |
 | `NIGHTSKILL_EMBEDDING_PROVIDER` | `local` | `local` (Qwen3-Embedding-0.6B) or `voyage` |
 | `NIGHTSKILL_REDIS_URL` | the compose Redis | `fakeredis://` is an in-process Redis (lite mode sets it) |
-| `NIGHTSKILL_BROWSER_HEADLESS` | off | headless browser slot: screenshots and clicks use the page's viewport (lite mode sets it) |
+| `NIGHTSKILL_BROWSER_HEADLESS` | on without a screen, else off | headless browser slot: screenshots and clicks use the page's viewport (lite mode sets it). Unset, a machine with no `DISPLAY` (a server, CI) runs headless |
 | `NIGHTSKILL_BROWSER_CDP_URL` | | drive your own running Chrome (`http://127.0.0.1:9222`) in a tab of its own: your logins, your IP |
 | `NIGHTSKILL_BROWSER_PROFILE_DIR` | | keep one browser profile on disk, so sites meet the same returning browser |
 | `NIGHTSKILL_HUMAN_MOUSE` | `auto` | move the mouse like a person (curved paths, Fitts's law timing, a held click): `auto` only where a bot detection script or cookie is seen, on CAPTCHAs and with a saved login; `always`; `off`. Also on the Settings page |

@@ -334,6 +334,7 @@ async def research_node(state: RunState, config: RunnableConfig) -> dict[str, An
     run_id, app_name = state["run_id"], state["app"]
     if state.get("repair_only") or "brief" in state:  # a repair run, or done before a restart
         return {}
+    await check_reachable(run_id, get_app(app_name))
     if not get_settings().research or state.get("no_research"):  # NIGHTSKILL_RESEARCH=false, --no-research
         return {"brief": "", "home": "", "avoid": []}
     app = get_app(app_name)
@@ -612,6 +613,41 @@ def capability_groups(untried: list[dict[str, Any]], n: int, first_index: int) -
 
 class AppLaunchError(RuntimeError):
     """The app could not be started in a slot. Planning again cannot fix that, so the run ends."""
+
+
+class AppUnreachable(AppLaunchError):
+    """The web app's address cannot load at all: its host does not resolve, or nothing listens there."""
+
+
+REACH_RETRY_S = 3.0
+
+
+async def check_reachable(run_id: str, app_spec: dict[str, Any]) -> None:
+    """Before planning: open a web app once and stop the run when its address cannot load for good (the host does
+    not resolve, nothing listens there). Every group would fail the same way after the plan was paid for. A slow or
+    flaky load, a bot check and a login page go on as before: the access agent handles them in each group."""
+    from nightskill.drivers.page_access import permanent_network_error
+
+    if app_spec.get("kind") != "web":
+        return
+    async with get_pool().acquire(run_id=run_id, agent_id="reach", platform=app_platform(app_spec)) as (slot, driver):
+        if not hasattr(driver, "page_status"):
+            return
+        why = None
+        for attempt in range(2):  # a server that is still starting refuses the first connection
+            if attempt:
+                await asyncio.sleep(REACH_RETRY_S)
+            await _launch_with_retries(driver, app_spec, slot.name)
+            try:
+                status = await driver.page_status()
+            except Exception:  # noqa: BLE001 - an older daemon has no /page: the groups find out
+                return
+            why = permanent_network_error(status)
+            if why is None:
+                return
+    url = app_spec.get("url", "")
+    raise AppUnreachable(f"{url or app_spec['name']} cannot be reached: {why}. Nothing was planned or explored. "
+                         "Check the address and that the app is running, then start the run again.")
 
 
 def error_text(exc: BaseException) -> str:
