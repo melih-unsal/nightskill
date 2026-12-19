@@ -597,6 +597,11 @@ class BrowserDriver(UIDriver):
             if acct := profile_for(app.get("url", "")):
                 self.profile_dir = str(acct)
                 self.account_profile = True
+        if self.profile_dir and not self.account_profile:
+            from nightskill.accounts import is_account_profile
+
+            # learn --lite --account hands the profile over in NIGHTSKILL_BROWSER_PROFILE_DIR: still yours.
+            self.account_profile = is_account_profile(self.profile_dir)
         if self.profile_dir:
             if self._context is None:
                 _trust_environment_cas()

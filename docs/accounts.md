@@ -41,6 +41,9 @@ nightskill learn whatsapp --lite --account
 The learned tools use it too: `nightskill daemon --web-only --port 7001` opens the site with that profile, so your
 coding agent works in your account (add `NIGHTSKILL_BROWSER_HEADLESS=0` to watch it).
 
+The sign-in is kept in the data folder of the folder you run `learn` in (`./data` for a pip install, or
+`NIGHTSKILL_DATA_DIR`), so run `nightskill session ...` from that same folder.
+
 `nightskill session list` shows the sites you signed in to; `nightskill session delete web.whatsapp.com` deletes
 the window's profile and its sign-in (unlink the device in WhatsApp as well). `NIGHTSKILL_BROWSER_SESSIONS=false`
 turns their use off.
