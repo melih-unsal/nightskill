@@ -23,6 +23,7 @@ import asyncio
 import json
 import os
 import re
+import sys
 import time
 from typing import Any
 
@@ -454,9 +455,33 @@ def _trust_environment_cas() -> None:
         get_logger(__name__).warning("ca_trust_failed", error=str(exc))
 
 
+def has_screen() -> bool:
+    """Whether a browser window can open here: Windows and macOS always, Linux with an X or Wayland display."""
+    return sys.platform in ("darwin", "win32") or bool(os.environ.get("DISPLAY") or os.environ.get("WAYLAND_DISPLAY"))
+
+
 def headless_default() -> bool:
-    """NIGHTSKILL_BROWSER_HEADLESS=1 (the lite mode sets it): no window, the page's own pixels are the screen."""
-    return os.environ.get("NIGHTSKILL_BROWSER_HEADLESS", "").strip().lower() in ("1", "true", "yes", "on")
+    """NIGHTSKILL_BROWSER_HEADLESS=1 (the lite mode sets it): no window, the page's own pixels are the screen.
+    Unset, the browser opens as a window where there is a screen and headless where there is none (a server, CI,
+    `nightskill daemon --web-only` over SSH): a window there would close at once and fail every tool."""
+    value = os.environ.get("NIGHTSKILL_BROWSER_HEADLESS", "").strip().lower()
+    if value:
+        return value in ("1", "true", "yes", "on")
+    return not has_screen()
+
+
+NO_SCREEN_RX = re.compile(r"Missing X server or \$DISPLAY|cannot open display|Looks like you launched a headed browser "
+                          r"without having a XServer running", re.I)
+
+
+def launch_problem(exc: BaseException) -> str:
+    """The reason a browser launch failed, first: Playwright puts it deep in a long log ("Target page, context or
+    browser has been closed ... Browser logs: ... Missing X server or $DISPLAY")."""
+    text = str(exc)
+    if NO_SCREEN_RX.search(text):
+        return ("no screen to open the browser window on (DISPLAY is not set): set NIGHTSKILL_BROWSER_HEADLESS=1, or "
+                "run under xvfb-run. Playwright said: " + text.splitlines()[0][:200])
+    return text
 
 
 def _env(name: str) -> str:
@@ -526,6 +551,10 @@ class BrowserDriver(UIDriver):
         from playwright.async_api import async_playwright
 
         app = dict(app)
+        if app.get("kind", "web") == "web" and app.get("url"):
+            from nightskill.drivers.bundled_pages import local_url
+
+            app["url"] = local_url(app["url"])  # the example todo app outside Compose: served from here
         session = app.pop("storage_state", None)
         if session is None and app.get("name") == self.app.get("name"):
             session = self._session  # a hard reset of the same app keeps the login it has (agents/login.py)

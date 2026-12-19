@@ -100,6 +100,12 @@ def build_context(dest: Path) -> Path:
     ignore = shutil.ignore_patterns("__pycache__", "*.pyc")
     shutil.copytree(HERE / "drivers", pkg / "drivers", ignore=ignore)
     shutil.copytree(HERE / "sandbox", pkg / "sandbox", ignore=ignore)
+    from nightskill.drivers.bundled_pages import PAGES, page_dir
+
+    for name in PAGES.values():  # the example pages the driver serves when their Compose host is not there
+        page = page_dir(name)
+        if page is not None and not (pkg / "drivers" / "_pages" / name).exists():
+            shutil.copytree(page, pkg / "drivers" / "_pages" / name, ignore=ignore)
     return dest
 
 

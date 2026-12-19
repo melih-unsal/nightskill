@@ -409,3 +409,64 @@ def test_learn_goes_on_without_a_tavily_key(monkeypatch: pytest.MonkeyPatch, tmp
         assert res.exit_code == 0 and "No Tavily key found" not in res.output
         if var:
             monkeypatch.delenv(var[0])
+
+
+class _ReachDriver:
+    def __init__(self, errors: list[str]) -> None:
+        self.errors, self.launches = errors, 0
+
+    async def launch(self, app, keep=False):  # noqa: ANN001, ARG002
+        self.launches += 1
+
+    async def page_status(self):  # noqa: ANN202
+        return {"url": "chrome-error://chromewebdata/", "title": "", "text": "",
+                "load_error": self.errors[min(self.launches, len(self.errors)) - 1]}
+
+
+def _reach_pool(monkeypatch, driver: _ReachDriver) -> None:
+    from contextlib import asynccontextmanager
+    from types import SimpleNamespace
+
+    class Pool:
+        @asynccontextmanager
+        async def acquire(self, **kw):  # noqa: ANN003, ARG002
+            yield SimpleNamespace(name="slot1", vnc_url=""), driver
+
+    monkeypatch.setattr(orch, "get_pool", lambda: Pool())
+    monkeypatch.setattr(orch, "REACH_RETRY_S", 0)
+
+
+async def test_a_web_app_whose_host_does_not_resolve_stops_before_planning(monkeypatch) -> None:
+    d = _ReachDriver(["net::ERR_NAME_NOT_RESOLVED at http://todoapp/"])
+    _reach_pool(monkeypatch, d)
+    with pytest.raises(orch.AppUnreachable) as err:
+        await orch.check_reachable("r1", {"name": "todo", "kind": "web", "url": "http://todoapp/"})
+    assert str(err.value).startswith("http://todoapp/ cannot be reached: its host name does not resolve")
+    assert d.launches == 2  # tried again once, for a server that is still starting
+
+
+@pytest.mark.parametrize("error", ["", "net::ERR_TIMED_OUT", "net::ERR_CONNECTION_RESET"])
+async def test_a_page_that_loads_or_fails_for_a_moment_goes_on_to_planning(monkeypatch, error: str) -> None:
+    _reach_pool(monkeypatch, _ReachDriver([error]))
+    await orch.check_reachable("r1", {"name": "site", "kind": "web", "url": "https://example.com/"})
+
+
+async def test_a_server_that_was_starting_goes_on_to_planning(monkeypatch) -> None:
+    d = _ReachDriver(["net::ERR_CONNECTION_REFUSED", ""])
+    _reach_pool(monkeypatch, d)
+    await orch.check_reachable("r1", {"name": "site", "kind": "web", "url": "http://127.0.0.1:9/"})
+    assert d.launches == 2
+
+
+@pytest.mark.db
+async def test_an_unreachable_app_fails_the_run_without_a_plan(db, fake_llm, monkeypatch) -> None:
+    from nightskill.config import load_apps_config
+
+    apps = {**load_apps_config(), "gone": {"name": "gone", "title": "Gone", "kind": "web", "url": "http://gone.invalid/"}}
+    monkeypatch.setattr(orch, "get_app", lambda name: apps[name])
+    _reach_pool(monkeypatch, _ReachDriver(["net::ERR_NAME_NOT_RESOLVED"]))
+    run = await R.create_run("calculator", budget_usd=0.1)
+    state = {**R.initial_state(run), "app": "gone"}
+    with pytest.raises(orch.AppUnreachable):
+        await orch.research_node(state, {})
+    assert fake_llm.calls == []  # no research, no first look, no plan

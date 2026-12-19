@@ -184,6 +184,10 @@ def create_app(slot: int, web_only: bool = False) -> FastAPI:
         import traceback
 
         traceback.print_exception(exc)
+        from nightskill.drivers.browser import NO_SCREEN_RX, launch_problem
+
+        if NO_SCREEN_RX.search(str(exc)):  # the reason first, not Playwright's "Target page ... has been closed"
+            return JSONResponse({"detail": launch_problem(exc)[:500]}, status_code=500)
         return JSONResponse({"detail": f"{type(exc).__name__}: {exc}"[:500]}, status_code=500)
 
     @api.middleware("http")
@@ -204,6 +208,14 @@ def create_app(slot: int, web_only: bool = False) -> FastAPI:
         if not web_only and not display_alive(display):
             # A slot without its screen cannot run anything: report it so the pool skips it.
             return JSONResponse({"ok": False, "slot": slot, "detail": f"X display {display} is not running"}, status_code=503)
+        if web_only:
+            from nightskill.drivers.browser import has_screen, headless_default
+
+            if not headless_default() and not has_screen():
+                # Every launch would fail: say so here, where the pool and `nightskill doctor` look.
+                return JSONResponse({"ok": False, "slot": slot, "detail": "NIGHTSKILL_BROWSER_HEADLESS=0 asks for a "
+                                     "browser window and there is no screen (DISPLAY is not set): unset it or run "
+                                     "under xvfb-run"}, status_code=503)
         return {
             "ok": True,
             "slot": slot,

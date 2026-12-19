@@ -48,7 +48,7 @@ def test_install_copies_the_skills_and_prints_the_mcp_command(tmp_path, monkeypa
     res = CliRunner().invoke(cli, ["install", "calculator", "--agent", "claude", "--yes"])
     assert res.exit_code == 0, res.output
     assert (skills / "calculator-add" / "SKILL.md").exists()
-    assert "claude mcp add nightskill-calculator" in res.output
+    assert "claude mcp add -s user nightskill-calculator" in res.output
     assert "nightskill daemon" in res.output
 
 

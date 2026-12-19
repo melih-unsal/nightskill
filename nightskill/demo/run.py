@@ -74,7 +74,9 @@ def check_extras() -> None:
 
 
 def has_screen() -> bool:
-    return sys.platform in ("darwin", "win32") or bool(os.environ.get("DISPLAY") or os.environ.get("WAYLAND_DISPLAY"))
+    from nightskill.drivers.browser import has_screen as screen
+
+    return screen()
 
 
 def crm_env(folder: Path) -> dict[str, str]:

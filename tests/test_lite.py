@@ -258,6 +258,51 @@ def test_web_only_daemon_reports_web_and_refuses_desktop_apps(monkeypatch: pytes
     assert client.get("/screenshot").status_code == 409
 
 
+def test_a_browser_without_a_screen_runs_headless_unless_told_otherwise(monkeypatch: pytest.MonkeyPatch) -> None:
+    from nightskill.drivers import browser
+
+    monkeypatch.setattr(browser.sys, "platform", "linux")
+    monkeypatch.delenv("DISPLAY", raising=False)
+    monkeypatch.delenv("WAYLAND_DISPLAY", raising=False)
+    monkeypatch.delenv("NIGHTSKILL_BROWSER_HEADLESS", raising=False)
+    assert browser.headless_default() is True  # `daemon --web-only` on a server: no window to open
+    assert browser.BrowserDriver().headless is True
+    monkeypatch.setenv("DISPLAY", ":0")
+    assert browser.headless_default() is False  # a desktop: a window, as before (--account signs in there)
+    monkeypatch.setenv("NIGHTSKILL_BROWSER_HEADLESS", "1")
+    assert browser.headless_default() is True
+    monkeypatch.delenv("DISPLAY")
+    monkeypatch.setenv("NIGHTSKILL_BROWSER_HEADLESS", "0")
+    assert browser.headless_default() is False  # asked for, kept
+
+
+def test_a_web_only_daemon_that_cannot_open_its_window_says_why_first(monkeypatch: pytest.MonkeyPatch) -> None:
+    from nightskill.drivers import browser
+
+    monkeypatch.delenv("NIGHTSKILL_DAEMON_TOKEN", raising=False)
+    monkeypatch.setattr(browser.sys, "platform", "linux")
+    monkeypatch.delenv("DISPLAY", raising=False)
+    monkeypatch.delenv("WAYLAND_DISPLAY", raising=False)
+    monkeypatch.setenv("NIGHTSKILL_BROWSER_HEADLESS", "0")
+    client = TestClient(daemon.create_app(201, web_only=True), raise_server_exceptions=False)
+    h = client.get("/health")
+    assert h.status_code == 503 and "no screen" in h.json()["detail"]
+
+    class Closed(Exception):
+        pass
+
+    def broken(app):  # noqa: ANN001, ANN202, ARG001
+        class D:
+            async def launch(self, app, keep=False):  # noqa: ANN001, ANN202, ARG002
+                raise Closed("BrowserType.launch: Target page, context or browser has been closed\nBrowser logs:\n"
+                             "[pid=1][err] Missing X server or $DISPLAY\n")
+        return D()
+
+    monkeypatch.setattr(daemon, "make_driver", broken)
+    r = client.post("/launch", json={"app": {"name": "todo", "kind": "web", "url": "http://x"}})
+    assert r.status_code == 500 and r.json()["detail"].startswith("no screen to open the browser window on")
+
+
 async def test_pool_gives_web_apps_a_browser_slot_and_desktop_apps_never(monkeypatch: pytest.MonkeyPatch) -> None:
     assert pool.app_platform({"kind": "web", "url": "http://x"}) == "web"
     assert pool.slot_serves("web", "web") and pool.slot_serves("linux", "web")

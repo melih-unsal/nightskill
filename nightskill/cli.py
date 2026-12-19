@@ -576,12 +576,16 @@ def _register_mcp(app_name: str, agent: str, server: str, sandbox_url: str = "ht
     import shutil
     import subprocess
 
-    from nightskill.generation.install import mcp_setup
+    from nightskill.generation.install import mcp_remove, mcp_setup
 
     cmd = mcp_setup(app_name, agent, server, sandbox_url, app_url, python=sys.executable)
     cli = {"claude": "claude", "codex": "codex", "gemini": "gemini"}.get(agent)
     if cli and shutil.which(cli) and (yes or typer.confirm(f"Register the MCP server with `{cli} mcp add`?", default=True)):
         done = subprocess.run(shlex.split(cmd), capture_output=True, text=True)
+        if done.returncode != 0 and "already exists" in f"{done.stdout} {done.stderr}" and (rm := mcp_remove(app_name, agent)):
+            # Connected before (an earlier run of this app): replace it, it may point at another server path.
+            subprocess.run(shlex.split(rm), capture_output=True, text=True)
+            done = subprocess.run(shlex.split(cmd), capture_output=True, text=True)
         if done.returncode == 0:
             console.print("MCP server registered.")
             return True
