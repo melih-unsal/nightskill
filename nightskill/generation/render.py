@@ -125,6 +125,14 @@ def render_server(app: dict[str, Any], tools: list[ToolSpec], run_id: str, root:
     return d
 
 
+def unship(server_dir: Path) -> None:
+    """Removes the tools of a server that was rendered for its tests and passed none: its tool list, the server
+    and their tests (the history snapshots stay, for `nightskill diff`)."""
+    d = Path(server_dir)
+    for f in [d / "tool_specs.json", d / "server.py", *d.glob("tests/test_*_tools.py")]:
+        f.unlink(missing_ok=True)
+
+
 def failures(app_name: str) -> dict[str, dict[str, Any]]:
     """The tools of a shipped server that failed when used (written by ns_runtime.record_failure): the latest
     failure of each."""
