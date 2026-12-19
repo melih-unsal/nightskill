@@ -68,7 +68,7 @@ export default function Learned() {
           {apps.map((a) => <option key={a.name} value={a.name}>{a.title} ({a.name})</option>)}
         </select>
         <span className="muted small">
-          {graph ? `${graph.states?.length ?? 0} screens, ${graph.edges?.length ?? 0} transitions` : ""} · {skills.filter((s) => s.status === "verified").length} verified tools
+          {graph ? `${graph.states?.length ?? 0} screens, ${graph.edges?.length ?? 0} transitions` : ""} · {skills.filter((s) => s.status === "verified").length} verified tools{skills.some((s) => s.status === "untested") ? `, ${skills.filter((s) => s.status === "untested").length} untested (they act for real)` : ""}
         </span>
         {app && <InstallSkills app={app} disabled={!outputs?.exists} />}
       </div>

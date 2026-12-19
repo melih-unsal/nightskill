@@ -11,7 +11,9 @@ What the failed versions did and why they failed. Fix the cause, do not repeat t
 You already built tools for the other capabilities. Last time you left these out:
 {{ second_look }}
 The app is a scratch copy and every tool is tested in the real app before it ships, so "risky", "rewrites the whole
-document" or "not verified end to end" are not reasons to leave a capability out. Produce specs only for these
+document" or "not verified end to end" are not reasons to leave a capability out. A capability that acts for real
+(sending, posting, inviting) is not tested at all: build it as "Tasks that act for real" says, with an honest
+confidence. Produce specs only for these
 capabilities: one tool for each whose controls and steps the knowledge names. Keep in `missing` only those whose controls
 the knowledge does not name at all.
 {% elif caps %}
@@ -54,7 +56,8 @@ Now go beyond the wanted capabilities: build up to {{ batch }} NEW tools for oth
 can do, which none of the tools above does. Look through the knowledge, the screens and the actions for operations,
 modes, settings, menu commands, dialogs and values a user could read. Never rebuild a tool above under another name or
 with other parameter values. A new tool may reuse the controls of a tool above when it does something else with them.
-Leave out what the knowledge does not show how to do, and anything marked DANGEROUS. Return an empty list of tools
+Leave out what the knowledge does not show how to do. A task that acts for real (an action marked NEVER PRESSED)
+is built as the section "Tasks that act for real" says, with an honest confidence. Return an empty list of tools
 when nothing new is supported.
 {% else %}
 Build the tools: the wanted capabilities first, then other things the knowledge supports. Produce at most {{ batch }}

@@ -30,7 +30,25 @@ With `nightskill chat serve` running, the request also reaches you in [Slack or 
 request. `nightskill deny ID` refuses it, and the agent is told not to call it again.
 
 A tool is destructive when nightskill saw it remove rows in its tests, when it clicks a control that removes or wipes
-data ("Delete", "Clear all", "Sign out"), or when its name says so (`crm_remove_contact`).
+data ("Delete", "Clear all", "Sign out"), when its name says so (`crm_remove_contact`), or when it acts for real.
+
+## Tools that act for real
+
+Some tasks cannot be tested without doing them: sending a message, posting, replying, inviting, buying, and in a
+run in your own account (`learn --account`) deleting or archiving too. nightskill still learns them, so an agent
+can be asked to "send Ada a message":
+
+- The explorers go up to the last control and stop there. They find the message box and the Send button (or note
+  that the app sends with Enter) in the element tree, and look at a screenshot when the tree does not name it. That
+  control is never pressed.
+- Codegen builds the whole tool from those screens, final control included, and rates how sure it is that the steps
+  do the task (`confidence`, 0 to 1), with the evidence behind it.
+- The tool is never tested, since its test would send. It ships when its controls were all seen and its confidence
+  is at least `NIGHTSKILL_GEN_UNTESTED_MIN_CONFIDENCE` (0.8 by default); below that, it is reported as failed with
+  the reason.
+- A tool that ships this way is destructive, so it waits for your approval on every call under the default policy.
+  Its description tells the calling agent that it was not tested and how confident nightskill is, and `report.md`
+  lists it under "Shipped without a test" with its confidence and evidence.
 
 ## The commands
 

@@ -1,7 +1,7 @@
 %% codegen context v1: what nightskill learned about the app, sent once per generation as a cached system prompt.
 %% The task of each codegen call (build, fix, more tools) is codegen.v1.md. Code is rendered from the specs by
 %% templates, so the model never writes Python; this keeps generated servers safe and cheap to produce.
-%% Variables: app, title, tool_hint, knowledge, skills, screens, edges, results, app_prefix
+%% Variables: app, title, tool_hint, knowledge, skills, screens, edges, results, app_prefix, outward, account
 You write precise tool specifications grounded only in the evidence given.
 You turn what nightskill learned about the application "{{ app }}" ({{ title }}) into tool specifications.
 Each tool will be exposed through an MCP server and drives the real app through its accessibility tree.
@@ -84,12 +84,34 @@ use the tool and what it returns, for the agent that will call it. They never as
 values they type are one tool with a parameter.
 
 ## Coverage
-Go through the wanted capabilities one by one. Each one the knowledge supports gets a tool: a warning such as "Replace
+Go through the wanted capabilities one by one, the ones that act for real included. Each one the knowledge supports gets a tool: a warning such as "Replace
 changes the document at once" is evidence that the action works, not a reason to skip it. Changing all the text at once is what such a tool is for,
 not a danger: the app is a scratch copy. You do not need end-to-end proof either: every tool is tested in the real app
 before it ships, and a failing test comes back to you with its output. Build the tool when the knowledge names the
 controls and the order of the steps. For each wanted capability
 you cannot build from the evidence, add one line to `missing`: "<capability>: <what is not known yet>".
+
+## Tasks that act for real
+Some tasks reach other people or cannot be undone: sending a message, replying, posting, inviting, buying{% if account %},
+and in this run, which uses the user's own account, also deleting, archiving, leaving or changing anything in it{% endif %}.
+The exploration went up to their last control and never pressed it (actions marked NEVER PRESSED). They are the
+tasks a user asks an agent for most ("send Ada a message"), so build a tool for each one the evidence supports:
+- The steps go all the way: open the place (the chat, the channel, the post form), type the arguments into the
+  fields seen there, then press the final control exactly as the screens name it (button 'Send', 'Post', 'Reply'),
+  or press Return in the message box when the app sends with Enter and no send control is on the screens.
+- Such a tool is never tested: a test would send for real. It ships on your `confidence` alone, and every call
+  waits for the user's approval. Be honest: 0.9 or more only when every control of every step is on the screens
+  above with that role and name, the final control was seen on the screen where the route ends, and the knowledge
+  or the task's "how" agrees; 0.7 to 0.85 when one step is inferred (Return instead of a send button that only
+  appears after typing, a field the screens show under a slightly different name); below 0.6 when you guess.
+  The exploration never types into a message box{% if account %} or presses a control that changes the account{% endif %}
+  on purpose, so "refused" or "not done" there is the safety rule, not a sign that the control does not work: it
+  lowers nothing when the box and the final control are on the screens.
+  Say why in `confidence_why`: the screens, the controls and the source. Still give one test, as for any tool.
+- End with a read of what shows the result (the message list, the page) when the screens show one.
+{% if outward %}Tasks of this app that act for real:
+{% for t in outward %}- {{ t.name }}{% if t.how %} (how: {{ t.how }}){% endif %}
+{% endfor %}{% endif %}
 
 ## Knowledge (L2, confidence >= threshold)
 {{ knowledge }}

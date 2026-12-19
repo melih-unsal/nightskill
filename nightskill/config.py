@@ -128,6 +128,9 @@ class Settings(BaseSettings):
     # capabilities, further batches cover other things the knowledge supports, until no new tool comes back.
     gen_max_tools: int = 60
     gen_expand_rounds: int = 2
+    # A tool that acts for real (sends, posts, or deletes in your account) is never tested: it ships when the
+    # model's confidence, grounded in the controls the exploration saw, is at least this.
+    gen_untested_min_confidence: float = 0.8
     # After the tests, one verified tool is tried end to end with the `claude` CLI (its own login) when installed.
     claude_e2e: bool = True
 
@@ -198,6 +201,7 @@ EDITABLE_SETTINGS = {
     "gen_min_confidence": float,
     "gen_max_tools": int,
     "gen_expand_rounds": int,
+    "gen_untested_min_confidence": float,
     "browser_sessions": _bool,
     "human_mouse": mouse_mode,
     "site_login": _bool,

@@ -69,7 +69,7 @@ input, select, textarea { background: #050811; color: var(--text); border: 1px s
 
 .badge { font-size: 11px; padding: 2px 8px; border-radius: 999px; background: var(--panel2); border: 1px solid var(--line); color: var(--muted); vertical-align: middle; }
 .badge.s-running, .badge.s-verified, .badge.s-approved, .badge.s-done { color: var(--ok); border-color: #065f46; }
-.badge.s-paused, .badge.s-candidate, .badge.s-queued, .badge.s-pending { color: var(--warn); border-color: #78350f; }
+.badge.s-paused, .badge.s-candidate, .badge.s-queued, .badge.s-pending, .badge.s-untested { color: var(--warn); border-color: #78350f; }
 .badge.s-failed, .badge.s-rejected, .badge.s-stopped, .badge.s-demoted { color: var(--bad); border-color: #7f1d1d; }
 .tag { font-size: 11px; padding: 1px 6px; border-radius: 4px; background: #1e1b4b; color: #c4b5fd; }
 .agent { font-size: 11px; color: var(--accent2); }

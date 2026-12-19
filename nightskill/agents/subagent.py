@@ -38,6 +38,7 @@ from sqlalchemy import update as update_
 from nightskill import control
 from nightskill.agents import graph_store, todo
 from nightskill.agents.safety import DANGER_KEYS, DANGER_RX, can_be_dangerous, edge_blocked, selector_of
+from nightskill.generation.specs import OUTWARD_RX
 from nightskill.agents.tools import ACTION_TOOLS, render_tools
 from nightskill.config import get_settings
 from nightskill.control import AgentGate
@@ -393,7 +394,9 @@ def _is_dangerous(el: Element | None, objective: str) -> bool:
     href = el.attrs.get("href", "").replace("/", " ").replace("-", " ").replace("_", " ")
     label = f"{el.name} {el.value or ''} {href}"
     m = DANGER_RX.search(label)
-    return bool(m) and m.group(0).lower() not in objective.lower()
+    # The objective may ask for Quit or Delete all, never for a real Send or Buy: those are learned up to the
+    # last control and built as tools that ship untested (generation/pipeline.py).
+    return bool(m) and (OUTWARD_RX.search(m.group(0)) is not None or m.group(0).lower() not in objective.lower())
 
 
 def _to_action(item: dict[str, Any], snap: Snapshot) -> tuple[Action | None, Element | None, str | None]:
@@ -748,8 +751,9 @@ async def _apply_decision(state: ExplorerState, rt: Runtime, d: ExplorerDecision
             continue  # opening a menu, a tab or a dialog only shows more of the app: it is explored
         if SPECULATIVE_RX.search(flag.reason):
             continue  # "may contain Delete": a container is explored, only the dangerous entry itself is flagged
-        if (el.name or "").strip().lower() and (el.name or "").strip().lower() in objective:
-            continue  # the objective asks for it ("clear the canvas")
+        if (el.name or "").strip().lower() and (el.name or "").strip().lower() in objective \
+                and not OUTWARD_RX.search(el.name or ""):
+            continue  # the objective asks for it ("clear the canvas"); never a Send, which stays the evidence
         if (el.role, (el.name or "").strip()) in known:
             danger_ids.add(el.id)
             continue  # flagged before (a sign in button on every page): no new mark
