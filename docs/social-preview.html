@@ -26,7 +26,7 @@
   .tagline { font-size: 34px; color: #c9c4ee; font-weight: 500; letter-spacing: -0.3px; }
   .tagline b { color: #fde68a; font-weight: 700; }
   .term {
-    font-family: "JetBrains Mono", "DejaVu Sans Mono", monospace; font-size: 20px; line-height: 1.6;
+    font-family: "JetBrains Mono", "DejaVu Sans Mono", "Noto Color Emoji", monospace; font-size: 20px; line-height: 1.6;
     background: rgba(7, 11, 22, 0.72); border: 1px solid rgba(167, 139, 250, 0.35); border-radius: 14px;
     padding: 14px 26px; box-shadow: 0 10px 40px rgba(0, 0, 0, 0.45), 0 0 0 1px rgba(34, 211, 238, 0.06) inset;
   }
@@ -87,8 +87,9 @@
     <div class="tagline">Your agents learn <b>any app</b> overnight, while you sleep.</div>
 
     <div class="term">
-      <div><span class="p">&gt;</span> Add 12 and 30 in the calculator.</div>
-      <div>&nbsp;&nbsp;<span class="fn">calculator_add</span>(first=<span class="s">"12"</span>, second=<span class="s">"30"</span>) <span class="p">-&gt;</span> <span class="ok">"42"</span>&nbsp;&nbsp;<span class="c"># learned overnight</span></div>
+      <div><span class="p">&gt;</span> Tell my dear wife on WhatsApp I'll be home by 8.</div>
+      <div>&nbsp;&nbsp;<span class="fn">whatsapp_send_message</span>(contact=<span class="s">"My Dear Wife"</span>, message=<span class="s">"Home by 8 ❤️"</span>)</div>
+      <div>&nbsp;&nbsp;<span class="p">-&gt;</span> <span class="ok">"sent"</span>&nbsp;&nbsp;<span class="c"># learned overnight, asks before it sends</span></div>
     </div>
 
     <div class="chips">
