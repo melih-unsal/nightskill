@@ -59,10 +59,12 @@ clicks and types, not left to the model, so it holds for every agent and for the
 | A click on a bare screen point | an unnamed icon may be Send |
 
 The research also marks those actions as risky before the first click, so the explorers do not plan them. A task
-like "send a message to Ada" is still explored up to the message box; its tool cannot pass its test without
-sending, so it does not ship from an account run. Learn sending in a test workspace without `--account`, or build
-it with `nightskill record`. The learned tools that delete or overwrite data wait for your approval when your agent
-uses them ([Safety and approvals](safety.md)).
+like "send a message to Ada" is still explored up to its last control: the explorer types nothing into the message
+box, but it finds the box and the Send button (in the element tree, or in a screenshot when the tree does not name
+it) and writes them down. The tool is then built from that evidence and ships without a test, when the model is
+confident enough in it ([Tools that act for real](safety.md#tools-that-act-for-real)). It waits for your approval
+every time your agent calls it, like the learned tools that delete or overwrite data
+([Safety and approvals](safety.md)).
 
 What stays on your computer: the sign-in (it is never typed by nightskill or sent to a model) and the window's
 profile. What does not: to decide what to click, the agents send the app's accessibility tree, and sometimes a

@@ -72,6 +72,10 @@ tool that removes data. They are set from what the tool does, not from a hand-ke
 
 A destructive tool says so in its docstring and its `SKILL.md`, and `report.md` lists each one with the reason.
 
+A tool that acts for real (sends, posts, or deletes in your account) ships without a test when nightskill is
+confident enough in it, and is always destructive: see [Tools that act for real](safety.md#tools-that-act-for-real).
+In `tool_specs.json` it has `untested` (why it was not tested), `confidence` and `confidence_why`.
+
 ## When the app changes
 
 A tool clicks the app's own controls, so an update that renames or moves one breaks it. The generated server

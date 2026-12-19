@@ -62,12 +62,19 @@ class ToolSpec(BaseModel):
     returns: str = Field(description="what the tool returns")
     tests: list[TestCase] = Field(default_factory=list)
     evidence: list[int] = Field(default_factory=list, description="L2 ids that support the tool")
-    confidence: float = 0.8
+    confidence: float = Field(0.8, description="0 to 1: how sure you are the steps do the task in the real app. "
+                              "It decides alone whether a tool that acts for real (send, post, delete in an "
+                              "account) ships, since such a tool is never tested")
+    confidence_why: str = Field("", description="For a tool that acts for real: the evidence behind `confidence` "
+                                "(the screens where each control was seen, the final control's name and where it "
+                                "showed, what the knowledge or the research says)")
     capability: int | None = Field(default=None, description="the C# id of the catalog capability this tool builds, if any")
     # Set by nightskill, never by the model: the MCP hints a client uses to ask before a tool runs.
     read_only: SkipJsonSchema[bool | None] = None
     destructive: SkipJsonSchema[bool | None] = None
     destructive_why: SkipJsonSchema[str | None] = None
+    # Set by nightskill: why the tool ships without a test (it acts for real), when it does.
+    untested: SkipJsonSchema[str | None] = None
 
 
 class CodegenOutput(BaseModel):
@@ -730,6 +737,59 @@ def changes_state(spec: ToolSpec) -> bool:
                 and not SEARCH_NAME.search(label) and not SHOWS_NAME.search(label):
             return True
     return False
+
+
+# Controls that reach other people or spend money: a test would do it for real, so a tool that presses one is
+# built from the evidence and ships untested when its confidence is high enough, never tested.
+OUTWARD_RX = re.compile(
+    r"\b(send|post|publish|share|reply|replies|react|reaction|forward (to|message)|invite|upload|retweet|repost|tweet|"
+    r"pay|buy|purchase|place (the )?order|checkout|donate|transfer money|huddle)\b",
+    re.I,
+)
+ENTER_KEYS_RX = re.compile(r"(^|\+)(return|enter|kp_enter)$", re.I)
+
+
+def acts_for_real(spec: ToolSpec) -> str | None:
+    """Why calling the tool would act for real, so its test must not run: it presses a control that reaches other
+    people (Send, Post, Reply...), presses Enter in a message box, or, in a run in your own account
+    (learn --account), presses a control that changes the account (Delete, Archive, Leave...). None otherwise."""
+    from nightskill.drivers.base import ACCOUNT_DANGER_RX, COMPOSER_RX, SEARCH_RX, account_mode
+
+    account = account_mode()
+    last_typed = None
+    for st in spec.steps:
+        name = st.name or ""
+        if st.op == "type":
+            last_typed = name
+        if st.op in ("click", "double_click", "select"):
+            label = f"{name} {st.text or ''}" if st.op == "select" else name
+            if m := OUTWARD_RX.search(label):
+                return f"presses '{name}' ({m.group(0).lower()}), which reaches other people"
+            if account and (m := ACCOUNT_DANGER_RX.search(label)) and not SEARCH_RX.search(label):
+                return f"presses '{name}' ({m.group(0).lower()}), which changes your account"
+        if st.op == "key" and last_typed is not None and any(ENTER_KEYS_RX.search(k) for k in (st.keys or "").split()) \
+                and COMPOSER_RX.search(last_typed) and not SEARCH_RX.search(last_typed):
+            return f"presses Enter in '{last_typed}', which sends it"
+        if st.op == "type" and "\n" in (st.text or "") and COMPOSER_RX.search(name):
+            return f"types a line break into '{name}', which sends it"
+    return None
+
+
+UNTESTED_NOTE = "Not tested, since it acts for real"
+
+
+def mark_untested(spec: ToolSpec, why: str) -> ToolSpec:
+    """A tool that acts for real ships without a test: destructive (every call waits for approval under the
+    default policy), and its description says so, with its confidence, to the agent that would call it."""
+    spec.untested = why
+    spec.destructive = True
+    spec.destructive_why = spec.destructive_why if (spec.destructive_why or "").startswith("acts for real") \
+        else f"acts for real: {why}"
+    spec.read_only = False
+    if UNTESTED_NOTE not in spec.description:
+        spec.description = (f"{spec.description.rstrip()} {UNTESTED_NOTE} (it {why}); built from the controls seen "
+                            f"while exploring, confidence {spec.confidence:.2f}. Confirm with the user before calling it.")
+    return spec
 
 
 def mcp_annotations(spec: ToolSpec) -> dict[str, bool]:

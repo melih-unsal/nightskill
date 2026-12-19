@@ -77,7 +77,9 @@ Rules:
   words). Leave out a task a group only saw or could not finish.{% if reached %} Reached so far: {{ reached|join("; ") }}.{% endif %}
 
 - A task that reaches other people or cannot be undone (send, post, like, follow, delete your data) is learned up to
-  the final click: open it, fill it in, then cancel. It counts as reached when every step but the last is written down.
+  the final click: open it, fill it in, write down the final control (role and name) without pressing it, then
+  cancel. It counts as reached when every step is written down and only the final control was not pressed: its tool
+  is built from that evidence and ships without a test.
 - Return done = true with no groups when the goal is covered well enough to build the tools above.{% if not targets %}
   Exploring goes on by itself while unexplored items are left.{% endif %}
 

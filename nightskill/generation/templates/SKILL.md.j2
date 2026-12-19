@@ -9,7 +9,7 @@ description: {{ description }}
 
 {% if status == "recorded" %}Recorded by hand in {{ app.title }} with `nightskill record` ({{ date }}).
 Status: **recorded** (run `nightskill test {{ app.name }}` to check it on a fresh app instance).{% else %}Learned automatically by nightskill from {{ app.title }} (run `{{ run_id }}`, {{ date }}).
-Status: **{{ status }}**{% if status == "verified" %} (generated tests passed against a fresh app instance){% endif %}.{% endif %}
+Status: **{{ status }}**{% if status == "verified" %} (generated tests passed against a fresh app instance){% elif status == "untested" %} (never tested, since it {{ t.untested }}: built from the controls seen while exploring, confidence {{ "%.2f"|format(t.confidence) }}){% endif %}.{% endif %}
 
 ## Fastest way: the MCP tool
 

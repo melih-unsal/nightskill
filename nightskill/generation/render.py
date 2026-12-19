@@ -95,10 +95,15 @@ def render_server(app: dict[str, Any], tools: list[ToolSpec], run_id: str, root:
     (d / "server.py").write_text(server)
     (d / "requirements.txt").write_text("fastmcp>=2.10\nhttpx>=0.27\npytest>=8\npytest-asyncio>=0.23\n")
     cases = []
+    untested = {t.name for t in tools if t.untested}
     for t in tools:
+        if t.untested:
+            continue  # it acts for real (sends, posts, deletes in your account): its test would do it
         for i, case in enumerate(t.tests[:2]):
             from nightskill.generation.specs import TestCase, test_args
 
+            if untested & {c.tool for c in case.setup}:
+                continue  # a setup that would send or post for real is never run
             by_name = {x.name: x for x in tools}
             missing = [c.tool for c in case.setup if c.tool not in by_name]
             if missing:
