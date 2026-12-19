@@ -58,10 +58,20 @@ clicking every control first.
 
 ```text
 research   web search, the brief                  nightskill research APP shows the same
-first look the app is opened once; a vision model reads its first screen with the brief: where each task
-           starts, what to handle first (a dialog, a login wall, a tour)
+first look the app is opened once, after its splash screen; a vision model reads its first screen with the
+           brief: where each task starts, what to handle first (a dialog, a login wall, a tour)
 plan       groups for the tasks, then exploring and generating as before
 ```
+
+Some apps need something before any task can be done: GIMP opens with no image, so its Image menu does nothing.
+The brief and the first look say so ("create a blank image with File > New, then OK"), and every group starts with
+that step. A target counts as reached when a group finishes it, when the planner reports it, or when a group ran
+the command that does it on the way (GIMP's Image > Transform > Flip Horizontally for "flip the image
+horizontally"). Words every target shares, or the app's own name has ("image" in GIMP), do not make a control
+relevant to a target.
+
+A real run on GIMP 2.10 with four targets (flip horizontally, rotate 90 degrees, scale, export as PNG) reached all
+four in one round of four groups and shipped verified tools in 7.5 minutes for $0.13.
 
 `--no-research` (or `NIGHTSKILL_RESEARCH=false`) skips both and explores as before.
 

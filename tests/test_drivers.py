@@ -391,3 +391,55 @@ def test_an_empty_cell_on_screen_is_found_by_its_address_and_filled(monkeypatch)
     assert [k for k in keys if k[0] in ("click", "key", "type")] == [
         ("click", "--repeat", "1", "1"), ("key", "--clearmodifiers", "Delete"), ("type", "--delay", "25", "--", "=2+3"),
         ("key", "--clearmodifiers", "Return")]
+
+
+def test_an_open_gtk2_menu_is_read_from_its_popup_window(monkeypatch) -> None:
+    """GIMP 2.10 never marks the items of an open menu as showing, and a closed menu keeps its last position: an item
+    counts as shown only inside a visible popup or dropdown menu window of the app."""
+    import subprocess
+    from types import SimpleNamespace
+
+    from nightskill.drivers import atspi as A
+
+    windows = {"11": ("_NET_WM_WINDOW_TYPE_DROPDOWN_MENU", "Position: 370,80 (screen: 0)\n  Geometry: 296x648"),
+               "12": ("_NET_WM_WINDOW_TYPE_NORMAL", "Position: 202,72 (screen: 0)\n  Geometry: 1069x768")}
+    calls: list[str] = []
+
+    def xdotool(*args: str) -> str:
+        calls.append(args[0])
+        return " ".join(windows) if args[0] == "search" else windows[args[-1]][1]
+
+    def run(cmd, timeout=10.0, check=False):  # noqa: ANN001, ANN202, ARG001
+        return subprocess.CompletedProcess(cmd, 0, f"_NET_WM_WINDOW_TYPE(ATOM) = {windows[cmd[2]][0]}", "")
+
+    monkeypatch.setattr(A, "xdotool", xdotool)
+    monkeypatch.setattr(A, "_run", run)
+    monkeypatch.setattr(A.shutil, "which", lambda name: "/usr/bin/" + name)
+    popups = A._Popups("gimp-2.10")
+    assert popups.contain(500, 100)  # in the open Image menu
+    assert not popups.contain(900, 500)  # in the main window only: a closed menu's stale item
+    assert calls.count("search") == 1 and popups.contain(400, 600)  # read once per snapshot
+    pyatspi = pytest.importorskip("pyatspi")
+    states = SimpleNamespace(contains=lambda st: st == pyatspi.STATE_VISIBLE)
+
+    def item(x: int, y: int) -> SimpleNamespace:
+        ext = SimpleNamespace(x=x, y=y, width=290, height=26)
+        return SimpleNamespace(queryComponent=lambda: SimpleNamespace(getExtents=lambda coords: ext))
+
+    assert A._open_menu_item(item(372, 83), states, popups)
+    assert not A._open_menu_item(item(-2147483648, -2147483648), states, popups)
+
+
+def test_the_dialog_in_front_is_listed_before_the_main_window() -> None:
+    """GIMP's main window has about 90 controls: with Export Image open, its Export button must not be cut off."""
+    main = "[Untitled]-1.0 - GIMP"
+    els = [Element(id=f"e{i}", role="toggle button", name=f"Tool {i}", actions=["click"], window=main)
+           for i in range(1, 95)]
+    els.append(Element(id="e95", role="push button", name="Export", actions=["click"], window="Export Image"))
+    snap = Snapshot(app="gimp", driver="atspi", window_title="Export Image", windows=[main, "Export Image"],
+                    elements=els)
+    text = snap.compact(10)
+    assert "in the window in front, 'Export Image':" in text and "push button 'Export'" in text
+    assert text.index("'Export'") < text.index("Tool 1") and "... 85 more" in text
+    single = Snapshot(app="gimp", driver="atspi", window_title=main, windows=[main], elements=els[:3])
+    assert "in the window in front" not in single.compact()

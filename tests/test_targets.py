@@ -169,7 +169,7 @@ async def test_a_focused_run_researches_looks_plans_its_targets_and_ends_when_th
     fake_llm.answers["researcher"] = rs.AppBrief(
         summary="A text editor.", category="text editor", features=["editing"],
         targets=[rs.Target(name="copy text", how="Edit > Copy"), rs.Target(name="share online", risky=True)],
-        avoid=["Share Online"])
+        avoid=["Share Online"], start="type a line of sample text")
     fake_llm.answers["home_reader"] = orch.HomeLook(screen="An editor with File, Edit and View menus.",
                                                     starts=["copy text: the Edit menu"], order=["copy text"])
     prompts: list[str] = []
@@ -206,6 +206,10 @@ async def test_a_focused_run_researches_looks_plans_its_targets_and_ends_when_th
     assert [g["title"] for g in groups if not g["title"].startswith("Unexplored")] == ["Copy text"]
     assert not any("View" in g["title"] for g in groups)  # nothing outside the target
     assert all("Never complete these in this app" in g["objective"] and "Share Online" in g["objective"] for g in groups)
+    # the first look said nothing about what a fresh copy needs, so the research's "start" leads every group
+    assert all(g["objective"].startswith("First, unless it is already done on the screen: type a line of sample text")
+               for g in groups)
+    assert "Before the tasks: type a line of sample text" in prompts[0]
     assert "research" in kinds and "home" in kinds
     assert row.settings["research"]["brief"]["category"] == "text editor"
     assert row.settings["home"]["starts"] == ["copy text: the Edit menu"]
@@ -218,3 +222,65 @@ async def test_a_run_without_research_goes_straight_to_planning(db, fake_llm, mo
     assert state["no_research"] is True
     out = await orch.research_node({**state}, {})
     assert out == {"brief": "", "home": "", "avoid": []} and fake_llm.calls == []
+
+
+async def test_the_first_look_waits_for_the_splash_screen_to_go() -> None:
+    """GIMP shows a splash screen for half a minute: the first look reads the window that comes after it."""
+    from types import SimpleNamespace
+
+    def snap(*names: str) -> SimpleNamespace:
+        items = [SimpleNamespace(role="menu", name=n) for n in names]
+        return SimpleNamespace(actionable=lambda: items, texts=[])
+
+    shots = [snap(), snap(), snap("File"), snap("File", "Edit", "Image"), snap("File", "Edit", "Image")]
+
+    class Driver:
+        calls = 0
+
+        async def snapshot(self):  # noqa: ANN202
+            self.calls += 1
+            return shots[min(self.calls, len(shots)) - 1]
+
+    d = Driver()
+    got = await orch._settled(d, wait_s=5, every_s=0)
+    assert [e.name for e in got.actionable()] == ["File", "Edit", "Image"] and d.calls == 5
+    stuck = Driver()
+    shots_empty = shots[:1]
+    shots[:] = shots_empty
+    assert (await orch._settled(stuck, wait_s=0.05, every_s=0.01)).actionable() == []
+
+
+@pytest.mark.db
+async def test_targets_done_on_the_way_count_as_reached(db):
+    """A GIMP group flipped and rotated the image, then ran out of steps in the Scale dialog: flip and rotate are
+    reached; 'Scale Image...' only opened a dialog, and a failed click did nothing."""
+    from sqlalchemy import insert
+
+    def action(role: str, name: str, ok: bool = True) -> dict[str, Any]:
+        return {"run_id": "r-pass", "type": "action", "payload": {"ok": ok, "target": {"role": role, "name": name}}}
+
+    async with get_engine().begin() as conn:
+        await conn.execute(insert(events), [
+            action("menu item", "Flip Horizontally"), action("menu item", "Rotate 90\u00b0 clockwise"),
+            action("menu item", "Scale Image..."), action("push button", "Export", ok=False),
+            action("menu", "Image"), {"run_id": "other", "type": "action",
+                                      "payload": {"ok": True, "target": {"role": "menu item", "name": "Export As..."}}}])
+    got = await orch._done_in_passing("r-pass", ["flip the image horizontally", "rotate the image 90 degrees",
+                                                 "scale the image", "export the image as png"])
+    assert got == ["flip the image horizontally", "rotate the image 90 degrees"]
+    assert await orch._done_in_passing("r-pass", []) == []
+
+
+def test_words_every_target_shares_do_not_make_a_control_relevant() -> None:
+    """In GIMP every target says 'image', and so does the app's name: 'Flatten Image' is not about scaling, and
+    'Duplicate the image' is not a capability of 'scale the image'."""
+    targets = ["flip the image horizontally", "rotate the image 90 degrees", "scale the image", "export the image as png"]
+    generic = rs.generic_words(targets, "GNU Image Manipulation Program")
+    assert "image" in generic and "scale" not in generic
+    assert not rs.relevant("menu item 'Flatten Image'", ["scale the image"], ignore=generic)
+    assert not rs.relevant("Duplicate the image", ["scale the image"], strong=True, ignore=generic)
+    assert rs.relevant("menu item 'Scale Image...'", ["scale the image"], ignore=generic)
+    assert rs.relevant("Export the image as a PNG file", ["export the image as png"], strong=True, ignore=generic)
+    # a target made only of generic words still matches on them
+    assert rs.relevant("New image", ["image"], ignore={"image"})
+    assert rs.generic_words(["scale the image"]) == set()

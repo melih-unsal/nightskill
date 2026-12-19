@@ -500,9 +500,10 @@ async def generate_for_run(run_id: str, app_name: str, only: list[str] | None = 
             log.warning("catalog_update_failed", run_id=run_id, error=str(exc)[:300])
     caps = [] if only else await capcat.capabilities(app_name)
     if app.get("focused"):  # a run for the user's targets builds tools for those tasks only
-        from nightskill.agents.research import relevant
+        from nightskill.agents.research import generic_words, relevant
 
-        caps = [c for c in caps if relevant(c.get("title", ""), app["targets"], strong=True)]
+        generic = generic_words(app["targets"], app.get("title") or app_name)
+        caps = [c for c in caps if relevant(c.get("title", ""), app["targets"], strong=True, ignore=generic)]
     also = await capcat.copies(app_name) if caps else {}
     for c in caps:
         c["also"] = also.get(c["id"], [])
@@ -630,11 +631,13 @@ async def generate_for_run(run_id: str, app_name: str, only: list[str] | None = 
 
     if caps and not only and app.get("focused"):
         # A run for the user's targets: a target a tool already covers needs no second tool from the catalog.
-        from nightskill.agents.research import relevant
+        from nightskill.agents.research import generic_words, relevant
 
+        generic = generic_words(app["targets"], app.get("title") or app_name)
         built_text = [f"{t.name.replace('_', ' ')} {t.description}" for t in [*kept.values(), *candidates]]
-        covered = [g for g in app["targets"] if any(relevant(b, [g], strong=True) for b in built_text)]
-        caps = [c for c in caps if not any(relevant(c.get("title", ""), [g], strong=True) for g in covered)]
+        covered = [g for g in app["targets"] if any(relevant(b, [g], strong=True, ignore=generic) for b in built_text)]
+        caps = [c for c in caps
+                if not any(relevant(c.get("title", ""), [g], strong=True, ignore=generic) for g in covered)]
     if caps and not only:
         # One tool per capability of the catalog, in parallel batches, the ones groups did end to end first.
         settings = get_settings()
