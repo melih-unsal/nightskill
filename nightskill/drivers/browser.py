@@ -58,7 +58,9 @@ QUIET_FOR_JS = "() => window.__nsLastMutation === undefined ? 1e9 : performance.
 # Traces an automated browser leaves, which a bot check reads and answers with a challenge it then never ends
 # (a "Just a moment..." page that reloads itself forever). The browser starts without the automation switch and
 # the page gets the values a person's browser has. It changes no behavior of the app under test.
-STEALTH_ARGS = ["--disable-blink-features=AutomationControlled", "--disable-features=AutomationControlled"]
+# Only the Blink feature: a second --disable-features would replace the list Playwright passes (the last one wins),
+# and the browser would then run with features turned back on that the sign-in window had off.
+STEALTH_ARGS = ["--disable-blink-features=AutomationControlled"]
 STEALTH_IGNORED_DEFAULT_ARGS = ["--enable-automation"]
 STEALTH_JS = """
 (() => {
@@ -73,11 +75,16 @@ STEALTH_JS = """
   }
   // window.chrome exists in every Chrome page and is missing in a bare automated one.
   if (!window.chrome) { try { Object.defineProperty(window, 'chrome', {value: {runtime: {}, app: {isInstalled: false}, loadTimes: () => ({}), csi: () => ({})}, configurable: true}); } catch (e) {} }
-  // Notification permission: automation reports "denied" for a query that says "default".
+  // Notification permission: automation reports "denied" for a query that says "default". The answer stays the
+  // browser's own PermissionStatus (apps call addEventListener on it; WhatsApp Web does), only its state is fixed.
   try {
     const q = navigator.permissions && navigator.permissions.query.bind(navigator.permissions);
-    if (q) navigator.permissions.query = (p) => (p && p.name === 'notifications')
-      ? Promise.resolve({state: Notification.permission === 'denied' ? 'prompt' : Notification.permission, onchange: null}) : q(p);
+    if (q) navigator.permissions.query = (p) => q(p).then((s) => {
+      if (p && p.name === 'notifications' && s && s.state === 'denied' && Notification.permission !== 'denied') {
+        try { Object.defineProperty(s, 'state', {get: () => 'prompt', configurable: true}); } catch (e) {}
+      }
+      return s;
+    });
   } catch (e) {}
 })();
 """
@@ -488,6 +495,13 @@ def _env(name: str) -> str:
     return os.environ.get(name, "").strip()
 
 
+def window_launch_args(extra: list[str] | None = None) -> dict[str, Any]:
+    """The browser flags of every window nightskill opens: the run's browser and the --account sign-in window use
+    the same ones, so a site meets the same browser after you signed in as while you did."""
+    return {"args": [*(extra or []), "--no-first-run", "--test-type", *STEALTH_ARGS],
+            "ignore_default_args": STEALTH_IGNORED_DEFAULT_ARGS}
+
+
 class BrowserDriver(UIDriver):
     """A Chromium page the agents drive. Three ways to get the browser, from least to most like a person's:
 
@@ -515,6 +529,7 @@ class BrowserDriver(UIDriver):
         self._openers: list[Any] = []  # the windows under the popup the agent is in (empty: the app's own window)
         self._dialog_log: list[str] = []  # browser dialogs since the last snapshot
         self._looked_at = ""  # the page url last looked at for it
+        self.account_profile = False  # the window you signed in to with learn --account (accounts.py)
         self.cdp_url = cdp_url if cdp_url is not None else _env("NIGHTSKILL_BROWSER_CDP_URL")
         self.profile_dir = profile_dir if profile_dir is not None else _env("NIGHTSKILL_BROWSER_PROFILE_DIR")
         self.channel = channel if channel is not None else _env("NIGHTSKILL_BROWSER_CHANNEL")
@@ -581,6 +596,7 @@ class BrowserDriver(UIDriver):
             # You signed in to this site in nightskill's window (learn --account): its kept profile, as you.
             if acct := profile_for(app.get("url", "")):
                 self.profile_dir = str(acct)
+                self.account_profile = True
         if self.profile_dir:
             if self._context is None:
                 _trust_environment_cas()
@@ -623,11 +639,7 @@ class BrowserDriver(UIDriver):
 
     def _launch_args(self) -> dict[str, Any]:
         w, h = self.screen
-        out: dict[str, Any] = {
-            "args": [f"--window-size={w},{h}", "--window-position=0,0", "--no-first-run", "--disable-infobars", "--test-type",
-                     *STEALTH_ARGS],
-            "ignore_default_args": STEALTH_IGNORED_DEFAULT_ARGS,
-        }
+        out = window_launch_args([f"--window-size={w},{h}", "--window-position=0,0", "--disable-infobars"])
         if self.channel:
             out["channel"] = self.channel  # chrome, msedge: the installed browser, with its own network stack
         return out
@@ -646,7 +658,10 @@ class BrowserDriver(UIDriver):
         await self._context.add_init_script(MUTATION_JS)
         if self.record_video_dir:
             await self._context.add_init_script(CURSOR_JS)
-        await self._context.add_init_script(STEALTH_JS)
+        if not self.account_profile:
+            # Your own signed-in window is a real browser: it has nothing to hide, and the site's own scripts run
+            # exactly as in the window you signed in from.
+            await self._context.add_init_script(STEALTH_JS)
 
     @property
     def shared_context(self) -> bool:

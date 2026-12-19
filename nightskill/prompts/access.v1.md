@@ -13,6 +13,7 @@ load error). Answer what the page is:
 - rate_limited: "Too many requests", "slow down"
 - overlay: a cookie consent, a newsletter or a sign-up modal covers the content and can be closed without signing in
 - blocked: "Access denied", "You have been blocked", a 403 page
+- app_error: the app itself failed and says so ("An unexpected error occurred", "Something went wrong"), often with a Reload button. Not an overlay: never close it
 - unknown: none of these
 
 For an overlay, give the center of the button that closes it, in the screenshot's pixels. Prefer, in this

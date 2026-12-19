@@ -120,6 +120,7 @@ end to confirm the app is usable. That is about $0.0003 a look on the small tier
 | an "I am human" box (Cloudflare Turnstile) | hands it to the explorer at once, which ticks it; waiting never passes it |
 | a cookie wall or a modal | clicks reject, close or accept, in that order, else the point the vision model found, else Escape |
 | 429, a proxy or DNS error | backs off and reloads |
+| the app's own error ("An unexpected error occurred", "Something went wrong") | never clicks it: reloads twice, then stops the run before planning |
 
 The sandbox browser starts without the automation switch, so `navigator.webdriver` is false and plugins, languages
 and `window.chrome` are present. On the [nopecha.com Cloudflare demo](access/nopecha-bot-check.mp4) the old browser

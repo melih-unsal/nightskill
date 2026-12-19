@@ -23,10 +23,20 @@ profile and your other sites are not touched.
 
 1. The first time, the window opens on the app and the terminal says what to do: sign in as you would anywhere.
    WhatsApp shows a QR code: on your phone open WhatsApp, Settings, Linked devices, Link a device, and scan it.
-2. Press Enter in the terminal. The window closes and keeps the sign-in: its profile is
-   `<data_dir>/accounts/<site>/browser`, readable by you only (cookies, local storage and IndexedDB, which WhatsApp
-   needs).
+2. Press Enter in the terminal and leave the window open: right after you sign in, WhatsApp Web keeps downloading
+   and saving your chats for a while. The window closes by itself once the site has gone quiet (at most two
+   minutes) and keeps the sign-in: its profile is `<data_dir>/accounts/<site>/browser`, readable by you only
+   (cookies, local storage and IndexedDB, which WhatsApp needs).
 3. The run opens the same window, signed in, and you can watch it work. Later runs skip the sign-in.
+
+If the app opens on its own error instead ("An unexpected error occurred" with a Reload button), the run reloads
+it twice and then stops before planning anything; nothing is clicked on the error card. That is usually a sign-in
+saved while the site was still syncing. Delete it and sign in again, waiting for the window to close by itself:
+
+```bash
+nightskill session delete web.whatsapp.com
+nightskill learn whatsapp --lite --account
+```
 
 The learned tools use it too: `nightskill daemon --web-only --port 7001` opens the site with that profile, so your
 coding agent works in your account (add `NIGHTSKILL_BROWSER_HEADLESS=0` to watch it).
