@@ -863,7 +863,8 @@ def prepare_account(target: str, desktop: bool, opts: LiteOptions, console: Cons
         opts.extra_env["NIGHTSKILL_BROWSER_PROFILE_DIR"] = str(profile)
         if accounts.signed_in(url):
             console.print(f"[green]account[/] signed in before: using nightskill's window for {accounts.host_of(url)} "
-                          f"({profile})", soft_wrap=True, highlight=False)
+                          f"({profile}). To sign in again: nightskill session delete {accounts.host_of(url)}",
+                          soft_wrap=True, highlight=False)
             return
         if not sys.stdin.isatty():
             raise LiteError(f"signing in to {url} needs you at the terminal", "run it in a terminal once; later runs "

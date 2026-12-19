@@ -98,6 +98,15 @@ def profile_for(url: str) -> Path | None:
     return None
 
 
+def is_account_profile(path: str | Path) -> bool:
+    """Whether a browser profile folder is one of the sign-in windows kept here (<data_dir>/accounts/<site>/browser)."""
+    try:
+        p = Path(path).expanduser().resolve()
+        return p.name == "browser" and p.parent.parent == accounts_dir().resolve()
+    except (OSError, ValueError):
+        return False
+
+
 def mark_signed_in(url: str) -> None:
     d = accounts_dir() / host_of(url)
     d.mkdir(parents=True, exist_ok=True)
