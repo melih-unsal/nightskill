@@ -27,7 +27,16 @@ import time
 from typing import Any
 
 from nightskill.drivers.atspi import take_screenshot_png
-from nightskill.drivers.base import Action, ActionResult, Element, Snapshot, UIDriver, drag_points, resolve_selector
+from nightskill.drivers.base import (
+    Action,
+    ActionResult,
+    Element,
+    Snapshot,
+    UIDriver,
+    account_refusal,
+    drag_points,
+    resolve_selector,
+)
 
 # Settling after an action: a single page app draws the next page only after its data request returns,
 # so a fixed pause read the old page and the effect of a click was credited to the next action.
@@ -537,6 +546,12 @@ class BrowserDriver(UIDriver):
                 self._context = contexts[0] if contexts else await self._browser.new_context()
             await self._new_page()
             return
+        if not self.profile_dir and self._context is None and self._browser is None and app.get("kind", "web") == "web":
+            from nightskill.accounts import profile_for
+
+            # You signed in to this site in nightskill's window (learn --account): its kept profile, as you.
+            if acct := profile_for(app.get("url", "")):
+                self.profile_dir = str(acct)
         if self.profile_dir:
             if self._context is None:
                 _trust_environment_cas()
@@ -976,6 +991,8 @@ class BrowserDriver(UIDriver):
         if self.page is not None:
             await self._live()
         page = self.page
+        if why := account_refusal(self, action):
+            return ActionResult(ok=False, error=why)
         try:
             if self.app.get("no_login") and action.kind == "key" and any(
                     k.lower() in ("return", "enter", "kp_enter") for k in (action.keys or "").split()):
@@ -1017,6 +1034,8 @@ class BrowserDriver(UIDriver):
                 loc, el = await self._locator(action)
             if loc is None:
                 return ActionResult(ok=False, error=self._not_found(action))
+            if why := account_refusal(self, action, el):
+                return ActionResult(ok=False, error=why, target=el)
             if el is not None and el.attrs.get("external") and action.kind in ("click", "double_click") \
                     and not self.app.get("allow_external_links"):
                 return ActionResult(ok=False, error=f"link leaves the app ({el.attrs.get('href')}): not followed", target=el)

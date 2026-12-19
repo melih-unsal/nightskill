@@ -39,6 +39,12 @@ nightskill learn gimp --lite -t "remove the background of a photo" -t "resize an
 nightskill learn calculator --lite --targets-file my-tasks.txt     # one task per line, # comments allowed
 ```
 
+Without `-t`, `nightskill learn` asks in the terminal: "Is there anything in particular you want nightskill to learn?"
+Type one task per line and press Enter on an empty line to start, or press Enter at once to learn the whole app.
+It does not ask with `--yes`, with `--goal`, or when no one is at the terminal (a script, CI, or
+`NIGHTSKILL_NO_ASK=1`). The Runs page of the control room has the same optional field ("What should it learn?"),
+one task per line.
+
 With targets:
 
 - the research looks up how to do each one, and the first look at the app says where each starts;
@@ -93,6 +99,12 @@ again.
 The first key found is used; `NIGHTSKILL_SEARCH_PROVIDER=tavily|brave|duckduckgo|none` picks one. `nightskill
 init` asks for a key and checks it (for Tavily with its free usage call), and `nightskill doctor` shows which
 search the runs use.
+
+When `nightskill learn` finds no key and no provider is chosen, it says in a few lines what Tavily is for and asks
+for a key, hidden as you type. A key given is checked and saved as `TAVILY_API_KEY` in the `.env` file (readable
+by you only), and the run uses it at once. Press Enter to go on with DuckDuckGo;
+`NIGHTSKILL_SEARCH_PROVIDER=duckduckgo` stops the question. It is not asked with `--yes`, `--no-research` or
+without a terminal.
 
 When no search works (no key and DuckDuckGo blocks, or `none`), the brief comes from what the model already knows
 about the app, and says so. Well known apps still get a useful brief that way; a niche internal app does not.

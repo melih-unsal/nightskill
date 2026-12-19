@@ -1,0 +1,73 @@
+---
+description: "Learn Slack, WhatsApp and other apps with a sign-in, signed in as you, in a separate window on your own computer."
+---
+
+# Your own account
+
+Chat, mail and social apps (Slack, WhatsApp, Discord, Teams, Gmail...) show a sign-in page and little else until
+you sign in, and a sandbox has no account. On your own computer, lite mode can learn them signed in as you, in a
+window of their own:
+
+```text
+nightskill learn slack --lite --account
+nightskill learn https://web.whatsapp.com --lite --account -t "read the last message of a chat"
+```
+
+Without `--account` (or `--no-account`), `nightskill learn` asks for apps like these: "Use it signed in as you, in
+a separate window?" With `--yes` or without a terminal it does not ask, and does not use your account.
+
+## A web app
+
+The app opens in a browser window that nightskill keeps for the site, not in your own browser: your tabs, your
+profile and your other sites are not touched.
+
+1. The first time, the window opens on the app and the terminal says what to do: sign in as you would anywhere.
+   WhatsApp shows a QR code: on your phone open WhatsApp, Settings, Linked devices, Link a device, and scan it.
+2. Press Enter in the terminal. The window closes and keeps the sign-in: its profile is
+   `<data_dir>/accounts/<site>/browser`, readable by you only (cookies, local storage and IndexedDB, which WhatsApp
+   needs).
+3. The run opens the same window, signed in, and you can watch it work. Later runs skip the sign-in.
+
+The learned tools use it too: `nightskill daemon --web-only --port 7001` opens the site with that profile, so your
+coding agent works in your account (add `NIGHTSKILL_BROWSER_HEADLESS=0` to watch it).
+
+`nightskill session list` shows the sites you signed in to; `nightskill session delete web.whatsapp.com` deletes
+the window's profile and its sign-in (unlink the device in WhatsApp as well). `NIGHTSKILL_BROWSER_SESSIONS=false`
+turns their use off.
+
+## A desktop app
+
+| Computer | What `--account` does |
+|---|---|
+| Linux | The private desktop is shown as a window on your screen (Xephyr, `sudo apt install xserver-xephyr`) and the app runs there with your own HOME, so it is the copy you are signed in to. Quit the app first: a second copy of Slack or Discord only hands over to the open one. nightskill does not change your settings there (no file chooser or GNOME settings are written). |
+| macOS | Lite mode already uses the app on this screen, signed in as you; it asks before it starts. |
+| Windows | Desktop apps are not learned in lite mode: learn the web version with `--account`. |
+
+The learned tools of a Linux desktop app run the same way: `nightskill daemon --private --account --port 7001`.
+
+## Safety
+
+A run in your account opens, reads and searches; it never acts for you. This is enforced by the driver that
+clicks and types, not left to the model, so it holds for every agent and for the tests of the generated tools:
+
+| Refused in your account | Why |
+|---|---|
+| A click on Send, Post, Reply, React, Forward, Share, Delete, Remove, Archive, Leave, Join, Invite, Upload, Call, Like, Follow, Pay, Log out and the like (by name, placeholder or link) | it would act in the account |
+| Typing into a message box (Message, Reply, Comment, Type a message...), and any text with a line break | a message is one Enter away |
+| Enter, except right after typing into a search field | Enter sends in most chat apps |
+| Any key that is not a plain navigation key (Escape, Tab, arrows, Page Up and Down, Home, End, Ctrl+A, Ctrl+C, Ctrl+F, Ctrl+K) | single keys are shortcuts in many apps: Gmail deletes a mail with `#` |
+| A click on a bare screen point | an unnamed icon may be Send |
+
+The research also marks those actions as risky before the first click, so the explorers do not plan them. A task
+like "send a message to Ada" is still explored up to the message box; its tool cannot pass its test without
+sending, so it does not ship from an account run. Learn sending in a test workspace without `--account`, or build
+it with `nightskill record`. The learned tools that delete or overwrite data wait for your approval when your agent
+uses them ([Safety and approvals](safety.md)).
+
+What stays on your computer: the sign-in (it is never typed by nightskill or sent to a model) and the window's
+profile. What does not: to decide what to click, the agents send the app's accessibility tree, and sometimes a
+screenshot, to the model provider you configured, the same as in any run. In your account that includes the chats
+and names on screen. A test workspace, a second number or a test profile keeps your real conversations out of it;
+a [local model](local-models.md) keeps everything on your computer.
+
+`--account` is refused with `--sandbox`, which keeps the app away from your computer and your accounts.

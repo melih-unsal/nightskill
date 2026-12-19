@@ -24,6 +24,7 @@ from nightskill.drivers.base import (
     ACTIONABLE_ROLES,
     TEXT_ROLES,
     Action,
+    account_refusal,
     ActionResult,
     Element,
     Snapshot,
@@ -488,6 +489,8 @@ class LinuxAtspiDriver(UIDriver):
         return el, acc
 
     def _act_sync(self, action: Action) -> ActionResult:
+        if why := account_refusal(self, action):
+            return ActionResult(ok=False, error=why)
         try:
             if action.kind == "key":
                 self._raise_window()
@@ -516,6 +519,8 @@ class LinuxAtspiDriver(UIDriver):
             el, acc = self._resolve(action)
             if el is None:
                 return ActionResult(ok=False, error="element not found in the current screen")
+            if why := account_refusal(self, action, el):
+                return ActionResult(ok=False, error=why, target=el)
             point = el.center
             if action.kind in ("click", "double_click", "focus", "select"):
                 self._click(el, acc, double=action.kind == "double_click")

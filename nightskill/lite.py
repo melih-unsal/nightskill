@@ -77,6 +77,8 @@ class LiteOptions:
     # --target: the tasks to learn; the run ends when they are reached. Empty: learn everything.
     targets: list[str] = field(default_factory=list)
     research: bool = True  # --no-research: no web research and no first look before exploring
+    # --account: the app signed in as you, in a separate window on this computer (see nightskill/accounts.py)
+    account: bool = False
 
     @property
     def api_url(self) -> str:
@@ -782,14 +784,16 @@ def start_slot(opts: LiteOptions, folder: Path, desktop: bool, log_name: str = "
         if desktop and host_platform() == "linux":
             from nightskill.private_desktop import PrivateDesktop
 
-            desk = PrivateDesktop()
-            desk_env = desk.start(folder / "desktop" / "home", folder / "desktop")
+            desk = PrivateDesktop(visible=opts.account, own_home=opts.account, title=f"nightskill: {target or 'app'}")
+            desk_env = desk.start(Path.home() if opts.account else folder / "desktop" / "home", folder / "desktop")
         daemon = start_daemon(opts, folder / log_name, desk_env, desktop=desktop)
         asyncio.run(wait_http(f"{opts.daemon_url}/health", daemon))
     except BaseException:
         stop_slot(daemon, desk)
         raise
-    where = (f"Private desktop {desk.display} on {opts.daemon_url} (the app runs there, not on your screen)" if desk
+    where = (f"Your own desktop session {desk.display} in a separate window, on {opts.daemon_url}"
+             if desk and opts.account
+             else f"Private desktop {desk.display} on {opts.daemon_url} (the app runs there, not on your screen)" if desk
              else f"Desktop slot (this screen) on {opts.daemon_url}" if desktop
              else f"Browser slot {LITE_SLOT} on {opts.daemon_url}")
     return daemon, desk, where
@@ -822,6 +826,70 @@ def stop_slot(daemon: subprocess.Popen | None, desk: Any) -> None:
         desk.stop()
 
 
+def app_url(target: str) -> str:
+    """The link of a web app: the target itself, or the url of the configured app."""
+    from nightskill.config import load_apps_config
+
+    if is_url(target):
+        return target if "://" in target else f"https://{target}"
+    return str((load_apps_config().get(target.strip()) or {}).get("url") or "")
+
+
+def prepare_account(target: str, desktop: bool, opts: LiteOptions, console: Console) -> None:
+    """--account: the app signed in as you, in a separate window on this computer. A web app gets a browser window
+    with a profile kept for its site (you sign in there once); a desktop app on Linux runs with your own HOME on
+    a private desktop shown as a window; on a Mac it already is your app on this screen."""
+    from nightskill import accounts
+    from nightskill.config import load_apps_config
+    from nightskill.demo.run import has_screen
+    from nightskill.drivers.base import ACCOUNT_ENV
+
+    # The drivers refuse what would act in the account for real (Send, Post, Delete, typing a message...).
+    opts.extra_env[ACCOUNT_ENV] = "1"
+    if not desktop:
+        url = app_url(target)
+        if not url:
+            raise LiteError(f"{target} has no link to sign in at", "pass the app's link: nightskill learn https://... "
+                            "--lite --account")
+        if not has_screen():
+            raise LiteError("--account opens a browser window to sign in, and there is no screen here (no DISPLAY)",
+                            "run it on your own computer, or leave out --account")
+        profile = accounts.profile_dir(url)
+        opts.show_browser = True
+        opts.extra_env["NIGHTSKILL_BROWSER_PROFILE_DIR"] = str(profile)
+        if accounts.signed_in(url):
+            console.print(f"[green]account[/] signed in before: using nightskill's window for {accounts.host_of(url)} "
+                          f"({profile})", soft_wrap=True, highlight=False)
+            return
+        if not sys.stdin.isatty():
+            raise LiteError(f"signing in to {url} needs you at the terminal", "run it in a terminal once; later runs "
+                            "use the kept sign-in")
+        ok = asyncio.run(accounts.sign_in_window(url, profile, lambda m: console.print(f"[yellow]sign in[/] {m}",
+                                                                                         soft_wrap=True, highlight=False)))
+        console.print(f"[green]account[/] signed in; later runs and the tools use this window's profile ({profile})"
+                      if ok else "[yellow]account[/] skipped: the run goes on in the window without a sign-in",
+                      soft_wrap=True, highlight=False)
+        return
+    here = host_platform()
+    if here == "macos":
+        console.print("[green]account[/] on a Mac the run uses the app on this screen: the copy you are signed in "
+                      "to.", soft_wrap=True)
+        return
+    if here != "linux":
+        raise LiteError("--account with a desktop app works on Linux and macOS", "learn the app's web version "
+                        "instead: nightskill learn https://... --lite --account")
+    if problem := accounts.xephyr_problem():
+        raise LiteError(f"--account with a desktop app: {problem}", "or learn the app's web version: nightskill learn "
+                        "https://... --lite --account")
+    spec = load_apps_config().get(target.strip()) or {}
+    if accounts.app_running(spec):
+        raise LiteError(f"{spec.get('title') or target} is open: a second copy would only hand over to it",
+                        "quit it (also from the tray), then run this again")
+    console.print(f"[green]account[/] {spec.get('title') or target} runs with your own HOME (signed in as you) on a "
+                  "private desktop shown in a separate window. Watch it there; do not type in that window while "
+                  "the run works.", soft_wrap=True, highlight=False)
+
+
 def run_lite(target: str, opts: LiteOptions, console: Console | None = None) -> dict[str, Any]:
     """`nightskill learn TARGET --lite`. Blocks until the run ends (or Ctrl-C), then stops everything it started."""
     console = console or Console()
@@ -852,6 +920,8 @@ def run_lite(target: str, opts: LiteOptions, console: Console | None = None) -> 
 
         if not has_screen():
             raise LiteError("--show-browser needs a screen and there is none here (no DISPLAY)", "run without it, or under xvfb-run")
+    if opts.account and not opts.sandbox:
+        prepare_account(target, desktop, opts, console)
     ui = find_ui_dist()
     console.print(f"nightskill lite: data in {folder}", soft_wrap=True)
     pg, db_url = start_postgres(folder / "pgdata")
