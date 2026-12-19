@@ -132,7 +132,7 @@
 }
 .ns-pipe-track {
   display: grid;
-  grid-template-columns: repeat(4, minmax(0, 1fr));
+  grid-template-columns: repeat(3, minmax(0, 1fr));
   gap: 0.5rem;
 }
 @media (max-width: 40em) {
@@ -209,3 +209,16 @@
 .md-typeset .tabbed-labels > label {
   font-weight: 600;
 }
+
+/* The Hub page (docs/hooks/hub_page.py, assets/hub.js) */
+.ns-hub-search { width: 100%; padding: 0.6rem 0.8rem; margin: 0.5rem 0 0.3rem; font-size: 0.85rem; border-radius: 8px;
+  border: 1px solid var(--md-default-fg-color--lighter); background: var(--md-default-bg-color); color: var(--md-default-fg-color); }
+.ns-hub-count { font-size: 0.7rem; color: var(--md-default-fg-color--light); margin: 0 0 0.6rem; }
+.ns-hub-card { border: 1px solid var(--md-default-fg-color--lightest); border-radius: 10px; padding: 0.7rem 0.9rem; margin: 0 0 0.8rem; }
+.ns-hub-card[hidden] { display: none; }
+.ns-hub-head strong { font-size: 0.9rem; }
+.ns-hub-meta, .ns-hub-by { font-size: 0.68rem; color: var(--md-default-fg-color--light); }
+.ns-hub-about { font-size: 0.75rem; margin: 0.3rem 0; }
+.ns-hub-cmd { margin: 0.3rem 0; }
+.ns-hub-credit { font-size: 0.72rem; margin: 0.3rem 0; }
+.ns-hub-card details { font-size: 0.72rem; }

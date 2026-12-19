@@ -3,9 +3,14 @@ name: Docs
 on:
   push:
     branches: [main]
-    paths: ["docs/**", "mkdocs.yml", ".github/workflows/docs.yml"]
+    # outputs/hub.json: the Hub page is built from it, so a merged app shows on the site at once
+    paths: ["docs/**", "mkdocs.yml", ".github/workflows/docs.yml", "outputs/hub.json"]
+  # and after every release, so the site shows what the release ships
+  workflow_run:
+    workflows: [Release]
+    types: [completed]
   pull_request:
-    paths: ["docs/**", "mkdocs.yml", ".github/workflows/docs.yml"]
+    paths: ["docs/**", "mkdocs.yml", ".github/workflows/docs.yml", "outputs/hub.json"]
   workflow_dispatch:
 
 permissions:
@@ -21,6 +26,9 @@ jobs:
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
+        with:
+          # after a release, build what main holds now (workflow_run would check out the release's commit)
+          ref: ${{ github.event_name == 'workflow_run' && 'main' || '' }}
       - uses: actions/setup-python@v5
         with:
           python-version: "3.12"

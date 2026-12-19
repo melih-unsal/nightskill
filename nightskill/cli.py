@@ -1304,6 +1304,7 @@ def install_from_hub(
     for p in res["skipped"]:
         console.print(f"[yellow]skipped[/yellow] {p}", soft_wrap=True)
     server = str(folder.resolve() / "mcp_server" / "server.py")
+    _server_needs(folder, yes)
     _register_mcp(app_name, agent, server, sandbox_url, app_url, yes)
     if e.get("kind") == "web":
         where = app_url or e.get("launch", "")
@@ -1313,9 +1314,29 @@ def install_from_hub(
         daemon = ("Start one on the machine that has the app (`nightskill daemon --port 7001`; on Linux "
                   "`nightskill daemon --private --port 7001` keeps it off your screen), "
                   "or use the Docker desktop (`docker compose up desktop`).")
-    console.print(
-        f"\nThe tools drive {e['title']} through a nightskill daemon. {daemon} The server needs: "
-        f"pip install -r {folder / 'mcp_server' / 'requirements.txt'}", soft_wrap=True)
+    console.print(f"\nThe tools drive {e['title']} through a nightskill daemon. {daemon}", soft_wrap=True)
+
+
+def _server_needs(folder: Path, yes: bool) -> None:
+    """Installs what the app's MCP server needs to run (fastmcp, httpx) into this Python, which is the one the server
+    is registered with, asking first. Only nightskill has to be installed before `nightskill install`."""
+    import subprocess
+
+    from nightskill import hub
+
+    missing = hub.missing_needs(hub.server_needs(folder))
+    if not missing:
+        return
+    cmd = [sys.executable, "-m", "pip", "install", *missing]
+    if not yes and not typer.confirm(f"The MCP server needs {', '.join(missing)}. Install with pip now?", default=True):
+        console.print("Install them before using the tools: " + " ".join(cmd), soft_wrap=True, highlight=False)
+        return
+    done = subprocess.run(cmd, capture_output=True, text=True)
+    if done.returncode == 0:
+        console.print(f"installed {', '.join(missing)} for the MCP server", highlight=False)
+    else:
+        show(console, f"pip could not install {', '.join(missing)}: {(done.stderr or done.stdout).strip()[-300:]}",
+             "run the command yourself: " + " ".join(cmd))
 
 
 @app.command()
