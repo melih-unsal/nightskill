@@ -152,6 +152,39 @@ def fetch(name: str, dest_root: Path | None = None) -> Path:
     return dest
 
 
+# the MCP server's own needs ------------------------------------------------------------------------------------
+
+# What a generated server needs to run (its tests need pytest too, which an install does not).
+TEST_ONLY = {"pytest", "pytest-asyncio"}
+
+
+def server_needs(app_dir: Path) -> list[str]:
+    """The requirements of the app's MCP server, without the ones only its tests need."""
+    req = app_dir / "mcp_server" / "requirements.txt"
+    if not req.exists():
+        return []
+    out = []
+    for line in req.read_text().splitlines():
+        line = line.split("#", 1)[0].strip()
+        name = re.split(r"[<>=!~\[;\s]", line, maxsplit=1)[0].lower() if line else ""
+        if name and name not in TEST_ONLY:
+            out.append(line)
+    return out
+
+
+def missing_needs(needs: list[str]) -> list[str]:
+    """The requirements whose package this Python cannot import."""
+    import importlib.util
+
+    modules = {"fastmcp": "fastmcp", "httpx": "httpx", "mcp": "mcp"}
+    missing = []
+    for line in needs:
+        name = re.split(r"[<>=!~\[;\s]", line, maxsplit=1)[0].lower()
+        if importlib.util.find_spec(modules.get(name, name.replace("-", "_"))) is None:
+            missing.append(line)
+    return missing
+
+
 # contributors ------------------------------------------------------------------------------------------------
 
 CONTRIBUTORS = "contributors.json"

@@ -160,7 +160,7 @@ taught the app, and `nightskill hub contributors` lists everyone.
 ## How it works
 
 <p align="center">
-  <a href="https://melih-unsal.github.io/nightskill/pipeline/"><img src="docs/pipeline.svg" alt="The nightskill pipeline: launch, explore, catalog, dedupe, tasks, codegen, test, ship. Click to open the interactive version." width="100%"></a>
+  <a href="https://melih-unsal.github.io/nightskill/pipeline/"><img src="docs/pipeline.svg" alt="The nightskill pipeline: research, first look, explore, catalog, dedupe, tasks, codegen, test, ship. Click to open the interactive version." width="100%"></a>
 </p>
 
 1. A planner splits the app into task groups, and explorers work on them in parallel, each in its own sandbox desktop

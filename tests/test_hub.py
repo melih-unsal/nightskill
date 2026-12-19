@@ -132,3 +132,37 @@ def test_reads_return_records_not_page_text(monkeypatch) -> None:
     page = json.loads(ns_runtime._read({"source": "page"}, {}))
     assert page["messages"] == ["The customer was changed successfully."] and page["rows"] == rows
     assert "WELCOME" not in json.dumps(page)
+
+
+def test_install_needs_only_nightskill_the_server_needs_are_installed(tmp_path, monkeypatch):
+    import subprocess
+
+    out = _outputs(tmp_path)
+    assert hub.server_needs(out / "calculator") == ["fastmcp>=2.10", "httpx>=0.27"]  # not its test runner
+    monkeypatch.setattr(hub, "repo_outputs", lambda: out)
+    monkeypatch.setenv("NIGHTSKILL_CLAUDE_SKILLS_DIR", str(tmp_path / "skills"))
+    monkeypatch.setenv("PATH", str(tmp_path))
+    monkeypatch.setattr(hub, "missing_needs", lambda needs: [n for n in needs if n.startswith("fastmcp")])
+    ran = []
+    monkeypatch.setattr(subprocess, "run", lambda cmd, **k: ran.append(cmd) or subprocess.CompletedProcess(cmd, 0, "", ""))
+    res = CliRunner().invoke(cli, ["install", "calculator", "--agent", "claude", "--yes"])
+    assert res.exit_code == 0, res.output
+    assert ran and ran[0][1:] == ["-m", "pip", "install", "fastmcp>=2.10"] and "installed fastmcp>=2.10" in res.output
+    assert "pip install -r" not in res.output
+
+
+def test_the_docs_hub_page_lists_every_app_with_who_taught_it():
+    import importlib.util
+
+    spec = importlib.util.spec_from_file_location("hub_page", ROOT / "docs" / "hooks" / "hub_page.py")
+    page_mod = importlib.util.module_from_spec(spec)
+    spec.loader.exec_module(page_mod)
+    index = json.loads((ROOT / "outputs" / hub.INDEX).read_text())
+    index["apps"][0]["tools"][0]["by"] = ["ada"]  # a contributor whose pull request added one tool
+    text = page_mod.page(index)
+    assert text.count('class="ns-hub-card"') == len(index["apps"])
+    for e in index["apps"]:
+        assert f"nightskill install {e['name']} --agent claude" in text
+    assert '<a href="https://github.com/ada"' in text and "by @ada" in text
+    assert "is%3Amerged+author%3Aada" in text and "| [@melih-unsal](https://github.com/melih-unsal) |" in text
+    assert text.isascii(), "basic characters only"

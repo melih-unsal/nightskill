@@ -1,13 +1,30 @@
 # The pipeline
 
-Every run goes through the same eight stages, from an app nobody described to tested tools an agent can call.
+Every run goes through the same stages, from an app nobody described to tested tools an agent can call. It first
+understands the app (a web search and one look at its home screen), then learns it.
 Click a stage to read what it does, or play one capability of LibreOffice Writer through all of them.
 
 <div class="ns-pipe" data-ns-pipeline></div>
 
 <noscript>
-<p><img src="../pipeline.svg" alt="The nightskill pipeline: launch, explore, catalog, dedupe, tasks, codegen, test, ship" width="100%"></p>
+<p><img src="../pipeline.svg" alt="The nightskill pipeline: research, first look, explore, catalog, dedupe, tasks, codegen, test, ship" width="100%"></p>
 </noscript>
+
+## Why research first
+
+Earlier versions learned an app by clicking: everything on the first screen, then everything on the screens that
+opened. That finds the controls, but not what people use the app for, and it spends most of a run on screens nobody
+needs. A person learning Photoshop reads about it first.
+
+So a run starts with a small research subagent. It searches the web (Tavily, Brave or DuckDuckGo, see
+[Web research](research.md)) for the app's main tasks and how to do them, and for the actions that would be harmful
+in a real account: sending a message, posting, liking, deleting your data. Then one vision call reads the home
+screen. The planner gets both, so its first task groups go straight to File > Export or Edit > Find and Replace
+instead of to every toolbar button, and an action the research marked risky is never pressed.
+
+With targets (`nightskill learn gimp -t "resize an image" -t "export as png"`) the run learns only those and stops
+when every one is reached. Without targets it learns everything, as before, starting with the tasks the research
+found.
 
 ## Why a catalog
 
@@ -44,7 +61,9 @@ test that would fail.
 
 | Stage | Where | Settings |
 | --- | --- | --- |
-| Explore | `agents/orchestrator.py`, `agents/subagent.py` | `NIGHTSKILL_MAX_PARALLEL_AGENTS`, budget |
+| Research | `agents/research.py`, `search.py` | `TAVILY_API_KEY`, `BRAVE_API_KEY`, `NIGHTSKILL_SEARCH_PROVIDER`, `--no-research` |
+| First look | `agents/orchestrator.py` (`look_at_home`) | model role `home_reader` in `config/models.yaml` |
+| Explore | `agents/orchestrator.py`, `agents/subagent.py` | `NIGHTSKILL_MAX_PARALLEL_AGENTS`, budget, `-t/--target` |
 | Catalog | `agents/catalog.py` | model role `cataloger` in `config/models.yaml` |
 | Tasks | `agents/orchestrator.py` (`capability_groups`) | five capabilities per group |
 | Memory | `memory/` | [Memory](memory.md) |

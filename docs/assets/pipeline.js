@@ -4,14 +4,20 @@
 (function () {
   const STAGES = [
     {
-      id: "launch", title: "Launch", sub: "a fresh sandbox",
-      what: "The app starts in its own throwaway desktop (Xvfb with the accessibility bus) or browser. Web apps that ask for a login or a 2FA code ask you once; the password goes to the site's form only, never to a model.",
-      out: "An app on the screen, read through its accessibility tree.",
-      example: "LibreOffice Writer opens on an empty document in four desktop slots at once.",
+      id: "research", title: "Research", sub: "what the app is",
+      what: "Before anything is clicked, a small research subagent searches the web (Tavily by default, Brave or DuckDuckGo if you prefer) for what the app is for, the tasks people do with it and how, and which actions would be harmful in a real account (sending, posting, deleting your data). The tasks you named with -t come first; without -t it lists the app's main tasks. The brief is cached for two weeks.",
+      out: "A research brief: what the app is, its tasks with their menu paths, and the actions to avoid.",
+      example: "Writer: 'Find and Replace: Edit > Find and Replace (ctrl+h)'; risky: none. For Slack: 'Send a message' is marked risky, so explorers never press Send.",
     },
     {
-      id: "explore", title: "Explore", sub: "click everything",
-      what: "Explorers click every menu, tab and button they see; each one goes on a shared todo list until somebody tried it. The model is called only for screens nobody has seen. A control counts as dangerous only when it ends the session or leaves the sandbox (Quit, Send, Print), so Clear, Accept and whole dialogs are explored.",
+      id: "look", title: "First look", sub: "the home screen",
+      what: "The app starts in its own throwaway desktop (Xvfb with the accessibility bus) or browser. Web apps that ask for a login or a 2FA code ask you once; the password goes to the site's form only, never to a model. Then one vision call reads a screenshot of the home screen with its controls, so the first plan starts from what is really on the screen, matched against the research brief.",
+      out: "An app on the screen, read through its accessibility tree, and a first plan from its home screen.",
+      example: "Writer opens on an empty document; the vision call sees the menu bar, the Formatting toolbar and the sidebar, and plans 'Find and Replace' through Edit.",
+    },
+    {
+      id: "explore", title: "Explore", sub: "toward the targets",
+      what: "Explorers work through the plan. With targets (nightskill learn writer -t 'find and replace'), each group does one task end to end and stops when it is reached; the run stops when every target is. Without targets they click every menu, tab and button they see; each one goes on a shared todo list until somebody tried it. The model is called only for screens nobody has seen, and an action the research marked risky is never pressed.",
       out: "The app graph: every screen, and every action with what it changed.",
       example: "ctrl+h opens Find and Replace: text 'Find', text 'Replace', and the buttons Find All, Replace and Replace All. Four nights of Writer recorded 1,300 actions.",
     },
