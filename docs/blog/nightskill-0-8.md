@@ -150,3 +150,20 @@ nightskill init        # finds TAVILY_API_KEY or BRAVE_API_KEY, or offers DuckDu
 - **Signing in again.** The "signed in before" line of `learn` says how to sign in again, and
   `nightskill session delete` names the folder it searched when it finds nothing: the sign-in is kept in `./data` of
   the folder you ran `learn` in.
+
+## 0.8.5: tasks in a messenger
+
+- **It finds the person first.** `learn whatsapp --lite --account -t "send a message to Ada"` searches for the person,
+  opens the chat and stops at the message box. A chat is known by its title, not by its last message, so the tool
+  finds it again tomorrow, and works for any contact: the name is an argument, read without regard to case, accents
+  or emoji. A name that fits no chat, or more than one, sends nothing.
+- **Your account is safe in other languages.** The rules that refuse Send, Delete or typing a message in your account
+  knew English only. They now know other languages, the send icon, and any rich text field that is not a search. If
+  you use `--account` with an app that is not in English, upgrade before the next run.
+- **A tool that sends is never tested.** It ships untested and waits for `nightskill approve` on every call, which now
+  shows the name and the message in their own letters.
+- **Better decisions on your tasks.** Tasks you ask for with `-t` run on the medium model tier (the role
+  `task_explorer`), and the agent decides again when a click opens a new screen. `NIGHTSKILL_ROLE_TASK_EXPLORER=ANTHROPIC.SMALL`
+  goes back to the cheapest one.
+- **Names stay here.** In your own account the words of your tasks are not searched on the web.
+- **`learn todo --lite` learns again.** On a pip install the run took the example page for another site and left it.
