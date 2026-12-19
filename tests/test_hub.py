@@ -84,6 +84,7 @@ def test_a_web_tool_can_open_the_app_where_it_runs_for_you(monkeypatch) -> None:
             return R()
 
     monkeypatch.setattr(ns_runtime, "_client", FakeClient)
+    monkeypatch.setattr(ns_runtime, "health", lambda url=None: {"slot": 1, "platform": "linux", "app": None})
     monkeypatch.setattr(ns_runtime.time, "sleep", lambda s: None)
     monkeypatch.setenv("NIGHTSKILL_APP_URL", "http://localhost:8091/admin/")
     ns_runtime.launch({"name": "crm", "kind": "web", "url": "http://adminpanel:8000/admin/"}, force=True)

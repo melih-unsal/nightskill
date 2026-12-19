@@ -384,6 +384,7 @@ def test_generated_tools_open_the_app_with_the_saved_session(tmp_path: Path, mon
 
     monkeypatch.delenv("NIGHTSKILL_BROWSER_SESSIONS")
     monkeypatch.setattr(ns_runtime, "_client", FakeClient)
+    monkeypatch.setattr(ns_runtime, "health", lambda url=None: {"slot": 1, "platform": "web", "app": None})
     monkeypatch.setattr(ns_runtime.time, "sleep", lambda s: None)
     ns_runtime.launch({"name": "desk", "kind": "web", "url": "https://desk.example/"}, force=True)
     assert posted[0]["app"]["storage_state"] == state

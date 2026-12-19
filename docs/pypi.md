@@ -60,6 +60,7 @@ pip install "nightskill[lite]"
 nightskill init                                            # pick a model provider, check the key
 nightskill learn https://your.app --lite --connect claude  # learn, test, install into Claude Code
 nightskill learn slack --lite                              # or a name: the web app, or the app on this computer
+claude "Add 'buy milk' to my tasks"                        # then just ask: the tools start what they need
 ```
 
 No key yet? `pip install "nightskill[demo]"` and `nightskill demo` give Claude Code tested tools for an example

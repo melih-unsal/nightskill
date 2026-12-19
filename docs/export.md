@@ -24,8 +24,8 @@ nightskill export todo --out ./todo-tools --port 9000
 
 ## Running the tools
 
-The python, cli and rest files drive the real app, like the MCP server: start the sandbox (`docker compose up`,
-or `nightskill daemon --web-only` for a web app) and point `NIGHTSKILL_SANDBOX_URL` at it.
+The python, cli and rest files drive the real app, like the MCP server, and like it they start a browser or a private
+desktop on this computer when none runs. To use another one, point `NIGHTSKILL_SANDBOX_URL` at it.
 `ns_runtime.py` and `tool_specs.json` are copied next to them, so the folder works on its own.
 
 ```bash

@@ -17,7 +17,7 @@ import time
 from pathlib import Path
 from typing import Any
 
-from nightskill.runtime.ns_runtime import APPROVAL_TTL, DEFAULT_POLICY, MODES
+from nightskill.runtime.ns_runtime import APPROVAL_TTL, DEFAULT_POLICY, MODES, servers_file
 
 
 def server_dirs() -> list[Path]:
@@ -28,8 +28,15 @@ def server_dirs() -> list[Path]:
     roots = [Path(get_settings().outputs_dir)]
     if (r := repo_outputs()) is not None and r.resolve() != roots[0].resolve():
         roots.append(r)
-    return [d / "mcp_server" for root in roots if root.is_dir() for d in sorted(root.iterdir())
-            if (d / "mcp_server" / "server.py").exists()]
+    found = [d / "mcp_server" for root in roots if root.is_dir() for d in sorted(root.iterdir())
+             if (d / "mcp_server" / "server.py").exists()]
+    # Servers learned in another folder that asked for an approval: you approve from wherever your agent runs.
+    try:
+        noted = [Path(p) for p in json.loads(servers_file().read_text())]
+    except (OSError, ValueError, TypeError):
+        noted = []
+    have = {d.resolve() for d in found}
+    return found + [d for d in noted if d.resolve() not in have and (d / "server.py").exists()]
 
 
 def server_dir(app: str) -> Path:
