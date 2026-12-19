@@ -24,7 +24,7 @@ from nightskill.events import emit
 from nightskill.generation import render as R
 from nightskill.generation.specs import (QUERY_ROLES, SEARCH_NAME, CodegenOutput, ToolSpec, acts_for_real, annotate, clean_name,
                                          confidence_from_evidence,
-                                         grounding_problem, mark_untested,
+                                         grounding_problem, mark_untested, name_the_contact,
                                          simplify_batch,
                                          seen_controls, repeats_other_tool, same_steps, setup_problem,
                                          add_contrast, ground_options, seen_toggles, validate_spec)
@@ -543,7 +543,7 @@ async def generate_for_run(run_id: str, app_name: str, only: list[str] | None = 
             [SystemMessage(content=context), HumanMessage(content=task)],
             schema=CodegenOutput,
         )
-        out = (parsed.tools if parsed else [])[:CODEGEN_BATCH]
+        out = [name_the_contact(t) for t in (parsed.tools if parsed else [])[:CODEGEN_BATCH]]
         if parsed and not (names or more or from_caps):
             # Only the answers about the wanted capabilities (the first one, then its second look) say which are
             # missing: a catalog batch answers for its own capabilities, and used to overwrite this list with them.
