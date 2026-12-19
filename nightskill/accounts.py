@@ -131,21 +131,86 @@ def sign_in_hint(url: str) -> str:
     return "Sign in as you would in your own browser."
 
 
+SETTLE_QUIET_S = 6.0  # the site wrote nothing and loaded nothing for this long: what it keeps is on disk
+SETTLE_MIN_S = 4.0
+SETTLE_MAX_S = 120.0
+
+
+async def settle(page: Any, quiet: float | None = None, least: float | None = None,
+                 most: float | None = None, step: float = 1.0) -> bool:
+    """Wait until the page stopped loading and stopped storing data. Right after you sign in, a site such as
+    WhatsApp Web keeps downloading and writing your chats for a while; a window closed in the middle of that keeps
+    a half written profile, and the site then shows an error when the run opens it. True when it went quiet, False
+    when `most` seconds passed first (or the window was closed)."""
+    quiet = SETTLE_QUIET_S if quiet is None else quiet
+    least = SETTLE_MIN_S if least is None else least
+    most = SETTLE_MAX_S if most is None else most
+    loop = asyncio.get_running_loop()
+    start = last = loop.time()
+    pending: set[Any] = set()
+
+    def busy(req: Any) -> None:
+        nonlocal last
+        pending.add(req)
+        last = loop.time()
+
+    def done(req: Any) -> None:
+        nonlocal last
+        pending.discard(req)
+        last = loop.time()
+
+    page.on("request", busy)
+    page.on("requestfinished", done)
+    page.on("requestfailed", done)
+    usage = None
+    try:
+        while True:
+            now = loop.time()
+            if now - start >= most:
+                return False
+            try:
+                used = await page.evaluate("navigator.storage && navigator.storage.estimate ? "
+                                           "navigator.storage.estimate().then(e => e.usage || 0) : 0")
+            except Exception:  # noqa: BLE001 - the window was closed, or the page is navigating
+                if page.is_closed():
+                    return False
+                used, last = usage, now
+            if used != usage:
+                usage, last = used, now
+            if not pending and now - last >= quiet and now - start >= least:
+                return True
+            await asyncio.sleep(step)
+    finally:
+        for name, fn in (("request", busy), ("requestfinished", done), ("requestfailed", done)):
+            try:
+                page.remove_listener(name, fn)
+            except Exception:  # noqa: BLE001
+                pass
+
+
 async def sign_in_window(url: str, profile: Path, say: Callable[[str], Any],
-                         wait: Callable[[str], str] = input) -> bool:
+                         wait: Callable[[str], str] = input, headless: bool = False) -> bool:
     """Opens the site in a browser window with its kept profile and waits until you signed in there and pressed
     Enter here. True when you did (the profile is kept), False for a skip."""
     from playwright.async_api import async_playwright
 
+    from nightskill.drivers.browser import window_launch_args
+
     async with async_playwright() as p:
-        ctx = await p.chromium.launch_persistent_context(str(profile), headless=False, no_viewport=True,
-                                                         args=["--start-maximized"])
+        ctx = await p.chromium.launch_persistent_context(str(profile), headless=headless, no_viewport=True,
+                                                         **window_launch_args(["--start-maximized"]))
         try:
             page = ctx.pages[0] if ctx.pages else await ctx.new_page()
             await page.goto(url, wait_until="domcontentloaded", timeout=60_000)
             say(f"A browser window opened on {url}. {sign_in_hint(url)} This window is nightskill's own: your "
                 "browser and its tabs are not touched.")
             done = (await asyncio.to_thread(wait, "Press Enter here once you are signed in (or type skip): ")).strip()
+            if done.lower() not in ("skip", "s", "n", "no") and not page.is_closed():
+                say("Saving the sign-in: the site is still loading your data. Leave the window open; it closes by "
+                    "itself when the site is done (at most two minutes).")
+                if not await settle(page):
+                    say("The site was still busy after two minutes; the window closes now. If the run then shows "
+                        f"an error, sign in again: nightskill session delete {host_of(url)}")
         finally:
             await ctx.close()  # writes the profile: the sign-in stays
     if done.lower() in ("skip", "s", "n", "no"):

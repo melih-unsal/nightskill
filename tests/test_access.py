@@ -43,6 +43,14 @@ def _status(**kw: Any) -> dict[str, Any]:
     (_status(title="Access denied", text="Access denied. Error 1020", http_status=403), "blocked"),
     (_status(overlay={"text": "We use cookies", "cookie": True, "buttons": [{"name": "Reject all"}]}), "overlay"),
     (_status(text="", controls=0), "unknown"),
+    # The app failed to start and says so: WhatsApp Web's card with a Reload button, here in Turkish.
+    (_status(title="WhatsApp", text="Beklenmeyen bir hata olu\u015ftu. Yeniden y\u00fckle", controls=1,
+             overlay={"text": "Beklenmeyen bir hata olu\u015ftu.", "cookie": False,
+                      "buttons": [{"name": "Yeniden y\u00fckle"}]}), "app_error"),
+    (_status(title="Slack", text="Something went wrong. Try again", controls=1), "app_error"),
+    # An article that mentions an error is the app itself.
+    (_status(title="Docs", text="When an unexpected error occurred, the log shows it. " + "More docs here. " * 60),
+     "ok"),
 ])
 def test_the_rules_name_what_keeps_the_app_away(status: dict[str, Any], kind: str) -> None:
     assert classify(status)[0] == kind
@@ -150,6 +158,30 @@ async def test_rate_limits_back_off_and_reload(monkeypatch) -> None:
     res = await A.ensure_access(_rt(drv))
     assert res["ok"]
     assert [op for op, _ in drv.ops] == ["wait", "reload", "wait", "reload"]
+
+
+def _app_error() -> dict[str, Any]:
+    return _status(title="WhatsApp", text="Beklenmeyen bir hata olu\u015ftu. Yeniden y\u00fckle", controls=1,
+                   overlay={"text": "Beklenmeyen bir hata olu\u015ftu.", "cookie": False,
+                            "buttons": [{"name": "Yeniden y\u00fckle"}]})
+
+
+async def test_an_app_that_shows_an_error_is_reloaded_never_clicked_and_then_given_up(monkeypatch) -> None:
+    monkeypatch.setattr(A, "APP_ERROR_RELOADS", (0, 0))
+    drv = FakeBrowser([_app_error()] * 5)
+    res = await A.ensure_access(_rt(drv))
+    assert not res["ok"] and res["kind"] == "app_error"
+    assert "reloading did not help" in res["note"]
+    # A button on an error card in your own account may do more than close it: only reloads.
+    assert [op for op, _ in drv.ops] == ["wait", "reload", "wait", "reload"]
+
+
+async def test_an_app_error_that_a_reload_fixes_goes_on(monkeypatch) -> None:
+    monkeypatch.setattr(A, "APP_ERROR_RELOADS", (0, 0))
+    drv = FakeBrowser([_app_error(), _status(), _status()])
+    res = await A.ensure_access(_rt(drv))
+    assert res["ok"]
+    assert [op for op, _ in drv.ops] == ["wait", "reload"]
 
 
 async def test_an_overlay_the_rules_cannot_close_does_not_stop_the_run() -> None:

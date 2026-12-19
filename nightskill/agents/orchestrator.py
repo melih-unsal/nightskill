@@ -287,6 +287,8 @@ async def look_at_home(run_id: str, app_spec: dict[str, Any], brief: str, target
             await _launch_with_retries(driver, app_spec, slot.name)
             if app_spec.get("kind") == "web":
                 access = await ensure_run_access(driver, app_spec, run_id, agent_id)
+                if access.get("kind") == "app_error" and not access.get("ok"):
+                    raise AppShowsError(app_error_message(app_spec, str(access.get("note") or "")))
                 if access.get("ok"):
                     await ensure_run_login(driver, app_spec, run_id, agent_id)
             snap = await _settled(driver)
@@ -300,7 +302,7 @@ async def look_at_home(run_id: str, app_spec: dict[str, Any], brief: str, target
                                    "the structured result only."), _image_message(b64, text)],
             schema=HomeLook,
         )
-    except (control.StopRequested, BudgetExceeded):
+    except (control.StopRequested, BudgetExceeded, AppShowsError):
         raise
     except Exception as exc:  # noqa: BLE001 - the first look helps planning; the groups still open the app
         log.warning("home_look_failed", run_id=run_id, error=error_text(exc)[:300])
@@ -617,6 +619,24 @@ class AppLaunchError(RuntimeError):
 
 class AppUnreachable(AppLaunchError):
     """The web app's address cannot load at all: its host does not resolve, or nothing listens there."""
+
+
+class AppShowsError(AppUnreachable):
+    """The app opens but shows its own error, also after reloads: exploring it would only learn the error."""
+
+
+def app_error_message(app_spec: dict[str, Any], note: str) -> str:
+    from nightskill import accounts
+    from nightskill.sessions import host_of
+
+    url = app_spec.get("url", "")
+    msg = (f"{url or app_spec['name']} opened, but {note.removeprefix('the app shows an error: ')} is all it "
+           "shows. Nothing was planned or explored.")
+    if url and accounts.profile_for(url):
+        return (f"{msg} This is the window you signed in to with --account: its saved sign-in is probably "
+                f"incomplete. Run `nightskill session delete {host_of(url)}`, then start the run again with "
+                "--account and sign in once more; wait until the window closes by itself.")
+    return f"{msg} Open it in your browser to check that it works, then start the run again."
 
 
 REACH_RETRY_S = 3.0
