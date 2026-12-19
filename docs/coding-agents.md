@@ -38,18 +38,24 @@ For GitHub Copilot CLI, add the server to `~/.copilot/mcp-config.json` (`"type":
 the server path in `"args"`, the same `env`); `nightskill install-skills calculator --agent copilot` prints the
 exact snippet.
 
-The tools drive the app in the sandbox desktop, so keep `docker compose up` running (or run the
-desktop service alone with `docker compose up desktop`).
+There is nothing to keep running. When a tool is called and nothing answers at `NIGHTSKILL_SANDBOX_URL` on this
+computer, the MCP server starts a nightskill daemon in the background (a browser for a web app, a private desktop for a
+Linux app, the container for an app learned with `--sandbox`), opens the app in it, and the daemon stops by itself after
+half an hour without a call. Its log is `data/daemon/<port>.log`. With the Docker stack up, its desktop is used instead.
+`NIGHTSKILL_AUTOSTART=0` in the server's environment turns this off; then keep `nightskill daemon --web-only --port
+7001` running yourself. Desktop apps on a Mac or Windows use the real screen, so there you always start it yourself.
+
+Ask in your own words ("add milk to my tasks"); you do not have to name the tools.
 
 A web app stays open in its browser between your agent's sessions. Every session starts the MCP server again, and
 its first tool call goes on in the browser the app is open in, with the same cookies and local storage: a task
 added in one session is there in the next, even in an app that keeps its data in the browser. Only the generated
-tests start from a clean browser. A restart of the daemon starts a clean one too, unless
-`NIGHTSKILL_BROWSER_PROFILE_DIR` keeps the browser on disk.
+tests start from a clean browser. A restart of the daemon starts a clean one too, unless the app was learned with
+`--account` or `NIGHTSKILL_BROWSER_PROFILE_DIR` keeps the browser on disk.
 
-Tools that delete or overwrite data wait for your approval before they run: the agent tells you the request id,
-and `nightskill approve ID` lets that one call through. `nightskill policy APP` changes what runs, asks you
-first, or never runs; see [Safety and approvals](safety.md).
+Tools that send, delete or overwrite wait for your approval before they run: the agent tells you the request id,
+and `nightskill approve ID`, typed in any folder, lets that one call through. `nightskill policy APP` changes what
+runs, asks you first, or never runs; see [Safety and approvals](safety.md).
 
 <video class="ns-video" src="../videos/claude.mp4" poster="../videos/posters/claude.jpg" controls muted loop playsinline preload="metadata"
        aria-label="Claude Code adds and completes tasks with the learned tools; the delete waits for nightskill approve"></video>
@@ -71,10 +77,10 @@ nightskill install texteditor --agent codex
 the skills into the agent's folder, registers the MCP server with the agent's CLI (or prints the command), and says
 what the tools need to run:
 
-- Web apps need a browser slot: `nightskill daemon --web-only --port 7001`, no Docker. Pass `--app-url` if the app
-  runs somewhere else for you than where it was learned. For the Acme CRM, `nightskill demo` does all of it.
-- Desktop apps need the Docker desktop (`docker compose up desktop`), or `nightskill daemon` on the machine that has
-  the app.
+- Web apps open in a browser the tools start themselves, no Docker. Pass `--app-url` if the app runs somewhere else for
+  you than where it was learned. For the Acme CRM, `nightskill demo` does all of it.
+- Desktop apps run on a private desktop the tools start themselves (Linux, with the app installed), in the Docker
+  desktop (`docker compose up desktop`), or through `nightskill daemon` on the machine that has the app.
 
 Search before you learn: `nightskill hub search "spreadsheet"` lists the apps and tools that match.
 

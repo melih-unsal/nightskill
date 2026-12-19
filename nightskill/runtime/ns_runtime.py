@@ -5,7 +5,12 @@ server only needs `fastmcp` and `httpx`. It drives the app through the same
 sandbox daemon (and therefore the same UIDriver layer) used during exploration.
 
 Environment:
-    NIGHTSKILL_SANDBOX_URL   sandbox slot daemon, default http://localhost:7001
+    NIGHTSKILL_SANDBOX_URL   sandbox slot daemon, default http://localhost:7001. When nothing runs there and it is
+                             this computer, the first tool call starts one in the background; it stops by itself
+                             after half an hour without a call
+    NIGHTSKILL_DAEMON        the options it is started with (default: --web-only for a web app, --private for a
+                             Linux desktop app)
+    NIGHTSKILL_AUTOSTART=0   never start one
     NIGHTSKILL_DATA_DIR      nightskill's data folder, for the saved logins of web apps (by default the data
                              folder of the nightskill checkout this server was generated in)
     NIGHTSKILL_BROWSER_SESSIONS=0   open web apps without the saved login
@@ -23,7 +28,12 @@ import json
 import os
 import re
 import secrets
+import shlex
+import shutil
+import subprocess
+import sys
 import time
+import unicodedata
 from pathlib import Path
 from typing import Any
 from urllib.parse import urlparse
@@ -32,29 +42,173 @@ import httpx
 
 SANDBOX_URL = os.environ.get("NIGHTSKILL_SANDBOX_URL", "http://localhost:7001").rstrip("/")
 _launched: set[str] = set()
+_moved_to = ""  # the daemon this process found on the next port, when the one at the usual address runs other apps
+_acted = False  # whether the tool running now did anything in the app yet
 
 
 class ToolError(RuntimeError):
     pass
 
 
-def _client() -> httpx.Client:
+def _base_url() -> str:
+    return (_moved_to or os.environ.get("NIGHTSKILL_SANDBOX_URL", SANDBOX_URL)).rstrip("/")
+
+
+def _token() -> dict[str, str] | None:
     token = os.environ.get("NIGHTSKILL_DAEMON_TOKEN", "")
-    return httpx.Client(
-        base_url=os.environ.get("NIGHTSKILL_SANDBOX_URL", SANDBOX_URL),
-        timeout=60,
-        headers={"X-Nightskill-Token": token} if token else None,
-    )
+    return {"X-Nightskill-Token": token} if token else None
+
+
+def _client() -> httpx.Client:
+    return httpx.Client(base_url=_base_url(), timeout=60, headers=_token())
+
+
+def _data_dirs() -> list[Path]:
+    """nightskill's data folders, the likeliest first: where the sign-ins and saved logins of web apps are kept."""
+    dirs = []
+    if os.environ.get("NIGHTSKILL_DATA_DIR"):
+        dirs.append(Path(os.environ["NIGHTSKILL_DATA_DIR"]).expanduser())
+    here = Path(__file__).resolve()
+    if len(here.parents) > 3:  # <checkout, or the folder learn ran in>/outputs/<app>/mcp_server/ns_runtime.py
+        dirs.append(here.parents[3] / "data")
+    return dirs
 
 
 def _sessions_dirs() -> list[Path]:
-    dirs = []
-    if os.environ.get("NIGHTSKILL_DATA_DIR"):
-        dirs.append(Path(os.environ["NIGHTSKILL_DATA_DIR"]).expanduser() / "sessions")
-    here = Path(__file__).resolve()
-    if len(here.parents) > 3:  # <checkout>/outputs/<app>/mcp_server/ns_runtime.py
-        dirs.append(here.parents[3] / "data" / "sessions")
-    return dirs
+    return [d / "sessions" for d in _data_dirs()]
+
+
+def account_profile(app: dict[str, Any]) -> str:
+    """The browser profile you signed in with (`learn --account`), or "". It goes with the launch, so the app opens
+    signed in whichever nightskill runs the daemon, and in whichever folder it was started. An app learned signed in
+    whose profile is not here gets the place for one: a sign-in in its window is then kept, not lost."""
+    if app.get("kind") != "web" or os.environ.get("NIGHTSKILL_BROWSER_SESSIONS", "1").lower() in ("0", "false", "no", "off"):
+        return ""
+    host = (urlparse(app.get("url") or "").hostname or "").lower().rstrip(".")
+    parts = host.split(".") if host else []
+    for d in _data_dirs():
+        for i in range(max(len(parts) - 1, 1) if parts else 0):
+            site = d / "accounts" / ".".join(parts[i:])
+            if (site / ".signed-in").is_file() and (site / "browser").is_dir():
+                return str((site / "browser").resolve())
+    here = [d for d in _data_dirs() if d.is_dir()]
+    return str((here[0] / "accounts" / host / "browser").resolve()) if app.get("account") and host and here else ""
+
+
+# The daemon that runs the app --------------------------------------------------------------------------------------
+
+
+def health(url: str | None = None) -> dict[str, Any] | None:
+    """What the daemon at `url` says about itself, {} when something else answers there, None when nothing does."""
+    try:
+        r = httpx.get(f"{url or _base_url()}/health", timeout=5, headers=_token())
+    except httpx.TransportError:
+        return None
+    try:
+        data = r.json()
+    except ValueError:
+        return {}
+    if r.status_code == 401:
+        return {"slot": 0}  # a daemon that wants a token: the launch says so
+    return data if isinstance(data, dict) else {}
+
+
+def _serves(h: dict[str, Any], app: dict[str, Any]) -> bool:
+    return "slot" in h and not (h.get("platform") == "web" and app.get("kind", "web") != "web")
+
+
+def _daemon_options(app: dict[str, Any]) -> list[str] | None:
+    if os.environ.get("NIGHTSKILL_DAEMON"):
+        return shlex.split(os.environ["NIGHTSKILL_DAEMON"])
+    if app.get("kind") == "web":
+        return ["--web-only"]
+    # A desktop app elsewhere would take over your own screen: that one you start yourself.
+    return ["--private"] if sys.platform.startswith("linux") and app.get("platform", "linux") == "linux" else None
+
+
+def _nightskill() -> list[str] | None:
+    """The nightskill this server was made with (its own Python has it), else one on the PATH."""
+    import importlib.util
+
+    if importlib.util.find_spec("nightskill") is not None:
+        return [sys.executable, "-m", "nightskill"]
+    found = shutil.which("nightskill")
+    return [found] if found else None
+
+
+def command(*args: str) -> str:
+    """A nightskill command to show to the user. With the full path when their shell may not find `nightskill`, as
+    when it is in a conda environment or a venv that is not active there."""
+    if shutil.which("nightskill"):
+        return " ".join(["nightskill", *args])
+    script = Path(sys.executable).with_name("nightskill")
+    return " ".join([shlex.quote(str(script)) if script.exists() else "nightskill", *args])
+
+
+def ensure_daemon(app: dict[str, Any]) -> dict[str, Any]:
+    """The health of a daemon that can run `app`, started in the background when there is none on this computer."""
+    global _moved_to
+    h = health()
+    if h is not None and _serves(h, app):
+        return h
+    url = urlparse(_base_url())
+    local = url.hostname in ("localhost", "127.0.0.1", "::1")
+    if not local:
+        if h is None:
+            raise ToolError(f"nothing answers at {_base_url()}, where this app runs (NIGHTSKILL_SANDBOX_URL): start "
+                            "the nightskill daemon there")
+        return h
+    first = url.port or 7001
+    for port in range(first, first + 10):
+        there = f"{url.scheme or 'http'}://{url.hostname}:{port}"
+        h = health(there)
+        if h is None:
+            h = _start_daemon(app, port, there)
+        if _serves(h, app):
+            _moved_to = there
+            return h
+    raise ToolError(f"ports {first} to {first + 9} are all taken by something else: free one, or set "
+                    "NIGHTSKILL_SANDBOX_URL to another port")
+
+
+def _start_daemon(app: dict[str, Any], port: int, url: str) -> dict[str, Any]:
+    options, program = _daemon_options(app), _nightskill()
+    by_hand = command("daemon", *(options or []), "--port", str(port))
+    if os.environ.get("NIGHTSKILL_AUTOSTART", "1").lower() in ("0", "false", "no", "off") or options is None or not program:
+        raise ToolError(f"{app.get('title') or app.get('name')} is not running: no nightskill daemon answers at {url}. "
+                        f"Ask the user to start one in a terminal and leave it open: `{by_hand}`. Opening the app "
+                        "themselves does not help: the tools use a window of their own")
+    data = next((d for d in _data_dirs() if d.is_dir()), None)
+    env = {k: v for k, v in os.environ.items() if k not in ("NIGHTSKILL_ACCOUNT_MODE", "NIGHTSKILL_BROWSER_PROFILE_DIR")}
+    if data is not None:
+        env["NIGHTSKILL_DATA_DIR"] = str(data.resolve())
+    import tempfile
+
+    log = (data or Path(tempfile.gettempdir()) / "nightskill") / "daemon" / f"{port}.log"
+    log.parent.mkdir(parents=True, exist_ok=True)
+    # In a session of its own: it outlives this server, so the next session finds the app as it was left.
+    apart: dict[str, Any] = {"creationflags": 0x00000208} if os.name == "nt" else {"start_new_session": True}
+    with log.open("ab") as out:
+        proc = subprocess.Popen([*program, "daemon", *options, "--port", str(port), "--idle", "30"], stdin=subprocess.DEVNULL,
+                                stdout=out, stderr=subprocess.STDOUT, env=env, cwd=str(data.resolve().parent if data else Path.home()),
+                                **apart)
+    deadline = time.monotonic() + (300 if "--sandbox" in options else 60)
+    while time.monotonic() < deadline:
+        h = health(url)
+        if h is not None:
+            return h
+        if proc.poll() is not None:
+            time.sleep(0.5)
+            if (h := health(url)) is not None:
+                return h  # another session started one at the same moment and got the port
+            break
+        time.sleep(0.2)
+    try:
+        said = log.read_text(errors="replace").strip()[-400:]
+    except OSError:
+        said = ""
+    raise ToolError(f"the nightskill daemon did not start ({said or 'it said nothing'}). Ask the user to run it in a "
+                    f"terminal to see why: `{by_hand}`")
 
 
 def saved_session(url: str) -> dict[str, Any] | None:
@@ -78,13 +232,14 @@ def saved_session(url: str) -> dict[str, Any] | None:
 
 
 def launch(app: dict[str, Any], force: bool = False) -> None:
-    """Launch the app once per process (or again when force=True: a clean state).
+    """Launch the app (again when force=True: a clean state), unless it is open in the daemon already.
 
     The first launch of a process goes on with a web app that is open in the slot already, so its data stays:
     an agent's next session (a new MCP server process) sees the task the last one added, even in an app that
     keeps it in the browser's local storage. force=True starts clean (a test)."""
-    if app["name"] in _launched and not force:
-        return
+    h = ensure_daemon(app)
+    if app["name"] in _launched and not force and h.get("app", app["name"]) == app["name"] and h.get("open", True):
+        return  # still there: no other app took its place, and nobody closed its window
     url = os.environ.get("NIGHTSKILL_APP_URL")
     if url and app.get("kind") == "web":
         app = {**app, "url": url}  # the app runs somewhere else than where it was learned
@@ -92,6 +247,8 @@ def launch(app: dict[str, Any], force: bool = False) -> None:
         state = saved_session(app.get("url", ""))
         if state:
             app = {**app, "storage_state": state}
+        if profile := account_profile(app):
+            app = {**app, "account_profile": profile}
     with _client() as c:
         r = c.post("/launch", json={"app": app, "keep": not force})
         if r.status_code >= 400:
@@ -121,6 +278,8 @@ def _act(action: dict[str, Any]) -> dict[str, Any]:
             r.raise_for_status()
             res = r.json()
         if res.get("ok"):
+            global _acted
+            _acted = _acted or action.get("kind") != "key" or str(action.get("keys")).lower() != "escape"
             return res
         if not (action.get("selector") and "not found" in str(res.get("error"))) or time.monotonic() > deadline:
             raise ToolError(f"{action.get('kind')} failed: {res.get('error')}")
@@ -481,6 +640,22 @@ def approvals_path() -> Path:
     return HERE / "approvals.json"
 
 
+def servers_file() -> Path:
+    """The servers on this computer that asked for an approval, so `nightskill approve` finds them from any folder."""
+    return Path(os.environ.get("NIGHTSKILL_SERVERS_FILE") or Path.home() / ".nightskill" / "servers.json")
+
+
+def _note_server() -> None:
+    try:
+        path = servers_file()
+        known = json.loads(path.read_text()) if path.is_file() else []
+        if str(HERE) not in known:
+            path.parent.mkdir(parents=True, exist_ok=True)
+            path.write_text(json.dumps([*[k for k in known if (Path(k) / "server.py").is_file()], str(HERE)], indent=2))
+    except (OSError, ValueError, TypeError):
+        pass  # the approval still works in the folder the app was learned in
+
+
 def _approvals() -> dict[str, dict[str, Any]]:
     try:
         return json.loads(approvals_path().read_text())
@@ -498,6 +673,36 @@ def call_key(tool: str, params: dict[str, Any]) -> str:
     return hashlib.sha256(json.dumps([tool, params], sort_keys=True, default=str).encode()).hexdigest()[:16]
 
 
+def _plain(text: Any) -> str:
+    """A name as the app matches it: no case, accents or emoji (drivers/words.py `fold`)."""
+    t = unicodedata.normalize("NFKD", str(text or "").replace("\u0131", "i").replace("\u0130", "i"))
+    kept = "".join(" " if c.isspace() else c for c in t if unicodedata.category(c) not in ("Mn", "Me", "Cf", "So", "Sk", "Cs"))
+    return " ".join(kept.casefold().split())
+
+
+def _names_a_danger(spec: dict[str, Any], params: dict[str, Any]) -> str:
+    """The flagged control that this call would click, when an argument that picks an entry ("{contact}") holds the
+    control's name ("Send file") instead of an entry's."""
+    for st in spec.get("steps") or []:
+        if st.get("op") in ("click", "double_click", "select") and re.fullmatch(r"\{\w+\}", st.get("name") or ""):
+            value = _plain(_fill(st["name"], params))
+            for name in spec.get("never") or []:
+                if value and (_plain(name) == value or _plain(name).startswith(value + " ")):
+                    return name
+    return ""
+
+
+def _give_back(spec: dict[str, Any], params: dict[str, Any]) -> None:
+    """The approval of a call that did nothing in the app: it still stands, for what is left of its time."""
+    data, key = _approvals(), call_key(spec.get("name") or "tool", params)
+    used = [a for a in data.values() if a.get("key") == key and a.get("status") == "used"]
+    if used:
+        last = max(used, key=lambda a: float(a.get("used") or 0))
+        last["status"] = "approved"
+        last.pop("used", None)
+        _save_approvals(data)
+
+
 def gate(app: dict[str, Any], spec: dict[str, Any], params: dict[str, Any]) -> str:
     """Raises ToolError when the policy stops the call: denied, or waiting for the user's approval. An approved call
     runs once: the same tool with the same arguments, within 15 minutes of the approval."""
@@ -505,7 +710,11 @@ def gate(app: dict[str, Any], spec: dict[str, Any], params: dict[str, Any]) -> s
         return "allow"
     verdict, why = decide(spec)
     if verdict == "allow":
-        return "allow"
+        # (`why` says that your policy allows this tool by name.)
+        danger = "" if why or load_policy()["mode"] == "allow" else _names_a_danger(spec, params)
+        if not danger:
+            return "allow"
+        verdict, why = "ask", f"it would click '{danger}', which exploration flagged as dangerous"
     tool = spec.get("name") or "tool"
     if verdict == "deny":
         raise ToolError(f"{tool} did not run: {why}. To change that, the user runs `nightskill policy "
@@ -520,16 +729,18 @@ def gate(app: dict[str, Any], spec: dict[str, Any], params: dict[str, Any]) -> s
             _save_approvals(data)
             return "approved"
         if a.get("status") == "pending":
+            _note_server()  # (asked before this runtime was installed, or the list was lost)
             raise ToolError(f"{tool} is still waiting for the user's approval (request {aid}). Ask the user to run "
-                            f"`nightskill approve {aid}`, then call it again with the same arguments.")
+                            f"`{command('approve', aid)}`, then call it again with the same arguments.")
         if a.get("status") == "denied" and now - float(a.get("decided", 0)) < APPROVAL_TTL:
             raise ToolError(f"The user denied {tool} with these arguments (request {aid}). Do not call it again.")
     aid = secrets.token_hex(3)
     data[aid] = {"key": key, "app": app.get("name"), "tool": tool, "params": params, "why": why,
                  "status": "pending", "created": now}
     _save_approvals(data)
+    _note_server()
     raise ToolError(f"{tool} needs the user's approval before it runs: {why}. Ask the user to approve request {aid} "
-                    f"(`nightskill approve {aid}`), then call it again with "
+                    f"(`{command('approve', aid)}`), then call it again with "
                     "the same arguments.")
 
 
@@ -548,8 +759,21 @@ def audit(app: dict[str, Any], spec: dict[str, Any], params: dict[str, Any], ver
         pass
 
 
+def _nothing_done(app: dict[str, Any], spec: dict[str, Any], params: dict[str, Any], verdict: str) -> str:
+    """A call that failed before it did anything: its approval is kept, and the likeliest reason is told."""
+    told = ""
+    if verdict == "approved":
+        _give_back(spec, params)
+        told = " Nothing was done in the app, so the user's approval still stands: call it again with the same arguments."
+    if account_profile(app):
+        told += (f" If the window of {app.get('title') or app.get('name')} shows a sign-in page or a QR code, the site "
+                 "signed the user out: ask them to sign in in that window, once. It stays signed in.")
+    return told
+
+
 def run_tool(app: dict[str, Any], spec: dict[str, Any], params: dict[str, Any]) -> str:
-    started = time.monotonic()
+    global _acted
+    started, _acted = time.monotonic(), False
     try:
         verdict = gate(app, spec, params)
     except ToolError as exc:
@@ -559,14 +783,15 @@ def run_tool(app: dict[str, Any], spec: dict[str, Any], params: dict[str, Any]) 
         launch(app)
     except Exception as exc:  # the sandbox is down, the app did not start: the audit log still has the call
         audit(app, spec, params, verdict, False, str(exc), time.monotonic() - started)
-        raise
+        raise ToolError(f"{str(exc).rstrip('.')}.{_nothing_done(app, spec, params, verdict)}") from exc
     try:
         out = run_steps(spec["steps"], params)
     except ToolError as exc:
         # The sandbox answered, the app did not do what the tool expects: the app may have changed.
         record_failure(app, spec, params, str(exc))
         audit(app, spec, params, verdict, False, str(exc), time.monotonic() - started)
-        raise ToolError(f"{exc}. If the app changed, `nightskill repair {app.get('name')}` relearns this tool "
+        told = "" if _acted else _nothing_done(app, spec, params, verdict)
+        raise ToolError(f"{exc}.{told} If the app changed, `nightskill repair {app.get('name')}` relearns this tool "
                         "and tests it again.") from exc
     except Exception as exc:  # the sandbox is down, a timeout: the audit log still says the call was tried
         audit(app, spec, params, verdict, False, str(exc), time.monotonic() - started)

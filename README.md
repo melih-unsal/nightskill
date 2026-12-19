@@ -64,14 +64,25 @@ nightskill init                                            # pick a model provid
 nightskill learn https://your.app --lite --connect claude  # learn, test, install into Claude Code
 ```
 
+Then just ask, in any folder, in your own words:
+
+```bash
+claude "Add 'buy milk' to my tasks"
+```
+
+There is nothing to start or keep open. Your agent picks the tool, and the tool opens the app in the background when
+it is first used, signed in if you learned it with `--account`, and closes it after half an hour without use. A tool
+that sends, posts or deletes first shows you the call and runs once you type `nightskill approve ID`.
+
 Then pick what you need:
 
 ```bash
 # Learn only the tasks you name, and stop when every one is reached
 nightskill learn gimp --lite -t "scale the image" -t "export the image as png"
 
-# Learn an app you are signed in to (Slack, WhatsApp), in its own window, without sending anything
-nightskill learn slack --lite --account
+# Learn an app you are signed in to (Slack, WhatsApp), in its own window, without sending anything.
+# You sign in once; afterwards: claude "Tell Ada on WhatsApp that I am on my way"
+nightskill learn whatsapp --lite --account --connect claude -t "send a message to Ada"
 
 # Teach by showing: do a task once in a browser window, and it becomes a tested tool
 nightskill record https://your.app --name refund

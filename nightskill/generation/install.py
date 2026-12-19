@@ -55,6 +55,28 @@ def _ours(folder: Path) -> bool:
         return False
 
 
+def refresh_runtime(app_dir: Path) -> bool:
+    """Gives the MCP server of an app learned by an older nightskill this version's runtime (ns_runtime.py), which
+    starts the app's daemon by itself. Not in a nightskill checkout, whose outputs/ are the hub's files."""
+    from nightskill.hub import repo_outputs
+
+    mine = Path(__file__).resolve().parent.parent / "runtime" / "ns_runtime.py"
+    theirs = app_dir / "mcp_server" / "ns_runtime.py"
+    root = repo_outputs()
+    if not theirs.is_file() or theirs.read_bytes() == mine.read_bytes() or (root and root.resolve() in theirs.resolve().parents):
+        return False
+    shutil.copy(mine, theirs)
+    return True
+
+
+def starts_itself(app_dir: Path) -> bool:
+    """Whether the app's MCP server starts its daemon when none runs."""
+    try:
+        return "def ensure_daemon" in (app_dir / "mcp_server" / "ns_runtime.py").read_text()
+    except OSError:
+        return False
+
+
 def install(app: str, target: Path | None = None, agent: str = "claude", outputs: Path | None = None) -> dict[str, Any]:
     """Copies every skill of `app` into `target` (default: the agent's skills folder).
 
@@ -67,6 +89,7 @@ def install(app: str, target: Path | None = None, agent: str = "claude", outputs
     if not src.exists():
         raise FileNotFoundError(f"No generated skills for {app!r} at {src}. Run a learning run first.")
     dest_root = (target or skills_dir(agent)).expanduser()
+    refresh_runtime(src.parent)
     # The agent's home folder shows it is installed; a folder named in NIGHTSKILL_<AGENT>_SKILLS_DIR is enough.
     named = os.environ.get(f"NIGHTSKILL_{agent.upper()}_SKILLS_DIR")
     if target is None and not named and not Path(AGENTS[agent]["home"]).expanduser().exists():
@@ -101,24 +124,28 @@ def _shell_path(path: str) -> str:
 
 
 def mcp_setup(app: str, agent: str, server: str, sandbox_url: str = "http://localhost:7001",
-              app_url: str | None = None, python: str = "python") -> str:
+              app_url: str | None = None, python: str = "python", data_dir: str | None = None,
+              daemon: str | None = None) -> str:
     """How to register the app's MCP server with `agent`: a shell command, or a JSON snippet for Copilot.
 
     `server` is the path of outputs/<app>/mcp_server/server.py on the user's machine, `python` the interpreter
     that runs it there: the CLI passes its own (sys.executable), which has the server's packages, because a bare
-    `python` may not exist (Ubuntu, macOS) or may be another environment's.
+    `python` may not exist (Ubuntu, macOS) or may be another environment's. `data_dir` is where the sign-ins are
+    kept, `daemon` the options of the daemon the server starts in the background when they are not the usual ones.
     """
     name = f"nightskill-{app}"
-    envs = {"NIGHTSKILL_SANDBOX_URL": sandbox_url} | ({"NIGHTSKILL_APP_URL": app_url} if app_url else {})
+    envs = {"NIGHTSKILL_SANDBOX_URL": sandbox_url} | ({"NIGHTSKILL_APP_URL": app_url} if app_url else {}) \
+        | ({"NIGHTSKILL_DATA_DIR": data_dir} if data_dir else {}) | ({"NIGHTSKILL_DAEMON": daemon} if daemon else {})
+    pairs = [shlex.quote(f"{k}={v}") for k, v in envs.items()]
     path = _shell_path(server)
     py = python if python == "python" else shlex.quote(python)
     if check_agent(agent) == "claude":
         # -s user: every folder the user opens Claude Code in, not only the one `learn --connect` ran in.
-        return f"claude mcp add -s user {name} " + " ".join(f"-e {k}={v}" for k, v in envs.items()) + f" -- {py} {path}"
+        return f"claude mcp add -s user {name} " + " ".join(f"-e {p}" for p in pairs) + f" -- {py} {path}"
     if agent == "codex":
-        return f"codex mcp add {name} " + " ".join(f"--env {k}={v}" for k, v in envs.items()) + f" -- {py} {path}"
+        return f"codex mcp add {name} " + " ".join(f"--env {p}" for p in pairs) + f" -- {py} {path}"
     if agent == "gemini":
-        return "gemini mcp add -s user " + " ".join(f"-e {k}={v}" for k, v in envs.items()) + f" {name} {py} {path}"
+        return "gemini mcp add -s user " + " ".join(f"-e {p}" for p in pairs) + f" {name} {py} {path}"
     snippet = {"mcpServers": {name: {"type": "local", "command": python, "args": [server],
                                      "env": envs, "tools": ["*"]}}}
     head = "# add to ~/.copilot/mcp-config.json" + (" ($PWD: your nightskill folder)" if server.startswith("$PWD") else "")

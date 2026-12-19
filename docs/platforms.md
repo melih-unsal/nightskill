@@ -21,7 +21,7 @@ accessibility tree is missing or not useful for a screen.
 **Without Docker.** `nightskill learn APP --lite` learns a desktop app installed on your Linux computer on a
 private desktop: its own virtual screen, home folder and accessibility bus, so it never touches your screen and
 works under X11 and Wayland. See [Desktop apps without Docker](getting-started.md#desktop-apps-without-docker).
-`nightskill daemon --private --port 7001` keeps one up for the MCP server afterwards.
+Afterwards the learned tools start one by themselves.
 
 All drivers produce the same snapshot (roles, names, values, states, boxes) and accept the same
 actions, so the explorer, the memory, the generated skills and the MCP servers do not change from one

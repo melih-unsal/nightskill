@@ -31,7 +31,11 @@ def out_dir(app: str, root: Path | None = None) -> Path:
 
 def app_runtime_spec(app: dict[str, Any]) -> dict[str, Any]:
     keys = ("name", "title", "kind", "launch", "process", "atspi_name", "wm_class", "url", "reset", "startup_timeout")
-    return {k: app[k] for k in keys if k in app and app[k] not in (None, "")}
+    from nightskill.drivers.base import account_mode
+
+    spec = {k: app[k] for k in keys if k in app and app[k] not in (None, "")}
+    # Learned signed in as you: the tools open it in the window that keeps the sign-in, never in an empty one.
+    return {**spec, "account": True} if account_mode() and app.get("kind") == "web" else spec
 
 
 def step_text(step: dict[str, Any]) -> str:

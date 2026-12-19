@@ -121,10 +121,28 @@ def saved() -> list[dict[str, Any]]:
     return out
 
 
+def release(profile: Path) -> None:
+    """Close the window of `profile` in a daemon the learned tools left running in the background: a browser profile
+    opens once at a time, and a learning run (or deleting it) needs it now. The next tool call opens it again."""
+    from nightskill.runtime import ns_runtime as rt
+
+    import httpx
+
+    for port in range(7001, 7011):
+        url = f"http://127.0.0.1:{port}"
+        h = rt.health(url)
+        if h and h.get("profile") and Path(h["profile"]).resolve() == profile.resolve():
+            try:
+                httpx.post(f"{url}/close", timeout=20, headers=rt._token())
+            except httpx.HTTPError:
+                pass
+
+
 def forget(url_or_host: str) -> bool:
     host = host_of(url_or_host)
     d = accounts_dir() / host
     if host and d.is_dir() and d.parent == accounts_dir():
+        release(d / "browser")
         shutil.rmtree(d, ignore_errors=True)
         return True
     return False

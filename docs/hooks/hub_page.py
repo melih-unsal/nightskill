@@ -90,8 +90,8 @@ nightskill install calculator --agent claude      # or codex, gemini, copilot
 
 `nightskill install` downloads the app's files from this repository (each one checked against its SHA-256), copies
 its Agent Skills into the coding agent, installs what its MCP server needs and registers the server with the
-agent. The tools drive the app through a nightskill daemon on the machine that has it (`nightskill daemon --web-only`
-for a web app, `nightskill daemon --private` for a Linux desktop app). The same list is in the terminal:
+agent. Then just ask your agent: the tools open a web app or a Linux desktop app in the background by themselves (on
+Windows and macOS, desktop apps need `nightskill daemon` running). The same list is in the terminal:
 `nightskill hub` and `nightskill hub search WORDS`.
 
 <div class="ns-hub" data-ns-hub>

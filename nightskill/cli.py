@@ -133,15 +133,19 @@ def daemon(
     account: bool = typer.Option(False, "--account", help="--private: the apps run with your own HOME (signed in as "
                                  "you) on a private desktop shown as a window (Xephyr): what tools of apps learned "
                                  "with --lite --account use"),
+    idle: float = typer.Option(0, "--idle", metavar="MINUTES", help="Stop after this many minutes without a call "
+                               "(0: never). The learned tools start one with 30"),
 ) -> None:
     """Serve this machine's desktop as a sandbox slot (Linux, Windows or macOS).
 
     Run it on the machine that runs the app, best a VM or Windows Sandbox, then
     add it to NIGHTSKILL_EXTRA_SLOTS on the nightskill stack, for example
     win1=http://host.docker.internal:7101.
+
+    The tools you learned with --lite do not need it: they start their own in the background.
     """
     if sandbox:
-        _daemon_sandbox(port, vnc_port)
+        _daemon_sandbox(port, vnc_port, idle)
         return
     from nightskill.sandbox.daemon import host_platform, serve
 
@@ -191,14 +195,14 @@ def daemon(
     what = "web browser" if web_only else (f"private desktop {desk.display}" if desk else f"{plat} desktop")
     console.print(f"nightskill daemon: {what} on http://{host}:{port} (slot {slot})")
     try:
-        serve(slot, port, host, web_only=web_only)
+        serve(slot, port, host, web_only=web_only, idle_minutes=idle)
     finally:
         if desk:
             desk.stop()
 
 
-def _daemon_sandbox(port: int, vnc_port: int | None) -> None:
-    """`nightskill daemon --sandbox`: the sandbox container on 127.0.0.1:PORT until Ctrl-C."""
+def _daemon_sandbox(port: int, vnc_port: int | None, idle: float = 0) -> None:
+    """`nightskill daemon --sandbox`: the sandbox container on 127.0.0.1:PORT until Ctrl-C, or `idle` minutes."""
     import signal
     import time
 
@@ -217,8 +221,12 @@ def _daemon_sandbox(port: int, vnc_port: int | None) -> None:
     console.print(f"nightskill daemon: sandbox container {box.name} ({box.image}) on {box.url}{screen}. "
                   "Ctrl-C stops it.", soft_wrap=True)
     try:
+        from nightskill.runtime.ns_runtime import health
+
         while box.running():
             time.sleep(2)
+            if idle and float((health(box.url) or {}).get("idle_s") or 0) > idle * 60:
+                return
         show(console, f"the sandbox container {box.name} stopped", f"see docker logs {box.name}")
         raise typer.Exit(1)
     except KeyboardInterrupt:
@@ -569,7 +577,7 @@ def _connect_agents(agent: str) -> list[str]:
 
 
 def _register_mcp(app_name: str, agent: str, server: str, sandbox_url: str = "http://localhost:7001",
-                  app_url: str | None = None, yes: bool = False) -> bool:
+                  app_url: str | None = None, yes: bool = False, daemon: str | None = None) -> bool:
     """Registers the app's MCP server with the agent's own `mcp add` when its CLI is here (asking first), else
     prints the command. True when it was registered."""
     import shlex
@@ -578,7 +586,8 @@ def _register_mcp(app_name: str, agent: str, server: str, sandbox_url: str = "ht
 
     from nightskill.generation.install import mcp_remove, mcp_setup
 
-    cmd = mcp_setup(app_name, agent, server, sandbox_url, app_url, python=sys.executable)
+    cmd = mcp_setup(app_name, agent, server, sandbox_url, app_url, python=sys.executable,
+                    data_dir=str(Path(get_settings().data_dir).resolve()), daemon=daemon)
     cli = {"claude": "claude", "codex": "codex", "gemini": "gemini"}.get(agent)
     if cli and shutil.which(cli) and (yes or typer.confirm(f"Register the MCP server with `{cli} mcp add`?", default=True)):
         done = subprocess.run(shlex.split(cmd), capture_output=True, text=True)
@@ -595,11 +604,16 @@ def _register_mcp(app_name: str, agent: str, server: str, sandbox_url: str = "ht
     return False
 
 
+def _is_desktop(folder: Path) -> bool:
+    m = re.search(r'^APP = json\.loads\((".*")\)$', (folder / "mcp_server" / "server.py").read_text(), re.M)
+    return bool(m) and json.loads(json.loads(m.group(1))).get("kind") != "web"
+
+
 def _connect(app_name: str, agents: list[str], folder: Path, yes: bool, sandbox_url: str = "http://localhost:7001",
              app_url: str | None = None, sandbox: bool = False, account: bool = False) -> None:
     """The end of `learn --connect`: the skills into each agent's folder, the MCP server registered, and the
     first thing to ask."""
-    from nightskill.generation.install import AGENTS, install
+    from nightskill.generation.install import AGENTS, install, starts_itself
     from nightskill.setup_wizard import example_prompt
 
     specs_file = folder / "mcp_server" / "tool_specs.json"
@@ -619,25 +633,23 @@ def _connect(app_name: str, agents: list[str], folder: Path, yes: bool, sandbox_
             show(console, str(exc), f"install {label}, or connect another agent with --connect")
             continue
         console.print(f"{label}: {len(res['installed'])} skills in {res['target']}", soft_wrap=True)
-        _register_mcp(app_name, agent, server, sandbox_url, app_url, yes)
+        _register_mcp(app_name, agent, server, sandbox_url, app_url, yes,
+                      daemon="--sandbox" if sandbox else "--private --account" if account and _is_desktop(folder) else None)
     title = app_name
     if m := re.search(r'^APP = json\.loads\((".*")\)$', (folder / "mcp_server" / "server.py").read_text(), re.M):
         spec = json.loads(json.loads(m.group(1)))
         title = spec.get("title") or app_name
-        if sandbox:
-            console.print("The tools drive the app in the sandbox container: keep one running with "
-                          "`nightskill daemon --sandbox --port 7001`.")
-        elif spec.get("kind") == "web":
-            from nightskill.accounts import profile_for
-
-            console.print("The tools drive the app through a browser slot: keep one running with "
-                          "`nightskill daemon --web-only --port 7001`.")
-            if profile_for(spec.get("url") or ""):
-                console.print("It opens the site signed in as you (the window you signed in to). Add "
-                              "NIGHTSKILL_BROWSER_HEADLESS=0 before it to watch it work.", soft_wrap=True)
-        elif sys.platform.startswith("linux"):
-            console.print("The tools drive the app on a private desktop: keep one running with "
-                          f"`nightskill daemon --private{' --account' if account else ''} --port 7001`.")
+        desktop = spec.get("kind") != "web"
+        if not sandbox and desktop and not sys.platform.startswith("linux"):
+            console.print("The tools drive the app on this screen: keep `nightskill daemon --port 7001` running while "
+                          "you use them.")
+        elif not starts_itself(folder):  # a nightskill checkout's outputs/ keep the runtime they were made with
+            console.print(f"Keep `nightskill daemon {'--private' if desktop else '--web-only'} --port 7001` running "
+                          "while you use the tools.")
+        else:
+            console.print(f"Nothing to start: the tools open {title} by themselves when your agent first uses them"
+                          f"{', signed in as you' if account else ''}, and close it after half an hour without use.",
+                          soft_wrap=True, highlight=False)
     from rich.markup import escape
 
     ask = json.dumps(example_prompt(app_name, title, tools), ensure_ascii=False)
@@ -1283,7 +1295,8 @@ def install_skills(
         for p in res["skipped"]:
             console.print(f"[yellow]skipped[/yellow] {p}", soft_wrap=True)
         console.print(f"\nTo use the tools from {AGENTS[a]['label']}, register the MCP server:")
-        print(mcp_setup(app_name, a, server, python=sys.executable) + "\n")  # plain print: a wrapped command cannot be pasted
+        print(mcp_setup(app_name, a, server, python=sys.executable,
+                        data_dir=str(get_settings().data_dir.resolve())) + "\n")  # plain print: a wrapped command cannot be pasted
     if failed:
         raise typer.Exit(1)
 
@@ -1437,7 +1450,7 @@ def install_from_hub(
 ) -> None:
     """Install a learned app from the hub: its Agent Skills and its MCP server, for a coding agent."""
     from nightskill import hub
-    from nightskill.generation.install import AGENTS, check_agent, install, skills_dir
+    from nightskill.generation.install import AGENTS, check_agent, install, skills_dir, starts_itself
 
     try:
         check_agent(agent)
@@ -1465,8 +1478,11 @@ def install_from_hub(
     _register_mcp(app_name, agent, server, sandbox_url, app_url, yes)
     if e.get("kind") == "web":
         where = app_url or e.get("launch", "")
-        daemon = (f"Start a browser slot with `nightskill daemon --web-only --port 7001` (no Docker needed); "
-                  f"the tools open {where}" + ("" if app_url else " (change it with --app-url)") + ".")
+        daemon = ("They start it in the background by themselves" if starts_itself(folder) else
+                  "Start a browser slot with `nightskill daemon --web-only --port 7001` (no Docker needed)") + \
+            f"; the tools open {where}" + ("" if app_url else " (change it with --app-url)") + "."
+    elif starts_itself(folder) and sys.platform.startswith("linux"):
+        daemon = "They start it in the background by themselves, on a private desktop that keeps the app off your screen."
     else:
         daemon = ("Start one on the machine that has the app (`nightskill daemon --port 7001`; on Linux "
                   "`nightskill daemon --private --port 7001` keeps it off your screen), "

@@ -53,7 +53,9 @@ def test_a_key_is_checked_by_listing_models() -> None:
 
 def test_the_first_thing_to_ask_comes_from_the_first_tool() -> None:
     tools = [{"name": "todo_add", "description": "Add a new task to the list by its title. Returns the list."}]
-    assert wiz.example_prompt("todo", "Tasks", tools) == "Use the nightskill-todo tools to add a new task to the list by its title"
+    assert wiz.example_prompt("todo", "Tasks", tools) == "In Tasks, add a new task to the list by its title"
+    said = wiz.example_prompt("chat", "Chat (web)", [{"name": "chat_open", "description": "Opens a chat by name."}])
+    assert said == "In Chat, open a chat by name"  # what a person would ask, without naming the tools
     assert "Tasks" in wiz.example_prompt("todo", "Tasks", [])
 
 
@@ -170,8 +172,10 @@ def test_learn_lite_connect_installs_the_skills_and_says_what_to_ask(tmp_path: P
     assert res.exit_code == 0, res.output
     assert (skills / "todo-add" / "SKILL.md").exists()
     assert "claude mcp add -s user nightskill-todo" in res.output
-    assert "nightskill daemon --web-only --port 7001" in res.output
-    assert 'Try it: claude "Use the nightskill-todo tools to add a new task' in res.output
+    assert "Nothing to start" in res.output and "nightskill daemon" not in res.output
+    assert "NIGHTSKILL_DATA_DIR=" in res.output  # the tools find the sign-ins from any folder
+    assert "def ensure_daemon" in (out / "todo" / "mcp_server" / "ns_runtime.py").read_text()  # an older one is renewed
+    assert 'Try it: claude "In Tasks, add a new task' in res.output
 
 
 def test_learn_connect_waits_for_the_run_and_skips_a_failed_one(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:

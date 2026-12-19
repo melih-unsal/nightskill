@@ -174,7 +174,8 @@ def create_app(slot: int, web_only: bool = False) -> FastAPI:
     """`web_only`: a browser slot (`nightskill daemon --web-only`, the lite mode). It reports the platform
     "web", runs web apps only and needs no desktop: the pool sends it web apps only (pool.slot_serves)."""
     api = FastAPI(title=f"nightskill sandbox slot {slot}")
-    state: dict[str, Any] = {"driver": None, "app": None, "started": time.time(), "actions": 0}
+    state: dict[str, Any] = {"driver": None, "app": None, "started": time.time(), "actions": 0, "used": time.time()}
+    api.state.slot_state = state  # serve() reads when it was last used
     lock = asyncio.Lock()
     token = os.environ.get("NIGHTSKILL_DAEMON_TOKEN", "")
 
@@ -195,7 +196,11 @@ def create_app(slot: int, web_only: bool = False) -> FastAPI:
         # This API moves the mouse and types on the desktop: off a private network, require a token.
         if token and not hmac.compare_digest(request.headers.get("x-nightskill-token", ""), token):
             return JSONResponse({"detail": "missing or wrong X-Nightskill-Token"}, status_code=401)
-        return await call_next(request)
+        try:
+            return await call_next(request)
+        finally:
+            if request.url.path != "/health":
+                state["used"] = time.time()
 
     def driver() -> UIDriver:
         if state["driver"] is None:
@@ -222,6 +227,10 @@ def create_app(slot: int, web_only: bool = False) -> FastAPI:
             "platform": "web" if web_only else host_platform(),
             "display": os.environ.get("DISPLAY"),
             "app": (state["app"] or {}).get("name"),
+            # Whether the app is still on the screen: you may have closed the browser window.
+            "open": state["driver"] is not None and getattr(state["driver"], "is_open", True),
+            "profile": getattr(state["driver"], "profile_dir", "") or "",
+            "idle_s": int(time.time() - state["used"]),
             "actions": state["actions"],
             "uptime_s": int(time.time() - state["started"]),
         }
@@ -284,7 +293,7 @@ def create_app(slot: int, web_only: bool = False) -> FastAPI:
             elif state["app"] and state["app"].get("name") != body.app.get("name"):
                 await state["driver"].close()
             # A saved login (storage_state) goes to the driver only, never into what this slot keeps or reports.
-            state["app"] = {k: v for k, v in body.app.items() if k != "storage_state"}
+            state["app"] = {k: v for k, v in body.app.items() if k not in ("storage_state", "account_profile", "reload")}
             drv = state["driver"]
             if body.app.get("kind") == "web":
                 if body.keep:
@@ -299,6 +308,15 @@ def create_app(slot: int, web_only: bool = False) -> FastAPI:
                 else:
                     await drv.launch(body.app)
             return {"ok": True, "app": body.app.get("name")}
+
+    @api.post("/close")
+    async def close() -> dict[str, Any]:
+        """Close the app and stay up: a learning run needs the signed-in window this slot holds."""
+        async with lock:
+            if state["driver"] is not None:
+                await state["driver"].close()
+            state["driver"] = state["app"] = None
+            return {"ok": True}
 
     @api.post("/reset")
     async def reset(body: ResetBody) -> dict[str, Any]:
@@ -375,11 +393,12 @@ def main() -> None:
     parser.add_argument("--port", type=int, required=True)
     parser.add_argument("--host", default="0.0.0.0")
     parser.add_argument("--web-only", action="store_true", help="a browser slot: web apps only, no desktop needed")
+    parser.add_argument("--idle", type=float, default=0, help="stop after this many minutes without a call (0: never)")
     args = parser.parse_args()
-    serve(args.slot, args.port, args.host, web_only=args.web_only)
+    serve(args.slot, args.port, args.host, web_only=args.web_only, idle_minutes=args.idle)
 
 
-def serve(slot: int, port: int, host: str = "0.0.0.0", web_only: bool = False) -> None:
+def serve(slot: int, port: int, host: str = "0.0.0.0", web_only: bool = False, idle_minutes: float = 0) -> None:
     if not web_only and host_platform() == "linux":
         from nightskill.drivers.system_gi import ensure_pyatspi
 
@@ -387,7 +406,34 @@ def serve(slot: int, port: int, host: str = "0.0.0.0", web_only: bool = False) -
             ensure_pyatspi()
         except ImportError:
             pass  # web apps still work; a desktop app reports what is missing when it launches
-    uvicorn.run(create_app(slot, web_only), host=host, port=port, log_level="warning")
+    api = create_app(slot, web_only)
+    server = uvicorn.Server(uvicorn.Config(api, host=host, port=port, log_level="warning"))
+
+    async def run() -> None:
+        state = api.state.slot_state
+
+        async def stop_when_idle() -> None:
+            while not server.should_exit:
+                await asyncio.sleep(min(15, idle_minutes * 60 / 4))
+                if time.time() - state["used"] > idle_minutes * 60:
+                    server.should_exit = True
+
+        watch = asyncio.create_task(stop_when_idle()) if idle_minutes > 0 else None
+        try:
+            await server.serve()
+        finally:
+            if watch:
+                watch.cancel()
+            if web_only and state["driver"] is not None:
+                try:  # closed in order, so a signed-in window saves its profile
+                    await asyncio.wait_for(state["driver"].close(), 10)
+                except Exception:  # noqa: BLE001 - it is gone already (Ctrl-C reaches the browser too)
+                    pass
+
+    try:
+        asyncio.run(run())
+    except KeyboardInterrupt:
+        pass
 
 
 if __name__ == "__main__":

@@ -101,11 +101,19 @@ def test_a_tool_call_keeps_the_app_and_a_test_starts_it_clean(monkeypatch) -> No
             return self
 
     monkeypatch.setattr(ns_runtime, "_client", lambda: Fake())
+    here = {"slot": 1, "platform": "web", "app": None, "open": False}
+    monkeypatch.setattr(ns_runtime, "health", lambda url=None: here)
     monkeypatch.setattr(ns_runtime, "_launched", set())
     monkeypatch.setattr(ns_runtime.time, "sleep", lambda s: None)
     monkeypatch.setattr(ns_runtime, "saved_session", lambda url: None)
     app = {"name": "todo", "kind": "web", "url": "http://todo/"}
     ns_runtime.launch(app)
-    ns_runtime.launch(app)  # once per process
+    here.update(app="todo", open=True)
+    ns_runtime.launch(app)  # open already
     ns_runtime.reset_app(app)
     assert [j["keep"] for j in sent] == [True, False]
+    here.update(app="crm")
+    ns_runtime.launch(app)  # the tools of another app took the slot: without this they clicked in that app
+    here.update(app="todo", open=False)
+    ns_runtime.launch(app)  # you closed the window
+    assert [j["keep"] for j in sent] == [True, False, True, True]

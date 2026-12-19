@@ -859,6 +859,7 @@ def prepare_account(target: str, desktop: bool, opts: LiteOptions, console: Cons
             raise LiteError("--account opens a browser window to sign in, and there is no screen here (no DISPLAY)",
                             "run it on your own computer, or leave out --account")
         profile = accounts.profile_dir(url)
+        accounts.release(profile)  # the learned tools may have it open in the background
         opts.show_browser = True
         opts.extra_env["NIGHTSKILL_BROWSER_PROFILE_DIR"] = str(profile)
         if accounts.signed_in(url):
