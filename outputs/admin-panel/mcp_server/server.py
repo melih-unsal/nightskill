@@ -14,6 +14,7 @@ from __future__ import annotations
 import json
 import sys
 from pathlib import Path
+from typing import Literal
 
 from fastmcp import FastMCP
 
@@ -44,7 +45,7 @@ def admin_panel_change_order_status(order_id: str, new_status: str) -> str:
 
 
 @mcp.tool
-def admin_panel_change_customer_status(name: str, status: str) -> str:
+def admin_panel_change_customer_status(name: str, status: Literal['Lead', 'Active', 'Churned']) -> str:
     r"""Change a customer's status (Lead, Active or Churned) and save; returns the confirmation.
 
     Args:
@@ -57,7 +58,7 @@ def admin_panel_change_customer_status(name: str, status: str) -> str:
 
 
 @mcp.tool
-def admin_panel_add_customer(name: str, email: str, company: str, city: str, status: str) -> str:
+def admin_panel_add_customer(name: str, email: str, company: str, city: str, status: Literal['Lead', 'Active', 'Churned']) -> str:
     r"""Add a new customer with name, email, company, city and status; returns the confirmation.
 
     Args:
@@ -97,7 +98,7 @@ def admin_panel_read_customer(customer_name: str) -> str:
 
 
 @mcp.tool
-def admin_panel_list_orders_by_status(status: str) -> str:
+def admin_panel_list_orders_by_status(status: Literal['New', 'Paid', 'Shipped', 'Cancelled']) -> str:
     r"""List the orders that have a given status (New, Paid, Shipped or Cancelled) and return the rows.
 
     Args:
@@ -134,7 +135,7 @@ def admin_panel_update_customer_city(name: str, city: str) -> str:
 
 
 @mcp.tool
-def admin_panel_filter_customers_by_status(status: str) -> str:
+def admin_panel_filter_customers_by_status(status: Literal['Lead', 'Active', 'Churned']) -> str:
     r"""List customers having a given status (Lead, Active or Churned) using the sidebar filter; returns the rows.
 
     Args:

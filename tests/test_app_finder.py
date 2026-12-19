@@ -213,3 +213,25 @@ def test_an_app_behind_a_login_is_named_after_the_app_not_its_login_page() -> No
     assert web_name("127.0.0.1", "osTicket :: Agent Login") == "osticket"
     assert app_title("Staff sign in - Payroll") == "Payroll"
     assert app_title("Agent Smith - Fan Club") == "Agent Smith - Fan Club"  # "Agent" alone is not a login
+
+
+def test_a_long_name_is_cut_after_a_whole_word():
+    assert af.web_name("127.0.0.1", "Acme Customer Relationship Manager") == "acme-customer"
+    assert af.web_name("10.0.0.7", "Grafana dashboards") == "grafana-dashboards"  # short names stay as they were
+    assert af.web_name("supercalifragilisticexpialidocious-tools.com", "x") == "supercalifragilisticexpi"  # one long word
+    assert af.cut_name("event-budget-desk-for-the-whole-team") == "event-budget-desk-for"
+    assert len(af.cut_name("a" * 30)) == 24
+
+
+def test_an_app_added_before_keeps_its_name(tmp_path, monkeypatch):
+    import yaml
+
+    from nightskill.config import get_settings
+
+    monkeypatch.setattr(type(get_settings()), "user_apps_file", property(lambda self: tmp_path / "apps.user.yaml"))
+    spec = {"kind": "web", "url": "http://127.0.0.1:9000/", "title": "Acme Customer Relationship Manager"}
+    old = "acme-customer-relations"  # cut in the middle of a word by an earlier version
+    (tmp_path / "apps.user.yaml").write_text(yaml.safe_dump({"apps": {old: spec}}))
+    assert af._unique_name(af.web_name("127.0.0.1", spec["title"]), spec) == old
+    other = {**spec, "url": "http://127.0.0.1:9001/"}
+    assert af._unique_name(af.web_name("127.0.0.1", spec["title"]), other) == "acme-customer"

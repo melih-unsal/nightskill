@@ -113,7 +113,12 @@
       {
         "name": "status",
         "type": "string",
-        "description": "Lead, Active or Churned"
+        "description": "Lead, Active or Churned",
+        "options": [
+          "Lead",
+          "Active",
+          "Churned"
+        ]
       }
     ],
     "steps": [
@@ -230,7 +235,12 @@
       {
         "name": "status",
         "type": "string",
-        "description": "Lead, Active or Churned"
+        "description": "Lead, Active or Churned",
+        "options": [
+          "Lead",
+          "Active",
+          "Churned"
+        ]
       }
     ],
     "steps": [
@@ -551,7 +561,13 @@
       {
         "name": "status",
         "type": "string",
-        "description": "Order status link name: New, Paid, Shipped or Cancelled"
+        "description": "Order status link name: New, Paid, Shipped or Cancelled",
+        "options": [
+          "New",
+          "Paid",
+          "Shipped",
+          "Cancelled"
+        ]
       }
     ],
     "steps": [
@@ -790,7 +806,12 @@
       {
         "name": "status",
         "type": "string",
-        "description": "Lead, Active or Churned"
+        "description": "Lead, Active or Churned",
+        "options": [
+          "Lead",
+          "Active",
+          "Churned"
+        ]
       }
     ],
     "steps": [

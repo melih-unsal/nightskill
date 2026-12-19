@@ -26,7 +26,7 @@ from nightskill.generation.specs import (QUERY_ROLES, SEARCH_NAME, CodegenOutput
                                          grounding_problem, mark_untested,
                                          simplify_batch,
                                          seen_controls, repeats_other_tool, same_steps, setup_problem,
-                                         add_contrast, seen_toggles, validate_spec)
+                                         add_contrast, ground_options, seen_toggles, validate_spec)
 from nightskill.drivers.base import account_mode
 from nightskill.generation.testing import claude_e2e, e2e_case, removed_rows, run_pytest
 from nightskill.log import get_logger
@@ -591,6 +591,7 @@ async def generate_for_run(run_id: str, app_name: str, only: list[str] | None = 
                 bad[t.name] = problem
                 ok.remove(t)
         for t in ok:
+            ground_options(t, seen_ui)  # an enum only for a set of controls the exploration saw
             add_contrast(t, siblings)
             annotate(t, flagged)
         # A test that sets up with a tool rejected just above cannot run: it goes back with the others.

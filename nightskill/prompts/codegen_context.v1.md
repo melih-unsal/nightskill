@@ -15,6 +15,8 @@ evidence. Never guess control names: copy role and name exactly from the screens
 
 ## Step language
 - click / double_click: role + name of the control. name may use {param} placeholders, e.g. "Delete {title}".
+  When the whole name is the argument and the screens show a fixed set of such controls (filter links All, Active,
+  Completed), list them in the parameter's `options`; the same for a select whose options the screens show.
 - type: role + name of a text field, text (may use {param}); clear=true replaces existing content.
 - key: keys in xdotool syntax: Return, Escape, ctrl+s.
 - navigate (web only): text = the path of a page of the app, as the exploration opened it ("/docs/api/{module}.html"),
