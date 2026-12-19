@@ -141,3 +141,12 @@ nightskill init        # finds TAVILY_API_KEY or BRAVE_API_KEY, or offers DuckDu
 - **An app that shows its own error stops the run.** An error card with a Reload button is never clicked: the page is
   reloaded twice, and if the error stays the run ends before planning, saying to run
   `nightskill session delete web.whatsapp.com` and sign in again. See [Your own account](../accounts.md).
+
+## 0.8.4: the same window in a lite run
+
+- **Your account, as you left it.** `learn --lite --account` hands the kept sign-in to the browser in a way the
+  0.8.3 fix did not catch, so the run still added its own scripts there. It now runs the site exactly as the window
+  you signed in from.
+- **Signing in again.** The "signed in before" line of `learn` says how to sign in again, and
+  `nightskill session delete` names the folder it searched when it finds nothing: the sign-in is kept in `./data` of
+  the folder you ran `learn` in.
