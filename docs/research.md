@@ -70,8 +70,9 @@ the command that does it on the way (GIMP's Image > Transform > Flip Horizontall
 horizontally"). Words every target shares, or the app's own name has ("image" in GIMP), do not make a control
 relevant to a target.
 
-A real run on GIMP 2.10 with four targets (flip horizontally, rotate 90 degrees, scale, export as PNG) reached all
-four in one round of four groups and shipped verified tools in 7.5 minutes for $0.13.
+A real run on GIMP 2.10 with four targets (flip horizontally, rotate 90 degrees, scale, export as PNG) shipped five
+verified tools, those four and the blank image they start from, with nothing skipped, in 10.3 minutes for $0.16.
+A full run of an app without targets takes about 15 minutes and $0.24.
 
 `--no-research` (or `NIGHTSKILL_RESEARCH=false`) skips both and explores as before.
 

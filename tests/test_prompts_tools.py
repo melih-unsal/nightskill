@@ -36,3 +36,10 @@ def test_tool_validation_always_keeps_finish_and_backtrack():
     assert "nonsense" not in tools
     assert T.TOOLS["vision_click"].cost != "free"
     assert set(T.VISION_TOOLS) <= set(T.TOOLS)
+
+
+def test_explorers_dismiss_what_an_earlier_session_left():
+    """GIMP shows Image Recovery after every restart of a slot: pressing Recover reopened old images and cost a
+    group its steps."""
+    text = render("explorer", l0="", tools=T.render_tools(T.DEFAULT_TOOLS))
+    assert "Image Recovery" in text and "without restoring" in text

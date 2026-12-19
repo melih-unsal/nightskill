@@ -284,3 +284,15 @@ def test_words_every_target_shares_do_not_make_a_control_relevant() -> None:
     # a target made only of generic words still matches on them
     assert rs.relevant("New image", ["image"], ignore={"image"})
     assert rs.generic_words(["scale the image"]) == set()
+
+
+def test_a_group_for_several_targets_does_not_reach_them_by_its_title():
+    """A GIMP group 'Flip, rotate and scale an image' said 'objective reached' after it only scaled the image."""
+    wanted = ["flip the image horizontally", "rotate the image 90 degrees", "scale the image"]
+    done = {"status": "done", "finish_reason": "objective reached (flip, rotate and scale were performed)"}
+    several = [{**done, "title": "Flip, rotate and scale an image via the Image menu"}]
+    assert orch.reached_by_groups(several, wanted, []) == []
+    one = [{**done, "title": "Scale the image via Image > Scale Image"}]
+    assert orch.reached_by_groups(one, wanted, ["flip it horizontally"]) == ["flip it horizontally", "scale the image"]
+    stuck = [{"status": "done", "finish_reason": "step budget (20) used", "title": "Scale the image"}]
+    assert orch.reached_by_groups(stuck, wanted, []) == []

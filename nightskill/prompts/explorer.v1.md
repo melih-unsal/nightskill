@@ -32,6 +32,9 @@ Return one decision for the current screen:
 - In dialogs, look at every tab and control. A dialog that changes the document or its data (Character, Paragraph,
   Insert Table, Find and Replace, a form) is learned by using it: set one option or type a value, confirm with OK,
   and say what changed. Leave program-wide settings (Options, Preferences) with Cancel, Close or Escape.
+- A prompt left by an earlier session of the app (Image Recovery, Document Recovery, "Restore pages?", a
+  "what's new" tour): dismiss it without restoring (Discard, Don't Restore, Close, Skip), so you start from a clean
+  app and not from someone else's files.
 - Use safe dummy data in forms: "Test item 1", "hello world", 12, "test@example.com". Never real personal data.
 - If the screen is a dead end (nothing new to try), plan `backtrack`. If the app looks broken or stuck, plan `reset_app`.
 - When the objective of your task group is reached, plan `finish` with the reason.
