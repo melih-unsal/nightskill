@@ -530,3 +530,15 @@ def test_as_root_postgres_must_reach_its_files(tmp_path: Path, monkeypatch: pyte
     assert "pgserver" in err.value.what and str(above or closed) in err.value.what
     monkeypatch.setattr(L.os, "geteuid", lambda: 1000)
     L.check_postgres_user_access(open_dir / "data" / "pgdata", closed / "venv")  # not root: nothing to check
+
+
+def test_file_choosers_of_the_private_desktop_open_in_its_home(tmp_path) -> None:
+    """GIMP's Export opened on "Recently Used", which holds no folder on a fresh desktop: the file was never saved."""
+    from nightskill.private_desktop import file_chooser_in_home
+
+    file_chooser_in_home(tmp_path)
+    ini = tmp_path / ".config" / "gtk-2.0" / "gtkfilechooser.ini"
+    assert "StartupMode=cwd" in ini.read_text()
+    ini.write_text("[Filechooser Settings]\nStartupMode=recent\n")
+    file_chooser_in_home(tmp_path)  # a choice made on that desktop is kept
+    assert "recent" in ini.read_text()

@@ -90,6 +90,16 @@ def die_with_parent() -> None:
         pass
 
 
+def file_chooser_in_home(home: Path) -> None:
+    """GTK's Save and Export dialogs open on "Recently Used", which on a fresh desktop holds no folder: GIMP's
+    Export then says "Please select a folder below" and a typed file name saves nothing. They open in the app's
+    working folder (this home) instead, as on a desktop someone has used."""
+    ini = home / ".config" / "gtk-2.0" / "gtkfilechooser.ini"
+    if not ini.exists():
+        ini.parent.mkdir(parents=True, exist_ok=True)
+        ini.write_text("[Filechooser Settings]\nStartupMode=cwd\n")
+
+
 class PrivateDesktop:
     """Start with .start(home), use .env for the processes that should run on it, .stop() at the end."""
 
@@ -104,6 +114,7 @@ class PrivateDesktop:
         home = Path(home)
         (home / ".config").mkdir(parents=True, exist_ok=True)
         (home / "Documents").mkdir(parents=True, exist_ok=True)
+        file_chooser_in_home(home)
         log_dir = Path(log_dir or home)
         log_dir.mkdir(parents=True, exist_ok=True)
         n = free_display()
@@ -135,8 +146,12 @@ class PrivateDesktop:
         if launcher:
             self._spawn([launcher, "--launch-immediately"], log_dir / "atspi.log", env)
             time.sleep(0.6)
-        subprocess.run(["gsettings", "set", "org.gnome.desktop.interface", "toolkit-accessibility", "true"],
-                       env=env, capture_output=True, timeout=10) if shutil.which("gsettings") else None
+        if shutil.which("gsettings"):
+            subprocess.run(["gsettings", "set", "org.gnome.desktop.interface", "toolkit-accessibility", "true"],
+                           env=env, capture_output=True, timeout=10)
+            # GTK 3 apps read the same choice from GSettings (see file_chooser_in_home)
+            subprocess.run(["gsettings", "set", "org.gtk.Settings.FileChooser", "startup-mode", "cwd"],
+                           env=env, capture_output=True, timeout=10)
         for wm in ("openbox", "xfwm4", "metacity"):  # a window manager gives windows focus; optional
             if shutil.which(wm):
                 self._spawn([wm], log_dir / "wm.log", env)

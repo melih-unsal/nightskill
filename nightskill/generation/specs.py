@@ -103,6 +103,15 @@ def item_params(spec: ToolSpec) -> set[str]:
     return out
 
 
+_NAME_SAME = {"create": "new", "add": "new", "make": "new", "insert": "new", "blank": "", "empty": "", "a": "",
+              "the": "", "an": ""}
+
+
+def _name_key(name: str) -> frozenset[str]:
+    """A tool name's words, with the words for making something new taken as one and filler left out."""
+    return frozenset(_NAME_SAME.get(w, w) for w in name.lower().split("_") if _NAME_SAME.get(w, w))
+
+
 def setup_problem(spec: ToolSpec, available: dict[str, "ToolSpec"],
                   existing: Callable[[str], bool] | None = None) -> str | None:
     """A test may only set up state with tools that are shipped too, and must create what it acts on.
@@ -136,6 +145,9 @@ def setup_problem(spec: ToolSpec, available: dict[str, "ToolSpec"],
             near = [n for n in available if n != spec.name and (n.startswith(call.tool) or call.tool.startswith(n))]
             if call.tool not in available and len(near) == 1:
                 call.tool = near[0]  # a shortened name of a shipped tool ("ed_write" for "ed_write_text")
+            same = [n for n in available if n != spec.name and _name_key(n) == _name_key(call.tool)]
+            if call.tool not in available and len(same) == 1:
+                call.tool = same[0]  # another word for it: codegen batches named one tool create_image and new_image
             if call.tool not in available:
                 return f"test setup uses {call.tool}, which is not a verified tool"
     return None
@@ -223,12 +235,15 @@ def add_contrast(spec: ToolSpec, siblings: Callable[[str], list[str]]) -> None:
     both and fails when the answers are the same: a tool that ignores its input (an unfiltered list, a search
     that returns everything) passes any expectation taken from that list, but not this."""
     params = lookup_params(spec)
+    numbers = {p.name for p in spec.params if p.type in ("number", "integer")}
     for case in spec.tests:
         case.contrast = case.options = None
         if case.setup:
             continue
         for a in case.args:
             kind = params.get(a.name)
+            if kind == "query" and a.name in numbers:
+                continue  # a number typed into a field (GIMP's Width) is no search: text there would not even convert
             other = NO_MATCH if kind == "query" else next(
                 (o for o in siblings(a.value) if o.strip().lower() != a.value.strip().lower()), None) if kind else None
             if other:
