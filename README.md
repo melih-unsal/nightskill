@@ -97,6 +97,7 @@ nightskill badge my-app                       # a "learned by nightskill" badge 
 | [Quick start](https://melih-unsal.github.io/nightskill/getting-started/) | targets, web research, Docker and desktop apps |
 | [Why nightskill?](https://melih-unsal.github.io/nightskill/#why) | compared with computer use, browser agents and Playwright MCP |
 | [Real runs](https://melih-unsal.github.io/nightskill/examples/) | 13 apps, their tools and what each run cost |
+| [Benchmark](https://melih-unsal.github.io/nightskill/benchmark/) | the same 10 tasks with nightskill, Playwright MCP and computer use: about 6 times cheaper per task |
 | [Safety](https://melih-unsal.github.io/nightskill/safety/) | approvals, your own account, tools that act for real |
 | [Command line](https://melih-unsal.github.io/nightskill/cli/) | learn, record, heal, policy, qa, hub and the rest |
 | [How it works](https://melih-unsal.github.io/nightskill/how-it-works/) | the pipeline, memory and the control room |
