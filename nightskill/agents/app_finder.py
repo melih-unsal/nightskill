@@ -22,6 +22,7 @@ import urllib.parse
 from typing import Any, Literal
 
 import httpx
+import yaml
 from langchain_core.messages import HumanMessage
 from pydantic import BaseModel, Field
 
@@ -111,14 +112,27 @@ def app_title(title: str) -> str:
     return " - ".join(kept) if kept else (title or "").strip()
 
 
+NAME_MAX = 24
+
+
+def cut_name(name: str, limit: int = NAME_MAX) -> str:
+    """A slug no longer than `limit`, cut after its last whole word ("acme-customer-relationship-manager" ->
+    "acme-customer"), or inside the first word only when that word alone is longer."""
+    if len(name) <= limit:
+        return name
+    head = name[:limit + 1]
+    end = head.rfind("-")
+    return (name[:end] if end > 0 else name[:limit]).strip("-")
+
+
 def web_name(host: str, title: str) -> str:
     """A short name for a web app: the site's own name from its host ("regex101.com" -> "regex101").
     The page title is often a whole sentence ("regex101: Online Regex Tester, Builder, ..."), and the
     name prefixes every tool, so a long one cuts tool names off in the middle of a word."""
     labels = [p for p in host.lower().split(".") if p and p not in ("www", "app", "web")]
     if host.replace(".", "").isdigit() or not labels:
-        return slug(app_title(title))[:24].strip("-") or "web-app"
-    return slug(labels[-2] if len(labels) >= 2 else labels[0])[:24] or "web-app"
+        return cut_name(slug(app_title(title))) or "web-app"
+    return cut_name(slug(labels[-2] if len(labels) >= 2 else labels[0])) or "web-app"
 
 
 # Sandbox daemon ------------------------------------------------------------------
@@ -316,8 +330,23 @@ async def _find_url(url: str) -> FindResult:
 # accept -----------------------------------------------------------------------------
 
 
+def _read_user_apps() -> list[str]:
+    """The names of the apps added on this machine (data/apps.user.yaml), oldest first as written."""
+    path = get_settings().user_apps_file
+    try:
+        data = yaml.safe_load(path.read_text()) if path.is_file() else None
+    except (OSError, yaml.YAMLError):
+        return []
+    return list(((data or {}).get("apps") or {}).keys())
+
+
 def _unique_name(base: str, spec: dict[str, Any]) -> str:
     config = load_apps_config()
+    keys = ("kind", "launch", "url")
+    # An app added before keeps its name, whatever the naming rule is now: its runs, memory and tools use it.
+    for name in _read_user_apps():
+        if name in config and {k: config[name].get(k) for k in keys} == {k: spec.get(k) for k in keys}:
+            return name
     name, n = base, 2
     while name in config:
         same = {k: config[name].get(k) for k in ("kind", "launch", "url")} == {k: spec.get(k) for k in ("kind", "launch", "url")}

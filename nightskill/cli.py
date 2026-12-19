@@ -1165,8 +1165,14 @@ def providers() -> None:
         t.add_row(p["name"], "yes" if p["enabled"] else "no", p.get("reason", ""), tiers.get("SMALL", ""),
                   tiers.get("MEDIUM", ""), tiers.get("LARGE", ""))
     console.print(t)
+    rows = router.role_table()
+    errors = {r["error"] for r in rows if r.get("error")}
+    if rows and len(errors) == 1 and all(r.get("error") for r in rows):
+        # No provider at all: every role fails the same way, so say it once instead of once per role.
+        show(console, f"no role has a model: {errors.pop()}", "run `nightskill init` to set a key")
+        return
     t = Table("role", "configured", "resolved", "model id", "fallback")
-    for r in router.role_table():
+    for r in rows:
         t.add_row(r["role"], r["configured"], r.get("alias") or "-", r.get("model_id") or r.get("error", ""),
                   r.get("fallback_from") or "")
     console.print(t)
@@ -1520,8 +1526,13 @@ def doctor(
 
     bad = 0
     if services:
-        from nightskill.sandbox.pool import configured_slots
-
+        try:
+            from nightskill.sandbox.pool import configured_slots
+        except ImportError as exc:  # pip install "nightskill[demo]" or [lite]: no Docker stack packages (redis)
+            console.print(f"[yellow]skip[/] {'Docker stack':<20} its packages are not installed here ({exc.name or exc}): "
+                          "checking what this machine needs", soft_wrap=True, highlight=False)
+            services = False
+    if services:
         s = get_settings()
         checks = [
             ("API", f"{_api()}/api/health"),

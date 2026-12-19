@@ -14,6 +14,9 @@ from __future__ import annotations
 import json
 import sys
 from pathlib import Path
+{% if literal %}
+from typing import Literal
+{% endif %}
 
 from fastmcp import FastMCP
 
@@ -32,7 +35,7 @@ mcp = FastMCP(
 
 
 @mcp.tool(annotations={{ annotations[t.name] | py }})
-def {{ t.name }}({% for p in t.params %}{{ p.name }}: {{ py_types[p.type] }}{% if not loop.last %}, {% endif %}{% endfor %}) -> str:
+def {{ t.name }}({% for p in t.params %}{{ p.name }}: {{ py_type(p) }}{% if not loop.last %}, {% endif %}{% endfor %}) -> str:
     r"""{{ t.description | replace('"""', "'''") }}
 {% if t.params %}
 

@@ -1881,3 +1881,46 @@ async def test_a_send_tool_ships_untested_when_its_confidence_is_high(db, monkey
     assert "Not tested, since it acts for real" in shipped["todo_send"]["description"]
     reports = "\n".join(p.read_text() for p in (get_settings().outputs_dir / "todo").rglob("*.md"))
     assert "Shipped without a test" in reports and "todo_send" in reports
+
+
+def _filter_spec(options: list[str] | None, value: str = "Active") -> S.ToolSpec:
+    return S.ToolSpec.model_validate({
+        "name": "todo_filter", "description": "Show the tasks of one filter.", "returns": "rows", "evidence": [1],
+        "params": [{"name": "status", "type": "string", "description": "the filter", "options": options}],
+        "steps": [{"op": "click", "role": "link", "name": "{status}"}, {"op": "read", "source": "items"}],
+        "tests": [{"args": [{"name": "status", "value": value}], "expect_contains": "buy milk"}]})
+
+
+def test_options_stay_only_when_the_exploration_saw_every_one():
+    seen = {"link": {"All", "Active", "Completed"}, "button": {"Add"}}
+    spec = _filter_spec(["All", "Active", "Completed"])
+    S.ground_options(spec, seen)
+    assert spec.params[0].options == ["All", "Active", "Completed"]
+    invented = _filter_spec(["All", "Active", "Done"])  # "Done" was never on a screen
+    S.ground_options(invented, seen)
+    assert invented.params[0].options is None
+    off = _filter_spec(["All", "Active", "Completed"], value="Bogus")  # the test uses a value outside the set
+    S.ground_options(off, seen)
+    assert off.params[0].options is None
+    typed = _filter_spec(["All", "Active", "Completed"])
+    typed.steps[0] = S.Step(op="type", role="entry", name="Search", text="{status}")  # free text, not a pick
+    S.ground_options(typed, seen)
+    assert typed.params[0].options is None
+
+
+async def test_an_argument_with_options_is_an_enum_and_a_wrong_value_never_reaches_the_app(tmp_path, monkeypatch):
+    app = {"name": "todo", "title": "Tasks", "kind": "web", "url": "http://todoapp/"}
+    d = R.render_server(app, [_filter_spec(["All", "Active", "Completed"])], run_id="r-enum", root=tmp_path)
+    spec = importlib.util.spec_from_file_location("gen_enum_server", d / "server.py")
+    mod = importlib.util.module_from_spec(spec)
+    sys.modules["gen_enum_server"] = mod
+    spec.loader.exec_module(mod)
+    called: list[dict] = []
+    monkeypatch.setattr(mod.rt, "run_tool", lambda app, s, args: called.append(args) or "[]")
+    async with Client(mod.mcp) as client:
+        tool = (await client.list_tools())[0]
+        assert tool.input_schema["properties"]["status"]["enum"] == ["All", "Active", "Completed"]
+        res = await client.call_tool("todo_filter", {"status": "Bogus"}, raise_on_error=False)
+        assert res.is_error and "Active" in res.content[0].text and "nightskill repair" not in res.content[0].text
+        await client.call_tool("todo_filter", {"status": "Active"})
+    assert called == [{"status": "Active"}]
