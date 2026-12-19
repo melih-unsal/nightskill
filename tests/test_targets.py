@@ -49,6 +49,17 @@ def test_focus_builds_only_the_user_targets_else_adds_the_research_tasks() -> No
     assert rs.focus(app, {})["tool_hint"] == "open an image"
 
 
+def test_focus_lists_the_tasks_that_act_for_real_so_codegen_builds_them_untested() -> None:
+    app = {"name": "chat", "title": "Chat"}
+    research = {"brief": {"targets": [{"name": "delete a chat", "how": "Chat menu > Delete", "risky": True},
+                                      {"name": "read a chat"}]}}
+    f = rs.focus(app, {"targets": ["send a message to Ada", "read a chat", "delete a chat"], "research": research})
+    assert f["outward"] == [{"name": "send a message to Ada", "how": ""},
+                            {"name": "delete a chat", "how": "Chat menu > Delete"}]
+    assert rs.focus(app, {"research": research})["outward"] == [{"name": "delete a chat", "how": "Chat menu > Delete"}]
+    assert rs.focus(app, {})["outward"] == []
+
+
 def test_the_planner_prompt_lists_targets_brief_and_first_look() -> None:
     from nightskill.prompts import render
 

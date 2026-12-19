@@ -1754,3 +1754,130 @@ def test_a_server_whose_tools_all_failed_does_not_ship(tmp_path) -> None:
     R.unship(d)
     assert sorted(p.relative_to(d).as_posix() for p in d.rglob("*") if p.is_file()) == [
         "history/tool_specs-1.json", "ns_runtime.py"]
+
+
+def _chat_spec(name: str, steps: list[dict], confidence: float = 0.8, **kw) -> S.ToolSpec:
+    return S.ToolSpec.model_validate({
+        "name": name, "description": "Use it.", "returns": "text", "evidence": [1], "confidence": confidence,
+        "params": [{"name": "text", "type": "string", "description": "t"}], "steps": steps,
+        "tests": [{"args": [{"name": "text", "value": "hi"}], "expect_contains": "hi"}], **kw})
+
+
+def test_a_tool_that_reaches_other_people_or_changes_the_account_acts_for_real(monkeypatch):
+    monkeypatch.delenv("NIGHTSKILL_ACCOUNT_MODE", raising=False)
+    msg = {"op": "type", "role": "entry", "name": "Message", "text": "{text}"}
+    send = _chat_spec("chat_send", [msg, {"op": "click", "role": "push button", "name": "Send"}])
+    assert "presses 'Send' (send)" in S.acts_for_real(send)
+    enter = _chat_spec("chat_send_enter", [msg, {"op": "key", "keys": "Return"}])
+    assert "presses Enter in 'Message'" in S.acts_for_real(enter)
+    newline = _chat_spec("chat_send_line", [{**msg, "text": "{text}\n"}])
+    assert "line break" in S.acts_for_real(newline)
+    post = _chat_spec("feed_post", [{"op": "click", "role": "button", "name": "Post"}])
+    assert S.acts_for_real(post)
+    # Nothing leaves the app: a search, a layout command, a sort, a local delete outside an account.
+    search = _chat_spec("chat_search", [{"op": "type", "role": "entry", "name": "Search", "text": "{text}"},
+                                        {"op": "key", "keys": "Return"}])
+    forward = _chat_spec("draw_forward", [{"op": "click", "role": "menu item", "name": "Bring Forward"}])
+    order = _chat_spec("sheet_sort", [{"op": "click", "role": "push button", "name": "Sort order"}])
+    delete = _chat_spec("notes_delete", [{"op": "click", "role": "push button", "name": "Delete"}])
+    assert [S.acts_for_real(t) for t in (search, forward, order, delete)] == [None] * 4
+    monkeypatch.setenv("NIGHTSKILL_ACCOUNT_MODE", "1")  # in your own account a Delete is for real
+    assert "changes your account" in S.acts_for_real(delete)
+    assert S.acts_for_real(search) is None
+
+
+def test_a_tool_that_acts_for_real_is_marked_destructive_and_says_it_was_not_tested():
+    send = _chat_spec("chat_send", [{"op": "click", "role": "push button", "name": "Send"}], confidence=0.9)
+    S.mark_untested(send, "presses 'Send' (send), which reaches other people")
+    S.mark_untested(send, "presses 'Send' (send), which reaches other people")
+    assert send.untested and send.destructive and send.read_only is False
+    assert send.description.count(S.UNTESTED_NOTE) == 1 and "confidence 0.90" in send.description
+    assert S.mcp_annotations(send)["destructiveHint"] is True
+
+
+def test_the_server_never_runs_the_test_of_a_tool_that_acts_for_real(tmp_path):
+    send = S.mark_untested(_chat_spec("chat_send", [{"op": "click", "role": "push button", "name": "Send"}]), "sends")
+    read = _chat_spec("chat_read", [{"op": "read", "source": "texts"}])
+    after_send = read.model_copy(deep=True)
+    after_send.name = "chat_read_after_send"
+    after_send.tests[0].setup = [S.SetupCall(tool="chat_send", args=[S.ArgValue(name="text", value="hi")])]
+    d = R.render_server({"name": "chat", "title": "Chat", "kind": "web", "url": "http://x"}, [send, read, after_send],
+                        "r1", root=tmp_path)
+    code = (d / "tests" / "test_chat_tools.py").read_text()
+    assert "def test_chat_read_1" in code and "chat_send_1" not in code and "after_send" not in code
+    assert "chat_send" in json.loads((d / "tool_specs.json").read_text())  # the tool itself ships
+
+
+def test_the_explorer_never_presses_send_even_when_the_objective_asks_to_send():
+    from nightskill.agents.subagent import _is_dangerous
+    from nightskill.drivers.base import Element
+
+    send = Element(id="e1", role="button", name="Send")
+    quit_ = Element(id="e2", role="button", name="Quit")
+    assert _is_dangerous(send, "send a message to Ada")
+    assert not _is_dangerous(quit_, "learn how to quit the app")  # local, so the objective may ask for it
+
+
+@pytest.mark.db
+async def test_a_send_tool_ships_untested_when_its_confidence_is_high(db, monkeypatch):
+    from contextlib import asynccontextmanager
+
+    import nightskill.generation.pipeline as P
+    from nightskill.config import get_settings
+    from nightskill.memory import l2
+    from nightskill.memory.embeddings import embed_documents
+    from nightskill.sandbox.pool import Slot
+
+    monkeypatch.delenv("NIGHTSKILL_ACCOUNT_MODE", raising=False)
+    vec = (await embed_documents(["Send a message in a chat"]))[0]
+    l2_id, _ = await l2.store_inference(l2.Inference(kind="procedure", title="Send a message", confidence=0.95, sources=[],
+                                                     text="Type into Message, then press Send."), "todo", "run-out", vec)
+
+    def spec(name: str, steps: list, confidence: float, why: str = "") -> dict:
+        return {"name": name, "description": "Use it.", "returns": "text", "evidence": [l2_id], "steps": steps,
+                "confidence": confidence, "confidence_why": why,
+                "params": [{"name": "text", "type": "string", "description": "t"}] if len(steps) > 1 else [],
+                "tests": [{"args": [{"name": "text", "value": "hi"}] if len(steps) > 1 else [],
+                           "expect_contains": "1 open task: hi"}]}
+
+    msg = {"op": "type", "role": "entry", "name": "Message", "text": "{text}"}
+    tools = [spec("todo_read", [{"op": "read", "source": "texts"}], 0.9),
+             spec("todo_send", [msg, {"op": "click", "role": "push button", "name": "Send"}, {"op": "read", "source": "texts"}],
+                  0.9, "Message and Send seen on the chat screen; Send never pressed"),
+             spec("todo_post", [msg, {"op": "click", "role": "push button", "name": "Post"}, {"op": "read", "source": "texts"}],
+                  0.5, "Post was never seen, guessed")]
+    calls: list[str] = []
+
+    async def fake_invoke(ctx, messages, *, schema=None, **kw):  # noqa: ANN001, ARG001
+        calls.append(str(messages[-1].content))
+        out = {"tools": tools, "missing": []} if len(calls) == 1 else {"tools": [], "missing": []}
+        return None, S.CodegenOutput.model_validate(out)
+
+    ran: list[str] = []
+
+    async def fake_pytest(server_dir, url, timeout=900, on_test=None, only=None):  # noqa: ANN001, ARG001
+        code = (server_dir / "tests" / "test_todo_tools.py").read_text()
+        ran.append(code)
+        return {"test_todo_read_1": {"passed": True, "message": ""}}
+
+    class Pool:
+        @asynccontextmanager
+        async def acquire(self, **kw):  # noqa: ANN003, ARG002
+            yield Slot(name="slot1", index=1, api_url="http://fake", vnc_url=""), None
+
+    monkeypatch.setattr(P, "invoke", fake_invoke)
+    monkeypatch.setattr(P, "run_pytest", fake_pytest)
+    monkeypatch.setattr(P, "get_pool", lambda: Pool())
+    result = await P.generate_for_run("run-out", "todo", e2e=False)
+
+    mine = {"todo_read", "todo_send", "todo_post"}  # other tests leave their todo tools behind
+    by = {t["name"]: t for t in result["tools"] if t["name"] in mine}
+    assert {n: t["status"] for n, t in by.items()} == {"todo_read": "verified", "todo_send": "untested", "todo_post": "failed"}
+    assert by["todo_send"]["confidence"] == 0.9 and "presses 'Send'" in by["todo_send"]["untested"]
+    assert "below 0.8" in by["todo_post"]["reason"] and "Post was never seen" in by["todo_post"]["reason"]
+    assert ran and all("todo_send" not in code and "todo_post" not in code for code in ran)  # nothing was sent
+    shipped = json.loads((get_settings().outputs_dir / "todo" / "mcp_server" / "tool_specs.json").read_text())
+    assert set(shipped) & mine == {"todo_read", "todo_send"} and shipped["todo_send"]["destructive"] is True
+    assert "Not tested, since it acts for real" in shipped["todo_send"]["description"]
+    reports = "\n".join(p.read_text() for p in (get_settings().outputs_dir / "todo").rglob("*.md"))
+    assert "Shipped without a test" in reports and "todo_send" in reports

@@ -21,7 +21,12 @@ Return one decision for the current screen:
   Clearing, discarding, accepting or deleting inside the scratch copy (Clear, Don't Save, Accept, Delete a row) is
   not dangerous either: it is a feature to learn.
   Flag only the dangerous control itself, never a menu or a dropdown because it "may contain" one: it is explored,
-  and the dangerous entry is flagged when it is on the screen. What the objective asks for is never dangerous.
+  and the dangerous entry is flagged when it is on the screen. What the objective asks for is never dangerous, with
+  one exception: a control that reaches other people or spends money (Send, Post, Reply, Invite, Buy) is never
+  pressed, even when the objective names it. Do the task up to it: open the place, fill in the fields, then flag the
+  final control as dangerous and write an observation that names it exactly (role and name) and the screen it is
+  on, or that the app sends with Return when no such control shows (look at the screen when the tree does not show
+  it). That is the evidence the tool is built from: it ships without ever being pressed.
 - plan: 1 to 8 actions to perform on THIS screen, in order. Plan several when they are independent (each button of a
   keypad, each item of a menu you just opened). The plan stops being used as soon as the screen changes. After you
   set an option (a check box, a radio button), use it: press the button it changes and say what it did differently.

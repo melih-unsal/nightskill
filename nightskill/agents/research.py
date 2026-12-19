@@ -383,11 +383,20 @@ def focus(app: dict[str, Any], run_settings: dict[str, Any] | None) -> dict[str,
     s = run_settings or {}
     targets = [t for t in s.get("targets") or [] if t.strip()]
     research = s.get("research") or {}
-    found = [t.get("name", "") for t in (research.get("brief") or {}).get("targets") or []]
+    brief_targets = (research.get("brief") or {}).get("targets") or []
+    found = [t.get("name", "") for t in brief_targets]
+    # Tasks that act for real (send, post, delete in an account): learned up to their last control, never done,
+    # and built as tools that ship without a test when the evidence is strong (generation/pipeline.py).
+    risky = [{"name": t.get("name", ""), "how": t.get("how", "")} for t in brief_targets if t.get("risky")]
     if targets:
+        from nightskill.generation.specs import OUTWARD_RX
+
+        hows = {t["name"].lower(): t["how"] for t in risky}
+        outward = [{"name": t, "how": hows.get(t.lower(), "")} for t in targets
+                   if t.lower() in hows or OUTWARD_RX.search(t)]
         return {**app, "goal": targets_goal(app, targets), "tool_hint": "; ".join(targets), "focused": True,
-                "targets": targets}
+                "targets": targets, "outward": outward}
     if found:
         hint = "; ".join(x for x in [str(app.get("tool_hint") or "").strip(), "; ".join(found[:15])] if x)
-        return {**app, "tool_hint": hint, "focused": False, "targets": []}
-    return {**app, "focused": False, "targets": []}
+        return {**app, "tool_hint": hint, "focused": False, "targets": [], "outward": risky}
+    return {**app, "focused": False, "targets": [], "outward": []}

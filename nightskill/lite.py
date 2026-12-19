@@ -704,8 +704,9 @@ async def _run(target: str, opts: LiteOptions, console: Console, ui: Path | None
             skills = await _api(c, "GET", f"/api/apps/{app_name}/skills")
         progress.bar.stop()
         verified = [s["name"] for s in skills if s.get("status") == "verified"]
+        untested = [s["name"] for s in skills if s.get("status") == "untested"]
         out = {"run_id": run_id, "app": app_name, "status": row["status"], "cost_usd": float(row.get("cost_usd") or 0),
-               "seconds": time.monotonic() - started, "verified": verified, "error": row.get("error"),
+               "seconds": time.monotonic() - started, "verified": verified, "untested": untested, "error": row.get("error"),
                "outputs": str(get_settings().outputs_dir / app_name)}
         _summary(console, out)
         if opts.keep_open:
@@ -743,11 +744,14 @@ def _summary(console: Console, out: dict[str, Any]) -> None:
     color = "green" if out["status"] == "done" else "red"
     console.print(f"\n[{color}]{out['status']}[/] in {out['seconds'] / 60:.1f} min, cost ${out['cost_usd']:.4f}. "
                   f"{len(out['verified'])} verified tools" + (f": {', '.join(out['verified'])}" if out["verified"] else "."))
+    if out.get("untested"):
+        console.print(f"{len(out['untested'])} tools act for real (send, post, delete) and ship untested, waiting for "
+                      f"your approval on every call: {', '.join(out['untested'])}")
     if out.get("error"):
         console.print(f"[red]error[/]: {str(out['error'])[:500]}")
     if Path(out["outputs"]).exists():
         console.print(f"Outputs: [bold]{out['outputs']}[/] (report.md, skills/, mcp_server/)", soft_wrap=True)
-    if out["verified"]:
+    if out["verified"] or out.get("untested"):
         console.print(f"Install the skills into Claude Code: nightskill install-skills {out['app']}")
 
 

@@ -22,10 +22,12 @@ from nightskill.db.engine import get_engine
 from nightskill.db.tables import cost_entries, memory_l2, memory_l3, runs, skills
 from nightskill.events import emit
 from nightskill.generation import render as R
-from nightskill.generation.specs import (QUERY_ROLES, SEARCH_NAME, CodegenOutput, ToolSpec, annotate, clean_name, grounding_problem,
+from nightskill.generation.specs import (QUERY_ROLES, SEARCH_NAME, CodegenOutput, ToolSpec, acts_for_real, annotate, clean_name,
+                                         grounding_problem, mark_untested,
                                          simplify_batch,
                                          seen_controls, repeats_other_tool, same_steps, setup_problem,
                                          add_contrast, seen_toggles, validate_spec)
+from nightskill.drivers.base import account_mode
 from nightskill.generation.testing import claude_e2e, e2e_case, removed_rows, run_pytest
 from nightskill.log import get_logger
 from nightskill.memory.l2 import consolidate_all
@@ -202,7 +204,7 @@ async def _screens_and_edges(app: str) -> tuple[str, str]:
     edges = sorted(edges, key=lambda e: not (e["effect"] or {}).get("changed"))
     for e in edges[:160]:
         if avoided(e):
-            ed.append(f"- DANGEROUS (never use): {e['description'][:160]}")
+            ed.append(f"- NEVER PRESSED (acts for real): {e['description'][:160]}")
         elif e["to_hash"] != "?":
             ed.append(f"- {e['description'][:200]}")
     return "\n\n".join(screens) or "(none)", "\n".join(ed) or "(none)"
@@ -448,7 +450,7 @@ async def _previous_verified(app: str) -> list[ToolSpec]:
     found = {t.name: t for t in await _existing_verified(app)}
     async with get_engine().connect() as conn:
         rows = await conn.execute(select(skills.c.name, skills.c.spec)
-                                  .where(and_(skills.c.app == app, skills.c.status == "verified")))
+                                  .where(and_(skills.c.app == app, skills.c.status.in_(("verified", "untested")))))
         for r in rows:
             if r.name not in found:
                 try:
@@ -526,7 +528,7 @@ async def generate_for_run(run_id: str, app_name: str, only: list[str] | None = 
     context = render(
         "codegen_context", app=app_name, title=app.get("title", app_name), tool_hint=app.get("tool_hint", ""),
         knowledge=knowledge, skills=skill_text, screens=screens, edges=edges, app_prefix=prefix,
-        results=render_results(results),
+        results=render_results(results), outward=app.get("outward") or [], account=account_mode(),
     )
 
     web = app.get("kind") == "web"
@@ -567,8 +569,11 @@ async def generate_for_run(run_id: str, app_name: str, only: list[str] | None = 
     def check(batch: list[ToolSpec], others: dict[str, ToolSpec]) -> tuple[list[ToolSpec], dict[str, str]]:
         ok, bad = [], {}
         for t in batch:
-            reason = (validate_spec(t, allowed, results, cap_ids, toggles, seen_ui, stateless) or grounding_problem(t, seen_ui)
-                      or (NO_TEST if not t.tests else None))
+            outward = bool(t.untested or acts_for_real(t))
+            # A tool that acts for real never runs its test, so only its steps are checked, not how strong its test is.
+            steps_only = t.model_copy(update={"tests": []}) if outward else t
+            reason = (validate_spec(steps_only, allowed, results, cap_ids, toggles, seen_ui, stateless)
+                      or grounding_problem(steps_only, seen_ui) or (NO_TEST if not t.tests and not outward else None))
             if reason:
                 bad[t.name] = reason
             else:
@@ -753,6 +758,32 @@ async def generate_for_run(run_id: str, app_name: str, only: list[str] | None = 
 
     status: dict[str, str] = {}
     reasons: dict[str, str] = dict(rejected)
+    # Tools that act for real (send, post, or change your account) are never tested: the test would do it. They
+    # ship on their evidence (every control they name was seen on a screen: the checks above) when the model's
+    # confidence is high enough, marked destructive so every call waits for your approval.
+    min_conf = get_settings().gen_untested_min_confidence
+    untested_ok: list[ToolSpec] = []
+    untested_low: list[ToolSpec] = []
+    for t in [*candidates, *kept.values()]:
+        why = t.untested or acts_for_real(t)
+        if not why:
+            continue
+        mark_untested(t, why)
+        if t.name in kept:
+            kept.pop(t.name)
+        else:
+            candidates.remove(t)
+        if t.confidence >= min_conf:
+            untested_ok.append(t)
+            status[t.name] = "untested"
+        else:
+            untested_low.append(t)
+            status[t.name] = "failed"
+            reasons[t.name] = (f"it {why}, so it is never tested, and its confidence {t.confidence:.2f} is below "
+                               f"{min_conf:.2f}" + (f": {t.confidence_why}" if t.confidence_why else ""))
+    if untested_ok or untested_low:
+        await emit(run_id, "generation", {"phase": "untested", "tools": [
+            {"name": t.name, "confidence": t.confidence, "ships": t in untested_ok} for t in [*untested_ok, *untested_low]]})
     test_results: dict[str, Any] = {}
     e2e_result: dict[str, Any] = {"status": "skipped", "reason": "no verified tool"}
     server_dir = None
@@ -870,8 +901,8 @@ async def generate_for_run(run_id: str, app_name: str, only: list[str] | None = 
             for t in verified:  # tools kept from earlier runs too: exploration may have flagged more since
                 annotate(t, flagged)
             # The shipped server and test suite only contain verified tools.
-            if verified:
-                server_dir = R.render_server(app, verified, run_id)
+            if verified or untested_ok:
+                server_dir = R.render_server(app, [*verified, *untested_ok], run_id)
             elif not only and server_dir is not None:
                 # Nothing passed: the server written for the tests does not ship. Left in place, its tools read
                 # as verified ones to the next run, which kept them instead of its own.
@@ -882,21 +913,23 @@ async def generate_for_run(run_id: str, app_name: str, only: list[str] | None = 
                 e2e_result = await claude_e2e(app_name, server_dir, slot.api_url, task, expect)
     else:
         verified = [annotate(t, flagged) for t in kept.values()]
-        if verified:  # nothing new passed validation: ship what was verified before
-            server_dir = R.render_server(app, verified, run_id)
+        if verified or untested_ok:  # nothing new passed validation: ship what was verified before
+            server_dir = R.render_server(app, [*verified, *untested_ok], run_id)
     for name in kept:
         if status.get(name) != "verified":
             status[name] = "verified"
             reasons.pop(name, None)
+    shipped = [*verified, *untested_ok]
 
     warnings = [e["description"] for e in await graph_store.all_edges(app_name) if avoided(e)][:5]
     all_tools = candidates + [t for t in specs if t.name in rejected and t.name not in kept]
     all_tools += [t for name, t in kept.items() if name not in {x.name for x in all_tools}]
-    R.render_skills(app, verified, status, run_id, warnings)
-    R.forget_failures(app_name, [t.name for t in verified if t.name in (only or [])])
-    # A new server was rendered only when something is verified: then it alone is what ships.
+    all_tools += [t for t in [*untested_ok, *untested_low] if t.name not in {x.name for x in all_tools}]
+    R.render_skills(app, shipped, status, run_id, warnings)
+    R.forget_failures(app_name, [t.name for t in shipped if t.name in (only or [])])
+    # A new server was rendered only when something ships: then it alone is what ships.
     await _save_skill_rows(app_name, run_id, all_tools, {**{k: "failed" for k in rejected}, **status}, reasons,
-                           retire_others=bool(verified))
+                           retire_others=bool(shipped))
     # Verified tools confirm the knowledge they were built on (feeds L0 promotion).
     evidence = {e for t in candidates if status.get(t.name) == "verified" for e in t.evidence}
     if evidence:
@@ -910,13 +943,15 @@ async def generate_for_run(run_id: str, app_name: str, only: list[str] | None = 
         {"name": t.name, "status": status.get(t.name) or ("failed" if t.name in rejected else "candidate"),
          "reason": reasons.get(t.name, ""), "description": t.description, "params": [p.model_dump() for p in t.params],
          "evidence": t.evidence, "needs_knowledge": reasons.get(t.name, "").startswith("no supporting evidence"),
-         "destructive": bool(t.destructive), "destructive_why": t.destructive_why or ""}
+         "destructive": bool(t.destructive), "destructive_why": t.destructive_why or "",
+         "untested": t.untested or "", "confidence": t.confidence, "confidence_why": t.confidence_why}
         for t in all_tools
     ]
     report = await write_report(run_id, app, tools_out, l2_items, graph, e2e_result, test_results, missing)
     result = {
         "tools": tools_out,
         "verified": sum(1 for t in tools_out if t["status"] == "verified"),
+        "untested": sum(1 for t in tools_out if t["status"] == "untested"),
         "failed": sum(1 for t in tools_out if t["status"] == "failed"),
         "e2e": e2e_result,
         "output_dir": str(R.out_dir(app_name)),
@@ -1005,7 +1040,8 @@ async def write_report(run_id: str, app: dict[str, Any], tools: list[dict[str, A
             .where(cost_entries.c.run_id == run_id).group_by(cost_entries.c.role, cost_entries.c.model_id)
         )).all()
     verified = [t for t in tools if t["status"] == "verified"]
-    failed = [t for t in tools if t["status"] != "verified"]
+    untested = [t for t in tools if t["status"] == "untested"]
+    failed = [t for t in tools if t["status"] not in ("verified", "untested")]
     unexplored = await todo.open_items(app["name"])
     danger = [e["description"] for e in graph["edges"] if avoided(e)]
     lines = [
@@ -1033,6 +1069,13 @@ async def write_report(run_id: str, app: dict[str, Any], tools: list[dict[str, A
     if marked:
         lines += ["", "Marked destructive (`destructiveHint`, so MCP clients ask before running them):", ""]
         lines += [f"- `{t['name']}`: {t.get('destructive_why') or 'removes data'}" for t in marked]
+    if untested:
+        lines += ["", "## Shipped without a test (they act for real)", "",
+                  "A test would send, post or change the account for real, so these were built from the controls the "
+                  "exploration saw and ship on the model's confidence. Each one waits for your approval when called.", "",
+                  "| Tool | Confidence | Why untested | Evidence |", "|---|---|---|---|"]
+        lines += [f"| `{t['name']}` | {t.get('confidence', 0):.2f} | {t.get('untested', '')} | "
+                  f"{(t.get('confidence_why') or '-').replace('|', '/')[:300]} |" for t in untested]
     lines += ["", "## Skipped or failed", ""]
     lines += [f"- `{t['name']}`: {t['reason'] or t['status']}" for t in failed] or ["Nothing was skipped."]
     if missing:

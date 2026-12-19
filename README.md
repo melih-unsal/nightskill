@@ -67,6 +67,12 @@ on a private desktop shown as a window. `nightskill learn` asks for such apps. I
 reads and searches: the driver itself refuses Send, Post, Reply, Delete, typing into a message box and Enter
 outside a search field, so nothing is sent or changed for real. See [Your own account](docs/accounts.md).
 
+**Tools that act for real.** Sending a message, posting or deleting in an account cannot be tested without doing
+it, so nightskill learns them up to the last control, finds that control (Send, Post, or Enter) in the element tree
+or a screenshot without pressing it, and builds the tool from that evidence. It ships untested when the model is
+confident enough (0.8 by default, `NIGHTSKILL_GEN_UNTESTED_MIN_CONFIDENCE`), and waits for your approval on every
+call. See [Tools that act for real](docs/safety.md#tools-that-act-for-real).
+
 No key yet? `pip install "nightskill[demo]" && nightskill demo` gives Claude Code tested tools for an example
 admin panel, with no API key and no Docker. Then ask it:
 
@@ -95,7 +101,8 @@ that work once and saves the result as tested code. After that, your agent calls
 - **Cents per app.** 11 of the 13 apps below cost under $0.40 to learn. Agents read the accessibility tree, not
   screenshots, and every run stops at its budget.
 - **Any app, API or not.** Web apps, internal back offices and desktop programs on Linux, Windows and macOS.
-- **Safe by default.** Tools that delete or overwrite data wait for your approval, and every call is logged.
+- **Safe by default.** Tools that delete or overwrite data, or send and post for real, wait for your approval, and
+  every call is logged.
 - **Keeps working when the app changes.** `nightskill heal` tests every tool and repairs the broken ones, nightly
   if you want.
 - **Yours to keep.** An MCP server, Agent Skills and their tests, as plain files you can read before you run them.
@@ -193,7 +200,8 @@ taught the app, and `nightskill hub contributors` lists everyone.
 2. Explorers read the accessibility tree, which is free. The model is called only for screens nobody has seen yet;
    vision is a logged fallback.
 3. Buttons that end the session or act outside the sandbox (Quit, Send, Print, Pay) are recorded as dangerous and
-   never pressed.
+   never pressed. A task that needs one (send a message) is still learned up to it, and its tool ships untested
+   when the evidence is strong.
 4. Every path the explorers found becomes a capability with its arguments. Copies are dropped, so a toolbar button
    and its shortcut are one capability.
 5. Background jobs turn the raw log into shared memory while the agents work ([Memory](docs/memory.md)).
