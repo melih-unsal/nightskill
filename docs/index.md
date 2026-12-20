@@ -146,6 +146,34 @@ Compared with the other ways an agent can use an app:
 
 Those agents fit one-off tasks. nightskill is for the apps your agents use every day.
 
+## Everything it can do
+
+- **Learns any app, API or not.** Web apps, internal back offices and desktop programs on Linux, Windows and macOS.
+  Give it a link, a name ("gimp") or a description ("a paint program").
+- **Tested, not guessed.** A tool ships only when its test passed twice in a row on a fresh copy of the app. The
+  rest are listed in the run's report with the reason.
+- **One tool call instead of a screenshot loop.** Tools return data like an API would: table rows keyed by their
+  column headers, form fields, the message the app showed. Choices the app offers are enums in the schema.
+- **Cents per app.** Agents read the accessibility tree, not screenshots, and every run stops at its budget.
+- **Learns what you ask for.** Name the tasks with `-t`; a research agent reads about the app on the web first, so
+  the explorers go straight to them ([Web research](research.md)).
+- **Signed in as you.** `--account` learns Slack, WhatsApp and other apps with your account, in a separate window,
+  and the driver itself refuses Send, Post and Delete while it learns ([Your own account](accounts.md)).
+- **Tools that act for real.** Sending a message or posting is learned up to the last control and ships untested
+  when the model is confident enough, and every call waits for your approval.
+- **Teach by showing.** `nightskill record` turns a task you do once into a tested tool ([Record](record.md)).
+- **Safe by default.** Tools that delete, overwrite, send or post wait for `nightskill approve`, and every call is
+  logged (`nightskill audit`) ([Safety](safety.md)).
+- **Self-healing.** `nightskill heal` tests every tool and repairs the broken ones, nightly with `schedule`, and
+  `diff` shows what changed.
+- **A shared hub.** Apps already learned install in one command, checked against their SHA-256; share yours with
+  `hub publish`.
+- **Works with your agent.** Claude Code, Codex, Gemini CLI, Copilot CLI or any MCP client; export to OpenAPI,
+  OpenAI or Anthropic tool schemas, a CLI or a REST server.
+- **Yours to keep.** An MCP server, Agent Skills and their tests, as plain files you can read before you run them.
+- **More.** Find bugs instead with `nightskill qa`, run and approve from Slack or WhatsApp, watch runs live in the
+  control room, and add a "learned by nightskill" badge to your app's README.
+
 ## What makes it work
 
 <div class="grid cards" markdown>
