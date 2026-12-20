@@ -489,7 +489,9 @@ def tool_prefix(app_name: str) -> str:
     return f"app_{prefix}" if prefix[0].isdigit() else prefix
 
 
-async def generate_for_run(run_id: str, app_name: str, only: list[str] | None = None, e2e: bool | None = None) -> dict[str, Any]:
+async def generate_for_run(run_id: str, app_name: str, only: list[str] | None = None, e2e: bool | None = None,
+                          previous: dict[str, Any] | None = None) -> dict[str, Any]:
+    """`previous` is this run's earlier result, when this is its repair round: the report then covers both rounds."""
     from nightskill.agents.research import focus
 
     # With the user's targets the tools to build are those tasks; otherwise the research's tasks join the hint.
@@ -978,6 +980,9 @@ async def generate_for_run(run_id: str, app_name: str, only: list[str] | None = 
          "untested": t.untested or "", "confidence": t.confidence, "confidence_why": t.confidence_why}
         for t in all_tools
     ]
+    if not candidates and kept and e2e_result.get("reason") == "no verified tool":
+        e2e_result = {"status": "skipped", "reason": "no new tool to test: the shipped tools were verified before"}
+    tools_out, test_results, e2e_result = merge_previous(previous, tools_out, test_results, e2e_result)
     report = await write_report(run_id, app, tools_out, l2_items, graph, e2e_result, test_results, missing)
     result = {
         "tools": tools_out,
@@ -989,12 +994,30 @@ async def generate_for_run(run_id: str, app_name: str, only: list[str] | None = 
         "report": str(report),
         "missing": missing,
         "fixed_by_test": fixed_by_test,
+        "tests": test_results,
     }
     await emit(run_id, "generation", {"phase": "done", **{k: v for k, v in result.items() if k != "tools"},
                                       "tools": [{"name": t["name"], "status": t["status"]} for t in tools_out]})
     log.info("generation_done", run_id=run_id, app=app_name, verified=result["verified"], failed=result["failed"],
              e2e=e2e_result.get("status"))
     return result
+
+
+def merge_previous(previous: dict[str, Any] | None, tools: list[dict[str, Any]], tests: dict[str, Any],
+                   e2e: dict[str, Any]) -> tuple[list[dict[str, Any]], dict[str, Any], dict[str, Any]]:
+    """A repair round rebuilds only the failed tools, so on its own its report said "Nothing was skipped",
+    "No tests ran" and "no verified tool" after a run whose first round had tested 36 tools, dropped 5 and
+    passed the Claude Code test. The round's results go over the earlier ones: a tool it repaired shows its new
+    status, a tool it could not rebuild keeps its earlier failure, and an e2e test it did not run keeps the
+    earlier outcome."""
+    if not previous:
+        return tools, tests, e2e
+    names = {t["name"] for t in tools}
+    merged = tools + [t for t in previous.get("tools") or [] if t.get("name") not in names]
+    earlier_e2e = previous.get("e2e") or {}
+    if e2e.get("status") == "skipped" and earlier_e2e.get("status") not in (None, "skipped"):
+        e2e = earlier_e2e
+    return merged, {**(previous.get("tests") or {}), **tests}, e2e
 
 
 _DANGER_PREFIX = re.compile(r"^\s*DANGEROUS[^:]*:\s*", re.I)
