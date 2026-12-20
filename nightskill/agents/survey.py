@@ -26,15 +26,17 @@ tasks the menus do not cover go on it as tasks, which the planner gives to group
 from __future__ import annotations
 
 import asyncio
+import re
 import shlex
 import time
-from typing import Any, Callable
+from collections.abc import Awaitable, Callable
+from typing import Any
 
 from langchain_core.messages import HumanMessage, SystemMessage
 from pydantic import BaseModel, Field
 
 from nightskill.drivers.base import Action, Element, Snapshot
-from nightskill.drivers.statehash import state_hash
+from nightskill.drivers.statehash import normalize_title, state_hash
 from nightskill.log import get_logger
 from nightskill.models.llm import CallContext, invoke
 from nightskill.prompts import render
@@ -48,6 +50,17 @@ MAX_ITEMS_PER_MENU = 80  # a "recent files" list is data: its first entries are 
 MAX_DEPTH = 4
 CRAWL_SECONDS = 900.0
 SETTLE_S = 0.4
+DIALOG_SECONDS = 1800.0  # the sweep of the dialogs, at about 6 s a dialog
+DIALOG_WAIT_S = 4.0      # for a dialog to open after its menu entry was clicked
+CLOSE_WAIT_S = 3.0
+POLL_S = 0.3
+# Entries whose dialog is opened only by a group that means to: they reach other people or remove things.
+NO_SWEEP = re.compile(r"\b(print|send|e-?mail|mail|quit|exit|log ?out|sign ?out|delete|remove|purge|empty|"
+                      r"uninstall|install|update|upgrade|buy|order|pay|share|publish|upload|post)\b", re.I)
+CLOSE_NAMES = ("Cancel", "Close", "_Cancel", "_Close")
+FIELD_ROLES = {"text", "entry", "spin button", "combo box", "slider", "password text"}
+
+Record = Callable[[Snapshot, Action, Snapshot], Awaitable[None]]
 
 
 class MenuEntry(BaseModel):
@@ -61,12 +74,21 @@ class MenuEntry(BaseModel):
         return " > ".join(self.route)
 
 
+class Dialog(BaseModel):
+    route: list[str]
+    window: str = ""
+    controls: list[str] = Field(default_factory=list, description="'spin button 'Width' = 640', in screen order")
+
+
 class Survey(BaseModel):
     menus: list[MenuEntry] = Field(default_factory=list)
     opened: int = 0          # menus and submenus opened
     failed: list[str] = Field(default_factory=list)  # routes that would not open
     with_file: str = ""      # the sample file the app was opened with for its greyed out menus
     seconds: float = 0.0
+    dialogs: list[Dialog] = Field(default_factory=list)  # what the menu entries ending in "..." opened
+    dialog_failed: int = 0   # dialogs that would not open or close
+    dialog_seconds: float = 0.0
 
 
 def _depth(path: str) -> int:
@@ -91,13 +113,21 @@ def children(snap: Snapshot, menu: Element) -> list[Element]:
     return [e for e in out if (e.name or "").strip()]
 
 
+_STATE_SUFFIX = re.compile(r"\s*\([^()]*\)$")
+
+
+def bare(label: str) -> str:
+    """A menu's label without the state some apps add to it: GIMP's "Zoom (100%)" is "Zoom" with no image open."""
+    return _STATE_SUFFIX.sub("", (label or "").strip())
+
+
 def find_menu(snap: Snapshot, name: str, inside: str = "") -> Element | None:
-    """The menu called `name`, inside the menu at path `inside` when given (two menus share 'Transform')."""
-    for e in snap.elements:
-        if e.role in MENU_ROLES and (e.name or "").strip() == name and (not inside or e.path.startswith(inside + ".")):
-            if "insensitive" not in e.states:
-                return e
-    return None
+    """The menu called `name`, inside the menu at path `inside` when given (two menus share 'Transform'). A label
+    with a state in parentheses matches without it ("Zoom (100%)" for "Zoom") when no label matches exactly."""
+    menus = [e for e in snap.elements if e.role in MENU_ROLES and (not inside or e.path.startswith(inside + "."))
+             and "insensitive" not in e.states]
+    return (next((e for e in menus if (e.name or "").strip() == name), None)
+            or next((e for e in menus if bare(e.name) == bare(name)), None))
 
 
 def is_open(snap: Snapshot, menu: Element) -> bool:
@@ -120,8 +150,20 @@ async def close_menus(driver: Any, snap: Snapshot | None = None) -> Snapshot:
     return snap
 
 
-async def open_route(driver: Any, route: list[str]) -> tuple[Snapshot, Element] | None:
-    """Opens the menus of `route` from the menu bar, by name: the snapshot with the last one open, and it."""
+async def clear_start(driver: Any, snap: Snapshot) -> Snapshot:
+    """The app as it opens, without a dialog in front of it: GIMP opened after a crash asks about Image Recovery
+    first, and its menus do nothing until the question is gone. Escape (twice at most) answers it the safe way."""
+    for _ in range(2):
+        if len(snap.windows) < 2 or snap.window_title == snap.windows[0]:
+            return snap
+        await driver.act(Action(kind="key", keys="Escape"))
+        snap = await _snap(driver)
+    return snap
+
+
+async def open_route(driver: Any, route: list[str], record: Record | None = None) -> tuple[Snapshot, Element] | None:
+    """Opens the menus of `route` from the menu bar, by name: the snapshot with the last one open, and it.
+    `record` is told every click with the screens before and after it."""
     snap = await close_menus(driver)
     inside = ""
     menu: Element | None = None
@@ -130,8 +172,12 @@ async def open_route(driver: Any, route: list[str]) -> tuple[Snapshot, Element] 
         if menu is None:
             return None
         if not (i == len(route) - 1 and is_open(snap, menu)):
-            await driver.act(Action(kind="click", element_id=menu.id, selector=menu.selector()))
-            snap = await _snap(driver)
+            act = Action(kind="click", element_id=menu.id, selector=menu.selector())
+            await driver.act(act)
+            after = await _snap(driver)
+            if record is not None:
+                await record(snap, act, after)
+            snap = after
             menu = find_menu(snap, name, inside) or menu
         inside = menu.path
     if menu is None or not is_open(snap, menu):
@@ -190,6 +236,121 @@ def merge_surveys(first: Survey, second: Survey) -> Survey:
     failed = [f for f in first.failed if f.lower() not in by_path] + second.failed
     return Survey(menus=list(by_path.values()), opened=first.opened + second.opened, failed=failed,
                   with_file=second.with_file, seconds=first.seconds + second.seconds)
+
+
+def opens_dialog(label: str) -> bool:
+    """A menu entry whose label ends in "..." opens a dialog that asks for something before it acts."""
+    return label.rstrip().endswith(("...", "\u2026"))
+
+
+def dialog_entries(s: Survey) -> list[MenuEntry]:
+    """The entries the sweep opens: every one that opens a dialog, except what reaches other people or removes
+    things (Print..., Send by Email...), which only a group that means to opens."""
+    from nightskill.agents.safety import is_hard_danger
+    from nightskill.agents.todo import SKIP_NAME
+
+    out, seen = [], set()
+    for m in s.menus:
+        name = m.route[-1]
+        if m.role not in ITEM_ROLES or not opens_dialog(name) or m.path.lower() in seen:
+            continue
+        if SKIP_NAME.search(name) or is_hard_danger(name) or NO_SWEEP.search(name):
+            continue
+        seen.add(m.path.lower())
+        out.append(m)
+    return out
+
+
+def _windows(snap: Snapshot) -> list[str]:
+    return sorted(normalize_title(w) for w in snap.windows)
+
+
+def _menu_open(snap: Snapshot) -> bool:
+    return any(is_open(snap, m) for m in top_menus(snap))
+
+
+def dialog_controls(base: Snapshot, snap: Snapshot, limit: int = 40) -> list[str]:
+    """The controls of the windows `snap` has and `base` had not: the dialog's fields, buttons and lists."""
+    old = set(base.windows)
+    out = []
+    for e in snap.actionable():
+        if not e.window or e.window in old or e.role in ("icon", "filler", "panel"):
+            continue
+        if e.name or e.value or e.role in FIELD_ROLES:  # an unnamed field is still where the user types
+            out.append(e.label() + (f" = {e.value[:40]}" if e.value and e.name and e.value != e.name else ""))
+    return out[:limit]
+
+
+async def _wait(driver: Any, ok: Callable[[Snapshot], bool], seconds: float) -> Snapshot | None:
+    end = time.monotonic() + seconds
+    while True:
+        await asyncio.sleep(POLL_S)
+        snap = await driver.snapshot()
+        if ok(snap):
+            return snap
+        if time.monotonic() > end:
+            return None
+
+
+async def close_dialog(driver: Any, base_windows: list[str]) -> bool:
+    """Escape, then Cancel or Close: True when the app is back to the windows it had."""
+    await driver.act(Action(kind="key", keys="Escape"))
+    if await _wait(driver, lambda s: _windows(s) == base_windows, CLOSE_WAIT_S) is not None:
+        return True
+    snap = await driver.snapshot()
+    for e in snap.actionable():
+        if e.role == "push button" and (e.name or "").strip() in CLOSE_NAMES and e.window not in base_windows:
+            await driver.act(Action(kind="click", element_id=e.id, selector=e.selector()))
+            if await _wait(driver, lambda s: _windows(s) == base_windows, CLOSE_WAIT_S) is not None:
+                return True
+            break
+    return False
+
+
+async def sweep(driver: Any, entries: list[MenuEntry], *, record: Record | None = None,
+                on_step: Callable[[str], None] | None = None, deadline: float | None = None,
+                relaunch: Callable[[], Awaitable[Snapshot]] | None = None) -> tuple[list[Dialog], int]:
+    """Opens the dialog of every entry once and closes it again without changing anything: (what each showed,
+    how many would not open or close). Only the entry's menus and the entry are clicked, then Escape (or Cancel);
+    a dialog that will not close gets the app opened again (`relaunch`)."""
+    step = on_step or (lambda _m: None)
+    deadline = deadline or time.monotonic() + DIALOG_SECONDS
+    base = await close_menus(driver)
+    base_windows = _windows(base)
+    out: list[Dialog] = []
+    failed = 0
+    for n, m in enumerate(entries, 1):
+        if time.monotonic() > deadline:
+            step(f"dialogs: time is up after {n - 1} of {len(entries)}")
+            break
+        if n % 25 == 0:
+            step(f"dialogs: {n} of {len(entries)} opened and closed")
+        opened = await open_route(driver, m.route[:-1], record=record)
+        if opened is None:
+            failed += 1
+            continue
+        snap, menu = opened
+        el = next((e for e in children(snap, menu) if e.role in ITEM_ROLES and (e.name or "").strip() == m.route[-1]), None)
+        if el is None or "insensitive" in el.states:
+            await close_menus(driver, snap)
+            continue
+        act = Action(kind="click", element_id=el.id, selector=el.selector())
+        await driver.act(act)
+        after = await _wait(driver, lambda s: _windows(s) != base_windows and not _menu_open(s), DIALOG_WAIT_S)
+        if after is not None:
+            if record is not None:
+                await record(snap, act, after)
+            out.append(Dialog(route=m.route, window=after.window_title, controls=dialog_controls(base, after)))
+            if await close_dialog(driver, base_windows):
+                continue
+        failed += 1
+        now = await driver.snapshot()
+        if _windows(now) != base_windows or _menu_open(now):  # something is still open: start again
+            if relaunch is None:
+                break
+            base = await relaunch()
+            base_windows = _windows(base)
+    return out, failed
 
 
 def greyed_menus(s: Survey) -> set[str]:

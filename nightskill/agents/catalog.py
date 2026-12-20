@@ -130,7 +130,9 @@ def is_navigation(edge: dict[str, Any]) -> bool:
 
 
 def routes(states: list[dict[str, Any]], edges: list[dict[str, Any]]) -> dict[str, list[dict[str, Any]]]:
-    """The shortest recorded route from the app's first screen to every screen it reaches."""
+    """The shortest recorded route from the app's first screen to every screen it reaches. A part of the graph the
+    first screen does not reach (the survey's dialogs, read with a picture open in GIMP) gets its routes from its
+    own first screen: one no recorded action leads to."""
     usable = [e for e in edges if e["to_hash"] not in ("?", e["from_hash"]) and not edge_blocked(e)]
     if not usable:
         return {}
@@ -138,14 +140,21 @@ def routes(states: list[dict[str, Any]], edges: list[dict[str, Any]]) -> dict[st
     adj: dict[str, list[dict[str, Any]]] = {}
     for e in usable:
         adj.setdefault(e["from_hash"], []).append(e)
-    out = {root: []}
-    queue = deque([root])
-    while queue:
-        h = queue.popleft()
-        for e in adj.get(h, []):
-            if e["to_hash"] not in out:
-                out[e["to_hash"]] = [*out[h], e]
-                queue.append(e["to_hash"])
+    reached = {e["to_hash"] for e in usable}
+    order = [root, *(s["hash"] for s in states if s["hash"] not in reached),
+             *dict.fromkeys(e["from_hash"] for e in usable)]
+    out: dict[str, list[dict[str, Any]]] = {}
+    for start in order:
+        if start in out or start not in adj and start != root:
+            continue
+        out[start] = []
+        queue = deque([start])
+        while queue:
+            h = queue.popleft()
+            for e in adj.get(h, []):
+                if e["to_hash"] not in out:
+                    out[e["to_hash"]] = [*out[h], e]
+                    queue.append(e["to_hash"])
     return out
 
 
@@ -237,7 +246,8 @@ def candidate_paths(states: list[dict[str, Any]], edges: list[dict[str, Any]], k
         before = route.get(e["from_hash"])
         # The same button clicked on many screens: the one whose cleaned route is shortest. Sort clicked while a
         # spell check question was open has a longer cleaned route than Sort clicked on the sheet.
-        chain = refine([*(before or []), e], root, by_hash) if before is not None else [e]
+        start = (before[0]["from_hash"] if before else e["from_hash"]) if before is not None else root
+        chain = refine([*(before or []), e], start, by_hash) if before is not None else [e]
         length = len(chain) if before is not None else 99
         # Equal routes: the one whose action showed something (Sort that opened its dialog, not Sort clicked
         # behind a message box with no visible change).

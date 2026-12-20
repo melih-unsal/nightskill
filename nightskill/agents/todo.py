@@ -196,16 +196,19 @@ def menu_route(snap: Snapshot, el: Element) -> list[str]:
 
 
 def _menu_named(snap: Snapshot, name: str, inside: str) -> Element | None:
-    for e in snap.actionable():
-        if e.role == "menu" and (e.name or "").strip() == name and (not inside or e.path.startswith(inside + ".")):
-            return e
-    return None
+    from nightskill.agents.survey import bare
+
+    menus = [e for e in snap.actionable() if e.role == "menu" and (not inside or e.path.startswith(inside + "."))]
+    return (next((e for e in menus if (e.name or "").strip() == name), None)
+            or next((e for e in menus if bare(e.name) == bare(name)), None))
 
 
 def route_step(snap: Snapshot, route: list[str]) -> Element | None:
     """The menu to click next on the way to the last entry of `route`: the deepest menu of the route that is on
     screen and whose next label is not, so each click opens one more level. None when the route's first menu is
     not on screen (a dialog is open) or the entry itself is already showing."""
+    from nightskill.agents.survey import bare
+
     if len(route) < 2:
         return None
     found: list[Element | None] = []
@@ -221,7 +224,9 @@ def route_step(snap: Snapshot, route: list[str]) -> Element | None:
         if el is None:
             continue
         nxt = route[i + 1]
-        shown = any((e.name or "").strip() == nxt and e.path.startswith(el.path + ".") for e in snap.actionable())
+        shown = any(bare((e.name or "").strip()) == bare(nxt) and e.path.startswith(el.path + ".") for e in snap.actionable())
+        if not shown and any(e.path.startswith(el.path + ".") for e in snap.elements):
+            return None  # the menu is open and the next entry is not in it (greyed out): clicking would close it
         return None if shown and i == len(route) - 2 else el if not shown else None
     return None
 
@@ -322,6 +327,11 @@ async def finish(app: str, keys: list[str]) -> None:
 
 def is_task(item: dict[str, Any]) -> bool:
     return str(item.get("key", "")).startswith("task|")
+
+
+def task_name(item: dict[str, Any]) -> str:
+    """'crop the image with the Crop tool' for the task item of that name."""
+    return str(item.get("key", "")).partition("|")[2]
 
 
 def split(items: list[dict[str, Any]], n: int) -> list[list[dict[str, Any]]]:

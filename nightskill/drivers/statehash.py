@@ -27,6 +27,23 @@ def normalize_text(text: str) -> str:
     return text[:40]
 
 
+# Menu entries named after the last thing done: GIMP's Repeat "Gaussian Blur", Re-Show "Gaussian Blur" and Undo
+# Gaussian Blur, LibreOffice's Undo: Typing. The entry is the same place whatever was done last.
+_LAST_ACTION = re.compile(r"^(undo|redo|repeat|re-?show|re-?apply|reapply|fade)\b", re.I)
+# A state some apps show in a menu's label: GIMP's Zoom (100%) and Flip & Rotate (0 degrees) with an image open.
+_LABEL_STATE = re.compile(r"\s*\([^()]*\)$")
+
+
+def stable_label(role: str, name: str) -> str:
+    if role in ("menu", "menu item", "menuitem", "check menu item", "radio menu item"):
+        m = _LAST_ACTION.match((name or "").strip())
+        if m:
+            return m.group(1)
+        if role == "menu":
+            return _LABEL_STATE.sub("", name or "")
+    return name
+
+
 def normalize_title(title: str) -> str:
     title = (title or "").lstrip("*").strip()
     # Editors put the document name first: "notes.txt - Mousepad" -> "- mousepad". GIMP uses an en dash, and the
@@ -76,7 +93,7 @@ def structure(snapshot: Snapshot) -> dict:
             continue
         if inside_item(e) or e.attrs.get("live"):  # a list's rows, a notification: content, not the place
             continue
-        sig.append(f"{e.role}:{normalize_text(label_only(e.name) if web else e.name)}")
+        sig.append(f"{e.role}:{normalize_text(label_only(e.name) if web else stable_label(e.role, e.name))}")
     windows = sorted(normalize_title(w) for w in snapshot.windows)
     out = {
         "window": normalize_title(snapshot.window_title),
