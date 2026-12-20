@@ -224,3 +224,21 @@ nightskill version
 ```bash
 pip install -U "nightskill[lite]"
 ```
+
+## 0.8.10: edits on a real picture
+
+Learning all of GIMP on 0.8.9 gave 28 verified tools in 43 minutes for $1.36, and showed what to fix:
+
+- **Edits are tested on content.** GIMP opens with no image, and some tests rotated or cropped an empty window. Codegen
+  now knows what a fresh copy needs, and the tests of an edit open the sample picture first (or create an image).
+  Groups open it too, instead of an empty document whose edits show nothing.
+- **Exports do not meet old files.** The sample folder is cleaned before every launch and reset, so an export test
+  is never asked "Replace?" about a file an earlier group saved.
+- **`CLAUDE_CONFIG_DIR` is respected** by `--connect claude` and `install-skills`.
+
+Rotate, crop to content and export as PNG on GIMP now ship with an open tool, an image info tool and a check that a
+file exists: 6 verified tools, none failed, in 10 minutes.
+
+```bash
+pip install -U "nightskill[lite]"
+```
