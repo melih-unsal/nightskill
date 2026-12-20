@@ -1,5 +1,5 @@
 {
-  "generated": "2026-12-19T14:08:07+00:00",
+  "generated": "2026-12-20T13:11:29+00:00",
   "apps": [
     {
       "name": "abiword",
@@ -603,6 +603,341 @@
         "skills/gedit-find-replace-all/SKILL.md": "e3c726ae41ee939a9daaefc104688ca4e5f07c310876ef11ffdf37148789ff74",
         "skills/gedit-find-replace-count/SKILL.md": "b84fc9d80f8a79bb5eb6a89dab17f323d286f4de153904ccedb5ea262c23b151",
         "skills/gedit-write-text/SKILL.md": "46b91c7dbd47873f07c1460cdcc0f6111507c7f121f3a4cfdeed5a4c3a02df42"
+      }
+    },
+    {
+      "name": "gimp-2-10",
+      "title": "GNU Image Manipulation Program",
+      "kind": "desktop",
+      "platform": "linux",
+      "launch": "gimp-2.10",
+      "about": "",
+      "tools": [
+        {
+          "name": "gimp_2_10_open_image",
+          "description": "Opens an image file from its full path in a new image window. Returns the window title with the image size.",
+          "by": [
+            "melih-unsal"
+          ]
+        },
+        {
+          "name": "gimp_2_10_new_image",
+          "description": "Creates a blank image with the default 1920x1080 size. Returns the window title with the image size.",
+          "by": [
+            "melih-unsal"
+          ]
+        },
+        {
+          "name": "gimp_2_10_scale_image",
+          "description": "Scales the open image to a new width and height in pixels. Returns the window title with the new size.",
+          "by": [
+            "melih-unsal"
+          ]
+        },
+        {
+          "name": "gimp_2_10_rotate_image",
+          "description": "Rotates the open image 90 degrees clockwise. Returns the window title with the swapped size.",
+          "by": [
+            "melih-unsal"
+          ]
+        },
+        {
+          "name": "gimp_2_10_adjust_brightness",
+          "description": "Changes the brightness of the open image via Colors > Brightness-Contrast. Returns the window title, which gains an asterisk.",
+          "by": [
+            "melih-unsal"
+          ]
+        },
+        {
+          "name": "gimp_2_10_add_layer",
+          "description": "Adds a new layer with a given name and opacity to the open image. Returns the window title, which shows the new layer count.",
+          "by": [
+            "melih-unsal"
+          ]
+        },
+        {
+          "name": "gimp_2_10_duplicate_layer",
+          "description": "Duplicates the active layer into a new layer above it. Returns the layer names in stack order.",
+          "by": [
+            "melih-unsal"
+          ]
+        },
+        {
+          "name": "gimp_2_10_delete_layer",
+          "description": "Deletes the active layer of the open image. Returns the window title with the layer count after deletion.",
+          "by": [
+            "melih-unsal"
+          ]
+        },
+        {
+          "name": "gimp_2_10_undo",
+          "description": "Undoes the last change to the open image. Returns the window title after the undo.",
+          "by": [
+            "melih-unsal"
+          ]
+        },
+        {
+          "name": "gimp_2_10_new_image_zoom_fit",
+          "description": "Creates a blank image and turns on zoom-to-fit so the image fits the window. Returns the window title with the image size.",
+          "by": [
+            "melih-unsal"
+          ]
+        },
+        {
+          "name": "gimp_2_10_duplicate_image",
+          "description": "Makes a copy of the open image as a new untitled image window, leaving the original untouched. Returns the window title of the new image.",
+          "by": [
+            "melih-unsal"
+          ]
+        },
+        {
+          "name": "gimp_2_10_new_image_from_visible",
+          "description": "Creates a new single-layer image from the visible layers without changing the original. Returns the window title.",
+          "by": [
+            "melih-unsal"
+          ]
+        },
+        {
+          "name": "gimp_2_10_save_to_channel",
+          "description": "Saves the current selection of the open image as a channel for later reuse. Returns the window title of the image.",
+          "by": [
+            "melih-unsal"
+          ]
+        },
+        {
+          "name": "gimp_2_10_fit_canvas_to_layers",
+          "description": "Resizes the canvas of the open image to fit its layers exactly. Returns the window title with the image size.",
+          "by": [
+            "melih-unsal"
+          ]
+        },
+        {
+          "name": "gimp_2_10_set_canvas_size",
+          "description": "Changes the canvas width, height and offset of the open image and chooses how the new area is filled. Returns the window title with the new size.",
+          "by": [
+            "melih-unsal"
+          ]
+        },
+        {
+          "name": "gimp_2_10_lock_layer_pixels",
+          "description": "Turns the pixel lock of the active layer on or off. Returns whether the lock is on.",
+          "by": [
+            "melih-unsal"
+          ]
+        },
+        {
+          "name": "gimp_2_10_lock_layer_position",
+          "description": "Turns the position and size lock of the active layer on. Returns whether the lock is on.",
+          "by": [
+            "melih-unsal"
+          ]
+        },
+        {
+          "name": "gimp_2_10_choose_text_color",
+          "description": "Sets the text tool color from an HTML notation value such as ff0000 in the Text Color dialog. Returns the HTML notation shown in the dialog before it is confirmed.",
+          "by": [
+            "melih-unsal"
+          ]
+        },
+        {
+          "name": "gimp_2_10_new_custom_image",
+          "description": "Creates a new blank image of a chosen width and height in pixels. Returns the image window title, which shows the new size.",
+          "by": [
+            "melih-unsal"
+          ]
+        },
+        {
+          "name": "gimp_2_10_adjust_hue_saturation",
+          "description": "Changes the lightness of the open image through Colors > Hue-Saturation. Returns the window title, which gains an asterisk.",
+          "by": [
+            "melih-unsal"
+          ]
+        },
+        {
+          "name": "gimp_2_10_flip_horizontal",
+          "description": "Flips the open image horizontally via Image > Transform. Returns the window title, which gains an asterisk.",
+          "by": [
+            "melih-unsal"
+          ]
+        },
+        {
+          "name": "gimp_2_10_flip_vertical",
+          "description": "Flips the open image vertically via Image > Transform. Returns the window title, which gains an asterisk.",
+          "by": [
+            "melih-unsal"
+          ]
+        },
+        {
+          "name": "gimp_2_10_rotate_180",
+          "description": "Rotates the open image 180 degrees via Image > Transform. Returns the window title, which gains an asterisk.",
+          "by": [
+            "melih-unsal"
+          ]
+        },
+        {
+          "name": "gimp_2_10_crop_to_content",
+          "description": "Crops the open image to its content via Image > Crop to Content. Returns the window title with the image size.",
+          "by": [
+            "melih-unsal"
+          ]
+        },
+        {
+          "name": "gimp_2_10_flatten_image",
+          "description": "Flattens all layers of the open image into one layer via Image > Flatten Image. Returns the window title with the layer count.",
+          "by": [
+            "melih-unsal"
+          ]
+        },
+        {
+          "name": "gimp_2_10_add_layer_group",
+          "description": "Adds a new layer group to the open image and returns the image window title, which shows the new layer count.",
+          "by": [
+            "melih-unsal"
+          ]
+        },
+        {
+          "name": "gimp_2_10_convert_grayscale",
+          "description": "Converts the open image to Grayscale mode. Returns the image window title, which shows the Grayscale mode.",
+          "by": [
+            "melih-unsal"
+          ]
+        },
+        {
+          "name": "gimp_2_10_export_image",
+          "description": "Exports the open image to a file; the extension sets the format. Returns the image window title, which shows (exported).",
+          "by": [
+            "melih-unsal"
+          ]
+        },
+        {
+          "name": "gimp_2_10_lower_layer",
+          "description": "Moves the active layer one step down in the layer stack. Returns the layer names in stack order.",
+          "by": [
+            "melih-unsal"
+          ]
+        },
+        {
+          "name": "gimp_2_10_raise_layer",
+          "description": "Moves the active layer one step up in the layer stack. Returns the layer names in stack order.",
+          "by": [
+            "melih-unsal"
+          ]
+        },
+        {
+          "name": "gimp_2_10_merge_down",
+          "description": "Merges the active layer into the visible layer below it. Returns the window title with the layer count.",
+          "by": [
+            "melih-unsal"
+          ]
+        },
+        {
+          "name": "gimp_2_10_revert_image",
+          "description": "Reverts the open image to its saved state, discarding unsaved edits. Returns the window title afterwards.",
+          "by": [
+            "melih-unsal"
+          ]
+        }
+      ],
+      "contributors": [
+        {
+          "github": "melih-unsal",
+          "tools": 32
+        }
+      ],
+      "cost_usd": 0.8873,
+      "screens": 141,
+      "actions": 340,
+      "run_id": "gimp-2-10-12201158-2928",
+      "learned_at": "2026-12-20",
+      "files": [
+        "app_graph.json",
+        "badge.json",
+        "badge.svg",
+        "contributors.json",
+        "mcp_server/ns_runtime.py",
+        "mcp_server/requirements.txt",
+        "mcp_server/server.py",
+        "mcp_server/tests/pytest.ini",
+        "mcp_server/tests/test_gimp_2_10_tools.py",
+        "mcp_server/tool_specs.json",
+        "report.md",
+        "skills/gimp-2-10-add-layer-group/SKILL.md",
+        "skills/gimp-2-10-add-layer/SKILL.md",
+        "skills/gimp-2-10-adjust-brightness/SKILL.md",
+        "skills/gimp-2-10-adjust-hue-saturation/SKILL.md",
+        "skills/gimp-2-10-choose-text-color/SKILL.md",
+        "skills/gimp-2-10-convert-grayscale/SKILL.md",
+        "skills/gimp-2-10-crop-to-content/SKILL.md",
+        "skills/gimp-2-10-delete-layer/SKILL.md",
+        "skills/gimp-2-10-duplicate-image/SKILL.md",
+        "skills/gimp-2-10-duplicate-layer/SKILL.md",
+        "skills/gimp-2-10-export-image/SKILL.md",
+        "skills/gimp-2-10-fit-canvas-to-layers/SKILL.md",
+        "skills/gimp-2-10-flatten-image/SKILL.md",
+        "skills/gimp-2-10-flip-horizontal/SKILL.md",
+        "skills/gimp-2-10-flip-vertical/SKILL.md",
+        "skills/gimp-2-10-lock-layer-pixels/SKILL.md",
+        "skills/gimp-2-10-lock-layer-position/SKILL.md",
+        "skills/gimp-2-10-lower-layer/SKILL.md",
+        "skills/gimp-2-10-merge-down/SKILL.md",
+        "skills/gimp-2-10-new-custom-image/SKILL.md",
+        "skills/gimp-2-10-new-image-from-visible/SKILL.md",
+        "skills/gimp-2-10-new-image-zoom-fit/SKILL.md",
+        "skills/gimp-2-10-new-image/SKILL.md",
+        "skills/gimp-2-10-open-image/SKILL.md",
+        "skills/gimp-2-10-raise-layer/SKILL.md",
+        "skills/gimp-2-10-revert-image/SKILL.md",
+        "skills/gimp-2-10-rotate-180/SKILL.md",
+        "skills/gimp-2-10-rotate-image/SKILL.md",
+        "skills/gimp-2-10-save-to-channel/SKILL.md",
+        "skills/gimp-2-10-scale-image/SKILL.md",
+        "skills/gimp-2-10-set-canvas-size/SKILL.md",
+        "skills/gimp-2-10-undo/SKILL.md"
+      ],
+      "sha256": {
+        "app_graph.json": "1744d6546cb38af645acbdbd89823a451fbe99fb11c28c6272536a153940b10f",
+        "badge.json": "452560d2fe8bb9934a815eb87ef88fb5969e00530361d99539db60e03b797c55",
+        "badge.svg": "4bb27d821eb790a9c582c05d9c0d00a9a82a013b4d802490e950fd9d5f09221d",
+        "contributors.json": "301bd135c0b6b614ef7a98d191ea53059b0217f5fa720b4da6af8e0cc6e68107",
+        "mcp_server/ns_runtime.py": "cc87fe286dcbd54fefe8f8949195d66d34758e8b8ac56ce5f1ff21c904fe89d2",
+        "mcp_server/requirements.txt": "92ec64cdffd761d398228fee785a418c7bd39a1ab24e7e0b61457ebb9e57c30d",
+        "mcp_server/server.py": "9b5ead2ea7a2595bfdf27095f1654db9e7da6504315aac738e63ec6fd30523cb",
+        "mcp_server/tests/pytest.ini": "cebdc9ab7501b884aefd675a8312e9c55e7d4c92d6fe930b72b5c60aa92edd44",
+        "mcp_server/tests/test_gimp_2_10_tools.py": "48e20cbbb153bd0e54154a4593c7079ef007d53ef1b726f83451d9b5d5b4901b",
+        "mcp_server/tool_specs.json": "2dbd5202c2494175fd8e71cee8aaf6c20ee7d835262e2883d2440e5165c1e4d3",
+        "report.md": "65a0ab017d2cff5aa1264791de44b6e2d593f65dacf1f252eecd40c84bcf238f",
+        "skills/gimp-2-10-add-layer-group/SKILL.md": "d10de624acea785d034303ee07fb3eb69558cd17712d9d67dce60da8e7eba31b",
+        "skills/gimp-2-10-add-layer/SKILL.md": "feb3f5b2a8cc66267322b28f012a4956a01e1a0b303ed8c44b3a4ecaa47b4f9d",
+        "skills/gimp-2-10-adjust-brightness/SKILL.md": "dd4fee2af916ba0527ade0954fa37f0a75f77cc6ab804ec3bb6701e76b2b08e2",
+        "skills/gimp-2-10-adjust-hue-saturation/SKILL.md": "4e04f83adc191bbf8baffdbbb21eed617d0d9b7c8243e90006d733fabf84ee37",
+        "skills/gimp-2-10-choose-text-color/SKILL.md": "66f2153c08e3df7104ae55e688c7a62877d6934b6c3a5e4d294117f0a158f52d",
+        "skills/gimp-2-10-convert-grayscale/SKILL.md": "2b79c9716d61209ce7d09a4d8f016b1762f08c9f5dd23ef4fd6cf52a36bf8873",
+        "skills/gimp-2-10-crop-to-content/SKILL.md": "558f7341197f9b9a979a79c24445ff9dc3ad97bcd5f38a323cf2cd294f5cdb11",
+        "skills/gimp-2-10-delete-layer/SKILL.md": "f17000314058f6ea400dd41fe5a08b7cdc6441729d1d6649d97130caba00ffd8",
+        "skills/gimp-2-10-duplicate-image/SKILL.md": "1e0df1cefcdcc2d1db2816738a786b555b4e372e5224596336775ce48014a10c",
+        "skills/gimp-2-10-duplicate-layer/SKILL.md": "d8b8635584abddf051ae06e58b3d6429021133195231ae61b195f8aa78284d6c",
+        "skills/gimp-2-10-export-image/SKILL.md": "cd1d7e9f6f97da90eae84ee04c7745d1ead9112a2035952a44ff87dd53874a09",
+        "skills/gimp-2-10-fit-canvas-to-layers/SKILL.md": "88e846b01d335847f2c10778bf7f9fce393499008f68953ee1021b9fb751b3b3",
+        "skills/gimp-2-10-flatten-image/SKILL.md": "dc978193451cadb090f3b2194ff0c80f080e4d9835bb31a6df3c02cb73b3cce2",
+        "skills/gimp-2-10-flip-horizontal/SKILL.md": "90ef0f20b79619ffbfdac59068dd6185e712eeaef5afc0b121adbe6944fdffbe",
+        "skills/gimp-2-10-flip-vertical/SKILL.md": "d637f373c279bd6395b989db232b75bf8208b906cef54f92991d32805866aac1",
+        "skills/gimp-2-10-lock-layer-pixels/SKILL.md": "717b00b5457fd3ae827aa499d8e82c9ead9aee365bddf6a1fe0649c8b258ab91",
+        "skills/gimp-2-10-lock-layer-position/SKILL.md": "6f3fbb8c4470a4f1e79d0d18bbcf6db5d70aff7f7d80235e281ede0b252ab0ec",
+        "skills/gimp-2-10-lower-layer/SKILL.md": "23543c6f7a26b0c112df5a17a22696bec25093f7cda694fdb92467541b9fab12",
+        "skills/gimp-2-10-merge-down/SKILL.md": "afeef0b00e87c5febe5dcb9cb3e652590a9a19f335a40af6f45776cb3227b388",
+        "skills/gimp-2-10-new-custom-image/SKILL.md": "f93012d835f1d159d1baffae8f5d30c76125c55e4c88725227c576732e765df4",
+        "skills/gimp-2-10-new-image-from-visible/SKILL.md": "848107e62a8dc12410707abdf221a8b626cf41afabc9dd87e5d4fccceab77f76",
+        "skills/gimp-2-10-new-image-zoom-fit/SKILL.md": "c47352cf72ee1a539527257145ad97e2ed4cf03198049d1d8fb2c559152e52fb",
+        "skills/gimp-2-10-new-image/SKILL.md": "ff57894e43dbc21a156a9b12074de1808cbcd77c8d17f3ecd72cd549cd5fc2cd",
+        "skills/gimp-2-10-open-image/SKILL.md": "f841613cf08b9f1406141094cedb9a254e554e5e9f107e157fd461b132c19e63",
+        "skills/gimp-2-10-raise-layer/SKILL.md": "4a672603564f564fda34fcfd5328680bb26945ab7a865168a167eba655cde981",
+        "skills/gimp-2-10-revert-image/SKILL.md": "7f26a9d9c500de167f0389c1852e89dcad80981ea15663ce0530dae5aab83fd8",
+        "skills/gimp-2-10-rotate-180/SKILL.md": "affe21830996440e581bae1cca3acfda838a5c00920585b68f6a121aafd6f46c",
+        "skills/gimp-2-10-rotate-image/SKILL.md": "6d01bd28ecd735e9e9162cbb591444a79b8c773359373238fd124b85f7c0ce28",
+        "skills/gimp-2-10-save-to-channel/SKILL.md": "f5c0b4351a1079fb9e9b0810f2cfe901383d0bb3a8f2bd89f1d52ceff671f32f",
+        "skills/gimp-2-10-scale-image/SKILL.md": "9ab4420bbe56b07d9948c6f2092a29cf75435fbb7c08c2c2153f11a6121be922",
+        "skills/gimp-2-10-set-canvas-size/SKILL.md": "a19189d7f1b5c3b007c02f39ed2a47be5ab75e9a5a4886dd8444110572559de9",
+        "skills/gimp-2-10-undo/SKILL.md": "ea1f728ae2c4a4b1b5c2f3229ca58a9885b6cff36fb52706ab8073dfcc327f12"
       }
     },
     {
