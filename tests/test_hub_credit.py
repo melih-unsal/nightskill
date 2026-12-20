@@ -73,8 +73,8 @@ def test_publish_credits_the_person_and_keeps_earlier_contributors(tmp_path: Pat
     index = json.loads((tmp_path / "work" / "hub" / "outputs" / hub.INDEX).read_text())
     [e] = [x for x in index["apps"] if x["name"] == "todo"]
     assert {c["github"] for c in e["contributors"]} == {"melih-unsal", "ada"}
-    pr = next(c for c in gh.calls if c[:3] == ["gh", "pr", "create"])
-    assert "Contributed by @ada" in pr[pr.index("--body") + 1]
+    pr = next(c for c in gh.calls if c[:3] == ["gh", "api", "repos/melih-unsal/nightskill/pulls"])
+    assert "Contributed by @ada" in next(a for a in pr if a.startswith("body="))
 
 
 def test_install_thanks_the_people_behind_the_app(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:
