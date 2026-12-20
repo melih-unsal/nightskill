@@ -566,7 +566,7 @@ def test_sample_files_are_a_colorful_photo_and_a_text_file(monkeypatch: pytest.M
     monkeypatch.setattr(samples.tempfile, "gettempdir", lambda: str(tmp_path))
     d = samples.ensure()
     img = Image.open(d / samples.PHOTO).convert("RGB")
-    assert img.size == (640, 400) and len(set(img.getdata())) > 50  # not one color: every edit shows
+    assert img.size == (640, 400) and len(img.getcolors(maxcolors=1 << 20) or []) > 50  # not one color: every edit shows
     (d / samples.PHOTO).write_bytes(b"exported over")
     samples.ensure()  # an export over the photo is undone before the next launch
     assert Image.open(d / samples.PHOTO).size == (640, 400)

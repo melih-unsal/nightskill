@@ -94,8 +94,8 @@ def test_publishing_an_app_the_hub_has_combines_it(tmp_path: Path) -> None:
     index = json.loads((tmp_path / "work" / "hub" / "outputs" / hub.INDEX).read_text())
     [e] = [x for x in index["apps"] if x["name"] == "todo"]
     assert len(e["tools"]) == 7
-    pr = next(c for c in gh.calls if c[:3] == ["gh", "pr", "create"])
-    assert "Combined with the hub's copy: 1 new (todo_items_left)" in pr[pr.index("--body") + 1]
+    pr = next(c for c in gh.calls if c[:3] == ["gh", "api", "repos/melih-unsal/nightskill/pulls"])
+    assert "Combined with the hub's copy: 1 new (todo_items_left)" in next(a for a in pr if a.startswith("body="))
 
 
 def test_the_cli_combines_another_copy_into_yours(tmp_path: Path) -> None:
