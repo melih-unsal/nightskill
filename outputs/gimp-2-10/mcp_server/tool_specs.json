@@ -1,0 +1,3574 @@
+{
+  "gimp_2_10_open_image": {
+    "name": "gimp_2_10_open_image",
+    "description": "Opens an image file from its full path in a new image window. Returns the window title with the image size.",
+    "params": [
+      {
+        "name": "file_path",
+        "type": "string",
+        "description": "Full path of the image, e.g. /tmp/nightskill-samples/photo.png",
+        "options": null
+      }
+    ],
+    "steps": [
+      {
+        "op": "key",
+        "role": null,
+        "name": null,
+        "text": null,
+        "keys": "Escape",
+        "param": null,
+        "clear": false,
+        "seconds": null,
+        "source": null,
+        "state": null,
+        "css": null
+      },
+      {
+        "op": "click",
+        "role": "menu",
+        "name": "File",
+        "text": null,
+        "keys": null,
+        "param": null,
+        "clear": false,
+        "seconds": null,
+        "source": null,
+        "state": null,
+        "css": null
+      },
+      {
+        "op": "click",
+        "role": "menu item",
+        "name": "Open...",
+        "text": null,
+        "keys": null,
+        "param": null,
+        "clear": false,
+        "seconds": null,
+        "source": null,
+        "state": null,
+        "css": null
+      },
+      {
+        "op": "type",
+        "role": "text",
+        "name": "Location",
+        "text": "{file_path}",
+        "keys": null,
+        "param": null,
+        "clear": true,
+        "seconds": null,
+        "source": null,
+        "state": null,
+        "css": null
+      },
+      {
+        "op": "key",
+        "role": null,
+        "name": null,
+        "text": null,
+        "keys": "Return",
+        "param": null,
+        "clear": false,
+        "seconds": null,
+        "source": null,
+        "state": null,
+        "css": null
+      },
+      {
+        "op": "wait",
+        "role": null,
+        "name": null,
+        "text": null,
+        "keys": null,
+        "param": null,
+        "clear": false,
+        "seconds": 2.0,
+        "source": null,
+        "state": null,
+        "css": null
+      },
+      {
+        "op": "read",
+        "role": null,
+        "name": null,
+        "text": null,
+        "keys": null,
+        "param": null,
+        "clear": false,
+        "seconds": null,
+        "source": "window",
+        "state": null,
+        "css": null
+      }
+    ],
+    "returns": "Window title of the opened image, including its size",
+    "tests": [
+      {
+        "args": [
+          {
+            "name": "file_path",
+            "value": "/tmp/nightskill-samples/photo.png"
+          }
+        ],
+        "setup": [],
+        "expect_contains": "640x400",
+        "expect_equals": null,
+        "contrast": null,
+        "options": null
+      }
+    ],
+    "evidence": [
+      127,
+      30,
+      69,
+      86
+    ],
+    "confidence": 0.85,
+    "confidence_why": "",
+    "capability": null,
+    "read_only": false,
+    "destructive": false,
+    "destructive_why": null,
+    "never": null,
+    "untested": null
+  },
+  "gimp_2_10_new_image": {
+    "name": "gimp_2_10_new_image",
+    "description": "Creates a blank image with the default 1920x1080 size. Returns the window title with the image size.",
+    "params": [],
+    "steps": [
+      {
+        "op": "key",
+        "role": null,
+        "name": null,
+        "text": null,
+        "keys": "Escape",
+        "param": null,
+        "clear": false,
+        "seconds": null,
+        "source": null,
+        "state": null,
+        "css": null
+      },
+      {
+        "op": "click",
+        "role": "menu",
+        "name": "File",
+        "text": null,
+        "keys": null,
+        "param": null,
+        "clear": false,
+        "seconds": null,
+        "source": null,
+        "state": null,
+        "css": null
+      },
+      {
+        "op": "click",
+        "role": "menu item",
+        "name": "New...",
+        "text": null,
+        "keys": null,
+        "param": null,
+        "clear": false,
+        "seconds": null,
+        "source": null,
+        "state": null,
+        "css": null
+      },
+      {
+        "op": "click",
+        "role": "push button",
+        "name": "OK",
+        "text": null,
+        "keys": null,
+        "param": null,
+        "clear": false,
+        "seconds": null,
+        "source": null,
+        "state": null,
+        "css": null
+      },
+      {
+        "op": "wait",
+        "role": null,
+        "name": null,
+        "text": null,
+        "keys": null,
+        "param": null,
+        "clear": false,
+        "seconds": 1.0,
+        "source": null,
+        "state": null,
+        "css": null
+      },
+      {
+        "op": "read",
+        "role": null,
+        "name": null,
+        "text": null,
+        "keys": null,
+        "param": null,
+        "clear": false,
+        "seconds": null,
+        "source": "window",
+        "state": null,
+        "css": null
+      }
+    ],
+    "returns": "Window title of the new image",
+    "tests": [
+      {
+        "args": [],
+        "setup": [],
+        "expect_contains": "1920x1080",
+        "expect_equals": null,
+        "contrast": null,
+        "options": null
+      }
+    ],
+    "evidence": [
+      29,
+      8,
+      81
+    ],
+    "confidence": 0.9,
+    "confidence_why": "",
+    "capability": null,
+    "read_only": false,
+    "destructive": false,
+    "destructive_why": null,
+    "never": null,
+    "untested": null
+  },
+  "gimp_2_10_scale_image": {
+    "name": "gimp_2_10_scale_image",
+    "description": "Scales the open image to a new width and height in pixels. Returns the window title with the new size.",
+    "params": [
+      {
+        "name": "width",
+        "type": "integer",
+        "description": "New width in pixels",
+        "options": null
+      },
+      {
+        "name": "height",
+        "type": "integer",
+        "description": "New height in pixels",
+        "options": null
+      }
+    ],
+    "steps": [
+      {
+        "op": "key",
+        "role": null,
+        "name": null,
+        "text": null,
+        "keys": "Escape",
+        "param": null,
+        "clear": false,
+        "seconds": null,
+        "source": null,
+        "state": null,
+        "css": null
+      },
+      {
+        "op": "click",
+        "role": "menu",
+        "name": "Image",
+        "text": null,
+        "keys": null,
+        "param": null,
+        "clear": false,
+        "seconds": null,
+        "source": null,
+        "state": null,
+        "css": null
+      },
+      {
+        "op": "click",
+        "role": "menu item",
+        "name": "Scale Image...",
+        "text": null,
+        "keys": null,
+        "param": null,
+        "clear": false,
+        "seconds": null,
+        "source": null,
+        "state": null,
+        "css": null
+      },
+      {
+        "op": "type",
+        "role": "spin button",
+        "name": "Width",
+        "text": "{width}",
+        "keys": null,
+        "param": null,
+        "clear": true,
+        "seconds": null,
+        "source": null,
+        "state": null,
+        "css": null
+      },
+      {
+        "op": "key",
+        "role": null,
+        "name": null,
+        "text": null,
+        "keys": "Tab",
+        "param": null,
+        "clear": false,
+        "seconds": null,
+        "source": null,
+        "state": null,
+        "css": null
+      },
+      {
+        "op": "type",
+        "role": "spin button",
+        "name": "Height",
+        "text": "{height}",
+        "keys": null,
+        "param": null,
+        "clear": true,
+        "seconds": null,
+        "source": null,
+        "state": null,
+        "css": null
+      },
+      {
+        "op": "key",
+        "role": null,
+        "name": null,
+        "text": null,
+        "keys": "Tab",
+        "param": null,
+        "clear": false,
+        "seconds": null,
+        "source": null,
+        "state": null,
+        "css": null
+      },
+      {
+        "op": "click",
+        "role": "push button",
+        "name": "Scale",
+        "text": null,
+        "keys": null,
+        "param": null,
+        "clear": false,
+        "seconds": null,
+        "source": null,
+        "state": null,
+        "css": null
+      },
+      {
+        "op": "wait",
+        "role": null,
+        "name": null,
+        "text": null,
+        "keys": null,
+        "param": null,
+        "clear": false,
+        "seconds": 2.0,
+        "source": null,
+        "state": null,
+        "css": null
+      },
+      {
+        "op": "read",
+        "role": null,
+        "name": null,
+        "text": null,
+        "keys": null,
+        "param": null,
+        "clear": false,
+        "seconds": null,
+        "source": "window",
+        "state": null,
+        "css": null
+      }
+    ],
+    "returns": "Window title with the new image size",
+    "tests": [
+      {
+        "args": [
+          {
+            "name": "width",
+            "value": "320"
+          },
+          {
+            "name": "height",
+            "value": "200"
+          }
+        ],
+        "setup": [
+          {
+            "tool": "gimp_2_10_open_image",
+            "args": [
+              {
+                "name": "file_path",
+                "value": "/tmp/nightskill-samples/photo.png"
+              }
+            ]
+          }
+        ],
+        "expect_contains": "320x200",
+        "expect_equals": null,
+        "contrast": null,
+        "options": null
+      }
+    ],
+    "evidence": [
+      24,
+      36,
+      82
+    ],
+    "confidence": 0.8,
+    "confidence_why": "",
+    "capability": null,
+    "read_only": false,
+    "destructive": false,
+    "destructive_why": null,
+    "never": null,
+    "untested": null
+  },
+  "gimp_2_10_rotate_image": {
+    "name": "gimp_2_10_rotate_image",
+    "description": "Rotates the open image 90 degrees clockwise. Returns the window title with the swapped size.",
+    "params": [],
+    "steps": [
+      {
+        "op": "key",
+        "role": null,
+        "name": null,
+        "text": null,
+        "keys": "Escape",
+        "param": null,
+        "clear": false,
+        "seconds": null,
+        "source": null,
+        "state": null,
+        "css": null
+      },
+      {
+        "op": "click",
+        "role": "menu",
+        "name": "Image",
+        "text": null,
+        "keys": null,
+        "param": null,
+        "clear": false,
+        "seconds": null,
+        "source": null,
+        "state": null,
+        "css": null
+      },
+      {
+        "op": "click",
+        "role": "menu",
+        "name": "Transform",
+        "text": null,
+        "keys": null,
+        "param": null,
+        "clear": false,
+        "seconds": null,
+        "source": null,
+        "state": null,
+        "css": null
+      },
+      {
+        "op": "click",
+        "role": "menu item",
+        "name": "Rotate 90\u00b0 clockwise",
+        "text": null,
+        "keys": null,
+        "param": null,
+        "clear": false,
+        "seconds": null,
+        "source": null,
+        "state": null,
+        "css": null
+      },
+      {
+        "op": "read",
+        "role": null,
+        "name": null,
+        "text": null,
+        "keys": null,
+        "param": null,
+        "clear": false,
+        "seconds": null,
+        "source": "window",
+        "state": null,
+        "css": null
+      }
+    ],
+    "returns": "Window title with the rotated size",
+    "tests": [
+      {
+        "args": [],
+        "setup": [
+          {
+            "tool": "gimp_2_10_open_image",
+            "args": [
+              {
+                "name": "file_path",
+                "value": "/tmp/nightskill-samples/photo.png"
+              }
+            ]
+          }
+        ],
+        "expect_contains": "400x640",
+        "expect_equals": null,
+        "contrast": null,
+        "options": null
+      }
+    ],
+    "evidence": [
+      87,
+      95
+    ],
+    "confidence": 0.85,
+    "confidence_why": "",
+    "capability": null,
+    "read_only": false,
+    "destructive": false,
+    "destructive_why": null,
+    "never": null,
+    "untested": null
+  },
+  "gimp_2_10_adjust_brightness": {
+    "name": "gimp_2_10_adjust_brightness",
+    "description": "Changes the brightness of the open image via Colors > Brightness-Contrast. Returns the window title, which gains an asterisk.",
+    "params": [
+      {
+        "name": "brightness",
+        "type": "integer",
+        "description": "Brightness value, -127 to 127",
+        "options": null
+      }
+    ],
+    "steps": [
+      {
+        "op": "key",
+        "role": null,
+        "name": null,
+        "text": null,
+        "keys": "Escape",
+        "param": null,
+        "clear": false,
+        "seconds": null,
+        "source": null,
+        "state": null,
+        "css": null
+      },
+      {
+        "op": "click",
+        "role": "menu",
+        "name": "Colors",
+        "text": null,
+        "keys": null,
+        "param": null,
+        "clear": false,
+        "seconds": null,
+        "source": null,
+        "state": null,
+        "css": null
+      },
+      {
+        "op": "click",
+        "role": "menu item",
+        "name": "Brightness-Contrast...",
+        "text": null,
+        "keys": null,
+        "param": null,
+        "clear": false,
+        "seconds": null,
+        "source": null,
+        "state": null,
+        "css": null
+      },
+      {
+        "op": "type",
+        "role": "spin button",
+        "name": "Brightness",
+        "text": "{brightness}",
+        "keys": null,
+        "param": null,
+        "clear": true,
+        "seconds": null,
+        "source": null,
+        "state": null,
+        "css": null
+      },
+      {
+        "op": "key",
+        "role": null,
+        "name": null,
+        "text": null,
+        "keys": "Tab",
+        "param": null,
+        "clear": false,
+        "seconds": null,
+        "source": null,
+        "state": null,
+        "css": null
+      },
+      {
+        "op": "click",
+        "role": "push button",
+        "name": "OK",
+        "text": null,
+        "keys": null,
+        "param": null,
+        "clear": false,
+        "seconds": null,
+        "source": null,
+        "state": null,
+        "css": null
+      },
+      {
+        "op": "read",
+        "role": null,
+        "name": null,
+        "text": null,
+        "keys": null,
+        "param": null,
+        "clear": false,
+        "seconds": null,
+        "source": "window",
+        "state": null,
+        "css": null
+      }
+    ],
+    "returns": "Window title of the edited image",
+    "tests": [
+      {
+        "args": [
+          {
+            "name": "brightness",
+            "value": "20"
+          }
+        ],
+        "setup": [
+          {
+            "tool": "gimp_2_10_open_image",
+            "args": [
+              {
+                "name": "file_path",
+                "value": "/tmp/nightskill-samples/photo.png"
+              }
+            ]
+          }
+        ],
+        "expect_contains": "*",
+        "expect_equals": null,
+        "contrast": null,
+        "options": null
+      }
+    ],
+    "evidence": [
+      52,
+      28
+    ],
+    "confidence": 0.85,
+    "confidence_why": "",
+    "capability": null,
+    "read_only": false,
+    "destructive": false,
+    "destructive_why": null,
+    "never": null,
+    "untested": null
+  },
+  "gimp_2_10_add_layer": {
+    "name": "gimp_2_10_add_layer",
+    "description": "Adds a new layer with a given name and opacity to the open image. Returns the window title, which shows the new layer count.",
+    "params": [
+      {
+        "name": "layer_name",
+        "type": "string",
+        "description": "Name of the new layer, e.g. Layer",
+        "options": null
+      },
+      {
+        "name": "opacity",
+        "type": "number",
+        "description": "Opacity 0 to 100, e.g. 100",
+        "options": null
+      }
+    ],
+    "steps": [
+      {
+        "op": "key",
+        "role": null,
+        "name": null,
+        "text": null,
+        "keys": "Escape",
+        "param": null,
+        "clear": false,
+        "seconds": null,
+        "source": null,
+        "state": null,
+        "css": null
+      },
+      {
+        "op": "click",
+        "role": "push button",
+        "name": "Create a new layer and add it to the image",
+        "text": null,
+        "keys": null,
+        "param": null,
+        "clear": false,
+        "seconds": null,
+        "source": null,
+        "state": null,
+        "css": null
+      },
+      {
+        "op": "type",
+        "role": "text",
+        "name": "Layer name",
+        "text": "{layer_name}",
+        "keys": null,
+        "param": null,
+        "clear": true,
+        "seconds": null,
+        "source": null,
+        "state": null,
+        "css": null
+      },
+      {
+        "op": "type",
+        "role": "spin button",
+        "name": "Opacity",
+        "text": "{opacity}",
+        "keys": null,
+        "param": null,
+        "clear": true,
+        "seconds": null,
+        "source": null,
+        "state": null,
+        "css": null
+      },
+      {
+        "op": "key",
+        "role": null,
+        "name": null,
+        "text": null,
+        "keys": "Tab",
+        "param": null,
+        "clear": false,
+        "seconds": null,
+        "source": null,
+        "state": null,
+        "css": null
+      },
+      {
+        "op": "click",
+        "role": "push button",
+        "name": "OK",
+        "text": null,
+        "keys": null,
+        "param": null,
+        "clear": false,
+        "seconds": null,
+        "source": null,
+        "state": null,
+        "css": null
+      },
+      {
+        "op": "read",
+        "role": null,
+        "name": null,
+        "text": null,
+        "keys": null,
+        "param": null,
+        "clear": false,
+        "seconds": null,
+        "source": "window",
+        "state": null,
+        "css": null
+      }
+    ],
+    "returns": "The window title showing 2 layers.",
+    "tests": [
+      {
+        "args": [
+          {
+            "name": "layer_name",
+            "value": "Test Layer"
+          },
+          {
+            "name": "opacity",
+            "value": "80"
+          }
+        ],
+        "setup": [
+          {
+            "tool": "gimp_2_10_new_image",
+            "args": []
+          }
+        ],
+        "expect_contains": "2 layers",
+        "expect_equals": null,
+        "contrast": null,
+        "options": null
+      }
+    ],
+    "evidence": [
+      38,
+      44,
+      10
+    ],
+    "confidence": 0.8,
+    "confidence_why": "",
+    "capability": 5,
+    "read_only": false,
+    "destructive": false,
+    "destructive_why": null,
+    "never": null,
+    "untested": null
+  },
+  "gimp_2_10_duplicate_layer": {
+    "name": "gimp_2_10_duplicate_layer",
+    "description": "Duplicates the active layer into a new layer above it. Returns the layer names in stack order.",
+    "params": [],
+    "steps": [
+      {
+        "op": "key",
+        "role": null,
+        "name": null,
+        "text": null,
+        "keys": "Escape",
+        "param": null,
+        "clear": false,
+        "seconds": null,
+        "source": null,
+        "state": null,
+        "css": null
+      },
+      {
+        "op": "click",
+        "role": "push button",
+        "name": "Create a duplicate of the layer and add it to the image",
+        "text": null,
+        "keys": null,
+        "param": null,
+        "clear": false,
+        "seconds": null,
+        "source": null,
+        "state": null,
+        "css": null
+      },
+      {
+        "op": "read",
+        "role": null,
+        "name": null,
+        "text": null,
+        "keys": null,
+        "param": null,
+        "clear": false,
+        "seconds": null,
+        "source": "items",
+        "state": null,
+        "css": null
+      }
+    ],
+    "returns": "Layer names in stack order",
+    "tests": [
+      {
+        "args": [],
+        "setup": [
+          {
+            "tool": "gimp_2_10_open_image",
+            "args": [
+              {
+                "name": "file_path",
+                "value": "/tmp/nightskill-samples/photo.png"
+              }
+            ]
+          }
+        ],
+        "expect_contains": "copy",
+        "expect_equals": null,
+        "contrast": null,
+        "options": null
+      }
+    ],
+    "evidence": [
+      103,
+      115
+    ],
+    "confidence": 0.85,
+    "confidence_why": "",
+    "capability": 26,
+    "read_only": false,
+    "destructive": false,
+    "destructive_why": null,
+    "never": null,
+    "untested": null
+  },
+  "gimp_2_10_delete_layer": {
+    "name": "gimp_2_10_delete_layer",
+    "description": "Deletes the active layer of the open image. Returns the window title with the layer count after deletion.",
+    "params": [],
+    "steps": [
+      {
+        "op": "click",
+        "role": "menu",
+        "name": "Layer",
+        "text": null,
+        "keys": null,
+        "param": null,
+        "clear": false,
+        "seconds": null,
+        "source": null,
+        "state": null,
+        "css": null
+      },
+      {
+        "op": "click",
+        "role": "menu item",
+        "name": "Delete Layer",
+        "text": null,
+        "keys": null,
+        "param": null,
+        "clear": false,
+        "seconds": null,
+        "source": null,
+        "state": null,
+        "css": null
+      },
+      {
+        "op": "read",
+        "role": null,
+        "name": null,
+        "text": null,
+        "keys": null,
+        "param": null,
+        "clear": false,
+        "seconds": null,
+        "source": "window",
+        "state": null,
+        "css": null
+      }
+    ],
+    "returns": "Window title showing the layer count",
+    "tests": [
+      {
+        "args": [],
+        "setup": [
+          {
+            "tool": "gimp_2_10_new_image",
+            "args": []
+          }
+        ],
+        "expect_contains": "0 layers",
+        "expect_equals": null,
+        "contrast": null,
+        "options": null
+      }
+    ],
+    "evidence": [
+      104,
+      89,
+      47
+    ],
+    "confidence": 0.8,
+    "confidence_why": "",
+    "capability": 28,
+    "read_only": false,
+    "destructive": true,
+    "destructive_why": "clicks menu item 'Delete Layer'",
+    "never": null,
+    "untested": null
+  },
+  "gimp_2_10_undo": {
+    "name": "gimp_2_10_undo",
+    "description": "Undoes the last change to the open image. Returns the window title after the undo.",
+    "params": [],
+    "steps": [
+      {
+        "op": "key",
+        "role": null,
+        "name": null,
+        "text": null,
+        "keys": "ctrl+z",
+        "param": null,
+        "clear": false,
+        "seconds": null,
+        "source": null,
+        "state": null,
+        "css": null
+      },
+      {
+        "op": "read",
+        "role": null,
+        "name": null,
+        "text": null,
+        "keys": null,
+        "param": null,
+        "clear": false,
+        "seconds": null,
+        "source": "window",
+        "state": null,
+        "css": null
+      }
+    ],
+    "returns": "Window title after undo",
+    "tests": [
+      {
+        "args": [],
+        "setup": [
+          {
+            "tool": "gimp_2_10_open_image",
+            "args": [
+              {
+                "name": "file_path",
+                "value": "/tmp/nightskill-samples/photo.png"
+              }
+            ]
+          },
+          {
+            "tool": "gimp_2_10_rotate_image",
+            "args": []
+          }
+        ],
+        "expect_contains": "640x400",
+        "expect_equals": null,
+        "contrast": null,
+        "options": null
+      }
+    ],
+    "evidence": [
+      90,
+      95
+    ],
+    "confidence": 0.8,
+    "confidence_why": "",
+    "capability": 32,
+    "read_only": true,
+    "destructive": false,
+    "destructive_why": null,
+    "never": null,
+    "untested": null
+  },
+  "gimp_2_10_new_image_zoom_fit": {
+    "name": "gimp_2_10_new_image_zoom_fit",
+    "description": "Creates a blank image and turns on zoom-to-fit so the image fits the window. Returns the window title with the image size.",
+    "params": [],
+    "steps": [
+      {
+        "op": "key",
+        "role": null,
+        "name": null,
+        "text": null,
+        "keys": "Escape",
+        "param": null,
+        "clear": false,
+        "seconds": null,
+        "source": null,
+        "state": null,
+        "css": null
+      },
+      {
+        "op": "click",
+        "role": "menu",
+        "name": "File",
+        "text": null,
+        "keys": null,
+        "param": null,
+        "clear": false,
+        "seconds": null,
+        "source": null,
+        "state": null,
+        "css": null
+      },
+      {
+        "op": "click",
+        "role": "menu item",
+        "name": "New...",
+        "text": null,
+        "keys": null,
+        "param": null,
+        "clear": false,
+        "seconds": null,
+        "source": null,
+        "state": null,
+        "css": null
+      },
+      {
+        "op": "click",
+        "role": "push button",
+        "name": "OK",
+        "text": null,
+        "keys": null,
+        "param": null,
+        "clear": false,
+        "seconds": null,
+        "source": null,
+        "state": null,
+        "css": null
+      },
+      {
+        "op": "click",
+        "role": "check box",
+        "name": "Zoom image when window size changes",
+        "text": null,
+        "keys": null,
+        "param": null,
+        "clear": false,
+        "seconds": null,
+        "source": null,
+        "state": "on",
+        "css": null
+      },
+      {
+        "op": "read",
+        "role": "check box",
+        "name": "Zoom image when window size changes",
+        "text": null,
+        "keys": null,
+        "param": null,
+        "clear": false,
+        "seconds": null,
+        "source": "state",
+        "state": null,
+        "css": null
+      }
+    ],
+    "returns": "Window title with the image size",
+    "tests": [
+      {
+        "args": [],
+        "setup": [],
+        "expect_contains": null,
+        "expect_equals": "checked",
+        "contrast": null,
+        "options": null
+      }
+    ],
+    "evidence": [
+      29,
+      8
+    ],
+    "confidence": 0.85,
+    "confidence_why": "",
+    "capability": 46,
+    "read_only": false,
+    "destructive": false,
+    "destructive_why": null,
+    "never": null,
+    "untested": null
+  },
+  "gimp_2_10_duplicate_image": {
+    "name": "gimp_2_10_duplicate_image",
+    "description": "Makes a copy of the open image as a new untitled image window, leaving the original untouched. Returns the window title of the new image.",
+    "params": [],
+    "steps": [
+      {
+        "op": "key",
+        "role": null,
+        "name": null,
+        "text": null,
+        "keys": "Escape",
+        "param": null,
+        "clear": false,
+        "seconds": null,
+        "source": null,
+        "state": null,
+        "css": null
+      },
+      {
+        "op": "click",
+        "role": "menu",
+        "name": "Image",
+        "text": null,
+        "keys": null,
+        "param": null,
+        "clear": false,
+        "seconds": null,
+        "source": null,
+        "state": null,
+        "css": null
+      },
+      {
+        "op": "click",
+        "role": "menu item",
+        "name": "Duplicate",
+        "text": null,
+        "keys": null,
+        "param": null,
+        "clear": false,
+        "seconds": null,
+        "source": null,
+        "state": null,
+        "css": null
+      },
+      {
+        "op": "read",
+        "role": null,
+        "name": null,
+        "text": null,
+        "keys": null,
+        "param": null,
+        "clear": false,
+        "seconds": null,
+        "source": "window",
+        "state": null,
+        "css": null
+      }
+    ],
+    "returns": "Window title of the duplicated image",
+    "tests": [
+      {
+        "args": [],
+        "setup": [
+          {
+            "tool": "gimp_2_10_open_image",
+            "args": [
+              {
+                "name": "file_path",
+                "value": "/tmp/nightskill-samples/photo.png"
+              }
+            ]
+          }
+        ],
+        "expect_contains": "Untitled",
+        "expect_equals": null,
+        "contrast": null,
+        "options": null
+      }
+    ],
+    "evidence": [
+      83,
+      88
+    ],
+    "confidence": 0.8,
+    "confidence_why": "",
+    "capability": 57,
+    "read_only": false,
+    "destructive": false,
+    "destructive_why": null,
+    "never": null,
+    "untested": null
+  },
+  "gimp_2_10_new_image_from_visible": {
+    "name": "gimp_2_10_new_image_from_visible",
+    "description": "Creates a new single-layer image from the visible layers without changing the original. Returns the window title.",
+    "params": [],
+    "steps": [
+      {
+        "op": "key",
+        "role": null,
+        "name": null,
+        "text": null,
+        "keys": "Escape",
+        "param": null,
+        "clear": false,
+        "seconds": null,
+        "source": null,
+        "state": null,
+        "css": null
+      },
+      {
+        "op": "click",
+        "role": "menu",
+        "name": "Layer",
+        "text": null,
+        "keys": null,
+        "param": null,
+        "clear": false,
+        "seconds": null,
+        "source": null,
+        "state": null,
+        "css": null
+      },
+      {
+        "op": "click",
+        "role": "menu item",
+        "name": "New from Visible",
+        "text": null,
+        "keys": null,
+        "param": null,
+        "clear": false,
+        "seconds": null,
+        "source": null,
+        "state": null,
+        "css": null
+      },
+      {
+        "op": "read",
+        "role": null,
+        "name": null,
+        "text": null,
+        "keys": null,
+        "param": null,
+        "clear": false,
+        "seconds": null,
+        "source": "window",
+        "state": null,
+        "css": null
+      }
+    ],
+    "returns": "Window title of the image",
+    "tests": [
+      {
+        "args": [],
+        "setup": [
+          {
+            "tool": "gimp_2_10_open_image",
+            "args": [
+              {
+                "name": "file_path",
+                "value": "/tmp/nightskill-samples/photo.png"
+              }
+            ]
+          }
+        ],
+        "expect_contains": "photo",
+        "expect_equals": null,
+        "contrast": null,
+        "options": null
+      }
+    ],
+    "evidence": [
+      47
+    ],
+    "confidence": 0.75,
+    "confidence_why": "",
+    "capability": 73,
+    "read_only": false,
+    "destructive": false,
+    "destructive_why": null,
+    "never": null,
+    "untested": null
+  },
+  "gimp_2_10_save_to_channel": {
+    "name": "gimp_2_10_save_to_channel",
+    "description": "Saves the current selection of the open image as a channel for later reuse. Returns the window title of the image.",
+    "params": [],
+    "steps": [
+      {
+        "op": "click",
+        "role": "menu",
+        "name": "Select",
+        "text": null,
+        "keys": null,
+        "param": null,
+        "clear": false,
+        "seconds": null,
+        "source": null,
+        "state": null,
+        "css": null
+      },
+      {
+        "op": "click",
+        "role": "menu item",
+        "name": "Save to Channel",
+        "text": null,
+        "keys": null,
+        "param": null,
+        "clear": false,
+        "seconds": null,
+        "source": null,
+        "state": null,
+        "css": null
+      },
+      {
+        "op": "read",
+        "role": null,
+        "name": null,
+        "text": null,
+        "keys": null,
+        "param": null,
+        "clear": false,
+        "seconds": null,
+        "source": "window",
+        "state": null,
+        "css": null
+      }
+    ],
+    "returns": "the image window title",
+    "tests": [
+      {
+        "args": [],
+        "setup": [
+          {
+            "tool": "gimp_2_10_open_image",
+            "args": [
+              {
+                "name": "file_path",
+                "value": "/tmp/nightskill-samples/photo.png"
+              }
+            ]
+          }
+        ],
+        "expect_contains": "photo",
+        "expect_equals": null,
+        "contrast": null,
+        "options": null
+      }
+    ],
+    "evidence": [],
+    "confidence": 0.8,
+    "confidence_why": "",
+    "capability": 78,
+    "read_only": false,
+    "destructive": false,
+    "destructive_why": null,
+    "never": null,
+    "untested": null
+  },
+  "gimp_2_10_fit_canvas_to_layers": {
+    "name": "gimp_2_10_fit_canvas_to_layers",
+    "description": "Resizes the canvas of the open image to fit its layers exactly. Returns the window title with the image size.",
+    "params": [],
+    "steps": [
+      {
+        "op": "click",
+        "role": "menu",
+        "name": "Image",
+        "text": null,
+        "keys": null,
+        "param": null,
+        "clear": false,
+        "seconds": null,
+        "source": null,
+        "state": null,
+        "css": null
+      },
+      {
+        "op": "click",
+        "role": "menu item",
+        "name": "Fit Canvas to Layers",
+        "text": null,
+        "keys": null,
+        "param": null,
+        "clear": false,
+        "seconds": null,
+        "source": null,
+        "state": null,
+        "css": null
+      },
+      {
+        "op": "read",
+        "role": null,
+        "name": null,
+        "text": null,
+        "keys": null,
+        "param": null,
+        "clear": false,
+        "seconds": null,
+        "source": "window",
+        "state": null,
+        "css": null
+      }
+    ],
+    "returns": "the image window title with size",
+    "tests": [
+      {
+        "args": [],
+        "setup": [
+          {
+            "tool": "gimp_2_10_open_image",
+            "args": [
+              {
+                "name": "file_path",
+                "value": "/tmp/nightskill-samples/photo.png"
+              }
+            ]
+          }
+        ],
+        "expect_contains": "640x400",
+        "expect_equals": null,
+        "contrast": null,
+        "options": null
+      }
+    ],
+    "evidence": [
+      88
+    ],
+    "confidence": 0.8,
+    "confidence_why": "",
+    "capability": 79,
+    "read_only": false,
+    "destructive": false,
+    "destructive_why": null,
+    "never": null,
+    "untested": null
+  },
+  "gimp_2_10_set_canvas_size": {
+    "name": "gimp_2_10_set_canvas_size",
+    "description": "Changes the canvas width, height and offset of the open image and chooses how the new area is filled. Returns the window title with the new size.",
+    "params": [
+      {
+        "name": "width",
+        "type": "integer",
+        "description": "new canvas width in pixels",
+        "options": null
+      },
+      {
+        "name": "height",
+        "type": "integer",
+        "description": "new canvas height in pixels",
+        "options": null
+      },
+      {
+        "name": "x_offset",
+        "type": "integer",
+        "description": "X offset of the layers",
+        "options": null
+      },
+      {
+        "name": "y_offset",
+        "type": "integer",
+        "description": "Y offset of the layers",
+        "options": null
+      },
+      {
+        "name": "fill",
+        "type": "string",
+        "description": "fill of the new area",
+        "options": null
+      }
+    ],
+    "steps": [
+      {
+        "op": "click",
+        "role": "menu",
+        "name": "Image",
+        "text": null,
+        "keys": null,
+        "param": null,
+        "clear": false,
+        "seconds": null,
+        "source": null,
+        "state": null,
+        "css": null
+      },
+      {
+        "op": "click",
+        "role": "menu item",
+        "name": "Canvas Size...",
+        "text": null,
+        "keys": null,
+        "param": null,
+        "clear": false,
+        "seconds": null,
+        "source": null,
+        "state": null,
+        "css": null
+      },
+      {
+        "op": "type",
+        "role": "spin button",
+        "name": "Width",
+        "text": "{width}",
+        "keys": null,
+        "param": null,
+        "clear": true,
+        "seconds": null,
+        "source": null,
+        "state": null,
+        "css": null
+      },
+      {
+        "op": "key",
+        "role": null,
+        "name": null,
+        "text": null,
+        "keys": "Tab",
+        "param": null,
+        "clear": false,
+        "seconds": null,
+        "source": null,
+        "state": null,
+        "css": null
+      },
+      {
+        "op": "type",
+        "role": "spin button",
+        "name": "Height",
+        "text": "{height}",
+        "keys": null,
+        "param": null,
+        "clear": true,
+        "seconds": null,
+        "source": null,
+        "state": null,
+        "css": null
+      },
+      {
+        "op": "key",
+        "role": null,
+        "name": null,
+        "text": null,
+        "keys": "Tab",
+        "param": null,
+        "clear": false,
+        "seconds": null,
+        "source": null,
+        "state": null,
+        "css": null
+      },
+      {
+        "op": "type",
+        "role": "spin button",
+        "name": "X",
+        "text": "{x_offset}",
+        "keys": null,
+        "param": null,
+        "clear": true,
+        "seconds": null,
+        "source": null,
+        "state": null,
+        "css": null
+      },
+      {
+        "op": "key",
+        "role": null,
+        "name": null,
+        "text": null,
+        "keys": "Tab",
+        "param": null,
+        "clear": false,
+        "seconds": null,
+        "source": null,
+        "state": null,
+        "css": null
+      },
+      {
+        "op": "type",
+        "role": "spin button",
+        "name": "Y",
+        "text": "{y_offset}",
+        "keys": null,
+        "param": null,
+        "clear": true,
+        "seconds": null,
+        "source": null,
+        "state": null,
+        "css": null
+      },
+      {
+        "op": "key",
+        "role": null,
+        "name": null,
+        "text": null,
+        "keys": "Tab",
+        "param": null,
+        "clear": false,
+        "seconds": null,
+        "source": null,
+        "state": null,
+        "css": null
+      },
+      {
+        "op": "select",
+        "role": "combo box",
+        "name": "Transparency",
+        "text": "{fill}",
+        "keys": null,
+        "param": null,
+        "clear": false,
+        "seconds": null,
+        "source": null,
+        "state": null,
+        "css": null
+      },
+      {
+        "op": "click",
+        "role": "push button",
+        "name": "Resize",
+        "text": null,
+        "keys": null,
+        "param": null,
+        "clear": false,
+        "seconds": null,
+        "source": null,
+        "state": null,
+        "css": null
+      },
+      {
+        "op": "read",
+        "role": null,
+        "name": null,
+        "text": null,
+        "keys": null,
+        "param": null,
+        "clear": false,
+        "seconds": null,
+        "source": "window",
+        "state": null,
+        "css": null
+      }
+    ],
+    "returns": "the image window title with new size",
+    "tests": [
+      {
+        "args": [
+          {
+            "name": "width",
+            "value": "800"
+          },
+          {
+            "name": "height",
+            "value": "600"
+          },
+          {
+            "name": "x_offset",
+            "value": "0"
+          },
+          {
+            "name": "y_offset",
+            "value": "0"
+          },
+          {
+            "name": "fill",
+            "value": "White"
+          }
+        ],
+        "setup": [
+          {
+            "tool": "gimp_2_10_open_image",
+            "args": [
+              {
+                "name": "file_path",
+                "value": "/tmp/nightskill-samples/photo.png"
+              }
+            ]
+          }
+        ],
+        "expect_contains": "800x600",
+        "expect_equals": null,
+        "contrast": null,
+        "options": null
+      }
+    ],
+    "evidence": [
+      91
+    ],
+    "confidence": 0.6,
+    "confidence_why": "",
+    "capability": 85,
+    "read_only": false,
+    "destructive": false,
+    "destructive_why": null,
+    "never": null,
+    "untested": null
+  },
+  "gimp_2_10_lock_layer_pixels": {
+    "name": "gimp_2_10_lock_layer_pixels",
+    "description": "Turns the pixel lock of the active layer on or off. Returns whether the lock is on.",
+    "params": [],
+    "steps": [
+      {
+        "op": "click",
+        "role": "toggle button",
+        "name": "Lock pixels",
+        "text": null,
+        "keys": null,
+        "param": null,
+        "clear": false,
+        "seconds": null,
+        "source": null,
+        "state": "on",
+        "css": null
+      },
+      {
+        "op": "read",
+        "role": "toggle button",
+        "name": "Lock pixels",
+        "text": null,
+        "keys": null,
+        "param": null,
+        "clear": false,
+        "seconds": null,
+        "source": "state",
+        "state": null,
+        "css": null
+      }
+    ],
+    "returns": "checked when the pixel lock is on",
+    "tests": [
+      {
+        "args": [],
+        "setup": [
+          {
+            "tool": "gimp_2_10_open_image",
+            "args": [
+              {
+                "name": "file_path",
+                "value": "/tmp/nightskill-samples/photo.png"
+              }
+            ]
+          }
+        ],
+        "expect_contains": null,
+        "expect_equals": "checked",
+        "contrast": null,
+        "options": null
+      }
+    ],
+    "evidence": [],
+    "confidence": 0.6,
+    "confidence_why": "",
+    "capability": 29,
+    "read_only": false,
+    "destructive": false,
+    "destructive_why": null,
+    "never": null,
+    "untested": null
+  },
+  "gimp_2_10_lock_layer_position": {
+    "name": "gimp_2_10_lock_layer_position",
+    "description": "Turns the position and size lock of the active layer on. Returns whether the lock is on.",
+    "params": [],
+    "steps": [
+      {
+        "op": "click",
+        "role": "toggle button",
+        "name": "Lock position and size",
+        "text": null,
+        "keys": null,
+        "param": null,
+        "clear": false,
+        "seconds": null,
+        "source": null,
+        "state": "on",
+        "css": null
+      },
+      {
+        "op": "read",
+        "role": "toggle button",
+        "name": "Lock position and size",
+        "text": null,
+        "keys": null,
+        "param": null,
+        "clear": false,
+        "seconds": null,
+        "source": "state",
+        "state": null,
+        "css": null
+      }
+    ],
+    "returns": "checked when the lock is on",
+    "tests": [
+      {
+        "args": [],
+        "setup": [
+          {
+            "tool": "gimp_2_10_open_image",
+            "args": [
+              {
+                "name": "file_path",
+                "value": "/tmp/nightskill-samples/photo.png"
+              }
+            ]
+          }
+        ],
+        "expect_contains": null,
+        "expect_equals": "checked",
+        "contrast": null,
+        "options": null
+      }
+    ],
+    "evidence": [],
+    "confidence": 0.6,
+    "confidence_why": "",
+    "capability": 30,
+    "read_only": false,
+    "destructive": false,
+    "destructive_why": null,
+    "never": null,
+    "untested": null
+  },
+  "gimp_2_10_choose_text_color": {
+    "name": "gimp_2_10_choose_text_color",
+    "description": "Sets the text tool color from an HTML notation value such as ff0000 in the Text Color dialog. Returns the HTML notation shown in the dialog before it is confirmed.",
+    "params": [
+      {
+        "name": "html_notation",
+        "type": "string",
+        "description": "Hex color without #, e.g. ff0000",
+        "options": null
+      }
+    ],
+    "steps": [
+      {
+        "op": "key",
+        "role": null,
+        "name": null,
+        "text": null,
+        "keys": "Escape",
+        "param": null,
+        "clear": false,
+        "seconds": null,
+        "source": null,
+        "state": null,
+        "css": null
+      },
+      {
+        "op": "click",
+        "role": "menu",
+        "name": "File",
+        "text": null,
+        "keys": null,
+        "param": null,
+        "clear": false,
+        "seconds": null,
+        "source": null,
+        "state": null,
+        "css": null
+      },
+      {
+        "op": "click",
+        "role": "menu item",
+        "name": "New...",
+        "text": null,
+        "keys": null,
+        "param": null,
+        "clear": false,
+        "seconds": null,
+        "source": null,
+        "state": null,
+        "css": null
+      },
+      {
+        "op": "click",
+        "role": "push button",
+        "name": "OK",
+        "text": null,
+        "keys": null,
+        "param": null,
+        "clear": false,
+        "seconds": null,
+        "source": null,
+        "state": null,
+        "css": null
+      },
+      {
+        "op": "click",
+        "role": "push button",
+        "name": "Color",
+        "text": null,
+        "keys": null,
+        "param": null,
+        "clear": false,
+        "seconds": null,
+        "source": null,
+        "state": null,
+        "css": null
+      },
+      {
+        "op": "type",
+        "role": "text",
+        "name": "HTML notation",
+        "text": "{html_notation}",
+        "keys": null,
+        "param": null,
+        "clear": true,
+        "seconds": null,
+        "source": null,
+        "state": null,
+        "css": null
+      },
+      {
+        "op": "key",
+        "role": null,
+        "name": null,
+        "text": null,
+        "keys": "Return",
+        "param": null,
+        "clear": false,
+        "seconds": null,
+        "source": null,
+        "state": null,
+        "css": null
+      },
+      {
+        "op": "read",
+        "role": "text",
+        "name": "HTML notation",
+        "text": null,
+        "keys": null,
+        "param": null,
+        "clear": false,
+        "seconds": null,
+        "source": "element",
+        "state": null,
+        "css": null
+      },
+      {
+        "op": "click",
+        "role": "push button",
+        "name": "OK",
+        "text": null,
+        "keys": null,
+        "param": null,
+        "clear": false,
+        "seconds": null,
+        "source": null,
+        "state": null,
+        "css": null
+      }
+    ],
+    "returns": "HTML notation value chosen",
+    "tests": [
+      {
+        "args": [
+          {
+            "name": "html_notation",
+            "value": "ff0000"
+          }
+        ],
+        "setup": [],
+        "expect_contains": "ff0000",
+        "expect_equals": null,
+        "contrast": null,
+        "options": null
+      }
+    ],
+    "evidence": [],
+    "confidence": 0.5,
+    "confidence_why": "",
+    "capability": 39,
+    "read_only": false,
+    "destructive": false,
+    "destructive_why": null,
+    "never": null,
+    "untested": null
+  },
+  "gimp_2_10_new_custom_image": {
+    "name": "gimp_2_10_new_custom_image",
+    "description": "Creates a new blank image of a chosen width and height in pixels. Returns the image window title, which shows the new size.",
+    "params": [
+      {
+        "name": "width",
+        "type": "integer",
+        "description": "Image width in pixels, e.g. 800",
+        "options": null
+      },
+      {
+        "name": "height",
+        "type": "integer",
+        "description": "Image height in pixels, e.g. 600",
+        "options": null
+      }
+    ],
+    "steps": [
+      {
+        "op": "key",
+        "role": null,
+        "name": null,
+        "text": null,
+        "keys": "Escape",
+        "param": null,
+        "clear": false,
+        "seconds": null,
+        "source": null,
+        "state": null,
+        "css": null
+      },
+      {
+        "op": "click",
+        "role": "menu",
+        "name": "File",
+        "text": null,
+        "keys": null,
+        "param": null,
+        "clear": false,
+        "seconds": null,
+        "source": null,
+        "state": null,
+        "css": null
+      },
+      {
+        "op": "click",
+        "role": "menu item",
+        "name": "New...",
+        "text": null,
+        "keys": null,
+        "param": null,
+        "clear": false,
+        "seconds": null,
+        "source": null,
+        "state": null,
+        "css": null
+      },
+      {
+        "op": "type",
+        "role": "spin button",
+        "name": "Width",
+        "text": "{width}",
+        "keys": null,
+        "param": null,
+        "clear": true,
+        "seconds": null,
+        "source": null,
+        "state": null,
+        "css": null
+      },
+      {
+        "op": "key",
+        "role": null,
+        "name": null,
+        "text": null,
+        "keys": "Tab",
+        "param": null,
+        "clear": false,
+        "seconds": null,
+        "source": null,
+        "state": null,
+        "css": null
+      },
+      {
+        "op": "type",
+        "role": "spin button",
+        "name": "Height",
+        "text": "{height}",
+        "keys": null,
+        "param": null,
+        "clear": true,
+        "seconds": null,
+        "source": null,
+        "state": null,
+        "css": null
+      },
+      {
+        "op": "key",
+        "role": null,
+        "name": null,
+        "text": null,
+        "keys": "Tab",
+        "param": null,
+        "clear": false,
+        "seconds": null,
+        "source": null,
+        "state": null,
+        "css": null
+      },
+      {
+        "op": "click",
+        "role": "push button",
+        "name": "OK",
+        "text": null,
+        "keys": null,
+        "param": null,
+        "clear": false,
+        "seconds": null,
+        "source": null,
+        "state": null,
+        "css": null
+      },
+      {
+        "op": "read",
+        "role": null,
+        "name": null,
+        "text": null,
+        "keys": null,
+        "param": null,
+        "clear": false,
+        "seconds": null,
+        "source": "window",
+        "state": null,
+        "css": null
+      }
+    ],
+    "returns": "The image window title containing the new size, e.g. 800x600.",
+    "tests": [
+      {
+        "args": [
+          {
+            "name": "width",
+            "value": "800"
+          },
+          {
+            "name": "height",
+            "value": "600"
+          }
+        ],
+        "setup": [],
+        "expect_contains": "800x600",
+        "expect_equals": null,
+        "contrast": null,
+        "options": null
+      }
+    ],
+    "evidence": [
+      9,
+      29,
+      8,
+      35
+    ],
+    "confidence": 0.85,
+    "confidence_why": "",
+    "capability": 15,
+    "read_only": false,
+    "destructive": false,
+    "destructive_why": null,
+    "never": null,
+    "untested": null
+  },
+  "gimp_2_10_adjust_hue_saturation": {
+    "name": "gimp_2_10_adjust_hue_saturation",
+    "description": "Changes the lightness of the open image through Colors > Hue-Saturation. Returns the window title, which gains an asterisk.",
+    "params": [
+      {
+        "name": "lightness",
+        "type": "number",
+        "description": "Lightness value, e.g. 25",
+        "options": null
+      }
+    ],
+    "steps": [
+      {
+        "op": "key",
+        "role": null,
+        "name": null,
+        "text": null,
+        "keys": "Escape",
+        "param": null,
+        "clear": false,
+        "seconds": null,
+        "source": null,
+        "state": null,
+        "css": null
+      },
+      {
+        "op": "click",
+        "role": "menu",
+        "name": "Colors",
+        "text": null,
+        "keys": null,
+        "param": null,
+        "clear": false,
+        "seconds": null,
+        "source": null,
+        "state": null,
+        "css": null
+      },
+      {
+        "op": "click",
+        "role": "menu item",
+        "name": "Hue-Saturation...",
+        "text": null,
+        "keys": null,
+        "param": null,
+        "clear": false,
+        "seconds": null,
+        "source": null,
+        "state": null,
+        "css": null
+      },
+      {
+        "op": "type",
+        "role": "spin button",
+        "name": "Lightness",
+        "text": "{lightness}",
+        "keys": null,
+        "param": null,
+        "clear": true,
+        "seconds": null,
+        "source": null,
+        "state": null,
+        "css": null
+      },
+      {
+        "op": "key",
+        "role": null,
+        "name": null,
+        "text": null,
+        "keys": "Tab",
+        "param": null,
+        "clear": false,
+        "seconds": null,
+        "source": null,
+        "state": null,
+        "css": null
+      },
+      {
+        "op": "click",
+        "role": "push button",
+        "name": "OK",
+        "text": null,
+        "keys": null,
+        "param": null,
+        "clear": false,
+        "seconds": null,
+        "source": null,
+        "state": null,
+        "css": null
+      },
+      {
+        "op": "read",
+        "role": null,
+        "name": null,
+        "text": null,
+        "keys": null,
+        "param": null,
+        "clear": false,
+        "seconds": null,
+        "source": "window",
+        "state": null,
+        "css": null
+      }
+    ],
+    "returns": "The image window title",
+    "tests": [
+      {
+        "args": [
+          {
+            "name": "lightness",
+            "value": "25"
+          }
+        ],
+        "setup": [
+          {
+            "tool": "gimp_2_10_open_image",
+            "args": [
+              {
+                "name": "file_path",
+                "value": "/tmp/nightskill-samples/photo.png"
+              }
+            ]
+          }
+        ],
+        "expect_contains": "*",
+        "expect_equals": null,
+        "contrast": null,
+        "options": null
+      }
+    ],
+    "evidence": [
+      69,
+      21
+    ],
+    "confidence": 0.8,
+    "confidence_why": "",
+    "capability": null,
+    "read_only": false,
+    "destructive": false,
+    "destructive_why": null,
+    "never": null,
+    "untested": null
+  },
+  "gimp_2_10_flip_horizontal": {
+    "name": "gimp_2_10_flip_horizontal",
+    "description": "Flips the open image horizontally via Image > Transform. Returns the window title, which gains an asterisk.",
+    "params": [],
+    "steps": [
+      {
+        "op": "key",
+        "role": null,
+        "name": null,
+        "text": null,
+        "keys": "Escape",
+        "param": null,
+        "clear": false,
+        "seconds": null,
+        "source": null,
+        "state": null,
+        "css": null
+      },
+      {
+        "op": "click",
+        "role": "menu",
+        "name": "Image",
+        "text": null,
+        "keys": null,
+        "param": null,
+        "clear": false,
+        "seconds": null,
+        "source": null,
+        "state": null,
+        "css": null
+      },
+      {
+        "op": "click",
+        "role": "menu",
+        "name": "Transform",
+        "text": null,
+        "keys": null,
+        "param": null,
+        "clear": false,
+        "seconds": null,
+        "source": null,
+        "state": null,
+        "css": null
+      },
+      {
+        "op": "click",
+        "role": "menu item",
+        "name": "Flip Horizontally",
+        "text": null,
+        "keys": null,
+        "param": null,
+        "clear": false,
+        "seconds": null,
+        "source": null,
+        "state": null,
+        "css": null
+      },
+      {
+        "op": "read",
+        "role": null,
+        "name": null,
+        "text": null,
+        "keys": null,
+        "param": null,
+        "clear": false,
+        "seconds": null,
+        "source": "window",
+        "state": null,
+        "css": null
+      }
+    ],
+    "returns": "The image window title",
+    "tests": [
+      {
+        "args": [],
+        "setup": [
+          {
+            "tool": "gimp_2_10_open_image",
+            "args": [
+              {
+                "name": "file_path",
+                "value": "/tmp/nightskill-samples/photo.png"
+              }
+            ]
+          }
+        ],
+        "expect_contains": "*",
+        "expect_equals": null,
+        "contrast": null,
+        "options": null
+      }
+    ],
+    "evidence": [
+      88
+    ],
+    "confidence": 0.8,
+    "confidence_why": "",
+    "capability": null,
+    "read_only": false,
+    "destructive": false,
+    "destructive_why": null,
+    "never": null,
+    "untested": null
+  },
+  "gimp_2_10_flip_vertical": {
+    "name": "gimp_2_10_flip_vertical",
+    "description": "Flips the open image vertically via Image > Transform. Returns the window title, which gains an asterisk.",
+    "params": [],
+    "steps": [
+      {
+        "op": "key",
+        "role": null,
+        "name": null,
+        "text": null,
+        "keys": "Escape",
+        "param": null,
+        "clear": false,
+        "seconds": null,
+        "source": null,
+        "state": null,
+        "css": null
+      },
+      {
+        "op": "click",
+        "role": "menu",
+        "name": "Image",
+        "text": null,
+        "keys": null,
+        "param": null,
+        "clear": false,
+        "seconds": null,
+        "source": null,
+        "state": null,
+        "css": null
+      },
+      {
+        "op": "click",
+        "role": "menu",
+        "name": "Transform",
+        "text": null,
+        "keys": null,
+        "param": null,
+        "clear": false,
+        "seconds": null,
+        "source": null,
+        "state": null,
+        "css": null
+      },
+      {
+        "op": "click",
+        "role": "menu item",
+        "name": "Flip Vertically",
+        "text": null,
+        "keys": null,
+        "param": null,
+        "clear": false,
+        "seconds": null,
+        "source": null,
+        "state": null,
+        "css": null
+      },
+      {
+        "op": "read",
+        "role": null,
+        "name": null,
+        "text": null,
+        "keys": null,
+        "param": null,
+        "clear": false,
+        "seconds": null,
+        "source": "window",
+        "state": null,
+        "css": null
+      }
+    ],
+    "returns": "Window title of the image",
+    "tests": [
+      {
+        "args": [],
+        "setup": [
+          {
+            "tool": "gimp_2_10_open_image",
+            "args": [
+              {
+                "name": "file_path",
+                "value": "/tmp/nightskill-samples/photo.png"
+              }
+            ]
+          }
+        ],
+        "expect_contains": "photo",
+        "expect_equals": null,
+        "contrast": null,
+        "options": null
+      }
+    ],
+    "evidence": [
+      88,
+      87
+    ],
+    "confidence": 0.75,
+    "confidence_why": "Transform submenu is known to offer flips; Flip Horizontally item name seen, Flip Vertically inferred.",
+    "capability": null,
+    "read_only": false,
+    "destructive": false,
+    "destructive_why": null,
+    "never": null,
+    "untested": null
+  },
+  "gimp_2_10_rotate_180": {
+    "name": "gimp_2_10_rotate_180",
+    "description": "Rotates the open image 180 degrees via Image > Transform. Returns the window title, which gains an asterisk.",
+    "params": [],
+    "steps": [
+      {
+        "op": "key",
+        "role": null,
+        "name": null,
+        "text": null,
+        "keys": "Escape",
+        "param": null,
+        "clear": false,
+        "seconds": null,
+        "source": null,
+        "state": null,
+        "css": null
+      },
+      {
+        "op": "click",
+        "role": "menu",
+        "name": "Image",
+        "text": null,
+        "keys": null,
+        "param": null,
+        "clear": false,
+        "seconds": null,
+        "source": null,
+        "state": null,
+        "css": null
+      },
+      {
+        "op": "click",
+        "role": "menu",
+        "name": "Transform",
+        "text": null,
+        "keys": null,
+        "param": null,
+        "clear": false,
+        "seconds": null,
+        "source": null,
+        "state": null,
+        "css": null
+      },
+      {
+        "op": "click",
+        "role": "menu item",
+        "name": "Rotate 180\u00b0",
+        "text": null,
+        "keys": null,
+        "param": null,
+        "clear": false,
+        "seconds": null,
+        "source": null,
+        "state": null,
+        "css": null
+      },
+      {
+        "op": "read",
+        "role": null,
+        "name": null,
+        "text": null,
+        "keys": null,
+        "param": null,
+        "clear": false,
+        "seconds": null,
+        "source": "window",
+        "state": null,
+        "css": null
+      }
+    ],
+    "returns": "Window title of the image",
+    "tests": [
+      {
+        "args": [],
+        "setup": [
+          {
+            "tool": "gimp_2_10_open_image",
+            "args": [
+              {
+                "name": "file_path",
+                "value": "/tmp/nightskill-samples/photo.png"
+              }
+            ]
+          }
+        ],
+        "expect_contains": "photo",
+        "expect_equals": null,
+        "contrast": null,
+        "options": null
+      }
+    ],
+    "evidence": [
+      88
+    ],
+    "confidence": 0.75,
+    "confidence_why": "Transform offers 90/180 rotations; the item name is inferred from 'Rotate 90\u00b0 clockwise'.",
+    "capability": null,
+    "read_only": false,
+    "destructive": false,
+    "destructive_why": null,
+    "never": null,
+    "untested": null
+  },
+  "gimp_2_10_crop_to_content": {
+    "name": "gimp_2_10_crop_to_content",
+    "description": "Crops the open image to its content via Image > Crop to Content. Returns the window title with the image size.",
+    "params": [],
+    "steps": [
+      {
+        "op": "key",
+        "role": null,
+        "name": null,
+        "text": null,
+        "keys": "Escape",
+        "param": null,
+        "clear": false,
+        "seconds": null,
+        "source": null,
+        "state": null,
+        "css": null
+      },
+      {
+        "op": "click",
+        "role": "menu",
+        "name": "Image",
+        "text": null,
+        "keys": null,
+        "param": null,
+        "clear": false,
+        "seconds": null,
+        "source": null,
+        "state": null,
+        "css": null
+      },
+      {
+        "op": "click",
+        "role": "menu item",
+        "name": "Crop to Content",
+        "text": null,
+        "keys": null,
+        "param": null,
+        "clear": false,
+        "seconds": null,
+        "source": null,
+        "state": null,
+        "css": null
+      },
+      {
+        "op": "read",
+        "role": null,
+        "name": null,
+        "text": null,
+        "keys": null,
+        "param": null,
+        "clear": false,
+        "seconds": null,
+        "source": "window",
+        "state": null,
+        "css": null
+      }
+    ],
+    "returns": "Window title with the image size",
+    "tests": [
+      {
+        "args": [],
+        "setup": [
+          {
+            "tool": "gimp_2_10_open_image",
+            "args": [
+              {
+                "name": "file_path",
+                "value": "/tmp/nightskill-samples/photo.png"
+              }
+            ]
+          }
+        ],
+        "expect_contains": "photo",
+        "expect_equals": null,
+        "contrast": null,
+        "options": null
+      }
+    ],
+    "evidence": [
+      88,
+      83
+    ],
+    "confidence": 0.8,
+    "confidence_why": "Menu item 'Crop to Content' seen in the Image menu.",
+    "capability": null,
+    "read_only": false,
+    "destructive": false,
+    "destructive_why": null,
+    "never": null,
+    "untested": null
+  },
+  "gimp_2_10_flatten_image": {
+    "name": "gimp_2_10_flatten_image",
+    "description": "Flattens all layers of the open image into one layer via Image > Flatten Image. Returns the window title with the layer count.",
+    "params": [],
+    "steps": [
+      {
+        "op": "key",
+        "role": null,
+        "name": null,
+        "text": null,
+        "keys": "Escape",
+        "param": null,
+        "clear": false,
+        "seconds": null,
+        "source": null,
+        "state": null,
+        "css": null
+      },
+      {
+        "op": "click",
+        "role": "menu",
+        "name": "Image",
+        "text": null,
+        "keys": null,
+        "param": null,
+        "clear": false,
+        "seconds": null,
+        "source": null,
+        "state": null,
+        "css": null
+      },
+      {
+        "op": "click",
+        "role": "menu item",
+        "name": "Flatten Image",
+        "text": null,
+        "keys": null,
+        "param": null,
+        "clear": false,
+        "seconds": null,
+        "source": null,
+        "state": null,
+        "css": null
+      },
+      {
+        "op": "read",
+        "role": null,
+        "name": null,
+        "text": null,
+        "keys": null,
+        "param": null,
+        "clear": false,
+        "seconds": null,
+        "source": "window",
+        "state": null,
+        "css": null
+      }
+    ],
+    "returns": "Window title showing 1 layer",
+    "tests": [
+      {
+        "args": [],
+        "setup": [
+          {
+            "tool": "gimp_2_10_open_image",
+            "args": [
+              {
+                "name": "file_path",
+                "value": "/tmp/nightskill-samples/photo.png"
+              }
+            ]
+          },
+          {
+            "tool": "gimp_2_10_duplicate_layer",
+            "args": []
+          }
+        ],
+        "expect_contains": "1 layer",
+        "expect_equals": null,
+        "contrast": null,
+        "options": null
+      }
+    ],
+    "evidence": [
+      88,
+      115
+    ],
+    "confidence": 0.8,
+    "confidence_why": "Menu item 'Flatten Image' seen in the Image menu.",
+    "capability": null,
+    "read_only": false,
+    "destructive": false,
+    "destructive_why": null,
+    "never": null,
+    "untested": null
+  },
+  "gimp_2_10_add_layer_group": {
+    "name": "gimp_2_10_add_layer_group",
+    "description": "Adds a new layer group to the open image and returns the image window title, which shows the new layer count.",
+    "params": [],
+    "steps": [
+      {
+        "op": "click",
+        "role": "push button",
+        "name": "Create a new layer group and add it to the image",
+        "text": null,
+        "keys": null,
+        "param": null,
+        "clear": false,
+        "seconds": null,
+        "source": null,
+        "state": null,
+        "css": null
+      },
+      {
+        "op": "read",
+        "role": null,
+        "name": null,
+        "text": null,
+        "keys": null,
+        "param": null,
+        "clear": false,
+        "seconds": null,
+        "source": "window",
+        "state": null,
+        "css": null
+      }
+    ],
+    "returns": "The image window title, which includes the layer count (e.g. '2 layers').",
+    "tests": [
+      {
+        "args": [],
+        "setup": [
+          {
+            "tool": "gimp_2_10_new_image",
+            "args": []
+          }
+        ],
+        "expect_contains": "2 layers",
+        "expect_equals": null,
+        "contrast": null,
+        "options": null
+      }
+    ],
+    "evidence": [
+      11
+    ],
+    "confidence": 0.8,
+    "confidence_why": "",
+    "capability": null,
+    "read_only": false,
+    "destructive": false,
+    "destructive_why": null,
+    "never": null,
+    "untested": null
+  },
+  "gimp_2_10_convert_grayscale": {
+    "name": "gimp_2_10_convert_grayscale",
+    "description": "Converts the open image to Grayscale mode. Returns the image window title, which shows the Grayscale mode.",
+    "params": [],
+    "steps": [
+      {
+        "op": "key",
+        "role": null,
+        "name": null,
+        "text": null,
+        "keys": "Escape",
+        "param": null,
+        "clear": false,
+        "seconds": null,
+        "source": null,
+        "state": null,
+        "css": null
+      },
+      {
+        "op": "click",
+        "role": "menu",
+        "name": "Image",
+        "text": null,
+        "keys": null,
+        "param": null,
+        "clear": false,
+        "seconds": null,
+        "source": null,
+        "state": null,
+        "css": null
+      },
+      {
+        "op": "click",
+        "role": "menu",
+        "name": "Mode",
+        "text": null,
+        "keys": null,
+        "param": null,
+        "clear": false,
+        "seconds": null,
+        "source": null,
+        "state": null,
+        "css": null
+      },
+      {
+        "op": "click",
+        "role": "check menu item",
+        "name": "Grayscale",
+        "text": null,
+        "keys": null,
+        "param": null,
+        "clear": false,
+        "seconds": null,
+        "source": null,
+        "state": null,
+        "css": null
+      },
+      {
+        "op": "read",
+        "role": null,
+        "name": null,
+        "text": null,
+        "keys": null,
+        "param": null,
+        "clear": false,
+        "seconds": null,
+        "source": "window",
+        "state": null,
+        "css": null
+      }
+    ],
+    "returns": "window title with the image mode, e.g. Grayscale 8-bit",
+    "tests": [
+      {
+        "args": [],
+        "setup": [
+          {
+            "tool": "gimp_2_10_open_image",
+            "args": [
+              {
+                "name": "file_path",
+                "value": "/tmp/nightskill-samples/photo.png"
+              }
+            ]
+          }
+        ],
+        "expect_contains": "Grayscale 8-bit",
+        "expect_equals": null,
+        "contrast": null,
+        "options": null
+      }
+    ],
+    "evidence": [
+      43,
+      39,
+      88
+    ],
+    "confidence": 0.85,
+    "confidence_why": "",
+    "capability": null,
+    "read_only": true,
+    "destructive": false,
+    "destructive_why": null,
+    "never": null,
+    "untested": null
+  },
+  "gimp_2_10_export_image": {
+    "name": "gimp_2_10_export_image",
+    "description": "Exports the open image to a file; the extension sets the format. Returns the image window title, which shows (exported).",
+    "params": [
+      {
+        "name": "file_path",
+        "type": "string",
+        "description": "Full path of the new file, e.g. /tmp/nightskill-samples/result.png",
+        "options": null
+      }
+    ],
+    "steps": [
+      {
+        "op": "key",
+        "role": null,
+        "name": null,
+        "text": null,
+        "keys": "Escape",
+        "param": null,
+        "clear": false,
+        "seconds": null,
+        "source": null,
+        "state": null,
+        "css": null
+      },
+      {
+        "op": "click",
+        "role": "menu",
+        "name": "File",
+        "text": null,
+        "keys": null,
+        "param": null,
+        "clear": false,
+        "seconds": null,
+        "source": null,
+        "state": null,
+        "css": null
+      },
+      {
+        "op": "click",
+        "role": "menu item",
+        "name": "Export As...",
+        "text": null,
+        "keys": null,
+        "param": null,
+        "clear": false,
+        "seconds": null,
+        "source": null,
+        "state": null,
+        "css": null
+      },
+      {
+        "op": "type",
+        "role": "text",
+        "name": "Name",
+        "text": "{file_path}",
+        "keys": null,
+        "param": null,
+        "clear": true,
+        "seconds": null,
+        "source": null,
+        "state": null,
+        "css": null
+      },
+      {
+        "op": "key",
+        "role": null,
+        "name": null,
+        "text": null,
+        "keys": "Return",
+        "param": null,
+        "clear": false,
+        "seconds": null,
+        "source": null,
+        "state": null,
+        "css": null
+      },
+      {
+        "op": "wait",
+        "role": null,
+        "name": null,
+        "text": null,
+        "keys": null,
+        "param": null,
+        "clear": false,
+        "seconds": 2.0,
+        "source": null,
+        "state": null,
+        "css": null
+      },
+      {
+        "op": "key",
+        "role": null,
+        "name": null,
+        "text": null,
+        "keys": "Return",
+        "param": null,
+        "clear": false,
+        "seconds": null,
+        "source": null,
+        "state": null,
+        "css": null
+      },
+      {
+        "op": "wait",
+        "role": null,
+        "name": null,
+        "text": null,
+        "keys": null,
+        "param": null,
+        "clear": false,
+        "seconds": 2.0,
+        "source": null,
+        "state": null,
+        "css": null
+      },
+      {
+        "op": "read",
+        "role": null,
+        "name": null,
+        "text": null,
+        "keys": null,
+        "param": null,
+        "clear": false,
+        "seconds": null,
+        "source": "window",
+        "state": null,
+        "css": null
+      }
+    ],
+    "returns": "window title containing (exported)",
+    "tests": [
+      {
+        "args": [
+          {
+            "name": "file_path",
+            "value": "/tmp/nightskill-samples/result.png"
+          }
+        ],
+        "setup": [
+          {
+            "tool": "gimp_2_10_open_image",
+            "args": [
+              {
+                "name": "file_path",
+                "value": "/tmp/nightskill-samples/photo.png"
+              }
+            ]
+          }
+        ],
+        "expect_contains": "exported",
+        "expect_equals": null,
+        "contrast": null,
+        "options": null
+      }
+    ],
+    "evidence": [
+      2,
+      14,
+      7,
+      4
+    ],
+    "confidence": 0.7,
+    "confidence_why": "",
+    "capability": 3,
+    "read_only": false,
+    "destructive": false,
+    "destructive_why": null,
+    "never": null,
+    "untested": null
+  },
+  "gimp_2_10_lower_layer": {
+    "name": "gimp_2_10_lower_layer",
+    "description": "Moves the active layer one step down in the layer stack. Returns the layer names in stack order.",
+    "params": [],
+    "steps": [
+      {
+        "op": "key",
+        "role": null,
+        "name": null,
+        "text": null,
+        "keys": "Escape",
+        "param": null,
+        "clear": false,
+        "seconds": null,
+        "source": null,
+        "state": null,
+        "css": null
+      },
+      {
+        "op": "click",
+        "role": "push button",
+        "name": "Lower this layer one step in the layer stack",
+        "text": null,
+        "keys": null,
+        "param": null,
+        "clear": false,
+        "seconds": null,
+        "source": null,
+        "state": null,
+        "css": null
+      },
+      {
+        "op": "read",
+        "role": null,
+        "name": null,
+        "text": null,
+        "keys": null,
+        "param": null,
+        "clear": false,
+        "seconds": null,
+        "source": "items",
+        "state": null,
+        "css": null
+      }
+    ],
+    "returns": "layer names in stack order",
+    "tests": [
+      {
+        "args": [],
+        "setup": [
+          {
+            "tool": "gimp_2_10_new_image",
+            "args": []
+          },
+          {
+            "tool": "gimp_2_10_add_layer_group",
+            "args": []
+          }
+        ],
+        "expect_contains": "Background",
+        "expect_equals": null,
+        "contrast": null,
+        "options": null
+      }
+    ],
+    "evidence": [
+      11
+    ],
+    "confidence": 0.8,
+    "confidence_why": "",
+    "capability": 7,
+    "read_only": false,
+    "destructive": false,
+    "destructive_why": null,
+    "never": null,
+    "untested": null
+  },
+  "gimp_2_10_raise_layer": {
+    "name": "gimp_2_10_raise_layer",
+    "description": "Moves the active layer one step up in the layer stack. Returns the layer names in stack order.",
+    "params": [],
+    "steps": [
+      {
+        "op": "key",
+        "role": null,
+        "name": null,
+        "text": null,
+        "keys": "Escape",
+        "param": null,
+        "clear": false,
+        "seconds": null,
+        "source": null,
+        "state": null,
+        "css": null
+      },
+      {
+        "op": "click",
+        "role": "push button",
+        "name": "Raise this layer one step in the layer stack",
+        "text": null,
+        "keys": null,
+        "param": null,
+        "clear": false,
+        "seconds": null,
+        "source": null,
+        "state": null,
+        "css": null
+      },
+      {
+        "op": "read",
+        "role": null,
+        "name": null,
+        "text": null,
+        "keys": null,
+        "param": null,
+        "clear": false,
+        "seconds": null,
+        "source": "items",
+        "state": null,
+        "css": null
+      }
+    ],
+    "returns": "layer names in stack order",
+    "tests": [
+      {
+        "args": [],
+        "setup": [
+          {
+            "tool": "gimp_2_10_new_image",
+            "args": []
+          },
+          {
+            "tool": "gimp_2_10_add_layer_group",
+            "args": []
+          },
+          {
+            "tool": "gimp_2_10_lower_layer",
+            "args": []
+          }
+        ],
+        "expect_contains": "Layer Group",
+        "expect_equals": null,
+        "contrast": null,
+        "options": null
+      }
+    ],
+    "evidence": [
+      11
+    ],
+    "confidence": 0.8,
+    "confidence_why": "",
+    "capability": 8,
+    "read_only": false,
+    "destructive": false,
+    "destructive_why": null,
+    "never": null,
+    "untested": null
+  },
+  "gimp_2_10_merge_down": {
+    "name": "gimp_2_10_merge_down",
+    "description": "Merges the active layer into the visible layer below it. Returns the window title with the layer count.",
+    "params": [],
+    "steps": [
+      {
+        "op": "key",
+        "role": null,
+        "name": null,
+        "text": null,
+        "keys": "Escape",
+        "param": null,
+        "clear": false,
+        "seconds": null,
+        "source": null,
+        "state": null,
+        "css": null
+      },
+      {
+        "op": "click",
+        "role": "push button",
+        "name": "Merge this layer with the first visible layer below it",
+        "text": null,
+        "keys": null,
+        "param": null,
+        "clear": false,
+        "seconds": null,
+        "source": null,
+        "state": null,
+        "css": null
+      },
+      {
+        "op": "read",
+        "role": null,
+        "name": null,
+        "text": null,
+        "keys": null,
+        "param": null,
+        "clear": false,
+        "seconds": null,
+        "source": "window",
+        "state": null,
+        "css": null
+      }
+    ],
+    "returns": "window title showing 1 layer",
+    "tests": [
+      {
+        "args": [],
+        "setup": [
+          {
+            "tool": "gimp_2_10_open_image",
+            "args": [
+              {
+                "name": "file_path",
+                "value": "/tmp/nightskill-samples/photo.png"
+              }
+            ]
+          },
+          {
+            "tool": "gimp_2_10_duplicate_layer",
+            "args": []
+          }
+        ],
+        "expect_contains": "1 layer",
+        "expect_equals": null,
+        "contrast": null,
+        "options": null
+      }
+    ],
+    "evidence": [
+      103,
+      115
+    ],
+    "confidence": 0.8,
+    "confidence_why": "",
+    "capability": 27,
+    "read_only": false,
+    "destructive": false,
+    "destructive_why": null,
+    "never": null,
+    "untested": null
+  },
+  "gimp_2_10_revert_image": {
+    "name": "gimp_2_10_revert_image",
+    "description": "Reverts the open image to its saved state, discarding unsaved edits. Returns the window title afterwards.",
+    "params": [],
+    "steps": [
+      {
+        "op": "key",
+        "role": null,
+        "name": null,
+        "text": null,
+        "keys": "Escape",
+        "param": null,
+        "clear": false,
+        "seconds": null,
+        "source": null,
+        "state": null,
+        "css": null
+      },
+      {
+        "op": "click",
+        "role": "menu",
+        "name": "File",
+        "text": null,
+        "keys": null,
+        "param": null,
+        "clear": false,
+        "seconds": null,
+        "source": null,
+        "state": null,
+        "css": null
+      },
+      {
+        "op": "click",
+        "role": "menu item",
+        "name": "Revert",
+        "text": null,
+        "keys": null,
+        "param": null,
+        "clear": false,
+        "seconds": null,
+        "source": null,
+        "state": null,
+        "css": null
+      },
+      {
+        "op": "wait",
+        "role": null,
+        "name": null,
+        "text": null,
+        "keys": null,
+        "param": null,
+        "clear": false,
+        "seconds": 1.0,
+        "source": null,
+        "state": null,
+        "css": null
+      },
+      {
+        "op": "key",
+        "role": null,
+        "name": null,
+        "text": null,
+        "keys": "Return",
+        "param": null,
+        "clear": false,
+        "seconds": null,
+        "source": null,
+        "state": null,
+        "css": null
+      },
+      {
+        "op": "wait",
+        "role": null,
+        "name": null,
+        "text": null,
+        "keys": null,
+        "param": null,
+        "clear": false,
+        "seconds": 1.0,
+        "source": null,
+        "state": null,
+        "css": null
+      },
+      {
+        "op": "read",
+        "role": null,
+        "name": null,
+        "text": null,
+        "keys": null,
+        "param": null,
+        "clear": false,
+        "seconds": null,
+        "source": "window",
+        "state": null,
+        "css": null
+      }
+    ],
+    "returns": "the image window title after reverting",
+    "tests": [
+      {
+        "args": [],
+        "setup": [
+          {
+            "tool": "gimp_2_10_open_image",
+            "args": [
+              {
+                "name": "file_path",
+                "value": "/tmp/nightskill-samples/photo.png"
+              }
+            ]
+          },
+          {
+            "tool": "gimp_2_10_rotate_image",
+            "args": []
+          }
+        ],
+        "expect_contains": "640x400",
+        "expect_equals": null,
+        "contrast": null,
+        "options": null
+      }
+    ],
+    "evidence": [
+      6
+    ],
+    "confidence": 0.6,
+    "confidence_why": "",
+    "capability": 83,
+    "read_only": false,
+    "destructive": false,
+    "destructive_why": null,
+    "never": null,
+    "untested": null
+  }
+}

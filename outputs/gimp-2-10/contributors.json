@@ -1,0 +1,43 @@
+{
+  "contributors": [
+    {
+      "github": "melih-unsal",
+      "tools": [
+        "gimp_2_10_add_layer",
+        "gimp_2_10_add_layer_group",
+        "gimp_2_10_adjust_brightness",
+        "gimp_2_10_adjust_hue_saturation",
+        "gimp_2_10_choose_text_color",
+        "gimp_2_10_convert_grayscale",
+        "gimp_2_10_crop_to_content",
+        "gimp_2_10_delete_layer",
+        "gimp_2_10_duplicate_image",
+        "gimp_2_10_duplicate_layer",
+        "gimp_2_10_export_image",
+        "gimp_2_10_fit_canvas_to_layers",
+        "gimp_2_10_flatten_image",
+        "gimp_2_10_flip_horizontal",
+        "gimp_2_10_flip_vertical",
+        "gimp_2_10_lock_layer_pixels",
+        "gimp_2_10_lock_layer_position",
+        "gimp_2_10_lower_layer",
+        "gimp_2_10_merge_down",
+        "gimp_2_10_new_custom_image",
+        "gimp_2_10_new_image",
+        "gimp_2_10_new_image_from_visible",
+        "gimp_2_10_new_image_zoom_fit",
+        "gimp_2_10_open_image",
+        "gimp_2_10_raise_layer",
+        "gimp_2_10_revert_image",
+        "gimp_2_10_rotate_180",
+        "gimp_2_10_rotate_image",
+        "gimp_2_10_save_to_channel",
+        "gimp_2_10_scale_image",
+        "gimp_2_10_set_canvas_size",
+        "gimp_2_10_undo"
+      ],
+      "at": "2026-12-20",
+      "note": "Learned by itself on 0.8.11 (32 verified, 0 failed, 39.5 min, $0.89). Tried from Claude Code on 0.8.12: open a picture, read its size, mirror, rotate, scale, brighten and export, in one request."
+    }
+  ]
+}
