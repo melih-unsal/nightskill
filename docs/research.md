@@ -86,6 +86,8 @@ copy needs (an image open in GIMP), and the tests of an edit, an open or an expo
 research   web search, the brief                  nightskill research APP shows the same
 first look the app is opened once, after its splash screen; a vision model reads its first screen with the
            brief: where each task starts, what to handle first (a dialog, a login wall, a tour)
+survey     (a whole app, no targets) every menu and submenu is opened once and written down; the menus, the
+           screen and the brief's tasks go on the todo list, each once
 plan       groups for the tasks, then exploring and generating as before
 ```
 
@@ -100,7 +102,7 @@ A real run on GIMP 2.10 with four targets (flip horizontally, rotate 90 degrees,
 verified tools, those four and the blank image they start from, with nothing skipped, in 10.3 minutes for $0.16.
 A full run of an app without targets takes about 15 minutes and $0.24.
 
-`--no-research` (or `NIGHTSKILL_RESEARCH=false`) skips both and explores as before.
+`--no-research` (or `NIGHTSKILL_RESEARCH=false`) skips all three and explores as before.
 
 ## How it searches
 
@@ -149,6 +151,33 @@ without a terminal.
 
 When no search works (no key and DuckDuckGo blocks, or `none`), the brief comes from what the model already knows
 about the app, and says so. Well known apps still get a useful brief that way; a niche internal app does not.
+
+## The survey
+
+Exploring finds a menu's entries by clicking through it one screen at a time, and an entry deep in a submenu is
+easy to miss: GIMP's Filters > Blur holds twelve filters. Before exploring a whole app, a run does what a person
+does at a new app: it opens every menu, reads it, and only then starts working.
+
+1. **Crawl.** With the app on its first screen, every menu of the menu bar is opened, then every submenu in it,
+   depth first, and each entry is written down with its route ("Filters > Blur > Gaussian Blur..."), enabled or
+   not. Only menus are clicked, never a command, so nothing in the app changes. When a submenu is greyed out until
+   a document is open, the app is opened again with the sample picture or text and those menus are read again.
+2. **Look.** A vision model reads a screenshot of the main window for what the menus do not name: the toolbox, the
+   panels, the canvas, each tool with what it does.
+3. **Merge.** One model call reads the menus, the screenshot's tools and the brief's tasks and writes one list of
+   tasks, each once, with the exact menu route that does it when there is one.
+
+Every menu entry goes on the app's todo list with its route. An explorer sent to it opens the menus on the way by
+name from any screen (Filters, then Blur), so a deep entry is reached even when the window title changes as the
+image does. A task that a menu entry does is written on that entry ("for: blur an image") instead of a second item;
+a task no menu does (the Crop tool's fixed aspect ratio, a filter's split preview) goes on the list as a task,
+and groups of their own do those end to end, then undo them.
+
+On GIMP 2.10 the crawl opens 63 menus and lists 590 entries in about four minutes, with no failure: the whole
+Filters tree (Blur 12, Distorts 19, Artistic 17, Enhance 11 and so on), Colors with 25 entries, every tool of the
+Tools menu. The look names 25 tools and panels, and the merge turns the brief's 40 tasks and the screen into 55
+tasks, 38 of them on a menu route and 17 new, for under a cent. `NIGHTSKILL_SURVEY=false` skips it; a run with
+`--target` does not survey, as it learns only its tasks.
 
 ## Safety
 

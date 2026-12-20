@@ -28,7 +28,7 @@ import re
 from collections.abc import Callable
 from typing import Any
 
-from sqlalchemy import and_, select, update
+from sqlalchemy import and_, func, select, update
 from sqlalchemy.dialects.postgresql import insert as pg_insert
 
 from nightskill.agents import graph_store
@@ -171,11 +171,59 @@ def screen_items(snap: Snapshot, h: str, dangerous: Callable[[Element], bool]) -
             continue
         seen.add(k)
         kind = "list" if "|list:" in k else "data" if "|data:" in k else ""
+        route = menu_route(snap, el)
         describe = el.label() + (" (an entry of a list)" if kind == "list" else "")
+        if len(route) > 1:
+            describe += f" in {' > '.join(route[:-1])}"
         # Data shows what the app holds, not what it can do: after the controls.
-        items.append({"key": k, "h": h, "describe": describe, "prio": prio + (2 if kind else 0)})
+        items.append({"key": k, "h": h, "describe": describe, "prio": prio + (2 if kind else 0), "route": route})
     items.sort(key=lambda i: i["prio"])
     return items[:MAX_PER_SCREEN]
+
+
+MENU_ENTRY_ROLES = {"menu", "menu item", "menuitem", "check menu item", "radio menu item"}
+
+
+def menu_route(snap: Snapshot, el: Element) -> list[str]:
+    """The labels from the menu bar to a menu entry: ['Filters', 'Blur', 'Gaussian Blur...']; [] for anything
+    that is not in a menu. An explorer opens these by name from any screen (route_step), where a path between two
+    screen hashes breaks as soon as the window title changes (GIMP's title holds the image's layer count)."""
+    if el.role not in MENU_ENTRY_ROLES or not el.path:
+        return []
+    above = sorted((e for e in snap.elements if e.role == "menu" and e.path and el.path.startswith(e.path + ".")
+                    and (e.name or "").strip()), key=lambda e: len(e.path))
+    return [*(e.name.strip() for e in above), (el.name or "").strip()] if above or el.role == "menu" else []
+
+
+def _menu_named(snap: Snapshot, name: str, inside: str) -> Element | None:
+    for e in snap.actionable():
+        if e.role == "menu" and (e.name or "").strip() == name and (not inside or e.path.startswith(inside + ".")):
+            return e
+    return None
+
+
+def route_step(snap: Snapshot, route: list[str]) -> Element | None:
+    """The menu to click next on the way to the last entry of `route`: the deepest menu of the route that is on
+    screen and whose next label is not, so each click opens one more level. None when the route's first menu is
+    not on screen (a dialog is open) or the entry itself is already showing."""
+    if len(route) < 2:
+        return None
+    found: list[Element | None] = []
+    inside = ""
+    for name in route[:-1]:
+        el = _menu_named(snap, name, inside)
+        found.append(el)
+        if el is None:
+            break
+        inside = el.path
+    for i in range(len(found) - 1, -1, -1):
+        el = found[i]
+        if el is None:
+            continue
+        nxt = route[i + 1]
+        shown = any((e.name or "").strip() == nxt and e.path.startswith(el.path + ".") for e in snap.actionable())
+        return None if shown and i == len(route) - 2 else el if not shown else None
+    return None
 
 
 async def done_keys(app: str) -> set[str]:
@@ -228,9 +276,18 @@ async def remember(app: str, items: list[dict[str, Any]], window: str, run_id: s
     if not items:
         return
     rows = [{"app": app, "key": i["key"], "h": i["h"], "describe": i["describe"], "window": window[:200],
-             "prio": i["prio"], "first_run": run_id} for i in items]
+             "prio": i["prio"], "first_run": run_id, "route": i.get("route") or []} for i in items]
     async with get_engine().begin() as conn:
-        await conn.execute(pg_insert(app_todo).values(rows).on_conflict_do_nothing())
+        for chunk in range(0, len(rows), 500):
+            stmt = pg_insert(app_todo).values(rows[chunk:chunk + 500])
+            # An item listed before without its route gets it, and its tries start again: groups sent to a menu entry
+            # they could not find (no path between two screen hashes) can now open its menus by name.
+            stmt = stmt.on_conflict_do_update(
+                index_elements=[app_todo.c.app, app_todo.c.key],
+                set_={"route": stmt.excluded.route, "describe": stmt.excluded.describe, "tries": 0},
+                where=and_(func.jsonb_array_length(app_todo.c.route) == 0,
+                           func.jsonb_array_length(stmt.excluded.route) > 1))
+            await conn.execute(stmt)
 
 
 async def open_items(app: str) -> list[dict[str, Any]]:
@@ -241,8 +298,8 @@ async def open_items(app: str) -> list[dict[str, Any]]:
         items = [dict(r._mapping) for r in rows]
     left = [i for i in items if i["key"] not in done and not is_hard_danger(i["key"].partition("|")[2])]
     left.sort(key=lambda i: (i["prio"], i["window"], i["key"]))
-    return [{"key": i["key"], "h": i["h"], "describe": i["describe"], "prio": i["prio"], "window": i["window"]}
-            for i in left]
+    return [{"key": i["key"], "h": i["h"], "describe": i["describe"], "prio": i["prio"], "window": i["window"],
+             "route": i.get("route") or []} for i in left]
 
 
 async def count_tries(app: str, keys: list[str]) -> None:
@@ -252,6 +309,19 @@ async def count_tries(app: str, keys: list[str]) -> None:
     async with get_engine().begin() as conn:
         await conn.execute(update(app_todo).where(and_(app_todo.c.app == app, app_todo.c.key.in_(keys)))
                            .values(tries=app_todo.c.tries + 1))
+
+
+async def finish(app: str, keys: list[str]) -> None:
+    """Task items a group did end to end: off the list (no click marks a task done, as it does a menu)."""
+    if not keys:
+        return
+    async with get_engine().begin() as conn:
+        await conn.execute(update(app_todo).where(and_(app_todo.c.app == app, app_todo.c.key.in_(keys)))
+                           .values(tries=MAX_GROUP_TRIES))
+
+
+def is_task(item: dict[str, Any]) -> bool:
+    return str(item.get("key", "")).startswith("task|")
 
 
 def split(items: list[dict[str, Any]], n: int) -> list[list[dict[str, Any]]]:

@@ -42,6 +42,7 @@ async def init_db(url: str | None = None) -> None:
         await conn.execute(text("ALTER TABLE task_groups ADD COLUMN IF NOT EXISTS targets JSONB NOT NULL DEFAULT '[]'::jsonb"))
         await conn.execute(text("ALTER TABLE app_states ADD COLUMN IF NOT EXISTS structure JSONB NOT NULL DEFAULT '{}'::jsonb"))
         await conn.execute(text("ALTER TABLE app_capabilities ADD COLUMN IF NOT EXISTS checked BOOLEAN NOT NULL DEFAULT false"))
+        await conn.execute(text("ALTER TABLE app_todo ADD COLUMN IF NOT EXISTS route JSONB NOT NULL DEFAULT '[]'::jsonb"))
     from nightskill.memory.l2 import adopt_cross_app_items  # late import: memory modules import this one
 
     await adopt_cross_app_items()

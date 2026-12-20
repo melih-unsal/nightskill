@@ -45,7 +45,7 @@ def test_a_submenu_ranks_with_the_items_of_its_menu():
     ])
     prio = {i["describe"]: i["prio"] for i in todo.screen_items(snap, "h", dangerous=lambda e: False)}
     assert prio["menu 'Insert'"] == prio["menu 'Data'"] == 0
-    assert prio["menu 'Rows'"] == prio["menu item 'Chart...'"] == todo.PRIORITY["menu item"]
+    assert prio["menu 'Rows' in Insert"] == prio["menu item 'Chart...' in Insert"] == todo.PRIORITY["menu item"]
 
 
 def test_merge_and_prune_track_what_is_left():

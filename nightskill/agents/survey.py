@@ -1,0 +1,361 @@
+"""The survey: before exploring, open every menu of the app once and write down what is in it.
+
+Exploring finds a menu's items by clicking through it, one screen at a time, and an item deep in a submenu
+(GIMP's Filters > Blur > Gaussian Blur) is easy to miss: in a real GIMP run eleven Blur filters were seen
+once, sent to groups twice, never reached, and dropped. A person who sits down at a new app does something
+simpler first: they open each menu, read it, and only then start working.
+
+The survey does that, without clicking a single command:
+
+    1. crawl      with the app open on its first screen, every menu of the menu bar is opened, and every
+                  submenu in it, depth first; the items of each (enabled or not) are written down with their
+                  route from the menu bar ("Filters > Blur > Gaussian Blur..."). Only menus are clicked, never
+                  an item, so nothing in the app changes. Menus greyed out without a document (GIMP's Filters
+                  with no image) are crawled again with the sample file open.
+    2. look       a vision model reads a screenshot of the main window for what the accessibility tree does
+                  not name: toolbox icons, panels, a canvas, the main areas (vision_survey)
+    3. merge      a model call reads the menus, what the screenshot shows and the research's tasks, and says
+                  which tasks the menus already cover (by their route) and which tasks are new, so nothing
+                  reaches the todo list twice
+
+Every menu entry goes on the app's todo list with its route, so an explorer can open the menus leading to it
+by name from any screen (agents/todo.py route_step) instead of needing a path between two screen hashes; the
+tasks the menus do not cover go on it as tasks, which the planner gives to groups that do them end to end.
+"""
+
+from __future__ import annotations
+
+import asyncio
+import shlex
+import time
+from typing import Any, Callable
+
+from langchain_core.messages import HumanMessage, SystemMessage
+from pydantic import BaseModel, Field
+
+from nightskill.drivers.base import Action, Element, Snapshot
+from nightskill.drivers.statehash import state_hash
+from nightskill.log import get_logger
+from nightskill.models.llm import CallContext, invoke
+from nightskill.prompts import render
+
+log = get_logger(__name__)
+
+MENU_ROLES = {"menu"}
+ITEM_ROLES = {"menu item", "menuitem", "check menu item", "radio menu item"}
+MAX_MENUS = 200          # submenus opened per crawl
+MAX_ITEMS_PER_MENU = 80  # a "recent files" list is data: its first entries are enough
+MAX_DEPTH = 4
+CRAWL_SECONDS = 900.0
+SETTLE_S = 0.4
+
+
+class MenuEntry(BaseModel):
+    route: list[str] = Field(description="The labels from the menu bar to the entry: ['Filters', 'Blur', 'Gaussian Blur...']")
+    role: str
+    enabled: bool = True
+    screen: str = ""  # hash of the screen it was seen on
+
+    @property
+    def path(self) -> str:
+        return " > ".join(self.route)
+
+
+class Survey(BaseModel):
+    menus: list[MenuEntry] = Field(default_factory=list)
+    opened: int = 0          # menus and submenus opened
+    failed: list[str] = Field(default_factory=list)  # routes that would not open
+    with_file: str = ""      # the sample file the app was opened with for its greyed out menus
+    seconds: float = 0.0
+
+
+def _depth(path: str) -> int:
+    return path.count(".")
+
+
+def top_menus(snap: Snapshot) -> list[Element]:
+    """The menus of the menu bar, in order."""
+    bars = [e.path for e in snap.elements if e.role == "menu bar" and e.path]
+    menus = [e for e in snap.elements if e.role in MENU_ROLES and e.path and (e.name or "").strip()]
+    if bars:
+        return [m for m in menus if any(m.path.startswith(b + ".") and _depth(m.path) == _depth(b) + 1 for b in bars)]
+    # No menu bar in the tree: the outermost menus.
+    return [m for m in menus if not any(m.path.startswith(o.path + ".") for o in menus if o is not m)]
+
+
+def children(snap: Snapshot, menu: Element) -> list[Element]:
+    """The entries of an open menu, in order: its items and submenus, not the entries of those submenus."""
+    inside = [e for e in snap.elements if e.path.startswith(menu.path + ".") and (e.role in MENU_ROLES | ITEM_ROLES)]
+    subs = [e for e in inside if e.role in MENU_ROLES]
+    out = [e for e in inside if not any(e.path.startswith(s.path + ".") for s in subs if s is not e)]
+    return [e for e in out if (e.name or "").strip()]
+
+
+def find_menu(snap: Snapshot, name: str, inside: str = "") -> Element | None:
+    """The menu called `name`, inside the menu at path `inside` when given (two menus share 'Transform')."""
+    for e in snap.elements:
+        if e.role in MENU_ROLES and (e.name or "").strip() == name and (not inside or e.path.startswith(inside + ".")):
+            if "insensitive" not in e.states:
+                return e
+    return None
+
+
+def is_open(snap: Snapshot, menu: Element) -> bool:
+    return any(e.path.startswith(menu.path + ".") for e in snap.elements if e.role in ITEM_ROLES | MENU_ROLES)
+
+
+async def _snap(driver: Any) -> Snapshot:
+    await asyncio.sleep(SETTLE_S)
+    return await driver.snapshot()
+
+
+async def close_menus(driver: Any, snap: Snapshot | None = None) -> Snapshot:
+    """Escape until no menu is open (at most four times)."""
+    snap = snap or await driver.snapshot()
+    for _ in range(4):
+        if not any(is_open(snap, m) for m in top_menus(snap)):
+            return snap
+        await driver.act(Action(kind="key", keys="Escape"))
+        snap = await _snap(driver)
+    return snap
+
+
+async def open_route(driver: Any, route: list[str]) -> tuple[Snapshot, Element] | None:
+    """Opens the menus of `route` from the menu bar, by name: the snapshot with the last one open, and it."""
+    snap = await close_menus(driver)
+    inside = ""
+    menu: Element | None = None
+    for i, name in enumerate(route):
+        menu = find_menu(snap, name, inside)
+        if menu is None:
+            return None
+        if not (i == len(route) - 1 and is_open(snap, menu)):
+            await driver.act(Action(kind="click", element_id=menu.id, selector=menu.selector()))
+            snap = await _snap(driver)
+            menu = find_menu(snap, name, inside) or menu
+        inside = menu.path
+    if menu is None or not is_open(snap, menu):
+        return None
+    return snap, menu
+
+
+async def crawl(driver: Any, *, on_step: Callable[[str], None] | None = None, only: set[str] | None = None,
+                deadline: float | None = None) -> Survey:
+    """Opens every menu and submenu once and lists their entries. `only`: the top menus to crawl."""
+    step = on_step or (lambda _m: None)
+    started = time.monotonic()
+    deadline = deadline or started + CRAWL_SECONDS
+    out = Survey()
+    snap = await close_menus(driver)
+    queue: list[list[str]] = [[m.name.strip()] for m in top_menus(snap) if not only or m.name.strip() in only]
+    seen: set[str] = set()
+    while queue and out.opened < MAX_MENUS and time.monotonic() < deadline:
+        route = queue.pop(0)
+        key = " > ".join(route).lower()
+        if key in seen:
+            continue
+        seen.add(key)
+        opened = await open_route(driver, route)
+        if opened is None:
+            out.failed.append(" > ".join(route))
+            continue
+        snap, menu = opened
+        out.opened += 1
+        h = state_hash(snap)
+        entries = children(snap, menu)[:MAX_ITEMS_PER_MENU]
+        if len(route) == 1:
+            step(f"menu {route[0]}: {len(entries)} entries")
+        subs: list[list[str]] = []
+        for e in entries:
+            name = e.name.strip()
+            enabled = "insensitive" not in e.states
+            out.menus.append(MenuEntry(route=[*route, name], role=e.role, enabled=enabled, screen=h))
+            if e.role in MENU_ROLES and enabled and len(route) < MAX_DEPTH:
+                subs.append([*route, name])
+        queue[:0] = subs  # depth first: the submenus of this menu before the next menu
+    await close_menus(driver)
+    out.seconds = round(time.monotonic() - started, 1)
+    return out
+
+
+def merge_surveys(first: Survey, second: Survey) -> Survey:
+    """The two crawls as one: an entry enabled in either is enabled."""
+    by_path: dict[str, MenuEntry] = {}
+    for m in [*first.menus, *second.menus]:
+        k = m.path.lower()
+        if k not in by_path:
+            by_path[k] = m
+        elif m.enabled and not by_path[k].enabled:
+            by_path[k] = m
+    failed = [f for f in first.failed if f.lower() not in by_path] + second.failed
+    return Survey(menus=list(by_path.values()), opened=first.opened + second.opened, failed=failed,
+                  with_file=second.with_file, seconds=first.seconds + second.seconds)
+
+
+def greyed_menus(s: Survey) -> set[str]:
+    """Top menus with a submenu that could not be opened because it is greyed out."""
+    return {m.route[0] for m in s.menus if m.role in MENU_ROLES and not m.enabled}
+
+
+def sample_for(app: dict[str, Any], brief_text: str) -> str:
+    """The sample file to open a desktop app with, so its document menus are enabled: the picture for an image
+    or drawing app, the text for an editor; '' for anything else."""
+    from nightskill import samples
+
+    if app.get("kind") == "web" or not str(app.get("launch") or "").strip():
+        return ""
+    text = f"{app.get('title', '')} {app.get('name', '')} {brief_text}".lower()
+    if any(w in text for w in ("image", "photo", "picture", "raster", "drawing", "paint", "graphic")):
+        return str(samples.samples_dir() / samples.PHOTO)
+    if any(w in text for w in ("text editor", "document", "notes", "word processor", "code editor")):
+        return str(samples.samples_dir() / samples.NOTES)
+    return ""
+
+
+def with_file(app: dict[str, Any], path: str) -> dict[str, Any]:
+    return {**app, "launch": f"{app['launch']} {shlex.quote(path)}"}
+
+
+def menus_text(s: Survey, limit: int = 60000) -> str:
+    """The menus as one line per menu: 'Filters > Blur: Gaussian Blur..., Pixelize... (greyed: Lens Blur...)'."""
+    by_parent: dict[str, list[MenuEntry]] = {}
+    for m in s.menus:
+        by_parent.setdefault(" > ".join(m.route[:-1]), []).append(m)
+    lines = []
+    for parent, items in by_parent.items():
+        names = [m.route[-1] + (" >" if m.role in MENU_ROLES else "") + ("" if m.enabled else " (greyed)") for m in items]
+        lines.append(f"{parent}: {', '.join(names)}")
+    return "\n".join(lines)[:limit]
+
+
+# The look and the merge ------------------------------------------------------------------------------
+
+
+class SeenTask(BaseModel):
+    name: str = Field(description="A task a user does with the app, short and imperative: 'blur an image'")
+    how: str = Field("", description="Where it is: a menu path, a toolbox tool, a panel, a shortcut")
+    menu: str = Field("", description="The menu route of the survey that does it ('Filters > Blur > Gaussian "
+                      "Blur...'), exactly as listed; '' when no listed menu entry does it")
+    source: str = Field("research", description="research, menus or screen")
+    risky: bool = False
+
+
+class Understanding(BaseModel):
+    summary: str = Field("", description="Two sentences: what the menus and the screen show the app can do")
+    tasks: list[SeenTask] = Field(default_factory=list, description="Every task, each once")
+
+
+class ScreenLook(BaseModel):
+    areas: list[str] = Field(default_factory=list, description="The main areas of the window and what each is for")
+    tools: list[str] = Field(default_factory=list, description="Tools, icons and buttons outside the menus, each as "
+                             "'name: what it does', named as the app names them (from a tooltip or label when shown)")
+
+
+async def vision_survey(png: bytes, app: dict[str, Any], controls: str, run_id: str | None) -> ScreenLook | None:
+    """What a screenshot of the main window shows beyond the menus: a toolbox of icons, panels, a canvas."""
+    from nightskill.drivers.vision import _image_message, prepare_image
+
+    b64, _, _, _ = prepare_image(png)
+    text = render("survey_look", app=app.get("title") or app["name"], controls=controls)
+    try:
+        _, parsed = await invoke(
+            CallContext(role="home_reader", run_id=run_id, agent_id="survey", tags=["survey"], vision=True),
+            [SystemMessage(content="You look at an application's main window before it is explored. Answer with "
+                                   "the structured result only."), _image_message(b64, text)],
+            schema=ScreenLook)
+    except Exception as exc:  # noqa: BLE001 - the look adds to the menus; without it the survey still stands
+        from nightskill import control
+        from nightskill.models.llm import BudgetExceeded
+
+        if isinstance(exc, (BudgetExceeded, control.StopRequested)):
+            raise
+        log.warning("survey_look_failed", error=str(exc)[:300])
+        return None
+    return parsed
+
+
+async def understand(app: dict[str, Any], s: Survey, look: ScreenLook | None, research_tasks: list[dict[str, Any]],
+                     run_id: str | None) -> Understanding | None:
+    """One list of tasks from the research, the menus and the screen, each once, with the menu route that does it."""
+    data = (f"<menus>\n{menus_text(s)}\n</menus>\n\n<screen>\n"
+            + "\n".join([*(look.areas if look else []), *(look.tools if look else [])]) + "\n</screen>\n\n<research>\n"
+            + "\n".join(f"- {t.get('name', '')}" + (f" (how: {t.get('how')})" if t.get("how") else "")
+                        for t in research_tasks) + "\n</research>")
+    try:
+        _, parsed = await invoke(
+            CallContext(role="researcher", run_id=run_id, agent_id="survey", tags=["survey"]),
+            [SystemMessage(content=render("survey_merge", app=app.get("title") or app["name"])),
+             HumanMessage(content=data + "\n\nList every task, each once.")],
+            schema=Understanding)
+    except Exception as exc:  # noqa: BLE001
+        from nightskill import control
+        from nightskill.models.llm import BudgetExceeded
+
+        if isinstance(exc, (BudgetExceeded, control.StopRequested)):
+            raise
+        log.warning("survey_merge_failed", error=str(exc)[:300])
+        return None
+    return parsed
+
+
+def _norm(label: str) -> str:
+    return " ".join(label.replace("...", "").replace("\u2026", "").replace("_", "").lower().split())
+
+
+def covered(task: SeenTask, routes: dict[str, MenuEntry]) -> MenuEntry | None:
+    """The menu entry that does a task: the route the model named, else a menu path in its 'how'."""
+    for text in (task.menu, task.how):
+        for part in [p.strip() for p in text.replace(",", ";").split(";") if ">" in p] + [text]:
+            labels = [_norm(x) for x in part.split(">") if x.strip()]
+            if not labels:
+                continue
+            for route, entry in routes.items():
+                r = route.split(" > ")
+                if len(labels) >= 2 and r[-len(labels):] == labels or len(labels) == 1 and text == task.menu \
+                        and r[-1] == labels[0]:
+                    return entry
+    return None
+
+
+def todo_rows(s: Survey, tasks: list[SeenTask]) -> tuple[list[dict[str, Any]], list[dict[str, Any]]]:
+    """(menu items, task items) for the app's todo list. A task a menu entry does is not added again: its words
+    go on that entry's description instead, so the group that opens it knows what it is for."""
+    from nightskill.agents.safety import is_hard_danger
+    from nightskill.agents.todo import PRIORITY, SKIP_NAME, key
+
+    routes = {" > ".join(_norm(x) for x in m.route): m for m in s.menus}
+    purpose: dict[str, list[str]] = {}
+    extra: list[dict[str, Any]] = []
+    seen_tasks: set[str] = set()
+    for t in tasks:
+        name = " ".join(t.name.split())
+        if not name or name.lower() in seen_tasks:
+            continue
+        seen_tasks.add(name.lower())
+        hit = covered(t, routes)
+        if hit is not None:
+            purpose.setdefault(hit.path.lower(), []).append(name)
+            continue
+        extra.append({"key": f"task|{name[:120]}", "h": "", "describe": f"task '{name}'" + (f" (how: {t.how})" if t.how else ""),
+                      "prio": 1, "route": [], "risky": t.risky})
+    items: list[dict[str, Any]] = []
+    have: set[str] = set()
+    for m in s.menus:
+        name = m.route[-1]
+        if SKIP_NAME.search(name) or is_hard_danger(name):
+            continue
+        k = key(m.role, name)
+        if k in have:  # the same label in two menus ("Transform" in Image and in Layer): an explorer marks an
+            continue   # item done by its role and label, so the first route stands for both
+        have.add(k)
+        prio = PRIORITY.get(m.role, PRIORITY["menu item"])
+        if m.role in MENU_ROLES and len(m.route) > 1:
+            prio = PRIORITY["menu item"]
+        uses = purpose.get(m.path.lower(), [])
+        describe = f"{m.role} '{name}' in {' > '.join(m.route[:-1])}" if len(m.route) > 1 else f"{m.role} '{name}'"
+        if uses:
+            describe += f" (for: {'; '.join(uses[:3])})"
+        if not m.enabled:
+            describe += " (greyed out until a document is open)"
+        items.append({"key": k, "h": m.screen, "describe": describe, "prio": prio, "route": m.route})
+    return items, extra

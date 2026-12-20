@@ -90,6 +90,8 @@ class Settings(BaseSettings):
     max_replans: int = 2
     # Before a run clicks anything: read about the app on the web and look at its first screen (agents/research.py).
     research: bool = True
+    # Before exploring a whole app: open every menu once and list it, with a look at the main window (agents/survey.py).
+    survey: bool = True
 
     # Cost control.
     max_run_usd: float = 0.50

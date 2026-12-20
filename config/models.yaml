@@ -135,14 +135,16 @@ roles:
     max_tokens: 400
     effort: low
     thinking: disabled
-  researcher:            # reads about the app on the web before the run explores it (agents/research.py)
+  researcher:            # reads about the app on the web before the run explores it (agents/research.py), and
+                         # merges its tasks with the menus the survey opened (agents/survey.py)
     model: ANTHROPIC.SMALL
-    max_tokens: 4000
+    max_tokens: 8000
     effort: low
     thinking: disabled
-  home_reader:           # looks at the app's first screen with the research brief and updates the plan
+  home_reader:           # looks at the app's first screen with the research brief and updates the plan, and
+                         # names the toolbox and panels of the main window for the survey (agents/survey.py)
     model: ANTHROPIC.SMALL
-    max_tokens: 2000
+    max_tokens: 3000
     effort: low
     thinking: disabled
   task_planner:          # with learn -t: the supporting tasks yours need (find a contact, open an image, its size)
