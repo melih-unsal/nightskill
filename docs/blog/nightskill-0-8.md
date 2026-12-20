@@ -242,3 +242,14 @@ file exists: 6 verified tools, none failed, in 10 minutes.
 ```bash
 pip install -U "nightskill[lite]"
 ```
+
+## 0.8.11: a failed setup is not a failed tool
+
+Learning all of GIMP on 0.8.10 shipped 14 verified tools and failed 21, and 17 of those never ran: their tests open
+the sample picture first with `open_image`, whose first version failed and was fixed one round later. Those tools
+went back to codegen with nothing to fix and were not tested again. A test that fails in its setup now waits for the
+fix of the tool it calls first, and runs again with it, unchanged.
+
+```bash
+pip install -U "nightskill[lite]"
+```
