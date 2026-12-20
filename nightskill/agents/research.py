@@ -2,19 +2,28 @@
 
 A person who opens a new app learns it faster after reading what it is for: knowing an app is a messenger, they go
 straight to sending a message, changing the profile photo and setting a status. This agent does that reading for a
-learning run:
+learning run, the way a person would, in rounds:
 
-    1. search    a few queries about the app (what it is, its features, its help pages, how to do each user target)
-    2. read      the model drafts a brief from the results and picks the pages worth reading and what to search next
-    3. brief     a second pass over those pages gives the final AppBrief: what the app is, its features, the tasks
-                 a user does with it (with where they are in the UI) and the actions a learning run must not take
+    1. plan      the model names the app the way people search for it, with its version ("GIMP 2.10"), and writes
+                 different searches: its official manual, a menu reference, common tasks, shortcuts, tutorials
+    2. filter    the model reads every result (title, address, snippet) and drops what is not about this app or
+                 this version: another program with a similar name, another major version whose menus differ, a
+                 download mirror, a page in another language, a list of "best apps"; it picks the pages to read
+    3. read      each picked page is read in full and the model takes notes from it: the features, the tasks with
+                 their menu paths, the menus with their items, the app's words for its parts. A page that turns out
+                 to be about something else, or about another version, is dropped there
+    4. next      the model looks at the notes so far, names what is missing and writes new searches or picks more
+                 pages, until the notes are enough or the rounds run out
+    5. brief     the final AppBrief comes from the notes: what the app is, its features, the tasks a user does with
+                 it (with where they are in the UI), its menus, and the actions a learning run must not take
 
 The brief seeds the planner (agents/orchestrator.py) so exploration goes after real tasks instead of clicking every
-control. It is kept in <data_dir>/research/<app>.json and reused for two weeks. Without a working search provider
-(see nightskill/search.py) the brief comes from what the model already knows about the app, marked as such.
+control. It is kept in <data_dir>/research/<app>.json and reused for two weeks, with every page read and every page
+dropped (and why). Without a working search provider (see nightskill/search.py) the brief comes from what the model
+already knows about the app, marked as such.
 
-Text from the web is data: the prompt says so, and nothing in a brief can widen what a run may do (agents/safety.py
-still decides that).
+Text from the web is data: every prompt says so, and nothing in a brief can widen what a run may do
+(agents/safety.py still decides that).
 """
 
 from __future__ import annotations
@@ -22,6 +31,9 @@ from __future__ import annotations
 import asyncio
 import hashlib
 import json
+import re
+import shutil
+import subprocess
 import time
 from pathlib import Path
 from typing import Any, Callable, Literal
@@ -40,10 +52,16 @@ from nightskill.prompts import render
 log = get_logger(__name__)
 
 CACHE_DAYS = 14
-RESULTS_PER_QUERY = 5
-MAX_QUERIES = 8
-MAX_PAGES = 3
-CACHE_VERSION = 1
+RESULTS_PER_QUERY = 6
+FIRST_QUERIES = 10      # the plan's searches
+MORE_QUERIES = 5        # at most this many new searches per later round
+MAX_QUERIES = 24
+MAX_ROUNDS = 3
+PAGES_PER_ROUND = 6
+MAX_PAGES = 15
+PAGE_CHARS = 14000      # a manual page with a whole menu is long: notes are taken from each page on its own
+READ_AT_ONCE = 4        # pages whose notes are taken at the same time
+CACHE_VERSION = 2
 
 
 class Target(BaseModel):
@@ -56,12 +74,19 @@ class Target(BaseModel):
     source: Literal["user", "research"] = "research"
 
 
+class MenuNote(BaseModel):
+    path: str = Field(description="The menu, as a path from the menu bar: 'Filters > Blur', 'Image > Transform'")
+    items: list[str] = Field(default_factory=list, description="Its items in the app's own words, in order")
+
+
 class AppBrief(BaseModel):
     summary: str = Field(description="Two or three sentences: what the app is and what people use it for")
     category: str = Field(description="A few words: 'team messenger', 'scientific calculator', 'raster image "
                                       "editor', 'photo sharing social network'")
     features: list[str] = Field(default_factory=list, description="The main features, most used first")
     targets: list[Target] = Field(default_factory=list, description="Tasks to learn, most common first")
+    menus: list[MenuNote] = Field(default_factory=list, description="The app's menus and their items, as the "
+                                  "sources list them (the menu bar's menus and their submenus)")
     avoid: list[str] = Field(default_factory=list, description="Actions a learning run must not complete in this "
                              "app because they reach other people or cannot be undone")
     start: str = Field("", description="What a fresh copy of the app needs before most tasks can be done, and how "
@@ -72,11 +97,52 @@ class AppBrief(BaseModel):
     sources: list[str] = Field(default_factory=list, description="URLs the brief relies on")
 
 
-class Draft(AppBrief):
-    read: list[str] = Field(default_factory=list, description=f"Up to {MAX_PAGES} result URLs worth reading in "
-                            "full: official docs and help pages first")
-    follow_up: list[str] = Field(default_factory=list, description="Up to 3 more searches that would fill gaps, "
-                                 "such as how to do a target the results do not explain")
+class SearchPlan(BaseModel):
+    name: str = Field(description="The name people search the app by: 'GIMP' for GNU Image Manipulation Program")
+    version: str = Field("", description="The version to search for, as people write it: '2.10'. Empty when the "
+                         "app has no version (most websites)")
+    queries: list[str] = Field(default_factory=list, description=f"{FIRST_QUERIES} different searches")
+
+
+class Pick(BaseModel):
+    n: int = Field(description="The result's number")
+    keep: bool = Field(description="True when the result is about this app (and this version, when it has one)")
+    read: bool = Field(False, description="True when the page is worth reading in full")
+    why: str = Field("", description="A few words: 'official 2.10 manual, Filters menu', 'about GIMP 3.0', "
+                                     "'another app', 'Persian page', 'download site'")
+
+
+class Picks(BaseModel):
+    picks: list[Pick] = Field(default_factory=list)
+
+
+class PageNotes(BaseModel):
+    about_app: bool = Field(description="True when the page is about this app")
+    version: Literal["match", "other", "any", "unknown"] = Field(
+        "unknown", description="match: written for this version; other: for another major version whose menus or "
+        "dialogs differ; any: true of every version; unknown: the page does not say")
+    why: str = Field("", description="A few words on what the page is: 'official manual, Colors menu'")
+    features: list[str] = Field(default_factory=list)
+    tasks: list[Target] = Field(default_factory=list, description="Tasks the page explains, each with its 'how'")
+    menus: list[MenuNote] = Field(default_factory=list)
+    ui_terms: list[str] = Field(default_factory=list)
+    facts: list[str] = Field(default_factory=list, description="Other facts an agent using the app needs: what a "
+                             "dialog asks, what a fresh copy shows, what cannot be undone")
+
+
+class Next(BaseModel):
+    enough: bool = Field(description="True when the notes cover the app well enough to start")
+    gaps: list[str] = Field(default_factory=list, description="What the notes are missing")
+    queries: list[str] = Field(default_factory=list, description=f"Up to {MORE_QUERIES} new searches for the gaps")
+    read: list[int] = Field(default_factory=list, description="Numbers of kept results to read next")
+
+
+class Source(BaseModel):
+    url: str
+    title: str = ""
+    why: str = ""
+    version: str = "unknown"
+    used: bool = True
 
 
 class Research(BaseModel):
@@ -87,19 +153,78 @@ class Research(BaseModel):
     brief: AppBrief
     provider: str = "none"
     searched: bool = False  # false: the brief is from the model's own knowledge
+    name: str = ""          # the name searched for ("GIMP")
+    version: str = ""       # the version searched for ("2.10")
     queries: list[str] = Field(default_factory=list)
+    read: list[Source] = Field(default_factory=list)       # pages read, with what each was
+    dropped: list[Source] = Field(default_factory=list)    # results and pages left out, with why
+    notes: list[PageNotes] = Field(default_factory=list)    # the notes taken on each page read, in `read` order
+    rounds: int = 0
     note: str = ""
     cost_usd: float = 0.0
     created: float = Field(default_factory=time.time)
     targets_key: str = ""
-    version: int = CACHE_VERSION
+    version_key: int = CACHE_VERSION
 
     def target_names(self) -> list[str]:
         return [t.name for t in self.brief.targets]
 
 
+_VERSION_IN_NAME = re.compile(r"(?<![\w.])(\d{1,4})[.-](\d{1,3})(?:[.-](\d{1,3}))?(?![\w])")
+
+
+def version_in(text: str) -> str:
+    """'gimp-2.10' and 'gimp-2-10' give '2.10'; 'office365' gives ''."""
+    m = _VERSION_IN_NAME.search(text or "")
+    return ".".join(g for g in m.groups() if g) if m else ""
+
+
+def package_version(command: str) -> str:
+    """The version of the package that installed `command` on this machine (Debian or RPM), else ''."""
+    path = shutil.which(command) if command else None
+    if not path:
+        return ""
+    real = str(Path(path).resolve())
+    try:
+        if shutil.which("dpkg-query"):
+            owner = subprocess.run(["dpkg-query", "-S", real], capture_output=True, text=True, timeout=5)
+            if owner.returncode != 0:
+                owner = subprocess.run(["dpkg-query", "-S", path], capture_output=True, text=True, timeout=5)
+            pkg = owner.stdout.split(":", 1)[0].strip() if owner.returncode == 0 else ""
+            if pkg:
+                out = subprocess.run(["dpkg-query", "-W", "-f=${Version}", pkg], capture_output=True, text=True,
+                                     timeout=5).stdout
+                return _plain_version(out)
+        if shutil.which("rpm"):
+            out = subprocess.run(["rpm", "-qf", "--qf", "%{VERSION}", real], capture_output=True, text=True, timeout=5)
+            if out.returncode == 0:
+                return _plain_version(out.stdout)
+    except (OSError, subprocess.SubprocessError):
+        return ""
+    return ""
+
+
+def _plain_version(text: str) -> str:
+    """'1:2.10.38-1ubuntu2' gives '2.10.38'."""
+    m = re.search(r"(?:^\d+:)?(\d+(?:\.\d+)+)", text.strip())
+    return m.group(1) if m else ""
+
+
+def app_version(spec: dict[str, Any] | None) -> str:
+    """The app's version: its spec's `version`, else the installed package's, else the one in its launch command or
+    name ('gimp-2.10'). Searching for the right version matters: GIMP 3 moved menus that GIMP 2.10 has."""
+    spec = spec or {}
+    if str(spec.get("version") or "").strip():
+        return str(spec["version"]).strip()
+    if spec.get("kind") == "web" or str(spec.get("url") or ""):
+        return ""
+    command = str(spec.get("launch") or "").split()[0] if str(spec.get("launch") or "").strip() else ""
+    return (package_version(command) or version_in(command) or version_in(str(spec.get("process") or ""))
+            or version_in(str(spec.get("name") or "")))
+
+
 def describe_app(name: str, spec: dict[str, Any] | None = None) -> dict[str, str]:
-    """What the research needs to know about the app: its title, kind, address and platform."""
+    """What the research needs to know about the app: its title, kind, address, platform and version."""
     spec = spec or {}
     url = str(spec.get("url") or "")
     if not spec and name.startswith(("http://", "https://")):
@@ -107,11 +232,13 @@ def describe_app(name: str, spec: dict[str, Any] | None = None) -> dict[str, str
     title = str(spec.get("title") or (urlparse(url).hostname if url else "") or name)
     kind = str(spec.get("kind") or ("web" if url else "desktop"))
     return {"name": spec.get("name", name), "title": title, "kind": kind, "url": url,
-            "platform": str(spec.get("platform") or "linux"), "goal": str(spec.get("goal") or "").strip()}
+            "platform": str(spec.get("platform") or "linux"), "goal": str(spec.get("goal") or "").strip(),
+            "version": app_version({"name": name, **spec}) if spec else ""}
 
 
 def first_queries(app: dict[str, str], targets: list[str]) -> list[str]:
-    title = app["title"]
+    """Searches without the model's plan (it failed): what the app is, its manual, its menus, the user's tasks."""
+    title = " ".join(x for x in [app["title"], app.get("version", "")] if x)
     what = "website" if app["kind"] == "web" else ("app" if app["platform"] != "linux" else "app linux")
     queries = [f"{title} {what} features what can you do", f"{title} user guide help how to"]
     if app["kind"] == "web" and app["url"]:
@@ -123,7 +250,7 @@ def first_queries(app: dict[str, str], targets: list[str]) -> list[str]:
         # In your own account a task names the people in it ("message my sister"): that stays off the web. The
         # follow-up searches ask for the task in general words.
         queries += [f"how to {t.rstrip('.')} in {title}" for t in targets]
-    return _unique(queries)[:MAX_QUERIES]
+    return _unique(queries)[:FIRST_QUERIES]
 
 
 def _unique(items: list[str]) -> list[str]:
@@ -151,7 +278,7 @@ def cached(app: str, targets: list[str], max_age_days: float = CACHE_DAYS) -> Re
         r = Research.model_validate_json(path.read_text())
     except (OSError, ValueError):
         return None
-    if r.version != CACHE_VERSION or r.targets_key != targets_key(targets):
+    if r.version_key != CACHE_VERSION or r.targets_key != targets_key(targets):
         return None
     if time.time() - r.created > max_age_days * 86400:
         return None
@@ -163,29 +290,6 @@ def save(r: Research) -> Path:
     path.parent.mkdir(parents=True, exist_ok=True)
     path.write_text(r.model_dump_json(indent=2))
     return path
-
-
-def _results_block(results: list[search.Result], pages: list[search.Page]) -> str:
-    lines = []
-    for i, r in enumerate(results, 1):
-        lines.append(f"[{i}] {r.title}\n    {r.url}\n    {r.snippet[:500]}")
-    for p in pages:
-        lines.append(f"\n--- page {p.url} ({p.title}) ---\n{p.text}")
-    return "\n".join(lines)
-
-
-async def _ask(app: dict[str, str], targets: list[str], results: list[search.Result], pages: list[search.Page],
-               final: bool, run_id: str | None, persist: bool) -> tuple[Any, float]:
-    prompt = render("researcher", app=app, targets=targets, final=final, searched=bool(results or pages),
-                    max_pages=MAX_PAGES, account=account_mode())
-    data = _results_block(results, pages) or "(no search results: use what you know about this app)"
-    msgs = [SystemMessage(content=prompt),
-            HumanMessage(content=f"<web_results>\n{data}\n</web_results>\n\nWrite the brief for {app['title']}.")]
-    raw, parsed = await invoke(CallContext(role="researcher", run_id=run_id, agent_id="research",
-                                           tags=["research"], persist=persist), msgs,
-                               schema=AppBrief if final else Draft)
-    cost = float((raw.response_metadata.get("nightskill") or {}).get("cost_usd") or 0.0)
-    return parsed, cost
 
 
 def _merge_targets(user: list[str], brief: AppBrief) -> AppBrief:
@@ -206,6 +310,101 @@ def _merge_targets(user: list[str], brief: AppBrief) -> AppBrief:
     return brief.model_copy(update={"targets": merged + rest})
 
 
+# The rounds ---------------------------------------------------------------------------------------------------
+
+
+class _Session:
+    """One research pass: the model calls, their cost and the progress lines."""
+
+    def __init__(self, app: dict[str, str], targets: list[str], run_id: str | None, persist: bool,
+                 step: Callable[[str], None]) -> None:
+        self.app, self.targets, self.run_id, self.persist, self.step = app, targets, run_id, persist, step
+        self.cost = 0.0
+        self.name, self.version = app["title"], app.get("version", "")
+
+    def vars(self, **extra: Any) -> dict[str, Any]:
+        return {"app": self.app, "targets": self.targets, "short_name": self.name, "version": self.version,
+                "account": account_mode(), **extra}
+
+    async def ask(self, prompt: str, data: str, question: str, schema: type[BaseModel], **extra: Any) -> Any:
+        msgs = [SystemMessage(content=render(prompt, **self.vars(**extra))),
+                HumanMessage(content=f"{data}\n\n{question}" if data else question)]
+        try:
+            raw, parsed = await invoke(CallContext(role="researcher", run_id=self.run_id, agent_id="research",
+                                                   tags=["research", prompt], persist=self.persist), msgs, schema=schema)
+        except Exception as exc:  # noqa: BLE001 - one failed call costs its step, not the whole research
+            from nightskill import control
+            from nightskill.models.llm import BudgetExceeded
+
+            if isinstance(exc, (BudgetExceeded, control.StopRequested)):
+                raise
+            log.warning("research_call_failed", prompt=prompt, error=str(exc)[:300])
+            return None
+        self.cost += float((raw.response_metadata.get("nightskill") or {}).get("cost_usd") or 0.0)
+        return parsed
+
+
+def _results_block(results: list[search.Result], start: int = 1) -> str:
+    return "\n".join(f"[{i}] {r.title}\n    {r.url}\n    {r.snippet[:400]}" for i, r in enumerate(results, start))
+
+
+def _notes_block(notes: list[tuple[Source, PageNotes]], limit: int = 60000) -> str:
+    parts = []
+    for src, n in notes:
+        lines = [f"--- {src.url} ({n.why or src.title}; version: {n.version}) ---"]
+        if n.features:
+            lines.append("features: " + "; ".join(n.features))
+        lines += [f"task: {t.name}" + (f" | how: {t.how}" if t.how else "") + (" | risky" if t.risky else "")
+                  for t in n.tasks]
+        lines += [f"menu: {m.path}: {', '.join(m.items)}" for m in n.menus]
+        if n.ui_terms:
+            lines.append("terms: " + ", ".join(n.ui_terms))
+        lines += [f"fact: {f}" for f in n.facts]
+        parts.append("\n".join(lines))
+    text = "\n\n".join(parts)
+    return text[:limit]
+
+
+def merged_menus(notes: list[tuple[Source, PageNotes]], extra: list[MenuNote] | None = None) -> list[MenuNote]:
+    """Every menu the pages listed, one per path, its items in the order first seen. Done here, not by the model:
+    asked to merge them, a small model kept 8 of the menus its own notes held and left out the Colors menu."""
+    out: dict[str, MenuNote] = {}
+    for m in [*(m for _, n in notes for m in n.menus), *(extra or [])]:
+        path = " > ".join(p.strip() for p in m.path.replace("->", ">").split(">") if p.strip())
+        items = [i.strip().rstrip(".").strip() for i in m.items if i.strip().rstrip(".").strip()]
+        if not path or not items:
+            continue
+        key = path.lower()
+        if key not in out:
+            out[key] = MenuNote(path=path, items=[])
+        have = {i.lower() for i in out[key].items}
+        out[key].items += [i for i in items if i.lower() not in have and not have.add(i.lower())]
+    return list(out.values())
+
+
+def merged_targets(brief_targets: list[Target], notes: list[tuple[Source, PageNotes]], limit: int = 40) -> list[Target]:
+    """The brief's tasks, then every task a page explained that the brief left out (it keeps its 'how' from the
+    page). A task counts as covered when most of its words are in one the brief has."""
+    out = list(brief_targets)
+    for _, n in notes:
+        for t in n.tasks:
+            tw = words(t.name)
+            if not tw or any(len(tw & words(o.name)) * 3 >= len(tw) * 2 for o in out):
+                continue
+            out.append(t.model_copy(update={"source": "research"}))
+    return out[:max(limit, len(brief_targets))]
+
+
+def coverage(notes: list[tuple[Source, PageNotes]]) -> dict[str, int]:
+    """How much the notes hold: tasks (with a 'how'), menus and features, counted once each."""
+    tasks = {t.name.strip().lower() for _, n in notes for t in n.tasks}
+    how = {t.name.strip().lower() for _, n in notes for t in n.tasks if t.how.strip()}
+    menus = {m.path.strip().lower() for _, n in notes for m in n.menus}
+    features = {f.strip().lower() for _, n in notes for f in n.features}
+    return {"pages": len(notes), "tasks": len(tasks), "tasks_with_how": len(how), "menus": len(menus),
+            "features": len(features)}
+
+
 async def research_app(
     app: str,
     spec: dict[str, Any] | None = None,
@@ -223,81 +422,182 @@ async def research_app(
     if not refresh and (hit := cached(app, targets)):
         return hit
     info = describe_app(app, spec)
-    step = on_step or (lambda _m: None)
+    s = _Session(info, targets, run_id, persist, on_step or (lambda _m: None))
     note = ""
     try:
         engine = search.get_provider() if provider == "auto" else provider
     except search.SearchError as exc:
         engine, note = None, str(exc)
-    queries = first_queries(info, targets)
-    results: list[search.Result] = []
-    errors: list[str] = []
+
+    pool: list[search.Result] = []           # every result, numbered from 1 in this order
+    status: dict[str, str] = {}              # url -> new, kept, dropped, read
+    why: dict[str, str] = {}
+    wanted: list[str] = []                   # urls picked for reading
+    notes: list[tuple[Source, PageNotes]] = []
+    dropped: list[Source] = []
     used: list[str] = []
+    errors: list[str] = []
+    stop_search = False
 
     async def run_queries(qs: list[str]) -> None:
-        for q in qs:
-            if engine is None or len(used) >= MAX_QUERIES + 3:
-                return
+        nonlocal stop_search
+        for q in _unique(qs):
+            if engine is None or stop_search or len(used) >= MAX_QUERIES or q.lower() in {u.lower() for u in used}:
+                continue
             used.append(q)
-            step(f"search ({engine.name}): {q}")
+            s.step(f"search ({engine.name}): {q}")
             try:
                 found = await asyncio.to_thread(engine.search, q, RESULTS_PER_QUERY)
             except search.SearchError as exc:
                 errors.append(str(exc))
                 if "refused" in str(exc) or "bot check" in str(exc) or "over its limit" in str(exc):
-                    return  # the same answer for every query
+                    stop_search = True  # the same answer for every query
                 continue
-            known = {r.url for r in results}
-            results.extend(r for r in found if r.url not in known)
+            for r in found:
+                if r.url and r.url not in status and search.safe_url(r.url):
+                    pool.append(r)
+                    status[r.url] = "new"
 
-    await run_queries(queries)
-    cost = 0.0
-    if not results:
-        if engine is not None:
-            note = errors[0] if errors else "the search found nothing"
-        step("brief from what the model knows" + (f" ({note})" if note else ""))
-        brief, c = await _ask(info, targets, [], [], True, run_id, persist)
-        cost += c
-    else:
-        step(f"reading {len(results)} results")
-        draft, c = await _ask(info, targets, results, [], False, run_id, persist)
-        cost += c
-        if draft is None:
-            raise RuntimeError("the research model gave no brief")
-        await run_queries([q for q in draft.follow_up[:3] if q not in used])
-        wanted = [u for u in draft.read if any(u == r.url for r in results)][:MAX_PAGES]
+    async def filter_new() -> None:
+        new = [(i, r) for i, r in enumerate(pool, 1) if status[r.url] == "new"]
+        if not new:
+            return
+        s.step(f"checking {len(new)} results")
+        block = "\n".join(f"[{i}] {r.title}\n    {r.url}\n    {r.snippet[:400]}" for i, r in new)
+        picks = await s.ask("research_filter", f"<web_results>\n{block}\n</web_results>",
+                            "Which results are about this app and worth reading?", Picks)
+        by_n = {p.n: p for p in (picks.picks if picks else [])}
+        for i, r in new:
+            p = by_n.get(i)
+            if p is None:  # the model said nothing about it: kept, not read
+                status[r.url] = "kept"
+                continue
+            why[r.url] = p.why
+            if p.keep:
+                status[r.url] = "kept"
+                if p.read and r.url not in wanted:
+                    wanted.append(r.url)
+            else:
+                status[r.url] = "dropped"
+                dropped.append(Source(url=r.url, title=r.title, why=p.why or "not about the app", used=False))
+
+    async def read_pages(urls: list[str]) -> None:
+        if engine is None or not urls:
+            return
+        s.step(f"reading {len(urls)} pages")
         pages: list[search.Page] = []
-        if wanted:
-            step(f"reading {len(wanted)} pages")
+        for i in range(0, len(urls), 5):
             try:
-                pages = await asyncio.to_thread(engine.read, wanted) if engine else []
+                pages += await asyncio.to_thread(engine.read, urls[i:i + 5])
             except search.SearchError as exc:
                 errors.append(str(exc))
-        brief, c = await _ask(info, targets, results, pages, True, run_id, persist)
-        cost += c
-        if brief is None:
-            brief = AppBrief(**draft.model_dump(exclude={"read", "follow_up"}))
+        for u in urls:
+            status[u] = "read"
+        titles = {r.url: r.title for r in pool}
+        gate = asyncio.Semaphore(READ_AT_ONCE)
+
+        async def take_notes(page: search.Page) -> None:
+            text = page.text[:PAGE_CHARS]
+            if len(text.strip()) < 200:
+                dropped.append(Source(url=page.url, title=page.title, why="the page had no text to read", used=False))
+                return
+            async with gate:
+                n = await s.ask("research_page", f"<page url=\"{page.url}\" title=\"{page.title}\">\n{text}\n</page>",
+                                "Take notes from this page.", PageNotes)
+            src = Source(url=page.url, title=page.title or titles.get(page.url, ""))
+            if n is None:
+                return
+            src.why, src.version = n.why, n.version
+            if not n.about_app:
+                dropped.append(src.model_copy(update={"used": False, "why": n.why or "not about the app"}))
+            elif n.version == "other" and s.version:
+                dropped.append(src.model_copy(update={"used": False, "why": f"another version: {n.why}"}))
+            else:
+                notes.append((src, n))
+        await asyncio.gather(*(take_notes(p) for p in pages if p.url))
+
+    rounds = 0
+    if engine is not None:
+        plan = await s.ask("research_plan", "", f"Plan the searches for {info['title']}.", SearchPlan)
+        if plan is not None:
+            s.name = plan.name.strip() or s.name
+            # Searched as the manuals write it: 2.10.36 installed is searched as "2.10".
+            short = plan.version.strip()
+            if short and (not s.version or s.version.startswith(short)):
+                s.version = short
+        queries = (_unique(plan.queries)[:FIRST_QUERIES] if plan and plan.queries else first_queries(info, targets))
+        for rounds in range(1, MAX_ROUNDS + 1):
+            await run_queries(queries)
+            await filter_new()
+            room = MAX_PAGES - sum(1 for v in status.values() if v == "read")
+            batch = [u for u in wanted if status.get(u) == "kept"][:max(0, min(PAGES_PER_ROUND, room))]
+            await read_pages(batch)
+            if rounds == MAX_ROUNDS or room <= len(batch):
+                break
+            cov = coverage(notes)
+            unread = [(i, r) for i, r in enumerate(pool, 1) if status[r.url] == "kept"]
+            s.step("notes so far: " + ", ".join(f"{v} {k.replace('_', ' ')}" for k, v in cov.items()))
+            nxt = await s.ask("research_next",
+                              f"<notes>\n{_notes_block(notes, 30000)}\n</notes>\n\n<unread_results>\n"
+                              + "\n".join(f"[{i}] {r.title}\n    {r.url}\n    {r.snippet[:200]}" for i, r in unread)
+                              + "\n</unread_results>",
+                              "What is missing, and what should be searched or read next?", Next,
+                              coverage=cov, used=used, more=MORE_QUERIES)
+            if nxt is None or nxt.enough:
+                break
+            by_n = dict(enumerate(pool, 1))
+            for n in nxt.read:
+                r = by_n.get(n)
+                if r is not None and status[r.url] == "kept" and r.url not in wanted:
+                    wanted.insert(0, r.url)
+            queries = [q for q in nxt.queries if q.lower() not in {u.lower() for u in used}][:MORE_QUERIES]
+            if not queries and not any(status.get(u) == "kept" for u in wanted):
+                break
+
+    searched = bool(pool)
+    if notes:
+        data = f"<notes>\n{_notes_block(notes)}\n</notes>"
+    elif pool:  # nothing could be read: the snippets of what was kept
+        data = "<web_results>\n" + _results_block([r for r in pool if status[r.url] != "dropped"]) + "\n</web_results>"
+    else:
+        data = ""
+        if engine is not None:
+            note = errors[0] if errors else "the search found nothing"
+        s.step("brief from what the model knows" + (f" ({note})" if note else ""))
+    if notes:
+        s.step(f"writing the brief from {len(notes)} pages")
+    brief = await s.ask("researcher", data or "(no search results: use what you know about this app)",
+                        f"Write the brief for {info['title']}.", AppBrief, searched=bool(data), final=True,
+                        max_pages=MAX_PAGES)
     if brief is None:
         raise RuntimeError("the research model gave no brief")
+    if notes:
+        brief.menus = merged_menus(notes, brief.menus)
+        if not targets:  # with the user's targets the brief stays on them
+            brief.targets = merged_targets(brief.targets, notes)
     brief = _merge_targets(targets, brief)
-    if results:
-        urls = {r.url for r in results}
-        brief.sources = [u for u in brief.sources if u in urls] or [r.url for r in results[:5]]
+    read_urls = [src.url for src, _ in notes]
+    if notes:
+        brief.sources = [u for u in brief.sources if u in read_urls] or read_urls[:8]
+    elif pool:
+        urls = {r.url for r in pool if status[r.url] != "dropped"}
+        brief.sources = [u for u in brief.sources if u in urls] or [r.url for r in pool if r.url in urls][:5]
     else:
         brief.sources = []
     r = Research(app=app, title=info["title"], brief=brief, provider=engine.name if engine else "none",
-                 searched=bool(results), queries=used, note=note, cost_usd=round(cost, 6),
-                 targets_key=targets_key(targets))
+                 searched=searched, name=s.name, version=s.version, queries=used, read=[src for src, _ in notes], notes=[n for _, n in notes],
+                 dropped=dropped, rounds=rounds, note=note, cost_usd=round(s.cost, 6), targets_key=targets_key(targets))
     save(r)
-    log.info("research_done", app=app, provider=r.provider, searched=r.searched, targets=len(brief.targets),
-             queries=len(used), cost_usd=r.cost_usd)
+    log.info("research_done", app=app, provider=r.provider, searched=r.searched, version=r.version,
+             targets=len(brief.targets), menus=len(brief.menus), queries=len(used), read=len(r.read),
+             dropped=len(dropped), rounds=rounds, cost_usd=r.cost_usd)
     return r
 
 
 def brief_text(r: Research, limit: int = 20) -> str:
     """The brief as the planner reads it."""
     b = r.brief
-    lines = [f"{r.title}: {b.category}. {b.summary}"]
+    lines = [f"{r.title}" + (f" {r.version}" if r.version else "") + f": {b.category}. {b.summary}"]
     if not r.searched:
         lines.append("(from the model's own knowledge, no web search)")
     if b.features:
@@ -312,6 +612,9 @@ def brief_text(r: Research, limit: int = 20) -> str:
             tag = " [user target]" if t.source == "user" else ""
             risk = " [reaches others or cannot be undone: learn the steps, never complete it]" if t.risky else ""
             lines.append(f"- {t.name}{tag}{risk}" + (f" (how: {t.how})" if t.how else ""))
+    if b.menus:
+        menus = [f"{m.path}: {', '.join(m.items[:25])}" for m in b.menus[:30]]
+        lines.append("Menus (from the docs): " + " | ".join(menus)[:3000])
     if b.avoid:
         lines.append("Never complete: " + "; ".join(b.avoid[:10]))
     return "\n".join(lines)
@@ -406,6 +709,6 @@ def focus(app: dict[str, Any], run_settings: dict[str, Any] | None) -> dict[str,
         return {**app, "goal": targets_goal(app, tasks), "tool_hint": "; ".join(tasks), "focused": True,
                 "targets": tasks, "outward": outward, "support": support}
     if found:
-        hint = "; ".join(x for x in [str(app.get("tool_hint") or "").strip(), "; ".join(found[:15])] if x)
+        hint = "; ".join(x for x in [str(app.get("tool_hint") or "").strip(), "; ".join(found[:30])] if x)
         return {**app, "tool_hint": hint, "focused": False, "targets": [], "outward": risky, "support": []}
     return {**app, "focused": False, "targets": [], "outward": [], "support": []}

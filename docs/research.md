@@ -21,6 +21,7 @@ The brief says:
 - its main features and the names it uses for its parts (channel, thread, layer);
 - the tasks people do with it, most common first, each with where it is in the UI when the sources say
   ("Image > Scale Image", "Ctrl+K");
+- its menus and their items, as its manual lists them;
 - which of those reach other people or cannot be undone (sending, posting, liking, following, deleting your data,
   changing your profile on a shared account). A run learns where these are and fills them in, and never makes
   the final click;
@@ -103,11 +104,32 @@ A full run of an app without targets takes about 15 minutes and $0.24.
 
 ## How it searches
 
-The research agent makes three to eleven searches (one more per task you list), reads the two or three most useful
-pages (official help first), and asks the `researcher` model role twice: once to pick pages and follow-up
-searches, once for the final brief. On the default small model a brief costs about $0.002 to $0.004 and takes
-15 to 25 seconds. It is kept in `<data_dir>/research/<app>.json` and reused for two weeks; `--refresh` searches
-again.
+The research agent reads the way a person would, in up to three rounds, and every step is a call to the
+`researcher` model role:
+
+1. **Plan.** It names the app the way people search for it, with the installed version ("GIMP 2.10" for GNU Image
+   Manipulation Program 2.10.36), and writes ten different searches: the official manual, a reference of the menus,
+   the menus with the most items, common tasks by name, shortcuts, a beginner tutorial. The version comes from the
+   app's `version` in `apps.yaml`, else from the package that installed it (Debian or RPM), else from its launch
+   command (`gimp-2.10`).
+2. **Filter.** The model reads every result's title, address and snippet and drops what is not about this app and
+   this version: another program with a similar name, another major version whose menus differ (GIMP 3.0 pages for
+   GIMP 2.10), a page in another language, a download mirror, a page that sells a service. It picks the pages worth
+   reading in full, the official manual first.
+3. **Read.** Each picked page is read in full (up to 14,000 characters) and the model takes notes on it alone: the
+   features, the tasks with their menu paths, every menu it lists with its items, the app's words for its parts.
+   A page that turns out to be about something else, or about another version, is dropped there.
+4. **Next.** The model looks at the notes so far, names what is missing ("the Filters menu items", "how to add
+   text") and writes new searches or picks more pages, until the notes cover the main menus and at least 15 tasks
+   with how to do them.
+5. **Brief.** The brief is written from the notes. The menus and the tasks are merged from every page in code, so
+   nothing a page explained is lost on the way.
+
+On GIMP 2.10 one pass makes 20 searches, reads 15 pages (11 of them from the official 2.10 manual), drops 60
+results (GIMP 3.0 and 2.8 pages, Persian, Japanese and Dutch copies of the manual, service sites) and writes a
+brief with 40 tasks and 10 menus, for $0.02 on the default small model. Every page read and
+every result dropped is kept with why, in `<data_dir>/research/<app>.json` (`read`, `dropped`, `notes`), and the
+brief is reused for two weeks; `--refresh` searches again.
 
 | Provider | Key | Notes |
 |---|---|---|
