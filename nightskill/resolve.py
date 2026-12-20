@@ -43,8 +43,9 @@ def score(query: str, name: str, spec: dict[str, Any]) -> float:
     exact = {norm(name), norm(title), norm(re.sub(r"\(.*?\)", "", title))}
     if q in exact:
         return 1.0
-    # the program without its version: "gimp" for gimp-2.10, "python" for python3.12
-    if q in {norm(re.sub(r"[-_ ]?v?\d+(\.\d+)*$", "", n)) for n in (name, title)}:
+    # the program without its version: "gimp" for gimp-2.10 and for the name it is saved under (gimp-2-10),
+    # "python" for python3.12
+    if q in {norm(re.sub(r"([-_ .]?v?\d+)+$", "", n)) for n in (name, title)}:
         return 0.95
     best = max(difflib.SequenceMatcher(None, q, n).ratio() for n in exact if n)
     qw = words(query)

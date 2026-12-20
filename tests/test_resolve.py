@@ -180,6 +180,8 @@ def test_a_name_without_its_version_is_almost_exact():
     from nightskill.resolve import score
 
     assert score("gimp", "gimp-2.10", {"title": "GNU Image Manipulation Program"}) >= 0.9
+    # The second run: the app is saved as gimp-2-10, and `learn gimp --yes` takes it again without asking.
+    assert score("gimp", "gimp-2-10", {"title": "GNU Image Manipulation Program"}) >= 0.9
     assert score("python", "python3.12", {}) >= 0.9
     assert score("gimp", "gimp", {}) == 1.0
     assert score("2", "gimp-2.10", {}) < 0.7
