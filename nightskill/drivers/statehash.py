@@ -29,9 +29,13 @@ def normalize_text(text: str) -> str:
 
 def normalize_title(title: str) -> str:
     title = (title or "").lstrip("*").strip()
-    # Editors put the document name first: "notes.txt - Mousepad" -> "- mousepad".
-    if " - " in title:
-        title = "- " + title.rsplit(" - ", 1)[-1]
+    # Editors put the document name first: "notes.txt - Mousepad" -> "- mousepad". GIMP uses an en dash, and the
+    # name holds the layer count and size ("[photo] (imported)-1.0 (RGB color 8-bit, 2 layers) 640x400 \u2013 GIMP"):
+    # without this every edit would be a new screen.
+    for sep in (" - ", " \u2013 ", " \u2014 "):
+        if sep in title:
+            title = "- " + title.rsplit(sep, 1)[-1]
+            break
     return normalize_text(title)
 
 

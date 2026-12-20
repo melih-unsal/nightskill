@@ -665,12 +665,26 @@ def _todo_here(snap: Snapshot, h: str, tracking: dict[str, Any]) -> dict[str, An
     (the entries of the menu or dialog just opened) go first: finishing an open menu is cheaper
     than coming back to it later."""
     tries = tracking["todo_tries"]
-    for item in sorted(tracking["todo"], key=lambda i: (i["h"] != h, i["prio"])):
+    ordered = sorted(tracking["todo"], key=lambda i: (i["h"] != h, i["prio"]))
+    for item in ordered:
         el = todo.find(snap, item)
         if el is None:
             continue
         tries[item["key"]] = tries.get(item["key"], 0) + 1  # an item whose click fails is dropped after MAX_TRIES
         return {"tool": "click", "element_id": el.id, "reason": f"todo: explore {item['describe']}"}
+    # None is on this screen: open the menus leading to one, by name (Filters, then Blur, for Gaussian Blur...).
+    # Each item gets as many such clicks as its route is deep, plus one, so a menu that will not open is left.
+    nav = tracking.setdefault("todo_nav", {})
+    for item in ordered:
+        route = item.get("route") or []
+        if len(route) < 2 or nav.get(f"route|{item['key']}", 0) > len(route):
+            continue
+        el = todo.route_step(snap, route)
+        if el is None:
+            continue
+        nav[f"route|{item['key']}"] = nav.get(f"route|{item['key']}", 0) + 1
+        return {"tool": "click", "element_id": el.id,
+                "reason": f"todo: open menu '{el.name}' on the way to {item['describe']}"}
     return None
 
 
@@ -1033,7 +1047,8 @@ def initial_state(*, run_id: str, app_spec: dict[str, Any], group: dict[str, Any
         run_id=run_id, app=app_spec["name"], app_spec=app_spec, group=group, agent_id=agent_id, step=0,
         max_steps=int(budget.get("max_steps", get_settings().max_steps_per_group)), queue=[], nav=[], tried={},
         decided=[], plans={}, idle=0, escape_tried=[], recent=[], trace=[], skills=[], llm_calls=0, vision_calls=0, resets=0,
-        todo=[{k: i[k] for k in ("key", "h", "describe", "prio")} for i in group.get("targets") or []],
+        todo=[{**{k: i[k] for k in ("key", "h", "describe", "prio")}, "route": i.get("route") or []}
+              for i in group.get("targets") or []],
         todo_seen=[], todo_done=0, todo_tries={}, todo_nav={}, done=False,
     )
 

@@ -223,6 +223,7 @@ app_todo = Table(
     Column("prio", Integer, nullable=False, default=3),
     Column("tries", Integer, nullable=False, default=0),
     Column("first_run", String(32)),
+    Column("route", J, nullable=False, default=list),  # a menu entry's labels from the menu bar (agents/todo.py)
     _ts("created_at"),
 )
 

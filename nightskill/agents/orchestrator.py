@@ -59,6 +59,8 @@ from nightskill.sandbox.pool import app_platform, get_pool
 log = get_logger(__name__)
 RECURSION_LIMIT = 2000
 MAX_ROUNDS = 30  # planning rounds per run, a guard against a todo list that never shrinks
+TASKS_PER_GROUP = 4  # tasks of the research and the survey, done end to end, per group
+TASK_GROUPS = 2      # such groups per planning round
 CAPS_PER_GROUP = 5  # capabilities one task group does end to end
 
 
@@ -326,6 +328,65 @@ async def look_at_home(run_id: str, app_spec: dict[str, Any], brief: str, target
     return parsed
 
 
+async def survey_app(run_id: str, app_spec: dict[str, Any], research: Any = None) -> dict[str, Any] | None:
+    """Opens every menu of the app once and puts every entry, and every task of the research and the screen the
+    menus do not cover, on the app's todo list, each once (agents/survey.py). None when it fails or the app has
+    no menus (a web app)."""
+    from nightskill.agents import research as rs, survey
+
+    if app_spec.get("kind") == "web":
+        return None
+    agent_id = "survey"
+
+    async def step(message: str) -> None:
+        await emit(run_id, "survey", {"phase": "step", "message": message}, agent_id=agent_id, persist=False)
+
+    loop = asyncio.get_running_loop()
+    on_step = lambda m: loop.create_task(step(m))  # noqa: E731
+    brief = rs.brief_text(research) if research is not None else ""
+    try:
+        async with get_pool().acquire(run_id=run_id, agent_id=agent_id, platform=app_platform(app_spec)) as (slot, driver):
+            await emit(run_id, "app_restart", {"slot": slot.name, "reason": "survey", "detail": "open every menu"},
+                       agent_id=agent_id)
+            await _launch_with_retries(driver, app_spec, slot.name)
+            snap = await _settled(driver)
+            found = await survey.crawl(driver, on_step=on_step) if survey.top_menus(snap) else survey.Survey()
+            png = await driver.screenshot()
+            controls = _controls_text(snap)
+            greyed = survey.greyed_menus(found)
+            sample = survey.sample_for(app_spec, brief) if greyed else ""
+            if sample:  # GIMP greys out Filters with no image: open the sample picture and read those menus again
+                on_step(f"opening {sample} for the greyed out menus: {', '.join(sorted(greyed))}")
+                await driver.launch(survey.with_file(app_spec, sample))
+                await _settled(driver)
+                again = await survey.crawl(driver, on_step=on_step, only=greyed)
+                again.with_file = sample
+                found = survey.merge_surveys(found, again)
+            await driver.launch(app_spec)  # the next group starts from the app as it opens
+    except (control.StopRequested, BudgetExceeded, AppShowsError):
+        raise
+    except Exception as exc:  # noqa: BLE001 - the survey helps planning; exploring still finds the menus
+        log.warning("survey_failed", run_id=run_id, error=error_text(exc)[:300])
+        return None
+    look = await survey.vision_survey(png, app_spec, controls, run_id)
+    research_tasks = [t.model_dump() for t in research.brief.targets] if research is not None else []
+    understood = await survey.understand(app_spec, found, look, research_tasks, run_id)
+    tasks = (understood.tasks if understood is not None else
+             [survey.SeenTask(name=t["name"], how=t.get("how", ""), risky=bool(t.get("risky"))) for t in research_tasks])
+    items, extra = survey.todo_rows(found, tasks)
+    await todo.remember(app_spec["name"], [*items, *extra], "survey", run_id)
+    result = {"menus": len(found.menus), "opened": found.opened, "failed": found.failed[:20],
+              "greyed": sum(1 for m in found.menus if not m.enabled), "with_file": found.with_file,
+              "tasks": len(tasks), "new_tasks": len(extra), "seconds": found.seconds,
+              "screen": (look.model_dump() if look is not None else {}),
+              "summary": understood.summary if understood is not None else ""}
+    await emit(run_id, "survey", {"phase": "done", **{k: v for k, v in result.items() if k != "screen"}},
+               agent_id=agent_id)
+    log.info("survey_done", run_id=run_id, menus=result["menus"], opened=found.opened, failed=len(found.failed),
+             tasks=len(tasks), new_tasks=len(extra), seconds=found.seconds)
+    return result
+
+
 def home_text(h: HomeLook | None) -> str:
     if h is None:
         return ""
@@ -439,6 +500,10 @@ async def _research(state: RunState) -> dict[str, Any]:
     home = await look_at_home(run_id, app, brief, targets or r.target_names()[:20])
     if home is not None:
         await _merge_run_settings(run_id, home=home.model_dump())
+    if not targets and get_settings().survey:  # a focused run learns its tasks; a whole app gets surveyed first
+        seen = await survey_app(run_id, app, r)
+        if seen:
+            await _merge_run_settings(run_id, survey=seen)
     await set_run_status(run_id, "running")
     start = ((home.first if home is not None else "") or r.brief.start).strip()
     return {"brief": brief, "home": home_text(home), "avoid": list(r.brief.avoid), "start": start[:300]}
@@ -597,6 +662,10 @@ async def plan(state: RunState, config: RunnableConfig) -> dict[str, Any]:
         planned = [g for g in planned if _norm(g.title) not in titles and not repeats_earlier(g.title, g.objective, done)]
     # The todo list decides when exploring is over, not the planner: open items get groups of their own
     # when the planner has none, and are shared among its groups otherwise.
+    # Tasks (from the research and the survey, agents/survey.py) are done end to end by groups of their own; menus,
+    # tabs and buttons are opened and recorded.
+    task_items = [i for i in open_items if todo.is_task(i)]
+    open_items = [i for i in open_items if not todo.is_task(i)]
     n = max(len(planned), max(1, settings.max_parallel_agents) if open_items else 0)
     shares = todo.split(open_items[: n * 20], n) if open_items else []
     for i, share in enumerate(shares[len(planned):]):
@@ -607,6 +676,17 @@ async def plan(state: RunState, config: RunnableConfig) -> dict[str, Any]:
             tools=DEFAULT_TOOLS, max_steps=settings.max_steps_per_group,
         ))
     targets = {i: shares[i] if i < len(shares) else [] for i in range(len(planned))}
+    for share in [task_items[j:j + TASKS_PER_GROUP] for j in range(0, len(task_items), TASKS_PER_GROUP)][:TASK_GROUPS]:
+        targets[len(planned)] = share
+        planned.append(GroupPlan(
+            key=chr(ord("A") + (len(existing) + len(planned)) % 26),
+            title=f"Tasks: {todo.preview(share, 3)}"[:200],
+            objective="Do each of these tasks end to end with example values, the way a user would, check on screen "
+                      "that it worked, then undo it or close the dialog before the next one: "
+                      + "; ".join(i["describe"] for i in share),
+            tools=DEFAULT_TOOLS, max_steps=settings.max_steps_per_group,
+        ))
+    open_items = [*open_items, *task_items]  # both keep the run going while they are open
     # Capabilities the catalog found and nobody did end to end yet get groups that do them with data: the
     # click-everything pass shows what is there, these groups learn how to use it (fill, confirm, read back).
     cap_groups = capability_groups(untried, max(1, settings.max_parallel_agents), len(existing) + len(planned))
@@ -889,7 +969,9 @@ async def dispatch(state: RunState, config: RunnableConfig) -> dict[str, Any]:
         if g["id"] in state.get("pending_groups", []):
             history.append({"key": g["key"], "title": g["title"], "status": g["status"], **(g["result"] or {})})
             if g["status"] == "done" and not await control.wrapping_up(run_id):
-                missed += [t["key"] for t in g.get("targets") or [] if t["key"] not in done]
+                # A task is done when its group finished; no click says so, as a click does for a menu.
+                await todo.finish(state["app"], [t["key"] for t in g.get("targets") or [] if todo.is_task(t)])
+                missed += [t["key"] for t in g.get("targets") or [] if t["key"] not in done and not todo.is_task(t)]
     await todo.count_tries(state["app"], missed)  # items a group was sent to but could not reach
     if (await control.get_state(run_id)).mode == "stopping":
         raise control.StopRequested()
