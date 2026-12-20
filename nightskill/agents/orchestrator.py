@@ -901,11 +901,9 @@ async def generate(state: RunState, config: RunnableConfig) -> dict[str, Any]:
 
     await set_run_status(state["run_id"], "generating")
     targets = state.get("repair_targets") or None
-    result = await generate_for_run(state["run_id"], state["app"], only=targets)
-    if targets and state.get("generation"):  # merge the repaired tools into the earlier result
-        previous = {t["name"]: t for t in state["generation"].get("tools", [])}
-        previous.update({t["name"]: t for t in result.get("tools", [])})
-        result = {**result, "tools": list(previous.values())}
+    # A repair round merges its tools, tests and e2e outcome into the earlier result, and its report covers both.
+    earlier = {"previous": state["generation"]} if targets and state.get("generation") else {}
+    result = await generate_for_run(state["run_id"], state["app"], only=targets, **earlier)
     # Exploring again helps only when the knowledge was missing. A tool whose test failed was already given
     # its test output and fixed by codegen (generation/pipeline.py); more exploring would not change it.
     failed = [t for t in result.get("tools", []) if t["status"] == "failed" and t.get("needs_knowledge")]
@@ -919,7 +917,7 @@ async def finalize(state: RunState, config: RunnableConfig) -> dict[str, Any]:
     row = await _run_row(run_id)
     summary = {
         "groups": len(await groups_of(run_id)),
-        "generation": {k: v for k, v in (state.get("generation") or {}).items() if k != "tools"},
+        "generation": {k: v for k, v in (state.get("generation") or {}).items() if k not in ("tools", "tests")},
         "tools": [{"name": t["name"], "status": t["status"]} for t in (state.get("generation") or {}).get("tools", [])],
         "cost_usd": row["cost_usd"],
     }
