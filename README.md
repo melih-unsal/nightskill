@@ -12,7 +12,8 @@
 <h3 align="center">Learn an app once. Your coding agent then uses it with one tested tool call per task.</h3>
 
 <p align="center">
-  <img src="docs/videos/hero.gif" alt="A real run, sped up: nightskill learn todo --lite verifies 8 tools in 3.8 minutes for $0.08 and connects them to Claude Code; then Claude Code adds and completes tasks with one tool call each, and a delete waits until the user runs nightskill approve" width="100%">
+  <img src="docs/videos/gimp.gif" alt="A real run, sped up: nightskill learn gimp --lite explores GIMP by itself and ships 32 verified tools, none failed, in 39.5 minutes for $0.89; then one Claude Code request opens photos/sunset.png, reads its size, mirrors, rotates, scales it to half, brightens it and exports it, six tools in a row" width="480">
+  <br><sub>A real run, sped up. <a href="docs/videos/gimp.mp4">Full quality video</a></sub>
 </p>
 
 nightskill explores a web or desktop app in a sandbox and writes an MCP server and Agent Skills for it. A tool
