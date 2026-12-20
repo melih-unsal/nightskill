@@ -268,3 +268,17 @@ brighten and export.
 ```bash
 pip install -U "nightskill[lite]"
 ```
+
+## 0.8.13: a published app is in its pull request
+
+`nightskill hub publish gimp-2-10` opened a pull request that changed the hub's index and nothing else. The hub's
+`.gitignore` hides the outputs of your own runs and lists the apps it holds, so `git add` skipped the new app's
+folder without a word. The folder is now added on purpose, and the app joins the list in `.gitignore`. A test runs
+the real `git` with the hub's `.gitignore` to check what goes into the commit.
+
+The README now opens with the GIMP run: 32 tools learned with no targets, then one Claude Code request that uses six
+of them in a row.
+
+```bash
+pip install -U "nightskill[lite]"
+```

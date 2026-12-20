@@ -122,6 +122,43 @@ def test_publish_opens_a_pull_request_from_the_users_fork(tmp_path: Path) -> Non
     assert "`todo_add`" in body and "tried on TodoMVC 1.2" in body and "head=ada:hub/todo-" in " ".join(pr)
 
 
+class RealGit(FakeGitHub):
+    """Runs git itself, but for clone and push: what goes into the commit is what git really stages."""
+
+    def __call__(self, cmd: list[str], cwd: Path | None) -> str:
+        if cmd[0] == "git" and cmd[1] not in ("clone", "push"):
+            self.calls.append(cmd)
+            return __import__("subprocess").run(cmd, cwd=cwd, check=True, capture_output=True, text=True).stdout
+        return super().__call__(cmd, cwd)
+
+
+def test_a_new_app_is_in_the_commit_though_the_hub_ignores_outputs(tmp_path: Path) -> None:
+    """The hub's .gitignore hides outputs/* but for the apps it lists: `git add -A outputs` left a new app out, and
+    the pull request added it to the index only."""
+    import subprocess
+
+    upstream = _hub_copy(tmp_path)
+    (upstream / ".gitignore").write_text("__pycache__/\noutputs/*\n!outputs/.gitkeep\n!outputs/calculator/\n"
+                                         "!outputs/hub.json\n*.log\n")
+    git = ["git", "-c", "user.name=t", "-c", "user.email=t@example.com"]
+    subprocess.run(["git", "init", "-q", "-b", "main", str(upstream)], check=True)
+    subprocess.run(["git", "add", "-A"], cwd=upstream, check=True)
+    subprocess.run([*git, "commit", "-q", "-m", "hub"], cwd=upstream, check=True)
+    gh = RealGit(upstream)
+    mine = _copy("todo", tmp_path / "mine")
+    (mine / "mcp_server" / "__pycache__").mkdir(exist_ok=True)
+    (mine / "mcp_server" / "__pycache__" / "server.cpython-312.pyc").write_bytes(b"x")
+    hub.publish("todo", mine, run=gh, workdir=tmp_path / "work")
+    clone = tmp_path / "work" / "hub"
+    files = subprocess.run(["git", "show", "--name-only", "--format=", "HEAD"], cwd=clone, check=True,
+                           capture_output=True, text=True).stdout.split()
+    assert "outputs/todo/mcp_server/server.py" in files and "outputs/todo/report.md" in files
+    assert "outputs/hub.json" in files and ".gitignore" in files
+    assert not any("__pycache__" in f for f in files)
+    lines = (clone / ".gitignore").read_text().splitlines()
+    assert lines.index("!outputs/todo/") == lines.index("!outputs/hub.json") + 1 and lines[-1] == "*.log"
+
+
 def test_the_hubs_owner_publishes_from_a_branch_of_the_hub(tmp_path: Path) -> None:
     """The owner cannot fork their own repository: the branch goes to the hub and the pull request comes from it."""
     gh = FakeGitHub(_hub_copy(tmp_path), login="melih-unsal")
