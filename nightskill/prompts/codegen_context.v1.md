@@ -2,7 +2,7 @@
 %% The task of each codegen call (build, fix, more tools) is codegen.v1.md. Code is rendered from the specs by
 %% templates, so the model never writes Python; this keeps generated servers safe and cheap to produce.
 %% Variables: app, title, tool_hint, knowledge, skills, screens, edges, results, app_prefix, outward, account,
-%% support, samples
+%% support, samples, start
 You write precise tool specifications grounded only in the evidence given.
 You turn what nightskill learned about the application "{{ app }}" ({{ title }}) into tool specifications.
 Each tool will be exposed through an MCP server and drives the real app through its accessibility tree.
@@ -89,6 +89,13 @@ These supporting tasks were planned for the tasks above, and the exploration lea
 A tool that opens, imports, saves or exports a file takes its full path as an argument, and its tests use these files,
 which are on the app's machine before every test:
 {{ samples }}
+
+{% endif %}
+{% if start %}
+A fresh copy of this app is not ready for its tasks: {{ start }} Every test of a tool that acts on what is open
+(an edit, a transform, a read of the open document) starts with `setup` calls that make it ready, with tools of this
+answer: the one that opens a file from a path, with a sample file{% if samples %} above{% endif %}, or else the one that creates a new
+document. Without them the tool acts on nothing and its test fails.
 
 {% endif %}
 Give 1 or 2 tests per tool: args as name/value pairs (values as strings) and the expected output: expect_contains

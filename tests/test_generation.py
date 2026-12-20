@@ -1924,3 +1924,24 @@ async def test_an_argument_with_options_is_an_enum_and_a_wrong_value_never_reach
         assert res.is_error and "Active" in res.content[0].text and "nightskill repair" not in res.content[0].text
         await client.call_tool("todo_filter", {"status": "Active"})
     assert called == [{"status": "Active"}]
+
+
+def test_claude_code_with_its_own_config_folder_gets_the_skills_there(tmp_path, monkeypatch):
+    """CLAUDE_CONFIG_DIR moves Claude Code's whole home (a second account, a clean profile): the skills, the check
+    that it is installed and the MCP settings file follow it."""
+    from nightskill.generation import install as inst
+
+    R.render_skills(APP, [multiply()], {"calculator_multiply": "verified"}, "run-gen", [])
+    monkeypatch.setenv("HOME", str(tmp_path / "home"))
+    cfg = tmp_path / "claudecfg"
+    monkeypatch.setenv("CLAUDE_CONFIG_DIR", str(cfg))
+    with pytest.raises(FileNotFoundError, match="claudecfg"):
+        inst.install("calculator")  # no ~/.claude is fine; the config folder itself must be there
+    cfg.mkdir()
+    inst.install("calculator")
+    assert (cfg / "skills" / "calculator-multiply" / "SKILL.md").exists()
+    assert not (tmp_path / "home" / ".claude").exists()
+    server = tmp_path / "out" / "calculator" / "mcp_server" / "server.py"
+    (cfg / ".claude.json").write_text(json.dumps({"mcpServers": {"nightskill-calculator": {"args": [str(server)]}}}))
+    assert server.parent in inst.registered_servers()
+    assert inst.skills_dir("codex") == tmp_path / "home" / ".agents" / "skills"  # other agents keep their folders

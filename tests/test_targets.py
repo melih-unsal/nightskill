@@ -220,6 +220,7 @@ async def test_a_focused_run_researches_looks_plans_its_targets_and_ends_when_th
     # the first look said nothing about what a fresh copy needs, so the research's "start" leads every group
     assert all(g["objective"].startswith("First, unless it is already done on the screen: type a line of sample text")
                for g in groups)
+    assert all("photo.png (a picture)" in g["objective"] for g in groups)  # content to edit, not an empty document
     assert "Before the tasks: type a line of sample text" in prompts[0]
     assert "explorer" not in fake_llm.calls
     assert all(g["budget"]["wanted"] == ["copy text", "paste text"] for g in groups)  # the group knows the tasks
@@ -550,8 +551,10 @@ def test_the_supporting_tasks_are_built_and_chained() -> None:
     assert rs.focus(app, {"support": support})["support"] == []  # no tasks of the user: nothing to support
     text = render("codegen_context", app="gimp", title="GIMP", tool_hint=f["tool_hint"], knowledge="", skills="",
                   screens="", edges="", results="", app_prefix="gimp", outward=[], account=False, support=f["support"],
-                  samples="- /tmp/nightskill-samples/photo.png: a picture")
+                  samples="- /tmp/nightskill-samples/photo.png: a picture", start="Open or create an image first.")
     assert "- open an image from a file path (for: invert the colors): the user names it" in text
+    # GIMP opens with no image: tests of edits set up with the open tool, or their tool acts on nothing
+    assert "is not ready for its tasks: Open or create an image first." in text and "starts with `setup` calls" in text
     assert "Call gimp_find_contact first" in text and "/tmp/nightskill-samples/photo.png" in text
     plan = render("task_planner", app="gimp", title="GIMP", targets=["invert the colors"], brief="", account=True,
                   limit=4)

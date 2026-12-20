@@ -1277,11 +1277,11 @@ def install_skills(
 ) -> None:
     """Copy the generated skills of APP into a coding agent's skills folder (only when you ask)."""
     from nightskill.config import get_settings
-    from nightskill.generation.install import AGENTS, install, mcp_setup, skills_dir
+    from nightskill.generation.install import AGENTS, agent_path, install, mcp_setup, skills_dir
 
     if agent != "all" and agent not in AGENTS:
         _fail(Problem(f"unknown agent {agent!r}", f"use one of {', '.join(AGENTS)}, or all", code=2))
-    agents = [a for a in AGENTS if Path(AGENTS[a]["home"]).expanduser().exists()] if agent == "all" else [agent]
+    agents = [a for a in AGENTS if agent_path(a, "home").exists()] if agent == "all" else [agent]
     if not agents:
         _fail(Problem("none of Claude Code, Codex, Gemini CLI or Copilot CLI is installed here",
                       "install one of them, or copy the skills to a folder of your choice with --target"))
