@@ -128,9 +128,9 @@ def check_key(provider: str, key: str, client: httpx.Client | None = None) -> tu
 
 
 def agents_installed() -> list[str]:
-    from nightskill.generation.install import AGENTS
+    from nightskill.generation.install import AGENTS, agent_path
 
-    return [a for a, info in AGENTS.items() if Path(info["home"]).expanduser().exists()]
+    return [a for a in AGENTS if agent_path(a, "home").exists()]
 
 
 def example_prompt(app: str, title: str, tools: list[dict[str, Any]]) -> str:

@@ -618,6 +618,11 @@ async def plan(state: RunState, config: RunnableConfig) -> dict[str, Any]:
     start = (state.get("start") or "").strip()
     if start:  # a fresh copy is not ready for the tasks (no image open): every group makes it ready first
         lead = f"First, unless it is already done on the screen: {start}\n"
+        if get_app(app_name).get("kind") != "web":  # an edit on an empty document shows nothing: a sample file has content
+            lead = (f"First, unless it is already done on the screen: {start} When the app opens files, a sample file "
+                    f"with content is better than an empty document: open {samples.samples_dir() / samples.PHOTO} (a "
+                    f"picture) or {samples.samples_dir() / samples.NOTES} (text) by typing its path into the open "
+                    "dialog.\n")
         planned = [g.model_copy(update={"objective": lead + g.objective[:1500 - len(lead)]})
                    if not g.objective.startswith(lead) else g for g in planned]
     avoid = [a for a in state.get("avoid") or [] if a.strip()]
