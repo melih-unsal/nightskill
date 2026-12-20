@@ -57,6 +57,10 @@ control the exploration saw with that role (a close match is suggested when it d
 argument that picks a control must be the name of one. These tools go back to codegen with the reason, not to a
 test that would fail.
 
+A test that fails goes back to codegen with its output, and the fixed tool is tested again, up to two rounds. A
+test that failed in its `setup`, because the tool it calls first failed (GIMP's open image, used by every edit),
+never ran its own tool: it does not go to codegen, and it runs again, unchanged, once that tool is fixed.
+
 ## Stages and settings
 
 | Stage | Where | Settings |
