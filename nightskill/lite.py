@@ -471,6 +471,13 @@ class Progress:
                         + escape("; ".join(names[:8])) + (" ..." if len(names) > 8 else ""))
         if t == "home":
             return f"[cyan]first look[/] {escape(str(p.get('screen') or ''))[:200]}"
+        if t == "survey":
+            if p.get("phase") == "step":
+                return f"[cyan]survey[/] {escape(str(p.get('message') or ''))[:150]}"
+            if p.get("phase") == "done":
+                return (f"[cyan]survey[/] {p.get('opened', 0)} menus opened, {p.get('menus', 0)} entries "
+                        f"({p.get('greyed', 0)} greyed out without a document) in {p.get('seconds', 0)} s; "
+                        f"{p.get('tasks', 0)} tasks, {p.get('new_tasks', 0)} of them not in a menu")
         if t == "support":
             names = [x.get("name", "") for x in p.get("tasks") or []]
             return ("[cyan]plan[/]   your tasks also need: " + escape("; ".join(names))) if names else None

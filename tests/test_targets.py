@@ -99,6 +99,11 @@ def test_lite_prints_the_research_and_the_first_look() -> None:
                                                    "targets": [{"name": "send a message"}, {"name": "set [status]"}]}})
     assert "team messenger: 2 tasks from the web: send a message; set \\[status]" in line
     assert "first look" in p.line({"type": "home", "payload": {"screen": "A channel list"}})
+    assert p.line({"type": "survey", "payload": {"phase": "step", "message": "menu Filters: 17 entries"}}) \
+        == "[cyan]survey[/] menu Filters: 17 entries"
+    line = p.line({"type": "survey", "payload": {"phase": "done", "opened": 63, "menus": 590, "greyed": 411,
+                                                 "seconds": 243.0, "tasks": 55, "new_tasks": 17}})
+    assert "63 menus opened, 590 entries (411 greyed out without a document) in 243.0 s; 55 tasks, 17" in line
     line = p.line({"type": "plan", "payload": {"done": True, "groups": [], "targets": [{"name": "a", "reached": True}]}})
     assert "every target reached (targets reached 1/1)" in line
 

@@ -97,6 +97,8 @@ class RunBar:
             self.update(phase="researching")
         elif t == "home":
             self.update(phase="first look")
+        elif t == "survey":
+            self.update(phase="surveying the menus")
         elif t == "group_status" and p.get("status") in ("done", "failed", "skipped"):
             self.update(groups_done=min(self.groups_done + 1, max(self.groups_total, self.groups_done + 1)))
         elif t == "action":
