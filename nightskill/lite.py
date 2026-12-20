@@ -477,7 +477,9 @@ class Progress:
             if p.get("phase") == "done":
                 return (f"[cyan]survey[/] {p.get('opened', 0)} menus opened, {p.get('menus', 0)} entries "
                         f"({p.get('greyed', 0)} greyed out without a document) in {p.get('seconds', 0)} s; "
-                        f"{p.get('tasks', 0)} tasks, {p.get('new_tasks', 0)} of them not in a menu")
+                        + (f"{p['dialogs']} dialogs opened and closed ({p.get('dialog_failed', 0)} would not open) "
+                           f"in {p.get('dialog_seconds', 0)} s; " if p.get("dialogs") else "")
+                        + f"{p.get('tasks', 0)} tasks, {p.get('new_tasks', 0)} of them not in a menu")
         if t == "support":
             names = [x.get("name", "") for x in p.get("tasks") or []]
             return ("[cyan]plan[/]   your tasks also need: " + escape("; ".join(names))) if names else None

@@ -104,6 +104,9 @@ def test_lite_prints_the_research_and_the_first_look() -> None:
     line = p.line({"type": "survey", "payload": {"phase": "done", "opened": 63, "menus": 590, "greyed": 411,
                                                  "seconds": 243.0, "tasks": 55, "new_tasks": 17}})
     assert "63 menus opened, 590 entries (411 greyed out without a document) in 243.0 s; 55 tasks, 17" in line
+    line = p.line({"type": "survey", "payload": {"phase": "done", "opened": 63, "menus": 590, "dialogs": 205,
+                                                 "dialog_failed": 11, "dialog_seconds": 1176.9, "tasks": 63}})
+    assert "; 205 dialogs opened and closed (11 would not open) in 1176.9 s; 63 tasks" in line
     line = p.line({"type": "plan", "payload": {"done": True, "groups": [], "targets": [{"name": "a", "reached": True}]}})
     assert "every target reached (targets reached 1/1)" in line
 
