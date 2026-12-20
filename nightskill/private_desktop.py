@@ -93,11 +93,22 @@ def die_with_parent() -> None:
 def file_chooser_in_home(home: Path) -> None:
     """GTK's Save and Export dialogs open on "Recently Used", which on a fresh desktop holds no folder: GIMP's
     Export then says "Please select a folder below" and a typed file name saves nothing. They open in the app's
-    working folder (this home) instead, as on a desktop someone has used."""
+    working folder (this home) instead, as on a desktop someone has used.
+
+    They also always show the box a path is typed into. A fresh GTK shows a row of folder buttons instead, until
+    someone clicks the pencil button once and GTK remembers it: a tool learned on the desktop where that happened
+    typed its path into the box, and on the next fresh desktop found no box to type into."""
     ini = home / ".config" / "gtk-2.0" / "gtkfilechooser.ini"
     if not ini.exists():
         ini.parent.mkdir(parents=True, exist_ok=True)
-        ini.write_text("[Filechooser Settings]\nStartupMode=cwd\n")
+        ini.write_text("[Filechooser Settings]\nStartupMode=cwd\nLocationMode=filename-entry\n")
+        return
+    lines = [ln for ln in ini.read_text().splitlines() if not ln.startswith("LocationMode=")]
+    at = next((i + 1 for i, ln in enumerate(lines) if ln.strip() == "[Filechooser Settings]"), None)
+    if at is None:
+        lines, at = ["[Filechooser Settings]", *lines], 1
+    lines.insert(at, "LocationMode=filename-entry")
+    ini.write_text("\n".join(lines) + "\n")
 
 
 class PrivateDesktop:

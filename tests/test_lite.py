@@ -587,3 +587,18 @@ def test_file_choosers_of_the_private_desktop_open_in_its_home(tmp_path) -> None
     ini.write_text("[Filechooser Settings]\nStartupMode=recent\n")
     file_chooser_in_home(tmp_path)  # a choice made on that desktop is kept
     assert "recent" in ini.read_text()
+
+
+def test_file_choosers_of_the_private_desktop_always_show_the_path_box(tmp_path) -> None:
+    """GIMP's Open learned to type a path into the Location box, which a fresh GTK hides: on the desktop that
+    served the tool to Claude Code, it found no box and failed every time."""
+    from nightskill.private_desktop import file_chooser_in_home
+
+    file_chooser_in_home(tmp_path)
+    ini = tmp_path / ".config" / "gtk-2.0" / "gtkfilechooser.ini"
+    assert "LocationMode=filename-entry" in ini.read_text()
+    ini.write_text("[Filechooser Settings]\nStartupMode=recent\nLocationMode=path-bar\nShowHidden=false\n")
+    file_chooser_in_home(tmp_path)  # GTK saved the folder buttons when its dialog closed: the box comes back
+    text = ini.read_text()
+    assert "LocationMode=filename-entry" in text and "path-bar" not in text
+    assert text.startswith("[Filechooser Settings]\n") and "StartupMode=recent" in text and "ShowHidden=false" in text
