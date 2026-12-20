@@ -50,10 +50,11 @@ MAX_ITEMS_PER_MENU = 80  # a "recent files" list is data: its first entries are 
 MAX_DEPTH = 4
 CRAWL_SECONDS = 900.0
 SETTLE_S = 0.4
-DIALOG_SECONDS = 1800.0  # the sweep of the dialogs, at about 6 s a dialog
+DIALOG_SECONDS = 1800.0  # the sweep of the dialogs, at about 3 s a dialog
 DIALOG_WAIT_S = 4.0      # for a dialog to open after its menu entry was clicked
 CLOSE_WAIT_S = 3.0
-POLL_S = 0.3
+MENU_WAIT_S = 2.0        # for a submenu to open after its title was clicked, in the sweep
+POLL_S = 0.1             # between two looks while waiting: a look itself takes about 0.3 s on GIMP
 # Entries whose dialog is opened only by a group that means to: they reach other people or remove things.
 NO_SWEEP = re.compile(r"\b(print|send|e-?mail|mail|quit|exit|log ?out|sign ?out|delete|remove|purge|empty|"
                       r"uninstall|install|update|upgrade|buy|order|pay|share|publish|upload|post)\b", re.I)
@@ -134,6 +135,11 @@ def is_open(snap: Snapshot, menu: Element) -> bool:
     return any(e.path.startswith(menu.path + ".") for e in snap.elements if e.role in ITEM_ROLES | MENU_ROLES)
 
 
+def _shows(snap: Snapshot, name: str, inside: str) -> bool:
+    menu = find_menu(snap, name, inside)
+    return menu is not None and is_open(snap, menu)
+
+
 async def _snap(driver: Any) -> Snapshot:
     await asyncio.sleep(SETTLE_S)
     return await driver.snapshot()
@@ -161,10 +167,13 @@ async def clear_start(driver: Any, snap: Snapshot) -> Snapshot:
     return snap
 
 
-async def open_route(driver: Any, route: list[str], record: Record | None = None) -> tuple[Snapshot, Element] | None:
+async def open_route(driver: Any, route: list[str], record: Record | None = None, snap: Snapshot | None = None,
+                     fast: bool = False) -> tuple[Snapshot, Element] | None:
     """Opens the menus of `route` from the menu bar, by name: the snapshot with the last one open, and it.
-    `record` is told every click with the screens before and after it."""
-    snap = await close_menus(driver)
+    `record` is told every click with the screens before and after it. `snap`: the screen as it is now, when the
+    caller has it. `fast`: go on as soon as the clicked menu shows its entries, instead of after a fixed pause
+    (the sweep, which opens hundreds of routes; the crawl keeps the pause, as it lists every entry it sees)."""
+    snap = await close_menus(driver, snap)
     inside = ""
     menu: Element | None = None
     for i, name in enumerate(route):
@@ -174,7 +183,10 @@ async def open_route(driver: Any, route: list[str], record: Record | None = None
         if not (i == len(route) - 1 and is_open(snap, menu)):
             act = Action(kind="click", element_id=menu.id, selector=menu.selector())
             await driver.act(act)
-            after = await _snap(driver)
+            if fast:
+                after = await _wait(driver, lambda s, n=name, i=inside: _shows(s, n, i), MENU_WAIT_S) or await driver.snapshot()
+            else:
+                after = await _snap(driver)
             if record is not None:
                 await record(snap, act, after)
             snap = after
@@ -282,29 +294,28 @@ def dialog_controls(base: Snapshot, snap: Snapshot, limit: int = 40) -> list[str
 
 
 async def _wait(driver: Any, ok: Callable[[Snapshot], bool], seconds: float) -> Snapshot | None:
+    """The first screen for which `ok` holds, looking at once and then every POLL_S; None after `seconds`."""
     end = time.monotonic() + seconds
     while True:
-        await asyncio.sleep(POLL_S)
         snap = await driver.snapshot()
         if ok(snap):
             return snap
         if time.monotonic() > end:
             return None
+        await asyncio.sleep(POLL_S)
 
 
-async def close_dialog(driver: Any, base_windows: list[str]) -> bool:
-    """Escape, then Cancel or Close: True when the app is back to the windows it had."""
+async def close_dialog(driver: Any, base_windows: list[str]) -> Snapshot | None:
+    """Escape, then Cancel or Close: the screen once the app is back to the windows it had, else None."""
     await driver.act(Action(kind="key", keys="Escape"))
-    if await _wait(driver, lambda s: _windows(s) == base_windows, CLOSE_WAIT_S) is not None:
-        return True
+    if (back := await _wait(driver, lambda s: _windows(s) == base_windows, CLOSE_WAIT_S)) is not None:
+        return back
     snap = await driver.snapshot()
     for e in snap.actionable():
         if e.role == "push button" and (e.name or "").strip() in CLOSE_NAMES and e.window not in base_windows:
             await driver.act(Action(kind="click", element_id=e.id, selector=e.selector()))
-            if await _wait(driver, lambda s: _windows(s) == base_windows, CLOSE_WAIT_S) is not None:
-                return True
-            break
-    return False
+            return await _wait(driver, lambda s: _windows(s) == base_windows, CLOSE_WAIT_S)
+    return None
 
 
 async def sweep(driver: Any, entries: list[MenuEntry], *, record: Record | None = None,
@@ -319,20 +330,26 @@ async def sweep(driver: Any, entries: list[MenuEntry], *, record: Record | None 
     base_windows = _windows(base)
     out: list[Dialog] = []
     failed = 0
+    now: Snapshot | None = base  # the screen as the last entry left it, when known
     for n, m in enumerate(entries, 1):
         if time.monotonic() > deadline:
             step(f"dialogs: time is up after {n - 1} of {len(entries)}")
             break
         if n % 25 == 0:
             step(f"dialogs: {n} of {len(entries)} opened and closed")
-        opened = await open_route(driver, m.route[:-1], record=record)
+        opened = await open_route(driver, m.route[:-1], record=record, snap=now, fast=True)
+        now = None
         if opened is None:
             failed += 1
             continue
         snap, menu = opened
         el = next((e for e in children(snap, menu) if e.role in ITEM_ROLES and (e.name or "").strip() == m.route[-1]), None)
+        if el is None:  # the menu showed before all of its entries did
+            await asyncio.sleep(SETTLE_S)
+            snap = await driver.snapshot()
+            el = next((e for e in children(snap, menu) if e.role in ITEM_ROLES and (e.name or "").strip() == m.route[-1]), None)
         if el is None or "insensitive" in el.states:
-            await close_menus(driver, snap)
+            now = await close_menus(driver, snap)
             continue
         act = Action(kind="click", element_id=el.id, selector=el.selector())
         await driver.act(act)
@@ -341,14 +358,14 @@ async def sweep(driver: Any, entries: list[MenuEntry], *, record: Record | None 
             if record is not None:
                 await record(snap, act, after)
             out.append(Dialog(route=m.route, window=after.window_title, controls=dialog_controls(base, after)))
-            if await close_dialog(driver, base_windows):
+            if (now := await close_dialog(driver, base_windows)) is not None:
                 continue
         failed += 1
         now = await driver.snapshot()
         if _windows(now) != base_windows or _menu_open(now):  # something is still open: start again
             if relaunch is None:
                 break
-            base = await relaunch()
+            base = now = await relaunch()
             base_windows = _windows(base)
     return out, failed
 

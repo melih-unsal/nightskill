@@ -182,9 +182,9 @@ and groups of their own do those end to end, then undo them.
 
 On GIMP 2.10 the crawl opens 63 menus and lists 590 entries in about four minutes, with no failure: the whole
 Filters tree (Blur 12, Distorts 19, Artistic 17, Enhance 11 and so on), Colors with 25 entries, every tool of the
-Tools menu. With the sample picture open it then opens 201 of the 241 dialog entries (the rest need a selection,
-a path or a named buffer first) in about 20 minutes, Script-Fu and legacy plug-in filters included, and the
-catalog gets a path with its fields for each. The look names 25 tools and panels, and the merge turns the brief's 40 tasks and the screen into 55
+Tools menu. With the sample picture open it then opens 201 to 205 of the 241 dialog entries (the rest need a
+selection, a path or a named buffer first) in about 15 minutes, Script-Fu and legacy plug-in filters included, and
+the catalog gets a path with its fields for each. The look names 25 tools and panels, and the merge turns the brief's 40 tasks and the screen into 55
 tasks, 38 of them on a menu route and 17 new, for under a cent. `NIGHTSKILL_SURVEY=false` skips it; a run with
 `--target` does not survey, as it learns only its tasks.
 
