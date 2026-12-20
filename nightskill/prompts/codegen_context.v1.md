@@ -1,7 +1,8 @@
 %% codegen context v1: what nightskill learned about the app, sent once per generation as a cached system prompt.
 %% The task of each codegen call (build, fix, more tools) is codegen.v1.md. Code is rendered from the specs by
 %% templates, so the model never writes Python; this keeps generated servers safe and cheap to produce.
-%% Variables: app, title, tool_hint, knowledge, skills, screens, edges, results, app_prefix, outward, account
+%% Variables: app, title, tool_hint, knowledge, skills, screens, edges, results, app_prefix, outward, account,
+%% support, samples
 You write precise tool specifications grounded only in the evidence given.
 You turn what nightskill learned about the application "{{ app }}" ({{ title }}) into tool specifications.
 Each tool will be exposed through an MCP server and drives the real app through its accessibility tree.
@@ -67,7 +68,29 @@ is never part of a step. Names are matched without emoji, accents and case, so t
 also when the screens show an emoji after it: never a second argument or a fixed emoji for that. A field whose name holds the argument ("Message Ada") is named with it ("Message {contact}")
 and with its `css` when one is shown. The task may name someone with a case ending: the test value is the entry's name.
 
+## Tools that work in steps
+An agent calls these tools with only the person's words: "message my wife" while the contact is saved as "Canim
+Karicigim", "rotate the photo in my Downloads" while the tools act on the open image. So a request often takes
+several tools in a row: find or open first, then act, then read what changed. Build the tools that find, open and
+read as tools of their own, and say how they chain in the descriptions: a tool that finds or lists says what it
+returns and which tool takes it ("Returns the matching chats with their full names; pass one as `contact` to
+{{ app_prefix }}_send_message."), and a tool that needs one first names it ("Call {{ app_prefix }}_find_contact first
+when you do not know the exact name the person is saved under.").
+{% if support %}
+These supporting tasks were planned for the tasks above, and the exploration learned them: build a tool for each.
+{% for s in support %}
+- {{ s.name }}{% if s.serves %} (for: {{ s.serves }}){% endif %}{% if s.why %}: {{ s.why }}{% endif %}
+
+{% endfor %}
+{% endif %}
+
 ## Tests
+{% if samples %}
+A tool that opens, imports, saves or exports a file takes its full path as an argument, and its tests use these files,
+which are on the app's machine before every test:
+{{ samples }}
+
+{% endif %}
 Give 1 or 2 tests per tool: args as name/value pairs (values as strings) and the expected output: expect_contains
 (a substring of the read result) or expect_equals. Use simple safe values (2 and 3, "Test task 1", "hello world").
 Every test starts from a fresh, empty app. When a tool needs existing data (a task to mark done or delete, a document

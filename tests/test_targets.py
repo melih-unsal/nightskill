@@ -486,3 +486,88 @@ async def test_an_unreachable_app_fails_the_run_without_a_plan(db, fake_llm, mon
     with pytest.raises(orch.AppUnreachable):
         await orch.research_node(state, {})
     assert fake_llm.calls == []  # no research, no first look, no plan
+
+
+# Supporting tasks: what the user's tasks need first or after ----------------------------------------------------
+
+
+@pytest.mark.db
+async def test_a_send_task_gets_the_contact_search_and_the_planner_learns_both(db, fake_llm, monkeypatch) -> None:
+    """"Message my wife" needs the search that finds she is saved as "Canim Karicigim": with no supporting task from
+    the model, a task that reaches a person still gets it, the planner sees it and the run's settings keep it."""
+    run = await R.create_run("calculator", budget_usd=0.2, research=False, targets=["send a message to my wife"])
+    state = R.initial_state(run)
+    out = await orch.research_node({**state}, {})
+    assert fake_llm.calls == ["task_planner"]
+    assert out["support"] == ["find a contact or chat by part of its name and list the matches with their full names"]
+    async with get_engine().connect() as conn:
+        row = (await conn.execute(select(runs).where(runs.c.id == run["id"]))).first()
+        kinds = [r.type for r in await conn.execute(select(events.c.type).where(events.c.run_id == run["id"]))]
+    assert row.settings["support"][0]["serves"] == "send a message to my wife" and "support" in kinds
+    # A restart does not plan them again.
+    assert "support" not in await orch.research_node({**state, **out}, {})
+
+    prompts: list[str] = []
+
+    def planner(messages, schema):  # noqa: ANN001, ARG001
+        prompts.append(str(messages[-1].content))
+        return orch.Plan(rationale="both", groups=[orch.GroupPlan(key="A", title="Find a contact", objective="search",
+                                                                  tools=["click"])])
+
+    fake_llm.answers["orchestrator"] = planner
+    await orch.plan({**state, **out, "iteration": 0}, {"configurable": {"thread_id": run["id"]}})
+    assert "- send a message to my wife\n" in prompts[0]
+    assert "- find a contact or chat by part of its name and list the matches with their full names (supporting" in prompts[0]
+    async with get_engine().connect() as conn:
+        groups = [dict(r._mapping) for r in await conn.execute(
+            select(task_groups).where(task_groups.c.run_id == run["id"]))]
+    assert groups[0]["budget"]["wanted"] == ["send a message to my wife", out["support"][0]]
+
+
+@pytest.mark.db
+async def test_supporting_tasks_from_the_model_skip_sends_and_tasks_already_asked(db, fake_llm) -> None:
+    fake_llm.answers["task_planner"] = orch.Support(tasks=[
+        orch.SupportTask(name="open an image from a file path", serves="invert the colors", why="the user names a file"),
+        orch.SupportTask(name="Invert the colors", serves="invert the colors"),  # already a task
+        orch.SupportTask(name="send the image to Ada", serves="invert the colors"),  # sends: never a supporting task
+        orch.SupportTask(name="read the image size", serves="scale the image", why="scale needs the size"),
+    ])
+    run = await R.create_run("calculator", budget_usd=0.2, research=False,
+                             targets=["invert the colors", "scale the image"])
+    got = await orch.supporting_tasks(run["id"], "gimp", {"title": "GIMP"}, ["invert the colors", "scale the image"])
+    assert [g["name"] for g in got] == ["open an image from a file path", "read the image size"]
+    assert got[1] == {"name": "read the image size", "serves": "scale the image", "why": "scale needs the size"}
+
+
+def test_the_supporting_tasks_are_built_and_chained() -> None:
+    from nightskill.prompts import render
+
+    app = {"name": "gimp", "title": "GIMP"}
+    support = [{"name": "open an image from a file path", "serves": "invert the colors", "why": "the user names it"}]
+    f = rs.focus(app, {"targets": ["invert the colors"], "support": support})
+    assert f["targets"] == ["invert the colors", "open an image from a file path"]
+    assert f["tool_hint"] == "invert the colors; open an image from a file path" and f["support"] == support
+    assert rs.focus(app, {"support": support})["support"] == []  # no tasks of the user: nothing to support
+    text = render("codegen_context", app="gimp", title="GIMP", tool_hint=f["tool_hint"], knowledge="", skills="",
+                  screens="", edges="", results="", app_prefix="gimp", outward=[], account=False, support=f["support"],
+                  samples="- /tmp/nightskill-samples/photo.png: a picture")
+    assert "- open an image from a file path (for: invert the colors): the user names it" in text
+    assert "Call gimp_find_contact first" in text and "/tmp/nightskill-samples/photo.png" in text
+    plan = render("task_planner", app="gimp", title="GIMP", targets=["invert the colors"], brief="", account=True,
+                  limit=4)
+    assert "- invert the colors" in plan and "only open, search and read" in plan
+
+
+def test_sample_files_are_a_colorful_photo_and_a_text_file(monkeypatch: pytest.MonkeyPatch, tmp_path) -> None:
+    from PIL import Image
+
+    from nightskill import samples
+
+    monkeypatch.setattr(samples.tempfile, "gettempdir", lambda: str(tmp_path))
+    d = samples.ensure()
+    img = Image.open(d / samples.PHOTO).convert("RGB")
+    assert img.size == (640, 400) and len(set(img.getdata())) > 50  # not one color: every edit shows
+    (d / samples.PHOTO).write_bytes(b"exported over")
+    samples.ensure()  # an export over the photo is undone before the next launch
+    assert Image.open(d / samples.PHOTO).size == (640, 400)
+    assert str(d / samples.PHOTO) in samples.describe() and (d / samples.NOTES).read_text().startswith("Shopping")

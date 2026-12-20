@@ -123,8 +123,9 @@ is printed as a line each time another tenth of the budget is spent. Ctrl-C stop
 
 `nightskill hub publish APP` shares an app you learned with everyone. The folder is checked first: every part is
 there, the tools have tests, no file is over 10 MB, and no file holds an API key, a token, a private key, a saved
-browser session or cookies. Then, with the GitHub CLI (`gh auth login` once), it forks the hub repository, adds the
-app under `outputs/`, rebuilds the index and opens a pull request. `--dry-run` only runs the checks. CI runs the
+browser session or cookies. Then, with the GitHub CLI (`gh auth login` once), it forks the hub repository (the hub's
+owner uses a branch of the hub itself), adds the app under `outputs/`, rebuilds the index and opens a pull request.
+It calls only GitHub's REST API (`gh api`), so it also works where the CLI's other commands are not allowed. `--dry-run` only runs the checks. CI runs the
 same checks on every pull request, so a merged app installs for anyone with `nightskill install APP`.
 
 Runs of the same app rarely ship the same tools, so an app the hub already has is combined, not replaced:

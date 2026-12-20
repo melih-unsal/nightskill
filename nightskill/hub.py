@@ -14,6 +14,8 @@ Every file of an app is listed in the index with its SHA-256, and a download is 
 
 from __future__ import annotations
 
+import contextlib
+
 import hashlib
 import json
 import re
@@ -356,7 +358,10 @@ def publish(app: str, app_dir: Path, *, repo: str = UPSTREAM, run: Runner = run_
     login = run(["gh", "api", "user", "--jq", ".login"], None).strip()
     if not login:
         raise RuntimeError("the GitHub CLI is not logged in")
-    run(["gh", "repo", "fork", repo, "--clone=false"], None)
+    owner, name = repo.split("/", 1)
+    own = login.lower() == owner.lower()  # the hub's owner opens the pull request from a branch of the hub itself
+    if not own:  # REST calls only (`gh api`): they work where the GitHub CLI's other commands are not allowed
+        run(["gh", "api", "-X", "POST", f"repos/{repo}/forks", "--silent"], None)
     tmp = Path(workdir or tempfile.mkdtemp(prefix="nightskill-publish-"))
     clone = tmp / "hub"
     run(["git", "clone", "--depth", "1", f"https://github.com/{repo}.git", str(clone)], None)
@@ -384,14 +389,16 @@ def publish(app: str, app_dir: Path, *, repo: str = UPSTREAM, run: Runner = run_
     verb = "Update" if existed else "Add"
     run(["git", "-c", "user.name=" + login, "-c", f"user.email={login}@users.noreply.github.com", "commit", "-q", "-m",
          f"{verb} {app} in the hub: {len(tools)} verified tools"], clone)
-    run(["gh", "auth", "setup-git"], None)
-    run(["git", "push", "-q", f"https://github.com/{login}/{repo.split('/')[1]}.git", f"HEAD:{branch}"], clone)
+    with contextlib.suppress(RuntimeError):  # git may already have its credentials (a credential helper, a proxy)
+        run(["gh", "auth", "setup-git"], None)
+    run(["git", "push", "-q", f"https://github.com/{owner if own else login}/{name}.git", f"HEAD:{branch}"], clone)
     body = (f"{verb}s **{app}** in the nightskill hub, learned and verified with nightskill.\n\n"
             f"Tools ({len(tools)}): " + ", ".join(f"`{t}`" for t in tools) + "\n\n"
             + (f"{note}\n\n" if note else "")
             + (f"Combined with the hub's copy: {merged.get('summary')}\n\n" if merged.get("summary") else "")
             + f"Contributed by @{login}. Opened with `nightskill hub publish`. The run report is in `outputs/{app}/report.md`.")
-    url = run(["gh", "pr", "create", "--repo", repo, "--head", f"{login}:{branch}", "--base", "main",
-               "--title", f"{verb} {app} in the hub ({len(tools)} tools)", "--body", body], clone).strip()
+    url = run(["gh", "api", f"repos/{repo}/pulls", "-f", f"title={verb} {app} in the hub ({len(tools)} tools)",
+               "-f", f"head={login}:{branch}", "-f", "base=main", "-f", f"body={body}", "--jq", ".html_url"],
+              clone).strip()
     return {"login": login, "branch": branch, "url": url.splitlines()[-1] if url else "", "tools": tools,
             "updated": existed, "merged": merged}

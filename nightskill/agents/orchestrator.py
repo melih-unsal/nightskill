@@ -36,7 +36,7 @@ from langgraph.graph import END, START, StateGraph
 from pydantic import BaseModel, Field
 from sqlalchemy import insert, select, update
 
-from nightskill import control
+from nightskill import control, samples
 from nightskill.agents import catalog as capcat
 from nightskill.agents import graph_store, todo
 from nightskill.agents.access import ensure_run_access
@@ -47,7 +47,7 @@ from nightskill.config import get_app, get_settings
 from nightskill.db.engine import get_engine
 from nightskill.db.tables import events, runs, task_groups
 from nightskill.drivers.base import account_mode
-from nightskill.drivers.words import asks_to_send
+from nightskill.drivers.words import SEARCH_RX, asks_to_send
 from nightskill.events import emit
 from nightskill.log import get_logger, log_context
 from nightskill.memory.l0 import render_l0
@@ -101,6 +101,17 @@ class HomeLook(BaseModel):
                        "then OK' when no document is open; '' when the tasks can start here")
 
 
+class SupportTask(BaseModel):
+    name: str = Field(description="The supporting task in the person's words: 'find a contact by name'")
+    serves: str = Field(description="The task from the list it serves, copied")
+    why: str = Field("", description="Why the agent needs it for that task, in one sentence")
+
+
+class Support(BaseModel):
+    tasks: list[SupportTask] = Field(default_factory=list, description="Supporting tasks, the most needed first; "
+                                     "empty when the tasks need nothing more")
+
+
 class RunState(TypedDict, total=False):
     run_id: str
     app: str
@@ -117,6 +128,7 @@ class RunState(TypedDict, total=False):
     status: str
     open_before: int  # progress (see _progress) when the last round was planned
     targets: list[str]  # the user's tasks (`learn -t`): learn only these, end when they are reached
+    support: list[str]  # the tasks the user's tasks need first or after (find the contact, open the image): learned too
     reached: list[str]  # tasks the planner reported done end to end
     brief: str  # what research found about the app (empty: no research), for the planner
     home: str  # what the first screen shows and where the tasks start
@@ -331,8 +343,69 @@ def home_text(h: HomeLook | None) -> str:
     return "\n".join(lines)
 
 
+SUPPORT_MAX = 4  # supporting tasks per run: each one is learned and built like a task of the user
+
+
+async def supporting_tasks(run_id: str, app_name: str, app: dict[str, Any], targets: list[str],
+                           brief: str = "") -> list[dict[str, str]]:
+    """The tasks the user's tasks need first or after, so an agent can work in steps: "message my wife" needs the
+    contact search that finds she is saved as "Canim Karicigim"; "rotate the photo in Downloads" needs opening an
+    image from a path and reading its size. They are learned and built like the user's own tasks; none sends or
+    changes anything in an account."""
+    from nightskill.agents import research as rs
+
+    if not targets:
+        return []
+    prompt = render("task_planner", app=app_name, title=app.get("title") or app_name, targets=targets, brief=brief,
+                    account=account_mode(), limit=SUPPORT_MAX)
+    try:
+        _, parsed = await invoke(
+            CallContext(role="task_planner", run_id=run_id, agent_id="orchestrator", tags=["support"]),
+            [SystemMessage(content="You plan the steps an agent takes to do a person's tasks in an app. Answer with "
+                                   "the supporting tasks only."), HumanMessage(content=prompt)],
+            schema=Support,
+        )
+    except (control.StopRequested, BudgetExceeded):
+        raise
+    except Exception as exc:  # noqa: BLE001 - the user's tasks are learned without them
+        log.warning("support_failed", run_id=run_id, error=error_text(exc)[:300])
+        parsed = None
+    out: list[dict[str, str]] = []
+    for t in parsed.tasks if isinstance(parsed, Support) else []:
+        name = " ".join(t.name.split())[:120]
+        if not name or asks_to_send(name) or len(out) >= SUPPORT_MAX:
+            continue  # one that sends would be a task of its own, and only the user asks for those
+        if any(rs.is_reached(name, [x]) or rs.is_reached(x, [name]) for x in [*targets, *(o["name"] for o in out)]):
+            continue  # already a task
+        out.append({"name": name, "serves": " ".join(t.serves.split())[:200], "why": " ".join(t.why.split())[:300]})
+    # A task that reaches a person always gets the search that finds them: the person says "my wife", the app has
+    # her under the name she was saved with, and a send tool that is given the wrong name opens no chat.
+    sends = [t for t in targets if asks_to_send(t)]
+    if sends and not any(SEARCH_RX.search(o["name"]) or o["name"].lower().startswith("list") for o in out):
+        out.insert(0, {"name": "find a contact or chat by part of its name and list the matches with their full names",
+                       "serves": sends[0],
+                       "why": "the person names someone in their own words; the app knows them by the name they "
+                              "were saved with"})
+        out = out[:SUPPORT_MAX]
+    return out
+
+
 async def research_node(state: RunState, config: RunnableConfig) -> dict[str, Any]:
-    """Before anything is clicked: read about the app on the web, then look at its first screen."""
+    """Before anything is clicked: read about the app, look at its first screen, and with the user's tasks, list the
+    supporting tasks they need (supporting_tasks)."""
+    out = await _research(state)
+    targets = list(state.get("targets") or [])
+    if targets and "support" not in state and not state.get("repair_only"):
+        run_id, app_name = state["run_id"], state["app"]
+        support = await supporting_tasks(run_id, app_name, get_app(app_name), targets, out.get("brief") or "")
+        await _merge_run_settings(run_id, support=support)
+        await emit(run_id, "support", {"tasks": support}, agent_id="orchestrator")
+        out = {**out, "support": [s["name"] for s in support]}
+    return out
+
+
+async def _research(state: RunState) -> dict[str, Any]:
+    """Read about the app on the web, then look at its first screen."""
     from nightskill.agents import research as rs
 
     run_id, app_name = state["run_id"], state["app"]
@@ -421,7 +494,9 @@ async def plan(state: RunState, config: RunnableConfig) -> dict[str, Any]:
     settings = get_settings()
     app = get_app(app_name)
     goal = (state.get("goal") or app["goal"]).strip()  # `learn --goal` and the Runs page can override the app's goal
-    wanted = list(state.get("targets") or [])  # the user's tasks: learn only these
+    # The user's tasks and the supporting tasks they need (find the contact first): learn only these.
+    wanted = list(state.get("targets") or [])
+    wanted += [s for s in state.get("support") or [] if wanted and s not in wanted]
     reached = list(state.get("reached") or [])
     reached = reached_by_groups(state.get("history", []), wanted, reached)
     generic = rs.generic_words(wanted, app.get("title") or app_name)  # 'image' in GIMP says nothing
@@ -436,7 +511,9 @@ async def plan(state: RunState, config: RunnableConfig) -> dict[str, Any]:
     if not repairing and state.get("repair_only"):  # a repair run after its repair round: nothing else to explore
         return stop
     # The user's targets are the tools to build; otherwise the research's tasks join the app's tool hint.
-    app = rs.focus(app, {"targets": wanted, "research": ((await _run_row(run_id)).get("settings") or {}).get("research")})
+    run_settings = (await _run_row(run_id)).get("settings") or {}
+    app = rs.focus(app, {"targets": state.get("targets") or [], "support": run_settings.get("support") or [],
+                         "research": run_settings.get("research")})
     open_items: list[dict[str, Any]] = []
     untried: list[dict[str, Any]] = []
     done_now = len(await todo.done_keys(app_name))
@@ -488,7 +565,8 @@ async def plan(state: RunState, config: RunnableConfig) -> dict[str, Any]:
         todo_count=len(open_items), todo_open=todo.summary(open_items, limit=20),
         caps_count=len(untried), caps_open="\n".join(f"- {capcat.describe(c, with_route=False)}" for c in untried[:25]),
         brief=state.get("brief") or "", home=state.get("home") or "", targets=wanted, unreached=unreached,
-        reached=reached, account=account_mode(),
+        reached=reached, account=account_mode(), support=[t for t in wanted if t in (state.get("support") or [])],
+        samples=samples.describe() if app.get("kind") != "web" else "",
     )
     _, parsed = await invoke(
         CallContext(role="orchestrator", run_id=run_id, agent_id="orchestrator", tags=["plan"]),

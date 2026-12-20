@@ -60,6 +60,23 @@ $0.05 to $0.09 and gave a verified tool for each, where learning the whole app t
 Without targets the run still learns everything, but it starts from the tasks the research found instead of
 clicking every control first.
 
+### The steps your tasks need
+
+A person does not talk like the app. "Message my wife" means a contact saved as "Canim Karicigim"; "rotate the photo
+in my Downloads" means an image that has to be opened from that path first; "make it half as big" means a width and
+a height the agent has to read. One tool per task cannot finish such a request, so before exploring, a run with
+targets thinks each task through step by step and adds up to four supporting tasks: finding the person or chat by
+part of its name, opening a file from a path, reading what is open (an image's size), saving or exporting to a path.
+The terminal shows them (`plan   your tasks also need: ...`), they are learned and built like your own tasks, and
+the tool descriptions say how they chain ("Call gimp_open_image first", "pass one of the names as `contact` to
+whatsapp_send_message"). A task that sends to a person always gets the contact search. Supporting tasks never send,
+post or delete; in your own account they only open, search and read. The model role is `task_planner` in
+`config/models.yaml`.
+
+Desktop apps get two sample files on the machine that runs them, written before every launch: a 640x400 PNG
+picture (a sky, a sun, a hill and a house, so every edit shows) and a short text file, in the temp folder under
+`nightskill-samples`. Groups open them as example values, and the tests of an open or export tool use them.
+
 ## What a run does first
 
 ```text
