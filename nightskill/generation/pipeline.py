@@ -481,7 +481,11 @@ async def generate_for_run(run_id: str, app_name: str, only: list[str] | None = 
     from nightskill.agents.research import focus
 
     # With the user's targets the tools to build are those tasks; otherwise the research's tasks join the hint.
-    app = focus(get_app(app_name), await _run_settings(run_id))
+    run_settings = await _run_settings(run_id)
+    app = focus(get_app(app_name), run_settings)
+    # What a fresh copy needs before any task (an image open in GIMP), from the first look or the research.
+    research = run_settings.get("research") if isinstance(run_settings.get("research"), dict) else {}
+    start = str((run_settings.get("home") or {}).get("first") or (research.get("brief") or {}).get("start") or "").strip()
     prefix = tool_prefix(app_name)
     # A repair round regenerates only the failed tools: tools verified before stay shipped.
     # A tool under repair is not kept: it failed, and ships again only if its new version passes.
@@ -532,6 +536,7 @@ async def generate_for_run(run_id: str, app_name: str, only: list[str] | None = 
         knowledge=knowledge, skills=skill_text, screens=screens, edges=edges, app_prefix=prefix,
         results=render_results(results), outward=app.get("outward") or [], account=account_mode(),
         support=app.get("support") or [], samples=samples.describe() if app.get("kind") != "web" else "",
+        start=start[:300],
     )
 
     web = app.get("kind") == "web"

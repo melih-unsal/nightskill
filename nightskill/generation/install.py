@@ -36,6 +36,16 @@ AGENTS: dict[str, dict[str, str]] = {
 }
 
 
+def agent_path(agent: str, key: str) -> Path:
+    """The agent's home folder ("home"), skills folder ("dir") or MCP settings file ("mcp") on this machine. Claude Code
+    keeps all three in CLAUDE_CONFIG_DIR when that is set (a second account, a clean profile)."""
+    config = os.environ.get("CLAUDE_CONFIG_DIR", "").strip() if agent == "claude" else ""
+    if config:
+        base = Path(config).expanduser()
+        return {"home": base, "dir": base / "skills", "mcp": base / ".claude.json"}[key]
+    return Path(AGENTS[agent][key]).expanduser()
+
+
 def check_agent(agent: str) -> str:
     if agent not in AGENTS:
         raise ValueError(f"unknown agent {agent!r}: use one of {', '.join(AGENTS)}")
@@ -44,7 +54,7 @@ def check_agent(agent: str) -> str:
 
 def skills_dir(agent: str = "claude") -> Path:
     override = os.environ.get(f"NIGHTSKILL_{check_agent(agent).upper()}_SKILLS_DIR")
-    return Path(override).expanduser() if override else Path(AGENTS[agent]["dir"]).expanduser()
+    return Path(override).expanduser() if override else agent_path(agent, "dir")
 
 
 def claude_skills_dir() -> Path:
@@ -69,9 +79,9 @@ def refresh_runtime(app_dir: Path) -> bool:
 def registered_servers() -> list[Path]:
     """The mcp_server folders of the learned apps that your coding agents have registered, wherever you learned them."""
     found = []
-    for a in AGENTS.values():
+    for a in AGENTS:
         try:
-            text = Path(a["mcp"]).expanduser().read_text(encoding="utf-8")
+            text = agent_path(a, "mcp").read_text(encoding="utf-8")
         except (OSError, ValueError):
             continue
         for quoted in re.findall(r'"[^"\n]*mcp_server[\\/]+server\.py"', text):
@@ -121,9 +131,9 @@ def install(app: str, target: Path | None = None, agent: str = "claude", outputs
     refresh_runtime(src.parent)
     # The agent's home folder shows it is installed; a folder named in NIGHTSKILL_<AGENT>_SKILLS_DIR is enough.
     named = os.environ.get(f"NIGHTSKILL_{agent.upper()}_SKILLS_DIR")
-    if target is None and not named and not Path(AGENTS[agent]["home"]).expanduser().exists():
+    if target is None and not named and not agent_path(agent, "home").exists():
         raise FileNotFoundError(
-            f"{AGENTS[agent]['home']} does not exist on this machine (is {AGENTS[agent]['label']} installed here?)")
+            f"{agent_path(agent, 'home')} does not exist on this machine (is {AGENTS[agent]['label']} installed here?)")
     if target is not None and not dest_root.parent.exists():
         raise FileNotFoundError(f"{dest_root.parent} does not exist on this machine")
     dest_root.mkdir(parents=True, exist_ok=True)
