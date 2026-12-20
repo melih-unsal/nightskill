@@ -378,3 +378,24 @@ def test_route_step_leaves_an_open_menu_whose_next_entry_is_greyed_out():
     other = Element(id="s", role="menu", name="Distorts", path="0.4.2", actions=["click"])
     snap = Snapshot(app="gimp", driver="fake", elements=[bar, filters, other])
     assert todo.route_step(snap, ["Filters", "Blur", "Gaussian Blur..."]) is None  # clicking would close it
+
+
+async def test_the_sweep_looks_once_per_wait_when_the_screen_is_already_there():
+    # A look costs about 0.3 s on GIMP: the sweep looks at once instead of after a pause, and reuses the screen
+    # a closed dialog left instead of reading it again. On GIMP 40 dialogs took 126 s instead of 192 s.
+    app = MenuApp()
+    looks = []
+    real = app.snapshot
+
+    async def counted():  # noqa: ANN202
+        looks.append(1)
+        return await real()
+
+    app.snapshot = counted
+    assert await survey._wait(app, lambda s: True, 5) is not None and len(looks) == 1
+    looks.clear()
+    s = await survey.crawl(app)
+    looks.clear()
+    dialogs, failed = await survey.sweep(app, survey.dialog_entries(s)[:2])
+    assert [d.route[-1] for d in dialogs] == ["Open...", "Preferences..."] and failed == 0
+    assert len(looks) <= 2 * 6  # per dialog: two menus, the dialog, the way back, at most one more each
