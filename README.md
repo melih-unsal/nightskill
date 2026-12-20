@@ -16,37 +16,34 @@
   <br><sub>A real run, sped up. <a href="docs/videos/gimp.mp4">The full 87 second video</a></sub>
 </p>
 
+<p align="center"><b>GIMP learned by itself in 39.5 minutes, for $0.89: 32 tools, each passed its test.</b></p>
+
+| The request in the video | Time | Cost | Actions |
+| --- | ---: | ---: | ---: |
+| Computer use: screenshots and clicks | 82 s | $0.138 | 69 screenshots, clicks and keys |
+| **nightskill: tested tools** | **54 s** | **$0.022** | **6 tool calls** |
+
+<sub>Median of 5 runs each with Claude Sonnet 5.5, the same prompt, and every export checked pixel by pixel: all 10
+passed. nightskill's time includes starting GIMP. [The script](scripts/bench/gimp.py).</sub>
+
 nightskill explores a web or desktop app in a sandbox and writes an MCP server and Agent Skills for it. A tool
 ships only when its test passed twice on a fresh copy of the app. Claude Code, Codex, Gemini CLI or any MCP client
 then calls it instead of looping over screenshots.
 
 ## What it can do
 
-- **Learns any app, API or not.** Web apps, internal back offices and desktop programs on Linux, Windows and macOS.
-  Give it a link, a name ("gimp") or a description ("a paint program").
 - **Tested, not guessed.** A tool ships only when its test passed twice in a row on a fresh copy of the app. The
   rest are listed in the run's report with the reason.
 - **One tool call instead of a screenshot loop.** Tools return data like an API would: table rows keyed by their
-  column headers, form fields, the message the app showed. Choices the app offers are enums in the schema.
+  column headers, form fields, the message the app showed.
 - **Cents per app.** Agents read the accessibility tree, not screenshots, and every run stops at its budget.
-- **Learns what you ask for.** Name the tasks with `-t`; a research agent reads about the app on the web first, so
-  the explorers go straight to them.
-- **Signed in as you.** `--account` learns Slack, WhatsApp and other apps with your account, in a separate window,
-  and the driver itself refuses Send, Post and Delete while it learns.
-- **Tools that act for real.** Sending a message or posting is learned up to the last control and ships untested
-  when the model is confident enough, and every call waits for your approval.
-- **Teach by showing.** `nightskill record` turns a task you do once into a tested tool.
+- **Any app, API or not.** Web apps, internal back offices and desktop programs on Linux, Windows and macOS.
+  Give it a link, a name ("gimp") or a description ("a paint program").
 - **Safe by default.** Tools that delete, overwrite, send or post wait for `nightskill approve`, and every call is
   logged (`nightskill audit`).
-- **Self-healing.** `nightskill heal` tests every tool and repairs the broken ones, nightly with `schedule`, and
-  `diff` shows what changed.
-- **A shared hub.** Apps already learned install in one command, checked against their SHA-256; share yours with
-  `hub publish`.
-- **Works with your agent.** Claude Code, Codex, Gemini CLI, Copilot CLI or any MCP client; export to OpenAPI,
-  OpenAI or Anthropic tool schemas, a CLI or a REST server.
-- **Yours to keep.** An MCP server, Agent Skills and their tests, as plain files you can read before you run them.
-- **More.** Find bugs instead with `nightskill qa`, run and approve from Slack or WhatsApp, watch runs live in the
-  control room, and add a "learned by nightskill" badge to your app's README.
+
+Signing in as you, teach by showing, self-healing, the shared hub and the rest:
+[everything it can do](https://melih-unsal.github.io/nightskill/#everything-it-can-do).
 
 ## Try it, no key needed
 
