@@ -49,6 +49,7 @@ outputs/*
 !outputs/espocrm/
 !outputs/osticket/
 !outputs/hub.json
+!outputs/gimp-2-10/
 
 # Editors and OS
 .vscode/
