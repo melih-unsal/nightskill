@@ -32,7 +32,9 @@ mcp = FastMCP(
     instructions="Tools for {{ app.title }}, learned automatically by nightskill. "
     "Use them whenever the user wants something done or looked up in {{ app.title }}, also when they do not name these "
     "tools. They open the app in a window of their own by themselves: never ask the user to open or start it first. "
-    "They operate a live app instance, so call them one at a time.",
+    "They operate a live app instance, so call them one at a time. A request often takes several in a row: find or "
+    "open what the user means first (how a person is saved, a file at a path, what is open and its size), then act, "
+    "then read what changed. Never guess a name the user did not give exactly: look it up with these tools.",
 )
 {% for t in tools %}
 

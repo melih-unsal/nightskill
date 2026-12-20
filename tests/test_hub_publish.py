@@ -79,17 +79,18 @@ def test_check_refuses_secrets_missing_parts_and_untested_apps(tmp_path: Path) -
 class FakeGitHub:
     """Stands in for `gh` and `git`: records the commands, clones a local copy of the hub."""
 
-    def __init__(self, hub_copy: Path) -> None:
+    def __init__(self, hub_copy: Path, login: str = "ada") -> None:
         self.hub_copy = hub_copy
+        self.login = login
         self.calls: list[list[str]] = []
 
     def __call__(self, cmd: list[str], cwd: Path | None) -> str:
         self.calls.append(cmd)
         if cmd[:3] == ["gh", "api", "user"]:
-            return "ada"
+            return self.login
         if cmd[:2] == ["git", "clone"]:
             shutil.copytree(self.hub_copy, Path(cmd[-1]))
-        if cmd[:3] == ["gh", "pr", "create"]:
+        if cmd[:3] == ["gh", "api", "repos/melih-unsal/nightskill/pulls"]:
             return "https://github.com/melih-unsal/nightskill/pull/99"
         return ""
 
@@ -111,13 +112,24 @@ def test_publish_opens_a_pull_request_from_the_users_fork(tmp_path: Path) -> Non
     index = json.loads((clone / "outputs" / hub.INDEX).read_text())
     assert {e["name"] for e in index["apps"]} == {"calculator", "todo"}
     assert (clone / "outputs" / "todo" / "mcp_server" / "server.py").exists()
-    cmds = [" ".join(c[:3]) for c in gh.calls]
-    assert "gh repo fork" in cmds and "gh pr create" in cmds
+    # REST calls only: `gh repo fork` and `gh pr create` are refused where only the API is allowed
+    assert ["gh", "api", "-X", "POST", "repos/melih-unsal/nightskill/forks", "--silent"] in gh.calls
+    assert not any(c[:2] == ["gh", "pr"] or c[:2] == ["gh", "repo"] for c in gh.calls)
     push = next(c for c in gh.calls if c[:2] == ["git", "push"])
     assert push[3] == "https://github.com/ada/nightskill.git" and push[4].startswith("HEAD:hub/todo-")
-    pr = next(c for c in gh.calls if c[:3] == ["gh", "pr", "create"])
-    body = pr[pr.index("--body") + 1]
-    assert "`todo_add`" in body and "tried on TodoMVC 1.2" in body and pr[pr.index("--head") + 1].startswith("ada:")
+    pr = next(c for c in gh.calls if c[:3] == ["gh", "api", "repos/melih-unsal/nightskill/pulls"])
+    body = next(a for a in pr if a.startswith("body="))
+    assert "`todo_add`" in body and "tried on TodoMVC 1.2" in body and "head=ada:hub/todo-" in " ".join(pr)
+
+
+def test_the_hubs_owner_publishes_from_a_branch_of_the_hub(tmp_path: Path) -> None:
+    """The owner cannot fork their own repository: the branch goes to the hub and the pull request comes from it."""
+    gh = FakeGitHub(_hub_copy(tmp_path), login="melih-unsal")
+    res = hub.publish("todo", _copy("todo", tmp_path / "mine"), run=gh, workdir=tmp_path / "work")
+    assert res["url"].endswith("/pull/99") and res["login"] == "melih-unsal"
+    assert not any("forks" in " ".join(c) for c in gh.calls)
+    push = next(c for c in gh.calls if c[:2] == ["git", "push"])
+    assert push[3] == "https://github.com/melih-unsal/nightskill.git"
 
 
 def test_publish_refuses_a_folder_with_a_secret_before_any_command(tmp_path: Path) -> None:

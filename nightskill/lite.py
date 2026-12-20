@@ -471,6 +471,9 @@ class Progress:
                         + escape("; ".join(names[:8])) + (" ..." if len(names) > 8 else ""))
         if t == "home":
             return f"[cyan]first look[/] {escape(str(p.get('screen') or ''))[:200]}"
+        if t == "support":
+            names = [x.get("name", "") for x in p.get("tasks") or []]
+            return ("[cyan]plan[/]   your tasks also need: " + escape("; ".join(names))) if names else None
         if t == "plan":
             for g in p.get("groups") or []:
                 self.groups[g["id"]] = g.get("title", g["id"])
