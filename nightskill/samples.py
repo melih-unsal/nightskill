@@ -1,9 +1,9 @@
 """Sample files a run can open, on the machine that runs the app.
 
 A task that opens a file ("open the photo at ~/Downloads/cat.png") cannot be learned or tested without a file to
-open, and a black or empty image shows no edit. The slot daemon writes these files before it starts an app, and the
-planner and codegen are told their paths: groups open them as example values, and the generated tests of an "open"
-or "export" tool use them too. Paths are the same on the host and in a Linux sandbox (the temp folder).
+open, and a black or empty image shows no edit. The slot daemon writes these files before it starts or resets an
+app (and removes what was saved next to them), and the planner and codegen are told their paths: groups open them
+as example values, and the generated tests of an "open" or "export" tool use them too. Paths are the same on the host and in a Linux sandbox (the temp folder).
 """
 
 from __future__ import annotations
@@ -45,10 +45,17 @@ def photo() -> bytes:
 
 
 def ensure() -> Path:
-    """Writes the sample files when they are missing or changed (an export over the photo), and returns the folder."""
+    """Writes the sample files when they are missing or changed (an export over the photo), removes everything else
+    in the folder, and returns it. A file an earlier test exported would make the next export ask "Replace?", and
+    the tool that never saw that question would stop at it."""
+    import shutil
+
     d = samples_dir()
     d.mkdir(parents=True, exist_ok=True)
     want = {PHOTO: photo(), NOTES: NOTES_TEXT.encode()}
+    for p in d.iterdir():
+        if p.name not in want:
+            shutil.rmtree(p, ignore_errors=True) if p.is_dir() and not p.is_symlink() else p.unlink(missing_ok=True)
     for name, data in want.items():
         p = d / name
         if not p.exists() or p.read_bytes() != data:

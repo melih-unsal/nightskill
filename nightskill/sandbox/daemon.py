@@ -278,6 +278,15 @@ def create_app(slot: int, web_only: bool = False) -> FastAPI:
         async with lock:
             return await asyncio.to_thread(la.probe, body.launch, body.timeout)
 
+    async def fresh_samples() -> None:
+        """The files the app opens while it is learned and tested (samples.py), as new: a photo, a text file."""
+        try:
+            from nightskill import samples
+
+            await asyncio.to_thread(samples.ensure)
+        except Exception:  # noqa: BLE001, S110 - an app that opens no file does not need them
+            pass
+
     @api.post("/launch")
     async def launch(body: LaunchBody) -> dict[str, Any]:
         async with lock:
@@ -296,12 +305,7 @@ def create_app(slot: int, web_only: bool = False) -> FastAPI:
             state["app"] = {k: v for k, v in body.app.items() if k not in ("storage_state", "account_profile", "reload")}
             drv = state["driver"]
             if body.app.get("kind") != "web":
-                try:  # files the app can open while it is learned and tested (samples.py): a photo, a text file
-                    from nightskill import samples
-
-                    await asyncio.to_thread(samples.ensure)
-                except Exception:  # noqa: BLE001, S110 - an app that opens no file does not need them
-                    pass
+                await fresh_samples()
             if body.app.get("kind") == "web":
                 if body.keep:
                     await drv.launch(body.app, keep=True)
@@ -328,6 +332,8 @@ def create_app(slot: int, web_only: bool = False) -> FastAPI:
     @api.post("/reset")
     async def reset(body: ResetBody) -> dict[str, Any]:
         async with lock:
+            if state["app"] and state["app"].get("kind") != "web":
+                await fresh_samples()
             await driver().reset(hard=body.hard)
             return {"ok": True}
 
