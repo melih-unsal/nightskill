@@ -253,3 +253,18 @@ fix of the tool it calls first, and runs again with it, unchanged.
 ```bash
 pip install -U "nightskill[lite]"
 ```
+
+## 0.8.12: the path box is always there
+
+Learning all of GIMP on 0.8.11 shipped 32 verified tools and failed none, in 40 minutes for $0.89. Then Claude Code
+asked it to open a picture, and `open_image` failed: it types the path into the Location box of the Open dialog, and
+the fresh desktop that served the tool showed a row of folder buttons instead. GTK hides that box until someone
+clicks its pencil button once, and remembers the choice: that had happened on the desktop the tool was learned on.
+Every private desktop now shows the box, so a path typed during learning is typed the same way later.
+
+With it, one request ran six tools in a row: open the picture and read its size, mirror, rotate, scale to half,
+brighten and export.
+
+```bash
+pip install -U "nightskill[lite]"
+```
