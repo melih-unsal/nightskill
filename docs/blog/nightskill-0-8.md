@@ -207,3 +207,20 @@ nightskill version
 - **A tool that sends says so.** It now answers `"status": "sent"` with the chat and the message, once the app shows the
   message and its box is empty. When it cannot see that, it says "not confirmed" and why, so your agent neither guesses
   nor sends twice. This works for the messengers you already learned.
+
+## 0.8.9: tools that work in steps
+
+- **The steps your tasks need.** You say "message my wife"; the app has her as "Canim Karicigim". You say "rotate the
+  photo in my Downloads"; the tools act on the image that is open. A run with `-t` now thinks each task through
+  first and also learns up to four supporting tasks: finding a contact or chat by part of its name, opening a file
+  from a path, reading what is open (an image's size), exporting to a path. The terminal shows them
+  (`plan   your tasks also need: ...`), and the tools say how they chain, so your agent looks up before it acts.
+  On GIMP, "invert the colors" and "rotate the image 90 degrees" also gave `open_image` and `read_image_info`:
+  four verified tools in 6.7 minutes for $0.69.
+- **Files to learn with.** Desktop apps get a colorful sample picture and a text file before every launch, so open
+  and export tools are learned and tested on a real file, not a blank image.
+- **`nightskill hub publish`** calls only GitHub's REST API and works for the hub's owner too.
+
+```bash
+pip install -U "nightskill[lite]"
+```
