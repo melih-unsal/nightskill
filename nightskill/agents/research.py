@@ -398,9 +398,14 @@ def focus(app: dict[str, Any], run_settings: dict[str, Any] | None) -> dict[str,
         hows = {t["name"].lower(): t["how"] for t in risky}
         outward = [{"name": t, "how": hows.get(t.lower(), "")} for t in targets
                    if t.lower() in hows or asks_to_send(t)]
-        return {**app, "goal": targets_goal(app, targets), "tool_hint": "; ".join(targets), "focused": True,
-                "targets": targets, "outward": outward}
+        # The supporting tasks the user's tasks need (find the contact, open the image, read its size): learned and
+        # built with them, so an agent can look up before it acts (agents/orchestrator.py supporting_tasks).
+        support = [x for x in s.get("support") or [] if isinstance(x, dict) and str(x.get("name") or "").strip()
+                   and x["name"] not in targets]
+        tasks = [*targets, *(x["name"] for x in support)]
+        return {**app, "goal": targets_goal(app, tasks), "tool_hint": "; ".join(tasks), "focused": True,
+                "targets": tasks, "outward": outward, "support": support}
     if found:
         hint = "; ".join(x for x in [str(app.get("tool_hint") or "").strip(), "; ".join(found[:15])] if x)
-        return {**app, "tool_hint": hint, "focused": False, "targets": [], "outward": risky}
-    return {**app, "focused": False, "targets": [], "outward": []}
+        return {**app, "tool_hint": hint, "focused": False, "targets": [], "outward": risky, "support": []}
+    return {**app, "focused": False, "targets": [], "outward": [], "support": []}

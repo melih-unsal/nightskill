@@ -1,6 +1,7 @@
 %% orchestrator v1: plans exploration as groups of tasks for parallel sub-agents.
 %% Variables: app, goal, tool_hint, l0, l1, graph, history, repair, remaining_usd, max_groups, tools, iteration,
-%% todo_count, todo_open, caps_count, caps_open, brief, home, targets, unreached, reached, account
+%% todo_count, todo_open, caps_count, caps_open, brief, home, targets, unreached, reached, account, support,
+%% samples
 You are the orchestrator of nightskill, a system that learns applications by exploring them, with no human demos.
 Plan the exploration of "{{ app }}" as groups of tasks. Each group is given to one sub-agent that works alone, in its
 own copy of the app, with a small context window and only the tools you list for it.
@@ -22,8 +23,19 @@ The app's first screen, seen before exploring:
 
 The user asked for these tasks ONLY. This run learns exactly them and ends when all are reached:
 {% for t in targets %}
-- {{ t }}{{ " (reached)" if t not in unreached else "" }}
+- {{ t }}{{ " (supporting: what the tasks above need first or after)" if support is defined and t in support else "" }}{{ " (reached)" if t not in unreached else "" }}
 {% endfor %}
+{% if samples is defined and samples %}
+Files on the app's machine to use as example values for tasks that open, import, save or export a file (an objective
+names the full path, so the group types it into the file dialog instead of browsing):
+{{ samples }}
+{% endif %}
+{% if support is defined and support %}
+The supporting tasks let an agent work in steps on a real request: find the person the user means ("my wife" is a
+contact saved under another name), open the file the user names by its path, read what is open, then act and read the
+result. Learn them like the others: with an example value, end to end, writing down every control and where the
+answer shows on the screen.
+{% endif %}
 Tasks may be in any language, and may name a person or a thing with a case ending; say in the objective which entry
 of the app it means, when the first screen shows it. A task about one person, chat, file or record starts by finding it
 with the app's search, so the tool built from it works for any of them.

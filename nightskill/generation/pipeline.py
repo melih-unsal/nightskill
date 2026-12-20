@@ -13,6 +13,7 @@ from langchain_core.messages import HumanMessage, SystemMessage
 from sqlalchemy import and_, desc, select, update
 from sqlalchemy.dialects.postgresql import insert as pg_insert
 
+from nightskill import samples
 from nightskill.agents import catalog as capcat
 from nightskill.agents import graph_store
 from nightskill.agents.login import refresh_login
@@ -530,6 +531,7 @@ async def generate_for_run(run_id: str, app_name: str, only: list[str] | None = 
         "codegen_context", app=app_name, title=app.get("title", app_name), tool_hint=app.get("tool_hint", ""),
         knowledge=knowledge, skills=skill_text, screens=screens, edges=edges, app_prefix=prefix,
         results=render_results(results), outward=app.get("outward") or [], account=account_mode(),
+        support=app.get("support") or [], samples=samples.describe() if app.get("kind") != "web" else "",
     )
 
     web = app.get("kind") == "web"

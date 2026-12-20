@@ -295,6 +295,13 @@ def create_app(slot: int, web_only: bool = False) -> FastAPI:
             # A saved login (storage_state) goes to the driver only, never into what this slot keeps or reports.
             state["app"] = {k: v for k, v in body.app.items() if k not in ("storage_state", "account_profile", "reload")}
             drv = state["driver"]
+            if body.app.get("kind") != "web":
+                try:  # files the app can open while it is learned and tested (samples.py): a photo, a text file
+                    from nightskill import samples
+
+                    await asyncio.to_thread(samples.ensure)
+                except Exception:  # noqa: BLE001, S110 - an app that opens no file does not need them
+                    pass
             if body.app.get("kind") == "web":
                 if body.keep:
                     await drv.launch(body.app, keep=True)
