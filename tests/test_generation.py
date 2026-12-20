@@ -2013,3 +2013,29 @@ async def test_a_test_that_failed_in_the_setup_tool_runs_again_once_that_tool_is
     assert "these tools: abiword_open_image, abiword_rotate" not in fix  # rotate itself has nothing to fix
     assert P.blocked_by("Error calling tool 'abiword_open_image': x", "abiword_rotate", {"abiword_open_image"}) == "abiword_open_image"
     assert P.blocked_by("Error calling tool 'abiword_rotate': x", "abiword_rotate", {"abiword_open_image"}) is None
+
+
+def test_a_repair_round_report_keeps_the_first_rounds_failures_tests_and_e2e():
+    import nightskill.generation.pipeline as P
+
+    # The GIMP run: round one tested 36 tools, 5 failed, the Claude Code test passed. The repair round could not
+    # rebuild any of the 5, and its report said "Nothing was skipped", "No tests ran" and "no verified tool".
+    previous = {
+        "tools": [{"name": "gimp_open_image", "status": "verified", "reason": ""},
+                  {"name": "gimp_select_rectangle", "status": "failed", "reason": "its test failed: got 'unchecked'"},
+                  {"name": "gimp_reset_options", "status": "failed", "reason": "its test failed"}],
+        "tests": {"test_gimp_open_image_1": {"passed": True, "message": ""},
+                  "test_gimp_select_rectangle_1": {"passed": False, "message": "AssertionError"},
+                  "test_gimp_reset_options_1": {"passed": False, "message": "AssertionError"}},
+        "e2e": {"status": "passed", "task": "Open the photo", "expected": "800x500", "answer": "800x500"},
+    }
+    this_round = [{"name": "gimp_open_image", "status": "verified", "reason": ""},
+                  {"name": "gimp_reset_options", "status": "verified", "reason": ""}]  # repaired
+    tools, tests, e2e = P.merge_previous(previous, this_round, {"test_gimp_reset_options_1": {"passed": True, "message": ""}},
+                                         {"status": "skipped", "reason": "no new tool to test"})
+    assert {t["name"]: t["status"] for t in tools} == {
+        "gimp_open_image": "verified", "gimp_reset_options": "verified", "gimp_select_rectangle": "failed"}
+    assert tests["test_gimp_reset_options_1"]["passed"] and not tests["test_gimp_select_rectangle_1"]["passed"]
+    assert e2e["status"] == "passed"
+    # Without an earlier round nothing changes.
+    assert P.merge_previous(None, this_round, {}, {"status": "skipped"}) == (this_round, {}, {"status": "skipped"})
