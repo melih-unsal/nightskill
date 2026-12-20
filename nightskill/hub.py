@@ -344,6 +344,19 @@ def run_command(cmd: list[str], cwd: Path | None = None) -> str:
     return done.stdout.strip()
 
 
+def allow_in_gitignore(clone: Path, app: str) -> None:
+    """The hub's .gitignore hides the outputs of your own runs (outputs/*) and lists the apps it holds: one more."""
+    ignore = clone / ".gitignore"
+    if not ignore.exists():
+        return
+    lines = ignore.read_text().splitlines()
+    if "outputs/*" not in lines or f"!outputs/{app}/" in lines:
+        return
+    at = max(i for i, ln in enumerate(lines) if ln == "outputs/*" or ln.startswith("!outputs/"))
+    lines.insert(at + 1, f"!outputs/{app}/")
+    ignore.write_text("\n".join(lines) + "\n")
+
+
 def publish(app: str, app_dir: Path, *, repo: str = UPSTREAM, run: Runner = run_command,
             workdir: Path | None = None, note: str = "", combine: Callable[[Path, Path], dict[str, Any]] | None = None,
             ) -> dict[str, Any]:
@@ -385,7 +398,10 @@ def publish(app: str, app_dir: Path, *, repo: str = UPSTREAM, run: Runner = run_
     apps = (yaml.safe_load(apps_yaml.read_text()) or {}).get("apps", {}) if apps_yaml.exists() else {}
     (clone / "outputs" / INDEX).write_text(json.dumps(build_index(clone / "outputs", apps), indent=2) + "\n")
     tools = sorted(json.loads((target / "mcp_server" / "tool_specs.json").read_text()))
-    run(["git", "add", "-A", "outputs"], clone)
+    allow_in_gitignore(clone, app)
+    # -f: the hub's .gitignore hides outputs/*, all but the apps it lists, so a new app was left out of the commit
+    run(["git", "add", "-A", "-f", f"outputs/{app}"], clone)
+    run(["git", "add", "-A", "outputs"] + ([".gitignore"] if (clone / ".gitignore").exists() else []), clone)
     verb = "Update" if existed else "Add"
     run(["git", "-c", "user.name=" + login, "-c", f"user.email={login}@users.noreply.github.com", "commit", "-q", "-m",
          f"{verb} {app} in the hub: {len(tools)} verified tools"], clone)
