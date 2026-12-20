@@ -1945,3 +1945,71 @@ def test_claude_code_with_its_own_config_folder_gets_the_skills_there(tmp_path, 
     (cfg / ".claude.json").write_text(json.dumps({"mcpServers": {"nightskill-calculator": {"args": [str(server)]}}}))
     assert server.parent in inst.registered_servers()
     assert inst.skills_dir("codex") == tmp_path / "home" / ".agents" / "skills"  # other agents keep their folders
+
+
+@pytest.mark.db
+async def test_a_test_that_failed_in_the_setup_tool_runs_again_once_that_tool_is_fixed(db, tmp_path, monkeypatch):
+    # GIMP: 17 tools set up their tests with open_image, whose first version failed and was then fixed. Their own
+    # steps never ran, so they wait for the fix instead of going to codegen, and run again with it unchanged.
+    from contextlib import asynccontextmanager
+
+    import nightskill.generation.pipeline as P
+    from nightskill.memory import l2
+    from nightskill.memory.embeddings import embed_documents
+    from nightskill.sandbox.pool import Slot
+
+    monkeypatch.setattr(type(P.R.get_settings()), "outputs_dir", tmp_path, raising=False)
+    vec = (await embed_documents(["Open an image and rotate it"]))[0]
+    l2_id, _ = await l2.store_inference(l2.Inference(kind="procedure", title="Open", confidence=0.95, sources=[],
+                                                     text="File > Open, type the path, Return; Image > Rotate."),
+                                        "abiword", "run-wait", vec)
+
+    def spec(name: str, field: str, setup: list | None = None) -> dict:
+        test = {"args": [{"name": "path", "value": "/tmp/photo.png"}], "expect_contains": "photo"}
+        if setup:
+            test["setup"] = setup
+        return {"name": name, "description": "Use it.", "returns": "text", "evidence": [l2_id],
+                "params": [{"name": "path", "type": "string", "description": "p"}],
+                "steps": [{"op": "type", "role": "text", "name": field, "text": "{path}"}, {"op": "read", "source": "window"}],
+                "tests": [test]}
+
+    opener = spec("abiword_open_image", "Location")
+    rotate = spec("abiword_rotate", "Angle", [{"tool": "abiword_open_image", "args": [{"name": "path", "value": "/tmp/photo.png"}]}])
+    prompts: list[str] = []
+
+    async def fake_invoke(ctx, messages, *, schema=None, **kw):  # noqa: ANN001, ARG001
+        prompts.append(str(messages[-1].content))
+        if len(prompts) == 1:
+            return None, S.CodegenOutput.model_validate({"tools": [opener, rotate], "missing": []})
+        if "Only produce specs for these tools" in prompts[-1]:
+            return None, S.CodegenOutput.model_validate({"tools": [spec("abiword_open_image", "Location")]})
+        return None, S.CodegenOutput.model_validate({"tools": [], "missing": []})
+
+    runs: list[list[str] | None] = []
+
+    async def fake_pytest(server_dir, url, timeout=900, on_test=None, only=None):  # noqa: ANN001, ARG001
+        runs.append(only)
+        if only:  # the fixed open_image, and rotate on top of it
+            return {f"test_{n}_1": {"passed": True, "message": ""} for n in only}
+        return {"test_abiword_open_image_1": {"passed": False, "message": "ToolError: Error calling tool 'abiword_open_image': "
+                                                                         "click failed: element not found"},
+                "test_abiword_rotate_1": {"passed": False, "message": "fastmcp.exceptions.ToolError: Error calling tool "
+                                                                   "'abiword_open_image': click failed: element not found"}}
+
+    class Pool:
+        @asynccontextmanager
+        async def acquire(self, **kw):  # noqa: ANN003, ARG002
+            yield Slot(name="slot1", index=1, api_url="http://fake", vnc_url=""), None
+
+    monkeypatch.setattr(P, "invoke", fake_invoke)
+    monkeypatch.setattr(P, "run_pytest", fake_pytest)
+    monkeypatch.setattr(P, "get_pool", lambda: Pool())
+    result = await P.generate_for_run("run-wait", "abiword", e2e=False)
+
+    assert {t["name"]: t["status"] for t in result["tools"]} == {"abiword_open_image": "verified", "abiword_rotate": "verified"}
+    assert runs == [None, ["abiword_open_image", "abiword_rotate"]]
+    fix = next(p for p in prompts if "Only produce specs for these tools" in p)
+    assert "abiword_open_image" in fix.split("\n")[0] or "these tools: abiword_open_image" in fix
+    assert "these tools: abiword_open_image, abiword_rotate" not in fix  # rotate itself has nothing to fix
+    assert P.blocked_by("Error calling tool 'abiword_open_image': x", "abiword_rotate", {"abiword_open_image"}) == "abiword_open_image"
+    assert P.blocked_by("Error calling tool 'abiword_rotate': x", "abiword_rotate", {"abiword_open_image"}) is None
