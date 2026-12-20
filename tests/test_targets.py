@@ -218,9 +218,10 @@ async def test_a_focused_run_researches_looks_plans_its_targets_and_ends_when_th
     assert not any("View" in g["title"] for g in groups)  # nothing outside the target
     assert all("Never complete these in this app" in g["objective"] and "Share Online" in g["objective"] for g in groups)
     # the first look said nothing about what a fresh copy needs, so the research's "start" leads every group
-    assert all(g["objective"].startswith("First, unless it is already done on the screen: type a line of sample text")
-               for g in groups)
-    assert all("photo.png (a picture)" in g["objective"] for g in groups)  # content to edit, not an empty document
+    # content to edit, not an empty document; the first look's step only when the app opens no files
+    assert all(g["objective"].startswith("First, unless a file with content is already open: open the sample file")
+               and "photo.png (a picture)" in g["objective"]
+               and "Only when the app opens no files: type a line of sample text" in g["objective"] for g in groups)
     assert "Before the tasks: type a line of sample text" in prompts[0]
     assert "explorer" not in fake_llm.calls
     assert all(g["budget"]["wanted"] == ["copy text", "paste text"] for g in groups)  # the group knows the tasks
@@ -571,6 +572,8 @@ def test_sample_files_are_a_colorful_photo_and_a_text_file(monkeypatch: pytest.M
     img = Image.open(d / samples.PHOTO).convert("RGB")
     assert img.size == (640, 400) and len(img.getcolors(maxcolors=1 << 20) or []) > 50  # not one color: every edit shows
     (d / samples.PHOTO).write_bytes(b"exported over")
-    samples.ensure()  # an export over the photo is undone before the next launch
+    (d / "result.png").write_bytes(b"an earlier export")
+    samples.ensure()  # an export over the photo is undone before the next launch, and what was saved is gone
+    assert sorted(p.name for p in d.iterdir()) == [samples.NOTES, samples.PHOTO]
     assert Image.open(d / samples.PHOTO).size == (640, 400)
     assert str(d / samples.PHOTO) in samples.describe() and (d / samples.NOTES).read_text().startswith("Shopping")

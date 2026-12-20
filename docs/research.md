@@ -75,7 +75,9 @@ post or delete; in your own account they only open, search and read. The model r
 
 Desktop apps get two sample files on the machine that runs them, written before every launch: a 640x400 PNG
 picture (a sky, a sun, a hill and a house, so every edit shows) and a short text file, in the temp folder under
-`nightskill-samples`. Groups open them as example values, and the tests of an open or export tool use them.
+`nightskill-samples`; anything else saved there is removed before each launch and reset, so an export never meets
+a "Replace?" question it did not learn. Groups open them instead of an empty document, codegen is told what a fresh
+copy needs (an image open in GIMP), and the tests of an edit, an open or an export tool set up with them.
 
 ## What a run does first
 
