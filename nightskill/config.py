@@ -128,7 +128,7 @@ class Settings(BaseSettings):
     gen_min_confidence: float = 0.7
     # How many tools one generation may build. Codegen answers in batches of at most 6 tools; after the wanted
     # capabilities, further batches cover other things the knowledge supports, until no new tool comes back.
-    gen_max_tools: int = 60
+    gen_max_tools: int = 120
     gen_expand_rounds: int = 2
     # A tool that acts for real (sends, posts, or deletes in your account) is never tested: it ships when the
     # model's confidence, grounded in the controls the exploration saw, is at least this.

@@ -461,3 +461,35 @@ async def test_a_round_that_only_finds_new_items_is_progress(monkeypatch):
     assert await orch._progress("x", 5, [{"key": "menu|A"}]) > before  # a new screen alone counts too
     states.pop()
     assert await orch._progress("x", 5, [{"key": "menu|A"}]) == before  # nothing new: stalled
+
+
+async def test_exploring_stops_after_two_rounds_without_progress(monkeypatch):
+    # One round that reached nothing new (a modal in front, a lost group) is not the end: on GIMP a
+    # single such round stopped a run with 379 items open. Two in a row are.
+    def returning(value):  # noqa: ANN001, ANN202
+        async def f(*a, **k):  # noqa: ANN002, ANN003, ARG001
+            return value
+        return f
+
+    asked: list[int] = []
+
+    async def ask(run_id, items):  # noqa: ANN001, ARG001
+        asked.append(len(items))
+        return False
+
+    monkeypatch.setattr(orch, "get_app", lambda n: {"name": n, "goal": "learn it", "title": "App"})
+    monkeypatch.setattr(orch, "_run_row", returning({"settings": {}, "budget_usd": 0.0, "cost_usd": 0.0}))
+    monkeypatch.setattr(orch.control, "wrapping_up", returning(False))
+    monkeypatch.setattr(orch.todo, "done_keys", returning({"a", "b"}))
+    monkeypatch.setattr(orch.todo, "open_items", returning([{"key": "menu|X", "describe": "open X"}]))
+    monkeypatch.setattr(orch, "_progress", returning(7))
+    monkeypatch.setattr(orch, "_untried_capabilities", returning([]))
+    monkeypatch.setattr(orch, "ask_to_continue", ask)
+    state = {"run_id": "r", "app": "a", "iteration": 3, "open_before": 7}
+
+    out = await orch.plan({**state, "stalled": 0}, {})
+    assert out["plan_done"] and asked == [1]  # one stalled round: it goes on (here to the budget question)
+    out = await orch.plan({**state, "stalled": 1}, {})
+    assert out["plan_done"] and asked == [1]  # the second in a row: stop before anything else
+    await orch.plan({**state, "open_before": 6, "stalled": 1}, {})
+    assert asked == [1, 1]  # progress resets the count

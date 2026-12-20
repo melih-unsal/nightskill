@@ -71,6 +71,6 @@ never ran its own tool: it does not go to codegen, and it runs again, unchanged,
 | Catalog | `agents/catalog.py` | model role `cataloger` in `config/models.yaml` |
 | Tasks | `agents/orchestrator.py` (`capability_groups`) | five capabilities per group |
 | Memory | `memory/` | [Memory](memory.md) |
-| Codegen | `generation/pipeline.py`, `generation/specs.py` | `NIGHTSKILL_GEN_MAX_TOOLS` (60), `NIGHTSKILL_GEN_UNTESTED_MIN_CONFIDENCE` (0.8) |
+| Codegen | `generation/pipeline.py`, `generation/specs.py` | `NIGHTSKILL_GEN_MAX_TOOLS` (120), `NIGHTSKILL_GEN_UNTESTED_MIN_CONFIDENCE` (0.8) |
 | Test | `generation/testing.py` | every free slot of the app's system |
 | Ship | `generation/render.py` | [Outputs](outputs.md) |

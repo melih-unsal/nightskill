@@ -162,9 +162,16 @@ does at a new app: it opens every menu, reads it, and only then starts working.
    depth first, and each entry is written down with its route ("Filters > Blur > Gaussian Blur..."), enabled or
    not. Only menus are clicked, never a command, so nothing in the app changes. When a submenu is greyed out until
    a document is open, the app is opened again with the sample picture or text and those menus are read again.
-2. **Look.** A vision model reads a screenshot of the main window for what the menus do not name: the toolbox, the
+2. **Dialogs.** Every entry whose label ends in "..." opens a dialog. Each one is opened once, its fields are
+   read, and it is closed again with Escape (or Cancel) without changing anything. The clicks go into the app
+   graph the way an explorer records them, so the catalog knows each dialog's fields (Gaussian Blur's two
+   standard deviations, Canvas Size's width, height and offsets) without a group spending steps on it. Entries
+   that print, send, or remove something are left to the groups. When the menus are greyed out without a
+   document, the app is opened with the sample picture or text first. A plug-in's dialog runs in a process of
+   its own (GIMP's Script-Fu and legacy filters); its window is read too.
+3. **Look.** A vision model reads a screenshot of the main window for what the menus do not name: the toolbox, the
    panels, the canvas, each tool with what it does.
-3. **Merge.** One model call reads the menus, the screenshot's tools and the brief's tasks and writes one list of
+4. **Merge.** One model call reads the menus, the screenshot's tools and the brief's tasks and writes one list of
    tasks, each once, with the exact menu route that does it when there is one.
 
 Every menu entry goes on the app's todo list with its route. An explorer sent to it opens the menus on the way by
@@ -175,7 +182,9 @@ and groups of their own do those end to end, then undo them.
 
 On GIMP 2.10 the crawl opens 63 menus and lists 590 entries in about four minutes, with no failure: the whole
 Filters tree (Blur 12, Distorts 19, Artistic 17, Enhance 11 and so on), Colors with 25 entries, every tool of the
-Tools menu. The look names 25 tools and panels, and the merge turns the brief's 40 tasks and the screen into 55
+Tools menu. With the sample picture open it then opens 201 of the 241 dialog entries (the rest need a selection,
+a path or a named buffer first) in about 20 minutes, Script-Fu and legacy plug-in filters included, and the
+catalog gets a path with its fields for each. The look names 25 tools and panels, and the merge turns the brief's 40 tasks and the screen into 55
 tasks, 38 of them on a menu route and 17 new, for under a cent. `NIGHTSKILL_SURVEY=false` skips it; a run with
 `--target` does not survey, as it learns only its tasks.
 

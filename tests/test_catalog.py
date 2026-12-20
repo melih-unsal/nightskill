@@ -305,3 +305,29 @@ async def test_a_checker_cannot_drop_a_command_whose_effect_was_not_seen(monkeyp
         got = {r.key: r for r in await conn.execute(select(app_capabilities).where(app_capabilities.c.app == app))}
     assert got["push button|Freeze Panes"].verdict == "capability" and got["push button|Freeze Panes"].checked
     assert got["push button|About"].verdict == "nothing"
+
+
+def test_a_part_of_the_graph_the_first_screen_does_not_reach_gets_routes_from_its_own_first_screen():
+    """The survey reads GIMP's dialogs with a picture open: those screens hang off the picture's screen, which no
+    recorded action reaches from GIMP as it opens. Their paths start there, with every menu on the way."""
+    from nightskill.agents.catalog import candidate_paths, routes
+
+    def click(role, name):  # noqa: ANN001, ANN202
+        return {"kind": "click", "selector": {"role": role, "name": name, "path": "0"}}
+
+    states = [{"hash": "plain", "window": "GIMP", "elements": []}, {"hash": "pic", "window": "- gimp", "elements": []},
+              {"hash": "filters", "window": "- gimp", "elements": []}, {"hash": "blur", "window": "- gimp", "elements": []},
+              {"hash": "dialog", "window": "Gaussian Blur", "elements": ["e1 spin button 'Size X'"]}]
+    edges = [
+        {"from_hash": "plain", "to_hash": "plain", "action": click("menu", "Help"), "description": "", "id": 1},
+        {"from_hash": "pic", "to_hash": "filters", "action": click("menu", "Filters"), "description": "", "id": 2},
+        {"from_hash": "filters", "to_hash": "blur", "action": click("menu", "Blur"), "description": "", "id": 3},
+        {"from_hash": "blur", "to_hash": "dialog", "action": click("menu item", "Gaussian Blur..."),
+         "description": "opened Gaussian Blur", "id": 4},
+    ]
+    r = routes(states, edges)
+    assert [x["id"] for x in r["dialog"]] == [2, 3, 4] and r["pic"] == []
+    paths = {p["key"]: p for p in candidate_paths(states, edges, set())}
+    gauss = paths["menu item|Gaussian Blur..."]
+    assert [s["name"] for s in gauss["path"]] == ["Filters", "Blur", "Gaussian Blur..."] and gauss["length"] == 3
+    assert gauss["controls"] == ["spin button 'Size X'"]

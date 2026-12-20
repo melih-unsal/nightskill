@@ -27,6 +27,7 @@ last checkpoint; finished groups are read back from the database.
 from __future__ import annotations
 
 import asyncio
+import time
 import uuid
 from typing import Any, TypedDict
 
@@ -46,10 +47,11 @@ from nightskill.agents.tools import DEFAULT_TOOLS, catalog, validate
 from nightskill.config import get_app, get_settings
 from nightskill.db.engine import get_engine
 from nightskill.db.tables import events, runs, task_groups
-from nightskill.drivers.base import account_mode
+from nightskill.drivers.base import Action, Snapshot, account_mode
 from nightskill.drivers.words import SEARCH_RX, asks_to_send
 from nightskill.events import emit
 from nightskill.log import get_logger, log_context
+from nightskill.memory import l3
 from nightskill.memory.l0 import render_l0
 from nightskill.memory.l1 import MemoryManager
 from nightskill.models.llm import BudgetExceeded, CallContext, invoke
@@ -59,6 +61,7 @@ from nightskill.sandbox.pool import app_platform, get_pool
 log = get_logger(__name__)
 RECURSION_LIMIT = 2000
 MAX_ROUNDS = 30  # planning rounds per run, a guard against a todo list that never shrinks
+STALL_ROUNDS = 2  # rounds in a row with no progress before exploring stops
 TASKS_PER_GROUP = 4  # tasks of the research and the survey, done end to end, per group
 TASK_GROUPS = 2      # such groups per planning round
 CAPS_PER_GROUP = 5  # capabilities one task group does end to end
@@ -129,6 +132,7 @@ class RunState(TypedDict, total=False):
     generation: dict[str, Any]
     status: str
     open_before: int  # progress (see _progress) when the last round was planned
+    stalled: int  # rounds in a row that made no progress
     targets: list[str]  # the user's tasks (`learn -t`): learn only these, end when they are reached
     support: list[str]  # the tasks the user's tasks need first or after (find the contact, open the image): learned too
     reached: list[str]  # tasks the planner reported done end to end
@@ -329,14 +333,16 @@ async def look_at_home(run_id: str, app_spec: dict[str, Any], brief: str, target
 
 
 async def survey_app(run_id: str, app_spec: dict[str, Any], research: Any = None) -> dict[str, Any] | None:
-    """Opens every menu of the app once and puts every entry, and every task of the research and the screen the
-    menus do not cover, on the app's todo list, each once (agents/survey.py). None when it fails or the app has
-    no menus (a web app)."""
+    """Opens every menu of the app once, then the dialog of every entry that opens one, and puts every entry, and
+    every task of the research and the screen the menus do not cover, on the app's todo list, each once
+    (agents/survey.py). The dialogs go into the app graph as an explorer would record them, so the catalog and
+    codegen know their fields without a group opening each. None when it fails or the app has no menus."""
     from nightskill.agents import research as rs, survey
 
     if app_spec.get("kind") == "web":
         return None
     agent_id = "survey"
+    app_name = app_spec["name"]
 
     async def step(message: str) -> None:
         await emit(run_id, "survey", {"phase": "step", "message": message}, agent_id=agent_id, persist=False)
@@ -344,24 +350,39 @@ async def survey_app(run_id: str, app_spec: dict[str, Any], research: Any = None
     loop = asyncio.get_running_loop()
     on_step = lambda m: loop.create_task(step(m))  # noqa: E731
     brief = rs.brief_text(research) if research is not None else ""
+    record = _survey_recorder(run_id, app_name)
     try:
         async with get_pool().acquire(run_id=run_id, agent_id=agent_id, platform=app_platform(app_spec)) as (slot, driver):
             await emit(run_id, "app_restart", {"slot": slot.name, "reason": "survey", "detail": "open every menu"},
                        agent_id=agent_id)
             await _launch_with_retries(driver, app_spec, slot.name)
-            snap = await _settled(driver)
-            found = await survey.crawl(driver, on_step=on_step) if survey.top_menus(snap) else survey.Survey()
+            home = await survey.clear_start(driver, await _settled(driver))
+            await record.screen(home)  # the app as it opens is where every route starts
+            found = await survey.crawl(driver, on_step=on_step) if survey.top_menus(home) else survey.Survey()
             png = await driver.screenshot()
-            controls = _controls_text(snap)
+            controls = _controls_text(home)
             greyed = survey.greyed_menus(found)
-            sample = survey.sample_for(app_spec, brief) if greyed else ""
-            if sample:  # GIMP greys out Filters with no image: open the sample picture and read those menus again
-                on_step(f"opening {sample} for the greyed out menus: {', '.join(sorted(greyed))}")
-                await driver.launch(survey.with_file(app_spec, sample))
-                await _settled(driver)
-                again = await survey.crawl(driver, on_step=on_step, only=greyed)
-                again.with_file = sample
-                found = survey.merge_surveys(found, again)
+            sample = survey.sample_for(app_spec, brief) if any(not m.enabled for m in found.menus) else ""
+            opened_with = survey.with_file(app_spec, sample) if sample else app_spec
+
+            async def relaunch() -> Snapshot:
+                await driver.launch(opened_with)
+                return await survey.clear_start(driver, await _settled(driver))
+
+            if sample:  # GIMP greys out Filters with no image: open the sample picture for the rest
+                on_step(f"opening {sample}: {sum(not m.enabled for m in found.menus)} entries are greyed out without it")
+                await relaunch()
+                if greyed:
+                    again = await survey.crawl(driver, on_step=on_step, only=greyed)
+                    found = survey.merge_surveys(found, again)
+                found.with_file = sample
+            entries = survey.dialog_entries(found)
+            if entries:
+                on_step(f"opening the {len(entries)} dialogs of the menus, one at a time, and closing them unchanged")
+                started = time.monotonic()
+                found.dialogs, found.dialog_failed = await survey.sweep(driver, entries, record=record,
+                                                                        on_step=on_step, relaunch=relaunch)
+                found.dialog_seconds = round(time.monotonic() - started, 1)
             await driver.launch(app_spec)  # the next group starts from the app as it opens
     except (control.StopRequested, BudgetExceeded, AppShowsError):
         raise
@@ -374,17 +395,57 @@ async def survey_app(run_id: str, app_spec: dict[str, Any], research: Any = None
     tasks = (understood.tasks if understood is not None else
              [survey.SeenTask(name=t["name"], how=t.get("how", ""), risky=bool(t.get("risky"))) for t in research_tasks])
     items, extra = survey.todo_rows(found, tasks)
-    await todo.remember(app_spec["name"], [*items, *extra], "survey", run_id)
+    await todo.remember(app_name, [*items, *extra], "survey", run_id)
     result = {"menus": len(found.menus), "opened": found.opened, "failed": found.failed[:20],
               "greyed": sum(1 for m in found.menus if not m.enabled), "with_file": found.with_file,
+              "dialogs": len(found.dialogs), "dialog_failed": found.dialog_failed, "dialog_seconds": found.dialog_seconds,
               "tasks": len(tasks), "new_tasks": len(extra), "seconds": found.seconds,
               "screen": (look.model_dump() if look is not None else {}),
               "summary": understood.summary if understood is not None else ""}
     await emit(run_id, "survey", {"phase": "done", **{k: v for k, v in result.items() if k != "screen"}},
                agent_id=agent_id)
     log.info("survey_done", run_id=run_id, menus=result["menus"], opened=found.opened, failed=len(found.failed),
-             tasks=len(tasks), new_tasks=len(extra), seconds=found.seconds)
+             dialogs=len(found.dialogs), dialog_failed=found.dialog_failed, tasks=len(tasks), new_tasks=len(extra),
+             seconds=found.seconds, dialog_seconds=found.dialog_seconds)
     return result
+
+
+class _survey_recorder:  # noqa: N801 - used as a function
+    """Records the survey's clicks in the app graph the way an explorer does (agents/subagent.py observe): each
+    screen as a state, each click as an edge with what it showed, each dialog as a note for codegen."""
+
+    def __init__(self, run_id: str, app: str) -> None:
+        self.run_id, self.app = run_id, app
+
+    async def screen(self, snap: Snapshot, first: list[str] | None = None) -> str:
+        from nightskill.drivers.statehash import hash_of, structure
+
+        struct = structure(snap)
+        h = hash_of(struct)
+        els = snap.actionable()
+        if first:  # a dialog's controls before the main window's, so they are kept
+            els = [e for e in els if e.window in first] + [e for e in els if e.window not in first]
+        await graph_store.upsert_state(self.app, h, window=snap.window_title, elements=[e.short() for e in els][:150],
+                                       run_id=self.run_id, screenshot=None, structure=struct)
+        return h
+
+    async def __call__(self, before: Snapshot, action: Action, after: Snapshot) -> None:
+        from nightskill.agents.subagent import _controls, _effect_line
+        from nightskill.drivers.statehash import describe_effect, effect_text, volatile_view
+
+        new = [w for w in after.windows if w not in before.windows]
+        hb = await self.screen(before)
+        ha = await self.screen(after, first=new)
+        effect = describe_effect(volatile_view(before), volatile_view(after))
+        line = (f"{action.describe()} -> "
+                + _effect_line(after.window_title, ha != hb, effect_text(effect), _controls(before), _controls(after)))
+        await graph_store.add_edge(self.app, hb, ha, action.model_dump(), action.key(), line, effect, self.run_id)
+        if new:
+            from nightskill.agents.survey import dialog_controls
+
+            await l3.write(run_id=self.run_id, app=self.app, kind="observation", agent_id="survey", state_hash=ha,
+                           text=f"New screen '{after.window_title}', opened by {action.describe()} on "
+                                f"'{before.window_title}': " + "; ".join(dialog_controls(before, after)))
 
 
 def home_text(h: HomeLook | None) -> str:
@@ -582,6 +643,7 @@ async def plan(state: RunState, config: RunnableConfig) -> dict[str, Any]:
     open_items: list[dict[str, Any]] = []
     untried: list[dict[str, Any]] = []
     done_now = len(await todo.done_keys(app_name))
+    stalled = state.get("stalled", 0)
     if not repairing:
         if iteration > MAX_ROUNDS or await control.wrapping_up(run_id):
             return stop
@@ -596,9 +658,15 @@ async def plan(state: RunState, config: RunnableConfig) -> dict[str, Any]:
             untried = [c for c in untried if rs.relevant(c.get("title", ""), unreached, strong=True, ignore=generic)]
         if iteration > 1 and open_items and not untried and done_now <= state.get("open_before", -1):
             # Items are open but the last round clicked nothing new, found no new item and reached no new
-            # screen: more rounds would only spend budget. A round that only found new things is progress.
-            log.info("explore_stalled", run_id=run_id, open=len(open_items))
-            return stop
+            # screen. One such round can be bad luck (a modal in front, a group that lost its way); two in
+            # a row mean more rounds would only spend budget. A round that only found new things is progress.
+            stalled += 1
+            if stalled >= STALL_ROUNDS:
+                log.info("explore_stalled", run_id=run_id, open=len(open_items), rounds=stalled)
+                return stop
+            log.info("round_stalled", run_id=run_id, open=len(open_items), rounds=stalled)
+        else:
+            stalled = 0
         while True:
             row = await _run_row(run_id)
             explore_left = row["budget_usd"] - reserve_usd(row["budget_usd"]) - row["cost_usd"]
@@ -680,7 +748,7 @@ async def plan(state: RunState, config: RunnableConfig) -> dict[str, Any]:
         targets[len(planned)] = share
         planned.append(GroupPlan(
             key=chr(ord("A") + (len(existing) + len(planned)) % 26),
-            title=f"Tasks: {todo.preview(share, 3)}"[:200],
+            title=f"Tasks: {'; '.join(todo.task_name(i) for i in share)}"[:200],
             objective="Do each of these tasks end to end with example values, the way a user would, check on screen "
                       "that it worked, then undo it or close the dialog before the next one: "
                       + "; ".join(i["describe"] for i in share),
@@ -753,6 +821,7 @@ async def plan(state: RunState, config: RunnableConfig) -> dict[str, Any]:
         "plan_done": not new_ids and not repairing,
         "pending_groups": new_ids,
         "open_before": done_now,
+        "stalled": stalled,
         "reached": reached,
         "repairs": state.get("repairs", 0) - (1 if repairing else 0),
         "failed_tools": [] if repairing else state.get("failed_tools", []),

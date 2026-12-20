@@ -665,6 +665,14 @@ def _todo_here(snap: Snapshot, h: str, tracking: dict[str, Any]) -> dict[str, An
     (the entries of the menu or dialog just opened) go first: finishing an open menu is cheaper
     than coming back to it later."""
     tries = tracking["todo_tries"]
+    # A menu click on the way to an item (below) that left the screen as it was (a dialog in front takes the
+    # clicks) is not offered again on this screen, for any item: in a real GIMP run one was repeated 30 times.
+    nav = tracking.setdefault("todo_nav", {})
+    for k in [k for k in nav if k.startswith("last|")]:
+        _, path, was = k.split("|", 2)
+        del nav[k]
+        if was == h:
+            nav[f"blocked|{path}|{h}"] = 1
     ordered = sorted(tracking["todo"], key=lambda i: (i["h"] != h, i["prio"]))
     for item in ordered:
         el = todo.find(snap, item)
@@ -674,15 +682,15 @@ def _todo_here(snap: Snapshot, h: str, tracking: dict[str, Any]) -> dict[str, An
         return {"tool": "click", "element_id": el.id, "reason": f"todo: explore {item['describe']}"}
     # None is on this screen: open the menus leading to one, by name (Filters, then Blur, for Gaussian Blur...).
     # Each item gets as many such clicks as its route is deep, plus one, so a menu that will not open is left.
-    nav = tracking.setdefault("todo_nav", {})
     for item in ordered:
         route = item.get("route") or []
         if len(route) < 2 or nav.get(f"route|{item['key']}", 0) > len(route):
             continue
         el = todo.route_step(snap, route)
-        if el is None:
+        if el is None or nav.get(f"blocked|{el.path}|{h}"):
             continue
         nav[f"route|{item['key']}"] = nav.get(f"route|{item['key']}", 0) + 1
+        nav[f"last|{el.path}|{h}"] = 1
         return {"tool": "click", "element_id": el.id,
                 "reason": f"todo: open menu '{el.name}' on the way to {item['describe']}"}
     return None

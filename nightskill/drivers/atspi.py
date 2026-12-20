@@ -238,26 +238,52 @@ class LinuxAtspiDriver(UIDriver):
                 return a
         return None
 
+    def _helper_apps(self, main: Any) -> list[Any]:
+        """Apps on the bus run by a child process of the app: GIMP's plug-ins (Filters > Artistic > Cartoon,
+        every Script-Fu filter) are programs of their own, and their dialogs are their windows, not GIMP's."""
+        try:
+            root = int(main.get_process_id())
+        except Exception:  # noqa: BLE001
+            return []
+        desktop = self._registry().Registry.getDesktop(0)
+        out = []
+        for i in range(desktop.childCount):
+            try:
+                a = desktop.getChildAtIndex(i)
+                if a is None:
+                    continue
+                pid = int(a.get_process_id())
+            except Exception:  # noqa: BLE001 - an app that just quit is still listed for a moment
+                continue
+            # Only one with a window on screen: a plug-in idle between two dialogs (Script-Fu) still answers on
+            # the bus, but every call to it waits for a timeout.
+            if pid != root and _descends_from(pid, root) and _has_window(pid):
+                out.append(a)
+        return out
+
     def _frames(self) -> list[Any]:
         app = self._find_app()
         if app is None:
             return []
-        frames = []
-        for i in range(app.childCount):
-            try:
-                w = app.getChildAtIndex(i)
-            except Exception:  # noqa: BLE001
-                continue
-            if w is None:
-                continue
-            try:
-                states = w.getState()
-                import pyatspi
+        import pyatspi
 
-                if states.contains(pyatspi.STATE_SHOWING) or w.getRoleName() in ("frame", "dialog", "window", "alert"):
-                    frames.append(w)
-            except Exception:  # noqa: BLE001 - a window that closed while it was listed
-                continue
+        frames = []
+        for owner in [app, *self._helper_apps(app)]:
+            helper = owner is not app
+            for i in range(owner.childCount):
+                try:
+                    w = owner.getChildAtIndex(i)
+                except Exception:  # noqa: BLE001
+                    continue
+                if w is None:
+                    continue
+                try:
+                    states = w.getState()
+                    showing = states.contains(pyatspi.STATE_SHOWING)
+                    if showing or (not helper and w.getRoleName() in ("frame", "dialog", "window", "alert")):
+                        frames.append(w)
+                except Exception:  # noqa: BLE001 - a window that closed while it was listed
+                    continue
         return frames
 
     def _raise_window(self) -> None:
@@ -687,6 +713,28 @@ def _document_text(acc: Any, limit: int = 2000) -> str:
         if total >= limit:
             break
     return "\n".join(parts).strip()[:limit]
+
+
+def _has_window(pid: int) -> bool:
+    try:
+        return bool(xdotool("search", "--onlyvisible", "--pid", str(pid)))
+    except Exception:  # noqa: BLE001 - no xdotool, or it timed out: not read
+        return False
+
+
+def _descends_from(pid: int, root: int, depth: int = 6) -> bool:
+    """Whether process `pid` is a child (or grandchild...) of `root`, from /proc."""
+    for _ in range(depth):
+        try:
+            stat = Path(f"/proc/{pid}/stat").read_text()
+            pid = int(stat.rsplit(")", 1)[1].split()[1])
+        except (OSError, ValueError, IndexError):
+            return False
+        if pid == root:
+            return True
+        if pid <= 1:
+            return False
+    return False
 
 
 def _kill_on_display(process: str, display: str | None = None) -> None:
