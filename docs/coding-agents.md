@@ -10,7 +10,7 @@ them, pick the agent:
 
 | Agent | Skills folder | `--agent` |
 | --- | --- | --- |
-| Claude Code | `~/.claude/skills` | `claude` (default) |
+| Claude Code | `~/.claude/skills`, or `$CLAUDE_CONFIG_DIR/skills` when that is set | `claude` (default) |
 | OpenAI Codex | `~/.agents/skills` (the shared folder; Gemini CLI and Copilot CLI read it too) | `codex` |
 | Gemini CLI | `~/.gemini/skills` | `gemini` |
 | GitHub Copilot CLI | `~/.copilot/skills` | `copilot` |
