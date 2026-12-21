@@ -22,9 +22,11 @@ It returns: window title after export
 3. Type `{name}` into text 'Name' (replacing its content)
 4. Press `Return`
 5. Wait 1.0 s
-6. Press `Return`
+6. Click push button 'Replace' if it shows
 7. Wait 1.0 s
-8. Read the result (window)
+8. Press `Return`
+9. Wait 1.0 s
+10. Read the result (window)
 
 ## Notes
 

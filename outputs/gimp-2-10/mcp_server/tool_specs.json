@@ -13804,6 +13804,33 @@
         "css": null
       },
       {
+        "op": "click",
+        "role": "push button",
+        "name": "Replace",
+        "text": null,
+        "keys": null,
+        "param": null,
+        "clear": false,
+        "seconds": null,
+        "source": null,
+        "state": null,
+        "css": null,
+        "optional": true
+      },
+      {
+        "op": "wait",
+        "role": null,
+        "name": null,
+        "text": null,
+        "keys": null,
+        "param": null,
+        "clear": false,
+        "seconds": 1.0,
+        "source": null,
+        "state": null,
+        "css": null
+      },
+      {
         "op": "key",
         "role": null,
         "name": null,
@@ -13871,7 +13898,7 @@
     ],
     "evidence": [],
     "confidence": 0.6,
-    "confidence_why": "Export As dialog with Name field seen; confirmation dialog inferred.",
+    "confidence_why": "Export As dialog with Name field seen; the PNG options dialog follows, and the Replace question first when the file is there already.",
     "capability": null,
     "read_only": false,
     "destructive": false,

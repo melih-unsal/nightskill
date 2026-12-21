@@ -256,6 +256,18 @@ async def test_gimp_2_10_scale_image_interp_1():
         f"inconclusive: the tool read {output!r}, the same as before it acted, so the test cannot tell whether "
         "it did anything. Use args or a setup that make its effect show (the square root of 9, not of 0)")
 
+async def test_gimp_2_10_scale_image_interp_twice():
+    """The dialog keeps the last pick: its Interpolation box is named after it ("Linear", not "Cubic") the next
+    time, and the same tool still finds it. Called twice in a row, each time with another value."""
+    rt.reset_app(server.APP)
+    async with Client(server.mcp) as client:
+        await client.call_tool("gimp_2_10_open_image", {'path': '/tmp/nightskill-samples/photo.png'})  # setup
+        for width, height, interpolation in [(320, 200, 'Linear'), (160, 100, 'LoHalo'), (80, 50, 'LoHalo')]:
+            result = await client.call_tool("gimp_2_10_scale_image_interp", {'width': width, 'height': height,
+                                                                             'interpolation': interpolation})
+            output = result.data if result.data is not None else (result.content[0].text if result.content else "")
+            assert check(str(output), f"{width}x{height}", None), f"call with {interpolation}: got {output!r}"
+
 async def test_gimp_2_10_color_to_alpha_1():
     rt.reset_app(server.APP)
     async with Client(server.mcp) as client:
@@ -1503,6 +1515,25 @@ async def test_gimp_2_10_export_image_1():
     assert before is None or str(before).strip() != str(output).strip(), (
         f"inconclusive: the tool read {output!r}, the same as before it acted, so the test cannot tell whether "
         "it did anything. Use args or a setup that make its effect show (the square root of 9, not of 0)")
+
+async def test_gimp_2_10_export_image_twice_to_the_same_file():
+    """The second export asks whether to replace the file: the tool answers it, and the file is written again."""
+    import os
+    import time
+
+    path = '/tmp/nightskill-samples/again.png'
+    if os.path.exists(path):
+        os.remove(path)
+    rt.reset_app(server.APP)
+    async with Client(server.mcp) as client:
+        await client.call_tool("gimp_2_10_open_image", {'path': '/tmp/nightskill-samples/photo.png'})  # setup
+        await client.call_tool("gimp_2_10_export_image", {'name': path})
+        first = os.stat(path).st_mtime_ns
+        time.sleep(1)
+        result = await client.call_tool("gimp_2_10_export_image", {'name': path})
+    output = result.data if result.data is not None else (result.content[0].text if result.content else "")
+    assert check(str(output), 'GIMP', None), f"got {output!r}"
+    assert os.stat(path).st_mtime_ns > first, "the second export did not write the file again"
 
 async def test_gimp_2_10_invert_colors_1():
     rt.reset_app(server.APP)
