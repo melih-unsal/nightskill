@@ -36,6 +36,7 @@ from nightskill.drivers.base import (
 MAX_NODES = 3000
 MAX_DEPTH = 40
 CLICK_ACTION_NAMES = ("click", "press", "activate", "jump", "toggle", "open")
+STARTUP_QUESTION_S = 1.5  # how long a question the app asks as it opens (Image Recovery) may take to show
 
 
 def _run(cmd: str | list[str], timeout: float = 10.0, check: bool = False) -> subprocess.CompletedProcess:
@@ -153,6 +154,7 @@ class LinuxAtspiDriver(UIDriver):
                 time.sleep(0.6)
                 self._raise_window()
                 self._settle_geometry()
+                self._answer_startup_question()
                 return
             code = self.proc.poll()
             if code not in (None, 0):
@@ -166,6 +168,53 @@ class LinuxAtspiDriver(UIDriver):
                 )
             time.sleep(0.3)
         raise RuntimeError(f"App '{self.app.get('name')}' did not appear on the accessibility bus")
+
+    def _answer_startup_question(self, wait: float = STARTUP_QUESTION_S) -> None:
+        """Escape, the answer that changes nothing, to a question the app asks as it opens, in front of its main
+        window: GIMP killed with an image open asks about Image Recovery at its next start, and its menus do
+        nothing until the question is gone. Every tool call and every test then failed, and the question stayed,
+        as each start was killed again before it was answered. Only a dialog next to a main window gets it: an
+        app that is a dialog is left alone."""
+        import pyatspi
+
+        def question() -> bool:
+            roles = []
+            for f in self._frames():
+                try:
+                    if f.getState().contains(pyatspi.STATE_SHOWING):
+                        roles.append(f.getRoleName())
+                except Exception:  # noqa: BLE001
+                    continue
+            return "frame" in roles and any(r in ("dialog", "alert") for r in roles)
+
+        end = time.time() + wait
+        answered = 0
+        while answered < 2:
+            if question():
+                self._raise_dialog()
+                xdotool("key", "--clearmodifiers", "Escape")
+                answered += 1
+                time.sleep(0.6)
+                end = time.time() + 0.6  # a second question may follow the first
+                continue
+            if time.time() > end:
+                return
+            time.sleep(0.2)
+
+    def _raise_dialog(self) -> None:
+        """The app's dialog in front, so a key reaches it."""
+        wm_class = self.app.get("wm_class") or self.app.get("process")
+        if not wm_class:
+            return
+        try:
+            ids = xdotool("search", "--onlyvisible", "--class", wm_class).split()
+            active = xdotool("getactivewindow")
+        except Exception:  # noqa: BLE001
+            return
+        if active in ids:
+            return  # one of the app's windows has the keyboard: a modal question keeps it
+        if ids:
+            xdotool("windowactivate", ids[-1])
 
     def _settle_geometry(self) -> None:
         """Let a new window report where its controls really are.
