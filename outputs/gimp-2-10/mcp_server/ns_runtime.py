@@ -723,13 +723,48 @@ def _pixels(path: Path) -> str:
     return ""
 
 
+HUES = [(15, "red"), (45, "orange"), (70, "yellow"), (160, "green"), (200, "cyan"), (260, "blue"), (300, "purple"),
+        (345, "pink"), (360, "red")]
+
+
+def color_name(r: int, g: int, b: int) -> str:
+    import colorsys
+
+    h, s, v = colorsys.rgb_to_hsv(r / 255, g / 255, b / 255)
+    if v < 0.12:
+        return "black"
+    if s < 0.15:
+        return "white" if v > 0.9 else "gray"
+    return next(name for top, name in HUES if h * 360 < top)
+
+
+def _colors(path: Path) -> str:
+    """The average color of a saved image and whether it is one flat color (an empty or black export), so the agent
+    can tell the edit took without opening the file. "" when Pillow is not there or the file is no image."""
+    try:
+        from PIL import Image, ImageStat
+    except ImportError:
+        return ""
+    try:
+        with Image.open(path) as im:
+            small = im.convert("RGB")
+            small.thumbnail((96, 96))
+    except Exception:  # noqa: BLE001 - not an image Pillow reads
+        return ""
+    stat = ImageStat.Stat(small)
+    r, g, b = (round(x) for x in stat.mean)
+    flat = ", all one flat color: it may be empty" if max(stat.stddev) < 3 else ""
+    return f"average color #{r:02x}{g:02x}{b:02x} ({color_name(r, g, b)}){flat}"
+
+
 def saved_note(files: dict[str, int | None]) -> str:
     """What the tool's check found for each file it saved: the agent need not look at the file itself."""
     lines = []
     for path in files:
         p = Path(path)
-        size, px = p.stat().st_size, _pixels(p)
-        lines.append(f"Saved {path}: {px + ', ' if px else ''}{size:,} bytes, written just now (checked by nightskill).")
+        size, px, colors = p.stat().st_size, _pixels(p), _colors(p)
+        lines.append(f"Saved {path}: {px + ', ' if px else ''}{size:,} bytes, {colors + ', ' if colors else ''}"
+                     "written just now (checked by nightskill).")
     return "\n".join(lines)
 
 
