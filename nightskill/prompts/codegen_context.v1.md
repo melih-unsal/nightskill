@@ -42,6 +42,9 @@ evidence. Never guess control names: copy role and name exactly from the screens
   exploration used (the menu path to the dock or dialog that shows it, as the route did it), type {color} there and
   press Return, before they choose the tool and draw. Reading back the color field returns the tool's own input:
   such a tool returns the result of its last draw step instead.
+  A test of a painting tool runs on a fresh copy of the app, which has no image open: its `setup` first calls the
+  tool that makes a new image, then the color tool when the stroke needs a color. When there is a tool that sets the
+  color, the other painting tools leave the color out: the agent sets it first, then paints.
 - click_each_char: for every character of the parameter `param`, click the control with that character as name and
   the given role (keypads: digits, '.', '-').
 - select: role + name of a combo box, text = option. Works for every combo box, a plain list or a searchable

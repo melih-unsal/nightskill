@@ -327,6 +327,14 @@ class Stream:
                 "result": r.get("subtype")}
 
 
+def fill_screen(display: str) -> None:
+    """GIMP's image window over the whole 1280x800 screen, the same size in both arms."""
+    subprocess.run(["xdotool", "search", "--onlyvisible", "--name", "GIMP$", "windowmove", "%@", "0", "0",
+                    "windowsize", "%@", str(bench.SCREEN[0]), str(bench.SCREEN[1])],
+                   env={**os.environ, "DISPLAY": display}, capture_output=True, timeout=10)
+    time.sleep(1)
+
+
 async def setup_canvas(arm: str, n: int, folder: Path, data: Path) -> dict:
     """GIMP open on a blank white 960x760 canvas on a 1280x800 display: the same start in both arms, not timed."""
     if arm == "A":
@@ -343,6 +351,7 @@ async def setup_canvas(arm: str, n: int, folder: Path, data: Path) -> dict:
         import httpx
 
         display = httpx.get(f"http://127.0.0.1:{port}/health", timeout=10).json().get("display") or ""
+        fill_screen(display)
         return {"display": display, "port": port, "setup": str(bench.mcp_content(res)[0][0].get("text"))[:200]}
     display = f":{90 + n}"
     procs = [subprocess.Popen(["Xvfb", display, "-screen", "0", f"{bench.SCREEN[0]}x{bench.SCREEN[1]}x24", "-nolisten",
@@ -355,10 +364,7 @@ async def setup_canvas(arm: str, n: int, folder: Path, data: Path) -> dict:
         if any(f"{CANVAS[0]}x{CANVAS[1]}" in t.replace("\u00d7", "x") for t in window_titles(display)):
             break
         await asyncio.sleep(1)
-    # The whole screen, as nightskill's GIMP has it on its own display.
-    subprocess.run(["xdotool", "search", "--onlyvisible", "--name", "GIMP$", "windowmove", "%@", "0", "0",
-                    "windowsize", "%@", str(bench.SCREEN[0]), str(bench.SCREEN[1])],
-                   env={**os.environ, "DISPLAY": display}, capture_output=True, timeout=10)
+    fill_screen(display)
     await asyncio.sleep(5)
     return {"display": display, "procs": procs, "gimp": gimp,
             "setup": next((t for t in window_titles(display) if "GIMP" in t), "")[:200]}
