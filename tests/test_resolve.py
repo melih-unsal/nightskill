@@ -185,3 +185,21 @@ def test_a_name_without_its_version_is_almost_exact():
     assert score("python", "python3.12", {}) >= 0.9
     assert score("gimp", "gimp", {}) == 1.0
     assert score("2", "gimp-2.10", {}) < 0.7
+
+
+def test_learn_takes_the_app_saved_under_its_versioned_name_without_asking(monkeypatch):
+    # A second `learn gimp` listed gimp-2-10 next to apt packages and asked "Did you mean".
+    from nightskill import app_lookup, cli
+    from nightskill.sandbox import daemon
+
+    monkeypatch.setattr("nightskill.lite.host_platform", lambda: "linux")
+    monkeypatch.setattr(daemon, "missing_programs", lambda launch: [])
+
+    def no_search(*a, **k):  # noqa: ANN002, ANN003, ANN202
+        raise AssertionError("searched although the app is known")
+
+    for f in ("desktop_candidates", "web_candidates", "apt_candidates"):
+        monkeypatch.setattr(app_lookup, f, no_search)
+    apps = {"gimp-2-10": {"title": "GNU Image Manipulation Program", "kind": "desktop", "platform": "linux",
+                          "launch": "gimp-2.10"}}
+    assert cli._resolve_lite("gimp", apps, yes=False) == "gimp-2-10"

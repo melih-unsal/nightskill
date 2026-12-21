@@ -446,6 +446,8 @@ def _ask_targets(app_name: str) -> list[str]:
     return out
 
 
+SAME_APP = 0.95  # resolve.score of a saved app named as asked, but for its version number (gimp for gimp-2-10)
+
 TAVILY_WHY = ("Before it clicks anything, nightskill reads about the app on the web: what it is for, where its "
               "main tasks are, and what must never be done for real (sending, posting, deleting). With Tavily "
               "this research is reliable and costs nothing (1000 free searches a month, a key at "
@@ -806,6 +808,11 @@ def _resolve_lite(q: str, apps: dict[str, Any], yes: bool) -> str:
         a = apps[n]
         where = "web app" if a.get("kind") == "web" else "installed on this computer"
         options.append(("config", n, f"{n} ({a.get('title') or n}, {where})", sc))
+    same = [o for o in options if o[3] >= SAME_APP]
+    if len(same) == 1:
+        # The app saved under a longer name ("gimp" for gimp-2-10, learned before): no need to ask.
+        console.print(f"Taking {same[0][2]}.")
+        return str(same[0][1])
     known = {apps[n].get("process") or (apps[n].get("launch") or "").split(" ")[0] for _, n, _, _ in options}
     with console.status(f"Looking for {q!r} on this computer and on the web..."):
         desk = [c for c in L.desktop_candidates(q) if c["entry"].get("program") not in known] if here != "windows" else []
