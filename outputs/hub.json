@@ -1,5 +1,5 @@
 {
-  "generated": "2026-12-20T13:26:51+00:00",
+  "generated": "2026-12-21T08:15:19+00:00",
   "apps": [
     {
       "name": "abiword",
@@ -614,225 +614,757 @@
       "about": "",
       "tools": [
         {
-          "name": "gimp_2_10_open_image",
-          "description": "Opens an image file from its full path in a new image window. Returns the window title with the image size.",
-          "by": [
-            "melih-unsal"
-          ]
-        },
-        {
-          "name": "gimp_2_10_new_image",
-          "description": "Creates a blank image with the default 1920x1080 size. Returns the window title with the image size.",
-          "by": [
-            "melih-unsal"
-          ]
-        },
-        {
           "name": "gimp_2_10_scale_image",
-          "description": "Scales the open image to a new width and height in pixels. Returns the window title with the new size.",
-          "by": [
-            "melih-unsal"
-          ]
-        },
-        {
-          "name": "gimp_2_10_rotate_image",
-          "description": "Rotates the open image 90 degrees clockwise. Returns the window title with the swapped size.",
-          "by": [
-            "melih-unsal"
-          ]
-        },
-        {
-          "name": "gimp_2_10_adjust_brightness",
-          "description": "Changes the brightness of the open image via Colors > Brightness-Contrast. Returns the window title, which gains an asterisk.",
-          "by": [
-            "melih-unsal"
-          ]
-        },
-        {
-          "name": "gimp_2_10_add_layer",
-          "description": "Adds a new layer with a given name and opacity to the open image. Returns the window title, which shows the new layer count.",
+          "description": "Scales the entire open image to a given width and height. Returns the window title with the new size.",
           "by": [
             "melih-unsal"
           ]
         },
         {
           "name": "gimp_2_10_duplicate_layer",
-          "description": "Duplicates the active layer into a new layer above it. Returns the layer names in stack order.",
-          "by": [
-            "melih-unsal"
-          ]
-        },
-        {
-          "name": "gimp_2_10_delete_layer",
-          "description": "Deletes the active layer of the open image. Returns the window title with the layer count after deletion.",
-          "by": [
-            "melih-unsal"
-          ]
-        },
-        {
-          "name": "gimp_2_10_undo",
-          "description": "Undoes the last change to the open image. Returns the window title after the undo.",
-          "by": [
-            "melih-unsal"
-          ]
-        },
-        {
-          "name": "gimp_2_10_new_image_zoom_fit",
-          "description": "Creates a blank image and turns on zoom-to-fit so the image fits the window. Returns the window title with the image size.",
-          "by": [
-            "melih-unsal"
-          ]
-        },
-        {
-          "name": "gimp_2_10_duplicate_image",
-          "description": "Makes a copy of the open image as a new untitled image window, leaving the original untouched. Returns the window title of the new image.",
-          "by": [
-            "melih-unsal"
-          ]
-        },
-        {
-          "name": "gimp_2_10_new_image_from_visible",
-          "description": "Creates a new single-layer image from the visible layers without changing the original. Returns the window title.",
-          "by": [
-            "melih-unsal"
-          ]
-        },
-        {
-          "name": "gimp_2_10_save_to_channel",
-          "description": "Saves the current selection of the open image as a channel for later reuse. Returns the window title of the image.",
-          "by": [
-            "melih-unsal"
-          ]
-        },
-        {
-          "name": "gimp_2_10_fit_canvas_to_layers",
-          "description": "Resizes the canvas of the open image to fit its layers exactly. Returns the window title with the image size.",
-          "by": [
-            "melih-unsal"
-          ]
-        },
-        {
-          "name": "gimp_2_10_set_canvas_size",
-          "description": "Changes the canvas width, height and offset of the open image and chooses how the new area is filled. Returns the window title with the new size.",
-          "by": [
-            "melih-unsal"
-          ]
-        },
-        {
-          "name": "gimp_2_10_lock_layer_pixels",
-          "description": "Turns the pixel lock of the active layer on or off. Returns whether the lock is on.",
-          "by": [
-            "melih-unsal"
-          ]
-        },
-        {
-          "name": "gimp_2_10_lock_layer_position",
-          "description": "Turns the position and size lock of the active layer on. Returns whether the lock is on.",
-          "by": [
-            "melih-unsal"
-          ]
-        },
-        {
-          "name": "gimp_2_10_choose_text_color",
-          "description": "Sets the text tool color from an HTML notation value such as ff0000 in the Text Color dialog. Returns the HTML notation shown in the dialog before it is confirmed.",
-          "by": [
-            "melih-unsal"
-          ]
-        },
-        {
-          "name": "gimp_2_10_new_custom_image",
-          "description": "Creates a new blank image of a chosen width and height in pixels. Returns the image window title, which shows the new size.",
-          "by": [
-            "melih-unsal"
-          ]
-        },
-        {
-          "name": "gimp_2_10_adjust_hue_saturation",
-          "description": "Changes the lightness of the open image through Colors > Hue-Saturation. Returns the window title, which gains an asterisk.",
-          "by": [
-            "melih-unsal"
-          ]
-        },
-        {
-          "name": "gimp_2_10_flip_horizontal",
-          "description": "Flips the open image horizontally via Image > Transform. Returns the window title, which gains an asterisk.",
-          "by": [
-            "melih-unsal"
-          ]
-        },
-        {
-          "name": "gimp_2_10_flip_vertical",
-          "description": "Flips the open image vertically via Image > Transform. Returns the window title, which gains an asterisk.",
-          "by": [
-            "melih-unsal"
-          ]
-        },
-        {
-          "name": "gimp_2_10_rotate_180",
-          "description": "Rotates the open image 180 degrees via Image > Transform. Returns the window title, which gains an asterisk.",
-          "by": [
-            "melih-unsal"
-          ]
-        },
-        {
-          "name": "gimp_2_10_crop_to_content",
-          "description": "Crops the open image to its content via Image > Crop to Content. Returns the window title with the image size.",
-          "by": [
-            "melih-unsal"
-          ]
-        },
-        {
-          "name": "gimp_2_10_flatten_image",
-          "description": "Flattens all layers of the open image into one layer via Image > Flatten Image. Returns the window title with the layer count.",
-          "by": [
-            "melih-unsal"
-          ]
-        },
-        {
-          "name": "gimp_2_10_add_layer_group",
-          "description": "Adds a new layer group to the open image and returns the image window title, which shows the new layer count.",
-          "by": [
-            "melih-unsal"
-          ]
-        },
-        {
-          "name": "gimp_2_10_convert_grayscale",
-          "description": "Converts the open image to Grayscale mode. Returns the image window title, which shows the Grayscale mode.",
-          "by": [
-            "melih-unsal"
-          ]
-        },
-        {
-          "name": "gimp_2_10_export_image",
-          "description": "Exports the open image to a file; the extension sets the format. Returns the image window title, which shows (exported).",
-          "by": [
-            "melih-unsal"
-          ]
-        },
-        {
-          "name": "gimp_2_10_lower_layer",
-          "description": "Moves the active layer one step down in the layer stack. Returns the layer names in stack order.",
-          "by": [
-            "melih-unsal"
-          ]
-        },
-        {
-          "name": "gimp_2_10_raise_layer",
-          "description": "Moves the active layer one step up in the layer stack. Returns the layer names in stack order.",
+          "description": "Duplicates the active layer of the open image. Returns the window title showing the layer count.",
           "by": [
             "melih-unsal"
           ]
         },
         {
           "name": "gimp_2_10_merge_down",
-          "description": "Merges the active layer into the visible layer below it. Returns the window title with the layer count.",
+          "description": "Merges the active layer down into the layer below. Returns the window title with the layer count.",
           "by": [
             "melih-unsal"
           ]
         },
         {
-          "name": "gimp_2_10_revert_image",
-          "description": "Reverts the open image to its saved state, discarding unsaved edits. Returns the window title afterwards.",
+          "name": "gimp_2_10_open_image",
+          "description": "Opens an image file in GIMP from its full path. Returns the window title showing the image size and layer count.",
+          "by": [
+            "melih-unsal"
+          ]
+        },
+        {
+          "name": "gimp_2_10_crop_to_content",
+          "description": "Crops the open image to its content. Returns the window title with the new image size.",
+          "by": [
+            "melih-unsal"
+          ]
+        },
+        {
+          "name": "gimp_2_10_new_image",
+          "description": "Creates a blank image of the given width and height in pixels. Returns the visible text after the image is created.",
+          "by": [
+            "melih-unsal"
+          ]
+        },
+        {
+          "name": "gimp_2_10_open_as_layers",
+          "description": "Opens an image file as a new layer in the current image, from its full path. Returns the window title with the layer count.",
+          "by": [
+            "melih-unsal"
+          ]
+        },
+        {
+          "name": "gimp_2_10_add_layer",
+          "description": "Adds a new empty layer with the given name on top of the open image. Returns the window title, which shows the new layer count.",
+          "by": [
+            "melih-unsal"
+          ]
+        },
+        {
+          "name": "gimp_2_10_save_image",
+          "description": "Saves the open image as an XCF file with the given name in the current folder. Returns the window title after saving.",
+          "by": [
+            "melih-unsal"
+          ]
+        },
+        {
+          "name": "gimp_2_10_save_as",
+          "description": "Saves the open image under a new file name. Returns the window title after saving.",
+          "by": [
+            "melih-unsal"
+          ]
+        },
+        {
+          "name": "gimp_2_10_scale_image_interp",
+          "description": "Scales the whole image to new pixel dimensions with a chosen interpolation. Returns the window title with the new size.",
+          "by": [
+            "melih-unsal"
+          ]
+        },
+        {
+          "name": "gimp_2_10_color_to_alpha",
+          "description": "Turns a color of the active layer into transparency using transparency and opacity thresholds. Returns the visible text after applying.",
+          "by": [
+            "melih-unsal"
+          ]
+        },
+        {
+          "name": "gimp_2_10_adjust_hue_chroma",
+          "description": "Shifts the hue, chroma and lightness of the active layer of the open image. Returns the visible text after the change is applied.",
+          "by": [
+            "melih-unsal"
+          ]
+        },
+        {
+          "name": "gimp_2_10_adjust_hue_saturation",
+          "description": "Changes hue, lightness and saturation of the active layer, for the whole image or one color range. Returns the visible text after applying.",
+          "by": [
+            "melih-unsal"
+          ]
+        },
+        {
+          "name": "gimp_2_10_change_saturation",
+          "description": "Makes the colors of the active layer more or less vivid. Returns the visible text after applying.",
+          "by": [
+            "melih-unsal"
+          ]
+        },
+        {
+          "name": "gimp_2_10_adjust_exposure",
+          "description": "Brightens or darkens the active layer by stops and sets the black level. Returns the visible text after applying.",
+          "by": [
+            "melih-unsal"
+          ]
+        },
+        {
+          "name": "gimp_2_10_shadows_highlights",
+          "description": "Recovers shadows and highlights of the active layer. Returns the visible text after applying.",
+          "by": [
+            "melih-unsal"
+          ]
+        },
+        {
+          "name": "gimp_2_10_adjust_brightness_contrast",
+          "description": "Changes brightness and contrast of the active layer. Returns the visible text after applying.",
+          "by": [
+            "melih-unsal"
+          ]
+        },
+        {
+          "name": "gimp_2_10_adjust_levels",
+          "description": "Adjusts the levels (black point, gamma, white point, output range) of one channel of the open image. Returns the visible text after applying.",
+          "by": [
+            "melih-unsal"
+          ]
+        },
+        {
+          "name": "gimp_2_10_colorize",
+          "description": "Tints the open image with a hue, saturation and lightness. Returns the visible text afterwards.",
+          "by": [
+            "melih-unsal"
+          ]
+        },
+        {
+          "name": "gimp_2_10_posterize",
+          "description": "Reduces the open image to a number of tonal levels. Returns the visible text afterwards.",
+          "by": [
+            "melih-unsal"
+          ]
+        },
+        {
+          "name": "gimp_2_10_dither",
+          "description": "Reduces color levels per channel of the open image with dithering. Returns the visible text afterwards.",
+          "by": [
+            "melih-unsal"
+          ]
+        },
+        {
+          "name": "gimp_2_10_gaussian_blur",
+          "description": "Applies a Gaussian blur to the active layer of the open image. Returns the window title after the filter is applied.",
+          "by": [
+            "melih-unsal"
+          ]
+        },
+        {
+          "name": "gimp_2_10_mean_curvature_blur",
+          "description": "Applies a mean curvature blur to the active layer, smoothing while preserving edges. Returns the window title after applying.",
+          "by": [
+            "melih-unsal"
+          ]
+        },
+        {
+          "name": "gimp_2_10_pixelize",
+          "description": "Pixelizes the active layer into square blocks of a given size. Returns the window title after applying.",
+          "by": [
+            "melih-unsal"
+          ]
+        },
+        {
+          "name": "gimp_2_10_selective_gaussian_blur",
+          "description": "Blurs the active layer while preserving edges, using a radius and a maximum colour delta. Returns the visible text after applying.",
+          "by": [
+            "melih-unsal"
+          ]
+        },
+        {
+          "name": "gimp_2_10_circular_motion_blur",
+          "description": "Blurs the active layer in a circular arc around a centre point. Returns the visible text after applying.",
+          "by": [
+            "melih-unsal"
+          ]
+        },
+        {
+          "name": "gimp_2_10_linear_motion_blur",
+          "description": "Blurs the active layer in a straight direction to simulate movement. Returns the visible text after applying.",
+          "by": [
+            "melih-unsal"
+          ]
+        },
+        {
+          "name": "gimp_2_10_zoom_motion_blur",
+          "description": "Blurs the active layer radially toward a centre point like a zoom shot. Returns the visible text after applying.",
+          "by": [
+            "melih-unsal"
+          ]
+        },
+        {
+          "name": "gimp_2_10_deinterlace",
+          "description": "Removes interlacing artifacts from the active layer by interpolating one field. Returns the visible text after applying.",
+          "by": [
+            "melih-unsal"
+          ]
+        },
+        {
+          "name": "gimp_2_10_high_pass",
+          "description": "Sharpens fine detail of the active layer with a high-pass filter. Returns the visible text after applying.",
+          "by": [
+            "melih-unsal"
+          ]
+        },
+        {
+          "name": "gimp_2_10_reduce_noise",
+          "description": "Reduces noise in the active layer. Returns the visible text after applying.",
+          "by": [
+            "melih-unsal"
+          ]
+        },
+        {
+          "name": "gimp_2_10_remove_red_eye",
+          "description": "Removes red eye from the active layer or selection. Returns the visible text after applying.",
+          "by": [
+            "melih-unsal"
+          ]
+        },
+        {
+          "name": "gimp_2_10_smooth_keep_edges",
+          "description": "Smooths the active layer while preserving edges with Symmetric Nearest Neighbor. Returns the visible text after applying.",
+          "by": [
+            "melih-unsal"
+          ]
+        },
+        {
+          "name": "gimp_2_10_unsharp_mask",
+          "description": "Sharpens the active layer with an unsharp mask. Returns the visible text after applying.",
+          "by": [
+            "melih-unsal"
+          ]
+        },
+        {
+          "name": "gimp_2_10_destripe",
+          "description": "Removes vertical streaks from the active layer with the Destripe filter. Returns the window title after applying.",
+          "by": [
+            "melih-unsal"
+          ]
+        },
+        {
+          "name": "gimp_2_10_nl_filter",
+          "description": "Reduces noise on the active layer with the NL Filter. Returns the window title after applying.",
+          "by": [
+            "melih-unsal"
+          ]
+        },
+        {
+          "name": "gimp_2_10_wavelet_decompose",
+          "description": "Splits the image into wavelet scale layers. Returns the window title with the layer count.",
+          "by": [
+            "melih-unsal"
+          ]
+        },
+        {
+          "name": "gimp_2_10_apply_lens",
+          "description": "Applies the Apply Lens distortion to the active layer. Returns the window title after applying.",
+          "by": [
+            "melih-unsal"
+          ]
+        },
+        {
+          "name": "gimp_2_10_apply_engrave",
+          "description": "Gives the active layer an engraved line-art look with a chosen line resolution. Returns the window title after applying.",
+          "by": [
+            "melih-unsal"
+          ]
+        },
+        {
+          "name": "gimp_2_10_apply_lens_distortion",
+          "description": "Corrects barrel or pincushion lens distortion on the active layer. Returns the window title after applying.",
+          "by": [
+            "melih-unsal"
+          ]
+        },
+        {
+          "name": "gimp_2_10_apply_kaleidoscope",
+          "description": "Mirrors the active layer into a symmetric kaleidoscope pattern. Returns the window title after applying.",
+          "by": [
+            "melih-unsal"
+          ]
+        },
+        {
+          "name": "gimp_2_10_apply_mosaic",
+          "description": "Turns the active layer into a mosaic of tiles of a chosen shape and size. Returns the window title after applying.",
+          "by": [
+            "melih-unsal"
+          ]
+        },
+        {
+          "name": "gimp_2_10_apply_newsprint",
+          "description": "Renders the active layer as a halftone newsprint effect. Returns the window title after applying.",
+          "by": [
+            "melih-unsal"
+          ]
+        },
+        {
+          "name": "gimp_2_10_apply_shift",
+          "description": "Shifts the active layer's pixels randomly along a direction for a jittered look. Returns the visible text after the filter is applied.",
+          "by": [
+            "melih-unsal"
+          ]
+        },
+        {
+          "name": "gimp_2_10_apply_spherize",
+          "description": "Bulges the active layer into a sphere-like shape with the Spherize filter. Returns the visible text after the filter is applied.",
+          "by": [
+            "melih-unsal"
+          ]
+        },
+        {
+          "name": "gimp_2_10_value_propagate",
+          "description": "Propagates bright or dark values across the active layer with the Value Propagate filter. Returns the visible text after the filter is applied.",
+          "by": [
+            "melih-unsal"
+          ]
+        },
+        {
+          "name": "gimp_2_10_apply_waves",
+          "description": "Applies a wave distortion to the active layer with a chosen amplitude and period. Returns the visible text after the filter is applied.",
+          "by": [
+            "melih-unsal"
+          ]
+        },
+        {
+          "name": "gimp_2_10_slur",
+          "description": "Applies the Slur noise filter to the active layer with a given amount. Returns the visible text after applying.",
+          "by": [
+            "melih-unsal"
+          ]
+        },
+        {
+          "name": "gimp_2_10_spread",
+          "description": "Spreads the layer's pixels randomly within horizontal and vertical radii. Returns the visible text after applying.",
+          "by": [
+            "melih-unsal"
+          ]
+        },
+        {
+          "name": "gimp_2_10_neon",
+          "description": "Adds a neon glow edge effect to the layer. Returns the visible text after applying.",
+          "by": [
+            "melih-unsal"
+          ]
+        },
+        {
+          "name": "gimp_2_10_image_gradient",
+          "description": "Visualizes the gradient magnitude or direction of the active layer with the Image Gradient filter. Returns the window title after it is applied.",
+          "by": [
+            "melih-unsal"
+          ]
+        },
+        {
+          "name": "gimp_2_10_gegl_graph",
+          "description": "Applies the GEGL graph filter with its default graph to the active layer. Returns the window title after it is applied.",
+          "by": [
+            "melih-unsal"
+          ]
+        },
+        {
+          "name": "gimp_2_10_cubism",
+          "description": "Applies the Cubism filter to the active layer with tile size and expansion. Returns the visible text after applying.",
+          "by": [
+            "melih-unsal"
+          ]
+        },
+        {
+          "name": "gimp_2_10_glass_tile",
+          "description": "Applies the Glass Tile filter to the active layer. Returns the visible text after applying.",
+          "by": [
+            "melih-unsal"
+          ]
+        },
+        {
+          "name": "gimp_2_10_filmstrip",
+          "description": "Combines open images into a filmstrip image with height and start index. Returns the window title.",
+          "by": [
+            "melih-unsal"
+          ]
+        },
+        {
+          "name": "gimp_2_10_lens_blur",
+          "description": "Applies a Lens Blur to the active layer with a blur radius and highlight strength. Returns the window title after applying.",
+          "by": [
+            "melih-unsal"
+          ]
+        },
+        {
+          "name": "gimp_2_10_median_blur",
+          "description": "Applies a Median Blur to the active layer to reduce noise while keeping edges. Returns the window title after applying.",
+          "by": [
+            "melih-unsal"
+          ]
+        },
+        {
+          "name": "gimp_2_10_superpixel_clusters",
+          "description": "Segments the active layer into superpixel clusters with Simple Linear Iterative Clustering. Returns the visible text after applying.",
+          "by": [
+            "melih-unsal"
+          ]
+        },
+        {
+          "name": "gimp_2_10_softglow",
+          "description": "Adds a soft glow to the active layer with the Softglow filter. Returns the visible text after applying.",
+          "by": [
+            "melih-unsal"
+          ]
+        },
+        {
+          "name": "gimp_2_10_waterpixels",
+          "description": "Splits the active layer into superpixel regions with the Waterpixels filter. Returns the visible text after applying.",
+          "by": [
+            "melih-unsal"
+          ]
+        },
+        {
+          "name": "gimp_2_10_whirl_pinch",
+          "description": "Applies the Whirl and Pinch distort filter to the open image's layer with the given angle, pinch and radius. Returns the window title, which gains an asterisk once the image is modified.",
+          "by": [
+            "melih-unsal"
+          ]
+        },
+        {
+          "name": "gimp_2_10_wind_effect",
+          "description": "Applies the Wind filter to the open image's layer with the chosen style, direction and edge. Returns the window title, which gains an asterisk once the image is modified.",
+          "by": [
+            "melih-unsal"
+          ]
+        },
+        {
+          "name": "gimp_2_10_emboss_legacy",
+          "description": "Applies the legacy Emboss filter to the open image's layer in bumpmap or emboss mode. Returns the window title, which gains an asterisk once the image is modified.",
+          "by": [
+            "melih-unsal"
+          ]
+        },
+        {
+          "name": "gimp_2_10_bloom",
+          "description": "Adds a soft glow to the bright areas of the open image's layer using the Bloom filter. Returns the window title, which gains an asterisk once the image is modified.",
+          "by": [
+            "melih-unsal"
+          ]
+        },
+        {
+          "name": "gimp_2_10_drop_shadow",
+          "description": "Opens an image file from a full path in a new GIMP window so other tools can act on it. Returns the window title with the image size.",
+          "by": [
+            "melih-unsal"
+          ]
+        },
+        {
+          "name": "gimp_2_10_convolution_matrix",
+          "description": "Applies the Convolution Matrix filter to the open image, setting the centre weight of the 5x5 kernel (the other weights stay 0). Returns the window title after applying.",
+          "by": [
+            "melih-unsal"
+          ]
+        },
+        {
+          "name": "gimp_2_10_normal_map",
+          "description": "Creates a normal map from the image brightness with a height scale. Returns the window title after applying.",
+          "by": [
+            "melih-unsal"
+          ]
+        },
+        {
+          "name": "gimp_2_10_apply_canvas",
+          "description": "Gives the image a canvas texture with a chosen light direction. Returns the window title after applying.",
+          "by": [
+            "melih-unsal"
+          ]
+        },
+        {
+          "name": "gimp_2_10_photocopy_legacy",
+          "description": "Applies the legacy Photocopy filter to the open image so it looks like a black-and-white photocopy. Returns the window title of the image after the filter, which shows the unsaved-change asterisk.",
+          "by": [
+            "melih-unsal"
+          ]
+        },
+        {
+          "name": "gimp_2_10_add_layer_mask",
+          "description": "Adds a layer mask of the chosen initial type to the active layer of the open image. Returns the window title after the mask is added.",
+          "by": [
+            "melih-unsal"
+          ]
+        },
+        {
+          "name": "gimp_2_10_flatten_image",
+          "description": "Flattens all layers of the open image into a single layer. Returns the window title with the layer count.",
+          "by": [
+            "melih-unsal"
+          ]
+        },
+        {
+          "name": "gimp_2_10_new_layer_from_visible",
+          "description": "Creates a new layer from the visible image content. Returns the window title with the layer count.",
+          "by": [
+            "melih-unsal"
+          ]
+        },
+        {
+          "name": "gimp_2_10_delete_layer",
+          "description": "Deletes the active layer of the open image. Returns the window title with the layer count.",
+          "by": [
+            "melih-unsal"
+          ]
+        },
+        {
+          "name": "gimp_2_10_zealous_crop",
+          "description": "Crops away borders of uniform colour from the open image with Zealous Crop. Returns the window title with the new image size.",
+          "by": [
+            "melih-unsal"
+          ]
+        },
+        {
+          "name": "gimp_2_10_open_image_file",
+          "description": "Opens an existing image file from disk by its full path in a new GIMP window. Returns the window title showing the image size and layer count.",
+          "by": [
+            "melih-unsal"
+          ]
+        },
+        {
+          "name": "gimp_2_10_color_balance",
+          "description": "Shifts shadows, midtones or highlights of the active layer toward cyan-red, magenta-green or yellow-blue. Returns the visible text after applying.",
+          "by": [
+            "melih-unsal"
+          ]
+        },
+        {
+          "name": "gimp_2_10_distort_selection",
+          "description": "Applies the Script-Fu Select > Distort effect to the open image with the given smoothing, granularity, spread and threshold. Returns the window title, which gains an asterisk once the image is modified.",
+          "by": [
+            "melih-unsal"
+          ]
+        },
+        {
+          "name": "gimp_2_10_round_corners",
+          "description": "Applies the Script-Fu Select > Rounded Rectangle effect to the open image with the given radius percentage. Returns the window title, which gains an asterisk once the image is modified.",
+          "by": [
+            "melih-unsal"
+          ]
+        },
+        {
+          "name": "gimp_2_10_canvas_size",
+          "description": "Changes the canvas size of the open image without scaling its content, with an optional offset of the content. Returns the window title showing the new size.",
+          "by": [
+            "melih-unsal"
+          ]
+        },
+        {
+          "name": "gimp_2_10_merge_visible",
+          "description": "Merges all visible layers of the open image into one layer, choosing how the result is sized. Returns the window title showing the layer count.",
+          "by": [
+            "melih-unsal"
+          ]
+        },
+        {
+          "name": "gimp_2_10_border_average",
+          "description": "Computes the average colour along the border of the open image with a chosen border thickness. Returns the visible text after the dialog is confirmed.",
+          "by": [
+            "melih-unsal"
+          ]
+        },
+        {
+          "name": "gimp_2_10_sepia",
+          "description": "Gives the active layer a sepia tone with a chosen strength. Returns the window title after applying.",
+          "by": [
+            "melih-unsal"
+          ]
+        },
+        {
+          "name": "gimp_2_10_export_image",
+          "description": "Exports the open image to a file such as PNG at a full path. Returns the window title after exporting.",
+          "by": [
+            "melih-unsal"
+          ]
+        },
+        {
+          "name": "gimp_2_10_invert_colors",
+          "description": "Inverts the colors of the active layer of the open image. Returns the window title after applying.",
+          "by": [
+            "melih-unsal"
+          ]
+        },
+        {
+          "name": "gimp_2_10_threshold",
+          "description": "Opens Threshold on the active layer and confirms it with defaults, turning the image to black and white. Returns the window title after applying.",
+          "by": [
+            "melih-unsal"
+          ]
+        },
+        {
+          "name": "gimp_2_10_save_copy",
+          "description": "Saves a copy of the open image under a new name while keeping the current image open. Returns the status text visible after saving.",
+          "by": [
+            "melih-unsal"
+          ]
+        },
+        {
+          "name": "gimp_2_10_create_template",
+          "description": "Saves the open image's settings as a new image template with a given name. Returns the visible text after the dialog closes.",
+          "by": [
+            "melih-unsal"
+          ]
+        },
+        {
+          "name": "gimp_2_10_scale_layer",
+          "description": "Scales only the current layer to new pixel dimensions. Returns the window title.",
+          "by": [
+            "melih-unsal"
+          ]
+        },
+        {
+          "name": "gimp_2_10_layer_boundary_size",
+          "description": "Resizes or moves the layer boundary without scaling content. Returns the window title.",
+          "by": [
+            "melih-unsal"
+          ]
+        },
+        {
+          "name": "gimp_2_10_configure_grid",
+          "description": "Sets the image grid line style, spacing and offsets in GIMP. Returns the window title after the grid dialog closes.",
+          "by": [
+            "melih-unsal"
+          ]
+        },
+        {
+          "name": "gimp_2_10_adjust_curves",
+          "description": "Opens the Curves dialog, picks the channel and curve type, and applies. Returns the window title.",
+          "by": [
+            "melih-unsal"
+          ]
+        },
+        {
+          "name": "gimp_2_10_apply_ripple",
+          "description": "Applies the Ripple distortion filter with a chosen wave type. Returns the window title.",
+          "by": [
+            "melih-unsal"
+          ]
+        },
+        {
+          "name": "gimp_2_10_video_degradation",
+          "description": "Applies the Video Degradation filter. Returns the window title.",
+          "by": [
+            "melih-unsal"
+          ]
+        },
+        {
+          "name": "gimp_2_10_add_supernova",
+          "description": "Adds a supernova starburst to the layer with given radius and spokes. Returns the window title.",
+          "by": [
+            "melih-unsal"
+          ]
+        },
+        {
+          "name": "gimp_2_10_add_lens_flare",
+          "description": "Adds a lens flare at given coordinates. Returns the window title.",
+          "by": [
+            "melih-unsal"
+          ]
+        },
+        {
+          "name": "gimp_2_10_add_gradient_flare",
+          "description": "Adds a gradient flare to the open image using a chosen flare gradient. Returns the window title after applying, which gains an asterisk.",
+          "by": [
+            "melih-unsal"
+          ]
+        },
+        {
+          "name": "gimp_2_10_apply_lighting_effects",
+          "description": "Applies 3D Lighting Effects to the open image with a chosen observer distance. Returns the window title after applying.",
+          "by": [
+            "melih-unsal"
+          ]
+        },
+        {
+          "name": "gimp_2_10_add_sparkle",
+          "description": "Adds star-like sparkles to bright points of the open image. Returns the window title after applying.",
+          "by": [
+            "melih-unsal"
+          ]
+        },
+        {
+          "name": "gimp_2_10_add_vignette",
+          "description": "Adds a vignette to the open image with a chosen radius and falloff. Returns the window title after applying.",
+          "by": [
+            "melih-unsal"
+          ]
+        },
+        {
+          "name": "gimp_2_10_perspective_shadow",
+          "description": "Adds a perspective shadow to the open image. Returns the window title after applying.",
+          "by": [
+            "melih-unsal"
+          ]
+        },
+        {
+          "name": "gimp_2_10_xach_effect",
+          "description": "Applies the Xach-Effect drop shadow and highlight to the open image. Returns the window title after applying.",
+          "by": [
+            "melih-unsal"
+          ]
+        },
+        {
+          "name": "gimp_2_10_edge_detect",
+          "description": "Detects edges in the open image with the Edge filter using a chosen algorithm. Returns the window title showing the image was modified.",
+          "by": [
+            "melih-unsal"
+          ]
+        },
+        {
+          "name": "gimp_2_10_cartoon_legacy",
+          "description": "Applies the legacy Cartoon filter to the open image. Returns the window title of the edited image.",
+          "by": [
+            "melih-unsal"
+          ]
+        },
+        {
+          "name": "gimp_2_10_clothify",
+          "description": "Applies the Clothify cloth texture filter to the open image. Returns the window title of the edited image.",
+          "by": [
+            "melih-unsal"
+          ]
+        },
+        {
+          "name": "gimp_2_10_gimpressionist",
+          "description": "Repaints the open image with a GIMPressionist preset. Returns the window title of the edited image.",
+          "by": [
+            "melih-unsal"
+          ]
+        },
+        {
+          "name": "gimp_2_10_weave",
+          "description": "Applies the Weave woven ribbon texture to the open image. Returns the window title of the edited image.",
+          "by": [
+            "melih-unsal"
+          ]
+        },
+        {
+          "name": "gimp_2_10_focus_blur",
+          "description": "Applies a Focus Blur to the current layer with a chosen blur shape, method and radius. Returns the window title after applying.",
           "by": [
             "melih-unsal"
           ]
@@ -841,14 +1373,14 @@
       "contributors": [
         {
           "github": "melih-unsal",
-          "tools": 32
+          "tools": 108
         }
       ],
-      "cost_usd": 0.8873,
-      "screens": 141,
-      "actions": 340,
-      "run_id": "gimp-2-10-12201158-2928",
-      "learned_at": "2026-12-20",
+      "cost_usd": 2.9409,
+      "screens": 1005,
+      "actions": 2010,
+      "run_id": "gimp-2-10-12210053-4c10",
+      "learned_at": "2026-12-21",
       "files": [
         "app_graph.json",
         "badge.json",
@@ -861,83 +1393,235 @@
         "mcp_server/tests/test_gimp_2_10_tools.py",
         "mcp_server/tool_specs.json",
         "report.md",
-        "skills/gimp-2-10-add-layer-group/SKILL.md",
+        "skills/gimp-2-10-add-gradient-flare/SKILL.md",
+        "skills/gimp-2-10-add-layer-mask/SKILL.md",
         "skills/gimp-2-10-add-layer/SKILL.md",
-        "skills/gimp-2-10-adjust-brightness/SKILL.md",
+        "skills/gimp-2-10-add-lens-flare/SKILL.md",
+        "skills/gimp-2-10-add-sparkle/SKILL.md",
+        "skills/gimp-2-10-add-supernova/SKILL.md",
+        "skills/gimp-2-10-add-vignette/SKILL.md",
+        "skills/gimp-2-10-adjust-brightness-contrast/SKILL.md",
+        "skills/gimp-2-10-adjust-curves/SKILL.md",
+        "skills/gimp-2-10-adjust-exposure/SKILL.md",
+        "skills/gimp-2-10-adjust-hue-chroma/SKILL.md",
         "skills/gimp-2-10-adjust-hue-saturation/SKILL.md",
-        "skills/gimp-2-10-choose-text-color/SKILL.md",
-        "skills/gimp-2-10-convert-grayscale/SKILL.md",
+        "skills/gimp-2-10-adjust-levels/SKILL.md",
+        "skills/gimp-2-10-apply-canvas/SKILL.md",
+        "skills/gimp-2-10-apply-engrave/SKILL.md",
+        "skills/gimp-2-10-apply-kaleidoscope/SKILL.md",
+        "skills/gimp-2-10-apply-lens-distortion/SKILL.md",
+        "skills/gimp-2-10-apply-lens/SKILL.md",
+        "skills/gimp-2-10-apply-lighting-effects/SKILL.md",
+        "skills/gimp-2-10-apply-mosaic/SKILL.md",
+        "skills/gimp-2-10-apply-newsprint/SKILL.md",
+        "skills/gimp-2-10-apply-ripple/SKILL.md",
+        "skills/gimp-2-10-apply-shift/SKILL.md",
+        "skills/gimp-2-10-apply-spherize/SKILL.md",
+        "skills/gimp-2-10-apply-waves/SKILL.md",
+        "skills/gimp-2-10-bloom/SKILL.md",
+        "skills/gimp-2-10-border-average/SKILL.md",
+        "skills/gimp-2-10-canvas-size/SKILL.md",
+        "skills/gimp-2-10-cartoon-legacy/SKILL.md",
+        "skills/gimp-2-10-change-saturation/SKILL.md",
+        "skills/gimp-2-10-circular-motion-blur/SKILL.md",
+        "skills/gimp-2-10-clothify/SKILL.md",
+        "skills/gimp-2-10-color-balance/SKILL.md",
+        "skills/gimp-2-10-color-to-alpha/SKILL.md",
+        "skills/gimp-2-10-colorize/SKILL.md",
+        "skills/gimp-2-10-configure-grid/SKILL.md",
+        "skills/gimp-2-10-convolution-matrix/SKILL.md",
+        "skills/gimp-2-10-create-template/SKILL.md",
         "skills/gimp-2-10-crop-to-content/SKILL.md",
+        "skills/gimp-2-10-cubism/SKILL.md",
+        "skills/gimp-2-10-deinterlace/SKILL.md",
         "skills/gimp-2-10-delete-layer/SKILL.md",
-        "skills/gimp-2-10-duplicate-image/SKILL.md",
+        "skills/gimp-2-10-destripe/SKILL.md",
+        "skills/gimp-2-10-distort-selection/SKILL.md",
+        "skills/gimp-2-10-dither/SKILL.md",
+        "skills/gimp-2-10-drop-shadow/SKILL.md",
         "skills/gimp-2-10-duplicate-layer/SKILL.md",
+        "skills/gimp-2-10-edge-detect/SKILL.md",
+        "skills/gimp-2-10-emboss-legacy/SKILL.md",
         "skills/gimp-2-10-export-image/SKILL.md",
-        "skills/gimp-2-10-fit-canvas-to-layers/SKILL.md",
+        "skills/gimp-2-10-filmstrip/SKILL.md",
         "skills/gimp-2-10-flatten-image/SKILL.md",
-        "skills/gimp-2-10-flip-horizontal/SKILL.md",
-        "skills/gimp-2-10-flip-vertical/SKILL.md",
-        "skills/gimp-2-10-lock-layer-pixels/SKILL.md",
-        "skills/gimp-2-10-lock-layer-position/SKILL.md",
-        "skills/gimp-2-10-lower-layer/SKILL.md",
+        "skills/gimp-2-10-focus-blur/SKILL.md",
+        "skills/gimp-2-10-gaussian-blur/SKILL.md",
+        "skills/gimp-2-10-gegl-graph/SKILL.md",
+        "skills/gimp-2-10-gimpressionist/SKILL.md",
+        "skills/gimp-2-10-glass-tile/SKILL.md",
+        "skills/gimp-2-10-high-pass/SKILL.md",
+        "skills/gimp-2-10-image-gradient/SKILL.md",
+        "skills/gimp-2-10-invert-colors/SKILL.md",
+        "skills/gimp-2-10-layer-boundary-size/SKILL.md",
+        "skills/gimp-2-10-lens-blur/SKILL.md",
+        "skills/gimp-2-10-linear-motion-blur/SKILL.md",
+        "skills/gimp-2-10-mean-curvature-blur/SKILL.md",
+        "skills/gimp-2-10-median-blur/SKILL.md",
         "skills/gimp-2-10-merge-down/SKILL.md",
-        "skills/gimp-2-10-new-custom-image/SKILL.md",
-        "skills/gimp-2-10-new-image-from-visible/SKILL.md",
-        "skills/gimp-2-10-new-image-zoom-fit/SKILL.md",
+        "skills/gimp-2-10-merge-visible/SKILL.md",
+        "skills/gimp-2-10-neon/SKILL.md",
         "skills/gimp-2-10-new-image/SKILL.md",
+        "skills/gimp-2-10-new-layer-from-visible/SKILL.md",
+        "skills/gimp-2-10-nl-filter/SKILL.md",
+        "skills/gimp-2-10-normal-map/SKILL.md",
+        "skills/gimp-2-10-open-as-layers/SKILL.md",
+        "skills/gimp-2-10-open-image-file/SKILL.md",
         "skills/gimp-2-10-open-image/SKILL.md",
-        "skills/gimp-2-10-raise-layer/SKILL.md",
-        "skills/gimp-2-10-revert-image/SKILL.md",
-        "skills/gimp-2-10-rotate-180/SKILL.md",
-        "skills/gimp-2-10-rotate-image/SKILL.md",
-        "skills/gimp-2-10-save-to-channel/SKILL.md",
+        "skills/gimp-2-10-perspective-shadow/SKILL.md",
+        "skills/gimp-2-10-photocopy-legacy/SKILL.md",
+        "skills/gimp-2-10-pixelize/SKILL.md",
+        "skills/gimp-2-10-posterize/SKILL.md",
+        "skills/gimp-2-10-reduce-noise/SKILL.md",
+        "skills/gimp-2-10-remove-red-eye/SKILL.md",
+        "skills/gimp-2-10-round-corners/SKILL.md",
+        "skills/gimp-2-10-save-as/SKILL.md",
+        "skills/gimp-2-10-save-copy/SKILL.md",
+        "skills/gimp-2-10-save-image/SKILL.md",
+        "skills/gimp-2-10-scale-image-interp/SKILL.md",
         "skills/gimp-2-10-scale-image/SKILL.md",
-        "skills/gimp-2-10-set-canvas-size/SKILL.md",
-        "skills/gimp-2-10-undo/SKILL.md"
+        "skills/gimp-2-10-scale-layer/SKILL.md",
+        "skills/gimp-2-10-selective-gaussian-blur/SKILL.md",
+        "skills/gimp-2-10-sepia/SKILL.md",
+        "skills/gimp-2-10-shadows-highlights/SKILL.md",
+        "skills/gimp-2-10-slur/SKILL.md",
+        "skills/gimp-2-10-smooth-keep-edges/SKILL.md",
+        "skills/gimp-2-10-softglow/SKILL.md",
+        "skills/gimp-2-10-spread/SKILL.md",
+        "skills/gimp-2-10-superpixel-clusters/SKILL.md",
+        "skills/gimp-2-10-threshold/SKILL.md",
+        "skills/gimp-2-10-unsharp-mask/SKILL.md",
+        "skills/gimp-2-10-value-propagate/SKILL.md",
+        "skills/gimp-2-10-video-degradation/SKILL.md",
+        "skills/gimp-2-10-waterpixels/SKILL.md",
+        "skills/gimp-2-10-wavelet-decompose/SKILL.md",
+        "skills/gimp-2-10-weave/SKILL.md",
+        "skills/gimp-2-10-whirl-pinch/SKILL.md",
+        "skills/gimp-2-10-wind-effect/SKILL.md",
+        "skills/gimp-2-10-xach-effect/SKILL.md",
+        "skills/gimp-2-10-zealous-crop/SKILL.md",
+        "skills/gimp-2-10-zoom-motion-blur/SKILL.md"
       ],
       "sha256": {
-        "app_graph.json": "1744d6546cb38af645acbdbd89823a451fbe99fb11c28c6272536a153940b10f",
-        "badge.json": "452560d2fe8bb9934a815eb87ef88fb5969e00530361d99539db60e03b797c55",
-        "badge.svg": "4bb27d821eb790a9c582c05d9c0d00a9a82a013b4d802490e950fd9d5f09221d",
-        "contributors.json": "301bd135c0b6b614ef7a98d191ea53059b0217f5fa720b4da6af8e0cc6e68107",
-        "mcp_server/ns_runtime.py": "6a80184c168ac2144ad63f70b42f3966fd168a8417d7aa83ed7724a4c55929e0",
+        "app_graph.json": "bebebcd2d0baf3ba3e3e6f3244863678c8a03fcc5d9cdf086d29ad44c2f8c2dc",
+        "badge.json": "fe36d62bf412308a4ef6f65e83c380be9587cf25e0baf26bb8aa31b57d82a5e8",
+        "badge.svg": "d276b923fd53bbc1598356d68780d9f6cc79af24a94d698173dd9fdf8ccfec3d",
+        "contributors.json": "47b92c35a1ca2d027912a98e1978b80a1c05af7c5651ca6ca1cdf528f6e7cb96",
+        "mcp_server/ns_runtime.py": "312f18bb065dd2592fe050dbe8a916d37b10b9c462d06e9ed189cf2f46585a56",
         "mcp_server/requirements.txt": "92ec64cdffd761d398228fee785a418c7bd39a1ab24e7e0b61457ebb9e57c30d",
-        "mcp_server/server.py": "9b5ead2ea7a2595bfdf27095f1654db9e7da6504315aac738e63ec6fd30523cb",
+        "mcp_server/server.py": "3789212ee18c154d20999a58c08dbabc8ee233a53f284f24c18f3c716a21dd7b",
         "mcp_server/tests/pytest.ini": "cebdc9ab7501b884aefd675a8312e9c55e7d4c92d6fe930b72b5c60aa92edd44",
-        "mcp_server/tests/test_gimp_2_10_tools.py": "48e20cbbb153bd0e54154a4593c7079ef007d53ef1b726f83451d9b5d5b4901b",
-        "mcp_server/tool_specs.json": "2dbd5202c2494175fd8e71cee8aaf6c20ee7d835262e2883d2440e5165c1e4d3",
-        "report.md": "65a0ab017d2cff5aa1264791de44b6e2d593f65dacf1f252eecd40c84bcf238f",
-        "skills/gimp-2-10-add-layer-group/SKILL.md": "d10de624acea785d034303ee07fb3eb69558cd17712d9d67dce60da8e7eba31b",
-        "skills/gimp-2-10-add-layer/SKILL.md": "feb3f5b2a8cc66267322b28f012a4956a01e1a0b303ed8c44b3a4ecaa47b4f9d",
-        "skills/gimp-2-10-adjust-brightness/SKILL.md": "dd4fee2af916ba0527ade0954fa37f0a75f77cc6ab804ec3bb6701e76b2b08e2",
-        "skills/gimp-2-10-adjust-hue-saturation/SKILL.md": "4e04f83adc191bbf8baffdbbb21eed617d0d9b7c8243e90006d733fabf84ee37",
-        "skills/gimp-2-10-choose-text-color/SKILL.md": "66f2153c08e3df7104ae55e688c7a62877d6934b6c3a5e4d294117f0a158f52d",
-        "skills/gimp-2-10-convert-grayscale/SKILL.md": "2b79c9716d61209ce7d09a4d8f016b1762f08c9f5dd23ef4fd6cf52a36bf8873",
-        "skills/gimp-2-10-crop-to-content/SKILL.md": "558f7341197f9b9a979a79c24445ff9dc3ad97bcd5f38a323cf2cd294f5cdb11",
-        "skills/gimp-2-10-delete-layer/SKILL.md": "f17000314058f6ea400dd41fe5a08b7cdc6441729d1d6649d97130caba00ffd8",
-        "skills/gimp-2-10-duplicate-image/SKILL.md": "1e0df1cefcdcc2d1db2816738a786b555b4e372e5224596336775ce48014a10c",
-        "skills/gimp-2-10-duplicate-layer/SKILL.md": "d8b8635584abddf051ae06e58b3d6429021133195231ae61b195f8aa78284d6c",
-        "skills/gimp-2-10-export-image/SKILL.md": "cd1d7e9f6f97da90eae84ee04c7745d1ead9112a2035952a44ff87dd53874a09",
-        "skills/gimp-2-10-fit-canvas-to-layers/SKILL.md": "88e846b01d335847f2c10778bf7f9fce393499008f68953ee1021b9fb751b3b3",
-        "skills/gimp-2-10-flatten-image/SKILL.md": "dc978193451cadb090f3b2194ff0c80f080e4d9835bb31a6df3c02cb73b3cce2",
-        "skills/gimp-2-10-flip-horizontal/SKILL.md": "90ef0f20b79619ffbfdac59068dd6185e712eeaef5afc0b121adbe6944fdffbe",
-        "skills/gimp-2-10-flip-vertical/SKILL.md": "d637f373c279bd6395b989db232b75bf8208b906cef54f92991d32805866aac1",
-        "skills/gimp-2-10-lock-layer-pixels/SKILL.md": "717b00b5457fd3ae827aa499d8e82c9ead9aee365bddf6a1fe0649c8b258ab91",
-        "skills/gimp-2-10-lock-layer-position/SKILL.md": "6f3fbb8c4470a4f1e79d0d18bbcf6db5d70aff7f7d80235e281ede0b252ab0ec",
-        "skills/gimp-2-10-lower-layer/SKILL.md": "23543c6f7a26b0c112df5a17a22696bec25093f7cda694fdb92467541b9fab12",
-        "skills/gimp-2-10-merge-down/SKILL.md": "afeef0b00e87c5febe5dcb9cb3e652590a9a19f335a40af6f45776cb3227b388",
-        "skills/gimp-2-10-new-custom-image/SKILL.md": "f93012d835f1d159d1baffae8f5d30c76125c55e4c88725227c576732e765df4",
-        "skills/gimp-2-10-new-image-from-visible/SKILL.md": "848107e62a8dc12410707abdf221a8b626cf41afabc9dd87e5d4fccceab77f76",
-        "skills/gimp-2-10-new-image-zoom-fit/SKILL.md": "c47352cf72ee1a539527257145ad97e2ed4cf03198049d1d8fb2c559152e52fb",
-        "skills/gimp-2-10-new-image/SKILL.md": "ff57894e43dbc21a156a9b12074de1808cbcd77c8d17f3ecd72cd549cd5fc2cd",
-        "skills/gimp-2-10-open-image/SKILL.md": "f841613cf08b9f1406141094cedb9a254e554e5e9f107e157fd461b132c19e63",
-        "skills/gimp-2-10-raise-layer/SKILL.md": "4a672603564f564fda34fcfd5328680bb26945ab7a865168a167eba655cde981",
-        "skills/gimp-2-10-revert-image/SKILL.md": "7f26a9d9c500de167f0389c1852e89dcad80981ea15663ce0530dae5aab83fd8",
-        "skills/gimp-2-10-rotate-180/SKILL.md": "affe21830996440e581bae1cca3acfda838a5c00920585b68f6a121aafd6f46c",
-        "skills/gimp-2-10-rotate-image/SKILL.md": "6d01bd28ecd735e9e9162cbb591444a79b8c773359373238fd124b85f7c0ce28",
-        "skills/gimp-2-10-save-to-channel/SKILL.md": "f5c0b4351a1079fb9e9b0810f2cfe901383d0bb3a8f2bd89f1d52ceff671f32f",
-        "skills/gimp-2-10-scale-image/SKILL.md": "9ab4420bbe56b07d9948c6f2092a29cf75435fbb7c08c2c2153f11a6121be922",
-        "skills/gimp-2-10-set-canvas-size/SKILL.md": "a19189d7f1b5c3b007c02f39ed2a47be5ab75e9a5a4886dd8444110572559de9",
-        "skills/gimp-2-10-undo/SKILL.md": "ea1f728ae2c4a4b1b5c2f3229ca58a9885b6cff36fb52706ab8073dfcc327f12"
+        "mcp_server/tests/test_gimp_2_10_tools.py": "93cb2a325718834de0807392660534d2fcb131d100bb50eb9a89479dbe59d703",
+        "mcp_server/tool_specs.json": "72f6d206c7feed065ef062c9b970886cd668b0c357787082ce9d0c49ff9d6339",
+        "report.md": "a0ed9538c5e011c2dd49c5c69f79a92c57373b98066ca8d59ead62fdbc81b38c",
+        "skills/gimp-2-10-add-gradient-flare/SKILL.md": "14a25f35a6c1c7c2f62f0c050e468bea28ce12805b2cf7e2c7e40f06e2f12c08",
+        "skills/gimp-2-10-add-layer-mask/SKILL.md": "d3aae8a7b35a73b40059a218516a7731d4b0f61704e6224abc10cf3cbf0a3274",
+        "skills/gimp-2-10-add-layer/SKILL.md": "fe7fdec3c6c948eec287a2d2f7d23869e61f7f6134bcd2ef0639d57677e18d1d",
+        "skills/gimp-2-10-add-lens-flare/SKILL.md": "04121f92abe0fad48eb8e2f5c57d44d7a3d12ec7607c3df74c95f769a2adaa43",
+        "skills/gimp-2-10-add-sparkle/SKILL.md": "13213bfbad1177a930fabaffb9e8273726f9278b4884850e5e853575e276c292",
+        "skills/gimp-2-10-add-supernova/SKILL.md": "c7cd081c400b0076ce4c6c46f12455072180d017290ffc936e78acec5c518a67",
+        "skills/gimp-2-10-add-vignette/SKILL.md": "1956a5562e121b89fcb3381c77e278283a26833e6692503dae433c1c67ec8725",
+        "skills/gimp-2-10-adjust-brightness-contrast/SKILL.md": "0e7608648212a5bd3b2c95acb0d3e80b593291c58c3ed0f92a4f652fe3f434d9",
+        "skills/gimp-2-10-adjust-curves/SKILL.md": "67c20bc60ddfd2a267b78bf9ccbc2633c383e79112ac7e898c65358d755e3818",
+        "skills/gimp-2-10-adjust-exposure/SKILL.md": "bcc9f0219820ccd1d37e63ddc3ecb330dcdb74d2a0c4782139f76d3a20275503",
+        "skills/gimp-2-10-adjust-hue-chroma/SKILL.md": "bb36ad84d12542dde1779fee20ba85ad4aa8f1df7d51c81753f5440c26880f48",
+        "skills/gimp-2-10-adjust-hue-saturation/SKILL.md": "9397b045f926f2d653877ae04c6d0fc69cabae3a0e0a70587357772e8e9cb986",
+        "skills/gimp-2-10-adjust-levels/SKILL.md": "c4ad0b50f030c6c64ac2bb881465133c0420249882e253f4d607b0412c202dec",
+        "skills/gimp-2-10-apply-canvas/SKILL.md": "c584808b65eb90a6752674d6813314eea701cad635f248b737087dcfba4e3c5e",
+        "skills/gimp-2-10-apply-engrave/SKILL.md": "f1c018c0f5a958e1a26e47dfa613bb3358eca9c62286c8435cb98374aa3aead0",
+        "skills/gimp-2-10-apply-kaleidoscope/SKILL.md": "7674c35a1c19829739222475b36c3a4a8ce9a53046f417772ac56b4aa692be9d",
+        "skills/gimp-2-10-apply-lens-distortion/SKILL.md": "d955d77d95b7aea493620a1f3b9c22b40404d66b31dbb8151c9376f25e55fafa",
+        "skills/gimp-2-10-apply-lens/SKILL.md": "6f5fcd951122657ba3b6f5bf85078ef35a4c582cc369eefd44d318b206bb38f2",
+        "skills/gimp-2-10-apply-lighting-effects/SKILL.md": "d1f1966af5e7bf8c2e8c43ff3a5204e50f90d9ceedad6602cd952f5116f1e494",
+        "skills/gimp-2-10-apply-mosaic/SKILL.md": "0ed0ee863829430ac6984630dd1ed3f363c9a7e3c8240a3568207d30f7ca9e90",
+        "skills/gimp-2-10-apply-newsprint/SKILL.md": "b4928ccd7e9c44549b215c56fe962cfbf039e96507b5d643f9c8573aaf200c5b",
+        "skills/gimp-2-10-apply-ripple/SKILL.md": "fbcebfc67cbb7b2380590af61003866c47e72e77e8a364cb4c2f7b76cb3e6007",
+        "skills/gimp-2-10-apply-shift/SKILL.md": "895863c99bc22697475f9af5e6de1e6b918ce8d04812f4fd873f24005ec48d2d",
+        "skills/gimp-2-10-apply-spherize/SKILL.md": "0de0345ec128e09d4c0ed8af708287ee55c55ae9aae8f64f4f93587e8050dc8a",
+        "skills/gimp-2-10-apply-waves/SKILL.md": "b099de7f543345655458663903e652862499428d7d02e6603fa604e443792eb2",
+        "skills/gimp-2-10-bloom/SKILL.md": "462ce83ba7b66c924f3cd2714da2c53890561338ea84ac5428ea0f6cb67311c5",
+        "skills/gimp-2-10-border-average/SKILL.md": "11601feba2caafa4ce49ac600d5e16d8a4da1f079e3821a30b434ec6e8921fcd",
+        "skills/gimp-2-10-canvas-size/SKILL.md": "eaa6aacbd27205611d5fe8443fb3609d30de5fb11c4055c7d90fe20f2c1086bd",
+        "skills/gimp-2-10-cartoon-legacy/SKILL.md": "c87704956f90d56ec6960b55abcf6199d4ab8d082c5ffcd46f6398e36ad7ab30",
+        "skills/gimp-2-10-change-saturation/SKILL.md": "c9afd12ee5e8db48a63464d38fde48ad9a69bfbcfb5910d53a4fe16a18d6a81a",
+        "skills/gimp-2-10-circular-motion-blur/SKILL.md": "cc4d49528f65295e8eb46cbcf55b62bde7dbec4ca0dbfb59b4cbec5311d8a0e3",
+        "skills/gimp-2-10-clothify/SKILL.md": "e31db6ef7a4c2de2c02f75ce5dae2cdb1fb5cc71e92ce063b92c15090823c6c9",
+        "skills/gimp-2-10-color-balance/SKILL.md": "3b8e4e858aa5a221b29cbd5f49d53b9958a3b616111fd13573078d078965e264",
+        "skills/gimp-2-10-color-to-alpha/SKILL.md": "36115ca5fc55f3a4ffce47c2a0af6a72afdd40e52afaeea4ad583f276664f389",
+        "skills/gimp-2-10-colorize/SKILL.md": "1905d458b9d38ec1a5246584a795d84c002c3d4ff978641a9f88918f5e6c1099",
+        "skills/gimp-2-10-configure-grid/SKILL.md": "693f67ad4e62be81028ff0b7ed2a2ef79e019e859e538ca6a1ccf349b0b647c3",
+        "skills/gimp-2-10-convolution-matrix/SKILL.md": "9002866df704311ee9d36f6679dde8e706c0f4a91b1c916f9bb293a50541c6fc",
+        "skills/gimp-2-10-create-template/SKILL.md": "441b44a7d8d8d352129ea85e97ba0bfa2f29798f93750e48abcdd0e4e7ccb246",
+        "skills/gimp-2-10-crop-to-content/SKILL.md": "24cee061fcdca7267707344a43351969bc4267c6c0129dd115f903444d32812b",
+        "skills/gimp-2-10-cubism/SKILL.md": "a8b9ee7cc3d5429fe4965d6f5681d202ed74e2c26dbce5549824696e9e66503f",
+        "skills/gimp-2-10-deinterlace/SKILL.md": "871cc996525296634d474ab0faeb3401aa8cd0d66946731074468c55612574cf",
+        "skills/gimp-2-10-delete-layer/SKILL.md": "12a20f0fdb040603b5ba80fabf0ad772c21e93008a86c17ac9ad943ff6a7cb18",
+        "skills/gimp-2-10-destripe/SKILL.md": "7b4883757dfb37816d1890698bcc917f8dc20faf2cff80993818411ed4c1f94e",
+        "skills/gimp-2-10-distort-selection/SKILL.md": "c12f4698595722017970c483f0a6aa19cad5cb4c9ee68e5275d9d976bf589bb2",
+        "skills/gimp-2-10-dither/SKILL.md": "1e419157d7d2f99876a4ef0d257c453f7ba6e8fbcd804b3af82f095783dc188f",
+        "skills/gimp-2-10-drop-shadow/SKILL.md": "ea306da8280d21543bc8c38fe7cd0dc3be761e2d815128e646fec0b4e3af1c55",
+        "skills/gimp-2-10-duplicate-layer/SKILL.md": "5f5f7366d8d81edfa9fd953794d2707151b669caf28cc42bb6769010e704f690",
+        "skills/gimp-2-10-edge-detect/SKILL.md": "f80f4f09251c8d798af3186992b871dc24d63f2e84ee299acfdad84efbd644fa",
+        "skills/gimp-2-10-emboss-legacy/SKILL.md": "7299b6525ce93afac4ede75a81774c72b4a6238fdf724dee94927c247589dcc7",
+        "skills/gimp-2-10-export-image/SKILL.md": "5217675cb6945495d3c7bd94613e7e12eeb2015552c959a71fb6515251e7bb9c",
+        "skills/gimp-2-10-filmstrip/SKILL.md": "36ab7bb03c6ea4192e970681766fd9a47f4acd6831e942c230c385587a09bfcf",
+        "skills/gimp-2-10-flatten-image/SKILL.md": "364fb2ecb02d25ac78f16c8481e679b404a7aba66475e258c54af84c9bd58879",
+        "skills/gimp-2-10-focus-blur/SKILL.md": "b565c3cd70eabbd25304c59a02593ecca2ef4e65cd91cb94a482569fd42e9266",
+        "skills/gimp-2-10-gaussian-blur/SKILL.md": "a4cf6b108eeb948cedda4156924ab7f58bc59c671ee243d04efe154b9ca946e3",
+        "skills/gimp-2-10-gegl-graph/SKILL.md": "40b5bc85846a677a8963d3aca382cc1db136c596a3dbf5f8e16cf315a68b986b",
+        "skills/gimp-2-10-gimpressionist/SKILL.md": "3947339865a0be81e8b7df3c24a773330187c8f1a812f4f6f51536134afac56f",
+        "skills/gimp-2-10-glass-tile/SKILL.md": "9ee1fca2fe42b837649b8b6a3999d0ad6fb73eb1d1b685ef2b06aad9fe80ccaf",
+        "skills/gimp-2-10-high-pass/SKILL.md": "d05b52db944a1f5ab13f81e0cfc9c06861da489b5b99141878cc956dbab94227",
+        "skills/gimp-2-10-image-gradient/SKILL.md": "e7484636d5a0f3dcd7b9b1bbb2f1a9b318ea23043785d65207d76f5e8db60efe",
+        "skills/gimp-2-10-invert-colors/SKILL.md": "f6f41f6e1bd33a3ab4b5eece4efa4802df388e970604e4dbcd05bc15e120f07f",
+        "skills/gimp-2-10-layer-boundary-size/SKILL.md": "07e55e9e98aee16a71e7b4dba7a28fdec80eed8b926927565ea0bf268e41583b",
+        "skills/gimp-2-10-lens-blur/SKILL.md": "8d3b8f8f1b53df08af778b00cb896e0f8aa0dc44ddaa3051cd111c58dd1349d2",
+        "skills/gimp-2-10-linear-motion-blur/SKILL.md": "4ee20c2d7a5310609a4343192378bef6908276bbf0f83646214494adf2baa70c",
+        "skills/gimp-2-10-mean-curvature-blur/SKILL.md": "057100f2b87bd8e0a799e6fa21c57f7ecdb07ea4cb5f31e57cc496d540796f3e",
+        "skills/gimp-2-10-median-blur/SKILL.md": "79bacfd0b1373029f1d11e6787cf7f1012cbd62e3f89bebac2874d0e9dc7cc6c",
+        "skills/gimp-2-10-merge-down/SKILL.md": "fb337664c28985df8aacd235b763dad417db3f7f7bf972bdb429149f2019d170",
+        "skills/gimp-2-10-merge-visible/SKILL.md": "b338e2c93c619f642fc0fbae8f760254ac17ae0423f90aba3f8d7fc06ae4e19a",
+        "skills/gimp-2-10-neon/SKILL.md": "139827ccc73e855465ac9cb283c5349d7645cb41eb9c70a54a00edc9159f3a0f",
+        "skills/gimp-2-10-new-image/SKILL.md": "c71d2da035440ce1c6006ac737345ceab96b4a0dd45216f7d4d96fd3a715b6a4",
+        "skills/gimp-2-10-new-layer-from-visible/SKILL.md": "335d48751c5a83527145d79de87d29e08e393f14d87ab20217b6491e8d7ae685",
+        "skills/gimp-2-10-nl-filter/SKILL.md": "6a6c13111d18f2ead958be5aa46bab36ad017cd5bf452aad7c932458c597ad3b",
+        "skills/gimp-2-10-normal-map/SKILL.md": "c64d8066ed911a777198ecfd9ef2dc641f4ed5a395a1b88e9b3ec4436c723a90",
+        "skills/gimp-2-10-open-as-layers/SKILL.md": "c5e47f34a65b4abbd47f498ac9f1bead4626cee892e38015cbfd257f92b6125e",
+        "skills/gimp-2-10-open-image-file/SKILL.md": "400c5e8dc1442c51bc065bdae0aa8e4318229f151754ab2a0ef9a38f7f88df4e",
+        "skills/gimp-2-10-open-image/SKILL.md": "404bbe6af0309a78bdd1bf52a067750a83b89b1c87460d1cc9f0e5d633461bb0",
+        "skills/gimp-2-10-perspective-shadow/SKILL.md": "2bdf11b1d33c1b715182ffd9067ab7818f1183b0df848ae34251737fbbdded2a",
+        "skills/gimp-2-10-photocopy-legacy/SKILL.md": "d0a6cf130319ea3aef8891f944c34686caca8167c487d32bb99b4bdc34516f66",
+        "skills/gimp-2-10-pixelize/SKILL.md": "7ee71e58e82d2eaea0b78ef54d47bc758eac20e35b48ef31180d4bcb18f20627",
+        "skills/gimp-2-10-posterize/SKILL.md": "abbfa6a238d504832007ee3d0eb011103000c2840f8e31a23909c623124ff146",
+        "skills/gimp-2-10-reduce-noise/SKILL.md": "dacb09ca777011f3092a1029b4cae706f2ca162899ba756f39b04edf18cfa979",
+        "skills/gimp-2-10-remove-red-eye/SKILL.md": "36839facb115b05727d748a758e5d4a09c958ddd5370c9772aaef20c09e16c7b",
+        "skills/gimp-2-10-round-corners/SKILL.md": "3f30fe30ec2769ea209ca386f0cb0ef48e385ba92a6b4b229a8c91792b63d737",
+        "skills/gimp-2-10-save-as/SKILL.md": "607647f6fcef96a1de02980a056b969e7bd557749db78e01dffc1857e48219e3",
+        "skills/gimp-2-10-save-copy/SKILL.md": "226847bbff72f1679b069bd48b64d45ced46c67cd663344425d85f7eac3146c5",
+        "skills/gimp-2-10-save-image/SKILL.md": "029a593e3a3e465e5a29b70c82c88ab30507da9c6d0cee247c228dc71b9211b8",
+        "skills/gimp-2-10-scale-image-interp/SKILL.md": "366c41f1aa1afb180b89f2c34f2795ca662b183de7f0c93cdb6b4a2f5479d4aa",
+        "skills/gimp-2-10-scale-image/SKILL.md": "df5e4d8c032aab59f570656e0c727f44d09400bd243269b95e43e0c0206d8231",
+        "skills/gimp-2-10-scale-layer/SKILL.md": "ecb4e56d690213da1638a07711076c5d18a36db280d22a7a0e05d7b6b75f4236",
+        "skills/gimp-2-10-selective-gaussian-blur/SKILL.md": "83cf6b659ba5fc268b5f05cd6967049b6a54d86c86abc0fcbaa44a3401a80daf",
+        "skills/gimp-2-10-sepia/SKILL.md": "dd34a54314562b524bf9ccba8c87b050c5da35578233cafe310b162c3dafd82f",
+        "skills/gimp-2-10-shadows-highlights/SKILL.md": "fa864c2f8a4028977463a5f9578d48443fbddaaffa899a751c6ddb1b5a03b355",
+        "skills/gimp-2-10-slur/SKILL.md": "c1091d76b0df9ce1477ada923efba7f3ea8193f07a6c1e4f82c38ead4b1c2ef4",
+        "skills/gimp-2-10-smooth-keep-edges/SKILL.md": "d7c182aa2c47550ace73a6c0d03c4fc05b12e0b67cbff233b169c1714fe698f8",
+        "skills/gimp-2-10-softglow/SKILL.md": "a45106857beb75b8d3d36286f636724f0a5038590e5ff8db323657226b2b5400",
+        "skills/gimp-2-10-spread/SKILL.md": "255f4ef4c9caaa4396267db5e0c90351c6d484ec3d72899e830b9ca53593a841",
+        "skills/gimp-2-10-superpixel-clusters/SKILL.md": "9722e44a494e49339f1fb22babb9ead9fc8665407eec1f2c847b33e8213c59d1",
+        "skills/gimp-2-10-threshold/SKILL.md": "1869f930b1447285d7eaeea1b534bcae41ce532385c85868a18e6b4d97d4ca18",
+        "skills/gimp-2-10-unsharp-mask/SKILL.md": "b6f1a233faaeb160993d64fb68f5608e07155ba3f8f7367beebe2efbe8620904",
+        "skills/gimp-2-10-value-propagate/SKILL.md": "79af563c54b0145657be195ba0c4539e7f65715165c72f2a2dadee55b55811f6",
+        "skills/gimp-2-10-video-degradation/SKILL.md": "ba288fc2009e2a08c8f28293265727925ac8e5ebf3014af1810ce4e2ba1269ff",
+        "skills/gimp-2-10-waterpixels/SKILL.md": "6140042f27e7048e8219b56c64a54b4e30600789548adf5cef6a532a3eefd9c6",
+        "skills/gimp-2-10-wavelet-decompose/SKILL.md": "18e8e20ce3f93fc55598c4af65695976d125ad793f82db0443b9c8f6ba65d173",
+        "skills/gimp-2-10-weave/SKILL.md": "13f7973cef5967221bf8a10225fdcc94857d88484102cb0ae41f426fa6f1ea1d",
+        "skills/gimp-2-10-whirl-pinch/SKILL.md": "4bd30ff0f2aa486a5796d6409e65d309e85461d30333a2f666d90fdd66db46d5",
+        "skills/gimp-2-10-wind-effect/SKILL.md": "7ba65f2df5282f9e516cdc7944747fb2407a19a9d1e5d47241184fd51dc372f8",
+        "skills/gimp-2-10-xach-effect/SKILL.md": "b0d323a9bd1a3506ada14590e336f9f2994b050df1a31425a862c5a2fa9c1518",
+        "skills/gimp-2-10-zealous-crop/SKILL.md": "887772c94dab36796323ca5001c8a1515a9fe33b05a3cbe52d1e72a1adf74ccc",
+        "skills/gimp-2-10-zoom-motion-blur/SKILL.md": "c6c8c9d5b1483087d3d5e2197b2ee25872ebbe0dd1186fc6263d8df3ca0b92f6"
       }
     },
     {

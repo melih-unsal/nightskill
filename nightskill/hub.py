@@ -106,7 +106,9 @@ def build_index(outputs: Path, apps: dict[str, dict[str, Any]] | None = None) ->
             "about": " ".join((app.get("goal") or "").split())[:300],
             "tools": [{"name": s["name"], "description": s["description"],
                        **({"by": by_tool[s["name"]]} if s["name"] in by_tool else {})} for s in specs.values()],
-            "contributors": [{"github": c["github"], "tools": len(c.get("tools", []))} for c in people],
+            # The tools of theirs the app has now: contributors.json keeps the ones a later run did not ship too.
+            "contributors": [{"github": c["github"], "tools": len([t for t in c.get("tools", []) if t in specs])}
+                             for c in people],
             **_report_numbers(report),
             "files": (files := _files(d)),
             "sha256": {f: sha256(d / f) for f in files},
