@@ -639,6 +639,16 @@ async def unfinished_run(app_name: str) -> dict[str, Any] | None:
     return dict(row._mapping) if row is not None else None
 
 
+def over_global_spend(row: dict[str, Any]) -> str | None:
+    """What to tell the person when the run stopped at NIGHTSKILL_GLOBAL_MAX_USD, the limit over all runs. Nothing
+    resumes such a run by itself, so the command ends with the fix instead of waiting."""
+    reason = str(row.get("pause_reason") or "")
+    if row.get("status") != "paused" or not reason.startswith("global budget"):
+        return None
+    return (f"{reason} Set NIGHTSKILL_GLOBAL_MAX_USD higher, then run the same command again to continue from "
+            "the last checkpoint.")
+
+
 async def _start_run(c: httpx.AsyncClient, app_name: str, opts: LiteOptions, console: Console) -> dict[str, Any]:
     """Continues the app's unfinished run, or starts a new one."""
     old = None if opts.new_run or opts.repair else await unfinished_run(app_name)
@@ -699,6 +709,11 @@ async def _run(target: str, opts: LiteOptions, console: Console, ui: Path | None
                 progress.bar.update(cost=progress.cost, budget=float(row.get("budget_usd") or 0))
                 if row["status"] in DONE:
                     finished = True
+                    break
+                if spent := over_global_spend(row):
+                    # Every model call would stop again: end here, the run keeps its checkpoint and its reason.
+                    finished = True
+                    row = {**row, "error": spent}
                     break
                 if row["status"] == "paused" and row.get("pause_reason") in ("credentials", "otp", "sso"):
                     q = (await _api(c, "GET", f"/api/runs/{run_id}/input")).get("input")
