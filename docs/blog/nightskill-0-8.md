@@ -282,3 +282,30 @@ of them in a row.
 ```bash
 pip install -U "nightskill[lite]"
 ```
+
+## 0.8.14: GIMP with 128 tested tools
+
+A run with no targets now surveys every menu first and opens every dialog it finds, so it reaches deep entries such
+as Filters > Artistic > Cubism by their route. On GIMP 2.10 that run explored 1005 screens with 2010 actions in
+2 h 16 min for $2.94 and shipped 108 tools, each passed its test. With 20 tools of an earlier run, the hub's
+gimp-2-10 now has 128.
+
+```bash
+nightskill install gimp-2-10
+```
+
+Desktop tools are more reliable:
+
+- A tool is done only when the app finished: it waits for a dialog to close once its file is written, then reads
+  again.
+- Export replaces a file that is already there, and a path relative to the agent's folder works.
+- A tool that saves a file says what it saved, and for an image its color, and when it is one flat color.
+- A tool's visible text starts with the window it acted in.
+- An app that asks a question as it opens gets an answer, so its tools and tests can reach it.
+
+The README now opens with one Claude Code request that makes five Mona Lisa remixes in GIMP: 20 tool calls,
+4 min 13 s, $0.36.
+
+```bash
+pip install -U "nightskill[lite]"
+```
