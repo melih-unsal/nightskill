@@ -271,9 +271,13 @@ def blocked_by(reason: str, name: str, names: set[str]) -> str | None:
 
 
 def _test_fix_notes(failing: list[ToolSpec], ran: dict[str, Any], results: list[dict[str, Any]],
-                    usable: list[ToolSpec] | None = None, routes: dict[str, str] | None = None) -> str:
-    """What each failed tool did, what its test expected and what it got, for one codegen fix."""
+                    usable: list[ToolSpec] | None = None, routes: dict[str, str] | None = None,
+                    blocked: dict[str, tuple[str, str]] | None = None) -> str:
+    """What each failed tool did, what its test expected and what it got, for one codegen fix. `blocked` names the
+    tools whose test never ran them, because a setup call to another tool failed: (that tool, its failure)."""
     notes = []
+    blocked = blocked or {}
+    passed = ", ".join(t.name for t in usable or []) or "none"
     for t in failing:
         steps = "; ".join(" ".join(str(v) for k, v in st.model_dump().items()
                                    if v not in (None, False, "") and k in ("op", "role", "name", "text", "keys", "source"))
@@ -292,6 +296,16 @@ def _test_fix_notes(failing: list[ToolSpec], ran: dict[str, Any], results: list[
             hint += ("\n  The button stayed 'unchecked' after the click: it shows no checked state, so read its effect "
                      "where it shows instead (a cell, a menu item, a dialog field), or what the click opened.")
         hint += "".join(f"\n  {h}" for key, h in (routes or {}).items() if f"page: {key}" in mine or f"screen: {key}" in mine)
+        if "inconclusive" in mine:
+            hint += ("\n  The test read the same before and after the tool: the fresh app already shows what it expected. "
+                     "Choose args whose result differs from how the app starts: for a tool that opens, selects or "
+                     "switches to something, another item than the one open at the start (another file, tab or row), "
+                     "or a setup that first moves away from it.")
+        if t.name in blocked:
+            other, why = blocked[t.name]
+            hint += (f"\n  Its own steps never ran: its test's setup call to {other} failed ({why[:200]}). Keep its "
+                     f"steps and change its test only: if the app as it starts already has what the test needs, use no "
+                     f"setup; else set it up with tools that passed ({passed}). Call {other} only if nothing else can.")
         notes.append(f"- {t.name}: steps [{steps}]\n  " + "\n  ".join(tests) + hint)
     where = render_results(results)
     return ("\n".join(notes) + "\n\nCommon causes: every test starts from a fresh, empty app, so data the tool reads or "
@@ -893,16 +907,22 @@ async def generate_for_run(run_id: str, app_name: str, only: list[str] | None = 
                 if not failing or round_ == FIX_ROUNDS:
                     break
                 # A test that failed in its setup, calling another tool that failed too (GIMP's open_image), never ran
-                # its own tool: it waits for that tool's fix and runs again unchanged.
+                # its own tool: it waits for that tool's fix and runs again unchanged. When that tool fails again
+                # after its fix, the waiting test is fixed too, to a setup without it where it can: in a real
+                # OpenRocket run one setup tool (open_design) never worked, and the four tools whose tests called it
+                # never ran at all.
                 names_here = {t.name for t in testable}
                 waiting = {t.name: b for t in failing if (b := blocked_by(reasons.get(t.name, ""), t.name, names_here))}
-                failing = [t for t in failing if t.name not in waiting]
-                if not failing:
-                    break
+                blocked = {n: (b, reasons.get(b, "")) for n, b in waiting.items()} if round_ else {}
+                if not round_:
+                    failing = [t for t in failing if t.name not in waiting]
+                    if not failing:
+                        break
                 # The test said what went wrong: give it to codegen and test the fixed tools again.
                 await emit(run_id, "generation", {"phase": "test_fix", "round": round_ + 1, "tools": [t.name for t in failing]})
                 others = kept | {t.name: t for t in candidates if status.get(t.name) == "verified"}
-                notes = _test_fix_notes(failing, ran, results, list(others.values()), await route_hints(app_name, ran))
+                notes = _test_fix_notes(failing, ran, results, list(others.values()), await route_hints(app_name, ran),
+                                        blocked)
                 built_from = [c for c in caps if any(t.capability == c["id"] for t in failing)]
                 if built_from:
                     notes += "\n\nThe capabilities these tools build, with their recorded routes:\n" + render_caps(built_from)
@@ -918,7 +938,7 @@ async def generate_for_run(run_id: str, app_name: str, only: list[str] | None = 
                 specs = [t for t in specs if t.name not in {f.name for f in fixed}] + fixed
                 fixed_by_test += [f.name for f in fixed if f.name not in fixed_by_test]
                 fixed_names = {f.name for f in fixed}
-                pending = fixed + [t for t in candidates if waiting.get(t.name) in fixed_names]
+                pending = fixed + [t for t in candidates if waiting.get(t.name) in fixed_names and t.name not in fixed_names]
             # A test whose setup tool failed proves nothing about the tool itself.
             for t in candidates:
                 needs = {c.tool for case in t.tests for c in case.setup}

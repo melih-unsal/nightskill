@@ -2015,6 +2015,97 @@ async def test_a_test_that_failed_in_the_setup_tool_runs_again_once_that_tool_is
     assert P.blocked_by("Error calling tool 'abiword_rotate': x", "abiword_rotate", {"abiword_open_image"}) is None
 
 
+@pytest.mark.db
+async def test_a_test_whose_setup_tool_fails_again_after_its_fix_gets_a_setup_without_it(db, tmp_path, monkeypatch):
+    # OpenRocket: every test set up with open_design, which never worked (the design was open at the start anyway).
+    # The four tools that waited for it never ran. Once its fix fails too, their tests are rewritten without it.
+    from contextlib import asynccontextmanager
+
+    import nightskill.generation.pipeline as P
+    from nightskill.memory import l2
+    from nightskill.memory.embeddings import embed_documents
+    from nightskill.sandbox.pool import Slot
+
+    monkeypatch.setattr(type(P.R.get_settings()), "outputs_dir", tmp_path, raising=False)
+    vec = (await embed_documents(["Open a design and run its simulations"]))[0]
+    l2_id, _ = await l2.store_inference(l2.Inference(kind="procedure", title="Run", confidence=0.95, sources=[],
+                                                     text="ctrl+o opens a design; Run simulations runs them."),
+                                        "homebank", "run-blocked", vec)
+
+    def spec(name: str, setup: list | None = None) -> dict:
+        button = "Open" if name.endswith("open_design") else "Run simulations"
+        test = {"args": [], "expect_contains": "apogee"}
+        if setup:
+            test["setup"] = setup
+        return {"name": name, "description": "Use it.", "returns": "text", "evidence": [l2_id], "params": [],
+                "steps": [{"op": "click", "role": "push button", "name": button}, {"op": "read", "source": "window"}],
+                "tests": [test]}
+
+    opener = spec("homebank_open_design")
+    runner = spec("homebank_run", [{"tool": "homebank_open_design", "args": []}])
+    prompts: list[str] = []
+
+    async def fake_invoke(ctx, messages, *, schema=None, **kw):  # noqa: ANN001, ARG001
+        prompts.append(str(messages[-1].content))
+        if len(prompts) == 1:
+            return None, S.CodegenOutput.model_validate({"tools": [opener, runner], "missing": []})
+        if "Only produce specs for these tools" in prompts[-1]:
+            fixed = [spec("homebank_open_design")]
+            if "homebank_run" in prompts[-1].split("\n")[0] or "these tools: homebank_open_design, homebank_run" in prompts[-1]:
+                fixed.append(spec("homebank_run"))  # its test now needs no setup: the design is open at the start
+            return None, S.CodegenOutput.model_validate({"tools": fixed})
+        return None, S.CodegenOutput.model_validate({"tools": [], "missing": []})
+
+    runs: list[list[str] | None] = []
+    setup_error = ("fastmcp.exceptions.ToolError: Error calling tool 'homebank_open_design': every step ran, but the "
+                   "window 'Error opening file' is still open")
+
+    async def fake_pytest(server_dir, url, timeout=900, on_test=None, only=None):  # noqa: ANN001, ARG001
+        runs.append(only)
+        import re
+        from pathlib import Path
+
+        tests = "".join(f.read_text() for f in Path(server_dir).rglob("test_*.py"))
+        run_test = tests[tests.find("def test_homebank_run_1"):]
+        uses_opener = re.search(r'call_tool\("homebank_open_design".*# setup', run_test.split("async def test_", 2)[1]
+                                if run_test.count("async def test_") > 1 else run_test) is not None
+        out = {"test_homebank_open_design_1": {"passed": False, "message": "AssertionError: 'Error opening file'"}}
+        out["test_homebank_run_1"] = ({"passed": False, "message": setup_error} if uses_opener
+                                       else {"passed": True, "message": ""})
+        return {k: v for k, v in out.items() if only is None or any(k.startswith(f"test_{n}_") for n in only)}
+
+    class Pool:
+        @asynccontextmanager
+        async def acquire(self, **kw):  # noqa: ANN003, ARG002
+            yield Slot(name="slot1", index=1, api_url="http://fake", vnc_url=""), None
+
+    monkeypatch.setattr(P, "invoke", fake_invoke)
+    monkeypatch.setattr(P, "run_pytest", fake_pytest)
+    monkeypatch.setattr(P, "get_pool", lambda: Pool())
+    result = await P.generate_for_run("run-blocked", "homebank", e2e=False)
+
+    assert {t["name"]: t["status"] for t in result["tools"]} == {"homebank_open_design": "failed", "homebank_run": "verified"}
+    fixes = [p for p in prompts if "Only produce specs for these tools" in p]
+    assert len(fixes) == 2
+    assert "Its own steps never ran" not in fixes[0]  # the first round only fixes open_design; run waits for it
+    assert "Its own steps never ran: its test's setup call to homebank_open_design failed" in fixes[1]
+
+
+def test_a_test_that_read_the_same_before_and_after_is_told_to_pick_another_item():
+    import nightskill.generation.pipeline as P
+
+    spec = S.ToolSpec.model_validate({"name": "app_open", "description": "Use to open a file.", "returns": "title",
+                                      "params": [{"name": "path", "type": "string", "description": "p"}],
+                                      "steps": [{"op": "type", "role": "text", "name": "File Name:", "text": "{path}"}],
+                                      "tests": [{"args": [{"name": "path", "value": "a.ork"}], "expect_contains": "a"}],
+                                      "evidence": [1]})
+    ran = {"test_app_open_1": {"passed": False, "message": "AssertionError: inconclusive: the tool read 'a (a.ork)', "
+                                                           "the same as before it acted"}}
+    notes = P._test_fix_notes([spec], ran, [], [])
+    assert "another item than the one open at the start" in notes
+    assert "another item" not in P._test_fix_notes([spec], {"test_app_open_1": {"passed": False, "message": "x"}}, [], [])
+
+
 def test_a_repair_round_report_keeps_the_first_rounds_failures_tests_and_e2e():
     import nightskill.generation.pipeline as P
 
