@@ -1,5 +1,5 @@
 {
-  "generated": "2026-12-21T17:37:03+00:00",
+  "generated": "2026-12-21T20:42:07+00:00",
   "apps": [
     {
       "name": "abiword",
@@ -1723,7 +1723,7 @@
         "badge.json": "e1887924cd1cf415c6da2b544bc5eaf84d28811be8f2f73d24e1687a6236bb8c",
         "badge.svg": "708f4c31b3b75c2103012e2b1c6a976e870da7c4f797c83095e859338821abef",
         "contributors.json": "2b83395aa55c77bc76ff4b0af81db6a3ea315368651e09163d1ee5b27730eec4",
-        "mcp_server/ns_runtime.py": "7d792e8f1fd03a50c412eee256bc295bb225b326a380ebcf32828c3889e7dfdb",
+        "mcp_server/ns_runtime.py": "c8624adc1fca10033d4bd2c5733264323e6ae8480492fa8821abbdead36c89c9",
         "mcp_server/requirements.txt": "92ec64cdffd761d398228fee785a418c7bd39a1ab24e7e0b61457ebb9e57c30d",
         "mcp_server/server.py": "9b586782db80d6258f13ef07d50fef45c1499d51ab6638983b3da4f0a0d47a55",
         "mcp_server/tests/pytest.ini": "cebdc9ab7501b884aefd675a8312e9c55e7d4c92d6fe930b72b5c60aa92edd44",
@@ -2510,6 +2510,125 @@
         "skills/libreoffice-writer-undo/SKILL.md": "98a29ff376f6b933f3e59d8f112ed228081389a5c6e12df66da72897b1bc9bb7",
         "skills/libreoffice-writer-update-selected-style/SKILL.md": "2a7af60ff45d86f7754eefb91e30071997a033e414e1a064e640217ce2a8f638",
         "skills/libreoffice-writer-write-text/SKILL.md": "68fd5b490be3f97a260a34940a55db4e20f722a47c535ab22b92e1b8e91f3856"
+      }
+    },
+    {
+      "name": "openrocket",
+      "title": "OpenRocket",
+      "kind": "desktop",
+      "platform": "linux",
+      "launch": "mkdir -p \"$HOME/.java/.userPrefs/OpenRocket\" \"$HOME/Documents\"; cp \"/opt/openrocket/examples/A simple model rocket.ork\" \"$HOME/Documents/simple-rocket.ork\"; printf '<?xml version=\"1.0\" encoding=\"UTF-8\" standalone=\"no\"?>\\n<!DOCTYPE map SYSTEM \"http://java.sun.com/dtd/preferences.dtd\">\\n<map MAP_XML_VERSION=\"1.0\">\\n<entry key=\"CheckUpdates\" value=\"false\"/>\\n<entry key=\"CheckBetaUpdates\" value=\"false\"/>\\n<entry key=\"IgnoreWelcome_24.12\" value=\"true\"/>\\n<entry key=\"ShowSaveRocketInfo\" value=\"false\"/>\\n<entry key=\"defaultDirectory\" value=\"%s/Documents\"/>\\n</map>\\n' \"$HOME\" > \"$HOME/.java/.userPrefs/OpenRocket/prefs.xml\"; /opt/openrocket/bin/openrocket -Duser.home=\"$HOME\" -Xbootclasspath/a:/usr/share/java/java-atk-wrapper.jar -Djavax.accessibility.assistive_technologies=org.GNOME.Accessibility.AtkWrapper -Dopenrocket.ignore-jre=true -jar /opt/openrocket/OpenRocket-24.12.jar \"$HOME/Documents/simple-rocket.ork\"",
+      "about": "Learn the model rocket simulator on the design it opens with, OpenRocket's example \"A simple model rocket\" (~/Documents/simple-rocket.ork). On the \"Flight simulations\" tab: run all simulations with \"Run simulations\" and read the results table (each row: Name, Configuration (the motor, as [C6-5]), Ap",
+      "tools": [
+        {
+          "name": "openrocket_set_nose_cone",
+          "description": "Sets the nose cone length (and optionally the shape) in the Nose Cone configuration dialog and applies it with OK. Returns the Length now shown after reopening is not needed; returns the design window title.",
+          "by": [
+            "melih-unsal"
+          ]
+        },
+        {
+          "name": "openrocket_set_body_tube_length",
+          "description": "Sets the body tube length in the Body Tube configuration dialog and applies it with OK. Returns the design window title.",
+          "by": [
+            "melih-unsal"
+          ]
+        },
+        {
+          "name": "openrocket_set_fins",
+          "description": "Sets the number of fins of the trapezoidal fin set and applies it with OK. Returns the design window title.",
+          "by": [
+            "melih-unsal"
+          ]
+        },
+        {
+          "name": "openrocket_list_motors",
+          "description": "Lists the motor mounts and their motors of the current flight configuration on the Motors & Configuration tab.",
+          "by": [
+            "melih-unsal"
+          ]
+        },
+        {
+          "name": "openrocket_list_configurations",
+          "description": "Lists the flight configurations and the motors mounted in the open design on the Motors & Configuration tab. Returns the visible configuration label and motors such as [A8-3] and [B4-4].",
+          "by": [
+            "melih-unsal"
+          ]
+        },
+        {
+          "name": "openrocket_read_file_name",
+          "description": "Reads the window title of the open design, which holds the design name and its file name. Returns the window title.",
+          "by": [
+            "melih-unsal"
+          ]
+        },
+        {
+          "name": "openrocket_run_simulations",
+          "description": "Runs all flight simulations of the open design on the Flight simulations tab. Returns the simulation rows with name, configuration, apogee, max velocity, time to apogee, flight time and optimum delay.",
+          "by": [
+            "melih-unsal"
+          ]
+        },
+        {
+          "name": "openrocket_save_design_as",
+          "description": "Saves the open design under a new bare file name in the Documents folder. Returns the window title showing the new file name.",
+          "by": [
+            "melih-unsal"
+          ]
+        }
+      ],
+      "contributors": [
+        {
+          "github": "melih-unsal",
+          "tools": 8
+        }
+      ],
+      "cost_usd": 0.2906,
+      "screens": 97,
+      "actions": 267,
+      "run_id": "openrocket-12211953-9002",
+      "learned_at": "2026-12-21",
+      "files": [
+        "app_graph.json",
+        "badge.json",
+        "badge.svg",
+        "contributors.json",
+        "mcp_server/ns_runtime.py",
+        "mcp_server/requirements.txt",
+        "mcp_server/server.py",
+        "mcp_server/tests/pytest.ini",
+        "mcp_server/tests/test_openrocket_tools.py",
+        "mcp_server/tool_specs.json",
+        "report.md",
+        "skills/openrocket-list-configurations/SKILL.md",
+        "skills/openrocket-list-motors/SKILL.md",
+        "skills/openrocket-read-file-name/SKILL.md",
+        "skills/openrocket-run-simulations/SKILL.md",
+        "skills/openrocket-save-design-as/SKILL.md",
+        "skills/openrocket-set-body-tube-length/SKILL.md",
+        "skills/openrocket-set-fins/SKILL.md",
+        "skills/openrocket-set-nose-cone/SKILL.md"
+      ],
+      "sha256": {
+        "app_graph.json": "65f00ad965b8f006cd7f86e205cebf8955e8f1685fcf6d1d92ea871210bce6a7",
+        "badge.json": "f4e34b1b86d51e36cc1d2257fefedd7689902abe7a203820a07d4b24224f1878",
+        "badge.svg": "ab710a2d08fd8766a0e4ad53ae40788b878a584d2d35758bc6db5303be7160e2",
+        "contributors.json": "39d5c1c855ab5350d1cb8a9e7abe574211ec8070cf8850249cabb7ad823ddce2",
+        "mcp_server/ns_runtime.py": "0d16291139e33adf60a03a33cd5dca955933ce5731ff313bd3bc4b7ff23ad038",
+        "mcp_server/requirements.txt": "92ec64cdffd761d398228fee785a418c7bd39a1ab24e7e0b61457ebb9e57c30d",
+        "mcp_server/server.py": "5991032aef9ce01f92f288cc5bff3e62064dc19d7732f95f0e328cd63047a0e4",
+        "mcp_server/tests/pytest.ini": "cebdc9ab7501b884aefd675a8312e9c55e7d4c92d6fe930b72b5c60aa92edd44",
+        "mcp_server/tests/test_openrocket_tools.py": "a9b65cd38f6ea0b42a5242cb11babe619b38e6137d54540afc70732673bbe671",
+        "mcp_server/tool_specs.json": "02730f0488de83a46a6d687d52bd43b716ae4a95f231ec2da83019a2dd9764e8",
+        "report.md": "1e9a0d12062d3b58328d2555ac863585fcca1c461a9c8f56e96c5adf98262352",
+        "skills/openrocket-list-configurations/SKILL.md": "72506e3bb7d22bc0a5c575a1891f2c91a749c047695f245985968c6b59066706",
+        "skills/openrocket-list-motors/SKILL.md": "a2f909dc6e6c7d5c9320d280317ed48b8e87c67afd13915da2c491e8f316176d",
+        "skills/openrocket-read-file-name/SKILL.md": "b8dc6be28054aefd5afea2f8cccdc20e3cdc978041e91a67bac55bb88d67a334",
+        "skills/openrocket-run-simulations/SKILL.md": "c554dc4bdc1276e33b6d10aec9ef60c8e74ad6ccc3d01919cecbb0961b09045a",
+        "skills/openrocket-save-design-as/SKILL.md": "536cd04adb7d52feb6366cc31d91444fac4a1ef8aa8c19a106d24494a8d86f9a",
+        "skills/openrocket-set-body-tube-length/SKILL.md": "bc1daedb8928e744270c6ea2346a7f9e39f23c613fec5c2f00e395fdaa32a99a",
+        "skills/openrocket-set-fins/SKILL.md": "23e176b6a491a3cd7d787609c5c3b8d1f71a8f983019796071da0d0cb5131583",
+        "skills/openrocket-set-nose-cone/SKILL.md": "2a3a6c226bc304406ff95dff075af87c8f82323821ea664ab84d595977a53f01"
       }
     },
     {

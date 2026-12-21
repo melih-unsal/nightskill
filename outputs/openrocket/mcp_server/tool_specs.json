@@ -1,0 +1,885 @@
+{
+  "openrocket_set_nose_cone": {
+    "name": "openrocket_set_nose_cone",
+    "description": "Sets the nose cone length (and optionally the shape) in the Nose Cone configuration dialog and applies it with OK. Returns the Length now shown after reopening is not needed; returns the design window title.",
+    "params": [
+      {
+        "name": "length",
+        "type": "number",
+        "description": "New nose cone length, e.g. 12",
+        "options": null
+      }
+    ],
+    "steps": [
+      {
+        "op": "key",
+        "role": null,
+        "name": null,
+        "text": null,
+        "keys": "Escape",
+        "param": null,
+        "clear": false,
+        "seconds": null,
+        "source": null,
+        "state": null,
+        "css": null,
+        "optional": false,
+        "mode": null
+      },
+      {
+        "op": "click",
+        "role": "page tab",
+        "name": "Rocket design",
+        "text": null,
+        "keys": null,
+        "param": null,
+        "clear": false,
+        "seconds": null,
+        "source": null,
+        "state": null,
+        "css": null,
+        "optional": false,
+        "mode": null
+      },
+      {
+        "op": "click",
+        "role": "tree item",
+        "name": "Nose cone",
+        "text": null,
+        "keys": null,
+        "param": null,
+        "clear": false,
+        "seconds": null,
+        "source": null,
+        "state": null,
+        "css": null,
+        "optional": false,
+        "mode": null
+      },
+      {
+        "op": "click",
+        "role": "push button",
+        "name": "Edit",
+        "text": null,
+        "keys": null,
+        "param": null,
+        "clear": false,
+        "seconds": null,
+        "source": null,
+        "state": null,
+        "css": null,
+        "optional": false,
+        "mode": null
+      },
+      {
+        "op": "type",
+        "role": "spin button",
+        "name": "Length",
+        "text": "{length}",
+        "keys": null,
+        "param": null,
+        "clear": true,
+        "seconds": null,
+        "source": null,
+        "state": null,
+        "css": null,
+        "optional": false,
+        "mode": null
+      },
+      {
+        "op": "key",
+        "role": null,
+        "name": null,
+        "text": null,
+        "keys": "Tab",
+        "param": null,
+        "clear": false,
+        "seconds": null,
+        "source": null,
+        "state": null,
+        "css": null,
+        "optional": false,
+        "mode": null
+      },
+      {
+        "op": "click",
+        "role": "push button",
+        "name": "OK",
+        "text": null,
+        "keys": null,
+        "param": null,
+        "clear": false,
+        "seconds": null,
+        "source": null,
+        "state": null,
+        "css": null,
+        "optional": false,
+        "mode": null
+      },
+      {
+        "op": "read",
+        "role": null,
+        "name": null,
+        "text": null,
+        "keys": null,
+        "param": null,
+        "clear": false,
+        "seconds": null,
+        "source": "window",
+        "state": null,
+        "css": null,
+        "optional": false,
+        "mode": null
+      }
+    ],
+    "returns": "window title of the design (asterisk marks modified)",
+    "tests": [
+      {
+        "args": [
+          {
+            "name": "length",
+            "value": "12"
+          }
+        ],
+        "setup": [],
+        "expect_contains": "*",
+        "expect_equals": null,
+        "contrast": null,
+        "options": null
+      }
+    ],
+    "evidence": [
+      221,
+      162,
+      201,
+      205
+    ],
+    "confidence": 0.85,
+    "confidence_why": "",
+    "capability": null,
+    "read_only": false,
+    "destructive": false,
+    "destructive_why": null,
+    "never": null,
+    "untested": null
+  },
+  "openrocket_set_body_tube_length": {
+    "name": "openrocket_set_body_tube_length",
+    "description": "Sets the body tube length in the Body Tube configuration dialog and applies it with OK. Returns the design window title.",
+    "params": [
+      {
+        "name": "length",
+        "type": "number",
+        "description": "New body tube length, e.g. 24",
+        "options": null
+      }
+    ],
+    "steps": [
+      {
+        "op": "click",
+        "role": "page tab",
+        "name": "Rocket design",
+        "text": null,
+        "keys": null,
+        "param": null,
+        "clear": false,
+        "seconds": null,
+        "source": null,
+        "state": null,
+        "css": null,
+        "optional": false,
+        "mode": null
+      },
+      {
+        "op": "click",
+        "role": "tree item",
+        "name": "Body tube",
+        "text": null,
+        "keys": null,
+        "param": null,
+        "clear": false,
+        "seconds": null,
+        "source": null,
+        "state": null,
+        "css": null,
+        "optional": false,
+        "mode": null
+      },
+      {
+        "op": "click",
+        "role": "push button",
+        "name": "Edit",
+        "text": null,
+        "keys": null,
+        "param": null,
+        "clear": false,
+        "seconds": null,
+        "source": null,
+        "state": null,
+        "css": null,
+        "optional": false,
+        "mode": null
+      },
+      {
+        "op": "type",
+        "role": "spin button",
+        "name": "Length",
+        "text": "{length}",
+        "keys": null,
+        "param": null,
+        "clear": true,
+        "seconds": null,
+        "source": null,
+        "state": null,
+        "css": null,
+        "optional": false,
+        "mode": null
+      },
+      {
+        "op": "key",
+        "role": null,
+        "name": null,
+        "text": null,
+        "keys": "Tab",
+        "param": null,
+        "clear": false,
+        "seconds": null,
+        "source": null,
+        "state": null,
+        "css": null,
+        "optional": false,
+        "mode": null
+      },
+      {
+        "op": "click",
+        "role": "push button",
+        "name": "OK",
+        "text": null,
+        "keys": null,
+        "param": null,
+        "clear": false,
+        "seconds": null,
+        "source": null,
+        "state": null,
+        "css": null,
+        "optional": false,
+        "mode": null
+      },
+      {
+        "op": "read",
+        "role": null,
+        "name": null,
+        "text": null,
+        "keys": null,
+        "param": null,
+        "clear": false,
+        "seconds": null,
+        "source": "window",
+        "state": null,
+        "css": null,
+        "optional": false,
+        "mode": null
+      }
+    ],
+    "returns": "window title of the design (asterisk marks modified)",
+    "tests": [
+      {
+        "args": [
+          {
+            "name": "length",
+            "value": "24"
+          }
+        ],
+        "setup": [],
+        "expect_contains": "*",
+        "expect_equals": null,
+        "contrast": null,
+        "options": null
+      }
+    ],
+    "evidence": [
+      163,
+      165
+    ],
+    "confidence": 0.7,
+    "confidence_why": "",
+    "capability": null,
+    "read_only": false,
+    "destructive": false,
+    "destructive_why": null,
+    "never": null,
+    "untested": null
+  },
+  "openrocket_set_fins": {
+    "name": "openrocket_set_fins",
+    "description": "Sets the number of fins of the trapezoidal fin set and applies it with OK. Returns the design window title.",
+    "params": [
+      {
+        "name": "count",
+        "type": "integer",
+        "description": "Number of fins, e.g. 4",
+        "options": null
+      }
+    ],
+    "steps": [
+      {
+        "op": "click",
+        "role": "page tab",
+        "name": "Rocket design",
+        "text": null,
+        "keys": null,
+        "param": null,
+        "clear": false,
+        "seconds": null,
+        "source": null,
+        "state": null,
+        "css": null,
+        "optional": false,
+        "mode": null
+      },
+      {
+        "op": "click",
+        "role": "tree item",
+        "name": "Trapezoidal fin set",
+        "text": null,
+        "keys": null,
+        "param": null,
+        "clear": false,
+        "seconds": null,
+        "source": null,
+        "state": null,
+        "css": null,
+        "optional": false,
+        "mode": null
+      },
+      {
+        "op": "click",
+        "role": "push button",
+        "name": "Edit",
+        "text": null,
+        "keys": null,
+        "param": null,
+        "clear": false,
+        "seconds": null,
+        "source": null,
+        "state": null,
+        "css": null,
+        "optional": false,
+        "mode": null
+      },
+      {
+        "op": "type",
+        "role": "spin button",
+        "name": "The number of fins in the fin set.",
+        "text": "{count}",
+        "keys": null,
+        "param": null,
+        "clear": true,
+        "seconds": null,
+        "source": null,
+        "state": null,
+        "css": null,
+        "optional": false,
+        "mode": null
+      },
+      {
+        "op": "key",
+        "role": null,
+        "name": null,
+        "text": null,
+        "keys": "Tab",
+        "param": null,
+        "clear": false,
+        "seconds": null,
+        "source": null,
+        "state": null,
+        "css": null,
+        "optional": false,
+        "mode": null
+      },
+      {
+        "op": "click",
+        "role": "push button",
+        "name": "OK",
+        "text": null,
+        "keys": null,
+        "param": null,
+        "clear": false,
+        "seconds": null,
+        "source": null,
+        "state": null,
+        "css": null,
+        "optional": false,
+        "mode": null
+      },
+      {
+        "op": "read",
+        "role": null,
+        "name": null,
+        "text": null,
+        "keys": null,
+        "param": null,
+        "clear": false,
+        "seconds": null,
+        "source": "window",
+        "state": null,
+        "css": null,
+        "optional": false,
+        "mode": null
+      }
+    ],
+    "returns": "window title of the design",
+    "tests": [
+      {
+        "args": [
+          {
+            "name": "count",
+            "value": "4"
+          }
+        ],
+        "setup": [],
+        "expect_contains": "*",
+        "expect_equals": null,
+        "contrast": null,
+        "options": null
+      }
+    ],
+    "evidence": [
+      183,
+      175
+    ],
+    "confidence": 0.6,
+    "confidence_why": "",
+    "capability": null,
+    "read_only": false,
+    "destructive": false,
+    "destructive_why": null,
+    "never": null,
+    "untested": null
+  },
+  "openrocket_list_motors": {
+    "name": "openrocket_list_motors",
+    "description": "Lists the motor mounts and their motors of the current flight configuration on the Motors & Configuration tab.",
+    "params": [],
+    "steps": [
+      {
+        "op": "click",
+        "role": "page tab",
+        "name": "Motors & Configuration",
+        "text": null,
+        "keys": null,
+        "param": null,
+        "clear": false,
+        "seconds": null,
+        "source": null,
+        "state": null,
+        "css": null,
+        "optional": false,
+        "mode": null
+      },
+      {
+        "op": "read",
+        "role": null,
+        "name": null,
+        "text": null,
+        "keys": null,
+        "param": null,
+        "clear": false,
+        "seconds": null,
+        "source": "texts",
+        "state": null,
+        "css": null,
+        "optional": false,
+        "mode": null
+      }
+    ],
+    "returns": "visible texts including mounts and motors like [A8-3]",
+    "tests": [
+      {
+        "args": [],
+        "setup": [],
+        "expect_contains": "A8-3",
+        "expect_equals": null,
+        "contrast": null,
+        "options": null
+      }
+    ],
+    "evidence": [
+      212,
+      142,
+      143
+    ],
+    "confidence": 0.7,
+    "confidence_why": "",
+    "capability": null,
+    "read_only": true,
+    "destructive": false,
+    "destructive_why": null,
+    "never": null,
+    "untested": null
+  },
+  "openrocket_list_configurations": {
+    "name": "openrocket_list_configurations",
+    "description": "Lists the flight configurations and the motors mounted in the open design on the Motors & Configuration tab. Returns the visible configuration label and motors such as [A8-3] and [B4-4].",
+    "params": [],
+    "steps": [
+      {
+        "op": "key",
+        "role": null,
+        "name": null,
+        "text": null,
+        "keys": "Escape",
+        "param": null,
+        "clear": false,
+        "seconds": null,
+        "source": null,
+        "state": null,
+        "css": null,
+        "optional": false,
+        "mode": null
+      },
+      {
+        "op": "click",
+        "role": "page tab",
+        "name": "Motors & Configuration",
+        "text": null,
+        "keys": null,
+        "param": null,
+        "clear": false,
+        "seconds": null,
+        "source": null,
+        "state": null,
+        "css": null,
+        "optional": false,
+        "mode": null
+      },
+      {
+        "op": "read",
+        "role": null,
+        "name": null,
+        "text": null,
+        "keys": null,
+        "param": null,
+        "clear": false,
+        "seconds": null,
+        "source": "texts",
+        "state": null,
+        "css": null,
+        "optional": false,
+        "mode": null
+      }
+    ],
+    "returns": "Text of the Motors & Configuration tab with mounts, motors and configuration label.",
+    "tests": [
+      {
+        "args": [],
+        "setup": [],
+        "expect_contains": "Inner Tube",
+        "expect_equals": null,
+        "contrast": null,
+        "options": null
+      }
+    ],
+    "evidence": [
+      77,
+      137,
+      142,
+      143
+    ],
+    "confidence": 0.75,
+    "confidence_why": "",
+    "capability": null,
+    "read_only": true,
+    "destructive": false,
+    "destructive_why": null,
+    "never": null,
+    "untested": null
+  },
+  "openrocket_read_file_name": {
+    "name": "openrocket_read_file_name",
+    "description": "Reads the window title of the open design, which holds the design name and its file name. Returns the window title.",
+    "params": [],
+    "steps": [
+      {
+        "op": "key",
+        "role": null,
+        "name": null,
+        "text": null,
+        "keys": "Escape",
+        "param": null,
+        "clear": false,
+        "seconds": null,
+        "source": null,
+        "state": null,
+        "css": null,
+        "optional": false,
+        "mode": null
+      },
+      {
+        "op": "read",
+        "role": null,
+        "name": null,
+        "text": null,
+        "keys": null,
+        "param": null,
+        "clear": false,
+        "seconds": null,
+        "source": "window",
+        "state": null,
+        "css": null,
+        "optional": false,
+        "mode": null
+      }
+    ],
+    "returns": "Window title such as 'A simple model rocket (simple-rocket.ork)'.",
+    "tests": [
+      {
+        "args": [],
+        "setup": [],
+        "expect_contains": "simple",
+        "expect_equals": null,
+        "contrast": null,
+        "options": null
+      }
+    ],
+    "evidence": [
+      99,
+      141
+    ],
+    "confidence": 0.8,
+    "confidence_why": "",
+    "capability": null,
+    "read_only": true,
+    "destructive": false,
+    "destructive_why": null,
+    "never": null,
+    "untested": null
+  },
+  "openrocket_run_simulations": {
+    "name": "openrocket_run_simulations",
+    "description": "Runs all flight simulations of the open design on the Flight simulations tab. Returns the simulation rows with name, configuration, apogee, max velocity, time to apogee, flight time and optimum delay.",
+    "params": [],
+    "steps": [
+      {
+        "op": "key",
+        "role": null,
+        "name": null,
+        "text": null,
+        "keys": "Escape",
+        "param": null,
+        "clear": false,
+        "seconds": null,
+        "source": null,
+        "state": null,
+        "css": null,
+        "optional": false,
+        "mode": null
+      },
+      {
+        "op": "click",
+        "role": "page tab",
+        "name": "Flight simulations",
+        "text": null,
+        "keys": null,
+        "param": null,
+        "clear": false,
+        "seconds": null,
+        "source": null,
+        "state": null,
+        "css": null,
+        "optional": false,
+        "mode": null
+      },
+      {
+        "op": "click",
+        "role": "push button",
+        "name": "Run simulations",
+        "text": null,
+        "keys": null,
+        "param": null,
+        "clear": false,
+        "seconds": null,
+        "source": null,
+        "state": null,
+        "css": null,
+        "optional": false,
+        "mode": null
+      },
+      {
+        "op": "wait",
+        "role": null,
+        "name": null,
+        "text": null,
+        "keys": null,
+        "param": null,
+        "clear": false,
+        "seconds": 5.0,
+        "source": null,
+        "state": null,
+        "css": null,
+        "optional": false,
+        "mode": null
+      },
+      {
+        "op": "read",
+        "role": null,
+        "name": null,
+        "text": null,
+        "keys": null,
+        "param": null,
+        "clear": false,
+        "seconds": null,
+        "source": "texts",
+        "state": null,
+        "css": null,
+        "optional": false,
+        "mode": null
+      }
+    ],
+    "returns": "Text of the Flight simulations tab listing each simulation with its results.",
+    "tests": [
+      {
+        "args": [],
+        "setup": [],
+        "expect_contains": "Simulation 1",
+        "expect_equals": null,
+        "contrast": null,
+        "options": null
+      }
+    ],
+    "evidence": [
+      55,
+      80,
+      121,
+      122,
+      128
+    ],
+    "confidence": 0.8,
+    "confidence_why": "",
+    "capability": null,
+    "read_only": false,
+    "destructive": false,
+    "destructive_why": null,
+    "never": null,
+    "untested": null
+  },
+  "openrocket_save_design_as": {
+    "name": "openrocket_save_design_as",
+    "description": "Saves the open design under a new bare file name in the Documents folder. Returns the window title showing the new file name.",
+    "params": [
+      {
+        "name": "file_name",
+        "type": "string",
+        "description": "Bare file name without slashes, e.g. my-rocket.ork",
+        "options": null
+      }
+    ],
+    "steps": [
+      {
+        "op": "key",
+        "role": null,
+        "name": null,
+        "text": null,
+        "keys": "ctrl+shift+s",
+        "param": null,
+        "clear": false,
+        "seconds": null,
+        "source": null,
+        "state": null,
+        "css": null,
+        "optional": false,
+        "mode": null
+      },
+      {
+        "op": "type",
+        "role": "text",
+        "name": "File Name:",
+        "text": "{file_name}",
+        "keys": null,
+        "param": null,
+        "clear": true,
+        "seconds": null,
+        "source": null,
+        "state": null,
+        "css": null,
+        "optional": false,
+        "mode": null
+      },
+      {
+        "op": "click",
+        "role": "push button",
+        "name": "Save",
+        "text": null,
+        "keys": null,
+        "param": null,
+        "clear": false,
+        "seconds": null,
+        "source": null,
+        "state": null,
+        "css": null,
+        "optional": false,
+        "mode": null
+      },
+      {
+        "op": "click",
+        "role": "push button",
+        "name": "Yes",
+        "text": null,
+        "keys": null,
+        "param": null,
+        "clear": false,
+        "seconds": null,
+        "source": null,
+        "state": null,
+        "css": null,
+        "optional": true,
+        "mode": null
+      },
+      {
+        "op": "read",
+        "role": null,
+        "name": null,
+        "text": null,
+        "keys": null,
+        "param": null,
+        "clear": false,
+        "seconds": null,
+        "source": "window",
+        "state": null,
+        "css": null,
+        "optional": false,
+        "mode": null
+      }
+    ],
+    "returns": "Window title containing the new file name.",
+    "tests": [
+      {
+        "args": [
+          {
+            "name": "file_name",
+            "value": "nightskill-test2.ork"
+          }
+        ],
+        "setup": [],
+        "expect_contains": "nightskill-test2.ork",
+        "expect_equals": null,
+        "contrast": null,
+        "options": null
+      }
+    ],
+    "evidence": [
+      73,
+      93,
+      95,
+      99
+    ],
+    "confidence": 0.85,
+    "confidence_why": "",
+    "capability": null,
+    "read_only": false,
+    "destructive": false,
+    "destructive_why": null,
+    "never": null,
+    "untested": null
+  }
+}

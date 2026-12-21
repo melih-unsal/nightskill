@@ -1,0 +1,18 @@
+{
+  "contributors": [
+    {
+      "github": "melih-unsal",
+      "tools": [
+        "openrocket_list_configurations",
+        "openrocket_list_motors",
+        "openrocket_read_file_name",
+        "openrocket_run_simulations",
+        "openrocket_save_design_as",
+        "openrocket_set_body_tube_length",
+        "openrocket_set_fins",
+        "openrocket_set_nose_cone"
+      ],
+      "at": "2026-12-21"
+    }
+  ]
+}
