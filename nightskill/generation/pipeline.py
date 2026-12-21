@@ -24,18 +24,19 @@ from nightskill.db.tables import cost_entries, memory_l2, memory_l3, runs, skill
 from nightskill.events import emit
 from nightskill.generation import render as R
 from nightskill.generation.specs import (QUERY_ROLES, SEARCH_NAME, CodegenOutput, ToolSpec, acts_for_real, annotate, clean_name,
-                                         confidence_from_evidence,
+                                         called_by_tests, confidence_from_evidence, reads_first, reads_only,
                                          grounding_problem, mark_untested, name_the_contact,
                                          simplify_batch,
                                          seen_controls, repeats_other_tool, same_steps, setup_problem,
                                          add_contrast, ground_options, seen_toggles, validate_spec)
 from nightskill.drivers.base import account_mode
-from nightskill.generation.testing import claude_e2e, e2e_case, removed_rows, run_pytest
+from nightskill.generation.testing import claude_e2e, e2e_case, removed_rows, run_pytest, step_traces, trace_file
 from nightskill.log import get_logger
 from nightskill.memory import lessons as lesson_store
 from nightskill.memory.l2 import consolidate_all
 from nightskill.models.llm import CallContext, invoke
 from nightskill.prompts import render
+from nightskill.runtime.ns_runtime import CHECK_FAILED
 from nightskill.sandbox.pool import app_platform, get_pool
 
 log = get_logger(__name__)
@@ -164,8 +165,10 @@ def render_caps(caps: list[dict[str, Any]]) -> str:
 
 
 def describe_tools(tools: Any) -> str:
-    """The tools built so far, for a "more tools" round: name, parameters and what each does."""
-    return "\n".join(f"- {t.name}({', '.join(p.name for p in t.params)}): {t.description[:160]}" for t in tools) or "(none)"
+    """The tools built so far, for a "more tools" round: name, parameters and what each does, the ones that only
+    read first (a test can check another tool's effect with them)."""
+    return "\n".join(f"- {t.name}({', '.join(p.name for p in t.params)}){' [only reads]' if reads_only(t) else ''}: "
+                     f"{t.description[:160]}" for t in reads_first(list(tools))) or "(none)"
 
 
 def render_results(results: list[dict[str, Any]]) -> str:
@@ -211,6 +214,43 @@ async def _screens_and_edges(app: str) -> tuple[str, str]:
         elif e["to_hash"] != "?":
             ed.append(f"- {e['description'][:200]}")
     return "\n\n".join(screens) or "(none)", "\n".join(ed) or "(none)"
+
+
+def describe_screen(window: str, elements: list[str], texts: list[str], controls: int = 30) -> str:
+    """A screen in a few lines for codegen: its window, its main texts and its controls without their ids."""
+    seen_texts = list(dict.fromkeys(t.strip()[:60] for t in texts if str(t).strip()))[:10]
+    lines = [f"- window {window!r}"]
+    if seen_texts:
+        lines.append("- texts: " + " | ".join(repr(t) for t in seen_texts))
+    shown = [re.sub(r"^e\d+\s+", "", str(line).strip())[:60] for line in elements if str(line).strip()]
+    if shown:
+        lines.append("- controls: " + "; ".join(shown[:controls]) + (f"; and {len(shown) - controls} more"
+                                                                     if len(shown) > controls else ""))
+    return "\n".join(lines)
+
+
+def _saved_texts(state_hash: str) -> list[str]:
+    """The visible texts of a screen, from the snapshot an explorer saved of it (the graph keeps only controls)."""
+    root = get_settings().runs_dir
+    for path in sorted(root.glob(f"*/snapshots/{state_hash}.json")) if root.is_dir() else []:
+        try:
+            return [str(t) for t in json.loads(path.read_text()).get("texts") or []]
+        except (OSError, ValueError, AttributeError):
+            continue
+    return []
+
+
+async def first_screen(app: str) -> str:
+    """What a fresh copy of the app shows before any tool runs: the screen every explored route starts from (the
+    first recorded action's), else the first screen recorded. In a real OpenRocket run a test opened the design that
+    was open at launch already and read the same title before and after: codegen did not know what the app starts
+    with. "" when nothing was recorded."""
+    states = await graph_store.all_states(app)
+    if not states:
+        return ""
+    by_hash = {s["hash"]: s for s in states}
+    start = next((by_hash[e["from_hash"]] for e in await graph_store.all_edges(app) if e["from_hash"] in by_hash), states[0])
+    return describe_screen(start["window"] or "", list(start["elements"] or []), _saved_texts(start["hash"]))
 
 
 NOT_FOUND = re.compile(r"not found in the current (?:page|screen): (.+?) '(.+?)'(?:;|$)")
@@ -265,17 +305,66 @@ CALL_ERROR_RX = re.compile(r"Error calling tool '(\w+)'")
 def blocked_by(reason: str, name: str, names: set[str]) -> str | None:
     """The tool of this server whose call in a test's `setup` failed, when that is why the test of `name` failed: the
     tool itself was never run, so there is nothing in it to fix, and its test runs again once that tool is fixed."""
-    for other in CALL_ERROR_RX.findall(reason or ""):
+    # A check call runs after the tool: when it fails, the tool's own steps did run.
+    for other in CALL_ERROR_RX.findall((reason or "").split(CHECK_FAILED)[0]):
         if other != name and other in names:
             return other
     return None
 
 
+def own_calls(name: str, traces: dict[str, list[dict[str, Any]]]) -> list[dict[str, Any]]:
+    """The calls of a tool in its own tests (not the setup calls of other tools there), in the order they ran."""
+    return [c for test, calls in sorted(traces.items()) if test.startswith(f"test_{name}_")
+            for c in calls if c.get("tool") == name]
+
+
+def diagnose(calls: list[dict[str, Any]]) -> str:
+    """One or two lines on what the steps of a failed tool did in the app, from the trace its test's call left
+    (ns_runtime): a window that opened after a step and was still open, or the step whose control was not on the
+    screen, with what the screen had instead. No model call: the error text alone said "element not found" and
+    "inconclusive", not which step went wrong. "" when there is no trace (the app was not reachable)."""
+    if not calls:
+        return ""
+    call = next((c for c in calls if c.get("error")), calls[0])
+    steps = [st for st in call.get("steps") or [] if isinstance(st, dict) and "n" in st]
+    by_n = {st["n"]: st for st in steps}
+    seen = [e for e in call.get("seen") or [] if isinstance(e, dict)]
+    lines = []
+    if seen and seen[0].get("after") == 0:  # the windows before the first step: what is new after it
+        was = set(seen[0].get("windows") or [])
+
+        def opened(e: dict[str, Any]) -> str:
+            front, now = e.get("window") or "", e.get("windows") or []
+            return front if front and front not in was and len(now) > len(was) else ""
+        window = opened(seen[-1])
+        if window and seen[-1].get("after"):
+            first = seen[-1]
+            for e in reversed(seen):
+                if opened(e) != window or not e.get("after"):
+                    break
+                first = e
+            k = first["after"]
+            what = f" ({by_n[k]['step']})" if k in by_n else ""
+            lines.append(f"step {k}{what} ran; then a window {window!r} was open")
+    failed = next((st for st in steps if not st.get("ran")), None)
+    if failed and failed.get("missing"):
+        want = failed["missing"]
+        near = failed.get("near") or []
+        lines.append(f"step {failed['n']}: no {want.get('role')} named {want.get('name')!r} on the screen"
+                     + (f"; the screen had {', '.join(near)}" if near else ""))
+    elif failed:
+        lines.append(f"step {failed['n']} ({failed.get('step')}) failed: {str(failed.get('error') or '')[:160]}")
+    elif not lines and steps and seen:
+        lines.append(f"all {len(steps)} steps ran; at the end the window was {seen[-1].get('window') or ''!r}")
+    return "; ".join(lines[:2])
+
+
 def _test_fix_notes(failing: list[ToolSpec], ran: dict[str, Any], results: list[dict[str, Any]],
                     usable: list[ToolSpec] | None = None, routes: dict[str, str] | None = None,
-                    blocked: dict[str, tuple[str, str]] | None = None) -> str:
+                    blocked: dict[str, tuple[str, str]] | None = None, diagnosis: dict[str, str] | None = None) -> str:
     """What each failed tool did, what its test expected and what it got, for one codegen fix. `blocked` names the
-    tools whose test never ran them, because a setup call to another tool failed: (that tool, its failure)."""
+    tools whose test never ran them, because a setup call to another tool failed: (that tool, its failure).
+    `diagnosis`: what the steps of each tool did in the app, step by step (see `diagnose`)."""
     notes = []
     blocked = blocked or {}
     passed = ", ".join(t.name for t in usable or []) or "none"
@@ -287,7 +376,9 @@ def _test_fix_notes(failing: list[ToolSpec], ran: dict[str, Any], results: list[
         for i, case in enumerate(t.tests, start=1):
             got = (ran.get(f"test_{t.name}_{i}") or {}).get("message", "")
             setup = ", ".join(f"{c.tool}({', '.join(f'{a.name}={a.value!r}' for a in c.args)})" for c in case.setup) or "none"
-            tests.append(f"test {i}: args {[f'{a.name}={a.value!r}' for a in case.args]}, setup {setup}, "
+            checked = (f", check {case.check.tool}({', '.join(f'{a.name}={a.value!r}' for a in case.check.args)}) "
+                       f"holds {case.check.expect_contains!r}") if case.check else ""
+            tests.append(f"test {i}: args {[f'{a.name}={a.value!r}' for a in case.args]}, setup {setup}{checked}, "
                          f"expected {case.expect_equals or case.expect_contains!r}" + (f", failed: {got[:300]}" if got else ", passed"))
         names = {st.name for st in t.steps if st.name}
         label = [n for n in names if any(f"got {n!r}" in (v or {}).get("message", "") for v in ran.values())]
@@ -302,6 +393,8 @@ def _test_fix_notes(failing: list[ToolSpec], ran: dict[str, Any], results: list[
                      "Choose args whose result differs from how the app starts: for a tool that opens, selects or "
                      "switches to something, another item than the one open at the start (another file, tab or row), "
                      "or a setup that first moves away from it.")
+        if (diagnosis or {}).get(t.name) and t.name not in blocked:
+            hint += f"\n  What its steps did in the app: {diagnosis[t.name]}."
         if t.name in blocked:
             other, why = blocked[t.name]
             hint += (f"\n  Its own steps never ran: its test's setup call to {other} failed ({why[:200]}). Keep its "
@@ -309,11 +402,18 @@ def _test_fix_notes(failing: list[ToolSpec], ran: dict[str, Any], results: list[
                      f"setup; else set it up with tools that passed ({passed}). Call {other} only if nothing else can.")
         notes.append(f"- {t.name}: steps [{steps}]\n  " + "\n  ".join(tests) + hint)
     where = render_results(results)
+    usable = reads_first(list(usable or []))
+    readers = [t.name for t in usable if reads_only(t)]
+    # A verified read tool is an oracle: a tool whose own read cannot show its effect (a window title that stays the
+    # same after a design is opened) is judged by what that tool reads after it acted.
+    oracle = (f"\nA test may also end with `check`: a call to one of the verified tools that only read ({', '.join(readers)}),"
+              " with its args and the text its answer must hold after the tool acted and not before. Use it when the "
+              "tool's own read cannot show its effect." if readers else "")
     return ("\n".join(notes) + "\n\nCommon causes: every test starts from a fresh, empty app, so data the tool reads or "
             "changes (document text, a task) must be created by `setup` calls to other tools; the result must be read "
             "where it appears, not from a button or a dialog that was closed. Where results appear:\n" + where
             + "\n\nTools a test may call in `setup` (exact names): "
-            + (", ".join(f"{t.name}({', '.join(p.name for p in t.params)})" for t in usable or []) or "none"))
+            + (", ".join(f"{t.name}({', '.join(p.name for p in t.params)})" for t in usable) or "none") + oracle)
 
 
 async def flagged_controls(app: str) -> set[tuple[str, str]]:
@@ -524,6 +624,7 @@ async def generate_for_run(run_id: str, app_name: str, only: list[str] | None = 
     knowledge, allowed, l2_items = await _knowledge(app_name, f"{app.get('tool_hint', '')} {app.get('goal', '')}")
     results = await result_targets(app_name)
     screens, edges = await _screens_and_edges(app_name)
+    first = await first_screen(app_name)
 
     await emit(run_id, "generation", {"phase": "codegen", "knowledge_items": len(allowed)})
     seen_css = await _seen_selectors(app_name)
@@ -566,6 +667,7 @@ async def generate_for_run(run_id: str, app_name: str, only: list[str] | None = 
         results=render_results(results), outward=app.get("outward") or [], account=account_mode(),
         support=app.get("support") or [], samples=samples.describe() if app.get("kind") != "web" else "",
         start=start[:300], lessons=lesson_store.render(await lesson_store.app_toolkit(app), "build"),
+        first_screen=first,
     )
 
     web = app.get("kind") == "web"
@@ -637,9 +739,10 @@ async def generate_for_run(run_id: str, app_name: str, only: list[str] | None = 
             usable = {t.name for t in ok} | set(others)
             changed = False
             for t in list(ok):
-                lost = sorted({c.tool for case in t.tests for c in case.setup} - usable)
+                lost = sorted(called_by_tests(t) - usable)
                 if lost:
-                    bad[t.name] = f"its test setup uses {', '.join(lost)}, which was rejected: set up with a tool that ships"
+                    bad[t.name] = (f"its test setup or check uses {', '.join(lost)}, which was rejected: use a tool "
+                                   "that ships")
                     ok.remove(t)
                     changed = True
         return ok, bad
@@ -829,6 +932,8 @@ async def generate_for_run(run_id: str, app_name: str, only: list[str] | None = 
     server_dir = None
     fixed_by_test: list[str] = []
     if candidates:
+        # Tools that only read are verified first: the tests of the tools that change the app check with them.
+        candidates = reads_first(candidates)
         await emit(run_id, "generation", {"phase": "testing", "tools": [t.name for t in candidates]})
         async with contextlib.AsyncExitStack() as stack:
             pool = get_pool()
@@ -853,15 +958,14 @@ async def generate_for_run(run_id: str, app_name: str, only: list[str] | None = 
             for round_ in range(FIX_ROUNDS + 1):
                 # Tools verified earlier ship with the test server too: tests use them to set up data.
                 ready = {t.name: t for t in candidates if status.get(t.name) == "verified"}
-                testable = pending + [t for n, t in {**kept, **ready}.items() if n not in {p.name for p in pending}]
+                testable = reads_first(pending + [t for n, t in {**kept, **ready}.items() if n not in {p.name for p in pending}])
                 # A test that sets up with a tool missing from this server (it failed and was not fixed) cannot run.
                 # That holds for a tool verified in an earlier round too: its setup tool may have failed since.
-                while lost := [t for t in testable if {c.tool for case in t.tests for c in case.setup}
-                               - {x.name for x in testable}]:
+                while lost := [t for t in testable if called_by_tests(t) - {x.name for x in testable}]:
                     for t in lost:
                         if t.name not in kept:
                             status[t.name] = "failed"
-                            reasons[t.name] = "its test setup uses a tool that failed its own test"
+                            reasons[t.name] = "its test setup or check uses a tool that failed its own test"
                     pending = [t for t in pending if t not in lost]
                     testable = [t for t in testable if t not in lost]
                 if not pending:
@@ -874,6 +978,7 @@ async def generate_for_run(run_id: str, app_name: str, only: list[str] | None = 
                     log.info("test_login", run_id=run_id, **fresh)
                 names = [t.name for t in (pending if round_ else testable)]
                 shards = [names[i::len(slots)] for i in range(len(slots))]
+                trace_file(server_dir).unlink(missing_ok=True)  # an earlier generation's calls are not this round's
                 parts = await asyncio.gather(*(
                     run_pytest(server_dir, s.api_url, on_test=on_test_in(s.name), only=share if round_ or len(slots) > 1 else None,
                                timeout=max(900.0, 90.0 * len(share)))
@@ -886,6 +991,7 @@ async def generate_for_run(run_id: str, app_name: str, only: list[str] | None = 
                         ran[k] = v
                 test_results.update(ran)
                 # A tool whose test saw rows disappear is destructive, whatever its buttons are called.
+                traces = step_traces(server_dir)
                 for name, why in removed_rows(server_dir).items():
                     for t in candidates:
                         if t.name == name and not t.destructive:
@@ -901,7 +1007,7 @@ async def generate_for_run(run_id: str, app_name: str, only: list[str] | None = 
                         msgs = [v["message"] for v in mine.values() if not v["passed"]]
                         general = ran.get("__error__") or ran.get("__timeout__")
                         reasons[t.name] = (msgs[0] if msgs else (general or {}).get("message", "test did not run"))[:600]
-                failing = [t for t in pending if status[t.name] == "failed"]
+                failing = reads_first([t for t in pending if status[t.name] == "failed"])  # read tools fixed first
                 for t in failing:
                     if "got 'unchecked'" in reasons.get(t.name, ""):
                         stateless.update((st.role, st.name) for st in t.steps if st.state)
@@ -913,7 +1019,10 @@ async def generate_for_run(run_id: str, app_name: str, only: list[str] | None = 
                 # OpenRocket run one setup tool (open_design) never worked, and the four tools whose tests called it
                 # never ran at all.
                 names_here = {t.name for t in testable}
-                waiting = {t.name: b for t in failing if (b := blocked_by(reasons.get(t.name, ""), t.name, names_here))}
+                # Only a call to a tool that failed its own test: a verified tool that failed in this test (a check
+                # that found nothing after the tool acted) says something about this tool.
+                waiting = {t.name: b for t in failing if (b := blocked_by(reasons.get(t.name, ""), t.name, names_here))
+                           and status.get(b) == "failed"}
                 blocked = {n: (b, reasons.get(b, "")) for n, b in waiting.items()} if round_ else {}
                 if not round_:
                     failing = [t for t in failing if t.name not in waiting]
@@ -922,8 +1031,10 @@ async def generate_for_run(run_id: str, app_name: str, only: list[str] | None = 
                 # The test said what went wrong: give it to codegen and test the fixed tools again.
                 await emit(run_id, "generation", {"phase": "test_fix", "round": round_ + 1, "tools": [t.name for t in failing]})
                 others = kept | {t.name: t for t in candidates if status.get(t.name) == "verified"}
+                # Step by step, what each failed tool did, for the ones whose own steps ran (not stopped by a setup).
+                diagnosis = {t.name: d for t in failing if t.name not in blocked and (d := diagnose(own_calls(t.name, traces)))}
                 notes = _test_fix_notes(failing, ran, results, list(others.values()), await route_hints(app_name, ran),
-                                        blocked)
+                                        blocked, diagnosis)
                 built_from = [c for c in caps if any(t.capability == c["id"] for t in failing)]
                 if built_from:
                     notes += "\n\nThe capabilities these tools build, with their recorded routes:\n" + render_caps(built_from)
@@ -942,11 +1053,11 @@ async def generate_for_run(run_id: str, app_name: str, only: list[str] | None = 
                 pending = fixed + [t for t in candidates if waiting.get(t.name) in fixed_names and t.name not in fixed_names]
             # A test whose setup tool failed proves nothing about the tool itself.
             for t in candidates:
-                needs = {c.tool for case in t.tests for c in case.setup}
+                needs = called_by_tests(t)
                 broken = [n for n in needs if n not in kept and status.get(n) != "verified"]
                 if status[t.name] == "verified" and broken:
                     status[t.name] = "failed"
-                    reasons[t.name] = f"its test setup uses {', '.join(broken)}, which failed"
+                    reasons[t.name] = f"its test setup or check uses {', '.join(broken)}, which failed"
             new_verified = [t for t in candidates if status[t.name] == "verified"]
             for t in new_verified:
                 if t.capability:

@@ -2144,3 +2144,316 @@ def test_a_tool_may_name_a_control_whose_name_the_screens_cut_short():
     assert spec.steps[0].name == shown  # as the screens show it: the driver finds the control by that start
     spec.steps[0].name = "Hexadecimal notation"
     assert "never saw a text named" in S.grounding_problem(spec, {"text": {shown}})
+
+
+# What codegen sees before it writes a test, and what a failed test tells it -------------------------------------
+
+
+def _design_tools() -> tuple[S.ToolSpec, S.ToolSpec]:
+    """OpenRocket's shape: a tool that only reads the open design's name, and one that opens a design."""
+    name = S.ToolSpec.model_validate({
+        "name": "rocket_design_name", "description": "Use to read the name of the open design.", "returns": "the name",
+        "evidence": [1], "steps": [{"op": "read", "source": "element", "role": "text", "name": "Design name"}],
+        "tests": [{"args": [], "expect_contains": "Untitled"}]})
+    opener = S.ToolSpec.model_validate({
+        "name": "rocket_open_design", "description": "Use to open a design file.", "returns": "the window title",
+        "evidence": [1], "params": [{"name": "path", "type": "string", "description": "the file"}],
+        "steps": [{"op": "click", "role": "menu", "name": "File"}, {"op": "click", "role": "menu item", "name": "Open..."},
+                  {"op": "type", "role": "text", "name": "File Name:", "text": "{path}"},
+                  {"op": "click", "role": "push button", "name": "Open"}, {"op": "read", "source": "window"}],
+        "tests": [{"args": [{"name": "path", "value": "/tmp/samples/apogee.ork"}], "expect_contains": "OpenRocket",
+                   "check": {"tool": "rocket_design_name", "args": [], "expect_contains": "Apogee"}}]})
+    return name, opener
+
+
+def test_a_check_must_call_a_shipped_tool_that_only_reads():
+    name, opener = _design_tools()
+    assert S.reads_only(name) and not S.reads_only(opener)
+    assert S.setup_problem(opener, {"rocket_design_name": name}) is None
+    assert "not a verified tool" in S.setup_problem(opener, {})
+    assert "changes the app" in S.setup_problem(opener, {"rocket_design_name": opener.model_copy(update={"name": "x"})})
+    selfish = opener.model_copy(deep=True)
+    selfish.tests[0].check.tool = "rocket_open_design"
+    assert "cannot check a tool with itself" in S.setup_problem(selfish, {"rocket_design_name": name})
+    short = opener.model_copy(deep=True)
+    short.tests[0].check.tool = "rocket_design"  # a shortened name of the shipped tool
+    assert S.setup_problem(short, {"rocket_design_name": name}) is None and short.tests[0].check.tool == "rocket_design_name"
+    assert S.called_by_tests(opener) == {"rocket_design_name"}
+    # Specs written before checks existed still load, with no check.
+    old = S.ToolSpec.model_validate({k: v for k, v in multiply().model_dump().items()})
+    assert old.tests[0].check is None and S.called_by_tests(old) == set()
+
+
+def test_tools_that_only_read_come_first():
+    name, opener = _design_tools()
+    assert [t.name for t in S.reads_first([opener, name])] == ["rocket_design_name", "rocket_open_design"]
+    import nightskill.generation.pipeline as P
+
+    listed = P.describe_tools([opener, name])
+    assert listed.index("rocket_design_name() [only reads]") < listed.index("rocket_open_design(path)")
+
+
+async def test_a_test_checks_the_effect_with_a_read_tool_after_the_tool_acted(tmp_path, monkeypatch):
+    monkeypatch.setattr(R, "out_dir", lambda name: tmp_path)
+    name, opener = _design_tools()
+    d = R.render_server({"name": "rocket", "title": "OpenRocket", "kind": "desktop"}, [name, opener], run_id="r")
+    src = (d / "tests" / "test_rocket_tools.py").read_text()
+    compile(src, "t.py", "exec")
+    shown = {"name": "Untitled", "open": "OpenRocket"}
+
+    class Answer:
+        def __init__(self, text: str) -> None:
+            self.data, self.content = text, []
+
+    class FakeClient:
+        def __init__(self, *a): ...
+        async def __aenter__(self): return self
+        async def __aexit__(self, *a): return False
+
+        async def call_tool(self, tool, args):
+            if tool == "rocket_design_name":
+                if shown["name"] is None:
+                    raise RuntimeError("Error calling tool 'rocket_design_name': element not found")
+                return Answer(shown["name"])
+            shown["name"] = shown.pop("after", shown["name"])
+            return Answer(shown["open"])
+
+    import types
+    ns: dict = {"__name__": "gen", "__file__": str(d / "tests" / "gen.py")}
+    code = src.replace("import ns_runtime as rt  # noqa: E402", "").replace("import server  # noqa: E402", "")
+    exec(compile(code, "gen.py", "exec"), ns)  # noqa: S102
+    ns["Client"] = FakeClient
+    from nightskill.runtime import ns_runtime
+
+    ns["rt"] = types.SimpleNamespace(reset_app=lambda app: None, read_before=lambda *a: "OpenRocket",
+                                     rows_now=lambda: None, note_removed=lambda *a: False,
+                                     CHECK_FAILED=ns_runtime.CHECK_FAILED)
+    ns["server"] = types.SimpleNamespace(APP={}, mcp=None, SPECS={"rocket_open_design": {}})
+    # The window title reads the same before and after: without the check this test was inconclusive.
+    shown.update(name="Untitled", after="Apogee rocket")
+    await ns["test_rocket_open_design_1"]()
+    shown.update(name="Untitled", after="Untitled")
+    with pytest.raises(AssertionError, match="the check with rocket_design_name after the tool returned 'Untitled'"):
+        await ns["test_rocket_open_design_1"]()
+    shown.update(name="Apogee rocket", after="Apogee rocket")  # open at the start already: proves nothing
+    with pytest.raises(AssertionError, match="inconclusive: rocket_design_name already returned 'Apogee rocket'"):
+        await ns["test_rocket_open_design_1"]()
+    shown.update(name="Untitled", after=None)  # what the check reads is gone after the tool acted
+    with pytest.raises(AssertionError, match=ns_runtime.CHECK_FAILED):
+        await ns["test_rocket_open_design_1"]()
+    with pytest.raises(ValueError, match="sets up or checks with"):
+        R.render_server({"name": "rocket", "title": "OpenRocket", "kind": "desktop"}, [opener], run_id="r")
+
+
+def test_a_failed_check_call_is_the_tools_own_failure_not_a_blocked_setup():
+    import nightskill.generation.pipeline as P
+    from nightskill.runtime.ns_runtime import CHECK_FAILED
+
+    names = {"rocket_design_name", "rocket_open_design"}
+    reason = f"AssertionError: {CHECK_FAILED}: Error calling tool 'rocket_design_name': element not found"
+    assert P.blocked_by(reason, "rocket_open_design", names) is None
+    assert P.blocked_by("Error calling tool 'rocket_design_name': x", "rocket_open_design", names) == "rocket_design_name"
+
+
+def test_the_fix_notes_offer_the_verified_read_tools_as_checks():
+    import nightskill.generation.pipeline as P
+
+    name, opener = _design_tools()
+    ran = {"test_rocket_open_design_1": {"passed": False, "message": "AssertionError: inconclusive"}}
+    notes = P._test_fix_notes([opener], ran, [], [opener.model_copy(update={"name": "rocket_save"}), name])
+    assert "may call in `setup` (exact names): rocket_design_name(), rocket_save(path)" in notes
+    assert "end with `check`: a call to one of the verified tools that only read (rocket_design_name)" in notes
+    assert "check rocket_design_name() holds 'Apogee'" in notes
+    assert "end with `check`" not in P._test_fix_notes([opener], ran, [], [])
+
+
+class _App:
+    """A fake sandbox daemon for the runtime: windows that open and close, and controls by role and name."""
+
+    def __init__(self, on_click: dict[str, str], elements: list[dict]) -> None:
+        self.windows, self.on_click, self.elements = ["OpenRocket"], on_click, elements
+
+    def __enter__(self): return self
+    def __exit__(self, *a): return False
+
+    def get(self, path):
+        snap = {"window_title": self.windows[-1], "windows": list(self.windows), "texts": [],
+                "elements": self.elements}
+        return types_ns(raise_for_status=lambda: None, json=lambda: snap)
+
+    def post(self, path, json):
+        sel = json.get("selector") or {}
+        if json.get("kind") == "key" and json.get("keys") == "Escape" and len(self.windows) > 1:
+            self.windows.pop()
+        elif sel and not any(e["role"] == sel["role"] and e["name"] == sel["name"] for e in self.elements):
+            return types_ns(raise_for_status=lambda: None, json=lambda: {"ok": False, "error": "element not found"})
+        elif sel.get("name") in self.on_click:
+            self.windows.append(self.on_click[sel["name"]])
+        return types_ns(raise_for_status=lambda: None, json=lambda: {"ok": True})
+
+
+def types_ns(**kw):
+    import types
+
+    return types.SimpleNamespace(**kw)
+
+
+def _traced(monkeypatch, tmp_path, app: _App, spec: S.ToolSpec, params: dict) -> list[dict]:
+    from nightskill.generation.testing import step_traces
+    from nightskill.runtime import ns_runtime as rt
+
+    (tmp_path / "tests").mkdir(exist_ok=True)
+    monkeypatch.setenv("NIGHTSKILL_TRACE_FILE", str(tmp_path / "tests" / "trace.jsonl"))
+    for var in ("NIGHTSKILL_STEP_DELAY", "NIGHTSKILL_FIND_WAIT", "NIGHTSKILL_READ_SETTLE"):
+        monkeypatch.setenv(var, "0")
+    monkeypatch.setenv("NIGHTSKILL_POLICY", "off")
+    monkeypatch.setattr(rt, "WINDOW_WAIT", 0)
+    monkeypatch.setattr(rt, "launch", lambda app, force=False: None)
+    monkeypatch.setattr(rt.time, "sleep", lambda s: None)
+    monkeypatch.setattr(rt, "_client", lambda: app)
+    with pytest.raises(rt.ToolError):
+        rt.run_tool({"name": "rocket"}, spec.model_dump(), params)
+    traces = step_traces(tmp_path)
+    assert not (tmp_path / "tests" / "trace.jsonl").exists()  # read once: the next round reads its own calls
+    assert len(traces) == 1 and next(iter(traces)).startswith("test_the_runtime_traces_")  # by the test that called
+    return next(iter(traces.values()))
+
+
+def test_the_runtime_traces_the_step_after_which_a_dialog_stayed_open(monkeypatch, tmp_path):
+    import nightskill.generation.pipeline as P
+
+    _, opener = _design_tools()
+    els = [{"role": r, "name": n} for r, n in (("menu", "File"), ("menu item", "Open..."), ("text", "File Name:"),
+                                               ("push button", "Open"))]
+    app = _App({"Open": "Error opening file"}, els)
+    calls = _traced(monkeypatch, tmp_path, app, opener, {"path": "/tmp/samples/apogee.ork"})
+    assert [c["tool"] for c in calls] == ["rocket_open_design"] and "is still open" in calls[0]["error"]
+    assert [st["ran"] for st in calls[0]["steps"]] == [True] * 5
+    assert P.diagnose(P.own_calls("rocket_open_design", {"test_rocket_open_design_1": calls})) == (
+        "step 4 (click push button 'Open') ran; then a window 'Error opening file' was open")
+
+
+def test_the_runtime_traces_the_step_whose_control_was_not_on_the_screen(monkeypatch, tmp_path):
+    import nightskill.generation.pipeline as P
+
+    _, opener = _design_tools()
+    els = [{"role": r, "name": n} for r, n in (("menu", "File"), ("menu item", "Open..."), ("text", "Name"),
+                                               ("text", "Search"), ("push button", "Open"))]
+    calls = _traced(monkeypatch, tmp_path, _App({}, els), opener, {"path": "/tmp/samples/apogee.ork"})
+    assert P.diagnose(calls) == ("step 3: no text named 'File Name:' on the screen; the screen had text 'Name', "
+                                 "text 'Search'")
+    # No trace (the app was not reachable, or an older runtime): no diagnosis, nothing breaks.
+    assert P.diagnose([]) == "" and P.own_calls("rocket_open_design", {}) == []
+    from nightskill.generation.testing import step_traces
+
+    assert step_traces(tmp_path / "nowhere") == {}
+
+
+def test_a_tool_call_outside_a_generated_test_writes_no_trace(monkeypatch, tmp_path):
+    from nightskill.runtime import ns_runtime as rt
+
+    monkeypatch.delenv("NIGHTSKILL_TRACE_FILE", raising=False)
+    monkeypatch.setenv("NIGHTSKILL_POLICY", "off")
+    monkeypatch.setattr(rt, "launch", lambda app, force=False: None)
+    monkeypatch.setattr(rt.time, "sleep", lambda s: None)
+    monkeypatch.setattr(rt, "WINDOW_WAIT", 0)
+    monkeypatch.setattr(rt, "_client", lambda: _App({}, [{"role": "text", "name": "Design name"}]))
+    name, _ = _design_tools()
+    assert rt.run_tool({"name": "rocket"}, name.model_dump(), {}) == "Design name"
+    assert rt._trace is None and not list(tmp_path.iterdir())
+
+
+@pytest.mark.db
+async def test_codegen_sees_the_first_screen_and_what_the_failed_steps_did(db, tmp_path, monkeypatch):
+    # OpenRocket: open_design's test opened the design that was open at launch already, and read the same title
+    # before and after. Codegen now sees what a fresh copy shows, and a failed test says which step went wrong.
+    from contextlib import asynccontextmanager
+
+    import nightskill.generation.pipeline as P
+    from nightskill.agents import graph_store
+    from nightskill.config import get_settings
+    from nightskill.memory import l2
+    from nightskill.memory.embeddings import embed_documents
+    from nightskill.sandbox.pool import Slot
+
+    app = "rocket"
+    monkeypatch.setattr(type(get_settings()), "outputs_dir", tmp_path, raising=False)
+    monkeypatch.setattr(P, "get_app", lambda n: {"name": app, "title": "OpenRocket", "kind": "desktop", "launch": "x"})
+    vec = (await embed_documents(["Open a design from a file"]))[0]
+    l2_id, _ = await l2.store_inference(l2.Inference(kind="procedure", title="Open", confidence=0.95, sources=[],
+                                                     text="File > Open..., type the path into File Name:, Open."),
+                                        app, "run-first", vec)
+    start = ["e1 menu 'File'", "e2 text 'Design name'", "e3 push button 'Open'", "e4 menu item 'Open...'",
+             "e5 text 'File Name:'"]
+    await graph_store.upsert_state(app, "hstart", window="OpenRocket - A simple model rocket", elements=start,
+                                   run_id="run-first", screenshot=None)
+    for _ in range(3):  # a dialog seen more often than the first screen is still not where tests start
+        await graph_store.upsert_state(app, "hdialog", window="Open Rocket Design", elements=["e9 push button 'Cancel'"],
+                                       run_id="run-first", screenshot=None)
+    await graph_store.add_edge(app, "hstart", "hdialog", {"kind": "click"}, "k1", "click menu item 'Open...' -> dialog",
+                               {}, "run-first")
+    snaps = get_settings().runs_dir / "run-first" / "snapshots"
+    snaps.mkdir(parents=True, exist_ok=True)
+    (snaps / "hstart.json").write_text(json.dumps({"texts": ["A simple model rocket", "Stability: 1.2 cal"]}))
+
+    name, opener = _design_tools()
+    name.evidence = opener.evidence = [l2_id]
+    plain = opener.model_copy(deep=True)
+    plain.tests[0].check = None
+    systems: list[str] = []
+    prompts: list[str] = []
+
+    async def fake_invoke(ctx, messages, *, schema=None, **kw):  # noqa: ANN001, ARG001
+        systems.append(str(messages[0].content))
+        prompts.append(str(messages[-1].content))
+        if len(prompts) == 1:  # the opener first, as the model often answers
+            return None, S.CodegenOutput.model_validate({"tools": [plain.model_dump(), name.model_dump()], "missing": []})
+        if "Only produce specs for these tools" in prompts[-1]:
+            return None, S.CodegenOutput.model_validate({"tools": [opener.model_dump()]})
+        return None, S.CodegenOutput.model_validate({"tools": [], "missing": []})
+
+    orders: list[list[str]] = []
+
+    async def fake_pytest(server_dir, url, timeout=900, on_test=None, only=None):  # noqa: ANN001, ARG001
+        import re
+
+        code = (server_dir / "tests" / f"test_{app}_tools.py").read_text()
+        orders.append(re.findall(r"async def test_(\w+)_\d+", code))
+        if only:
+            return {"test_rocket_open_design_1": {"passed": True, "message": ""}}
+        trace = {"tool": "rocket_open_design", "test": "test_rocket_open_design_1", "error": "", "done": 5,
+                 "steps": [{"n": n, "step": s, "ran": True} for n, s in enumerate(
+                     ["click menu 'File'", "click menu item 'Open...'", "type text 'File Name:'",
+                      "click push button 'Open'", "read window"], start=1)],
+                 "seen": [{"after": 0, "window": "OpenRocket - A simple model rocket", "windows": ["OpenRocket"]},
+                          {"after": 4, "window": "Error opening file", "windows": ["OpenRocket", "Error opening file"]}]}
+        (server_dir / "tests" / "trace.jsonl").write_text(json.dumps(trace) + "\n")
+        return {"test_rocket_design_name_1": {"passed": True, "message": ""},
+                "test_rocket_open_design_1": {"passed": False, "message": "AssertionError: inconclusive: the tool read "
+                                                                          "'OpenRocket', the same as before it acted"}}
+
+    class Pool:
+        @asynccontextmanager
+        async def acquire(self, **kw):  # noqa: ANN003, ARG002
+            yield Slot(name="slot1", index=1, api_url="http://fake", vnc_url=""), None
+
+    monkeypatch.setattr(P, "invoke", fake_invoke)
+    monkeypatch.setattr(P, "run_pytest", fake_pytest)
+    monkeypatch.setattr(P, "get_pool", lambda: Pool())
+    result = await P.generate_for_run("run-first", app, e2e=False)
+
+    assert {t["name"]: t["status"] for t in result["tools"]} == {"rocket_design_name": "verified",
+                                                                 "rocket_open_design": "verified"}
+    fix = next(i for i, p in enumerate(prompts) if "Only produce specs for these tools" in p)
+    for system in (systems[0], systems[fix]):  # the first generation and the test fix both see it
+        first = system.split("which shows this before any tool runs:\n")[1].split("\nSo a test must change")[0]
+        assert "- window 'OpenRocket - A simple model rocket'" in first
+        assert "'A simple model rocket' | 'Stability: 1.2 cal'" in first
+        assert "menu 'File'; text 'Design name'; push button 'Open'" in first
+        assert "e1 " not in first and "Open Rocket Design" not in first
+    assert "needs a `setup` only for what is not on it already" in systems[0]
+    assert ("What its steps did in the app: step 4 (click push button 'Open') ran; then a window 'Error opening "
+            "file' was open.") in prompts[fix]
+    assert "end with `check`: a call to one of the verified tools that only read (rocket_design_name)" in prompts[fix]
+    assert orders[0] == ["rocket_design_name", "rocket_open_design"]  # the read tool is verified first
+    assert P.describe_screen("w", [], []) == "- window 'w'"

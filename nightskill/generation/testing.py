@@ -57,6 +57,28 @@ def removed_rows(server_dir: Path) -> dict[str, str]:
     return out
 
 
+def trace_file(server_dir: Path) -> Path:
+    return server_dir / "tests" / "trace.jsonl"
+
+
+def step_traces(server_dir: Path) -> dict[str, list[dict[str, Any]]]:
+    """What each tool call of the tests did, step by step (written by ns_runtime), by test name, read once: the
+    file is gone after, so a later round reads only its own calls. {} when no test wrote one."""
+    path = trace_file(server_dir)
+    out: dict[str, list[dict[str, Any]]] = {}
+    if not path.exists():
+        return out
+    for line in path.read_text(encoding="utf-8").splitlines():
+        try:
+            e = json.loads(line)
+        except ValueError:
+            continue
+        if isinstance(e, dict) and e.get("test"):
+            out.setdefault(str(e["test"]), []).append(e)
+    path.unlink(missing_ok=True)
+    return out
+
+
 async def run_pytest(server_dir: Path, sandbox_url: str, timeout: float = 900,
                      on_test: Callable[[str], Awaitable[None]] | None = None,
                      only: list[str] | None = None) -> dict[str, dict[str, Any]]:
@@ -68,7 +90,8 @@ async def run_pytest(server_dir: Path, sandbox_url: str, timeout: float = 900,
     with tempfile.TemporaryDirectory() as tmp:
         junit = Path(tmp) / "junit.xml"
         env = {**os.environ, "NIGHTSKILL_SANDBOX_URL": sandbox_url, "PYTHONDONTWRITEBYTECODE": "1",
-               "PYTHONUNBUFFERED": "1", "NIGHTSKILL_EFFECTS_FILE": str(effects_file(server_dir))}
+               "PYTHONUNBUFFERED": "1", "NIGHTSKILL_EFFECTS_FILE": str(effects_file(server_dir)),
+               "NIGHTSKILL_TRACE_FILE": str(trace_file(server_dir))}
         proc = await asyncio.create_subprocess_exec(
             sys.executable, "-m", "pytest", "-q", "-p", "no:cacheprovider", "-p", "nightskill.generation.pytest_progress",
             f"--junitxml={junit}", str(tests), *(["-k", " or ".join(f"test_{n}_{i}" for n in only for i in (1, 2))] if only else []),

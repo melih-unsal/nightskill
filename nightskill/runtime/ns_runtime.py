@@ -18,6 +18,7 @@ Environment:
                              folder of the nightskill checkout this server was generated in)
     NIGHTSKILL_BROWSER_SESSIONS=0   open web apps without the saved login
     NIGHTSKILL_EFFECTS_FILE  where generated tests note a tool that made rows disappear (set by nightskill)
+    NIGHTSKILL_TRACE_FILE    where generated tests note what each step of a call did (set by nightskill)
     NIGHTSKILL_POLICY_FILE   the policy that decides which tools run, which wait for your approval and which never
                              run (default: policy.json next to this file; see `nightskill policy`)
     NIGHTSKILL_POLICY=off    no policy, no approvals, no audit log (nightskill's own tool checks use it)
@@ -52,6 +53,7 @@ SANDBOX_URL = os.environ.get("NIGHTSKILL_SANDBOX_URL", "http://localhost:7001").
 _launched: set[str] = set()
 _moved_to = ""  # the daemon this process found on the next port, when the one at the usual address runs other apps
 _acted = False  # whether the tool running now did anything in the app yet
+CHECK_FAILED = "the tool ran, then the read tool that checks it failed"  # a generated test's check call
 
 
 class ToolError(RuntimeError):
@@ -322,7 +324,78 @@ def snapshot() -> dict[str, Any]:
     with _client() as c:
         r = c.get("/snapshot")
         r.raise_for_status()
-        return r.json()
+        snap = r.json()
+    if _trace is not None and not _trace.get("frozen"):
+        # What the tool's own steps looked at anyway (a read, a toggle, the windows at the end): no extra snapshot.
+        seen = {"after": _trace["done"], "window": snap.get("window_title") or "", "windows": list(snap.get("windows") or [])}
+        if not _trace["seen"] or _trace["seen"][-1] != seen:  # a wait that looks again and again sees one screen
+            _trace["seen"].append(seen)
+    return snap
+
+
+# A test's diagnosis of a failed tool (NIGHTSKILL_TRACE_FILE): which steps ran, what windows the screen showed after
+# them and the step whose control was not there, with what the screen had instead. Only while a generated test runs.
+_trace: dict[str, Any] | None = None
+
+
+def step_text(step: dict[str, Any], params: dict[str, Any]) -> str:
+    """A step in a few words, with its arguments filled in: "click push button 'Open'"."""
+    op = step.get("op", "")
+    if step.get("role"):
+        return f"{op} {step['role']} {_fill(step.get('name'), params) or ''!r}"
+    if op == "key":
+        return f"key {_fill(step.get('keys'), params)}"
+    if op == "read":
+        return f"read {step.get('source') or 'text0'}"
+    return f"{op} {_fill(step.get('text'), params) or ''}".strip()
+
+
+def _near(snap: dict[str, Any], role: str, name: str, limit: int = 6) -> list[str]:
+    """The controls a screen had instead of one not found: those of the same role, else names that share a word."""
+    els = [e for e in snap.get("elements", []) if (e.get("name") or "").strip()]
+    words = set(re.findall(r"\w{3,}", name.lower()))
+    near = [e for e in els if e.get("role") == role] or \
+        [e for e in els if words & set(re.findall(r"\w{3,}", (e.get("name") or "").lower()))]
+    return list(dict.fromkeys(f"{e['role']} {e['name'][:50]!r}" for e in near))[:limit]
+
+
+def _trace_at(n: int, step: dict[str, Any], params: dict[str, Any]) -> None:
+    if _trace is not None:
+        _trace["at"] = {"n": n, "step": step_text(step, params), "want": _selector(step, params) if step.get("role") else None}
+
+
+def _trace_step(error: str | None = None) -> None:
+    """The step `_trace_at` began: it ran, or it failed with `error`."""
+    if _trace is None or not _trace.get("at"):
+        return
+    at = _trace.pop("at")
+    entry: dict[str, Any] = {"n": at["n"], "step": at["step"], "ran": error is None}
+    if error is not None:
+        entry["error"] = error[:300]
+        want = at["want"]
+        if "not found" in error and want:
+            entry["missing"] = {"role": want["role"], "name": want["name"]}
+            try:
+                entry["near"] = _near(snapshot(), want["role"] or "", want["name"])
+            except Exception:  # noqa: BLE001 - the app is gone: the step's own error says enough
+                pass
+    else:
+        _trace["done"] = at["n"]
+    _trace["steps"].append(entry)
+
+
+def _write_trace(error: str) -> None:
+    """One line per call of a tool in a generated test, read by nightskill when the test failed."""
+    path = os.environ.get("NIGHTSKILL_TRACE_FILE")
+    if _trace is None or not path:
+        return
+    test = (os.environ.get("PYTEST_CURRENT_TEST") or "").split("::")[-1].split(" ")[0]
+    try:
+        with open(path, "a", encoding="utf-8") as f:
+            f.write(json.dumps({**{k: v for k, v in _trace.items() if k != "frozen"}, "test": test,
+                                "error": error[:300]}, ensure_ascii=False) + "\n")
+    except OSError:
+        pass
 
 
 def _act(action: dict[str, Any], wait: float | None = None) -> dict[str, Any]:
@@ -685,8 +758,10 @@ def _skips_menu(steps: list[dict[str, Any]], i: int, params: dict[str, Any]) -> 
 def run_steps(steps: list[dict[str, Any]], params: dict[str, Any]) -> str:
     try:
         return _run_steps(steps, params)
-    except BaseException:
+    except BaseException as exc:
         _menu_paths.clear()  # a tool that stopped half way may have left anything chosen
+        if isinstance(exc, ToolError):
+            _trace_step(str(exc))
         raise
 
 
@@ -698,11 +773,15 @@ def _run_steps(steps: list[dict[str, Any]], params: dict[str, Any]) -> str:
         step = steps[i]
         if i > path_end and (end := _menu_path(steps, i)) is not None:
             if (skip := _skips_menu(steps, i, params)) is not None:
+                for n in range(i + 1, skip + 1):  # the menu is open already: as good as clicked
+                    _trace_at(n, steps[n - 1], params)
+                    _trace_step()
                 i = skip
                 continue
             path_end = end - 1
             path = tuple((st.get("role") or "", _fill(st.get("name"), params) or "") for st in steps[i:end])
         i += 1
+        _trace_at(i, step, params)
         op = step["op"]
         if op == "read":
             measure = False
@@ -748,6 +827,7 @@ def _run_steps(steps: list[dict[str, Any]], params: dict[str, Any]) -> str:
             output = _read(step, params)
         else:
             raise ToolError(f"unknown step op {op}")
+        _trace_step()
         time.sleep(float(os.environ.get("NIGHTSKILL_STEP_DELAY", "0.15")))
         if i - 1 == path_end and path:
             _menu_paths[path[0][1]] = path  # the path ran to its end
@@ -1480,6 +1560,21 @@ def _nothing_done(app: dict[str, Any], spec: dict[str, Any], params: dict[str, A
 
 
 def run_tool(app: dict[str, Any], spec: dict[str, Any], params: dict[str, Any]) -> str:
+    global _trace
+    tracing = bool(os.environ.get("NIGHTSKILL_TRACE_FILE"))
+    _trace = {"tool": spec.get("name"), "steps": [], "seen": [], "done": 0} if tracing else None
+    error = ""
+    try:
+        return _run_tool(app, spec, params)
+    except BaseException as exc:
+        error = str(exc)
+        raise
+    finally:
+        _write_trace(error)
+        _trace = None
+
+
+def _run_tool(app: dict[str, Any], spec: dict[str, Any], params: dict[str, Any]) -> str:
     global _acted
     started, _acted = time.monotonic(), False
     try:
@@ -1506,6 +1601,8 @@ def run_tool(app: dict[str, Any], spec: dict[str, Any], params: dict[str, Any]) 
             out = f"{out}\n{saved_note(files)}"
     except ToolError as exc:
         # The sandbox answered, the app did not do what the tool expects: the app may have changed.
+        if _trace is not None:
+            _trace["frozen"] = True  # the screen as the tool left it, not as the clean up below leaves it
         closed = " The window it left open was cancelled." if close_opened(before) else ""
         record_failure(app, spec, params, str(exc))
         audit(app, spec, params, verdict, False, str(exc), time.monotonic() - started)
