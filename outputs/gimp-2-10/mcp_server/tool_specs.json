@@ -344,7 +344,7 @@
       {
         "name": "path",
         "type": "string",
-        "description": "Full path of the image file, e.g. /tmp/nightskill-samples/photo.png",
+        "description": "Path of the image file, full or relative to the folder you work in, e.g. /tmp/nightskill-samples/photo.png",
         "options": null
       }
     ],
@@ -740,7 +740,7 @@
       {
         "name": "path",
         "type": "string",
-        "description": "Full path, e.g. /tmp/nightskill-samples/photo.png",
+        "description": "Path of the image file, full or relative to the folder you work in, e.g. /tmp/nightskill-samples/photo.png",
         "options": null
       }
     ],
@@ -11012,7 +11012,7 @@
       {
         "name": "path",
         "type": "string",
-        "description": "Full path of the image, e.g. /tmp/nightskill-samples/photo.png",
+        "description": "Path of the image, full or relative to the folder you work in, e.g. /tmp/nightskill-samples/photo.png",
         "options": null
       }
     ],
@@ -12324,7 +12324,7 @@
       {
         "name": "file_name",
         "type": "string",
-        "description": "Full path of the image file, e.g. /tmp/nightskill-samples/photo.png",
+        "description": "Path of the image file, full or relative to the folder you work in, e.g. /tmp/nightskill-samples/photo.png",
         "options": null
       }
     ],
@@ -13733,7 +13733,7 @@
       {
         "name": "name",
         "type": "string",
-        "description": "Full path of the file to export, e.g. /tmp/nightskill-samples/result.png",
+        "description": "Path of the file to export, full or relative to the folder you work in, e.g. /tmp/nightskill-samples/result.png",
         "options": null
       }
     ],

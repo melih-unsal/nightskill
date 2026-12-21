@@ -12,7 +12,7 @@ Status: **verified** (generated tests passed against a fresh app instance).
 ## Fastest way: the MCP tool
 
 Call `gimp_2_10_export_image` on the `nightskill-gimp-2-10` MCP server
-(`name`: Full path of the file to export, e.g. /tmp/nightskill-samples/result.png).
+(`name`: Path of the file to export, full or relative to the folder you work in, e.g. /tmp/nightskill-samples/result.png).
 It returns: window title after export
 
 ## Steps (what the tool does in the app)

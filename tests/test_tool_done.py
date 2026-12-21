@@ -54,12 +54,13 @@ def app(monkeypatch) -> FakeApp:
     monkeypatch.setattr(rt, "health", lambda url=None: {"ok": True, "slot": 1, "host": fake.host})
     monkeypatch.setattr(rt.time, "sleep", lambda s: None)
     monkeypatch.setattr(rt, "WRITE_WAIT", 0.2)
+    monkeypatch.setattr(rt, "_hosts", {})
     return fake
 
 
 def export_spec() -> dict[str, Any]:
     return {"name": "paint_export_image", "description": "Exports the open image to a file at a full path.",
-            "params": [{"name": "name", "type": "string", "description": "Full path"}],
+            "params": [{"name": "name", "type": "string", "description": "File name"}],
             "steps": [{"op": "type", "role": "text", "name": "Name", "text": "{name}", "clear": True},
                       {"op": "key", "keys": "Return"},
                       {"op": "click", "role": "push button", "name": "Replace", "optional": True},
@@ -83,7 +84,7 @@ def test_a_tool_that_writes_the_file_it_exports_succeeds(app, tmp_path) -> None:
     out = tmp_path / "card.png"
     app.controls = [{"role": "text", "name": "Name"}]
     app.on_key = saves_on_second_return(out)
-    assert rt.run_tool(APP, export_spec(), {"name": str(out)}) == "photo - Paint"
+    assert rt.run_tool(APP, export_spec(), {"name": str(out)}).splitlines()[0] == "photo - Paint"
     assert out.read_bytes() == b"png"
 
 
@@ -187,3 +188,45 @@ def test_an_optional_step_is_skipped_when_its_control_does_not_show(app) -> None
             "steps": [{"op": "click", "role": "push button", "name": "Discard Changes", "optional": True},
                       {"op": "read", "source": "window"}]}
     assert rt.run_tool(APP, spec, {}) == "photo - Paint"
+
+
+PNG_960x640 = b"\x89PNG\r\n\x1a\n" + b"\x00\x00\x00\rIHDR" + (960).to_bytes(4, "big") + (640).to_bytes(4, "big") + b"\x08\x02"
+
+
+def test_the_answer_says_what_was_saved(app, tmp_path) -> None:
+    out = tmp_path / "card.png"
+    app.controls = [{"role": "text", "name": "Name"}]
+    presses = []
+
+    def on_key(fake: FakeApp, keys: str) -> None:
+        presses.append(keys)
+        if len(presses) == 2:
+            out.write_bytes(PNG_960x640)
+    app.on_key = on_key
+    said = rt.run_tool(APP, export_spec(), {"name": str(out)})
+    assert said.splitlines()[-1] == f"Saved {out}: 960x640, {len(PNG_960x640)} bytes, written just now (checked by nightskill)."
+
+
+def test_a_relative_path_is_from_the_folder_the_agent_works_in(app, tmp_path, monkeypatch) -> None:
+    monkeypatch.chdir(tmp_path)
+    (tmp_path / "photos").mkdir()
+    spec = {"name": "paint_open_image", "description": "Opens an image.",
+            "params": [{"name": "path", "type": "string", "description": "Path of the image, full or relative"}],
+            "steps": [{"op": "type", "role": "text", "name": "Location", "text": "{path}"},
+                      {"op": "read", "source": "window"}]}
+    app.controls = [{"role": "text", "name": "Location"}]
+    rt.run_tool(APP, spec, {"path": "photos/a.jpg"})
+    rt.run_tool(APP, spec, {"path": "/elsewhere/b.jpg"})
+    typed = [a["text"] for a in app.actions if a["kind"] == "type"]
+    assert typed == [str(tmp_path / "photos" / "a.jpg"), "/elsewhere/b.jpg"]
+
+
+def test_a_relative_path_stays_as_it_is_for_an_app_on_another_computer(app, monkeypatch, tmp_path) -> None:
+    monkeypatch.chdir(tmp_path)
+    app.host = "sandbox-container"
+    spec = {"name": "paint_open_image", "description": "Opens an image.",
+            "params": [{"name": "path", "type": "string", "description": "Path of the image"}],
+            "steps": [{"op": "type", "role": "text", "name": "Location", "text": "{path}"}]}
+    app.controls = [{"role": "text", "name": "Location"}]
+    rt.run_tool(APP, spec, {"path": "photos/a.jpg"})
+    assert [a["text"] for a in app.actions if a["kind"] == "type"] == ["photos/a.jpg"]

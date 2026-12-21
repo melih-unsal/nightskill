@@ -12,7 +12,7 @@ Status: **verified** (generated tests passed against a fresh app instance).
 ## Fastest way: the MCP tool
 
 Call `gimp_2_10_drop_shadow` on the `nightskill-gimp-2-10` MCP server
-(`path`: Full path of the image, e.g. /tmp/nightskill-samples/photo.png).
+(`path`: Path of the image, full or relative to the folder you work in, e.g. /tmp/nightskill-samples/photo.png).
 It returns: window title of the opened image
 
 **Destructive:** its name says it removes data (gimp_2_10_drop_shadow). The MCP server marks it with `destructiveHint`, so clients ask

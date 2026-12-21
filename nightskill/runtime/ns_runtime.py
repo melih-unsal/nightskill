@@ -675,10 +675,62 @@ def prepared(spec: dict[str, Any]) -> list[dict[str, Any]]:
     return steps
 
 
+_hosts: dict[str, bool] = {}
+
+
 def _same_machine() -> bool:
-    """Whether the app runs on this computer, so a path it saves to is a path here (not in a container)."""
-    h = health()
-    return bool(h) and h.get("host") == socket.gethostname()
+    """Whether the app runs on this computer, so a path it opens or saves is a path here (not in a container)."""
+    url = _base_url()
+    if url not in _hosts:
+        h = health()
+        if not h:
+            return False
+        _hosts[url] = h.get("host") == socket.gethostname()
+    return _hosts[url]
+
+
+def full_paths(spec: dict[str, Any], params: dict[str, Any]) -> dict[str, Any]:
+    """The arguments with a relative path made full, from the folder the agent works in (where it started this
+    server): `photos/a.jpg` is enough, the agent need not look up where it is. Only for an argument described as a
+    path, and only when the app runs on this computer."""
+    paths = [p["name"] for p in spec.get("params", []) if re.search(r"\bpath\b", p.get("description") or "", re.I)]
+    rel = [n for n in paths if isinstance(params.get(n), str) and params[n].strip()
+           and not Path(params[n].strip()).expanduser().is_absolute()]
+    if not rel or not _same_machine():
+        return params
+    return {**params, **{n: str(Path(params[n].strip()).expanduser().resolve()) for n in rel}}
+
+
+def _pixels(path: Path) -> str:
+    """The width x height of a PNG, JPEG or GIF, read from its header, else ""."""
+    try:
+        with path.open("rb") as f:
+            head = f.read(32)
+            if head[:8] == b"\x89PNG\r\n\x1a\n":
+                return f"{int.from_bytes(head[16:20], 'big')}x{int.from_bytes(head[20:24], 'big')}"
+            if head[:6] in (b"GIF87a", b"GIF89a"):
+                return f"{int.from_bytes(head[6:8], 'little')}x{int.from_bytes(head[8:10], 'little')}"
+            if head[:2] == b"\xff\xd8":
+                f.seek(2)
+                while (marker := f.read(2)) and marker[0] == 0xFF:
+                    size = int.from_bytes(f.read(2), "big")
+                    if 0xC0 <= marker[1] <= 0xCF and marker[1] not in (0xC4, 0xC8, 0xCC):
+                        sof = f.read(5)
+                        return f"{int.from_bytes(sof[3:5], 'big')}x{int.from_bytes(sof[1:3], 'big')}"
+                    f.seek(size - 2, 1)
+    except OSError:
+        pass
+    return ""
+
+
+def saved_note(files: dict[str, int | None]) -> str:
+    """What the tool's check found for each file it saved: the agent need not look at the file itself."""
+    lines = []
+    for path in files:
+        p = Path(path)
+        size, px = p.stat().st_size, _pixels(p)
+        lines.append(f"Saved {path}: {px + ', ' if px else ''}{size:,} bytes, written just now (checked by nightskill).")
+    return "\n".join(lines)
 
 
 def files_to_write(spec: dict[str, Any], params: dict[str, Any]) -> dict[str, int | None]:
@@ -1038,9 +1090,12 @@ def run_tool(app: dict[str, Any], spec: dict[str, Any], params: dict[str, Any]) 
         raise ToolError(f"{str(exc).rstrip('.')}.{_nothing_done(app, spec, params, verdict)}") from exc
     before: tuple[list[str], str] | None = None
     try:
+        params = full_paths(spec, params)
         before, files = _windows(), files_to_write(spec, params)
         out = (run_outward if spec.get("untested") else run_steps)(prepared(spec), params)
         check_done(spec, before, files)
+        if files:
+            out = f"{out}\n{saved_note(files)}"
     except ToolError as exc:
         # The sandbox answered, the app did not do what the tool expects: the app may have changed.
         closed = " The window it left open was cancelled." if close_opened(before) else ""

@@ -12,7 +12,7 @@ Status: **verified** (generated tests passed against a fresh app instance).
 ## Fastest way: the MCP tool
 
 Call `gimp_2_10_open_as_layers` on the `nightskill-gimp-2-10` MCP server
-(`path`: Full path, e.g. /tmp/nightskill-samples/photo.png).
+(`path`: Path of the image file, full or relative to the folder you work in, e.g. /tmp/nightskill-samples/photo.png).
 It returns: Window title showing the layer count.
 
 ## Steps (what the tool does in the app)
