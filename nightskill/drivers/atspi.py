@@ -182,10 +182,8 @@ def _cell_text(cell: Any) -> str:
         return ""
 
 
-def _table_grid(table: Any) -> dict[str, Any] | None:
-    """A table that tells its rows and columns, as {"columns": [header, ...], "rows": [[cell, ...], ...]}: the
-    same shape as a web page's tables, so a read gets whole rows. None for a sheet (too big), an empty table or
-    one that does not tell its cells."""
+def _table_grid_at(table: Any) -> dict[str, Any] | None:
+    """_table_grid with "_at": the table's index of each row it kept (its empty rows are left out)."""
     try:
         t = table.queryTable()
         nrows, ncols = t.nRows, t.nColumns
@@ -200,7 +198,7 @@ def _table_grid(table: Any) -> dict[str, Any] | None:
             cols.append(((head.name if head is not None else "") or t.getColumnDescription(c) or "").strip())
         except Exception:  # noqa: BLE001
             cols.append("")
-    rows = []
+    rows, at = [], []
     for r in range(nrows):
         row = []
         for c in range(ncols):
@@ -210,7 +208,82 @@ def _table_grid(table: Any) -> dict[str, Any] | None:
                 row.append("")
         if any(row):
             rows.append(row)
-    return {"columns": cols, "rows": rows} if rows else None
+            at.append(r)
+    return {"columns": cols, "rows": rows, "_at": at} if rows else None
+
+
+def _table_grid(table: Any) -> dict[str, Any] | None:
+    """A table that tells its rows and columns, as {"columns": [header, ...], "rows": [[cell, ...], ...]}: the
+    same shape as a web page's tables, so a read gets whole rows. None for a sheet (too big), an empty table or
+    one that does not tell its cells."""
+    grid = _table_grid_at(table)
+    if grid:
+        grid.pop("_at")
+    return grid
+
+
+ROW_ELEMENTS = 30  # rows of a table offered as controls, from the top
+ROW_NAME_CELLS = 2  # a row is named by its first cells that hold a value ("Estes D12", "Simulation 4 [C6-5]")
+
+
+class _RowRef:
+    """A row of a table. A row on screen is clicked with the mouse on its last cell, as a person does: an app may
+    act only on a click (OpenRocket enables "Select motor" when the cell under a motor mount is clicked, not when
+    it is selected). A row out of view is selected first, which scrolls it into view."""
+
+    def __init__(self, table: Any, row: int, shift: tuple[int, int] = (0, 0)) -> None:
+        self.table, self.row, self.shift = table, row, shift
+
+    def box(self) -> tuple[int, int, int, int] | None:
+        """Its last cell's box on the screen, None while it is out of the table's view: a Java table tells a
+        cell's place also when it is scrolled away (under the buttons below the table)."""
+        import pyatspi
+
+        try:
+            t = self.table.queryTable()
+            ext = t.getAccessibleAt(self.row, max(t.nColumns - 1, 0)).queryComponent().getExtents(
+                pyatspi.DESKTOP_COORDS)
+            view = self.table.parent
+            if view is not None and view.getRoleName() == "viewport":
+                v = view.queryComponent().getExtents(pyatspi.DESKTOP_COORDS)
+                cy = ext.y + ext.height / 2
+                if v.width > 0 and v.height > 0 and not v.y <= cy <= v.y + v.height:
+                    return None
+        except Exception:  # noqa: BLE001
+            return None
+        if ext.width <= 0 or ext.height <= 0:
+            return None
+        return int(ext.x + self.shift[0]), int(ext.y + self.shift[1]), int(ext.width), int(ext.height)
+
+    def select(self) -> bool:
+        try:
+            t = self.table.queryTable()
+            return bool(self.table.querySelection().selectChild(t.getIndexAt(self.row, max(t.nColumns - 1, 0))))
+        except Exception:  # noqa: BLE001
+            return False
+
+
+def _row_elements(table: Any, rows: list[list[str]], at: list[int], window: str, shift: tuple[int, int],
+                  screen: tuple[int, int]) -> list[tuple[Element, Any]]:
+    """The rows of a table read as a grid, as controls: 'table row' named by its first cells, the rest of the
+    row as what it shows, its place that of its last cell."""
+    try:
+        table.queryTable()
+        table.querySelection()
+    except Exception:  # noqa: BLE001 - a table without a selection: its rows are only read
+        return []
+    out = []
+    for cells, r in list(zip(rows, at, strict=False))[:ROW_ELEMENTS]:
+        filled = [c for c in cells if c]
+        name = " ".join(filled[:ROW_NAME_CELLS])
+        ref = _RowRef(table, r, shift)
+        bbox = ref.box()
+        if bbox is not None and not (bbox[0] < screen[0] and bbox[1] < screen[1]):
+            bbox = None
+        el = Element(id="", role="table row", name=name, states=[], bbox=bbox, actions=["click"],
+                     path=f"row:{r}", window=window, attrs={"detail": " | ".join(filled[ROW_NAME_CELLS:])[:200]})
+        out.append((el, ref))
+    return out
 
 
 def _shown_cells(table: Any, rows: int = 80, cols: int = 40) -> list[int]:
@@ -580,7 +653,7 @@ class LinuxAtspiDriver(UIDriver):
                         name = _label_before(acc)
                 options = _combo_options(acc) if role == "combo box" else []
                 shown = ""
-                if java and options and name in options and (label := _label_before(acc)):
+                if java and options and (not name or name in options) and (label := _label_before(acc)):
                     # A Java combo box is named after the option it shows ("Ogive"): a tool that picked another
                     # one would no longer find it. Its label names it; the option it shows is its value.
                     shown, name = name, label
@@ -606,9 +679,14 @@ class LinuxAtspiDriver(UIDriver):
                             texts.append(txt)
                 # A table read as its rows: as texts, its cells lost every repeated value ("17.8 m/s" in two rows)
                 # and the columns of the rows after it shifted.
-                grid = _table_grid(acc) if role == "table" and not in_table and len(grids) < MAX_TABLES else None
+                grid = _table_grid_at(acc) if role == "table" and not in_table and len(grids) < MAX_TABLES else None
                 if grid:
+                    at = grid.pop("_at")
                     grids.append(grid)
+                    for el_row in _row_elements(acc, grid["rows"], at, title, shift, (w, h)):
+                        counter += 1
+                        el_row[0].id = f"e{counter}"
+                        pairs.append(el_row)
                 if depth < MAX_DEPTH:
                     try:
                         n = acc.childCount
@@ -1136,6 +1214,19 @@ class LinuxAtspiDriver(UIDriver):
 
     def _click(self, el: Element, acc: Any, double: bool = False) -> None:
         center = el.center
+        if isinstance(acc, _RowRef):
+            box = acc.box()
+            if box is None:  # out of view: selected, which scrolls it into view, then clicked where it is
+                acc.select()
+                time.sleep(0.3)
+                box = acc.box()
+            if box is None:
+                return
+            center = (box[0] + box[2] // 2, box[1] + box[3] // 2)
+            xdotool("mousemove", str(center[0]), str(center[1]))
+            time.sleep(0.12)
+            xdotool("click", "--repeat", "2" if double else "1", "1")
+            return
         if self._click_mode == "mouse" and center is not None:
             xdotool("mousemove", str(center[0]), str(center[1]))
             time.sleep(0.12)

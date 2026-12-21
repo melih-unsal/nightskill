@@ -208,3 +208,42 @@ def test_a_combo_whose_popup_is_a_list_is_picked_by_the_place_of_the_option(atsp
     # A GTK combo's popup is a menu: its items are clicked as before.
     gtk = Acc("combo box", "Normal", children=[Acc("menu", children=[Acc("menu item", "Normal"), Acc("menu item", "Multiply")])])
     assert atspi._combo_options(gtk) == [] and not atspi._pick_option(gtk, "Multiply")
+
+
+class Pickable(Table):
+    """A table whose rows can be picked: its cells tell their place, its viewport shows the first two rows."""
+
+    def __init__(self, columns, rows, view=(336, 244, 848, 40)) -> None:
+        super().__init__(columns, rows)
+        self.parent = Acc("viewport", box=view)
+        self.picked = None
+
+    def queryTable(self):
+        base, ncols = super().queryTable(), len(self.columns)
+
+        def at(r, c):
+            return Acc("label", self.rows[r][c], (336 + 424 * min(c, 1), 244 + 20 * r, 424, 20))
+        return types.SimpleNamespace(**{**vars(base), "getAccessibleAt": at,
+                                        "getIndexAt": lambda r, c: r * ncols + c})
+
+    def querySelection(self):
+        def select(i: int) -> bool:
+            self.picked = i
+            return True
+        return types.SimpleNamespace(selectChild=select)
+
+
+def test_the_rows_of_a_table_are_controls_named_by_their_first_cells_and_placed_on_their_last(atspi):
+    table = Pickable(["Configuration", "Inner Tube"], [["[A8-3]", "A8-3"], ["[B4-4]", "B4-4"], ["[C6-5]", "C6-5"]])
+    grid = atspi._table_grid_at(table)
+    rows = atspi._row_elements(table, grid["rows"], grid["_at"], "Design", (0, 0), (1280, 800))
+    assert [(e.role, e.name) for e, _ in rows] == [("table row", "[A8-3] A8-3"), ("table row", "[B4-4] B4-4"),
+                                                   ("table row", "[C6-5] C6-5")]
+    assert rows[0][0].bbox == (760, 244, 424, 20)
+    # The third row is under the buttons below the table, out of its view: no place to click until picked.
+    assert rows[2][0].bbox is None
+    assert rows[2][1].select() and table.picked == 5  # its last cell, the motor under the mount
+    # A row is found by its first cell alone.
+    from nightskill.drivers.base import resolve_selector
+
+    assert resolve_selector([e for e, _ in rows], {"role": "table row", "name": "[B4-4]"}) is rows[1][0]
