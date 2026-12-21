@@ -521,10 +521,13 @@ def interactive_config(folder: Path, config_dir: Path) -> None:
     (config_dir / "settings.json").write_text(json.dumps({"autoUpdates": False, "spinnerTipsEnabled": False}))
 
 
-def screen_text(display: str) -> str:
-    """The text on a display, read by OCR (tesseract)."""
-    shot = subprocess.run(["import", "-window", "root", "png:-"], env={**os.environ, "DISPLAY": display},
-                          capture_output=True, timeout=20).stdout
+TERM_SHOWN_FROM = 300  # the video shows the terminals from this row down: the container's login notice is above
+
+
+def screen_text(display: str, top: int = 0) -> str:
+    """The text on a display from row `top` down, read by OCR (tesseract)."""
+    shot = subprocess.run(["import", "-window", "root", "-crop", f"{TERM_SIZE[0]}x{TERM_SIZE[1] - top}+0+{top}",
+                           "png:-"], env={**os.environ, "DISPLAY": display}, capture_output=True, timeout=20).stdout
     return subprocess.run(["tesseract", "stdin", "stdout"], input=shot, capture_output=True, timeout=60).stdout.decode(
         errors="replace")
 
@@ -584,9 +587,11 @@ async def record_pair(work: Path, run_id: str, record: Path) -> tuple[dict, dict
             subprocess.run(["xdotool", "mousemove", str(TERM_SIZE[0] // 2), str(TERM_SIZE[1] // 2)], env=env,
                            capture_output=True, timeout=10)
         await asyncio.sleep(12)  # Claude Code starts and connects its MCP server
-        for arm in arms:  # nothing but the prompt on the screen to be recorded: no question about a key or a login
-            text = screen_text(TERMINALS[arm]).lower()
-            if any(w in text for w in ("api key", "api_key", "login", "log in", "sign in", "trust")):
+        for arm in arms:  # nothing but the prompt where the video shows the terminal, and no question at all
+            shown = screen_text(TERMINALS[arm], TERM_SHOWN_FROM).lower()
+            whole = screen_text(TERMINALS[arm]).lower()
+            if any(w in shown for w in ("api key", "api_key", "login", "log in", "sign in", "trust", "token")) or \
+                    any(w in whole for w in ("use this api key", "trust this folder", "trust the files")):
                 raise RuntimeError(f"the {arm} terminal shows a question before the prompt; nothing was recorded")
         screens = [(f"term-{a}", TERMINALS[a], TERM_SIZE) for a in arms] + \
                   [(f"gimp-{a}", state[a]["box"]["display"], bench.SCREEN) for a in arms]
@@ -653,6 +658,11 @@ async def record_pair(work: Path, run_id: str, record: Path) -> tuple[dict, dict
 
         await asyncio.gather(*(follow(a) for a in arms))
         await asyncio.sleep(4)  # the final answers stay on screen a moment
+    except BaseException:
+        for st in state.values():  # a recording that stopped early leaves no GIMP or daemon behind
+            st["events"].close()
+            teardown(st["arm"] if "arm" in st else st["rec"]["arm"], st["box"], st["data"])
+        raise
     finally:
         for g in grabs:
             if g.poll() is None:
