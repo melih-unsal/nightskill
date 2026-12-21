@@ -622,11 +622,30 @@ def _shown(step: dict[str, Any], params: dict[str, Any]) -> bool:
         return False
     want = _selector(step, params)
     snap = snapshot()
+    if _menu_open(snap):
+        return False  # keys typed now would go to the open menu (or to the canvas as shortcuts)
     if _find(snap, want) is not None:
         return True
     cut = want["name"].rstrip()
     return len(cut) >= 59 and any(e["role"] == want["role"] and (e.get("name") or "").startswith(cut)
                                   for e in snap.get("elements", []))
+
+
+def _menu_open(snap: dict[str, Any]) -> bool:
+    """Whether a menu is open: its items show only then (the menu bar's own entries are menus)."""
+    return any(e.get("role") == "menu item" for e in snap.get("elements", []))
+
+
+def _close_menus() -> None:
+    """A menu a tool left open (its last item was disabled, so the click did nothing) is closed: the next tool's
+    keys would go to it, or reach the canvas as shortcuts."""
+    for _ in range(3):
+        try:
+            if not _menu_open(snapshot()):
+                return
+            _act({"kind": "key", "keys": "Escape"}, wait=0)
+        except Exception:  # noqa: BLE001 - only tidying up
+            return
 
 
 def _skips_menu(steps: list[dict[str, Any]], i: int, params: dict[str, Any]) -> int | None:
@@ -713,6 +732,8 @@ def _run_steps(steps: list[dict[str, Any]], params: dict[str, Any]) -> str:
         time.sleep(float(os.environ.get("NIGHTSKILL_STEP_DELAY", "0.15")))
         if i - 1 == path_end and path:
             _menu_paths[path[0][1]] = path  # the path ran to its end
+    if steps and steps[-1].get("op") == "click" and steps[-1].get("role") == "menu item":
+        _close_menus()
     if measure and steps[-1]["op"] != "draw":
         # Steps after the draw (fill the selection it drew, close the shape) changed the canvas too: the tool
         # says how much the whole tool changed it, not the clicks alone.

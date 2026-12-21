@@ -178,3 +178,35 @@ def test_a_draw_says_in_words_where_it_changed_the_canvas_and_what_it_looks_like
     assert "top right (400,0 to 600,200): yellow" in words
     assert "bottom left (0,400 to 200,600): blue #" in words
     assert color_words(250, 250, 250) == "white" and color_words(10, 20, 80) == "dark blue"
+
+
+def test_a_menu_left_open_is_closed_and_no_path_is_skipped_while_one_is_open(monkeypatch):
+    """GIMP's Select > None is disabled when nothing is selected: the click does nothing and the menu stays open.
+    The next tool's color code would go to that menu, and its digits reach the canvas as zoom shortcuts."""
+    keys: list[str] = []
+    screen = {"open": False}
+
+    def act(action, wait=None):
+        if action["kind"] == "key":
+            keys.append(action["keys"])
+            if action["keys"] == "Escape":
+                screen["open"] = False
+        if action["kind"] == "click" and action["selector"]["name"] == "None":
+            screen["open"] = True  # disabled: the menu stays open
+        return {"ok": True}
+
+    def snap():
+        items = [{"role": "menu item", "name": "None"}] if screen["open"] else []
+        return {"elements": [{"role": "text", "name": "Hex"}, *items]}
+
+    monkeypatch.setattr(rt, "_act", act)
+    monkeypatch.setattr(rt, "snapshot", snap)
+    monkeypatch.setattr(rt, "_menu_paths", {})
+    monkeypatch.setenv("NIGHTSKILL_STEP_DELAY", "0")
+    rt.run_steps([{"op": "click", "role": "menu", "name": "Select"}, {"op": "click", "role": "menu item", "name": "None"}],
+                 {})
+    assert keys == ["Escape"] and not screen["open"]
+    color = _menu_tool("Colors", {"op": "type", "role": "text", "name": "Hex", "text": "4f86c6"})
+    rt.run_steps(color, {})
+    screen["open"] = True
+    assert rt._skips_menu(color, 1, {}) is None  # a menu is open: the path runs, which also closes it
