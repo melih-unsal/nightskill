@@ -509,6 +509,8 @@ class LinuxAtspiDriver(UIDriver):
                     name = "Document"  # its name is the file name, which changes on save: one stable name
                 if not name and role in ACTIONABLE_ROLES:
                     name = _labelled_by(acc) or _described(acc)
+                    if not name and java and role in FORM_FIELD_ROLES:
+                        name = _label_before(acc)
                 if in_tree and role == "panel" and not name and (row := _tooltip_title(acc)):
                     role, name = "tree item", row  # a Java tree row: its renderer is a nameless panel (see _tooltip_title)
                 el = self._element(acc, role, name, state_set, path, title, w, h, shift)
@@ -1143,6 +1145,43 @@ def _java_menu_shifts(frames: list[Any], popups: list[tuple[str, int, int, int]]
             except Exception:  # noqa: BLE001
                 continue
     return shifts
+
+
+FORM_FIELD_ROLES = ("spin button", "text", "entry")
+
+
+def _label_before(acc: Any) -> str:
+    """A Java form's field has no label relation: its label ("Length:") is the control drawn just before it in the
+    same panel. A spin button's text box takes its spin button's label."""
+    try:
+        parent = acc.parent
+        up, hops = parent, 0
+        while up is not None and hops < 3 and up.getRoleName() in ("panel", "filler", "spin button"):
+            if up.getRoleName() == "spin button":  # its text box sits in an editor panel inside it
+                acc, parent = up, up.parent
+                break
+            up, hops = up.parent, hops + 1
+        if parent is None:
+            return ""
+        siblings = [parent.getChildAtIndex(i) for i in range(min(parent.childCount, 200))]
+        try:
+            at = int(acc.getIndexInParent())  # a parent read again is another proxy of the same control
+        except Exception:  # noqa: BLE001
+            at = next(i for i, c in enumerate(siblings) if c == acc)
+        if not 0 <= at < len(siblings):
+            return ""
+    except Exception:  # noqa: BLE001 - not in a form, or the window changed
+        return ""
+    for prev in reversed(siblings[:at]):
+        try:
+            role, name = prev.getRoleName(), (prev.name or "").strip()
+        except Exception:  # noqa: BLE001
+            return ""
+        if role == "label" and name.endswith(":"):
+            return name.rstrip(":").strip()
+        if name or role not in ("panel", "filler", "separator"):
+            return ""  # another control or a unit ("cm") comes first: not this field's label
+    return ""
 
 
 def _tooltip_title(acc: Any) -> str:
