@@ -352,6 +352,16 @@ class LinuxAtspiDriver(UIDriver):
     async def _call(self, fn, *args):  # noqa: ANN001, ANN202
         return await asyncio.get_running_loop().run_in_executor(self._pool, fn, *args)
 
+    @property
+    def is_open(self) -> bool:
+        """False once the app's launch command ended with an error: the app crashed or was killed (a Java app
+        whose accessibility bridge failed). The runtime then starts it again before the next tool, which would
+        otherwise look for its controls on an empty screen. A launcher that hands off and exits 0 counts as open."""
+        if self.proc is None:
+            return True
+        code = self.proc.poll()
+        return code is None or code == 0
+
     # Lifecycle -------------------------------------------------------------
     async def launch(self, app: dict[str, Any]) -> None:
         self.app = app
