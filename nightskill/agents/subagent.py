@@ -36,6 +36,7 @@ from sqlalchemy import select
 from sqlalchemy import update as update_
 
 from nightskill import control
+from nightskill.agents import expect as expectation
 from nightskill.agents import graph_store, todo
 from nightskill.agents.safety import DANGER_KEYS, can_be_dangerous, edge_blocked, hard_danger, selector_of
 from nightskill.generation.specs import OUTWARD_RX
@@ -72,6 +73,8 @@ class PlannedAction(BaseModel):
     text: str | None = None
     keys: str | None = None
     reason: str = ""
+    expect: str = Field("", description="What the screen shows after this action, in its own words: the title of the "
+                        "window or dialog that opens, a control that appears, the value that changes. Names in quotes.")
 
 
 class DangerFlag(BaseModel):
@@ -114,6 +117,7 @@ class GroupSummary(BaseModel):
 class ExplorerState(TypedDict, total=False):
     opened: bool  # the last action opened a screen with controls no one had seen when the plan was made
     review: bool  # a task group's plan ran out: look at the screen once more (read the result, then finish)
+    rethink: bool  # the last action did not do what its plan item expected: the model decides again (agents/expect.py)
     run_id: str
     app: str
     app_spec: dict[str, Any]
@@ -336,6 +340,7 @@ async def observe(state: ExplorerState, config: RunnableConfig) -> dict[str, Any
     effect: dict[str, Any] = {}
     last = state.get("last_action")
     opened = False
+    unmet = False
     if last and state.get("cur_hash"):
         # A plan is made from one screen: what it says about controls that were not there yet is a guess.
         opened = h != state["cur_hash"] and len(set(controls) - set(state.get("prev_controls") or [])) >= OPENED_MIN
@@ -343,6 +348,13 @@ async def observe(state: ExplorerState, config: RunnableConfig) -> dict[str, Any
         moved = h != state["cur_hash"]
         etxt = _effect_line(snap.window_title, moved, effect_text(effect), state.get("prev_controls") or [], controls)
         line = f"{last['describe']} -> {etxt}"
+        if last.get("expect"):
+            own = ((last.get("action") or {}).get("selector") or {}).get("name") or ""
+            unmet = expectation.check(last["expect"], window=snap.window_title, moved=moved, effect=effect,
+                                      before=state.get("prev_controls") or [], after=controls,
+                                      note=last.get("note") or "", own=own) is False
+            if unmet:
+                line += expectation.mark(last["expect"])
         recent = [*recent, line][-8:]
         trace = [*trace, line][-60:]
         await graph_store.add_edge(
@@ -351,8 +363,10 @@ async def observe(state: ExplorerState, config: RunnableConfig) -> dict[str, Any
         await l3.write(
             run_id=state["run_id"], app=app, kind="result", agent_id=state["agent_id"], group_id=state["group"]["id"],
             step=state.get("step", 0), state_hash=h, screenshot=shot,
-            text=f"After {last['describe']} on '{last.get('window', '')}': {etxt}",
-            data={"action": last["action"], "effect": effect, "from": state["cur_hash"], "to": h},
+            text=f"After {last['describe']} on '{last.get('window', '')}': {etxt}"
+                 + (expectation.mark(last["expect"]) if unmet else ""),
+            data={"action": last["action"], "effect": effect, "from": state["cur_hash"], "to": h,
+                  **({"expect": last["expect"], "met": not unmet} if last.get("expect") else {})},
         )
     if is_new:
         await l3.write(
@@ -366,14 +380,20 @@ async def observe(state: ExplorerState, config: RunnableConfig) -> dict[str, Any
             "step": state.get("step", 0), "state_hash": h, "new_state": is_new, "window": snap.window_title,
             "screenshot": shot, "perception": rt.perception, "elements": len(snap.actionable()),
             "texts": snap.texts[:6], "effect": effect_text(effect) if last else None, "slot": rt.slot.get("name"),
+            **({"not_as_expected": last["expect"]} if unmet else {}),
         },
         agent_id=state["agent_id"], group_id=state["group"]["id"],
     )
-    return {
+    out = {
         "prev_hash": state.get("cur_hash"), "cur_hash": h, "cur_raw": raw, "prev_view": view, "recent": recent, "trace": trace,
         "start_hash": state.get("start_hash") or h, "last_action": None, "vision_calls": vision_calls,
         "prev_controls": controls, "opened": opened, "access_runs": state.get("access_runs", 0), "captcha_tries": captcha_tries,
     }
+    if unmet:
+        # The rest of the plan was made on the same wrong idea of the app (the click would open the dialog): drop it,
+        # also as the free plan of the screen it was made on, so the model decides again on what is really here.
+        out.update(queue=[], rethink=True, plans={**state.get("plans", {}), state["cur_hash"]: []})
+    return out
 
 
 def _controls(snap: Snapshot) -> list[str]:
@@ -805,7 +825,9 @@ async def _choose(state: ExplorerState, rt: Runtime, snap: Snapshot, tracking: d
     decided = list(state.get("decided", []))
     shared = (await graph_store.get_state(state["app"], h) or {}).get("priorities") or []
     # (A task group skips this: other agents' untried actions are exploring, not its task.)
-    for item in [] if task else [*state.get("plans", {}).get(h, []), *[p["item"] for p in shared if p.get("item")]]:
+    rethink = bool(state.get("rethink"))
+    # (A step that was not as expected skips it too: those plans were made on the idea of the app it proved wrong.)
+    for item in [] if task or rethink else [*state.get("plans", {}).get(h, []), *[p["item"] for p in shared if p.get("item")]]:
         if item["tool"] not in ACTION_TOOLS:
             continue
         action, _, err = _to_action(item, snap)
@@ -817,11 +839,11 @@ async def _choose(state: ExplorerState, rt: Runtime, snap: Snapshot, tracking: d
     last = state.get("last_action") or {}
     toggled = ((last.get("action") or {}).get("selector") or {}).get("role") in TOGGLE_ROLES
     again = f"{h}|{last.get('key')}" if toggled else None
-    if h not in decided or (again and again not in decided) or review:
+    if h not in decided or (again and again not in decided) or review or rethink:
         decision, calls = await _llm_decide(state, rt, tried, todo.summary(tracking["todo"]))
         decided += [k for k in (h, again) if k and k not in decided]
         update: dict[str, Any] = {"llm_calls": state.get("llm_calls", 0) + calls, "decided": decided, "review": False,
-                                  **({"queue": []} if task else {})}
+                                  "rethink": False, **({"queue": []} if task else {})}
         if decision is not None:
             queue_items = await _apply_decision(state, rt, decision, tried)
             update["skills"] = [*state.get("skills", []), *[s.model_dump() for s in decision.skill_candidates]]
@@ -912,7 +934,9 @@ async def _apply_decision(state: ExplorerState, rt: Runtime, d: ExplorerDecision
     await graph_store.label_state(app, h, name=d.state_name, description=d.state_summary, priorities=priorities, dead_end=d.dead_end)
     await emit(
         state["run_id"], "decision",
-        {"state": d.state_name, "summary": d.state_summary, "plan": [f"{q['tool']} {q.get('element_id') or q.get('keys') or ''} {q.get('text') or ''}".strip() for q in queue],
+        {"state": d.state_name, "summary": d.state_summary,
+         "plan": [f"{q['tool']} {q.get('element_id') or q.get('keys') or ''} {q.get('text') or ''}".strip()
+                  + (f" (expect: {q['expect']})" if q.get("expect") else "") for q in queue],
          "observations": d.observations[:6], "dangerous": [f.model_dump() for f in d.dangerous], "skills": [s.name for s in d.skill_candidates]},
         agent_id=state["agent_id"], group_id=gid,
     )
@@ -1007,7 +1031,8 @@ async def act(state: ExplorerState, config: RunnableConfig) -> dict[str, Any]:
     update.update(
         step=step,
         tried=tried,
-        last_action={"action": action.model_dump(), "key": action.key(), "describe": describe, "window": snap.window_title}
+        last_action={"action": action.model_dump(), "key": action.key(), "describe": describe, "window": snap.window_title,
+                     "expect": (item.get("expect") or "").strip(), "note": result.note or ""}
         if result.ok else None,
     )
     if not result.ok:
@@ -1067,6 +1092,7 @@ async def finish(state: ExplorerState, config: RunnableConfig) -> dict[str, Any]
         "at_message_box": task and at_field,
         "states_seen": len(state.get("tried", {})),
         "todo_done": state.get("todo_done", 0),
+        "not_as_expected": sum(1 for line in state.get("trace", []) if "NOT AS EXPECTED" in line),
         "todo_left": [i["describe"] for i in sorted(state.get("todo", []), key=lambda i: i["prio"])[:15]],
     }
     if state.get("objective_reached"):

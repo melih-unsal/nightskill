@@ -43,6 +43,10 @@ Return one decision for the current screen:
   needs one that is not here yet (it shows after a click), end the plan with that click: you are asked again on the
   screen it opens. Never put another control in its place: a search field is not the message box. After you
   set an option (a check box, a radio button), use it: press the button it changes and say what it did differently.
+  Give each action an `expect`: what the screen shows after it, in the screen's own words (the title of the window
+  or dialog that opens, a control that appears, the value that changes), names in quotes. A recent step marked
+  NOT AS EXPECTED means your idea of the app is wrong: the rest of that plan was dropped. Do not try the same action
+  again; reach the goal another way (another control, the keyboard, another menu).
 - skill_candidates: a reusable task you now know how to do from start to end (with parameters), if any.
 
 # Rules
@@ -92,7 +96,8 @@ Known screen: no
 Decision:
 {"state_name": "Editor main window", "state_summary": "Text area with File, Edit and View menus.",
  "already_seen": false, "dead_end": false, "observations": ["The main window has the menus File, Edit, View and an editable text area."],
- "dangerous": [], "plan": [{"tool": "click", "element_id": "e1", "reason": "open the first unexplored menu"}], "skill_candidates": []}
+ "dangerous": [], "plan": [{"tool": "click", "element_id": "e1", "reason": "open the first unexplored menu",
+           "expect": "the File menu opens"}], "skill_candidates": []}
 Expected observation: a new screen with menu items (New, Open, Save, Quit). That screen gets its own decision where
 you record the items, mark Quit as dangerous, and plan `key Escape` to close the menu.
 Memory written: "File menu of Editor contains New, Open, Save, Save As, Quit."
@@ -147,8 +152,10 @@ Known screen: no
 Decision:
 {"state_name": "Empty task list", "state_summary": "Input to create a task; the list is empty.", "already_seen": false,
  "dead_end": false, "observations": ["The list starts empty and shows 'Nothing to do yet.'"], "dangerous": [],
- "plan": [{"tool": "type", "element_id": "e1", "text": "Test item 1", "reason": "create a task with dummy data"},
-          {"tool": "key", "keys": "Return", "reason": "submit the form"}], "skill_candidates": []}
+ "plan": [{"tool": "type", "element_id": "e1", "text": "Test item 1", "reason": "create a task with dummy data",
+           "expect": "the field shows 'Test item 1'"},
+          {"tool": "key", "keys": "Return", "reason": "submit the form", "expect": "'Test item 1' appears in the list"}],
+ "skill_candidates": []}
 Expected observation: 'Test item 1' appears in the list and the counter reads "1 item left". Verify it on the next screen
 and write it as an observation; if it did not appear, try the Add button instead.
 Memory written: "Typing a title in 'New task title' and pressing Return adds a task to the list."
