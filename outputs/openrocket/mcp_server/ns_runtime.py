@@ -18,9 +18,13 @@ Environment:
                              folder of the nightskill checkout this server was generated in)
     NIGHTSKILL_BROWSER_SESSIONS=0   open web apps without the saved login
     NIGHTSKILL_EFFECTS_FILE  where generated tests note a tool that made rows disappear (set by nightskill)
+    NIGHTSKILL_TRACE_FILE    where generated tests note what each step of a call did (set by nightskill)
     NIGHTSKILL_POLICY_FILE   the policy that decides which tools run, which wait for your approval and which never
                              run (default: policy.json next to this file; see `nightskill policy`)
     NIGHTSKILL_POLICY=off    no policy, no approvals, no audit log (nightskill's own tool checks use it)
+    NIGHTSKILL_AUTO_REPAIR=1 relearn a tool in the background when it breaks because the app changed (off by
+                             default: a repair spends model money; `nightskill failures --auto-repair on` saves it)
+    NIGHTSKILL_AUTO_REPAIR_PER_DAY   how many times a day one tool is relearned by itself (default 2)
 """
 
 from __future__ import annotations
@@ -49,6 +53,7 @@ SANDBOX_URL = os.environ.get("NIGHTSKILL_SANDBOX_URL", "http://localhost:7001").
 _launched: set[str] = set()
 _moved_to = ""  # the daemon this process found on the next port, when the one at the usual address runs other apps
 _acted = False  # whether the tool running now did anything in the app yet
+CHECK_FAILED = "the tool ran, then the read tool that checks it failed"  # a generated test's check call
 
 
 class ToolError(RuntimeError):
@@ -319,7 +324,78 @@ def snapshot() -> dict[str, Any]:
     with _client() as c:
         r = c.get("/snapshot")
         r.raise_for_status()
-        return r.json()
+        snap = r.json()
+    if _trace is not None and not _trace.get("frozen"):
+        # What the tool's own steps looked at anyway (a read, a toggle, the windows at the end): no extra snapshot.
+        seen = {"after": _trace["done"], "window": snap.get("window_title") or "", "windows": list(snap.get("windows") or [])}
+        if not _trace["seen"] or _trace["seen"][-1] != seen:  # a wait that looks again and again sees one screen
+            _trace["seen"].append(seen)
+    return snap
+
+
+# A test's diagnosis of a failed tool (NIGHTSKILL_TRACE_FILE): which steps ran, what windows the screen showed after
+# them and the step whose control was not there, with what the screen had instead. Only while a generated test runs.
+_trace: dict[str, Any] | None = None
+
+
+def step_text(step: dict[str, Any], params: dict[str, Any]) -> str:
+    """A step in a few words, with its arguments filled in: "click push button 'Open'"."""
+    op = step.get("op", "")
+    if step.get("role"):
+        return f"{op} {step['role']} {_fill(step.get('name'), params) or ''!r}"
+    if op == "key":
+        return f"key {_fill(step.get('keys'), params)}"
+    if op == "read":
+        return f"read {step.get('source') or 'text0'}"
+    return f"{op} {_fill(step.get('text'), params) or ''}".strip()
+
+
+def _near(snap: dict[str, Any], role: str, name: str, limit: int = 6) -> list[str]:
+    """The controls a screen had instead of one not found: those of the same role, else names that share a word."""
+    els = [e for e in snap.get("elements", []) if (e.get("name") or "").strip()]
+    words = set(re.findall(r"\w{3,}", name.lower()))
+    near = [e for e in els if e.get("role") == role] or \
+        [e for e in els if words & set(re.findall(r"\w{3,}", (e.get("name") or "").lower()))]
+    return list(dict.fromkeys(f"{e['role']} {e['name'][:50]!r}" for e in near))[:limit]
+
+
+def _trace_at(n: int, step: dict[str, Any], params: dict[str, Any]) -> None:
+    if _trace is not None:
+        _trace["at"] = {"n": n, "step": step_text(step, params), "want": _selector(step, params) if step.get("role") else None}
+
+
+def _trace_step(error: str | None = None) -> None:
+    """The step `_trace_at` began: it ran, or it failed with `error`."""
+    if _trace is None or not _trace.get("at"):
+        return
+    at = _trace.pop("at")
+    entry: dict[str, Any] = {"n": at["n"], "step": at["step"], "ran": error is None}
+    if error is not None:
+        entry["error"] = error[:300]
+        want = at["want"]
+        if "not found" in error and want:
+            entry["missing"] = {"role": want["role"], "name": want["name"]}
+            try:
+                entry["near"] = _near(snapshot(), want["role"] or "", want["name"])
+            except Exception:  # noqa: BLE001 - the app is gone: the step's own error says enough
+                pass
+    else:
+        _trace["done"] = at["n"]
+    _trace["steps"].append(entry)
+
+
+def _write_trace(error: str) -> None:
+    """One line per call of a tool in a generated test, read by nightskill when the test failed."""
+    path = os.environ.get("NIGHTSKILL_TRACE_FILE")
+    if _trace is None or not path:
+        return
+    test = (os.environ.get("PYTEST_CURRENT_TEST") or "").split("::")[-1].split(" ")[0]
+    try:
+        with open(path, "a", encoding="utf-8") as f:
+            f.write(json.dumps({**{k: v for k, v in _trace.items() if k != "frozen"}, "test": test,
+                                "error": error[:300]}, ensure_ascii=False) + "\n")
+    except OSError:
+        pass
 
 
 def _act(action: dict[str, Any], wait: float | None = None) -> dict[str, Any]:
@@ -682,8 +758,10 @@ def _skips_menu(steps: list[dict[str, Any]], i: int, params: dict[str, Any]) -> 
 def run_steps(steps: list[dict[str, Any]], params: dict[str, Any]) -> str:
     try:
         return _run_steps(steps, params)
-    except BaseException:
+    except BaseException as exc:
         _menu_paths.clear()  # a tool that stopped half way may have left anything chosen
+        if isinstance(exc, ToolError):
+            _trace_step(str(exc))
         raise
 
 
@@ -695,11 +773,15 @@ def _run_steps(steps: list[dict[str, Any]], params: dict[str, Any]) -> str:
         step = steps[i]
         if i > path_end and (end := _menu_path(steps, i)) is not None:
             if (skip := _skips_menu(steps, i, params)) is not None:
+                for n in range(i + 1, skip + 1):  # the menu is open already: as good as clicked
+                    _trace_at(n, steps[n - 1], params)
+                    _trace_step()
                 i = skip
                 continue
             path_end = end - 1
             path = tuple((st.get("role") or "", _fill(st.get("name"), params) or "") for st in steps[i:end])
         i += 1
+        _trace_at(i, step, params)
         op = step["op"]
         if op == "read":
             measure = False
@@ -745,6 +827,7 @@ def _run_steps(steps: list[dict[str, Any]], params: dict[str, Any]) -> str:
             output = _read(step, params)
         else:
             raise ToolError(f"unknown step op {op}")
+        _trace_step()
         time.sleep(float(os.environ.get("NIGHTSKILL_STEP_DELAY", "0.15")))
         if i - 1 == path_end and path:
             _menu_paths[path[0][1]] = path  # the path ran to its end
@@ -1029,6 +1112,205 @@ def record_failure(app: dict[str, Any], spec: dict[str, Any], params: dict[str, 
         pass
 
 
+# Self-repair: a tool that breaks in use (the app changed) is noted in nightskill's data folder, and relearned in the
+# background when the user turned that on (`nightskill failures --auto-repair on`): a repair spends model money.
+
+CHANGED = re.compile(r"not found|still open|no longer (?:shows|there)|not shown|unknown window", re.I)
+RECENT_DAYS = 7  # how far back "failed N times recently" looks
+REPAIR_LOCK_SECONDS = 2 * 3600  # a repair still running after this long is taken as dead (its lock is stale)
+_repairs: dict[str, Any] = {}  # repairs this process started, so a finished one frees its tool at once
+
+
+def app_changed(error: str) -> bool:
+    """A failure that suggests the app changed under the tool: a control it uses is gone or renamed, a window it
+    did not expect is open. Not a sandbox that is down or a wrong argument: relearning would not help there."""
+    return bool(CHANGED.search(error or ""))
+
+
+def repair_dirs() -> list[Path]:
+    """Where the failures and the self-repair setting are kept, the likeliest first: nightskill's data folder (the
+    one `nightskill failures` reads), else the home folder's."""
+    given = os.environ.get("NIGHTSKILL_DATA_DIR")  # the folder nightskill gave this server, made when missing
+    dirs = [d for d in _data_dirs() if d.is_dir() or (given and d == Path(given).expanduser())]
+    return [*(d / "self-repair" for d in dirs), Path.home() / ".nightskill" / "self-repair"]
+
+
+def _env_on(name: str) -> bool | None:
+    value = os.environ.get(name, "").strip().lower()
+    return None if not value else value not in ("0", "false", "no", "off")
+
+
+def repair_settings() -> dict[str, Any]:
+    """{auto, per_day, budget, lite}: off unless the user turned it on, in the setting file or NIGHTSKILL_AUTO_REPAIR."""
+    out: dict[str, Any] = {"auto": False, "per_day": 2, "budget": 0.3, "lite": True}
+    for d in repair_dirs():
+        try:
+            saved = json.loads((d / "settings.json").read_text())
+        except (OSError, ValueError):
+            continue
+        if isinstance(saved, dict):
+            out.update({k: saved[k] for k in out if k in saved})
+            break
+    if _env_on("NIGHTSKILL_AUTO_REPAIR") is not None:
+        out["auto"] = _env_on("NIGHTSKILL_AUTO_REPAIR")
+    try:
+        out["per_day"] = int(os.environ.get("NIGHTSKILL_AUTO_REPAIR_PER_DAY") or out["per_day"])
+        out["budget"] = float(out["budget"])
+    except (TypeError, ValueError):
+        out["per_day"], out["budget"] = 2, 0.3
+    return out
+
+
+def _jsonl(path: Path) -> list[dict[str, Any]]:
+    try:
+        lines = path.read_text(errors="replace").splitlines()
+    except OSError:
+        return []
+    out = []
+    for line in lines:
+        try:
+            row = json.loads(line)
+        except ValueError:
+            continue
+        if isinstance(row, dict):
+            out.append(row)
+    return out
+
+
+def _append(path: Path, row: dict[str, Any], keep: int = 2000) -> None:
+    path.parent.mkdir(parents=True, exist_ok=True)
+    with path.open("a") as f:
+        f.write(json.dumps(row, default=str) + "\n")
+    if path.stat().st_size > 1_000_000:  # a server used for years: the old lines go
+        lines = path.read_text(errors="replace").splitlines()[-keep:]
+        path.write_text("".join(f"{ln}\n" for ln in lines))
+
+
+def note_failure(app: dict[str, Any], spec: dict[str, Any], error: str) -> int:
+    """Notes the failure in the data folder and says how often the tool failed in the last RECENT_DAYS days, this
+    one included."""
+    d, now = repair_dirs()[0], time.time()
+    row = {"app": app.get("name"), "tool": spec.get("name"), "error": error[:500], "at": time.strftime("%Y-%m-%dT%H:%M:%S"),
+           "ts": round(now, 1), "version": str(app.get("version") or ""), "server": str(HERE)}
+    _append(d / "failures.jsonl", row)
+    return sum(1 for r in _jsonl(d / "failures.jsonl") if r.get("app") == row["app"] and r.get("tool") == row["tool"]
+               and now - float(r.get("ts") or 0) < RECENT_DAYS * 86400)
+
+
+def _slug(text: Any) -> str:
+    return re.sub(r"[^A-Za-z0-9_.-]+", "-", str(text or "x"))[:80]
+
+
+def _alive(pid: int) -> bool:
+    if os.name == "nt":  # os.kill(pid, 0) would end the process there: the lock's age alone decides
+        return True
+    try:
+        os.kill(pid, 0)
+    except ProcessLookupError:
+        return False
+    except OSError:  # it runs as another user
+        return True
+    return True
+
+
+def _repair_running(lock: Path) -> bool:
+    proc = _repairs.get(str(lock))
+    if proc is not None and proc.poll() is not None:
+        _repairs.pop(str(lock), None)
+        lock.unlink(missing_ok=True)
+        return False
+    try:
+        held = json.loads(lock.read_text())
+    except (OSError, ValueError):
+        held = None
+    if not isinstance(held, dict):
+        if lock.exists() and time.time() - lock.stat().st_mtime < 60:
+            return True  # another server is writing it right now
+        lock.unlink(missing_ok=True)
+        return False
+    if time.time() - float(held.get("ts") or 0) < REPAIR_LOCK_SECONDS and _alive(int(held.get("pid") or 0)):
+        return True
+    lock.unlink(missing_ok=True)
+    return False
+
+
+def start_repair(app: dict[str, Any], spec: dict[str, Any], settings: dict[str, Any]) -> str:
+    """Starts `nightskill repair APP --tool TOOL` in the background: "started", or why not: "running" (a repair of
+    this tool runs already), "limit" (it was repaired settings["per_day"] times in the last day), "unavailable"."""
+    name, tool, d = app.get("name"), spec.get("name"), repair_dirs()[0]
+    lock = d / f"{_slug(name)}--{_slug(tool)}.lock"
+    d.mkdir(parents=True, exist_ok=True)
+    if _repair_running(lock):
+        return "running"
+    now = time.time()
+    today = [r for r in _jsonl(d / "repairs.jsonl")
+             if r.get("app") == name and r.get("tool") == tool and now - float(r.get("ts") or 0) < 86400]
+    if len(today) >= int(settings.get("per_day") or 0):
+        return "limit"
+    program = _nightskill()
+    if not program:
+        return "unavailable"
+    try:
+        fd = os.open(lock, os.O_CREAT | os.O_EXCL | os.O_WRONLY)  # two servers failing at once: one repairs
+    except FileExistsError:
+        return "running"
+    os.close(fd)
+    cmd = [*program, "repair", str(name), "--tool", str(tool), "--budget", f"{float(settings.get('budget') or 0.3):g}",
+           "--no-browser", *(["--lite"] if settings.get("lite", True) else [])]
+    env = {**os.environ, "NIGHTSKILL_NO_BROWSER": "1"}
+    data = next((x for x in _data_dirs() if x.is_dir()), None)
+    if data is not None:
+        env["NIGHTSKILL_DATA_DIR"] = str(data.resolve())
+    if HERE.parent.name == name:  # <outputs>/<app>/mcp_server: the repair rewrites this very server
+        env["NIGHTSKILL_OUTPUTS_DIR"] = str(HERE.parent.parent)
+    log = d / "logs" / f"{_slug(name)}--{_slug(tool)}.log"
+    log.parent.mkdir(parents=True, exist_ok=True)
+    # Never this server's own stdout: that is the MCP connection to the agent.
+    apart: dict[str, Any] = {"creationflags": 0x00000208} if os.name == "nt" else {"start_new_session": True}
+    try:
+        with log.open("ab") as out:
+            proc = subprocess.Popen(cmd, stdin=subprocess.DEVNULL, stdout=out, stderr=subprocess.STDOUT, env=env,
+                                    cwd=str(data.resolve().parent if data else Path.home()), **apart)
+    except OSError:
+        lock.unlink(missing_ok=True)
+        return "unavailable"
+    _repairs[str(lock)] = proc
+    lock.write_text(json.dumps({"pid": proc.pid, "ts": round(now, 1), "app": name, "tool": tool}))
+    _append(d / "repairs.jsonl", {"app": name, "tool": tool, "ts": round(now, 1), "at": time.strftime("%Y-%m-%dT%H:%M:%S"),
+                                  "pid": proc.pid, "log": str(log)})
+    return "started"
+
+
+def self_repair(app: dict[str, Any], spec: dict[str, Any], error: str) -> str:
+    """What the error of a failed call ends with: how to relearn the tool, or that nightskill is relearning it.
+    Never raises: the user's error matters more than this note."""
+    name, tool = app.get("name"), spec.get("name")
+    plain = f" If the app changed, `nightskill repair {name}` relearns this tool and tests it again."
+    try:
+        if os.environ.get("PYTEST_CURRENT_TEST") or os.environ.get("NIGHTSKILL_NO_FAILURE_LOG") or not app_changed(error):
+            return plain
+        times = note_failure(app, spec, error)
+        how = f"`{command('repair', str(name), '--tool', str(tool))}`"
+        often = (f" It failed {times} times in the last {RECENT_DAYS} days." if times > 1 else
+                 f" It failed for the first time in the last {RECENT_DAYS} days.")
+        settings = repair_settings()
+        if not settings["auto"]:
+            return (f" The app may have changed.{often} To relearn this tool and test it again: {how} (or let "
+                    f"nightskill do it when a tool breaks: `{command('failures', '--auto-repair', 'on')}`).")
+        started = start_repair(app, spec, settings)
+        if started == "started":
+            return (f" The app may have changed.{often} nightskill started relearning this tool in the background: "
+                    "tell the user, and call it again in a few minutes.")
+        if started == "running":
+            return f"{often} nightskill is relearning this tool in the background already: call it again in a few minutes."
+        if started == "limit":
+            return (f"{often} nightskill relearned it {settings['per_day']} times today already and does not try again "
+                    f"by itself: {how} relearns it now.")
+        return f" The app may have changed.{often} To relearn this tool and test it again: {how}."
+    except Exception:  # noqa: BLE001 - a full disk, a folder it may not write: the error still goes back
+        return plain
+
+
 def rows_now() -> tuple[str, list[str]] | None:
     """The window title and the rows or entries the screen shows now, or None when it cannot be read."""
     try:
@@ -1278,6 +1560,21 @@ def _nothing_done(app: dict[str, Any], spec: dict[str, Any], params: dict[str, A
 
 
 def run_tool(app: dict[str, Any], spec: dict[str, Any], params: dict[str, Any]) -> str:
+    global _trace
+    tracing = bool(os.environ.get("NIGHTSKILL_TRACE_FILE"))
+    _trace = {"tool": spec.get("name"), "steps": [], "seen": [], "done": 0} if tracing else None
+    error = ""
+    try:
+        return _run_tool(app, spec, params)
+    except BaseException as exc:
+        error = str(exc)
+        raise
+    finally:
+        _write_trace(error)
+        _trace = None
+
+
+def _run_tool(app: dict[str, Any], spec: dict[str, Any], params: dict[str, Any]) -> str:
     global _acted
     started, _acted = time.monotonic(), False
     try:
@@ -1304,12 +1601,13 @@ def run_tool(app: dict[str, Any], spec: dict[str, Any], params: dict[str, Any]) 
             out = f"{out}\n{saved_note(files)}"
     except ToolError as exc:
         # The sandbox answered, the app did not do what the tool expects: the app may have changed.
+        if _trace is not None:
+            _trace["frozen"] = True  # the screen as the tool left it, not as the clean up below leaves it
         closed = " The window it left open was cancelled." if close_opened(before) else ""
         record_failure(app, spec, params, str(exc))
         audit(app, spec, params, verdict, False, str(exc), time.monotonic() - started)
         told = "" if _acted else _nothing_done(app, spec, params, verdict)
-        raise ToolError(f"{exc}.{closed}{told} If the app changed, `nightskill repair {app.get('name')}` relearns this tool "
-                        "and tests it again.") from exc
+        raise ToolError(f"{exc}.{closed}{told}{self_repair(app, spec, str(exc))}") from exc
     except Exception as exc:  # the sandbox is down, a timeout: the audit log still says the call was tried
         audit(app, spec, params, verdict, False, str(exc), time.monotonic() - started)
         raise
