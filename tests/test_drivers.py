@@ -486,3 +486,24 @@ def test_a_question_the_app_asks_as_it_opens_gets_escape(monkeypatch):
     keys.clear()
     d._answer_startup_question(wait=0)
     assert keys == []
+
+
+def test_a_menu_item_is_not_taken_for_the_menu_of_the_same_name(monkeypatch) -> None:
+    """GIMP's Windows > Dockable Dialogs > Colors: while the submenu opens, only the top menu 'Colors' is in the tree.
+    The driver reads the screen again rather than click that menu for the menu item."""
+    from nightskill.drivers import atspi
+    from nightskill.drivers.base import Action, Element
+
+    monkeypatch.setattr(atspi.time, "sleep", lambda _s: None)
+    menu = Element(id="e7", role="menu", name="Colors", bbox=(472, 52, 53, 28))
+    item = Element(id="e26", role="menu item", name="Colors", bbox=(919, 391, 272, 26))
+    screens = iter([[(menu, None)], [(menu, None), (item, None)]])
+    drv = atspi.LinuxAtspiDriver.__new__(atspi.LinuxAtspiDriver)
+    drv._last, drv._last_ts = [(menu, None)], 1e18
+
+    def snap() -> None:
+        drv._last = next(screens)
+
+    drv._snapshot_sync = snap
+    el, _ = drv._resolve(Action(kind="click", selector={"role": "menu item", "name": "Colors"}))
+    assert el is item

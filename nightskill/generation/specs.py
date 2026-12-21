@@ -8,12 +8,14 @@ from typing import Any, Callable, Literal
 from pydantic import BaseModel, Field
 from pydantic.json_schema import SkipJsonSchema
 
+from nightskill.drivers.base import CUT_NAME
 from nightskill.drivers.words import OUTWARD_RX, fold
 from nightskill.runtime.ns_runtime import _written
 
 
 class Step(BaseModel):
-    op: Literal["click", "double_click", "type", "key", "click_each_char", "select", "drag", "navigate", "read", "wait"]
+    op: Literal["click", "double_click", "type", "key", "click_each_char", "select", "drag", "draw", "navigate", "read",
+                "wait"]
     role: str | None = None
     name: str | None = None
     text: str | None = None
@@ -26,6 +28,8 @@ class Step(BaseModel):
     css: str | None = Field(default=None, description="web only: stable selector shown on the screen (#id, [data-testid=...])")
     optional: bool = Field(default=False, description="click only: a question the app asks only sometimes (Replace? "
                            "when the file is there already): clicked when it shows, else skipped")
+    mode: Literal["drag", "clicks"] | None = Field(default=None, description="draw only: drag (the button held along "
+                                                   "each stroke) or clicks (a click on each point)")
 
 
 class Param(BaseModel):
@@ -785,7 +789,7 @@ def changes_state(spec: ToolSpec) -> bool:
         return True
     for st in spec.steps:
         role = (st.role or "").lower()
-        if st.op == "drag" or (st.op in ("click", "double_click", "select") and role in TOGGLE_ROLES):
+        if st.op in ("drag", "draw") or (st.op in ("click", "double_click", "select") and role in TOGGLE_ROLES):
             return True
         label = re.sub(r"\{\w+\}", "", st.name or "").strip()  # "Archive {title}"; a bare "{title}" opens an entry
         if st.op in ("click", "double_click") and role in BUTTON_ROLES and label \
@@ -985,6 +989,10 @@ def grounding_problem(spec: ToolSpec, seen: dict[str, set[str]]) -> str | None:
         same = {n for n in names if fold(n) == fold(st.name)} if fold(st.name) else set()
         if len(same) == 1:  # written without its emoji or accents: the control's own name, as the screen shows it
             st.name = same.pop()
+            continue
+        cut = {n for n in names if len(n) >= CUT_NAME - 1 and st.name.startswith(n.rstrip())}
+        if len(cut) == 1:  # the screens cut long names short: the whole name is that control, named as they show it
+            st.name = cut.pop()
             continue
         if st.role.lower() == "table cell" and CELL_ADDRESS.fullmatch(st.name):
             continue  # a sheet lists only the cells that hold a value: any address is a cell

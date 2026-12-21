@@ -53,6 +53,9 @@ def step_text(step: dict[str, Any]) -> str:
         return f"Wait {step.get('seconds') or 0.5} s"
     if op == "navigate":
         return f"Open the page `{step.get('text')}` of the app"
+    if op == "draw":
+        how = "Click each point" if step.get("mode") == "clicks" else "Drag through the points"
+        return f"{how} `{step.get('text')}` on the canvas (image pixels)"
     if op == "select":
         return f"Choose `{step.get('text')}` in {target}"
     if op == "click" and step.get("optional"):

@@ -2039,3 +2039,17 @@ def test_a_repair_round_report_keeps_the_first_rounds_failures_tests_and_e2e():
     assert e2e["status"] == "passed"
     # Without an earlier round nothing changes.
     assert P.merge_previous(None, this_round, {}, {"status": "skipped"}) == (this_round, {}, {"status": "skipped"})
+
+
+def test_a_tool_may_name_a_control_whose_name_the_screens_cut_short():
+    long = "Hexadecimal color notation as used in HTML and CSS.  This entry also accepts CSS color names."
+    shown = long[:S.CUT_NAME]
+    spec = S.ToolSpec.model_validate({
+        "name": "gimp_set_color", "description": "Use to set the color.", "returns": "value", "evidence": [1],
+        "params": [{"name": "hex", "type": "string", "description": "v"}],
+        "steps": [{"op": "type", "role": "text", "name": long[:80], "text": "{hex}"}],
+        "tests": [{"args": [{"name": "hex", "value": "1E90FF"}], "expect_contains": "1E90FF"}]})
+    assert S.grounding_problem(spec, {"text": {shown}}) is None
+    assert spec.steps[0].name == shown  # as the screens show it: the driver finds the control by that start
+    spec.steps[0].name = "Hexadecimal notation"
+    assert "never saw a text named" in S.grounding_problem(spec, {"text": {shown}})

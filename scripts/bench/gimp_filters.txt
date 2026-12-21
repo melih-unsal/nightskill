@@ -1,0 +1,156 @@
+# The dialogs of GIMP 2.10 Filters menu (window titles), read from its menus: a paint run that opens one used a filter.
+Add Bevel
+Add Border
+Antialias
+Apply Canvas
+Apply Lens
+Bayer Matrix
+Blend
+Bloom
+Bump Map
+Burn-In
+CIE lch Noise
+CML Explorer
+Cartoon
+Cartoon (legacy)
+Cell Noise
+Checkerboard
+Checkerboard (legacy)
+Circuit
+Circular Motion Blur
+Clothify
+Clouds
+Coffee Stain
+Console
+Convolution Matrix
+Cubism
+Curve Bend
+Deinterlace
+Depth Merge
+Despeckle
+Destripe
+Difference Clouds
+Difference of Gaussians
+Difference of Gaussians (legacy)
+Diffraction Patterns
+Dilate
+Displace
+Distance Map
+Drop Shadow
+Drop Shadow (legacy)
+Edge
+Emboss
+Emboss (legacy)
+Engrave
+Erode
+Filmstrip
+Flame
+Focus Blur
+Fractal Explorer
+Fractal Trace
+Fractal Trace (legacy)
+Fuzzy Border
+GEGL graph
+GIMPressionist
+Gaussian Blur
+Gfig
+Glass Tile
+Gradient Flare
+Grid
+Grid (legacy)
+HSV Noise
+High Pass
+Hurl
+IFS Fractal
+Illusion
+Image Gradient
+Image Map
+Jigsaw
+Kaleidoscope
+Laplace
+Lava
+Lens Blur
+Lens Distortion
+Lens Flare
+Lighting Effects
+Line Nova
+Linear Motion Blur
+Linear Sinusoid
+Little Planet
+Long Shadow
+Map Object
+Maze
+Mean Curvature Blur
+Median Blur
+Mosaic
+NL Filter
+Neon
+Newsprint
+Noise Reduction
+Normal Map
+Oilify
+Old Photo
+Pagecurl
+Panorama Projection
+Paper Tile
+Perlin Noise
+Perspective
+Photocopy
+Photocopy (legacy)
+Pick
+Pixelize
+Plasma
+Polar Coordinates
+Predator
+Qbist
+RGB Noise
+Re-Show Last
+Recursive Transform
+Red Eye Removal
+Refresh Scripts
+Repeat Last
+Reset all Filters
+Ripple
+Rippling
+Round Corners
+Selective Gaussian Blur
+Semi-Flatten
+Sharpen (Unsharp Mask)
+Shift
+Simple Linear Iterative Clustering
+Simplex Noise
+Sinus
+Slide
+Slur
+Sobel
+Softglow
+Softglow (legacy)
+Solid Noise
+Sparkle
+Sphere Designer
+Spherize
+Spinning Globe
+Spiral
+Spread
+Start Server
+Stencil Carve
+Stencil Chrome
+Supernova
+Symmetric Nearest Neighbor
+Tile
+Tile Seamless
+Tileable Blur
+Value Propagate
+Van Gogh (LIC)
+Variable Blur
+Video Degradation
+Vignette
+Warp
+Waterpixels
+Wavelet-decompose
+Waves
+Weave
+Whirl and Pinch
+Wind
+Xach-Effect
+Zoom Motion Blur
