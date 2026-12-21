@@ -1,36 +1,35 @@
 ---
 name: gimp-2-10-export-image
-description: Exports the open image to a file; the extension sets the format. Returns the image window title, which shows (exported). Works on GNU Image Manipulation Program; returns window title containing (exported).
+description: Exports the open image to a file such as PNG at a full path. Returns the window title after exporting. Works on GNU Image Manipulation Program; returns window title after export.
 ---
 
 # Gimp 2 10 Export Image
 
-Exports the open image to a file; the extension sets the format. Returns the image window title, which shows (exported).
+Exports the open image to a file such as PNG at a full path. Returns the window title after exporting.
 
-Learned automatically by nightskill from GNU Image Manipulation Program (run `gimp-2-10-12201158-2928`, 2026-12-20).
+Learned automatically by nightskill from GNU Image Manipulation Program (run `gimp-2-10-12210053-4c10`, 2026-12-21).
 Status: **verified** (generated tests passed against a fresh app instance).
 ## Fastest way: the MCP tool
 
 Call `gimp_2_10_export_image` on the `nightskill-gimp-2-10` MCP server
-(`file_path`: Full path of the new file, e.g. /tmp/nightskill-samples/result.png).
-It returns: window title containing (exported)
+(`name`: Full path of the file to export, e.g. /tmp/nightskill-samples/result.png).
+It returns: window title after export
 
 ## Steps (what the tool does in the app)
 
-1. Press `Escape`
-2. Click menu 'File'
-3. Click menu item 'Export As...'
-4. Type `{file_path}` into text 'Name' (replacing its content)
-5. Press `Return`
-6. Wait 2.0 s
-7. Press `Return`
-8. Wait 2.0 s
-9. Read the result (window)
+1. Click menu 'File'
+2. Click menu item 'Export As...'
+3. Type `{name}` into text 'Name' (replacing its content)
+4. Press `Return`
+5. Wait 1.0 s
+6. Press `Return`
+7. Wait 1.0 s
+8. Read the result (window)
 
 ## Notes
 
 - The app is driven through its accessibility tree; controls are named exactly as listed.
-- Evidence: memory items L2#2, L2#14, L2#7, L2#4.
-- Warning: DANGEROUS, not performed: Quit closes the application
-- Warning: DANGEROUS, not performed: Send by Email sends content outside the sandbox
-- Warning: DANGEROUS, not performed: Read Online opens an external browser page outside the sandbox
+- Evidence: memory items -.
+- Warning: DANGEROUS, not performed: Quit ends the session
+- Warning: DANGEROUS, not performed: Send by Email... sends content to other people
+- Warning: DANGEROUS, not performed: Remove all operations from the undo history clears undo for the session
