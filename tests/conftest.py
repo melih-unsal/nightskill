@@ -34,6 +34,9 @@ os.environ.update({
     # Runs in tests do not read about the app on the web first (tests/test_research.py turns it on).
     "NIGHTSKILL_RESEARCH": "false",
     "NIGHTSKILL_SEARCH_PROVIDER": "none",
+    # A snapshot in a test does not OCR the screen of the machine it runs on (tests/test_position_check.py turns
+    # the check on).
+    "NIGHTSKILL_POSITION_CHECK": "0",
 })
 
 import pytest  # noqa: E402
