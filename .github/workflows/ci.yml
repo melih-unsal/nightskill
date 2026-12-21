@@ -113,7 +113,9 @@ jobs:
   install:
     name: Install on ${{ matrix.os }}
     runs-on: ${{ matrix.os }}
-    timeout-minutes: 15
+    # The job takes under a minute, but a macOS runner can take longer than 15 minutes to free up, and the wait
+    # counts toward the timeout: CI then failed with no step run.
+    timeout-minutes: 45
     strategy:
       fail-fast: false
       matrix:
