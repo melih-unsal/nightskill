@@ -129,3 +129,52 @@ def test_a_java_form_field_is_named_by_the_label_just_before_it(atspi):
     assert atspi._label_before(length) == "Length"
     assert atspi._label_before(inner) == "Length"  # the spin button's own text box
     assert atspi._label_before(unit_first) == ""  # after a unit, not a label of its own
+
+
+class Table(Acc):
+    """A table that tells its cells by row and column, as OpenRocket's simulation table did."""
+
+    def __init__(self, columns, rows) -> None:
+        super().__init__("table")
+        self.columns, self.rows = columns, rows
+
+    def queryTable(self):
+        cols, rows = self.columns, self.rows
+        return types.SimpleNamespace(
+            nRows=len(rows), nColumns=len(cols),
+            getColumnHeader=lambda c: Acc("table column header", cols[c]), getColumnDescription=lambda c: "",
+            getAccessibleAt=lambda r, c: Acc("label", rows[r][c]))
+
+
+SIMS = (["", "Name", "Configuration", "Velocity off rod", "Apogee"],
+        [["", "Simulation 2", "[B4-4]", "17.8 m/s", "135 m"], ["", "Simulation 4", "[C6-5]", "17.8 m/s", "317 m"]])
+
+
+def test_a_table_is_read_as_rows_so_a_value_two_rows_share_stays_in_both(atspi):
+    # Read as texts, the second "17.8 m/s" was dropped as a repeat, and 317 m moved into the velocity column.
+    grid = atspi._table_grid(Table(*SIMS))
+    assert grid == {"columns": SIMS[0], "rows": SIMS[1]}
+    from nightskill.runtime import ns_runtime as rt
+
+    assert rt._grid_text(grid).splitlines() == ["Name | Configuration | Velocity off rod | Apogee",
+                                                "Simulation 2 | [B4-4] | 17.8 m/s | 135 m",
+                                                "Simulation 4 | [C6-5] | 17.8 m/s | 317 m"]
+
+
+def test_a_sheet_or_an_empty_table_is_not_read_as_rows(atspi):
+    sheet = Table([f"C{i}" for i in range(atspi.GRID_COLS + 1)], [["x"] * (atspi.GRID_COLS + 1)])
+    assert atspi._table_grid(sheet) is None
+    assert atspi._table_grid(Table(["A"], [[""]])) is None
+    assert atspi._table_grid(Acc("table")) is None  # no queryTable
+
+
+def test_a_desktop_texts_read_ends_with_the_tables_and_a_web_one_does_not(monkeypatch):
+    from nightskill.runtime import ns_runtime as rt
+
+    grid = {"columns": ["Name", "Apogee"], "rows": [["Simulation 4", "317 m"]]}
+    monkeypatch.setenv("NIGHTSKILL_READ_SETTLE", "0")
+    monkeypatch.setattr(rt, "snapshot", lambda: {"texts": ["Run simulations"], "tables": [grid], "elements": []})
+    assert rt._read({"op": "read", "source": "texts"}, {}) == "Run simulations\nName | Apogee\nSimulation 4 | 317 m"
+    monkeypatch.setattr(rt, "snapshot", lambda: {"texts": ["Orders"], "tables": [grid], "elements": [],
+                                                 "platform": "web"})
+    assert rt._read({"op": "read", "source": "texts"}, {}) == "Orders"
