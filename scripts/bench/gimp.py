@@ -3,7 +3,7 @@
     ANTHROPIC_API_KEY=... python scripts/bench/gimp.py --arms A,C --repeats 3
     python scripts/bench/gimp.py --summary
 
-The task is the one in the README's video: open a photo and say its size, mirror it, rotate it 90 degrees, scale it
+The task is the README's benchmark: open a photo and say its size, mirror it, rotate it 90 degrees, scale it
 to half, brighten it and export it. Both arms get the same model, effort, system prompt and task text, and the same
 agent loop as scripts/bench/run.py. A run passes when the exported file is the photo mirrored, rotated and scaled
 to half (compared pixel by pixel), brighter than the photo, and the answer names its size.
