@@ -309,3 +309,28 @@ The README now opens with one Claude Code request that makes five Mona Lisa remi
 ```bash
 pip install -U "nightskill[lite]"
 ```
+
+## 0.8.15: painting in GIMP, and desktop apps that keep their work
+
+GIMP's hub copy has 135 tools now. `nightskill learn` added seven that paint on the open image: brush strokes
+through points, a filled free-form shape, a filled ellipse, a gradient, the foreground color by its hex code, the
+default colors and the image's size. Every point is in the image's own pixels, whatever the zoom.
+
+```bash
+nightskill install gimp-2-10
+```
+
+What changed for every app:
+
+- A desktop app stays as the last session left it. A new MCP session (a new Claude Code chat) goes on with the
+  image or document that is open, instead of starting the app again. A test still starts it clean.
+- A drawing tool says what the canvas looks like now: where it changed and the main colors of each ninth of it,
+  so an agent that cannot see the canvas knows what is on it. A tool that fills the shape it drew measures the
+  fill, not the clicks.
+- A tool that opens the same menu path as the last one through that menu skips it while the field or canvas it
+  leads to is still on the screen: the second call of a painting tool is about 3 s faster in GIMP.
+- A canvas behind a toolbox that has the focus is found too.
+
+```bash
+pip install -U "nightskill[lite]"
+```
