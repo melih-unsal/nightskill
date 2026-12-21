@@ -26,10 +26,11 @@ class FakeApp:
         self.on_key: Any = None
         self.on_click: Any = None
         self.host = socket.gethostname() if host is None else host
+        self.texts: list[str] = []
 
     def snapshot(self) -> dict[str, Any]:
         return {"windows": list(self.windows), "window_title": self.front,
-                "elements": [{**c, "window": c.get("window", self.front)} for c in self.controls], "texts": []}
+                "elements": [{**c, "window": c.get("window", self.front)} for c in self.controls], "texts": list(self.texts)}
 
     def act(self, action: dict[str, Any], wait: float | None = None) -> dict[str, Any]:
         self.actions.append(action)
@@ -164,6 +165,18 @@ def test_a_dialog_that_closes_once_the_file_is_written_is_no_error(app, tmp_path
     said = rt.run_tool(APP, export_spec(), {"name": str(out)})
     assert f"Saved {out}" in said and len(snaps) >= 3
     assert said.splitlines()[0] == "photo - Paint"  # read again once Export Image closed
+
+
+def test_the_visible_text_of_a_desktop_app_says_which_window_changed(app) -> None:
+    spec = {"name": "paint_posterize", "description": "Posterizes the image.", "params": [],
+            "steps": [{"op": "key", "keys": "ctrl+p"}, {"op": "read", "source": "texts"}]}
+
+    def on_key(fake: FakeApp, keys: str) -> None:
+        fake.windows, fake.front = ["*photo - Paint"], "*photo - Paint"
+    app.on_key = on_key
+    app.texts = ["GEGL Operation", "Lock:"]
+    assert rt.run_tool(APP, spec, {}) == "*photo - Paint\nGEGL Operation | Lock:"
+    assert rt.run_tool({**APP, "kind": "web"}, spec, {}) == "GEGL Operation | Lock:"
 
 
 def test_a_window_that_only_changed_its_title_is_no_dialog(app) -> None:
