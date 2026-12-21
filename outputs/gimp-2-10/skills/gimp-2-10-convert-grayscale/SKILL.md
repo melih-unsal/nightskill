@@ -7,7 +7,7 @@ description: Converts the open image to Grayscale mode. Returns the image window
 
 Converts the open image to Grayscale mode. Returns the image window title, which shows the Grayscale mode.
 
-Learned automatically by nightskill from GNU Image Manipulation Program (run `gimp-2-10-12210053-4c10`, 2026-12-21).
+Learned automatically by nightskill from GNU Image Manipulation Program (run `gimp-2-10-12210053-4c10+gimp-2-10-12211545-24ab`, 2026-12-21).
 Status: **verified** (generated tests passed against a fresh app instance).
 ## Fastest way: the MCP tool
 
@@ -27,6 +27,3 @@ It returns: window title with the image mode, e.g. Grayscale 8-bit
 
 - The app is driven through its accessibility tree; controls are named exactly as listed.
 - Evidence: memory items L2#43, L2#39, L2#88.
-- Warning: DANGEROUS, not performed: Quit ends the session
-- Warning: DANGEROUS, not performed: Send by Email... sends content to other people
-- Warning: DANGEROUS, not performed: Remove all operations from the undo history clears undo for the session

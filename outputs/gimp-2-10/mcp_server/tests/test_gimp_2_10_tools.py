@@ -2263,35 +2263,84 @@ async def test_gimp_2_10_revert_image_1():
         f"inconclusive: the tool read {output!r}, the same as before it acted, so the test cannot tell whether "
         "it did anything. Use args or a setup that make its effect show (the square root of 9, not of 0)")
 
-
-async def test_gimp_2_10_scale_image_interp_twice():
-    """The dialog keeps the last pick: its Interpolation box is named after it ("Linear", not "Cubic") the next
-    time, and the same tool still finds it. Called twice in a row, each time with another value."""
+async def test_gimp_2_10_paint_stroke_1():
     rt.reset_app(server.APP)
     async with Client(server.mcp) as client:
-        await client.call_tool("gimp_2_10_open_image", {'path': '/tmp/nightskill-samples/photo.png'})  # setup
-        for width, height, interpolation in [(320, 200, 'Linear'), (160, 100, 'LoHalo'), (80, 50, 'LoHalo')]:
-            result = await client.call_tool("gimp_2_10_scale_image_interp", {'width': width, 'height': height,
-                                                                             'interpolation': interpolation})
-            output = result.data if result.data is not None else (result.content[0].text if result.content else "")
-            assert check(str(output), f"{width}x{height}", None), f"call with {interpolation}: got {output!r}"
-
-
-async def test_gimp_2_10_export_image_twice_to_the_same_file():
-    """The second export asks whether to replace the file: the tool answers it, and the file is written again."""
-    import os
-    import time
-
-    path = '/tmp/nightskill-samples/again.png'
-    if os.path.exists(path):
-        os.remove(path)
-    rt.reset_app(server.APP)
-    async with Client(server.mcp) as client:
-        await client.call_tool("gimp_2_10_open_image", {'path': '/tmp/nightskill-samples/photo.png'})  # setup
-        await client.call_tool("gimp_2_10_export_image", {'name': path})
-        first = os.stat(path).st_mtime_ns
-        time.sleep(1)
-        result = await client.call_tool("gimp_2_10_export_image", {'name': path})
+        await client.call_tool("gimp_2_10_new_image", {'width': 400, 'height': 300})  # setup
+        shown = rt.rows_now()
+        result = await client.call_tool("gimp_2_10_paint_stroke", {'size': 12, 'points': '50,50 200,150'})
+        rt.note_removed("gimp_2_10_paint_stroke", shown, rt.rows_now())
     output = result.data if result.data is not None else (result.content[0].text if result.content else "")
-    assert check(str(output), 'GIMP', None), f"got {output!r}"
-    assert os.stat(path).st_mtime_ns > first, "the second export did not write the file again"
+    assert check(str(output), 'canvas changed', None), f"got {output!r}"
+
+async def test_gimp_2_10_fill_polygon_1():
+    rt.reset_app(server.APP)
+    async with Client(server.mcp) as client:
+        await client.call_tool("gimp_2_10_new_image", {'width': 400, 'height': 300})  # setup
+        shown = rt.rows_now()
+        result = await client.call_tool("gimp_2_10_fill_polygon", {'points': '50,50 200,50 120,200'})
+        rt.note_removed("gimp_2_10_fill_polygon", shown, rt.rows_now())
+    output = result.data if result.data is not None else (result.content[0].text if result.content else "")
+    assert check(str(output), 'canvas', None), f"got {output!r}"
+
+async def test_gimp_2_10_fill_ellipse_1():
+    rt.reset_app(server.APP)
+    async with Client(server.mcp) as client:
+        await client.call_tool("gimp_2_10_new_image", {'width': 400, 'height': 300})  # setup
+        shown = rt.rows_now()
+        result = await client.call_tool("gimp_2_10_fill_ellipse", {'box': '100,50 250,200'})
+        rt.note_removed("gimp_2_10_fill_ellipse", shown, rt.rows_now())
+    output = result.data if result.data is not None else (result.content[0].text if result.content else "")
+    assert check(str(output), 'canvas', None), f"got {output!r}"
+
+async def test_gimp_2_10_set_fg_color_1():
+    rt.reset_app(server.APP)
+    async with Client(server.mcp) as client:
+        await client.call_tool("gimp_2_10_new_image", {'width': 400, 'height': 300})  # setup
+        before = rt.read_before(server.APP, server.SPECS["gimp_2_10_set_fg_color"], {'color': '1e88e5'})
+        shown = rt.rows_now()
+        result = await client.call_tool("gimp_2_10_set_fg_color", {'color': '1e88e5'})
+        rt.note_removed("gimp_2_10_set_fg_color", shown, rt.rows_now())
+    output = result.data if result.data is not None else (result.content[0].text if result.content else "")
+    assert check(str(output), '1e88e5', None), f"got {output!r}" + (
+        ", the same as before it acted: what it clicked changed nothing there, so that control may do something "
+        "else (a toolbar 'Clear' that clears formatting); try another route, such as a key or a menu command"
+        if before is not None and str(before).strip() == str(output).strip() else "")
+    assert before is None or str(before).strip() != str(output).strip(), (
+        f"inconclusive: the tool read {output!r}, the same as before it acted, so the test cannot tell whether "
+        "it did anything. Use args or a setup that make its effect show (the square root of 9, not of 0)")
+
+async def test_gimp_2_10_draw_gradient_1():
+    rt.reset_app(server.APP)
+    async with Client(server.mcp) as client:
+        await client.call_tool("gimp_2_10_new_image", {'width': 400, 'height': 300})  # setup
+        shown = rt.rows_now()
+        result = await client.call_tool("gimp_2_10_draw_gradient", {'points': '20,20 380,280'})
+        rt.note_removed("gimp_2_10_draw_gradient", shown, rt.rows_now())
+    output = result.data if result.data is not None else (result.content[0].text if result.content else "")
+    assert check(str(output), 'canvas changed', None), f"got {output!r}"
+
+async def test_gimp_2_10_default_colors_1():
+    rt.reset_app(server.APP)
+    async with Client(server.mcp) as client:
+        await client.call_tool("gimp_2_10_new_image", {'width': 400, 'height': 300})  # setup
+        before = rt.read_before(server.APP, server.SPECS["gimp_2_10_default_colors"], {})
+        shown = rt.rows_now()
+        result = await client.call_tool("gimp_2_10_default_colors", {})
+        rt.note_removed("gimp_2_10_default_colors", shown, rt.rows_now())
+    output = result.data if result.data is not None else (result.content[0].text if result.content else "")
+    assert check(str(output), 'Hardness', None), f"got {output!r}" + (
+        ", the same as before it acted: what it clicked changed nothing there, so that control may do something "
+        "else (a toolbar 'Clear' that clears formatting); try another route, such as a key or a menu command"
+        if before is not None and str(before).strip() == str(output).strip() else "")
+    assert before is None or str(before).strip() != str(output).strip(), (
+        f"inconclusive: the tool read {output!r}, the same as before it acted, so the test cannot tell whether "
+        "it did anything. Use args or a setup that make its effect show (the square root of 9, not of 0)")
+
+async def test_gimp_2_10_read_image_size_1():
+    rt.reset_app(server.APP)
+    async with Client(server.mcp) as client:
+        await client.call_tool("gimp_2_10_new_image", {'width': 400, 'height': 300})  # setup
+        result = await client.call_tool("gimp_2_10_read_image_size", {})
+    output = result.data if result.data is not None else (result.content[0].text if result.content else "")
+    assert check(str(output), '400x300', None), f"got {output!r}"

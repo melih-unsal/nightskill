@@ -7,7 +7,7 @@ description: Opens an image file from a full path in a new GIMP window so other 
 
 Opens an image file from a full path in a new GIMP window so other tools can act on it. Returns the window title with the image size.
 
-Learned automatically by nightskill from GNU Image Manipulation Program (run `gimp-2-10-12210053-4c10`, 2026-12-21).
+Learned automatically by nightskill from GNU Image Manipulation Program (run `gimp-2-10-12210053-4c10+gimp-2-10-12211545-24ab`, 2026-12-21).
 Status: **verified** (generated tests passed against a fresh app instance).
 ## Fastest way: the MCP tool
 
@@ -32,6 +32,3 @@ before running it. Confirm with the user before you call it.
 
 - The app is driven through its accessibility tree; controls are named exactly as listed.
 - Evidence: memory items L2#320, L2#557, L2#588.
-- Warning: DANGEROUS, not performed: Quit ends the session
-- Warning: DANGEROUS, not performed: Send by Email... sends content to other people
-- Warning: DANGEROUS, not performed: Remove all operations from the undo history clears undo for the session
