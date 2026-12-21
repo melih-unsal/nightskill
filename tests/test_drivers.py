@@ -507,3 +507,23 @@ def test_a_menu_item_is_not_taken_for_the_menu_of_the_same_name(monkeypatch) -> 
     drv._snapshot_sync = snap
     el, _ = drv._resolve(Action(kind="click", selector={"role": "menu item", "name": "Colors"}))
     assert el is item
+
+
+def test_a_click_on_a_menu_waits_for_its_items_to_show(monkeypatch) -> None:
+    """GIMP's submenus slide open: the look after a click on 'Dockable Dialogs' must hold its items, not the parent's."""
+    from nightskill.drivers import atspi
+    from nightskill.drivers.base import Element
+
+    monkeypatch.setattr(atspi.time, "sleep", lambda _s: None)
+    parent = [(Element(id="e1", role="menu item", name="Toolbox"), None)]
+    opened = parent + [(Element(id="e2", role="menu item", name="Colors"), None)]
+    screens = iter([parent, parent, opened, opened])
+    drv = atspi.LinuxAtspiDriver.__new__(atspi.LinuxAtspiDriver)
+    drv._last = parent
+
+    def snap() -> None:
+        drv._last = next(screens)
+
+    drv._snapshot_sync = snap
+    drv._menu_opened(Element(id="e0", role="menu", name="Dockable Dialogs"))
+    assert any(e.name == "Colors" for e, _ in drv._last)

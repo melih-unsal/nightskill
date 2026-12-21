@@ -641,6 +641,8 @@ class LinuxAtspiDriver(UIDriver):
                     oacc = next(p[1] for p in self._last if p[0] is opt)
                     self._click(opt, oacc)
                 time.sleep(0.3)
+                if el.role == "menu" and action.kind == "click":
+                    self._menu_opened(el)
                 return ActionResult(ok=True, target=el, point=point)
             if action.kind == "drag":
                 if not el.bbox:
@@ -675,6 +677,18 @@ class LinuxAtspiDriver(UIDriver):
             return ActionResult(ok=False, error=f"unsupported action {action.kind}")
         except Exception as exc:  # noqa: BLE001
             return ActionResult(ok=False, error=f"{type(exc).__name__}: {exc}")
+
+    def _menu_opened(self, menu: Element, timeout: float = 1.5) -> None:
+        """A menu's items show a moment after the click (a submenu slides open): wait until items other than the
+        ones shown before are on the screen, so the next look sees the menu that opened, not the one before."""
+        before = {e.name for e, _ in self._last if e.role == "menu item"}
+        end = time.time() + timeout
+        while time.time() < end:
+            self._snapshot_sync()
+            shown = {e.name for e, _ in self._last if e.role == "menu item"}
+            if shown - before:
+                return
+            time.sleep(0.15)
 
     def _draw(self, action: Action) -> ActionResult:
         """Strokes on an image editor's canvas, at points in the image's own pixels. Where the image is on the
