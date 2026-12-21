@@ -35,6 +35,10 @@ from nightskill.drivers.base import (
     draw_strokes,
     resolve_selector,
 )
+from nightskill.drivers import position_check
+from nightskill.log import get_logger
+
+log = get_logger(__name__)
 
 MAX_NODES = 3000
 MAX_DEPTH = 40
@@ -525,6 +529,11 @@ class LinuxAtspiDriver(UIDriver):
         active_title = ""
         popups = _Popups(self.app.get("wm_class") or self.app.get("process") or "")
         menu_shifts: dict[tuple[str, int], tuple[int, int]] | None = None  # Java apps: see _java_menu_shifts
+        # For the position check (_position_check): the controls that show their name, with their boxes as
+        # reported, the menus they may be in, and each window's place.
+        named: list[tuple[str, str, tuple[int, int, int, int]]] = []
+        menu_paths: set[str] = set()
+        window_keys: dict[int, tuple] = {}
         for fi, frame in enumerate(frames):
             try:
                 title = frame.name or ""
@@ -540,6 +549,7 @@ class LinuxAtspiDriver(UIDriver):
             if java and menu_shifts is None:
                 menu_shifts = _java_menu_shifts(frames, _java_popups(frame), self._frame_shift)
             stack = [(frame, f"{fi}", 0, "", self._frame_shift(frame, title) if java else (0, 0), False, False)]
+            window_keys[fi] = ("window", title, _extents(frame), stack[0][4])
             seen = 0
             while stack and seen < MAX_NODES:
                 acc, path, depth, parent_role, shift, in_tree, in_table = stack.pop()
@@ -563,6 +573,11 @@ class LinuxAtspiDriver(UIDriver):
                 if in_tree and role == "panel" and not name and (row := _tooltip_title(acc)):
                     role, name = "tree item", row  # a Java tree row: its renderer is a nameless panel (see _tooltip_title)
                 el = self._element(acc, role, name, state_set, path, title, w, h, shift)
+                if role in ("menu", "popup menu"):
+                    menu_paths.add(path)
+                if el is not None and el.bbox is not None and role in position_check.TEXT_SHOWN_ROLES and (
+                        name or el.value):
+                    named.append((path, name or el.value or "", el.bbox))
                 if el is not None:
                     if el.actions:
                         counter += 1
@@ -602,6 +617,7 @@ class LinuxAtspiDriver(UIDriver):
                             continue
                         if child is not None:
                             stack.append((child, f"{path}.{ci}", depth + 1, role, inner, tree, table))
+        self._position_check([p[0] for p in pairs], named, menu_paths, window_keys, (w, h))
         snap.window_title = active_title or (snap.windows[-1] if snap.windows else "")
         snap.elements = [p[0] for p in pairs]
         snap.texts = texts[:40]
@@ -630,7 +646,8 @@ class LinuxAtspiDriver(UIDriver):
                 if not states.contains(pyatspi.STATE_SHOWING):
                     continue
                 el = self._element(cell, "table cell", (cell.name or "").strip() or address.upper(), states,
-                                   f"{path}.{rc[0] * t.nColumns + rc[1]}", window, w, h)
+                                   f"{path}.{rc[0] * t.nColumns + rc[1]}", window, w, h,
+                                   self.__dict__.get("_window_shifts", {}).get(window, (0, 0)))
             except Exception:  # noqa: BLE001 - the sheet closed or scrolled while it was read
                 continue
             if el is not None and el.bbox is not None:
@@ -646,6 +663,84 @@ class LinuxAtspiDriver(UIDriver):
         shift = _x_shift(frame, title)
         cache[title] = (time.time(), shift)
         return shift
+
+    def _position_check(self, elements: list[Element], named: list[tuple[str, str, tuple[int, int, int, int]]],
+                        menu_paths: set[str], window_keys: dict[int, tuple], screen: tuple[int, int]) -> None:
+        """Moves the elements of a window, or of a menu open in it, that the screen shows off their reported boxes
+        (see _checked_shifts). A menu's items are checked on their own: a toolkit can draw them off (Java did)
+        while the window around them is right."""
+        shown: dict[tuple[int, str], list[tuple[str, tuple[int, int, int, int]]]] = {}
+        for path, name, box in named:
+            shown.setdefault(_check_group(path, menu_paths), []).append((name, box))
+        group_keys = {(fi, ""): key for fi, key in window_keys.items()}
+        window_shifts: dict[str, tuple[int, int]] = {}
+        shifts = self._checked_shifts(shown, group_keys, screen)
+        if shifts:
+            for el in elements:
+                move = shifts.get(_check_group(el.path, menu_paths))
+                if move is not None and el.bbox is not None:
+                    el.bbox = (el.bbox[0] + move[0], el.bbox[1] + move[1], el.bbox[2], el.bbox[3])
+            window_shifts = {window_keys[g[0]][1]: move for g, move in shifts.items() if not g[1]}
+        self._window_shifts = window_shifts
+
+    def _checked_shifts(self, shown: dict[tuple[int, str], list[tuple[str, tuple[int, int, int, int]]]],
+                        group_keys: dict[tuple[int, str], tuple], screen: tuple[int, int]) -> dict[
+            tuple[int, str], tuple[int, int]]:
+        """What to add to the positions of each window and open menu, from the position check (position_check).
+
+        A window is checked once per place and size, a menu once per opening: the OCR of the screen it takes is
+        about half a second. A check that found too few names to tell is tried again a few times (the window may
+        not be drawn yet), and a shift is checked again now and then (an app can fix its positions itself, as
+        LibreOffice's toolbars do once the mouse passes over them). No screenshot or no tesseract: no check."""
+        if not position_check.enabled():
+            return {}
+        cache: dict[tuple, tuple[tuple[int, int] | None, int, float]] = self.__dict__.setdefault("_checks", {})
+        if len(cache) > CHECK_CACHE_MAX:
+            cache.clear()
+        now = time.time()
+        keyed: dict[tuple[int, str], tuple] = {}
+        todo = []
+        for group, controls in shown.items():
+            win = group_keys.get((group[0], ""))
+            if win is None or sum(position_check.usable_name(n) for n, _ in controls) < position_check.MIN_AGREE:
+                continue  # too few names to agree on anything: no screenshot for it
+            key = win if not group[1] else ("menu", win[1], group[1], tuple(controls))
+            keyed[group] = key
+            hit = cache.get(key)
+            if hit is None or (hit[0] is not None and now - hit[2] > SHIFT_RECHECK_S) or (
+                    hit[0] is None and hit[1] < CHECK_TRIES and now - hit[2] > CHECK_RETRY_S):
+                todo.append(group)
+        if todo:
+            words = _screen_words()
+            if words is not None:
+                again: list[position_check.Word] | None = None
+                for group in todo:
+                    key, controls = keyed[group], shown[group]
+                    verdict = position_check.check_positions(controls, words, screen)
+                    shift = verdict.shift
+                    if shift is not None:
+                        # A second look a moment later: a menu that was still sliding open is drawn somewhere else.
+                        if again is None:
+                            time.sleep(SECOND_LOOK_S)
+                            again = _screen_words() or []
+                        second = position_check.position_shift(controls, again, screen)
+                        if second is None or max(abs(second[0] - shift[0]), abs(second[1] - shift[1])) > \
+                                position_check.TOLERANCE:
+                            shift = None
+                    prior = cache.get(key)
+                    # Settled when the boxes proved right or a shift was seen twice; else looked at again later.
+                    settled = verdict.right or shift is not None
+                    tries = CHECK_TRIES if settled else (prior[1] + 1 if prior else 1)
+                    if shift is not None and (prior is None or prior[0] != shift):
+                        log.info("position_shift", window=key[1], menu=bool(group[1]), dx=shift[0], dy=shift[1],
+                                 matches=verdict.matches, agree=verdict.agree)
+                    cache[key] = (shift, tries, now)
+        out = {}
+        for group, key in keyed.items():
+            hit = cache.get(key)
+            if hit is not None and hit[0] is not None:
+                out[group] = hit[0]
+        return out
 
     def _element(self, acc, role, name, state_set, path, window, sw, sh, shift=(0, 0)) -> Element | None:  # noqa: ANN001, PLR0913
         import pyatspi
@@ -1046,6 +1141,44 @@ class LinuxAtspiDriver(UIDriver):
 
 
 DOCUMENT_ROLE = "document text"
+
+
+def _check_group(path: str, menu_paths: set[str]) -> tuple[int, str]:
+    """The window (its index) and the innermost open menu an element is in ("" for none), from its path."""
+    parts = path.split(".")
+    for i in range(len(parts) - 1, 0, -1):
+        prefix = ".".join(parts[:i])
+        if prefix in menu_paths:
+            return int(parts[0]), prefix
+    return int(parts[0]), ""
+
+
+CHECK_CACHE_MAX = 256
+CHECK_TRIES = 3  # a window whose names cannot be found on the screen is looked at this many times, then left as is
+CHECK_RETRY_S = 5.0
+SHIFT_RECHECK_S = 30.0
+SECOND_LOOK_S = 0.3
+
+
+def _screen_words() -> list[position_check.Word] | None:
+    """The words on the screen now, for the position check; None when there is no screenshot or no tesseract."""
+    if shutil.which("tesseract") is None:
+        return None
+    try:
+        import mss
+        from PIL import Image
+
+        with mss.mss() as sct:
+            mon = sct.monitors[0]
+            raw = sct.grab(mon)
+            img = Image.frombytes("RGB", raw.size, raw.bgra, "raw", "BGRX")
+            origin = (int(mon.get("left", 0)), int(mon.get("top", 0)))
+    except Exception:  # noqa: BLE001 - no display to grab: no check
+        return None
+    words = position_check.ocr_words(img)
+    if words is None or origin == (0, 0):
+        return words
+    return [position_check.Word(w.text, (w.box[0] + origin[0], w.box[1] + origin[1], w.box[2], w.box[3])) for w in words]
 # An image editor's canvas and its readout of where the pointer is, in the image's pixels ("246, 242" in GIMP).
 CANVAS_ROLES = {"drawing area", "canvas", "panel"}
 COORD_RX = re.compile(r"^\s*(-?\d+(?:\.\d+)?)\s*,\s*(-?\d+(?:\.\d+)?)\s*$")
