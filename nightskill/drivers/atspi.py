@@ -565,6 +565,11 @@ class LinuxAtspiDriver(UIDriver):
                 except Exception:  # noqa: BLE001
                     continue
                 if depth > 0 and not showing:
+                    if in_tree and role != "tree":
+                        # A tree row scrolled out of view: the rows under it can still be on screen (a rocket's
+                        # parts under its name at the top). Not listed itself, but its rows are read.
+                        _push_children(stack, acc, path, depth, role, shift, in_table)
+                        continue
                     if parent_role != "menu" or not _open_menu_item(acc, state_set, popups):
                         continue
                 if role == DOCUMENT_ROLE:
@@ -1379,6 +1384,23 @@ def _label_before(acc: Any) -> str:
         if name or role not in ("panel", "filler", "separator"):
             return ""  # another control or a unit ("cm") comes first: not this field's label
     return ""
+
+
+def _push_children(stack: list, acc: Any, path: str, depth: int, role: str, shift: Any, in_table: bool) -> None:
+    """Puts the children of a tree row on the walk's stack, in order (the stack is read from its end)."""
+    if depth >= MAX_DEPTH:
+        return
+    try:
+        n = acc.childCount
+    except Exception:  # noqa: BLE001
+        return
+    for ci in reversed(range(min(n, 200))):
+        try:
+            child = acc.getChildAtIndex(ci)
+        except Exception:  # noqa: BLE001
+            continue
+        if child is not None:
+            stack.append((child, f"{path}.{ci}", depth + 1, role, shift, True, in_table))
 
 
 def _tooltip_title(acc: Any) -> str:

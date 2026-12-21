@@ -348,3 +348,25 @@ def test_an_element_belongs_to_the_innermost_open_menu_it_is_in():
     assert _check_group("0.0.1.1.0.3", menus) == (0, "0.0.1.1.0")  # the submenu itself is an item of File
     assert _check_group("0.0.1.1.0", menus) == (0, "")  # File is in the menu bar
     assert _check_group("1.4.2", menus) == (1, "")
+
+
+class Row(Acc):
+    """A Java tree row: a nameless panel named by its tooltip, on screen or scrolled out of view."""
+
+    def __init__(self, title: str, box=(0, 0, 0, 0), children=(), showing: bool = True) -> None:
+        super().__init__("panel", "", box, children)
+        self.description, self.showing = f"<html><b>{title}</b>", showing
+
+    def getState(self):
+        return types.SimpleNamespace(contains=lambda st: (st == "showing" and self.showing) or st == "sensitive")
+
+
+def test_the_rows_under_a_tree_row_scrolled_out_of_view_are_still_read(driver, monkeypatch):
+    drv, screen, looks = driver
+    monkeypatch.setenv(pc.ENV_SWITCH, "0")
+    parts = [Row("Nose cone", (128, 126, 105, 22)), Row("Body tube", (128, 148, 101, 22))]
+    root = Row("A simple model rocket", (-1, -1, -1, -1), [Row("Sustainer", (-1, -1, -1, -1), parts, False)], False)
+    frame = Acc("frame", "Design", (0, 0, 1000, 700), [Acc("tree", "", (76, 82, 494, 286), [root])])
+    drv._frames = lambda: [frame]
+    rows = {e.name: e.bbox for e in drv._snapshot_sync().elements if e.role == "tree item"}
+    assert rows == {"Nose cone": (128, 126, 105, 22), "Body tube": (128, 148, 101, 22)}

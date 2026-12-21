@@ -449,9 +449,13 @@ def resolve_selector(elements: list[Element], selector: dict[str, Any]) -> Eleme
         exact = [e for e in elements if e.role == role and e.name == name]
         if exact:
             return exact[0]
-        loose = [e for e in elements if e.name.strip().lower() == str(name).strip().lower()]
+        # Another case, or another role (a control learned as one role and read as another). The same role
+        # first; a disabled control of another role never: the 'Body Tube' button that adds a part is not the
+        # 'Body tube' row of a parts tree, and clicking it does nothing while the step seems to have worked.
+        loose = [e for e in elements if e.name.strip().lower() == str(name).strip().lower()
+                 and (e.role == role or "insensitive" not in e.states)]
         if loose:
-            return loose[0]
+            return next((e for e in loose if e.role == role), loose[0])
         # As a person retypes it: "canim ablacigim" is "Canım Ablacığım❤️". Two different ones that read the same
         # are not guessed between.
         want = fold(str(name))
