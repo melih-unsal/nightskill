@@ -582,13 +582,15 @@ async def record_pair(work: Path, run_id: str, record: Path) -> tuple[dict, dict
                 raise RuntimeError(f"the {arm} terminal shows a question before the prompt; nothing was recorded")
         screens = [(f"term-{a}", TERMINALS[a], TERM_SIZE) for a in arms] + \
                   [(f"gimp-{a}", state[a]["box"]["display"], bench.SCREEN) for a in arms]
+        grab_starts: dict[str, float] = {}
         for name, disp, size in screens:
+            grab_starts[name] = time.time()
             grabs.append(subprocess.Popen(
                 ["ffmpeg", "-nostdin", "-loglevel", "error", "-f", "x11grab", "-draw_mouse", "1", "-framerate", "15",
                  "-video_size", f"{size[0]}x{size[1]}", "-i", disp, "-c:v", "libx264", "-preset", "ultrafast",
                  "-pix_fmt", "yuv420p", str(record / f"{name}.mp4")]))
         await asyncio.sleep(2)
-        starts = {"grab": time.time()}
+        starts: dict[str, Any] = {"grab": time.time(), "screens": grab_starts}
 
         async def typed(arm: str) -> None:
             env = {**os.environ, "DISPLAY": TERMINALS[arm]}
