@@ -83,6 +83,80 @@ def changed_share(before: Any, after: Any) -> float:
     return hist[255] / max(1, sum(hist))
 
 
+def color_words(r: int, g: int, b: int) -> str:
+    """A color as a person names it: "dark blue", "light yellow", "gray"."""
+    import colorsys
+
+    h, sat, v = colorsys.rgb_to_hsv(r / 255, g / 255, b / 255)
+    if v < 0.12:
+        return "black"
+    if sat < 0.15:
+        return "white" if v > 0.9 else "light gray" if v > 0.65 else "gray" if v > 0.35 else "dark gray"
+    hue = next(name for top, name in ((15, "red"), (45, "orange"), (70, "yellow"), (160, "green"), (200, "cyan"),
+                                      (260, "blue"), (300, "purple"), (345, "pink"), (360, "red")) if h * 360 < top)
+    return f"dark {hue}" if v < 0.4 else f"light {hue}" if v > 0.85 and sat < 0.5 else hue
+
+
+def _main_colors(img: Any, most: int = 3) -> str:
+    """The colors that cover most of a part of the canvas, by name, with the most common shade of each and its
+    share: "blue #243c84 90%, yellow #fcd03c 6%". A soft brush's edges count with the color they belong to."""
+    from PIL import Image
+
+    small = img.resize((64, 64), Image.NEAREST)  # samples, not averages: a thin yellow stroke stays yellow
+    names: dict[str, dict[tuple[int, int, int], int]] = {}
+    for px in small.getdata():
+        shade = (min(255, px[0] // 24 * 24 + 12), min(255, px[1] // 24 * 24 + 12), min(255, px[2] // 24 * 24 + 12))
+        by = names.setdefault(color_words(*shade), {})
+        by[shade] = by.get(shade, 0) + 1
+    total = 64 * 64
+    parts = []
+    for name, shades in sorted(names.items(), key=lambda kv: -sum(kv[1].values()))[:most]:
+        n = sum(shades.values())
+        if n / total >= 0.02 or not parts:
+            r, g, b = max(shades, key=shades.get)
+            parts.append(f"{name} #{r:02x}{g:02x}{b:02x} {round(100 * n / total)}%")
+    return ", ".join(parts)
+
+
+def canvas_words(before: Any, after: Any, box: tuple[int, int, int, int], to_screen: Any) -> str:
+    """What the canvas looks like now, in words an agent that cannot see it can use: where the change is and the
+    main colors of each ninth of the canvas, both in the image's own pixels."""
+    from PIL import ImageChops
+
+    x, y, w, h = box
+    s0, s1 = to_screen((0.0, 0.0)), to_screen((1000.0, 1000.0))
+    kx, ky = 1000 / ((s1[0] - s0[0]) or 1), 1000 / ((s1[1] - s0[1]) or 1)
+
+    def image_point(sx: float, sy: float) -> tuple[int, int]:
+        return max(0, round((sx - s0[0]) * kx)), max(0, round((sy - s0[1]) * ky))
+
+    out = []
+    from PIL import ImageFilter
+
+    mask = ImageChops.difference(before, after).convert("L").point(lambda v: 255 if v > 12 else 0)
+    # Thin lines that come and go on their own (the dashed edge of the image, a selection's outline) are not the
+    # change: they are worn away first, unless nothing thicker changed.
+    worn = mask.filter(ImageFilter.MinFilter(5)).getbbox()
+    changed = (max(0, worn[0] - 2), max(0, worn[1] - 2), min(w, worn[2] + 2), min(h, worn[3] + 2)) if worn \
+        else mask.getbbox()
+    if changed:
+        a, b = image_point(x + changed[0], y + changed[1]), image_point(x + changed[2], y + changed[3])
+        out.append(f", from {a[0]},{a[1]} to {b[0]},{b[1]} (image pixels)")
+    # The image's own area: from where its first pixel shows (the pane may hold rulers and padding around it).
+    ox, oy = min(max(0, round(s0[0] - x)), w - 3), min(max(0, round(s0[1] - y)), h - 3)
+    iw, ih = w - ox, h - oy
+    cells = []
+    for row, rname in enumerate(("top", "middle", "bottom")):
+        for col, cname in enumerate(("left", "middle", "right")):
+            cx0, cy0 = ox + col * iw // 3, oy + row * ih // 3
+            part = after.crop((cx0, cy0, cx0 + iw // 3, cy0 + ih // 3))
+            a, b = image_point(x + cx0, y + cy0), image_point(x + cx0 + iw // 3, y + cy0 + ih // 3)
+            where = "center" if (rname, cname) == ("middle", "middle") else f"{rname} {cname}"
+            cells.append(f"{where} ({a[0]},{a[1]} to {b[0]},{b[1]}): {_main_colors(part)}")
+    out.append(". The canvas now looks like this: " + "; ".join(cells))
+    return "".join(out)
+
+
 MAX_SHOWN_CELLS = 300
 
 
@@ -741,7 +815,7 @@ class LinuxAtspiDriver(UIDriver):
             _run(["xdotool", *chain, "sleep", "0.03", "mouseup", "1"], timeout=120)
             time.sleep(0.06)
         time.sleep(0.3)
-        self._drawn = (canvas, before) if before is not None else None
+        self._drawn = (canvas, before, to_screen) if before is not None else None
         res = self._canvas_change()
         return ActionResult(ok=True, point=(round(screen[-1][-1][0]), round(screen[-1][-1][1])), note=res.note)
 
@@ -751,12 +825,15 @@ class LinuxAtspiDriver(UIDriver):
         drawn = getattr(self, "_drawn", None)
         if drawn is None:
             return ActionResult(ok=True)
+        canvas, before, to_screen = drawn
         try:
-            share = changed_share(drawn[1], grab_box(drawn[0]))
+            after = grab_box(canvas)
+            share = changed_share(before, after)
+            words = canvas_words(before, after, canvas, to_screen)
         except Exception:  # noqa: BLE001 - only for the note
             return ActionResult(ok=True)
-        return ActionResult(ok=True, note=f"the canvas changed: {share * 100:.1f}% of it" if share >= 0.0005
-                            else "the canvas did not change")
+        head = f"the canvas changed: {share * 100:.1f}% of it" if share >= 0.0005 else "the canvas did not change"
+        return ActionResult(ok=True, note=f"{head}{words}")
 
     def _canvas(self) -> tuple[tuple[int, int, int, int] | None, Any]:
         """The box of the canvas in the front window, and the label that reads where the pointer is in the image.

@@ -302,6 +302,7 @@ def launch(app: dict[str, Any], force: bool = False) -> None:
             app = {**app, "storage_state": state}
         if profile := account_profile(app):
             app = {**app, "account_profile": profile}
+    _menu_paths.clear()  # the app may start again: nothing is chosen in it any more
     with _client() as c:
         r = c.post("/launch", json={"app": app, "keep": not force})
         if r.status_code >= 400:
@@ -593,13 +594,85 @@ def run_outward(steps: list[dict[str, Any]], params: dict[str, Any]) -> str:
     return _json({**receipt, "screen": screen})
 
 
+# The last menu path each top menu ran through in this process ("Tools" > "Paint Tools" > "Paintbrush"). A tool
+# that opens the same path again while what it leads to is still on the screen skips it: the paint tool is still
+# the active one, the color field still open. Anything that may have changed what is chosen forgets them.
+_menu_paths: dict[str, tuple[tuple[str, str], ...]] = {}
+SAFE_KEYS = {"escape", "tab", "return", "enter", "kp_enter"}
+
+
+def _menu_path(steps: list[dict[str, Any]], i: int) -> int | None:
+    """The end (exclusive) of the menu path that starts at steps[i]: clicks on menus, then one menu item."""
+    j = i
+    while j < len(steps) and steps[j].get("op") == "click" and steps[j].get("role") == "menu":
+        j += 1
+    if j == i or j >= len(steps):
+        return None
+    last = steps[j]
+    if last.get("op") != "click" or last.get("role") != "menu item" or last.get("optional") or last.get("state"):
+        return None
+    return j + 1
+
+
+def _shown(step: dict[str, Any], params: dict[str, Any]) -> bool:
+    """Whether the element a step works on is on the screen now (a name the screens cut short matches its start)."""
+    if step.get("op") == "draw":
+        return True  # the draw finds the canvas itself, and says so when there is none
+    if not step.get("role") or step.get("op") not in ("type", "click", "select", "read"):
+        return False
+    want = _selector(step, params)
+    snap = snapshot()
+    if _find(snap, want) is not None:
+        return True
+    cut = want["name"].rstrip()
+    return len(cut) >= 59 and any(e["role"] == want["role"] and (e.get("name") or "").startswith(cut)
+                                  for e in snap.get("elements", []))
+
+
+def _skips_menu(steps: list[dict[str, Any]], i: int, params: dict[str, Any]) -> int | None:
+    """Where to go on from when the menu path at steps[i] need not run again, else None."""
+    end = _menu_path(steps, i)
+    if end is None or end >= len(steps) or steps[end].get("op") not in ("type", "click", "select", "read", "draw") \
+            or (steps[end].get("op") == "click" and steps[end].get("role") in ("menu", "menu item")):
+        return None
+    path = tuple((st.get("role") or "", _fill(st.get("name"), params) or "") for st in steps[i:end])
+    if _menu_paths.get(path[0][1]) != path:
+        return None
+    try:
+        return end if _shown(steps[end], params) else None
+    except Exception:  # noqa: BLE001 - the screen could not be read: the path runs
+        return None
+
+
 def run_steps(steps: list[dict[str, Any]], params: dict[str, Any]) -> str:
+    try:
+        return _run_steps(steps, params)
+    except BaseException:
+        _menu_paths.clear()  # a tool that stopped half way may have left anything chosen
+        raise
+
+
+def _run_steps(steps: list[dict[str, Any]], params: dict[str, Any]) -> str:
     output = "ok"
     measure = False  # a draw's note is what the tool returns, and steps came after the draw
-    for step in steps:
+    i, path_end, path = 0, -1, ()
+    while i < len(steps):
+        step = steps[i]
+        if i > path_end and (end := _menu_path(steps, i)) is not None:
+            if (skip := _skips_menu(steps, i, params)) is not None:
+                i = skip
+                continue
+            path_end = end - 1
+            path = tuple((st.get("role") or "", _fill(st.get("name"), params) or "") for st in steps[i:end])
+        i += 1
         op = step["op"]
         if op == "read":
             measure = False
+        if op == "key" and str(_fill(step.get("keys"), params) or "").lower() not in SAFE_KEYS:
+            _menu_paths.clear()  # a shortcut may choose another tool
+        elif op in ("click", "double_click", "select", "drag", "click_each_char") and \
+                step.get("role") not in ("menu", "menu item"):
+            _menu_paths.clear()  # a button or a list may choose another tool
         if op == "click" and step.get("state") in ("on", "off") and _is_on(step, params) == (step["state"] == "on"):
             pass  # the toggle is already as the tool wants it: a click would turn it back
         elif op == "click" and step.get("optional"):
@@ -638,6 +711,8 @@ def run_steps(steps: list[dict[str, Any]], params: dict[str, Any]) -> str:
         else:
             raise ToolError(f"unknown step op {op}")
         time.sleep(float(os.environ.get("NIGHTSKILL_STEP_DELAY", "0.15")))
+        if i - 1 == path_end and path:
+            _menu_paths[path[0][1]] = path  # the path ran to its end
     if measure and steps[-1]["op"] != "draw":
         # Steps after the draw (fill the selection it drew, close the shape) changed the canvas too: the tool
         # says how much the whole tool changed it, not the clicks alone.

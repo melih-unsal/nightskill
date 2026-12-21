@@ -103,3 +103,78 @@ def test_the_changed_share_counts_pixels_that_differ_beyond_noise():
             after.putpixel((x, y), (0, 0, 0))
     after.putpixel((9, 9), (250, 250, 250))  # noise, below the threshold
     assert changed_share(before, after) == 0.5
+
+
+def _menu_tool(item: str, then: dict) -> list[dict]:
+    return [{"op": "key", "keys": "Escape"}, {"op": "click", "role": "menu", "name": "Tools"},
+            {"op": "click", "role": "menu", "name": "Paint Tools"},
+            {"op": "click", "role": "menu item", "name": item}, then]
+
+
+def test_a_menu_path_runs_once_while_what_it_opens_stays_on_the_screen(monkeypatch):
+    clicks: list[str] = []
+    shown = {"Brush Size"}
+
+    def act(action, wait=None):
+        if action["kind"] == "click":
+            clicks.append(action["selector"]["name"])
+        return {"ok": True}
+
+    monkeypatch.setattr(rt, "_act", act)
+    monkeypatch.setattr(rt, "snapshot", lambda: {"elements": [{"role": "spin button", "name": n} for n in shown]})
+    monkeypatch.setattr(rt, "_menu_paths", {})
+    monkeypatch.setenv("NIGHTSKILL_STEP_DELAY", "0")
+    brush = _menu_tool("Paintbrush", {"op": "type", "role": "spin button", "name": "Brush Size", "text": "{size}"})
+    rt.run_steps(brush, {"size": 9})
+    assert clicks == ["Tools", "Paint Tools", "Paintbrush"]
+    rt.run_steps(brush, {"size": 12})  # the paintbrush is still the tool: its size field shows
+    assert clicks == ["Tools", "Paint Tools", "Paintbrush"]
+    rt.run_steps(_menu_tool("Smudge", {"op": "type", "role": "spin button", "name": "Brush Size", "text": "4"}), {})
+    rt.run_steps(brush, {"size": 12})  # another tool was chosen through the same menu
+    assert clicks.count("Paintbrush") == 2
+    rt.run_steps([{"op": "key", "keys": "e"}], {})  # a shortcut may choose another tool
+    rt.run_steps(brush, {"size": 12})
+    assert clicks.count("Paintbrush") == 3
+    shown.clear()  # the field is gone (a dialog covers it, the app started again)
+    rt.run_steps(brush, {"size": 12})
+    assert clicks.count("Paintbrush") == 4
+
+
+def test_a_tool_that_failed_half_way_runs_its_menu_path_again(monkeypatch):
+    clicks: list[str] = []
+    fail = {"on": False}
+
+    def act(action, wait=None):
+        if action["kind"] == "click":
+            clicks.append(action["selector"]["name"])
+        if action["kind"] == "type" and fail["on"]:
+            raise rt.ToolError("type failed")
+        return {"ok": True}
+
+    monkeypatch.setattr(rt, "_act", act)
+    monkeypatch.setattr(rt, "snapshot", lambda: {"elements": [{"role": "text", "name": "Hex"}]})
+    monkeypatch.setattr(rt, "_menu_paths", {})
+    monkeypatch.setenv("NIGHTSKILL_STEP_DELAY", "0")
+    color = _menu_tool("Colors", {"op": "type", "role": "text", "name": "Hex", "text": "ff0000"})
+    rt.run_steps(color, {})
+    fail["on"] = True
+    with pytest.raises(rt.ToolError):
+        rt.run_steps(color, {})  # skipped the path, then failed
+    fail["on"] = False
+    rt.run_steps(color, {})
+    assert clicks.count("Colors") == 2
+
+
+def test_a_draw_says_in_words_where_it_changed_the_canvas_and_what_it_looks_like():
+    from PIL import Image, ImageDraw
+
+    from nightskill.drivers.atspi import canvas_words, color_words
+
+    before = Image.new("RGB", (300, 300), (27, 58, 122))
+    after = before.copy()
+    ImageDraw.Draw(after).ellipse((200, 0, 299, 99), fill=(244, 224, 77))
+    words = canvas_words(before, after, (100, 50, 300, 300), lambda p: (100 + p[0] / 2, 50 + p[1] / 2))
+    assert "from 400,0 to 600,200 (image pixels)" in words  # the screen shows the image at half its size
+    assert "top right (400,0 to 600,200): yellow" in words
+    assert "bottom left (0,400 to 200,600): blue #" in words
+    assert color_words(250, 250, 250) == "white" and color_words(10, 20, 80) == "dark blue"
