@@ -819,6 +819,13 @@ def close_opened(before: tuple[list[str], str] | None) -> bool:
     return closed
 
 
+def with_window(out: str) -> str:
+    """The visible text of a desktop app is every window's, docks first ("GEGL Operation | Lock:"): the window the
+    tool acted in leads the answer, so it says which image changed ("*[photo] ... GIMP": unsaved edits)."""
+    title = (_windows() or ([], ""))[1]
+    return f"{title}\n{out}" if title and title not in str(out) else out
+
+
 def check_done(spec: dict[str, Any], before: tuple[list[str], str] | None, files: dict[str, int | None]) -> bool:
     """A tool that ran every step is done only when the app finished: no dialog it opened still waits, and every
     file it saves is there and new."""
@@ -1141,6 +1148,8 @@ def run_tool(app: dict[str, Any], spec: dict[str, Any], params: dict[str, Any]) 
         reads = [st for st in spec["steps"] if st.get("op") == "read"]
         if check_done(spec, before, files) and reads and (reads[-1].get("source") or "text0") in ("window", "text0"):
             out = _read(reads[-1], params)  # the window title now, not the dialog's that was closing
+        if reads and reads[-1].get("source") == "texts" and app.get("kind") != "web":
+            out = with_window(out)
         if files:
             out = f"{out}\n{saved_note(files)}"
     except ToolError as exc:
