@@ -371,7 +371,10 @@ def _read(step: dict[str, Any], params: dict[str, Any]) -> str:
     if source == "text0":
         return (snap.get("texts") or [""])[0]
     if source == "texts":
-        return " | ".join(snap.get("texts") or [])
+        text = " | ".join(snap.get("texts") or [])
+        if snap.get("platform") != "web":  # a desktop table's cells are not in the texts: its rows follow them
+            text = "\n".join(x for x in [text, *(_grid_text(t) for t in snap.get("tables") or [])] if x)
+        return text
     if source == "window":
         return snap.get("window_title", "")
     if source in ("items", "rows"):
@@ -444,6 +447,19 @@ def _key(column: str, i: int, seen: set[str]) -> str:
         key += "_"
     seen.add(key)
     return key
+
+
+def _grid_text(table: dict[str, Any]) -> str:
+    """A table as lines: its header, then one line a row, cells in their columns ("Simulation 4 | [C6-5] | 317 m").
+    A column with no header and no value in any row (an icon) is left out."""
+    cols = list(table.get("columns") or [])
+    rows = [list(r) for r in table.get("rows") or []]
+    width = max([len(cols), *(len(r) for r in rows)] or [0])
+    cols += [""] * (width - len(cols))
+    keep = [i for i in range(width) if cols[i].strip() or any(i < len(r) and str(r[i]).strip() for r in rows)]
+    lines = [" | ".join(cols[i] for i in keep)] if any(cols[i].strip() for i in keep) else []
+    lines += [" | ".join(str(r[i]).strip() if i < len(r) else "" for i in keep) for r in rows[:50]]
+    return "\n".join(lines)
 
 
 def _records(snap: dict[str, Any]) -> list[dict[str, str]] | None:

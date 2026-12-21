@@ -161,6 +161,54 @@ def canvas_words(before: Any, after: Any, box: tuple[int, int, int, int], to_scr
 MAX_SHOWN_CELLS = 300
 
 
+MAX_TABLES = 6
+GRID_ROWS, GRID_COLS = 100, 40  # a bigger table is a sheet: its cells stay single elements (see _shown_cells)
+
+
+def _cell_text(cell: Any) -> str:
+    try:
+        name = (cell.name or "").strip()
+    except Exception:  # noqa: BLE001
+        name = ""
+    if name:
+        return name
+    try:
+        return cell.queryText().getText(0, -1).strip()
+    except Exception:  # noqa: BLE001 - an icon, a check box: no text
+        return ""
+
+
+def _table_grid(table: Any) -> dict[str, Any] | None:
+    """A table that tells its rows and columns, as {"columns": [header, ...], "rows": [[cell, ...], ...]}: the
+    same shape as a web page's tables, so a read gets whole rows. None for a sheet (too big), an empty table or
+    one that does not tell its cells."""
+    try:
+        t = table.queryTable()
+        nrows, ncols = t.nRows, t.nColumns
+    except Exception:  # noqa: BLE001
+        return None
+    if not 0 < nrows <= GRID_ROWS or not 0 < ncols <= GRID_COLS:
+        return None
+    cols = []
+    for c in range(ncols):
+        try:
+            head = t.getColumnHeader(c)
+            cols.append(((head.name if head is not None else "") or t.getColumnDescription(c) or "").strip())
+        except Exception:  # noqa: BLE001
+            cols.append("")
+    rows = []
+    for r in range(nrows):
+        row = []
+        for c in range(ncols):
+            try:
+                row.append(_cell_text(t.getAccessibleAt(r, c)))
+            except Exception:  # noqa: BLE001
+                row.append("")
+        if any(row):
+            rows.append(row)
+    return {"columns": cols, "rows": rows} if rows else None
+
+
 def _shown_cells(table: Any, rows: int = 80, cols: int = 40) -> list[int]:
     """Child indexes of a large table's cells on screen that hold a value or have the focus.
 
@@ -472,6 +520,7 @@ class LinuxAtspiDriver(UIDriver):
         pairs: list[tuple[Element, Any]] = []
         tables: list[tuple[Any, str, str]] = []
         texts: list[str] = []
+        grids: list[dict[str, Any]] = []  # the tables on screen, as columns and rows (see _table_grid)
         counter = 0
         active_title = ""
         popups = _Popups(self.app.get("wm_class") or self.app.get("process") or "")
@@ -490,10 +539,10 @@ class LinuxAtspiDriver(UIDriver):
             java = _is_java(frame)
             if java and menu_shifts is None:
                 menu_shifts = _java_menu_shifts(frames, _java_popups(frame), self._frame_shift)
-            stack = [(frame, f"{fi}", 0, "", self._frame_shift(frame, title) if java else (0, 0), False)]
+            stack = [(frame, f"{fi}", 0, "", self._frame_shift(frame, title) if java else (0, 0), False, False)]
             seen = 0
             while stack and seen < MAX_NODES:
-                acc, path, depth, parent_role, shift, in_tree = stack.pop()
+                acc, path, depth, parent_role, shift, in_tree, in_table = stack.pop()
                 seen += 1
                 try:
                     role = acc.getRoleName()
@@ -519,10 +568,15 @@ class LinuxAtspiDriver(UIDriver):
                         counter += 1
                         el.id = f"e{counter}"
                         pairs.append((el, acc))
-                    elif role in TEXT_ROLES and (el.value or name):
+                    elif role in TEXT_ROLES and (el.value or name) and not in_table:
                         txt = el.value or name
                         if txt not in texts:
                             texts.append(txt)
+                # A table read as its rows: as texts, its cells lost every repeated value ("17.8 m/s" in two rows)
+                # and the columns of the rows after it shifted.
+                grid = _table_grid(acc) if role == "table" and not in_table and len(grids) < MAX_TABLES else None
+                if grid:
+                    grids.append(grid)
                 if depth < MAX_DEPTH:
                     try:
                         n = acc.childCount
@@ -540,16 +594,18 @@ class LinuxAtspiDriver(UIDriver):
                     if java and menu_shifts and role in ("menu", "popup menu"):
                         inner = menu_shifts.get(_items_key(acc), shift)
                     tree = in_tree or role == "tree"
+                    table = in_table or bool(grid)
                     for ci in reversed(children):
                         try:
                             child = acc.getChildAtIndex(ci)
                         except Exception:  # noqa: BLE001
                             continue
                         if child is not None:
-                            stack.append((child, f"{path}.{ci}", depth + 1, role, inner, tree))
+                            stack.append((child, f"{path}.{ci}", depth + 1, role, inner, tree, table))
         snap.window_title = active_title or (snap.windows[-1] if snap.windows else "")
         snap.elements = [p[0] for p in pairs]
         snap.texts = texts[:40]
+        snap.tables = grids
         self._last, self._last_ts = pairs, time.time()
         self._tables = tables
         return snap
