@@ -24,6 +24,8 @@ class Step(BaseModel):
     source: Literal["text0", "texts", "element", "items", "rows", "fields", "page", "window", "state"] | None = None
     state: Literal["on", "off"] | None = Field(default=None, description="click on a toggle: only when it is not on (or off) already")
     css: str | None = Field(default=None, description="web only: stable selector shown on the screen (#id, [data-testid=...])")
+    optional: bool = Field(default=False, description="click only: a question the app asks only sometimes (Replace? "
+                           "when the file is there already): clicked when it shows, else skipped")
 
 
 class Param(BaseModel):

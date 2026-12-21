@@ -1,0 +1,189 @@
+"""A tool is done only when the app finished: a dialog it opened and left waiting, or a file it saves that is not
+there (or not new), is an error, not a success. A select finds a combo box by the value it shows now, so a tool
+that picked "LoHalo" once still finds the box the next time (GIMP's Scale Image dialog remembers the last pick)."""
+
+from __future__ import annotations
+
+import socket
+from pathlib import Path
+from typing import Any
+
+import pytest
+
+from nightskill.runtime import ns_runtime as rt
+
+APP = {"name": "paint", "kind": "desktop"}
+
+
+class FakeApp:
+    """An app as the runtime sees it through the daemon: its windows and controls, and what each action does."""
+
+    def __init__(self, host: str | None = None) -> None:
+        self.windows = ["photo - Paint"]
+        self.front = "photo - Paint"
+        self.controls: list[dict[str, Any]] = []
+        self.actions: list[dict[str, Any]] = []
+        self.on_key: Any = None
+        self.on_click: Any = None
+        self.host = socket.gethostname() if host is None else host
+
+    def snapshot(self) -> dict[str, Any]:
+        return {"windows": list(self.windows), "window_title": self.front,
+                "elements": [{**c, "window": c.get("window", self.front)} for c in self.controls], "texts": []}
+
+    def act(self, action: dict[str, Any], wait: float | None = None) -> dict[str, Any]:
+        self.actions.append(action)
+        sel = action.get("selector")
+        if sel and not any(c["role"] == sel["role"] and c["name"] == sel["name"] for c in self.controls):
+            raise rt.ToolError(f"{action['kind']} failed: element not found in the current screen")
+        if action["kind"] == "key" and self.on_key:
+            self.on_key(self, action["keys"])
+        if action["kind"] in ("click", "select") and self.on_click:
+            self.on_click(self, action)
+        return {"ok": True}
+
+
+@pytest.fixture
+def app(monkeypatch) -> FakeApp:
+    fake = FakeApp()
+    monkeypatch.setenv("NIGHTSKILL_POLICY", "off")
+    monkeypatch.setenv("NIGHTSKILL_FIND_WAIT", "0")
+    monkeypatch.setattr(rt, "launch", lambda app, force=False: None)
+    monkeypatch.setattr(rt, "snapshot", fake.snapshot)
+    monkeypatch.setattr(rt, "_act", fake.act)
+    monkeypatch.setattr(rt, "health", lambda url=None: {"ok": True, "slot": 1, "host": fake.host})
+    monkeypatch.setattr(rt.time, "sleep", lambda s: None)
+    monkeypatch.setattr(rt, "WRITE_WAIT", 0.2)
+    return fake
+
+
+def export_spec() -> dict[str, Any]:
+    return {"name": "paint_export_image", "description": "Exports the open image to a file at a full path.",
+            "params": [{"name": "name", "type": "string", "description": "Full path"}],
+            "steps": [{"op": "type", "role": "text", "name": "Name", "text": "{name}", "clear": True},
+                      {"op": "key", "keys": "Return"},
+                      {"op": "click", "role": "push button", "name": "Replace", "optional": True},
+                      {"op": "key", "keys": "Return"},
+                      {"op": "read", "source": "window"}]}
+
+
+def saves_on_second_return(path: Path):
+    """The app writes the file at the second Return (its options dialog's Export), as GIMP does."""
+    presses = []
+
+    def on_key(fake: FakeApp, keys: str) -> None:
+        if keys == "Return":
+            presses.append(keys)
+            if len(presses) == 2:
+                path.write_bytes(b"png")
+    return on_key
+
+
+def test_a_tool_that_writes_the_file_it_exports_succeeds(app, tmp_path) -> None:
+    out = tmp_path / "card.png"
+    app.controls = [{"role": "text", "name": "Name"}]
+    app.on_key = saves_on_second_return(out)
+    assert rt.run_tool(APP, export_spec(), {"name": str(out)}) == "photo - Paint"
+    assert out.read_bytes() == b"png"
+
+
+def test_steps_that_ran_without_writing_the_file_are_an_error(app, tmp_path) -> None:
+    out = tmp_path / "card.png"
+    app.controls = [{"role": "text", "name": "Name"}]
+    with pytest.raises(rt.ToolError, match="was not written"):
+        rt.run_tool(APP, export_spec(), {"name": str(out)})
+
+
+def test_a_file_that_is_there_already_must_change(app, tmp_path) -> None:
+    out = tmp_path / "card.png"
+    out.write_bytes(b"old")
+    app.controls = [{"role": "text", "name": "Name"}]
+    with pytest.raises(rt.ToolError, match="was not changed"):
+        rt.run_tool(APP, export_spec(), {"name": str(out)})
+
+
+def test_the_replace_question_is_answered_when_it_shows(app, tmp_path) -> None:
+    out = tmp_path / "card.png"
+    out.write_bytes(b"old")
+    app.controls = [{"role": "text", "name": "Name"}, {"role": "push button", "name": "Replace"}]
+
+    def on_click(fake: FakeApp, action: dict[str, Any]) -> None:
+        if action["selector"]["name"] == "Replace":
+            fake.controls = [c for c in fake.controls if c["name"] != "Replace"]
+    app.on_click = on_click
+    app.on_key = saves_on_second_return(out)
+    rt.run_tool(APP, export_spec(), {"name": str(out)})
+    assert out.read_bytes() == b"png"
+    assert any((a.get("selector") or {}).get("name") == "Replace" for a in app.actions)
+
+
+def test_a_dialog_left_open_is_an_error_and_is_cancelled(app, tmp_path) -> None:
+    out = tmp_path / "card.png"
+    app.controls = [{"role": "text", "name": "Name"}]
+
+    def on_key(fake: FakeApp, keys: str) -> None:
+        if keys == "Return" and "Export Image as PNG" not in fake.windows:
+            fake.windows += ["Export Image", "Export Image as PNG"]
+            fake.front = "Export Image as PNG"
+        elif keys == "Escape":
+            fake.windows.pop()
+            fake.front = fake.windows[-1]
+    app.on_key = on_key
+    with pytest.raises(rt.ToolError, match="'Export Image as PNG' is still open") as err:
+        rt.run_tool(APP, export_spec(), {"name": str(out)})
+    assert "cancelled" in str(err.value)
+    assert app.windows == ["photo - Paint"]
+
+
+def test_a_window_that_only_changed_its_title_is_no_dialog(app) -> None:
+    spec = {"name": "paint_flip", "description": "Flips the image.", "params": [],
+            "steps": [{"op": "key", "keys": "ctrl+f"}, {"op": "read", "source": "window"}]}
+
+    def on_key(fake: FakeApp, keys: str) -> None:
+        fake.windows, fake.front = ["*photo - Paint"], "*photo - Paint"
+    app.on_key = on_key
+    assert rt.run_tool(APP, spec, {}) == "*photo - Paint"
+
+
+def test_a_file_on_another_computer_is_not_checked_here(app, tmp_path) -> None:
+    app.host = "sandbox-container"
+    app.controls = [{"role": "text", "name": "Name"}]
+    assert rt.run_tool(APP, export_spec(), {"name": str(tmp_path / "card.png")}) == "photo - Paint"
+
+
+def test_a_bare_file_name_lands_in_the_dialogs_folder_and_is_not_checked(app) -> None:
+    app.controls = [{"role": "text", "name": "Name"}]
+    assert rt.run_tool(APP, export_spec(), {"name": "card.png"}) == "photo - Paint"
+
+
+def scale_spec() -> dict[str, Any]:
+    return {"name": "paint_scale_image_interp", "description": "Scales the image with a chosen interpolation.",
+            "params": [{"name": "interpolation", "type": "string", "description": "Interpolation",
+                        "options": ["None", "Linear", "Cubic", "NoHalo", "LoHalo"]}],
+            "steps": [{"op": "select", "role": "combo box", "name": "Cubic", "text": "{interpolation}"},
+                      {"op": "click", "role": "push button", "name": "Scale"},
+                      {"op": "read", "source": "window"}]}
+
+
+def test_a_combo_box_is_found_by_the_value_it_shows_now_call_after_call(app) -> None:
+    # Learned as "Cubic", the box is named after its value: after "LoHalo" it is the "LoHalo" box.
+    app.controls = [{"role": "combo box", "name": "pixels"}, {"role": "combo box", "name": "Cubic"},
+                    {"role": "push button", "name": "Scale"}]
+
+    def on_click(fake: FakeApp, action: dict[str, Any]) -> None:
+        if action["kind"] == "select":
+            box = next(c for c in fake.controls if c["name"] == action["selector"]["name"])
+            box["name"] = action["text"]
+    app.on_click = on_click
+    for pick in ("LoHalo", "LoHalo", "Linear"):
+        rt.run_tool(APP, scale_spec(), {"interpolation": pick})
+    picked = [(a["selector"]["name"], a["text"]) for a in app.actions if a["kind"] == "select"]
+    assert picked == [("Cubic", "LoHalo"), ("LoHalo", "LoHalo"), ("LoHalo", "Linear")]
+    assert [c["name"] for c in app.controls if c["role"] == "combo box"] == ["pixels", "Linear"]
+
+
+def test_an_optional_step_is_skipped_when_its_control_does_not_show(app) -> None:
+    spec = {"name": "paint_close", "description": "Closes the image.", "params": [],
+            "steps": [{"op": "click", "role": "push button", "name": "Discard Changes", "optional": True},
+                      {"op": "read", "source": "window"}]}
+    assert rt.run_tool(APP, spec, {}) == "photo - Paint"
