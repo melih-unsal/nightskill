@@ -602,3 +602,13 @@ def test_file_choosers_of_the_private_desktop_always_show_the_path_box(tmp_path)
     text = ini.read_text()
     assert "LocationMode=filename-entry" in text and "path-bar" not in text
     assert text.startswith("[Filechooser Settings]\n") and "StartupMode=recent" in text and "ShowHidden=false" in text
+
+
+def test_a_run_stopped_at_the_spend_limit_over_all_runs_ends_the_command_with_the_fix() -> None:
+    from nightskill.lite import over_global_spend
+
+    reason = "global budget: Global spend $4.64 reached NIGHTSKILL_GLOBAL_MAX_USD=$4.50. Raise the limit to continue."
+    told = over_global_spend({"status": "paused", "pause_reason": reason})
+    assert told is not None and told.startswith(reason) and "same command again" in told
+    assert over_global_spend({"status": "paused", "pause_reason": "budget"}) is None  # wrapped up instead
+    assert over_global_spend({"status": "running", "pause_reason": None}) is None
