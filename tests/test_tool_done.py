@@ -207,6 +207,31 @@ def test_the_answer_says_what_was_saved(app, tmp_path) -> None:
     assert said.splitlines()[-1] == f"Saved {out}: 960x640, {len(PNG_960x640)} bytes, written just now (checked by nightskill)."
 
 
+def test_the_answer_gives_the_color_of_the_saved_image(tmp_path) -> None:
+    from PIL import Image
+
+    red = tmp_path / "mars.png"
+    img = Image.new("RGB", (60, 40), (170, 60, 40))
+    for x in range(30):
+        img.putpixel((x, 5), (230, 120, 90))
+    img.save(red)
+    note = rt.saved_note({str(red): None})
+    assert "60x40" in note and "average color #" in note and "(red)" in note and "flat" not in note
+
+
+def test_an_image_of_one_flat_color_is_said_to_be_maybe_empty(tmp_path) -> None:
+    from PIL import Image
+
+    black = tmp_path / "black.png"
+    Image.new("RGB", (60, 40), (0, 0, 0)).save(black)
+    assert "average color #000000 (black), all one flat color: it may be empty" in rt.saved_note({str(black): None})
+
+
+def test_color_names() -> None:
+    assert [rt.color_name(*c) for c in [(30, 80, 200), (240, 240, 240), (120, 120, 120), (200, 120, 30)]] == \
+        ["blue", "white", "gray", "orange"]
+
+
 def test_a_relative_path_is_from_the_folder_the_agent_works_in(app, tmp_path, monkeypatch) -> None:
     monkeypatch.chdir(tmp_path)
     (tmp_path / "photos").mkdir()
