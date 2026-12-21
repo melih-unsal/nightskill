@@ -1,8 +1,14 @@
 %% explorer_step v1: the user message of one explorer decision. Variables: ..., todo and dangerous_known (may be empty),
-%% task (a group of a run for the user's targets), message_fields (own account: where a task that sends ends).
+%% task (a group of a run for the user's targets), message_fields (own account: where a task that sends ends),
+%% rules (the sentences of the app's goal that forbid something; may be empty).
 Task group {{ group_key }}: {{ title }}
 Objective: {{ objective }}
 Step {{ step }} of at most {{ max_steps }}.
+{% if rules %}
+
+The user's rules for this app (they come before the objective; never plan an action that breaks one):
+{% for r in rules %}- {{ r }}
+{% endfor %}{% endif %}
 {% if task %}
 
 This group does a task the user asked for, end to end. Do the whole sequence even on a screen other agents already
