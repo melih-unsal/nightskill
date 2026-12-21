@@ -635,6 +635,7 @@ def run_steps(steps: list[dict[str, Any]], params: dict[str, Any]) -> str:
 
 OPTIONAL_WAIT = 1.0  # seconds an optional step looks for its control before the tool goes on without it
 WRITE_WAIT = 15.0  # seconds a tool that saves a file has to have written it, once its steps ran
+WINDOW_WAIT = 3.0  # seconds a window the tool opened has to close, once its steps ran and its files are written
 WRITES_RX = re.compile(r"\b(export|save|write|download)", re.I)
 
 
@@ -818,19 +819,28 @@ def close_opened(before: tuple[list[str], str] | None) -> bool:
     return closed
 
 
-def check_done(spec: dict[str, Any], before: tuple[list[str], str] | None, files: dict[str, int | None]) -> None:
+def check_done(spec: dict[str, Any], before: tuple[list[str], str] | None, files: dict[str, int | None]) -> bool:
     """A tool that ran every step is done only when the app finished: no dialog it opened still waits, and every
     file it saves is there and new."""
-    window = left_open(before)
-    if window:
-        raise ToolError(f"every step ran, but the window {window!r} is still open: the app did not finish")
     deadline = time.monotonic() + WRITE_WAIT
     for path, was in files.items():
         p = Path(path)
         while not (p.exists() and p.stat().st_size > 0 and (was is None or p.stat().st_mtime_ns > was)):
             if time.monotonic() > deadline:
+                window = left_open(before)  # a dialog still asking is why: say that
+                if window:
+                    raise ToolError(f"every step ran, but the window {window!r} is still open: the app did not finish")
                 raise ToolError(f"every step ran, but {path} was not {'written' if was is None else 'changed'}")
             time.sleep(0.3)
+    # A dialog closes a moment after its last step: GIMP closes Export Image only once the file is written.
+    deadline = time.monotonic() + WINDOW_WAIT
+    window = waited = left_open(before)
+    while window and time.monotonic() < deadline:
+        time.sleep(0.3)
+        window = left_open(before)
+    if window:
+        raise ToolError(f"every step ran, but the window {window!r} is still open: the app did not finish")
+    return bool(waited)  # True: its read saw the window that has closed since, so it reads again
 
 
 def read_before(app: dict[str, Any], spec: dict[str, Any], params: dict[str, Any]) -> str | None:
@@ -1128,7 +1138,9 @@ def run_tool(app: dict[str, Any], spec: dict[str, Any], params: dict[str, Any]) 
         params = full_paths(spec, params)
         before, files = _windows(), files_to_write(spec, params)
         out = (run_outward if spec.get("untested") else run_steps)(prepared(spec), params)
-        check_done(spec, before, files)
+        reads = [st for st in spec["steps"] if st.get("op") == "read"]
+        if check_done(spec, before, files) and reads and (reads[-1].get("source") or "text0") in ("window", "text0"):
+            out = _read(reads[-1], params)  # the window title now, not the dialog's that was closing
         if files:
             out = f"{out}\n{saved_note(files)}"
     except ToolError as exc:
