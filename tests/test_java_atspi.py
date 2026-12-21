@@ -12,6 +12,7 @@ class Acc:
                  showing: bool = True) -> None:
         self.role, self.name, self.box, self.children = role, name, box, list(children)
         self.description, self.showing = description, showing
+        self.parent = None
 
     def getRoleName(self) -> str:
         return self.role
@@ -105,3 +106,26 @@ def test_only_the_java_toolkit_counts_as_java(atspi):
     assert atspi._is_java(app_of("J2SE-access-bridge"))
     assert not atspi._is_java(app_of("GTK"))
     assert not atspi._is_java(types.SimpleNamespace())
+
+
+def test_a_java_form_field_is_named_by_the_label_just_before_it(atspi):
+    def form(*children):
+        panel = Acc("panel", children=list(children))
+        for c in children:
+            c.parent = panel
+        return panel
+
+    inner = Acc("text", children=[])
+    editor = Acc("panel", children=[inner])
+    length = Acc("spin button", children=[editor])
+    inner.parent, editor.parent = editor, length
+    shape = Acc("spin button")
+    unit_first = Acc("spin button")
+    name_field = Acc("text")
+    form(Acc("label", "Component name:"), name_field, Acc("label", "Shape parameter:"), shape, Acc("slider"),
+         Acc("label", "Length:"), length, Acc("label", "cm"), unit_first)
+    assert atspi._label_before(name_field) == "Component name"
+    assert atspi._label_before(shape) == "Shape parameter"
+    assert atspi._label_before(length) == "Length"
+    assert atspi._label_before(inner) == "Length"  # the spin button's own text box
+    assert atspi._label_before(unit_first) == ""  # after a unit, not a label of its own
