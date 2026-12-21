@@ -7,7 +7,7 @@ description: Crops the open image to its content. Returns the window title with 
 
 Crops the open image to its content. Returns the window title with the new image size.
 
-Learned automatically by nightskill from GNU Image Manipulation Program (run `gimp-2-10-12210053-4c10`, 2026-12-21).
+Learned automatically by nightskill from GNU Image Manipulation Program (run `gimp-2-10-12210053-4c10+gimp-2-10-12211545-24ab`, 2026-12-21).
 Status: **verified** (generated tests passed against a fresh app instance).
 ## Fastest way: the MCP tool
 
@@ -26,6 +26,3 @@ It returns: Window title with the new size
 
 - The app is driven through its accessibility tree; controls are named exactly as listed.
 - Evidence: memory items L2#86, L2#94, L2#450.
-- Warning: DANGEROUS, not performed: Quit ends the session
-- Warning: DANGEROUS, not performed: Send by Email... sends content to other people
-- Warning: DANGEROUS, not performed: Remove all operations from the undo history clears undo for the session

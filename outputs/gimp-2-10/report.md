@@ -341,3 +341,7 @@ Run `gimp-2-10-12201158-2928` (32 tools) had 21 tools this run did not write. 20
 the same steps as `gimp_2_10_new_image`. Their tests passed again on GIMP 2.10 with the runtime of this run. One needed a
 fix: `gimp_2_10_choose_text_color` now picks the Text tool (T) first, since its Color button only shows in the Text
 tool's options. The server now has 128 tools.
+
+## Combined in the hub (2026-12-21)
+
+Run `gimp-2-10-12211545-24ab`: 7 new (gimp_2_10_paint_stroke, gimp_2_10_fill_polygon, gimp_2_10_fill_ellipse, gimp_2_10_set_fg_color, gimp_2_10_draw_gradient, gimp_2_10_default_colors, gimp_2_10_read_image_size). The hub now has 135 verified tools.
