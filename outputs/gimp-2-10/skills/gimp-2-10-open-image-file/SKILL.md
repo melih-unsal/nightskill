@@ -12,7 +12,7 @@ Status: **verified** (generated tests passed against a fresh app instance).
 ## Fastest way: the MCP tool
 
 Call `gimp_2_10_open_image_file` on the `nightskill-gimp-2-10` MCP server
-(`file_name`: Full path of the image file, e.g. /tmp/nightskill-samples/photo.png).
+(`file_name`: Path of the image file, full or relative to the folder you work in, e.g. /tmp/nightskill-samples/photo.png).
 It returns: Window title with image size and layer count
 
 ## Steps (what the tool does in the app)

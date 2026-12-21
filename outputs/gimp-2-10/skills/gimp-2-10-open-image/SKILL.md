@@ -12,7 +12,7 @@ Status: **verified** (generated tests passed against a fresh app instance).
 ## Fastest way: the MCP tool
 
 Call `gimp_2_10_open_image` on the `nightskill-gimp-2-10` MCP server
-(`path`: Full path of the image file, e.g. /tmp/nightskill-samples/photo.png).
+(`path`: Path of the image file, full or relative to the folder you work in, e.g. /tmp/nightskill-samples/photo.png).
 It returns: Window title of the opened image
 
 ## Steps (what the tool does in the app)

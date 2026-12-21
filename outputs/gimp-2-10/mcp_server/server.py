@@ -72,7 +72,7 @@ def gimp_2_10_open_image(path: str) -> str:
     r"""Opens an image file in GIMP from its full path. Returns the window title showing the image size and layer count.
 
     Args:
-        path: Full path of the image file, e.g. /tmp/nightskill-samples/photo.png
+        path: Path of the image file, full or relative to the folder you work in, e.g. /tmp/nightskill-samples/photo.png
 
     Returns: Window title of the opened image
     """
@@ -106,7 +106,7 @@ def gimp_2_10_open_as_layers(path: str) -> str:
     r"""Opens an image file as a new layer in the current image, from its full path. Returns the window title with the layer count.
 
     Args:
-        path: Full path, e.g. /tmp/nightskill-samples/photo.png
+        path: Path of the image file, full or relative to the folder you work in, e.g. /tmp/nightskill-samples/photo.png
 
     Returns: Window title showing the layer count.
     """
@@ -874,7 +874,7 @@ def gimp_2_10_drop_shadow(path: str) -> str:
     r"""Opens an image file from a full path in a new GIMP window so other tools can act on it. Returns the window title with the image size.
 
     Args:
-        path: Full path of the image, e.g. /tmp/nightskill-samples/photo.png
+        path: Path of the image, full or relative to the folder you work in, e.g. /tmp/nightskill-samples/photo.png
 
     Returns: window title of the opened image
 
@@ -989,7 +989,7 @@ def gimp_2_10_open_image_file(file_name: str) -> str:
     r"""Opens an existing image file from disk by its full path in a new GIMP window. Returns the window title showing the image size and layer count.
 
     Args:
-        file_name: Full path of the image file, e.g. /tmp/nightskill-samples/photo.png
+        file_name: Path of the image file, full or relative to the folder you work in, e.g. /tmp/nightskill-samples/photo.png
 
     Returns: Window title with image size and layer count
     """
@@ -1094,7 +1094,7 @@ def gimp_2_10_export_image(name: str) -> str:
     r"""Exports the open image to a file such as PNG at a full path. Returns the window title after exporting.
 
     Args:
-        name: Full path of the file to export, e.g. /tmp/nightskill-samples/result.png
+        name: Path of the file to export, full or relative to the folder you work in, e.g. /tmp/nightskill-samples/result.png
 
     Returns: window title after export
     """
