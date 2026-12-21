@@ -54,6 +54,7 @@ def app(monkeypatch) -> FakeApp:
     monkeypatch.setattr(rt, "health", lambda url=None: {"ok": True, "slot": 1, "host": fake.host})
     monkeypatch.setattr(rt.time, "sleep", lambda s: None)
     monkeypatch.setattr(rt, "WRITE_WAIT", 0.2)
+    monkeypatch.setattr(rt, "WINDOW_WAIT", 0.2)
     monkeypatch.setattr(rt, "_hosts", {})
     return fake
 
@@ -134,6 +135,35 @@ def test_a_dialog_left_open_is_an_error_and_is_cancelled(app, tmp_path) -> None:
         rt.run_tool(APP, export_spec(), {"name": str(out)})
     assert "cancelled" in str(err.value)
     assert app.windows == ["photo - Paint"]
+
+
+def test_a_dialog_that_closes_once_the_file_is_written_is_no_error(app, tmp_path, monkeypatch) -> None:
+    """GIMP writes the file, then closes Export Image: a check right after the last step still sees it open."""
+    out = tmp_path / "pop-art.png"
+    app.controls = [{"role": "text", "name": "Name"}]
+    presses, snaps = [], []
+    seen = app.snapshot
+
+    def on_key(fake: FakeApp, keys: str) -> None:
+        if keys == "Return":
+            presses.append(keys)
+            if len(presses) == 1:
+                fake.windows += ["Export Image"]
+                fake.front = "Export Image"
+            else:
+                out.write_bytes(b"png")
+
+    def snapshot() -> dict[str, Any]:
+        if out.exists():
+            snaps.append(1)
+            if len(snaps) == 3:  # closes on the third look after the write
+                app.windows, app.front = ["photo - Paint"], "photo - Paint"
+        return seen()
+    app.on_key = on_key
+    monkeypatch.setattr(rt, "snapshot", snapshot)
+    said = rt.run_tool(APP, export_spec(), {"name": str(out)})
+    assert f"Saved {out}" in said and len(snaps) >= 3
+    assert said.splitlines()[0] == "photo - Paint"  # read again once Export Image closed
 
 
 def test_a_window_that_only_changed_its_title_is_no_dialog(app) -> None:
