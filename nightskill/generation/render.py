@@ -30,7 +30,9 @@ def out_dir(app: str, root: Path | None = None) -> Path:
 
 
 def app_runtime_spec(app: dict[str, Any]) -> dict[str, Any]:
-    keys = ("name", "title", "kind", "launch", "process", "atspi_name", "wm_class", "url", "reset", "startup_timeout")
+    # The version goes with each failure the server notes: which version of the app broke the tool.
+    keys = ("name", "title", "kind", "launch", "process", "atspi_name", "wm_class", "url", "reset", "startup_timeout",
+            "version")
     from nightskill.drivers.base import account_mode
 
     spec = {k: app[k] for k in keys if k in app and app[k] not in (None, "")}
@@ -166,6 +168,9 @@ def failures(app_name: str) -> dict[str, dict[str, Any]]:
 
 def forget_failures(app_name: str, tools: list[str]) -> None:
     """Repaired tools: their old failures no longer apply."""
+    from nightskill.heal import forget_noted  # the data folder's count of recent failures too
+
+    forget_noted(app_name, tools)
     path = out_dir(app_name) / "mcp_server" / "failures.jsonl"
     if not tools or not path.exists():
         return
@@ -191,6 +196,9 @@ def render_skills(app: dict[str, Any], tools: list[ToolSpec], status: dict[str, 
         shutil.rmtree(root)
     paths = []
     date = datetime.now(timezone.utc).strftime("%Y-%m-%d")
+    from nightskill.generation.workflows import for_tool, workflows
+
+    flows = workflows(tools, status)  # chains of verified tools their passing tests ran
     for t in tools:
         name = skill_dir_name(t.name)
         d = root / name
@@ -200,7 +208,7 @@ def render_skills(app: dict[str, Any], tools: list[ToolSpec], status: dict[str, 
             skill_name=name, description=desc.replace("\n", " ")[:1000], title=t.name.replace("_", " ").title(), t=t,
             app=app, run_id=run_id, date=date, status=status.get(t.name, "candidate"),
             steps=[step_text(s.model_dump()) for s in t.steps], evidence=", ".join(f"L2#{e}" for e in t.evidence) or "-",
-            warnings=warnings[:3],
+            warnings=warnings[:3], workflows=for_tool(flows, t.name),
         )
         (d / "SKILL.md").write_text(content)
         paths.append(d)

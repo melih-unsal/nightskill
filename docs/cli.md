@@ -27,6 +27,7 @@ nightskill speed RUN 2 | budget RUN 1.00         playback speed, raise the budge
 nightskill generate RUN                          re-run generation for a run
 nightskill repair APP [--tool T] [--lite]        relearn and retest the tools that stopped working on the app
 nightskill test APP [--e2e]                      run the generated tests on this machine
+nightskill failures [APP] [--auto-repair on]    the tools that broke in use lately; on: relearn them by itself
 nightskill heal APP [--check-only] [--lite]      test every tool on the app now and repair the broken ones
 nightskill schedule APP --at 03:00 [--lite]      heal every day (cron, or the Task Scheduler on Windows)
 nightskill diff APP [--back N]                   what changed in the tools since an earlier version

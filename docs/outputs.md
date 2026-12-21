@@ -10,7 +10,7 @@ outputs/calculator/
 ├── app_graph.json             # screens and transitions, dangerous actions marked
 ├── skills/
 │   └── calculator-multiply/
-│       └── SKILL.md           # Agent Skills format: name, description, steps, warnings
+│       └── SKILL.md           # Agent Skills format: name, description, steps, workflows, warnings
 └── mcp_server/
     ├── server.py              # FastMCP server with the verified tools only
     ├── ns_runtime.py          # tiny runtime that drives the app through the sandbox daemon
@@ -30,7 +30,10 @@ README ([`nightskill badge APP`](cli.md#the-learned-by-nightskill-badge) prints 
 
 Tools are generated only from L2 knowledge above `GEN_MIN_CONFIDENCE` and must cite it as evidence.
 Every tool gets a test that runs against a fresh sandbox slot; only tools whose tests pass are put in
-`server.py` and get a skill. Run the tests yourself:
+`server.py` and get a skill. A tool whose passing test first called other tools to set the app up (set the motor,
+run the simulations, then read the apogee) is part of a real sequence: the skills of the tools in that chain get a
+short "Common workflows" section with the chain in order, what each step hands on, and the test's own calls as an
+example. Only chains of verified tools are listed, and no model writes them. Run the tests yourself:
 
 ```bash
 nightskill test calculator           # generated pytest suite against http://localhost:7001
@@ -92,6 +95,23 @@ only what they need, regenerates only them, and tests them again on a fresh copy
 again and its failures are forgotten; the other tools stay as they are. A tool that still fails is taken out of
 the server rather than shipped broken. On our small example site, moving the notes behind an "All notes" link
 broke `open_note`; the repair run added that click and shipped it again for $0.03.
+
+### Self-repair
+
+A failure that suggests the app changed (a control not found, a window left open) is also counted in nightskill's
+data folder (`data/self-repair/failures.jsonl`, with the tool, the error, the time and the app's version when it is
+known). The error then says how often the tool failed in the last 7 days and the one command that fixes it, and
+`nightskill failures` (and `nightskill doctor`) lists the tools that broke lately.
+
+```bash
+nightskill failures                        # the tools that broke in use, how often, and the fix for each
+nightskill failures --auto-repair on       # relearn a broken tool by itself, in the background
+```
+
+Self-repair is off by default, because a repair spends model money. Turned on (or with `NIGHTSKILL_AUTO_REPAIR=1`
+in the server's environment), the server starts `nightskill repair APP --tool TOOL --lite` in the background for
+just the broken tool, never twice at once for the same tool, and at most twice a day per tool (`--per-day`, or
+`NIGHTSKILL_AUTO_REPAIR_PER_DAY`). Its log is in `data/self-repair/logs/`.
 
 ### Healing on a schedule
 
