@@ -1407,5 +1407,198 @@ def gimp_2_10_focus_blur(blur_type: Literal['Circle', 'Square', 'Diamond', 'Hori
     return rt.run_tool(APP, SPECS["gimp_2_10_focus_blur"], {"blur_type": blur_type, "blur_radius": blur_radius})
 
 
+@mcp.tool(annotations={'readOnlyHint': False, 'openWorldHint': False, 'destructiveHint': False})
+def gimp_2_10_rotate_image() -> str:
+    r"""Rotates the open image 90 degrees clockwise. Returns the window title with the swapped size.
+
+    Returns: Window title with the rotated size
+    """
+    return rt.run_tool(APP, SPECS["gimp_2_10_rotate_image"], {})
+
+
+@mcp.tool(annotations={'readOnlyHint': False, 'openWorldHint': False, 'destructiveHint': False})
+def gimp_2_10_adjust_brightness(brightness: int) -> str:
+    r"""Changes the brightness of the open image via Colors > Brightness-Contrast. Returns the window title, which gains an asterisk.
+
+    Args:
+        brightness: Brightness value, -127 to 127
+
+    Returns: Window title of the edited image
+    """
+    return rt.run_tool(APP, SPECS["gimp_2_10_adjust_brightness"], {"brightness": brightness})
+
+
+@mcp.tool(annotations={'readOnlyHint': True, 'openWorldHint': False})
+def gimp_2_10_undo() -> str:
+    r"""Undoes the last change to the open image. Returns the window title after the undo.
+
+    Returns: Window title after undo
+    """
+    return rt.run_tool(APP, SPECS["gimp_2_10_undo"], {})
+
+
+@mcp.tool(annotations={'readOnlyHint': False, 'openWorldHint': False, 'destructiveHint': False})
+def gimp_2_10_new_image_zoom_fit() -> str:
+    r"""Creates a blank image and turns on zoom-to-fit so the image fits the window. Returns the window title with the image size.
+
+    Returns: Window title with the image size
+    """
+    return rt.run_tool(APP, SPECS["gimp_2_10_new_image_zoom_fit"], {})
+
+
+@mcp.tool(annotations={'readOnlyHint': False, 'openWorldHint': False, 'destructiveHint': False})
+def gimp_2_10_duplicate_image() -> str:
+    r"""Makes a copy of the open image as a new untitled image window, leaving the original untouched. Returns the window title of the new image.
+
+    Returns: Window title of the duplicated image
+    """
+    return rt.run_tool(APP, SPECS["gimp_2_10_duplicate_image"], {})
+
+
+@mcp.tool(annotations={'readOnlyHint': False, 'openWorldHint': False, 'destructiveHint': False})
+def gimp_2_10_new_image_from_visible() -> str:
+    r"""Creates a new single-layer image from the visible layers without changing the original. Returns the window title.
+
+    Returns: Window title of the image
+    """
+    return rt.run_tool(APP, SPECS["gimp_2_10_new_image_from_visible"], {})
+
+
+@mcp.tool(annotations={'readOnlyHint': False, 'openWorldHint': False, 'destructiveHint': False})
+def gimp_2_10_save_to_channel() -> str:
+    r"""Saves the current selection of the open image as a channel for later reuse. Returns the window title of the image.
+
+    Returns: the image window title
+    """
+    return rt.run_tool(APP, SPECS["gimp_2_10_save_to_channel"], {})
+
+
+@mcp.tool(annotations={'readOnlyHint': False, 'openWorldHint': False, 'destructiveHint': False})
+def gimp_2_10_fit_canvas_to_layers() -> str:
+    r"""Resizes the canvas of the open image to fit its layers exactly. Returns the window title with the image size.
+
+    Returns: the image window title with size
+    """
+    return rt.run_tool(APP, SPECS["gimp_2_10_fit_canvas_to_layers"], {})
+
+
+@mcp.tool(annotations={'readOnlyHint': False, 'openWorldHint': False, 'destructiveHint': False})
+def gimp_2_10_set_canvas_size(width: int, height: int, x_offset: int, y_offset: int, fill: str) -> str:
+    r"""Changes the canvas width, height and offset of the open image and chooses how the new area is filled. Returns the window title with the new size.
+
+    Args:
+        width: new canvas width in pixels
+        height: new canvas height in pixels
+        x_offset: X offset of the layers
+        y_offset: Y offset of the layers
+        fill: fill of the new area
+
+    Returns: the image window title with new size
+    """
+    return rt.run_tool(APP, SPECS["gimp_2_10_set_canvas_size"], {"width": width, "height": height, "x_offset": x_offset, "y_offset": y_offset, "fill": fill})
+
+
+@mcp.tool(annotations={'readOnlyHint': False, 'openWorldHint': False, 'destructiveHint': False})
+def gimp_2_10_lock_layer_pixels() -> str:
+    r"""Turns the pixel lock of the active layer on or off. Returns whether the lock is on.
+
+    Returns: checked when the pixel lock is on
+    """
+    return rt.run_tool(APP, SPECS["gimp_2_10_lock_layer_pixels"], {})
+
+
+@mcp.tool(annotations={'readOnlyHint': False, 'openWorldHint': False, 'destructiveHint': False})
+def gimp_2_10_lock_layer_position() -> str:
+    r"""Turns the position and size lock of the active layer on. Returns whether the lock is on.
+
+    Returns: checked when the lock is on
+    """
+    return rt.run_tool(APP, SPECS["gimp_2_10_lock_layer_position"], {})
+
+
+@mcp.tool(annotations={'readOnlyHint': False, 'openWorldHint': False, 'destructiveHint': False})
+def gimp_2_10_choose_text_color(html_notation: str) -> str:
+    r"""Sets the text tool color from an HTML notation value such as ff0000 in the Text Color dialog. Returns the HTML notation shown in the dialog before it is confirmed.
+
+    Args:
+        html_notation: Hex color without #, e.g. ff0000
+
+    Returns: HTML notation value chosen
+    """
+    return rt.run_tool(APP, SPECS["gimp_2_10_choose_text_color"], {"html_notation": html_notation})
+
+
+@mcp.tool(annotations={'readOnlyHint': False, 'openWorldHint': False, 'destructiveHint': False})
+def gimp_2_10_flip_horizontal() -> str:
+    r"""Flips the open image horizontally via Image > Transform. Returns the window title, which gains an asterisk.
+
+    Returns: The image window title
+    """
+    return rt.run_tool(APP, SPECS["gimp_2_10_flip_horizontal"], {})
+
+
+@mcp.tool(annotations={'readOnlyHint': False, 'openWorldHint': False, 'destructiveHint': False})
+def gimp_2_10_flip_vertical() -> str:
+    r"""Flips the open image vertically via Image > Transform. Returns the window title, which gains an asterisk.
+
+    Returns: Window title of the image
+    """
+    return rt.run_tool(APP, SPECS["gimp_2_10_flip_vertical"], {})
+
+
+@mcp.tool(annotations={'readOnlyHint': False, 'openWorldHint': False, 'destructiveHint': False})
+def gimp_2_10_rotate_180() -> str:
+    r"""Rotates the open image 180 degrees via Image > Transform. Returns the window title, which gains an asterisk.
+
+    Returns: Window title of the image
+    """
+    return rt.run_tool(APP, SPECS["gimp_2_10_rotate_180"], {})
+
+
+@mcp.tool(annotations={'readOnlyHint': False, 'openWorldHint': False, 'destructiveHint': False})
+def gimp_2_10_add_layer_group() -> str:
+    r"""Adds a new layer group to the open image and returns the image window title, which shows the new layer count.
+
+    Returns: The image window title, which includes the layer count (e.g. '2 layers').
+    """
+    return rt.run_tool(APP, SPECS["gimp_2_10_add_layer_group"], {})
+
+
+@mcp.tool(annotations={'readOnlyHint': True, 'openWorldHint': False})
+def gimp_2_10_convert_grayscale() -> str:
+    r"""Converts the open image to Grayscale mode. Returns the image window title, which shows the Grayscale mode.
+
+    Returns: window title with the image mode, e.g. Grayscale 8-bit
+    """
+    return rt.run_tool(APP, SPECS["gimp_2_10_convert_grayscale"], {})
+
+
+@mcp.tool(annotations={'readOnlyHint': False, 'openWorldHint': False, 'destructiveHint': False})
+def gimp_2_10_lower_layer() -> str:
+    r"""Moves the active layer one step down in the layer stack. Returns the layer names in stack order.
+
+    Returns: layer names in stack order
+    """
+    return rt.run_tool(APP, SPECS["gimp_2_10_lower_layer"], {})
+
+
+@mcp.tool(annotations={'readOnlyHint': False, 'openWorldHint': False, 'destructiveHint': False})
+def gimp_2_10_raise_layer() -> str:
+    r"""Moves the active layer one step up in the layer stack. Returns the layer names in stack order.
+
+    Returns: layer names in stack order
+    """
+    return rt.run_tool(APP, SPECS["gimp_2_10_raise_layer"], {})
+
+
+@mcp.tool(annotations={'readOnlyHint': False, 'openWorldHint': False, 'destructiveHint': False})
+def gimp_2_10_revert_image() -> str:
+    r"""Reverts the open image to its saved state, discarding unsaved edits. Returns the window title afterwards.
+
+    Returns: the image window title after reverting
+    """
+    return rt.run_tool(APP, SPECS["gimp_2_10_revert_image"], {})
+
+
 if __name__ == "__main__":
     mcp.run()
