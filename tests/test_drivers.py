@@ -443,3 +443,46 @@ def test_the_dialog_in_front_is_listed_before_the_main_window() -> None:
     assert text.index("'Export'") < text.index("Tool 1") and "... 85 more" in text
     single = Snapshot(app="gimp", driver="atspi", window_title=main, windows=[main], elements=els[:3])
     assert "in the window in front" not in single.compact()
+
+
+def test_a_question_the_app_asks_as_it_opens_gets_escape(monkeypatch):
+    # GIMP killed with an image open asks about Image Recovery at its next start, and its menus do nothing until
+    # it is answered: in a real run 102 of 113 tool tests failed on it. An app that is only a dialog is left alone.
+    import sys
+    import types
+
+    from nightskill.drivers import atspi
+    from nightskill.drivers.atspi import LinuxAtspiDriver
+
+    monkeypatch.setitem(sys.modules, "pyatspi", types.SimpleNamespace(STATE_SHOWING="showing"))
+    windows = [["frame", "dialog"]]
+
+    class Win:
+        def __init__(self, role: str) -> None:
+            self.role = role
+
+        def getRoleName(self) -> str:  # noqa: N802
+            return self.role
+
+        def getState(self):  # noqa: ANN201, N802
+            return types.SimpleNamespace(contains=lambda s: True)
+
+    keys = []
+
+    def xdotool(*args: str) -> str:
+        if args[0] == "key":
+            keys.append(args[-1])
+            windows[0] = [r for r in windows[0] if r != "dialog"]  # Escape answers it
+        return "1" if args[0] in ("search", "getactivewindow") else ""
+
+    monkeypatch.setattr(atspi, "xdotool", xdotool)
+    monkeypatch.setattr(atspi.time, "sleep", lambda s: None)
+    d = LinuxAtspiDriver()
+    d.app = {"name": "gimp", "wm_class": "gimp-2.10"}
+    monkeypatch.setattr(d, "_frames", lambda: [Win(r) for r in windows[0]])
+    d._answer_startup_question(wait=0)
+    assert keys == ["Escape"] and windows[0] == ["frame"]
+    windows[0] = ["dialog"]  # a dialog app: nothing to answer
+    keys.clear()
+    d._answer_startup_question(wait=0)
+    assert keys == []
