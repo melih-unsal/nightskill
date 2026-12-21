@@ -76,9 +76,22 @@ class Ledger:
             raise BudgetSpent(f"the budget of ${self.budget:.2f} is spent (${self.spent:.2f})")
 
 
-def cost(u: dict[str, int]) -> float:
-    return (u["input"] * PRICE["input"] + u["output"] * PRICE["output"] + u["cache_read"] * PRICE["cache_read"]
-            + u["cache_write"] * PRICE["cache_write"]) / 1e6
+# USD per million tokens. Claude Haiku 5.5 has two rate cards, by the length of the prompt (input with cache).
+PRICES = {
+    "claude-sonnet-5-5": PRICE,
+    "claude-haiku-5-5": {"input": 0.10, "output": 0.50, "cache_read": 0.01, "cache_write": 0.125},
+    "claude-haiku-5-5 long": {"input": 0.50, "output": 2.50, "cache_read": 0.05, "cache_write": 0.625},
+    "claude-opus-5-5": {"input": 4.00, "output": 20.00, "cache_read": 0.20, "cache_write": 5.00},
+}
+
+
+def cost(u: dict[str, int], model: str | None = None) -> float:
+    model = model or MODEL
+    if model == "claude-haiku-5-5" and u["input"] + u["cache_read"] + u["cache_write"] > 100_000:
+        model = "claude-haiku-5-5 long"
+    p = PRICES.get(model, PRICE)
+    return (u["input"] * p["input"] + u["output"] * p["output"] + u["cache_read"] * p["cache_read"]
+            + u["cache_write"] * p["cache_write"]) / 1e6
 
 
 async def wait_http(url: str, timeout: float = 60) -> None:
@@ -343,20 +356,34 @@ class Worker:
 
 
 async def agent(task: Task, client: anthropic.AsyncAnthropic, ledger: Ledger, tools: list[dict],
-                execute: Any) -> dict:
+                execute: Any, max_turns: int | None = None, max_seconds: float | None = None,
+                max_cost: float | None = None, on_event: Any = None) -> dict:
+    """The agent loop both arms share. max_cost stops the run before a model call that would likely pass it (the
+    last call's cost is the estimate); on_event(kind, data) hears each model call, tool call and the stop."""
+    max_turns = MAX_TURNS if max_turns is None else max_turns
+    max_seconds = MAX_SECONDS if max_seconds is None else max_seconds
+
+    def event(kind: str, **data: Any) -> None:
+        if on_event is not None:
+            on_event(kind, {"elapsed": round(time.monotonic() - start, 2), "cost": round(spent, 4), "turns": turns,
+                            "calls": calls, **data})
+
     messages: list[dict] = [{"role": "user", "content": f"{task.prompt}\n\nThe app: {task.app_name}, at {task.url}"}]
     usage = {"input": 0, "output": 0, "cache_read": 0, "cache_write": 0}
     turns = calls = 0
     answer = stop = ""
     start = time.monotonic()
-    spent = 0.0
+    spent = last = 0.0
     try:
         while True:
-            if turns >= MAX_TURNS:
+            if turns >= max_turns:
                 stop = "turn limit"
                 break
-            if time.monotonic() - start > MAX_SECONDS:
+            if time.monotonic() - start > max_seconds:
                 stop = "time limit"
+                break
+            if max_cost is not None and spent + last > max_cost:
+                stop = "cost limit"
                 break
             resp = await client.messages.create(
                 model=MODEL, max_tokens=16000, system=SYSTEM, tools=tools, messages=messages,
@@ -367,8 +394,10 @@ async def agent(task: Task, client: anthropic.AsyncAnthropic, ledger: Ledger, to
                     "cache_read": u.cache_read_input_tokens or 0, "cache_write": u.cache_creation_input_tokens or 0}
             for k, v in step.items():
                 usage[k] += v
-            spent += cost(step)
-            ledger.add(cost(step))
+            last = cost(step)
+            spent += last
+            event("model", tokens=step, stop_reason=resp.stop_reason)
+            ledger.add(last)
             messages.append({"role": "assistant", "content": resp.content})
             text = "".join(getattr(b, "text", "") for b in resp.content if b.type == "text").strip()
             answer = text or answer
@@ -385,6 +414,9 @@ async def agent(task: Task, client: anthropic.AsyncAnthropic, ledger: Ledger, to
                 if failed and toolset:
                     content, err = [{"type": "text",
                                      "text": "Not executed: an earlier computer action in this turn failed."}], True
+                elif time.monotonic() - start > max_seconds:
+                    content, err = [{"type": "text", "text": "Not executed: the time limit is reached."}], True
+                    stop = "time limit"
                 else:
                     calls += 1
                     try:
@@ -392,6 +424,7 @@ async def agent(task: Task, client: anthropic.AsyncAnthropic, ledger: Ledger, to
                     except Exception as exc:  # noqa: BLE001 - the agent sees the error, as with any tool
                         content, err = [{"type": "text", "text": f"Error: {exc}"[:2000]}], True
                     failed = failed or (err and bool(toolset))
+                    event("call", name=b.name, input=b.input, error=bool(err))
                 r: dict[str, Any] = {"type": "tool_result", "tool_use_id": b.id, "content": content}
                 if toolset:
                     r["toolset_name"] = toolset
@@ -399,8 +432,11 @@ async def agent(task: Task, client: anthropic.AsyncAnthropic, ledger: Ledger, to
                     r["is_error"] = True
                 results.append(r)
             messages.append({"role": "user", "content": results})
+            if stop:
+                break
     finally:
         seconds = time.monotonic() - start
+        event("stop", stop=stop)
     return {"answer": answer, "stop": stop, "turns": turns, "tool_calls": calls, "seconds": round(seconds, 1),
             "usage": usage, "cost": round(spent, 4)}
 

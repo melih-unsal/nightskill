@@ -617,6 +617,10 @@ def run_steps(steps: list[dict[str, Any]], params: dict[str, Any]) -> str:
                   "clear": bool(step.get("clear"))})
         elif op == "key":
             _act({"kind": "key", "keys": _fill(step.get("keys"), params)})
+        elif op == "draw":  # an image editor's canvas: points in the image's own pixels ("x,y x,y; x,y x,y")
+            res = _act({"kind": "draw", "text": _points(_fill(step.get("text"), params)),
+                        "mode": step.get("mode") or "drag"})
+            output = res.get("note") or output  # "the canvas changed: 2.1% of it", unless a read follows
         elif op == "navigate":  # web: open a page of the app by its path ("/docs/api/{module}.html")
             _act({"kind": "navigate", "text": _fill(step.get("text"), params)})
         elif op == "click_each_char":
@@ -631,6 +635,29 @@ def run_steps(steps: list[dict[str, Any]], params: dict[str, Any]) -> str:
             raise ToolError(f"unknown step op {op}")
         time.sleep(float(os.environ.get("NIGHTSKILL_STEP_DELAY", "0.15")))
     return output
+
+
+POINT_RX = re.compile(r"(-?\d+(?:\.\d+)?)\s*,\s*(-?\d+(?:\.\d+)?)")
+
+
+def _points(text: str | None) -> str:
+    """Strokes as the driver takes them, '10,20 30,40; 50,60', from what an agent may send: that, JSON lists
+    ([[10,20],[30,40]] or [[[10,20],[30,40]],[[50,60]]]) or points split by other marks."""
+    raw = (text or "").strip()
+    if raw.startswith("["):
+        try:
+            data = json.loads(raw)
+        except ValueError:
+            data = None
+        if isinstance(data, list) and data:
+            strokes = data if isinstance(data[0], list) and data[0] and isinstance(data[0][0], list) else [data]
+            return "; ".join(" ".join(f"{_fmt(p[0])},{_fmt(p[1])}" for p in st if isinstance(p, list) and len(p) >= 2)
+                             for st in strokes)
+    strokes = [" ".join(f"{a},{b}" for a, b in POINT_RX.findall(part)) for part in re.split(r"[;\n|]", raw)]
+    strokes = [s for s in strokes if s]
+    if not strokes:
+        raise ToolError(f"no points in {raw[:60]!r}: give them in the image's pixels as 'x,y x,y', strokes split by ';'")
+    return "; ".join(strokes)
 
 
 OPTIONAL_WAIT = 1.0  # seconds an optional step looks for its control before the tool goes on without it

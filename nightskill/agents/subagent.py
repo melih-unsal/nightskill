@@ -438,6 +438,12 @@ def _to_action(item: dict[str, Any], snap: Snapshot) -> tuple[Action | None, Ele
         return (Action(kind="key", keys=keys), None, None) if keys else (None, None, "key needs keys")
     if tool == "scroll":
         return Action(kind="scroll", delta=-3 if (item.get("text") or "").lower() == "up" else 3), None, None
+    if tool == "draw":
+        points = (item.get("text") or "").strip()
+        mode = (item.get("keys") or "drag").strip().lower()
+        if not points:
+            return None, None, "draw needs points in text: 'x,y x,y'"
+        return Action(kind="draw", text=points, mode="clicks" if mode.startswith("click") else "drag"), None, None
     if tool == "open_url":
         target = (item.get("text") or "").strip()
         return (Action(kind="navigate", text=target), None, None) if target else (None, None, "open_url needs a path")
@@ -934,7 +940,7 @@ async def act(state: ExplorerState, config: RunnableConfig) -> dict[str, Any]:
             await rt.driver.act(Action(kind="key", keys="Escape"))
             await asyncio.sleep(0.2)
     result = await rt.driver.act(action)
-    describe = action.describe()
+    describe = action.describe() + (f": {result.note}" if result.note else "")
     target = result.target.model_dump() if result.target else (el.model_dump() if el else None)
     step = state.get("step", 0) + 1
     await emit(

@@ -31,6 +31,13 @@ TOOLS: dict[str, ToolSpec] = {
         ToolSpec("drag", "action", "element_id, text (x1,y1 -> x2,y2)",
                  "Press the mouse inside an element, move and release: draw a shape on a canvas, move a slider, a card "
                  "or a window. The points are fractions of the element's box, 0 to 1, e.g. '0.3,0.3 -> 0.6,0.6'."),
+        ToolSpec("draw", "action", "text (x,y x,y; x,y x,y), keys (drag | clicks)",
+                 "Image editors (a paint canvas with a readout of where the pointer is): move the mouse through points "
+                 "given in the image's own pixels, whatever the zoom. keys 'drag' (default) holds the button along each "
+                 "stroke: a brush stroke, or a box from one corner to the other (ellipse select, gradient); 'clicks' "
+                 "clicks each point: the corners of a free selection. ';' starts a new stroke, e.g. '100,80 300,120; "
+                 "50,400 60,420'. Choose the tool first (from its menu). The screens show no pixels: the result says how much "
+                 "of the canvas changed."),
         ToolSpec("open_url", "action", "text (path of this site)",
                  "Web apps only: open a page of this site by path, for example the href of a link (/settings, #/active). "
                  "Links marked 'leaves the app' are never followed."),
@@ -67,7 +74,7 @@ TOOLS: dict[str, ToolSpec] = {
 }
 
 ACTION_TOOLS = {n for n, t in TOOLS.items() if t.category == "action"}
-DEFAULT_TOOLS = ["click", "double_click", "type", "key", "select", "drag", "memory_search", "memory_grep", "backtrack", "finish"]
+DEFAULT_TOOLS = ["click", "double_click", "type", "key", "select", "drag", "draw", "memory_search", "memory_grep", "backtrack", "finish"]
 VISION_TOOLS = ["look_at_screen", "vision_click", "solve_captcha"]
 
 

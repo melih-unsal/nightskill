@@ -56,7 +56,8 @@ ACTIONABLE_ROLES = {
 
 TEXT_ROLES = {"label", "status bar", "heading", "paragraph", "static", "statictext", "text", "caption", "terminal"}
 
-ActionKind = Literal["click", "double_click", "type", "key", "select", "scroll", "click_xy", "focus", "wait", "navigate", "drag"]
+ActionKind = Literal["click", "double_click", "type", "key", "select", "scroll", "click_xy", "focus", "wait", "navigate", "drag",
+                     "draw"]
 DRAG_DEFAULT = (0.35, 0.35, 0.65, 0.65)
 
 
@@ -74,6 +75,21 @@ def drag_points(box: tuple[float, float, float, float], text: str | None) -> tup
     x, y, w, h = box
     fx1, fy1, fx2, fy2 = drag_fractions(text)
     return x + fx1 * w, y + fy1 * h, x + fx2 * w, y + fy2 * h
+
+
+DRAW_MODES = ("drag", "clicks")
+POINT_RX = re.compile(r"(-?\d+(?:\.\d+)?)\s*,\s*(-?\d+(?:\.\d+)?)")
+
+
+def draw_strokes(text: str | None) -> list[list[tuple[float, float]]]:
+    """'10,20 30,40; 50,60 70,80': strokes in an image's own pixels, each a list of points, ';' between strokes (a
+    new line works too). A stroke of one point is a dab."""
+    strokes = []
+    for part in re.split(r"[;\n]", text or ""):
+        pts = [(float(a), float(b)) for a, b in POINT_RX.findall(part)]
+        if pts:
+            strokes.append(pts)
+    return strokes
 
 # Web element hints shown to the agent, in this order (see BrowserDriver).
 WEB_HINTS = ("detail", "icon", "css", "href", "placeholder", "type", "options", "context", "expanded", "required", "repeat")
@@ -255,6 +271,9 @@ class Action(BaseModel):
     y: int | None = None
     clear: bool = False  # for type: replace current content
     delta: int = 0  # for scroll
+    # for draw: "drag" (the button is held along each stroke: a brush stroke, a box from corner to corner) or
+    # "clicks" (a click on each point: the corners of a free selection)
+    mode: str | None = None
 
     def key(self) -> str:
         """Stable identity of the action for the app graph."""
@@ -281,6 +300,11 @@ class Action(BaseModel):
         if self.kind == "drag":
             f = drag_fractions(self.text)
             return f"drag in {target} from {f[0]:g},{f[1]:g} to {f[2]:g},{f[3]:g}"
+        if self.kind == "draw":
+            strokes = draw_strokes(self.text)
+            n = sum(len(s) for s in strokes)
+            how = "click at" if self.mode == "clicks" else "drag through"
+            return f"{how} {n} point{'s' * (n != 1)} of the image in {len(strokes)} stroke{'s' * (len(strokes) != 1)}"
         return f"{self.kind} {target}".strip()
 
 
@@ -289,6 +313,7 @@ class ActionResult(BaseModel):
     error: str | None = None
     target: Element | None = None  # resolved element, for the UI overlay
     point: tuple[int, int] | None = None  # where the pointer went, for the overlay
+    note: str | None = None  # what the action did that the screen's text does not show (a canvas that changed)
 
 
 # learn --account: the app is your own account, not a throwaway copy. Whatever an agent plans or a generated

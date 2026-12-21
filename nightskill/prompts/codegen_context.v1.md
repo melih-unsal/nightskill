@@ -24,6 +24,24 @@ evidence. Never guess control names: copy role and name exactly from the screens
   with parameters in braces. Use it when the knowledge shows pages opened by their address; never a URL of another site.
 - drag: role + name of the control to drag in (a canvas, a slider), text = "x1,y1 -> x2,y2" as fractions of its box,
   0 to 1. Drawing a shape on a canvas: choose the tool (click or key), then drag in the canvas.
+- draw: an image editor's canvas (the exploration drew on it with draw): text = points in the image's own pixels,
+  'x,y x,y', ';' between strokes, from parameters ("{points}", or "{left},{top} {right},{bottom}" for a box from one
+  corner to the other); mode drag (the button held along each stroke: a brush stroke, a box, a gradient) or clicks (a
+  click on each point: the corners of a free selection, then Return). A painting tool takes its points as one string
+  parameter described with that format and the image size it may use, and its color as a hex parameter it types
+  into the app's color field.
+  A draw step names no control (no role, no name): the driver finds the canvas and where the image is on it, so a
+  canvas without a name is no reason to leave a painting tool out. Its result says how much of the canvas changed
+  ("the canvas changed: 2.1% of it"): a test of a painting tool expects "canvas changed". A color the screens let
+  you type as hex (a field 'HTML notation' or 'Hexadecimal color notation ...') is set by typing it there and
+  pressing Return.
+  In an image editor choose tools and commands from the menus (Tools > Paint Tools > Paintbrush, Select > None),
+  not by one-letter keys: a key goes to whichever field has the focus, such as the color field a tool typed into.
+  On an image editor's canvas every stroke, box, gradient or smudge is a draw step, never a drag (drag is for
+  sliders and controls with a name). A tool that takes a color uses it: its steps open the color field the
+  exploration used (the menu path to the dock or dialog that shows it, as the route did it), type {color} there and
+  press Return, before they choose the tool and draw. Reading back the color field returns the tool's own input:
+  such a tool returns the result of its last draw step instead.
 - click_each_char: for every character of the parameter `param`, click the control with that character as name and
   the given role (keypads: digits, '.', '-').
 - select: role + name of a combo box, text = option. Works for every combo box, a plain list or a searchable

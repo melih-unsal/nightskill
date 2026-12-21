@@ -29,7 +29,9 @@ from nightskill.drivers.base import (
     Element,
     Snapshot,
     UIDriver,
+    DRAW_MODES,
     drag_points,
+    draw_strokes,
     resolve_selector,
 )
 
@@ -59,6 +61,26 @@ def take_screenshot_png() -> bytes:
         buf = io.BytesIO()
         img.save(buf, format="PNG", optimize=True)
         return buf.getvalue()
+
+
+def grab_box(box: tuple[int, int, int, int]) -> Any:
+    """A part of the screen as a PIL image (the canvas, to see what a stroke changed)."""
+    import mss
+    from PIL import Image
+
+    x, y, w, h = box
+    with mss.mss() as sct:
+        raw = sct.grab({"left": x, "top": y, "width": w, "height": h})
+        return Image.frombytes("RGB", raw.size, raw.bgra, "raw", "BGRX")
+
+
+def changed_share(before: Any, after: Any) -> float:
+    """The share of pixels that changed between two grabs of the same box (0 to 1)."""
+    from PIL import ImageChops
+
+    diff = ImageChops.difference(before, after).convert("L").point(lambda v: 255 if v > 12 else 0)
+    hist = diff.histogram()
+    return hist[255] / max(1, sum(hist))
 
 
 MAX_SHOWN_CELLS = 300
@@ -549,6 +571,15 @@ class LinuxAtspiDriver(UIDriver):
         el = None
         if action.selector:
             el = resolve_selector([p[0] for p in self._last], action.selector)
+            role = action.selector.get("role")
+            for _ in range(3):
+                if el is None or not role or el.role == role:
+                    break
+                # Found only by its name, with another role: the control asked for may not be in the tree yet (a
+                # submenu that is still opening). The menu item 'Colors' is not the menu 'Colors': look again.
+                time.sleep(0.3)
+                self._snapshot_sync()
+                el = resolve_selector([p[0] for p in self._last], action.selector)
         if el is None and action.element_id:
             el = next((p[0] for p in self._last if p[0].id == action.element_id), None)
         if el is None:
@@ -591,6 +622,8 @@ class LinuxAtspiDriver(UIDriver):
                 button = "5" if action.delta >= 0 else "4"
                 xdotool("click", "--repeat", str(max(1, abs(action.delta) or 3)), button)
                 return ActionResult(ok=True)
+            if action.kind == "draw":
+                return self._draw(action)
             el, acc = self._resolve(action)
             if el is None:
                 return ActionResult(ok=False, error="element not found in the current screen")
@@ -643,6 +676,166 @@ class LinuxAtspiDriver(UIDriver):
         except Exception as exc:  # noqa: BLE001
             return ActionResult(ok=False, error=f"{type(exc).__name__}: {exc}")
 
+    def _draw(self, action: Action) -> ActionResult:
+        """Strokes on an image editor's canvas, at points in the image's own pixels. Where the image is on the
+        screen (its zoom and scroll) is measured, not guessed: the pointer is moved to two points of the canvas and
+        the app's own readout of where it is (GIMP's status bar: '246, 242') says which pixels those are."""
+        strokes = draw_strokes(action.text)
+        if not strokes:
+            return ActionResult(ok=False, error="no points to draw: give them as 'x,y x,y', strokes split by ';'")
+        mode = action.mode or "drag"
+        if mode not in DRAW_MODES:
+            return ActionResult(ok=False, error=f"unknown draw mode {mode!r}: drag or clicks")
+        self._raise_window()
+        canvas, readout = self._canvas()
+        if canvas is None:
+            return ActionResult(ok=False, error="no image canvas with a pointer position readout on the screen: "
+                                                "open or create an image first")
+        to_screen = self._calibrate(canvas, readout)
+        if to_screen is None:
+            return ActionResult(ok=False, error="could not tell where the image is on the screen")
+        cx, cy, cw, ch = canvas
+        screen = [[to_screen(p) for p in st] for st in strokes]
+        try:
+            before = grab_box(canvas)
+        except Exception:  # noqa: BLE001 - only for the note
+            before = None
+        for st, pts in zip(strokes, screen):
+            for (ix, iy), (sx, sy) in zip(st, pts):
+                if not (cx <= sx < cx + cw and cy <= sy < cy + ch):
+                    return ActionResult(ok=False, error=f"point {ix:g},{iy:g} is outside the part of the image shown on "
+                                                        "the screen: zoom out or fit the image in the window first")
+        for pts in screen:
+            if mode == "clicks":
+                for sx, sy in pts:
+                    xdotool("mousemove", str(round(sx)), str(round(sy)), "click", "1")
+                    time.sleep(0.08)
+                continue
+            x0, y0 = pts[0]
+            xdotool("mousemove", str(round(x0)), str(round(y0)))
+            time.sleep(0.05)
+            chain = ["mousedown", "1"]
+            if len(pts) == 1:  # a dab: the app paints only once the pointer moves
+                pts = [pts[0], (x0 + 1, y0), pts[0]]
+            for (ax, ay), (bx, by) in zip(pts, pts[1:]):
+                n = max(1, int(max(abs(bx - ax), abs(by - ay)) / 6))
+                for i in range(1, n + 1):
+                    chain += ["mousemove", str(round(ax + (bx - ax) * i / n)), str(round(ay + (by - ay) * i / n)),
+                              "sleep", "0.004"]
+            _run(["xdotool", *chain, "sleep", "0.03", "mouseup", "1"], timeout=120)
+            time.sleep(0.06)
+        time.sleep(0.3)
+        note = None
+        if before is not None:
+            try:
+                share = changed_share(before, grab_box(canvas))
+                note = (f"the canvas changed: {share * 100:.1f}% of it" if share >= 0.0005
+                        else "the canvas did not change")
+            except Exception:  # noqa: BLE001
+                note = None
+        return ActionResult(ok=True, point=(round(screen[-1][-1][0]), round(screen[-1][-1][1])), note=note)
+
+    def _canvas(self) -> tuple[tuple[int, int, int, int] | None, Any]:
+        """The box of the canvas in the front window, and the label that reads where the pointer is in the image.
+        The readout is empty while the pointer is off the canvas: the pointer is first moved over the largest panes
+        until one of them makes it show. An open menu holds the pointer, and a stroke would only close it: when the
+        readout still does not show, the menus are closed (Escape) and the panes hovered again."""
+        canvas, readout, panes = self._find_canvas()
+        for attempt in range(2):
+            for box in sorted(panes, key=lambda b: -b[2] * b[3])[:3]:
+                if readout is not None:
+                    return canvas, readout
+                xdotool("mousemove", str(box[0] + box[2] // 2), str(box[1] + box[3] // 2))
+                time.sleep(0.25)
+                canvas, readout, _ = self._find_canvas()
+            if readout is not None or attempt:
+                break
+            for _ in range(3):
+                xdotool("key", "Escape")
+                time.sleep(0.15)
+            canvas, readout, panes = self._find_canvas()
+        return canvas, readout
+
+    def _find_canvas(self) -> tuple[tuple[int, int, int, int] | None, Any, list[tuple[int, int, int, int]]]:
+        import pyatspi
+
+        frames = self._frames()
+        panes: list[tuple[int, int, int, int]] = []
+        active = [f for f in frames if _active(f)] or frames
+        for frame in active:
+            readout, boxes = None, []
+            stack = [(frame, 0)]
+            seen = 0
+            while stack and seen < MAX_NODES:
+                acc, depth = stack.pop()
+                seen += 1
+                try:
+                    role = acc.getRoleName()
+                    if depth and not acc.getState().contains(pyatspi.STATE_SHOWING):
+                        continue
+                    ext = acc.queryComponent().getExtents(pyatspi.DESKTOP_COORDS)
+                    box = (int(ext.x), int(ext.y), int(ext.width), int(ext.height))
+                    if role == "label" and readout is None and COORD_RX.match(acc.name or ""):
+                        readout = (acc, box)
+                    elif role in CANVAS_ROLES and box[2] > 50 and box[3] > 50:
+                        boxes.append(box)
+                    n = acc.childCount
+                except Exception:  # noqa: BLE001 - a window that changed while it was read
+                    continue
+                if depth < MAX_DEPTH:
+                    for i in reversed(range(min(n, 200))):
+                        try:
+                            stack.append((acc.getChildAtIndex(i), depth + 1))
+                        except Exception:  # noqa: BLE001
+                            continue
+            if readout is None:
+                panes += boxes
+                continue
+            rx, ry = readout[1][0], readout[1][1]
+            # The canvas is the largest pane that does not hold the readout too (the window around both does).
+            inside = [b for b in boxes if not (b[0] <= rx < b[0] + b[2] and b[1] <= ry < b[1] + b[3])]
+            if inside:
+                return max(inside, key=lambda b: b[2] * b[3]), readout[0], panes
+        return None, None, panes
+
+    def _calibrate(self, canvas: tuple[int, int, int, int], readout: Any):  # noqa: ANN202
+        """screen = f(image pixel), from the readout at three points of the canvas."""
+        x, y, w, h = canvas
+
+        def read_at(sx: int, sy: int) -> tuple[float, float] | None:
+            xdotool("mousemove", str(sx + 3), str(sy + 3))
+            time.sleep(0.05)
+            xdotool("mousemove", str(sx), str(sy))
+            last = None
+            for _ in range(20):
+                time.sleep(0.05)
+                try:
+                    m = COORD_RX.match(readout.name or "")
+                except Exception:  # noqa: BLE001
+                    return None
+                val = (float(m.group(1)), float(m.group(2))) if m else None
+                if val is not None and val == last:
+                    return val
+                last = val
+            return last
+
+        a = (x + w * 3 // 10, y + h * 3 // 10)
+        b = (x + w * 7 // 10, y + h * 7 // 10)
+        c = (x + w * 7 // 10, y + h * 3 // 10)
+        ia, ib, ic = read_at(*a), read_at(*b), read_at(*c)
+        if not (ia and ib and ic) or ib[0] == ia[0] or ib[1] == ia[1]:
+            return None
+        kx, ky = (ib[0] - ia[0]) / (b[0] - a[0]), (ib[1] - ia[1]) / (b[1] - a[1])
+        # The third point checks the two: a readout that lags behind the pointer gives a map that misses it.
+        if abs(ia[0] + kx * (c[0] - a[0]) - ic[0]) > 2 + abs(kx) or abs(ia[1] - ic[1]) > 2 + abs(ky):
+            return None
+
+        def to_screen(p: tuple[float, float]) -> tuple[float, float]:
+            # The readout names the pixel the pointer is in (at a, the pixel ia).
+            return a[0] + (p[0] - ia[0]) / kx, a[1] + (p[1] - ia[1]) / ky
+
+        return to_screen
+
     def _click(self, el: Element, acc: Any, double: bool = False) -> None:
         center = el.center
         if self._click_mode == "mouse" and center is not None:
@@ -670,6 +863,18 @@ class LinuxAtspiDriver(UIDriver):
 
 
 DOCUMENT_ROLE = "document text"
+# An image editor's canvas and its readout of where the pointer is, in the image's pixels ("246, 242" in GIMP).
+CANVAS_ROLES = {"drawing area", "canvas", "panel"}
+COORD_RX = re.compile(r"^\s*(-?\d+(?:\.\d+)?)\s*,\s*(-?\d+(?:\.\d+)?)\s*$")
+
+
+def _active(frame: Any) -> bool:
+    import pyatspi
+
+    try:
+        return bool(frame.getState().contains(pyatspi.STATE_ACTIVE))
+    except Exception:  # noqa: BLE001
+        return False
 
 
 def _described(acc: Any) -> str:

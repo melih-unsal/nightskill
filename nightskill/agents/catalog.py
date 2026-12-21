@@ -111,7 +111,9 @@ def step_of(edge: dict[str, Any]) -> dict[str, Any]:
     action = edge.get("action") or {}
     role, name = selector_of(action)
     kind = action.get("kind") or "click"
-    step: dict[str, Any] = {"op": kind if kind in ("click", "double_click", "type", "key", "select", "drag", "navigate") else "click"}
+    step: dict[str, Any] = {"op": kind if kind in ("click", "double_click", "type", "key", "select", "drag", "draw", "navigate") else "click"}
+    if kind == "draw":
+        step["mode"] = action.get("mode") or "drag"
     if role or name:
         step.update(role=role, name=name)
     if action.get("text") is not None:
