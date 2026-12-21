@@ -275,6 +275,16 @@ def test_the_version_comes_from_the_spec_the_package_or_the_name(monkeypatch: py
     assert rs.app_version({"kind": "web", "url": "https://app.slack.com", "name": "slack-4-1"}) == ""
 
 
+def test_the_version_is_the_app_s_not_that_of_a_command_the_launch_runs_first(monkeypatch: pytest.MonkeyPatch) -> None:
+    monkeypatch.setattr(rs, "package_version", lambda cmd: {"mkdir": "9.4", "gimp-2.10": "2.10.36"}.get(cmd, ""))
+    launch = 'mkdir -p "$HOME/Documents"; cp a.txt "$HOME/Documents/a.txt"; gimp-2.10 --new-instance'
+    assert rs.launch_program(launch) == "gimp-2.10"
+    assert rs.app_version({"launch": launch, "kind": "desktop"}) == "2.10.36"
+    assert rs.launch_program("mkdir -p x && helper & /opt/app/bin/app-1.4 -x", "app-1.4") == "/opt/app/bin/app-1.4"
+    assert rs.launch_program("LANG=C GDK_BACKEND=x11 gedit --new-window") == "gedit"
+    assert rs.launch_program("") == ""
+
+
 def test_a_kept_brief_expires(tmp_path: Path) -> None:
     r = rs.Research(app="calc", title="Calc", brief=rs.AppBrief(summary="s", category="c"),
                     created=time.time() - 20 * 86400)

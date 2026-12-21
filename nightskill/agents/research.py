@@ -210,6 +210,19 @@ def _plain_version(text: str) -> str:
     return m.group(1) if m else ""
 
 
+def launch_program(launch: str, process: str = "") -> str:
+    """The program a launch command starts. A launch can prepare first ("mkdir -p ...; cp ...; app file"): the
+    program is the command named like the app's process, else the last command, never the first word of the line."""
+    words = [next(w for w in part.split() + [""] if "=" not in w)  # skip a leading VAR=value
+             for part in re.split(r"[;&|\n]+", launch) if part.split()]
+    words = [w for w in words if w]
+    if not words:
+        return ""
+    proc = Path(process).name.lower()
+    named = [w for w in words if proc and Path(w.strip("\"'")).name.lower() == proc]
+    return (named or words)[-1].strip("\"'")
+
+
 def app_version(spec: dict[str, Any] | None) -> str:
     """The app's version: its spec's `version`, else the installed package's, else the one in its launch command or
     name ('gimp-2.10'). Searching for the right version matters: GIMP 3 moved menus that GIMP 2.10 has."""
@@ -218,7 +231,7 @@ def app_version(spec: dict[str, Any] | None) -> str:
         return str(spec["version"]).strip()
     if spec.get("kind") == "web" or str(spec.get("url") or ""):
         return ""
-    command = str(spec.get("launch") or "").split()[0] if str(spec.get("launch") or "").strip() else ""
+    command = launch_program(str(spec.get("launch") or ""), str(spec.get("process") or ""))
     return (package_version(command) or version_in(command) or version_in(str(spec.get("process") or ""))
             or version_in(str(spec.get("name") or "")))
 
