@@ -808,7 +808,8 @@ class LinuxAtspiDriver(UIDriver):
             if len(pts) == 1:  # a dab: the app paints only once the pointer moves
                 pts = [pts[0], (x0 + 1, y0), pts[0]]
             for (ax, ay), (bx, by) in zip(pts, pts[1:]):
-                n = max(1, int(max(abs(bx - ax), abs(by - ay)) / 6))
+                # Several moves even for a short drag: an app takes one move as a click (GIMP selects nothing).
+                n = max(4, int(max(abs(bx - ax), abs(by - ay)) / 6))
                 for i in range(1, n + 1):
                     chain += ["mousemove", str(round(ax + (bx - ax) * i / n)), str(round(ay + (by - ay) * i / n)),
                               "sleep", "0.004"]
@@ -832,7 +833,8 @@ class LinuxAtspiDriver(UIDriver):
             words = canvas_words(before, after, canvas, to_screen)
         except Exception:  # noqa: BLE001 - only for the note
             return ActionResult(ok=True)
-        head = f"the canvas changed: {share * 100:.1f}% of it" if share >= 0.0005 else "the canvas did not change"
+        head = f"the canvas changed: {share * 100:.1f}% of it" if share >= 0.0005 else \
+            "the canvas changed: less than 0.1% of it" if words.startswith(", from") else "the canvas did not change"
         return ActionResult(ok=True, note=f"{head}{words}")
 
     def _canvas(self) -> tuple[tuple[int, int, int, int] | None, Any]:
