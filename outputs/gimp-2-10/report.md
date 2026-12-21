@@ -118,6 +118,26 @@
 | `gimp_2_10_gimpressionist` | preset: string | Repaints the open image with a GIMPressionist preset. Returns the window title of the edited image. |
 | `gimp_2_10_weave` | thread_intensity: string, thread_density: string, thread_length: string, shadow_depth: string, shadow_darkness: string, ribbon_spacing: string, ribbon_width: string | Applies the Weave woven ribbon texture to the open image. Returns the window title of the edited image. |
 | `gimp_2_10_focus_blur` | blur_type: string, blur_radius: number | Applies a Focus Blur to the current layer with a chosen blur shape, method and radius. Returns the window title after applying. |
+| `gimp_2_10_rotate_image` | - | Rotates the open image 90 degrees clockwise. Returns the window title with the swapped size. |
+| `gimp_2_10_adjust_brightness` | brightness: integer | Changes the brightness of the open image via Colors > Brightness-Contrast. Returns the window title, which gains an asterisk. |
+| `gimp_2_10_undo` | - | Undoes the last change to the open image. Returns the window title after the undo. |
+| `gimp_2_10_new_image_zoom_fit` | - | Creates a blank image and turns on zoom-to-fit so the image fits the window. Returns the window title with the image size. |
+| `gimp_2_10_duplicate_image` | - | Makes a copy of the open image as a new untitled image window, leaving the original untouched. Returns the window title of the new image. |
+| `gimp_2_10_new_image_from_visible` | - | Creates a new single-layer image from the visible layers without changing the original. Returns the window title. |
+| `gimp_2_10_save_to_channel` | - | Saves the current selection of the open image as a channel for later reuse. Returns the window title of the image. |
+| `gimp_2_10_fit_canvas_to_layers` | - | Resizes the canvas of the open image to fit its layers exactly. Returns the window title with the image size. |
+| `gimp_2_10_set_canvas_size` | width: integer, height: integer, x_offset: integer, y_offset: integer, fill: string | Changes the canvas width, height and offset of the open image and chooses how the new area is filled. Returns the window title with the new size. |
+| `gimp_2_10_lock_layer_pixels` | - | Turns the pixel lock of the active layer on or off. Returns whether the lock is on. |
+| `gimp_2_10_lock_layer_position` | - | Turns the position and size lock of the active layer on. Returns whether the lock is on. |
+| `gimp_2_10_choose_text_color` | html_notation: string | Sets the text tool color from an HTML notation value such as ff0000 in the Text Color dialog. Returns the HTML notation shown in the dialog before it is confirmed. |
+| `gimp_2_10_flip_horizontal` | - | Flips the open image horizontally via Image > Transform. Returns the window title, which gains an asterisk. |
+| `gimp_2_10_flip_vertical` | - | Flips the open image vertically via Image > Transform. Returns the window title, which gains an asterisk. |
+| `gimp_2_10_rotate_180` | - | Rotates the open image 180 degrees via Image > Transform. Returns the window title, which gains an asterisk. |
+| `gimp_2_10_add_layer_group` | - | Adds a new layer group to the open image and returns the image window title, which shows the new layer count. |
+| `gimp_2_10_convert_grayscale` | - | Converts the open image to Grayscale mode. Returns the image window title, which shows the Grayscale mode. |
+| `gimp_2_10_lower_layer` | - | Moves the active layer one step down in the layer stack. Returns the layer names in stack order. |
+| `gimp_2_10_raise_layer` | - | Moves the active layer one step up in the layer stack. Returns the layer names in stack order. |
+| `gimp_2_10_revert_image` | - | Reverts the open image to its saved state, discarding unsaved edits. Returns the window title afterwards. |
 
 Marked destructive (`destructiveHint`, so MCP clients ask before running them):
 
@@ -313,3 +333,11 @@ assert False
 - test_gimp_2_10_set_layer_mode_opacity_1: FAILED fastmcp.exceptions.ToolError: Error calling tool 'gimp_2_10_set_layer_mode_opacity': click failed: element not found in the current screen. If the app changed, `nightskill repair gimp-2-10` relearns t
 - test_gimp_2_10_invert_colors_1: passed
 - test_gimp_2_10_threshold_1: passed
+
+## Combined with the run before (2026-12-21)
+
+Run `gimp-2-10-12201158-2928` (32 tools) had 21 tools this run did not write. 20 are added here
+(rotate_image, adjust_brightness, undo, new_image_zoom_fit, duplicate_image, new_image_from_visible, save_to_channel, fit_canvas_to_layers, set_canvas_size, lock_layer_pixels, lock_layer_position, choose_text_color, flip_horizontal, flip_vertical, rotate_180, add_layer_group, convert_grayscale, lower_layer, raise_layer, revert_image); `gimp_2_10_new_custom_image` is left out because it takes
+the same steps as `gimp_2_10_new_image`. Their tests passed again on GIMP 2.10 with the runtime of this run. One needed a
+fix: `gimp_2_10_choose_text_color` now picks the Text tool (T) first, since its Color button only shows in the Text
+tool's options. The server now has 128 tools.

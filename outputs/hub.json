@@ -1,5 +1,5 @@
 {
-  "generated": "2026-12-21T09:27:34+00:00",
+  "generated": "2026-12-21T10:24:18+00:00",
   "apps": [
     {
       "name": "abiword",
@@ -1368,12 +1368,152 @@
           "by": [
             "melih-unsal"
           ]
+        },
+        {
+          "name": "gimp_2_10_rotate_image",
+          "description": "Rotates the open image 90 degrees clockwise. Returns the window title with the swapped size.",
+          "by": [
+            "melih-unsal"
+          ]
+        },
+        {
+          "name": "gimp_2_10_adjust_brightness",
+          "description": "Changes the brightness of the open image via Colors > Brightness-Contrast. Returns the window title, which gains an asterisk.",
+          "by": [
+            "melih-unsal"
+          ]
+        },
+        {
+          "name": "gimp_2_10_undo",
+          "description": "Undoes the last change to the open image. Returns the window title after the undo.",
+          "by": [
+            "melih-unsal"
+          ]
+        },
+        {
+          "name": "gimp_2_10_new_image_zoom_fit",
+          "description": "Creates a blank image and turns on zoom-to-fit so the image fits the window. Returns the window title with the image size.",
+          "by": [
+            "melih-unsal"
+          ]
+        },
+        {
+          "name": "gimp_2_10_duplicate_image",
+          "description": "Makes a copy of the open image as a new untitled image window, leaving the original untouched. Returns the window title of the new image.",
+          "by": [
+            "melih-unsal"
+          ]
+        },
+        {
+          "name": "gimp_2_10_new_image_from_visible",
+          "description": "Creates a new single-layer image from the visible layers without changing the original. Returns the window title.",
+          "by": [
+            "melih-unsal"
+          ]
+        },
+        {
+          "name": "gimp_2_10_save_to_channel",
+          "description": "Saves the current selection of the open image as a channel for later reuse. Returns the window title of the image.",
+          "by": [
+            "melih-unsal"
+          ]
+        },
+        {
+          "name": "gimp_2_10_fit_canvas_to_layers",
+          "description": "Resizes the canvas of the open image to fit its layers exactly. Returns the window title with the image size.",
+          "by": [
+            "melih-unsal"
+          ]
+        },
+        {
+          "name": "gimp_2_10_set_canvas_size",
+          "description": "Changes the canvas width, height and offset of the open image and chooses how the new area is filled. Returns the window title with the new size.",
+          "by": [
+            "melih-unsal"
+          ]
+        },
+        {
+          "name": "gimp_2_10_lock_layer_pixels",
+          "description": "Turns the pixel lock of the active layer on or off. Returns whether the lock is on.",
+          "by": [
+            "melih-unsal"
+          ]
+        },
+        {
+          "name": "gimp_2_10_lock_layer_position",
+          "description": "Turns the position and size lock of the active layer on. Returns whether the lock is on.",
+          "by": [
+            "melih-unsal"
+          ]
+        },
+        {
+          "name": "gimp_2_10_choose_text_color",
+          "description": "Sets the text tool color from an HTML notation value such as ff0000 in the Text Color dialog. Returns the HTML notation shown in the dialog before it is confirmed.",
+          "by": [
+            "melih-unsal"
+          ]
+        },
+        {
+          "name": "gimp_2_10_flip_horizontal",
+          "description": "Flips the open image horizontally via Image > Transform. Returns the window title, which gains an asterisk.",
+          "by": [
+            "melih-unsal"
+          ]
+        },
+        {
+          "name": "gimp_2_10_flip_vertical",
+          "description": "Flips the open image vertically via Image > Transform. Returns the window title, which gains an asterisk.",
+          "by": [
+            "melih-unsal"
+          ]
+        },
+        {
+          "name": "gimp_2_10_rotate_180",
+          "description": "Rotates the open image 180 degrees via Image > Transform. Returns the window title, which gains an asterisk.",
+          "by": [
+            "melih-unsal"
+          ]
+        },
+        {
+          "name": "gimp_2_10_add_layer_group",
+          "description": "Adds a new layer group to the open image and returns the image window title, which shows the new layer count.",
+          "by": [
+            "melih-unsal"
+          ]
+        },
+        {
+          "name": "gimp_2_10_convert_grayscale",
+          "description": "Converts the open image to Grayscale mode. Returns the image window title, which shows the Grayscale mode.",
+          "by": [
+            "melih-unsal"
+          ]
+        },
+        {
+          "name": "gimp_2_10_lower_layer",
+          "description": "Moves the active layer one step down in the layer stack. Returns the layer names in stack order.",
+          "by": [
+            "melih-unsal"
+          ]
+        },
+        {
+          "name": "gimp_2_10_raise_layer",
+          "description": "Moves the active layer one step up in the layer stack. Returns the layer names in stack order.",
+          "by": [
+            "melih-unsal"
+          ]
+        },
+        {
+          "name": "gimp_2_10_revert_image",
+          "description": "Reverts the open image to its saved state, discarding unsaved edits. Returns the window title afterwards.",
+          "by": [
+            "melih-unsal"
+          ]
         }
       ],
       "contributors": [
         {
           "github": "melih-unsal",
-          "tools": 108
+          "tools": 128
         }
       ],
       "cost_usd": 2.9409,
@@ -1394,6 +1534,7 @@
         "mcp_server/tool_specs.json",
         "report.md",
         "skills/gimp-2-10-add-gradient-flare/SKILL.md",
+        "skills/gimp-2-10-add-layer-group/SKILL.md",
         "skills/gimp-2-10-add-layer-mask/SKILL.md",
         "skills/gimp-2-10-add-layer/SKILL.md",
         "skills/gimp-2-10-add-lens-flare/SKILL.md",
@@ -1401,6 +1542,7 @@
         "skills/gimp-2-10-add-supernova/SKILL.md",
         "skills/gimp-2-10-add-vignette/SKILL.md",
         "skills/gimp-2-10-adjust-brightness-contrast/SKILL.md",
+        "skills/gimp-2-10-adjust-brightness/SKILL.md",
         "skills/gimp-2-10-adjust-curves/SKILL.md",
         "skills/gimp-2-10-adjust-exposure/SKILL.md",
         "skills/gimp-2-10-adjust-hue-chroma/SKILL.md",
@@ -1423,12 +1565,14 @@
         "skills/gimp-2-10-canvas-size/SKILL.md",
         "skills/gimp-2-10-cartoon-legacy/SKILL.md",
         "skills/gimp-2-10-change-saturation/SKILL.md",
+        "skills/gimp-2-10-choose-text-color/SKILL.md",
         "skills/gimp-2-10-circular-motion-blur/SKILL.md",
         "skills/gimp-2-10-clothify/SKILL.md",
         "skills/gimp-2-10-color-balance/SKILL.md",
         "skills/gimp-2-10-color-to-alpha/SKILL.md",
         "skills/gimp-2-10-colorize/SKILL.md",
         "skills/gimp-2-10-configure-grid/SKILL.md",
+        "skills/gimp-2-10-convert-grayscale/SKILL.md",
         "skills/gimp-2-10-convolution-matrix/SKILL.md",
         "skills/gimp-2-10-create-template/SKILL.md",
         "skills/gimp-2-10-crop-to-content/SKILL.md",
@@ -1439,12 +1583,16 @@
         "skills/gimp-2-10-distort-selection/SKILL.md",
         "skills/gimp-2-10-dither/SKILL.md",
         "skills/gimp-2-10-drop-shadow/SKILL.md",
+        "skills/gimp-2-10-duplicate-image/SKILL.md",
         "skills/gimp-2-10-duplicate-layer/SKILL.md",
         "skills/gimp-2-10-edge-detect/SKILL.md",
         "skills/gimp-2-10-emboss-legacy/SKILL.md",
         "skills/gimp-2-10-export-image/SKILL.md",
         "skills/gimp-2-10-filmstrip/SKILL.md",
+        "skills/gimp-2-10-fit-canvas-to-layers/SKILL.md",
         "skills/gimp-2-10-flatten-image/SKILL.md",
+        "skills/gimp-2-10-flip-horizontal/SKILL.md",
+        "skills/gimp-2-10-flip-vertical/SKILL.md",
         "skills/gimp-2-10-focus-blur/SKILL.md",
         "skills/gimp-2-10-gaussian-blur/SKILL.md",
         "skills/gimp-2-10-gegl-graph/SKILL.md",
@@ -1456,11 +1604,16 @@
         "skills/gimp-2-10-layer-boundary-size/SKILL.md",
         "skills/gimp-2-10-lens-blur/SKILL.md",
         "skills/gimp-2-10-linear-motion-blur/SKILL.md",
+        "skills/gimp-2-10-lock-layer-pixels/SKILL.md",
+        "skills/gimp-2-10-lock-layer-position/SKILL.md",
+        "skills/gimp-2-10-lower-layer/SKILL.md",
         "skills/gimp-2-10-mean-curvature-blur/SKILL.md",
         "skills/gimp-2-10-median-blur/SKILL.md",
         "skills/gimp-2-10-merge-down/SKILL.md",
         "skills/gimp-2-10-merge-visible/SKILL.md",
         "skills/gimp-2-10-neon/SKILL.md",
+        "skills/gimp-2-10-new-image-from-visible/SKILL.md",
+        "skills/gimp-2-10-new-image-zoom-fit/SKILL.md",
         "skills/gimp-2-10-new-image/SKILL.md",
         "skills/gimp-2-10-new-layer-from-visible/SKILL.md",
         "skills/gimp-2-10-nl-filter/SKILL.md",
@@ -1472,17 +1625,23 @@
         "skills/gimp-2-10-photocopy-legacy/SKILL.md",
         "skills/gimp-2-10-pixelize/SKILL.md",
         "skills/gimp-2-10-posterize/SKILL.md",
+        "skills/gimp-2-10-raise-layer/SKILL.md",
         "skills/gimp-2-10-reduce-noise/SKILL.md",
         "skills/gimp-2-10-remove-red-eye/SKILL.md",
+        "skills/gimp-2-10-revert-image/SKILL.md",
+        "skills/gimp-2-10-rotate-180/SKILL.md",
+        "skills/gimp-2-10-rotate-image/SKILL.md",
         "skills/gimp-2-10-round-corners/SKILL.md",
         "skills/gimp-2-10-save-as/SKILL.md",
         "skills/gimp-2-10-save-copy/SKILL.md",
         "skills/gimp-2-10-save-image/SKILL.md",
+        "skills/gimp-2-10-save-to-channel/SKILL.md",
         "skills/gimp-2-10-scale-image-interp/SKILL.md",
         "skills/gimp-2-10-scale-image/SKILL.md",
         "skills/gimp-2-10-scale-layer/SKILL.md",
         "skills/gimp-2-10-selective-gaussian-blur/SKILL.md",
         "skills/gimp-2-10-sepia/SKILL.md",
+        "skills/gimp-2-10-set-canvas-size/SKILL.md",
         "skills/gimp-2-10-shadows-highlights/SKILL.md",
         "skills/gimp-2-10-slur/SKILL.md",
         "skills/gimp-2-10-smooth-keep-edges/SKILL.md",
@@ -1490,6 +1649,7 @@
         "skills/gimp-2-10-spread/SKILL.md",
         "skills/gimp-2-10-superpixel-clusters/SKILL.md",
         "skills/gimp-2-10-threshold/SKILL.md",
+        "skills/gimp-2-10-undo/SKILL.md",
         "skills/gimp-2-10-unsharp-mask/SKILL.md",
         "skills/gimp-2-10-value-propagate/SKILL.md",
         "skills/gimp-2-10-video-degradation/SKILL.md",
@@ -1504,17 +1664,18 @@
       ],
       "sha256": {
         "app_graph.json": "bebebcd2d0baf3ba3e3e6f3244863678c8a03fcc5d9cdf086d29ad44c2f8c2dc",
-        "badge.json": "fe36d62bf412308a4ef6f65e83c380be9587cf25e0baf26bb8aa31b57d82a5e8",
-        "badge.svg": "d276b923fd53bbc1598356d68780d9f6cc79af24a94d698173dd9fdf8ccfec3d",
+        "badge.json": "80e9d6dd3e2c10d01287200ee5d65687de473834276e3c55b8bc71c0250d9a9b",
+        "badge.svg": "d930c0dc254aa17a55d8d719fb720a876e3f0d1a857ee50f4b75a9ff32bf054e",
         "contributors.json": "47b92c35a1ca2d027912a98e1978b80a1c05af7c5651ca6ca1cdf528f6e7cb96",
         "mcp_server/ns_runtime.py": "4b85eb181768ac88618ed6ea11faba3ae840ced849921f65b26e8c6ff8efc54a",
         "mcp_server/requirements.txt": "92ec64cdffd761d398228fee785a418c7bd39a1ab24e7e0b61457ebb9e57c30d",
-        "mcp_server/server.py": "2c318b64759f744564c54e5a6954f7be728c9fffe858b4a1f94d361d27f404de",
+        "mcp_server/server.py": "ecade4e85134bca8e30d4041df3eb58fef4ba907691aea2720bcdd257687b4b1",
         "mcp_server/tests/pytest.ini": "cebdc9ab7501b884aefd675a8312e9c55e7d4c92d6fe930b72b5c60aa92edd44",
-        "mcp_server/tests/test_gimp_2_10_tools.py": "f88b5c581b29fedb80d069782fda8593b9dc9345b12f629602e059e344bd51dd",
-        "mcp_server/tool_specs.json": "837614540e02cceece9397ddb913597a2c5e16d6c6841fbee2e03c8954bff306",
-        "report.md": "a0ed9538c5e011c2dd49c5c69f79a92c57373b98066ca8d59ead62fdbc81b38c",
+        "mcp_server/tests/test_gimp_2_10_tools.py": "72cebb9a019679bde98934af1b8df47ba7d48428c3d588452be89a704ab9387c",
+        "mcp_server/tool_specs.json": "c812282f39d777f3c078e5cd6a4bfcb111749cd176a1a024615b6e26c6103fbc",
+        "report.md": "069a1dd744280477dce69a1732d6eb47011ec47afbdb03d51da74f6f04f561cf",
         "skills/gimp-2-10-add-gradient-flare/SKILL.md": "14a25f35a6c1c7c2f62f0c050e468bea28ce12805b2cf7e2c7e40f06e2f12c08",
+        "skills/gimp-2-10-add-layer-group/SKILL.md": "9624b505979e87c84b4df0e46dccba0b2d8a7c4ec20c245d3706f5fb4df5ddf5",
         "skills/gimp-2-10-add-layer-mask/SKILL.md": "d3aae8a7b35a73b40059a218516a7731d4b0f61704e6224abc10cf3cbf0a3274",
         "skills/gimp-2-10-add-layer/SKILL.md": "fe7fdec3c6c948eec287a2d2f7d23869e61f7f6134bcd2ef0639d57677e18d1d",
         "skills/gimp-2-10-add-lens-flare/SKILL.md": "04121f92abe0fad48eb8e2f5c57d44d7a3d12ec7607c3df74c95f769a2adaa43",
@@ -1522,6 +1683,7 @@
         "skills/gimp-2-10-add-supernova/SKILL.md": "c7cd081c400b0076ce4c6c46f12455072180d017290ffc936e78acec5c518a67",
         "skills/gimp-2-10-add-vignette/SKILL.md": "1956a5562e121b89fcb3381c77e278283a26833e6692503dae433c1c67ec8725",
         "skills/gimp-2-10-adjust-brightness-contrast/SKILL.md": "0e7608648212a5bd3b2c95acb0d3e80b593291c58c3ed0f92a4f652fe3f434d9",
+        "skills/gimp-2-10-adjust-brightness/SKILL.md": "16d6f3e239db12598697b730f2c7894353ef5e7d79110a32028ef8150a9194d0",
         "skills/gimp-2-10-adjust-curves/SKILL.md": "67c20bc60ddfd2a267b78bf9ccbc2633c383e79112ac7e898c65358d755e3818",
         "skills/gimp-2-10-adjust-exposure/SKILL.md": "bcc9f0219820ccd1d37e63ddc3ecb330dcdb74d2a0c4782139f76d3a20275503",
         "skills/gimp-2-10-adjust-hue-chroma/SKILL.md": "bb36ad84d12542dde1779fee20ba85ad4aa8f1df7d51c81753f5440c26880f48",
@@ -1544,12 +1706,14 @@
         "skills/gimp-2-10-canvas-size/SKILL.md": "eaa6aacbd27205611d5fe8443fb3609d30de5fb11c4055c7d90fe20f2c1086bd",
         "skills/gimp-2-10-cartoon-legacy/SKILL.md": "c87704956f90d56ec6960b55abcf6199d4ab8d082c5ffcd46f6398e36ad7ab30",
         "skills/gimp-2-10-change-saturation/SKILL.md": "c9afd12ee5e8db48a63464d38fde48ad9a69bfbcfb5910d53a4fe16a18d6a81a",
+        "skills/gimp-2-10-choose-text-color/SKILL.md": "040f5c66c19547c080908f57e427ff8b4d0b16ad095603fafd8e2efe36aaa530",
         "skills/gimp-2-10-circular-motion-blur/SKILL.md": "cc4d49528f65295e8eb46cbcf55b62bde7dbec4ca0dbfb59b4cbec5311d8a0e3",
         "skills/gimp-2-10-clothify/SKILL.md": "e31db6ef7a4c2de2c02f75ce5dae2cdb1fb5cc71e92ce063b92c15090823c6c9",
         "skills/gimp-2-10-color-balance/SKILL.md": "3b8e4e858aa5a221b29cbd5f49d53b9958a3b616111fd13573078d078965e264",
         "skills/gimp-2-10-color-to-alpha/SKILL.md": "36115ca5fc55f3a4ffce47c2a0af6a72afdd40e52afaeea4ad583f276664f389",
         "skills/gimp-2-10-colorize/SKILL.md": "1905d458b9d38ec1a5246584a795d84c002c3d4ff978641a9f88918f5e6c1099",
         "skills/gimp-2-10-configure-grid/SKILL.md": "693f67ad4e62be81028ff0b7ed2a2ef79e019e859e538ca6a1ccf349b0b647c3",
+        "skills/gimp-2-10-convert-grayscale/SKILL.md": "ec5c6ac36d7111cbbe41c20acd97fc2ef65465b7b0a23eb42738fa361c9f4cad",
         "skills/gimp-2-10-convolution-matrix/SKILL.md": "9002866df704311ee9d36f6679dde8e706c0f4a91b1c916f9bb293a50541c6fc",
         "skills/gimp-2-10-create-template/SKILL.md": "441b44a7d8d8d352129ea85e97ba0bfa2f29798f93750e48abcdd0e4e7ccb246",
         "skills/gimp-2-10-crop-to-content/SKILL.md": "24cee061fcdca7267707344a43351969bc4267c6c0129dd115f903444d32812b",
@@ -1560,12 +1724,16 @@
         "skills/gimp-2-10-distort-selection/SKILL.md": "c12f4698595722017970c483f0a6aa19cad5cb4c9ee68e5275d9d976bf589bb2",
         "skills/gimp-2-10-dither/SKILL.md": "1e419157d7d2f99876a4ef0d257c453f7ba6e8fbcd804b3af82f095783dc188f",
         "skills/gimp-2-10-drop-shadow/SKILL.md": "f1a662041cf074ab2c5379d9cbb65f77ea782d85d027d947ae8e51295255e54c",
+        "skills/gimp-2-10-duplicate-image/SKILL.md": "c0783c246365b56dc3e1ef81827a73c17b9fcb94c95abf7bcd21eca9c7c2a790",
         "skills/gimp-2-10-duplicate-layer/SKILL.md": "5f5f7366d8d81edfa9fd953794d2707151b669caf28cc42bb6769010e704f690",
         "skills/gimp-2-10-edge-detect/SKILL.md": "f80f4f09251c8d798af3186992b871dc24d63f2e84ee299acfdad84efbd644fa",
         "skills/gimp-2-10-emboss-legacy/SKILL.md": "7299b6525ce93afac4ede75a81774c72b4a6238fdf724dee94927c247589dcc7",
         "skills/gimp-2-10-export-image/SKILL.md": "bb86483c28f2c011d853856d2d001f93c28706ca655e012325435db3cc3143a7",
         "skills/gimp-2-10-filmstrip/SKILL.md": "36ab7bb03c6ea4192e970681766fd9a47f4acd6831e942c230c385587a09bfcf",
+        "skills/gimp-2-10-fit-canvas-to-layers/SKILL.md": "19803a17aaf5f6167dd87d18b6d67443e02330282190acfc0ca50c1581d9f31d",
         "skills/gimp-2-10-flatten-image/SKILL.md": "364fb2ecb02d25ac78f16c8481e679b404a7aba66475e258c54af84c9bd58879",
+        "skills/gimp-2-10-flip-horizontal/SKILL.md": "10188d2d53c60cbed6b9e24da697f0e4835aa2da01526fca994d2bec6a07f382",
+        "skills/gimp-2-10-flip-vertical/SKILL.md": "bca6940e81ac115e0f5f2869c20fbb7b57ec7bf133e70e4efd3320640a34f5c4",
         "skills/gimp-2-10-focus-blur/SKILL.md": "b565c3cd70eabbd25304c59a02593ecca2ef4e65cd91cb94a482569fd42e9266",
         "skills/gimp-2-10-gaussian-blur/SKILL.md": "a4cf6b108eeb948cedda4156924ab7f58bc59c671ee243d04efe154b9ca946e3",
         "skills/gimp-2-10-gegl-graph/SKILL.md": "40b5bc85846a677a8963d3aca382cc1db136c596a3dbf5f8e16cf315a68b986b",
@@ -1577,11 +1745,16 @@
         "skills/gimp-2-10-layer-boundary-size/SKILL.md": "07e55e9e98aee16a71e7b4dba7a28fdec80eed8b926927565ea0bf268e41583b",
         "skills/gimp-2-10-lens-blur/SKILL.md": "8d3b8f8f1b53df08af778b00cb896e0f8aa0dc44ddaa3051cd111c58dd1349d2",
         "skills/gimp-2-10-linear-motion-blur/SKILL.md": "4ee20c2d7a5310609a4343192378bef6908276bbf0f83646214494adf2baa70c",
+        "skills/gimp-2-10-lock-layer-pixels/SKILL.md": "be819e7ad1e18e7dddcc4b46c49af60bef5291b0da69eddc18d232f82d5959ed",
+        "skills/gimp-2-10-lock-layer-position/SKILL.md": "d290a0b497dda64ff760d9b0aa8a86c499056c181aa179b9dfa5f344faad743a",
+        "skills/gimp-2-10-lower-layer/SKILL.md": "3071b417f81ee42293bd1075999f515e412da99e445ce1280606e158972b6627",
         "skills/gimp-2-10-mean-curvature-blur/SKILL.md": "057100f2b87bd8e0a799e6fa21c57f7ecdb07ea4cb5f31e57cc496d540796f3e",
         "skills/gimp-2-10-median-blur/SKILL.md": "79bacfd0b1373029f1d11e6787cf7f1012cbd62e3f89bebac2874d0e9dc7cc6c",
         "skills/gimp-2-10-merge-down/SKILL.md": "fb337664c28985df8aacd235b763dad417db3f7f7bf972bdb429149f2019d170",
         "skills/gimp-2-10-merge-visible/SKILL.md": "b338e2c93c619f642fc0fbae8f760254ac17ae0423f90aba3f8d7fc06ae4e19a",
         "skills/gimp-2-10-neon/SKILL.md": "139827ccc73e855465ac9cb283c5349d7645cb41eb9c70a54a00edc9159f3a0f",
+        "skills/gimp-2-10-new-image-from-visible/SKILL.md": "37103f024d99a2d6eea37d58c291e1e31fe4d81038b655d12e73f49fdc8041e0",
+        "skills/gimp-2-10-new-image-zoom-fit/SKILL.md": "3434d4346b4fd162a47eb62406a02c6f17e65fe9262acdcfc8954462391bb8a9",
         "skills/gimp-2-10-new-image/SKILL.md": "c71d2da035440ce1c6006ac737345ceab96b4a0dd45216f7d4d96fd3a715b6a4",
         "skills/gimp-2-10-new-layer-from-visible/SKILL.md": "335d48751c5a83527145d79de87d29e08e393f14d87ab20217b6491e8d7ae685",
         "skills/gimp-2-10-nl-filter/SKILL.md": "6a6c13111d18f2ead958be5aa46bab36ad017cd5bf452aad7c932458c597ad3b",
@@ -1593,17 +1766,23 @@
         "skills/gimp-2-10-photocopy-legacy/SKILL.md": "d0a6cf130319ea3aef8891f944c34686caca8167c487d32bb99b4bdc34516f66",
         "skills/gimp-2-10-pixelize/SKILL.md": "7ee71e58e82d2eaea0b78ef54d47bc758eac20e35b48ef31180d4bcb18f20627",
         "skills/gimp-2-10-posterize/SKILL.md": "abbfa6a238d504832007ee3d0eb011103000c2840f8e31a23909c623124ff146",
+        "skills/gimp-2-10-raise-layer/SKILL.md": "349b147e0f8ca80835e12d24296e2cd5aeba84031333be520bbb28c662afa1ce",
         "skills/gimp-2-10-reduce-noise/SKILL.md": "dacb09ca777011f3092a1029b4cae706f2ca162899ba756f39b04edf18cfa979",
         "skills/gimp-2-10-remove-red-eye/SKILL.md": "36839facb115b05727d748a758e5d4a09c958ddd5370c9772aaef20c09e16c7b",
+        "skills/gimp-2-10-revert-image/SKILL.md": "46e98e52d5f575f2fa1c74bc5868a21df774cf2bb0d3471b96c0b62b8ccc4b2b",
+        "skills/gimp-2-10-rotate-180/SKILL.md": "5a01ef9d1047138ce58442a0296bfe0a0e276c72abb550dbf1a35671d7b09b00",
+        "skills/gimp-2-10-rotate-image/SKILL.md": "02c0b09c0406ab2e82bfe48a97e80f9954ca48b72e36d1e7d675c0f6fb0910c7",
         "skills/gimp-2-10-round-corners/SKILL.md": "3f30fe30ec2769ea209ca386f0cb0ef48e385ba92a6b4b229a8c91792b63d737",
         "skills/gimp-2-10-save-as/SKILL.md": "607647f6fcef96a1de02980a056b969e7bd557749db78e01dffc1857e48219e3",
         "skills/gimp-2-10-save-copy/SKILL.md": "226847bbff72f1679b069bd48b64d45ced46c67cd663344425d85f7eac3146c5",
         "skills/gimp-2-10-save-image/SKILL.md": "029a593e3a3e465e5a29b70c82c88ab30507da9c6d0cee247c228dc71b9211b8",
+        "skills/gimp-2-10-save-to-channel/SKILL.md": "b154bce6ffabe98430b32d4d2a96f750083f664f3545101357448227cb48fe19",
         "skills/gimp-2-10-scale-image-interp/SKILL.md": "366c41f1aa1afb180b89f2c34f2795ca662b183de7f0c93cdb6b4a2f5479d4aa",
         "skills/gimp-2-10-scale-image/SKILL.md": "df5e4d8c032aab59f570656e0c727f44d09400bd243269b95e43e0c0206d8231",
         "skills/gimp-2-10-scale-layer/SKILL.md": "ecb4e56d690213da1638a07711076c5d18a36db280d22a7a0e05d7b6b75f4236",
         "skills/gimp-2-10-selective-gaussian-blur/SKILL.md": "83cf6b659ba5fc268b5f05cd6967049b6a54d86c86abc0fcbaa44a3401a80daf",
         "skills/gimp-2-10-sepia/SKILL.md": "dd34a54314562b524bf9ccba8c87b050c5da35578233cafe310b162c3dafd82f",
+        "skills/gimp-2-10-set-canvas-size/SKILL.md": "2a0af25870afafb4743fc438f7fbc1258d39f1923ecedbb04ce766077db538ac",
         "skills/gimp-2-10-shadows-highlights/SKILL.md": "fa864c2f8a4028977463a5f9578d48443fbddaaffa899a751c6ddb1b5a03b355",
         "skills/gimp-2-10-slur/SKILL.md": "c1091d76b0df9ce1477ada923efba7f3ea8193f07a6c1e4f82c38ead4b1c2ef4",
         "skills/gimp-2-10-smooth-keep-edges/SKILL.md": "d7c182aa2c47550ace73a6c0d03c4fc05b12e0b67cbff233b169c1714fe698f8",
@@ -1611,6 +1790,7 @@
         "skills/gimp-2-10-spread/SKILL.md": "255f4ef4c9caaa4396267db5e0c90351c6d484ec3d72899e830b9ca53593a841",
         "skills/gimp-2-10-superpixel-clusters/SKILL.md": "9722e44a494e49339f1fb22babb9ead9fc8665407eec1f2c847b33e8213c59d1",
         "skills/gimp-2-10-threshold/SKILL.md": "1869f930b1447285d7eaeea1b534bcae41ce532385c85868a18e6b4d97d4ca18",
+        "skills/gimp-2-10-undo/SKILL.md": "0b85570f6456a97fb5d1c913c629ccae77c3e28ce495c988ac5c0202163f7425",
         "skills/gimp-2-10-unsharp-mask/SKILL.md": "b6f1a233faaeb160993d64fb68f5608e07155ba3f8f7367beebe2efbe8620904",
         "skills/gimp-2-10-value-propagate/SKILL.md": "79af563c54b0145657be195ba0c4539e7f65715165c72f2a2dadee55b55811f6",
         "skills/gimp-2-10-video-degradation/SKILL.md": "ba288fc2009e2a08c8f28293265727925ac8e5ebf3014af1810ce4e2ba1269ff",
