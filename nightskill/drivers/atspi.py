@@ -624,6 +624,8 @@ class LinuxAtspiDriver(UIDriver):
                 return ActionResult(ok=True)
             if action.kind == "draw":
                 return self._draw(action)
+            if action.kind == "canvas_change":
+                return self._canvas_change()
             el, acc = self._resolve(action)
             if el is None:
                 return ActionResult(ok=False, error="element not found in the current screen")
@@ -739,15 +741,22 @@ class LinuxAtspiDriver(UIDriver):
             _run(["xdotool", *chain, "sleep", "0.03", "mouseup", "1"], timeout=120)
             time.sleep(0.06)
         time.sleep(0.3)
-        note = None
-        if before is not None:
-            try:
-                share = changed_share(before, grab_box(canvas))
-                note = (f"the canvas changed: {share * 100:.1f}% of it" if share >= 0.0005
-                        else "the canvas did not change")
-            except Exception:  # noqa: BLE001
-                note = None
-        return ActionResult(ok=True, point=(round(screen[-1][-1][0]), round(screen[-1][-1][1])), note=note)
+        self._drawn = (canvas, before) if before is not None else None
+        res = self._canvas_change()
+        return ActionResult(ok=True, point=(round(screen[-1][-1][0]), round(screen[-1][-1][1])), note=res.note)
+
+    def _canvas_change(self) -> ActionResult:
+        """How much of the canvas looks different from just before the last draw. A tool that fills a selection
+        it drew asks again once the fill is done: right after the clicks only the selection's outline shows."""
+        drawn = getattr(self, "_drawn", None)
+        if drawn is None:
+            return ActionResult(ok=True)
+        try:
+            share = changed_share(drawn[1], grab_box(drawn[0]))
+        except Exception:  # noqa: BLE001 - only for the note
+            return ActionResult(ok=True)
+        return ActionResult(ok=True, note=f"the canvas changed: {share * 100:.1f}% of it" if share >= 0.0005
+                            else "the canvas did not change")
 
     def _canvas(self) -> tuple[tuple[int, int, int, int] | None, Any]:
         """The box of the canvas in the front window, and the label that reads where the pointer is in the image.
@@ -775,8 +784,9 @@ class LinuxAtspiDriver(UIDriver):
 
         frames = self._frames()
         panes: list[tuple[int, int, int, int]] = []
-        active = [f for f in frames if _active(f)] or frames
-        for frame in active:
+        # The front window first; a canvas behind a toolbox or a dock that has the focus is found too.
+        front = [f for f in frames if _active(f)]
+        for frame in front + [f for f in frames if f not in front]:
             readout, boxes = None, []
             stack = [(frame, 0)]
             seen = 0

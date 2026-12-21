@@ -57,7 +57,7 @@ ACTIONABLE_ROLES = {
 TEXT_ROLES = {"label", "status bar", "heading", "paragraph", "static", "statictext", "text", "caption", "terminal"}
 
 ActionKind = Literal["click", "double_click", "type", "key", "select", "scroll", "click_xy", "focus", "wait", "navigate", "drag",
-                     "draw"]
+                     "draw", "canvas_change"]
 DRAG_DEFAULT = (0.35, 0.35, 0.65, 0.65)
 
 
@@ -305,6 +305,8 @@ class Action(BaseModel):
             n = sum(len(s) for s in strokes)
             how = "click at" if self.mode == "clicks" else "drag through"
             return f"{how} {n} point{'s' * (n != 1)} of the image in {len(strokes)} stroke{'s' * (len(strokes) != 1)}"
+        if self.kind == "canvas_change":
+            return "measure how much of the canvas changed since the last draw"
         return f"{self.kind} {target}".strip()
 
 
