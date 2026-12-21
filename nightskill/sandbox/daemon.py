@@ -23,6 +23,7 @@ import os
 import re
 import shlex
 import shutil
+import socket
 import sys
 import time
 from typing import Any
@@ -226,6 +227,8 @@ def create_app(slot: int, web_only: bool = False) -> FastAPI:
             "slot": slot,
             "platform": "web" if web_only else host_platform(),
             "display": os.environ.get("DISPLAY"),
+            # Which computer the app runs on: a tool that saves a file checks the file only when it is this one.
+            "host": socket.gethostname(),
             "app": (state["app"] or {}).get("name"),
             # Whether the app is still on the screen: you may have closed the browser window.
             "open": state["driver"] is not None and getattr(state["driver"], "is_open", True),

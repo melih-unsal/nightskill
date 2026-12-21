@@ -55,6 +55,8 @@ def step_text(step: dict[str, Any]) -> str:
         return f"Open the page `{step.get('text')}` of the app"
     if op == "select":
         return f"Choose `{step.get('text')}` in {target}"
+    if op == "click" and step.get("optional"):
+        return f"Click {target} if it shows"
     if op == "click" and step.get("state"):
         return f"Turn {target} {step['state']} (click it unless it is {step['state']} already)"
     return f"{op.replace('_', ' ').capitalize()} {target}"

@@ -33,6 +33,7 @@ import re
 import secrets
 import shlex
 import shutil
+import socket
 import subprocess
 import sys
 import time
@@ -320,10 +321,10 @@ def snapshot() -> dict[str, Any]:
         return r.json()
 
 
-def _act(action: dict[str, Any]) -> dict[str, Any]:
+def _act(action: dict[str, Any], wait: float | None = None) -> dict[str, Any]:
     # Pages that draw themselves after they load (single page apps) show a control a moment after the click
     # that opened them: a control not found yet is looked for again, for a few seconds.
-    deadline = time.monotonic() + float(os.environ.get("NIGHTSKILL_FIND_WAIT", "6"))
+    deadline = time.monotonic() + (float(os.environ.get("NIGHTSKILL_FIND_WAIT", "6")) if wait is None else wait)
     while True:
         with _client() as c:
             r = c.post("/act", json=action)
@@ -598,8 +599,19 @@ def run_steps(steps: list[dict[str, Any]], params: dict[str, Any]) -> str:
         op = step["op"]
         if op == "click" and step.get("state") in ("on", "off") and _is_on(step, params) == (step["state"] == "on"):
             pass  # the toggle is already as the tool wants it: a click would turn it back
+        elif op == "click" and step.get("optional"):
+            # A question the app asks only sometimes ("Replace?" when the file is there already): answered when
+            # it shows, else the tool goes on.
+            try:
+                _act({"kind": op, "selector": _selector(step, params)}, wait=OPTIONAL_WAIT)
+            except ToolError as exc:
+                if "not found" not in str(exc):
+                    raise
         elif op in ("click", "double_click", "select", "drag"):
-            _act({"kind": op, "selector": _selector(step, params), "text": _fill(step.get("text"), params)})
+            sel = _selector(step, params)
+            if op == "select" and step.get("choices"):
+                sel = _shown_as(sel, step["choices"])
+            _act({"kind": op, "selector": sel, "text": _fill(step.get("text"), params)})
         elif op == "type":
             _act({"kind": "type", "selector": _selector(step, params), "text": _fill(step.get("text"), params),
                   "clear": bool(step.get("clear"))})
@@ -619,6 +631,119 @@ def run_steps(steps: list[dict[str, Any]], params: dict[str, Any]) -> str:
             raise ToolError(f"unknown step op {op}")
         time.sleep(float(os.environ.get("NIGHTSKILL_STEP_DELAY", "0.15")))
     return output
+
+
+OPTIONAL_WAIT = 1.0  # seconds an optional step looks for its control before the tool goes on without it
+WRITE_WAIT = 15.0  # seconds a tool that saves a file has to have written it, once its steps ran
+WRITES_RX = re.compile(r"\b(export|save|write|download)", re.I)
+
+
+def _shown_as(sel: dict[str, Any], choices: list[str]) -> dict[str, Any]:
+    """The combo box a select step means, by what it shows now. A combo box is named after its current value
+    (GIMP's Interpolation box is "Cubic" until a call picks "LoHalo", then it is "LoHalo"): a step learned as
+    "Cubic" finds it by any value it can hold."""
+    deadline = time.monotonic() + float(os.environ.get("NIGHTSKILL_FIND_WAIT", "6"))
+    folded = {c.strip().lower() for c in choices}
+    while True:
+        try:
+            snap = snapshot()
+        except Exception:  # noqa: BLE001 - the step itself says what is wrong
+            return sel
+        if _find(snap, sel) is not None:
+            return sel
+        alike = [e for e in snap.get("elements", []) if e.get("role") == sel["role"]
+                 and (e.get("name") or "").strip().lower() in folded]
+        if alike:
+            front = [e for e in alike if e.get("window") == snap.get("window_title")]
+            return {**sel, "name": (front or alike)[0]["name"]}
+        if time.monotonic() > deadline:
+            return sel
+        time.sleep(0.5)
+
+
+def prepared(spec: dict[str, Any]) -> list[dict[str, Any]]:
+    """The steps of a tool, each select step with every value its combo box can show: the options of the
+    argument it picks and the value seen when the tool was learned."""
+    options = {p["name"]: p.get("options") or [] for p in spec.get("params", [])}
+    steps = []
+    for st in spec["steps"]:
+        if st.get("op") == "select":
+            picks = [o for m in re.findall(r"\{(\w+)\}", st.get("text") or "") for o in options.get(m, [])]
+            if picks:
+                st = {**st, "choices": [*picks, *([st["name"]] if st.get("name") else [])]}
+        steps.append(st)
+    return steps
+
+
+def _same_machine() -> bool:
+    """Whether the app runs on this computer, so a path it saves to is a path here (not in a container)."""
+    h = health()
+    return bool(h) and h.get("host") == socket.gethostname()
+
+
+def files_to_write(spec: dict[str, Any], params: dict[str, Any]) -> dict[str, int | None]:
+    """The files a tool that saves or exports types the path of, with their change time before it runs (None:
+    not there yet). Only full paths on this computer: a bare name lands in the dialog's folder."""
+    if not WRITES_RX.search(f"{spec.get('name', '')} {spec.get('description', '')}"):
+        return {}
+    typed = {m for st in spec["steps"] if st.get("op") == "type" for m in re.findall(r"\{(\w+)\}", st.get("text") or "")}
+    out: dict[str, int | None] = {}
+    for name in typed:
+        path = Path(str(params.get(name) or "")).expanduser()
+        if path.is_absolute() and path.parent.is_dir():
+            out[str(path)] = path.stat().st_mtime_ns if path.exists() else None
+    if out and not _same_machine():
+        return {}
+    return out
+
+
+def _windows() -> tuple[list[str], str] | None:
+    try:
+        snap = snapshot()
+    except Exception:  # noqa: BLE001 - only an observation
+        return None
+    return list(snap.get("windows") or []), snap.get("window_title") or ""
+
+
+def left_open(before: tuple[list[str], str] | None) -> str | None:
+    """The window a tool opened and left open (a dialog still asking something), else None. A window whose title
+    changed (the image's, after a save) is the same window: only one more than before counts."""
+    after = _windows()
+    if before is None or after is None:
+        return None
+    (was, _), (now, front) = before, after
+    return front if len(now) > len(was) and front and front not in was else None
+
+
+def close_opened(before: tuple[list[str], str] | None) -> bool:
+    """Cancels the windows a failed tool left open, so the next call starts from the window it expects. Whether
+    it closed one."""
+    closed = False
+    for _ in range(4):
+        if left_open(before) is None:
+            return closed
+        try:
+            _act({"kind": "key", "keys": "Escape"})
+        except Exception:  # noqa: BLE001 - only a clean up
+            return closed
+        closed = True
+        time.sleep(0.4)
+    return closed
+
+
+def check_done(spec: dict[str, Any], before: tuple[list[str], str] | None, files: dict[str, int | None]) -> None:
+    """A tool that ran every step is done only when the app finished: no dialog it opened still waits, and every
+    file it saves is there and new."""
+    window = left_open(before)
+    if window:
+        raise ToolError(f"every step ran, but the window {window!r} is still open: the app did not finish")
+    deadline = time.monotonic() + WRITE_WAIT
+    for path, was in files.items():
+        p = Path(path)
+        while not (p.exists() and p.stat().st_size > 0 and (was is None or p.stat().st_mtime_ns > was)):
+            if time.monotonic() > deadline:
+                raise ToolError(f"every step ran, but {path} was not {'written' if was is None else 'changed'}")
+            time.sleep(0.3)
 
 
 def read_before(app: dict[str, Any], spec: dict[str, Any], params: dict[str, Any]) -> str | None:
@@ -911,14 +1036,18 @@ def run_tool(app: dict[str, Any], spec: dict[str, Any], params: dict[str, Any]) 
     except Exception as exc:  # the sandbox is down, the app did not start: the audit log still has the call
         audit(app, spec, params, verdict, False, str(exc), time.monotonic() - started)
         raise ToolError(f"{str(exc).rstrip('.')}.{_nothing_done(app, spec, params, verdict)}") from exc
+    before: tuple[list[str], str] | None = None
     try:
-        out = (run_outward if spec.get("untested") else run_steps)(spec["steps"], params)
+        before, files = _windows(), files_to_write(spec, params)
+        out = (run_outward if spec.get("untested") else run_steps)(prepared(spec), params)
+        check_done(spec, before, files)
     except ToolError as exc:
         # The sandbox answered, the app did not do what the tool expects: the app may have changed.
+        closed = " The window it left open was cancelled." if close_opened(before) else ""
         record_failure(app, spec, params, str(exc))
         audit(app, spec, params, verdict, False, str(exc), time.monotonic() - started)
         told = "" if _acted else _nothing_done(app, spec, params, verdict)
-        raise ToolError(f"{exc}.{told} If the app changed, `nightskill repair {app.get('name')}` relearns this tool "
+        raise ToolError(f"{exc}.{closed}{told} If the app changed, `nightskill repair {app.get('name')}` relearns this tool "
                         "and tests it again.") from exc
     except Exception as exc:  # the sandbox is down, a timeout: the audit log still says the call was tried
         audit(app, spec, params, verdict, False, str(exc), time.monotonic() - started)
