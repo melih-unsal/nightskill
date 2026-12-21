@@ -2,7 +2,7 @@
 %% The task of each codegen call (build, fix, more tools) is codegen.v1.md. Code is rendered from the specs by
 %% templates, so the model never writes Python; this keeps generated servers safe and cheap to produce.
 %% Variables: app, title, tool_hint, knowledge, skills, screens, edges, results, app_prefix, outward, account,
-%% support, samples, start, lessons (memory/lessons.py: generic lessons for the app's toolkit, may be empty)
+%% support, samples, start, first_screen, lessons (memory/lessons.py: generic lessons for the app's toolkit, may be empty)
 You write precise tool specifications grounded only in the evidence given.
 You turn what nightskill learned about the application "{{ app }}" ({{ title }}) into tool specifications.
 Each tool will be exposed through an MCP server and drives the real app through its accessibility tree.
@@ -119,6 +119,12 @@ answer: the one that opens a file from a path, with a sample file{% if samples %
 document. Without them the tool acts on nothing and its test fails.
 
 {% endif %}
+{% if first_screen is defined and first_screen %}
+Every test starts from a fresh copy of the app, which shows this before any tool runs:
+{{ first_screen }}
+So a test must change something that differs from this screen, and needs a `setup` only for what is not on it already.
+
+{% endif %}
 Give 1 or 2 tests per tool: args as name/value pairs (values as strings) and the expected output: expect_contains
 (a substring of the read result) or expect_equals. Use simple safe values (2 and 3, "Test task 1", "hello world").
 Every test starts from a fresh, empty app. When a tool needs existing data (a task to mark done or delete, a document
@@ -130,6 +136,9 @@ A test must show the tool's effect: what the tool reads after acting has to diff
 before, or the test fails as inconclusive. A fresh calculator shows 0, so the square root of 0, clearing a
 display that is already 0, or choosing the option that is already selected prove nothing: set up a value first
 (enter 9, then take the square root and expect 3) or pick another option.
+List the tools that only read (a value, a list, a record) first in your answer: a test of a tool that changes the
+app may end with `check`, a call to one of them with its args and the text its answer must hold after the tool acted,
+when the tool's own read cannot show the effect.
 An action whose effect does not show by itself (copy to the clipboard) is built with the step that shows it: a copy
 tool takes the place to copy to as well, pastes there (ctrl+v) and reads that place.
 A tool must also work when it is called twice in a row, and after any other tool: a test without setup calls it a

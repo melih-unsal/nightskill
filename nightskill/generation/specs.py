@@ -54,11 +54,23 @@ class SetupCall(BaseModel):
     args: list[ArgValue] = Field(default_factory=list)
 
 
+class CheckCall(BaseModel):
+    """A tool of the same set that only reads, called after the tool under test: its answer shows the effect when
+    the tool's own read cannot (a design opened shows in the read of its name, not in a window title that stays)."""
+
+    tool: str
+    args: list[ArgValue] = Field(default_factory=list)
+    expect_contains: str = Field(description="text the read tool's answer must hold after the tested tool acted, "
+                                 "and not before")
+
+
 class TestCase(BaseModel):
     args: list[ArgValue]
     setup: list[SetupCall] = Field(default_factory=list)
     expect_contains: str | None = None
     expect_equals: str | None = None
+    check: CheckCall | None = Field(default=None, description="optional: a verified tool that only reads, called "
+                                    "after the tool to see its effect")
     # Set by nightskill, never by the model: the same call with another input the app offers. A lookup that
     # answers both the same ignores its input, whatever the expected value says.
     contrast: SkipJsonSchema[list[ArgValue] | None] = None
@@ -189,15 +201,53 @@ def setup_problem(spec: ToolSpec, available: dict[str, "ToolSpec"],
         for call in case.setup:
             if call.tool == spec.name:
                 return "a test cannot set itself up"
-            near = [n for n in available if n != spec.name and (n.startswith(call.tool) or call.tool.startswith(n))]
-            if call.tool not in available and len(near) == 1:
-                call.tool = near[0]  # a shortened name of a shipped tool ("ed_write" for "ed_write_text")
-            same = [n for n in available if n != spec.name and _name_key(n) == _name_key(call.tool)]
-            if call.tool not in available and len(same) == 1:
-                call.tool = same[0]  # another word for it: codegen batches named one tool create_image and new_image
+            call.tool = _shipped_name(call.tool, spec.name, available)
             if call.tool not in available:
                 return f"test setup uses {call.tool}, which is not a verified tool"
+        if case.check is not None:
+            c = case.check
+            if c.tool == spec.name:
+                return "a test cannot check a tool with itself: check with another tool, one that only reads"
+            c.tool = _shipped_name(c.tool, spec.name, available)
+            if c.tool not in available:
+                return f"test check uses {c.tool}, which is not a verified tool"
+            if not reads_only(available[c.tool]):
+                # A check that changes the app would make the result it then reads: it proves nothing.
+                return f"test check uses {c.tool}, which changes the app: check with a tool that only reads"
+            if not c.expect_contains.strip():
+                return "test check needs the text the read tool's answer must hold"
     return None
+
+
+def _shipped_name(name: str, own: str, available: dict[str, "ToolSpec"]) -> str:
+    """The shipped tool a test's setup or check call means, when codegen named it a little differently."""
+    if name in available:
+        return name
+    near = [n for n in available if n != own and (n.startswith(name) or name.startswith(n))]
+    if len(near) == 1:
+        return near[0]  # a shortened name of a shipped tool ("ed_write" for "ed_write_text")
+    same = [n for n in available if n != own and _name_key(n) == _name_key(name)]
+    if len(same) == 1:
+        return same[0]  # another word for it: codegen batches named one tool create_image and new_image
+    return name
+
+
+def called_by_tests(spec: ToolSpec) -> set[str]:
+    """The other tools a tool's tests call: in their setup, and to check its effect."""
+    return {c.tool for case in spec.tests for c in case.setup} | {case.check.tool for case in spec.tests if case.check}
+
+
+def reads_only(spec: ToolSpec) -> bool:
+    """Whether a tool only reads the app and returns what it read: a good oracle for the tools that change it."""
+    if not spec.steps or spec.steps[-1].op != "read" or spec.untested:
+        return False
+    return spec.read_only if spec.read_only is not None else not changes_state(spec)
+
+
+def reads_first(tools: list[ToolSpec]) -> list[ToolSpec]:
+    """Tools that only read before the others, each group in its order: they are built and verified first, so the
+    tests of the tools that change the app can check their effect with them."""
+    return sorted(tools, key=lambda t: not reads_only(t))
 
 
 def _action_sig(spec: ToolSpec) -> list[tuple]:
@@ -381,8 +431,8 @@ def simple_description(text: str, prefix: str = "") -> str:
 
 
 def simplify_batch(tools: list["ToolSpec"], prefix: str, taken: set[str] | None = None) -> dict[str, str]:
-    """Gives a batch of new tools short names and descriptions, and points their tests' setup calls at the new
-    names. A short name another tool already has keeps the longer one. Returns {old name: new name}."""
+    """Gives a batch of new tools short names and descriptions, and points their tests' setup and check calls at
+    the new names. A short name another tool already has keeps the longer one. Returns {old name: new name}."""
     taken = set(taken or ())
     renames: dict[str, str] = {}
     for t in tools:
@@ -395,7 +445,7 @@ def simplify_batch(tools: list["ToolSpec"], prefix: str, taken: set[str] | None 
     if renames:
         for t in tools:
             for case in t.tests:
-                for call in case.setup:
+                for call in [*case.setup, *([case.check] if case.check else [])]:
                     call.tool = renames.get(call.tool, renames.get(clean_name(call.tool, prefix), call.tool))
             # A description that names a renamed tool names it as it ships.
             for old, new in renames.items():

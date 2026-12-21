@@ -114,18 +114,23 @@ def render_server(app: dict[str, Any], tools: list[ToolSpec], run_id: str, root:
         for i, case in enumerate(t.tests[:2]):
             from nightskill.generation.specs import TestCase, test_args
 
-            if untested & {c.tool for c in case.setup}:
+            calls = [*case.setup, *([case.check] if case.check else [])]
+            if untested & {c.tool for c in calls}:
                 continue  # a setup that would send or post for real is never run
             by_name = {x.name: x for x in tools}
-            missing = [c.tool for c in case.setup if c.tool not in by_name]
+            missing = [c.tool for c in calls if c.tool not in by_name]
             if missing:
-                raise ValueError(f"test of {t.name} sets up with {missing}, which are not in this server")
+                raise ValueError(f"test of {t.name} sets up or checks with {missing}, which are not in this server")
             setup = [{"tool": c.tool, "args": test_args(by_name[c.tool], TestCase(args=c.args))} for c in case.setup]
+            # A read tool called after this one: its answer shows the effect the tool's own read may not.
+            check = {"tool": case.check.tool, "args": test_args(by_name[case.check.tool], TestCase(args=case.check.args)),
+                     "contains": case.check.expect_contains} if case.check else None
             cases.append({
-                "test_name": f"{t.name}_{i + 1}", "tool": t.name, "args": test_args(t, case), "setup": setup,
+                "test_name": f"{t.name}_{i + 1}", "tool": t.name, "args": test_args(t, case), "setup": setup, "check": check,
                 "contains": case.expect_contains, "equals": case.expect_equals,
                 # A tool that acts and then reads: its test also checks that the read changed, or it proves nothing.
-                "acts": acts(t),
+                # With a check, the read tool's answer before and after is that proof instead.
+                "acts": acts(t) and check is None,
                 # A tool that needs no setup is called a second time: it must reach its start state itself.
                 "repeat": not setup and any(st.op not in ("read", "wait") for st in t.steps),
                 # A lookup is also called with another input the app offers: the same answer means it ignores it.

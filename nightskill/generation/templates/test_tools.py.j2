@@ -71,11 +71,34 @@ async def test_{{ case.test_name }}():
 {% if case.watch %}
         shown = rt.rows_now()
 {% endif %}
+{% if case.check %}
+        want = {{ case.check.contains | py }}
+        try:  # what the read tool shows before the tool acts: the effect must not be there already
+            seen = await client.call_tool("{{ case.check.tool }}", {{ case.check.args | py }})
+            seen = seen.data if seen.data is not None else (seen.content[0].text if seen.content else "")
+        except Exception:  # noqa: BLE001 - what it reads may only appear once the tool acted
+            seen = None
+{% endif %}
         result = await client.call_tool("{{ case.tool }}", {{ case.args | py }})
 {% if case.watch %}
         rt.note_removed("{{ case.tool }}", shown, rt.rows_now())
 {% endif %}
+{% if case.check %}
+        try:
+            checked = await client.call_tool("{{ case.check.tool }}", {{ case.check.args | py }})  # check
+        except Exception as exc:  # noqa: BLE001 - the tool ran: what the check could not read is the tool's result
+            raise AssertionError(f"{rt.CHECK_FAILED}: {exc}") from exc
+        checked = checked.data if checked.data is not None else (checked.content[0].text if checked.content else "")
+{% endif %}
     output = result.data if result.data is not None else (result.content[0].text if result.content else "")
+{% if case.check %}
+    assert check(str(checked), want, None), (
+        f"the check with {{ case.check.tool }} after the tool returned {checked!r}, without {want!r}: the tool did "
+        "not have the effect the test expects")
+    assert seen is None or not check(str(seen), want, None), (
+        f"inconclusive: {{ case.check.tool }} already returned {seen!r}, with {want!r}, before the tool acted, so the "
+        "check cannot tell whether it did anything. Use args or a setup whose effect differs from how the app starts")
+{% endif %}
 {% if case.acts %}
     assert check(str(output), {{ case.contains | py }}, {{ case.equals | py }}), f"got {output!r}" + (
         ", the same as before it acted: what it clicked changed nothing there, so that control may do something "

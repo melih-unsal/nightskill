@@ -80,14 +80,15 @@ def combine_specs(hub: dict[str, ToolSpec], new: dict[str, ToolSpec]) -> dict[st
             by_steps[sig] = name
             added.append(name)
             credit.append(name)
-    # A test that sets up with a tool the hub knows by another name calls it by that name; a test whose setup
-    # tool is gone is dropped (the tool keeps its other tests).
+    # A test that sets up or checks with a tool the hub knows by another name calls it by that name; a test whose
+    # setup or check tool is gone is dropped (the tool keeps its other tests).
     for t in tools.values():
         kept = []
         for case in t.tests:
-            for call in case.setup:
+            calls = [*case.setup, *([case.check] if case.check else [])]
+            for call in calls:
                 call.tool = same.get(call.tool, call.tool)
-            if all(call.tool in tools and call.tool != t.name for call in case.setup):
+            if all(call.tool in tools and call.tool != t.name for call in calls):
                 kept.append(case)
         t.tests = kept
     return {"tools": tools, "added": added, "same": same, "replaced": replaced, "credit": sorted(set(credit))}
