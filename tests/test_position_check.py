@@ -370,3 +370,36 @@ def test_the_rows_under_a_tree_row_scrolled_out_of_view_are_still_read(driver, m
     drv._frames = lambda: [frame]
     rows = {e.name: e.bbox for e in drv._snapshot_sync().elements if e.role == "tree item"}
     assert rows == {"Nose cone": (128, 126, 105, 22), "Body tube": (128, 148, 101, 22)}
+
+
+def test_a_java_combo_box_is_named_by_its_label_and_shows_its_option_as_its_value(driver, monkeypatch):
+    from nightskill.drivers import atspi
+
+    drv, screen, looks = driver
+    monkeypatch.setenv(pc.ENV_SWITCH, "0")
+
+    class Java(Acc):
+        def getApplication(self):
+            return types.SimpleNamespace(get_toolkit_name=lambda: "J2SE-access-bridge")
+
+        def getIndexInParent(self):
+            return self.parent.children.index(self)
+
+    class Options(Java):
+        def getState(self):
+            return types.SimpleNamespace(contains=lambda st: st == "sensitive")
+
+    options = Options("popup menu", "", children=[Java("list", "", children=[Java("label", n) for n in
+                                                                            ("Conical", "Ogive")])])
+    combo = Java("combo box", "Ogive", (320, 242, 206, 22), [options])
+    form = Java("panel", "", (190, 240, 340, 200), [Java("label", "Nose cone shape:", (200, 244, 110, 18)), combo])
+    for kid in form.children:
+        kid.parent = form
+    frame = Java("frame", "Nose Cone configuration", (0, 0, 1000, 700), [form])
+    form.parent, frame.parent = frame, None
+    drv._frames = lambda: [frame]
+    drv._frame_shift = lambda f, t: (0, 0)
+    monkeypatch.setattr(atspi, "_java_menu_shifts", lambda *a: {})
+    monkeypatch.setattr(atspi, "_java_popups", lambda f: [])
+    el = next(e for e in drv._snapshot_sync().elements if e.role == "combo box")
+    assert (el.name, el.value, el.attrs["options"]) == ("Nose cone shape", "Ogive", "Conical | Ogive")

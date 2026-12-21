@@ -178,3 +178,33 @@ def test_a_desktop_texts_read_ends_with_the_tables_and_a_web_one_does_not(monkey
     monkeypatch.setattr(rt, "snapshot", lambda: {"texts": ["Orders"], "tables": [grid], "elements": [],
                                                  "platform": "web"})
     assert rt._read({"op": "read", "source": "texts"}, {}) == "Orders"
+
+
+class Combo(Acc):
+    """A Java combo box: named after the option it shows, its options labels in the list of its closed popup."""
+
+    def __init__(self, shown: str, options, box=(320, 242, 206, 22)) -> None:
+        items = Acc("list", children=[Acc("label", o) for o in options])
+        popup = Acc("popup menu", children=[Acc("scroll pane", children=[Acc("viewport", children=[items])])],
+                    showing=False)
+        super().__init__("combo box", shown, box, [popup])
+        self.picked = None
+
+    def querySelection(self):
+        def select(i: int) -> bool:
+            self.picked = i
+            return True
+        return types.SimpleNamespace(selectChild=select)
+
+
+SHAPES = ["Conical", "Ogive", "Ellipsoid", "Haack series"]
+
+
+def test_a_combo_whose_popup_is_a_list_is_picked_by_the_place_of_the_option(atspi):
+    combo = Combo("Ogive", SHAPES)
+    assert atspi._combo_options(combo) == SHAPES
+    assert atspi._pick_option(combo, "haack series") and combo.picked == 3
+    assert not atspi._pick_option(combo, "Parabolic") and combo.picked == 3
+    # A GTK combo's popup is a menu: its items are clicked as before.
+    gtk = Acc("combo box", "Normal", children=[Acc("menu", children=[Acc("menu item", "Normal"), Acc("menu item", "Multiply")])])
+    assert atspi._combo_options(gtk) == [] and not atspi._pick_option(gtk, "Multiply")
