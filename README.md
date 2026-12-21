@@ -28,6 +28,21 @@
 passed. nightskill's time includes starting GIMP; its server has 128 tools, the 108 above and 20 from an earlier
 run. [The script](scripts/bench/gimp.py).</sub>
 
+<p align="center">
+  <img src="docs/videos/starry-night-race.gif" alt="A real run, sped up: two Claude Code sessions paint The Starry Night from scratch on a blank GIMP canvas, on the left with computer use (screenshots, xdotool clicks and drags), on the right with nightskill's tested GIMP tools" width="100%">
+  <br><sub>Same Claude, same blank canvas, paint The Starry Night from scratch. One run, sped up. <a href="docs/videos/starry-night-race.mp4">The 52 second video</a></sub>
+</p>
+
+| Paint The Starry Night from scratch in GIMP, no image, filters or scripts | Judge score | Cost | Tool calls | Time |
+| --- | ---: | ---: | ---: | ---: |
+| Computer use: screenshots, xdotool clicks and drags | 3/10 | $0.027 | 218 | **141 s** |
+| **nightskill: tested tools** | **5/10** | **$0.011** | **38** | 305 s |
+
+<sub>Median of 3 runs each, both in Claude Code with Claude Haiku 5.5 and the same prompt. A blind judge (Claude Opus 5.5)
+saw the original and both paintings unnamed, in a random order, and found nightskill's closer in 2 of 3; all 6 were
+recognized as The Starry Night. nightskill is slower here: its tools still click through GIMP's menus.
+[The script](scripts/bench/gimp.py) (`--task paint`).</sub>
+
 nightskill explores a web or desktop app in a sandbox and writes an MCP server and Agent Skills for it. A tool
 ships only when its test passed twice on a fresh copy of the app. Claude Code, Codex, Gemini CLI or any MCP client
 then calls it instead of looping over screenshots.
