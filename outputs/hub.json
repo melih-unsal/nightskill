@@ -1,5 +1,5 @@
 {
-  "generated": "2026-12-21T17:32:43+00:00",
+  "generated": "2026-12-21T17:37:03+00:00",
   "apps": [
     {
       "name": "abiword",
@@ -1511,37 +1511,58 @@
         },
         {
           "name": "gimp_2_10_paint_stroke",
-          "description": "Paint brush strokes of a given size through points in image pixels with the current foreground color. Returns how much of the canvas changed."
+          "description": "Paint brush strokes of a given size through points in image pixels with the current foreground color. Returns how much of the canvas changed.",
+          "by": [
+            "melih-unsal"
+          ]
         },
         {
           "name": "gimp_2_10_fill_polygon",
-          "description": "Fill a free-form shape given by corner points in image pixels with the foreground color. Returns how much of the canvas changed."
+          "description": "Fill a free-form shape given by corner points in image pixels with the foreground color. Returns how much of the canvas changed.",
+          "by": [
+            "melih-unsal"
+          ]
         },
         {
           "name": "gimp_2_10_fill_ellipse",
-          "description": "Fill an ellipse given by two box corners with the foreground color. Returns the draw result."
+          "description": "Fill an ellipse given by two box corners with the foreground color. Returns the draw result.",
+          "by": [
+            "melih-unsal"
+          ]
         },
         {
           "name": "gimp_2_10_set_fg_color",
-          "description": "Set the foreground paint color of the open image to a hex code. Returns the hex value shown in the Colors dock."
+          "description": "Set the foreground paint color of the open image to a hex code. Returns the hex value shown in the Colors dock.",
+          "by": [
+            "melih-unsal"
+          ]
         },
         {
           "name": "gimp_2_10_draw_gradient",
-          "description": "Draw a linear gradient from foreground to background color between two points of the open image. Returns the canvas change report."
+          "description": "Draw a linear gradient from foreground to background color between two points of the open image. Returns the canvas change report.",
+          "by": [
+            "melih-unsal"
+          ]
         },
         {
           "name": "gimp_2_10_default_colors",
-          "description": "Reset the foreground and background colors to black and white. Returns the visible status text."
+          "description": "Reset the foreground and background colors to black and white. Returns the visible status text.",
+          "by": [
+            "melih-unsal"
+          ]
         },
         {
           "name": "gimp_2_10_read_image_size",
-          "description": "Reads the open image's size in pixels. Returns the window title containing width x height."
+          "description": "Reads the open image's size in pixels. Returns the window title containing width x height.",
+          "by": [
+            "melih-unsal"
+          ]
         }
       ],
       "contributors": [
         {
           "github": "melih-unsal",
-          "tools": 128
+          "tools": 135
         }
       ],
       "cost_usd": 2.9409,
@@ -1701,7 +1722,7 @@
         "app_graph.json": "bebebcd2d0baf3ba3e3e6f3244863678c8a03fcc5d9cdf086d29ad44c2f8c2dc",
         "badge.json": "e1887924cd1cf415c6da2b544bc5eaf84d28811be8f2f73d24e1687a6236bb8c",
         "badge.svg": "708f4c31b3b75c2103012e2b1c6a976e870da7c4f797c83095e859338821abef",
-        "contributors.json": "47b92c35a1ca2d027912a98e1978b80a1c05af7c5651ca6ca1cdf528f6e7cb96",
+        "contributors.json": "2b83395aa55c77bc76ff4b0af81db6a3ea315368651e09163d1ee5b27730eec4",
         "mcp_server/ns_runtime.py": "7d792e8f1fd03a50c412eee256bc295bb225b326a380ebcf32828c3889e7dfdb",
         "mcp_server/requirements.txt": "92ec64cdffd761d398228fee785a418c7bd39a1ab24e7e0b61457ebb9e57c30d",
         "mcp_server/server.py": "9b586782db80d6258f13ef07d50fef45c1499d51ab6638983b3da4f0a0d47a55",
