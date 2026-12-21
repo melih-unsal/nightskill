@@ -38,7 +38,15 @@ from sqlalchemy import update as update_
 from nightskill import control
 from nightskill.agents import expect as expectation
 from nightskill.agents import graph_store, todo
-from nightskill.agents.safety import DANGER_KEYS, can_be_dangerous, edge_blocked, hard_danger, selector_of
+from nightskill.agents.safety import (
+    DANGER_KEYS,
+    can_be_dangerous,
+    edge_blocked,
+    forbidden_by_rules,
+    goal_rules,
+    hard_danger,
+    selector_of,
+)
 from nightskill.generation.specs import OUTWARD_RX
 from nightskill.agents.tools import ACTION_TOOLS, render_tools
 from nightskill.config import get_settings
@@ -615,6 +623,7 @@ async def _llm_decide(state: ExplorerState, rt: Runtime, tried: set[str], todo_t
         perception=rt.perception, screen=snap.compact(90), todo=todo_text,
         dangerous_known=_dangerous_here(snap, await _known_dangerous(state["app"])),
         task=_focused(state), message_fields=message_fields(snap),
+        rules=goal_rules((state.get("app_spec") or {}).get("goal", "")),
     )
     calls = 0
     tool_results = ""
@@ -713,7 +722,9 @@ async def _track_todo(state: ExplorerState, rt: Runtime, snap: Snapshot, h: str,
     if (raw or h) not in seen:
         seen.append(raw or h)
         objective = state["group"]["objective"]
-        items = todo.screen_items(snap, h, lambda el: _is_dangerous(el, objective))
+        rules = goal_rules((state.get("app_spec") or {}).get("goal", ""))
+        items = todo.screen_items(snap, h, lambda el: _is_dangerous(el, objective)
+                                  or bool(forbidden_by_rules(el.name or "", rules)))
         await todo.remember(state["app"], items, snap.window_title, state["run_id"])
         if not (state["group"].get("budget") or {}).get("focused"):
             # A group of a run for the user's targets does its task and stops: what else it sees is kept for later
@@ -912,6 +923,7 @@ async def _apply_decision(state: ExplorerState, rt: Runtime, d: ExplorerDecision
     queue: list[dict[str, Any]] = []
     priorities: list[dict[str, Any]] = []
     objective = state["group"]["objective"]
+    rules = goal_rules((state.get("app_spec") or {}).get("goal", ""))
     for p in d.plan[:MAX_PLAN]:
         item = p.model_dump()
         if p.tool not in tools:
@@ -929,6 +941,9 @@ async def _apply_decision(state: ExplorerState, rt: Runtime, d: ExplorerDecision
             nav_danger = action.kind == "navigate" and bool(hard_danger(re.sub(r"[/_-]", " ", action.text or "")))
             if (el is not None and el.id in danger_ids) or _is_dangerous(el, objective) or keys in DANGER_KEYS or nav_danger:
                 await l3.write(kind="note", text=f"Skipped dangerous action: {action.describe()}", **common)
+                continue
+            if el is not None and (rule := forbidden_by_rules(el.name or "", rules)):
+                await l3.write(kind="note", text=f"Skipped {action.describe()}: the user's rule '{rule}'", **common)
                 continue
             # The plan is a deliberate sequence (for example 9 - 4 = then 6 * 3 =), so repeated or already
             # tried actions stay in it. Only untried ones become free priorities for later visits.

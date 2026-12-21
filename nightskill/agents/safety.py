@@ -90,3 +90,34 @@ def edge_blocked(edge: dict[str, Any]) -> bool:
     if not edge.get("dangerous"):
         return False
     return can_be_dangerous(*selector_of(edge.get("action")))
+
+
+# The user's own rules in an app's goal ("Never delete a part", "Do not rename the design"): the explorer sees them,
+# and a control they name is never pressed. Only the verbs that undo work count for a control's first word: "never
+# close its window" must not keep the explorer from a dialog's Close button.
+RULE_RX = re.compile(r"[^.;!?\n]*\b(?:never|do not|don't|must not)\b[^.;!?\n]*", re.I)
+UNDOING_VERBS = ("delete", "remove", "rename", "reset", "clear", "erase", "discard", "overwrite", "uninstall",
+                 "revert", "purge", "wipe")
+QUOTED_RX = re.compile(r"[\"\u201c]([^\"\u201d]{2,60})[\"\u201d]")
+
+
+def goal_rules(goal: str) -> list[str]:
+    """The sentences of the goal that forbid something, as the user wrote them."""
+    return [" ".join(m.group(0).split()) for m in RULE_RX.finditer(goal or "")][:12]
+
+
+def forbidden_by_rules(name: str, rules: list[str]) -> str:
+    """The rule a control breaks: it is named in quotes in the rule, or its first word is a verb that undoes work
+    and the rule uses it ("Delete simulations" breaks "never delete a part"). "" when none."""
+    label = " ".join((name or "").split()).lower()
+    if not label:
+        return ""
+    first = label.split(" ", 1)[0]
+    for rule in rules:
+        low = rule.lower()
+        if any(q.strip().lower() == label for q in QUOTED_RX.findall(rule)):
+            return rule
+        verbs = [v for v in UNDOING_VERBS if re.search(rf"\b{v}", low)]
+        if any(first.startswith(v) for v in verbs):
+            return rule
+    return ""
