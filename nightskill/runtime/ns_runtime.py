@@ -595,8 +595,11 @@ def run_outward(steps: list[dict[str, Any]], params: dict[str, Any]) -> str:
 
 def run_steps(steps: list[dict[str, Any]], params: dict[str, Any]) -> str:
     output = "ok"
+    measure = False  # a draw's note is what the tool returns, and steps came after the draw
     for step in steps:
         op = step["op"]
+        if op == "read":
+            measure = False
         if op == "click" and step.get("state") in ("on", "off") and _is_on(step, params) == (step["state"] == "on"):
             pass  # the toggle is already as the tool wants it: a click would turn it back
         elif op == "click" and step.get("optional"):
@@ -621,6 +624,7 @@ def run_steps(steps: list[dict[str, Any]], params: dict[str, Any]) -> str:
             res = _act({"kind": "draw", "text": _points(_fill(step.get("text"), params)),
                         "mode": step.get("mode") or "drag"})
             output = res.get("note") or output  # "the canvas changed: 2.1% of it", unless a read follows
+            measure = bool(res.get("note"))
         elif op == "navigate":  # web: open a page of the app by its path ("/docs/api/{module}.html")
             _act({"kind": "navigate", "text": _fill(step.get("text"), params)})
         elif op == "click_each_char":
@@ -634,6 +638,13 @@ def run_steps(steps: list[dict[str, Any]], params: dict[str, Any]) -> str:
         else:
             raise ToolError(f"unknown step op {op}")
         time.sleep(float(os.environ.get("NIGHTSKILL_STEP_DELAY", "0.15")))
+    if measure and steps[-1]["op"] != "draw":
+        # Steps after the draw (fill the selection it drew, close the shape) changed the canvas too: the tool
+        # says how much the whole tool changed it, not the clicks alone.
+        try:
+            output = _act({"kind": "canvas_change"}, wait=0).get("note") or output
+        except Exception:  # noqa: BLE001 - a daemon that cannot measure it: the draw's own note stays
+            pass
     return output
 
 

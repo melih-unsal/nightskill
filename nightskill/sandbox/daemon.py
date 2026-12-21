@@ -304,9 +304,16 @@ def create_app(slot: int, web_only: bool = False) -> FastAPI:
                 state["driver"] = make_driver(body.app)
             elif state["app"] and state["app"].get("name") != body.app.get("name"):
                 await state["driver"].close()
+            held = (state["app"] or {}).get("name") if old is not None and same_kind else None
             # A saved login (storage_state) goes to the driver only, never into what this slot keeps or reports.
             state["app"] = {k: v for k, v in body.app.items() if k not in ("storage_state", "account_profile", "reload")}
             drv = state["driver"]
+            if body.app.get("kind") != "web" and body.keep and held == body.app.get("name") \
+                    and await _running(drv, body.app):
+                # An agent's next session (a new MCP server process) goes on with the app as it is: the image it
+                # painted, the document it typed stay open. A test asks for a clean state (keep false).
+                drv.app = body.app
+                return {"ok": True, "app": body.app.get("name"), "kept": True}
             if body.app.get("kind") != "web":
                 await fresh_samples()
             if body.app.get("kind") == "web":

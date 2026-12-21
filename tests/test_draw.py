@@ -66,6 +66,30 @@ def test_a_painting_tool_returns_how_much_of_the_canvas_changed(monkeypatch):
     assert "the canvas changed: 7.9% of it" in str(out)
 
 
+def test_a_tool_that_fills_the_shape_it_drew_says_how_much_the_fill_changed(monkeypatch):
+    """Free Select clicks show only the outline: the fill after them is what changes the canvas."""
+    sent = []
+
+    def act(action, wait=None):
+        sent.append(action["kind"])
+        if action["kind"] == "draw":
+            return {"ok": True, "note": "the canvas changed: 0.9% of it"}
+        if action["kind"] == "canvas_change":
+            return {"ok": True, "note": "the canvas changed: 98.0% of it"}
+        return {"ok": True}
+
+    monkeypatch.setattr(rt, "_act", act)
+    monkeypatch.setattr(rt, "_read", lambda step, params: "[Untitled]-1.0 960x760")
+    monkeypatch.setenv("NIGHTSKILL_STEP_DELAY", "0")
+    steps = [{"op": "draw", "text": "{points}", "mode": "clicks"}, {"op": "key", "keys": "Return"},
+             {"op": "click", "role": "menu item", "name": "Fill with FG Color"}]
+    assert rt.run_steps(steps, {"points": "0,0 9,0 9,9"}) == "the canvas changed: 98.0% of it"
+    assert sent[-1] == "canvas_change"
+    sent.clear()
+    rt.run_steps([*steps, {"op": "read", "source": "window"}], {"points": "0,0 9,0 9,9"})
+    assert "canvas_change" not in sent  # a read says what the tool returns
+
+
 def test_the_changed_share_counts_pixels_that_differ_beyond_noise():
     from PIL import Image
 

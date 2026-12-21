@@ -328,10 +328,17 @@ class Stream:
 
 
 def fill_screen(display: str) -> None:
-    """GIMP's image window over the whole 1280x800 screen, the same size in both arms."""
+    """GIMP's image window over the whole 1280x800 screen, the same in both arms: in front, with the whole image
+    in view (View > Zoom > Fit Image in Window)."""
+    env = {**os.environ, "DISPLAY": display}
     subprocess.run(["xdotool", "search", "--onlyvisible", "--name", "GIMP$", "windowmove", "%@", "0", "0",
                     "windowsize", "%@", str(bench.SCREEN[0]), str(bench.SCREEN[1])],
-                   env={**os.environ, "DISPLAY": display}, capture_output=True, timeout=10)
+                   env=env, capture_output=True, timeout=10)
+    time.sleep(1)
+    subprocess.run(["xdotool", "search", "--onlyvisible", "--name", "GIMP$", "windowactivate", "--sync"],
+                   env=env, capture_output=True, timeout=10)
+    time.sleep(0.5)
+    subprocess.run(["xdotool", "key", "shift+ctrl+j"], env=env, capture_output=True, timeout=10)
     time.sleep(1)
 
 
@@ -370,18 +377,19 @@ async def setup_canvas(arm: str, n: int, folder: Path, data: Path) -> dict:
             "setup": next((t for t in window_titles(display) if "GIMP" in t), "")[:200]}
 
 
-async def export_for(arm: str, out: Path, box: dict, data: Path) -> None:
-    """What is on the canvas, exported for a run that stopped before it exported."""
+async def export_for(arm: str, out: Path, box: dict, data: Path) -> str:
+    """What is on the canvas, exported for a run that stopped before it exported. Returns what the export said."""
     if arm == "C":
         await export_by_keys(box["display"], out)
-        return
+        return "exported by keys"
     from fastmcp import Client
     from fastmcp.client.transports import StdioTransport
 
     env = {**os.environ, **mcp_config("A", "", box["port"], data)["mcpServers"]["gimp"]["env"]}
     async with Client(StdioTransport(command=sys.executable, args=[str(SERVER)], env=env, cwd=str(SERVER.parent)),
                       timeout=300) as mcp:
-        await mcp.call_tool("gimp_2_10_export_image", {"name": str(out)}, raise_on_error=False)
+        res = await mcp.call_tool("gimp_2_10_export_image", {"name": str(out)}, raise_on_error=False)
+    return str(bench.mcp_content(res)[0][0].get("text"))[:300]
 
 
 def teardown(arm: str, box: dict, data: Path) -> None:
@@ -459,7 +467,7 @@ async def paint_once(arm: str, n: int, work: Path, run_id: str, ready: Any = Non
         if proc.returncode and not stream.result:
             rec["why"] = ((await proc.stderr.read()).decode(errors="replace") if proc.stderr else "")[-300:]
         if not out.exists():
-            await export_for(arm, out, box, data)
+            rec["export"] = await export_for(arm, out, box, data)
             rec["exported_by"] = "harness"
         rec["limit_hit"] = stop in ("time limit", "cost limit")
         rec["violations"] = violations(arm, stream.calls, titles, forbidden_tools() if arm == "A" else {})
@@ -658,7 +666,7 @@ async def record_pair(work: Path, run_id: str, record: Path) -> tuple[dict, dict
         rec, png = st["rec"], st["folder"] / "starry-night.png"
         try:
             if not png.exists():
-                await export_for(arm, png, st["box"], st["data"])
+                rec["export"] = await export_for(arm, png, st["box"], st["data"])
                 rec["exported_by"] = "harness"
             rec["limit_hit"] = rec.get("stop") in ("time limit", "cost limit")
             rec["violations"] = violations(arm, st["stream"].calls, st["titles"],

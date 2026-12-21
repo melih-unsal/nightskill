@@ -117,3 +117,42 @@ def test_a_tool_call_keeps_the_app_and_a_test_starts_it_clean(monkeypatch) -> No
     here.update(app="todo", open=False)
     ns_runtime.launch(app)  # you closed the window
     assert [j["keep"] for j in sent] == [True, False, True, True]
+
+
+def test_a_desktop_app_stays_as_the_last_session_left_it(monkeypatch) -> None:
+    """GIMP with the image an agent painted in it: the next session's first tool call goes on with that image. A
+    test (keep false) still starts the app again from a clean state."""
+    from fastapi.testclient import TestClient
+
+    from nightskill.sandbox import daemon
+
+    calls: list[str] = []
+
+    class Desktop:
+        app: dict[str, Any] = {}
+
+        async def launch(self, app: dict[str, Any]) -> None:
+            calls.append("launch")
+
+        async def reset(self) -> None:
+            calls.append("reset")
+
+        async def running(self) -> bool:
+            return bool(calls)
+
+        async def close(self) -> None:
+            calls.append("close")
+
+    async def no_samples() -> None:
+        return None
+
+    monkeypatch.delenv("NIGHTSKILL_DAEMON_TOKEN", raising=False)
+    monkeypatch.setattr(daemon, "make_driver", lambda app: Desktop())
+    monkeypatch.setattr(daemon, "fresh_samples", no_samples, raising=False)
+    app = {"name": "gimp-2-10", "kind": "desktop", "launch": "gimp"}
+    with TestClient(daemon.create_app(302), raise_server_exceptions=False) as c:
+        assert c.post("/launch", json={"app": app, "keep": True}).status_code == 200  # nothing open yet
+        assert c.post("/launch", json={"app": app, "keep": True}).json().get("kept")  # the next session
+        assert c.post("/launch", json={"app": app}).status_code == 200  # a test
+        assert c.post("/launch", json={"app": {**app, "name": "inkscape"}, "keep": True}).status_code == 200
+    assert calls[:2] == ["launch", "reset"] and "kept" not in calls
