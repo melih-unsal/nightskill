@@ -40,6 +40,12 @@ flowchart TB
   (`L0_MIN_OCCURRENCES`) with high confidence (`L0_MIN_CONFIDENCE`); above
   `L0_AUTO_APPROVE_CONFIDENCE` they are approved automatically, otherwise they wait for you on the Memory
   page. Every change writes a new version of `data/memory/L0.md`.
+- **Lessons** are the one memory that crosses apps: short, generic sentences about apps built with one toolkit
+  (the AT-SPI toolkit name, such as Java's, else web or desktop), for example "in a Java app a tree row's text is in
+  its tooltip". The explorer and codegen prompts show up to five of them. A few true ones ship in
+  `nightskill/memory/lessons_seed.md`; a learn run adds one when its report shows a known pattern (the explorer
+  went round in circles, a test was inconclusive), from a fixed list of sentences, so a lesson never holds an
+  app's names, data or secrets. Learned lessons are kept, deduplicated and capped, in `data/memory/lessons.json`.
 
 <p align="center">
   <img class="ns-shot" src="../screenshots/memory.png" alt="Memory page: L0 rules with their status, scope, confidence, how often they were seen and the L2 items behind them" width="85%">

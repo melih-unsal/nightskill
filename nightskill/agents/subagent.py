@@ -49,7 +49,7 @@ from nightskill.drivers.base import Action, Element, Snapshot, UIDriver, account
 from nightskill.drivers.statehash import describe_effect, effect_text, hash_of, structure, volatile_view
 from nightskill.events import emit
 from nightskill.log import get_logger
-from nightskill.memory import l3
+from nightskill.memory import l3, lessons
 from nightskill.memory.l0 import render_l0
 from nightskill.memory.l1 import MemoryManager
 from nightskill.models.llm import CallContext, invoke
@@ -155,6 +155,7 @@ class ExplorerState(TypedDict, total=False):
     access_runs: int  # how often the access agent ran in this group (agents/access.py)
     captcha_tries: dict[str, int]  # page -> how often the CAPTCHA solver ran on it in this group
     prev_controls: list[str]
+    toolkit: str  # the lessons key of the app's toolkit (memory/lessons.py)
     done: bool
     finish_reason: str
     result: dict[str, Any]
@@ -388,6 +389,7 @@ async def observe(state: ExplorerState, config: RunnableConfig) -> dict[str, Any
         "prev_hash": state.get("cur_hash"), "cur_hash": h, "cur_raw": raw, "prev_view": view, "recent": recent, "trace": trace,
         "start_hash": state.get("start_hash") or h, "last_action": None, "vision_calls": vision_calls,
         "prev_controls": controls, "opened": opened, "access_runs": state.get("access_runs", 0), "captcha_tries": captcha_tries,
+        "toolkit": lessons.toolkit_key(snap.toolkit, "web" if snap.platform == "web" else state["app_spec"].get("kind", "")),
     }
     if unmet:
         # The rest of the plan was made on the same wrong idea of the app (the click would open the dialog): drop it,
@@ -602,7 +604,9 @@ async def _llm_decide(state: ExplorerState, rt: Runtime, tried: set[str], todo_t
     tools = _tools(state)
     l1_query = f"{group['objective']} {snap.window_title}"
     await rt.memory.load(l1_query)
-    system = render("explorer", l0=await render_l0(state["app"]), tools=render_tools(tools), account=account_mode())
+    toolkit = state.get("toolkit") or lessons.toolkit_key(snap.toolkit, (state.get("app_spec") or {}).get("kind", ""))
+    system = render("explorer", l0=await render_l0(state["app"]), tools=render_tools(tools), account=account_mode(),
+                    lessons=lessons.render(toolkit, "explore"))
     base = dict(
         group_key=group.get("key", "?"), title=group["title"], objective=group["objective"],
         step=state.get("step", 0), max_steps=state["max_steps"], l1=rt.memory.render(),
@@ -1093,6 +1097,7 @@ async def finish(state: ExplorerState, config: RunnableConfig) -> dict[str, Any]
         "states_seen": len(state.get("tried", {})),
         "todo_done": state.get("todo_done", 0),
         "not_as_expected": sum(1 for line in state.get("trace", []) if "NOT AS EXPECTED" in line),
+        "toolkit": state.get("toolkit") or "",  # the lessons this run teaches go to apps of the same toolkit
         "todo_left": [i["describe"] for i in sorted(state.get("todo", []), key=lambda i: i["prio"])[:15]],
     }
     if state.get("objective_reached"):
