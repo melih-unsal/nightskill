@@ -1,5 +1,5 @@
 {
-  "generated": "2026-12-21T20:42:07+00:00",
+  "generated": "2026-12-21T20:52:16+00:00",
   "apps": [
     {
       "name": "abiword",
@@ -2614,7 +2614,7 @@
         "badge.json": "f4e34b1b86d51e36cc1d2257fefedd7689902abe7a203820a07d4b24224f1878",
         "badge.svg": "ab710a2d08fd8766a0e4ad53ae40788b878a584d2d35758bc6db5303be7160e2",
         "contributors.json": "39d5c1c855ab5350d1cb8a9e7abe574211ec8070cf8850249cabb7ad823ddce2",
-        "mcp_server/ns_runtime.py": "0d16291139e33adf60a03a33cd5dca955933ce5731ff313bd3bc4b7ff23ad038",
+        "mcp_server/ns_runtime.py": "b4af661ee83245ef645cb14804da639f7ab8bfc87513baad98f9541319c3b142",
         "mcp_server/requirements.txt": "92ec64cdffd761d398228fee785a418c7bd39a1ab24e7e0b61457ebb9e57c30d",
         "mcp_server/server.py": "5991032aef9ce01f92f288cc5bff3e62064dc19d7732f95f0e328cd63047a0e4",
         "mcp_server/tests/pytest.ini": "cebdc9ab7501b884aefd675a8312e9c55e7d4c92d6fe930b72b5c60aa92edd44",
