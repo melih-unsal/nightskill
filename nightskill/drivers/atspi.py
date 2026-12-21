@@ -545,7 +545,10 @@ class LinuxAtspiDriver(UIDriver):
                     active_title = title
             except Exception:  # noqa: BLE001
                 pass
-            java = _is_java(frame)
+            kit = toolkit_name(frame)
+            # The explorer and codegen read lessons for apps built with the same toolkit (memory/lessons.py).
+            snap.toolkit = snap.toolkit or kit
+            java = _is_java(frame, kit)
             if java and menu_shifts is None:
                 menu_shifts = _java_menu_shifts(frames, _java_popups(frame), self._frame_shift)
             stack = [(frame, f"{fi}", 0, "", self._frame_shift(frame, title) if java else (0, 0), False, False)]
@@ -1196,11 +1199,16 @@ FRAME_SHIFT_TTL = 3.0
 _ERE_SPECIAL = re.compile(r"([.^$*+?()\[\]{}|\\])")
 
 
-def _is_java(acc: Any) -> bool:
+def toolkit_name(acc: Any) -> str:
+    """The toolkit of the app an accessible belongs to, as AT-SPI names it (GTK, Qt, J2SE-access-bridge), or ""."""
     try:
-        kit = (acc.getApplication().get_toolkit_name() or "").lower()
+        return str(acc.getApplication().get_toolkit_name() or "")
     except Exception:  # noqa: BLE001
-        return False
+        return ""
+
+
+def _is_java(acc: Any, kit: str | None = None) -> bool:
+    kit = (toolkit_name(acc) if kit is None else kit).lower()
     return any(k in kit for k in JAVA_TOOLKITS)
 
 

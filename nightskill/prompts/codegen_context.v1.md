@@ -2,7 +2,7 @@
 %% The task of each codegen call (build, fix, more tools) is codegen.v1.md. Code is rendered from the specs by
 %% templates, so the model never writes Python; this keeps generated servers safe and cheap to produce.
 %% Variables: app, title, tool_hint, knowledge, skills, screens, edges, results, app_prefix, outward, account,
-%% support, samples, start
+%% support, samples, start, lessons (memory/lessons.py: generic lessons for the app's toolkit, may be empty)
 You write precise tool specifications grounded only in the evidence given.
 You turn what nightskill learned about the application "{{ app }}" ({{ title }}) into tool specifications.
 Each tool will be exposed through an MCP server and drives the real app through its accessibility tree.
@@ -184,6 +184,11 @@ tasks a user asks an agent for most ("send Ada a message"), so build a tool for 
 
 ## Knowledge (L2, confidence >= threshold)
 {{ knowledge }}
+{% if lessons | default("") %}
+
+## Lessons from other apps built like this one
+{{ lessons }}
+{% endif %}
 
 ## Skill candidates seen during exploration (L3)
 {{ skills or "(none)" }}

@@ -32,6 +32,7 @@ from nightskill.generation.specs import (QUERY_ROLES, SEARCH_NAME, CodegenOutput
 from nightskill.drivers.base import account_mode
 from nightskill.generation.testing import claude_e2e, e2e_case, removed_rows, run_pytest
 from nightskill.log import get_logger
+from nightskill.memory import lessons as lesson_store
 from nightskill.memory.l2 import consolidate_all
 from nightskill.models.llm import CallContext, invoke
 from nightskill.prompts import render
@@ -564,7 +565,7 @@ async def generate_for_run(run_id: str, app_name: str, only: list[str] | None = 
         knowledge=knowledge, skills=skill_text, screens=screens, edges=edges, app_prefix=prefix,
         results=render_results(results), outward=app.get("outward") or [], account=account_mode(),
         support=app.get("support") or [], samples=samples.describe() if app.get("kind") != "web" else "",
-        start=start[:300],
+        start=start[:300], lessons=lesson_store.render(await lesson_store.app_toolkit(app), "build"),
     )
 
     web = app.get("kind") == "web"
@@ -1004,6 +1005,10 @@ async def generate_for_run(run_id: str, app_name: str, only: list[str] | None = 
         e2e_result = {"status": "skipped", "reason": "no new tool to test: the shipped tools were verified before"}
     tools_out, test_results, e2e_result = merge_previous(previous, tools_out, test_results, e2e_result)
     report = await write_report(run_id, app, tools_out, l2_items, graph, e2e_result, test_results, missing)
+    try:  # what this run's report shows about apps of its toolkit, for the next one (memory/lessons.py)
+        await lesson_store.learn_from_run(run_id, app, test_results)
+    except Exception as exc:  # noqa: BLE001 - lessons only help: never at the cost of the run's tools
+        log.warning("lessons_failed", run_id=run_id, error=str(exc)[:200])
     result = {
         "tools": tools_out,
         "verified": sum(1 for t in tools_out if t["status"] == "verified"),
