@@ -247,3 +247,23 @@ def test_the_rows_of_a_table_are_controls_named_by_their_first_cells_and_placed_
     from nightskill.drivers.base import resolve_selector
 
     assert resolve_selector([e for e, _ in rows], {"role": "table row", "name": "[B4-4]"}) is rows[1][0]
+
+
+def test_an_app_whose_launch_ended_with_an_error_is_no_longer_open(atspi):
+    import asyncio
+    import subprocess
+
+    from nightskill.sandbox import daemon
+
+    drv = atspi.LinuxAtspiDriver()
+    assert drv.is_open  # not launched here
+    drv.proc = subprocess.Popen(["sleep", "5"])
+    assert drv.is_open
+    drv.proc.kill()
+    drv.proc.wait()
+    assert not drv.is_open  # crashed or killed: the runtime starts it again
+    # Another process of the same name (a zombie of it, another desktop's copy) is not this app.
+    assert not asyncio.run(daemon._running(drv, {"process": "python3"}))
+    drv.proc = subprocess.Popen(["true"])
+    drv.proc.wait()
+    assert drv.is_open  # a launcher that handed off and exited 0

@@ -399,6 +399,8 @@ def create_app(slot: int, web_only: bool = False) -> FastAPI:
 async def _running(drv: UIDriver, app: dict[str, Any]) -> bool:
     import subprocess
 
+    if getattr(drv, "is_open", True) is False:  # it crashed: a process of the same name (a zombie, another
+        return False  # desktop's copy) is not this app
     if hasattr(drv, "running"):  # native drivers look for their windows, on their own thread
         try:
             return bool(await drv.running())
