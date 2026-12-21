@@ -380,6 +380,49 @@ def _controls(snap: Snapshot) -> list[str]:
     return [e.label() for e in snap.actionable() if e.name][:200]
 
 
+# A group that goes round in circles: in a real OpenRocket run the explorer clicked "Nose Cone" then "Edit" 20 times,
+# each time sure the next try would open the dialog. Key presses repeat on purpose (Down, Down, Down to a row).
+REPEAT_SEEN = 12  # the last actions looked at
+REPEAT_WARN = 3  # an action done this often among them is named in the next decision
+REPEAT_STOP = 10  # this many actions in a row that are only one or two different ones end the group
+
+
+def _act_of(line: str) -> str:
+    return line.split(" -> ", 1)[0].strip()
+
+
+def repeated_actions(trace: list[str]) -> list[tuple[str, int]]:
+    """The actions (not key presses) done REPEAT_WARN times or more among the last REPEAT_SEEN, most first."""
+    counts: dict[str, int] = {}
+    for line in trace[-REPEAT_SEEN:]:
+        act = _act_of(line)
+        if act and not act.startswith("press "):
+            counts[act] = counts.get(act, 0) + 1
+    return sorted(((a, n) for a, n in counts.items() if n >= REPEAT_WARN), key=lambda x: -x[1])
+
+
+def repeat_note(trace: list[str]) -> str:
+    """Said to the model before it decides, when it keeps doing the same thing."""
+    rep = repeated_actions(trace)
+    if not rep:
+        return ""
+    done = "; ".join(f"{a} ({n} times)" for a, n in rep)
+    return (f"\nYou keep doing the same thing: {done}. It has not got you further. Do not do it again: use another "
+            "control, the keyboard (Tab, arrows, Return, a shortcut), or another way to the goal.")
+
+
+def going_round(trace: list[str]) -> str | None:
+    """The one or two actions of the last REPEAT_STOP when they are all the group did (and not key presses only),
+    else None."""
+    acts = [_act_of(line) for line in trace[-REPEAT_STOP:]]
+    if len(acts) < REPEAT_STOP:
+        return None
+    kinds = list(dict.fromkeys(acts))
+    if len(kinds) > 2 or all(a.startswith("press ") for a in kinds):
+        return None
+    return " and ".join(kinds)
+
+
 def _effect_line(window: str, moved: bool, changes: str, before: list[str], after: list[str]) -> str:
     """What an action did, in words. A menu that opens changes no text but shows its entries: saying
     "no visible change" there made agents believe the menus did not open."""
@@ -543,7 +586,7 @@ async def _llm_decide(state: ExplorerState, rt: Runtime, tried: set[str], todo_t
     base = dict(
         group_key=group.get("key", "?"), title=group["title"], objective=group["objective"],
         step=state.get("step", 0), max_steps=state["max_steps"], l1=rt.memory.render(),
-        recent="\n".join(state.get("recent", [])) or "(none yet)",
+        recent=("\n".join(state.get("recent", [])) or "(none yet)") + repeat_note(state.get("trace", [])),
         known=await _known_text(state["app"], state["cur_hash"], tried),
         perception=rt.perception, screen=snap.compact(90), todo=todo_text,
         dangerous_known=_dangerous_here(snap, await _known_dangerous(state["app"])),
@@ -722,6 +765,9 @@ async def _choose(state: ExplorerState, rt: Runtime, snap: Snapshot, tracking: d
         return {"done": True, "finish_reason": "the user chose to finish with what was learned"}
     if budget.get("max_usd") and await _group_cost(group["id"]) >= float(budget["max_usd"]):
         return {"done": True, "finish_reason": f"group USD budget (${budget['max_usd']:.3f}) used"}
+    if circle := going_round(state.get("trace", [])):
+        return {"done": True, "finish_reason": f"stopped: the last {REPEAT_STOP} actions were only {circle}, "
+                                               "again and again, without getting further"}
 
     tried_map = {k: set(v) for k, v in state.get("tried", {}).items()}
     for e in await graph_store.edges_from(state["app"], h):  # other agents' and earlier runs' work counts too

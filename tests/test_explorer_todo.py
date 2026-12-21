@@ -493,3 +493,18 @@ async def test_exploring_stops_after_two_rounds_without_progress(monkeypatch):
     assert out["plan_done"] and asked == [1]  # the second in a row: stop before anything else
     await orch.plan({**state, "open_before": 6, "stalled": 1}, {})
     assert asked == [1, 1]  # progress resets the count
+
+
+def test_an_explorer_that_keeps_doing_the_same_thing_is_told_and_then_stopped():
+    # OpenRocket: the explorer clicked "Nose Cone" then "Edit" 20 times, each time sure the next one would open the
+    # dialog. Key presses repeat on purpose (Down, Down, Down to a tree row) and are never counted.
+    from nightskill.agents import subagent as sa
+
+    loop = ["click push button 'Nose Cone' -> a part was added", "click push button 'Edit' -> no visible change"] * 5
+    assert sa.going_round(loop) == "click push button 'Nose Cone' and click push button 'Edit'"
+    assert sa.going_round(loop[:-1]) is None  # not 10 actions yet
+    assert sa.going_round(["press Down -> row 2"] * 12) is None
+    assert sa.going_round([*loop[:8], "click push button 'OK' -> closed", "click push button 'Edit' -> x"]) is None
+    note = sa.repeat_note(loop[:6])
+    assert "click push button 'Nose Cone' (3 times)" in note and "Do not do it again" in note
+    assert sa.repeat_note(loop[:4]) == "" and sa.repeat_note(["press Down -> x"] * 6) == ""
