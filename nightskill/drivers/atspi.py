@@ -578,9 +578,18 @@ class LinuxAtspiDriver(UIDriver):
                     name = _labelled_by(acc) or _described(acc)
                     if not name and java and role in FORM_FIELD_ROLES:
                         name = _label_before(acc)
+                options = _combo_options(acc) if role == "combo box" else []
+                shown = ""
+                if java and options and name in options and (label := _label_before(acc)):
+                    # A Java combo box is named after the option it shows ("Ogive"): a tool that picked another
+                    # one would no longer find it. Its label names it; the option it shows is its value.
+                    shown, name = name, label
                 if in_tree and role == "panel" and not name and (row := _tooltip_title(acc)):
                     role, name = "tree item", row  # a Java tree row: its renderer is a nameless panel (see _tooltip_title)
                 el = self._element(acc, role, name, state_set, path, title, w, h, shift)
+                if el is not None and options:
+                    el.value = shown or el.value
+                    el.attrs["options"] = " | ".join(options[:12])
                 if role in ("menu", "popup menu"):
                     menu_paths.add(path)
                 if el is not None and el.bbox is not None and role in position_check.TEXT_SHOWN_ROLES and (
@@ -889,6 +898,9 @@ class LinuxAtspiDriver(UIDriver):
             if why := account_refusal(self, action, el):
                 return ActionResult(ok=False, error=why, target=el)
             point = el.center
+            if action.kind == "select" and action.text and el.role == "combo box" and _pick_option(acc, action.text):
+                time.sleep(0.3)  # the app takes the option as if it was clicked (a Java combo's are labels in a list)
+                return ActionResult(ok=True, target=el, point=point)
             if action.kind in ("click", "double_click", "focus", "select"):
                 self._click(el, acc, double=action.kind == "double_click")
                 if action.kind == "select" and action.text:
@@ -1384,6 +1396,49 @@ def _label_before(acc: Any) -> str:
         if name or role not in ("panel", "filler", "separator"):
             return ""  # another control or a unit ("cm") comes first: not this field's label
     return ""
+
+
+def _combo_options(acc: Any) -> list[str]:
+    """The options of a combo box whose popup is a list (Java, Qt): its entries, named, also while it is closed.
+    A combo box whose popup is a menu (GTK) gives none: its menu items are picked by clicking."""
+    level = [acc]
+    for _ in range(5):
+        nxt = []
+        for a in level:
+            try:
+                kids = [a.getChildAtIndex(i) for i in range(min(a.childCount, 20))]
+            except Exception:  # noqa: BLE001
+                return []
+            for k in kids:
+                try:
+                    role = k.getRoleName()
+                except Exception:  # noqa: BLE001
+                    continue
+                if role == "menu item":
+                    return []
+                if role == "list":
+                    try:
+                        names = [(k.getChildAtIndex(i).name or "").strip() for i in range(min(k.childCount, 200))]
+                    except Exception:  # noqa: BLE001
+                        return []
+                    return names if names and all(names) else []
+                nxt.append(k)
+        level = nxt
+    return []
+
+
+def _pick_option(acc: Any, option: str) -> bool:
+    """Picks an option of a combo box whose popup is a list, by its place in the list (the combo box's
+    selection), as a click on it would: a closed Java popup has no place on the screen to click."""
+    names = _combo_options(acc)
+    want = option.strip().lower()
+    at = next((i for i, n in enumerate(names) if n.lower() == want), None)
+    if at is None:
+        return False
+    try:
+        return bool(acc.querySelection().selectChild(at))
+    except Exception:  # noqa: BLE001
+        return False
 
 
 def _push_children(stack: list, acc: Any, path: str, depth: int, role: str, shift: Any, in_table: bool) -> None:
