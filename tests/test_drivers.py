@@ -527,3 +527,17 @@ def test_a_click_on_a_menu_waits_for_its_items_to_show(monkeypatch) -> None:
     drv._snapshot_sync = snap
     drv._menu_opened(Element(id="e0", role="menu", name="Dockable Dialogs"))
     assert any(e.name == "Colors" for e, _ in drv._last)
+
+
+def test_a_name_found_under_another_role_is_never_a_disabled_control():
+    from nightskill.drivers.base import Element, resolve_selector
+
+    add = Element(id="e1", role="push button", name="Body Tube", states=["insensitive"], actions=["click"])
+    menu = Element(id="e2", role="menu", name="Edit", actions=["click"])
+    button = Element(id="e3", role="push button", name="edit", actions=["click"])
+    # The 'Body tube' row of a parts tree is not the disabled button that adds a body tube.
+    assert resolve_selector([add], {"role": "tree item", "name": "Body tube"}) is None
+    assert resolve_selector([add], {"role": "push button", "name": "body tube"}) is add
+    # Of the controls named alike, the one with the role asked for.
+    assert resolve_selector([menu, button], {"role": "push button", "name": "EDIT"}) is button
+    assert resolve_selector([menu], {"role": "push button", "name": "EDIT"}) is menu
