@@ -8,6 +8,7 @@ so they all run on one dedicated thread.
 from __future__ import annotations
 
 import asyncio
+import html
 import io
 import os
 import re
@@ -474,6 +475,7 @@ class LinuxAtspiDriver(UIDriver):
         counter = 0
         active_title = ""
         popups = _Popups(self.app.get("wm_class") or self.app.get("process") or "")
+        menu_shifts: dict[tuple[str, int], tuple[int, int]] | None = None  # Java apps: see _java_menu_shifts
         for fi, frame in enumerate(frames):
             try:
                 title = frame.name or ""
@@ -485,10 +487,13 @@ class LinuxAtspiDriver(UIDriver):
                     active_title = title
             except Exception:  # noqa: BLE001
                 pass
-            stack = [(frame, f"{fi}", 0, "")]
+            java = _is_java(frame)
+            if java and menu_shifts is None:
+                menu_shifts = _java_menu_shifts(frames, _java_popups(frame), self._frame_shift)
+            stack = [(frame, f"{fi}", 0, "", self._frame_shift(frame, title) if java else (0, 0), False)]
             seen = 0
             while stack and seen < MAX_NODES:
-                acc, path, depth, parent_role = stack.pop()
+                acc, path, depth, parent_role, shift, in_tree = stack.pop()
                 seen += 1
                 try:
                     role = acc.getRoleName()
@@ -504,7 +509,9 @@ class LinuxAtspiDriver(UIDriver):
                     name = "Document"  # its name is the file name, which changes on save: one stable name
                 if not name and role in ACTIONABLE_ROLES:
                     name = _labelled_by(acc) or _described(acc)
-                el = self._element(acc, role, name, state_set, path, title, w, h)
+                if in_tree and role == "panel" and not name and (row := _tooltip_title(acc)):
+                    role, name = "tree item", row  # a Java tree row: its renderer is a nameless panel (see _tooltip_title)
+                el = self._element(acc, role, name, state_set, path, title, w, h, shift)
                 if el is not None:
                     if el.actions:
                         counter += 1
@@ -527,13 +534,17 @@ class LinuxAtspiDriver(UIDriver):
                         # row. The cells on screen that hold a value, and the cursor's cell, are read too: they are
                         # where a spreadsheet shows what a tool did.
                         children += [i for i in _shown_cells(acc) if i not in children]
+                    inner = shift
+                    if java and menu_shifts and role in ("menu", "popup menu"):
+                        inner = menu_shifts.get(_items_key(acc), shift)
+                    tree = in_tree or role == "tree"
                     for ci in reversed(children):
                         try:
                             child = acc.getChildAtIndex(ci)
                         except Exception:  # noqa: BLE001
                             continue
                         if child is not None:
-                            stack.append((child, f"{path}.{ci}", depth + 1, role))
+                            stack.append((child, f"{path}.{ci}", depth + 1, role, inner, tree))
         snap.window_title = active_title or (snap.windows[-1] if snap.windows else "")
         snap.elements = [p[0] for p in pairs]
         snap.texts = texts[:40]
@@ -568,7 +579,17 @@ class LinuxAtspiDriver(UIDriver):
                 return el, cell
         return None, None
 
-    def _element(self, acc, role, name, state_set, path, window, sw, sh) -> Element | None:  # noqa: ANN001, PLR0913
+    def _frame_shift(self, frame: Any, title: str) -> tuple[int, int]:
+        """What to add to the positions a Java window reports (see _x_shift), read again every few seconds."""
+        cache = self.__dict__.setdefault("_shifts", {})
+        hit = cache.get(title)
+        if hit and time.time() - hit[0] < FRAME_SHIFT_TTL:
+            return hit[1]
+        shift = _x_shift(frame, title)
+        cache[title] = (time.time(), shift)
+        return shift
+
+    def _element(self, acc, role, name, state_set, path, window, sw, sh, shift=(0, 0)) -> Element | None:  # noqa: ANN001, PLR0913
         import pyatspi
 
         states = []
@@ -587,8 +608,9 @@ class LinuxAtspiDriver(UIDriver):
         try:
             comp = acc.queryComponent()
             ext = comp.getExtents(pyatspi.DESKTOP_COORDS)
-            if ext.width > 0 and ext.height > 0 and ext.x < sw and ext.y < sh and ext.x + ext.width > 0:
-                bbox = (int(ext.x), int(ext.y), int(ext.width), int(ext.height))
+            x, y = ext.x + shift[0], ext.y + shift[1]
+            if ext.width > 0 and ext.height > 0 and x < sw and y < sh and x + ext.width > 0:
+                bbox = (int(x), int(y), int(ext.width), int(ext.height))
         except Exception:  # noqa: BLE001
             pass
         value = None
@@ -969,6 +991,173 @@ DOCUMENT_ROLE = "document text"
 # An image editor's canvas and its readout of where the pointer is, in the image's pixels ("246, 242" in GIMP).
 CANVAS_ROLES = {"drawing area", "canvas", "panel"}
 COORD_RX = re.compile(r"^\s*(-?\d+(?:\.\d+)?)\s*,\s*(-?\d+(?:\.\d+)?)\s*$")
+
+
+# Java apps (Swing, AWT) reach the bus through the Java ATK wrapper (toolkit "J2SE-access-bridge"), which gets
+# positions wrong in two ways a click must undo:
+# - A window placed by the window manager after Java showed it keeps reporting its controls where Java put it
+#   (0,0 of the screen) until it is moved: the window's real place is read from X (_x_shift).
+# - The items of a menu are reported from the menu's own place (File in the menu bar), not from the popup window
+#   they are drawn in: every item reads one menu bar height too high, and a click lands on the item above. The popup
+#   menu itself reports its real place, so each item is moved by the popup's offset (_menu_shift).
+JAVA_TOOLKITS = ("j2se", "java")
+FRAME_SHIFT_TTL = 3.0
+_ERE_SPECIAL = re.compile(r"([.^$*+?()\[\]{}|\\])")
+
+
+def _is_java(acc: Any) -> bool:
+    try:
+        kit = (acc.getApplication().get_toolkit_name() or "").lower()
+    except Exception:  # noqa: BLE001
+        return False
+    return any(k in kit for k in JAVA_TOOLKITS)
+
+
+def _extents(acc: Any) -> tuple[int, int, int, int] | None:
+    import pyatspi
+
+    try:
+        e = acc.queryComponent().getExtents(pyatspi.DESKTOP_COORDS)
+    except Exception:  # noqa: BLE001
+        return None
+    return int(e.x), int(e.y), int(e.width), int(e.height)
+
+
+def _x_shift(frame: Any, title: str) -> tuple[int, int]:
+    """How far a Java window really is from where it reports its controls: the X window with its title and size,
+    against its root pane (the window's content, which Java reports at the window's place)."""
+    try:
+        pane = frame.getChildAtIndex(0)
+    except Exception:  # noqa: BLE001
+        return 0, 0
+    box = _extents(pane) if pane is not None else None
+    if not box or box[2] <= 0 or box[3] <= 0 or not title or shutil.which("xwininfo") is None:
+        return 0, 0
+    try:
+        ids = xdotool("search", "--onlyvisible", "--name", "^" + _ERE_SPECIAL.sub(r"\\\1", title) + "$").split()
+        for wid in ids[:10]:
+            origin = _client_origin(_run(["xwininfo", "-id", wid]).stdout, box[2], box[3])
+            if origin is not None:
+                return origin[0] - box[0], origin[1] - box[1]
+    except Exception:  # noqa: BLE001 - no X tools: the positions stay as reported
+        pass
+    return 0, 0
+
+
+def _client_origin(xwininfo: str, width: int, height: int) -> tuple[int, int] | None:
+    """Where on the screen a window of this size is, from `xwininfo -id`; None for a window of another size."""
+    nums = {k: re.search(rf"{k}:\s+(-?\d+)", xwininfo) for k in ("Absolute upper-left X", "Absolute upper-left Y",
+                                                                   "Width", "Height")}
+    if not all(nums.values()):
+        return None
+    x, y, w, h = (int(m.group(1)) for m in nums.values())  # type: ignore[union-attr]
+    return (x, y) if (w, h) == (width, height) else None
+
+
+def _java_popups(frame: Any) -> list[tuple[str, int, int, int]]:
+    """The popup menus of the frame's app open on the screen: (first item's name, number of items, x, y)."""
+    import pyatspi
+
+    found: list[tuple[str, int, int, int]] = []
+    try:
+        app = frame.getApplication()
+        wins = [app.getChildAtIndex(i) for i in range(min(app.childCount, 30))]
+    except Exception:  # noqa: BLE001
+        return found
+    for win in wins:
+        try:
+            if win is None or win.getRoleName() != "window":
+                continue
+        except Exception:  # noqa: BLE001
+            continue
+        stack = [(win, 0)]
+        while stack:
+            acc, depth = stack.pop()
+            try:
+                if acc.getRoleName() == "popup menu":
+                    if acc.getState().contains(pyatspi.STATE_SHOWING) and acc.childCount:
+                        box = _extents(acc)
+                        if box and box[2] > 0:
+                            found.append(((acc.getChildAtIndex(0).name or ""), acc.childCount, box[0], box[1]))
+                    continue
+                if depth < 6:
+                    stack += [(acc.getChildAtIndex(i), depth + 1) for i in range(min(acc.childCount, 10))]
+            except Exception:  # noqa: BLE001
+                continue
+    return found
+
+
+def _items_key(menu: Any) -> tuple[str, int]:
+    """A menu and the popup menu that shows it have the same items: their first item's name and their number."""
+    try:
+        return (menu.getChildAtIndex(0).name or "") if menu.childCount else "", menu.childCount
+    except Exception:  # noqa: BLE001
+        return "", 0
+
+
+def _java_menu_shifts(frames: list[Any], popups: list[tuple[str, int, int, int]], frame_shift: Any) -> dict[
+        tuple[str, int], tuple[int, int]]:
+    """For each open menu of a Java app (by _items_key), what to add to the positions of its items. They are
+    reported from the menu's real place and drawn in the popup menu that has the same items, which reports its
+    real place. Read from the menu bars down, so a submenu (Open example) follows its menu (File). An item that
+    is reached through its popup window gets the same shift."""
+    shifts: dict[tuple[str, int], tuple[int, int]] = {}
+    places = {(p[0], p[1]): (p[2], p[3]) for p in popups}
+    if not places:
+        return shifts
+    for frame in frames:
+        try:
+            title = frame.name or ""
+        except Exception:  # noqa: BLE001
+            continue
+        bars, stack = [], [(frame, 0)]
+        while stack:  # the menu bar is a few levels down (root pane, layered pane)
+            acc, depth = stack.pop()
+            try:
+                if acc.getRoleName() == "menu bar":
+                    bars.append(acc)
+                    continue
+                if depth < 4:
+                    stack += [(acc.getChildAtIndex(i), depth + 1) for i in range(min(acc.childCount, 12))]
+            except Exception:  # noqa: BLE001
+                continue
+        if not bars:
+            continue
+        base = frame_shift(frame, title)
+        todo = [(bar.getChildAtIndex(i), base) for bar in bars for i in range(min(bar.childCount, 30))]
+        while todo:
+            menu, shift = todo.pop()
+            try:
+                if menu is None or menu.getRoleName() != "menu":
+                    continue
+            except Exception:  # noqa: BLE001
+                continue
+            key = _items_key(menu)
+            place, box = places.get(key), _extents(menu)
+            if place is None or not box or key in shifts:
+                continue
+            inner = place[0] - (box[0] + shift[0]), place[1] - (box[1] + shift[1])
+            shifts[key] = inner
+            try:
+                todo += [(menu.getChildAtIndex(i), inner) for i in range(min(menu.childCount, 60))]
+            except Exception:  # noqa: BLE001
+                continue
+    return shifts
+
+
+def _tooltip_title(acc: Any) -> str:
+    """The row of a Java tree (JTree) is drawn by its renderer, here a nameless panel; its text is only in the
+    tooltip ('<html><b>Nose cone</b> (13.2 g)'). Its bold part, else its first line, names the row."""
+    try:
+        text = acc.description or ""
+    except Exception:  # noqa: BLE001
+        return ""
+    if "<" in text:
+        bold = re.search(r"<b>(.*?)</b>", text, re.IGNORECASE | re.DOTALL)
+        text = bold.group(1) if bold else re.sub(r"<br\s*/?>", "\n", text, flags=re.IGNORECASE)
+        text = html.unescape(re.sub(r"<[^>]+>", "", text))
+    lines = [ln.strip() for ln in text.strip().splitlines() if ln.strip()]
+    return lines[0][:80] if lines else ""
 
 
 def _active(frame: Any) -> bool:
