@@ -1624,9 +1624,28 @@ def doctor(
         else:
             console.print(f"[green]ok  [/green] {'desktop apps':<20} a private desktop is ready (nightskill learn APP "
                           "--lite)", soft_wrap=True, highlight=False)
+    _failures_line()
     if services:
         providers()
     raise typer.Exit(1 if bad or failed else 0)
+
+
+def _failures_line() -> None:
+    """The tools that broke in use lately: a note, since the app changing is not this machine's fault."""
+    from nightskill import heal as H
+
+    try:
+        broke, auto = H.recent_failures(), H.auto_repair_settings()["auto"]
+    except Exception:  # noqa: BLE001 - doctor checks the rest all the same
+        return
+    if broke:
+        console.print(f"[yellow]note[/] {'tool failures':<20} {len(broke)} tool{'s' if len(broke) > 1 else ''} broke in "
+                      f"use in the last {H.RECENT_DAYS} days (the app changed?): nightskill failures"
+                      + ("" if auto else ", or let them relearn themselves: nightskill failures --auto-repair on"),
+                      soft_wrap=True, highlight=False)
+    else:
+        console.print(f"[green]ok  [/green] {'tool failures':<20} none in the last {H.RECENT_DAYS} days"
+                      f"{' (self-repair on)' if auto else ''}", soft_wrap=True, highlight=False)
 
 
 @app.command()
@@ -1945,6 +1964,47 @@ def heal(
         console.print(f"Repair them with: nightskill heal {app_name}" + (" --lite" if lite else ""))
         raise typer.Exit(1)
     _repair(app_name, broken, budget, lite, api_port, daemon_port, no_browser)
+
+
+@app.command("failures")
+def failures_cmd(
+    app_name: Optional[str] = typer.Argument(None, metavar="[APP]", help="Only this app's tools"),
+    days: float = typer.Option(7.0, help="How many days back"),
+    auto_repair: Optional[str] = typer.Option(None, "--auto-repair", metavar="on|off", help="Relearn a tool in the "
+                                              "background when it breaks because the app changed. Off by default: "
+                                              "each repair spends model money (--budget of nightskill repair)"),
+    per_day: Optional[int] = typer.Option(None, "--per-day", help="With --auto-repair on: repairs of one tool a day "
+                                          "at most (default 2)"),
+) -> None:
+    """The tools that failed for your agents lately (a control gone, a window left open), and how to fix them."""
+    from rich.markup import escape
+
+    from nightskill import heal as H
+
+    if auto_repair is not None:
+        if auto_repair.strip().lower() not in ("on", "off"):
+            _fail(Problem(f"--auto-repair takes on or off, not {auto_repair!r}"))
+        path = H.set_auto_repair(auto_repair.strip().lower() == "on", per_day)
+        console.print(f"Self-repair is {auto_repair.strip().lower()} (saved in {path}).", soft_wrap=True, highlight=False)
+    broke = H.recent_failures(app_name, days)
+    if not broke:
+        console.print(f"No tool{' of ' + app_name if app_name else ''} failed in use in the last {days:g} days.")
+    else:
+        table = Table("app", "tool", "failed", "last", "why", "fix")
+        for f in broke:
+            fix = f"nightskill repair {f['app']} --tool {f['tool']}"
+            table.add_row(escape(f["app"]), escape(f["tool"]), f"{f['count']}x" + (f" ({f['repairs']} repaired today)"
+                          if f["repairs"] else ""), escape(f"{f.get('at', '')}{' v' + f['version'] if f.get('version') else ''}"),
+                          escape(str(f.get("error") or "")[:120]), escape(fix))
+        console.print(table)
+    cfg = H.auto_repair_settings()
+    where = " (NIGHTSKILL_AUTO_REPAIR)" if cfg.get("from_env") else ""
+    if cfg["auto"]:
+        console.print(f"Self-repair: on{where}, up to {cfg['per_day']} repairs of one tool a day, ${cfg['budget']:g} each.",
+                      highlight=False)
+    else:
+        console.print(f"Self-repair: off{where}. `nightskill failures --auto-repair on` relearns a tool by itself when "
+                      "it breaks (each repair spends model money).", soft_wrap=True, highlight=False)
 
 
 @app.command()

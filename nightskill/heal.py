@@ -240,3 +240,112 @@ def scheduled(app: str) -> str | None:
     if os.name == "nt" or not shutil.which("crontab"):
         return None
     return next((ln for ln in _crontab().splitlines() if ln.rstrip().endswith(f"{MARK} {app}")), None)
+
+
+# self-repair: the tools that broke in use (ns_runtime.note_failure) -----------------------------------------------
+
+RECENT_DAYS = 7
+
+
+def self_repair_dirs() -> list[Path]:
+    """The folders the generated servers note their failures in (ns_runtime.repair_dirs): nightskill's data folder,
+    which it gives the servers it registers, and the home folder's, for a server that was given none."""
+    from nightskill.config import get_settings
+
+    out: list[Path] = []
+    for d in (Path(get_settings().data_dir) / "self-repair", Path.home() / ".nightskill" / "self-repair"):
+        if d.resolve() not in [o.resolve() for o in out]:
+            out.append(d)
+    return out
+
+
+def _rows(path: Path) -> list[dict[str, Any]]:
+    try:
+        lines = path.read_text(errors="replace").splitlines()
+    except OSError:
+        return []
+    out = []
+    for line in lines:
+        try:
+            row = json.loads(line)
+        except ValueError:
+            continue
+        if isinstance(row, dict) and row.get("tool"):
+            out.append(row)
+    return out
+
+
+def recent_failures(app: str | None = None, days: float = RECENT_DAYS, now: float | None = None) -> list[dict[str, Any]]:
+    """One entry per tool that failed in use in the last `days` days, the latest first: {app, tool, count, at, error,
+    version, repairs} (repairs: how many nightskill started by itself in the last day)."""
+    now = time.time() if now is None else now
+    found: dict[tuple[str, str], dict[str, Any]] = {}
+    repairs: dict[tuple[str, str], int] = {}
+    for d in self_repair_dirs():
+        for r in _rows(d / "failures.jsonl"):
+            key = (str(r.get("app") or ""), str(r["tool"]))
+            if (app and key[0] != app) or now - float(r.get("ts") or 0) > days * 86400:
+                continue
+            seen = found.setdefault(key, {"app": key[0], "tool": key[1], "count": 0, "ts": 0.0})
+            seen["count"] += 1
+            if float(r.get("ts") or 0) >= seen["ts"]:
+                seen.update(ts=float(r.get("ts") or 0), at=r.get("at", ""), error=r.get("error", ""),
+                            version=r.get("version", ""))
+        for r in _rows(d / "repairs.jsonl"):
+            key = (str(r.get("app") or ""), str(r["tool"]))
+            if now - float(r.get("ts") or 0) < 86400:
+                repairs[key] = repairs.get(key, 0) + 1
+    for key, f in found.items():
+        f["repairs"] = repairs.get(key, 0)
+    return sorted(found.values(), key=lambda f: -f["ts"])
+
+
+def forget_noted(app: str, tools: list[str]) -> None:
+    """Repaired tools start counting their failures again from none."""
+    if not tools:
+        return
+    for d in self_repair_dirs():
+        path = d / "failures.jsonl"
+        if not path.exists():
+            continue
+        rows = _rows(path)
+        keep = [r for r in rows if not (r.get("app") == app and r.get("tool") in tools)]
+        if len(keep) != len(rows):
+            path.write_text("".join(json.dumps(r) + "\n" for r in keep))
+
+
+def auto_repair_settings() -> dict[str, Any]:
+    """The self-repair setting as the servers read it (ns_runtime.repair_settings), and where it is saved."""
+    out: dict[str, Any] = {"auto": False, "per_day": 2, "budget": 0.3, "lite": True}
+    for d in self_repair_dirs():
+        try:
+            saved = json.loads((d / "settings.json").read_text())
+        except (OSError, ValueError):
+            continue
+        if isinstance(saved, dict):
+            out.update({k: saved[k] for k in out if k in saved})
+            break
+    env = os.environ.get("NIGHTSKILL_AUTO_REPAIR", "").strip().lower()
+    if env:
+        out["auto"], out["from_env"] = env not in ("0", "false", "no", "off"), True
+    if os.environ.get("NIGHTSKILL_AUTO_REPAIR_PER_DAY", "").strip().isdigit():
+        out["per_day"] = int(os.environ["NIGHTSKILL_AUTO_REPAIR_PER_DAY"])
+    return out
+
+
+def set_auto_repair(on: bool, per_day: int | None = None, budget: float | None = None) -> Path:
+    """Saves the self-repair setting in nightskill's data folder, where the servers it registered read it."""
+    path = self_repair_dirs()[0] / "settings.json"
+    try:
+        saved = json.loads(path.read_text())
+    except (OSError, ValueError):
+        saved = {}
+    saved = saved if isinstance(saved, dict) else {}
+    saved["auto"] = on
+    if per_day is not None:
+        saved["per_day"] = max(0, per_day)
+    if budget is not None:
+        saved["budget"] = budget
+    path.parent.mkdir(parents=True, exist_ok=True)
+    path.write_text(json.dumps(saved, indent=2) + "\n")
+    return path

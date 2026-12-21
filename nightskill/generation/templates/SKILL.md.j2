@@ -28,6 +28,28 @@ before running it. Confirm with the user before you call it.
 {{ loop.index }}. {{ s }}
 {% endfor %}
 
+{% if workflows %}
+## Common workflows
+
+Passing tests ran these tools in this order, each on what the step before left in the app.
+{% for w in workflows %}
+
+### {{ w.title }}
+
+{% for s in w.steps %}
+{{ loop.index }}. `{{ s.tool }}` ({{ s.what }}): {{ s.feeds }}
+{% endfor %}
+
+Example, with the arguments of the test that passed:
+
+```
+{% for c in w.example %}
+{{ c }}
+{% endfor %}
+```
+{% endfor %}
+
+{% endif %}
 ## Notes
 
 - The app is driven through its accessibility tree; controls are named exactly as listed.
