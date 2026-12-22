@@ -405,3 +405,18 @@ from 14.3 seconds to 6.8.
 - Lists that an app draws itself (read by OCR) are read only when a step needs a row.
 
 The tools you have get this with the new version; nothing has to be learned again.
+
+## 0.8.19: faster again, and lists are read from the right window
+
+- The mouse and the keyboard use one open connection instead of a new program for each click, and a field that has the
+  focus is typed into at once. The same "Add furniture" call went from 7.4 to 6.2 seconds, both measured one after the
+  other on the same computer.
+- A tool that opens a list reads that list. It used to read the longest table on the screen, also when that was in the
+  window behind it: HomeBank's payees came back as scheduled payments.
+- A list without column headers is read by its entries. GIMP's layers came back empty.
+
+With these, all HomeBank and GIMP tools of the hub pass their tests again.
+
+```bash
+pip install -U "nightskill[lite]"
+```
