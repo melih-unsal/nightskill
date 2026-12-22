@@ -204,7 +204,8 @@ class Snapshot(BaseModel):
     platform: str = "linux"  # linux | windows | macos | web
     url: str = ""  # web: the page address
     frames: list[str] = Field(default_factory=list)  # web: the addresses of the app's frames (a frameset's pages)
-    # Web: data tables as {"columns": [...], "rows": [[cell, ...]]}, and the confirmations or errors on the page.
+    # Data tables as {"columns": [...], "rows": [[cell, ...]]}, and the confirmations or errors on the page (desktop: what
+    # the message box in front says).
     tables: list[dict[str, Any]] = Field(default_factory=list)
     messages: list[str] = Field(default_factory=list)
     toolkit: str = ""  # desktop: the toolkit the app is built with, as the accessibility API names it ("" if unknown)

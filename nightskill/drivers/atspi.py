@@ -210,7 +210,7 @@ def _table_grid_at(table: Any) -> dict[str, Any] | None:
         nrows, ncols = t.nRows, t.nColumns
     except Exception:  # noqa: BLE001
         return None
-    if not 0 < nrows <= GRID_ROWS or not 0 < ncols <= GRID_COLS:
+    if not 0 <= nrows <= GRID_ROWS or not 0 < ncols <= GRID_COLS:
         return None
     cols = []
     for c in range(ncols):
@@ -230,13 +230,14 @@ def _table_grid_at(table: Any) -> dict[str, Any] | None:
         if any(row):
             rows.append(row)
             at.append(r)
-    return {"columns": cols, "rows": rows, "_at": at} if rows else None
+    # A list that opened with nothing in it is told too, by its headers: else the one behind it is taken for it.
+    return {"columns": cols, "rows": rows, "_at": at} if rows or (nrows == 0 and any(cols)) else None
 
 
 def _table_grid(table: Any) -> dict[str, Any] | None:
     """A table that tells its rows and columns, as {"columns": [header, ...], "rows": [[cell, ...], ...]}: the
-    same shape as a web page's tables, so a read gets whole rows. None for a sheet (too big), an empty table or
-    one that does not tell its cells."""
+    same shape as a web page's tables, so a read gets whole rows. None for a sheet (too big), an empty table
+    without headers or one that does not tell its cells."""
     grid = _table_grid_at(table)
     if grid:
         grid.pop("_at")
@@ -247,6 +248,9 @@ ROW_ELEMENTS = 30  # rows of a table offered as controls, from the top
 ROW_NAME_CELLS = 2  # a row is named by its first cells that hold a value ("Estes D12", "Simulation 4 [C6-5]")
 
 
+NOWHERE = -(2**30)  # GTK places what it does not draw (a hidden column) at the smallest number there is
+
+
 class _RowRef:
     """A row of a table. A row on screen is clicked with the mouse on its last cell, as a person does: an app may
     act only on a click (OpenRocket enables "Select motor" when the cell under a motor mount is clicked, not when
@@ -255,26 +259,63 @@ class _RowRef:
     def __init__(self, table: Any, row: int, shift: tuple[int, int] = (0, 0)) -> None:
         self.table, self.row, self.shift = table, row, shift
 
-    def box(self) -> tuple[int, int, int, int] | None:
-        """Its last cell's box on the screen, None while it is out of the table's view: a Java table tells a
-        cell's place also when it is scrolled away (under the buttons below the table)."""
+    def _places(self) -> tuple[Any, Any] | None:
+        """(the box of its last cell that is drawn, the box of the view the table scrolls in or None). HomeBank hides
+        its last columns: they have a size and no place."""
         import pyatspi
 
         try:
             t = self.table.queryTable()
-            ext = t.getAccessibleAt(self.row, max(t.nColumns - 1, 0)).queryComponent().getExtents(
-                pyatspi.DESKTOP_COORDS)
+            for col in range(max(t.nColumns - 1, 0), -1, -1):
+                ext = t.getAccessibleAt(self.row, col).queryComponent().getExtents(pyatspi.DESKTOP_COORDS)
+                if ext.width > 0 and ext.height > 0 and ext.x > NOWHERE:
+                    break
+            else:
+                return None
             view = self.table.parent
             if view is not None and view.getRoleName() in ("viewport", "scroll pane"):
                 v = view.queryComponent().getExtents(pyatspi.DESKTOP_COORDS)
-                cy = ext.y + ext.height / 2
-                if v.width > 0 and v.height > 0 and not v.y <= cy <= v.y + v.height:
-                    return None
+                return ext, v if v.width > 0 and v.height > 0 else None
+            return ext, None
         except Exception:  # noqa: BLE001
             return None
-        if ext.width <= 0 or ext.height <= 0:
+
+    def box(self) -> tuple[int, int, int, int] | None:
+        """Where it is on the screen, None while it is out of the table's view: a Java table tells a cell's place also
+        when it is scrolled away (under the buttons below the table)."""
+        places = self._places()
+        if places is None:
+            return None
+        ext, v = places
+        if v is not None and not v.y <= ext.y + ext.height / 2 <= v.y + v.height:
             return None
         return int(ext.x + self.shift[0]), int(ext.y + self.shift[1]), int(ext.width), int(ext.height)
+
+    def wheel(self) -> None:
+        """Brings it into view with the mouse wheel over its table, as a person does: a GTK list does not follow a
+        selection that was not made with the mouse or the keys."""
+        import pyatspi
+
+        try:
+            rows = self.table.queryTable().nRows
+            v = self.table.parent.queryComponent().getExtents(pyatspi.DESKTOP_COORDS)
+        except Exception:  # noqa: BLE001
+            return
+        if v.width <= 0 or v.height <= 0:
+            return
+        still, was = 0, None
+        for _ in range(60):
+            if self.box() is not None:
+                return
+            # GTK does not say where a row out of view is: the first one that shows tells which way to turn.
+            top = next((r for r in range(min(rows, 2000)) if _RowRef(self.table, r, self.shift).box() is not None), None)
+            still = still + 1 if top == was else 0
+            if top is None or still > 3:
+                return  # nothing to go by, or the end of the list
+            was = top
+            xdotool("mousemove", str(int(v.x + v.width / 2 + self.shift[0])), str(int(v.y + v.height / 2 + self.shift[1])))
+            xdotool("click", "5" if self.row > top else "4")
+            time.sleep(0.12)
 
     def select(self) -> bool:
         try:
@@ -749,6 +790,7 @@ class LinuxAtspiDriver(UIDriver):
         named: list[tuple[str, str, tuple[int, int, int, int]]] = []
         menu_paths: set[str] = set()
         window_keys: dict[int, tuple] = {}
+        told_in: dict[str, list[str]] = {}  # what each message box says ("The payee already exists")
         blind: list[tuple[Any, str, str, str, tuple[int, int]]] = []  # lists that do not tell their rows (_drawn_rows)
         reported: dict[str, tuple[str, tuple[int, int, int, int]]] = {}  # name and place as the app tells them (_in_place)
         for fi, frame in enumerate(frames):
@@ -770,6 +812,10 @@ class LinuxAtspiDriver(UIDriver):
                 menu_shifts = _java_open_menus(frames, frame)
             stack = [(frame, f"{fi}", 0, "", self._frame_shift(frame, title) if java else (0, 0), False, False)]
             window_keys[fi] = ("window", title, _extents(frame), stack[0][4])
+            try:
+                box = told_in.setdefault(title, []) if frame.getRoleName() == "alert" else None
+            except Exception:  # noqa: BLE001
+                box = None
             seen = 0
             while stack and seen < MAX_NODES:
                 acc, path, depth, parent_role, shift, in_tree, in_table = stack.pop()
@@ -835,6 +881,8 @@ class LinuxAtspiDriver(UIDriver):
                             reported[path] = (told, (x - shift[0], y - shift[1], size[0], size[1]))
                     elif role in TEXT_ROLES and (el.value or name) and not in_table:
                         txt = el.value or name
+                        if box is not None and txt not in box:
+                            box.append(txt)
                         if txt not in texts:
                             texts.append(txt)
                 if role in ("list", "tree") and showing and _tells_no_rows(acc):
@@ -888,6 +936,7 @@ class LinuxAtspiDriver(UIDriver):
         snap.elements = [p[0] for p in pairs]
         snap.texts = texts[:40]
         snap.tables = grids
+        snap.messages = told_in.get(snap.window_title, [])[:4]
         self._last, self._last_ts = pairs, time.time()
         self._acted = False
         self._reported, self._windows_seen = reported, self._windows_now(frames)
@@ -1480,6 +1529,11 @@ class LinuxAtspiDriver(UIDriver):
                 time.sleep(0.3)
                 box = acc.box()
             if box is None:
+                acc.wheel()
+                box = acc.box()
+            if box is None:
+                if double:  # selected at most, and nothing opened: not a double click that worked
+                    raise RuntimeError(f"the row {el.name!r} has no place on the screen to double click")
                 return
             center = (box[0] + box[2] // 2, box[1] + box[3] // 2)
             xdotool("mousemove", str(center[0]), str(center[1]))

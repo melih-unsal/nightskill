@@ -47,6 +47,26 @@ FIND_WAIT_S = 3.0  # how long an action waits for its element to appear
 SETTLE_QUIET_MS = 300  # the DOM has not changed for this long
 SETTLE_MAX_S = 4.0  # never wait longer than this
 SETTLE_IGNORE_REQUEST_S = 2.5  # a request still open after this long is a long poll or a stream: do not wait for it
+LOADING_MAX_S = 12.0  # how long a page that says it is loading is waited for
+# The sign on the page that says its answer is still on the way ("" without one): a region marked busy, a progress bar
+# with no value, a "Loading..." or an animated spinner. The page around it does not change, so it looks done.
+LOADING_JS = r"""
+(() => {
+  const says = /^\W*(loading|please wait|searching|calculating|processing|y\u00fckleniyor|laden|wird geladen|chargement|cargando|caricamento|carregando)\W*$/i;
+  const seen = (e) => { const r = e.getBoundingClientRect();
+    return r.width > 1 && r.height > 1 && r.bottom > 0 && r.right > 0 && r.top < innerHeight && r.left < innerWidth
+      && (!e.checkVisibility || e.checkVisibility({checkOpacity: true, checkVisibilityCSS: true})); };
+  const signs = '[aria-busy="true"], [role="status"], [role="alert"], [role="progressbar"], [class*="spinner" i], [class*="loader" i], [class*="loading" i]';
+  for (const e of document.querySelectorAll(signs)) {
+    const role = e.getAttribute('role'), text = (e.textContent || '').trim();
+    const waits = e.getAttribute('aria-busy') === 'true' || (role === 'progressbar' && !e.hasAttribute('aria-valuenow'))
+      || (text.length < 40 && says.test(text))
+      || (!text && /spinner|loader|loading/i.test(e.getAttribute('class') || '') && e.getAnimations({subtree: true}).some(a => a.playState === 'running'));
+    if (waits && seen(e)) return `${e.tagName}.${e.id}.${e.getAttribute('class') || ''}`.slice(0, 200);
+  }
+  return '';
+})()
+"""
 MUTATION_JS = """
 (() => {
   window.__nsLastMutation = performance.now();
@@ -383,7 +403,15 @@ SNAPSHOT_JS = r"""
   for (const table of document.querySelectorAll('table')) {
     if (table.closest('nav') || !table.tBodies.length) continue;
     const tr = table.getBoundingClientRect(); if (tr.width < 2 || tr.height < 2) continue;
-    const head = table.tHead ? table.tHead.rows[table.tHead.rows.length - 1] : null;
+    let head = table.tHead ? table.tHead.rows[table.tHead.rows.length - 1] : null;
+    // A line over the whole table ("Distance: 585km. Time: 5:53.") sums it up and names no column.
+    if (head && [...head.cells].some(c => c.colSpan > 1) && ![...head.cells].some(c => c.tagName === 'TH')) {
+      for (const c of head.cells) {
+        const t = (c.innerText || '').replace(/\s+/g, ' ').trim();
+        if (/\d/.test(t) && t.length < 200 && !texts.includes(t)) texts.unshift(t);
+      }
+      head = null;
+    }
     const body = [...table.tBodies].flatMap(b => [...b.rows]);
     const first = head || (body[0] && [...body[0].cells].every(c => c.tagName === 'TH') ? body[0] : null);
     if (!first) continue;
@@ -602,6 +630,7 @@ class BrowserDriver(UIDriver):
         self._context = None
         self.page = None
         self._last: list[Element] = []
+        self._endless: set[str] = set()  # signs of loading that did not go away (see settle)
         self._requests: dict[Any, float] = {}  # open requests -> when they started
         self.load_error = ""  # why the last page load failed (net::ERR_CERT_AUTHORITY_INVALID ...), or ""
         self.http_status: int | None = None  # HTTP status of the last page the main frame loaded
@@ -934,7 +963,9 @@ class BrowserDriver(UIDriver):
 
     async def settle(self, max_s: float = SETTLE_MAX_S) -> float:
         """Waits until the page is done reacting: no request of the page open (long polls aside) and the DOM
-        quiet for SETTLE_QUIET_MS. Returns the seconds waited. A page that never calms down costs max_s."""
+        quiet for SETTLE_QUIET_MS. Returns the seconds waited. A page that never calms down costs max_s.
+        One that says it is loading is waited for longer: OpenStreetMap's route was read as "Loading...", without its
+        distance. A sign that never goes away is waited for once."""
         import asyncio
         import time
 
@@ -950,7 +981,21 @@ class BrowserDriver(UIDriver):
             if not busy and quiet_ms >= SETTLE_QUIET_MS:
                 break
             await asyncio.sleep(0.1)
+        while sign := await self._loading_sign():
+            if time.monotonic() - start > LOADING_MAX_S:
+                self._endless.add(sign)
+                break
+            await asyncio.sleep(0.15)
         return time.monotonic() - start
+
+    async def _loading_sign(self) -> str:
+        try:
+            sign = await self.page.evaluate(LOADING_JS)
+        except Exception:  # noqa: BLE001 - navigating, or a page that does not run scripts
+            return ""
+        if not sign:
+            self._endless.clear()  # it did go away: a slow answer, and the next one is waited for again
+        return "" if sign in self._endless else sign
 
     async def reset(self, hard: bool = False) -> None:
         if hard and self.profile_dir and self._context is not None:

@@ -50,11 +50,12 @@ from urllib.parse import urlparse
 
 import httpx
 
-VERSION = "0.8.19"  # of the nightskill this file came with (tests/test_updates.py: the package's own)
+VERSION = "0.9.0"  # of the nightskill this file came with (tests/test_updates.py: the package's own)
 SANDBOX_URL = os.environ.get("NIGHTSKILL_SANDBOX_URL", "http://localhost:7001").rstrip("/")
 _launched: set[str] = set()
 _moved_to = ""  # the daemon this process found on the next port, when the one at the usual address runs other apps
 _acted = False  # whether the tool running now did anything in the app yet
+REFUSED = "the app answered with a message"  # a message box where the tool expected to be done
 CHECK_FAILED = "the tool ran, then the read tool that checks it failed"  # a generated test's check call
 
 
@@ -455,7 +456,11 @@ def _selector(step: dict[str, Any], params: dict[str, Any]) -> dict[str, Any]:
     return sel
 
 
+LOADING = re.compile(r"^\W*(loading|please wait|searching|calculating|processing)\W*$", re.I)
+
+
 def _read(step: dict[str, Any], params: dict[str, Any]) -> str:
+    global _warning
     # Counters and labels update a moment after the input that changed them (search results, totals).
     # Nothing tells that one is still to come, so a read is never sooner after the last action than READ_AFTER.
     settle = float(os.environ.get("NIGHTSKILL_READ_SETTLE", "0.4"))
@@ -465,6 +470,9 @@ def _read(step: dict[str, Any], params: dict[str, Any]) -> str:
     while not (snap.get("elements") or snap.get("texts")) and time.monotonic() < deadline:
         time.sleep(0.5)  # a page still loading after the last click: nothing to read yet
         snap = snapshot()
+    if snap.get("platform") == "web" and (says := next((m for m in snap.get("messages") or [] if LOADING.match(m)), "")):
+        # The driver waited for it already (LOADING_MAX_S): the site is slow, and the answer is not on the page.
+        _warning = f"{_warning} The page still says {says!r}: the result may be incomplete. Call this tool again.".strip()
     source = step.get("source") or "text0"
     if source == "text0":
         return (snap.get("texts") or [""])[0]
@@ -481,9 +489,7 @@ def _read(step: dict[str, Any], params: dict[str, Any]) -> str:
         if source == "items" and any((e.get("attrs") or {}).get("drawn") for e in snap.get("elements", [])):
             return _json(_items(snap))
         records = _records(snap)
-        if records is not None:
-            return _json(records)
-        return _json(_items(snap))
+        return _json(records if records or (records is not None and not _items(snap)) else _items(snap))
     if source == "fields":
         fields = _fields(snap)
         if any(v not in ("", None, False) for v in fields.values()):
@@ -1296,6 +1302,16 @@ def _asks(window: str) -> str:
     return f", with the buttons {', '.join(map(repr, buttons))}" if 0 < len(buttons) <= 6 else ""
 
 
+def _said(window: str, spec: dict[str, Any]) -> str:
+    """What the message box a tool that acts ended at says, else "". HomeBank answers a payee that is there already with
+    an "Error" box: it was closed as if it were the list the tool had opened, and the call reported success."""
+    if hints(spec)[0]:
+        return ""
+    snap = _look() or {}
+    says = [m for m in snap.get("messages") or [] if m != window] if snap.get("window_title") == window else []
+    return " ".join(says).rstrip(". ")
+
+
 def close_opened(before: tuple[list[str], str] | None) -> bool:
     """Closes the windows a tool left open, so the next call starts from the window it expects: Escape, and for a window
     that does not take it (a report, a list in a window of its own) the window's own close. Whether they are gone."""
@@ -1482,6 +1498,8 @@ def check_done(spec: dict[str, Any], before: tuple[list[str], str] | None, files
     while window and time.monotonic() < deadline:
         time.sleep(0.3)
         window = left_open(before)
+    if window and (said := _said(window, spec)):
+        raise ToolError(f"{REFUSED}, {window!r}: {said[:300]}")
     if window and not files and only_looked(spec) and close_opened(before):
         return False
     if window:
@@ -1508,7 +1526,7 @@ FAILURES = Path(__file__).resolve().parent / "failures.jsonl"
 def record_failure(app: dict[str, Any], spec: dict[str, Any], params: dict[str, Any], error: str) -> None:
     """Notes a tool that no longer works on the app (a control it uses is gone or renamed), for
     `nightskill repair`. Not during the generated tests: a failing test is not the app changing."""
-    if os.environ.get("PYTEST_CURRENT_TEST") or os.environ.get("NIGHTSKILL_NO_FAILURE_LOG"):
+    if os.environ.get("PYTEST_CURRENT_TEST") or os.environ.get("NIGHTSKILL_NO_FAILURE_LOG") or error.startswith(REFUSED):
         return
     try:
         with FAILURES.open("a") as f:
@@ -1530,7 +1548,7 @@ _repairs: dict[str, Any] = {}  # repairs this process started, so a finished one
 def app_changed(error: str) -> bool:
     """A failure that suggests the app changed under the tool: a control it uses is gone or renamed, a window it
     did not expect is open. Not a sandbox that is down or a wrong argument: relearning would not help there."""
-    return bool(CHANGED.search(error or ""))
+    return not (error or "").startswith(REFUSED) and bool(CHANGED.search(error or ""))
 
 
 def repair_dirs() -> list[Path]:
@@ -1690,6 +1708,8 @@ def start_repair(app: dict[str, Any], spec: dict[str, Any], settings: dict[str, 
 def self_repair(app: dict[str, Any], spec: dict[str, Any], error: str) -> str:
     """What the error of a failed call ends with: how to relearn the tool, or that nightskill is relearning it.
     Never raises: the user's error matters more than this note."""
+    if (error or "").startswith(REFUSED):
+        return ""  # the tool works: the app does not want what it was given
     name, tool = app.get("name"), spec.get("name")
     plain = f" If the app changed, `nightskill repair {name}` relearns this tool and tests it again."
     try:
