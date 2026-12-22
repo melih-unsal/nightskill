@@ -1135,6 +1135,8 @@ def grounding_problem(spec: ToolSpec, seen: dict[str, set[str]]) -> str | None:
             role = by_param.get(a.name)
             if role == CELL and CELL_ADDRESS.fullmatch(a.value.strip().upper()):
                 continue  # any address is a cell of the sheet
+            if role == "table row" and any(n.lower().startswith(a.value.strip().lower() + " ") for n in seen.get(role, ())):
+                continue  # a row by its first cell alone, "Armchair" for "Armchair 120": the driver finds it so too
             if role and seen.get(role) and a.value.strip() not in seen[role] \
                     and fold(a.value) not in {fold(n) for n in seen[role]}:
                 near = _close(a.value.strip(), seen[role])
