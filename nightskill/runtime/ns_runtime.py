@@ -461,6 +461,9 @@ def _read(step: dict[str, Any], params: dict[str, Any]) -> str:
     if source == "window":
         return snap.get("window_title", "")
     if source in ("items", "rows"):
+        # A list the app draws itself (a catalog of pictures) beside a table: its items are asked for, not the rows.
+        if source == "items" and any((e.get("attrs") or {}).get("drawn") for e in snap.get("elements", [])):
+            return _json(_items(snap))
         records = _records(snap)
         if records is not None:
             return _json(records)
@@ -1252,6 +1255,17 @@ def left_open(before: tuple[list[str], str] | None) -> str | None:
     return front if len(now) > len(was) and _bare(front) and _bare(front) not in was else None
 
 
+def _asks(window: str) -> str:
+    """The buttons of a window that waits, for the error: "Save" with "Overwrite" and "Cancel" is a question, and
+    whoever fixes the tool learns how to answer it."""
+    try:
+        buttons = [e["name"] for e in snapshot().get("elements", [])
+                   if e["role"] in ("push button", "button") and e.get("window") == window and e.get("name")]
+    except Exception:  # noqa: BLE001 - only a hint
+        return ""
+    return f", with the buttons {', '.join(map(repr, buttons))}" if 0 < len(buttons) <= 6 else ""
+
+
 def close_opened(before: tuple[list[str], str] | None) -> bool:
     """Closes the windows a tool left open, so the next call starts from the window it expects: Escape, and for a window
     that does not take it (a report, a list in a window of its own) the window's own close. Whether they are gone."""
@@ -1429,7 +1443,7 @@ def check_done(spec: dict[str, Any], before: tuple[list[str], str] | None, files
             if time.monotonic() > deadline:
                 window = left_open(before)  # a dialog still asking is why: say that
                 if window:
-                    raise ToolError(f"every step ran, but the window {window!r} is still open: the app did not finish")
+                    raise ToolError(f"every step ran, but the window {window!r} is still open{_asks(window)}: the app did not finish")
                 raise ToolError(f"every step ran, but {path} was not {'written' if was is None else 'changed'}")
             time.sleep(0.3)
     # A dialog closes a moment after its last step: GIMP closes Export Image only once the file is written.
@@ -1441,7 +1455,7 @@ def check_done(spec: dict[str, Any], before: tuple[list[str], str] | None, files
     if window and not files and only_looked(spec) and close_opened(before):
         return False
     if window:
-        raise ToolError(f"every step ran, but the window {window!r} is still open: the app did not finish")
+        raise ToolError(f"every step ran, but the window {window!r} is still open{_asks(window)}: the app did not finish")
     return bool(waited)  # True: its read saw the window that has closed since, so it reads again
 
 

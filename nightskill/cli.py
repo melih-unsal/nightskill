@@ -686,14 +686,14 @@ def repair(
 
     The generated server notes every tool call that failed on the app. This explores only what those tools need,
     regenerates them and ships them again once their tests pass; the other tools stay as they are."""
-    from nightskill.generation.render import failures
+    from nightskill.generation.render import NO_REASON, failures
 
     found = failures(app_name)
     names = list(tool or found)
     if not names:
         console.print(f"No tool of {app_name} has failed since it shipped. Name one with --tool to repair it anyway.")
         raise typer.Exit(0)
-    reasons = {n: str((found.get(n) or {}).get("error") or "it no longer works on the app") for n in names}
+    reasons = {n: str((found.get(n) or {}).get("error") or NO_REASON) for n in names}
     _repair(app_name, reasons, budget, lite or sandbox, api_port, daemon_port, no_browser, sandbox)
 
 
