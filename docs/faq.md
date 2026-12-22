@@ -25,7 +25,8 @@ the clicking. See the comparison on the [home page](index.md#why).
 
 ## How much does a run cost?
 
-The runs in the [real runs table](examples.md) cost between $0.026 and $0.227 each on the small model tier.
+Of the 16 apps in the hub, 11 cost under $0.40 each to learn. Large ones cost more: GIMP, with 108 tools, took 2 h 16 min
+and $2.94 ([real runs](examples.md)).
 Every run has a hard USD budget (default `0.50`), and a global cap guards all runs. Local models cost nothing.
 See [Cost and observability](cost.md).
 

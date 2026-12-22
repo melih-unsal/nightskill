@@ -2,7 +2,7 @@
 title: nightskill
 description: >-
   Open source agent that learns any desktop or web app overnight in a sandbox, then writes verified Agent
-  Skills and an MCP server your coding agents can call. Linux, Windows, macOS and web apps; cents per app.
+  Skills and an MCP server your coding agents can call. Linux, Windows, macOS and web apps.
 hide:
   - navigation
   - toc
@@ -137,7 +137,7 @@ ERP screen, a government or bank portal, a desktop program.
 | | A computer use agent, every time | An agent with nightskill tools |
 | --- | --- | --- |
 | How it acts | screenshot, reason, click, repeat | one tool call per task |
-| Model cost | paid on every task, again and again | paid once, while learning (cents per app) |
+| Model cost | paid on every task, again and again | paid once, while learning (most apps in the hub: under $0.40) |
 | Reliability | depends on the model reading pixels | a tool ships only if its test passed on the real app |
 | Risky buttons | found the hard way | marked dangerous while learning and never pressed |
 | Works with | one agent framework | any MCP client, plus Agent Skills for Claude Code, Codex, Gemini CLI, Copilot CLI |
@@ -162,7 +162,7 @@ Those agents fit one-off tasks. nightskill is for the apps your agents use every
   rest are listed in the run's report with the reason.
 - **One tool call instead of a screenshot loop.** Tools return data like an API would: table rows keyed by their
   column headers, form fields, the message the app showed. Choices the app offers are enums in the schema.
-- **Cents per app.** Agents read the accessibility tree, not screenshots, and every run stops at its budget.
+- **Cheap to learn.** 11 of the 16 apps in the hub cost under $0.40 each, GIMP with 108 tools $2.94. Agents read the accessibility tree, not screenshots, and every run stops at its budget.
 - **Learns what you ask for.** Name the tasks with `-t`; a research agent reads about the app on the web first, so
   the explorers go straight to them ([Web research](research.md)).
 - **Signed in as you.** `--account` learns Slack, WhatsApp and other apps with your account, in a separate window,
