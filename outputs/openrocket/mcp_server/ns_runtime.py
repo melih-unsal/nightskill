@@ -40,7 +40,9 @@ import shutil
 import socket
 import subprocess
 import sys
+import threading
 import time
+from collections import deque
 import unicodedata
 from pathlib import Path
 from typing import Any
@@ -289,15 +291,19 @@ def saved_session(url: str) -> dict[str, Any] | None:
     return None
 
 
-def launch(app: dict[str, Any], force: bool = False) -> None:
+def launch(app: dict[str, Any], force: bool = False) -> bool:
     """Launch the app (again when force=True: a clean state), unless it is open in the daemon already.
 
     The first launch of a process goes on with a web app that is open in the slot already, so its data stays:
     an agent's next session (a new MCP server process) sees the task the last one added, even in an app that
-    keeps it in the browser's local storage. force=True starts clean (a test)."""
+    keeps it in the browser's local storage. force=True starts clean (a test).
+
+    True when a desktop app this process worked in was gone (it crashed, or its window was closed) and had to be
+    started again: what was not saved is lost, and the agent has to hear that."""
     h = ensure_daemon(app)
-    if app["name"] in _launched and not force and h.get("app", app["name"]) == app["name"] and h.get("open", True):
-        return  # still there: no other app took its place, and nobody closed its window
+    ours = app["name"] in _launched and not force and h.get("app", app["name"]) == app["name"]
+    if ours and h.get("open", True):
+        return False  # still there: no other app took its place, and nobody closed its window
     url = os.environ.get("NIGHTSKILL_APP_URL")
     if url and app.get("kind") == "web":
         app = {**app, "url": url}  # the app runs somewhere else than where it was learned
@@ -314,6 +320,7 @@ def launch(app: dict[str, Any], force: bool = False) -> None:
             raise ToolError(f"could not launch {app['name']}: {r.text[:200]}")
     _launched.add(app["name"])
     time.sleep(0.5)
+    return ours and app.get("kind") != "web"
 
 
 def reset_app(app: dict[str, Any]) -> None:
@@ -465,6 +472,8 @@ def _read(step: dict[str, Any], params: dict[str, Any]) -> str:
         # A detail page shows its values as text next to their labels, not in fields (a comment box is all
         # that holds a value): what the page says is the record.
         return _json({**({"fields": fields} if fields else {}), "text": _content_texts(snap)})
+    if source == "form":
+        return _json(_form(snap))
     if source == "page":
         return _json(_page(snap))
     if source == "state":
@@ -575,6 +584,174 @@ def _fields(snap: dict[str, Any]) -> dict[str, Any]:
         else:
             out[name] = e.get("value") if e.get("value") is not None else ""
     return out
+
+
+TAB_ROLES = ("page tab", "tab")
+FORM_TABS = 12  # tabs of a form a read opens
+
+
+def form_fields(snap: dict[str, Any], window: str) -> dict[str, tuple[Any, dict[str, Any]]]:
+    """The named fields of one window: name -> (what it holds, a number with its unit: "10 cm", its element)."""
+    out: dict[str, tuple[Any, dict[str, Any]]] = {}
+    for e in snap.get("elements", []):
+        name = (e.get("name") or "").strip().rstrip(":").strip()
+        if e.get("window") != window or e.get("role") not in FIELD_ROLES or not name or name in out:
+            continue
+        if e["role"] in ("checkbox", "check box", "switch"):
+            out[name] = ("checked" in (e.get("states") or []), e)
+        elif e["role"] != "slider":
+            unit = (e.get("attrs") or {}).get("unit") or ""
+            out[name] = (f"{e.get('value') or ''} {unit}".strip(), e)
+    return out
+
+
+def add_tab(form: dict[str, tuple[Any, dict[str, Any]]], tab: str,
+            fields: dict[str, tuple[Any, dict[str, Any]]]) -> list[str]:
+    """Puts the fields one tab shows into the form's record: the names added. A name another tab has too is told
+    apart by the tab ("Shoulder: Length"); a field that stays while the tabs change is listed once."""
+    added = []
+    for name, (value, el) in fields.items():
+        if name in form:
+            if form[name][1].get("path") == el.get("path"):
+                continue  # the same control: it is above the tabs
+            name = f"{tab}: {name}"
+        if name not in form:
+            form[name] = (value, el)
+            added.append(name)
+    return added
+
+
+def form_tables(snap: dict[str, Any], window: str, limit: int = 60) -> list[list[dict[str, str]]]:
+    """The tables of one window, each as records keyed by its column headers."""
+    out = []
+    for t in snap.get("tables") or []:
+        if t.get("window") == window and any(str(c).strip() for c in t.get("columns") or []):
+            rows = _records({"tables": [{**t, "rows": (t.get("rows") or [])[:limit]}]})
+            if rows:
+                out.append(rows)
+    return out
+
+
+def form_tabs(snap: dict[str, Any], window: str) -> list[dict[str, Any]]:
+    return [e for e in snap.get("elements", []) if e.get("role") in TAB_ROLES and e.get("window") == window
+            and (e.get("name") or "").strip() and "insensitive" not in (e.get("states") or [])][:FORM_TABS]
+
+
+# The form of a web page ---------------------------------------------------------------------------------------
+
+SAVE_RX = re.compile(r"^(save|save changes|update|submit|create|add|apply|ok|done|confirm|register|publish draft)$", re.I)
+WEB_FIELD_ROLES = ("textbox", "combobox", "checkbox", "switch", "spinbutton")
+_FORM_IN_PATH = re.compile(r"^(.*/form\d+)(?=/|$)")
+SCREENS = 8  # screens of a long page a form read scrolls through
+SCROLL_S = 0.2  # for the page to have moved
+
+
+def web_form(elements: list[dict[str, Any]]) -> tuple[dict[str, dict[str, Any]], dict[str, Any] | None]:
+    """The record a page edits: (its labeled fields by name, the button that saves them). Of a page's forms the one
+    with a save button and the most fields: never its search box, its menu, the fields of a table's rows (they are
+    other records) or a password."""
+    groups: dict[str, dict[str, dict[str, Any]]] = {}
+    saves: dict[str, dict[str, Any]] = {}
+    for e in elements:
+        path, attrs, role = e.get("path") or "", e.get("attrs") or {}, e.get("role")
+        m = _FORM_IN_PATH.match(path)
+        form = m.group(1) if m else ""
+        name = (e.get("name") or "").strip().rstrip(":*").strip()
+        if role == "button" and SAVE_RX.match(name):
+            saves.setdefault(form, e)
+        if role not in WEB_FIELD_ROLES or attrs.get("type") == "password" or attrs.get("search") or attrs.get("type") == "search" \
+                or not name or re.search(r"/(nav|header|thead|tbody|tr)\d+(/|$)", path[len(form):] if form else path) \
+                or (" " not in name and re.search(r"[_\d]", name)):
+            continue
+        groups.setdefault(form, {}).setdefault(name, e)
+    best = max((g for g in groups if g in saves), key=lambda g: len(groups[g]), default=None)
+    return (groups[best], saves[best]) if best is not None else ({}, None)
+
+
+def web_value(e: dict[str, Any]) -> Any:
+    if e.get("role") in ("checkbox", "switch"):
+        return "checked" in (e.get("states") or [])
+    return e.get("value") or ""
+
+
+def _web_page(snap: dict[str, Any]) -> list[dict[str, Any]]:
+    """The controls of the whole page: a snapshot lists the ones on the screen, so a long page is scrolled."""
+    seen = {e.get("path"): e for e in snap.get("elements") or []}
+    for _ in range(SCREENS):
+        _act({"kind": "scroll", "delta": 5})
+        time.sleep(SCROLL_S)
+        new = [e for e in snapshot().get("elements") or [] if e.get("path") not in seen]
+        if not new:
+            break
+        seen.update({e.get("path"): e for e in new})
+    return list(seen.values())
+
+
+def record_link(elements: list[dict[str, Any]], item: str, opener: str = "",
+                tables: list[dict[str, Any]] | None = None) -> dict[str, Any] | None:
+    """The link that opens the record `item` of a list: the one of that name in the list's rows, else the one of the
+    only row that shows the text (`opener`: the link every row has, "Edit"). None when no row has it; an error when
+    several do, for a tool must never change the first of two records that share a name."""
+    links = [e for e in elements if e.get("role") == "link" and (e.get("attrs") or {}).get("href")
+             and re.search(r"/(tbody|tr)\d+(/|$)", e.get("path") or "")]
+    shows = lambda e: f" {item} " in f" {' '.join(str(e['attrs'].get('context') or '').split())} "  # noqa: E731
+    if opener:  # the rows with a cell that says just that: "Lamp" is not "Lamp, large"
+        links = [e for e in links if (e.get("name") or "").strip() == opener]
+        table = max((t for t in tables or [] if t.get("columns")), key=lambda t: len(t.get("rows") or []), default={})
+        exact = {i for i, r in enumerate(table.get("rows") or []) if item in {" ".join(str(v or "").split()) for v in r}}
+        in_row = lambda e: (m := re.search(r"/tr(\d+)(/|$)", e["path"])) and int(m.group(1)) in exact  # noqa: E731
+        named = {e["attrs"]["href"]: e for e in links if in_row(e) and shows(e)}
+    else:
+        named = {e["attrs"]["href"]: e for e in links if (e.get("name") or "").strip() == item}
+    # Else by its row's text; of a row's several links the first is the record's own.
+    rows: dict[str, dict[str, Any]] = {}
+    for e in links if len(item) > 2 and not named else ():
+        if shows(e):
+            rows.setdefault(str(e["attrs"].get("context")), e)
+    found = list((named or rows).values())
+    if len(found) > 1:
+        what = "; ".join(" ".join(str(e["attrs"].get("context") or e.get("name")).split())[:120] for e in found[:5])
+        raise ToolError(f"{len(found)} records match {item!r}, nothing was opened or changed: {what}. "
+                        "Give a value that only the right one shows.")
+    return found[0] if found else None
+
+
+def _open_record(step: dict[str, Any], params: dict[str, Any]) -> None:
+    item = " ".join((_fill(step.get("name"), params) or "").split())
+    for wait in (0.0, 0.5, 1.0, 2.0):  # the list may still be loading
+        time.sleep(wait)
+        snap = snapshot()
+        if (link := record_link(_web_page(snap), item, step.get("text") or "", snap.get("tables"))) is not None:
+            _act({"kind": "navigate", "text": link["attrs"]["href"]})
+            return
+    raise ToolError(f"no record {item!r} in the list, nothing was opened or changed")
+
+
+def _form(snap: dict[str, Any]) -> dict[str, Any]:
+    """The open form as one record: the fields of the front window, each of its tabs opened in turn. On the web the
+    fields of the page's record."""
+    if snap.get("platform") == "web":
+        return {name: web_value(e) for name, e in web_form(_web_page(snap))[0].items()}
+    window = snap.get("window_title") or ""
+    form: dict[str, tuple[Any, dict[str, Any]]] = {}
+    tables: dict[str, Any] = {}
+    tabs = form_tabs(snap, window)
+
+    def take_tables(where: str) -> None:
+        for rows in form_tables(snap, snap.get("window_title") or window):
+            if rows not in tables.values():  # a table above the tabs shows on each of them
+                tables[where if where not in tables else f"{where} {len(tables) + 1}"] = rows
+    if not tabs:
+        add_tab(form, "", form_fields(snap, window))
+        take_tables("table")
+    for i, tab in enumerate(tabs):
+        if i or "selected" not in (tab.get("states") or []):
+            _act({"kind": "click", "selector": {"role": tab["role"], "name": tab["name"]}})
+            time.sleep(0.2)
+            snap = snapshot()
+        add_tab(form, tab["name"], form_fields(snap, snap.get("window_title") or window))
+        take_tables(tab["name"])
+    return {**{name: value for name, (value, _) in form.items()}, **tables}
 
 
 def _content_texts(snap: dict[str, Any], limit: int = 40) -> list[str]:
@@ -756,6 +933,7 @@ def _skips_menu(steps: list[dict[str, Any]], i: int, params: dict[str, Any]) -> 
 
 
 def run_steps(steps: list[dict[str, Any]], params: dict[str, Any]) -> str:
+    _changes.clear()
     try:
         return _run_steps(steps, params)
     except BaseException as exc:
@@ -790,8 +968,11 @@ def _run_steps(steps: list[dict[str, Any]], params: dict[str, Any]) -> str:
         elif op in ("click", "double_click", "select", "drag", "click_each_char") and \
                 step.get("role") not in ("menu", "menu item"):
             _menu_paths.clear()  # a button or a list may choose another tool
-        if op == "click" and step.get("state") in ("on", "off") and _is_on(step, params) == (step["state"] == "on"):
-            pass  # the toggle is already as the tool wants it: a click would turn it back
+        if op == "click" and step.get("record"):
+            _open_record(step, params)
+        elif op == "click" and step.get("state") in ("on", "off") and _is_on(step, params) == (step["state"] == "on"):
+            # The toggle is already as the tool wants it: a click would turn it back.
+            _changes.append(f"{_fill(step.get('name'), params)} was {step['state']} already")
         elif op == "click" and step.get("optional"):
             # A question the app asks only sometimes ("Replace?" when the file is there already): answered when
             # it shows, else the tool goes on.
@@ -804,10 +985,13 @@ def _run_steps(steps: list[dict[str, Any]], params: dict[str, Any]) -> str:
             sel = _selector(step, params)
             if op == "select" and step.get("choices"):
                 sel = _shown_as(sel, step["choices"])
-            _act({"kind": op, "selector": sel, "text": _fill(step.get("text"), params)})
+            res = _act({"kind": op, "selector": sel, "text": _fill(step.get("text"), params)})
+            if op == "select" or step.get("state"):
+                _note_change(step, res, step.get("state") or _fill(step.get("text"), params))
         elif op == "type":
-            _act({"kind": "type", "selector": _selector(step, params), "text": _fill(step.get("text"), params),
-                  "clear": bool(step.get("clear"))})
+            res = _act({"kind": "type", "selector": _selector(step, params), "text": _fill(step.get("text"), params),
+                        "clear": bool(step.get("clear"))})
+            _note_change(step, res, _fill(step.get("text"), params))
         elif op == "key":
             _act({"kind": "key", "keys": _fill(step.get("keys"), params)})
         elif op == "draw":  # an image editor's canvas: points in the image's own pixels ("x,y x,y; x,y x,y")
@@ -907,6 +1091,30 @@ def prepared(spec: dict[str, Any]) -> list[dict[str, Any]]:
                 st = {**st, "choices": [*picks, *([st["name"]] if st.get("name") else [])]}
         steps.append(st)
     return steps
+
+
+_SLOT = re.compile(r"\{(\w+)\}")
+
+
+def chosen(spec: dict[str, Any], steps: list[dict[str, Any]], params: dict[str, Any]) -> list[dict[str, Any]]:
+    """The steps a call runs: a step of an optional argument the call left out is skipped (one tool sets any of a
+    form's fields), and a check box is clicked only when it is not yet as its argument says."""
+    optional = {p["name"] for p in spec.get("params", []) if p.get("optional") and p.get("default") is None}
+    if not optional:
+        return steps
+    if not optional & set(params) and spec.get("form") == "set":
+        raise ToolError(f"nothing to do: give at least one of {', '.join(sorted(optional))}")
+    out = []
+    for st in steps:
+        uses = set(_SLOT.findall(" ".join(str(st.get(k) or "") for k in ("name", "text", "keys"))))
+        if st.get("param"):
+            uses.add(st["param"])
+        if (uses & optional) - set(params) or (st.get("when") and not set(st["when"]) & set(params)):
+            continue
+        if st.get("op") == "click" and isinstance(params.get(st.get("param") or ""), bool):
+            st = {**st, "state": "on" if params[st["param"]] else "off"}
+        out.append(st)
+    return out
 
 
 _hosts: dict[str, bool] = {}
@@ -1026,30 +1234,182 @@ def _windows() -> tuple[list[str], str] | None:
     return list(snap.get("windows") or []), snap.get("window_title") or ""
 
 
+def _bare(title: str) -> str:
+    """A window's title without the mark of unsaved changes ("*A rocket (a.ork)")."""
+    return title.strip().lstrip("*").strip()
+
+
 def left_open(before: tuple[list[str], str] | None) -> str | None:
     """The window a tool opened and left open (a dialog still asking something), else None. A window whose title
-    changed (the image's, after a save) is the same window: only one more than before counts."""
+    changed (the image's, after a save) is the same window: only one more than before counts. So is the main window
+    with a '*' for unsaved changes, and a window without a title is a tooltip: an edited document and a tooltip
+    together read as "the app did not finish", and six tools that worked failed their tests."""
     after = _windows()
     if before is None or after is None:
         return None
-    (was, _), (now, front) = before, after
-    return front if len(now) > len(was) and front and front not in was else None
+    was, now = ([_bare(w) for w in windows if _bare(w)] for windows in (before[0], after[0]))
+    front = after[1]
+    return front if len(now) > len(was) and _bare(front) and _bare(front) not in was else None
 
 
 def close_opened(before: tuple[list[str], str] | None) -> bool:
-    """Cancels the windows a failed tool left open, so the next call starts from the window it expects. Whether
-    it closed one."""
-    closed = False
-    for _ in range(4):
-        if left_open(before) is None:
-            return closed
+    """Closes the windows a tool left open, so the next call starts from the window it expects: Escape, and for a window
+    that does not take it (a report, a list in a window of its own) the window's own close. Whether they are gone."""
+    if left_open(before) is None:
+        return False
+    for keys in ("Escape", "Escape", "alt+F4", "Escape", "alt+F4"):
         try:
-            _act({"kind": "key", "keys": "Escape"})
+            _act({"kind": "key", "keys": keys})
         except Exception:  # noqa: BLE001 - only a clean up
-            return closed
-        closed = True
+            return False
         time.sleep(0.4)
-    return closed
+        if left_open(before) is None:
+            return True
+    return False
+
+
+_CLOSES = re.compile(r"^_?(close|cancel|dismiss|done)$", re.I)
+
+
+def only_looked(spec: dict[str, Any]) -> bool:
+    """Whether the window a tool left open was only there to be read: the tool has its answer, then tried to leave
+    (Escape, Close), or it changes nothing at all. A form that did not take its OK is not that."""
+    steps = [st for st in spec.get("steps") or [] if st.get("op") != "wait"]
+    last = max((i for i, st in enumerate(steps) if st.get("op") == "read"), default=None)
+    if last is None:
+        return False
+    leaves = steps[last + 1:]
+    if leaves:
+        return all((st.get("op") == "key" and (st.get("keys") or "") in ("Escape", "ctrl+w", "alt+F4"))
+                   or (st.get("op") == "click" and _CLOSES.match((st.get("name") or "").strip())) for st in leaves)
+    return hints(spec)[0]
+
+
+# What a call did, for the agent that made it -------------------------------------------------------------------
+#
+# A tool's result says what it read, which is not always what it changed: a form closes, and the window title is
+# all there is to return. The app's controls before and after the call say it exactly and at no cost (no model, no
+# screenshot, no key), so each tool that acts answers {"result": ..., "explanation": "Length: 10 -> 5 cm; ..."}.
+
+_changes: list[str] = []  # what the steps of the running call set, with what was there before
+EXPLAIN_MAX = 700
+_VALUE_ROLES = ("text", "textbox", "entry", "spin button", "spinbutton", "combo box", "combobox")
+_LIST_ROLES = ("tree item", "list item", "listitem")
+
+
+def explaining() -> bool:
+    return os.environ.get("NIGHTSKILL_EXPLAIN", "").strip().lower() not in ("0", "off", "false", "no")
+
+
+def _note_change(step: dict[str, Any], res: Any, new: str | None) -> None:
+    """Notes a field a step set: its value before is in the driver's answer (the control as it was found)."""
+    was = (res or {}).get("target") if isinstance(res, dict) else None
+    if not isinstance(was, dict) or new is None or not (was.get("name") or "").strip() or was.get("role") == "password text":
+        return
+    states, unit = was.get("states") or [], (was.get("attrs") or {}).get("unit") or ""
+    old = ("on" if "checked" in states else "off") if step.get("state") else str(was.get("value") or "").strip()
+    name, new = was["name"].strip().rstrip(":"), str(new)
+    _changes.append(f"{name} was {new[:60]} already" if old == new else
+                    f"{name}: {old[:60] or 'empty'} -> {new[:60]}{' ' + unit if unit else ''}")
+
+
+def _look() -> dict[str, Any] | None:
+    try:
+        return snapshot()
+    except Exception:  # noqa: BLE001 - only an observation
+        return None
+
+
+def _values(snap: dict[str, Any]) -> dict[tuple[str, str], str]:
+    out: dict[tuple[str, str], str] = {}
+    for e in snap.get("elements") or []:
+        name = (e.get("name") or "").strip()
+        if not name:
+            continue
+        if e.get("role") in _VALUE_ROLES and e.get("value") is not None:
+            out.setdefault((e.get("window", "").lstrip("*"), name), str(e["value"])[:80])
+        elif e.get("role") in ("check box", "checkbox", "radio button", "switch"):
+            out.setdefault((e.get("window", "").lstrip("*"), name), "on" if "checked" in (e.get("states") or []) else "off")
+    return out
+
+
+def _table_rows(snap: dict[str, Any]) -> dict[tuple, dict[str, str]]:
+    """Every row of every table on screen, by its table's headers and its first cell that holds a value."""
+    out: dict[tuple, dict[str, str]] = {}
+    for t in snap.get("tables") or []:
+        cols = [str(c).strip() for c in t.get("columns") or []]
+        for row in t.get("rows") or []:
+            cells = [str(c or "").strip() for c in row]
+            first = next((c for c in cells if c), "")
+            if first:
+                out.setdefault((tuple(cols), first), {c: v for c, v in zip(cols, cells) if c})
+    return out
+
+
+def screen_changes(before: dict[str, Any], after: dict[str, Any]) -> list[str]:
+    """What is different on the screen, in the app's own words: windows, table cells, fields, rows of lists."""
+    out: list[str] = []
+    was, now = [w for w in before.get("windows") or [] if w], [w for w in after.get("windows") or [] if w]
+    bare = {w.lstrip("*") for w in was}
+    out += [f"window '{w}' opened" for w in now if w.lstrip("*") not in bare]
+    out += [f"window '{w}' closed" for w in was if w.lstrip("*") not in {x.lstrip("*") for x in now}]
+    if any(w.startswith("*") and w.lstrip("*") in bare and w not in was for w in now):
+        out.append("the document has unsaved changes now")
+    rows_was, rows_now = _table_rows(before), _table_rows(after)
+    seen_tables = {k[0] for k in rows_was}
+    for key, row in rows_now.items():
+        if key[0] not in seen_tables:
+            continue  # its table was not on the screen before: nothing to compare with
+        old = rows_was.get(key)
+        if old is None:
+            out.append(f"new row {key[1]!r}")
+            continue
+        diff = [f"{c} {old.get(c) or 'empty'} -> {v or 'empty'}" for c, v in row.items() if old.get(c, "") != v]
+        if diff:
+            out.append(f"{next((v for v in row.values() if v and v == key[1]), key[1])}: {', '.join(diff[:6])}")
+    now_tables = {k[0] for k in rows_now}
+    out += [f"row {k[1]!r} is gone" for k in rows_was if k[0] in now_tables and k not in rows_now]
+    val_was, val_now = _values(before), _values(after)
+    out += [f"{k[1]}: {val_was[k] or 'empty'} -> {v or 'empty'}" for k, v in val_now.items() if k in val_was and val_was[k] != v]
+    lists_was = [e["name"] for e in before.get("elements") or [] if e.get("role") in _LIST_ROLES and e.get("name")]
+    lists_now = [e["name"] for e in after.get("elements") or [] if e.get("role") in _LIST_ROLES and e.get("name")]
+    if lists_was and lists_now:
+        out += [f"{n!r} is in the list now" for n in dict.fromkeys(lists_now) if n not in lists_was][:5]
+        out += [f"{n!r} is not in the list any more" for n in dict.fromkeys(lists_was) if n not in lists_now][:5]
+    return out
+
+
+_tables_seen: dict[tuple, dict[str, Any]] = {}  # headers -> the table as an earlier call of this session left it
+
+
+def _with_known_tables(before: dict[str, Any], after: dict[str, Any]) -> dict[str, Any]:
+    """The screen before the call, with the tables only the screen after it shows as they were seen last: "run the
+    simulations" goes to their page itself, and what changed there is the table of the run before."""
+    def key(t: dict[str, Any]) -> tuple:
+        return tuple(str(c) for c in t.get("columns") or [])
+    here = {key(t) for t in before.get("tables") or []}
+    known = [_tables_seen[key(t)] for t in after.get("tables") or [] if key(t) not in here and key(t) in _tables_seen]
+    for t in [*(before.get("tables") or []), *(after.get("tables") or [])]:
+        _tables_seen[key(t)] = t
+    return {**before, "tables": [*(before.get("tables") or []), *known]}
+
+
+def explain(before: dict[str, Any] | None, after: dict[str, Any] | None) -> str:
+    """One line on what the call did: what its steps set, then what else changed on the screen. "" when it cannot
+    tell: a table that shows for the first time has nothing to be compared with."""
+    parts = list(_changes)
+    new_table = False
+    if before is not None and after is not None:
+        before = _with_known_tables(before, after)
+        cols = [t.get("columns") for t in before.get("tables") or []]
+        new_table = any(t.get("columns") not in cols for t in after.get("tables") or [])
+        parts += [c for c in screen_changes(before, after) if not any(c in p or p in c for p in parts)]
+    if not parts and new_table:
+        return ""
+    if not parts:
+        return "no control, table or window the app shows is different after the call"
+    line = "; ".join(dict.fromkeys(parts))
+    return line if len(line) <= EXPLAIN_MAX else line[:EXPLAIN_MAX - 4].rsplit("; ", 1)[0] + "; ..."
 
 
 def with_window(out: str) -> str:
@@ -1078,6 +1438,8 @@ def check_done(spec: dict[str, Any], before: tuple[list[str], str] | None, files
     while window and time.monotonic() < deadline:
         time.sleep(0.3)
         window = left_open(before)
+    if window and not files and only_looked(spec) and close_opened(before):
+        return False
     if window:
         raise ToolError(f"every step ran, but the window {window!r} is still open: the app did not finish")
     return bool(waited)  # True: its read saw the window that has closed since, so it reads again
@@ -1559,8 +1921,64 @@ def _nothing_done(app: dict[str, Any], spec: dict[str, Any], params: dict[str, A
     return told
 
 
+_explanation = ""  # of the last call
+_warning = ""  # of the last call: the app was started again, what was not saved is gone
+
+
+TURN_WAIT = 40.0  # seconds a call waits for the ones before it: agents give up on a call after about 60
+
+
+class _Turns:
+    """One tool at a time, in the order they were called. An agent sends several calls at once ("set the length" and
+    "run the simulations"), the server runs each in a thread of its own, and there is one app with one mouse: their
+    clicks mixed, and a call for Simulation 4 read Simulation 1."""
+
+    def __init__(self) -> None:
+        self._lock, self._waiting = threading.Lock(), deque()
+        self._holder: int | None = None
+
+    def __enter__(self) -> None:
+        me = threading.get_ident()
+        with self._lock:
+            if self._holder is None and not self._waiting:
+                self._holder = me
+                return
+            turn = threading.Event()
+            self._waiting.append((turn, me))
+        if turn.wait(TURN_WAIT):
+            return
+        with self._lock:
+            if turn.is_set():
+                return  # its turn came in this very moment
+            self._waiting.remove((turn, me))
+        # Not run later: the agent has given up on it by then, and would not know that the app changed after all.
+        raise ToolError("nothing was done: the app is still busy with the calls sent before this one. Call this tool "
+                        "again, and send calls to this app one at a time")
+
+    def __exit__(self, *exc: object) -> None:
+        with self._lock:
+            if self._waiting:
+                turn, self._holder = self._waiting.popleft()
+                turn.set()
+            else:
+                self._holder = None
+
+
+_turns = _Turns()
+
+
+def call_tool(app: dict[str, Any], spec: dict[str, Any], params: dict[str, Any]) -> dict[str, str]:
+    """run_tool as an agent gets it: {"result": what the tool returns} and, for a tool that acts, "explanation";
+    "warning" when the app had to be started again."""
+    with _turns:
+        out = run_tool(app, spec, params)
+        return {"result": out, **({"explanation": _explanation} if _explanation else {}),
+                **({"warning": _warning} if _warning else {})}
+
+
 def run_tool(app: dict[str, Any], spec: dict[str, Any], params: dict[str, Any]) -> str:
-    global _trace
+    global _trace, _explanation, _warning
+    _explanation = _warning = ""
     tracing = bool(os.environ.get("NIGHTSKILL_TRACE_FILE"))
     _trace = {"tool": spec.get("name"), "steps": [], "seen": [], "done": 0} if tracing else None
     error = ""
@@ -1575,23 +1993,34 @@ def run_tool(app: dict[str, Any], spec: dict[str, Any], params: dict[str, Any]) 
 
 
 def _run_tool(app: dict[str, Any], spec: dict[str, Any], params: dict[str, Any]) -> str:
-    global _acted
+    global _acted, _explanation, _warning
     started, _acted = time.monotonic(), False
+    tell = explaining() and not hints(spec)[0] and not spec.get("untested")
     try:
         verdict = gate(app, spec, params)
     except ToolError as exc:
         audit(app, spec, params, "denied" if "did not run" in str(exc) else "waiting", False, str(exc), 0)
         raise
     try:
-        launch(app)
+        again = launch(app)
     except Exception as exc:  # the sandbox is down, the app did not start: the audit log still has the call
         audit(app, spec, params, verdict, False, str(exc), time.monotonic() - started)
         raise ToolError(f"{str(exc).rstrip('.')}.{_nothing_done(app, spec, params, verdict)}") from exc
+    if again:
+        _warning = (f"{app.get('title') or app.get('name')} had closed since the last call (a crash, or its window was "
+                    "closed) and was started again: changes that were not saved are gone.")
+        if not hints(spec)[0]:  # it would act on another state than the agent has in mind
+            audit(app, spec, params, verdict, False, _warning, time.monotonic() - started)
+            raise ToolError(f"nothing was done: {_warning} Look at what is there now, make the lost changes again if "
+                            f"they are needed, then call this tool again.{_nothing_done(app, spec, params, verdict)}")
     before: tuple[list[str], str] | None = None
     try:
-        params = full_paths(spec, params)
-        before, files = _windows(), files_to_write(spec, params)
-        out = (run_outward if spec.get("untested") else run_steps)(prepared(spec), params)
+        defaults = {p["name"]: p["default"] for p in spec.get("params", []) if p.get("default") is not None}
+        params = full_paths(spec, {**defaults, **{k: v for k, v in params.items() if v is not None}})
+        first = _look()
+        before = (list(first.get("windows") or []), first.get("window_title") or "") if first else None
+        files = files_to_write(spec, params)
+        out = (run_outward if spec.get("untested") else run_steps)(chosen(spec, prepared(spec), params), params)
         reads = [st for st in spec["steps"] if st.get("op") == "read"]
         if check_done(spec, before, files) and reads and (reads[-1].get("source") or "text0") in ("window", "text0"):
             out = _read(reads[-1], params)  # the window title now, not the dialog's that was closing
@@ -1599,6 +2028,8 @@ def _run_tool(app: dict[str, Any], spec: dict[str, Any], params: dict[str, Any])
             out = with_window(out)
         if files:
             out = f"{out}\n{saved_note(files)}"
+        if tell:
+            _explanation = explain(first, _look())
     except ToolError as exc:
         # The sandbox answered, the app did not do what the tool expects: the app may have changed.
         if _trace is not None:

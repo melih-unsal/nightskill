@@ -3,16 +3,39 @@
     {
       "github": "melih-unsal",
       "tools": [
-        "openrocket_list_configurations",
-        "openrocket_list_motors",
-        "openrocket_read_file_name",
+        "openrocket_add_simulation",
+        "openrocket_delete_configuration",
+        "openrocket_duplicate_component",
+        "openrocket_duplicate_configuration",
+        "openrocket_edit_simulation",
+        "openrocket_move_component_down",
+        "openrocket_read_component_analysis",
+        "openrocket_read_configuration",
+        "openrocket_read_openrocket_debug_log",
+        "openrocket_read_rocket_optimization",
+        "openrocket_read_scale_design",
+        "openrocket_read_simulation",
+        "openrocket_read_simulations",
+        "openrocket_reset_launch_conditions",
         "openrocket_run_simulations",
+        "openrocket_save_as_overwrite",
+        "openrocket_save_decal",
+        "openrocket_save_default_launch_conditions",
         "openrocket_save_design_as",
-        "openrocket_set_body_tube_length",
-        "openrocket_set_fins",
-        "openrocket_set_nose_cone"
+        "openrocket_scale_design",
+        "openrocket_set_body_tube",
+        "openrocket_set_centering_ring",
+        "openrocket_set_ignition",
+        "openrocket_set_launch_lug",
+        "openrocket_set_mass_component",
+        "openrocket_set_motor",
+        "openrocket_set_nose_cone",
+        "openrocket_set_parachute",
+        "openrocket_set_shock_cord",
+        "openrocket_set_stage",
+        "openrocket_set_trapezoidal_fin_set"
       ],
-      "at": "2026-12-21"
+      "at": "2026-12-22"
     }
   ]
 }
