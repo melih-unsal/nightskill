@@ -42,7 +42,7 @@ def app_runtime_spec(app: dict[str, Any]) -> dict[str, Any]:
 
 def step_text(step: dict[str, Any]) -> str:
     op = step["op"]
-    target = f"{step.get('role')} '{step.get('name')}'" if step.get("role") else ""
+    target = f"{step['role']} '{step['name']}'" if step.get("role") and step.get("name") else step.get("role") or ""
     if op == "click" and step.get("param"):
         return f"Turn {target} on or off, as `{step['param']}` says"
     if op == "read" and step.get("source") == "form":
@@ -221,7 +221,8 @@ def render_skills(app: dict[str, Any], tools: list[ToolSpec], status: dict[str, 
         content = _env.get_template("SKILL.md.j2").render(
             skill_name=name, description=desc.replace("\n", " ")[:1000], title=t.name.replace("_", " ").title(), t=t,
             app=app, run_id=run_id, date=date, status=status.get(t.name, "candidate"),
-            steps=[step_text(s.model_dump()) for s in t.steps], evidence=", ".join(f"L2#{e}" for e in t.evidence) or "-",
+            steps=[step_text(s.model_dump()) + (f": {why}" if why else "")
+                   for s, why in zip(t.steps, [*(t.plan or []), *[""] * len(t.steps)])], evidence=", ".join(f"L2#{e}" for e in t.evidence) or "-",
             warnings=warnings[:3], workflows=for_tool(flows, t.name),
         )
         (d / "SKILL.md").write_text(content)

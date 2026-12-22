@@ -21,13 +21,14 @@ from nightskill.config import load_models_config
 from nightskill.log import get_logger
 
 # Roles that send a screenshot: a provider with a `vision_model` answers them with that model, not the tier's.
-VISION_ROLES = ("vision_fallback", "vision_locate", "captcha", "access", "home_reader")
+VISION_ROLES = ("vision_fallback", "vision_locate", "captcha", "access", "home_reader", "teacher")
 # Roles added after a release: used when the models.yaml in the folder nightskill runs in predates them.
 BUILTIN_ROLES: dict[str, dict[str, Any]] = {
     "task_explorer": {"model": "ANTHROPIC.MEDIUM", "max_tokens": 3000, "effort": "low"},
     "researcher": {"model": "ANTHROPIC.SMALL", "max_tokens": 8000, "effort": "low", "thinking": "disabled"},
     "home_reader": {"model": "ANTHROPIC.SMALL", "max_tokens": 3000, "effort": "low", "thinking": "disabled"},
     "task_planner": {"model": "ANTHROPIC.MEDIUM", "max_tokens": 3000, "effort": "low"},
+    "teacher": {"model": "ANTHROPIC.MEDIUM", "max_tokens": 4000, "effort": "low"},
     "page_writer": {"model": "ANTHROPIC.SMALL", "max_tokens": 3500, "effort": "low", "thinking": "disabled"},
 }
 

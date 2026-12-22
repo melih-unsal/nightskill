@@ -1,0 +1,915 @@
+"""Teach by doing: an agent does a task in an app once, and what it did becomes a tested tool and a skill.
+
+    nightskill teach homebank "Show the transactions of the account Checking"   # nightskill's own agent does it
+    nightskill teach --mcp                                                      # your agent does it, over MCP
+
+The app opens as a copy of its own. Every action is kept with a picture of the screen and with what it changed there.
+From these come a description, a plan (what was done, in which order, and why) and the tool: steps that went nowhere
+are left out, and what belongs to this one time (the name that was typed, the account that was opened) becomes an
+argument. The tool then runs on a fresh copy of the app, with the values of the demonstration and with other ones, and
+joins the app's MCP server and skills only when it passes. Otherwise nothing is added, and the reason is told.
+
+What was shown is kept in outputs/APP/recordings/ (never published to the hub): the actions, the plan, the pictures.
+"""
+
+from __future__ import annotations
+
+import asyncio
+import base64
+import io
+import json
+import os
+import re
+import shutil
+import subprocess
+import sys
+import tempfile
+import time
+from collections.abc import Callable
+from dataclasses import dataclass, field
+from difflib import SequenceMatcher
+from pathlib import Path
+from typing import Any
+
+from pydantic import BaseModel, Field
+
+from nightskill.record import RecordError, _snake
+
+ACTIONS = ("click", "double_click", "type", "select", "key", "drag", "draw", "open_url")
+SOURCES = {"web": ("page",), "desktop": ("rows", "items", "fields", "window", "texts")}
+SHOT_WIDTH = 900  # pixels: enough to read a dialog, small enough to keep a picture of each step
+MAX_SHOTS = 6  # pictures the description is written from: the first screen, the last one, and between
+MIN_VALUE = 2  # characters: a shorter value ("1") is in too many names to follow it there
+
+
+class TeachError(RecordError):
+    pass
+
+
+# What was shown --------------------------------------------------------------------------------------------------
+
+
+@dataclass
+class Shown:
+    """One action of the demonstration."""
+
+    op: str
+    role: str | None = None
+    name: str | None = None
+    css: str | None = None
+    text: str | None = None
+    keys: str | None = None
+    why: str = ""
+    changed: list[str] = field(default_factory=list)  # what it changed on the screen, in the app's words
+    others: list[str] = field(default_factory=list)  # what else could have been chosen there
+    before: str = ""  # the screen it acted on, and the one it led to: a detour comes back to where it left
+    after: str = ""
+    shot: bytes = b""
+
+    def says(self) -> str:
+        from nightskill.generation.render import step_text
+
+        if self.op == "open_url":
+            return f"Open the page `{self.text}` of the app"
+        return step_text({"op": self.op, "role": self.role, "name": self.name, "text": self.text, "keys": self.keys})
+
+    def data(self) -> dict[str, Any]:
+        return {k: v for k, v in self.__dict__.items() if k not in ("shot", "before", "after", "others") and v}
+
+
+def signature(snap: dict[str, Any]) -> str:
+    """What the screen shows, to tell whether it is the same one again: not where the focus is."""
+    controls = [(e.get("role"), e.get("name"), e.get("value"), sorted({"checked", "selected", "expanded"} & set(e.get("states") or [])),
+                 e.get("window"))
+                for e in snap.get("elements") or []]
+    return json.dumps([re.sub(r"#/?$", "", snap.get("url") or ""), sorted(snap.get("windows") or []), snap.get("texts"), snap.get("tables"), controls],
+                      default=str)
+
+
+def detours(shown: list[Shown]) -> set[int]:
+    """The actions that led back to a screen seen before (a menu opened and closed, a wrong dialog cancelled): what
+    lies between did nothing for the task. Text that is typed never counts as one, wherever it led."""
+    out: set[int] = set()
+    i = 0
+    while i < len(shown):
+        back = next((j for j in range(len(shown) - 1, i - 1, -1) if shown[j].after == shown[i].before), None)
+        if back is not None and shown[i].before and not any(s.op in ("type", "draw") for s in shown[i:back + 1]):
+            out |= set(range(i, back + 1))
+            i = back + 1
+        else:
+            i += 1
+    return out if len(out) < len(shown) else set()
+
+
+# What it means: the notes a model writes from the actions and the pictures, or the agent itself ---------------------
+
+
+class Input(BaseModel):
+    name: str = Field(description="snake_case, what it is: account, title, amount")
+    value: str = Field(description="the value of this demonstration, exactly as it was typed, chosen or clicked")
+    description: str = Field("", description="what to pass, in a few words")
+    other: str = Field("", description="another value that would also work in the app as it is now")
+
+
+class PlanStep(BaseModel):
+    action: int = Field(description="the number of the action")
+    why: str = Field(description="what it does for the task, in a few words")
+    needed: bool = Field(True, description="false for a detour: a wrong menu, a dialog opened and cancelled, a second look")
+
+
+class Notes(BaseModel):
+    name: str = Field(description="snake_case, two to four words, starts with a verb: show_account_transactions")
+    description: str = Field(description="one or two sentences: what the tool does and what it returns, for any input")
+    inputs: list[Input] = Field(default_factory=list)
+    plan: list[PlanStep] = Field(default_factory=list)
+    result: str = Field("", description="a short text on the last screen that shows the task is done, copied exactly")
+
+
+def notes_from_actions(task: str, shown: list[Shown]) -> Notes:
+    """The notes without a model: each typed text is an input, named after its field, and so is a chosen or clicked
+    name the task mentions."""
+    inputs: list[Input] = []
+    for s in shown:
+        value = (s.text if s.op in ("type", "select") else s.name if s.op in ("click", "double_click") else "") or ""
+        if not value.strip() or any(i.value == value for i in inputs):
+            continue
+        if s.op == "type" or (s.role not in ("menu", "menu item") and len(value) >= 3 and _within(value, task)
+                              and any(_plain(o) != _plain(value) for o in s.others)):
+            base = _snake(s.name if s.op != "click" and s.op != "double_click" else s.role or "") or "value"
+            name, n = base, 2
+            while any(i.name == name for i in inputs):
+                name, n = f"{base}_{n}", n + 1
+            inputs.append(Input(name=name, value=value, description=f"What to use for {s.name or 'it'}"
+                                if s.op in ("type", "select") else f"Which {s.role} to open"))
+    words = re.findall(r"[A-Za-z0-9]+", re.sub(r"['\"].*?['\"]", "", task))
+    return Notes(name=_snake(" ".join(words[:4])) or "shown_task", description=task.strip(), inputs=inputs,
+                 plan=[PlanStep(action=n, why=s.why) for n, s in enumerate(shown, 1)])
+
+
+def _plain(text: str | None) -> str:
+    return re.sub(r"\s+", " ", text or "").strip().lower()
+
+
+def _whole(value: str) -> str:
+    """A pattern for `value` that is not a part of a longer word or number: 400 is in "400x300", not in "1400"."""
+    def beside(ch: str) -> str:
+        return r"\d" if ch.isdigit() else r"[^\W\d_]" if ch.isalpha() else r"(?!)"
+    return f"(?<!{beside(value[0])}){re.escape(value)}(?!{beside(value[-1])})"
+
+
+def _within(value: str, text: str | None) -> bool:
+    return bool(value.strip()) and bool(re.search(_whole(_plain(value)), _plain(text)))
+
+
+def _follow(text: str | None, inputs: dict[str, str], field_name: str = "") -> str | None:
+    """`text` with the values of this demonstration replaced by their arguments: the longest value first. Two inputs
+    may have the same value (400 by 400): the one named like the field gets it."""
+    if not text:
+        return text
+    same = [n for n, v in inputs.items() if v == text]
+    if len(same) > 1:
+        words = set(_snake(field_name).split("_"))
+        return "{" + next((n for n in same if words & set(n.split("_"))), same[0]) + "}"
+    parts: list[str] = [text]  # the pieces at odd places are arguments already
+    for name, value in sorted(inputs.items(), key=lambda kv: -len(kv[1])):
+        rx = re.compile(_whole(value))
+        done: list[str] = []
+        for n, piece in enumerate(parts):
+            if n % 2 or (len(value) < MIN_VALUE and piece != value):
+                done.append(piece)
+                continue
+            at = 0
+            for m in rx.finditer(piece):
+                done += [piece[at:m.start()], "{" + name + "}"]
+                at = m.end()
+            done.append(piece[at:])
+        parts = done
+    return "".join(parts)
+
+
+# The tool ----------------------------------------------------------------------------------------------------------
+
+
+def build(app: str, notes: Notes, shown: list[Shown], skip: set[int], source: str, expect: str | None,
+          leave: Shown | None = None) -> Any:
+    """The tool of a demonstration: its steps without those in `skip`, its arguments, its plan, and its tests: the
+    values that were shown and, when it takes any, other ones. `leave` closes the window it left open, once it is read."""
+    from nightskill.generation.specs import (ArgValue, Param, Step, TestCase, ToolSpec, annotate, clean_name, safe_args,
+                                             simple_description)
+
+    from nightskill.drivers.base import ENTRY_ROLES, ROW_ROLES
+
+    prefix = re.sub(r"\W", "_", app)
+    kept = [(n, s) for n, s in enumerate(shown) if n not in skip]
+    if not kept:
+        raise TeachError("nothing was shown: no click, typed text or choice")
+    used: dict[str, Input] = {}
+    for i in notes.inputs:
+        name = _snake(i.name) or "value"
+        if any(u.value == i.value for u in used.values()) and sum(s.op == "type" and s.text == i.value for _, s in kept) < 2:
+            continue  # typed into a search, then clicked in its list: one input. A width and a height of 400 are two
+        if i.value and name not in used and any(_follow(t, {name: i.value}) != t for _, s in kept for t in (s.name, s.text)):
+            used[name] = i
+    values = {n: i.value for n, i in used.items()}
+    whys = {p.action - 1: p.why for p in notes.plan}
+    steps, plan = [], []
+    for n, s in kept:
+        name, text = _follow(s.name, values), _follow(s.text, values, s.name or "")
+        op = "navigate" if s.op == "open_url" else s.op
+        if name != s.name and s.role in {*ENTRY_ROLES, *ROW_ROLES}:
+            # An entry is named after all it shows ("Cheque account 66,93 €"): the input alone finds it, whatever it holds.
+            only = re.findall(r"\{\w+\}", name or "")
+            name = only[0] if len(only) == 1 else name
+        # A name that holds an argument finds the control of that row; a selector would always find the shown one.
+        steps.append(Step(op=op, role=s.role, name=name, css=s.css if name == s.name else None, text=text, keys=s.keys,
+                          clear=s.op == "type"))
+        why = (whys.get(n) or s.why or "").strip().rstrip(".")
+        plan.append(_follow(why, values) or "")
+    steps.append(Step(op="read", source=source))
+    if leave is not None:
+        steps.append(Step(op=leave.op, role=leave.role, name=leave.name, css=leave.css))
+        plan += ["", leave.why]
+    tests = [TestCase(args=[ArgValue(name=n, value=v) for n, v in values.items()], expect_contains=expect or None)]
+    other = {n: _another(i, shown) for n, i in used.items()}
+    if used and any(other[n] != values[n] for n in used):
+        # Where the result named the shown value it must name the other one; any other text belongs to that value only.
+        there = _follow(expect, values) if expect else None
+        want = there and re.sub(r"\{(\w+)\}", lambda m: other.get(m.group(1), m.group(0)), there)
+        tests.append(TestCase(args=[ArgValue(name=n, value=v) for n, v in other.items()],
+                              expect_contains=want if want and there != expect else None))
+        if not expect:  # no text to look for: at least another input must give another answer
+            tests[0].contrast = tests[1].args
+    spec = ToolSpec(
+        name=clean_name(f"{prefix}_{_snake(notes.name) or 'shown_task'}", prefix),
+        description=simple_description(notes.description.strip(), prefix),
+        params=[Param(name=n, type="string", description=(i.description or n.replace("_", " ")).rstrip(".")
+                      + f" (for example {i.value[:60]})") for n, i in used.items()],
+        steps=steps, returns="what the app shows after the last step", tests=tests, confidence=1.0,
+        plan=plan)
+    safe_args(spec)
+    spec = annotate(spec)
+    if not spec.read_only:
+        # What a tool that acts returns may be the same for any input (the title of the window): `same_effects` asks the
+        # app itself whether it took the value.
+        spec.tests[0].contrast = None
+    return spec
+
+
+def _shortest(result: str, inputs: list[Input]) -> str:
+    """The part of a result that holds the inputs: "[Untitled]-1.0 (RGB) 400x300" is "400x300". The rest may be
+    different the next time (a counter, a date)."""
+    words = result.split()
+    at = [n for n, w in enumerate(words) for i in inputs if len(i.value) >= MIN_VALUE
+          and any(_within(v, w) for v in i.value.split())]
+    if not at or not any(_within(i.value, result) for i in inputs if len(i.value) >= MIN_VALUE):
+        return result
+    return " ".join(words[min(at):max(at) + 1])
+
+
+def _another(i: Input, shown: list[Shown]) -> str:
+    """Another value to test an input with: one the app offered at that place, or for a text any other text."""
+    choices: list[str] = []
+    typed = False
+    for s in shown:
+        if s.op in ("click", "double_click", "select") and i.value in (s.name if s.op != "select" else s.text, ):
+            choices += s.others
+        typed = typed or (s.op == "type" and i.value in (s.text or ""))
+    if i.other.strip() and _plain(i.other) != _plain(i.value):
+        return next((c for c in choices if _plain(c) == _plain(i.other)), i.other.strip())
+    if choices:
+        return next((c for c in choices if _plain(c) != _plain(i.value)), i.value)
+    return f"{i.value} two" if typed and re.fullmatch(r"[^\W\d_][^\d]*", i.value) else i.value
+
+
+# The lesson: the app, and what is done in it ------------------------------------------------------------------------
+
+
+def app_for(target: str) -> dict[str, Any]:
+    """The app to show the task in: a link, a configured app or a learned one."""
+    from nightskill.config import get_settings, load_apps_config
+    from nightskill.record import app_name_for
+    from nightskill.resolve import is_url
+
+    target, apps = target.strip(), load_apps_config()
+    if is_url(target):
+        url = target if "://" in target else f"https://{target}"
+        name = app_name_for(url, apps)
+        return {"title": name, **(apps.get(name) or {}), "name": name, "kind": "web", "url": url}
+    folder = get_settings().outputs_dir / target
+    if re.fullmatch(r"[\w.-]+", target) and (folder / "mcp_server" / "server.py").exists():
+        from nightskill.export import load
+
+        return load(folder)[0]
+    if target in apps:
+        return {"kind": "desktop", "title": target, **apps[target], "name": target}
+    raise TeachError(f"unknown app {target!r}: pass a link (https://...) or a name from `nightskill apps`")
+
+
+class Slot:
+    """A nightskill daemon of its own for the lesson, so an app you or your agent have open is never touched. A desktop
+    app on Windows or macOS has one screen, yours: there it is the daemon you started, as for `nightskill learn`."""
+
+    def __init__(self, app: dict[str, Any]) -> None:
+        import socket
+
+        from nightskill.runtime import ns_runtime as rt
+
+        self.proc: subprocess.Popen | None = None
+        self._was = os.environ.get("NIGHTSKILL_SANDBOX_URL")
+        options = rt._daemon_options(app)
+        if options is None:
+            self.url = rt._base_url()
+            there = rt.health(self.url)
+            if there is None or not rt._serves(there, app):
+                raise TeachError(f"{app.get('title') or app['name']} runs on a screen of its computer: start `nightskill daemon` "
+                                 f"there in a terminal, leave it open, and try again (none that can run it answers at {self.url}; "
+                                 "NIGHTSKILL_SANDBOX_URL names another address)")
+            rt._moved_to = None
+            rt._launched.clear()
+            return
+        with socket.socket() as free:  # any free port: two lessons at the same time each get their own
+            free.bind(("127.0.0.1", 0))
+            port = free.getsockname()[1]
+        self.url = f"http://127.0.0.1:{port}"
+        self.log = Path(tempfile.gettempdir()) / f"nightskill-teach-{port}.log"
+        with self.log.open("wb") as out:
+            self.proc = subprocess.Popen([sys.executable, "-m", "nightskill", "daemon", *options, "--port", str(port), "--idle", "60"],
+                                         stdin=subprocess.DEVNULL, stdout=out, stderr=subprocess.STDOUT)
+        until = time.monotonic() + 60
+        while rt.health(self.url) is None:
+            if self.proc.poll() is not None or time.monotonic() > until:
+                self.stop()
+                said = self.log.read_text(errors="replace").strip()[-400:]
+                raise TeachError(f"the app's own desktop did not start: {said or 'it said nothing'}")
+            time.sleep(0.2)
+        os.environ["NIGHTSKILL_SANDBOX_URL"] = self.url
+        rt._moved_to = None
+        rt._launched.clear()
+
+    def stop(self) -> None:
+        if self.proc is None:
+            return  # your own daemon stays as it was
+        if self._was is None:
+            os.environ.pop("NIGHTSKILL_SANDBOX_URL", None)
+        else:
+            os.environ["NIGHTSKILL_SANDBOX_URL"] = self._was
+        if self.proc is not None and self.proc.poll() is None:
+            self.proc.terminate()
+            try:
+                self.proc.wait(15)
+            except subprocess.TimeoutExpired:
+                self.proc.kill()
+
+
+class Lesson:
+    """One demonstration: `do` acts in the app and keeps what happened, `learn` makes the tool and tests it."""
+
+    def __init__(self, app: dict[str, Any], task: str, outputs: Path) -> None:
+        from nightskill.runtime import ns_runtime as rt
+
+        self.rt, self.app, self.task, self.outputs = rt, app, task.strip(), outputs
+        self.shown: list[Shown] = []
+        self.slot: Slot | None = None
+        self.snap: Any = None
+        self.raw: dict[str, Any] = {}
+        self.first: dict[str, str] = {}
+        self.first_shot = b""
+        self.begin: dict[str, Any] = {}
+        self.answer = ""  # what the tool should read at the end, as the demonstration left it
+
+    def start(self) -> str:
+        self.slot = Slot(self.app)
+        try:
+            self.rt.reset_app(self.app)
+            self.look()
+            for _ in range(20):  # a page that still loads, a program that still draws its window
+                if self.snap.elements:
+                    break
+                time.sleep(0.5)
+                self.look()
+            if self.app.get("kind") == "web" and self.app.get("title") == self.app["name"] and self.snap.window_title:
+                self.app["title"] = self.snap.window_title[:60]  # a link has no name yet: the page's own
+            self.first = self.answers()
+            self.first_shot, self.begin = self.picture(), self.rt.snapshot()
+        except BaseException:
+            self.close()
+            raise
+        return self.screen()
+
+    def close(self) -> None:
+        if self.slot is not None:
+            self.slot.stop()
+            self.slot = None
+
+    def look(self) -> Any:
+        from nightskill.drivers.base import Snapshot
+
+        self.raw = self.rt.snapshot()
+        self.snap = Snapshot.model_validate(self.raw)
+        return self.snap
+
+    def screen(self) -> str:
+        return self.snap.compact(110)
+
+    def picture(self) -> bytes:
+        """The screen as a small JPEG, or nothing when it cannot be taken."""
+        try:
+            with self.rt._client() as c:
+                r = c.get("/screenshot")
+                r.raise_for_status()
+            from PIL import Image
+
+            img = Image.open(io.BytesIO(r.content)).convert("RGB")
+            img.thumbnail((SHOT_WIDTH, SHOT_WIDTH))
+            out = io.BytesIO()
+            img.save(out, format="JPEG", quality=80)
+            return out.getvalue()
+        except Exception:  # noqa: BLE001 - the actions alone say what was done too
+            return b""
+
+    def do(self, action: str, element: str = "", text: str = "", keys: str = "", why: str = "") -> str:
+        """Does one thing in the app. Returns what it changed on the screen; raises TeachError when it could not."""
+        from nightskill.agents.subagent import _is_dangerous, _to_action
+
+        if action not in ACTIONS:
+            raise TeachError(f"unknown action {action!r}: use one of {', '.join(ACTIONS)}")
+        # Only what the action uses: a model may fill in the rest too.
+        text = text if action in ("type", "select", "drag", "draw", "open_url") else ""
+        keys = keys.strip() if action in ("key", "draw") else ""
+        item = {"tool": action, "element_id": element.strip(), "text": text, "keys": keys}
+        act, el, problem = _to_action(item, self.snap)
+        if act is None:
+            raise TeachError(problem or f"{action} is not possible here")
+        if el is not None and (el.attrs.get("type") == "password" or "password" in el.role):
+            raise TeachError("a password would be kept in the tool: sign in first (nightskill login), then show the task")
+        # Enter or space presses the control that has the focus: a key is no way around a control that is refused.
+        pressed = el if action != "key" else next((e for e in self.snap.elements if "focused" in e.states and e.actions), None) \
+            if re.search(r"(^|\+)(return|enter|kp_enter|space)$", keys.strip(), re.I) else None
+        if pressed is not None and action != "type" and _is_dangerous(self.without_typed(pressed), self.task):
+            raise TeachError(f"refused: {pressed.label()} acts for real or deletes, and the task does not ask for it. Do not "
+                             "look for a way around this")
+        if action == "type":
+            act.clear = True  # the tool writes into a field that may hold something already
+        before, was = self.raw, signature(self.raw)
+        try:
+            self.rt._act(act.model_dump(exclude_none=True, exclude={"element_id"}), wait=2)
+        except Exception as exc:  # noqa: BLE001 - what the app or its driver says is what the agent has to hear
+            self.look()
+            raise TeachError(str(exc)) from exc
+        time.sleep(0.6)
+        self.look()
+        changed = self.rt.screen_changes(before, self.raw)
+        alike = [e for e in before.get("elements") or [] if el is not None and e.get("role") == el.role and e.get("name")]
+        firsts = [(e.get("attrs") or {}).get("first") for e in alike]
+        name, same = (el.name or None) if el else None, [e["name"] for e in alike]
+        if el is not None and el.role == "table row" and firsts.count(el.attrs.get("first")) == 1:
+            # A row is called by what a person calls it: "Cheque account", not "Cheque account 66,93 €".
+            name, same = el.attrs["first"], [f for f in firsts if f]
+        if action == "select" and el is not None:
+            same = [o.strip() for o in re.split(r"\s*\|\s*", el.attrs.get("options", "")) if o.strip()]
+        self.shown.append(Shown(op=action, role=el.role if el else None, name=name,
+                                css=el.attrs.get("css") if el else None, text=text or None, keys=keys or None, why=why.strip(),
+                                changed=changed[:12], others=list(dict.fromkeys(same))[:400], before=was,
+                                after=signature(self.raw), shot=self.picture()))
+        if changed:
+            return "; ".join(changed)[:600]
+        return "the screen is the same as before" if self.shown[-1].after == was else "the screen changed"
+
+    def without_typed(self, el: Any) -> Any:
+        """The control without the words that were typed in this lesson: "Mark Buy milk as done" buys nothing."""
+        name, value = el.name, el.value or ""
+        for s in self.shown:
+            if s.op == "type" and s.text:
+                name, value = name.replace(s.text, ""), value.replace(s.text, "")
+        return el.model_copy(update={"name": name, "value": value})
+
+    def answers(self) -> dict[str, str]:
+        """What a tool could read from this screen, by where it reads it."""
+        kind = "web" if self.app.get("kind") == "web" else "desktop"
+        out = {}
+        for source in SOURCES[kind]:
+            try:
+                out[source] = self.rt._read({"op": "read", "source": source}, {}) or ""
+                if source == "texts":
+                    out[source] = self.rt.with_window(out[source])  # as the tool answers
+            except Exception:  # noqa: BLE001, S112 - this screen has nothing of the kind
+                continue
+        return out
+
+    def result(self, notes: Notes) -> tuple[str, str | None]:
+        """(what the tool reads at the end, a text in it that shows the task was done)."""
+        last = self.answers()
+        fresh = {s: a for s, a in last.items() if a.strip() and a.strip() != self.first.get(s, "").strip()}
+        wanted = [w for w in (_shortest(notes.result.strip(), notes.inputs), *(i.value for i in notes.inputs)) if len(w) >= MIN_VALUE]
+        # What names an input first: a title with a star says that something changed, "Bed" that it was the bed.
+        wanted.sort(key=lambda w: not any(_within(i.value, w) for i in notes.inputs))
+        typed = [s.text for s in self.shown if s.op == "type" and s.text]
+
+        def shows(source: str, want: str, own: bool) -> bool:
+            """Whether the answer has the text more than at the start; `own`: beside the fields it was typed into."""
+            def count(answers: dict[str, str]) -> int:
+                return answers.get(source, "").lower().count(want.lower())
+            fields = sum(1 for t in typed if want.lower() in t.lower()) if own and source in ("fields", "texts", "page") else 0
+            return count(last) > count(self.first) + fields
+        proof = [(s, want) for own in (True, False)  # a search box that holds "Bed" does not show that a bed was added
+                 for want in wanted for s in fresh if shows(s, want, own)]
+        if "rows" in fresh and not any(s == "rows" for s, _ in proof) and self.new_table():
+            self.answer = last["rows"]
+            return "rows", None  # what was asked for is the table that opened, whatever the window is called
+        # it was there before too, in a screen that did change
+        proof += [(s, want) for want in wanted for s, a in fresh.items() if want.lower() in a.lower()]
+        source, expect = proof[0] if proof else (
+            next(iter(fresh or last), "page" if self.app.get("kind") == "web" else "texts"), None)
+        self.answer = last.get(source, "")
+        return source, expect
+
+    def new_table(self) -> bool:
+        """Whether the window in front shows a table that was not there when the lesson began."""
+        def tables(snap: dict[str, Any]) -> list[Any]:
+            return [t.get("columns") for t in snap.get("tables") or [] if t.get("rows")]
+        opened = set(self.raw.get("windows") or []) - set(self.begin.get("windows") or [])
+        return bool(self.rt._records(self.rt._in_front(self.raw))) and \
+            (self.raw.get("window_title") in opened or any(t not in tables(self.begin) for t in tables(self.raw)))
+
+    def where(self) -> str:
+        """Where the tests run: a site has no copy of its own."""
+        return "on the site itself" if self.app.get("kind") == "web" else "on a fresh copy of the app"
+
+    def way_out(self) -> Shown | None:
+        """The Close button of a window that was opened and is still there: the task is done and nobody closed it.
+        None for a window that still asks (it has OK, Apply or Cancel): closing that one would undo the task, and the
+        tool would look as if it had worked."""
+        opened = set(self.raw.get("windows") or []) - set(self.begin.get("windows") or [])
+        buttons = [e for e in (self.snap.actionable() if opened and self.snap else []) if e.window in opened and "button" in e.role]
+        asks = {e.window for e in buttons if re.match(r"_?(ok|apply|save|cancel|dismiss)\b", e.name.strip(), re.I)}
+        for e in buttons:
+            if e.window not in asks and re.fullmatch(r"_?(close|done)", e.name.strip(), re.I):
+                return Shown("click", e.role, e.name, css=e.attrs.get("css"), why="leave the app as it was")
+        return None
+
+    def effects(self) -> set[str]:
+        """What is different on the screen now from when the lesson began, without clock times."""
+        now = self.rt.snapshot()
+        return {re.sub(r"\d{1,2}:\d\d(:\d\d)?", "", c) for c in self.rt.screen_changes(self.begin, now)}
+
+    def one_more(self, change: str) -> bool:
+        """Whether "new row 'Armchair'" is there as one more of that name than at the start: the home had one already, and
+        a second row of a name is not told as new."""
+        name = re.fullmatch(r"new row '(.+)'", change)
+        if not name:
+            return False
+
+        def rows(snap: dict[str, Any]) -> int:
+            return sum(1 for t in snap.get("tables") or [] for r in t.get("rows") or [] if name[1] in [str(c).strip() for c in r])
+        return 0 < rows(self.begin) < rows(self.rt.snapshot())
+
+    def same_effects(self, spec: Any, skip: set[int], shown: set[str]) -> str:
+        """Why the tool does not do to the app what the demonstration did, or "". With the values that were shown it
+        changes the same things, except for those that the steps in `skip` changed; with the other values it changes the
+        things that bear their names: "new row 'Bed'" is "new row 'Armchair'". One of them must depend on the values: the
+        text the tests look for, a change on the screen, the answer, or what the app shows in the field afterwards."""
+        from nightskill.generation.specs import test_args
+
+        want: set[str] = set()
+        answers: list[str] = []
+        values = {a.name: a.value for a in spec.tests[0].args}
+        own = {c for n in skip for c in self.shown[n].changed}
+        for case in spec.tests:
+            self.rt.reset_app(self.app)
+            try:
+                said = str(self.rt.call_tool(self.app, spec.model_dump(), test_args(spec, case))["result"])
+            except Exception as exc:  # noqa: BLE001
+                return str(exc)
+            answers.append(said.strip())
+            if self.rt.only_looked(spec.model_dump()):  # it closed the window it read: its answer is what it did
+                if case is spec.tests[0] and SequenceMatcher(None, said[:3000], self.answer[:3000], False).ratio() < 0.9:
+                    return f"it answered {said[:200]!r}, and the demonstration ended with {self.answer[:200]!r}"
+                continue
+            time.sleep(0.6)
+            now = self.effects()
+            if case is spec.tests[0]:
+                gone = sorted(shown - own - now)
+                if gone and (skip or len(gone) == len(shown)):  # nothing was left out: a longer way may end elsewhere
+                    return f"the demonstration did this and the tool did not: {'; '.join(gone)[:300]}"
+                continue
+            other = {a.name: a.value for a in case.args}
+            named = [f for c in shown - own if (f := _follow(c, values)) != c and c.startswith(("window ", "new row "))]
+            want = {re.sub(r"\{(\w+)\}", lambda m: other.get(m.group(1), m.group(0)), f) for f in named}
+            if want and not want & now and not any(self.one_more(w) for w in want):
+                return f"with {other} the app does not show: {'; '.join(sorted(want))[:300]}"
+        last = spec.tests[-1]
+        if want or len(spec.tests) < 2 or last.expect_contains or len(set(answers)) > 1:
+            return ""
+        return self.not_kept(spec, test_args(spec, last))
+
+    def not_kept(self, spec: Any, args: dict[str, Any]) -> str:
+        """Why nothing shows that the app took the values the tool typed, or "". Called again with the same values, it
+        finds each of them in its field already: OpenRocket draws a rocket's length and tells it to nobody, and its form
+        still says 15 when it is opened again."""
+        try:
+            self.rt.call_tool(self.app, spec.model_dump(), args)
+        except Exception as exc:  # noqa: BLE001
+            return f"nothing the app shows depends on {args}, and called again the tool failed: {exc}"
+
+        def there(value: str) -> bool:
+            for change in self.rt._changes:
+                if change.endswith(f" was {value[:60]} already"):
+                    return True
+                if m := re.search(r": (.+) -> (.+)$", change):  # the form writes 15 as "15.0"
+                    old, new = (re.match(r"-?\d+(?:\.\d+)?(?= |$)", g) for g in m.groups())
+                    if old and new and float(old[0]) == float(new[0]) and new[0] == value:
+                        return True
+            return False
+        lost = {n: v for n, v in args.items() if not there(str(v))}
+        return f"nothing the app shows says that it took {lost}: not the screen, and not the form when it is opened again" if lost else ""
+
+    async def learn(self, notes: Notes, say: Callable[[str], None] = lambda _: None) -> dict[str, Any]:
+        """Makes the tool, tests it on a fresh copy of the app, and adds it to the app when it passed."""
+        from nightskill.generation.specs import acts_for_real, mark_untested
+
+        if not self.shown:
+            raise TeachError("nothing was shown: no click, typed text or choice")
+        notes.name = self.free_name(notes.name)
+        source, expect = await asyncio.to_thread(self.result, notes)
+        effects = await asyncio.to_thread(self.effects)
+        unneeded = {p.action - 1 for p in notes.plan if not p.needed and 0 < p.action <= len(self.shown)}
+        still = {n for n, s in enumerate(self.shown) if s.before == s.after and s.op != "type"}
+        back = detours(self.shown)
+        tries: list[set[int]] = []
+        for skip in (unneeded | back | still, back, set()):  # the shortest first; everything that was done at last
+            if len(skip) < len(self.shown) and skip not in tries:
+                tries.append(skip)
+        out: dict[str, Any] = {"ok": False, "where": self.where()}
+        leave = self.way_out()
+        for n, skip in enumerate(tries, 1):
+            spec = build(self.app["name"], notes, self.shown, skip, source, expect, leave)
+            why = acts_for_real(spec)
+            if not why and spec.destructive and self.app.get("kind") == "web":
+                # A desktop app starts again from a copy; what is deleted on a site is gone, and so would be the next one.
+                why = f"{spec.destructive_why or 'removes data'}, and a site does not bring back what a test deletes"
+            if why:
+                out = {"ok": True, "spec": mark_untested(spec, why), "tests": {}, "left_out": sorted(skip), "untested": why}
+                break
+            say(f"testing {spec.name} {self.where()} ({len(spec.steps)} steps, "
+                f"{len(spec.tests)} {'test' if len(spec.tests) == 1 else 'tests'})")
+            tests = await self.test(spec)
+            ok = bool(tests) and all(t["passed"] for t in tests.values())
+            if ok:
+                why = await asyncio.to_thread(self.same_effects, spec, skip, effects)
+                ok, tests = not why, {**tests, "same_effects": {"passed": not why, "message": why}}
+            out = {"ok": ok, "spec": spec, "tests": tests, "left_out": sorted(skip)}
+            if ok:
+                break
+            if n < len(tries):
+                say("it did not work: trying again with more of the steps that were shown")
+        out["recording"] = self.keep(notes, out)
+        return out
+
+    def free_name(self, name: str) -> str:
+        """The name, or with a number after it when the app has a learned tool called so: that one stays as it is. A tool
+        that was shown before under the same name is replaced."""
+        from nightskill.record import statuses
+
+        folder = self.outputs / self.app["name"]
+        specs = folder / "mcp_server" / "tool_specs.json"
+        learned = set(json.loads(specs.read_text())) - set(statuses(folder)) if specs.exists() else set()
+        prefix, tag, n = re.sub(r"\W", "_", self.app["name"]), _snake(name) or "shown_task", 2
+        out = tag
+        while f"{prefix}_{out}" in learned:
+            out, n = f"{tag}_{n}", n + 1
+        return out
+
+    async def test(self, spec: Any) -> dict[str, dict[str, Any]]:
+        from nightskill.generation.render import render_server
+        from nightskill.generation.testing import run_pytest
+
+        assert self.slot is not None
+        with tempfile.TemporaryDirectory(prefix="nightskill-teach-") as tmp:
+            server = render_server(self.app, [spec], "taught", root=Path(tmp) / self.app["name"])
+            return await run_pytest(server, self.slot.url, timeout=300)
+
+    def keep(self, notes: Notes, out: dict[str, Any]) -> Path:
+        """The recording, whatever came of it; the tool joins the app only when it passed."""
+        from nightskill.record import add_tool, write_recording
+
+        folder, spec = self.outputs / self.app["name"], out["spec"]
+        tag = _snake(notes.name) or "shown_task"
+        rec = write_recording(folder, tag, {
+            "description": spec.description, "url": self.app.get("url"), "tool": spec.name, "task": self.task, "by": "agent",
+            "status": ("untested" if out.get("untested") else "verified") if out["ok"] else "failed",
+            "events": [s.data() for s in self.shown], "left_out": out["left_out"], "notes": notes.model_dump(),
+            "tests": out["tests"], "spec": spec.model_dump()})
+        pictures = rec.with_suffix("")
+        shutil.rmtree(pictures, ignore_errors=True)
+        for n, shot in enumerate([self.first_shot, *(s.shot for s in self.shown)]):
+            if shot:
+                pictures.mkdir(exist_ok=True)
+                (pictures / f"{n:02d}.jpg").write_bytes(shot)
+        if out["ok"]:
+            add_tool(folder, self.app, spec, "untested" if out.get("untested") else "verified", f"taught-{tag}")
+        return rec
+
+
+# The model: nightskill's own agent, and who writes the notes ---------------------------------------------------------
+
+
+class Move(BaseModel):
+    done: bool = Field(False, description="true when the screen shows the task is done; the other fields are then empty")
+    stuck: str = Field("", description="only when the task cannot be done in this app: why")
+    why: str = Field("", description="what this action does for the task, in a few words")
+    action: str = Field("", description="one of: " + ", ".join(ACTIONS))
+    element: str = Field("", description="the id of the control on the screen now, such as e12")
+    text: str = Field("", description="the text to type, the option to choose, or the page to open")
+    keys: str = Field("", description="for key: Return, Escape, ctrl+s")
+
+
+class Spent:
+    """What the lesson costs, against its budget."""
+
+    def __init__(self, budget: float) -> None:
+        self.budget, self.usd = budget, 0.0
+
+    async def ask(self, role: str, system: str, content: Any, schema: type[BaseModel]) -> Any:
+        from langchain_core.messages import HumanMessage, SystemMessage
+
+        from nightskill.models import llm
+
+        if self.usd >= self.budget:
+            raise TeachError(f"the budget of ${self.budget:.2f} is spent (--budget)")
+        raw, parsed = await llm.invoke(llm.CallContext(role=role, persist=False, vision=not isinstance(content, str)),
+                                       [SystemMessage(content=system), HumanMessage(content=content)], schema=schema)
+        self.usd += float((raw.response_metadata.get("nightskill") or {}).get("cost_usd") or 0)
+        return parsed
+
+
+async def show(lesson: Lesson, spent: Spent, say: Callable[[str], None], max_steps: int = 30) -> None:
+    """nightskill's own agent does the task once."""
+    from nightskill.prompts import render
+
+    system = render("teach_do", app=lesson.app.get("title") or lesson.app["name"])
+    done: list[str] = []
+    failed = 0
+    for _ in range(max_steps):
+        move = await spent.ask("task_explorer", system, render("teach_step", task=lesson.task, screen=lesson.screen(),
+                                                               done="\n".join(done) or "(nothing yet)"), Move)
+        if move is None:
+            failed += 1
+        elif move.done and lesson.shown:
+            return
+        elif move.stuck:
+            raise TeachError(f"the task could not be done: {move.stuck}")
+        else:
+            try:
+                changed = await asyncio.to_thread(lesson.do, move.action, move.element, move.text, move.keys, move.why)
+                failed = 0
+                done.append(f"{len(lesson.shown)}. {lesson.shown[-1].says()} -> {changed}")
+                say(f"{len(lesson.shown)}. {lesson.shown[-1].says()}" + (f": {move.why}" if move.why else ""))
+            except TeachError as exc:
+                failed += 1
+                done.append(f"(not done) {move.action} {move.element} {move.text or move.keys}: {exc}")
+        if failed >= 4:
+            raise TeachError("the task could not be done: four actions in a row did not work. The last: " + (done or ["-"])[-1])
+    raise TeachError(f"the task was not done after {max_steps} actions")
+
+
+async def write_notes(lesson: Lesson, spent: Spent) -> Notes:
+    """The description, the inputs and the plan, from the actions and the pictures of the screens."""
+    from nightskill.prompts import render
+
+    lines = [f"{n}. {s.says()}" + (f"\n   meant to: {s.why}" if s.why else "")
+             + (f"\n   changed: {'; '.join(s.changed)[:400]}" if s.changed else "")
+             + (f"\n   could also have chosen: {', '.join([o for o in s.others if o != s.name][:12])}"
+                if s.op in ("click", "double_click", "select") and s.role not in ("menu", "menu item") and len(s.others) > 1 else "")
+             for n, s in enumerate(lesson.shown, 1)]
+    text = render("teach_notes", app=lesson.app.get("title") or lesson.app["name"], task=lesson.task, actions="\n".join(lines),
+                  last=lesson.screen())
+    shots = [(0, lesson.first_shot), *((n, s.shot) for n, s in enumerate(lesson.shown, 1))]
+    # the first and the last screen always; between them those where a window opened or a row changed
+    between = sorted((n for n, s in enumerate(lesson.shown[:-1], 1) if s.changed), key=lambda n: -len(lesson.shown[n - 1].changed))
+    pick = {0, len(lesson.shown), *between[:MAX_SHOTS - 2]}
+    content: list[dict[str, Any]] = [{"type": "text", "text": text}]
+    for n, shot in shots:
+        if n in pick and shot:
+            content.append({"type": "text", "text": f"The screen after action {n}:" if n else "The screen at the start:"})
+            content.append({"type": "image", "base64": base64.b64encode(shot).decode(), "mime_type": "image/jpeg"})
+    notes = await spent.ask("teacher", render("teach_describe"), content, Notes)
+    return notes or notes_from_actions(lesson.task, lesson.shown)
+
+
+def plan_lines(spec: Any) -> list[str]:
+    """The plan of a tool: what it does, in order, and why."""
+    from nightskill.generation.render import step_text
+
+    out = []
+    for n, st in enumerate(spec.steps):
+        why = (spec.plan or [])[n] if n < len(spec.plan or []) else ""
+        out.append(step_text(st.model_dump()) + (f": {why}" if why else ""))
+    return out
+
+
+async def teach(target: str, task: str, outputs: Path, budget: float = 0.5, name: str | None = None,
+                say: Callable[[str], None] = lambda _: None) -> dict[str, Any]:
+    """nightskill's own agent does `task` in the app once, and it becomes a tool."""
+    app = app_for(target)
+    lesson, spent = Lesson(app, task, outputs), Spent(budget)
+    say(f"opening {app.get('title') or app['name']}"
+        + (": the task, and then its tests, act on this site for real" if app.get("kind") == "web" else ""))
+    try:
+        await asyncio.to_thread(lesson.start)
+        await show(lesson, spent, say)
+        say("writing the description and the plan")
+        notes = await write_notes(lesson, spent)
+        if name:
+            notes.name = name
+        out = await lesson.learn(notes, say)
+    finally:
+        lesson.close()
+    return {**out, "app": app["name"], "cost_usd": spent.usd, "shown": len(lesson.shown)}
+
+
+# Your own agent: the same lesson over MCP ----------------------------------------------------------------------------
+
+
+def mcp_server(outputs: Path) -> Any:
+    """An MCP server with which any agent shows a task: open the app, act in it, save it as a tool. The agent that does
+    the task also writes its notes, so nightskill needs no model and no key here."""
+    from fastmcp import FastMCP
+    from fastmcp.exceptions import ToolError
+
+    mcp = FastMCP("nightskill-teach", instructions=(
+        "Do a task once in a desktop or web app, and it becomes a tested tool that repeats it without you. Call "
+        "open_app, then act for each step (read the screen it returns), then save_tool. Use it when the user wants a "
+        "task in an app done that no other tool covers, and offer to save it when they may need it again."))
+    now: dict[str, Lesson] = {}
+
+    def lesson() -> Lesson:
+        if "lesson" not in now:
+            raise ToolError("no app is open: call open_app first")
+        return now["lesson"]
+
+    @mcp.tool
+    async def open_app(app: str, task: str) -> str:
+        """Opens a fresh copy of an app (a link, or a name from `nightskill apps`) to do `task` in it once. Returns its
+        screen: every control with an id."""
+        if "lesson" in now:
+            await asyncio.to_thread(now.pop("lesson").close)
+        try:
+            new = Lesson(app_for(app), task, outputs)
+            screen = await asyncio.to_thread(new.start)
+        except TeachError as exc:
+            raise ToolError(str(exc)) from exc
+        now["lesson"] = new
+        return screen
+
+    @mcp.tool
+    async def act(action: str, why: str, element: str = "", text: str = "", keys: str = "") -> str:
+        """One action in the app: click, double_click, type (text), select (text: the option), key (keys: Return,
+        ctrl+s), open_url (text: a path of the site), drag or draw (text: points). `element` is an id from the screen
+        as it is now, `why` says what the action does for the task. Returns what changed, and the new screen."""
+        try:
+            changed = await asyncio.to_thread(lesson().do, action, element, text, keys, why)
+        except TeachError as exc:
+            raise ToolError(f"{exc}\n\n{lesson().screen()}") from exc
+        return f"changed: {changed}\n\n{lesson().screen()}"
+
+    @mcp.tool
+    async def see() -> Any:
+        """A picture of the app's screen, when its list of controls does not say enough."""
+        from fastmcp.utilities.types import Image
+
+        return Image(data=await asyncio.to_thread(lesson().picture), format="jpeg")
+
+    @mcp.tool
+    async def save_tool(name: str, description: str, inputs: list[Input], result: str = "",
+                        not_needed: list[int] | None = None) -> str:
+        """Makes a tool of what was done and tests it on a fresh copy of the app. `name`: snake_case, starts with a verb.
+        `description`: what it does for any input. `inputs`: what would differ the next time, each with the value used now
+        and another one that works too. `result`: a short text on the screen now that shows the task is done.
+        `not_needed`: the numbers of actions that were detours."""
+        me = lesson()
+        notes = Notes(name=name, description=description, inputs=inputs, result=result, plan=[
+            PlanStep(action=n, why=s.why, needed=n not in (not_needed or [])) for n, s in enumerate(me.shown, 1)])
+        try:
+            out = await me.learn(notes)
+        except TeachError as exc:
+            raise ToolError(str(exc)) from exc
+        now.pop("lesson").close()
+        return report(out, me.app["name"])
+
+    return mcp
+
+
+def report(out: dict[str, Any], app: str) -> str:
+    """What came of a lesson, in plain text."""
+    spec = out["spec"]
+    lines = [f"{n}. {line}" for n, line in enumerate(plan_lines(spec), 1)]
+    if out.get("untested"):
+        head = f"Saved {spec.name}, not tested: it {out['untested']}."
+    elif out["ok"]:
+        head = f"Saved {spec.name}: {len(out['tests'])} of {len(out['tests'])} tests passed {out.get('where', '')}.".replace(" .", ".")
+    else:
+        why = next((t["message"] for t in out["tests"].values() if not t["passed"]), "no test ran")
+        return f"Not saved: {spec.name} did not pass its test. {why[:500]}\nWhat was shown is kept in {out['recording']}."
+    args = ", ".join(p.name for p in spec.params)
+    return "\n".join([head, spec.description, f"Arguments: {args or 'none'}", *lines,
+                      f"Give it to an agent: nightskill install-skills {app}"])

@@ -87,6 +87,10 @@ roles:
     model: ANTHROPIC.MEDIUM
     max_tokens: 3000      # the medium tier thinks adaptively, and the thinking counts toward this cap
     effort: low
+  teacher:               # nightskill teach: the description, inputs and plan of a task shown once, from its screens
+    model: ANTHROPIC.MEDIUM
+    max_tokens: 4000
+    effort: low
   state_labeler:
     model: ANTHROPIC.SMALL
     max_tokens: 900

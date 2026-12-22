@@ -2226,6 +2226,42 @@ def record(
                   highlight=False)
 
 
+@app.command()
+def teach(
+    target: Optional[str] = typer.Argument(None, metavar="APP|URL", help="The app to do it in: a name or a link"),
+    task: Optional[str] = typer.Argument(None, help="What to do, once (\"Add a task called Buy milk and mark it done\")"),
+    name: Optional[str] = typer.Option(None, "--name", "-n", help="The tool's name (default: from the task)"),
+    budget: float = typer.Option(0.5, "--budget", "-b", help="The most to spend on the model, in US dollars"),
+    mcp: bool = typer.Option(False, "--mcp", help="Let your own agent do it: an MCP server (stdio) with the actions"),
+) -> None:
+    """An agent does a task in an app once, and it becomes a tested tool: description, plan and arguments included.
+
+    With --mcp your own agent does it, and no model key is needed: claude mcp add nightskill-teach -- nightskill teach --mcp
+    """
+    from rich.markup import escape
+
+    from nightskill import teach as T
+
+    _quiet_logs()
+    outputs = get_settings().outputs_dir
+    if mcp:
+        T.mcp_server(outputs).run(show_banner=False)
+        return
+    if not target or not task:
+        _fail(Problem("teach needs an app and a task", 'nightskill teach todo "Add a task called Buy milk", or --mcp for your '
+                      "own agent", code=2))
+    try:
+        out = asyncio.run(T.teach(target, task, outputs, budget, name,
+                                  lambda line: console.print(f"  {escape(line)}", highlight=False, soft_wrap=True)))
+    except T.TeachError as exc:
+        _fail(Problem(str(exc), "say the task in other words, or do it yourself once: nightskill record (web apps)"))
+    except Exception as exc:  # noqa: BLE001
+        _fail(explain(exc))
+    console.print(f"[{'green' if out['ok'] else 'yellow'}]" + escape(T.report(out, out["app"])) + "[/]", highlight=False, soft_wrap=True)
+    console.print(f"Model cost: ${out['cost_usd']:.3f}", highlight=False)
+    raise typer.Exit(0 if out["ok"] else 1)
+
+
 @app.command("describe")
 def describe_cmd(
     target: str = typer.Argument(..., metavar="APP"),
