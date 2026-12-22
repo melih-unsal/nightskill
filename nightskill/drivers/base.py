@@ -17,6 +17,7 @@ from typing import Any, Literal
 
 from pydantic import BaseModel, Field
 
+from nightskill.drivers.drawn_rows import names_row
 from nightskill.drivers.words import ACCOUNT_DANGER_RX, COMPOSER_RX, MESSAGE_RX, SEARCH_RX, fold
 
 ACTIONABLE_ROLES = {
@@ -461,6 +462,10 @@ def resolve_selector(elements: list[Element], selector: dict[str, Any]) -> Eleme
                  and (e.role == role or ("insensitive" not in e.states and (not row or e.role in ROW_ROLES)))]
         if loose:
             return next((e for e in loose if e.role == role), loose[0])
+        if role in ("list item", "tree item"):  # a row shown cut short: "Air conditioner" is "Air conditio..."
+            short = [e for e in elements if e.role == role and e.attrs.get("drawn") and names_row(e.name, str(name))]
+            if short:
+                return short[0]
         if role == "table row":  # by the cell a person calls it by: "Cheque account" is the row "1 | Cheque account"
             mine = [e for e in elements if e.role == role and (e.attrs.get("first") or "").strip().lower() == str(name).strip().lower()]
             if mine:

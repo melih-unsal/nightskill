@@ -37,7 +37,7 @@ from nightskill.drivers.base import (
     draw_strokes,
     resolve_selector,
 )
-from nightskill.drivers import position_check
+from nightskill.drivers import drawn_rows, position_check
 
 log = logging.getLogger(__name__)  # not nightskill.log: the sandbox image ships drivers/ and sandbox/ only
 
@@ -383,7 +383,7 @@ class LinuxAtspiDriver(UIDriver):
         self._last, self._last_ts = [], 0.0
         cmd = self.app["launch"]
         env = {**os.environ, "GTK_MODULES": "gail:atk-bridge", "NO_AT_BRIDGE": "0", "GTK_A11Y": "atspi"}
-        env["JAVA_TOOL_OPTIONS"] = f"{_java_options()} {env.get('JAVA_TOOL_OPTIONS', '')}".strip()  # yours, last, win
+        env["JAVA_TOOL_OPTIONS"] = f"{_java_options(env.get('HOME', ''))} {env.get('JAVA_TOOL_OPTIONS', '')}".strip()  # yours, last, win
         err_log = tempfile.TemporaryFile()
         self.proc = subprocess.Popen(
             ["bash", "-lc", cmd],
@@ -630,6 +630,7 @@ class LinuxAtspiDriver(UIDriver):
         named: list[tuple[str, str, tuple[int, int, int, int]]] = []
         menu_paths: set[str] = set()
         window_keys: dict[int, tuple] = {}
+        blind: list[tuple[Any, str, str, str, tuple[int, int]]] = []  # lists that do not tell their rows (_drawn_rows)
         for fi, frame in enumerate(frames):
             try:
                 title = frame.name or ""
@@ -712,6 +713,8 @@ class LinuxAtspiDriver(UIDriver):
                         txt = el.value or name
                         if txt not in texts:
                             texts.append(txt)
+                if role in ("list", "tree") and showing and _tells_no_rows(acc):
+                    blind.append((acc, path, role, title, shift))
                 # A table read as its rows: as texts, its cells lost every repeated value ("17.8 m/s" in two rows)
                 # and the columns of the rows after it shifted.
                 grid = _table_grid_at(acc) if role in TABLE_ROLES and not in_table and len(grids) < MAX_TABLES else None
@@ -751,12 +754,38 @@ class LinuxAtspiDriver(UIDriver):
         self._position_check([p[0] for p in pairs], named, menu_paths, window_keys, (w, h))
         snap.window_title = active_title or (snap.windows[-1] if snap.windows else "")
         self._front = snap.window_title
+        # Only of the window in front, and with no menu open: what covers a list would be read as its rows.
+        if blind and not any(e.role in MENU_ITEM_ROLES for e, _ in pairs):
+            for acc, path, role, title, shift in blind:
+                for el in self._drawn_rows(acc, path, role, title, shift, (w, h)) if title == self._front else []:
+                    counter += 1
+                    el.id = f"e{counter}"
+                    pairs.append((el, acc))
         snap.elements = [p[0] for p in pairs]
         snap.texts = texts[:40]
         snap.tables = grids
         self._last, self._last_ts = pairs, time.time()
         self._tables = tables
         return snap
+
+    def _drawn_rows(self, acc: Any, path: str, role: str, window: str, shift: tuple[int, int],
+                    screen: tuple[int, int]) -> list[Element]:
+        """The rows of a list or tree the app draws itself (see drawn_rows), read again only when its picture on
+        the screen changed."""
+        box = _visible_box(acc, screen)
+        if box is None or box[2] < 40 or box[3] < 16:
+            return []
+        at = (box[0] + shift[0], box[1] + shift[1])
+        image = _grab(at[0], at[1], box[2], box[3])
+        if image is None:
+            return []
+        cache = self.__dict__.setdefault("_drawn", {})
+        key = (at, image.size, hash(image.tobytes()))
+        if cache.get(path, (None, None))[0] != key:
+            cache[path] = (key, drawn_rows.read_rows(image, at, whole_lines=role == "tree"))
+        kind = "tree item" if role == "tree" else "list item"
+        return [Element(id="", role=kind, name=name, bbox=place, actions=["click"], path=f"{path}.drawn{i}",
+                        window=window, attrs={"drawn": "1"}) for i, (name, place) in enumerate(cache[path][1])]
 
     def _cell(self, address: str) -> tuple[Element | None, Any]:
         """A sheet's cell by its address, when it is on screen. A snapshot lists only the cells of a sheet that
@@ -1315,7 +1344,7 @@ class LinuxAtspiDriver(UIDriver):
             time.sleep(0.12)
             xdotool("click", "--repeat", "2" if double else "1", "1")
             return
-        if self._click_mode == "mouse" and center is not None:
+        if (self._click_mode == "mouse" or el.attrs.get("drawn")) and center is not None:
             xdotool("mousemove", str(center[0]), str(center[1]))
             time.sleep(0.12)
             xdotool("click", "--repeat", "2" if double else "1", "1")
@@ -1359,6 +1388,51 @@ CHECK_TRIES = 3  # a window whose names cannot be found on the screen is looked 
 CHECK_RETRY_S = 5.0
 SHIFT_RECHECK_S = 30.0
 SECOND_LOOK_S = 0.3
+
+
+MENU_ITEM_ROLES = ("menu item", "check menu item", "radio menu item")
+
+
+def _tells_no_rows(acc: Any) -> bool:
+    """Whether a list on screen says nothing of its rows: it has none, or its first ones have no name at all."""
+    try:
+        rows = [acc.getChildAtIndex(i) for i in range(min(acc.childCount, 4))]
+        return all(r is not None and not (r.name or "").strip() and not _tooltip_title(r) and not r.childCount
+                   or r is not None and r.getRoleName() == "unknown" and not (r.name or "").strip() for r in rows)
+    except Exception:  # noqa: BLE001 - it closed while it was read
+        return False
+
+
+def _visible_box(acc: Any, screen: tuple[int, int]) -> tuple[int, int, int, int] | None:
+    """The part of a control that is on screen: a list in a scroll pane reports the height of all its rows."""
+    box = _extents(acc)
+    if box is None:
+        return None
+    x0, y0, x1, y1 = box[0], box[1], box[0] + box[2], box[1] + box[3]
+    parent = acc
+    for _ in range(4):
+        parent = getattr(parent, "parent", None)
+        if parent is None or parent.getRoleName() in ("frame", "dialog", "window"):
+            break
+        around = _extents(parent)
+        if around is not None and around[2] > 0 and around[3] > 0:
+            x0, y0 = max(x0, around[0]), max(y0, around[1])
+            x1, y1 = min(x1, around[0] + around[2]), min(y1, around[1] + around[3])
+    x0, y0, x1, y1 = max(x0, 0), max(y0, 0), min(x1, screen[0]), min(y1, screen[1])
+    return (x0, y0, x1 - x0, y1 - y0) if x1 > x0 and y1 > y0 else None
+
+
+def _grab(x: int, y: int, width: int, height: int) -> Any:
+    """A picture of this part of the screen (PIL), None when there is no screen to grab."""
+    try:
+        import mss
+        from PIL import Image
+
+        with mss.mss() as sct:
+            raw = sct.grab({"left": x, "top": y, "width": width, "height": height})
+            return Image.frombytes("RGB", raw.size, raw.bgra, "raw", "BGRX")
+    except Exception:  # noqa: BLE001
+        return None
 
 
 def _screen_words() -> list[position_check.Word] | None:
@@ -1604,17 +1678,29 @@ def _is_tooltip(name: str) -> bool:
 UNIT_RX = re.compile(r"^[^\s:]{1,6}$|^[a-zA-Z\u00b0\u00b5%][^\s:]{0,5}(\s?/\s?[^\s:]{1,5})?$")
 
 
-def _java_options() -> str:
+JAVA_BRIDGE = Path("/usr/share/java/java-atk-wrapper.jar")  # of libatk-wrapper-java, Debian's and Ubuntu's
+
+
+def _java_options(home: str = "") -> str:
     """What a Java app is started with (another app ignores it). The accessibility bridge of Java crashes the app
     when the garbage collector frees a control it is about to announce (g_type_check_instance in libatk-bridge):
     the more room new objects have, the rarer that is. OpenRocket died every few forms with the default, and once
-    in 15 collections with 1.5 GB."""
+    in 15 collections with 1.5 GB.
+
+    Java loads that bridge only when told to, and without it a Java app never appears on the accessibility bus. It
+    also takes the user's home from the system, not from $HOME, so two private desktops would share their settings."""
     try:
         ram = os.sysconf("SC_PAGE_SIZE") * os.sysconf("SC_PHYS_PAGES") // 2**20
     except (ValueError, OSError):  # pragma: no cover - not on Linux
         ram = 4096
     young = max(128, min(3072, ram // 5))
-    return f"-XX:+UseSerialGC -Xmn{young}m -Xmx{young + max(young // 3, 128)}m"
+    options = f"-XX:+UseSerialGC -Xmn{young}m -Xmx{young + max(young // 3, 128)}m"
+    if JAVA_BRIDGE.is_file():
+        options += (f" -Xbootclasspath/a:{JAVA_BRIDGE}"
+                    " -Djavax.accessibility.assistive_technologies=org.GNOME.Accessibility.AtkWrapper")
+    if home and not re.search(r"[\s\"']", home):
+        options += f" -Duser.home={home}"
+    return options
 
 
 def _unit_after(acc: Any) -> str:
