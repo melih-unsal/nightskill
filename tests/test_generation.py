@@ -2481,3 +2481,17 @@ def test_a_tool_is_not_blamed_for_the_test_of_a_tool_whose_name_starts_with_its_
     assert not is_test_of("crm_read_order", "test_crm_read_order_customer_1")
     traces = {"test_crm_read_order_customer_1": [{"tool": "crm_read_order", "error": "x"}], "test_crm_read_order_1": [{"tool": "crm_read_order"}]}
     assert own_calls("crm_read_order", traces) == [{"tool": "crm_read_order"}]
+
+
+def test_the_fix_of_a_tool_is_told_what_opens_the_form_whose_field_it_missed():
+    from nightskill.agents.forms import Form
+    from nightskill.generation.pipeline import diagnose
+
+    form = Form.model_validate({"row_role": "table row", "row": "Coffee table", "window": "Modify furniture", "opener": {
+        "role": "table row", "name": "Coffee table", "op": "double_click"}, "fields": [
+            {"key": "Price", "label": "Price", "role": "spin button"}]})
+    calls = [{"error": "x", "seen": [], "steps": [{"n": 5, "step": "key ctrl+e", "ran": True}, {
+        "n": 6, "step": "type spin button 'Price:'", "ran": False, "missing": {"role": "spin button", "name": "Price:"}}]}]
+    told = diagnose(calls, [form])
+    assert "'Modify furniture', which opened with a double click on the table row" in told and "is selected" in told
+    assert "Modify furniture" not in diagnose(calls) and "no spin button named 'Price:'" in diagnose(calls)

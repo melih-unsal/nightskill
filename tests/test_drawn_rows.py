@@ -1,8 +1,14 @@
 """Lists an app draws itself: their rows are read from the screen. The words are the ones OCR gave for the furniture
 catalog of Sweet Home 3D (a Java list with no children on the accessibility bus)."""
 
+import shutil
+from pathlib import Path
+
+import pytest
+from PIL import Image
+
 from nightskill.drivers.base import Element, resolve_selector
-from nightskill.drivers.drawn_rows import captions, names_row, numbered
+from nightskill.drivers.drawn_rows import captions, names_row, numbered, read_rows
 from nightskill.drivers.position_check import Word
 
 WORDS = [Word(t, b) for t, b in [
@@ -49,3 +55,24 @@ def test_a_label_without_its_colon_finds_the_field_not_the_text_inside_it():
     fields = [Element(id="e1", role="spin button", name="Price:"), Element(id="e2", role="text", name="Price")]
     assert resolve_selector(fields, {"role": "spin button", "name": "Price"}).id == "e1"
     assert resolve_selector(fields, {"role": "text", "name": "Price"}).id == "e2"
+
+
+@pytest.mark.skipif(shutil.which("tesseract") is None, reason="no tesseract")
+@pytest.mark.parametrize(("picture", "rows"), [
+    ("one_selected", ["Sofa 2 seats"]),  # alone in the list, on the blue of a selected row
+    ("selected_beside_others", ["Chest free...", "Fridge", "Fridge & Fr...", "Large fridge"]),
+])
+def test_a_selected_row_is_read_too_and_its_frame_is_not(picture, rows):
+    image = Image.open(Path(__file__).parent / "fixtures" / f"drawn_{picture}.png").convert("RGB")
+    read = [n for n, _ in read_rows(image, (0, 0))]  # a piece of a picture may read as a word before them
+    assert read[-len(rows):] == rows
+
+
+def test_of_rows_with_the_same_name_the_selected_one_is_meant():
+    def row(i, name, *states):
+        return Element(id=f"e{i}", role="table row", name=name, states=list(states), attrs={"first": "Armchair"})
+    rows = [row(1, "Armchair 199"), row(2, "Armchair 24.1"), row(3, "Armchair 24.1", "selected")]
+    assert resolve_selector(rows, {"role": "table row", "name": "Armchair"}).id == "e3"
+    assert resolve_selector(rows, {"role": "table row", "name": "Armchair 24.1"}).id == "e3"
+    assert resolve_selector(rows, {"role": "table row", "name": "Armchair 199"}).id == "e1"
+    assert resolve_selector(rows[:2], {"role": "table row", "name": "Armchair"}).id == "e1"

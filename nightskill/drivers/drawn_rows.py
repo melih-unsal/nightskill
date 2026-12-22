@@ -19,6 +19,11 @@ from .position_check import Box, Word, ocr_words
 # same time, as (times larger, tesseract's page mode), and the second reading fills in what the first left out.
 READINGS = ((4, "12"), (3, "11"))
 SURE = 30.0
+# The caption of a selected row stands on a colour. With no other caption beside it neither reading found it (a search
+# with one result, selected), so both are also done with the backgrounds taken out. That turns the pictures into noise
+# too, read as another word each time: only a word both of these found counts.
+FLAT_OVER = 13
+INK = 60  # how much darker than what is around it a point of a caption is
 WORD_GAP = 0.65  # of the text's height: more than that between two words is another caption beside the first
 MAX_ROWS = 80
 _LETTERS = re.compile(r"[^\W_]")
@@ -88,9 +93,14 @@ def read_rows(image: Any, at: tuple[int, int], whole_lines: bool = False) -> lis
     low, high = image.convert("L").getextrema()
     if high - low < 40:
         return []  # one flat colour: an empty list
-    with ThreadPoolExecutor(len(READINGS)) as pool:
-        first, second = pool.map(lambda r: _reading(image, at, *r), READINGS)
-    words = first + [w for w in second if not any(_touch(w.box, o.box) for o in first)]
+    with ThreadPoolExecutor(2 * len(READINGS)) as pool:
+        flat = _flat(image)
+        words, second, bare, again = pool.map(lambda r: _reading(r[0], at, *r[1]), [
+            (picture, reading) for picture in (image, flat) for reading in READINGS])
+    agreed = [w for w in bare if len(_LETTERS.findall(w.text)) >= 3 and any(
+        plain(w.text) == plain(o.text) and _touch(w.box, o.box) for o in again)]
+    for more in (second, agreed):
+        words = words + [w for w in more if not any(_touch(w.box, o.box) for o in words)]
     heights = sorted(w.box[3] for w in words if len(_LETTERS.findall(w.text)) >= 3)
     usual = heights[len(heights) // 2] if heights else 0  # a picture read as text is taller than the captions
     words = [w for w in words if w.box[3] <= 1.8 * usual]
@@ -99,28 +109,85 @@ def read_rows(image: Any, at: tuple[int, int], whole_lines: bool = False) -> lis
 
 
 def _lines(image: Any, at: tuple[int, int], words: list[Word], height: int) -> list[Word]:
-    """The lines the captions are on, read once more without the pictures between them: every caption on them is then
-    found, also the ones both readings of the whole picture left out."""
+    """The lines the captions are on, read once more without the pictures between them and without backgrounds, each
+    caption for itself: the empty columns between two captions part them, and a caption alone on its line is read whole
+    ("Sofa 2 seats" lost its 2, "TV stand" its TV)."""
     from PIL import Image
 
     tops: list[int] = []
     for w in sorted(words, key=lambda w: w.box[1]):
         if w.box[3] >= 0.7 * height and (not tops or w.box[1] - tops[-1] > height):
             tops.append(w.box[1])
-    pad, scale = max(3, height // 3), READINGS[0][0]
-    strip = height + 2 * pad
     if not tops:
         return []
-    page = Image.new("L", (image.width, strip * len(tops)), 255)
-    for i, top in enumerate(tops):
-        y = top - at[1] - pad
-        part = image.convert("L").crop((0, max(y, 0), image.width, min(y + strip, image.height)))
-        page.paste(part, (0, i * strip + max(-y, 0)))
+    pad, scale, flat = max(3, height // 3), READINGS[0][0], _flat(image)
+    strip = height + 2 * pad
+    found: list[tuple[Any, int, int]] = []  # the picture of a caption, its place in the list
+    for top in tops:
+        y = max(top - at[1] - pad, 0)
+        line = _no_frame(flat.crop((0, y, image.width, min(y + strip, image.height))), height)
+        found += [(line.crop((x0, 0, x1, line.height)), x0, y) for x0, x1 in _parts(line, height, WORD_GAP * height)]
+    page = Image.new("L", (max((c.width for c, *_ in found), default=0) + 2 * strip, strip * len(found)), 255)
+    for i, (part, *_) in enumerate(found):
+        page.paste(part, (strip, i * strip))
+    lines: dict[int, list[Word]] = {}
+    for w in _reading(page, (0, 0), scale, "6") if found else []:
+        lines.setdefault(min((w.box[1] + w.box[3] // 2) // strip, len(found) - 1), []).append(w)
     out = []
-    for w in _reading(page, (0, 0), scale, "6"):
-        i = min(w.box[1] // strip, len(tops) - 1)
-        out.append(Word(w.text, (at[0] + w.box[0], tops[i] - pad + w.box[1] - i * strip, w.box[2], w.box[3])))
-    return [w for w in out if w.box[3] <= 1.8 * height]
+    for i, read in lines.items():
+        text = " ".join(w.text for w in sorted(read, key=lambda w: w.box[0]))
+        if len(_LETTERS.findall(text)) >= 3:
+            part, x, y = found[i]
+            out.append(Word(text, (at[0] + x, at[1] + y + pad, part.width, height)))
+    return out
+
+
+def _no_frame(line: Any, height: int) -> Any:
+    """The line without the frame around a selected row, read as "|" or "}" and joining the captions beside it: what
+    runs on longer than a letter does, down or across."""
+    pixels, width = line.tobytes(), line.width
+    for x in range(width):
+        for start, end in _runs(pixels[x::width], 1.2 * height):
+            line.paste(255, (x, start, x + 1, end))
+    for y in range(line.height):
+        for start, end in _runs(pixels[y * width:(y + 1) * width], 2 * height):
+            line.paste(255, (start, y, end, y + 1))
+    return line
+
+
+def _runs(points: bytes, longer: float) -> list[tuple[int, int]]:
+    out, start = [], 0
+    for i, point in enumerate(points + b"\xff"):
+        if point >= 255 - INK // 4:
+            if i - start > longer:
+                out.append((start, i))
+            start = i + 1
+    return out
+
+
+def _parts(line: Any, height: int, gap: float) -> list[tuple[int, int]]:
+    """Where something is drawn on a line, from left to right: parts with more than this many empty columns between."""
+    pixels, width = line.tobytes(), line.width
+    columns = [sum(p < 255 - INK for p in pixels[x::width]) for x in range(width)]
+    for x, ink in enumerate(columns):  # a speck before a caption, left of a frame: no letter starts with so little
+        if 0 < ink < 0.4 * height and not any(columns[max(x - round(gap), 0):x]) and not all(columns[x + 1:x + 3]):
+            columns[x] = 0
+            line.paste(255, (x, 0, x + 1, line.height))
+    out: list[tuple[int, int]] = []
+    for x, ink in enumerate(columns):
+        if ink and out and x - out[-1][1] <= gap:
+            out[-1] = (out[-1][0], x + 1)
+        elif ink:
+            out.append((x, x + 1))
+    return [(max(x0 - 2, 0), min(x1 + 2, line.width)) for x0, x1 in out if x1 - x0 >= 2 * gap]
+
+
+def _flat(image: Any) -> Any:
+    """The picture with every background white: what differs from the colour around it is left, dark."""
+    from PIL import ImageChops, ImageFilter
+
+    grey = image.convert("L")
+    return ImageChops.invert(ImageChops.difference(grey, grey.filter(ImageFilter.MedianFilter(FLAT_OVER))))
 
 
 def _reading(image: Any, at: tuple[int, int], scale: int, mode: str) -> list[Word]:

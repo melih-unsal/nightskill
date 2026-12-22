@@ -435,6 +435,14 @@ ROW_ROLES = ENTRY_ROLES | {"tree item", "treeitem", "label", "icon"}
 CUT_NAME = 60  # Element.short() shows this many characters of a name
 
 
+def _selected_first(same: list[Element]) -> Element:
+    """Of several rows a name fits, the selected one: an app selects what it just added, and the step after adding a
+    second "Armchair" means that one, not the first of the list."""
+    if len(same) > 1 and same[0].role in ROW_ROLES:
+        return next((e for e in same if "selected" in e.states), same[0])
+    return same[0]
+
+
 def resolve_selector(elements: list[Element], selector: dict[str, Any]) -> Element | None:
     """Find an element by path first, then by role and name. Used by every driver."""
     if not selector:
@@ -452,7 +460,7 @@ def resolve_selector(elements: list[Element], selector: dict[str, Any]) -> Eleme
     if name:
         exact = [e for e in elements if e.role == role and e.name == name]
         if exact:
-            return exact[0]
+            return _selected_first(exact)
         # The label with or without its colon, before a control of another role that has the bare name: a Java spin
         # button "Price:" holds a text "Price", and each look for the "Price" spin button waited for it to show.
         label = str(name).strip().rstrip(": ").lower()
@@ -474,7 +482,7 @@ def resolve_selector(elements: list[Element], selector: dict[str, Any]) -> Eleme
         if role == "table row":  # by the cell a person calls it by: "Cheque account" is the row "1 | Cheque account"
             mine = [e for e in elements if e.role == role and (e.attrs.get("first") or "").strip().lower() == str(name).strip().lower()]
             if mine:
-                return mine[0]
+                return _selected_first(mine)
         # As a person retypes it: "canim ablacigim" is "Canım Ablacığım❤️". Two different ones that read the same
         # are not guessed between.
         want = fold(str(name))

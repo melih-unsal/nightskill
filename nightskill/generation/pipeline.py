@@ -337,7 +337,30 @@ def own_calls(name: str, traces: dict[str, list[dict[str, Any]]]) -> list[dict[s
             for c in calls if c.get("tool") == name]
 
 
-def diagnose(calls: list[dict[str, Any]]) -> str:
+def opens_form(form: Any) -> str:
+    """How a form of the survey is opened, in words: "a double click on the 'table row' it is of"."""
+    if form.menu:
+        return f"the menu {' > '.join(form.menu)}"
+    opener = form.opener or {}
+    if opener.get("op") == "double_click":
+        return f"a double click on the {form.row_role or 'row'} it is of"
+    return f"the {opener.get('role')} {opener.get('name')!r}" if opener.get("name") else ""
+
+
+def form_with(forms: list[Any], role: str, name: str) -> str:
+    """Where the survey saw a control that a step did not find: its window, and what opens it. The error alone said
+    "no spin button 'Price:'", and the fix waited a second longer for a window that a greyed out command had not opened."""
+    label = name.strip().rstrip(": ").lower()
+    form = next((f for f in forms if opens_form(f) and any(x.role == role and x.label.strip().rstrip(": ").lower() == label
+                                                           for x in f.fields)), None)
+    if form is None:
+        return ""
+    row = (f". A {form.row_role} the app just added is selected, and a step that names it means the selected one of "
+           f"those with that name: double_click {form.row_role} '{{its name}}'") if form.row and form.row_role else ""
+    return f"{role} {name!r} is in the window {form.window!r}, which opened with {opens_form(form)}{row}"
+
+
+def diagnose(calls: list[dict[str, Any]], forms: list[Any] | None = None) -> str:
     """One or two lines on what the steps of a failed tool did in the app, from the trace its test's call left
     (ns_runtime): a window that opened after a step and was still open, or the step whose control was not on the
     screen, with what the screen had instead. No model call: the error text alone said "element not found" and
@@ -371,6 +394,8 @@ def diagnose(calls: list[dict[str, Any]]) -> str:
         near = failed.get("near") or []
         lines.append(f"step {failed['n']}: no {want.get('role')} named {want.get('name')!r} on the screen"
                      + (f"; the screen had {', '.join(near)}" if near else ""))
+        if where := form_with(forms or [], str(want.get("role") or ""), str(want.get("name") or "")):
+            lines.insert(0, where)
     elif failed:
         lines.append(f"step {failed['n']} ({failed.get('step')}) failed: {str(failed.get('error') or '')[:160]}")
     elif not lines and steps and seen:
@@ -623,6 +648,16 @@ def tool_prefix(app_name: str) -> str:
     return f"app_{prefix}" if prefix[0].isdigit() else prefix
 
 
+def survey_forms(run_settings: dict[str, Any]) -> list[Any]:
+    """The forms this run's survey found; [] for the settings of another version."""
+    from nightskill.agents.forms import Form
+
+    try:
+        return [Form.model_validate(f) for f in (run_settings.get("survey") or {}).get("forms") or []]
+    except ValueError:
+        return []
+
+
 def forms_of(run_settings: dict[str, Any], prefix: str) -> list[ToolSpec]:
     """The tools of the forms this run's survey proved (agents/forms.py, generation/forms.py)."""
     from nightskill.agents.forms import Form
@@ -639,10 +674,11 @@ def forms_of(run_settings: dict[str, Any], prefix: str) -> list[ToolSpec]:
         return []
 
 
-def describe_forms(tools: list[ToolSpec]) -> str:
+def describe_forms(tools: list[ToolSpec], forms: list[Any] | None = None) -> str:
     from nightskill.generation.forms import describe
 
-    return describe(tools)
+    opens = [f"- the window {f.window!r} opens with {opens_form(f)}" for f in forms or [] if f.row and opens_form(f)]
+    return "\n".join([describe(tools), *dict.fromkeys(opens)])
 
 
 async def generate_for_run(run_id: str, app_name: str, only: list[str] | None = None, e2e: bool | None = None,
@@ -714,7 +750,7 @@ async def generate_for_run(run_id: str, app_name: str, only: list[str] | None = 
         results=render_results(results), outward=app.get("outward") or [], account=account_mode(),
         support=app.get("support") or [], samples=samples.describe() if app.get("kind") != "web" else "",
         start=start[:300], lessons=lesson_store.render(await lesson_store.app_toolkit(app), "build"),
-        first_screen=first, forms=describe_forms(forms_of(run_settings, prefix)) if not only else "",
+        first_screen=first, forms=describe_forms(forms_of(run_settings, prefix), survey_forms(run_settings)) if not only else "",
     )
 
     web = app.get("kind") == "web"
@@ -1095,7 +1131,8 @@ async def generate_for_run(run_id: str, app_name: str, only: list[str] | None = 
                 await emit(run_id, "generation", {"phase": "test_fix", "round": round_ + 1, "tools": [t.name for t in failing]})
                 others = kept | {t.name: t for t in candidates if status.get(t.name) == "verified"}
                 # Step by step, what each failed tool did, for the ones whose own steps ran (not stopped by a setup).
-                diagnosis = {t.name: d for t in failing if t.name not in blocked and (d := diagnose(own_calls(t.name, traces)))}
+                diagnosis = {t.name: d for t in failing if t.name not in blocked and (
+                    d := diagnose(own_calls(t.name, traces), survey_forms(run_settings)))}
                 notes = _test_fix_notes(failing, ran, results, list(others.values()), await route_hints(app_name, ran),
                                         blocked, diagnosis)
                 built_from = [c for c in caps if any(t.capability == c["id"] for t in failing)]
