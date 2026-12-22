@@ -1,5 +1,5 @@
 {
-  "generated": "2026-12-22T01:56:14+00:00",
+  "generated": "2026-12-22T13:18:47+00:00",
   "apps": [
     {
       "name": "abiword",
@@ -2798,7 +2798,7 @@
         "badge.json": "80596e3df5f5670f7c3b75df3018aa183befba8ee777a9893827a4cfe45a8e39",
         "badge.svg": "1580b5ab4eea8bdc6368c5a4398df8a1f4418d957a5a540d83e8b3b119fc52af",
         "contributors.json": "d13b2309a76da8bf1e68d93baf7225e4f46506b8fa2129e49cae4c7e99832a45",
-        "mcp_server/ns_runtime.py": "a3723ed94ca8ecdbd77082709741a5e8406058ed3156443c8baf0a4adc0ea45b",
+        "mcp_server/ns_runtime.py": "2ede3aaf646bfa176bccc95d298e78dd71c97043ad1c97aa5437375d931447ce",
         "mcp_server/requirements.txt": "92ec64cdffd761d398228fee785a418c7bd39a1ab24e7e0b61457ebb9e57c30d",
         "mcp_server/server.py": "ce6b4742d0d1f25bbc7216bd28a70051621d8788dc8d036efd6fe7822f9e5439",
         "mcp_server/tests/pytest.ini": "cebdc9ab7501b884aefd675a8312e9c55e7d4c92d6fe930b72b5c60aa92edd44",
@@ -3011,6 +3011,233 @@
         "skills/regex101-count-matches/SKILL.md": "62542e9571a433217f529d418eb4e9ef3c0086d219559ef13bc1b4c5abedc76c",
         "skills/regex101-substitute/SKILL.md": "94a30ac7f1eec85abd4126657dfca7853d2f1c0ac861836e5b7a1dd8e81b52e4",
         "skills/regex101-switch-flavor/SKILL.md": "a2b2cf2c7189d34764ac8b510ad5d362b159ab7432661e855fff4c465e8a487d"
+      }
+    },
+    {
+      "name": "sweethome3d",
+      "title": "Sweet Home 3D",
+      "kind": "desktop",
+      "platform": "linux",
+      "launch": "mkdir -p \"$HOME/.java/.userPrefs/com/eteks/sweethome3d/io\" \"$HOME/Documents\" \"$HOME/bin\"; ln -sf \"$(readlink -f \"$(command -v java)\")\" \"$HOME/bin/sweethome3d\"; printf '<?xml version=\"1.0\" encoding=\"UTF-8\" standalone=\"no\"?>\\n<!DOCTYPE map SYSTEM \"http://java.sun.com/dtd/preferences.dtd\">\\n<map MAP_XML_VERSION=\"1.0\">\\n<entry key=\"unit\" value=\"CENTIMETER\"/>\\n<entry key=\"currency\" value=\"EUR\"/>\\n<entry key=\"language\" value=\"en\"/>\\n<entry key=\"furnitureCatalogViewedInTree\" value=\"false\"/>\\n<entry key=\"checkUpdatesEnabled\" value=\"false\"/>\\n</map>\\n' > \"$HOME/.java/.userPrefs/com/eteks/sweethome3d/io/prefs.xml\"; cp /opt/sweethome3d/flat.sh3d \"$HOME/Documents/flat.sh3d\" 2>/dev/null && set -- \"$HOME/Documents/flat.sh3d\"; JAVA_CMD=\"$HOME/bin/sweethome3d\" /usr/bin/sweethome3d \"$@\"",
+      "about": "Learn Sweet Home 3D, the interior design app, as an interior designer uses it, on the flat it opens with (~/Documents/flat.sh3d, already open: a living room, a bedroom and a bathroom, with an armchair and a coffee table in it; its walls, doors and windows are locked and stay as they are). Learn to f",
+      "tools": [
+        {
+          "name": "sweethome3d_read_preferences",
+          "description": "Reads every setting of 'Preferences' without changing it.",
+          "by": [
+            "melih-unsal"
+          ]
+        },
+        {
+          "name": "sweethome3d_read_modify_furniture",
+          "description": "Reads every setting of a row without changing it.",
+          "by": [
+            "melih-unsal"
+          ]
+        },
+        {
+          "name": "sweethome3d_read_modify_compass",
+          "description": "Reads the window 'Modify compass' and its fields, without changing anything.",
+          "by": [
+            "melih-unsal"
+          ]
+        },
+        {
+          "name": "sweethome3d_sort_furniture_by",
+          "description": "Sorts the furniture list by a chosen column. Returns the furniture table rows in the new order.",
+          "by": [
+            "melih-unsal"
+          ]
+        },
+        {
+          "name": "sweethome3d_zoom_plan_in",
+          "description": "Zooms the plan view in. Returns the visible text of the window.",
+          "by": [
+            "melih-unsal"
+          ]
+        },
+        {
+          "name": "sweethome3d_zoom_plan_out",
+          "description": "Zooms the plan view out. Returns the visible text of the window.",
+          "by": [
+            "melih-unsal"
+          ]
+        },
+        {
+          "name": "sweethome3d_set_view_mode",
+          "description": "Switches the 3D view to aerial view or virtual visit. Returns the state of the chosen mode item.",
+          "by": [
+            "melih-unsal"
+          ]
+        },
+        {
+          "name": "sweethome3d_set_modify_furniture",
+          "description": "Changes any settings of 'Coffee table' in one call: Name, Description, Price, X (cm), Y (cm), Elevation (cm), Angle (\u00b0), Width (cm) and 2 more. Give only what should change. sweethome3d_read_modify_furniture shows them all.",
+          "by": [
+            "melih-unsal"
+          ]
+        },
+        {
+          "name": "sweethome3d_set_preferences",
+          "description": "Changes application preferences: language, unit, currency, new wall thickness and height. Returns the preference fields read before confirming.",
+          "by": [
+            "melih-unsal"
+          ]
+        },
+        {
+          "name": "sweethome3d_paste_furniture",
+          "description": "Pastes the clipboard furniture into the home by selecting a furniture row, copying it and pasting it. Returns the furniture table rows with the new piece.",
+          "by": [
+            "melih-unsal"
+          ]
+        },
+        {
+          "name": "sweethome3d_new_folder_in_open",
+          "description": "Opens the Open dialog and creates a new folder, then cancels. Returns the new folder name in the file name field.",
+          "by": [
+            "melih-unsal"
+          ]
+        },
+        {
+          "name": "sweethome3d_list_furniture",
+          "description": "Lists the furniture of the home with names, prices and X, Y positions. Returns the furniture table rows as JSON records.",
+          "by": [
+            "melih-unsal"
+          ]
+        },
+        {
+          "name": "sweethome3d_sort_furniture",
+          "description": "Sorts the furniture list by name through the Furniture menu. Returns the furniture table rows in the new order.",
+          "by": [
+            "melih-unsal"
+          ]
+        },
+        {
+          "name": "sweethome3d_redo_reset_elevation",
+          "description": "Resets the elevation of a piece, undoes it and redoes it. Returns the furniture rows.",
+          "by": [
+            "melih-unsal"
+          ]
+        },
+        {
+          "name": "sweethome3d_set_angle",
+          "description": "Sets the angle in degrees of a furniture piece by its row name. Returns the angle shown for it.",
+          "by": [
+            "melih-unsal"
+          ]
+        },
+        {
+          "name": "sweethome3d_add_catalog_piece",
+          "description": "Adds a catalog piece to the home, found by search text. Returns the furniture rows.",
+          "by": [
+            "melih-unsal"
+          ]
+        },
+        {
+          "name": "sweethome3d_save_compressed",
+          "description": "Saves the open home to its file in compressed form. Returns the window title, which loses its unsaved marker.",
+          "by": [
+            "melih-unsal"
+          ]
+        },
+        {
+          "name": "sweethome3d_search_catalog",
+          "description": "Searches the furniture catalog for a keyword and lists the matching catalog pieces. Returns the names of the matching catalog items; pass one as `piece` to sweethome3d_add_furniture.",
+          "by": [
+            "melih-unsal"
+          ]
+        },
+        {
+          "name": "sweethome3d_save_home_as",
+          "description": "Saves the home under a new file name. Returns the window title showing the saved name.",
+          "by": [
+            "melih-unsal"
+          ]
+        },
+        {
+          "name": "sweethome3d_add_furniture",
+          "description": "Adds a catalog piece to the home by its name and sets its price, X and Y position (cm) and angle in one call. Returns the furniture table rows with the new piece.",
+          "by": [
+            "melih-unsal"
+          ]
+        }
+      ],
+      "contributors": [
+        {
+          "github": "melih-unsal",
+          "tools": 20
+        }
+      ],
+      "cost_usd": 2.9263,
+      "screens": 371,
+      "actions": 1001,
+      "run_id": "sweethome3d-12221240-25ed",
+      "learned_at": "2026-12-22",
+      "files": [
+        "app_graph.json",
+        "badge.json",
+        "badge.svg",
+        "contributors.json",
+        "mcp_server/ns_runtime.py",
+        "mcp_server/requirements.txt",
+        "mcp_server/server.py",
+        "mcp_server/tests/pytest.ini",
+        "mcp_server/tests/test_sweethome3d_tools.py",
+        "mcp_server/tool_specs.json",
+        "report.md",
+        "skills/sweethome3d-add-catalog-piece/SKILL.md",
+        "skills/sweethome3d-add-furniture/SKILL.md",
+        "skills/sweethome3d-list-furniture/SKILL.md",
+        "skills/sweethome3d-new-folder-in-open/SKILL.md",
+        "skills/sweethome3d-paste-furniture/SKILL.md",
+        "skills/sweethome3d-read-modify-compass/SKILL.md",
+        "skills/sweethome3d-read-modify-furniture/SKILL.md",
+        "skills/sweethome3d-read-preferences/SKILL.md",
+        "skills/sweethome3d-redo-reset-elevation/SKILL.md",
+        "skills/sweethome3d-save-compressed/SKILL.md",
+        "skills/sweethome3d-save-home-as/SKILL.md",
+        "skills/sweethome3d-search-catalog/SKILL.md",
+        "skills/sweethome3d-set-angle/SKILL.md",
+        "skills/sweethome3d-set-modify-furniture/SKILL.md",
+        "skills/sweethome3d-set-preferences/SKILL.md",
+        "skills/sweethome3d-set-view-mode/SKILL.md",
+        "skills/sweethome3d-sort-furniture-by/SKILL.md",
+        "skills/sweethome3d-sort-furniture/SKILL.md",
+        "skills/sweethome3d-zoom-plan-in/SKILL.md",
+        "skills/sweethome3d-zoom-plan-out/SKILL.md"
+      ],
+      "sha256": {
+        "app_graph.json": "65178a95d1a15cc0836367d12391338ead7829309d478fd49409043ce2fde0ac",
+        "badge.json": "5bfeba781c8ba7daa2ee282c719c655395bd9c0399c8dc8bcbc6668bf0dfea24",
+        "badge.svg": "78e6d610a4d176a41f1c0c747ea8c7eb4d726b3609dbc78d2f590124e723a10b",
+        "contributors.json": "30f8ff770838c5e51826f6c251cfbd8ed2eea5d70395ca9691454f0c6d6ea3c8",
+        "mcp_server/ns_runtime.py": "a1bd8f858670220dea00daf8bbd579741fa12653c55a8a9561c0eefe6334f6d0",
+        "mcp_server/requirements.txt": "92ec64cdffd761d398228fee785a418c7bd39a1ab24e7e0b61457ebb9e57c30d",
+        "mcp_server/server.py": "a6e6ce62f3062ad6a4b45c1168fc21cb0841f13a213a20f7c453fc1c9bc356e2",
+        "mcp_server/tests/pytest.ini": "cebdc9ab7501b884aefd675a8312e9c55e7d4c92d6fe930b72b5c60aa92edd44",
+        "mcp_server/tests/test_sweethome3d_tools.py": "47d3b8cd14b53f94eecd6396b29714f29cca06252672b0ef7ed04cedd7ea96dc",
+        "mcp_server/tool_specs.json": "7e492e47bda56104ccacec66d99346a15430d65cbb4edea7c7eb24eb2f7c7efa",
+        "report.md": "c0b0c87de1135a1dc0ec4fd7ffe71f136eeac3be289d87d2d8bdb5f200e27220",
+        "skills/sweethome3d-add-catalog-piece/SKILL.md": "768e6dd00a2643981cce72496625838f71123b3693f84aab4d5d0dcab4868a82",
+        "skills/sweethome3d-add-furniture/SKILL.md": "4e02a95d5844464aeccb5daa6d73a47ce58b8f57f5fa9a4d339cbbefbc48528e",
+        "skills/sweethome3d-list-furniture/SKILL.md": "4ae1bd13f4c1022f3986fe60f6d62fff90c70e25c83584582b184f9971281507",
+        "skills/sweethome3d-new-folder-in-open/SKILL.md": "71a4194f986e7a8deb1ac68007b5ff4c89c3508e01c129e6f92bcd976f6de28f",
+        "skills/sweethome3d-paste-furniture/SKILL.md": "fd1f89ea8453f3c7da171a154dfee45fb5f3746744bdd7738efdd1033a6926c1",
+        "skills/sweethome3d-read-modify-compass/SKILL.md": "e3009d9ab35b7d6825c4adc7d90fea2b85122002e26901a26dabfc97e6000bcc",
+        "skills/sweethome3d-read-modify-furniture/SKILL.md": "0ef8f6ed3a33b0f3b3d02ceaad666fe17b24e91f3a3fc3e6271504d6401d9734",
+        "skills/sweethome3d-read-preferences/SKILL.md": "3d89d281af6b7763fdbe186c0d9990a77ef0c8be6817cf7fe199f08800729e2d",
+        "skills/sweethome3d-redo-reset-elevation/SKILL.md": "fb318b3c99c8b15013987b5285d060961c7d90d88716c26d86b9c3da865b4d0f",
+        "skills/sweethome3d-save-compressed/SKILL.md": "89f5ec1d90fd678b30987a8f3100ddc3acca32d6833cf5c8ebcd8d538c55348c",
+        "skills/sweethome3d-save-home-as/SKILL.md": "80ea96bceb3a4976f084826d1b4e8fc169720e2d8b1b694f35dd5008fd10de3f",
+        "skills/sweethome3d-search-catalog/SKILL.md": "41ee59bf776568cf9c2adf1656475715281e5d22eb8645fbf7a17ec157aca796",
+        "skills/sweethome3d-set-angle/SKILL.md": "aebe6c8cc5585c00d8aabdba28dd81b111f3883c7d959457ecb73048c703c4d1",
+        "skills/sweethome3d-set-modify-furniture/SKILL.md": "147f5da683bd96b7ff8b116773db2720d1707c464c4feaae808bf0fe34b9a915",
+        "skills/sweethome3d-set-preferences/SKILL.md": "72dbda833563a8ae028c6b5a8cb14d95f9f0f9684779e36b15c78bfdb46527b5",
+        "skills/sweethome3d-set-view-mode/SKILL.md": "808823d4cdc39e43173bcf743f9f33ae7532dd6b5b312038865f35bcdc9ccc37",
+        "skills/sweethome3d-sort-furniture-by/SKILL.md": "4abf2ad8799354f553475ca9a935d7ec00371de3f6ecc707a3f58d0a1a065af6",
+        "skills/sweethome3d-sort-furniture/SKILL.md": "d193792c14e59444b350dfe506c25af3619f50a5f18e735b1de5170390dcfd9d",
+        "skills/sweethome3d-zoom-plan-in/SKILL.md": "fb110b582cc68bcf4012330245a90d7237d23010fa02b90670c25539f7b63b07",
+        "skills/sweethome3d-zoom-plan-out/SKILL.md": "5e46a1f07a46556a1bede7288545b5b46539555212a124e21a9f14d39e059617"
       }
     },
     {
