@@ -14,8 +14,13 @@ WORDS = [Word(t, b) for t, b in [
 
 def test_the_words_under_the_pictures_are_one_caption_each():
     rows = [name for name, _ in numbered(captions(WORDS))]
-    assert rows[:4] == ["Abdominal b...", "Acacia", "Air conditio...", "Air conditio"]
+    assert rows[:4] == ["Abdominal b...", "Acacia", "Air conditio...", "Air conditio... (2)"]
     assert rows[-2:] == ["Aquarium", "Aquarium (2)"] and not any(">" in r for r in rows)
+
+
+def test_the_rest_of_a_picture_and_an_i_read_as_l_are_put_right():
+    assert [n for n, _ in captions([Word("_", (0, 1, 4, 9)), Word("lron", (6, 0, 20, 9)), Word("bed", (30, 0, 16, 9))])] == [
+        "Iron bed"]
 
 
 def test_a_row_of_a_tree_is_its_whole_line():
@@ -32,3 +37,9 @@ def test_a_row_shown_cut_short_is_found_by_its_full_name():
     assert resolve_selector(rows, {"role": "list item", "name": "Aquarium (2)"}).name == "Aquarium (2)"
     assert resolve_selector(rows, {"role": "list item", "name": "Bathtub"}) is None
     assert not names_row("Ab...", "Abdominal bench")
+    assert names_row("Airmattress", "Air mattress")
+
+
+def test_rows_that_differ_only_in_a_lost_space_are_counted_together():
+    box = (0, 0, 9, 9)
+    assert [n for n, _ in numbered([("Cornersofa", box), ("Corner sofa", box)])] == ["Corner sofa", "Corner sofa (2)"]

@@ -254,6 +254,42 @@ apps:
       and optimum delay; set the motor of a configuration; add a simulation; set the nose cone shape and length; set
       the body tube length; set the fin count and fin height; save the design under a file name.
 
+  sweethome3d:
+    title: Sweet Home 3D
+    install_hint: >-
+      apt install sweethome3d libatk-wrapper-java libatk-wrapper-java-jni; for the empty flat of the examples copy
+      docs/samples/empty-flat.sh3d to /opt/sweethome3d/empty-flat.sh3d (without it the app opens on a new home)
+    kind: desktop
+    # Every start opens a fresh copy of an empty flat (45 m2: living room, bedroom, bathroom, 3 doors, 3 windows) as
+    # ~/Documents/flat.sh3d. The preferences: centimeters, prices in euro, the catalog as a list with a search box, no
+    # update check. The JVM runs as ~/bin/sweethome3d (a link to java), so its process has its own name: a reset never
+    # stops another Java program.
+    launch: >-
+      mkdir -p "$HOME/.java/.userPrefs/com/eteks/sweethome3d/io" "$HOME/Documents" "$HOME/bin";
+      ln -sf "$(readlink -f "$(command -v java)")" "$HOME/bin/sweethome3d";
+      printf '<?xml version="1.0" encoding="UTF-8" standalone="no"?>\n<!DOCTYPE map SYSTEM "http://java.sun.com/dtd/preferences.dtd">\n<map MAP_XML_VERSION="1.0">\n<entry key="unit" value="CENTIMETER"/>\n<entry key="currency" value="EUR"/>\n<entry key="language" value="en"/>\n<entry key="furnitureCatalogViewedInTree" value="false"/>\n<entry key="checkUpdatesEnabled" value="false"/>\n</map>\n' > "$HOME/.java/.userPrefs/com/eteks/sweethome3d/io/prefs.xml";
+      cp /opt/sweethome3d/empty-flat.sh3d "$HOME/Documents/flat.sh3d" 2>/dev/null && set -- "$HOME/Documents/flat.sh3d";
+      JAVA_CMD="$HOME/bin/sweethome3d" /usr/bin/sweethome3d "$@"
+    process: sweethome3d
+    atspi_name: sweet home
+    wm_class: com-eteks-sweethome3d-SweetHome3D
+    startup_timeout: 60
+    reset: rm -rf "$HOME/.java/.userPrefs/com/eteks" "$HOME/.eteks" "$HOME/Documents/"*
+    goal: >
+      Learn Sweet Home 3D, the interior design app, as an interior designer uses it, on the empty flat it opens with
+      (~/Documents/flat.sh3d: a living room, a bedroom and a bathroom, already open). Learn to furnish it: search the
+      furniture catalog and add a piece to the home; then place it exactly, by its row in the home's furniture list
+      and the Modify furniture window (Furniture > Modify...): name, price, X and Y in centimeters, angle, elevation,
+      width, depth, height, color, visible. Learn to read the home's furniture list with prices and positions and the
+      total price under it, to select, copy, delete and undo a piece of furniture, to change a room's name and its
+      floor color, to change the color of walls, to zoom the plan, to switch the 3D view between aerial view and
+      virtual visit, and to save the home, save it under a new name and open a home. Never quit the app and never
+      close its window.
+    tool_hint: >-
+      add a piece of furniture from the catalog by its name with its position (X, Y), angle and price in one call;
+      change the position, angle, size, price or color of a piece of the home by its name; list the home's furniture
+      with prices and positions and the total price; delete a piece; save the home under a file name.
+
   admin-panel:
     title: Acme CRM (Django admin)
     kind: web
