@@ -20,19 +20,49 @@ from typing import Any, Literal
 
 from langchain_core.messages import HumanMessage, SystemMessage
 from pydantic import BaseModel, Field
-from sqlalchemy import and_, insert, or_, select, text, update
+from sqlalchemy import and_, func, insert, or_, select, text, update
 
 from nightskill.config import get_settings
 from nightskill.db.engine import get_engine
 from nightskill.db.tables import memory_l2, memory_l2_sources, memory_l3
 from nightskill.events import emit
 from nightskill.log import get_logger
-from nightskill.memory.embeddings import embed_documents
+from nightskill.memory.embeddings import embed_documents, get_embedder
 from nightskill.models.llm import CallContext, invoke
 from nightskill.prompts import render
 
 log = get_logger(__name__)
-MERGE_SIMILARITY = 0.90
+# How close two inferences must be to be one, by embedder: the scales differ. The hash embedder (lite mode) counts
+# words, so the same fact in other words scores far below 0.90, where nothing ever merged: a real app's 372 items held
+# ten versions of one sentence, each with support 1. On 210 judged pairs of that memory, pairs that pass `compatible`
+# were about different things 0 of 25 times above 0.75, 2 of 21 at 0.70 to 0.75 and 5 of 20 at 0.65 to 0.70.
+MERGE_SIMILARITY = {"hash": 0.70, "local": 0.90, "voyage": 0.90}
+MERGE_CANDIDATES = 5  # the nearest items looked at: the closest one may be about another value
+
+_FAMILY = {"fact": "fact", "state": "fact", "ui_pattern": "pattern", "warning": "warning", "procedure": "procedure"}
+_NEGATION = re.compile(r"\b(?:not|no|never|cannot|without|fails?|failed|ignores?|ignored|nothing|unavailable)\b|n't\b", re.I)
+
+
+def merge_threshold() -> float:
+    return MERGE_SIMILARITY.get(getattr(get_embedder(), "name", ""), 0.90)
+
+
+def _values(text: str) -> set[str]:
+    """The numbers and the names that hold one ("15", "C6-7"), as they are written."""
+    words = (w.strip(".,;:!?()[]{}'\"").lower() for w in text.split())
+    return {w for w in words if any(c.isdigit() for c in w)}
+
+
+def compatible(kind_a: str, text_a: str, kind_b: str, text_b: str) -> bool:
+    """Whether two close items can be one fact. Not when they are of another kind (what a dialog holds, how to do a
+    task), when each names a value the other does not (length 15 and length 20 are two readings), or when only one of
+    them says that something does not happen: "works" and "does not work" share nearly every word."""
+    if _FAMILY.get(kind_a, kind_a) != _FAMILY.get(kind_b, kind_b):
+        return False
+    a, b = _values(text_a), _values(text_b)
+    if a - b and b - a:
+        return False
+    return bool(_NEGATION.search(text_a)) == bool(_NEGATION.search(text_b))
 
 
 class Inference(BaseModel):
@@ -97,8 +127,6 @@ async def _claim(run_id: str | None, app: str | None, limit: int) -> list[dict[s
 
 
 async def _pending(run_id: str | None, app: str | None) -> int:
-    from sqlalchemy import func
-
     q = select(func.count()).select_from(memory_l3).where(and_(memory_l3.c.consolidated.is_(False), memory_l3.c.kind != "action"))
     if run_id:
         q = q.where(memory_l3.c.run_id == run_id)
@@ -164,28 +192,34 @@ async def _known_titles(app: str, limit: int = 40) -> str:
         return "\n".join(f"- {r.title} (support {r.support})" for r in rows)
 
 
-async def _nearest(conn: Any, embedding: list[float], app: str) -> tuple[dict[str, Any] | None, float]:
-    scope = memory_l2.c.app == app
+async def _nearest(conn: Any, embedding: list[float], app: str, kind: str, body: str) -> dict[str, Any] | None:
+    """The active item of the app that says the same as this new one, if there is one."""
     dist = memory_l2.c.embedding.cosine_distance(embedding)
-    r = (
-        await conn.execute(
-            select(memory_l2, dist.label("dist")).where(and_(scope, memory_l2.c.status == "active")).order_by(dist).limit(1)
-        )
-    ).first()
-    if r is None:
-        return None, 0.0
-    return dict(r._mapping), 1.0 - float(r.dist)
+    rows = await conn.execute(
+        select(memory_l2, dist.label("dist")).where(and_(memory_l2.c.app == app, memory_l2.c.status == "active"))
+        .order_by(dist).limit(MERGE_CANDIDATES)
+    )
+    floor = merge_threshold()
+    for r in rows:
+        if 1.0 - float(r.dist) < floor:
+            return None
+        if compatible(kind, body, r.kind, f"{r.title} {r.text}"):
+            return dict(r._mapping)
+    return None
 
 
 async def store_inference(inf: Inference, app: str, run_id: str, embedding: list[float]) -> tuple[int, bool]:
     """Insert or merge one inference. Returns (l2 id, merged?)."""
     target_app = app
     async with get_engine().begin() as conn:
-        near, sim = await _nearest(conn, embedding, target_app)
-        if near is not None and sim >= MERGE_SIMILARITY:
+        near = await _nearest(conn, embedding, target_app, inf.kind, f"{inf.title} {inf.text}")
+        if near is not None:
             runs = list(dict.fromkeys([*(near["runs"] or []), run_id]))
             apps = list(dict.fromkeys([*(near["apps"] or []), app]))
             new_conf = min(0.99, max(near["confidence"], inf.confidence) + 0.02)
+            # The newest wording stays when it is as sure: it was written from the app as it is now.
+            newer = ({"title": inf.title[:200], "text": inf.text[:1000], "embedding": embedding}
+                     if inf.confidence >= near["confidence"] else {})
             await conn.execute(
                 update(memory_l2)
                 .where(memory_l2.c.id == near["id"])
@@ -195,10 +229,11 @@ async def store_inference(inf: Inference, app: str, run_id: str, embedding: list
                     confidence=new_conf,
                     runs=runs,
                     apps=apps,
+                    **newer,
                 )
             )
             l2_id, merged = near["id"], True
-            item = {**near, "support": near["support"] + 1, "confidence": new_conf}
+            item = {**near, **newer, "support": near["support"] + 1, "confidence": new_conf}
         else:
             l2_id = (
                 await conn.execute(
@@ -240,6 +275,97 @@ async def store_inference(inf: Inference, app: str, run_id: str, embedding: list
     async with get_engine().begin() as conn:
         await conn.execute(update(memory_l2).where(memory_l2.c.id == l2_id).values(mirror_path=mirror))
     return l2_id, merged
+
+
+async def evidence_age(conn: Any, ids: list[int]) -> dict[int, int]:
+    """How recent each item's evidence is: its newest log line. An old item seen again is newer than its id says."""
+    if not ids:
+        return {}
+    rows = await conn.execute(
+        select(memory_l2_sources.c.l2_id, func.max(memory_l2_sources.c.l3_id).label("last"))
+        .where(memory_l2_sources.c.l2_id.in_(ids)).group_by(memory_l2_sources.c.l2_id))
+    found = {r.l2_id: int(r.last) for r in rows}
+    return {i: found.get(i, 0) for i in ids}
+
+
+async def retire(ids: list[int], status: str) -> None:
+    """Takes items out of use ("merged" into another, "superseded" by newer evidence): nothing loads them any more and
+    their markdown is gone from the mirror, so grep does not find them. The rows stay, with their log lines."""
+    if not ids:
+        return
+    async with get_engine().begin() as conn:
+        rows = (await conn.execute(update(memory_l2).where(and_(memory_l2.c.id.in_(ids), memory_l2.c.status == "active"))
+                                   .values(status=status).returning(memory_l2.c.mirror_path))).all()
+    for r in rows:
+        if r.mirror_path:
+            (get_settings().data_dir / r.mirror_path).unlink(missing_ok=True)
+
+
+async def compact(app: str) -> int:
+    """`_compact` until nothing merges: an item that took a newer wording may now match another one."""
+    merged = 0
+    for _ in range(4):
+        n = await _compact(app)
+        merged += n
+        if not n:
+            break
+    return merged
+
+
+async def _compact(app: str) -> int:
+    """Merges the duplicates already stored: memory written before items merged as they should, or two jobs that wrote
+    the same fact at the same time. The oldest id stays (tools and L0 rules refer to it) with the newest wording that
+    is about as sure, and the support, runs and log lines of all. Returns how many items were merged into others."""
+    import numpy as np
+
+    async with get_engine().connect() as conn:
+        rows = [dict(r._mapping) for r in await conn.execute(
+            select(memory_l2).where(and_(memory_l2.c.app == app, memory_l2.c.status == "active",
+                                         memory_l2.c.embedding.is_not(None))).order_by(memory_l2.c.id))]
+        age = await evidence_age(conn, [r["id"] for r in rows])
+    if len(rows) < 2:
+        return 0
+    vectors = np.array([np.asarray(r["embedding"], dtype=float) for r in rows])
+    close = vectors @ vectors.T
+    floor = merge_threshold()
+    body = [f"{r['title']} {r['text']}" for r in rows]
+    clusters: list[list[int]] = []
+    for i in range(len(rows)):
+        # Compared with the first item of each cluster, not with any: a chain of small steps must not join two facts.
+        fits = [c for c in clusters if close[i][c[0]] >= floor
+                and all(compatible(rows[i]["kind"], body[i], rows[j]["kind"], body[j]) for j in c)]
+        if fits:
+            max(fits, key=lambda c: close[i][c[0]]).append(i)
+        else:
+            clusters.append([i])
+    merged = 0
+    for cluster in (c for c in clusters if len(c) > 1):
+        items = [rows[i] for i in cluster]
+        keep, rest = items[0], items[1:]
+        best = max(i["confidence"] for i in items)
+        text_of = max((i for i in items if i["confidence"] >= best - 0.1), key=lambda i: (age[i["id"]], i["id"]))
+        support = sum(i["support"] for i in items)
+        values = {
+            "title": text_of["title"], "text": text_of["text"], "kind": text_of["kind"], "embedding": text_of["embedding"],
+            "support": support, "confirm_count": sum(i["confirm_count"] for i in items) + len(rest),
+            "use_count": max(i["use_count"] for i in items), "confidence": min(0.99, best + 0.02 * len(rest)),
+            "runs": list(dict.fromkeys(r for i in items for r in i["runs"] or [])),
+        }
+        gone = [i["id"] for i in rest]
+        async with get_engine().begin() as conn:
+            await conn.execute(update(memory_l2).where(memory_l2.c.id == keep["id"]).values(**values))
+            await conn.execute(text("INSERT INTO memory_l2_sources (l2_id, l3_id) SELECT :keep, l3_id FROM memory_l2_sources "
+                                    "WHERE l2_id = ANY(:gone) ON CONFLICT DO NOTHING"), {"keep": keep["id"], "gone": gone})
+            sources = [r.l3_id for r in await conn.execute(
+                select(memory_l2_sources.c.l3_id).where(memory_l2_sources.c.l2_id == keep["id"]))]
+        await retire(gone, "merged")
+        mirror = write_mirror({**keep, **values}, sources)
+        async with get_engine().begin() as conn:
+            await conn.execute(update(memory_l2).where(memory_l2.c.id == keep["id"]).values(mirror_path=mirror))
+        merged += len(rest)
+    if merged:
+        log.info("l2_compacted", app=app, merged=merged, left=len(rows) - merged)
+    return merged
 
 
 async def consolidate(run_id: str | None = None, app: str | None = None, batch: int | None = None,
@@ -287,7 +413,8 @@ async def consolidate(run_id: str | None = None, app: str | None = None, batch: 
 
 
 async def consolidate_all(run_id: str | None = None, app: str | None = None, max_batches: int = 20,
-                          min_rows: int = 1) -> dict[str, int]:
+                          min_rows: int = 1, apps: set[str] | None = None) -> dict[str, int]:
+    """Dreaming until nothing is left (or `max_batches`). `apps` collects the apps that got new or changed items."""
     totals = {"claimed": 0, "created": 0, "merged": 0}
     for _ in range(max_batches):
         r = await consolidate(run_id, app, min_rows=min_rows)
@@ -295,6 +422,8 @@ async def consolidate_all(run_id: str | None = None, app: str | None = None, max
             break
         for k in totals:
             totals[k] += r[k]
+        if apps is not None and r["created"] + r["merged"]:
+            apps.add(r["app"])
     return totals
 
 

@@ -13,7 +13,7 @@ from jinja2 import Environment, FileSystemLoader, StrictUndefined
 
 from nightskill import __version__
 from nightskill.config import get_settings
-from nightskill.generation.specs import ToolSpec, mcp_annotations, py_type
+from nightskill.generation.specs import ToolSpec, mcp_annotations, py_type, signature
 
 TEMPLATES = Path(__file__).parent / "templates"
 _env = Environment(loader=FileSystemLoader(TEMPLATES), undefined=StrictUndefined, trim_blocks=True, lstrip_blocks=True,
@@ -43,6 +43,10 @@ def app_runtime_spec(app: dict[str, Any]) -> dict[str, Any]:
 def step_text(step: dict[str, Any]) -> str:
     op = step["op"]
     target = f"{step.get('role')} '{step.get('name')}'" if step.get("role") else ""
+    if op == "click" and step.get("param"):
+        return f"Turn {target} on or off, as `{step['param']}` says"
+    if op == "read" and step.get("source") == "form":
+        return "Read every field of the open form, tab by tab"
     if op == "type":
         return f"Type `{step.get('text')}` into {target}" + (" (replacing its content)" if step.get("clear") else "")
     if op == "key":
@@ -100,7 +104,8 @@ def render_server(app: dict[str, Any], tools: list[ToolSpec], run_id: str, root:
     shutil.copy(Path(__file__).resolve().parent.parent / "runtime" / "ns_runtime.py", d / "ns_runtime.py")
     date = datetime.now(timezone.utc).strftime("%Y-%m-%d")
     server = _env.get_template("server.py.j2").render(
-        app=app, app_json=json.dumps(app_runtime_spec(app)), tools=tools, py_type=py_type, run_id=run_id,
+        app=app, app_json=json.dumps(app_runtime_spec(app)), tools=tools, py_type=py_type, signature=signature,
+        run_id=run_id,
         literal=any(p.options for t in tools for p in t.params),
         date=date, version=__version__, annotations=annotations,
     )
@@ -130,9 +135,9 @@ def render_server(app: dict[str, Any], tools: list[ToolSpec], run_id: str, root:
                 "contains": case.expect_contains, "equals": case.expect_equals,
                 # A tool that acts and then reads: its test also checks that the read changed, or it proves nothing.
                 # With a check, the read tool's answer before and after is that proof instead.
-                "acts": acts(t) and check is None,
+                "acts": acts(t) and check is None and t.form != "read",
                 # A tool that needs no setup is called a second time: it must reach its start state itself.
-                "repeat": not setup and any(st.op not in ("read", "wait") for st in t.steps),
+                "repeat": not setup and not t.form and any(st.op not in ("read", "wait") for st in t.steps),
                 # A lookup is also called with another input the app offers: the same answer means it ignores it.
                 "contrast": test_args(t, TestCase(args=case.contrast)) if case.contrast else None,
                 # ... and, for an option, its list of records must not hold a record of the other option only.

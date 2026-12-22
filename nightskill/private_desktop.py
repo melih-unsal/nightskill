@@ -18,6 +18,7 @@ import shutil
 import signal
 import subprocess
 import sys
+import tempfile
 import time
 from pathlib import Path
 
@@ -126,6 +127,24 @@ class PrivateDesktop:
         self._procs: list[subprocess.Popen] = []
         self._dbus_pid: int | None = None
 
+    def _claim_display(self) -> int:
+        """A free display number no other desktop takes in the same moment: two started together both saw :71 free,
+        and their apps shared one screen. The number is held by a lock file until this process ends."""
+        import fcntl
+
+        start = 70
+        while True:
+            n = free_display(start)
+            lock = open(f"{tempfile.gettempdir()}/.nightskill-X{n}.lock", "w")  # noqa: SIM115 - held while it runs
+            try:
+                fcntl.flock(lock, fcntl.LOCK_EX | fcntl.LOCK_NB)
+            except OSError:
+                lock.close()
+                start = n + 1
+                continue
+            self._lock = lock
+            return n
+
     def start(self, home: Path, log_dir: Path | None = None) -> dict[str, str]:
         home = Path(home)
         log_dir = Path(log_dir or home)
@@ -134,7 +153,7 @@ class PrivateDesktop:
             (home / ".config").mkdir(parents=True, exist_ok=True)
             (home / "Documents").mkdir(parents=True, exist_ok=True)
             file_chooser_in_home(home)
-        n = free_display()
+        n = self._claim_display()
         self.display = f":{n}"
         if self.visible:
             self._spawn(["Xephyr", self.display, "-screen", self.screen, "-title", self.title, "-nolisten", "tcp",

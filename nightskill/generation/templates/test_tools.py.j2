@@ -20,6 +20,12 @@ import ns_runtime as rt  # noqa: E402
 import server  # noqa: E402
 
 
+def said(answer: object) -> object:
+    """What the tool returned, without the explanation of what it did."""
+    data = answer.data if answer.data is not None else (answer.content[0].text if answer.content else "")
+    return data["result"] if isinstance(data, dict) and "result" in data else data
+
+
 def records(output: object) -> list[dict]:
     """The records of an answer that is a list of them (a filtered table read as rows), else []."""
     data = output
@@ -75,7 +81,7 @@ async def test_{{ case.test_name }}():
         want = {{ case.check.contains | py }}
         try:  # what the read tool shows before the tool acts: the effect must not be there already
             seen = await client.call_tool("{{ case.check.tool }}", {{ case.check.args | py }})
-            seen = seen.data if seen.data is not None else (seen.content[0].text if seen.content else "")
+            seen = said(seen)
         except Exception:  # noqa: BLE001 - what it reads may only appear once the tool acted
             seen = None
 {% endif %}
@@ -88,9 +94,9 @@ async def test_{{ case.test_name }}():
             checked = await client.call_tool("{{ case.check.tool }}", {{ case.check.args | py }})  # check
         except Exception as exc:  # noqa: BLE001 - the tool ran: what the check could not read is the tool's result
             raise AssertionError(f"{rt.CHECK_FAILED}: {exc}") from exc
-        checked = checked.data if checked.data is not None else (checked.content[0].text if checked.content else "")
+        checked = said(checked)
 {% endif %}
-    output = result.data if result.data is not None else (result.content[0].text if result.content else "")
+    output = said(result)
 {% if case.check %}
     assert check(str(checked), want, None), (
         f"the check with {{ case.check.tool }} after the tool returned {checked!r}, without {want!r}: the tool did "
@@ -115,7 +121,7 @@ async def test_{{ case.test_name }}():
 {% if case.repeat %}
     async with Client(server.mcp) as client:
         again = await client.call_tool("{{ case.tool }}", {{ case.args | py }})
-    output = again.data if again.data is not None else (again.content[0].text if again.content else "")
+    output = said(again)
     assert check(str(output), {{ case.contains | py }}, {{ case.equals | py }}), (
         f"not repeatable: called again right after the first call it returned {output!r}. A tool must reach the "
         "state it needs with its own steps (close a dialog, clear an entry), not rely on a fresh app")
@@ -125,7 +131,7 @@ async def test_{{ case.test_name }}():
     try:
         async with Client(server.mcp) as client:
             other = await client.call_tool("{{ case.tool }}", other_args)
-        other = other.data if other.data is not None else (other.content[0].text if other.content else "")
+        other = said(other)
     except Exception as exc:  # noqa: BLE001 - nothing found for the other input is a different answer
         other = f"error: {exc}"
     assert str(other).strip() != str(output).strip(), (
@@ -136,7 +142,7 @@ async def test_{{ case.test_name }}():
     mine, theirs = {{ case.options[0] | py }}, {{ case.options[1] | py }}
     async with Client(server.mcp) as client:  # back to the first option, right after the other one
         back = await client.call_tool("{{ case.tool }}", args)
-    back = back.data if back.data is not None else (back.content[0].text if back.content else "")
+    back = said(back)
     for answer in (output, back):
         wrong = leaked(answer, mine, theirs)
         assert not wrong, (

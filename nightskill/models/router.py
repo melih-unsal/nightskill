@@ -28,6 +28,7 @@ BUILTIN_ROLES: dict[str, dict[str, Any]] = {
     "researcher": {"model": "ANTHROPIC.SMALL", "max_tokens": 8000, "effort": "low", "thinking": "disabled"},
     "home_reader": {"model": "ANTHROPIC.SMALL", "max_tokens": 3000, "effort": "low", "thinking": "disabled"},
     "task_planner": {"model": "ANTHROPIC.MEDIUM", "max_tokens": 3000, "effort": "low"},
+    "page_writer": {"model": "ANTHROPIC.SMALL", "max_tokens": 3500, "effort": "low", "thinking": "disabled"},
 }
 
 log = get_logger(__name__)

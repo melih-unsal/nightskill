@@ -65,6 +65,8 @@ TOOLS: dict[str, ToolSpec] = {
             "when a CAPTCHA is still on the screen.",
             cost="expensive",
         ),
+        ToolSpec("memory_open", "memory", "text (page name)",
+                 "Read a page of the app's manual: what a screen is for, how to do each task there, what goes wrong."),
         ToolSpec("memory_search", "memory", "text (query)", "Semantic search in what nightskill already knows (L2)."),
         ToolSpec("memory_grep", "memory", "text (regex)", "Exact text search in memory (ripgrep over L2 notes)."),
         ToolSpec("backtrack", "navigation", "", "Leave this screen: go back to the closest screen that still has unexplored actions."),
@@ -74,13 +76,15 @@ TOOLS: dict[str, ToolSpec] = {
 }
 
 ACTION_TOOLS = {n for n, t in TOOLS.items() if t.category == "action"}
-DEFAULT_TOOLS = ["click", "double_click", "type", "key", "select", "drag", "draw", "memory_search", "memory_grep", "backtrack", "finish"]
+DEFAULT_TOOLS = ["click", "double_click", "type", "key", "select", "drag", "draw", "memory_open", "memory_search", "memory_grep", "backtrack", "finish"]
 VISION_TOOLS = ["look_at_screen", "vision_click", "solve_captcha"]
 
 
 def validate(tools: list[str]) -> list[str]:
     """Keep known tools, always allow finish and backtrack (the agent must be able to stop)."""
     out = [t for t in dict.fromkeys(tools) if t in TOOLS]
+    if "memory_open" not in out and any(TOOLS[t].category == "memory" for t in out):
+        out.append("memory_open")  # its memory lists the pages: it must be able to read them
     for must in ("finish", "backtrack"):
         if must not in out:
             out.append(must)

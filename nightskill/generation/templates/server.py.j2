@@ -34,13 +34,14 @@ mcp = FastMCP(
     "tools. They open the app in a window of their own by themselves: never ask the user to open or start it first. "
     "They operate a live app instance, so call them one at a time. A request often takes several in a row: find or "
     "open what the user means first (how a person is saved, a file at a path, what is open and its size), then act, "
-    "then read what changed. Never guess a name the user did not give exactly: look it up with these tools.",
+    "then read what changed. The result of a tool that acts comes with an explanation: what it set, with the value "
+    "before, and what changed on the app's screen. Never guess a name the user did not give exactly: look it up with these tools.",
 )
 {% for t in tools %}
 
 
 @mcp.tool(annotations={{ annotations[t.name] | py }})
-def {{ t.name }}({% for p in t.params %}{{ p.name }}: {{ py_type(p) }}{% if not loop.last %}, {% endif %}{% endfor %}) -> str:
+def {{ t.name }}({% for p in signature(t) %}{{ p.name }}: {{ py_type(p) }}{% if p.optional %} = {{ p.default | py }}{% endif %}{% if not loop.last %}, {% endif %}{% endfor %}) -> dict[str, str]:
     r"""{{ t.description | replace('"""', "'''") }}
 {% if t.params %}
 
@@ -56,7 +57,7 @@ def {{ t.name }}({% for p in t.params %}{{ p.name }}: {{ py_type(p) }}{% if not 
     Destructive: {{ t.destructive_why }}. Confirm with the user before calling it.
 {% endif %}
     """
-    return rt.run_tool(APP, SPECS["{{ t.name }}"], { {%- for p in t.params %}"{{ p.name }}": {{ p.name }}{% if not loop.last %}, {% endif %}{% endfor -%} })
+    return rt.call_tool(APP, SPECS["{{ t.name }}"], { {%- for p in t.params %}"{{ p.name }}": {{ p.name }}{% if not loop.last %}, {% endif %}{% endfor -%} })
 {% endfor %}
 
 

@@ -97,6 +97,11 @@ roles:
     max_tokens: 1800
     effort: low
     thinking: disabled
+  page_writer:           # distils the notes about one screen into its page of the app's manual (memory/pages.py)
+    model: ANTHROPIC.SMALL
+    max_tokens: 3500
+    effort: low
+    thinking: disabled
   l0_promoter:
     model: ANTHROPIC.SMALL
     max_tokens: 800

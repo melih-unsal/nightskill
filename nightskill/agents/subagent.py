@@ -26,6 +26,7 @@ import asyncio
 import json
 import re
 from dataclasses import dataclass, field
+from pathlib import Path
 from typing import Any, TypedDict
 
 from langchain_core.messages import HumanMessage, SystemMessage
@@ -60,6 +61,7 @@ from nightskill.log import get_logger
 from nightskill.memory import l3, lessons
 from nightskill.memory.l0 import render_l0
 from nightskill.memory.l1 import MemoryManager
+from nightskill.memory.pages import topic_of_snapshot
 from nightskill.models.llm import CallContext, invoke
 from nightskill.prompts import render
 
@@ -153,6 +155,8 @@ class ExplorerState(TypedDict, total=False):
     skills: list[dict[str, Any]]
     llm_calls: int
     vision_calls: int
+    prev_shot: str  # the screenshot before the last action, under the data folder
+    change_looks: int  # pairs of screenshots a vision model compared (see _unseen_change)
     resets: int
     todo: list[dict[str, Any]]
     todo_seen: list[str]
@@ -329,7 +333,7 @@ async def observe(state: ExplorerState, config: RunnableConfig) -> dict[str, Any
             run_id=state["run_id"], app=app, kind="note", agent_id=state["agent_id"], group_id=state["group"]["id"],
             step=state.get("step", 0), text=f"Accessibility tree unusable, used vision: {summary}",
         )
-    rt.snapshot = snap
+    prior, rt.snapshot = rt.snapshot, snap
 
     struct = structure(snap)
     h = raw = hash_of(struct)
@@ -356,6 +360,8 @@ async def observe(state: ExplorerState, config: RunnableConfig) -> dict[str, Any
         effect = describe_effect(state.get("prev_view", {}), view)
         moved = h != state["cur_hash"]
         etxt = _effect_line(snap.window_title, moved, effect_text(effect), state.get("prev_controls") or [], controls)
+        if etxt == NO_CHANGE and prior is not None:
+            etxt = await _unseen_change(state, prior, snap, png, last["describe"])
         line = f"{last['describe']} -> {etxt}"
         if last.get("expect"):
             own = ((last.get("action") or {}).get("selector") or {}).get("name") or ""
@@ -396,7 +402,7 @@ async def observe(state: ExplorerState, config: RunnableConfig) -> dict[str, Any
     out = {
         "prev_hash": state.get("cur_hash"), "cur_hash": h, "cur_raw": raw, "prev_view": view, "recent": recent, "trace": trace,
         "start_hash": state.get("start_hash") or h, "last_action": None, "vision_calls": vision_calls,
-        "prev_controls": controls, "opened": opened, "access_runs": state.get("access_runs", 0), "captcha_tries": captcha_tries,
+        "prev_controls": controls, "prev_shot": shot, "change_looks": int(state.get("change_looks") or 0), "opened": opened, "access_runs": state.get("access_runs", 0), "captcha_tries": captcha_tries,
         "toolkit": lessons.toolkit_key(snap.toolkit, "web" if snap.platform == "web" else state["app_spec"].get("kind", "")),
     }
     if unmet:
@@ -404,6 +410,38 @@ async def observe(state: ExplorerState, config: RunnableConfig) -> dict[str, Any
         # also as the free plan of the screen it was made on, so the model decides again on what is really here.
         out.update(queue=[], rethink=True, plans={**state.get("plans", {}), state["cur_hash"]: []})
     return out
+
+
+NO_CHANGE = "no visible change"
+CHANGE_LOOKS = 6  # pairs of screenshots a group may have a vision model compare
+
+
+async def _unseen_change(state: ExplorerState, prior: Snapshot, snap: Snapshot, png: bytes, action: str) -> str:
+    """What an action did when neither the texts nor the fields changed. "No visible change" was the source of the
+    worst notes in memory: "the Stability tab does nothing", "the buttons ignore clicks", when a table, a check box or
+    a drawing had changed. The tree's check boxes, tabs and tables are compared first and the pixels next, both free;
+    a vision model is asked only when the picture changed and the tree cannot say how."""
+    from nightskill.drivers import vision
+    from nightskill.runtime.ns_runtime import screen_changes
+
+    told = screen_changes(prior.model_dump(), snap.model_dump())
+    was = {(e.role, e.name) for e in prior.elements if "selected" in e.states and e.name}
+    told += [f"{e.label()} is selected now" for e in snap.elements
+             if "selected" in e.states and e.name and (e.role, e.name) not in was][:3]
+    if told:
+        return "; ".join(told)[:400]
+    try:
+        before = Path(get_settings().data_dir / state["prev_shot"]).read_bytes()
+    except (KeyError, TypeError, OSError):
+        return NO_CHANGE
+    box = vision.changed_region(before, png)
+    if box is None:
+        return f"{NO_CHANGE} (the screenshots before and after are the same)"
+    if int(state.get("change_looks") or 0) >= CHANGE_LOOKS or "look_at_screen" not in _tools(state):
+        return f"the picture changed around {box[0]},{box[1]} to {box[2]},{box[3]}, which no control or text tells"
+    state["change_looks"] = int(state.get("change_looks") or 0) + 1
+    seen = await vision.what_changed(before, png, box, action, _ctx(state))
+    return f"seen on the screenshot: {seen}" if seen else NO_CHANGE
 
 
 def _controls(snap: Snapshot) -> list[str]:
@@ -611,7 +649,7 @@ async def _llm_decide(state: ExplorerState, rt: Runtime, tried: set[str], todo_t
     group = state["group"]
     tools = _tools(state)
     l1_query = f"{group['objective']} {snap.window_title}"
-    await rt.memory.load(l1_query)
+    await rt.memory.load(l1_query, here=topic_of_snapshot(snap)[0])
     toolkit = state.get("toolkit") or lessons.toolkit_key(snap.toolkit, (state.get("app_spec") or {}).get("kind", ""))
     system = render("explorer", l0=await render_l0(state["app"]), tools=render_tools(tools), account=account_mode(),
                     lessons=lessons.render(toolkit, "explore"))
@@ -639,7 +677,9 @@ async def _llm_decide(state: ExplorerState, rt: Runtime, tried: set[str], todo_t
         for p in decision.plan:
             if p.tool not in tools:
                 continue
-            if p.tool == "memory_search" and p.text:
+            if p.tool == "memory_open" and p.text:
+                extra.append(f"memory_open({p.text!r}):\n" + await rt.memory.open(p.text))
+            elif p.tool == "memory_search" and p.text:
                 extra.append(f"memory_search({p.text!r}):\n" + MemoryManager.render_hits(await rt.memory.search(p.text)))
             elif p.tool == "memory_grep" and p.text:
                 extra.append(f"memory_grep({p.text!r}):\n" + MemoryManager.render_hits(await rt.memory.grep(p.text)))
@@ -929,7 +969,7 @@ async def _apply_decision(state: ExplorerState, rt: Runtime, d: ExplorerDecision
         if p.tool not in tools:
             log.info("tool_not_allowed", tool=p.tool, group=gid)
             continue
-        if p.tool in ("memory_search", "memory_grep", "look_at_screen"):
+        if p.tool in ("memory_open", "memory_search", "memory_grep", "look_at_screen"):
             continue  # already executed inside _llm_decide
         if p.tool in ACTION_TOOLS:
             action, el, err = _to_action(item, snap)

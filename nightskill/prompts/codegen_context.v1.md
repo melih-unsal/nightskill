@@ -61,7 +61,8 @@ evidence. Never guess control names: copy role and name exactly from the screens
   one JSON record: a detail page, a form), page (the page as JSON: its confirmation or error messages, its fields and
   its table rows), window (window title). Return data, not page text: a tool that lists or searches records ends
   with rows, one that shows one record with fields, one that changes something on a web page with page (it holds the
-  confirmation), state (whether the control role + name is on: "checked" or "unchecked"). Use text0 or texts only for a value that is plain text on screen (a calculator display), never for a
+  confirmation), state (whether the control role + name is on: "checked" or "unchecked"). form (desktop: every field of the open dialog, each of its tabs opened in turn, as one JSON record: read a settings
+  dialog with it, then close it with Cancel). Use text0 or texts only for a value that is plain text on screen (a calculator display), never for a
   web page, whose visible text includes its header and menus. Every tool that produces information must end with a read. A read with source element always
   needs the role and the name of that control, exactly as on the screen; an unnamed document area is role "text"
   with name "" (empty string).
@@ -105,6 +106,13 @@ These supporting tasks were planned for the tasks above, and the exploration lea
 {% endfor %}
 {% endif %}
 
+{% if forms is defined and forms %}
+## Built already from the app's forms
+These tools set and read every field of these forms, tested field by field. Never build a tool that opens one of
+these forms to read it or to change a field of it:
+{{ forms }}
+
+{% endif %}
 ## Tests
 {% if samples %}
 A tool that opens, imports, saves or exports a file takes its full path as an argument, and its tests use these files,

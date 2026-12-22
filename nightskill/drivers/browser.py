@@ -230,7 +230,7 @@ SNAPSHOT_JS = r"""
     if (el.tagName === 'INPUT') { const t = (el.getAttribute('type') || 'text').toLowerCase(); if (!['text','checkbox','radio','button','submit'].includes(t)) h.type = t; }
     if (el.required || el.getAttribute('aria-required') === 'true') h.required = '1';
     const ex = el.getAttribute('aria-expanded'); if (ex) h.expanded = ex;
-    if (el.tagName === 'SELECT') h.options = Array.from(el.options).slice(0, 12).map(o => textOf(o)).join(' | ');
+    if (el.tagName === 'SELECT') h.options = Array.from(el.options).slice(0, 60).map(o => textOf(o)).join(' | ');
     const ctx = contextOf(el); if (ctx && ctx !== nameOf(el)) h.context = ctx;
     // A notification (a toast, "v14.6 is here! Dismiss"): on the screen for a while, not part of where it is.
     if (el.closest('[aria-live]:not([aria-live="off"]), [role=alert], [role=status], [role=log]')) h.live = '1';

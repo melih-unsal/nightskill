@@ -145,7 +145,7 @@ memory_l2 = Table(
     Column("tags", J, nullable=False, default=list),
     Column("embedding", Vector(EMBED_DIM)),
     Column("mirror_path", Text),
-    Column("status", String(16), nullable=False, default="active"),
+    Column("status", String(16), nullable=False, default="active"),  # active | merged | superseded
     _ts("created_at"),
     Column("updated_at", DateTime(timezone=True), server_default=func.now(), onupdate=func.now()),
 )
@@ -155,6 +155,23 @@ memory_l2_sources = Table(
     metadata,
     Column("l2_id", BigInteger, ForeignKey("memory_l2.id", ondelete="CASCADE"), primary_key=True),
     Column("l3_id", BigInteger, ForeignKey("memory_l3.id", ondelete="CASCADE"), primary_key=True),
+)
+
+# One distilled page per app and screen (memory/pages.py): what the L2 items learned there add up to.
+memory_pages = Table(
+    "memory_pages",
+    metadata,
+    Column("app", String(64), primary_key=True),
+    Column("topic", String(160), primary_key=True),  # the screen, normalised (pages.topic_of)
+    Column("aliases", J, nullable=False, default=list),  # other names of the same screen (another open document)
+    Column("title", Text, nullable=False, default=""),
+    Column("summary", Text, nullable=False, default=""),
+    Column("body", Text, nullable=False, default=""),
+    Column("sources", J, nullable=False, default=list),  # L2 ids the page cites
+    Column("seen", J, nullable=False, default=list),  # L2 ids it was written from: only others are news
+    Column("version", Integer, nullable=False, default=1),
+    _ts("created_at"),
+    Column("updated_at", DateTime(timezone=True), server_default=func.now(), onupdate=func.now()),
 )
 
 memory_l0 = Table(

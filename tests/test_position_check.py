@@ -403,3 +403,31 @@ def test_a_java_combo_box_is_named_by_its_label_and_shows_its_option_as_its_valu
     monkeypatch.setattr(atspi, "_java_popups", lambda f: [])
     el = next(e for e in drv._snapshot_sync().elements if e.role == "combo box")
     assert (el.name, el.value, el.attrs["options"]) == ("Nose cone shape", "Ogive", "Conical | Ogive")
+
+
+def test_a_table_s_rows_go_through_the_position_check_like_every_control(driver):
+    """Their path did not start with their window's number: each snapshot of a screen with a table that also got a
+    position check failed, and with it the whole group that explored it."""
+    drv, screen, looks = driver
+
+    class Table(Acc):
+        def __init__(self) -> None:
+            super().__init__("table", "", (403, 400, 200, 60))
+            self.parent = None
+
+        def queryTable(self):
+            rows = [["Simulation 1", "50 m"], ["Simulation 4", "317 m"]]
+            return types.SimpleNamespace(
+                nRows=2, nColumns=2, getColumnHeader=lambda c: Acc("header", ("Name", "Apogee")[c]),
+                getColumnDescription=lambda c: "", getIndexAt=lambda r, c: r * 2 + c,
+                getAccessibleAt=lambda r, c: Acc("label", rows[r][c], (403 + 100 * c, 400 + 20 * r, 100, 20)))
+
+        def querySelection(self):
+            return types.SimpleNamespace(selectChild=lambda i: True)
+    frame = _window()
+    frame.children.append(Table())
+    drv._frames = lambda: [frame]
+    screen(_centered_texts(BUTTONS, 68, 42) + _left_texts(ITEMS))
+    rows = [e for e in drv._snapshot_sync().elements if e.role == "table row"]
+    assert [r.name for r in rows] == ["Simulation 1 50 m", "Simulation 4 317 m"]
+    assert len({r.path for r in rows}) == 2 and all(r.path.startswith("0.") for r in rows)

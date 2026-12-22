@@ -60,6 +60,21 @@ generated tests add checks the model does not write and cannot argue with:
 
 Tools that change the app (save, add, delete) are not called with a second input.
 
+### What a tool answers
+
+A tool that acts returns its result and an `explanation`: what it set, with the value before, and what changed on the
+app's screen.
+
+```json
+{"result": "*A simple model rocket (simple-rocket.ork)",
+ "explanation": "Length: 10 -> 5 cm; the document has unsaved changes now"}
+```
+
+An agent would otherwise have to look again to learn whether the call did what it meant. The explanation comes from
+the app's own controls and tables before and after the call, so it costs no model call and needs no key: one more
+look at the app, about half a second. `NIGHTSKILL_EXPLAIN=off` in the server's environment turns it off. Tools that
+only read return the result alone.
+
 ### Destructive and read-only tools
 
 Every tool in `server.py` carries MCP tool annotations, so a client such as Claude Code can ask before it runs a

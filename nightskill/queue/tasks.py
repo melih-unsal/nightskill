@@ -45,10 +45,26 @@ async def learn_run(payload: dict[str, Any]) -> dict[str, Any]:
 
 async def consolidate_l2(payload: dict[str, Any]) -> dict[str, Any]:
     from nightskill.memory.l2 import consolidate_all
+    from nightskill.queue.base import get_queue
 
     with log_context(run_id=payload.get("run_id"), task_id="consolidate_l2"):
-        return await consolidate_all(run_id=payload.get("run_id"), app=payload.get("app"),
-                                     min_rows=int(payload.get("min_rows") or 1))
+        apps: set[str] = set()
+        result = await consolidate_all(run_id=payload.get("run_id"), app=payload.get("app"),
+                                       min_rows=int(payload.get("min_rows") or 1), apps=apps)
+        for app in sorted(apps):  # the next layer up: the new notes go into the pages of their screens
+            await get_queue().enqueue("distill_pages", {"run_id": payload.get("run_id"), "app": app,
+                                                        "promote": bool(payload.get("promote"))})
+        return result
+
+
+async def distill_pages(payload: dict[str, Any]) -> dict[str, Any]:
+    from nightskill.memory.pages import distill
+
+    with log_context(run_id=payload.get("run_id"), task_id="distill_pages"):
+        result = await distill(payload["app"], payload.get("run_id"))
+        if payload.get("promote"):  # the top layer, while the run goes on: its next groups start with these rules
+            await promote_l0({"run_id": payload.get("run_id")})
+        return result
 
 
 async def promote_l0(payload: dict[str, Any]) -> dict[str, Any]:
@@ -73,6 +89,7 @@ async def generate_outputs(payload: dict[str, Any]) -> dict[str, Any]:
 TASKS: dict[str, Callable[[dict[str, Any]], Awaitable[Any]]] = {
     "learn_run": learn_run,
     "consolidate_l2": consolidate_l2,
+    "distill_pages": distill_pages,
     "promote_l0": promote_l0,
     "generate_outputs": generate_outputs,
 }

@@ -198,8 +198,10 @@ async def open_route(driver: Any, route: list[str], record: Record | None = None
 
 
 async def crawl(driver: Any, *, on_step: Callable[[str], None] | None = None, only: set[str] | None = None,
-                deadline: float | None = None) -> Survey:
-    """Opens every menu and submenu once and lists their entries. `only`: the top menus to crawl."""
+                deadline: float | None = None, relaunch: Callable[[], Awaitable[Snapshot]] | None = None) -> Survey:
+    """Opens every menu and submenu once and lists their entries. `only`: the top menus to crawl. When a click opened
+    a window instead of a menu (it landed on an entry), the app is started again (`relaunch`) and the menu tried once
+    more: the menus after it were all missed in a real run."""
     step = on_step or (lambda _m: None)
     started = time.monotonic()
     deadline = deadline or started + CRAWL_SECONDS
@@ -207,6 +209,7 @@ async def crawl(driver: Any, *, on_step: Callable[[str], None] | None = None, on
     snap = await close_menus(driver)
     queue: list[list[str]] = [[m.name.strip()] for m in top_menus(snap) if not only or m.name.strip() in only]
     seen: set[str] = set()
+    base, again = _windows(snap), 0
     while queue and out.opened < MAX_MENUS and time.monotonic() < deadline:
         route = queue.pop(0)
         key = " > ".join(route).lower()
@@ -214,6 +217,13 @@ async def crawl(driver: Any, *, on_step: Callable[[str], None] | None = None, on
             continue
         seen.add(key)
         opened = await open_route(driver, route)
+        if opened is None and relaunch is not None and again < 5:
+            now = await close_menus(driver)
+            if _windows(now) != base:
+                again += 1
+                step(f"menu {' > '.join(route)}: another window opened, starting again")
+                await relaunch()
+            opened = await open_route(driver, route)
         if opened is None:
             out.failed.append(" > ".join(route))
             continue

@@ -6,7 +6,9 @@ Lifecycle:
    become promotion candidates.
 2. The l0_promoter model rewrites them as short general statements.
 3. A statement with confidence >= L0_AUTO_APPROVE_CONFIDENCE is approved
-   automatically; others wait for the user in the Memory page.
+   automatically, and so is a confident one whose source was found again in
+   another run and seen twice as often as step 1 asks (`proven`); others wait
+   for the user in the Memory page.
 4. Approved items can later be edited, demoted or removed.
 
 Every learned rule belongs to the app it was learned in (its L2 sources' app). Only the
@@ -27,7 +29,7 @@ from sqlalchemy import and_, func, insert, or_, select, update
 
 from nightskill.config import get_settings
 from nightskill.db.engine import get_engine
-from nightskill.db.tables import memory_l0, memory_l2
+from nightskill.db.tables import memory_l0, memory_l2, memory_l2_sources, memory_l3, memory_pages
 from nightskill.events import emit
 from nightskill.log import get_logger
 from nightskill.memory.l1 import estimate_tokens
@@ -144,7 +146,27 @@ async def set_status(item_id: int, status: str, by: str = "user", text: str | No
     return dict(r._mapping)
 
 
+def proven(items: list[dict[str, Any]]) -> bool:
+    """A rule that needs no one's word: agents that did not know of each other (another group of the same run, or
+    another run) found it too. An app is learned in one run, so its groups are the witnesses that count."""
+    return any(max(int(i.get("groups") or 0), len(set(i.get("runs") or []))) >= 2 for i in items)
+
+
+async def _witnesses(ids: list[int]) -> dict[int, int]:
+    """For each L2 item, how many groups the log lines behind it come from."""
+    if not ids:
+        return {}
+    async with get_engine().connect() as conn:
+        rows = await conn.execute(
+            select(memory_l2_sources.c.l2_id, func.count(func.distinct(memory_l3.c.group_id)))
+            .join(memory_l3, memory_l3.c.id == memory_l2_sources.c.l3_id)
+            .where(memory_l2_sources.c.l2_id.in_(ids)).group_by(memory_l2_sources.c.l2_id))
+        return {r[0]: int(r[1]) for r in rows}
+
+
 async def candidates_from_l2() -> list[dict[str, Any]]:
+    from nightskill.memory.pages import left_out
+
     s = get_settings()
     occurrences = memory_l2.c.support + memory_l2.c.confirm_count
     async with get_engine().connect() as conn:
@@ -153,6 +175,8 @@ async def candidates_from_l2() -> list[dict[str, Any]]:
             for row in await conn.execute(select(memory_l0.c.source_l2))
             for sid in (row.source_l2 or [])
         }
+        # A note its page left out is no rule: the page has it better, or found it doubtful.
+        already |= left_out([dict(r._mapping) for r in await conn.execute(select(memory_pages.c.seen, memory_pages.c.sources))])
         rows = await conn.execute(
             select(memory_l2, occurrences.label("occ"))
             .where(
@@ -171,7 +195,8 @@ async def candidates_from_l2() -> list[dict[str, Any]]:
             d = {k: v for k, v in dict(r._mapping).items() if k != "embedding"}
             if d["id"] not in already:
                 out.append(d)
-        return out
+    seen_by = await _witnesses([d["id"] for d in out])
+    return [{**d, "groups": seen_by.get(d["id"], 0)} for d in out]
 
 
 async def promote(run_id: str | None = None) -> dict[str, Any]:
@@ -208,7 +233,9 @@ async def promote(run_id: str | None = None) -> dict[str, Any]:
                 if not app:
                     continue
                 occ = sum(int(by_id[i]["occ"]) for i in sources)
-                status = "approved" if st.confidence >= s.l0_auto_approve_confidence else "candidate"
+                sure = st.confidence >= s.l0_auto_approve_confidence or (
+                    st.confidence >= s.l0_min_confidence and proven([by_id[i] for i in sources]))
+                status = "approved" if sure else "candidate"
                 await conn.execute(
                     insert(memory_l0).values(
                         text=st.text.strip()[:400],

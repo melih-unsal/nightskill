@@ -27,8 +27,8 @@ from pathlib import Path
 from typing import Any
 
 FORMATS = ("openapi", "openai", "anthropic", "python", "cli", "rest")
-JSON_TYPES = {"string": "string", "number": "number", "integer": "integer"}
-PY_TYPES = {"string": "str", "number": "float", "integer": "int"}
+JSON_TYPES = {"string": "string", "number": "number", "integer": "integer", "boolean": "boolean"}
+PY_TYPES = {"string": "str", "number": "float", "integer": "int", "boolean": "bool"}
 REST_PORT = 8765
 
 
@@ -62,13 +62,14 @@ def arg(name: str) -> str:
 
 
 def schema(tool: dict[str, Any]) -> dict[str, Any]:
-    """The JSON Schema of a tool's arguments. Every argument is required, as in the MCP server."""
+    """The JSON Schema of a tool's arguments, required and optional as in the MCP server."""
     params = tool.get("params") or []
     return {
         "type": "object",
         "properties": {p["name"]: {"type": JSON_TYPES.get(p.get("type", "string"), "string"),
-                                   "description": p.get("description", "")} for p in params},
-        "required": [p["name"] for p in params],
+                                   "description": p.get("description", "")}
+                       | ({"default": p["default"]} if p.get("default") is not None else {}) for p in params},
+        "required": [p["name"] for p in params if not p.get("optional")],
         "additionalProperties": False,
     }
 
@@ -196,7 +197,8 @@ def cli_script(app: dict[str, Any], tools: list[dict[str, Any]], server_dir: Pat
     out.append('''
 import argparse  # noqa: E402
 
-TYPES = {"string": str, "number": float, "integer": int}
+TYPES = {"string": str, "number": float, "integer": int,
+         "boolean": lambda v: v.strip().lower() in ("on", "true", "yes", "1")}
 
 
 def main(argv: list[str] | None = None) -> int:
@@ -207,7 +209,7 @@ def main(argv: list[str] | None = None) -> int:
         p = sub.add_parser(spec["name"], help=spec.get("description", "").split(". ")[0],
                            description=spec.get("description", ""))
         for param in spec.get("params") or []:
-            p.add_argument("--" + param["name"].replace("_", "-"), dest=param["name"], required=True,
+            p.add_argument("--" + param["name"].replace("_", "-"), dest=param["name"], required=not param.get("optional"),
                            type=TYPES.get(param.get("type"), str), help=param.get("description", ""))
     args = parser.parse_args(argv)
     if not args.tool:
@@ -274,7 +276,8 @@ class Handler(BaseHTTPRequestHandler):
         except ValueError:
             return self._send(400, {{"error": "the body is not JSON"}})
         wanted = [p["name"] for p in spec.get("params") or []]
-        if not isinstance(params, dict) or sorted(params) != sorted(wanted):
+        must = {{p["name"] for p in spec.get("params") or [] if not p.get("optional")}}
+        if not isinstance(params, dict) or not must <= set(params) <= set(wanted):
             return self._send(400, {{"error": f"{{name}} takes {{', '.join(wanted) or 'no arguments'}}"}})
         try:
             return self._send(200, {{"result": rt.run_tool(APP, spec, params)}})

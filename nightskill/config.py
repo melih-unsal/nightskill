@@ -92,6 +92,9 @@ class Settings(BaseSettings):
     research: bool = True
     # Before exploring a whole app: open every menu once and list it, with a look at the main window (agents/survey.py).
     survey: bool = True
+    # ... then open the form behind every row of its trees, lists and tables (Edit, Properties) and try each field, in a
+    # throwaway copy: each form becomes one tool without a model call (agents/forms.py).
+    forms: bool = True
 
     # Cost control.
     max_run_usd: float = 0.50
