@@ -98,6 +98,21 @@ async def test_rendered_server_exposes_the_tools(tmp_path, monkeypatch):
     monkeypatch.setattr(mod.rt, "run_tool", lambda app, s, args: next(calls))
     with pytest.raises(AssertionError, match="not repeatable"):
         await tmod.test_calculator_multiply_1()
+    # An app that says no to the same thing twice was reached by the tool: only that error is no failure.
+    def twice(error):
+        calls = iter(["42", error])
+
+        def run(app, s, args):
+            out = next(calls)
+            if out == error:
+                raise mod.rt.ToolError(error)
+            return out
+        return run
+    monkeypatch.setattr(mod.rt, "run_tool", twice(f"{mod.rt.REFUSED}, 'Error': It exists already"))
+    await tmod.test_calculator_multiply_1()
+    monkeypatch.setattr(mod.rt, "run_tool", twice("button 'OK' not found"))
+    with pytest.raises(Exception, match="not found"):
+        await tmod.test_calculator_multiply_1()
 
 
 def test_the_report_lists_each_danger_once_and_skips_trivial_facts():

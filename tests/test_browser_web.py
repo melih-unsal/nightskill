@@ -4,6 +4,7 @@ from __future__ import annotations
 
 import pytest
 
+from nightskill.drivers import browser as browser_mod
 from nightskill.drivers.base import Action
 from nightskill.drivers.browser import BrowserDriver
 from nightskill.drivers.statehash import state_hash
@@ -529,3 +530,30 @@ async def test_a_form_with_a_field_named_id_does_not_break_the_snapshot(driver: 
                                   '<textarea aria-label="Reply"></textarea><button>Post Reply</button></form>')
     snap = await driver.snapshot()
     assert not snap.error and "Post Reply" in [e.name for e in snap.elements]
+
+
+async def test_a_line_over_a_whole_table_sums_it_up_and_names_no_column(driver: BrowserDriver) -> None:
+    """OpenStreetMap's directions: "Distance: 443km. Time: 4:38." stood in every row of the answer, as a column's name."""
+    await driver.page.set_content("""<title>Map</title><table><thead><tr><td colspan="2">Distance: <output>443km</output>.
+        Time: <output>4:38</output>.</td><td><button>Units</button></td></tr></thead>
+        <tbody><tr><td></td><td>1. Start on Main Street</td><td>60m</td></tr><tr><td></td><td>2. Turn left</td><td>70m</td></tr></tbody></table>
+        <table><thead><tr><th colspan="2">Name</th></tr></thead><tbody><tr><td>Ada</td><td>1</td></tr></tbody></table>""")
+    snap = await driver.snapshot()
+    assert "Distance: 443km. Time: 4:38." in snap.texts
+    assert [t["columns"] for t in snap.tables] == [["Name"]]
+
+
+async def test_a_page_that_says_it_is_loading_is_waited_for(driver: BrowserDriver, monkeypatch: pytest.MonkeyPatch) -> None:
+    """OpenStreetMap shows "Loading..." while a route is computed, and nothing else moves: the route was read without it."""
+    await driver.page.set_content("""<title>Map</title><button onclick="route()">Go</button><div id="out"></div><script>
+        function route() { out.innerHTML = '<div role="status">Loading...</div>'; setTimeout(() => out.textContent = 'Distance: 443km', 1500) }
+        </script>""")
+    assert await driver.settle() < 1  # nothing says that it loads
+    r = await driver.act(Action(kind="click", selector={"role": "button", "name": "Go"}))
+    assert r.ok, r.error
+    assert await driver.page.inner_text("#out") == "Distance: 443km"
+    # one that never goes away (a widget that is blocked) costs its time once
+    monkeypatch.setattr(browser_mod, "LOADING_MAX_S", 0.8)
+    await driver.page.set_content('<title>Shop</title><div class="ad" aria-busy="true">Ad</div><div hidden role="status">Loading...</div>')
+    assert await driver.settle() >= 0.8
+    assert await driver.settle() < 0.8

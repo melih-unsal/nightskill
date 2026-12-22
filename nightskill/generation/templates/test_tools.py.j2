@@ -119,8 +119,13 @@ async def test_{{ case.test_name }}():
         "it did anything. Use args or a setup that make its effect show (the square root of 9, not of 0)")
 {% endif %}
 {% if case.repeat %}
-    async with Client(server.mcp) as client:
-        again = await client.call_tool("{{ case.tool }}", {{ case.args | py }})
+    try:
+        async with Client(server.mcp) as client:
+            again = await client.call_tool("{{ case.tool }}", {{ case.args | py }})
+    except Exception as exc:  # noqa: BLE001
+        if rt.REFUSED in str(exc):
+            return  # it got as far as the first time, and the app says no to the same thing twice ("already exists")
+        raise
     output = said(again)
     assert check(str(output), {{ case.contains | py }}, {{ case.equals | py }}), (
         f"not repeatable: called again right after the first call it returned {output!r}. A tool must reach the "

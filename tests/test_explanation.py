@@ -49,6 +49,7 @@ def call(monkeypatch):
     def snapshot():
         state["snaps"] += 1
         return _snap(["Rocket"])
+    monkeypatch.setattr(rt, "_seen", None)  # the screen a test before this one looked at
     monkeypatch.setattr(rt, "_act", act)
     monkeypatch.setattr(rt, "snapshot", snapshot)
     monkeypatch.setattr(rt, "launch", lambda app: None)

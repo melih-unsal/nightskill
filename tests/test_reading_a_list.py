@@ -58,3 +58,42 @@ def test_a_row_gone_from_the_list_in_front_is_noticed(monkeypatch):
 def test_a_web_page_is_read_whole(read):
     snap = {"platform": "web", "window_title": "Shop", "elements": [], "tables": [{"columns": ["Name"], "rows": [["Tea"]]}]}
     assert read(snap) == [{"name": "Tea"}]
+
+
+def test_a_list_that_opened_empty_is_empty_and_not_the_one_behind_it(read):
+    """HomeBank's Japan account has no transactions: they were read from the main window's table."""
+    snap = {"window_title": "Japan account", "elements": [item("Rent", "Household")],
+            "tables": [MAIN, {"window": "Japan account", "columns": ["Date", "Payee"], "rows": []}]}
+    assert read(snap) == []
+    # an empty table next to a list that has entries does not hide them
+    snap = {"window_title": "Home", "elements": [item("Bed", "Home", "list item")],
+            "tables": [{"window": "Home", "columns": ["Name"], "rows": []}]}
+    assert read(snap) == ["Bed"]
+
+
+def test_a_message_box_at_the_end_is_the_apps_answer_and_not_a_success(monkeypatch):
+    """HomeBank's "Error" box for a payee that is there already was closed, and the call reported success."""
+    box = {"window_title": "Error", "windows": ["Bank", "Error"], "messages": ["The payee already exists"], "elements": []}
+    monkeypatch.setattr(rt.time, "sleep", lambda s: None)
+    monkeypatch.setattr(rt, "WINDOW_WAIT", 0)
+    monkeypatch.setattr(rt, "snapshot", lambda: box)
+    monkeypatch.setattr(rt, "_windows", lambda: (box["windows"], "Error"))
+    monkeypatch.setattr(rt, "close_opened", lambda before: True)
+    spec = {"name": "bank_add_payee", "read_only": False, "destructive": False,
+            "steps": [{"op": "click", "name": "Add"}, {"op": "read", "source": "rows"}, {"op": "click", "name": "Close"}]}
+    with pytest.raises(rt.ToolError, match="already exists") as err:
+        rt.check_done(spec, (["Bank"], "Bank"), {})
+    assert not rt.app_changed(str(err.value)) and rt.self_repair({"name": "bank"}, spec, str(err.value)) == ""
+    # a lookup that ends at a message was made to read it
+    assert rt.check_done({**spec, "read_only": True}, (["Bank"], "Bank"), {}) is False
+
+
+def test_a_page_that_still_loads_is_told(read, monkeypatch):
+    """OpenStreetMap's route server took more than 12 seconds: the answer was the page without a route, and nothing said so."""
+    monkeypatch.setattr(rt, "_warning", "")
+    snap = {"window_title": "Map", "platform": "web", "elements": [item("From", "Map")], "messages": ["Loading..."]}
+    read(snap, "page")
+    assert "still says 'Loading...'" in rt._warning
+    rt._warning = ""
+    read({**snap, "messages": ["Saved"]}, "page")
+    assert rt._warning == ""
