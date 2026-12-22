@@ -278,7 +278,7 @@ def _row_elements(table: Any, rows: list[list[str]], at: list[int], window: str,
     """The rows of a table read as a grid, as controls: 'table row' named by its first cells, the rest of the
     row as what it shows, its place that of its last cell."""
     try:
-        table.queryTable()
+        t = table.queryTable()
         table.querySelection()
     except Exception:  # noqa: BLE001 - a table without a selection: its rows are only read
         return []
@@ -290,10 +290,18 @@ def _row_elements(table: Any, rows: list[list[str]], at: list[int], window: str,
         bbox = ref.box()
         if bbox is not None and not (bbox[0] < screen[0] and bbox[1] < screen[1]):
             bbox = None
-        el = Element(id="", role="table row", name=name, states=[], bbox=bbox, actions=["click"],
+        el = Element(id="", role="table row", name=name, states=_row_states(t, r), bbox=bbox, actions=["click"],
                      path=f"{table_path}.row{r}", window=window, attrs={"detail": " | ".join(filled[ROW_NAME_CELLS:])[:200], "first": next((c for c in filled if re.search(r"[^\W\d_]", c)), filled[0])})
         out.append((el, ref))
     return out
+
+
+def _row_states(t: Any, row: int) -> list[str]:
+    """["selected"] for a selected row: an app selects the row it just added."""
+    try:
+        return ["selected"] if t.isRowSelected(row) else []
+    except Exception:  # noqa: BLE001 - a table that does not tell
+        return []
 
 
 def _shown_cells(table: Any, rows: int = 80, cols: int = 40) -> list[int]:
@@ -779,7 +787,7 @@ class LinuxAtspiDriver(UIDriver):
         image = _grab(at[0], at[1], box[2], box[3])
         if image is None:
             return []
-        cache = self.__dict__.setdefault("_drawn", {})
+        cache = self.__dict__.setdefault("_rows_read", {})
         key = (at, image.size, hash(image.tobytes()))
         if cache.get(path, (None, None))[0] != key:
             cache[path] = (key, drawn_rows.read_rows(image, at, whole_lines=role == "tree"))
@@ -1038,6 +1046,8 @@ class LinuxAtspiDriver(UIDriver):
                 x, y = here[len(here) // 2].center or (0, 0)
                 xdotool("mousemove", str(x), str(y))
                 xdotool("click", "--repeat", "3", button)
+                if (acc := next((p[1] for p in self._last if p[0] is here[0] and p[0].attrs.get("drawn")), None)) is not None:
+                    _mouse_off(acc)
                 time.sleep(0.15)
                 self._snapshot_sync()
                 if (el := self._find(selector)) is not None:
@@ -1348,6 +1358,9 @@ class LinuxAtspiDriver(UIDriver):
             xdotool("mousemove", str(center[0]), str(center[1]))
             time.sleep(0.12)
             xdotool("click", "--repeat", "2" if double else "1", "1")
+            if el.attrs.get("drawn"):
+                time.sleep(0.1)
+                _mouse_off(acc)
             return
         try:
             ai = acc.queryAction()
@@ -1401,6 +1414,13 @@ def _tells_no_rows(acc: Any) -> bool:
                    or r is not None and r.getRoleName() == "unknown" and not (r.name or "").strip() for r in rows)
     except Exception:  # noqa: BLE001 - it closed while it was read
         return False
+
+
+def _mouse_off(acc: Any) -> None:
+    """The mouse off a list, to its corner: the balloon an app shows under a resting mouse covers the captions that the
+    next read needs."""
+    if box := _visible_box(acc, (1 << 15, 1 << 15)):
+        xdotool("mousemove", str(max(0, box[0] - 1)), str(max(0, box[1] - 1)))
 
 
 def _visible_box(acc: Any, screen: tuple[int, int]) -> tuple[int, int, int, int] | None:

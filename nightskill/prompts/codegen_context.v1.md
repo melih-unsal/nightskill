@@ -111,6 +111,9 @@ These supporting tasks were planned for the tasks above, and the exploration lea
 These tools set and read every field of these forms, tested field by field. Never build a tool that opens one of
 these forms to read it or to change a field of it:
 {{ forms }}
+A tool that adds something and sets its values in the same call does open its form: the app selects what it just added,
+and a step that names a row means the selected one of the rows with that name, so `double_click` on that row (or what
+opens the window above) opens the form of the new one. A shortcut may act on another part of the window, which has the focus.
 
 {% endif %}
 ## Tests
