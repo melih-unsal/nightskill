@@ -89,3 +89,15 @@ claude mcp add nightskill-teach -- nightskill teach --mcp
   a warning. Before, a slow answer was read as the page without it.
 - A line over a whole table ("Distance: 443km. Time: 4:38.") is read as a text of the page and not as a column's name.
 - `nightskill install-skills` updates the skills of recorded, shown and described tasks too.
+
+## 0.9.3: a lesson for less than a cent
+
+- **`teach` and `learn -t` run on the small model tier** (Claude Haiku 5.5). Ten tasks in seven apps, taught twice each:
+  20 of 20 lessons ended in a tested tool, for $0.001 to $0.003 each ([the numbers](../record.md#which-model)). The
+  table above was measured with Claude Sonnet 5.5.
+- **The right one of several links with the same name.** A page with three "Add" links had the first one clicked.
+- **"Already exists" is an answer.** A form that does not take the same thing twice no longer makes a working tool fail
+  its test.
+- **The second test value is one the app has.** A made-up account name failed a lesson in HomeBank.
+- **Codex does not give up on the tests.** It waits 60 seconds for a tool; `save_tool` now answers after 40 at the
+  latest, and the new `test_result` brings the rest.

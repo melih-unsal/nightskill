@@ -342,4 +342,4 @@ def test_a_task_has_its_own_model_also_with_an_old_models_yaml() -> None:
 
     router = ModelRouter.__new__(ModelRouter)
     router.roles = {}  # a models.yaml copied before the role existed
-    assert router.role_spec("task_explorer")["model"] == "ANTHROPIC.MEDIUM"
+    assert router.role_spec("task_explorer")["model"] == "ANTHROPIC.SMALL"

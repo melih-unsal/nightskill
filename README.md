@@ -72,7 +72,8 @@ Then just ask, in any folder, in your own words:
 claude "Add 'buy milk' to my tasks"
 ```
 
-There is nothing to start or keep open: the tool opens the app in the background when it is first used, and closes it
+nightskill's own agents do the learning, on the model you pick. Your agent uses the result: `--connect` takes `claude`,
+`codex`, `gemini`, `copilot` or `all`. There is nothing to start or keep open: the tool opens the app in the background when it is first used, and closes it
 after half an hour without use. Not sure yet? `-t "export the image as png"` learns only the tasks you name.
 
 ## How it works
@@ -108,14 +109,37 @@ for something you do once. nightskill is for the apps your agent uses again and 
   <br><sub>A real run on openstreetmap.org, sped up where the badge says so, and cut. Map data from OpenStreetMap contributors. <a href="docs/videos/teach.mp4">The 54 second video</a></sub>
 </p>
 
+When you know the one task you want, show it once instead of learning the whole app. Who does it is up to you; the result is
+the same tested tool.
+
+**nightskill's own agent** (uses the model key from `nightskill init`):
+
 ```bash
-nightskill teach https://www.openstreetmap.org/directions \
-    "Get the driving directions from Berlin to Munich: the distance and the time"
+nightskill teach https://www.openstreetmap.org/directions "Get the driving directions from Berlin to Munich"
 ```
 
-An agent did this task once. 63 seconds and $0.037 later it was a tested tool for any two places, with its description,
-arguments and plan. After that, three calls took 4 to 7.4 seconds each, with no model in the tool. Your own agent can do the teaching
-too, and then nightskill needs no key: [teach by doing](https://melih-unsal.github.io/nightskill/record/).
+**Claude Code** (nightskill needs no key):
+
+```bash
+claude mcp add nightskill-teach -- nightskill teach --mcp
+claude "Use nightskill-teach: open https://www.openstreetmap.org/directions, get the driving directions from Berlin to Munich, and save that as a tool"
+```
+
+**Codex** (nightskill needs no key):
+
+```bash
+codex mcp add nightskill-teach -- nightskill teach --mcp
+codex "Use nightskill-teach: open https://www.openstreetmap.org/directions, get the driving directions from Berlin to Munich, and save that as a tool"
+```
+
+Then give the new tool to your agent, and ask for any two places:
+
+```bash
+nightskill install-skills www-openstreetmap-org        # or --agent codex
+```
+
+A lesson takes one to three minutes, most of it testing, and costs less than a cent with nightskill's own agent on Claude Haiku 5.5. It works for desktop apps too:
+`nightskill teach gimp "Create a new image 400 pixels wide and 300 pixels high"`. [More on teaching](https://melih-unsal.github.io/nightskill/record/).
 
 ## What to know first
 

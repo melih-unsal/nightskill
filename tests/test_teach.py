@@ -103,7 +103,11 @@ def test_the_other_value_to_test_with() -> None:
     typed = [S("type", "text", "Title", text="Buy milk")]
     assert T._another(T.Input(name="x", value="Bed", other="desk"), chosen) == "Desk"
     assert T._another(T.Input(name="x", value="Bed"), chosen) == "Desk"
-    assert T._another(T.Input(name="x", value="Bed", other="Lamp"), chosen) == "Lamp"  # not listed there: the model's word
+    assert T._another(T.Input(name="x", value="Bed", other="Lamp"), chosen) == "Desk"  # the app does not offer a lamp
+    searched = [S("type", "text", "Search", text="Bed"), *chosen]
+    assert T._another(T.Input(name="x", value="Bed", other="Lamp"), searched) == "Lamp"  # a search finds what is not listed
+    alone = [S("click", "list item", "Bed", others=["Bed"])]
+    assert T._another(T.Input(name="x", value="Bed", other="Lamp"), alone) == "Lamp"  # nothing else is listed: the model's word
     assert T._another(T.Input(name="x", value="Buy milk"), typed) == "Buy milk two"
     assert T._another(T.Input(name="x", value="12.50"), typed) == "12.50"  # what another amount may be is not known
 
@@ -258,6 +262,23 @@ def test_a_row_is_called_by_its_first_cell(monkeypatch) -> None:
     assert [s.name for s in me.shown] == ["Cheque account", "Total 4"] and me.shown[0].others[:2] == ["Cheque account", "Savings"]
 
 
+def test_one_of_several_links_with_the_same_name_is_told_by_its_address() -> None:
+    """An admin panel has an "Add" link next to every list: the tool must open the one that was shown."""
+    def link(href: str, name: str = "Add") -> dict:
+        return {"role": "link", "name": name, "attrs": {"href": href}}
+
+    def pick(href: str, *page: dict, name: str = "Add") -> str | None:
+        return T._which_link(Element(id="e1", role="link", name=name, attrs={"href": href}), list(page))
+
+    page = [link("/admin/auth/group/add/"), link("/admin/crm/customer/add/"), link("/admin/crm/customer/", "Customers")]
+    assert pick("/admin/crm/customer/add/", *page) == 'a[href="/admin/crm/customer/add/"]'
+    assert pick("/admin/crm/customer/", *page, name="Customers") is None  # its name is enough
+    assert pick("/orders/3/edit", link("/orders/3/edit", "Edit"), link("/orders/4/edit", "Edit"), name="Edit") is None
+    shown = T.Shown("click", "link", "Edit", css='a[href="/users/ada/edit"]')
+    assert T._pinned(shown, {"user": "Ada"}) is None  # the page of the one that was shown, not of the one asked for
+    assert T._pinned(shown, {"city": "London"}) == shown.css
+
+
 def test_a_learned_tool_keeps_its_name(tmp_path) -> None:
     server = tmp_path / "bank" / "mcp_server"
     server.mkdir(parents=True)
@@ -382,6 +403,7 @@ def test_your_own_agent_shows_a_task_over_mcp(tmp_path, chromium, monkeypatch) -
         raise AssertionError("no model is needed")
 
     monkeypatch.setattr(llm, "invoke", no_model)
+    monkeypatch.setattr(T, "SAVE_WAIT", 1.0)
 
     class Quiet(SimpleHTTPRequestHandler):
         def log_message(self, *_: object) -> None:
@@ -414,8 +436,17 @@ def test_your_own_agent_shows_a_task_over_mcp(tmp_path, chromium, monkeypatch) -
             screen = await call("act", action="click", element=named(screen, "'Active'"), why="a look at the open ones")
             screen = await call("act", action="click", element=named(screen, "'All'"), why="back to all")
             await call("act", action="click", element=named(screen, "'Mark Buy milk as done'"), why="tick it")
-            return await call("save_tool", name="add_done_task", description="Adds a task and marks it as done.",
+            with pytest.raises(ToolError, match="save_tool first"):
+                await call("test_result")
+            said = await call("save_tool", name="add_done_task", description="Adds a task and marks it as done.",
                               inputs=[{"name": "title", "value": "Buy milk", "other": "Call Ada"}], result="Buy milk")
+            assert said.startswith("Not saved yet, testing "), said  # the client is not kept waiting
+            with pytest.raises(ToolError, match="still running"):
+                await call("act", action="click", why="", element="e1")
+            for _ in range(200):
+                if not (said := await call("test_result")).startswith("Not saved yet"):
+                    break
+            return said
 
     try:
         said = asyncio.run(go())
@@ -458,3 +489,16 @@ def test_a_window_left_open_is_closed_after_it_was_read() -> None:
         on_screen(me, button(name, window="New payee"), button("Close", 2, window="New payee"))
         me.raw["windows"] = ["Bank", "New payee"]
         assert me.way_out() is None
+
+
+def test_a_site_that_does_not_take_the_same_thing_twice() -> None:
+    from nightskill.runtime import ns_runtime as rt
+
+    page = {"title": "Error: Add customer", "messages": ["Customer with this Email already exists."],
+            "fields": {"Name": "Ada Byron", "Email": "ada@byron.example", "Status": "Lead"}}
+    ada = {"name": "Ada Byron", "email": "ada@byron.example"}
+    assert rt.refused_twice(json.dumps(page), ada)
+    assert not rt.refused_twice(json.dumps(page), {**ada, "city": "London"})  # it did not get as far as the city
+    assert not rt.refused_twice(json.dumps({**page, "messages": []}), ada)
+    assert not rt.refused_twice(json.dumps({"title": "Customers", "messages": ["Added."], "rows": [ada]}), ada)
+    assert not rt.refused_twice("Ada Byron", ada) and not rt.refused_twice(json.dumps(page), {})
