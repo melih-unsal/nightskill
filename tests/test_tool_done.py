@@ -298,3 +298,81 @@ def test_a_relative_path_stays_as_it_is_for_an_app_on_another_computer(app, monk
     app.controls = [{"role": "text", "name": "Location"}]
     rt.run_tool(APP, spec, {"path": "photos/a.jpg"})
     assert [a["text"] for a in app.actions if a["kind"] == "type"] == ["photos/a.jpg"]
+
+
+def report_spec(*after: dict[str, Any], **more: Any) -> dict[str, Any]:
+    return {"name": "paint_show_report", "description": "Reads the report.", "params": [],
+            "steps": [{"op": "click", "role": "menu item", "name": "Report"}, {"op": "read", "source": "window"}, *after], **more}
+
+
+def opens_a_report(app: FakeApp, closes_on: str) -> None:
+    app.controls = [{"role": "menu item", "name": "Report"}]
+
+    def on_click(a: FakeApp, action: dict[str, Any]) -> None:
+        a.windows.append("Report")
+        a.front = "Report"
+
+    def on_key(a: FakeApp, keys: str) -> None:
+        if keys == closes_on and a.windows[-1] == "Report":
+            a.windows.pop()
+            a.front = a.windows[-1]
+    app.on_click, app.on_key = on_click, on_key
+
+
+def test_a_window_only_opened_to_be_read_is_closed_and_the_answer_is_kept(app):
+    opens_a_report(app, closes_on="alt+F4")  # HomeBank's reports do not close with Escape
+    assert rt.run_tool(APP, report_spec({"op": "key", "keys": "Escape"}), {}) == "Report"
+    assert app.windows == ["photo - Paint"]
+    assert rt.run_tool(APP, report_spec(read_only=True), {}) == "Report" and app.windows == ["photo - Paint"]
+
+
+def test_a_form_that_did_not_take_its_ok_is_still_an_error(app):
+    opens_a_report(app, closes_on="alt+F4")
+    with pytest.raises(rt.ToolError, match="still open.*was cancelled"):
+        rt.run_tool(APP, report_spec(read_only=False), {})
+    assert app.windows == ["photo - Paint"]  # and it does not stay in the next call's way
+
+
+def test_an_edited_document_and_a_tooltip_are_no_window_left_open(monkeypatch):
+    from nightskill.runtime import ns_runtime as rt
+
+    before = (["A rocket (a.ork)"], "A rocket (a.ork)")
+    for windows, front, left in (
+            (["*A rocket (a.ork)", ""], "*A rocket (a.ork)", None),  # changed, with a tooltip: its main window is not a dialog
+            (["*A rocket (a.ork)", "", "Really?"], "Really?", "Really?"),
+            (["Another (b.ork)"], "Another (b.ork)", None)):  # the same window, saved under another name
+        monkeypatch.setattr(rt, "_windows", lambda w=windows, f=front: (w, f))
+        assert rt.left_open(before) == left
+
+
+def test_an_app_that_was_started_again_is_told_and_nothing_is_changed_in_it(app, monkeypatch):
+    """OpenRocket crashed between two calls and came back with the design as saved: the next change landed on it as
+    if nothing had happened, and Claude compared numbers of two different rockets."""
+    app.controls = [{"role": "push button", "name": "Bigger"}]
+    app.texts = ["Length 30 cm"]
+    grow = {"name": "paint_grow", "params": [], "steps": [{"op": "click", "role": "push button", "name": "Bigger"}]}
+    look = {"name": "paint_read", "params": [], "steps": [{"op": "read", "source": "texts"}]}
+    monkeypatch.setattr(rt, "launch", lambda a, force=False: True)
+    with pytest.raises(rt.ToolError, match="nothing was done: paint had closed.*not saved are gone"):
+        rt.call_tool(APP, grow, {})
+    assert not [a for a in app.actions if a["kind"] == "click"]
+    assert "not saved are gone" in rt.call_tool(APP, look, {})["warning"]
+    monkeypatch.setattr(rt, "launch", lambda a, force=False: False)
+    assert "warning" not in rt.call_tool(APP, grow, {})
+
+
+@pytest.mark.parametrize(("kind", "is_open", "force", "again"), [
+    ("desktop", False, False, True), ("desktop", True, False, False), ("desktop", False, True, False), ("web", False, False, False)])
+def test_launch_tells_an_app_that_was_gone(monkeypatch, kind, is_open, force, again):
+    class Client:
+        def __enter__(self): return self
+        def __exit__(self, *a): return False
+        def post(self, *a, **k): return type("R", (), {"status_code": 200, "text": ""})()
+
+    monkeypatch.setattr(rt, "_client", Client)
+    monkeypatch.setattr(rt.time, "sleep", lambda s: None)
+    monkeypatch.setattr(rt, "ensure_daemon", lambda a: {"app": "paint", "open": is_open})
+    monkeypatch.setattr(rt, "_launched", set())
+    app = {"name": "paint", "kind": kind, "storage_state": None}
+    assert rt.launch(app, force) is False  # the first launch of a session loses nothing
+    assert rt.launch(app, force) is again

@@ -138,6 +138,63 @@ async def describe_screen(png: bytes, ctx: CallContext, question: str = "") -> t
     return parsed.summary, elements
 
 
+CHANGE_LEVEL = 24        # how much a pixel's brightness must differ to count as changed
+CHANGE_MIN_PIXELS = 300  # fewer is a text cursor, a focus line or the pointer
+CHANGE_PAD = 60
+CHANGE_EDGE = 640        # the longer side of each picture sent: a part of the screen, not all of it
+
+
+class ScreenChange(BaseModel):
+    change: str = Field("", description="what changed, in one sentence with the names and values shown; '' when only "
+                        "a cursor, a focus frame or a highlight moved")
+
+
+def changed_region(before: bytes, after: bytes) -> tuple[int, int, int, int] | None:
+    """The box around the pixels two screenshots differ in; None when they show the same (free: no model)."""
+    from io import BytesIO
+
+    from PIL import Image, ImageChops
+
+    try:
+        a, b = (Image.open(BytesIO(p)).convert("L") for p in (before, after))
+    except Exception:  # noqa: BLE001 - no picture to compare
+        return None
+    if a.size != b.size:
+        return None
+    mask = ImageChops.difference(a, b).point(lambda v: 255 if v >= CHANGE_LEVEL else 0)
+    box = mask.getbbox()
+    return box if box and mask.histogram()[255] >= CHANGE_MIN_PIXELS else None
+
+
+async def what_changed(before: bytes, after: bytes, box: tuple[int, int, int, int], action: str, ctx: CallContext) -> str:
+    """One sentence on what an action changed, from the changed part of the screen before and after it. For what the
+    accessibility tree does not tell (a drawing, a chart, a painted readout): the caller asks only then."""
+    import base64
+    from io import BytesIO
+
+    from PIL import Image
+
+    pair = []
+    for png in (before, after):
+        img = Image.open(BytesIO(png)).convert("RGB")
+        part = img.crop((max(0, box[0] - CHANGE_PAD), max(0, box[1] - CHANGE_PAD), min(img.width, box[2] + CHANGE_PAD),
+                         min(img.height, box[3] + CHANGE_PAD)))
+        part.thumbnail((CHANGE_EDGE, CHANGE_EDGE))
+        buf = BytesIO()
+        part.save(buf, "PNG")
+        pair.append({"type": "image_url", "image_url": {"url": f"data:image/png;base64,{base64.b64encode(buf.getvalue()).decode()}"}})
+    vctx = CallContext(**{**ctx.__dict__, "role": "vision_fallback", "vision": True})
+    try:
+        _, parsed = await invoke(vctx, [SystemMessage(content=_system()), HumanMessage(content=[
+            *pair, {"type": "text", "text": render("vision", mode="change", action=action)}])], schema=ScreenChange)
+    except BudgetExceeded:
+        raise
+    except Exception as exc:  # noqa: BLE001  no vision model: the step stays without a description
+        log.warning("vision_unavailable", mode="change", error=str(exc)[:200], run_id=ctx.run_id)
+        return ""
+    return " ".join((parsed.change if parsed else "").split())[:240]
+
+
 REFINE_BOX = (360, 240)  # screen pixels around the first guess that the second look zooms into
 REFINE_ZOOM = 3
 

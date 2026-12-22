@@ -129,7 +129,7 @@ async def test_the_explorer_prompt_shows_the_lessons_of_the_apps_toolkit(db, fak
     fake_llm.answers["explorer"] = explorer
 
     class Memory:
-        async def load(self, query: str) -> list:  # noqa: ARG002
+        async def load(self, query: str, **kw) -> list:  # noqa: ARG002
             return []
 
         def render(self) -> str:

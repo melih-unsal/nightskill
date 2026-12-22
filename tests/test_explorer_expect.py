@@ -116,7 +116,7 @@ class Gate:
 
 
 class Memory:
-    async def load(self, query: str) -> list:  # noqa: ARG002
+    async def load(self, query: str, **kw) -> list:  # noqa: ARG002
         return []
 
     def render(self) -> str:
@@ -174,7 +174,7 @@ async def test_a_click_that_does_not_open_what_it_should_drops_the_plan_and_asks
     assert len(calls) == 2
     # Asked again right after Edit did nothing, before the rest of the plan (Body Tube) was clicked.
     assert calls[1][0] == ["Nose Cone", "Edit"]
-    assert "click push button 'Edit' -> no visible change -> NOT AS EXPECTED (expected: dialog 'Nose cone configuration' " \
+    assert "click push button 'Edit' -> no visible change (the screenshots before and after are the same) -> NOT AS EXPECTED (expected: dialog 'Nose cone configuration' " \
            "opens)" in calls[1][1]
     assert "NOT AS EXPECTED" not in calls[1][1].split("click push button 'Edit'")[0]  # a state cannot be checked here
     assert not state.get("rethink")

@@ -1,9 +1,9 @@
 """L1: running memory inside an agent's context window.
 
-Built by querying L2 with vector similarity (pgvector) and grep (ripgrep over
-the markdown mirror), then packed into a strict token budget. The same two
-operations are exposed to agents as the `memory_search` and `memory_grep`
-tools, and to the UI's Memory page.
+From the top of the hierarchy down, packed into a strict token budget: the index of the app's pages (one line per
+screen, memory/pages.py), the page of the screen the agent is on, then single L2 notes found by vector similarity
+(pgvector) and grep (ripgrep over the markdown mirror). Agents reach the rest themselves with the `memory_open`,
+`memory_search` and `memory_grep` tools; the last two also serve the UI's Memory page.
 """
 
 from __future__ import annotations
@@ -109,6 +109,20 @@ def keywords(query: str, n: int = 4) -> list[str]:
     return seen[:n]
 
 
+INDEX_SHARE, PAGE_SHARE = 0.25, 0.4  # of the budget, at most: the notes get what these leave
+
+
+def _cut(lines: list[str], budget: int) -> list[str]:
+    """The first lines that fit in a token budget."""
+    out, used = [], 0
+    for line in lines:
+        used += estimate_tokens(line) + 1
+        if used > budget:
+            break
+        out.append(line)
+    return out
+
+
 class MemoryManager:
     """Owns one agent's L1 view."""
 
@@ -118,6 +132,35 @@ class MemoryManager:
         self.agent_id = agent_id
         self.budget = budget_tokens or get_settings().l1_max_tokens
         self.items: list[dict[str, Any]] = []
+        self.index: list[str] = []
+        self.page = ""
+
+    async def open(self, topic: str) -> str:
+        """The page about a topic, whole: what the agent asked for."""
+        from nightskill.memory.pages import open_page
+
+        return await open_page(self.app, topic)
+
+    async def _load_pages(self, here: str | None, query: str = "") -> tuple[int, set[int]]:
+        """Fills the index and the current screen's page; returns the tokens they take and the notes they stand for."""
+        from nightskill.memory import pages
+
+        self.index, self.page = [], ""
+        try:
+            found = await pages.pages(self.app)
+        except Exception:  # noqa: BLE001 - a database from before pages existed
+            return 0, set()
+        mine = next((p for p in found if here == p["topic"] or here in (p["aliases"] or [])), None) if here else None
+        covered = pages.left_out(found)  # not loaded unasked on any screen; memory_search still finds them
+        if mine is not None:
+            lines = _cut([f"This screen ({mine['title']}): {mine['body'].splitlines()[0]}", *mine["body"].splitlines()[1:]],
+                         int(self.budget * PAGE_SHARE))
+            if lines:
+                self.page = "\n".join(lines)
+                covered |= set(mine["seen"] or [])
+        self.index = _cut([pages.index_line(p) for p in pages.by_query(found, query) if p is not mine], int(self.budget * INDEX_SHARE))
+        spent = sum(estimate_tokens(x) + 1 for x in [*self.index, *self.page.splitlines()] if x)
+        return spent + 30 * bool(spent), covered  # 30: the headings
 
     async def search(self, query: str, k: int = 6) -> list[dict[str, Any]]:
         return await vector_search(query, self.app, k)
@@ -125,8 +168,10 @@ class MemoryManager:
     async def grep(self, pattern: str, k: int = 6) -> list[dict[str, Any]]:
         return await grep_search(pattern, self.app, k)
 
-    async def load(self, query: str, extra_patterns: list[str] | None = None) -> list[dict[str, Any]]:
-        """Rebuild L1 for a query: vector hits + grep hits, ranked, packed into the budget."""
+    async def load(self, query: str, extra_patterns: list[str] | None = None, here: str | None = None) -> list[dict[str, Any]]:
+        """Rebuild L1 for a query: the page index, the page of the screen `here` (a topic of memory/pages.py), then
+        vector hits + grep hits, ranked, packed into what is left of the budget."""
+        spent, covered = await self._load_pages(here, query)
         try:
             hits = await self.search(query, k=10)
         except Exception:  # noqa: BLE001 - empty memory or embedder warming up
@@ -141,8 +186,10 @@ class MemoryManager:
             if cur is None or h["score"] > cur["score"]:
                 best[h["id"]] = h
         ranked = sorted(best.values(), key=lambda h: h["score"] * (0.5 + h["confidence"]), reverse=True)
-        chosen, used = [], 0
+        chosen, used = [], spent
         for h in ranked:
+            if h["id"] in covered:
+                continue  # a page says it
             cost = estimate_tokens(self._line(h))
             if used + cost > self.budget:
                 continue
@@ -164,6 +211,8 @@ class MemoryManager:
                     "query": query[:200],
                     "budget_tokens": self.budget,
                     "used_tokens": used,
+                    "page": here if self.page else None,
+                    "pages": len(self.index) + bool(self.page),
                     "items": [
                         {"id": c["id"], "title": c["title"], "text": c["text"], "confidence": c["confidence"], "via": c["via"]}
                         for c in chosen
@@ -179,9 +228,15 @@ class MemoryManager:
         return f"- [L2#{h['id']} {h['kind']}, conf {h['confidence']:.2f}, {scope}] {h['title']}: {h['text']}"
 
     def render(self) -> str:
-        if not self.items:
-            return "(nothing relevant in memory yet)"
-        return "\n".join(self._line(h) for h in self.items)
+        parts = []
+        if self.index:
+            parts.append("Pages of the app's manual (memory_open with a page's name reads one):\n" + "\n".join(self.index))
+        if self.page:
+            parts.append(self.page)
+        if self.items:
+            notes = "\n".join(self._line(h) for h in self.items)
+            parts.append(f"Notes:\n{notes}" if parts else notes)
+        return "\n\n".join(parts) or "(nothing relevant in memory yet)"
 
     @staticmethod
     def render_hits(hits: list[dict[str, Any]]) -> str:

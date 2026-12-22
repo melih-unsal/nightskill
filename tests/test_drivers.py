@@ -541,3 +541,21 @@ def test_a_name_found_under_another_role_is_never_a_disabled_control():
     # Of the controls named alike, the one with the role asked for.
     assert resolve_selector([menu, button], {"role": "push button", "name": "EDIT"}) is button
     assert resolve_selector([menu], {"role": "push button", "name": "EDIT"}) is menu
+
+
+def test_a_field_is_still_found_by_the_tooltip_it_was_once_named_after():
+    from nightskill.drivers.base import Element, resolve_selector
+
+    fins = Element(id="e1", role="spin button", name="Number of fins", actions=["type"],
+                   attrs={"tooltip": "The number of fins in the fin set."})
+    assert resolve_selector([fins], {"role": "spin button", "name": "The number of fins in the fin set."}) is fins
+    assert resolve_selector([fins], {"role": "text", "name": "The number of fins in the fin set."}) is None
+
+
+def test_a_row_of_data_is_never_taken_for_a_button_of_its_name():
+    from nightskill.drivers.base import Element, resolve_selector
+
+    add = Element(id="e1", role="push button", name="Engine Block", actions=["click"])
+    assert resolve_selector([add], {"role": "tree item", "name": "Engine block"}) is None
+    entry = Element(id="e2", role="link", name="engine block", actions=["click"])
+    assert resolve_selector([add, entry], {"role": "list item", "name": "Engine block"}) is entry

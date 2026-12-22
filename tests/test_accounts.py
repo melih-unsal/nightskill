@@ -159,7 +159,7 @@ def test_a_private_desktop_with_your_home_leaves_it_as_it_is(tmp_path: Path, mon
         self._procs.append(P())
 
     monkeypatch.setattr(PD.PrivateDesktop, "_spawn", spawn)
-    monkeypatch.setattr(PD, "free_display", lambda: 4711)
+    monkeypatch.setattr(PD, "free_display", lambda start=70: 4711)
     monkeypatch.setattr(PD.subprocess, "run", lambda *a, **k: type("R", (), {"stdout": "DBUS_SESSION_BUS_ADDRESS='unix:abstract=x'"})())
     monkeypatch.setattr(PD, "bus_launcher", lambda: None)
     monkeypatch.setattr(PD.shutil, "which", lambda prog: None)

@@ -58,12 +58,21 @@ _PATHLIKE = re.compile(r"^[\d.]+$")
 _TEXT_KEY = re.compile(r"^text\d+$")
 
 
+PAGES_MAX_TOKENS = 7000  # of codegen's knowledge: the app's pages (memory/pages.py), before single notes
+
+
 async def _knowledge(app: str, query: str = "", limit: int = 80) -> tuple[str, set[int], list[dict[str, Any]]]:
-    """Confident L2 items for codegen: the ones closest to the wanted capabilities first, then the best
-    supported. Ranking only by support let a long exploration (menu contents seen many times) push the
-    procedures the tools need out of the prompt."""
+    """What codegen knows: the app's pages first, then the confident L2 items no page covers, the ones closest to the
+    wanted capabilities before the best supported. Ranking only by support let a long exploration (menu contents seen
+    many times) push the procedures the tools need out of the prompt. The pages cite the items they stand on, so a
+    tool names the same evidence ids either way."""
+    from nightskill.memory import pages
+
     s = get_settings()
+    manual, cited, covered = await pages.for_codegen(app, query, PAGES_MAX_TOKENS)
     where = and_(memory_l2.c.app == app, memory_l2.c.status == "active", memory_l2.c.confidence >= s.gen_min_confidence)
+    single = and_(where, memory_l2.c.id.not_in(covered)) if covered else where
+    room = max(limit // 4, limit - len(covered))
     async with get_engine().connect() as conn:
         relevant: list[dict[str, Any]] = []
         if query.strip():
@@ -71,14 +80,18 @@ async def _knowledge(app: str, query: str = "", limit: int = 80) -> tuple[str, s
 
             vec = await embed_query(query)
             relevant = [dict(r._mapping) for r in await conn.execute(
-                select(memory_l2).where(where).order_by(memory_l2.c.embedding.cosine_distance(vec)).limit(limit * 2 // 3))]
+                select(memory_l2).where(single).order_by(memory_l2.c.embedding.cosine_distance(vec)).limit(room * 2 // 3))]
         supported = [dict(r._mapping) for r in await conn.execute(
-            select(memory_l2).where(where).order_by(desc(memory_l2.c.confidence * memory_l2.c.support)).limit(limit))]
+            select(memory_l2).where(single).order_by(desc(memory_l2.c.confidence * memory_l2.c.support)).limit(room))]
+        behind = [dict(r._mapping) for r in await conn.execute(select(memory_l2).where(memory_l2.c.id.in_(cited)))] if cited else []
     by_id = {i["id"]: i for i in [*relevant, *supported]}
-    items = list(by_id.values())[:limit]
-    text = "\n".join(f"L2#{i['id']} [{i['kind']}, conf {i['confidence']:.2f}, support {i['support']}] {i['title']}: {i['text']}"
-                     for i in items)
-    return text or "(no confident knowledge yet)", {i["id"] for i in items}, items
+    items = list(by_id.values())[:room]
+    notes = "\n".join(f"L2#{i['id']} [{i['kind']}, conf {i['confidence']:.2f}, support {i['support']}] {i['title']}: {i['text']}"
+                      for i in items)
+    if manual:
+        notes = (f"What the runs found out, by screen. The ids after a how-to are its evidence:\n\n{manual}"
+                 + (f"\n\n### Single notes\n{notes}" if notes else ""))
+    return notes or "(no confident knowledge yet)", {i["id"] for i in items} | cited, [*behind, *items]
 
 
 async def result_targets(app: str) -> list[dict[str, Any]]:
@@ -312,9 +325,15 @@ def blocked_by(reason: str, name: str, names: set[str]) -> str | None:
     return None
 
 
+def is_test_of(name: str, test: str) -> bool:
+    """Whether a generated test (test_<tool>_<n>) is one of this tool: read_order is not to blame for a failing
+    test_read_order_customer_1."""
+    return re.fullmatch(rf"test_{re.escape(name)}_\d+", test) is not None
+
+
 def own_calls(name: str, traces: dict[str, list[dict[str, Any]]]) -> list[dict[str, Any]]:
     """The calls of a tool in its own tests (not the setup calls of other tools there), in the order they ran."""
-    return [c for test, calls in sorted(traces.items()) if test.startswith(f"test_{name}_")
+    return [c for test, calls in sorted(traces.items()) if is_test_of(name, test)
             for c in calls if c.get("tool") == name]
 
 
@@ -604,6 +623,28 @@ def tool_prefix(app_name: str) -> str:
     return f"app_{prefix}" if prefix[0].isdigit() else prefix
 
 
+def forms_of(run_settings: dict[str, Any], prefix: str) -> list[ToolSpec]:
+    """The tools of the forms this run's survey proved (agents/forms.py, generation/forms.py)."""
+    from nightskill.agents.forms import Form
+    from nightskill.agents.webforms import WebList
+    from nightskill.generation.forms import form_tools
+    from nightskill.generation.webforms import web_tools
+
+    survey = run_settings.get("survey") or {}
+    try:
+        return [*form_tools([Form.model_validate(f) for f in survey.get("forms") or []], prefix),
+                *web_tools([WebList.model_validate(x) for x in survey.get("lists") or []], prefix)]
+    except ValueError as exc:  # settings of another version
+        log.warning("forms_unreadable", error=str(exc)[:200])
+        return []
+
+
+def describe_forms(tools: list[ToolSpec]) -> str:
+    from nightskill.generation.forms import describe
+
+    return describe(tools)
+
+
 async def generate_for_run(run_id: str, app_name: str, only: list[str] | None = None, e2e: bool | None = None,
                           previous: dict[str, Any] | None = None) -> dict[str, Any]:
     """`previous` is this run's earlier result, when this is its repair round: the report then covers both rounds."""
@@ -621,6 +662,12 @@ async def generate_for_run(run_id: str, app_name: str, only: list[str] | None = 
     kept = {t.name: t for t in await _existing_verified(app_name) if t.name not in only} if only else {}
     await emit(run_id, "generation", {"phase": "consolidating"})
     await consolidate_all(app=app_name)
+    try:  # what is still only in single notes goes into the pages, down to the last one
+        from nightskill.memory.pages import distill
+
+        await distill(app_name, run_id, min_new=1, wait=True)
+    except Exception as exc:  # noqa: BLE001 - codegen still has the notes
+        log.warning("pages_failed", run_id=run_id, error=str(exc)[:300])
     knowledge, allowed, l2_items = await _knowledge(app_name, f"{app.get('tool_hint', '')} {app.get('goal', '')}")
     results = await result_targets(app_name)
     screens, edges = await _screens_and_edges(app_name)
@@ -667,7 +714,7 @@ async def generate_for_run(run_id: str, app_name: str, only: list[str] | None = 
         results=render_results(results), outward=app.get("outward") or [], account=account_mode(),
         support=app.get("support") or [], samples=samples.describe() if app.get("kind") != "web" else "",
         start=start[:300], lessons=lesson_store.render(await lesson_store.app_toolkit(app), "build"),
-        first_screen=first,
+        first_screen=first, forms=describe_forms(forms_of(run_settings, prefix)) if not only else "",
     )
 
     web = app.get("kind") == "web"
@@ -768,6 +815,16 @@ async def generate_for_run(run_id: str, app_name: str, only: list[str] | None = 
             candidates = [c for c in candidates if c.name != t.name and same_steps(c) not in twin] + [annotate(t, flagged)]
             specs = [x for x in specs if x.name != t.name and same_steps(x) not in twin] + [t]
             rejected.pop(t.name, None)
+
+    form_specs = [] if only else forms_of(run_settings, prefix)
+    if form_specs:
+        # Tools of the forms the survey proved: written by rules, wider than one the model wrote for the same form.
+        from nightskill.generation.forms import covered
+
+        names = {t.name for t in form_specs}
+        candidates = [c for c in candidates if c.name not in names and not covered(c, form_specs)] + form_specs
+        specs = [x for x in specs if x.name not in names and not covered(x, form_specs)] + form_specs
+        rejected = {n: r for n, r in rejected.items() if n not in names}
 
     if missing and not only and len(specs) < 6:
         # The model left wanted capabilities out, often as "risky" or "not verified": one more look at just
@@ -897,6 +954,10 @@ async def generate_for_run(run_id: str, app_name: str, only: list[str] | None = 
             specs = [t for t in specs if t.name not in {f.name for f in fixed}] + fixed
             rejected = {n: still.get(n, r) for n, r in rejected.items() if n not in {f.name for f in fixed}}
 
+    if form_specs:  # the later batches too: a tool that sets some fields of a form one tool sets in full
+        from nightskill.generation.forms import covered
+
+        candidates = [c for c in candidates if not covered(c, form_specs)]
     status: dict[str, str] = {}
     reasons: dict[str, str] = dict(rejected)
     # Tools that act for real (send, post, or change your account) are never tested: the test would do it. They
@@ -950,7 +1011,7 @@ async def generate_for_run(run_id: str, app_name: str, only: list[str] | None = 
             def on_test_in(slot_name: str) -> Callable[[str], Any]:
                 async def on_test(test: str) -> None:
                     # Every generated test restarts the app first, so each one starts from a clean state.
-                    tool = next((t.name for t in candidates if test.startswith(f"test_{t.name}_")), test)
+                    tool = next((t.name for t in candidates if is_test_of(t.name, test)), test)
                     await emit(run_id, "app_restart", {"slot": slot_name, "reason": "test", "detail": tool}, agent_id="verifier")
                 return on_test
 
@@ -998,7 +1059,7 @@ async def generate_for_run(run_id: str, app_name: str, only: list[str] | None = 
                             t.destructive, t.destructive_why = True, why
                             annotate(t, flagged)
                 for t in pending:
-                    mine = {k: v for k, v in ran.items() if k.startswith(f"test_{t.name}_")}
+                    mine = {k: v for k, v in ran.items() if is_test_of(t.name, k)}
                     if mine and all(v["passed"] for v in mine.values()):
                         status[t.name] = "verified"
                         reasons.pop(t.name, None)
@@ -1011,6 +1072,8 @@ async def generate_for_run(run_id: str, app_name: str, only: list[str] | None = 
                 for t in failing:
                     if "got 'unchecked'" in reasons.get(t.name, ""):
                         stateless.update((st.role, st.name) for st in t.steps if st.state)
+                # A form tool is written from what the app was seen to do: a model has nothing better to go by.
+                failing = [t for t in failing if not t.form]
                 if not failing or round_ == FIX_ROUNDS:
                     break
                 # A test that failed in its setup, calling another tool that failed too (GIMP's open_image), never ran

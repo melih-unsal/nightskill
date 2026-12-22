@@ -10,6 +10,7 @@ from __future__ import annotations
 import asyncio
 import html
 import io
+import logging
 import os
 import re
 import shlex
@@ -17,6 +18,7 @@ import shutil
 import subprocess
 import tempfile
 import time
+import unicodedata
 from concurrent.futures import ThreadPoolExecutor
 from pathlib import Path
 from typing import Any
@@ -36,9 +38,8 @@ from nightskill.drivers.base import (
     resolve_selector,
 )
 from nightskill.drivers import position_check
-from nightskill.log import get_logger
 
-log = get_logger(__name__)
+log = logging.getLogger(__name__)  # not nightskill.log: the sandbox image ships drivers/ and sandbox/ only
 
 MAX_NODES = 3000
 MAX_DEPTH = 40
@@ -177,9 +178,18 @@ def _cell_text(cell: Any) -> str:
     if name:
         return name
     try:
-        return cell.queryText().getText(0, -1).strip()
+        if text := cell.queryText().getText(0, -1).strip():
+            return text
     except Exception:  # noqa: BLE001 - an icon, a check box: no text
+        pass
+    try:  # GTK: a column that shows an icon next to its text is a cell with a cell for each
+        inner = [(cell.getChildAtIndex(i).name or "").strip() for i in range(min(cell.childCount, 6))]
+    except Exception:  # noqa: BLE001
         return ""
+    return " ".join(n for n in inner if n)
+
+
+TABLE_ROLES = ("table", "tree table")
 
 
 def _table_grid_at(table: Any) -> dict[str, Any] | None:
@@ -244,7 +254,7 @@ class _RowRef:
             ext = t.getAccessibleAt(self.row, max(t.nColumns - 1, 0)).queryComponent().getExtents(
                 pyatspi.DESKTOP_COORDS)
             view = self.table.parent
-            if view is not None and view.getRoleName() == "viewport":
+            if view is not None and view.getRoleName() in ("viewport", "scroll pane"):
                 v = view.queryComponent().getExtents(pyatspi.DESKTOP_COORDS)
                 cy = ext.y + ext.height / 2
                 if v.width > 0 and v.height > 0 and not v.y <= cy <= v.y + v.height:
@@ -264,7 +274,7 @@ class _RowRef:
 
 
 def _row_elements(table: Any, rows: list[list[str]], at: list[int], window: str, shift: tuple[int, int],
-                  screen: tuple[int, int]) -> list[tuple[Element, Any]]:
+                  screen: tuple[int, int], table_path: str = "0") -> list[tuple[Element, Any]]:
     """The rows of a table read as a grid, as controls: 'table row' named by its first cells, the rest of the
     row as what it shows, its place that of its last cell."""
     try:
@@ -281,7 +291,7 @@ def _row_elements(table: Any, rows: list[list[str]], at: list[int], window: str,
         if bbox is not None and not (bbox[0] < screen[0] and bbox[1] < screen[1]):
             bbox = None
         el = Element(id="", role="table row", name=name, states=[], bbox=bbox, actions=["click"],
-                     path=f"row:{r}", window=window, attrs={"detail": " | ".join(filled[ROW_NAME_CELLS:])[:200]})
+                     path=f"{table_path}.row{r}", window=window, attrs={"detail": " | ".join(filled[ROW_NAME_CELLS:])[:200], "first": next((c for c in filled if re.search(r"[^\W\d_]", c)), filled[0])})
         out.append((el, ref))
     return out
 
@@ -340,6 +350,8 @@ def cell_index(address: str) -> tuple[int, int] | None:
 class LinuxAtspiDriver(UIDriver):
     name = "atspi"
 
+    _front = ""  # the title of the window in front in the last snapshot
+
     def __init__(self) -> None:
         self._pool = ThreadPoolExecutor(max_workers=1, thread_name_prefix="atspi")
         self.app: dict[str, Any] = {}
@@ -371,6 +383,7 @@ class LinuxAtspiDriver(UIDriver):
         self._last, self._last_ts = [], 0.0
         cmd = self.app["launch"]
         env = {**os.environ, "GTK_MODULES": "gail:atk-bridge", "NO_AT_BRIDGE": "0", "GTK_A11Y": "atspi"}
+        env["JAVA_TOOL_OPTIONS"] = f"{_java_options()} {env.get('JAVA_TOOL_OPTIONS', '')}".strip()  # yours, last, win
         err_log = tempfile.TemporaryFile()
         self.proc = subprocess.Popen(
             ["bash", "-lc", cmd],
@@ -633,7 +646,7 @@ class LinuxAtspiDriver(UIDriver):
             snap.toolkit = snap.toolkit or kit
             java = _is_java(frame, kit)
             if java and menu_shifts is None:
-                menu_shifts = _java_menu_shifts(frames, _java_popups(frame), self._frame_shift)
+                menu_shifts = _java_open_menus(frames, frame)
             stack = [(frame, f"{fi}", 0, "", self._frame_shift(frame, title) if java else (0, 0), False, False)]
             window_keys[fi] = ("window", title, _extents(frame), stack[0][4])
             seen = 0
@@ -658,21 +671,33 @@ class LinuxAtspiDriver(UIDriver):
                 if role == DOCUMENT_ROLE:
                     name = "Document"  # its name is the file name, which changes on save: one stable name
                 if not name and role in ACTIONABLE_ROLES:
-                    name = _labelled_by(acc) or _described(acc)
+                    # The label drawn beside a field before a neighbour's: HomeBank's payee name was called "Payment"
+                    # after the combo box next to it in the tree, and a tool that set one would have typed in the other.
+                    beside = _label_left(acc) if role in FORM_FIELD_ROLES and not java and not _label_of(acc) else ""
+                    name = beside or _labelled_by(acc) or _described(acc)
                     if not name and java and role in FORM_FIELD_ROLES:
                         name = _label_before(acc)
-                options = _combo_options(acc) if role == "combo box" else []
+                tooltip = ""
+                if java and role in (*FORM_FIELD_ROLES, "check box", "combo box") and _is_tooltip(name):
+                    tooltip = name  # tools learned before the label was read still find the field by it
+                    name = (_label_before(acc) if role != "check box" else "") or _plain(name)
+                options = (_combo_options(acc) or _menu_options(acc)) if role == "combo box" else []
                 shown = ""
-                if java and options and (not name or name in options) and (label := _label_before(acc)):
-                    # A Java combo box is named after the option it shows ("Ogive"): a tool that picked another
-                    # one would no longer find it. Its label names it; the option it shows is its value.
-                    shown, name = name, label
+                if options and (not name or name in options or not java) and (
+                        label := _label_before(acc) if java else _label_of(acc).rstrip(": ")) and label != name:
+                    # A combo box is named after the option it shows ("Ogive"; GTK too: "(no type)"): a tool that
+                    # picked another one would no longer find it. Its label names it, the option is its value.
+                    tooltip, shown, name = name, name, label
                 if in_tree and role == "panel" and not name and (row := _tooltip_title(acc)):
                     role, name = "tree item", row  # a Java tree row: its renderer is a nameless panel (see _tooltip_title)
                 el = self._element(acc, role, name, state_set, path, title, w, h, shift)
+                if el is not None and role in ("spin button", "text", "entry") and (unit := _unit_after(acc)):
+                    el.attrs["unit"] = unit
+                if el is not None and tooltip:
+                    el.attrs["tooltip"] = tooltip
                 if el is not None and options:
                     el.value = shown or el.value
-                    el.attrs["options"] = " | ".join(options[:12])
+                    el.attrs["options"] = " | ".join(options[:60])
                 if role in ("menu", "popup menu"):
                     menu_paths.add(path)
                 if el is not None and el.bbox is not None and role in position_check.TEXT_SHOWN_ROLES and (
@@ -689,11 +714,12 @@ class LinuxAtspiDriver(UIDriver):
                             texts.append(txt)
                 # A table read as its rows: as texts, its cells lost every repeated value ("17.8 m/s" in two rows)
                 # and the columns of the rows after it shifted.
-                grid = _table_grid_at(acc) if role == "table" and not in_table and len(grids) < MAX_TABLES else None
+                grid = _table_grid_at(acc) if role in TABLE_ROLES and not in_table and len(grids) < MAX_TABLES else None
                 if grid:
                     at = grid.pop("_at")
+                    grid["window"] = title
                     grids.append(grid)
-                    for el_row in _row_elements(acc, grid["rows"], at, title, shift, (w, h)):
+                    for el_row in _row_elements(acc, grid["rows"], at, title, shift, (w, h), path):
                         counter += 1
                         el_row[0].id = f"e{counter}"
                         pairs.append(el_row)
@@ -724,6 +750,7 @@ class LinuxAtspiDriver(UIDriver):
                             stack.append((child, f"{path}.{ci}", depth + 1, role, inner, tree, table))
         self._position_check([p[0] for p in pairs], named, menu_paths, window_keys, (w, h))
         snap.window_title = active_title or (snap.windows[-1] if snap.windows else "")
+        self._front = snap.window_title
         snap.elements = [p[0] for p in pairs]
         snap.texts = texts[:40]
         snap.tables = grids
@@ -760,13 +787,14 @@ class LinuxAtspiDriver(UIDriver):
         return None, None
 
     def _frame_shift(self, frame: Any, title: str) -> tuple[int, int]:
-        """What to add to the positions a Java window reports (see _x_shift), read again every few seconds."""
+        """What to add to the positions a Java window reports (see _x_shift), read again every few seconds and when
+        the window reports another place."""
         cache = self.__dict__.setdefault("_shifts", {})
-        hit = cache.get(title)
-        if hit and time.time() - hit[0] < FRAME_SHIFT_TTL:
+        hit, place = cache.get(title), _extents(frame)
+        if hit and hit[2] == place and time.time() - hit[0] < FRAME_SHIFT_TTL:
             return hit[1]
         shift = _x_shift(frame, title)
-        cache[title] = (time.time(), shift)
+        cache[title] = (time.time(), shift, place)
         return shift
 
     def _position_check(self, elements: list[Element], named: list[tuple[str, str, tuple[int, int, int, int]]],
@@ -837,8 +865,8 @@ class LinuxAtspiDriver(UIDriver):
                     settled = verdict.right or shift is not None
                     tries = CHECK_TRIES if settled else (prior[1] + 1 if prior else 1)
                     if shift is not None and (prior is None or prior[0] != shift):
-                        log.info("position_shift", window=key[1], menu=bool(group[1]), dx=shift[0], dy=shift[1],
-                                 matches=verdict.matches, agree=verdict.agree)
+                        log.info("position_shift window=%s menu=%s dx=%s dy=%s matches=%s agree=%s", key[1], bool(group[1]),
+                                 shift[0], shift[1], verdict.matches, verdict.agree)
                     cache[key] = (shift, tries, now)
         out = {}
         for group, key in keyed.items():
@@ -918,35 +946,85 @@ class LinuxAtspiDriver(UIDriver):
     async def act(self, action: Action) -> ActionResult:
         return await self._call(self._act_sync, action)
 
+    def _find(self, selector: dict[str, Any]) -> Element | None:
+        """The control a selector names, in the window in front before the ones behind it: "Allianz" is a row of the
+        payees window just opened and of the main window's list, and the one behind takes no click."""
+        shown = [p[0] for p in self._last]
+        return resolve_selector([e for e in shown if e.window == self._front] + [e for e in shown if e.window != self._front],
+                                selector)
+
     def _resolve(self, action: Action) -> tuple[Element | None, Any]:
         # Coordinates must come from the screen as it is now: refresh a stale tree.
         if not self._last or time.time() - self._last_ts > 1.0:
             self._snapshot_sync()
         el = None
         if action.selector:
-            el = resolve_selector([p[0] for p in self._last], action.selector)
+            el = self._find(action.selector)
             role = action.selector.get("role")
             for _ in range(3):
-                if el is None or not role or el.role == role:
+                # Or by a part of a row that is nowhere on the screen, while the window with the row asked for opens.
+                vague = el is not None and el.role == "table row" and el.bbox is None and el.name != action.selector.get("name")
+                if el is None or not role or (el.role == role and not vague):
                     break
                 # Found only by its name, with another role: the control asked for may not be in the tree yet (a
                 # submenu that is still opening). The menu item 'Colors' is not the menu 'Colors': look again.
                 time.sleep(0.3)
                 self._snapshot_sync()
-                el = resolve_selector([p[0] for p in self._last], action.selector)
+                el = self._find(action.selector)
         if el is None and action.element_id:
             el = next((p[0] for p in self._last if p[0].id == action.element_id), None)
         if el is None:
             # The screen may have changed since the agent's snapshot: refresh once.
             self._snapshot_sync()
             if action.selector:
-                el = resolve_selector([p[0] for p in self._last], action.selector)
+                el = self._find(action.selector)
         if el is None and action.selector and action.selector.get("role") == "table cell":
             return self._cell(str(action.selector.get("name") or ""))
+        if el is None and action.selector:
+            el = self._scroll_to(action.selector)
         if el is None:
             return None, None
         acc = next((p[1] for p in self._last if p[0] is el), None)
         return el, acc
+
+    def _scroll_to(self, selector: dict[str, Any]) -> Element | None:
+        """A row of a tree or a list that is not in view, found by turning the wheel over its list, as a person looks
+        for it: only rows on screen are listed. Down to the end, then up to the start; at once None when the list
+        does not move. OpenRocket's tree showed 10 of 13 parts, and no tool reached the last three."""
+        role, name = selector.get("role"), str(selector.get("name") or "")
+        if role not in SCROLLED_ROLES or not name:
+            return None
+        missed = self.__dict__.setdefault("_not_in_list", {})
+        if time.time() - missed.get((role, name), 0.0) < 8.0:
+            return None  # looked for a moment ago: the caller asks again while it waits for a screen
+        front = max((p[0].window for p in self._last if p[0].role == role), key=len, default="")
+
+        def rows() -> list[Element]:
+            return [p[0] for p in self._last if p[0].role == role and p[0].bbox and p[0].window == front]
+        for button in ("5", "4"):
+            for _ in range(SCROLL_TURNS):
+                here = rows()
+                if not here:
+                    break
+                x, y = here[len(here) // 2].center or (0, 0)
+                xdotool("mousemove", str(x), str(y))
+                xdotool("click", "--repeat", "3", button)
+                time.sleep(0.15)
+                self._snapshot_sync()
+                if (el := self._find(selector)) is not None:
+                    for _look in range(6):  # until the list stands still: a click on a moving row takes its neighbour
+                        was = el.bbox
+                        time.sleep(0.25)
+                        self._snapshot_sync()
+                        el = self._find(selector) or el
+                        if el.bbox == was:
+                            break
+                    return el
+                if [r.name for r in rows()] == [r.name for r in here]:
+                    break
+        if rows():  # a list that is not on the screen yet says nothing about what is in it
+            missed[(role, name)] = time.time()
+        return None
 
     def _act_sync(self, action: Action) -> ActionResult:
         if why := account_refusal(self, action):
@@ -994,7 +1072,7 @@ class LinuxAtspiDriver(UIDriver):
                 if action.kind == "select" and action.text:
                     time.sleep(0.4)
                     self._snapshot_sync()
-                    opt = resolve_selector([p[0] for p in self._last], {"role": "menu item", "name": action.text})
+                    opt = self._find({"role": "menu item", "name": action.text})
                     if opt is None:
                         return ActionResult(ok=False, error=f"option {action.text!r} not found", target=el, point=point)
                     oacc = next(p[1] for p in self._last if p[0] is opt)
@@ -1262,6 +1340,8 @@ class LinuxAtspiDriver(UIDriver):
 
 
 DOCUMENT_ROLE = "document text"
+SCROLLED_ROLES = ("tree item", "list item")
+SCROLL_TURNS = 14  # of the wheel, three notches each, one way
 
 
 def _check_group(path: str, menu_paths: set[str]) -> tuple[int, str]:
@@ -1372,7 +1452,9 @@ def _client_origin(xwininfo: str, width: int, height: int) -> tuple[int, int] | 
 
 
 def _java_popups(frame: Any) -> list[tuple[str, int, int, int]]:
-    """The popup menus of the frame's app open on the screen: (first item's name, number of items, x, y)."""
+    """The popup menus of the frame's app open on the screen: (first item's name, number of items, x, y), x and y
+    where that first item is on the screen. The popup's own window tells where it is: what Java says is right in one
+    start of an app and off by the place of its main window in the next, so 'New' was pressed for 'Open recent'."""
     import pyatspi
 
     found: list[tuple[str, int, int, int]] = []
@@ -1393,15 +1475,36 @@ def _java_popups(frame: Any) -> list[tuple[str, int, int, int]]:
             try:
                 if acc.getRoleName() == "popup menu":
                     if acc.getState().contains(pyatspi.STATE_SHOWING) and acc.childCount:
-                        box = _extents(acc)
-                        if box and box[2] > 0:
-                            found.append(((acc.getChildAtIndex(0).name or ""), acc.childCount, box[0], box[1]))
+                        box, first = _extents(acc), acc.getChildAtIndex(0)
+                        item = _extents(first)
+                        if box and item and box[2] > 0:
+                            x, y = _x_popup(box) or box[:2]
+                            found.append(((first.name or ""), acc.childCount, x + item[0] - box[0], y + item[1] - box[1]))
                     continue
                 if depth < 6:
                     stack += [(acc.getChildAtIndex(i), depth + 1) for i in range(min(acc.childCount, 10))]
             except Exception:  # noqa: BLE001
                 continue
     return found
+
+
+_X_CHILD = re.compile(r"^\s+(0x[0-9a-f]+) .*\s(\d+)x(\d+)\+-?\d+\+-?\d+\s+\+(-?\d+)\+(-?\d+)\s*$", re.M)
+
+
+def _x_popup(box: tuple[int, int, int, int]) -> tuple[int, int] | None:
+    """Where the window of a popup menu of this size is: a menu's window is a child of the root window, without a
+    frame. None when none has its size (a menu drawn inside the app's window) or there are no X tools."""
+    if shutil.which("xwininfo") is None:
+        return None
+    try:
+        same = [(m[1], int(m[4]), int(m[5])) for m in _X_CHILD.finditer(_run(["xwininfo", "-root", "-children"]).stdout)
+                if abs(int(m[2]) - box[2]) <= 2 and abs(int(m[3]) - box[3]) <= 2]
+        for wid, x, y in same[:6]:
+            if "IsViewable" in _run(["xwininfo", "-id", wid]).stdout:
+                return x, y
+    except Exception:  # noqa: BLE001 - no X tools: the place Java reports
+        pass
+    return None
 
 
 def _items_key(menu: Any) -> tuple[str, int]:
@@ -1412,21 +1515,38 @@ def _items_key(menu: Any) -> tuple[str, int]:
         return "", 0
 
 
-def _java_menu_shifts(frames: list[Any], popups: list[tuple[str, int, int, int]], frame_shift: Any) -> dict[
-        tuple[str, int], tuple[int, int]]:
+POPUP_LOOKS = 5
+POPUP_LOOK_S = 0.12
+
+
+def _java_open_menus(frames: list[Any], frame: Any) -> dict[tuple[str, int], tuple[int, int]]:
+    """_java_menu_shifts once the popup of every open menu is there. A menu shows its items a moment before the
+    popup window that draws them reports its place: until then each item is reported a few rows off, and a click on
+    'Open recent' pressed 'New' (OpenRocket). A menu drawn without a window of its own is not waited for long."""
+    shifts: dict[tuple[str, int], tuple[int, int]] = {}
+    for look in range(POPUP_LOOKS):
+        waiting: set[tuple[str, int]] = set()
+        shifts = _java_menu_shifts(frames, _java_popups(frame), waiting)
+        if not waiting:
+            break
+        if look < POPUP_LOOKS - 1:
+            time.sleep(POPUP_LOOK_S)
+    return shifts
+
+
+def _java_menu_shifts(frames: list[Any], popups: list[tuple[str, int, int, int]],
+                      waiting: set[tuple[str, int]] | None = None) -> dict[tuple[str, int], tuple[int, int]]:
     """For each open menu of a Java app (by _items_key), what to add to the positions of its items. They are
-    reported from the menu's real place and drawn in the popup menu that has the same items, which reports its
-    real place. Read from the menu bars down, so a submenu (Open example) follows its menu (File). An item that
-    is reached through its popup window gets the same shift."""
+    reported next to the menu bar and drawn in the popup menu that has the same items (_java_popups). Read from the menu bars down, so a submenu (Open example) follows its menu (File). An item that
+    is reached through its popup window gets the same shift. `waiting` gets the menus that show items and have no
+    popup yet."""
+    import pyatspi
+
     shifts: dict[tuple[str, int], tuple[int, int]] = {}
     places = {(p[0], p[1]): (p[2], p[3]) for p in popups}
-    if not places:
+    if not places and waiting is None:
         return shifts
     for frame in frames:
-        try:
-            title = frame.name or ""
-        except Exception:  # noqa: BLE001
-            continue
         bars, stack = [], [(frame, 0)]
         while stack:  # the menu bar is a few levels down (root pane, layered pane)
             acc, depth = stack.pop()
@@ -1440,29 +1560,72 @@ def _java_menu_shifts(frames: list[Any], popups: list[tuple[str, int, int, int]]
                 continue
         if not bars:
             continue
-        base = frame_shift(frame, title)
-        todo = [(bar.getChildAtIndex(i), base) for bar in bars for i in range(min(bar.childCount, 30))]
+        todo = [bar.getChildAtIndex(i) for bar in bars for i in range(min(bar.childCount, 30))]
         while todo:
-            menu, shift = todo.pop()
+            menu = todo.pop()
             try:
                 if menu is None or menu.getRoleName() != "menu":
                     continue
             except Exception:  # noqa: BLE001
                 continue
             key = _items_key(menu)
-            place, box = places.get(key), _extents(menu)
+            place, box = places.get(key), _extents(menu.getChildAtIndex(0)) if key[1] else None
+            if place is None and waiting is not None and key[1]:
+                try:
+                    if menu.getChildAtIndex(0).getState().contains(pyatspi.STATE_SHOWING):
+                        waiting.add(key)
+                except Exception:  # noqa: BLE001
+                    pass
             if place is None or not box or key in shifts:
                 continue
-            inner = place[0] - (box[0] + shift[0]), place[1] - (box[1] + shift[1])
-            shifts[key] = inner
+            shifts[key] = place[0] - box[0], place[1] - box[1]
             try:
-                todo += [(menu.getChildAtIndex(i), inner) for i in range(min(menu.childCount, 60))]
+                todo += [menu.getChildAtIndex(i) for i in range(min(menu.childCount, 60))]
             except Exception:  # noqa: BLE001
                 continue
     return shifts
 
 
 FORM_FIELD_ROLES = ("spin button", "text", "entry")
+
+
+def _plain(text: str) -> str:
+    """The first line of a tooltip as text: '<html>The drag coefficient ...<br>A larger ...' without its tags."""
+    first = re.split(r"<br\s*/?>|\n", text, maxsplit=1, flags=re.IGNORECASE)[0]
+    return " ".join(html.unescape(re.sub(r"<[^>]+>", "", first)).split())[:80]
+
+
+def _is_tooltip(name: str) -> bool:
+    """Whether a field's name is its tooltip: a Java field without a name gives that, a sentence or a page of HTML
+    ("The number of fins in the fin set."), while the label in front of it says "Number of fins:"."""
+    return "<html>" in name.lower() or (name.endswith(".") and name.count(" ") >= 2) or len(name) > 60
+
+
+UNIT_RX = re.compile(r"^[^\s:]{1,6}$|^[a-zA-Z\u00b0\u00b5%][^\s:]{0,5}(\s?/\s?[^\s:]{1,5})?$")
+
+
+def _java_options() -> str:
+    """What a Java app is started with (another app ignores it). The accessibility bridge of Java crashes the app
+    when the garbage collector frees a control it is about to announce (g_type_check_instance in libatk-bridge):
+    the more room new objects have, the rarer that is. OpenRocket died every few forms with the default, and once
+    in 15 collections with 1.5 GB."""
+    try:
+        ram = os.sysconf("SC_PAGE_SIZE") * os.sysconf("SC_PHYS_PAGES") // 2**20
+    except (ValueError, OSError):  # pragma: no cover - not on Linux
+        ram = 4096
+    young = max(128, min(3072, ram // 5))
+    return f"-XX:+UseSerialGC -Xmn{young}m -Xmx{young + max(young // 3, 128)}m"
+
+
+def _unit_after(acc: Any) -> str:
+    """The unit a number field is in: the short label drawn right after it ("10" [cm]). "" when none follows."""
+    try:
+        parent, at = acc.parent, int(acc.getIndexInParent())
+        after = parent.getChildAtIndex(at + 1) if parent is not None and at + 1 < parent.childCount else None
+        name = (after.name or "").strip("\u200b \t") if after is not None and after.getRoleName() == "label" else ""
+    except Exception:  # noqa: BLE001 - not in a form, or the window changed
+        return ""
+    return name if name and not name.isdigit() and UNIT_RX.match(name) else ""
 
 
 def _label_before(acc: Any) -> str:
@@ -1528,12 +1691,56 @@ def _combo_options(acc: Any) -> list[str]:
     return []
 
 
+def _label_left(acc: Any) -> str:
+    """The label a person reads for a field nothing in the tree names: the nearest one to its left on the same line,
+    next to it in the same panel ("Name:" in HomeBank's Edit Payee), when it ends in a colon."""
+    try:
+        parent, box = acc.parent, _extents(acc)
+        while parent is not None and parent.getRoleName() in ("scroll pane", "viewport"):  # a field of several lines
+            acc, parent = parent, parent.parent
+            box = _extents(acc) or box
+        near = [parent.getChildAtIndex(i) for i in range(min(parent.childCount, 60))] if parent is not None and box else []
+    except Exception:  # noqa: BLE001 - the window changed
+        return ""
+    best: tuple[int, str] | None = None
+    for other in near:
+        try:
+            name = (other.name or "").strip() if other is not None and other.getRoleName() == "label" else ""
+            at = _extents(other) if name.endswith(":") else None
+        except Exception:  # noqa: BLE001
+            continue
+        if not at or at[0] + at[2] > box[0] + 2 or at[1] + at[3] <= box[1] or at[1] >= box[1] + min(box[3], 40):
+            continue
+        gap = box[0] - (at[0] + at[2])
+        if best is None or gap < best[0]:
+            best = gap, name.rstrip(": ")
+    return best[1] if best else ""
+
+
+def _menu_options(acc: Any) -> list[str]:
+    """The options of a combo box whose popup is a menu (GTK), also while it is closed. They are picked by opening it
+    and clicking the entry."""
+    try:
+        menu = next((k for k in (acc.getChildAtIndex(i) for i in range(min(acc.childCount, 4)))
+                     if k is not None and k.getRoleName() == "menu"), None)
+        items = [menu.getChildAtIndex(i) for i in range(min(menu.childCount, 200))] if menu is not None else []
+        names = [(i.name or "").strip() for i in items if i.getRoleName() in ("menu item", "check menu item")]
+    except Exception:  # noqa: BLE001
+        return []
+    return list(dict.fromkeys(n for n in names if n))
+
+
 def _pick_option(acc: Any, option: str) -> bool:
     """Picks an option of a combo box whose popup is a list, by its place in the list (the combo box's
     selection), as a click on it would: a closed Java popup has no place on the screen to click."""
     names = _combo_options(acc)
     want = option.strip().lower()
     at = next((i for i, n in enumerate(names) if n.lower() == want), None)
+    if at is None:  # as an agent types it: "Balsa (0.17 g/cm3)" or "Balsa" for "Balsa (0.17 g/cm\u00b3)", when only one fits
+        plain = [" ".join(unicodedata.normalize("NFKC", n).lower().split()) for n in names]
+        short = " ".join(unicodedata.normalize("NFKC", want).split())
+        fits = [i for i, n in enumerate(plain) if n == short] or [i for i, n in enumerate(plain) if n.startswith(short + " ")]
+        at = fits[0] if len(fits) == 1 else None
     if at is None:
         return False
     try:

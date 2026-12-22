@@ -48,14 +48,14 @@ def _menus():
     file_menu = Acc("menu", "File", (69, 62, 38, 24), file_items)
     frame = Acc("frame", "Design", children=[Acc("root pane", box=(69, 62, 1150, 695), children=[
         Acc("layered pane", children=[Acc("menu bar", children=[file_menu, Acc("menu", "Edit", children=[])])])])])
-    # The popup menus report their real place on the screen (each is in a window of its own).
-    popups = [("New", 2, 69, 86), ("A simple model rocket", 2, 338, 158)]
+    # Where the first item of each popup menu is on the screen (each is in a window of its own).
+    popups = [("New", 2, 70, 90), ("A simple model rocket", 2, 339, 162)]
     return frame, file_menu, popups
 
 
 def test_the_items_of_a_java_menu_are_moved_into_their_popup(atspi):
     frame, file_menu, popups = _menus()
-    shifts = atspi._java_menu_shifts([frame], popups, lambda f, t: (0, 0))
+    shifts = atspi._java_menu_shifts([frame], popups)
     new, example = file_menu.children
     # New is reported at 70,66, in the menu bar; it is drawn in the popup under File, at 70,90.
     dx, dy = shifts[atspi._items_key(file_menu)]
@@ -69,9 +69,26 @@ def test_the_items_of_a_java_menu_are_moved_into_their_popup(atspi):
 
 def test_a_java_menu_that_is_not_open_moves_nothing(atspi):
     frame, file_menu, _ = _menus()
-    assert atspi._java_menu_shifts([frame], [], lambda f, t: (0, 0)) == {}
+    assert atspi._java_menu_shifts([frame], []) == {}
     # Another menu with the same first item but more items is not this one.
-    assert atspi._java_menu_shifts([frame], [("New", 5, 69, 86)], lambda f, t: (0, 0)) == {}
+    assert atspi._java_menu_shifts([frame], [("New", 5, 69, 86)]) == {}
+
+
+def test_a_popup_menu_is_where_its_window_is_not_where_java_says(atspi, monkeypatch):
+    """In one start of OpenRocket the File menu reported 1,44, in the next 69,86: its window was at 69,86 in both."""
+    tree = ('  Root window id: 0x50a\n     0x1200007 (has no name): ()  274x347+69+86  +69+86\n'
+            '     0x1200009 "old": ()  274x347+400+300  +400+300\n     0x140001 "Rocket": ("r" "R")  1150x718+68+42  +68+42\n')
+    monkeypatch.setattr(atspi.shutil, "which", lambda prog: "/usr/bin/" + prog)
+    monkeypatch.setattr(atspi, "_run", lambda cmd, **kw: types.SimpleNamespace(
+        stdout=tree if "-root" in cmd else "Map State: " + ("IsUnMapped" if cmd[-1] == "0x1200009" else "IsViewable")))
+    for reported in ((69, 86), (1, 44)):
+        popup = Acc("popup menu", box=(*reported, 274, 347), children=[
+            Acc("menu item", "New", (reported[0] + 1, reported[1] + 4, 272, 24)), Acc("menu", "Open recent")])
+        app = Acc("application", children=[Acc("window", children=[popup])])
+        frame = Acc("frame")
+        frame.getApplication = lambda a=app: a
+        assert atspi._java_popups(frame) == [("New", 2, 70, 90)]
+    assert atspi._x_popup((0, 0, 100, 50)) is None
 
 
 def test_the_window_offset_comes_from_x_when_java_reports_its_window_at_0_0(atspi, monkeypatch):
@@ -205,6 +222,10 @@ def test_a_combo_whose_popup_is_a_list_is_picked_by_the_place_of_the_option(atsp
     assert atspi._combo_options(combo) == SHAPES
     assert atspi._pick_option(combo, "haack series") and combo.picked == 3
     assert not atspi._pick_option(combo, "Parabolic") and combo.picked == 3
+    wood = Combo("Balsa (0.17 g/cm\u00b3)", ["Balsa (0.17 g/cm\u00b3)", "Birch (0.67 g/cm\u00b3)", "Paper (office)", "Paper (waxed)"])
+    assert atspi._pick_option(wood, "Birch (0.67 g/cm3)") and wood.picked == 1  # as it is typed on a keyboard
+    assert atspi._pick_option(wood, "balsa") and wood.picked == 0
+    assert not atspi._pick_option(wood, "Paper")  # two fit: not guessed
     # A GTK combo's popup is a menu: its items are clicked as before.
     gtk = Acc("combo box", "Normal", children=[Acc("menu", children=[Acc("menu item", "Normal"), Acc("menu item", "Multiply")])])
     assert atspi._combo_options(gtk) == [] and not atspi._pick_option(gtk, "Multiply")
@@ -267,3 +288,9 @@ def test_an_app_whose_launch_ended_with_an_error_is_no_longer_open(atspi):
     drv.proc = subprocess.Popen(["true"])
     drv.proc.wait()
     assert drv.is_open  # a launcher that handed off and exited 0
+
+
+def test_a_field_named_by_its_tooltip_takes_the_label_in_front_of_it(atspi):
+    assert atspi._is_tooltip("The number of fins in the fin set.") and atspi._is_tooltip("<html>The drag <br>A larger")
+    assert not any(atspi._is_tooltip(n) for n in ("Length", "Number of fins", "Override mass", "Simulation 3 - too short delay", ""))
+    assert atspi._plain("<html>The drag &amp; lift coefficient.<br>A larger one") == "The drag & lift coefficient."

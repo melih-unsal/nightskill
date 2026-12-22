@@ -15,7 +15,9 @@ from pathlib import Path
 
 _TMP = Path(tempfile.mkdtemp(prefix="nightskill-tests-"))
 PG_ADMIN = os.environ.get("NIGHTSKILL_TEST_PG_ADMIN", "postgresql://postgres:postgres@localhost:5439/postgres")
-TEST_DB_URL = "postgresql+psycopg://nightskill:nightskill@localhost:5439/nightskill_test"
+# Another name lets a second checkout run the suite at the same time.
+TEST_DB = os.environ.get("NIGHTSKILL_TEST_DB", "nightskill_test")
+TEST_DB_URL = f"postgresql+psycopg://nightskill:nightskill@localhost:5439/{TEST_DB}"
 
 # Must happen before nightskill.config is imported anywhere.
 os.environ.update({
@@ -81,10 +83,10 @@ async def db():
     import psycopg
 
     with psycopg.connect(PG_ADMIN, autocommit=True) as conn:
-        conn.execute("SELECT pg_terminate_backend(pid) FROM pg_stat_activity WHERE datname = 'nightskill_test'")
-        conn.execute("DROP DATABASE IF EXISTS nightskill_test")
-        conn.execute("CREATE DATABASE nightskill_test OWNER nightskill")
-    with psycopg.connect(PG_ADMIN.rsplit("/", 1)[0] + "/nightskill_test", autocommit=True) as conn:
+        conn.execute(f"SELECT pg_terminate_backend(pid) FROM pg_stat_activity WHERE datname = '{TEST_DB}'")
+        conn.execute(f'DROP DATABASE IF EXISTS "{TEST_DB}"')
+        conn.execute(f'CREATE DATABASE "{TEST_DB}" OWNER nightskill')
+    with psycopg.connect(PG_ADMIN.rsplit("/", 1)[0] + f"/{TEST_DB}", autocommit=True) as conn:
         conn.execute("CREATE EXTENSION IF NOT EXISTS vector")
     from nightskill.db.engine import init_db
 
@@ -113,9 +115,10 @@ def fake_llm(monkeypatch):
     import nightskill.agents.subagent as sub
     import nightskill.memory.l0 as l0
     import nightskill.memory.l2 as l2
+    import nightskill.memory.pages as pages
     import nightskill.models.llm as llm
 
-    for mod in (llm, l0, l2, orch, sub, research):
+    for mod in (llm, l0, l2, pages, orch, sub, research):
         monkeypatch.setattr(mod, "invoke", fake_invoke)
     fake_invoke.answers = answers  # type: ignore[attr-defined]
     fake_invoke.calls = calls  # type: ignore[attr-defined]

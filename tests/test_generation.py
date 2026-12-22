@@ -70,7 +70,7 @@ async def test_rendered_server_exposes_the_tools(tmp_path, monkeypatch):
         assert [t.name for t in tools] == ["calculator_multiply"]
         assert set(tools[0].input_schema["properties"]) == {"a", "b"}
         res = await client.call_tool("calculator_multiply", {"a": 6, "b": 7})
-    assert res.data == "42"
+    assert res.data["result"] == "42"
     assert seen["args"] == {"a": 6, "b": 7} and seen["app"]["process"] == "galculator"
     assert json.loads((d / "tool_specs.json").read_text())["calculator_multiply"]["steps"][2]["name"] == "*"
 
@@ -2457,3 +2457,27 @@ async def test_codegen_sees_the_first_screen_and_what_the_failed_steps_did(db, t
     assert "end with `check`: a call to one of the verified tools that only read (rocket_design_name)" in prompts[fix]
     assert orders[0] == ["rocket_design_name", "rocket_open_design"]  # the read tool is verified first
     assert P.describe_screen("w", [], []) == "- window 'w'"
+
+
+def test_the_codegen_answer_s_schema_has_no_nulls_and_stays_small():
+    """A provider compiles the schema to a grammar and refuses a large one: every codegen call of a run failed."""
+    from nightskill.generation.specs import CodegenOutput, Step, ToolSpec
+
+    schema = CodegenOutput.model_json_schema()
+    assert '"null"' not in json.dumps(schema)
+    step = schema["$defs"]["Step"]
+    assert step["properties"]["role"]["type"] == "string" and "role" not in step.get("required", [])
+    assert "form" in step["properties"]["source"]["enum"]
+    assert "when" not in step["properties"]
+    assert not {"optional", "default"} & set(schema["$defs"]["Param"]["properties"])
+    assert Step(op="click", role=None).role is None  # Python may still say None
+    assert ToolSpec.model_validate(ToolSpec(name="a", description="", steps=[], returns="").model_dump()).untested is None
+
+
+def test_a_tool_is_not_blamed_for_the_test_of_a_tool_whose_name_starts_with_its_own() -> None:
+    from nightskill.generation.pipeline import is_test_of, own_calls
+
+    assert is_test_of("crm_read_order", "test_crm_read_order_1") and is_test_of("crm_read_order", "test_crm_read_order_12")
+    assert not is_test_of("crm_read_order", "test_crm_read_order_customer_1")
+    traces = {"test_crm_read_order_customer_1": [{"tool": "crm_read_order", "error": "x"}], "test_crm_read_order_1": [{"tool": "crm_read_order"}]}
+    assert own_calls("crm_read_order", traces) == [{"tool": "crm_read_order"}]

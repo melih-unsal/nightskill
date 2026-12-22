@@ -169,9 +169,17 @@ does at a new app: it opens every menu, reads it, and only then starts working.
    that print, send, or remove something are left to the groups. When the menus are greyed out without a
    document, the app is opened with the sample picture or text first. A plug-in's dialog runs in a process of
    its own (GIMP's Script-Fu and legacy filters); its window is read too.
-3. **Look.** A vision model reads a screenshot of the main window for what the menus do not name: the toolbox, the
+3. **Forms.** On every page of the main window each row of a tree, a list or a table is selected and the button
+   that edits it (Edit, Properties, Configure) pressed, and in an app with few plain menu entries those are opened
+   too ("Preferences", "Component analysis"). The form that opens is read tab by tab and cancelled. Then every
+   field is proven: it gets another value, OK, the form is opened again, and a field that kept the value is one a
+   tool can set. A field that did not hold is tried once alone, and one that is hopeless in one form is not tried
+   alone in the next. None of this calls a model. Each form becomes one tool with an optional argument per proven
+   field, and one more reads them all; the generated tests check them like any other tool. Tasks a proven form does
+   are taken off the list, so the groups spend their steps on what no form does. `NIGHTSKILL_FORMS=false` skips it.
+4. **Look.** A vision model reads a screenshot of the main window for what the menus do not name: the toolbox, the
    panels, the canvas, each tool with what it does.
-4. **Merge.** One model call reads the menus, the screenshot's tools and the brief's tasks and writes one list of
+5. **Merge.** One model call reads the menus, the screenshot's tools and the brief's tasks and writes one list of
    tasks, each once, with the exact menu route that does it when there is one.
 
 Every menu entry goes on the app's todo list with its route. An explorer sent to it opens the menus on the way by
@@ -187,6 +195,26 @@ selection, a path or a named buffer first) in about 15 minutes, Script-Fu and le
 the catalog gets a path with its fields for each. The look names 25 tools and panels, and the merge turns the brief's 40 tasks and the screen into 55
 tasks, 38 of them on a menu route and 17 new, for under a cent. `NIGHTSKILL_SURVEY=false` skips it; a run with
 `--target` does not survey, as it learns only its tasks.
+
+## Forms of a web app
+
+A web app has no menus to survey, so a run looks for its lists and forms instead, before any agent explores and
+without a model call:
+
+- **Lists.** It follows the links of the app, one or two pages per kind of address, and notes each table of records
+  with its columns, its search field and its filters.
+- **Forms.** The page that adds a record and the page that changes one are read: every labelled field, its options,
+  and which ones are required.
+- **Proof.** Only on an app at a local or private address, and never in your own account: a record is added with test
+  values and looked for in the list, and each field of a record gets another value, is saved, read again and put back.
+  **On a public site this step submits nothing**: its lists and forms are only read.
+
+The tools that come out are tested like any other: one lists the records with the filters as optional arguments, one
+reads a record, one adds one, and one changes any proven field of a record named by the caller. Two records with the
+same name are never guessed between: the tool stops and lists them.
+
+What it does not do yet: drop-downs built in JavaScript, date and file fields, lists longer than one page, and card
+lists without a table. The agents still explore those.
 
 ## Safety
 

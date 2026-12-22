@@ -401,6 +401,13 @@ async def l2_get(item_id: int) -> dict[str, Any]:
     return json.loads(json.dumps(item, default=str))
 
 
+@app.get("/api/memory/pages")
+async def pages_list(app_name: str = Query(alias="app")) -> list[dict[str, Any]]:
+    from nightskill.memory.pages import pages
+
+    return [json.loads(json.dumps(p, default=str)) for p in await pages(app_name)]
+
+
 @app.get("/api/memory/l3")
 async def l3_list(run_id: str | None = None, app_name: str | None = Query(None, alias="app"), limit: int = 300,
                   ids: str | None = None) -> list[dict[str, Any]]:

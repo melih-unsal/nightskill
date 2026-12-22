@@ -340,7 +340,7 @@ async def survey_app(run_id: str, app_spec: dict[str, Any], research: Any = None
     from nightskill.agents import research as rs, survey
 
     if app_spec.get("kind") == "web":
-        return None
+        return await survey_web(run_id, app_spec)
     agent_id = "survey"
     app_name = app_spec["name"]
 
@@ -358,22 +358,24 @@ async def survey_app(run_id: str, app_spec: dict[str, Any], research: Any = None
             await _launch_with_retries(driver, app_spec, slot.name)
             home = await survey.clear_start(driver, await _settled(driver))
             await record.screen(home)  # the app as it opens is where every route starts
-            found = await survey.crawl(driver, on_step=on_step) if survey.top_menus(home) else survey.Survey()
-            png = await driver.screenshot()
-            controls = _controls_text(home)
-            greyed = survey.greyed_menus(found)
-            sample = survey.sample_for(app_spec, brief) if any(not m.enabled for m in found.menus) else ""
-            opened_with = survey.with_file(app_spec, sample) if sample else app_spec
+            opened_with = app_spec
 
             async def relaunch() -> Snapshot:
                 await driver.launch(opened_with)
                 return await survey.clear_start(driver, await _settled(driver))
 
+            found = (await survey.crawl(driver, on_step=on_step, relaunch=relaunch) if survey.top_menus(home)
+                     else survey.Survey())
+            png = await driver.screenshot()
+            controls = _controls_text(home)
+            greyed = survey.greyed_menus(found)
+            sample = survey.sample_for(app_spec, brief) if any(not m.enabled for m in found.menus) else ""
+            opened_with = survey.with_file(app_spec, sample) if sample else app_spec
             if sample:  # GIMP greys out Filters with no image: open the sample picture for the rest
                 on_step(f"opening {sample}: {sum(not m.enabled for m in found.menus)} entries are greyed out without it")
                 await relaunch()
                 if greyed:
-                    again = await survey.crawl(driver, on_step=on_step, only=greyed)
+                    again = await survey.crawl(driver, on_step=on_step, only=greyed, relaunch=relaunch)
                     found = survey.merge_surveys(found, again)
                 found.with_file = sample
             entries = survey.dialog_entries(found)
@@ -383,6 +385,8 @@ async def survey_app(run_id: str, app_spec: dict[str, Any], research: Any = None
                 found.dialogs, found.dialog_failed = await survey.sweep(driver, entries, record=record,
                                                                         on_step=on_step, relaunch=relaunch)
                 found.dialog_seconds = round(time.monotonic() - started, 1)
+            known_forms = (await _learn_forms(run_id, driver, app_spec, record, on_step, found.menus)
+                           if get_settings().forms else [])
             await driver.launch(app_spec)  # the next group starts from the app as it opens
     except (control.StopRequested, BudgetExceeded, AppShowsError):
         raise
@@ -394,20 +398,112 @@ async def survey_app(run_id: str, app_spec: dict[str, Any], research: Any = None
     understood = await survey.understand(app_spec, found, look, research_tasks, run_id)
     tasks = (understood.tasks if understood is not None else
              [survey.SeenTask(name=t["name"], how=t.get("how", ""), risky=bool(t.get("risky"))) for t in research_tasks])
+    from nightskill.agents import forms as fm
+
+    left = [t for t in tasks if not fm.covers_task(known_forms, t.name)]
+    by_form = len(tasks) - len(left)  # a proven form does them: no group explores what is known to work
+    tasks = left
     items, extra = survey.todo_rows(found, tasks)
     await todo.remember(app_name, [*items, *extra], "survey", run_id)
     result = {"menus": len(found.menus), "opened": found.opened, "failed": found.failed[:20],
               "greyed": sum(1 for m in found.menus if not m.enabled), "with_file": found.with_file,
               "dialogs": len(found.dialogs), "dialog_failed": found.dialog_failed, "dialog_seconds": found.dialog_seconds,
               "tasks": len(tasks), "new_tasks": len(extra), "seconds": found.seconds,
+              "forms": [f.model_dump() for f in known_forms], "tasks_by_forms": by_form,
               "screen": (look.model_dump() if look is not None else {}),
               "summary": understood.summary if understood is not None else ""}
-    await emit(run_id, "survey", {"phase": "done", **{k: v for k, v in result.items() if k != "screen"}},
+    await emit(run_id, "survey", {"phase": "done", **{k: v for k, v in result.items() if k not in ("screen", "forms")},
+                                  "forms": len(known_forms)},
                agent_id=agent_id)
     log.info("survey_done", run_id=run_id, menus=result["menus"], opened=found.opened, failed=len(found.failed),
              dialogs=len(found.dialogs), dialog_failed=found.dialog_failed, tasks=len(tasks), new_tasks=len(extra),
              seconds=found.seconds, dialog_seconds=found.dialog_seconds)
     return result
+
+
+async def survey_web(run_id: str, app_spec: dict[str, Any]) -> dict[str, Any] | None:
+    """A web app's lists of records and the forms behind them, found by its links and, on an app that runs on this
+    computer or its private network, proven by changing a record and putting it back (agents/webforms.py). No model
+    is called. On a public site, and in your own account, nothing is submitted. None when it fails or finds none."""
+    from nightskill.agents import webforms as wf
+    from nightskill.agents.safety import goal_rules
+
+    if not get_settings().forms:
+        return None
+    agent_id, loop = "survey", asyncio.get_running_loop()
+
+    async def step(message: str) -> None:
+        await emit(run_id, "survey", {"phase": "step", "message": message}, agent_id=agent_id, persist=False)
+    on_step = lambda m: loop.create_task(step(m))  # noqa: E731
+    found: list[Any] = []
+    proven, started = 0, time.monotonic()
+    try:
+        async with get_pool().acquire(run_id=run_id, agent_id=agent_id, platform=app_platform(app_spec)) as (slot, driver):
+            await emit(run_id, "app_restart", {"slot": slot.name, "reason": "survey", "detail": "open every list and form"},
+                       agent_id=agent_id)
+            await _launch_with_retries(driver, app_spec, slot.name)
+            access = await ensure_run_access(driver, app_spec, run_id, agent_id)
+            if access.get("kind") == "app_error" and not access.get("ok"):
+                raise AppShowsError(app_error_message(app_spec, str(access.get("note") or "")))
+            await ensure_run_login(driver, app_spec, run_id, agent_id)
+            await _settled(driver)
+            found = await wf.discover(driver, app_spec.get("url") or "", rules=goal_rules(app_spec.get("goal", "")),
+                                      on_step=on_step)
+            if found and wf.private(app_spec.get("url") or "") and not account_mode():
+                proven = await wf.prove(driver, found, on_step=on_step)
+            await driver.launch(app_spec)  # the next group starts from the app as it opens
+    except (control.StopRequested, BudgetExceeded, AppShowsError):
+        raise
+    except Exception as exc:  # noqa: BLE001 - exploring still finds the lists
+        log.warning("web_survey_failed", run_id=run_id, error=error_text(exc)[:300])
+    if not found:
+        return None
+    on_step(f"lists: {len(found)} with {proven} fields that keep a new value, {time.monotonic() - started:.0f} s in all, "
+            "no model call")
+    for x in found:  # for codegen and the memory: what the app's records are and how they are reached
+        await l3.write(run_id=run_id, app=app_spec["name"], kind="observation", agent_id=agent_id, text=(
+            f"The page {x.path} lists {x.subject} records with the columns {', '.join(x.columns)}; a record opens by the link "
+            f"named by its {x.item_column} (link '{x.item}')." + (f" Its form has the fields "
+                                                                  f"{', '.join(f.key for f in x.edit.fields)}." if x.edit else "")))
+    return {"lists": [x.model_dump() for x in found], "seconds": round(time.monotonic() - started, 1)}
+
+
+async def _learn_forms(run_id: str, driver: Any, app_spec: dict[str, Any], record: Any, on_step: Any,
+                       menus: list[Any]) -> list[Any]:
+    """The forms behind the rows and the menus of the app, found and proven without a model (agents/forms.py). A failure costs the
+    forms not learned yet, never the survey."""
+    from nightskill.agents import forms as fm, survey
+    from nightskill.agents.safety import goal_rules
+
+    async def relaunch() -> Snapshot:
+        await driver.launch(app_spec)
+        return await survey.clear_start(driver, await _settled(driver))
+
+    kept = fm.Progress(get_settings().runs_dir / run_id / "forms.json")
+    found, all_found = kept.load()
+    rules = goal_rules(app_spec.get("goal", ""))
+    started = time.monotonic()
+    try:
+        await relaunch()
+        if not all_found:
+            found = await fm.discover(driver, relaunch=relaunch, rules=rules, record=record, on_step=on_step)
+            await relaunch()
+            found += await fm.discover_menus(driver, menus, relaunch=relaunch, known=found, rules=rules, record=record,
+                                             on_step=on_step)
+            kept.save(found)
+            on_step(f"forms: {len(found)} with {sum(len(f.fields) for f in found)} fields found in "
+                    f"{time.monotonic() - started:.0f} s; trying each field")
+            await relaunch()
+        else:
+            on_step(f"forms: going on after {sum(f.tried for f in found)} of {len(found)} forms tried before the run stopped")
+        if found:
+            n = await fm.prove(driver, found, relaunch=relaunch, on_step=on_step, save=kept.save)
+            on_step(f"forms: {n} fields keep a new value, {time.monotonic() - started:.0f} s in all, no model call")
+    except (control.StopRequested, BudgetExceeded):
+        raise
+    except Exception as exc:  # noqa: BLE001
+        log.warning("forms_failed", app=app_spec.get("name"), error=error_text(exc)[:300])
+    return found
 
 
 class _survey_recorder:  # noqa: N801 - used as a function
@@ -446,6 +542,16 @@ class _survey_recorder:  # noqa: N801 - used as a function
             await l3.write(run_id=self.run_id, app=self.app, kind="observation", agent_id="survey", state_hash=ha,
                            text=f"New screen '{after.window_title}', opened by {action.describe()} on "
                                 f"'{before.window_title}': " + "; ".join(dialog_controls(before, after)))
+
+
+def forms_text(seen: dict[str, Any]) -> str:
+    """The forms the survey proved, for the planner."""
+    from nightskill.agents import forms as fm, webforms as wf
+
+    known = "\n".join(t for t in (fm.text([fm.Form.model_validate(f) for f in seen.get("forms") or []]),
+                                  wf.text([wf.WebList.model_validate(x) for x in seen.get("lists") or []])) if t)
+    return known and ("Learned and tested already without you, each field with a new value that was kept. Tools for "
+                      "listing, reading and changing them are built from that: plan no group that only does one of these:\n" + known)
 
 
 def home_text(h: HomeLook | None) -> str:
@@ -565,6 +671,8 @@ async def _research(state: RunState) -> dict[str, Any]:
         seen = await survey_app(run_id, app, r)
         if seen:
             await _merge_run_settings(run_id, survey=seen)
+            if learned := forms_text(seen):
+                brief = f"{brief}\n\n{learned}"
     await set_run_status(run_id, "running")
     start = ((home.first if home is not None else "") or r.brief.start).strip()
     return {"brief": brief, "home": home_text(home), "avoid": list(r.brief.avoid), "start": start[:300]}
@@ -1032,6 +1140,10 @@ async def dispatch(state: RunState, config: RunnableConfig) -> dict[str, Any]:
                 f"{launch_errors[0]}. Check that the app is installed in the sandbox and that its "
                 "`launch` command in config/apps.yaml works."
             )
+    try:  # the end of a round: what its groups learned goes all the way up, so the next plan and groups have it
+        await get_queue().enqueue("consolidate_l2", {"run_id": run_id, "min_rows": 1, "promote": True})
+    except Exception as exc:  # noqa: BLE001
+        log.warning("enqueue_consolidation_failed", error=str(exc))
     done = await todo.done_keys(state["app"])
     missed: list[str] = []
     for g in await groups_of(run_id):

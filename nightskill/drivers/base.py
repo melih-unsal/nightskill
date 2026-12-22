@@ -92,7 +92,7 @@ def draw_strokes(text: str | None) -> list[list[tuple[float, float]]]:
     return strokes
 
 # Web element hints shown to the agent, in this order (see BrowserDriver).
-WEB_HINTS = ("detail", "icon", "css", "href", "placeholder", "type", "options", "context", "expanded", "required", "repeat")
+WEB_HINTS = ("detail", "icon", "css", "href", "placeholder", "type", "unit", "options", "context", "expanded", "required", "repeat")
 
 
 SHORT_ID = re.compile(r"^e\d+\s+")
@@ -428,6 +428,9 @@ class UIDriver(ABC):
 ENTRY_ROLES = {"link", "listitem", "list item", "row", "table row", "cell", "table cell", "option", "heading"}
 
 
+ROW_ROLES = ENTRY_ROLES | {"tree item", "treeitem", "label", "icon"}
+
+
 CUT_NAME = 60  # Element.short() shows this many characters of a name
 
 
@@ -452,13 +455,21 @@ def resolve_selector(elements: list[Element], selector: dict[str, Any]) -> Eleme
         # Another case, or another role (a control learned as one role and read as another). The same role
         # first; a disabled control of another role never: the 'Body Tube' button that adds a part is not the
         # 'Body tube' row of a parts tree, and clicking it does nothing while the step seems to have worked.
+        # A row of data is never a control: with an inner tube selected that button is enabled, and adds a part.
+        row = role in ROW_ROLES
         loose = [e for e in elements if e.name.strip().lower() == str(name).strip().lower()
-                 and (e.role == role or "insensitive" not in e.states)]
+                 and (e.role == role or ("insensitive" not in e.states and (not row or e.role in ROW_ROLES)))]
         if loose:
             return next((e for e in loose if e.role == role), loose[0])
+        if role == "table row":  # by the cell a person calls it by: "Cheque account" is the row "1 | Cheque account"
+            mine = [e for e in elements if e.role == role and (e.attrs.get("first") or "").strip().lower() == str(name).strip().lower()]
+            if mine:
+                return mine[0]
         # As a person retypes it: "canim ablacigim" is "Canım Ablacığım❤️". Two different ones that read the same
         # are not guessed between.
         want = fold(str(name))
+        if by_tip := [e for e in elements if e.role == role and e.attrs.get("tooltip") == name]:
+            return by_tip[0]
         same = [e for e in elements if e.role == role and want and fold(e.name) == want]
         if same and len({e.name for e in same}) == 1:
             return same[0]

@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import re
+from keyword import iskeyword
 from typing import Any, Callable, Literal
 
 from pydantic import BaseModel, Field
@@ -13,7 +14,26 @@ from nightskill.drivers.words import OUTWARD_RX, fold
 from nightskill.runtime.ns_runtime import _written
 
 
-class Step(BaseModel):
+class Lean(BaseModel):
+    """A model whose JSON schema leaves a field out instead of allowing null in it. An answer in this shape is
+    compiled to a grammar by the provider, and each "a string or null" doubles a branch of it: with one optional
+    field more, every codegen call failed with "The compiled grammar is too large" and a run built no tool at all.
+    Python still takes None."""
+
+    @classmethod
+    def __get_pydantic_json_schema__(cls, core_schema: Any, handler: Any) -> dict[str, Any]:
+        out = handler.resolve_ref_schema(handler(core_schema))
+        for prop in (out.get("properties") or {}).values():
+            kinds = [k for k in prop.get("anyOf") or [] if k != {"type": "null"}]
+            if len(kinds) == 1 and len(prop["anyOf"]) == 2:
+                del prop["anyOf"]
+                if prop.get("default", 0) is None:
+                    del prop["default"]
+                prop.update(kinds[0])
+        return out
+
+
+class Step(Lean):
     op: Literal["click", "double_click", "type", "key", "click_each_char", "select", "drag", "draw", "navigate", "read",
                 "wait"]
     role: str | None = None
@@ -23,38 +43,47 @@ class Step(BaseModel):
     param: str | None = None
     clear: bool = False
     seconds: float | None = None
-    source: Literal["text0", "texts", "element", "items", "rows", "fields", "page", "window", "state"] | None = None
+    source: Literal["text0", "texts", "element", "items", "rows", "fields", "form", "page", "window", "state"] | None = None
     state: Literal["on", "off"] | None = Field(default=None, description="click on a toggle: only when it is not on (or off) already")
     css: str | None = Field(default=None, description="web only: stable selector shown on the screen (#id, [data-testid=...])")
     optional: bool = Field(default=False, description="click only: a question the app asks only sometimes (Replace? "
                            "when the file is there already): clicked when it shows, else skipped")
     mode: Literal["drag", "clicks"] | None = Field(default=None, description="draw only: drag (the button held along "
                                                    "each stroke) or clicks (a click on each point)")
+    # Set by nightskill, never by the model: the step runs only when one of these optional arguments was given
+    # (the tab a field is on, in a tool that sets any of a form's fields).
+    when: SkipJsonSchema[list[str] | None] = None
+    # Set by nightskill too: a click that opens a record of a web list. It fails when two records have the name.
+    record: SkipJsonSchema[bool | None] = None
 
 
-class Param(BaseModel):
+class Param(Lean):
     name: str
-    type: Literal["string", "number", "integer"]
+    type: Literal["string", "number", "integer", "boolean"]
     description: str
     options: list[str] | None = Field(None, description="Only for an argument that picks one of a fixed set of controls "
                                       "by its name (filter links All/Active/Completed, a status list Lead/Active/"
                                       "Churned): every name, copied exactly from the screens. Leave out for free text "
                                       "and for data (task titles, names, ids)")
+    # Set by nightskill, never by the model: the caller may leave it out; the steps that use it are then skipped, or
+    # use `default` when there is one.
+    optional: SkipJsonSchema[bool] = False
+    default: SkipJsonSchema[str | None] = None
 
 
-class ArgValue(BaseModel):
+class ArgValue(Lean):
     name: str
     value: str
 
 
-class SetupCall(BaseModel):
+class SetupCall(Lean):
     """Another tool of the same set, called first to create what the test needs (a task to delete)."""
 
     tool: str
     args: list[ArgValue] = Field(default_factory=list)
 
 
-class CheckCall(BaseModel):
+class CheckCall(Lean):
     """A tool of the same set that only reads, called after the tool under test: its answer shows the effect when
     the tool's own read cannot (a design opened shows in the read of its name, not in a window title that stays)."""
 
@@ -64,7 +93,7 @@ class CheckCall(BaseModel):
                                  "and not before")
 
 
-class TestCase(BaseModel):
+class TestCase(Lean):
     args: list[ArgValue]
     setup: list[SetupCall] = Field(default_factory=list)
     expect_contains: str | None = None
@@ -79,7 +108,7 @@ class TestCase(BaseModel):
     options: SkipJsonSchema[list[str] | None] = None
 
 
-class ToolSpec(BaseModel):
+class ToolSpec(Lean):
     name: str
     description: str
     params: list[Param] = Field(default_factory=list)
@@ -101,25 +130,32 @@ class ToolSpec(BaseModel):
     # Set by nightskill: controls flagged as dangerous that an argument picking an entry ("{contact}") must not name.
     # The runtime asks for your approval when a call does.
     never: SkipJsonSchema[list[str] | None] = None
+    # Set by nightskill: built from a proven form (generation/forms.py), not by the model: it sets the form's fields or
+    # reads them.
+    form: SkipJsonSchema[Literal["set", "read", "add"] | None] = None
     # Set by nightskill: why the tool ships without a test (it acts for real), when it does.
     untested: SkipJsonSchema[str | None] = None
 
 
-class CodegenOutput(BaseModel):
+class CodegenOutput(Lean):
     tools: list[ToolSpec]
     missing: list[str] = Field(default_factory=list,
                                description="wanted capabilities with no tool here, each as 'capability: why'")
 
 
-PY_TYPES = {"string": "str", "number": "float", "integer": "int"}
+PY_TYPES = {"string": "str", "number": "float", "integer": "int", "boolean": "bool"}
 
 
 def py_type(p: Param) -> str:
     """The Python annotation of a tool argument in server.py: a Literal for a fixed set of options, so the MCP schema
     lists them (an enum) and a value outside it is refused before the app is touched."""
-    if p.options:
-        return "Literal[" + ", ".join(repr(o) for o in p.options) + "]"
-    return PY_TYPES[p.type]
+    out = "Literal[" + ", ".join(repr(o) for o in p.options) + "]" if p.options else PY_TYPES[p.type]
+    return f"{out} | None" if p.optional and p.default is None else out
+
+
+def signature(spec: "ToolSpec") -> list[Param]:
+    """A tool's arguments in the order of its Python signature: the ones a call must give, then the optional ones."""
+    return sorted(spec.params, key=lambda p: p.optional)
 
 
 def ground_options(spec: ToolSpec, seen: dict[str, set[str]]) -> None:
@@ -144,6 +180,8 @@ def coerce(value: str, type_: str) -> Any:
     if type_ == "number":
         f = float(value)
         return int(f) if f.is_integer() else f
+    if type_ == "boolean":
+        return value.strip().lower() in ("true", "on", "yes", "1", "checked")
     return value
 
 
@@ -239,6 +277,8 @@ def called_by_tests(spec: ToolSpec) -> set[str]:
 
 def reads_only(spec: ToolSpec) -> bool:
     """Whether a tool only reads the app and returns what it read: a good oracle for the tools that change it."""
+    if spec.form:
+        return spec.form == "read"
     if not spec.steps or spec.steps[-1].op != "read" or spec.untested:
         return False
     return spec.read_only if spec.read_only is not None else not changes_state(spec)
@@ -603,6 +643,31 @@ def seen_toggles(lines: list[str]) -> set[tuple[str, str]]:
     return out
 
 
+def safe_arg(name: str) -> str:
+    """An argument name Python takes: "from" (a report's first date) is a word of the language, and one such name made
+    the whole generated server a syntax error, so every tool in it failed its test."""
+    return f"{name}_" if iskeyword(name) or name in ("rt", "APP", "SPECS") else name
+
+
+def safe_args(spec: ToolSpec) -> None:
+    """Renames such arguments everywhere the spec names them: its steps, its tests, and the calls its tests make to
+    other tools (whose arguments get the same new names)."""
+    own = {p.name for p in spec.params}
+
+    def slots(text: str | None) -> str | None:
+        return text and re.sub(r"\{(\w+)\}", lambda m: f"{{{safe_arg(m[1]) if m[1] in own else m[1]}}}", text)
+    for p in spec.params:
+        p.name = safe_arg(p.name)
+    for st in spec.steps:
+        st.name, st.text, st.keys, st.css = slots(st.name), slots(st.text), slots(st.keys), slots(st.css)
+        st.param = st.param and safe_arg(st.param)
+        st.when = st.when and [safe_arg(w) for w in st.when]
+    for case in spec.tests:
+        calls = [case.args, case.contrast or [], *(s.args for s in case.setup), *([case.check.args] if case.check else [])]
+        for a in (a for args in calls for a in args):
+            a.name = safe_arg(a.name)
+
+
 def validate_spec(spec: ToolSpec, allowed_evidence: set[int], results: list[dict[str, Any]] | None = None,
                   capabilities: set[int] | None = None, toggles: set[tuple[str, str]] | None = None,
                   seen: dict[str, set[str]] | None = None, stateless: set[tuple[str, str]] | None = None) -> str | None:
@@ -630,6 +695,9 @@ def validate_spec(spec: ToolSpec, allowed_evidence: set[int], results: list[dict
     typed_queries: set[tuple[str, str]] = set()
     if not spec.steps:
         return "no steps"
+    safe_args(spec)
+    if len({p.name for p in spec.params}) < len(spec.params):
+        return "two arguments have the same name"
     if any(r.get("role") == CELL for r in results or []):
         fix_cell_steps(spec)
     fix_roles(spec, seen)
@@ -790,6 +858,9 @@ def annotate(spec: ToolSpec, flagged: set[tuple[str, str]] | None = None) -> Too
     Read-only: the tool changes nothing (see `writes`) and is not destructive."""
     from nightskill.agents.safety import DANGER_KEYS
 
+    if spec.form:  # its buttons open the form and confirm or cancel it, nothing else
+        spec.read_only, spec.destructive, spec.destructive_why = spec.form == "read", False, None
+        return spec
     why = spec.destructive_why if spec.destructive else None
     clicks = [st for st in spec.steps if st.op in ("click", "double_click", "select") and st.name]
     # The plainest reason first: a flagged control by its exact name, a removing control or key, then a flagged

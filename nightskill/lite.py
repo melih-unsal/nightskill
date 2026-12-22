@@ -745,7 +745,7 @@ async def _run(target: str, opts: LiteOptions, console: Console, ui: Path | None
         if progress is not None:
             progress.bar.stop()
             remove_local_listener(progress)
-        await _stop_tasks()
+        await _stop_tasks(finish_memory=finished)
         if run_id is not None and not finished:
             # Ctrl-C: the run's task is gone, do not leave it "running". Paused, the same command continues it.
             from nightskill.api.main import _set_status
@@ -755,12 +755,23 @@ async def _run(target: str, opts: LiteOptions, console: Console, ui: Path | None
         await server.stop()
 
 
-async def _stop_tasks() -> None:
-    """Cancels what the inline queue still runs (an L0 promotion after the run), so the process can end."""
+MEMORY_TASKS = ("consolidate_l2", "distill_pages", "promote_l0")
+MEMORY_WAIT_S = 90.0
+
+
+async def _stop_tasks(finish_memory: bool = False) -> None:
+    """Cancels what the inline queue still runs, so the process can end. After a finished run its memory jobs end
+    first: the L0 promotion starts when the run is done, and was cancelled here a few seconds into its model call,
+    so no lite run ever added a rule to L0."""
     from nightskill.queue.base import get_queue
 
     with contextlib.suppress(Exception):
         q = get_queue()
+        if finish_memory:
+            end = time.monotonic() + MEMORY_WAIT_S
+            while (dreams := [t for t in list(getattr(q, "tasks", {}).values()) if t.get_name().startswith(MEMORY_TASKS)]) \
+                    and time.monotonic() < end:
+                await asyncio.wait(dreams, timeout=1)  # one may queue the next: consolidating, then the pages
         for t in list(getattr(q, "tasks", {}).values()):
             t.cancel()
         if getattr(q, "tasks", None):
