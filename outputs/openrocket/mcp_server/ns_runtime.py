@@ -50,7 +50,7 @@ from urllib.parse import urlparse
 
 import httpx
 
-VERSION = "0.8.16"  # of the nightskill this file came with (tests/test_updates.py: the package's own)
+VERSION = "0.8.17"  # of the nightskill this file came with (tests/test_updates.py: the package's own)
 SANDBOX_URL = os.environ.get("NIGHTSKILL_SANDBOX_URL", "http://localhost:7001").rstrip("/")
 _launched: set[str] = set()
 _moved_to = ""  # the daemon this process found on the next port, when the one at the usual address runs other apps

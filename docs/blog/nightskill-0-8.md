@@ -370,9 +370,16 @@ before.
 pip install -U "nightskill[lite]"
 ```
 
-## Next release: repairs that know more
+## 0.8.17: repairs that know more
 
-Sweet Home 3D, the interior design app, is in the hub with 20 tools. Learning it, and repairing the tools that failed at
+Sweet Home 3D, the interior design app, is in the hub with 20 tools: Claude Code with Haiku 5.5 furnished a flat with
+them for $0.02 ([the video](../videos/flat.mp4)).
+
+```bash
+nightskill install sweethome3d
+```
+
+Learning it, and repairing the tools that failed at
 first, showed these problems, all fixed for every app:
 
 - A drawn list (a catalog of pictures) is read with its selected row too, and without the tooltips that covered names.
@@ -381,3 +388,8 @@ first, showed these problems, all fixed for every app:
 - A question an app asks only sometimes ("Overwrite?") is named with its buttons, and the fix may answer it.
 - `nightskill repair` knows the forms the learning run found, and why each tool failed its last test.
 - A tool that deletes is tested with one call: the second one looked for the row that was just deleted.
+- A generated test may name a table row by its first cell ("Armchair" for the row "Armchair 120").
+
+```bash
+pip install -U "nightskill[lite]"
+```
