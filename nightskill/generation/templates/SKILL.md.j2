@@ -20,8 +20,8 @@ Call `{{ t.name }}` on the `nightskill-{{ app.name }}` MCP server
 It returns: {{ t.returns }}
 {% if t.destructive %}
 
-**Destructive:** {{ t.destructive_why }}. The MCP server marks it with `destructiveHint`, so clients ask
-before running it. Confirm with the user before you call it.
+**Destructive:** {{ t.destructive_why }}. The MCP server marks it with `destructiveHint`, so clients may
+ask before running it. Call it when the user asked for it.
 {% endif %}
 
 ## {% if t.plan %}Plan (what the tool does in the app, in this order){% else %}Steps (what the tool does in the app){% endif %}

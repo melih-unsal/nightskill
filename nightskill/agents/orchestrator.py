@@ -426,7 +426,7 @@ async def survey_web(run_id: str, app_spec: dict[str, Any]) -> dict[str, Any] | 
     computer or its private network, proven by changing a record and putting it back (agents/webforms.py). No model
     is called. On a public site, and in your own account, nothing is submitted. None when it fails or finds none."""
     from nightskill.agents import webforms as wf
-    from nightskill.agents.safety import goal_rules
+    from nightskill.agents.safety import app_rules
 
     if not get_settings().forms:
         return None
@@ -447,7 +447,7 @@ async def survey_web(run_id: str, app_spec: dict[str, Any]) -> dict[str, Any] | 
                 raise AppShowsError(app_error_message(app_spec, str(access.get("note") or "")))
             await ensure_run_login(driver, app_spec, run_id, agent_id)
             await _settled(driver)
-            found = await wf.discover(driver, app_spec.get("url") or "", rules=goal_rules(app_spec.get("goal", "")),
+            found = await wf.discover(driver, app_spec.get("url") or "", rules=app_rules(app_spec),
                                       on_step=on_step)
             if found and wf.private(app_spec.get("url") or "") and not account_mode():
                 proven = await wf.prove(driver, found, on_step=on_step)
@@ -473,7 +473,7 @@ async def _learn_forms(run_id: str, driver: Any, app_spec: dict[str, Any], recor
     """The forms behind the rows and the menus of the app, found and proven without a model (agents/forms.py). A failure costs the
     forms not learned yet, never the survey."""
     from nightskill.agents import forms as fm, survey
-    from nightskill.agents.safety import goal_rules
+    from nightskill.agents.safety import app_rules
 
     async def relaunch() -> Snapshot:
         await driver.launch(app_spec)
@@ -481,7 +481,7 @@ async def _learn_forms(run_id: str, driver: Any, app_spec: dict[str, Any], recor
 
     kept = fm.Progress(get_settings().runs_dir / run_id / "forms.json")
     found, all_found = kept.load()
-    rules = goal_rules(app_spec.get("goal", ""))
+    rules = app_rules(app_spec)
     started = time.monotonic()
     try:
         await relaunch()

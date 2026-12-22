@@ -51,7 +51,7 @@ Rules:
   out, changing an account's security, and changing what other people see of the account (profile photo, name, bio,
   status) in an app where the account is shared with others (a messenger, a social network, a team tool). The agent
   learns where these are and how to fill them in, and stops before the final click. Deleting or editing something
-  the agent made itself in a local app (a note, a file, a cell) is not risky.
+  the agent made itself (a note, a file, a task in a list) is not risky.
 - "avoid" lists such final actions in this app's own words ("Send", "Post", "Like", "Delete workspace").
 - "start" says what a fresh copy of the app needs before the tasks can be done and how to make it inside the app
   (an image editor opens with no image: "create a blank image with File > New, then OK"; a spreadsheet needs a few

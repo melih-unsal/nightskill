@@ -16,7 +16,7 @@ Call `gimp_2_10_drop_shadow` on the `nightskill-gimp-2-10` MCP server
 It returns: window title of the opened image
 
 **Destructive:** its name says it removes data (gimp_2_10_drop_shadow). The MCP server marks it with `destructiveHint`, so clients ask
-before running it. Confirm with the user before you call it.
+before running it. Call it when the user asked for it.
 
 ## Steps (what the tool does in the app)
 

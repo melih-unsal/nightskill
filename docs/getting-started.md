@@ -18,7 +18,7 @@ When everything is healthy, the API prints where to go:
 
 ```text
 +----------------------------------------------------+
-|              nightskill 0.9.3 is up               |
+|              nightskill 0.9.4 is up               |
 +----------------------------------------------------+
 | Control room (UI):        http://localhost:5173    |
 | API:                      http://localhost:8000    |
@@ -178,7 +178,7 @@ nightskill learn gimp --lite -t "scale the image" -t "export the image as png"
 
 Apps you are signed in to, such as Slack or WhatsApp, are learned with `--account`, in a separate window on your
 computer, without sending or changing anything: see [Your own account](accounts.md). Tasks that act for real
-(send, post, delete) are learned up to the last control and ship untested when the model is confident enough: see
+(send, post, buy) are learned up to the last control and ship untested when the model is confident enough: see
 [Tools that act for real](safety.md#tools-that-act-for-real).
 
 ## What you can do
@@ -191,7 +191,7 @@ computer, without sending or changing anything: see [Your own account](accounts.
 | Install a learned one | `nightskill install admin-panel` | apps already learned are in the [hub](hub.md) |
 | Teach by doing | `nightskill teach APP "Add a task"` | an agent does a task once, in a web or desktop app; it becomes a tested tool ([Teach by showing](record.md)) |
 | Teach by showing | `nightskill record APP --name refund` | do a task once in a browser window; it becomes a tested tool ([Teach by showing](record.md)) |
-| Decide what runs | `nightskill policy APP` | tools that delete or overwrite wait for `nightskill approve ID`; `audit` shows every call ([Safety](safety.md)) |
+| Decide what runs | `nightskill policy APP` | `--mode ask-outward` makes tools that send, post or buy wait for `nightskill approve ID`; `audit` shows every call ([Safety](safety.md)) |
 | Keep tools working | `nightskill schedule APP --at 03:00` | every night: test each tool, repair the broken ones, `diff` what changed ([Healing](outputs.md#when-the-app-changes)) |
 | Find bugs instead | `nightskill qa URL` | console errors, broken links, failed requests, accessibility issues; JUnit for CI ([QA mode](qa.md)) |
 

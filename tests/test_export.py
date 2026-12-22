@@ -54,7 +54,7 @@ def test_schemas_for_openai_and_anthropic(todo) -> None:
 def test_destructive_tools_say_so_everywhere() -> None:
     tool = {"name": "x_delete", "description": "Delete a row.", "params": [], "destructive": True,
             "destructive_why": "clicks 'Delete'"}
-    assert "Destructive: clicks 'Delete'. Confirm with the user first." in E.description(tool)
+    assert "Destructive: clicks 'Delete'. Call it when the user asked for it." in E.description(tool)
     doc = E.openapi({"name": "x"}, [tool])
     assert doc["paths"]["/tools/x_delete"]["post"]["x-nightskill-destructive"] is True
 

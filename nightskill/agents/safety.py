@@ -19,9 +19,11 @@ Edit menu only change the scratch copy: they are explored, so the features behin
 from __future__ import annotations
 
 import re
+from functools import lru_cache
 from typing import Any
+from urllib.parse import urlparse
 
-from nightskill.drivers.words import HARD_RX
+from nightskill.drivers.words import HARD_RX, REMOVE_RX
 
 # Always dangerous, whatever the objective does not say: ends the session or acts outside the sandbox.
 DANGER_RX = re.compile(
@@ -101,6 +103,54 @@ UNDOING_VERBS = ("delete", "remove", "rename", "reset", "clear", "erase", "disca
 QUOTED_RX = re.compile(r"[\"\u201c]([^\"\u201d]{2,60})[\"\u201d]")
 
 
+# The rule nightskill itself gives an app it was only told the name of (agents/app_finder.py). It is not the user's: a
+# task they ask for ("delete a task") is done to its end, on an item the group added itself, and on nothing else.
+DEFAULT_RULE = "Do not change settings and do not delete data"
+OWN_ITEMS_RULE = ("Do not change settings. Delete only an item that you added yourself in this group: add one first, with "
+                  "a name no other item has, then delete it by its own button, and say yes if the app asks. It is done once it is gone")
+_TYPED_RX = re.compile(r"^type '([^']{4,80})' into ([\w ]*?) ?'([^']+)'")
+
+
+def undoes(text: str) -> bool:
+    """Whether a task or a control is about deleting or undoing something, in any language nightskill knows."""
+    return bool(re.search(rf"\b({'|'.join(UNDOING_VERBS)})", text or "", re.I) or REMOVE_RX.search(text or ""))
+
+
+SITE_RULE = "Do not delete data"
+
+
+@lru_cache(maxsize=64)
+def public_site(url: str) -> bool:
+    """Whether a site may hold somebody's real data: not one on this computer, a private network or in the sandbox."""
+    from nightskill.agents.webforms import private
+
+    return "." in (urlparse(url).hostname or "") and not private(url)
+
+
+def app_rules(app: dict[str, Any]) -> list[str]:
+    """The rules of the app's goal. On a public site nothing that is there is deleted, whatever goal it was given."""
+    rules = goal_rules(app.get("goal", ""))
+    if app.get("kind") == "web" and public_site(app.get("url") or "") and not forbidden_by_rules("Delete", rules):
+        rules.append(SITE_RULE)
+    return rules
+
+
+def rules_for(app: dict[str, Any], objective: str, focused: bool) -> list[str]:
+    """The app's rules as a group sees them. nightskill's own rule is narrower in a group whose task, asked for by the
+    user, is to delete something: that task is learned by doing it, with the question it asks at the end."""
+    from nightskill.drivers.base import account_mode
+
+    asked = focused and not account_mode() and undoes(objective)
+    return [OWN_ITEMS_RULE if asked and r in (DEFAULT_RULE, SITE_RULE) else r for r in app_rules(app)]
+
+
+def typed_names(trace: list[str]) -> list[str]:
+    """What a group typed into fields that are no search boxes: the names of the items it may have added."""
+    from nightskill.drivers.words import SEARCH_RX
+
+    return [m[1] for line in trace if (m := _TYPED_RX.match(line)) and "search" not in m[2] and not SEARCH_RX.search(m[3])]
+
+
 def goal_rules(goal: str) -> list[str]:
     """The sentences of the goal that forbid something, as the user wrote them."""
     return [" ".join(m.group(0).split()) for m in RULE_RX.finditer(goal or "")][:12]
@@ -118,6 +168,6 @@ def forbidden_by_rules(name: str, rules: list[str]) -> str:
         if any(q.strip().lower() == label for q in QUOTED_RX.findall(rule)):
             return rule
         verbs = [v for v in UNDOING_VERBS if re.search(rf"\b{v}", low)]
-        if any(first.startswith(v) for v in verbs):
+        if any(first.startswith(v) for v in verbs) or ({"delete", "remove", "erase"} & set(verbs) and REMOVE_RX.search(label)):
             return rule
     return ""

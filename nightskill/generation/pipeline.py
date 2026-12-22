@@ -7,7 +7,7 @@ import contextlib
 import json
 import re
 from datetime import datetime, timezone
-from typing import Any, Callable
+from typing import Any, Callable, Iterable
 
 from langchain_core.messages import HumanMessage, SystemMessage
 from sqlalchemy import and_, desc, select, update
@@ -24,6 +24,7 @@ from nightskill.db.tables import cost_entries, memory_l2, memory_l3, runs, skill
 from nightskill.events import emit
 from nightskill.generation import render as R
 from nightskill.generation.specs import (QUERY_ROLES, SEARCH_NAME, CodegenOutput, ToolSpec, acts_for_real, annotate, clean_name,
+                                         deletes_what_was_there,
                                          called_by_tests, confidence_from_evidence, reads_first, reads_only,
                                          grounding_problem, mark_untested, name_the_contact,
                                          simplify_batch,
@@ -790,11 +791,12 @@ async def generate_for_run(run_id: str, app_name: str, only: list[str] | None = 
     web = app.get("kind") == "web"
 
     async def codegen(names: list[str], failures: str, second_look: str = "", more: str = "",
-                      from_caps: str = "", left_out: list[str] | None = None, retry: str = "") -> list[ToolSpec]:
+                      from_caps: str = "", left_out: list[str] | None = None, retry: str = "", lost: str = "") -> list[ToolSpec]:
         task = render("codegen", only=", ".join(names), failures=failures, second_look=second_look, more=more,
-                      batch=CODEGEN_BATCH, caps=from_caps, retry=retry)
+                      batch=CODEGEN_BATCH, caps=from_caps, retry=retry, lost=lost)
         _, parsed = await invoke(
-            CallContext(role="codegen", run_id=run_id, agent_id="codegen", tags=["generate"]),
+            CallContext(role="task_codegen" if app.get("focused") else "codegen", run_id=run_id, agent_id="codegen",
+                        tags=["generate"]),
             [SystemMessage(content=context), HumanMessage(content=task)],
             schema=CodegenOutput,
         )
@@ -822,6 +824,8 @@ async def generate_for_run(run_id: str, app_name: str, only: list[str] | None = 
                     st.source = "page"
         return out
 
+    asked_own: set[str] = set()  # tools that delete whose test was sent back for deleting what it did not add
+
     def check(batch: list[ToolSpec], others: dict[str, ToolSpec]) -> tuple[list[ToolSpec], dict[str, str]]:
         ok, bad = [], {}
         for t in batch:
@@ -843,6 +847,13 @@ async def generate_for_run(run_id: str, app_name: str, only: list[str] | None = 
         names = {t.name: t for t in ok} | others
         for t in list(ok):
             problem = setup_problem(t, names, held) or repeats_other_tool(t, names)
+            if not problem and (why := deletes_what_was_there(annotate(t.model_copy(deep=True), flagged), app, held)):
+                if t.name in asked_own:  # it was told once: the tool ships on its evidence, its test never runs
+                    annotate(t, flagged)
+                    t.untested = f"can delete what is yours ({t.destructive_why}), and no test was found that deletes only what it added"
+                    continue
+                asked_own.add(t.name)
+                problem = why
             if problem:
                 bad[t.name] = problem
                 ok.remove(t)
@@ -986,6 +997,26 @@ async def generate_for_run(run_id: str, app_name: str, only: list[str] | None = 
                 specs = [t for t in specs if t.name not in {f.name for f in fixed}] + fixed
                 rejected = {n: still.get(n, r) for n, r in rejected.items() if n not in {f.name for f in fixed}}
 
+    if rejected and app.get("focused") and not only:
+        # A task the user asked for whose tool failed the checks twice is not given up: one more look, another way.
+        lost = without_tool(app["targets"], app, [*kept.values(), *candidates])
+        if lost:
+            await emit(run_id, "generation", {"phase": "codegen_missing", "capabilities": lost})
+            built = {**kept, **{t.name: t for t in candidates}}
+            extra = await codegen([], "\n".join(f"- {n}: {r}" for n, r in rejected.items()),
+                                  more=describe_tools(built.values()) or "(none)", lost="\n".join(f"- {g}" for g in lost))
+            added, bad = check([t for t in extra if t.name not in built], built)
+            candidates += added
+            now = {t.name for t in extra}
+            specs = [t for t in specs if t.name not in now] + [t for t in extra if t.name not in built]
+            rejected = {**{n: r for n, r in rejected.items() if n not in {t.name for t in added}}, **bad}
+
+    again = [t for t in specs if t.name in asked_own and t.name in rejected and not any(c.name == t.name for c in candidates)]
+    if again:  # right steps, and still no test that deletes only its own item: it ships untested, not dropped
+        added, _ = check(again, {**kept, **{t.name: t for t in candidates}})
+        candidates += added
+        rejected = {n: r for n, r in rejected.items() if n not in {t.name for t in added}}
+
     if not only and not app.get("focused"):
         # A run for the user's targets builds those and stops there.
         # The wanted capabilities are only where an app starts: a calculator also has memory, percent and
@@ -1034,7 +1065,7 @@ async def generate_for_run(run_id: str, app_name: str, only: list[str] | None = 
     reasons: dict[str, str] = dict(rejected)
     # Tools that act for real (send, post, or change your account) are never tested: the test would do it. They
     # ship on their evidence (every control they name was seen on a screen: the checks above) when the model's
-    # confidence is high enough, marked destructive so every call waits for your approval.
+    # confidence is high enough, marked destructive, which a policy of yours can ask about.
     min_conf = get_settings().gen_untested_min_confidence
     untested_ok: list[ToolSpec] = []
     untested_low: list[ToolSpec] = []
@@ -1088,7 +1119,8 @@ async def generate_for_run(run_id: str, app_name: str, only: list[str] | None = 
                 return on_test
 
             pending = list(candidates)
-            for round_ in range(FIX_ROUNDS + 1):
+            fix_rounds = FIX_ROUNDS + bool(app.get("focused"))  # a task you asked for gets one more try
+            for round_ in range(fix_rounds + 1):
                 # Tools verified earlier ship with the test server too: tests use them to set up data.
                 ready = {t.name: t for t in candidates if status.get(t.name) == "verified"}
                 testable = reads_first(pending + [t for n, t in {**kept, **ready}.items() if n not in {p.name for p in pending}])
@@ -1148,7 +1180,7 @@ async def generate_for_run(run_id: str, app_name: str, only: list[str] | None = 
                         stateless.update((st.role, st.name) for st in t.steps if st.state)
                 # A form tool is written from what the app was seen to do: a model has nothing better to go by.
                 failing = [t for t in failing if not t.form]
-                if not failing or round_ == FIX_ROUNDS:
+                if not failing or round_ == fix_rounds:
                     break
                 # A test that failed in its setup, calling another tool that failed too (GIMP's open_image), never ran
                 # its own tool: it waits for that tool's fix and runs again unchanged. When that tool fails again
@@ -1182,6 +1214,13 @@ async def generate_for_run(run_id: str, app_name: str, only: list[str] | None = 
                 fixed, still = check(answers_to(retry, [f.name for f in failing], failing), others)
                 for name, why in still.items():
                     reasons[name] = f"{reasons.get(name, '')[:300]} (fix rejected: {why})"
+                for t in [t for t in fixed if t.untested]:  # its test would delete what it did not add: never run
+                    fixed.remove(t)
+                    candidates = [c for c in candidates if c.name != t.name]
+                    confidence_from_evidence(t, seen_ui, seen_css)
+                    ships = t.confidence >= min_conf
+                    (untested_ok if ships else untested_low).append(mark_untested(t, t.untested or ""))
+                    status[t.name] = "untested" if ships else "failed"
                 if not fixed:
                     break
                 candidates = [t for t in candidates if t.name not in {f.name for f in fixed}] + fixed
@@ -1253,7 +1292,8 @@ async def generate_for_run(run_id: str, app_name: str, only: list[str] | None = 
     if not candidates and kept and e2e_result.get("reason") == "no verified tool":
         e2e_result = {"status": "skipped", "reason": "no new tool to test: the shipped tools were verified before"}
     tools_out, test_results, e2e_result = merge_previous(previous, tools_out, test_results, e2e_result)
-    report = await write_report(run_id, app, tools_out, l2_items, graph, e2e_result, test_results, missing)
+    lost_tasks = not_learned(run_settings.get("targets") or [], app, tools_out)
+    report = await write_report(run_id, app, tools_out, l2_items, graph, e2e_result, test_results, missing, lost_tasks)
     try:  # what this run's report shows about apps of its toolkit, for the next one (memory/lessons.py)
         await lesson_store.learn_from_run(run_id, app, test_results)
     except Exception as exc:  # noqa: BLE001 - lessons only help: never at the cost of the run's tools
@@ -1267,6 +1307,7 @@ async def generate_for_run(run_id: str, app_name: str, only: list[str] | None = 
         "output_dir": str(R.out_dir(app_name)),
         "report": str(report),
         "missing": missing,
+        "not_learned": lost_tasks,
         "fixed_by_test": fixed_by_test,
         "tests": test_results,
     }
@@ -1275,6 +1316,30 @@ async def generate_for_run(run_id: str, app_name: str, only: list[str] | None = 
     log.info("generation_done", run_id=run_id, app=app_name, verified=result["verified"], failed=result["failed"],
              e2e=e2e_result.get("status"))
     return result
+
+
+def without_tool(tasks: list[str], app: dict[str, Any], tools: Iterable[ToolSpec | dict[str, Any]]) -> list[str]:
+    """The tasks that none of the tools is about, by the words of their names and descriptions."""
+    from nightskill.agents.research import generic_words, relevant
+
+    ignore = generic_words(app.get("targets") or tasks, app.get("title") or app.get("name") or "")
+    rows = [t if isinstance(t, dict) else {"name": t.name, "description": t.description} for t in tools]
+    # Without the other tools a description names: "the title to pass to todo_delete_task" does not delete.
+    about = [f"{t['name'].replace('_', ' ')} " + re.sub(r"\b[a-z0-9]+(?:_[a-z0-9]+)+\b", " ", t.get("description") or "")
+             for t in rows]
+    return [g for g in tasks if not any(relevant(a, [g], strong=True, ignore=ignore) for a in about)]
+
+
+def not_learned(tasks: list[str], app: dict[str, Any], tools: list[dict[str, Any]]) -> list[dict[str, str]]:
+    """The tasks the user asked for that ended without a tool, with why. Only those a failed tool was about: a task
+    in other words than its tool ("bul" and "find") is not called missing."""
+    ships = [t for t in tools if t["status"] in ("verified", "untested")]
+    out = []
+    for g in without_tool(tasks, app, ships):
+        failed = next((t for t in tools if t["status"] == "failed" and not without_tool([g], app, [t])), None)
+        if failed:
+            out.append({"task": g, "tool": failed["name"], "reason": str(failed.get("reason") or "")[:300]})
+    return out
 
 
 def merge_previous(previous: dict[str, Any] | None, tools: list[dict[str, Any]], tests: dict[str, Any],
@@ -1355,7 +1420,7 @@ def useful_facts(items: list[dict[str, Any]]) -> list[dict[str, Any]]:
 
 async def write_report(run_id: str, app: dict[str, Any], tools: list[dict[str, Any]], l2_items: list[dict[str, Any]],
                        graph: dict[str, Any], e2e: dict[str, Any], tests: dict[str, Any],
-                       missing: list[str] | None = None) -> Any:
+                       missing: list[str] | None = None, lost: list[dict[str, str]] | None = None) -> Any:
     from nightskill.agents import todo
 
     from sqlalchemy import func
@@ -1400,12 +1465,15 @@ async def write_report(run_id: str, app: dict[str, Any], tools: list[dict[str, A
     if untested:
         lines += ["", "## Shipped without a test (they act for real)", "",
                   "A test would send, post or change the account for real, so these were built from the controls the "
-                  "exploration saw and ship on the model's confidence. Each one waits for your approval when called.", "",
+                  "exploration saw and ship on the model's confidence. To be asked before each call: `nightskill policy APP --mode ask-outward`.", "",
                   "| Tool | Confidence | Why untested | Evidence |", "|---|---|---|---|"]
         lines += [f"| `{t['name']}` | {t.get('confidence', 0):.2f} | {t.get('untested', '')} | "
                   f"{(t.get('confidence_why') or '-').replace('|', '/')[:300]} |" for t in untested]
     lines += ["", "## Skipped or failed", ""]
     lines += [f"- `{t['name']}`: {t['reason'] or t['status']}" for t in failed] or ["Nothing was skipped."]
+    if lost:
+        lines += ["", "You asked for these and there is no tool for them yet:", ""] + [
+            f"- {x['task']}: `{x['tool']}` failed. {x['reason']}" for x in lost]
     if missing:
         lines += ["", "Wanted but not built (not enough evidence yet):", ""] + [f"- {m}" for m in missing]
     if danger:

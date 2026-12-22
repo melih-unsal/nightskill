@@ -74,15 +74,14 @@ With the Docker stack, or `nightskill learn APP --sandbox`, the app runs in a co
 files. Plain `--lite` runs a desktop app on a private desktop on your computer: off your screen, but as you, with
 your files. You can pause, step or stop a run at any time.
 
-The generated tools are careful too: a tool that deletes or overwrites data waits for your approval before it
-runs, and every call is logged. `nightskill policy APP` sets what runs, what asks first and what never runs. See
+The generated tools do what you ask your agent for, also when that is a message or a delete, and every call is logged. `nightskill policy APP` sets what runs, what asks first and what never runs. See
 [Safety and approvals](safety.md).
 
 ## Which models does it use?
 
 Any of Anthropic, OpenAI and Google Gemini, or local models through Ollama or vLLM, chosen per role. The
-shipped profile uses the small Anthropic tier for every role except the code generator, which uses the
-medium tier. See [Model providers](models.md) and
+shipped profile uses the small Anthropic tier for the tasks you ask for (`teach`, `learn -t`) and for exploring. When a
+whole app is learned, the medium tier writes the tools. See [Model providers](models.md) and
 [Local models](local-models.md).
 
 ## Which coding agents can use the result?

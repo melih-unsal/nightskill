@@ -454,6 +454,7 @@ class Lesson:
     def do(self, action: str, element: str = "", text: str = "", keys: str = "", why: str = "") -> str:
         """Does one thing in the app. Returns what it changed on the screen; raises TeachError when it could not."""
         from nightskill.agents.actions import _is_dangerous, _to_action
+        from nightskill.generation.specs import DESTROY_RX
 
         if action not in ACTIONS:
             raise TeachError(f"unknown action {action!r}: use one of {', '.join(ACTIONS)}")
@@ -474,6 +475,8 @@ class Lesson:
                              "look for a way around this")
         if action == "type":
             act.clear = True  # the tool writes into a field that may hold something already
+        # "Delete this task?" after a click on Delete: the task is to delete it.
+        act.confirm = el is not None and action in ("click", "double_click") and bool(DESTROY_RX.search(el.name or ""))
         before, was = self.raw, signature(self.raw)
         try:
             self.rt._act(act.model_dump(exclude_none=True, exclude={"element_id"}), wait=2)

@@ -450,7 +450,7 @@ def gimp_2_10_remove_red_eye(red_eye_threshold: float) -> str:
 
     Returns: visible text after applying
 
-    Destructive: its name says it removes data (gimp_2_10_remove_red_eye). Confirm with the user before calling it.
+    Destructive: its name says it removes data (gimp_2_10_remove_red_eye). Call it when the user asked for it.
     """
     return rt.run_tool(APP, SPECS["gimp_2_10_remove_red_eye"], {"red_eye_threshold": red_eye_threshold})
 
@@ -878,7 +878,7 @@ def gimp_2_10_drop_shadow(path: str) -> str:
 
     Returns: window title of the opened image
 
-    Destructive: its name says it removes data (gimp_2_10_drop_shadow). Confirm with the user before calling it.
+    Destructive: its name says it removes data (gimp_2_10_drop_shadow). Call it when the user asked for it.
     """
     return rt.run_tool(APP, SPECS["gimp_2_10_drop_shadow"], {"path": path})
 
@@ -970,7 +970,7 @@ def gimp_2_10_delete_layer() -> str:
 
     Returns: Window title with the layer count
 
-    Destructive: clicks menu item 'Delete Layer'. Confirm with the user before calling it.
+    Destructive: clicks menu item 'Delete Layer'. Call it when the user asked for it.
     """
     return rt.run_tool(APP, SPECS["gimp_2_10_delete_layer"], {})
 

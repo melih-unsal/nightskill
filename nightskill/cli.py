@@ -1784,9 +1784,10 @@ def _server_or_fail(app_name: str) -> None:
 @app.command()
 def policy(
     app_name: str = typer.Argument(..., metavar="APP"),
-    mode: Optional[str] = typer.Option(None, help="ask-destructive (default): destructive tools wait for your "
-                                       "approval; ask-writes: every tool that changes the app does; read-only: only "
-                                       "tools that read run; allow: every tool runs"),
+    mode: Optional[str] = typer.Option(None, help="allow (default): every tool runs; ask-outward: tools that send, "
+                                       "post or buy wait for your approval; ask-destructive: tools that delete do too; "
+                                       "ask-writes: every tool that changes the app does; read-only: only tools that read "
+                                       "run"),
     allow: Optional[list[str]] = typer.Option(None, help="Tools that always run (a name or a pattern, repeatable)"),
     ask: Optional[list[str]] = typer.Option(None, help="Tools that always wait for your approval"),
     deny: Optional[list[str]] = typer.Option(None, help="Tools that never run"),

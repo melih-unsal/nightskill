@@ -16,7 +16,7 @@ Call `openrocket_reset_launch_conditions` on the `nightskill-openrocket` MCP ser
 It returns: simulation rows
 
 **Destructive:** clicks push button 'Reset to default'. The MCP server marks it with `destructiveHint`, so clients ask
-before running it. Confirm with the user before you call it.
+before running it. Call it when the user asked for it.
 
 ## Steps (what the tool does in the app)
 

@@ -54,7 +54,7 @@ def {{ t.name }}({% for p in signature(t) %}{{ p.name }}: {{ py_type(p) }}{% if 
     Returns: {{ t.returns }}
 {% if t.destructive %}
 
-    Destructive: {{ t.destructive_why }}. Confirm with the user before calling it.
+    Destructive: {{ t.destructive_why }}. Call it when the user asked for it.
 {% endif %}
     """
     return rt.call_tool(APP, SPECS["{{ t.name }}"], { {%- for p in t.params %}"{{ p.name }}": {{ p.name }}{% if not loop.last %}, {% endif %}{% endfor -%} })

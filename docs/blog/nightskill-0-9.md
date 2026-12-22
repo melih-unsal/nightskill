@@ -101,3 +101,20 @@ claude mcp add nightskill-teach -- nightskill teach --mcp
 - **The second test value is one the app has.** A made-up account name failed a lesson in HomeBank.
 - **Codex does not give up on the tests.** It waits 60 seconds for a tool; `save_tool` now answers after 40 at the
   latest, and the new `test_result` brings the rest.
+
+## 0.9.4: you ask, it does
+
+- **No second question.** Up to 0.9.3 a tool that sends or deletes waited for `nightskill approve`, though you had just asked
+  for it. Now it runs, and when the app asks "Delete this task?", it answers yes. Apps you learned before change too.
+  `nightskill policy APP --mode ask-destructive` brings the old behaviour back ([Safety](../safety.md)).
+- **Learning still sends nothing.** A message, a post or an order is learned up to its last control, which is never pressed.
+  Its tool is not tested, and says so.
+- **It learns a delete to its end, and leaves your data alone.** Asked to learn "delete a task", nightskill adds a task,
+  deletes that one and answers the question that comes up. On a public site it deletes nothing that was there before.
+- **`learn -t` runs on Claude Haiku 5.5 alone.** The tools for the tasks you name are written by the small model too. On a
+  CRM, a to-do list and a messenger every task became a tool, for $0.02 to $0.08 a run
+  ([the numbers](../models.md)). When a whole app is learned, Claude Sonnet 5.5 still writes the tools.
+- **No task is dropped quietly.** When the tool for a task you named fails, it is written once more, and what is still
+  missing is named at the end of the run and in `report.md`.
+- **A tool that makes the item it works on is right.** "Add a task and mark it as done" was refused, because the task it
+  marks did not exist before.

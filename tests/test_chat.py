@@ -138,6 +138,7 @@ def test_approvals_from_chat(tmp_path, monkeypatch) -> None:
     monkeypatch.setattr(approvals, "server_dirs", lambda: [d])
     monkeypatch.setattr(rt, "HERE", d)
     monkeypatch.setattr(rt, "_off", lambda: False)
+    (d / "policy.json").write_text('{"mode": "ask-destructive"}')
     spec = {"name": "todo_delete", "destructive": True, "destructive_why": "clicks 'Delete'", "steps": []}
     with pytest.raises(rt.ToolError):
         rt.gate({"name": "todo"}, spec, {"title": "Buy milk"})

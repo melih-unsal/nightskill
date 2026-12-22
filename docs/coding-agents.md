@@ -59,13 +59,13 @@ added in one session is there in the next, even in an app that keeps its data in
 tests start from a clean browser. A restart of the daemon starts a clean one too, unless the app was learned with
 `--account` or `NIGHTSKILL_BROWSER_PROFILE_DIR` keeps the browser on disk.
 
-Tools that send, delete or overwrite wait for your approval before they run: the agent tells you the request id,
-and `nightskill approve ID`, typed in any folder, lets that one call through. `nightskill policy APP` changes what
-runs, asks you first, or never runs; see [Safety and approvals](safety.md).
+A tool runs when your agent calls it. `nightskill policy APP` sets what runs, asks you first, or never runs. A tool that asks
+gives the agent a request id, and `nightskill approve ID`, typed in any folder, lets that one call through; see
+[Safety and approvals](safety.md).
 
 <video class="ns-video" src="../videos/claude.mp4" poster="../videos/posters/claude.jpg" controls muted loop playsinline preload="metadata"
        aria-label="Claude Code adds and completes tasks with the learned tools; the delete waits for nightskill approve"></video>
-<span class="ns-caption">Claude Code using the tools of a learned todo app, with a delete that waits for your approval.</span>
+<span class="ns-caption">Claude Code using the tools of a learned todo app, here with <code>nightskill policy todo --mode ask-destructive</code>: the delete waits for your approval.</span>
 
 ## The skill hub
 

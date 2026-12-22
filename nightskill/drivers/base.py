@@ -277,6 +277,9 @@ class Action(BaseModel):
     # for draw: "drag" (the button is held along each stroke: a brush stroke, a box from corner to corner) or
     # "clicks" (a click on each point: the corners of a free selection)
     mode: str | None = None
+    # web: the browser's own question that this action brings up ("Delete this task?") is answered OK. Without it a
+    # question about deleting, sending or paying is answered Cancel.
+    confirm: bool = False
 
     def key(self) -> str:
         """Stable identity of the action for the app graph."""

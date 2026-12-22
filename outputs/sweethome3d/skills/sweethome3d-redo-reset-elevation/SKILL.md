@@ -16,7 +16,7 @@ Call `sweethome3d_redo_reset_elevation` on the `nightskill-sweethome3d` MCP serv
 It returns: Window title, which gets the unsaved marker '*'
 
 **Destructive:** clicks menu item 'Reset elevation'. The MCP server marks it with `destructiveHint`, so clients ask
-before running it. Confirm with the user before you call it.
+before running it. Call it when the user asked for it.
 
 ## Steps (what the tool does in the app)
 

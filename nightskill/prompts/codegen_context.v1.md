@@ -138,10 +138,12 @@ So a test must change something that differs from this screen, and needs a `setu
 {% endif %}
 Give 1 or 2 tests per tool: args as name/value pairs (values as strings) and the expected output: expect_contains
 (a substring of the read result) or expect_equals. Use simple safe values (2 and 3, "Test task 1", "hello world").
-Every test starts from a fresh, empty app. When a tool needs existing data (a task to mark done or delete, a document
+Every test starts from a fresh copy of the app, without what the exploration added. It may hold data of its own, so expect
+the item or its state, never a count of all items ("1 item left"). When a tool needs existing data (a task to mark done or delete, a document
 with text to search, count or replace in), list `setup` calls to other tools of this answer that create it, with their
 args. A test that expects "2 occurrences" of "apple" first writes "apple banana apple" with the writing tool. A test of
-"delete" adds two tasks in setup, deletes one, and expects the other in the result. The tool itself never creates
+"delete" adds two tasks in setup, under names no screen shows ("nightskill test 7"), deletes one of those two and
+nothing else, and expects the other in the result. The tool itself never creates
 the data it acts on: "mark done" only clicks the checkbox, it does not add a task first.
 A test must show the tool's effect: what the tool reads after acting has to differ from what that place showed
 before, or the test fails as inconclusive. A fresh calculator shows 0, so the square root of 0, clearing a
@@ -186,8 +188,8 @@ tasks a user asks an agent for most ("send Ada a message"), so build a tool for 
 - The person, chat or channel is always an argument (`contact`), also when the task names one: "send Ada a message"
   is send_message(contact, message), never send_to_ada(message). The search field gets {contact}, the entry clicked is
   named {contact}, and so is the name inside the message box's own name. One argument for it, not two.
-- Such a tool is never tested: a test would send for real. It ships on your `confidence` alone, and every call
-  waits for the user's approval. Be honest: 0.9 or more only when every control of every step is on the screens
+- Such a tool is never tested: a test would send for real. It ships on your `confidence` alone, and it acts
+  for real the first time the user asks for it. Be honest: 0.9 or more only when every control of every step is on the screens
   above with that role and name, the final control was seen on the screen where the route ends, and the knowledge
   or the task's "how" agrees; 0.7 to 0.85 when one step is inferred (Return instead of a send button that only
   appears after typing, a field the screens show under a slightly different name); below 0.6 when you guess.

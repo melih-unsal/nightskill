@@ -16,7 +16,7 @@ Call `gimp_2_10_remove_red_eye` on the `nightskill-gimp-2-10` MCP server
 It returns: visible text after applying
 
 **Destructive:** its name says it removes data (gimp_2_10_remove_red_eye). The MCP server marks it with `destructiveHint`, so clients ask
-before running it. Confirm with the user before you call it.
+before running it. Call it when the user asked for it.
 
 ## Steps (what the tool does in the app)
 
