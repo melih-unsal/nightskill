@@ -4,7 +4,7 @@
 
 <p align="center">
   <a href="https://github.com/melih-unsal/nightskill/actions/workflows/ci.yml"><img alt="CI" src="https://github.com/melih-unsal/nightskill/actions/workflows/ci.yml/badge.svg?branch=main"></a>
-  <a href="https://pypi.org/project/nightskill/"><img alt="PyPI" src="https://img.shields.io/pypi/v/nightskill?color=8b5cf6&cacheSeconds=3600"></a>
+  <a href="https://pypi.org/project/nightskill/"><img alt="PyPI" src="https://img.shields.io/pypi/v/nightskill?label=PyPI&color=8b5cf6&cacheSeconds=3600"></a>
   <a href="https://pepy.tech/projects/nightskill"><img alt="PyPI Downloads" src="https://static.pepy.tech/personalized-badge/nightskill?period=total&units=INTERNATIONAL_SYSTEM&left_color=BLACK&right_color=GREEN&left_text=downloads"></a>
   <a href="https://melih-unsal.github.io/nightskill/"><img alt="Documentation" src="https://img.shields.io/badge/docs-melih--unsal.github.io%2Fnightskill-22d3ee"></a>
   <a href="LICENSE"><img alt="License: Apache 2.0" src="https://img.shields.io/badge/license-Apache%202.0-8b5cf6"></a>
@@ -12,21 +12,57 @@
 
 <h3 align="center">Learn an app once. Your coding agent then uses it with one tested tool call per task.</h3>
 
+nightskill explores a web or desktop app, even one with no API, and writes an MCP server for it: tools such as "add a
+customer" or "export the image", each tested on the real app. Claude Code, Codex, Gemini CLI or any MCP client then makes
+one tool call instead of looping over screenshots.
+
 <p align="center">
   <img src="docs/videos/flat.gif" alt="A real run, sped up: Claude Code with Haiku 5.5 furnishes an empty 45 square meter flat in Sweet Home 3D with the tools nightskill learned. 18 pieces for 2,992 of 3,000 euro, 20 tool calls, 6.5 minutes, $0.02" width="100%">
   <br><sub>A real run, sped up. nightskill learned an interior design app from its window, then Claude furnished a flat with its tools, for $0.02. <a href="docs/videos/flat.mp4">The one minute video</a>, <a href="https://melih-unsal.github.io/nightskill/examples/#furnish-a-flat-sweet-home-3d">the numbers</a></sub>
 </p>
 
-nightskill explores a web or desktop app in a sandbox and writes an MCP server and Agent Skills for it: tools such as
-"add a contact" or "export the image", each tested on the real app. Claude Code, Codex, Gemini CLI or any MCP client
-then makes one tool call instead of looping over screenshots.
+## What your agent gets
 
-## Quick start
+Acme CRM is an admin panel with no API. nightskill learned it, and this is what its tools answer:
+
+```text
+> Which Acme CRM customers are leads? Make Linus Torvalds active.
+
+  admin_panel_filter_customers_by_status(status="Lead")
+  -> [{"name": "Barbara Liskov", "company": "CLU Systems", "status": "Lead", ...},
+      {"name": "Hedy Lamarr", ...}, {"name": "Linus Torvalds", ...}]
+
+  admin_panel_change_customer_status(name="Linus Torvalds", status="Active")
+  -> {"messages": ["The customer 'Linus Torvalds' was changed successfully."], ...}
+```
+
+The tools click through the real app, with no model in them. They are plain files you can read before you run them:
+[the MCP server](outputs/admin-panel/mcp_server/server.py),
+[its tests](outputs/admin-panel/mcp_server/tests/test_admin_panel_tools.py),
+[a skill](outputs/admin-panel/skills/admin-panel-filter-customers-by-status/SKILL.md) and
+[the report of the run](outputs/admin-panel/report.md).
+
+## Try it, no API key needed
+
+```bash
+pip install "nightskill[demo]"
+nightskill demo
+```
+
+This starts Acme CRM and gives its tools to Claude Code. Leave it running, and ask in a second terminal:
+
+```bash
+claude "Which Acme CRM customers are leads? Make Linus Torvalds active."
+```
+
+It needs Python 3.12 or newer and no Docker. The first start downloads a browser, about 340 MB.
+
+## Learn your own app
 
 ```bash
 pip install "nightskill[lite]"
-nightskill init                                            # pick a model provider, check the key
-nightskill learn https://your.app --lite --connect claude  # learn, test, install into Claude Code
+nightskill init                    # pick a model provider, check the key
+nightskill learn https://your.app --lite --connect claude
 ```
 
 Then just ask, in any folder, in your own words:
@@ -35,20 +71,23 @@ Then just ask, in any folder, in your own words:
 claude "Add 'buy milk' to my tasks"
 ```
 
-There is nothing to start or keep open. Your agent picks the tool, and the tool opens the app in the background when
-it is first used, signed in if you learned it with `--account`, and closes it after half an hour without use. A tool
-that sends, posts or deletes first shows you the call and runs once you type `nightskill approve ID`.
+There is nothing to start or keep open: the tool opens the app in the background when it is first used, and closes it
+after half an hour without use. Not sure yet? `-t "export the image as png"` learns only the tasks you name.
 
-**Just want to see it?** This needs no API key and no Docker:
+## How it works
 
-```bash
-pip install "nightskill[demo]" && nightskill demo
-claude "Which Acme CRM customers are leads? Make Linus Torvalds active."
-```
+1. **Explore.** Agents click through the app in a sandbox. They read the accessibility tree, or the DOM on the web, and ask
+   a vision model only when that is not enough. They never press a control that sends, buys or signs out.
+2. **Write.** What they found becomes tools with typed arguments, and Agent Skills that say when to use them.
+3. **Test.** A tool counts as verified only when its test passed twice in a row on a fresh copy of the app. The ones that
+   failed are left out, and the report says why.
+4. **Use, and repair.** The tools are a normal MCP server. When the app changes, `nightskill heal` finds the broken ones and
+   learns only those again.
 
-The demo installs tested tools for an example admin panel into Claude Code.
+What sends or deletes for real is not tested on your data. It is marked, and every call waits for `nightskill approve`.
+[More on how it works](https://melih-unsal.github.io/nightskill/how-it-works/) and on [safety](https://melih-unsal.github.io/nightskill/safety/).
 
-## Why not screenshots and clicks?
+## Compared with screenshots and clicks
 
 | Mirror, rotate, scale, brighten and export a photo in GIMP | Time | Cost | Actions |
 | --- | ---: | ---: | ---: |
@@ -57,6 +96,9 @@ The demo installs tested tools for an example admin panel into Claude Code.
 
 <sub>Median of 5 runs each with Claude Sonnet 5.5, the same prompt, and every export checked pixel by pixel: all 10
 passed. nightskill's time includes starting GIMP; its server has 128 tools, from two learning runs. [The script](scripts/bench/gimp.py).</sub>
+
+Computer use, browser-use and Playwright MCP have a model decide the steps while the task runs. That is the better choice
+for something you do once. nightskill is for the apps your agent uses again and again.
 
 ## Do it once, and it is a tool
 
@@ -74,20 +116,17 @@ An agent did this task once. 63 seconds and $0.037 later it was a tested tool fo
 arguments and plan. After that, three calls took 4 to 7.4 seconds each, with no model in the tool. Your own agent can do the teaching
 too, and then nightskill needs no key: [teach by doing](https://melih-unsal.github.io/nightskill/record/).
 
-## What it can do
+## What to know first
 
-- **Tested, not guessed.** A tool counts as verified only when its test passed twice in a row on a fresh copy of the
-  app. What sends or deletes for real is not tested on your data: it is marked, and waits for your approval.
-- **One tool call instead of a screenshot loop.** Tools return data like an API would: table rows keyed by their
-  column headers, form fields, the message the app showed.
-- **Cents per app.** Agents read the accessibility tree, not screenshots, and every run stops at its budget.
-- **Any app, API or not.** Web apps, internal back offices and desktop programs on Linux, Windows and macOS.
-  Give it a link, a name ("gimp") or a description ("a paint program").
-- **Safe by default.** Tools that delete, overwrite, send or post wait for `nightskill approve`, and every call is
-  logged (`nightskill audit`).
-
-Signing in as you, teach by showing, self-healing, the shared hub and the rest:
-[everything it can do](https://melih-unsal.github.io/nightskill/#everything-it-can-do).
+- **Learning costs time and money.** 11 of the 16 apps in the hub cost under $0.40 each. GIMP, with 108 tools, took
+  2 h 16 min and $2.94. Every run stops at its budget ($0.50 unless you change it).
+- **The tools are as fast as the app.** They click through it, so a call takes seconds, not milliseconds. If your app has
+  a good API or MCP server, use that.
+- **Drawing on a canvas is hard.** Menus, forms and tables work best. Painting The Starry Night in GIMP scored 5 of 10.
+- **Desktop apps on Windows and macOS** are learned on your own screen or in a VM:
+  [how to set it up](https://melih-unsal.github.io/nightskill/platforms/).
+- **Your data.** While it learns, the text of the app's screens goes to the model provider you pick, or stays with you on a
+  [local model](https://melih-unsal.github.io/nightskill/local-models/). nightskill has no telemetry.
 
 ## More demos
 
@@ -99,6 +138,9 @@ Signing in as you, teach by showing, self-healing, the shared hub and the rest:
   [Video](docs/videos/starry-night-race.mp4), [numbers](https://melih-unsal.github.io/nightskill/examples/#paint-the-starry-night-gimp)
 
 ## More commands
+
+<details>
+<summary>Your own account, the hub, repairs, exports</summary>
 
 ```bash
 # Learn only the tasks you name, and stop when every one is reached
@@ -131,6 +173,8 @@ the tools (`--agent codex`, `gemini`, `copilot` or `all` for other agents).
 
 **Updating.** `pip install -U "nightskill[lite]"` is all. The apps you already learned update themselves, without
 learning them again.
+
+</details>
 
 ## Learn more
 
