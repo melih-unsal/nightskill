@@ -48,6 +48,66 @@ runs it, and the
 [tests](https://github.com/melih-unsal/nightskill/blob/main/outputs/calculator/mcp_server/tests/test_calculator_tools.py)
 that proved it works.
 
+## Furnish a flat: Sweet Home 3D
+
+nightskill learned an interior design app from its window. Then Claude furnished an empty flat with the tools. The big
+pictures in the video are drawn afterwards from the run by Sweet Home 3D's own photo renderer.
+
+<video class="ns-video" src="../videos/flat.mp4" poster="../videos/posters/flat.jpg" controls muted loop playsinline preload="none"
+       aria-label="nightskill learns Sweet Home 3D, then Claude Code furnishes an empty flat with 18 pieces for 2,992 of 3,000 euro"></video>
+
+| Sweet Home 3D, one recorded run each | Time | Model cost | Result |
+| --- | ---: | ---: | --- |
+| nightskill learns the app, two repair runs included | 162 min | $2.93 | 20 tools, each passed its test |
+| Claude Code with Haiku 5.5 furnishes an empty flat | 6.5 min | $0.02 | 18 pieces for 2,992 of 3,000 euro, every rule of the request kept |
+
+The request gave the rooms, the doors to keep free, a price list and the budget. A script checked the saved home:
+prices, walls, overlaps, doors. It was the second run: in the first one the kitchen faced the wall, because the request
+did not say which way an angle turns a piece. [The tools and the report](https://github.com/melih-unsal/nightskill/blob/main/outputs/sweethome3d/report.md).
+
+## Remix the Mona Lisa: GIMP
+
+nightskill learned GIMP by itself: 1005 screens, 2010 actions and 108 tools that each passed its test, in 2 h 16 min for
+$2.94. Claude Code then got one request and made five remixes of the Mona Lisa, with no plugin and no screenshots: 20 tool
+calls, 4 min 13 s, $0.36.
+
+<video class="ns-video" src="../videos/gimp-short.mp4" poster="../videos/posters/gimp-short.jpg" controls muted loop playsinline preload="none"
+       aria-label="Claude Code makes five remixes of the Mona Lisa in GIMP with the learned tools"></video>
+
+## Paint The Starry Night: GIMP
+
+The same Claude and the same blank canvas, with computer use on the left and with nightskill's tools on the right. The
+video shows one run.
+
+<video class="ns-video" src="../videos/starry-night-race.mp4" poster="../videos/posters/starry-night-race.jpg" controls muted loop playsinline preload="none"
+       aria-label="Two Claude Code sessions paint The Starry Night from scratch in GIMP"></video>
+
+| Paint The Starry Night from scratch in GIMP, no image, filters or scripts | Judge score | Cost | Tool calls | Time |
+| --- | ---: | ---: | ---: | ---: |
+| Computer use: screenshots, xdotool clicks and drags | 3/10 | $0.027 | 218 | **141 s** |
+| **nightskill: tested tools** | **5/10** | **$0.011** | **38** | 305 s |
+
+Median of 3 runs each, both in Claude Code with Claude Haiku 5.5 and the same prompt. A blind judge (Claude Opus 5.5)
+saw the original and both paintings unnamed, in a random order, and found nightskill's closer in 2 of 3; all 6 were
+recognized as The Starry Night. nightskill is slower here: its tools still click through GIMP's menus.
+[The script](https://github.com/melih-unsal/nightskill/blob/main/scripts/bench/gimp.py) (`--task paint`).
+
+## Tune a rocket: OpenRocket
+
+nightskill learned OpenRocket, a model rocket simulator. Then Claude made a rocket fly 61% higher with the same motor.
+
+<video class="ns-video" src="../videos/rocket.mp4" poster="../videos/posters/rocket.jpg" controls muted loop playsinline preload="none"
+       aria-label="nightskill learns OpenRocket, then Claude Code tunes a model rocket from 317 m to 510 m"></video>
+
+| OpenRocket, one recorded run each | Time | Model cost | Result |
+| --- | ---: | ---: | --- |
+| nightskill learns the app | 129 min | $1.68 | 420 settings found, 132 proven, 27 tools verified |
+| Claude Code with Haiku 5.5 tunes the rocket | 15 min | $0.20 | 317 m to **510 m** in 17 flights, same motor |
+
+Simulated flights. Finding and proving the settings made no model call. Claude had 31 tools: 4 more passed when all
+were tested again after a fix in the checker. The final design has 1.31 calibers of stability in OpenRocket, which also
+warns that its parachute opens at 26 m/s. [The tools and the report](https://github.com/melih-unsal/nightskill/blob/main/outputs/openrocket/report.md).
+
 ## An admin panel with no API: Acme CRM
 
 The example app in `nightskill/demo/acme_crm`: a Django admin with customers and orders. Two agents explore it in
