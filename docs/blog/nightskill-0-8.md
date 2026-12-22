@@ -393,3 +393,15 @@ first, showed these problems, all fixed for every app:
 ```bash
 pip install -U "nightskill[lite]"
 ```
+
+## Next release: tool calls on Linux desktops are faster
+
+A tool paused for a fixed time after each click and key, long enough for a slow app. Now nightskill watches the screen
+and goes on once the app is done; the old pause is only the limit. "Add furniture" in Sweet Home 3D, 11 steps, went
+from 14.3 seconds to 6.8.
+
+- A form's fields are found where they were a moment ago, when the same windows are open and the field has not moved.
+  The whole window is not read again for each one.
+- Lists that an app draws itself (read by OCR) are read only when a step needs a row.
+
+The tools you have get this with the new version; nothing has to be learned again.

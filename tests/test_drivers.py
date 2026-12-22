@@ -389,7 +389,7 @@ def test_an_empty_cell_on_screen_is_found_by_its_address_and_filled(monkeypatch)
     assert res.ok
     # A click on the cell, Delete (never ctrl+a: that selects the whole sheet), the text, then Return to end the edit.
     assert [k for k in keys if k[0] in ("click", "key", "type")] == [
-        ("click", "--repeat", "1", "1"), ("key", "--clearmodifiers", "Delete"), ("type", "--delay", "25", "--", "=2+3"),
+        ("click", "--delay", "0", "1"), ("key", "--clearmodifiers", "Delete"), ("type", "--delay", "25", "--", "=2+3"),
         ("key", "--clearmodifiers", "Return")]
 
 

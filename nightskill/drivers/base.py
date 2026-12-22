@@ -318,6 +318,7 @@ class ActionResult(BaseModel):
     target: Element | None = None  # resolved element, for the UI overlay
     point: tuple[int, int] | None = None  # where the pointer went, for the overlay
     note: str | None = None  # what the action did that the screen's text does not show (a canvas that changed)
+    waited: float | None = None  # the driver watched the app until it was done, for this many seconds: no pause is needed
 
 
 # learn --account: the app is your own account, not a throwaway copy. Whatever an agent plans or a generated

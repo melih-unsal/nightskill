@@ -38,6 +38,7 @@ from nightskill.drivers.base import (
     resolve_selector,
 )
 from nightskill.drivers import drawn_rows, position_check
+from nightskill.drivers.still import IDLE_S, REST_S, Still
 
 log = logging.getLogger(__name__)  # not nightskill.log: the sandbox image ships drivers/ and sandbox/ only
 
@@ -54,6 +55,11 @@ def _run(cmd: str | list[str], timeout: float = 10.0, check: bool = False) -> su
 
 def xdotool(*args: str) -> str:
     return _run(["xdotool", *args]).stdout.strip()
+
+
+def click_mouse(double: bool = False) -> None:
+    """A click where the mouse is. xdotool pauses after each click, 0.1 s when it is not told otherwise."""
+    xdotool("click", *(["--repeat", "2", "--delay", "60"] if double else ["--delay", "0"]), "1")
 
 
 def take_screenshot_png() -> bytes:
@@ -359,6 +365,8 @@ class LinuxAtspiDriver(UIDriver):
     name = "atspi"
 
     _front = ""  # the title of the window in front in the last snapshot
+    _acted = False  # something was done since the last snapshot: what it lists may have moved, or be gone
+    _skip_drawn = False  # the snapshot is for a control, not a row: lists the app draws itself are not read (OCR)
 
     def __init__(self) -> None:
         self._pool = ThreadPoolExecutor(max_workers=1, thread_name_prefix="atspi")
@@ -608,12 +616,110 @@ class LinuxAtspiDriver(UIDriver):
         # not exist"): the next read sees the screen as it is now.
         for attempt in range(3):
             try:
-                return await self._call(self._snapshot_sync)
+                return await self._call(self._look_sync)
             except Exception:  # noqa: BLE001
                 if attempt == 2:
                     raise
                 await asyncio.sleep(0.4)
         raise AssertionError("unreachable")
+
+    def _look_sync(self) -> Snapshot:
+        self._rest()
+        return self._snapshot_sync()
+
+    # Waiting for the app ---------------------------------------------------
+    def _screen(self) -> Still:
+        """What watches the screen (see still.py). Made in the thread that uses it: a display connection is its own."""
+        if self.__dict__.get("_still") is None:
+            self._still = Still(_Screen().picture, lambda s: time.sleep(s))
+        return self._still
+
+    def _done(self, limit: float) -> None:
+        """An action was sent: goes on once the app is done with it, after `limit` seconds at the latest."""
+        self._acted = True
+        self._screen().acted(limit)
+        self._screen().wait(idle=IDLE_S, answers=self._answers)
+
+    def _opened(self) -> None:
+        """After a click on what may open a window (a button, a menu item): until the app's windows change, or for as
+        long as the step always waited. A form may come a moment after the button is drawn as pressed, and the field
+        or button that the next step names may be in the window behind it too."""
+        screen = self._screen()
+        while screen.left() > 0:
+            try:
+                if self._windows_now(self._frames()) != self.__dict__.get("_windows_seen"):
+                    screen.wait(answers=self._answers)  # what the new window shows
+                    return
+            except Exception:  # noqa: BLE001 - a window closed while it was asked
+                pass
+            time.sleep(0.03)
+
+    def _rest(self) -> None:
+        """Before rows or the whole screen are read: until the last action's changes are over (see still.REST_S)."""
+        if self._acted:
+            self._screen().wait(quiet=REST_S)
+
+    def _answers(self) -> None:
+        """Comes back when the app's own loop is free again: the toolkits answer the bus from the loop that also
+        handles a click."""
+        try:
+            for frame in self._frames():
+                frame.getState()
+        except Exception:  # noqa: BLE001 - the window closed: an answer too
+            pass
+
+    @staticmethod
+    def _windows_now(frames: list[Any]) -> list[tuple]:
+        """The app's windows, where they are and which has the keyboard, to tell whether one opened or closed."""
+        return [(_extents(f), _active(f)) for f in frames]
+
+    def _in_place(self, selector: dict[str, Any]) -> tuple[Element | None, Any]:
+        """The field or button a selector names, when it is where the last snapshot saw it: the same windows are open,
+        and the app reports the same name and place for it. Then only this one control is read again, not the whole
+        window: a form's fields are filled one after the other, and the window stays as it is. None for anything
+        else (a row, a menu, two controls with one name): the screen is read."""
+        role, name = selector.get("role"), selector.get("name")
+        if role not in IN_PLACE_ROLES or not name:
+            return None, None
+        front = [p for p in self._last if p[0].window == self._front]
+        found = [p for p in front if p[0].role == role and p[0].name == name]
+        if len(found) != 1 or any(e.role in MENU_ITEM_ROLES for e, _ in self._last):
+            return None, None
+        el, acc = found[0]
+        told = self.__dict__.get("_reported", {}).get(el.path)
+        if told is None or el.bbox is None:
+            return None, None
+        import pyatspi
+
+        try:
+            if self._windows_now(self._frames()) != self._windows_seen:
+                return None, None
+            states = acc.getState()
+            while not states.contains(pyatspi.STATE_SENSITIVE) and self._screen().left() > 0:
+                time.sleep(0.02)  # a button that the last step makes available: a click before that does nothing
+                states = acc.getState()
+            if acc.getRoleName() != role or (acc.name or "").strip() != told[0] or not states.contains(pyatspi.STATE_SHOWING):
+                return None, None
+            moved = (el.bbox[0] - told[1][0], el.bbox[1] - told[1][1])
+            now = self._element(acc, role, name, states, el.path, el.window, *_screen_size(), moved)
+        except Exception:  # noqa: BLE001 - it is gone
+            return None, None
+        if now is None or now.bbox != el.bbox:
+            return None, None
+        now.id, now.attrs = el.id, el.attrs
+        self._last = [(now, acc) if p[0] is el else p for p in self._last]
+        return now, acc
+
+    def _refresh(self, role: str | None) -> None:
+        """The screen read again for an action on a control of this role."""
+        self._skip_drawn = bool(role) and role not in SCROLLED_ROLES
+        if role not in IN_PLACE_ROLES:
+            self._rest()
+        try:
+            self._snapshot_sync()
+        finally:
+            if self._skip_drawn:
+                self._skip_drawn, self._acted = False, True  # without the rows: whoever needs them reads again
 
     def _snapshot_sync(self) -> Snapshot:
         import pyatspi
@@ -639,6 +745,7 @@ class LinuxAtspiDriver(UIDriver):
         menu_paths: set[str] = set()
         window_keys: dict[int, tuple] = {}
         blind: list[tuple[Any, str, str, str, tuple[int, int]]] = []  # lists that do not tell their rows (_drawn_rows)
+        reported: dict[str, tuple[str, tuple[int, int, int, int]]] = {}  # name and place as the app tells them (_in_place)
         for fi, frame in enumerate(frames):
             try:
                 title = frame.name or ""
@@ -677,6 +784,7 @@ class LinuxAtspiDriver(UIDriver):
                         continue
                     if parent_role != "menu" or not _open_menu_item(acc, state_set, popups):
                         continue
+                told = name
                 if role == DOCUMENT_ROLE:
                     name = "Document"  # its name is the file name, which changes on save: one stable name
                 if not name and role in ACTIONABLE_ROLES:
@@ -717,6 +825,9 @@ class LinuxAtspiDriver(UIDriver):
                         counter += 1
                         el.id = f"e{counter}"
                         pairs.append((el, acc))
+                        if role in IN_PLACE_ROLES and el.bbox is not None:
+                            x, y, *size = el.bbox
+                            reported[path] = (told, (x - shift[0], y - shift[1], size[0], size[1]))
                     elif role in TEXT_ROLES and (el.value or name) and not in_table:
                         txt = el.value or name
                         if txt not in texts:
@@ -763,7 +874,7 @@ class LinuxAtspiDriver(UIDriver):
         snap.window_title = active_title or (snap.windows[-1] if snap.windows else "")
         self._front = snap.window_title
         # Only of the window in front, and with no menu open: what covers a list would be read as its rows.
-        if blind and not any(e.role in MENU_ITEM_ROLES for e, _ in pairs):
+        if blind and not self._skip_drawn and not any(e.role in MENU_ITEM_ROLES for e, _ in pairs):
             for acc, path, role, title, shift in blind:
                 for el in self._drawn_rows(acc, path, role, title, shift, (w, h)) if title == self._front else []:
                     counter += 1
@@ -773,6 +884,8 @@ class LinuxAtspiDriver(UIDriver):
         snap.texts = texts[:40]
         snap.tables = grids
         self._last, self._last_ts = pairs, time.time()
+        self._acted = False
+        self._reported, self._windows_seen = reported, self._windows_now(frames)
         self._tables = tables
         return snap
 
@@ -992,8 +1105,11 @@ class LinuxAtspiDriver(UIDriver):
 
     def _resolve(self, action: Action) -> tuple[Element | None, Any]:
         # Coordinates must come from the screen as it is now: refresh a stale tree.
-        if not self._last or time.time() - self._last_ts > 1.0:
-            self._snapshot_sync()
+        if not self._last or self._acted or time.time() - self._last_ts > 1.0:
+            el, acc = self._in_place(action.selector or {})
+            if el is not None:
+                return el, acc
+            self._refresh((action.selector or {}).get("role"))
         el = None
         if action.selector:
             el = self._find(action.selector)
@@ -1071,21 +1187,27 @@ class LinuxAtspiDriver(UIDriver):
         try:
             if action.kind == "key":
                 self._raise_window()
+                self._screen().before()
                 xdotool("key", "--clearmodifiers", *(action.keys or "").split())
-                time.sleep(0.25)
-                return ActionResult(ok=True)
+                self._done(0.4)
+                return ActionResult(ok=True, waited=self._screen().since())
             if action.kind == "click_xy":
                 xdotool("mousemove", str(action.x), str(action.y))
                 time.sleep(0.12)
-                xdotool("click", "1")
-                time.sleep(0.25)
-                return ActionResult(ok=True, point=(action.x or 0, action.y or 0))
+                self._screen().before()
+                click_mouse()
+                self._done(0.4)
+                return ActionResult(ok=True, point=(action.x or 0, action.y or 0), waited=self._screen().since())
             if action.kind == "type" and not action.selector and not action.element_id and action.x is not None:
                 xdotool("mousemove", str(action.x), str(action.y))
-                xdotool("click", "1")
+                click_mouse()
                 time.sleep(0.15)
+                self._screen().before()
                 xdotool("type", "--delay", "25", "--", action.text or "")
-                return ActionResult(ok=True, point=(action.x, action.y or 0))
+                self._done(0.35)
+                return ActionResult(ok=True, point=(action.x, action.y or 0), waited=self._screen().since())
+            if action.kind in ("scroll", "draw", "drag", "select"):
+                self._acted = True
             if action.kind == "wait":
                 time.sleep(min(float(action.text or 1), 5))
                 return ActionResult(ok=True)
@@ -1116,10 +1238,12 @@ class LinuxAtspiDriver(UIDriver):
                         return ActionResult(ok=False, error=f"option {action.text!r} not found", target=el, point=point)
                     oacc = next(p[1] for p in self._last if p[0] is opt)
                     self._click(opt, oacc)
-                time.sleep(0.3)
+                self._done(0.45)
+                if el.role in OPENING_ROLES or action.kind == "double_click":
+                    self._opened()
                 if el.role == "menu" and action.kind == "click":
                     self._menu_opened(el)
-                return ActionResult(ok=True, target=el, point=point)
+                return ActionResult(ok=True, target=el, point=point, waited=self._screen().since())
             if action.kind == "drag":
                 if not el.bbox:
                     return ActionResult(ok=False, error="the element has no box to drag in", target=el)
@@ -1136,20 +1260,23 @@ class LinuxAtspiDriver(UIDriver):
                 cell = el.role == "table cell"
                 if not _has_focus(acc):  # a click would drop the selection the agent just made (ctrl+a)
                     self._click(el, acc)
-                    time.sleep(0.15)
+                    until = time.monotonic() + 0.15
+                    while time.monotonic() < until and not _has_focus(acc):
+                        time.sleep(0.01)
                 # Typing into a one-line field sets its value, as in a browser: the old value would join the new one
                 # (1080 and 540 make 1080540; GIMP's file name 'Untitled.png' and 'test.png' make test.png.png).
                 # A document or a multi-line text keeps its text, and a sheet's cell only clears when asked.
                 if action.clear or (not cell and (el.role == "spin button" or _single_line(acc))):
                     # In a sheet ctrl+a selects every cell: Delete empties the one cell instead.
                     xdotool("key", "--clearmodifiers", *(["Delete"] if cell else ["ctrl+a", "BackSpace"]))
+                self._screen().before()
                 xdotool("type", "--delay", "25", "--", action.text or "")
                 if cell:
                     # Text typed into a cell is only its value once the edit is ended: a read right after would
                     # find the cell still empty, and a formula still unworked.
                     xdotool("key", "--clearmodifiers", "Return")
-                time.sleep(0.2)
-                return ActionResult(ok=True, target=el, point=point)
+                self._done(0.35)
+                return ActionResult(ok=True, target=el, point=point, waited=self._screen().since())
             return ActionResult(ok=False, error=f"unsupported action {action.kind}")
         except Exception as exc:  # noqa: BLE001
             return ActionResult(ok=False, error=f"{type(exc).__name__}: {exc}")
@@ -1351,17 +1478,20 @@ class LinuxAtspiDriver(UIDriver):
                 return
             center = (box[0] + box[2] // 2, box[1] + box[3] // 2)
             xdotool("mousemove", str(center[0]), str(center[1]))
-            time.sleep(0.12)
-            xdotool("click", "--repeat", "2" if double else "1", "1")
+            time.sleep(HOVER_S)
+            self._screen().before()
+            click_mouse(double)
             return
         if (self._click_mode == "mouse" or el.attrs.get("drawn")) and center is not None:
             xdotool("mousemove", str(center[0]), str(center[1]))
-            time.sleep(0.12)
-            xdotool("click", "--repeat", "2" if double else "1", "1")
+            time.sleep(HOVER_S)
+            self._screen().before()
+            click_mouse(double)
             if el.attrs.get("drawn"):
                 time.sleep(0.1)
                 _mouse_off(acc)
             return
+        self._screen().before()
         try:
             ai = acc.queryAction()
             for i in range(ai.nActions):
@@ -1375,13 +1505,17 @@ class LinuxAtspiDriver(UIDriver):
             pass
         if center is not None:
             xdotool("mousemove", str(center[0]), str(center[1]))
-            xdotool("click", "1")
+            click_mouse()
 
     async def screenshot(self) -> bytes:
         return await self._call(take_screenshot_png)
 
 
 DOCUMENT_ROLE = "document text"
+HOVER_S = 0.05  # the mouse over a control before the click: a toolkit presses only what it saw the mouse enter
+OPENING_ROLES = ("push button", "menu item", "toggle button", "icon", "link")  # a click on them may open a window
+# Controls that stay where they are while a form is filled (see _in_place).
+IN_PLACE_ROLES = ("spin button", "text", "entry", "password text", "push button", "check box", "radio button", "toggle button")
 SCROLLED_ROLES = ("tree item", "list item")
 SCROLL_TURNS = 14  # of the wheel, three notches each, one way
 
@@ -1440,6 +1574,24 @@ def _visible_box(acc: Any, screen: tuple[int, int]) -> tuple[int, int, int, int]
             x1, y1 = min(x1, around[0] + around[2]), min(y1, around[1] + around[3])
     x0, y0, x1, y1 = max(x0, 0), max(y0, 0), min(x1, screen[0]), min(y1, screen[1])
     return (x0, y0, x1 - x0, y1 - y0) if x1 > x0 and y1 > y0 else None
+
+
+class _Screen:
+    """The whole screen as bytes, to tell whether it changed. The mouse pointer is not in it."""
+
+    def __init__(self) -> None:
+        self._sct: Any = None
+
+    def picture(self) -> bytes | None:
+        try:
+            if self._sct is None:
+                import mss
+
+                self._sct = mss.mss()
+            return bytes(self._sct.grab(self._sct.monitors[0]).bgra)
+        except Exception:  # noqa: BLE001 - no display to grab
+            self._sct = None
+            return None
 
 
 def _grab(x: int, y: int, width: int, height: int) -> Any:
