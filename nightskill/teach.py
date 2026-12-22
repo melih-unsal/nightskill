@@ -429,7 +429,7 @@ class Lesson:
 
     def do(self, action: str, element: str = "", text: str = "", keys: str = "", why: str = "") -> str:
         """Does one thing in the app. Returns what it changed on the screen; raises TeachError when it could not."""
-        from nightskill.agents.subagent import _is_dangerous, _to_action
+        from nightskill.agents.actions import _is_dangerous, _to_action
 
         if action not in ACTIONS:
             raise TeachError(f"unknown action {action!r}: use one of {', '.join(ACTIONS)}")
@@ -742,6 +742,19 @@ class Spent:
         return parsed
 
 
+def warm_up() -> None:
+    """Loads what the model calls need while the app opens. Loaded at the first call, it took more than a second, with the
+    app open and nothing happening in it."""
+    try:
+        from nightskill.models import llm
+        from nightskill.models.router import get_router
+
+        for role in ("task_explorer", "teacher"):
+            llm._chat_model(get_router(), get_router().resolve(role), {})
+    except Exception:  # noqa: BLE001, S110 - no key, no such model: the first call says so, with what to do about it
+        pass
+
+
 async def show(lesson: Lesson, spent: Spent, say: Callable[[str], None], max_steps: int = 30) -> None:
     """nightskill's own agent does the task once."""
     from nightskill.prompts import render
@@ -815,7 +828,7 @@ async def teach(target: str, task: str, outputs: Path, budget: float = 0.5, name
     say(f"opening {app.get('title') or app['name']}"
         + (": the task, and then its tests, act on this site for real" if app.get("kind") == "web" else ""))
     try:
-        await asyncio.to_thread(lesson.start)
+        await asyncio.gather(asyncio.to_thread(lesson.start), asyncio.to_thread(warm_up))
         await show(lesson, spent, say)
         say("writing the description and the plan")
         notes = await write_notes(lesson, spent)
@@ -835,6 +848,7 @@ def mcp_server(outputs: Path) -> Any:
     the task also writes its notes, so nightskill needs no model and no key here."""
     from fastmcp import FastMCP
     from fastmcp.exceptions import ToolError
+    from fastmcp.server.dependencies import get_context
 
     mcp = FastMCP("nightskill-teach", instructions=(
         "Do a task once in a desktop or web app, and it becomes a tested tool that repeats it without you. Call "
@@ -882,17 +896,24 @@ def mcp_server(outputs: Path) -> Any:
     @mcp.tool
     async def save_tool(name: str, description: str, inputs: list[Input], result: str = "",
                         not_needed: list[int] | None = None) -> str:
-        """Makes a tool of what was done and tests it on a fresh copy of the app. `name`: snake_case, starts with a verb.
-        `description`: what it does for any input. `inputs`: what would differ the next time, each with the value used now
+        """Makes a tool of what was done and tests it on a fresh copy of the app. The tests do the task about six times,
+        which takes from half a minute to a few minutes: tell the user first that the app opens again and is tested.
+        `name`: snake_case, starts with a verb. `description`: what it does for any input. `inputs`: what would differ the next time, each with the value used now
         and another one that works too. `result`: a short text on the screen now that shows the task is done.
         `not_needed`: the numbers of actions that were detours."""
         me = lesson()
         notes = Notes(name=name, description=description, inputs=inputs, result=result, plan=[
             PlanStep(action=n, why=s.why, needed=n not in (not_needed or [])) for n, s in enumerate(me.shown, 1)])
+        ctx, told = get_context(), []
+
+        def say(line: str) -> None:  # a client that shows progress shows what is going on
+            told.append(asyncio.ensure_future(ctx.report_progress(len(told), message=line)))
         try:
-            out = await me.learn(notes)
+            out = await me.learn(notes, say)
         except TeachError as exc:
             raise ToolError(str(exc)) from exc
+        finally:
+            await asyncio.gather(*told, return_exceptions=True)
         now.pop("lesson").close()
         return report(out, me.app["name"])
 
