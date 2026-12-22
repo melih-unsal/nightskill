@@ -33,14 +33,14 @@ pip install "nightskill[lite]" && nightskill learn https://your.app --lite --con
 
 </div>
 
-<video class="ns-video" src="videos/rocket.mp4" poster="videos/posters/rocket.jpg" autoplay muted loop playsinline preload="metadata"
-       aria-label="Two real runs, sped up: nightskill learns OpenRocket from its window, 132 settings proven and 27 tools verified in 129 minutes for $1.68; then Claude Code with Haiku 5.5 tunes a model rocket from 317 m to 510 m in 17 simulated flights for $0.20"></video>
-<span class="ns-caption">Real runs, sped up: nightskill learns a rocket simulator from its window, then Claude tunes a rocket with the tools: 317 m to 510 m, same motor, $0.20. <a href="#see-it-work">More videos below</a>, or the <a href="videos/nightskill-0.7.mp4">2.5 minute tour</a>.</span>
+<video class="ns-video" src="videos/flat.mp4" poster="videos/posters/flat.jpg" autoplay muted loop playsinline preload="metadata"
+       aria-label="Two real runs, sped up: nightskill learns Sweet Home 3D from its window, 20 tools that each passed its test; then Claude Code with Haiku 5.5 furnishes an empty flat with 18 pieces for 2,992 of 3,000 euro in 6.5 minutes for $0.02"></video>
+<span class="ns-caption">Real runs, sped up: nightskill learns an interior design app from its window, then Claude furnishes an empty flat with the tools: 18 pieces, 2,992 of 3,000 euro, $0.02. <a href="#see-it-work">More videos below</a>, or the <a href="videos/nightskill-0.7.mp4">2.5 minute tour</a>.</span>
 
 <div class="ns-stats">
-  <div><b>15</b><span>apps in the hub, ready to install</span></div>
-  <div><b>281</b><span>verified tools across those apps</span></div>
-  <div><b>under $0.40</b><span>to learn 11 of those 15 apps</span></div>
+  <div><b>16</b><span>apps in the hub, ready to install</span></div>
+  <div><b>301</b><span>verified tools across those apps</span></div>
+  <div><b>under $0.40</b><span>to learn 11 of those 16 apps</span></div>
   <div><b>4</b><span>desktops: Linux, Windows, macOS, web</span></div>
 </div>
 
@@ -56,6 +56,14 @@ Every video is a real run, sped up where the agents work.
     `pip install "nightskill[lite]"` runs everything in one process: no Docker, no database to set up. A link or a
     name is enough, and `--connect claude` ends with the tools in your agent. Here: 8 verified tools in 3.8 minutes
     for $0.08. [Quick start :octicons-arrow-right-24:](getting-started.md#try-it-without-docker)
+
+=== ":material-rocket: A rocket simulator"
+
+    <video class="ns-video" src="videos/rocket.mp4" poster="videos/posters/rocket.jpg" controls muted loop playsinline preload="none"
+           aria-label="nightskill learns OpenRocket, then Claude Code tunes a model rocket from 317 m to 510 m in 17 simulated flights for $0.20"></video>
+
+    nightskill learned OpenRocket: 420 settings found, 132 proven. Claude Code with Haiku 5.5 then took a rocket from
+    317 m to 510 m in simulation, with the same motor, for $0.20.
 
 === ":material-monitor: Desktop apps"
 

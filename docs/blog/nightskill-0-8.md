@@ -369,3 +369,15 @@ before.
 ```bash
 pip install -U "nightskill[lite]"
 ```
+
+## Next release: repairs that know more
+
+Sweet Home 3D, the interior design app, is in the hub with 20 tools. Learning it, and repairing the tools that failed at
+first, showed these problems, all fixed for every app:
+
+- A drawn list (a catalog of pictures) is read with its selected row too, and without the tooltips that covered names.
+- Of rows with the same name the selected one is meant: of two equal chairs, the one that was just added. A table row
+  also comes before a catalog picture of the same name.
+- A question an app asks only sometimes ("Overwrite?") is named with its buttons, and the fix may answer it.
+- `nightskill repair` knows the forms the learning run found, and why each tool failed its last test.
+- A tool that deletes is tested with one call: the second one looked for the row that was just deleted.
