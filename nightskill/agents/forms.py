@@ -502,6 +502,10 @@ async def discover_menus(driver: Any, menus: list[MenuEntry], *, relaunch: Relau
     return out
 
 
+def _held(form: Form) -> list[tuple]:
+    return [(f.key, f.value, f.checked) for f in form.fields]
+
+
 async def discover(driver: Any, *, relaunch: Relaunch, rules: list[str] | None = None, record: Record | None = None,
                    on_step: Callable[[str], None] | None = None, seconds: float = FIND_SECONDS) -> list[Form]:
     """Every form the rows of the main window open, read and cancelled."""
@@ -513,6 +517,10 @@ async def discover(driver: Any, *, relaunch: Relaunch, rules: list[str] | None =
     out: list[Form] = []
     failed: set[tuple] = set()
     crashed: set[tuple] = set()
+    # A button that worked before any row was selected and shows two rows the same values is the app's ("Edit
+    # preferences" in a toolbar), not the row's: its form needs no row, and the rows are opened another way.
+    at_start = {(o.name or "").strip() for o in openers_of(home, window, rules)}
+    of_app: set[str] = set()
     views: list[list[str]] = [[]]
     seen_tabs = set()
     for e in _main(home, window):
@@ -551,7 +559,7 @@ async def discover(driver: Any, *, relaunch: Relaunch, rules: list[str] | None =
                 await asyncio.sleep(0.15)
                 snap = await driver.snapshot()
             openers = [{"role": o.role, "name": (o.name or "").strip(), "op": "click"}
-                       for o in openers_of(snap, window, rules)]
+                       for o in openers_of(snap, window, rules) if (o.name or "").strip() not in of_app]
             if not openers and role:
                 openers = [{"role": role, "name": "", "op": "double_click"}]  # no button: a row opens itself
             for opener in openers:
@@ -594,6 +602,12 @@ async def discover(driver: Any, *, relaunch: Relaunch, rules: list[str] | None =
                 snap = await go_to(driver, view, window, back) or back
                 twin = next((f for f in out if f.alike() == form.alike() and f.row_role == role
                              and f.opener == form.opener), None)
+                if twin is not None and role and opener["name"] in at_start and _held(twin) == _held(form):
+                    of_app.add(opener["name"])
+                    twin.row_role, twin.row, twin.rows = "", "", []
+                    step(f"form '{form.window}' is the same for every row: it is the app's, not a row's")
+                    i = -1  # the rows once more, by their other ways in
+                    break
                 if twin is not None:
                     twin.rows.append(row)
                 elif form.fields:
@@ -772,7 +786,7 @@ async def prove(driver: Any, forms: list[Form], *, relaunch: Relaunch, on_step: 
             continue
         if form.menu and not form.host and form.confirm.strip("_").lower() != "ok":
             continue  # Export, Apply: a command of the menu, not settings that stay
-        if form.menu and APP_WIDE.search(form.menu[-1]):
+        if APP_WIDE.search(form.menu[-1] if form.menu else "" if form.row else f"{form.opener.get('name')} {form.window}"):
             # The app's language, units and folders stay after a restart and change every other form: read only.
             for f, _ in todo:
                 f.why = "a setting of the whole app: not tried"
