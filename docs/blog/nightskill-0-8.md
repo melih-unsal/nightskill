@@ -334,3 +334,33 @@ What changed for every app:
 ```bash
 pip install -U "nightskill[lite]"
 ```
+
+## 0.8.16: whole forms, on the desktop and on the web
+
+A learning run now opens the forms of an app before any agent explores, changes each field, confirms, opens the form
+again and compares. The fields that kept their value become optional arguments of one tool, without a model call. In a
+web app it does the same with lists, their records and the forms behind them; on a public site or in your own account
+this step submits nothing.
+
+OpenRocket, the model rocket simulator, is the first example: 420 settings found, 132 proven, 31 tools in the hub.
+
+```bash
+nightskill install openrocket
+```
+
+What changed for every app:
+
+- A tool that changes something says what changed: `"explanation": "Thickness: 0.2 -> 0.1 cm"`.
+- Calls an agent sends at the same time run one after the other.
+- When the app crashed or was closed, and had to be started again, the next tool that would change something does
+  nothing once and says that unsaved changes are gone.
+- The memory keeps a page per screen, merges notes that say the same, and retires the ones that are out of date.
+- Fixed: an argument named after a Python word (`from`) broke the whole generated server, a failing test could be
+  blamed on another tool, and a changed document's title (`*report`) was taken for a window left open.
+
+Learning is more thorough, not faster: OpenRocket took 129 minutes and $1.68, against 27 minutes and $0.29 for 8 tools
+before.
+
+```bash
+pip install -U "nightskill[lite]"
+```
