@@ -39,6 +39,7 @@ from nightskill.drivers.base import (
 )
 from nightskill.drivers import drawn_rows, position_check
 from nightskill.drivers.still import IDLE_S, REST_S, Still
+from nightskill.drivers.xdo import Xdotool
 
 log = logging.getLogger(__name__)  # not nightskill.log: the sandbox image ships drivers/ and sandbox/ only
 
@@ -53,8 +54,12 @@ def _run(cmd: str | list[str], timeout: float = 10.0, check: bool = False) -> su
     return subprocess.run(args, capture_output=True, text=True, timeout=timeout, check=check)
 
 
+_xdotool = Xdotool()
+
+
 def xdotool(*args: str) -> str:
-    return _run(["xdotool", *args]).stdout.strip()
+    out = _xdotool.run(args)
+    return _run(["xdotool", *args]).stdout.strip() if out is None else out
 
 
 def click_mouse(double: bool = False) -> None:
@@ -1261,7 +1266,7 @@ class LinuxAtspiDriver(UIDriver):
                 if not _has_focus(acc):  # a click would drop the selection the agent just made (ctrl+a)
                     self._click(el, acc)
                     until = time.monotonic() + 0.15
-                    while time.monotonic() < until and not _has_focus(acc):
+                    while time.monotonic() < until and not _focus_within(acc):
                         time.sleep(0.01)
                 # Typing into a one-line field sets its value, as in a browser: the old value would join the new one
                 # (1080 and 540 make 1080540; GIMP's file name 'Untitled.png' and 'test.png' make test.png.png).
@@ -2072,6 +2077,16 @@ def _has_focus(acc: Any) -> bool:
 
     try:
         return bool(acc.getState().contains(pyatspi.STATE_FOCUSED))
+    except Exception:  # noqa: BLE001
+        return False
+
+
+def _focus_within(acc: Any, depth: int = 3) -> bool:
+    """The control has the keyboard, or the box inside it has: Java says it of a spinner's text field only."""
+    if _has_focus(acc):
+        return True
+    try:
+        return depth > 0 and any(_focus_within(acc.getChildAtIndex(i), depth - 1) for i in range(min(acc.childCount, 4)))
     except Exception:  # noqa: BLE001
         return False
 
