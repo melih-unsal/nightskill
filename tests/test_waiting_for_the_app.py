@@ -201,3 +201,15 @@ def test_a_button_that_becomes_available_a_moment_later_is_waited_for(form, monk
         contains=lambda s: s == "showing" or (s == "sensitive" and c.now >= 0.2)))
     drv._still.acted(0.45)
     assert drv._in_place({"role": "spin button", "name": "X:"})[0] is not None and 0.2 <= c.now < 0.3
+
+
+def test_the_focus_of_a_spinner_is_seen_in_the_box_inside_it(form):
+    from nightskill.drivers import atspi
+
+    class Node:
+        def __init__(self, focused: bool, *children) -> None:  # noqa: ANN002
+            self.children, self.childCount, self.getChildAtIndex = children, len(children), children.__getitem__
+            self.getState = lambda: types.SimpleNamespace(contains=lambda s: focused and s == "focused")
+
+    assert atspi._focus_within(Node(False, Node(False, Node(True))))
+    assert not atspi._focus_within(Node(False, Node(False)))
