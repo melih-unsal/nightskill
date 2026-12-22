@@ -18,7 +18,7 @@ When everything is healthy, the API prints where to go:
 
 ```text
 +----------------------------------------------------+
-|              nightskill 0.8.16 is up               |
+|              nightskill 0.8.17 is up               |
 +----------------------------------------------------+
 | Control room (UI):        http://localhost:5173    |
 | API:                      http://localhost:8000    |
@@ -68,7 +68,9 @@ entries of Linux, snap and flatpak included, or `/Applications` on a Mac) and on
 ? There is no app named 'slack' yet. Did you mean:
   1. Slack, the app installed on this computer (slack)
   2. Slack on the web: https://app.slack.com (you will be asked to sign in)
-``` The terminal shows the plan, every step and the test results, and at
+```
+
+The terminal shows the plan, every step and the test results, and at
 the end the cost, the verified tools and the outputs folder. Chromium is installed on the first run if
 Playwright does not have it yet. When a frontend build is found (`npm run build` in `frontend/`, or
 `NIGHTSKILL_UI_DIST`), the control room is served on the API's port and the live page opens.

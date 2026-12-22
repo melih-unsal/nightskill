@@ -11,8 +11,7 @@ description: "What is planned next for nightskill."
 - More apps in the hub (Thunderbird, Inkscape, KeePassXC, internal web apps you send us), each with its run report.
 - Signed hub entries.
 - More chat platforms next to Slack and WhatsApp (Microsoft Teams, Discord).
-- A packaged control room in the pip wheel, so lite mode shows the live view without a frontend build.
 
 Done recently: teach by showing (`record`, `describe`), healing on a schedule and tool diffs (`heal`, `schedule`,
 `diff`), sharing to the hub with credit (`hub publish`, `hub contributors`), approvals and an audit log, export
-to other formats, QA mode, Slack and WhatsApp, and the "learned by nightskill" badge.
+to other formats, QA mode, Slack and WhatsApp, the control room in the pip package, and the "learned by nightskill" badge.
