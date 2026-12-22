@@ -13,6 +13,22 @@
 <h3 align="center">Learn an app once. Your coding agent then uses it with one tested tool call per task.</h3>
 
 <p align="center">
+  <img src="docs/videos/rocket.gif" alt="A real run, sped up: Claude Code with Haiku 5.5 tunes a model rocket in OpenRocket with the tools nightskill wrote. 17 simulated flights take it from 317 m to 510 m with the same motor; flight 9 is unstable and the next one repairs it" width="100%">
+  <br><sub>Real runs, sped up. <a href="docs/videos/rocket.mp4">The one minute video</a>, with the learning</sub>
+</p>
+
+<p align="center"><b>nightskill learned a rocket simulator from its window. Then Claude flew 61% higher, for $0.20.</b></p>
+
+| OpenRocket, one recorded run each | Time | Model cost | Result |
+| --- | ---: | ---: | --- |
+| nightskill learns the app | 129 min | $1.68 | 420 settings found, 132 proven, 27 tools verified |
+| Claude Code with Haiku 5.5 tunes the rocket | 15 min | $0.20 | 317 m to **510 m** in 17 flights, same motor |
+
+<sub>Simulated flights. Finding and proving the settings made no model call. Claude had 31 tools: 4 more passed when all
+were tested again after a fix in the checker. The final design has 1.31 calibers of stability in OpenRocket, which also
+warns that its parachute opens at 26 m/s. [The tools and the report](outputs/openrocket/report.md).</sub>
+
+<p align="center">
   <img src="docs/videos/gimp-short.gif" alt="A real run, sped up: Claude Code gets one request and makes five remixes of the Mona Lisa in GIMP, with no plugin and no screenshots: cubism, pop art, pixel art, an X-ray and stained glass. 20 tool calls, 4 min 13 s, $0.36, and GIMP never restarted. Before that, nightskill learned GIMP by itself: 1005 screens, 2010 actions, 108 tools that each passed its test, in 2 h 16 min for $2.94" width="480">
   <br><sub>A real run, sped up. <a href="docs/videos/gimp-short.mp4">The 41 second video</a></sub>
 </p>
@@ -129,7 +145,7 @@ learning them again.
 | --- | --- |
 | [Quick start](https://melih-unsal.github.io/nightskill/getting-started/) | targets, web research, Docker and desktop apps |
 | [Why nightskill?](https://melih-unsal.github.io/nightskill/#why) | compared with computer use, browser agents and Playwright MCP |
-| [Real runs](https://melih-unsal.github.io/nightskill/examples/) | 13 apps, their tools and what each run cost |
+| [Real runs](https://melih-unsal.github.io/nightskill/examples/) | 15 apps, their tools and what each run cost |
 | [Safety](https://melih-unsal.github.io/nightskill/safety/) | approvals, your own account, tools that act for real |
 | [Command line](https://melih-unsal.github.io/nightskill/cli/) | learn, record, heal, policy, qa, hub and the rest |
 | [How it works](https://melih-unsal.github.io/nightskill/how-it-works/) | the pipeline, memory and the control room |

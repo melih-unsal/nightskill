@@ -33,20 +33,20 @@ pip install "nightskill[lite]" && nightskill learn https://your.app --lite --con
 
 </div>
 
-<video class="ns-video" src="videos/hero.mp4" poster="videos/posters/hero.jpg" autoplay muted loop playsinline preload="metadata"
-       aria-label="A real run, sped up: nightskill learn todo --lite verifies 8 tools in 3.8 minutes for $0.08 and connects them to Claude Code; then Claude Code adds and completes tasks, and a delete waits until nightskill approve"></video>
-<span class="ns-caption">Real runs, sped up: a todo app becomes 8 tested tools for $0.08 without Docker, then Claude Code uses them and a delete waits for your approval. <a href="#new-in-07">More videos below</a>, or the <a href="videos/nightskill-0.7.mp4">2.5 minute tour</a>.</span>
+<video class="ns-video" src="videos/rocket.mp4" poster="videos/posters/rocket.jpg" autoplay muted loop playsinline preload="metadata"
+       aria-label="Two real runs, sped up: nightskill learns OpenRocket from its window, 132 settings proven and 27 tools verified in 129 minutes for $1.68; then Claude Code with Haiku 5.5 tunes a model rocket from 317 m to 510 m in 17 simulated flights for $0.20"></video>
+<span class="ns-caption">Real runs, sped up: nightskill learns a rocket simulator from its window, then Claude tunes a rocket with the tools: 317 m to 510 m, same motor, $0.20. <a href="#see-it-work">More videos below</a>, or the <a href="videos/nightskill-0.7.mp4">2.5 minute tour</a>.</span>
 
 <div class="ns-stats">
-  <div><b>13</b><span>apps in the hub, ready to install</span></div>
-  <div><b>115</b><span>verified tools across those apps</span></div>
-  <div><b>under $0.40</b><span>to learn 11 of those 13 apps</span></div>
+  <div><b>15</b><span>apps in the hub, ready to install</span></div>
+  <div><b>281</b><span>verified tools across those apps</span></div>
+  <div><b>under $0.40</b><span>to learn 11 of those 15 apps</span></div>
   <div><b>4</b><span>desktops: Linux, Windows, macOS, web</span></div>
 </div>
 
-## New in 0.7
+## See it work
 
-Every video is a real run, recorded for this release and sped up where the agents work.
+Every video is a real run, sped up where the agents work.
 
 === ":material-web: Learn without Docker"
 
