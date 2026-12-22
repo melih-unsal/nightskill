@@ -328,6 +328,48 @@ def test_an_address_gives_a_name_that_python_takes() -> None:
     assert R.app_name_for("http://127.0.0.1:8000/x") == "app-127-0-0-1-8000"
 
 
+def test_the_first_action_does_not_load_the_learning_stack() -> None:
+    """It loaded 1300 modules at the first click: a wait of seconds in front of a page that was open and ready."""
+    import subprocess
+    import sys
+
+    code = ("import sys, nightskill.teach, nightskill.agents.actions; "
+            "print([m for m in ('langgraph', 'langchain_core', 'sqlalchemy') if m in sys.modules])")
+    assert subprocess.run([sys.executable, "-c", code], capture_output=True, text=True, check=True).stdout.strip() == "[]"
+
+
+def test_the_model_is_loaded_while_the_app_opens(tmp_path, monkeypatch) -> None:
+    order: list[str] = []
+    loaded = threading.Event()
+
+    def start(self: object) -> str:
+        assert loaded.wait(5), "the app is open and the model is not loaded"
+        order.append("open")
+        return ""
+
+    async def show(*_: object) -> None:
+        order.append("show")
+        raise T.TeachError("enough")
+
+    monkeypatch.setattr(T, "app_for", lambda target: {"name": "todo", "title": "Todo", "kind": "web", "url": target})
+    monkeypatch.setattr(T, "warm_up", loaded.set)
+    monkeypatch.setattr(T.Lesson, "start", start)
+    monkeypatch.setattr(T, "show", show)
+    with pytest.raises(T.TeachError, match="enough"):
+        asyncio.run(T.teach("http://x/", "Add a task", tmp_path))
+    assert order == ["open", "show"]
+
+
+def test_no_key_is_said_by_the_first_call_and_not_by_the_warm_up(monkeypatch) -> None:
+    from nightskill.models import router
+
+    def none(*_: object) -> None:
+        raise RuntimeError("no provider")
+
+    monkeypatch.setattr(router, "get_router", none)
+    T.warm_up()
+
+
 def test_your_own_agent_shows_a_task_over_mcp(tmp_path, chromium, monkeypatch) -> None:
     """The whole way on a real page: open, act with a detour, save. No model is called."""
     from fastmcp import Client
@@ -352,8 +394,13 @@ def test_your_own_agent_shows_a_task_over_mcp(tmp_path, chromium, monkeypatch) -
     def named(screen: str, name: str) -> str:
         return next(ln.split()[0] for ln in screen.splitlines() if name in ln)
 
+    heard: list[str] = []
+
+    async def progress(_: float, __: float | None, message: str | None) -> None:
+        heard.append(message or "")
+
     async def go() -> str:
-        async with Client(T.mcp_server(tmp_path)) as c:
+        async with Client(T.mcp_server(tmp_path), progress_handler=progress) as c:
             async def call(tool: str, **args: object) -> str:
                 return (await c.call_tool(tool, args)).content[0].text
 
@@ -376,6 +423,7 @@ def test_your_own_agent_shows_a_task_over_mcp(tmp_path, chromium, monkeypatch) -
         web.shutdown()
     app = next(p for p in tmp_path.iterdir() if p.is_dir())
     assert said.startswith(f"Saved {app.name.replace('-', '_')}_add_done_task: 3 of 3 tests passed"), said
+    assert heard and heard[0].startswith("testing "), heard
     spec = next(iter(json.loads((app / "mcp_server" / "tool_specs.json").read_text()).values()))
     assert [s["name"] for s in spec["steps"]] == ["New task title", "Add", "Mark {title} as done", None]
     assert spec["plan"] == ["the title", "add it", "tick it"]
