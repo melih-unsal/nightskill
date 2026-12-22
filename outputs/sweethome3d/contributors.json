@@ -1,0 +1,30 @@
+{
+  "contributors": [
+    {
+      "github": "melih-unsal",
+      "tools": [
+        "sweethome3d_add_catalog_piece",
+        "sweethome3d_add_furniture",
+        "sweethome3d_list_furniture",
+        "sweethome3d_new_folder_in_open",
+        "sweethome3d_paste_furniture",
+        "sweethome3d_read_modify_compass",
+        "sweethome3d_read_modify_furniture",
+        "sweethome3d_read_preferences",
+        "sweethome3d_redo_reset_elevation",
+        "sweethome3d_save_compressed",
+        "sweethome3d_save_home_as",
+        "sweethome3d_search_catalog",
+        "sweethome3d_set_angle",
+        "sweethome3d_set_modify_furniture",
+        "sweethome3d_set_preferences",
+        "sweethome3d_set_view_mode",
+        "sweethome3d_sort_furniture",
+        "sweethome3d_sort_furniture_by",
+        "sweethome3d_zoom_plan_in",
+        "sweethome3d_zoom_plan_out"
+      ],
+      "at": "2026-12-22"
+    }
+  ]
+}

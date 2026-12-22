@@ -74,7 +74,7 @@ def page(index: dict[str, Any]) -> str:
     apps = sorted(index.get("apps", []), key=lambda a: (a.get("title") or a["name"]).lower())
     n_tools = sum(len(a.get("tools", [])) for a in apps)
     cards = "\n".join(card(a) for a in apps)
-    return f"""---
+    text = f"""---
 description: "Apps nightskill already learned: install their verified Agent Skills and MCP server with one command, and see who taught each one."
 ---
 
@@ -120,6 +120,8 @@ When the pull request is merged, the app is on this page after the next docs bui
 
 <small>Built from [outputs/hub.json]({REPO}/blob/main/outputs/hub.json) ({_e(index.get("generated", ""))}).</small>
 """
+    # An app's own labels may hold other characters ("Angle (\u00b0)"): as references they read the same.
+    return text.encode("ascii", "xmlcharrefreplace").decode()
 
 
 def on_files(files: Any, config: Any) -> Any:

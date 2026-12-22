@@ -51,6 +51,7 @@ outputs/*
 !outputs/hub.json
 !outputs/gimp-2-10/
 !outputs/openrocket/
+!outputs/sweethome3d/
 
 # Editors and OS
 .vscode/
