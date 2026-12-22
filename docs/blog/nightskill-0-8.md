@@ -355,6 +355,11 @@ What changed for every app:
 - When the app crashed or was closed, and had to be started again, the next tool that would change something does
   nothing once and says that unsaved changes are gone.
 - The memory keeps a page per screen, merges notes that say the same, and retires the ones that are out of date.
+- Java apps need no special launch options any more: nightskill loads Java's accessibility bridge itself.
+- A list or tree whose rows its app draws itself (the furniture catalog of Sweet Home 3D) is read from the screen with
+  OCR, and its rows can be clicked by name, also when the app shows the name cut short.
+- The form survey tells a toolbar's own window ("Edit preferences") from the forms of rows, and never tries settings of
+  the whole app: with another language no button has its name any more.
 - Fixed: an argument named after a Python word (`from`) broke the whole generated server, a failing test could be
   blamed on another tool, and a changed document's title (`*report`) was taken for a window left open.
 

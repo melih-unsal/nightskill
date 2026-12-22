@@ -114,14 +114,13 @@ jobs:
     name: Install on ${{ matrix.os }}
     runs-on: ${{ matrix.os }}
     timeout-minutes: 15
-    # GitHub drops a macOS job that no runner picks up within about 15 minutes ("not acquired by Runner ... due to
-    # capacity constraints"), with no step run. That says nothing about nightskill, so it does not fail CI; a macOS
-    # job that ran and failed still shows red on its own row.
-    continue-on-error: ${{ matrix.os == 'macos-latest' }}
+    # macOS on GitHub's Intel machines: its Apple silicon ones (macos-latest) are often all taken, and a job no machine
+    # picks up within about 15 minutes is cancelled with no step run, which turned the whole run red. macos.yml installs
+    # on Apple silicon once a week, and by hand before a release.
     strategy:
       fail-fast: false
       matrix:
-        os: [windows-latest, macos-latest]
+        os: [windows-latest, macos-15-intel]
     steps:
       - uses: actions/checkout@v4
 
