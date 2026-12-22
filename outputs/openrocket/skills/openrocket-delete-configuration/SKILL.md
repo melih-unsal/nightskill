@@ -16,7 +16,7 @@ Call `openrocket_delete_configuration` on the `nightskill-openrocket` MCP server
 It returns: Remaining configuration names
 
 **Destructive:** clicks push button 'Delete Configuration'. The MCP server marks it with `destructiveHint`, so clients ask
-before running it. Confirm with the user before you call it.
+before running it. Call it when the user asked for it.
 
 ## Steps (what the tool does in the app)
 

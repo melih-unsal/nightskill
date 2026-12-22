@@ -79,7 +79,7 @@ def description(tool: dict[str, Any]) -> str:
     if tool.get("returns"):
         out += f" Returns: {tool['returns'].strip()}"
     if tool.get("destructive"):
-        out += f" Destructive: {tool.get('destructive_why') or 'it deletes or overwrites data'}. Confirm with the user first."
+        out += f" Destructive: {tool.get('destructive_why') or 'it deletes or overwrites data'}. Call it when the user asked for it."
     return out
 
 

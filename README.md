@@ -86,7 +86,8 @@ after half an hour without use. Not sure yet? `-t "export the image as png"` lea
 4. **Use, and repair.** The tools are a normal MCP server. When the app changes, `nightskill heal` finds the broken ones and
    learns only those again.
 
-What sends or deletes for real is not tested on your data. It is marked, and every call waits for `nightskill approve`.
+While it learns, nightskill deletes only what it added itself, and never sends, posts or buys. Afterwards the tools do what you
+ask your agent for, without a second question. To be asked first, run `nightskill policy APP --mode ask-outward`.
 [More on how it works](https://melih-unsal.github.io/nightskill/how-it-works/) and on [safety](https://melih-unsal.github.io/nightskill/safety/).
 
 ## Compared with screenshots and clicks
@@ -110,7 +111,11 @@ for something you do once. nightskill is for the apps your agent uses again and 
 </p>
 
 When you know the one task you want, show it once instead of learning the whole app. Who does it is up to you; the result is
-the same tested tool.
+the same tested tool. All three need nightskill once:
+
+```bash
+pip install "nightskill[lite]"
+```
 
 **nightskill's own agent** (uses the model key from `nightskill init`):
 

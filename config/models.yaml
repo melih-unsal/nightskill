@@ -124,6 +124,10 @@ roles:
     model: ANTHROPIC.MEDIUM
     max_tokens: 8000      # the medium tier thinks adaptively, and the thinking counts toward this cap
     effort: low
+  task_codegen:          # the same for the tasks you asked for (learn -t): a few tools from the screens of those tasks.
+    model: ANTHROPIC.SMALL  # built every task MEDIUM built, for less than half the price (docs/models.md)
+    max_tokens: 8000
+    effort: low
   verifier:
     model: ANTHROPIC.SMALL
     max_tokens: 500
@@ -161,8 +165,8 @@ roles:
     effort: low
     thinking: disabled
   task_planner:          # with learn -t: the supporting tasks yours need (find a contact, open an image, its size)
-    model: ANTHROPIC.MEDIUM
-    max_tokens: 3000      # the medium tier thinks adaptively, and the thinking counts toward this cap
+    model: ANTHROPIC.SMALL
+    max_tokens: 3000
     effort: low
   captcha:               # reads a text CAPTCHA, picks the tiles of an image puzzle (agents/captcha.py)
     model: ANTHROPIC.MEDIUM

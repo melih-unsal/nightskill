@@ -1,6 +1,6 @@
 %% codegen v1: the task of one codegen call. The app, the knowledge and the rules are in codegen_context.v1.md,
 %% the cached system prompt, so every call of a generation reads them at the cache price.
-%% Variables: only, failures, second_look, more, batch, caps, retry
+%% Variables: only, failures, second_look, more, batch, caps, retry, lost
 {% if only %}
 Only produce specs for these tools (earlier versions failed their tests, fix them): {{ only }}
 {% if failures %}
@@ -49,6 +49,16 @@ screen the route opens. Set `capability` to its id (the number after C#).
 - Several capabilities that are steps of one task (open Find and Replace, type the search text, Replace All) are
   one tool with their values as arguments; list the others in `missing` only when no tool covers them.
 {{ caps }}
+{% elif lost is defined and lost %}
+These tools are built already (each with what it does):
+{{ more }}
+The user asked for the tasks below, and no tool does them yet:
+{{ lost }}
+These tools were rejected before their test ran:
+{{ failures }}
+Build what is missing for each task, another way than the rejected ones. A task of several actions may be one tool, or
+several small ones that are called one after the other. A test sets up only with the tools built above or with a tool of
+this answer. Leave out a task that the tools above do already.
 {% elif more %}
 These tools are built already (each with what it does):
 {{ more }}

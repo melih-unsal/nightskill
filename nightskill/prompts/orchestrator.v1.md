@@ -96,7 +96,12 @@ Rules:
   that earlier groups did end to end, with the controls they used written down in their results (copy the task's
   words). Leave out a task a group only saw or could not finish.{% if reached %} Reached so far: {{ reached|join("; ") }}.{% endif %}
 
-- A task that reaches other people or cannot be undone (send, post, like, follow, delete your data) is learned up to
+{% if not account %}
+- A task that deletes, removes or archives something is learned to its end: the group adds an example item first, with a
+  name no other item has, deletes that one, says yes if the app asks ("Delete this task?"; some apps do not), and is done
+  as soon as the item is gone. Say so in the objective. Nothing that was there before is deleted.
+{% endif %}
+- A task that reaches other people or spends money (send, post, like, follow, buy{% if account %}), or changes your account (delete, archive{% endif %}) is learned up to
   the final click: open it, fill it in, write down the final control (role and name) without pressing it, then
   cancel. It counts as reached when every step is written down and only the final control was not pressed: its tool
   is built from that evidence and ships without a test.

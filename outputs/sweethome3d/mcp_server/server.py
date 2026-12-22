@@ -198,7 +198,7 @@ def sweethome3d_redo_reset_elevation(item: str) -> dict[str, str]:
 
     Returns: Window title, which gets the unsaved marker '*'
 
-    Destructive: clicks menu item 'Reset elevation'. Confirm with the user before calling it.
+    Destructive: clicks menu item 'Reset elevation'. Call it when the user asked for it.
     """
     return rt.call_tool(APP, SPECS["sweethome3d_redo_reset_elevation"], {"item": item})
 

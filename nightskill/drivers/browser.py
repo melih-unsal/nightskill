@@ -600,6 +600,7 @@ class BrowserDriver(UIDriver):
         self._watched: dict[str, list[str]] = {}  # host -> bot detection seen there (auto mode; kept for the run)
         self._frames: dict[str, Any] = {}  # id prefix of the last snapshot -> the frame its elements are in
         self._openers: list[Any] = []  # the windows under the popup the agent is in (empty: the app's own window)
+        self._confirm = False  # the last action was meant to delete or send: see Action.confirm
         self._dialog_log: list[str] = []  # browser dialogs since the last snapshot
         self._looked_at = ""  # the page url last looked at for it
         self.account_profile = False  # the window you signed in to with learn --account (accounts.py)
@@ -910,7 +911,8 @@ class BrowserDriver(UIDriver):
     async def _on_dialog(self, dialog: Any) -> None:
         """alert(), confirm(), prompt(): Playwright would dismiss each one, so a "Save this line?" confirm never
         saved and an alert's message was lost. Alerts are read and closed. A confirm is answered OK unless it asks
-        for something dangerous (delete, send, pay...), which is answered Cancel. A prompt is cancelled: there is
+        for something dangerous (delete, send, pay...), which is answered Cancel unless the action that brought it up
+        was meant to do just that (Action.confirm). A prompt is cancelled: there is
         nothing to type into it that the agent chose."""
         kind, text = dialog.type, " ".join((dialog.message or "").split())[:200]
         try:
@@ -919,7 +921,7 @@ class BrowserDriver(UIDriver):
             def is_hard_danger(_: str) -> bool:
                 return bool(CONFIRM_DANGER_RX.search(text))
         risky = is_hard_danger(text) or bool(CONFIRM_NO_RX.search(text)) or bool(CONFIRM_DANGER_RX.search(text))
-        accept = kind in ("alert", "beforeunload") or (kind == "confirm" and not risky)
+        accept = kind in ("alert", "beforeunload") or (kind == "confirm" and (self._confirm or not risky))
         try:
             await (dialog.accept() if accept else dialog.dismiss())
         except Exception:  # noqa: BLE001 - the page went away with its dialog
@@ -1197,6 +1199,7 @@ class BrowserDriver(UIDriver):
         return el
 
     async def act(self, action: Action) -> ActionResult:
+        self._confirm = action.confirm
         if self.page is not None:
             await self._live()
         page = self.page
@@ -1288,7 +1291,8 @@ class BrowserDriver(UIDriver):
                 else:
                     await self._pick_option(loc, action.text or "")
             await self.settle()
-            return ActionResult(ok=True, target=el, point=el.center if el is not None else None)
+            return ActionResult(ok=True, target=el, point=el.center if el is not None else None,
+                                note="; ".join(self._dialog_log) or None)  # what the browser asked, and the answer
         except Exception as exc:  # noqa: BLE001
             if action.kind == "click" and page is not None and page.is_closed() and "closed" in str(exc):
                 # A Close button that closed its own window (window.close()) while the click was finishing:

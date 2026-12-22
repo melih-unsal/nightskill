@@ -11,7 +11,7 @@ from pydantic.json_schema import SkipJsonSchema
 
 from nightskill.drivers.base import CUT_NAME
 from nightskill.drivers.words import OUTWARD_RX, fold
-from nightskill.runtime.ns_runtime import _written
+from nightskill.runtime.ns_runtime import _DESTROY_RX, _written
 
 
 class Lean(BaseModel):
@@ -130,7 +130,7 @@ class ToolSpec(Lean):
     destructive: SkipJsonSchema[bool | None] = None
     destructive_why: SkipJsonSchema[str | None] = None
     # Set by nightskill: controls flagged as dangerous that an argument picking an entry ("{contact}") must not name.
-    # The runtime asks for your approval when a call does.
+    # The runtime refuses a call that names one of them.
     never: SkipJsonSchema[list[str] | None] = None
     # Set by nightskill: built from a proven form (generation/forms.py), not by the model: it sets the form's fields or
     # reads them.
@@ -213,6 +213,24 @@ def _name_key(name: str) -> frozenset[str]:
     return frozenset(_NAME_SAME.get(w, w) for w in name.lower().split("_") if _NAME_SAME.get(w, w))
 
 
+def _made_before(spec: ToolSpec, n: int) -> bool:
+    """Whether the tool itself made the item that its step n acts on: it typed the name into a field that is no search
+    box and stored it ("Buy milk", Add), and then ticks "Mark Buy milk as done"."""
+    from nightskill.drivers.words import SEARCH_RX
+
+    named = set(re.findall(r"\{(\w+)\}", spec.steps[n].name or ""))
+    made: set[str] = set()
+    typed: set[str] = set()
+    for st in spec.steps[:n]:
+        if st.op == "type" and (st.role or "").lower() not in QUERY_ROLES | {"searchbox"} and not (
+                SEARCH_NAME.search(st.name or "") or SEARCH_RX.search(st.name or "")):
+            typed |= set(re.findall(r"\{(\w+)\}", st.text or ""))
+        elif (st.op == "key" and (st.keys or "").strip().lower() in ("return", "enter")) or (
+                st.op in ("click", "double_click") and STORE_NAME.search(st.name or "") and "{" not in (st.name or "")):
+            made |= typed
+    return bool(named) and named <= made
+
+
 def setup_problem(spec: ToolSpec, available: dict[str, "ToolSpec"],
                   existing: Callable[[str], bool] | None = None) -> str | None:
     """A test may only set up state with tools that are shipped too, and must create what it acts on.
@@ -222,7 +240,8 @@ def setup_problem(spec: ToolSpec, available: dict[str, "ToolSpec"],
     # "Delete {title}" acts on an item some tool created; a name that is only the parameter ("{flavor}")
     # picks one of the options the app always offers (a menu entry, a language), which needs no setup.
     acts_on_item = any(st.op in ("click", "double_click", "select") and re.search(r"\{\w+\}", st.name or "")
-                       and not re.fullmatch(r"\s*\{\w+\}\s*", st.name or "") for st in spec.steps)
+                       and not re.fullmatch(r"\s*\{\w+\}\s*", st.name or "") and not _made_before(spec, n)
+                       for n, st in enumerate(spec.steps))
     # Sample data other tools' tests create ("Test task 1"): expecting it needs a setup that creates it.
     sample = {a.value.strip().lower() for o in available.values() if o.name != spec.name
               for c in o.tests for a in c.args if len(a.value.strip()) > 3 and any(ch.isalpha() for ch in a.value)}
@@ -258,6 +277,24 @@ def setup_problem(spec: ToolSpec, available: dict[str, "ToolSpec"],
                 return f"test check uses {c.tool}, which changes the app: check with a tool that only reads"
             if not c.expect_contains.strip():
                 return "test check needs the text the read tool's answer must hold"
+    return None
+
+
+def deletes_what_was_there(spec: ToolSpec, app: dict[str, Any], existing: Callable[[str], bool] | None = None) -> str | None:
+    """Why the test of a tool that deletes must not run on a web app: a site has no fresh copy, so it may delete only an
+    item that its own setup added, under a name the app did not have."""
+    from nightskill.agents.safety import public_site
+
+    if app.get("kind") != "web" or not spec.destructive or spec.untested:
+        return None
+    if not spec.params:  # "Clear completed" takes whatever is there
+        return "its test deletes what others put there" if public_site(app.get("url") or "") else None
+    for case in spec.tests:
+        added = {a.value.strip().lower() for call in case.setup for a in call.args}
+        values = [a.value.strip() for a in case.args if a.value.strip()]
+        if not any(v.lower() in added and not (existing and existing(v)) for v in values):
+            return (f"its test deletes {', '.join(repr(v) for v in values) or 'an item'}, which may be the user's own: add an "
+                    "item with a new name in the TEST's `setup` (\"nightskill test 7\") and delete that one")
     return None
 
 
@@ -569,6 +606,7 @@ def fix_cell_steps(spec: ToolSpec) -> None:
 
 
 TOGGLE_LIKE = {"push button", "toggle button", "check box", "checkbox"}
+CHECKABLE = {"check box", "checkbox", "radio button", "radio", "switch"}
 # Buttons that confirm, close or open something: what they did is elsewhere, never their own state.
 NOT_A_TOGGLE = re.compile(r"(?<![a-z])(ok|cancel|close|apply|insert|save|open|new|print|help|next|back|finish|yes|no|delete|"
                           r"remove|add|create|send|search|find|replace|select|more|undo|redo|export|import|scale|resize|convert|crop|"
@@ -754,7 +792,11 @@ def validate_spec(spec: ToolSpec, allowed_evidence: set[int], results: list[dict
     for p in spec.params:
         if not p.name.isidentifier():
             return f"bad parameter name {p.name}"
-    if spec.steps[-1].op == "read" and spec.steps[-1].source == "state":
+    last = spec.steps[-1]
+    if (last.op == "read" and last.role in CHECKABLE and last.source in (None, "element") and spec.tests
+            and all((c.expect_equals or c.expect_contains or "").strip().lower() in ("checked", "unchecked") for c in spec.tests)):
+        last.source = "state"  # reading a checkbox gives its name: the test asks for its tick
+    if last.op == "read" and last.source == "state":
         for case in spec.tests:
             # "checked" is in "unchecked": a state is expected whole.
             if (case.expect_contains or "").strip().lower() in ("checked", "unchecked"):
@@ -829,9 +871,7 @@ def expectation_met(output: str, case: TestCase) -> bool:
 
 # Controls and tool names that remove or wipe data. "remove_contact" is destructive whatever the HTTP method
 # behind it, so the tool's own name counts as much as the buttons it clicks.
-DESTROY_RX = re.compile(
-    r"(?<![a-z])(delete|remove|clear|erase|purge|wipe|trash|discard|drop|destroy|bulk|reset|empty|uninstall|"
-    r"cancel (order|subscription|account)|log ?out|sign ?out)(?![a-z])", re.I)
+DESTROY_RX = _DESTROY_RX
 
 
 def _named(pattern: str, name: str) -> bool:
@@ -887,6 +927,8 @@ def annotate(spec: ToolSpec, flagged: set[tuple[str, str]] | None = None) -> Too
         if hits and _searched_for(spec, st):
             never += [n for n in hits if n not in never]
             continue
+        if re.fullmatch(r"\{\w+\}", st.name.strip()):
+            never += [n for n in hits if n not in never]
         hit = next(iter(hits), None)
         if not why and hit:
             why = f"clicks {st.role or 'control'} '{st.name}', which can be '{hit}', flagged as dangerous by exploration"
@@ -1035,11 +1077,12 @@ def confidence_from_evidence(spec: ToolSpec, seen: dict[str, set[str]], seen_css
 
 
 UNTESTED_NOTE = "Not tested, since it acts for real"
+ASKED_NOTE = "Call it when the user asked for it."
 
 
 def mark_untested(spec: ToolSpec, why: str) -> ToolSpec:
-    """A tool that acts for real ships without a test: destructive (every call waits for approval under the
-    default policy), and its description says so, with its confidence, to the agent that would call it."""
+    """A tool that acts for real ships without a test: destructive (a policy of the user's can
+    ask before each call), and its description says so, with its confidence, to the agent that would call it."""
     spec.untested = why
     spec.destructive = True
     spec.destructive_why = spec.destructive_why if (spec.destructive_why or "").startswith("acts for real") \
@@ -1047,7 +1090,8 @@ def mark_untested(spec: ToolSpec, why: str) -> ToolSpec:
     spec.read_only = False
     if UNTESTED_NOTE not in spec.description:
         spec.description = (f"{spec.description.rstrip()} {UNTESTED_NOTE} (it {why}); built from the controls seen "
-                            f"while exploring, confidence {spec.confidence:.2f}. Confirm with the user before calling it.")
+                            f"while exploring, confidence {spec.confidence:.2f}. "
+                            + ASKED_NOTE)
     if _written([s.model_dump() for s in spec.steps]) is not None and "`status`" not in spec.returns:
         spec.returns = ('`status`: "sent" when the app shows the message as sent, else "not confirmed" and why; '
                         f"`screen`: {spec.returns}")

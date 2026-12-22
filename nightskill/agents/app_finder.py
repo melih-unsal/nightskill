@@ -26,6 +26,7 @@ import yaml
 from langchain_core.messages import HumanMessage
 from pydantic import BaseModel, Field
 
+from nightskill.agents.safety import DEFAULT_RULE
 from nightskill.config import get_settings, load_apps_config, save_user_app
 from nightskill.log import get_logger
 from nightskill.models.llm import CallContext, invoke
@@ -36,7 +37,7 @@ log = get_logger(__name__)
 PACKAGE_RE = re.compile(r"^[a-z0-9][a-z0-9+.-]{1,62}$")
 URL_RE = re.compile(r"^(https?://|www\.)\S+$", re.I)
 DEFAULT_GOAL = ("Learn {title}: its main window, its menus and the most common tasks. "
-                "Do not change settings and do not delete data.")
+                f"{DEFAULT_RULE}.")
 
 
 class FinderError(RuntimeError):

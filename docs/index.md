@@ -87,8 +87,8 @@ Every video is a real run, sped up where the agents work.
     <video class="ns-video" src="videos/claude.mp4" poster="videos/posters/claude.jpg" controls muted loop playsinline preload="none"
            aria-label="Claude Code uses the tools; a delete waits for nightskill approve"></video>
 
-    Claude Code adds and completes tasks with one tool call each. The delete is destructive, so it waits until you run
-    `nightskill approve`, then runs once. Every call is in the audit log.
+    Claude Code adds and completes tasks with one tool call each. With `nightskill policy
+    todo --mode ask-destructive`, as here, a delete waits until you run `nightskill approve`. Every call is in the audit log.
     [Safety and approvals :octicons-arrow-right-24:](safety.md)
 
 === ":material-autorenew: Heal"
@@ -168,12 +168,12 @@ Those agents fit one-off tasks. nightskill is for the apps your agents use every
 - **Signed in as you.** `--account` learns Slack, WhatsApp and other apps with your account, in a separate window,
   and the driver itself refuses Send, Post and Delete while it learns ([Your own account](accounts.md)).
 - **Tools that act for real.** Sending a message or posting is learned up to the last control and ships untested
-  when the model is confident enough, and every call waits for your approval.
+  when the model is confident enough.
 - **Teach by doing.** An agent does a task once, in a web or desktop app, and `nightskill teach` makes it a tested tool
   with a description, a plan and arguments ([Teach](record.md)).
 - **Teach by showing.** `nightskill record` turns a task you do once into a tested tool ([Record](record.md)).
-- **Safe by default.** Tools that delete, overwrite, send or post wait for `nightskill approve`, and every call is
-  logged (`nightskill audit`) ([Safety](safety.md)).
+- **Safe while it learns.** It sends, posts and buys nothing, and deletes only what it added itself. Afterwards you choose
+  what asks you first (`nightskill policy`), and every call is logged (`nightskill audit`) ([Safety](safety.md)).
 - **Self-healing.** `nightskill heal` tests every tool and repairs the broken ones, nightly with `schedule`, and
   `diff` shows what changed.
 - **A shared hub.** Apps already learned install in one command, checked against their SHA-256; share yours with
@@ -247,11 +247,11 @@ Those agents fit one-off tasks. nightskill is for the apps your agents use every
 
 <div class="grid cards" markdown>
 
--   :material-shield-check:{ .lg .middle } **Safe by default**
+-   :material-shield-check:{ .lg .middle } **You are in control**
 
     ---
 
-    Tools that delete or overwrite data wait for your approval. Pick what runs, what asks and what never
+    Learning sends nothing and deletes nothing of yours. Pick what runs, what asks and what never
     runs, per app, and read the log of every call.
 
     [:octicons-arrow-right-24: Safety and approvals](safety.md)
@@ -331,7 +331,7 @@ Those agents fit one-off tasks. nightskill is for the apps your agents use every
 ## Real runs, real numbers
 
 Each row is a real run (LibreOffice Writer: four), straight from its `report.md`. The explorers ran on Claude
-Haiku and the code generator on Claude Sonnet.
+Haiku and the code generator on Claude Sonnet, as they still do when a whole app is learned.
 
 | App | What it is | Screens mapped | Actions seen (dangerous) | Verified tools | Cost of the run |
 | --- | --- | ---: | ---: | ---: | ---: |

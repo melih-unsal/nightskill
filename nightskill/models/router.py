@@ -27,7 +27,8 @@ BUILTIN_ROLES: dict[str, dict[str, Any]] = {
     "task_explorer": {"model": "ANTHROPIC.SMALL", "max_tokens": 3000, "effort": "low"},
     "researcher": {"model": "ANTHROPIC.SMALL", "max_tokens": 8000, "effort": "low", "thinking": "disabled"},
     "home_reader": {"model": "ANTHROPIC.SMALL", "max_tokens": 3000, "effort": "low", "thinking": "disabled"},
-    "task_planner": {"model": "ANTHROPIC.MEDIUM", "max_tokens": 3000, "effort": "low"},
+    "task_planner": {"model": "ANTHROPIC.SMALL", "max_tokens": 3000, "effort": "low"},
+    "task_codegen": {"model": "ANTHROPIC.SMALL", "max_tokens": 8000, "effort": "low"},
     "demonstrator": {"model": "ANTHROPIC.SMALL", "max_tokens": 3000, "effort": "low"},
     "teacher": {"model": "ANTHROPIC.SMALL", "max_tokens": 4000, "effort": "low"},
     "page_writer": {"model": "ANTHROPIC.SMALL", "max_tokens": 3500, "effort": "low", "thinking": "disabled"},
@@ -44,6 +45,7 @@ ROLES = (
     "memory_consolidator",
     "l0_promoter",
     "codegen",
+    "task_codegen",
     "verifier",
     "vision_fallback",
     "vision_locate",
@@ -165,7 +167,15 @@ class ModelRouter:
         return env or self.providers[provider]["tiers"][tier]
 
     def role_spec(self, role: str) -> dict[str, Any]:
-        raw = os.environ.get(f"NIGHTSKILL_ROLE_{role.upper()}") or self.roles.get(role)
+        raw = os.environ.get(f"NIGHTSKILL_ROLE_{role.upper()}")
+        if raw is None and role == "task_codegen":
+            # A model you chose for codegen (a local one, say) also writes the tools of the tasks you ask for.
+            raw = os.environ.get("NIGHTSKILL_ROLE_CODEGEN")
+            theirs = self.roles.get("codegen")
+            alias = theirs.get("model") if isinstance(theirs, dict) else theirs
+            if raw is None and role not in self.roles and alias and alias != "ANTHROPIC.MEDIUM":
+                raw = theirs
+        raw = raw or self.roles.get(role)
         if raw is None and role in BUILTIN_ROLES:  # a models.yaml from before the role existed
             raw = BUILTIN_ROLES[role]
         if raw is None:

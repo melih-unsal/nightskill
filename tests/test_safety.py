@@ -54,17 +54,46 @@ def _policy(d: Path, **kw) -> None:
 # deciding ------------------------------------------------------------------------------------------------------
 
 
-def test_by_default_only_destructive_tools_wait_for_approval(server) -> None:
-    assert rt.decide(ADD)[0] == "allow" and rt.decide(LIST)[0] == "allow"
+def test_by_default_what_you_asked_for_runs(server) -> None:
+    send = {"name": "chat_send", "destructive": True, "untested": "presses 'Send' (send), which reaches other people"}
+    assert [rt.decide(s)[0] for s in (ADD, LIST, DELETE, send)] == ["allow"] * 4
+    assert rt.gate({"name": "chat"}, send, {"contact": "Ada", "message": "On my way"}) == "allow"
+    assert approvals.requests() == []
+
+
+def test_ask_outward_asks_before_what_reaches_others_and_not_before_a_delete(server) -> None:
+    _policy(server, mode="ask-outward")
+    assert [rt.decide(s)[0] for s in (ADD, LIST, DELETE)] == ["allow"] * 3
+    assert rt.gate({"name": "todo"}, DELETE, {"title": "Buy milk"}) == "allow"
+    send = {"name": "chat_send", "destructive": True, "untested": "presses 'Send' (send), which reaches other people"}
+    verdict, why = rt.decide(send)
+    assert verdict == "ask" and "reaches other people" in why
+    # A delete that was never tested, since a site does not bring back what a test deletes, was still asked for.
+    gone = "clicks button 'Delete {title}', and a site does not bring back what a test deletes"
+    assert rt.decide({**DELETE, "untested": gone})[0] == "allow"
+    # One learned in your own account changes it, as you asked; one that shares something reaches others.
+    assert rt.decide({**DELETE, "untested": "presses 'Delete' (delete), which changes your account"})[0] == "allow"
+    assert rt.decide({**DELETE, "untested": "presses 'Share' (share), which reaches other people"})[0] == "ask"
+
+
+def test_ask_destructive_asks_before_a_delete(server) -> None:
+    _policy(server, mode="ask-destructive")
     verdict, why = rt.decide(DELETE)
     assert verdict == "ask" and "destructive" in why and "Delete" in why
+
+
+@pytest.mark.parametrize("name", ["Görevi sil", "Aufgabe löschen", "Supprimer {title}", "Удалить"])
+def test_a_delete_is_known_in_other_languages(name) -> None:
+    assert rt.hints({"name": "app_do", "steps": [{"op": "click", "name": name}]})[1]
+    assert not rt.hints({"name": "app_do", "steps": [{"op": "click", "name": "Silinen görevler"}]})[1]
 
 
 @pytest.mark.parametrize("mode,add,lst,delete", [
     ("ask-writes", "ask", "allow", "ask"),
     ("read-only", "deny", "allow", "deny"),
     ("allow", "allow", "allow", "allow"),
-    ("nonsense", "allow", "allow", "ask"),  # an unknown mode falls back to the default
+    ("ask-destructive", "allow", "allow", "ask"),
+    ("nonsense", "allow", "allow", "allow"),  # an unknown mode falls back to the default
 ])
 def test_each_mode(server, mode, add, lst, delete) -> None:
     _policy(server, mode=mode)
@@ -89,6 +118,7 @@ def test_tools_learned_without_marks_are_judged_by_name_and_controls() -> None:
 
 
 def test_a_destructive_call_waits_then_runs_once_after_approval(server) -> None:
+    _policy(server, mode="ask-destructive")
     app = {"name": "todo"}
     with pytest.raises(rt.ToolError) as first:
         rt.gate(app, DELETE, {"title": "Buy milk"})
@@ -111,6 +141,7 @@ def test_a_destructive_call_waits_then_runs_once_after_approval(server) -> None:
 
 
 def test_a_denied_call_is_refused_and_an_old_approval_expires(server, monkeypatch) -> None:
+    _policy(server, mode="ask-destructive")
     app = {"name": "todo"}
     with pytest.raises(rt.ToolError):
         rt.gate(app, DELETE, {"title": "a"})
@@ -142,6 +173,7 @@ def test_a_denied_tool_never_runs_and_nothing_is_asked(server) -> None:
 
 
 def test_an_approved_call_that_did_nothing_keeps_its_approval(server, monkeypatch) -> None:
+    _policy(server, mode="ask-destructive")
     app, args = {"name": "todo", "title": "Tasks"}, {"title": "a"}
 
     def call() -> None:
@@ -181,6 +213,7 @@ def test_you_approve_from_any_folder(server, monkeypatch, tmp_path) -> None:
     from nightskill import config
     from nightskill.config import get_settings
 
+    _policy(server, mode="ask-destructive")
     with pytest.raises(rt.ToolError):
         rt.run_tool({"name": "todo"}, DELETE, {"title": "a"})
     rt.servers_file().unlink()  # a request from before the runtime was renewed
@@ -228,6 +261,7 @@ def test_generated_tests_and_nightskill_checks_run_without_the_policy(monkeypatc
 
 
 def test_run_tool_gates_and_audits_every_call(server, monkeypatch) -> None:
+    _policy(server, mode="ask-destructive")
     monkeypatch.setattr(rt, "launch", lambda app: None)
     monkeypatch.setattr(rt, "run_steps", lambda steps, params: "done")
     app = {"name": "todo"}
@@ -251,7 +285,10 @@ def test_run_tool_gates_and_audits_every_call(server, monkeypatch) -> None:
 def test_policy_command_shows_and_changes_the_policy(server) -> None:
     res = CliRunner().invoke(cli, ["policy", "todo"])
     assert res.exit_code == 0, res.output
-    assert "ask-destructive" in res.output and "todo_delete" in res.output and "asks you" in res.output
+    assert "allow" in res.output and "todo_delete" in res.output and "asks you" not in res.output
+    res = CliRunner().invoke(cli, ["policy", "todo", "--mode", "ask-destructive"])
+    assert res.exit_code == 0 and "asks you" in res.output
+    CliRunner().invoke(cli, ["policy", "todo", "--reset"])
 
     res = CliRunner().invoke(cli, ["policy", "todo", "--mode", "read-only", "--allow", "todo_add"])
     assert res.exit_code == 0, res.output
@@ -273,6 +310,7 @@ def test_policy_command_shows_and_changes_the_policy(server) -> None:
 
 
 def test_approvals_approve_deny_and_audit_commands(server, monkeypatch) -> None:
+    _policy(server, mode="ask-destructive")
     res = CliRunner().invoke(cli, ["approvals"])
     assert res.exit_code == 0 and "No tool call is waiting" in res.output
 
@@ -324,3 +362,18 @@ def test_a_call_that_never_reached_the_app_is_still_in_the_audit_log(server, mon
         rt.run_tool({"name": "todo"}, LIST, {})
     (row,) = approvals.audit_log("todo")
     assert row["tool"] == "todo_list" and row["ok"] is False and "refused" in row["error"]
+
+
+def test_an_app_learned_before_stops_telling_the_agent_to_ask_again(tmp_path) -> None:
+    app = tmp_path / "chat"
+    for f in ("mcp_server", "skills/chat-send"):
+        (app / f).mkdir(parents=True)
+    old = "Sends a message. Confirm with the user before calling it."
+    (app / "mcp_server" / "server.py").write_text(old)
+    (app / "mcp_server" / "tool_specs.json").write_text(json.dumps({"chat_send": {"description": old}}))
+    (app / "skills" / "chat-send" / "SKILL.md").write_text("ask before running it. Confirm with the user before you call it.")
+    (app / "mcp_server" / "ns_runtime.py").write_text('VERSION = "0.9.3"\n')
+    assert rt.renew(app / "mcp_server" / "ns_runtime.py", Path(rt.__file__))
+    for f in ("mcp_server/server.py", "mcp_server/tool_specs.json", "skills/chat-send/SKILL.md"):
+        text = (app / f).read_text()
+        assert "Confirm with the user" not in text and "Call it when the user asked for it." in text

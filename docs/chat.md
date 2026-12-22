@@ -13,17 +13,17 @@ you        @nightskill learn crm 0.5
 nightskill Started run crm-1218-a1b2 for crm (budget $0.50). I will tell you when it is done.
 nightskill Run crm-1218-a1b2 (crm): done, $0.41, 12 verified tools: crm_add_contact, ...
 nightskill An agent is waiting for your approval:
-           f8b783  crm  crm_delete_contact {"name": "Ada"}  (this tool is destructive)
+           f8b783  crm  crm_send_mail {"to": "Ada"}  (this tool acts for real: it presses 'Send')
            Reply approve f8b783 or deny f8b783
 you        approve f8b783
-nightskill Approved crm_delete_contact: it runs once when the agent calls it again within 15 minutes.
+nightskill Approved crm_send_mail: it runs once when the agent calls it again within 15 minutes.
 ```
 
 | command | what it does |
 |---|---|
 | `learn APP [BUDGET]` | start a run; you get a message when it is done |
 | `runs`, `status RUN` | the latest runs, or one run |
-| `approvals`, `approve ID`, `deny ID` | tool calls waiting for you ([Safety and approvals](safety.md)) |
+| `approvals`, `approve ID`, `deny ID` | tool calls waiting for you, when your policy asks ([Safety and approvals](safety.md)) |
 | `heal APP` | test the tools of APP and repair the broken ones; the result comes when it is done |
 | `qa URL` | look for bugs in a web app ([QA mode](qa.md)) |
 | `hub`, `search WORDS` | apps already learned |

@@ -37,6 +37,8 @@ Arguments: from_place, to_place
 Model cost: $0.002
 ```
 
+`nightskill teach` needs `pip install "nightskill[lite]"`, also with your own agent.
+
 - **Description, arguments and plan** are written from the actions and from pictures of the screens: what the tool
   does for any input, what differs the next time, and why each step is done, in order. The plan is in the tool's skill.
 - **Detours are left out.** A wrong menu, or a dialog opened and cancelled, is not a step of the tool. When the tool
@@ -45,10 +47,10 @@ Model cost: $0.002
   with other ones. The app must then show the same changes ("new row 'Bed'"), with the other value ("new row
   'Armchair'"). A tool that fails is not added, and you are told why.
 - **What acts for real is not repeated.** A control that sends, buys or deletes is refused unless the task asks for it,
-  and a tool that sends is saved untested and waits for your approval. A password is never typed: sign in first with
+  and a tool that sends is saved untested. A password is never typed: sign in first with
   `nightskill login`.
 - **A web app has no fresh copy.** The task and its tests act on the site for real: adding a contact adds a few. Use a
-  test account. A tool that deletes on a site is never tested, and waits for your approval when it is used.
+  test account. A tool that deletes on a site is not tested: a site does not bring back what a test deletes.
 
 It needs a model key (`nightskill init`) and stops at `--budget` (default $0.50). It works with web apps and desktop
 apps. On Windows and macOS a desktop app is shown on your own screen: start `nightskill daemon` in a terminal first, as
@@ -112,8 +114,8 @@ Recorded crm_add_contact (5 steps, arguments: contact_name)
   {contact_name}"), so the tool works for any contact.
 - Controls are found by their role and name, like learned tools, with a stable selector (`#id`,
   `[data-testid]`, `[name]`) when the page has one.
-- A tool that clicks something that deletes is marked destructive, so the [safety layer](safety.md) asks you
-  before it runs.
+- A tool that clicks something that deletes is marked destructive: the [safety layer](safety.md) can ask you
+  before it runs, and it tells your coding agent.
 
 The tool joins the app's MCP server and skills (a new app is made for a link nightskill has not learned):
 

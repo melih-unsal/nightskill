@@ -24,7 +24,7 @@ EXTRAS = {
     "langgraph": "server", "langchain": "server", "langchain_core": "server", "langchain_anthropic": "server",
     "langchain_openai": "server", "langchain_google_genai": "server", "sqlalchemy": "server", "psycopg": "server",
     "pgvector": "server", "fastapi": "server", "uvicorn": "server", "redis": "server", "hatchet_sdk": "server",
-    "langfuse": "server", "fastembed": "server", "fastmcp": "server",
+    "langfuse": "server", "fastembed": "server", "fastmcp": "lite",  # teach --mcp, which opens apps too
     "playwright": "lite", "pgserver": "lite", "pixeltable_pgserver": "lite", "fakeredis": "lite",
     "mss": "sandbox", "cryptography": "sandbox", "django": "demo",
     "uiautomation": "windows", "ApplicationServices": "macos", "Quartz": "macos",

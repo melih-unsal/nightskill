@@ -84,6 +84,11 @@ MESSAGE_RX = _rx(r"message|mesaj\w*|nachricht\w*|mensaje\w*|mensage[mn]\w*|messa
                  _COMPOSE_JOINED)
 
 
+# Removes something, in a language other than English ("Görevi sil", "Aufgabe löschen": the verb may come last).
+REMOVE_RX = _rx(
+    r"sil(?:in|iniz)?|kaldır(?:ın)?|temizle(?:yin)?|löschen|entfernen|supprimer|effacer|eliminar|borrar|excluir|apagar|"
+    r"elimina|cancella|verwijderen|usuń|удалить", "删除|刪除|削除|삭제|حذف")
+
 # Never pressed while exploring any app, whatever the objective says: it reaches others, pays, or ends the session.
 # The other languages' side of agents/safety.py DANGER_RX.
 HARD_RX = _rx(

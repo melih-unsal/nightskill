@@ -48,6 +48,8 @@ def test_a_question_waits_for_your_answer_and_events_never_hold_it(monkeypatch) 
 
     sent: list[tuple[str, dict[str, Any]]] = []
 
+    import nightskill.agents.orchestrator  # noqa: F401  (imported later, it would take the patched emit as its own)
+
     async def fake_emit(run_id: str, type_: str, payload: dict[str, Any], **kw: Any) -> None:
         sent.append((type_, payload))
 
@@ -293,7 +295,8 @@ def test_frames_hover_menus_postbacks_dialogs_and_popups_of_a_classic_asp_app(st
         srv.shutdown()
 
 
-def test_a_dangerous_confirm_is_cancelled_and_an_alert_is_reported(chromium: None) -> None:
+@pytest.mark.parametrize("asked,expected", [(False, "kept"), (True, "deleted")])
+def test_a_dangerous_confirm_is_cancelled_unless_it_was_asked_for(chromium: None, asked: bool, expected: str) -> None:
     page = """<button onclick="r.textContent = confirm('Delete this event permanently?') ? 'deleted' : 'kept'">Delete</button>
 <button onclick="alert('Cost must be a number')">Check</button><p id=r></p>"""
 
@@ -304,7 +307,8 @@ def test_a_dangerous_confirm_is_cancelled_and_an_alert_is_reported(chromium: Non
         await drv.launch({"name": "dialogs", "kind": "web", "url": "about:blank"})
         try:
             await drv.page.set_content(page)
-            await drv.act(Action(kind="click", selector={"role": "button", "name": "Delete"}))
+            res = await drv.act(Action(kind="click", selector={"role": "button", "name": "Delete"}, confirm=asked))
+            assert "Delete this event permanently?" in (res.note or "") and ("(OK)" in res.note) is asked
             await drv.act(Action(kind="click", selector={"role": "button", "name": "Check"}))
             snap = await drv.snapshot()
             return await drv.page.text_content("#r") or "", snap.messages
@@ -312,7 +316,7 @@ def test_a_dangerous_confirm_is_cancelled_and_an_alert_is_reported(chromium: Non
             await drv.close()
 
     result, messages = asyncio.run(go())
-    assert result == "kept"
+    assert result == expected
     assert any("Cost must be a number" in m for m in messages)
 
 

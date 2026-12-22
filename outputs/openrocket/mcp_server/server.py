@@ -56,7 +56,7 @@ def openrocket_delete_configuration() -> dict[str, str]:
 
     Returns: Remaining configuration names
 
-    Destructive: clicks push button 'Delete Configuration'. Confirm with the user before calling it.
+    Destructive: clicks push button 'Delete Configuration'. Call it when the user asked for it.
     """
     return rt.call_tool(APP, SPECS["openrocket_delete_configuration"], {})
 
@@ -184,7 +184,7 @@ def openrocket_reset_launch_conditions() -> dict[str, str]:
 
     Returns: simulation rows
 
-    Destructive: clicks push button 'Reset to default'. Confirm with the user before calling it.
+    Destructive: clicks push button 'Reset to default'. Call it when the user asked for it.
     """
     return rt.call_tool(APP, SPECS["openrocket_reset_launch_conditions"], {})
 

@@ -1,28 +1,42 @@
 ---
-description: "Which tools of a learned app run, which wait for your approval and which never run, and the audit log of every call."
+description: "What nightskill does and does not do while it learns, which tools of a learned app run, ask you first or never run, and the audit log of every call."
 ---
 
 # Safety and approvals
 
-An agent with a tool that deletes things can delete the wrong things. Every MCP server nightskill generates
-checks each call against a policy first, asks you before the risky ones run, and writes down every call.
+Every MCP server nightskill generates checks each call against a policy that you can change, and writes down every call.
 
 ## What happens by default
 
-Tools that delete or overwrite data wait for your approval. Everything else runs.
+- **You ask your agent for it, and the tool does it.** Nobody asks you a second time: a message is sent, a task is deleted,
+  and when the app asks "Delete this task?", the tool answers yes.
+- **While it learns, nothing is sent, posted or bought**, and only what nightskill added itself is deleted
+  ([below](#while-it-learns)).
+- A tool that opens an entry by its name refuses a name that is a dangerous button of the app ("Delete all").
+
+Your coding agent has its own question before it calls a tool. That one is not nightskill's: allow the tool there.
+
+## To be asked first
+
+Up to 0.9.3 what sends, posts, buys or deletes waited for you. To get that back for an app:
+
+```bash
+nightskill policy APP --mode ask-outward       # what sends, posts or buys
+nightskill policy APP --mode ask-destructive   # and what deletes or overwrites
+```
 
 ```text
-agent   todo_delete("Buy milk")
-server  todo_delete needs the user's approval before it runs: this tool is destructive (clicks 'Delete {title}').
-        Ask the user to approve request b358b8 (`nightskill approve b358b8`), then call it again with the same
-        arguments.
+agent   chat_send("Ada", "On my way")
+server  chat_send needs the user's approval before it runs: this tool acts for real: it presses 'Send' (send), which
+        reaches other people. Ask the user to approve request b358b8 (`nightskill approve b358b8`), then call it
+        again with the same arguments.
 you     nightskill approve b358b8
-agent   todo_delete("Buy milk")      runs, once
+agent   chat_send("Ada", "On my way")      runs, once
 ```
 
 <video class="ns-video" src="../videos/claude.mp4" poster="../videos/posters/claude.jpg" controls muted loop playsinline preload="metadata"
        aria-label="Claude Code adds and completes tasks with the learned tools; the delete waits for nightskill approve"></video>
-<span class="ns-caption">Claude Code adds two tasks and completes one with the learned tools. The delete waits until <code>nightskill approve</code>, then runs once.</span>
+<span class="ns-caption">With <code>--mode ask-destructive</code>: the delete waits until <code>nightskill approve</code>, then runs once.</span>
 
 With `nightskill chat serve` running, the request also reaches you in [Slack or WhatsApp](chat.md), and
 `approve b358b8` there works the same. An approval is for one call: the same tool with the same arguments, within
@@ -30,7 +44,19 @@ With `nightskill chat serve` running, the request also reaches you in [Slack or 
 request. `nightskill deny ID` refuses it, and the agent is told not to call it again.
 
 A tool is destructive when nightskill saw it remove rows in its tests, when it clicks a control that removes or wipes
-data ("Delete", "Clear all", "Sign out"), when its name says so (`crm_remove_contact`), or when it acts for real.
+data ("Delete", "Clear all", "Sign out"), when its name says so (`crm_remove_contact`), or when it acts for real. The
+server marks it with `destructiveHint`, so your coding agent may still ask you itself before it calls it.
+
+## While it learns
+
+- On a public site, nothing that was there before is deleted. An app you only gave the name or address of is treated the
+  same. When a task you asked for is to delete something, nightskill adds an example item, deletes that one, and answers
+  the question that comes up, so the tool knows the whole way.
+- The tool's own test on a site deletes only an item it added a moment before. When nightskill finds no such test, the
+  tool ships untested and says so.
+- Your own rules in the goal ("Never delete a part") always stand.
+- In your own account (`learn --account`) nothing is deleted at all: the task is learned up to its last control.
+- [`teach`](record.md) does the task you describe, for real. "Delete the task Buy milk" deletes it.
 
 ## Tools that act for real
 
@@ -46,8 +72,7 @@ can be asked to "send Ada a message":
 - The tool is never tested, since its test would send. It ships when its controls were all seen and its confidence
   is at least `NIGHTSKILL_GEN_UNTESTED_MIN_CONFIDENCE` (0.8 by default); below that, it is reported as failed with
   the reason.
-- A tool that ships this way is destructive, so it waits for your approval on every call under the default policy.
-  Its description tells the calling agent that it was not tested and how confident nightskill is, and `report.md`
+- It runs when your agent calls it, or asks you first when you set that ([above](#to-be-asked-first)). Its description tells the calling agent that it was not tested and how confident nightskill is, and `report.md`
   lists it under "Shipped without a test" with its confidence and evidence.
 
 ## The commands
@@ -56,18 +81,20 @@ can be asked to "send Ada a message":
 nightskill approvals [--all]          the calls waiting for you, in every app on this machine
 nightskill approve ID | deny ID       let one call run, or refuse it
 nightskill policy APP                 every tool of APP and what happens when an agent calls it
-nightskill policy APP --mode MODE     ask-destructive (default), ask-writes, read-only or allow
+nightskill policy APP --mode MODE     allow (default), ask-outward, ask-destructive,
+                                      ask-writes or read-only
 nightskill policy APP --allow T --ask T --deny T    rules for single tools; T may be a pattern (todo_*)
 nightskill policy APP --no-audit      stop writing the audit log; --reset goes back to the default
 nightskill audit APP [--limit 20]     the last calls: when, which tool, with what, the decision, how it went
 ```
 
-| mode | tools that only read | tools that change the app | destructive tools |
-|---|---|---|---|
-| `ask-destructive` (default) | run | run | ask you |
-| `ask-writes` | run | ask you | ask you |
-| `read-only` | run | never run | never run |
-| `allow` | run | run | run |
+| mode | tools that only read | tools that change the app | tools that delete | tools that send, post or buy |
+|---|---|---|---|---|
+| `allow` (default) | run | run | run | run |
+| `ask-outward` | run | run | run | ask you |
+| `ask-destructive` | run | run | ask you | ask you |
+| `ask-writes` | run | ask you | ask you | ask you |
+| `read-only` | run | never run | never run | never run |
 
 Rules for single tools come before the mode: `deny` first, then `allow`, then `ask`.
 
