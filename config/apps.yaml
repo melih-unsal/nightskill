@@ -237,24 +237,18 @@ apps:
     startup_timeout: 60
     reset: rm -rf "$HOME/.java/.userPrefs/OpenRocket" "$HOME/.openrocket" "$HOME/Documents/"*
     goal: >
-      Learn the model rocket simulator on the design it opens with, OpenRocket's example "A simple model rocket"
-      (~/Documents/simple-rocket.ork). On the "Flight simulations" tab: run all simulations with "Run simulations"
-      and read the results table (each row: Name, Configuration (the motor, as [C6-5]), Apogee, Max. velocity, Time
-      to apogee, Flight time, Optimum delay); add a simulation with "New simulation". On "Motors & Configuration":
-      change the motor of a configuration with "Select motor": in "Select a rocket motor" type the motor name
-      (C6, D12) into the field after "Search:", press shift+Tab and Down (the table's rows are not clickable: this
-      selects the first motor found, "Select thrust curve:" then shows it), type the delay in seconds into the
-      field of "Ejection charge delay:", and click "OK". On the "Rocket design" tab: change component parameters
-      (nose cone shape and length, body tube length, fin count, fin height). Click a part's row in the component
-      tree (tree item "Nose cone", "Body tube", "Trapezoidal fin set") and then the "Edit" button next to the tree
-      (or double-click the row). The dialog title names the component ("Nose Cone configuration"); its number
-      fields are spin buttons named by their labels (Length, Number of fins, Height): type the value and press Tab
-      so it takes effect, then click "OK". Save with ctrl+s, or under a new name with ctrl+shift+s (the file
-      dialogs open in ~/Documents: type <name>.ork into "File Name:" and click "Save"; ctrl+o opens a design the
-      same way). The design is already open when the app starts: there is no need to open it. Never click the
-      buttons under "Add new component" (Stage, Nose Cone, Body Tube, Transition, Trapezoidal ...): they add parts
-      to the rocket, and never the "Parts Library" or preset combo box of a component dialog. Never rename the
-      design, never quit the app and never close its window.
+      Learn OpenRocket, the model rocket simulator, as a rocket designer uses it, on the design it opens with
+      ("A simple model rocket", ~/Documents/simple-rocket.ork, already open). Learn to read and change
+      everything a designer tunes to make a rocket fly higher, safer or land closer: the parameters of each part
+      in the component tree (nose cone shape, length and wall thickness; body tube length and diameter; the fin
+      set's count, root chord, tip chord, height, sweep and cross section; the parachute's diameter; the launch
+      lug; mass components), the motor and its ejection delay of each flight configuration, the launch
+      conditions of a simulation (wind speed, launch rod length and angle, launch site altitude), and the
+      results: the design's mass, length, stability (calibers), CG and CP shown on the design view, and each
+      simulation's apogee, velocities, flight time and optimum delay. Also learn to save the design, save it
+      under a new name, open a design, and export a simulation's data. Never use the buttons under "Add new
+      component" (they add parts), never delete a part, never rename the design, never quit the app and never
+      close its window.
     tool_hint: >-
       run all simulations and read each simulation's name, motor, apogee, max velocity, time to apogee, flight time
       and optimum delay; set the motor of a configuration; add a simulation; set the nose cone shape and length; set

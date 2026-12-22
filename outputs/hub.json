@@ -1,5 +1,5 @@
 {
-  "generated": "2026-12-21T20:52:16+00:00",
+  "generated": "2026-12-22T01:56:14+00:00",
   "apps": [
     {
       "name": "abiword",
@@ -2518,60 +2518,221 @@
       "kind": "desktop",
       "platform": "linux",
       "launch": "mkdir -p \"$HOME/.java/.userPrefs/OpenRocket\" \"$HOME/Documents\"; cp \"/opt/openrocket/examples/A simple model rocket.ork\" \"$HOME/Documents/simple-rocket.ork\"; printf '<?xml version=\"1.0\" encoding=\"UTF-8\" standalone=\"no\"?>\\n<!DOCTYPE map SYSTEM \"http://java.sun.com/dtd/preferences.dtd\">\\n<map MAP_XML_VERSION=\"1.0\">\\n<entry key=\"CheckUpdates\" value=\"false\"/>\\n<entry key=\"CheckBetaUpdates\" value=\"false\"/>\\n<entry key=\"IgnoreWelcome_24.12\" value=\"true\"/>\\n<entry key=\"ShowSaveRocketInfo\" value=\"false\"/>\\n<entry key=\"defaultDirectory\" value=\"%s/Documents\"/>\\n</map>\\n' \"$HOME\" > \"$HOME/.java/.userPrefs/OpenRocket/prefs.xml\"; /opt/openrocket/bin/openrocket -Duser.home=\"$HOME\" -Xbootclasspath/a:/usr/share/java/java-atk-wrapper.jar -Djavax.accessibility.assistive_technologies=org.GNOME.Accessibility.AtkWrapper -Dopenrocket.ignore-jre=true -jar /opt/openrocket/OpenRocket-24.12.jar \"$HOME/Documents/simple-rocket.ork\"",
-      "about": "Learn the model rocket simulator on the design it opens with, OpenRocket's example \"A simple model rocket\" (~/Documents/simple-rocket.ork). On the \"Flight simulations\" tab: run all simulations with \"Run simulations\" and read the results table (each row: Name, Configuration (the motor, as [C6-5]), Ap",
+      "about": "Learn OpenRocket, the model rocket simulator, as a rocket designer uses it, on the design it opens with (\"A simple model rocket\", ~/Documents/simple-rocket.ork, already open). Learn to read and change everything a designer tunes to make a rocket fly higher, safer or land closer: the parameters of ea",
       "tools": [
         {
-          "name": "openrocket_set_nose_cone",
-          "description": "Sets the nose cone length (and optionally the shape) in the Nose Cone configuration dialog and applies it with OK. Returns the Length now shown after reopening is not needed; returns the design window title.",
+          "name": "openrocket_add_simulation",
+          "description": "Adds a new flight simulation with the given average windspeed and launch altitude, runs it, and returns the simulations table.",
           "by": [
             "melih-unsal"
           ]
         },
         {
-          "name": "openrocket_set_body_tube_length",
-          "description": "Sets the body tube length in the Body Tube configuration dialog and applies it with OK. Returns the design window title.",
+          "name": "openrocket_delete_configuration",
+          "description": "Deletes the currently selected flight configuration. Returns the options of the Flight configuration combo box.",
           "by": [
             "melih-unsal"
           ]
         },
         {
-          "name": "openrocket_set_fins",
-          "description": "Sets the number of fins of the trapezoidal fin set and applies it with OK. Returns the design window title.",
+          "name": "openrocket_duplicate_component",
+          "description": "Duplicates a component of the rocket design tree. Returns the tree items after duplicating.",
           "by": [
             "melih-unsal"
           ]
         },
         {
-          "name": "openrocket_list_motors",
-          "description": "Lists the motor mounts and their motors of the current flight configuration on the Motors & Configuration tab.",
+          "name": "openrocket_duplicate_configuration",
+          "description": "Duplicates the selected motor configuration of the design, adding a new configuration. Returns the motors table rows.",
           "by": [
             "melih-unsal"
           ]
         },
         {
-          "name": "openrocket_list_configurations",
-          "description": "Lists the flight configurations and the motors mounted in the open design on the Motors & Configuration tab. Returns the visible configuration label and motors such as [A8-3] and [B4-4].",
+          "name": "openrocket_edit_simulation",
+          "description": "Edits a simulation's name and wind and altitude conditions, then returns the simulation rows.",
           "by": [
             "melih-unsal"
           ]
         },
         {
-          "name": "openrocket_read_file_name",
-          "description": "Reads the window title of the open design, which holds the design name and its file name. Returns the window title.",
+          "name": "openrocket_move_component_down",
+          "description": "Moves a component of the rocket design (e.g. Nose cone) one position down in the component tree. Returns the component tree item names in their new order.",
+          "by": [
+            "melih-unsal"
+          ]
+        },
+        {
+          "name": "openrocket_read_component_analysis",
+          "description": "Reads the window 'Component analysis': its tables General, Stability, Drag characteristics, Roll dynamics and its fields, without changing anything.",
+          "by": [
+            "melih-unsal"
+          ]
+        },
+        {
+          "name": "openrocket_read_configuration",
+          "description": "Reads every setting of a row of 'Rocket design' without changing it. item: A simple model rocket, Sustainer, Nose cone, Body tube, Parachute, Shock cord, Wadding, Launch lug, Trapezoidal fin set, Centering ring, Inner Tube, Engine block.",
+          "by": [
+            "melih-unsal"
+          ]
+        },
+        {
+          "name": "openrocket_read_openrocket_debug_log",
+          "description": "Reads the window 'OpenRocket debug log': its table and its fields, without changing anything.",
+          "by": [
+            "melih-unsal"
+          ]
+        },
+        {
+          "name": "openrocket_read_rocket_optimization",
+          "description": "Reads the window 'Rocket optimization' and its fields, without changing anything.",
+          "by": [
+            "melih-unsal"
+          ]
+        },
+        {
+          "name": "openrocket_read_scale_design",
+          "description": "Reads the window 'Scale design' and its fields, without changing anything.",
+          "by": [
+            "melih-unsal"
+          ]
+        },
+        {
+          "name": "openrocket_read_simulation",
+          "description": "Reads every setting of a row of 'Flight simulations' without changing it.",
+          "by": [
+            "melih-unsal"
+          ]
+        },
+        {
+          "name": "openrocket_read_simulations",
+          "description": "Reads the Flight simulations table: each simulation's name and motor with its results (apogee, max velocity, time to apogee, flight time, optimum delay) as records.",
+          "by": [
+            "melih-unsal"
+          ]
+        },
+        {
+          "name": "openrocket_reset_launch_conditions",
+          "description": "Opens a new simulation dialog, resets launch conditions to default, then cancels. Returns the simulation rows.",
           "by": [
             "melih-unsal"
           ]
         },
         {
           "name": "openrocket_run_simulations",
-          "description": "Runs all flight simulations of the open design on the Flight simulations tab. Returns the simulation rows with name, configuration, apogee, max velocity, time to apogee, flight time and optimum delay.",
+          "description": "Runs all flight simulations and returns the refreshed results table with each simulation's name, motor, apogee, velocity and times.",
+          "by": [
+            "melih-unsal"
+          ]
+        },
+        {
+          "name": "openrocket_save_as_overwrite",
+          "description": "Saves the open rocket design under a different file name with File > Save as, confirming overwrite if the name exists. Returns the window title.",
+          "by": [
+            "melih-unsal"
+          ]
+        },
+        {
+          "name": "openrocket_save_decal",
+          "description": "Exports a decal image of the design as a PNG file. Returns the window title.",
+          "by": [
+            "melih-unsal"
+          ]
+        },
+        {
+          "name": "openrocket_save_default_launch_conditions",
+          "description": "Saves the launch conditions of a new simulation as the defaults for future simulations, then closes the dialog without adding it. Returns the simulation table rows.",
           "by": [
             "melih-unsal"
           ]
         },
         {
           "name": "openrocket_save_design_as",
-          "description": "Saves the open design under a new bare file name in the Documents folder. Returns the window title showing the new file name.",
+          "description": "Saves the open design under a new file name in the current folder. Returns the window title with the new name.",
+          "by": [
+            "melih-unsal"
+          ]
+        },
+        {
+          "name": "openrocket_scale_design",
+          "description": "Scales the rocket by a percentage. Returns the scale dialog values read back after the change.",
+          "by": [
+            "melih-unsal"
+          ]
+        },
+        {
+          "name": "openrocket_set_body_tube",
+          "description": "Changes any settings of 'Body tube' in one call: Length, Outer diameter, Automatic, Inner diameter, Filled, Component material, Component finish, This component is a motor mount and 7 more. Give only what should change. openrocket_read_configuration shows them all.",
+          "by": [
+            "melih-unsal"
+          ]
+        },
+        {
+          "name": "openrocket_set_centering_ring",
+          "description": "Changes any settings of 'Centering ring' in one call: Thickness, Outer diameter, Automatic, Inner diameter, Position relative to, Component material, Override mass, Override center of gravity CG and 3 more. Give only what should change. openrocket_read_configuration shows them all.",
+          "by": [
+            "melih-unsal"
+          ]
+        },
+        {
+          "name": "openrocket_set_ignition",
+          "description": "Sets when the selected motor configuration ignites (Automatic, Launch or First eject) for one configuration or for all. Returns the configuration table rows after the change.",
+          "by": [
+            "melih-unsal"
+          ]
+        },
+        {
+          "name": "openrocket_set_launch_lug",
+          "description": "Changes any settings of 'Launch lug' in one call: Length, Outer diameter, Inner diameter, Thickness, Instance Count, Instance Separation, Position relative to, Rotation and 8 more. Give only what should change. openrocket_read_configuration shows them all.",
+          "by": [
+            "melih-unsal"
+          ]
+        },
+        {
+          "name": "openrocket_set_mass_component",
+          "description": "Changes any settings of 'Wadding' in one call: Mass type, Mass, Approximate density, Length, Diameter, Automatic, Position relative to, Radial distance and 6 more. Give only what should change. openrocket_read_configuration shows them all.",
+          "by": [
+            "melih-unsal"
+          ]
+        },
+        {
+          "name": "openrocket_set_motor",
+          "description": "Sets the motor of the current flight configuration, e.g. [B4-4]. Returns the selected configuration shown in the Flight configuration combo box.",
+          "by": [
+            "melih-unsal"
+          ]
+        },
+        {
+          "name": "openrocket_set_nose_cone",
+          "description": "Changes any settings of 'Nose cone' in one call: Nose cone shape, Length, Base diameter, Wall thickness, Filled, Flip to tail cone, Component material, Component finish and 10 more. Give only what should change. openrocket_read_configuration shows them all.",
+          "by": [
+            "melih-unsal"
+          ]
+        },
+        {
+          "name": "openrocket_set_parachute",
+          "description": "Changes any settings of 'Parachute' in one call: Diameter, Material, Drag coefficient CD, Number of lines, Line length, Position relative to, Packed length, Packed diameter and 8 more. Give only what should change. openrocket_read_configuration shows them all.",
+          "by": [
+            "melih-unsal"
+          ]
+        },
+        {
+          "name": "openrocket_set_shock_cord",
+          "description": "Changes any settings of 'Shock cord' in one call: Shock cord length, Shock cord material, Position relative to, Packed length, Packed diameter, Automatic, Radial distance, Radial direction and 5 more. Give only what should change. openrocket_read_configuration shows them all.",
+          "by": [
+            "melih-unsal"
+          ]
+        },
+        {
+          "name": "openrocket_set_stage",
+          "description": "Changes any settings of 'Sustainer' in one call: Override mass, Override center of gravity CG, Override coefficient of drag CD. Give only what should change. openrocket_read_configuration shows them all.",
+          "by": [
+            "melih-unsal"
+          ]
+        },
+        {
+          "name": "openrocket_set_trapezoidal_fin_set",
+          "description": "Changes any settings of 'Trapezoidal fin set' in one call: Number of fins, Fin cant, Root chord, Tip chord, Height, Sweep length, Sweep angle, Fin cross section and 16 more. Give only what should change. openrocket_read_configuration shows them all.",
           "by": [
             "melih-unsal"
           ]
@@ -2580,14 +2741,14 @@
       "contributors": [
         {
           "github": "melih-unsal",
-          "tools": 8
+          "tools": 31
         }
       ],
-      "cost_usd": 0.2906,
-      "screens": 97,
-      "actions": 267,
-      "run_id": "openrocket-12211953-9002",
-      "learned_at": "2026-12-21",
+      "cost_usd": 1.6824,
+      "screens": 221,
+      "actions": 587,
+      "run_id": "openrocket-12212330-fa1c",
+      "learned_at": "2026-12-22",
       "files": [
         "app_graph.json",
         "badge.json",
@@ -2600,35 +2761,81 @@
         "mcp_server/tests/test_openrocket_tools.py",
         "mcp_server/tool_specs.json",
         "report.md",
-        "skills/openrocket-list-configurations/SKILL.md",
-        "skills/openrocket-list-motors/SKILL.md",
-        "skills/openrocket-read-file-name/SKILL.md",
+        "skills/openrocket-add-simulation/SKILL.md",
+        "skills/openrocket-delete-configuration/SKILL.md",
+        "skills/openrocket-duplicate-component/SKILL.md",
+        "skills/openrocket-duplicate-configuration/SKILL.md",
+        "skills/openrocket-edit-simulation/SKILL.md",
+        "skills/openrocket-move-component-down/SKILL.md",
+        "skills/openrocket-read-component-analysis/SKILL.md",
+        "skills/openrocket-read-configuration/SKILL.md",
+        "skills/openrocket-read-openrocket-debug-log/SKILL.md",
+        "skills/openrocket-read-rocket-optimization/SKILL.md",
+        "skills/openrocket-read-scale-design/SKILL.md",
+        "skills/openrocket-read-simulation/SKILL.md",
+        "skills/openrocket-read-simulations/SKILL.md",
+        "skills/openrocket-reset-launch-conditions/SKILL.md",
         "skills/openrocket-run-simulations/SKILL.md",
+        "skills/openrocket-save-as-overwrite/SKILL.md",
+        "skills/openrocket-save-decal/SKILL.md",
+        "skills/openrocket-save-default-launch-conditions/SKILL.md",
         "skills/openrocket-save-design-as/SKILL.md",
-        "skills/openrocket-set-body-tube-length/SKILL.md",
-        "skills/openrocket-set-fins/SKILL.md",
-        "skills/openrocket-set-nose-cone/SKILL.md"
+        "skills/openrocket-scale-design/SKILL.md",
+        "skills/openrocket-set-body-tube/SKILL.md",
+        "skills/openrocket-set-centering-ring/SKILL.md",
+        "skills/openrocket-set-ignition/SKILL.md",
+        "skills/openrocket-set-launch-lug/SKILL.md",
+        "skills/openrocket-set-mass-component/SKILL.md",
+        "skills/openrocket-set-motor/SKILL.md",
+        "skills/openrocket-set-nose-cone/SKILL.md",
+        "skills/openrocket-set-parachute/SKILL.md",
+        "skills/openrocket-set-shock-cord/SKILL.md",
+        "skills/openrocket-set-stage/SKILL.md",
+        "skills/openrocket-set-trapezoidal-fin-set/SKILL.md"
       ],
       "sha256": {
-        "app_graph.json": "65f00ad965b8f006cd7f86e205cebf8955e8f1685fcf6d1d92ea871210bce6a7",
-        "badge.json": "f4e34b1b86d51e36cc1d2257fefedd7689902abe7a203820a07d4b24224f1878",
-        "badge.svg": "ab710a2d08fd8766a0e4ad53ae40788b878a584d2d35758bc6db5303be7160e2",
-        "contributors.json": "39d5c1c855ab5350d1cb8a9e7abe574211ec8070cf8850249cabb7ad823ddce2",
-        "mcp_server/ns_runtime.py": "b4af661ee83245ef645cb14804da639f7ab8bfc87513baad98f9541319c3b142",
+        "app_graph.json": "69b43bd93051dc0ce581fc1e84cf3ae0667218015a904b45e83bd144953e8a46",
+        "badge.json": "80596e3df5f5670f7c3b75df3018aa183befba8ee777a9893827a4cfe45a8e39",
+        "badge.svg": "1580b5ab4eea8bdc6368c5a4398df8a1f4418d957a5a540d83e8b3b119fc52af",
+        "contributors.json": "d13b2309a76da8bf1e68d93baf7225e4f46506b8fa2129e49cae4c7e99832a45",
+        "mcp_server/ns_runtime.py": "a3723ed94ca8ecdbd77082709741a5e8406058ed3156443c8baf0a4adc0ea45b",
         "mcp_server/requirements.txt": "92ec64cdffd761d398228fee785a418c7bd39a1ab24e7e0b61457ebb9e57c30d",
-        "mcp_server/server.py": "5991032aef9ce01f92f288cc5bff3e62064dc19d7732f95f0e328cd63047a0e4",
+        "mcp_server/server.py": "ce6b4742d0d1f25bbc7216bd28a70051621d8788dc8d036efd6fe7822f9e5439",
         "mcp_server/tests/pytest.ini": "cebdc9ab7501b884aefd675a8312e9c55e7d4c92d6fe930b72b5c60aa92edd44",
-        "mcp_server/tests/test_openrocket_tools.py": "a9b65cd38f6ea0b42a5242cb11babe619b38e6137d54540afc70732673bbe671",
-        "mcp_server/tool_specs.json": "02730f0488de83a46a6d687d52bd43b716ae4a95f231ec2da83019a2dd9764e8",
-        "report.md": "1e9a0d12062d3b58328d2555ac863585fcca1c461a9c8f56e96c5adf98262352",
-        "skills/openrocket-list-configurations/SKILL.md": "72506e3bb7d22bc0a5c575a1891f2c91a749c047695f245985968c6b59066706",
-        "skills/openrocket-list-motors/SKILL.md": "a2f909dc6e6c7d5c9320d280317ed48b8e87c67afd13915da2c491e8f316176d",
-        "skills/openrocket-read-file-name/SKILL.md": "b8dc6be28054aefd5afea2f8cccdc20e3cdc978041e91a67bac55bb88d67a334",
-        "skills/openrocket-run-simulations/SKILL.md": "c554dc4bdc1276e33b6d10aec9ef60c8e74ad6ccc3d01919cecbb0961b09045a",
-        "skills/openrocket-save-design-as/SKILL.md": "536cd04adb7d52feb6366cc31d91444fac4a1ef8aa8c19a106d24494a8d86f9a",
-        "skills/openrocket-set-body-tube-length/SKILL.md": "bc1daedb8928e744270c6ea2346a7f9e39f23c613fec5c2f00e395fdaa32a99a",
-        "skills/openrocket-set-fins/SKILL.md": "23e176b6a491a3cd7d787609c5c3b8d1f71a8f983019796071da0d0cb5131583",
-        "skills/openrocket-set-nose-cone/SKILL.md": "2a3a6c226bc304406ff95dff075af87c8f82323821ea664ab84d595977a53f01"
+        "mcp_server/tests/test_openrocket_tools.py": "e2904d881fef9bc2d1046019dfff8f6a7fd21e2a0212084a5893b182ef01527c",
+        "mcp_server/tool_specs.json": "f0b0126bfa3210b55aeb04a0076bbc19308547edd2f7df5052ad3205d37f3fe0",
+        "report.md": "5accfa2e9103b05c32c52ba8a2fbb9b5a0c68e2caff3711f78b96c59578b9268",
+        "skills/openrocket-add-simulation/SKILL.md": "13016d6ff0d910b2ab8d4a040a200efb6f724aacea1f3460ad5147ebaaf67cb2",
+        "skills/openrocket-delete-configuration/SKILL.md": "04dc6aca748a00cfdabe029439344df85764c6a6cf92fa488a495e211178b87b",
+        "skills/openrocket-duplicate-component/SKILL.md": "b521b2ab8686d120d69bf6f4959652e9aaffb30e453047225c48c0ff90309c7e",
+        "skills/openrocket-duplicate-configuration/SKILL.md": "0957bd219b15ce12f57c759f56e4e691496706837f235af2d0a53cf63c3c8f63",
+        "skills/openrocket-edit-simulation/SKILL.md": "bf00cab31dcdded772de1c451d580f09f7a04af6d135e1d32afcd9dd51d128d9",
+        "skills/openrocket-move-component-down/SKILL.md": "4c9a15d8e95a2a8f542d948d8b3b7a4f61bd8ef65330f4a2bf0ea8946db9a4eb",
+        "skills/openrocket-read-component-analysis/SKILL.md": "41e8888d57bfbe0d55aac6322e56b1a6f9595036c0794360330e55c8eb3c5c6c",
+        "skills/openrocket-read-configuration/SKILL.md": "3f73f64da679aec486067fa465b267ecdd1630684c2d5f824485bf238fb65613",
+        "skills/openrocket-read-openrocket-debug-log/SKILL.md": "2dbdc9c2b0a5c92c5c846f222339cc582e2755734bf3ec8e118b6455ae4c7467",
+        "skills/openrocket-read-rocket-optimization/SKILL.md": "6696df56e4a9af3315748d418706c06247f9903aad0c7f8fa4ec8b3f9ab6c67c",
+        "skills/openrocket-read-scale-design/SKILL.md": "01b1f86a0923822c3a22acd7861ce4a3790692422b77f89af7b2f8cab5ee4c36",
+        "skills/openrocket-read-simulation/SKILL.md": "8688cff22d911d8a44249defe244b45519cc7dbce4972e3b3d41af7d206edb2e",
+        "skills/openrocket-read-simulations/SKILL.md": "7cb114559df3d7c41acf29c07df51b0428796ad69934a7fb8d92a542422c5a0d",
+        "skills/openrocket-reset-launch-conditions/SKILL.md": "eb664aa0322ece1980223deff2ad59f341ffacd74956cdc6f76659fe56412961",
+        "skills/openrocket-run-simulations/SKILL.md": "c4bb923395d9f01170a9332dde51b3d6159d8a253a286fdfea71544d693ba410",
+        "skills/openrocket-save-as-overwrite/SKILL.md": "9ac6404b66f602ba52d3d319ca068b8135f4c3fafbad503d2eac9a59e2919639",
+        "skills/openrocket-save-decal/SKILL.md": "a74edc581b78e65aba7b3eed6471991dc07ee3774dd4d34ae681f81438a82756",
+        "skills/openrocket-save-default-launch-conditions/SKILL.md": "82f724cfaeba8512ab729b9a5b5dadbb1416fdf694fc39a5b142081c04f9d994",
+        "skills/openrocket-save-design-as/SKILL.md": "df7e49eac0e236c0045ed2e7dcc73937ce4cf655781866b6af1cce03137813f3",
+        "skills/openrocket-scale-design/SKILL.md": "d5456425171140956f4a74d22834a2407b93345bb197e1e01597c2241d77db2d",
+        "skills/openrocket-set-body-tube/SKILL.md": "a1e1f67e83a89ac23216f32d0bdfc864ef366cb2f5fd16752202795b5cffba7d",
+        "skills/openrocket-set-centering-ring/SKILL.md": "723431df62b3c5fb126f725092ff265c4861ac2cfea1168e3e48b282b43acb36",
+        "skills/openrocket-set-ignition/SKILL.md": "a448b2461da8fdc283dd705921a46a35d63d1efc25b700c635b5fe327591ed80",
+        "skills/openrocket-set-launch-lug/SKILL.md": "a5d963499f33c46c8c5ee92af077215c6b6f567367f3ac6fa620ee6ef7642cf5",
+        "skills/openrocket-set-mass-component/SKILL.md": "0b6a4cce8156f1672a899864c5ba2441ad74ef6b5e33b31f4daa2819e2b0f36e",
+        "skills/openrocket-set-motor/SKILL.md": "11d0747178fdd66e1e5a4d6d81e2c1681c471a7c1f291300c1211a3e917104d3",
+        "skills/openrocket-set-nose-cone/SKILL.md": "6781d658366d59b1c7fb6d45846c807d57c8d4a416064d79117b9cfe0227b791",
+        "skills/openrocket-set-parachute/SKILL.md": "b48ecf0f50aab6759d165c95ee16d66c64fadcfd925af4ab032934f5badf9ab3",
+        "skills/openrocket-set-shock-cord/SKILL.md": "f20a18cffac5632207f9c3b9c3e105711d46040d77ccb60ef6f4769fa218fac5",
+        "skills/openrocket-set-stage/SKILL.md": "6e2738455989f755fe405bd8ce16b87d68bdf3fb6f39e6c68c1bf71df2374299",
+        "skills/openrocket-set-trapezoidal-fin-set/SKILL.md": "a0f913a63f665551c59e9c14d395e8267f62250d258095605b401afde36f3f5f"
       }
     },
     {

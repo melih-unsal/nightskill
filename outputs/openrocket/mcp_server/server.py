@@ -6,7 +6,7 @@ none is running on this computer. Run it with:
 
     python server.py
 
-Generated from run openrocket-12211953-9002+openrocket-12211917-db03 on 2026-12-21. Do not edit by hand: re-run
+Generated from run openrocket-12212330-fa1c on 2026-12-22. Do not edit by hand: re-run
 `nightskill generate openrocket` instead.
 """
 
@@ -15,13 +15,14 @@ from __future__ import annotations
 import json
 import sys
 from pathlib import Path
+from typing import Literal
 
 from fastmcp import FastMCP
 
 sys.path.insert(0, str(Path(__file__).parent))
 import ns_runtime as rt  # noqa: E402
 
-APP = json.loads("{\"name\": \"openrocket\", \"title\": \"OpenRocket\", \"kind\": \"desktop\", \"launch\": \"mkdir -p \\\"$HOME/.java/.userPrefs/OpenRocket\\\" \\\"$HOME/Documents\\\"; cp \\\"/opt/openrocket/examples/A simple model rocket.ork\\\" \\\"$HOME/Documents/simple-rocket.ork\\\"; printf \u0027\u003c?xml version=\\\"1.0\\\" encoding=\\\"UTF-8\\\" standalone=\\\"no\\\"?\u003e\\\\n\u003c!DOCTYPE map SYSTEM \\\"http://java.sun.com/dtd/preferences.dtd\\\"\u003e\\\\n\u003cmap MAP_XML_VERSION=\\\"1.0\\\"\u003e\\\\n\u003centry key=\\\"CheckUpdates\\\" value=\\\"false\\\"/\u003e\\\\n\u003centry key=\\\"CheckBetaUpdates\\\" value=\\\"false\\\"/\u003e\\\\n\u003centry key=\\\"IgnoreWelcome_24.12\\\" value=\\\"true\\\"/\u003e\\\\n\u003centry key=\\\"ShowSaveRocketInfo\\\" value=\\\"false\\\"/\u003e\\\\n\u003centry key=\\\"defaultDirectory\\\" value=\\\"%s/Documents\\\"/\u003e\\\\n\u003c/map\u003e\\\\n\u0027 \\\"$HOME\\\" \u003e \\\"$HOME/.java/.userPrefs/OpenRocket/prefs.xml\\\"; /opt/openrocket/bin/openrocket -Duser.home=\\\"$HOME\\\" -Xbootclasspath/a:/usr/share/java/java-atk-wrapper.jar -Djavax.accessibility.assistive_technologies=org.GNOME.Accessibility.AtkWrapper -Dopenrocket.ignore-jre=true -jar /opt/openrocket/OpenRocket-24.12.jar \\\"$HOME/Documents/simple-rocket.ork\\\"\", \"process\": \"openrocket\", \"atspi_name\": \"rocket\", \"wm_class\": \"info-openrocket-swing-startup-OpenRocket\", \"reset\": \"rm -rf \\\"$HOME/.java/.userPrefs/OpenRocket\\\" \\\"$HOME/.openrocket\\\" \\\"$HOME/Documents/\\\"*\", \"startup_timeout\": 60}")
+APP = json.loads("{\"name\": \"openrocket\", \"title\": \"OpenRocket\", \"kind\": \"desktop\", \"launch\": \"mkdir -p \\\"$HOME/.java/.userPrefs/OpenRocket\\\" \\\"$HOME/Documents\\\"; cp \\\"/opt/openrocket/examples/A simple model rocket.ork\\\" \\\"$HOME/Documents/simple-rocket.ork\\\"; printf \u0027\u003c?xml version=\\\"1.0\\\" encoding=\\\"UTF-8\\\" standalone=\\\"no\\\"?\u003e\\\\n\u003c!DOCTYPE map SYSTEM \\\"http://java.sun.com/dtd/preferences.dtd\\\"\u003e\\\\n\u003cmap MAP_XML_VERSION=\\\"1.0\\\"\u003e\\\\n\u003centry key=\\\"CheckUpdates\\\" value=\\\"false\\\"/\u003e\\\\n\u003centry key=\\\"CheckBetaUpdates\\\" value=\\\"false\\\"/\u003e\\\\n\u003centry key=\\\"IgnoreWelcome_24.12\\\" value=\\\"true\\\"/\u003e\\\\n\u003centry key=\\\"ShowSaveRocketInfo\\\" value=\\\"false\\\"/\u003e\\\\n\u003centry key=\\\"defaultDirectory\\\" value=\\\"%s/Documents\\\"/\u003e\\\\n\u003c/map\u003e\\\\n\u0027 \\\"$HOME\\\" \u003e \\\"$HOME/.java/.userPrefs/OpenRocket/prefs.xml\\\"; /opt/openrocket/bin/openrocket -Duser.home=\\\"$HOME\\\" -Xbootclasspath/a:/usr/share/java/java-atk-wrapper.jar -Djavax.accessibility.assistive_technologies=org.GNOME.Accessibility.AtkWrapper -Dopenrocket.ignore-jre=true -jar /opt/openrocket/OpenRocket-24.12.jar \\\"$HOME/Documents/simple-rocket.ork\\\"\", \"process\": \"openrocket\", \"atspi_name\": \"rocket\", \"wm_class\": \"info-openrocket-swing-startup-OpenRocket\", \"reset\": \"rm -rf \\\"$HOME/.java/.userPrefs/OpenRocket\\\" \\\"$HOME/.openrocket\\\" \\\"$HOME/Documents/\\\"*\", \"startup_timeout\": 60, \"version\": \"24.12\"}")
 SPECS = json.loads((Path(__file__).parent / "tool_specs.json").read_text())
 
 mcp = FastMCP(
@@ -31,92 +32,492 @@ mcp = FastMCP(
     "tools. They open the app in a window of their own by themselves: never ask the user to open or start it first. "
     "They operate a live app instance, so call them one at a time. A request often takes several in a row: find or "
     "open what the user means first (how a person is saved, a file at a path, what is open and its size), then act, "
-    "then read what changed. Never guess a name the user did not give exactly: look it up with these tools.",
+    "then read what changed. The result of a tool that acts comes with an explanation: what it set, with the value "
+    "before, and what changed on the app's screen. Never guess a name the user did not give exactly: look it up with these tools.",
 )
 
 
 @mcp.tool(annotations={'readOnlyHint': False, 'openWorldHint': False, 'destructiveHint': False})
-def openrocket_set_nose_cone(length: float) -> str:
-    r"""Sets the nose cone length (and optionally the shape) in the Nose Cone configuration dialog and applies it with OK. Returns the Length now shown after reopening is not needed; returns the design window title.
+def openrocket_add_simulation(windspeed: str, altitude: str) -> dict[str, str]:
+    r"""Adds a new flight simulation with the given average windspeed and launch altitude, runs it, and returns the simulations table.
 
     Args:
-        length: New nose cone length, e.g. 12
+        windspeed: Average windspeed in m/s, e.g. 3
+        altitude: Launch altitude in m, e.g. 100
 
-    Returns: window title of the design (asterisk marks modified)
+    Returns: Rows of the simulations table including the new simulation.
     """
-    return rt.run_tool(APP, SPECS["openrocket_set_nose_cone"], {"length": length})
+    return rt.call_tool(APP, SPECS["openrocket_add_simulation"], {"windspeed": windspeed, "altitude": altitude})
+
+
+@mcp.tool(annotations={'readOnlyHint': False, 'openWorldHint': False, 'destructiveHint': True})
+def openrocket_delete_configuration() -> dict[str, str]:
+    r"""Deletes the currently selected flight configuration. Returns the options of the Flight configuration combo box.
+
+    Returns: Remaining configuration names
+
+    Destructive: clicks push button 'Delete Configuration'. Confirm with the user before calling it.
+    """
+    return rt.call_tool(APP, SPECS["openrocket_delete_configuration"], {})
 
 
 @mcp.tool(annotations={'readOnlyHint': False, 'openWorldHint': False, 'destructiveHint': False})
-def openrocket_set_body_tube_length(length: float) -> str:
-    r"""Sets the body tube length in the Body Tube configuration dialog and applies it with OK. Returns the design window title.
+def openrocket_duplicate_component(component: str) -> dict[str, str]:
+    r"""Duplicates a component of the rocket design tree. Returns the tree items after duplicating.
 
     Args:
-        length: New body tube length, e.g. 24
+        component: Tree item name to duplicate, e.g. Trapezoidal fin set
 
-    Returns: window title of the design (asterisk marks modified)
+    Returns: tree items after duplicating
     """
-    return rt.run_tool(APP, SPECS["openrocket_set_body_tube_length"], {"length": length})
+    return rt.call_tool(APP, SPECS["openrocket_duplicate_component"], {"component": component})
 
 
 @mcp.tool(annotations={'readOnlyHint': False, 'openWorldHint': False, 'destructiveHint': False})
-def openrocket_set_fins(count: int) -> str:
-    r"""Sets the number of fins of the trapezoidal fin set and applies it with OK. Returns the design window title.
+def openrocket_duplicate_configuration() -> dict[str, str]:
+    r"""Duplicates the selected motor configuration of the design, adding a new configuration. Returns the motors table rows.
+
+    Returns: rows of the Motors & Configuration table after duplicating
+    """
+    return rt.call_tool(APP, SPECS["openrocket_duplicate_configuration"], {})
+
+
+@mcp.tool(annotations={'readOnlyHint': False, 'openWorldHint': False, 'destructiveHint': False})
+def openrocket_edit_simulation(simulation: str, name: str, average_windspeed: str, altitude: str) -> dict[str, str]:
+    r"""Edits a simulation's name and wind and altitude conditions, then returns the simulation rows.
 
     Args:
-        count: Number of fins, e.g. 4
+        simulation: Current row name e.g. 'Simulation 2 [B4-4]'
+        name: New name
+        average_windspeed: Average windspeed
+        altitude: Launch altitude
 
-    Returns: window title of the design
+    Returns: simulation table rows
     """
-    return rt.run_tool(APP, SPECS["openrocket_set_fins"], {"count": count})
+    return rt.call_tool(APP, SPECS["openrocket_edit_simulation"], {"simulation": simulation, "name": name, "average_windspeed": average_windspeed, "altitude": altitude})
+
+
+@mcp.tool(annotations={'readOnlyHint': False, 'openWorldHint': False, 'destructiveHint': False})
+def openrocket_move_component_down(component: Literal['Nose cone', 'Body tube', 'Parachute', 'Shock cord', 'Wadding', 'Launch lug', 'Trapezoidal fin set', 'Centering ring']) -> dict[str, str]:
+    r"""Moves a component of the rocket design (e.g. Nose cone) one position down in the component tree. Returns the component tree item names in their new order.
+
+    Args:
+        component: Name of the tree item to move, e.g. Nose cone
+
+    Returns: Names of the component tree items in the new order.
+    """
+    return rt.call_tool(APP, SPECS["openrocket_move_component_down"], {"component": component})
 
 
 @mcp.tool(annotations={'readOnlyHint': True, 'openWorldHint': False})
-def openrocket_list_motors() -> str:
-    r"""Lists the motor mounts and their motors of the current flight configuration on the Motors & Configuration tab.
+def openrocket_read_component_analysis() -> dict[str, str]:
+    r"""Reads the window 'Component analysis': its tables General, Stability, Drag characteristics, Roll dynamics and its fields, without changing anything.
 
-    Returns: visible texts including mounts and motors like [A8-3]
+    Returns: one JSON record: each field with its value and unit, each table as a list of its rows
     """
-    return rt.run_tool(APP, SPECS["openrocket_list_motors"], {})
+    return rt.call_tool(APP, SPECS["openrocket_read_component_analysis"], {})
 
 
 @mcp.tool(annotations={'readOnlyHint': True, 'openWorldHint': False})
-def openrocket_list_configurations() -> str:
-    r"""Lists the flight configurations and the motors mounted in the open design on the Motors & Configuration tab. Returns the visible configuration label and motors such as [A8-3] and [B4-4].
-
-    Returns: Text of the Motors & Configuration tab with mounts, motors and configuration label.
-    """
-    return rt.run_tool(APP, SPECS["openrocket_list_configurations"], {})
-
-
-@mcp.tool(annotations={'readOnlyHint': True, 'openWorldHint': False})
-def openrocket_read_file_name() -> str:
-    r"""Reads the window title of the open design, which holds the design name and its file name. Returns the window title.
-
-    Returns: Window title such as 'A simple model rocket (simple-rocket.ork)'.
-    """
-    return rt.run_tool(APP, SPECS["openrocket_read_file_name"], {})
-
-
-@mcp.tool(annotations={'readOnlyHint': False, 'openWorldHint': False, 'destructiveHint': False})
-def openrocket_run_simulations() -> str:
-    r"""Runs all flight simulations of the open design on the Flight simulations tab. Returns the simulation rows with name, configuration, apogee, max velocity, time to apogee, flight time and optimum delay.
-
-    Returns: Text of the Flight simulations tab listing each simulation with its results.
-    """
-    return rt.run_tool(APP, SPECS["openrocket_run_simulations"], {})
-
-
-@mcp.tool(annotations={'readOnlyHint': False, 'openWorldHint': False, 'destructiveHint': False})
-def openrocket_save_design_as(file_name: str) -> str:
-    r"""Saves the open design under a new bare file name in the Documents folder. Returns the window title showing the new file name.
+def openrocket_read_configuration(item: str) -> dict[str, str]:
+    r"""Reads every setting of a row of 'Rocket design' without changing it. item: A simple model rocket, Sustainer, Nose cone, Body tube, Parachute, Shock cord, Wadding, Launch lug, Trapezoidal fin set, Centering ring, Inner Tube, Engine block.
 
     Args:
-        file_name: Bare file name without slashes, e.g. my-rocket.ork
+        item: which one, by its name in the app: A simple model rocket, Sustainer, Nose cone, Body tube, Parachute, Shock cord, Wadding, Launch lug, Trapezoidal fin set, Centering ring, Inner Tube, Engine block, or another one of the open file
 
-    Returns: Window title containing the new file name.
+    Returns: the settings as one JSON record, numbers with their unit
     """
-    return rt.run_tool(APP, SPECS["openrocket_save_design_as"], {"file_name": file_name})
+    return rt.call_tool(APP, SPECS["openrocket_read_configuration"], {"item": item})
+
+
+@mcp.tool(annotations={'readOnlyHint': True, 'openWorldHint': False})
+def openrocket_read_openrocket_debug_log() -> dict[str, str]:
+    r"""Reads the window 'OpenRocket debug log': its table and its fields, without changing anything.
+
+    Returns: one JSON record: each field with its value and unit, each table as a list of its rows
+    """
+    return rt.call_tool(APP, SPECS["openrocket_read_openrocket_debug_log"], {})
+
+
+@mcp.tool(annotations={'readOnlyHint': True, 'openWorldHint': False})
+def openrocket_read_rocket_optimization() -> dict[str, str]:
+    r"""Reads the window 'Rocket optimization' and its fields, without changing anything.
+
+    Returns: one JSON record: each field with its value and unit, each table as a list of its rows
+    """
+    return rt.call_tool(APP, SPECS["openrocket_read_rocket_optimization"], {})
+
+
+@mcp.tool(annotations={'readOnlyHint': True, 'openWorldHint': False})
+def openrocket_read_scale_design() -> dict[str, str]:
+    r"""Reads the window 'Scale design' and its fields, without changing anything.
+
+    Returns: one JSON record: each field with its value and unit, each table as a list of its rows
+    """
+    return rt.call_tool(APP, SPECS["openrocket_read_scale_design"], {})
+
+
+@mcp.tool(annotations={'readOnlyHint': True, 'openWorldHint': False})
+def openrocket_read_simulation(item: str) -> dict[str, str]:
+    r"""Reads every setting of a row of 'Flight simulations' without changing it.
+
+    Args:
+        item: which table row: its name as the app shows it, e.g. 'Simulation 1'
+
+    Returns: the settings as one JSON record, numbers with their unit
+    """
+    return rt.call_tool(APP, SPECS["openrocket_read_simulation"], {"item": item})
+
+
+@mcp.tool(annotations={'readOnlyHint': True, 'openWorldHint': False})
+def openrocket_read_simulations() -> dict[str, str]:
+    r"""Reads the Flight simulations table: each simulation's name and motor with its results (apogee, max velocity, time to apogee, flight time, optimum delay) as records.
+
+    Returns: JSON records of the simulation table rows
+    """
+    return rt.call_tool(APP, SPECS["openrocket_read_simulations"], {})
+
+
+@mcp.tool(annotations={'readOnlyHint': False, 'openWorldHint': False, 'destructiveHint': True})
+def openrocket_reset_launch_conditions() -> dict[str, str]:
+    r"""Opens a new simulation dialog, resets launch conditions to default, then cancels. Returns the simulation rows.
+
+    Returns: simulation rows
+
+    Destructive: clicks push button 'Reset to default'. Confirm with the user before calling it.
+    """
+    return rt.call_tool(APP, SPECS["openrocket_reset_launch_conditions"], {})
+
+
+@mcp.tool(annotations={'readOnlyHint': False, 'openWorldHint': False, 'destructiveHint': False})
+def openrocket_run_simulations() -> dict[str, str]:
+    r"""Runs all flight simulations and returns the refreshed results table with each simulation's name, motor, apogee, velocity and times.
+
+    Returns: JSON records of the simulation table rows after running
+    """
+    return rt.call_tool(APP, SPECS["openrocket_run_simulations"], {})
+
+
+@mcp.tool(annotations={'readOnlyHint': False, 'openWorldHint': False, 'destructiveHint': False})
+def openrocket_save_as_overwrite(filename: str) -> dict[str, str]:
+    r"""Saves the open rocket design under a different file name with File > Save as, confirming overwrite if the name exists. Returns the window title.
+
+    Args:
+        filename: File name to save as, e.g. simple-rocket-copy.ork
+
+    Returns: window title
+    """
+    return rt.call_tool(APP, SPECS["openrocket_save_as_overwrite"], {"filename": filename})
+
+
+@mcp.tool(annotations={'readOnlyHint': False, 'openWorldHint': False, 'destructiveHint': False})
+def openrocket_save_decal(decal: str, file_name: str) -> dict[str, str]:
+    r"""Exports a decal image of the design as a PNG file. Returns the window title.
+
+    Args:
+        decal: Decal to export
+        file_name: Full path of the PNG to write
+
+    Returns: window title
+    """
+    return rt.call_tool(APP, SPECS["openrocket_save_decal"], {"decal": decal, "file_name": file_name})
+
+
+@mcp.tool(annotations={'readOnlyHint': False, 'openWorldHint': False, 'destructiveHint': False})
+def openrocket_save_default_launch_conditions() -> dict[str, str]:
+    r"""Saves the launch conditions of a new simulation as the defaults for future simulations, then closes the dialog without adding it. Returns the simulation table rows.
+
+    Returns: Simulation table rows after closing the dialog
+    """
+    return rt.call_tool(APP, SPECS["openrocket_save_default_launch_conditions"], {})
+
+
+@mcp.tool(annotations={'readOnlyHint': False, 'openWorldHint': False, 'destructiveHint': False})
+def openrocket_save_design_as(filename: str) -> dict[str, str]:
+    r"""Saves the open design under a new file name in the current folder. Returns the window title with the new name.
+
+    Args:
+        filename: File name only, e.g. result.ork
+
+    Returns: window title containing the saved file name
+    """
+    return rt.call_tool(APP, SPECS["openrocket_save_design_as"], {"filename": filename})
+
+
+@mcp.tool(annotations={'readOnlyHint': False, 'openWorldHint': False, 'destructiveHint': False})
+def openrocket_scale_design(scale_target: str, scaling_percent: str) -> dict[str, str]:
+    r"""Scales the rocket by a percentage. Returns the scale dialog values read back after the change.
+
+    Args:
+        scale_target: What to scale
+        scaling_percent: Percent, e.g. 150
+
+    Returns: scale dialog fields
+    """
+    return rt.call_tool(APP, SPECS["openrocket_scale_design"], {"scale_target": scale_target, "scaling_percent": scaling_percent})
+
+
+@mcp.tool(annotations={'readOnlyHint': False, 'openWorldHint': False, 'destructiveHint': False})
+def openrocket_set_body_tube(length: float | None = None, outer_diameter: float | None = None, automatic: bool | None = None, inner_diameter: float | None = None, filled: bool | None = None, component_material: str | None = None, component_finish: str | None = None, this_component_is_a_motor_mount: bool | None = None, override_mass: bool | None = None, override_center_of_gravity_cg: bool | None = None, override_coefficient_of_drag_cd: bool | None = None, use_default_color: bool | None = None, use_separate_appearance_for_outside_and: bool | None = None, use_default: bool | None = None, repeat: Literal['Repeat', 'Repeat & Mirror', 'Clamp Edge Pixels', 'Sticker'] | None = None, item: str = 'Body tube') -> dict[str, str]:
+    r"""Changes any settings of 'Body tube' in one call: Length, Outer diameter, Automatic, Inner diameter, Filled, Component material, Component finish, This component is a motor mount and 7 more. Give only what should change. openrocket_read_configuration shows them all.
+
+    Args:
+        length: Length on the General tab in cm, e.g. 30
+        outer_diameter: Outer diameter on the General tab in cm, e.g. 2.5
+        automatic: Automatic on the General tab: on or off
+        inner_diameter: Inner diameter on the General tab in cm, e.g. 2.3
+        filled: Filled on the General tab: on or off
+        component_material: Component material on the General tab, one of 33 such as 'ABS - 100% infill (1.05 g/cm³)', 'Acrylic (1.19 g/cm³)', 'Aluminum (2.7 g/cm³)', 'Balsa (0.17 g/cm³)', 'Basswood (0.5 g/cm³)', 'Birch (0.67 g/cm³)', 'Blue tube (1.3 g/cm³)', 'Brass (8.6 g/cm³)'
+        component_finish: Component finish on the General tab, one of 'Rough (500 µm)', 'Rough unfinished (250 µm)', 'Unfinished (150 µm)', 'Regular paint (60 µm)', 'Smooth paint (20 µm)', 'Optimum paint (5 µm)', 'Aircraft sheet-metal (2 µm)', 'Finished/polished surface (0.5 µm)', 'Mirror surface (0 µm)'
+        this_component_is_a_motor_mount: This component is a motor mount on the Motor tab: on or off
+        override_mass: Override mass on the Override tab: on or off
+        override_center_of_gravity_cg: Override center of gravity CG on the Override tab: on or off
+        override_coefficient_of_drag_cd: Override coefficient of drag CD on the Override tab: on or off
+        use_default_color: Use default color on the Appearance tab: on or off
+        use_separate_appearance_for_outside_and: Use separate appearance for outside and inside on the Appearance tab: on or off
+        use_default: Use default on the Appearance tab: on or off
+        repeat: Repeat on the Appearance tab
+        item: which one, by its name in the app (default 'Body tube')
+
+    Returns: the window title once the change is applied
+    """
+    return rt.call_tool(APP, SPECS["openrocket_set_body_tube"], {"length": length, "outer_diameter": outer_diameter, "automatic": automatic, "inner_diameter": inner_diameter, "filled": filled, "component_material": component_material, "component_finish": component_finish, "this_component_is_a_motor_mount": this_component_is_a_motor_mount, "override_mass": override_mass, "override_center_of_gravity_cg": override_center_of_gravity_cg, "override_coefficient_of_drag_cd": override_coefficient_of_drag_cd, "use_default_color": use_default_color, "use_separate_appearance_for_outside_and": use_separate_appearance_for_outside_and, "use_default": use_default, "repeat": repeat, "item": item})
+
+
+@mcp.tool(annotations={'readOnlyHint': False, 'openWorldHint': False, 'destructiveHint': False})
+def openrocket_set_centering_ring(thickness: float | None = None, outer_diameter: float | None = None, automatic: bool | None = None, inner_diameter: float | None = None, position_relative_to: Literal['Tip of the rocket', 'Top of the parent component', 'Middle of the parent component', 'Bottom of the parent component'] | None = None, component_material: str | None = None, override_mass: bool | None = None, override_center_of_gravity_cg: bool | None = None, override_coefficient_of_drag_cd: bool | None = None, use_default_color: bool | None = None, use_default: bool | None = None, item: str = 'Centering ring') -> dict[str, str]:
+    r"""Changes any settings of 'Centering ring' in one call: Thickness, Outer diameter, Automatic, Inner diameter, Position relative to, Component material, Override mass, Override center of gravity CG and 3 more. Give only what should change. openrocket_read_configuration shows them all.
+
+    Args:
+        thickness: Thickness on the General tab in cm, e.g. 0.2
+        outer_diameter: Outer diameter on the General tab in cm, e.g. 2.3
+        automatic: Automatic on the General tab: on or off
+        inner_diameter: Inner diameter on the General tab in cm, e.g. 1.9
+        position_relative_to: Position relative to on the General tab
+        component_material: Component material on the General tab, one of 33 such as 'ABS - 100% infill (1.05 g/cm³)', 'Acrylic (1.19 g/cm³)', 'Aluminum (2.7 g/cm³)', 'Balsa (0.17 g/cm³)', 'Basswood (0.5 g/cm³)', 'Birch (0.67 g/cm³)', 'Blue tube (1.3 g/cm³)', 'Brass (8.6 g/cm³)'
+        override_mass: Override mass on the Override tab: on or off
+        override_center_of_gravity_cg: Override center of gravity CG on the Override tab: on or off
+        override_coefficient_of_drag_cd: Override coefficient of drag CD on the Override tab: on or off
+        use_default_color: Use default color on the Appearance tab: on or off
+        use_default: Use default on the Appearance tab: on or off
+        item: which one, by its name in the app (default 'Centering ring')
+
+    Returns: the window title once the change is applied
+    """
+    return rt.call_tool(APP, SPECS["openrocket_set_centering_ring"], {"thickness": thickness, "outer_diameter": outer_diameter, "automatic": automatic, "inner_diameter": inner_diameter, "position_relative_to": position_relative_to, "component_material": component_material, "override_mass": override_mass, "override_center_of_gravity_cg": override_center_of_gravity_cg, "override_coefficient_of_drag_cd": override_coefficient_of_drag_cd, "use_default_color": use_default_color, "use_default": use_default, "item": item})
+
+
+@mcp.tool(annotations={'readOnlyHint': False, 'openWorldHint': False, 'destructiveHint': False})
+def openrocket_set_ignition(configuration: str, ignition_at: str) -> dict[str, str]:
+    r"""Sets when the selected motor configuration ignites (Automatic, Launch or First eject) for one configuration or for all. Returns the configuration table rows after the change.
+
+    Args:
+        configuration: Motor configuration table row to select, e.g. [B4-4]
+        ignition_at: Ignition event
+
+    Returns: Table rows of the Motors & Configuration tab.
+    """
+    return rt.call_tool(APP, SPECS["openrocket_set_ignition"], {"configuration": configuration, "ignition_at": ignition_at})
+
+
+@mcp.tool(annotations={'readOnlyHint': False, 'openWorldHint': False, 'destructiveHint': False})
+def openrocket_set_launch_lug(length: float | None = None, outer_diameter: float | None = None, inner_diameter: float | None = None, thickness: float | None = None, instance_count: float | None = None, instance_separation: float | None = None, position_relative_to: Literal['Tip of the rocket', 'Top of the parent component', 'Middle of the parent component', 'Bottom of the parent component'] | None = None, rotation: float | None = None, component_material: str | None = None, component_finish: str | None = None, override_mass: bool | None = None, override_center_of_gravity_cg: bool | None = None, override_coefficient_of_drag_cd: bool | None = None, use_default_color: bool | None = None, use_separate_appearance_for_outside_and: bool | None = None, use_default: bool | None = None, item: str = 'Launch lug') -> dict[str, str]:
+    r"""Changes any settings of 'Launch lug' in one call: Length, Outer diameter, Inner diameter, Thickness, Instance Count, Instance Separation, Position relative to, Rotation and 8 more. Give only what should change. openrocket_read_configuration shows them all.
+
+    Args:
+        length: Length on the General tab in cm, e.g. 3.5
+        outer_diameter: Outer diameter on the General tab in cm, e.g. 0.7
+        inner_diameter: Inner diameter on the General tab in cm, e.g. 0.5
+        thickness: Thickness on the General tab in cm, e.g. 0.1
+        instance_count: Instance Count on the General tab, e.g. 1
+        instance_separation: Instance Separation on the General tab in cm, e.g. 0
+        position_relative_to: Position relative to on the General tab
+        rotation: Rotation on the General tab in °, e.g. 19
+        component_material: Component material on the General tab, one of 33 such as 'ABS - 100% infill (1.05 g/cm³)', 'Acrylic (1.19 g/cm³)', 'Aluminum (2.7 g/cm³)', 'Balsa (0.17 g/cm³)', 'Basswood (0.5 g/cm³)', 'Birch (0.67 g/cm³)', 'Blue tube (1.3 g/cm³)', 'Brass (8.6 g/cm³)'
+        component_finish: Component finish on the General tab, one of 'Rough (500 µm)', 'Rough unfinished (250 µm)', 'Unfinished (150 µm)', 'Regular paint (60 µm)', 'Smooth paint (20 µm)', 'Optimum paint (5 µm)', 'Aircraft sheet-metal (2 µm)', 'Finished/polished surface (0.5 µm)', 'Mirror surface (0 µm)'
+        override_mass: Override mass on the Override tab: on or off
+        override_center_of_gravity_cg: Override center of gravity CG on the Override tab: on or off
+        override_coefficient_of_drag_cd: Override coefficient of drag CD on the Override tab: on or off
+        use_default_color: Use default color on the Appearance tab: on or off
+        use_separate_appearance_for_outside_and: Use separate appearance for outside and inside on the Appearance tab: on or off
+        use_default: Use default on the Appearance tab: on or off
+        item: which one, by its name in the app (default 'Launch lug')
+
+    Returns: the window title once the change is applied
+    """
+    return rt.call_tool(APP, SPECS["openrocket_set_launch_lug"], {"length": length, "outer_diameter": outer_diameter, "inner_diameter": inner_diameter, "thickness": thickness, "instance_count": instance_count, "instance_separation": instance_separation, "position_relative_to": position_relative_to, "rotation": rotation, "component_material": component_material, "component_finish": component_finish, "override_mass": override_mass, "override_center_of_gravity_cg": override_center_of_gravity_cg, "override_coefficient_of_drag_cd": override_coefficient_of_drag_cd, "use_default_color": use_default_color, "use_separate_appearance_for_outside_and": use_separate_appearance_for_outside_and, "use_default": use_default, "item": item})
+
+
+@mcp.tool(annotations={'readOnlyHint': False, 'openWorldHint': False, 'destructiveHint': False})
+def openrocket_set_mass_component(mass_type: Literal['Mass Component', 'Altimeter', 'Flight Computer', 'Deployment Charge', 'Tracker', 'Payload', 'Recovery Hardware', 'Battery'] | None = None, mass: float | None = None, approximate_density: float | None = None, length: float | None = None, diameter: float | None = None, automatic: bool | None = None, position_relative_to: Literal['Tip of the rocket', 'Top of the parent component', 'Middle of the parent component', 'Bottom of the parent component'] | None = None, radial_distance: float | None = None, radial_direction: float | None = None, override_mass: bool | None = None, override_center_of_gravity_cg: bool | None = None, override_coefficient_of_drag_cd: bool | None = None, use_default_color: bool | None = None, use_default: bool | None = None, item: str = 'Wadding') -> dict[str, str]:
+    r"""Changes any settings of 'Wadding' in one call: Mass type, Mass, Approximate density, Length, Diameter, Automatic, Position relative to, Radial distance and 6 more. Give only what should change. openrocket_read_configuration shows them all.
+
+    Args:
+        mass_type: Mass type on the General tab
+        mass: Mass on the General tab in g, e.g. 2
+        approximate_density: Approximate density on the General tab in g/cm³, e.g. 0.16
+        length: Length on the General tab in cm, e.g. 3
+        diameter: Diameter on the General tab in cm, e.g. 2.3
+        automatic: Automatic on the General tab: on or off
+        position_relative_to: Position relative to on the General tab
+        radial_distance: Radial distance on the Radial position tab in cm, e.g. 0
+        radial_direction: Radial direction on the Radial position tab in °, e.g. 0
+        override_mass: Override mass on the Override tab: on or off
+        override_center_of_gravity_cg: Override center of gravity CG on the Override tab: on or off
+        override_coefficient_of_drag_cd: Override coefficient of drag CD on the Override tab: on or off
+        use_default_color: Use default color on the Appearance tab: on or off
+        use_default: Use default on the Appearance tab: on or off
+        item: which one, by its name in the app (default 'Wadding')
+
+    Returns: the window title once the change is applied
+    """
+    return rt.call_tool(APP, SPECS["openrocket_set_mass_component"], {"mass_type": mass_type, "mass": mass, "approximate_density": approximate_density, "length": length, "diameter": diameter, "automatic": automatic, "position_relative_to": position_relative_to, "radial_distance": radial_distance, "radial_direction": radial_direction, "override_mass": override_mass, "override_center_of_gravity_cg": override_center_of_gravity_cg, "override_coefficient_of_drag_cd": override_coefficient_of_drag_cd, "use_default_color": use_default_color, "use_default": use_default, "item": item})
+
+
+@mcp.tool(annotations={'readOnlyHint': True, 'openWorldHint': False})
+def openrocket_set_motor(motor: Literal['[No motors]', '[A8-3]', '[B4-4]', '[C6-3]', '[C6-5]', '[C6-7]']) -> dict[str, str]:
+    r"""Sets the motor of the current flight configuration, e.g. [B4-4]. Returns the selected configuration shown in the Flight configuration combo box.
+
+    Args:
+        motor: Motor configuration name exactly as listed
+
+    Returns: the selected flight configuration
+    """
+    return rt.call_tool(APP, SPECS["openrocket_set_motor"], {"motor": motor})
+
+
+@mcp.tool(annotations={'readOnlyHint': False, 'openWorldHint': False, 'destructiveHint': False})
+def openrocket_set_nose_cone(nose_cone_shape: Literal['Conical', 'Ogive', 'Ellipsoid', 'Power series', 'Parabolic series', 'Haack series'] | None = None, length: float | None = None, base_diameter: float | None = None, wall_thickness: float | None = None, filled: bool | None = None, flip_to_tail_cone: bool | None = None, component_material: str | None = None, component_finish: str | None = None, diameter: float | None = None, shoulder_length: float | None = None, thickness: float | None = None, end_capped: bool | None = None, override_mass: bool | None = None, override_center_of_gravity_cg: bool | None = None, override_coefficient_of_drag_cd: bool | None = None, use_default_color: bool | None = None, use_separate_appearance_for_outside_and: bool | None = None, use_default: bool | None = None, item: str = 'Nose cone') -> dict[str, str]:
+    r"""Changes any settings of 'Nose cone' in one call: Nose cone shape, Length, Base diameter, Wall thickness, Filled, Flip to tail cone, Component material, Component finish and 10 more. Give only what should change. openrocket_read_configuration shows them all.
+
+    Args:
+        nose_cone_shape: Nose cone shape on the General tab
+        length: Length on the General tab in cm, e.g. 10
+        base_diameter: Base diameter on the General tab in cm, e.g. 2.5
+        wall_thickness: Wall thickness on the General tab in cm, e.g. 0.2
+        filled: Filled on the General tab: on or off
+        flip_to_tail_cone: Flip to tail cone on the General tab: on or off
+        component_material: Component material on the General tab, one of 33 such as 'ABS - 100% infill (1.05 g/cm³)', 'Acrylic (1.19 g/cm³)', 'Aluminum (2.7 g/cm³)', 'Balsa (0.17 g/cm³)', 'Basswood (0.5 g/cm³)', 'Birch (0.67 g/cm³)', 'Blue tube (1.3 g/cm³)', 'Brass (8.6 g/cm³)'
+        component_finish: Component finish on the General tab, one of 'Rough (500 µm)', 'Rough unfinished (250 µm)', 'Unfinished (150 µm)', 'Regular paint (60 µm)', 'Smooth paint (20 µm)', 'Optimum paint (5 µm)', 'Aircraft sheet-metal (2 µm)', 'Finished/polished surface (0.5 µm)', 'Mirror surface (0 µm)'
+        diameter: Diameter on the Shoulder tab in cm, e.g. 2.3
+        shoulder_length: Length in cm, e.g. 2
+        thickness: Thickness on the Shoulder tab in cm, e.g. 0.2
+        end_capped: End capped on the Shoulder tab: on or off
+        override_mass: Override mass on the Override tab: on or off
+        override_center_of_gravity_cg: Override center of gravity CG on the Override tab: on or off
+        override_coefficient_of_drag_cd: Override coefficient of drag CD on the Override tab: on or off
+        use_default_color: Use default color on the Appearance tab: on or off
+        use_separate_appearance_for_outside_and: Use separate appearance for outside and inside on the Appearance tab: on or off
+        use_default: Use default on the Appearance tab: on or off
+        item: which one, by its name in the app (default 'Nose cone')
+
+    Returns: the window title once the change is applied
+    """
+    return rt.call_tool(APP, SPECS["openrocket_set_nose_cone"], {"nose_cone_shape": nose_cone_shape, "length": length, "base_diameter": base_diameter, "wall_thickness": wall_thickness, "filled": filled, "flip_to_tail_cone": flip_to_tail_cone, "component_material": component_material, "component_finish": component_finish, "diameter": diameter, "shoulder_length": shoulder_length, "thickness": thickness, "end_capped": end_capped, "override_mass": override_mass, "override_center_of_gravity_cg": override_center_of_gravity_cg, "override_coefficient_of_drag_cd": override_coefficient_of_drag_cd, "use_default_color": use_default_color, "use_separate_appearance_for_outside_and": use_separate_appearance_for_outside_and, "use_default": use_default, "item": item})
+
+
+@mcp.tool(annotations={'readOnlyHint': False, 'openWorldHint': False, 'destructiveHint': False})
+def openrocket_set_parachute(diameter: float | None = None, material: str | None = None, drag_coefficient_cd: float | None = None, number_of_lines: float | None = None, line_length: float | None = None, position_relative_to: Literal['Tip of the rocket', 'Top of the parent component', 'Middle of the parent component', 'Bottom of the parent component'] | None = None, packed_length: float | None = None, packed_diameter: float | None = None, automatic: bool | None = None, radial_distance: float | None = None, radial_direction: float | None = None, override_mass: bool | None = None, override_center_of_gravity_cg: bool | None = None, override_coefficient_of_drag_cd: bool | None = None, use_default_color: bool | None = None, use_default: bool | None = None, item: str = 'Parachute') -> dict[str, str]:
+    r"""Changes any settings of 'Parachute' in one call: Diameter, Material, Drag coefficient CD, Number of lines, Line length, Position relative to, Packed length, Packed diameter and 8 more. Give only what should change. openrocket_read_configuration shows them all.
+
+    Args:
+        diameter: Diameter on the General tab in cm, e.g. 30
+        material: Material on the General tab, one of 'Cellophane (18 g/m²)', 'Crêpe paper (25 g/m²)', 'Mylar (21 g/m²)', 'Paper (office) (80 g/m²)', 'Polyethylene (heavy) (40 g/m²)', 'Polyethylene (thin) (15 g/m²)', 'Ripstop nylon (67 g/m²)', 'Silk (60 g/m²)', '(ud) Ripstop nylon (67 g/m²)'
+        drag_coefficient_cd: Drag coefficient CD on the General tab, e.g. 0.800
+        number_of_lines: Number of lines on the General tab, e.g. 6
+        line_length: Line length on the General tab in cm, e.g. 30
+        position_relative_to: Position relative to on the General tab
+        packed_length: Packed length on the General tab in cm, e.g. 4.2
+        packed_diameter: Packed diameter on the General tab in cm, e.g. 1.8
+        automatic: Automatic on the General tab: on or off
+        radial_distance: Radial distance on the Radial position tab in cm, e.g. 0
+        radial_direction: Radial direction on the Radial position tab in °, e.g. 0
+        override_mass: Override mass on the Override tab: on or off
+        override_center_of_gravity_cg: Override center of gravity CG on the Override tab: on or off
+        override_coefficient_of_drag_cd: Override coefficient of drag CD on the Override tab: on or off
+        use_default_color: Use default color on the Appearance tab: on or off
+        use_default: Use default on the Appearance tab: on or off
+        item: which one, by its name in the app (default 'Parachute')
+
+    Returns: the window title once the change is applied
+    """
+    return rt.call_tool(APP, SPECS["openrocket_set_parachute"], {"diameter": diameter, "material": material, "drag_coefficient_cd": drag_coefficient_cd, "number_of_lines": number_of_lines, "line_length": line_length, "position_relative_to": position_relative_to, "packed_length": packed_length, "packed_diameter": packed_diameter, "automatic": automatic, "radial_distance": radial_distance, "radial_direction": radial_direction, "override_mass": override_mass, "override_center_of_gravity_cg": override_center_of_gravity_cg, "override_coefficient_of_drag_cd": override_coefficient_of_drag_cd, "use_default_color": use_default_color, "use_default": use_default, "item": item})
+
+
+@mcp.tool(annotations={'readOnlyHint': False, 'openWorldHint': False, 'destructiveHint': False})
+def openrocket_set_shock_cord(shock_cord_length: float | None = None, shock_cord_material: str | None = None, position_relative_to: Literal['Tip of the rocket', 'Top of the parent component', 'Middle of the parent component', 'Bottom of the parent component'] | None = None, packed_length: float | None = None, packed_diameter: float | None = None, automatic: bool | None = None, radial_distance: float | None = None, radial_direction: float | None = None, override_mass: bool | None = None, override_center_of_gravity_cg: bool | None = None, override_coefficient_of_drag_cd: bool | None = None, use_default_color: bool | None = None, use_default: bool | None = None, item: str = 'Shock cord') -> dict[str, str]:
+    r"""Changes any settings of 'Shock cord' in one call: Shock cord length, Shock cord material, Position relative to, Packed length, Packed diameter, Automatic, Radial distance, Radial direction and 5 more. Give only what should change. openrocket_read_configuration shows them all.
+
+    Args:
+        shock_cord_length: Shock cord length on the General tab in cm, e.g. 40
+        shock_cord_material: Shock cord material on the General tab, one of 43 such as 'Braided nylon (2 mm, 1/16 in) (1 g/m)', 'Braided nylon (3 mm, 1/8 in) (3.5 g/m)', 'Elastic braided cord (flat 10 mm, 3/8 in) (3.81 g/m)', 'Elastic braided cord (flat 13 mm, 1/2 in) (5.51 g/m)', 'Elastic braided cord (flat 3.2 mm, 1/8 in) (1.06 g/m)', 'Elastic braided cord (flat 4 mm, 5/32 in) (2 g/m)', 'Elastic braided cord (flat 6.4 mm, 1/4 in) (2.54 g/m)', 'Elastic braided cord (round 2 mm, 1/16 in) (3.5 g/m)'
+        position_relative_to: Position relative to on the General tab
+        packed_length: Packed length on the General tab in cm, e.g. 5.2
+        packed_diameter: Packed diameter on the General tab in cm, e.g. 1.2
+        automatic: Automatic on the General tab: on or off
+        radial_distance: Radial distance on the Radial position tab in cm, e.g. 0
+        radial_direction: Radial direction on the Radial position tab in °, e.g. 0
+        override_mass: Override mass on the Override tab: on or off
+        override_center_of_gravity_cg: Override center of gravity CG on the Override tab: on or off
+        override_coefficient_of_drag_cd: Override coefficient of drag CD on the Override tab: on or off
+        use_default_color: Use default color on the Appearance tab: on or off
+        use_default: Use default on the Appearance tab: on or off
+        item: which one, by its name in the app (default 'Shock cord')
+
+    Returns: the window title once the change is applied
+    """
+    return rt.call_tool(APP, SPECS["openrocket_set_shock_cord"], {"shock_cord_length": shock_cord_length, "shock_cord_material": shock_cord_material, "position_relative_to": position_relative_to, "packed_length": packed_length, "packed_diameter": packed_diameter, "automatic": automatic, "radial_distance": radial_distance, "radial_direction": radial_direction, "override_mass": override_mass, "override_center_of_gravity_cg": override_center_of_gravity_cg, "override_coefficient_of_drag_cd": override_coefficient_of_drag_cd, "use_default_color": use_default_color, "use_default": use_default, "item": item})
+
+
+@mcp.tool(annotations={'readOnlyHint': False, 'openWorldHint': False, 'destructiveHint': False})
+def openrocket_set_stage(override_mass: bool | None = None, override_center_of_gravity_cg: bool | None = None, override_coefficient_of_drag_cd: bool | None = None, item: str = 'Sustainer') -> dict[str, str]:
+    r"""Changes any settings of 'Sustainer' in one call: Override mass, Override center of gravity CG, Override coefficient of drag CD. Give only what should change. openrocket_read_configuration shows them all.
+
+    Args:
+        override_mass: Override mass on the Override tab: on or off
+        override_center_of_gravity_cg: Override center of gravity CG on the Override tab: on or off
+        override_coefficient_of_drag_cd: Override coefficient of drag CD on the Override tab: on or off
+        item: which one, by its name in the app (default 'Sustainer')
+
+    Returns: the window title once the change is applied
+    """
+    return rt.call_tool(APP, SPECS["openrocket_set_stage"], {"override_mass": override_mass, "override_center_of_gravity_cg": override_center_of_gravity_cg, "override_coefficient_of_drag_cd": override_coefficient_of_drag_cd, "item": item})
+
+
+@mcp.tool(annotations={'readOnlyHint': False, 'openWorldHint': False, 'destructiveHint': False})
+def openrocket_set_trapezoidal_fin_set(number_of_fins: float | None = None, fin_cant: float | None = None, root_chord: float | None = None, tip_chord: float | None = None, height: float | None = None, sweep_length: float | None = None, sweep_angle: float | None = None, fin_cross_section: Literal['Square', 'Rounded', 'Airfoil'] | None = None, thickness: float | None = None, position_relative_to: Literal['Tip of the rocket', 'Top of the parent component', 'Middle of the parent component', 'Bottom of the parent component'] | None = None, fin_rotation: float | None = None, component_material: str | None = None, component_finish: str | None = None, fillet_radius: float | None = None, fillet_material: str | None = None, tab_length: float | None = None, tab_height: float | None = None, tab_position: float | None = None, override_mass: bool | None = None, override_center_of_gravity_cg: bool | None = None, override_coefficient_of_drag_cd: bool | None = None, use_default_color: bool | None = None, use_separate_appearance_for_left_and_rig: bool | None = None, use_default: bool | None = None, item: str = 'Trapezoidal fin set') -> dict[str, str]:
+    r"""Changes any settings of 'Trapezoidal fin set' in one call: Number of fins, Fin cant, Root chord, Tip chord, Height, Sweep length, Sweep angle, Fin cross section and 16 more. Give only what should change. openrocket_read_configuration shows them all.
+
+    Args:
+        number_of_fins: Number of fins on the General tab, e.g. 3
+        fin_cant: Fin cant on the General tab in °, e.g. 0
+        root_chord: Root chord on the General tab in cm, e.g. 5.08
+        tip_chord: Tip chord on the General tab in cm, e.g. 5.08
+        height: Height on the General tab in cm, e.g. 3
+        sweep_length: Sweep length on the General tab in cm, e.g. 2.54
+        sweep_angle: Sweep angle on the General tab in °, e.g. 40.3
+        fin_cross_section: Fin cross section on the General tab
+        thickness: Thickness on the General tab in cm, e.g. 0.2
+        position_relative_to: Position relative to on the General tab
+        fin_rotation: Fin rotation on the General tab in °, e.g. 0
+        component_material: Component material on the General tab, one of 33 such as 'ABS - 100% infill (1.05 g/cm³)', 'Acrylic (1.19 g/cm³)', 'Aluminum (2.7 g/cm³)', 'Balsa (0.17 g/cm³)', 'Basswood (0.5 g/cm³)', 'Birch (0.67 g/cm³)', 'Blue tube (1.3 g/cm³)', 'Brass (8.6 g/cm³)'
+        component_finish: Component finish on the General tab, one of 'Rough (500 µm)', 'Rough unfinished (250 µm)', 'Unfinished (150 µm)', 'Regular paint (60 µm)', 'Smooth paint (20 µm)', 'Optimum paint (5 µm)', 'Aircraft sheet-metal (2 µm)', 'Finished/polished surface (0.5 µm)', 'Mirror surface (0 µm)'
+        fillet_radius: Fillet radius on the General tab in cm, e.g. 0
+        fillet_material: Fillet material on the General tab, one of 33 such as 'ABS - 100% infill (1.05 g/cm³)', 'Acrylic (1.19 g/cm³)', 'Aluminum (2.7 g/cm³)', 'Balsa (0.17 g/cm³)', 'Basswood (0.5 g/cm³)', 'Birch (0.67 g/cm³)', 'Blue tube (1.3 g/cm³)', 'Brass (8.6 g/cm³)'
+        tab_length: Tab length on the Fin tabs tab in cm, e.g. 5
+        tab_height: Tab height on the Fin tabs tab in cm, e.g. 0
+        tab_position: Tab position on the Fin tabs tab in cm, e.g. 0
+        override_mass: Override mass on the Override tab: on or off
+        override_center_of_gravity_cg: Override center of gravity CG on the Override tab: on or off
+        override_coefficient_of_drag_cd: Override coefficient of drag CD on the Override tab: on or off
+        use_default_color: Use default color on the Appearance tab: on or off
+        use_separate_appearance_for_left_and_rig: Use separate appearance for left and right side(s) on the Appearance tab: on or off
+        use_default: Use default on the Appearance tab: on or off
+        item: which one, by its name in the app (default 'Trapezoidal fin set')
+
+    Returns: the window title once the change is applied
+    """
+    return rt.call_tool(APP, SPECS["openrocket_set_trapezoidal_fin_set"], {"number_of_fins": number_of_fins, "fin_cant": fin_cant, "root_chord": root_chord, "tip_chord": tip_chord, "height": height, "sweep_length": sweep_length, "sweep_angle": sweep_angle, "fin_cross_section": fin_cross_section, "thickness": thickness, "position_relative_to": position_relative_to, "fin_rotation": fin_rotation, "component_material": component_material, "component_finish": component_finish, "fillet_radius": fillet_radius, "fillet_material": fillet_material, "tab_length": tab_length, "tab_height": tab_height, "tab_position": tab_position, "override_mass": override_mass, "override_center_of_gravity_cg": override_center_of_gravity_cg, "override_coefficient_of_drag_cd": override_coefficient_of_drag_cd, "use_default_color": use_default_color, "use_separate_appearance_for_left_and_rig": use_separate_appearance_for_left_and_rig, "use_default": use_default, "item": item})
 
 
 if __name__ == "__main__":
