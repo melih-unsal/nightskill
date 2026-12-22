@@ -376,3 +376,28 @@ def test_launch_tells_an_app_that_was_gone(monkeypatch, kind, is_open, force, ag
     app = {"name": "paint", "kind": kind, "storage_state": None}
     assert rt.launch(app, force) is False  # the first launch of a session loses nothing
     assert rt.launch(app, force) is again
+
+
+def test_a_question_left_open_names_its_buttons(app) -> None:
+    app.controls = [{"role": "menu item", "name": "Save as..."}]
+
+    def on_click(fake: FakeApp, action: dict[str, Any]) -> None:
+        fake.windows.append("Save")
+        fake.front = "Save"
+        fake.controls = [{"role": "push button", "name": "Overwrite"}, {"role": "push button", "name": "Cancel"},
+                         {"role": "push button", "name": "Undo", "window": "photo - Paint"}]
+    app.on_click = on_click
+    spec = {"name": "paint_save_as", "params": [], "steps": [{"op": "click", "role": "menu item", "name": "Save as..."},
+                                                            {"op": "read", "source": "window"}]}
+    with pytest.raises(rt.ToolError, match="'Save' is still open, with the buttons 'Overwrite', 'Cancel': the app"):
+        rt.run_tool(APP, spec, {})
+
+
+def test_items_of_a_drawn_list_are_read_beside_a_table(app, monkeypatch) -> None:
+    snap = {"windows": ["w"], "window_title": "w", "texts": [], "tables": [
+                {"headers": ["Name", "Price"], "rows": [["Armchair", "199"]]}],
+            "elements": [{"role": "list item", "name": "Bar table", "attrs": {"drawn": "1"}, "window": "w"}]}
+    monkeypatch.setattr(rt, "snapshot", lambda: snap)
+    monkeypatch.setattr(rt, "_records", lambda s: [{"name": "Armchair", "price": "199"}])
+    assert rt._read({"op": "read", "source": "items"}, {}) == '["Bar table"]'
+    assert "Armchair" in rt._read({"op": "read", "source": "rows"}, {})

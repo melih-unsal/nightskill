@@ -136,8 +136,9 @@ def render_server(app: dict[str, Any], tools: list[ToolSpec], run_id: str, root:
                 # A tool that acts and then reads: its test also checks that the read changed, or it proves nothing.
                 # With a check, the read tool's answer before and after is that proof instead.
                 "acts": acts(t) and check is None and t.form != "read",
-                # A tool that needs no setup is called a second time: it must reach its start state itself.
-                "repeat": not setup and not t.form and any(st.op not in ("read", "wait") for st in t.steps),
+                # A tool that needs no setup is called a second time: it must reach its start state itself. Not one that
+                # removes: what it was told to delete is gone, and its second call failed the tools that worked.
+                "repeat": not setup and not t.form and not t.destructive and any(st.op not in ("read", "wait") for st in t.steps),
                 # A lookup is also called with another input the app offers: the same answer means it ignores it.
                 "contrast": test_args(t, TestCase(args=case.contrast)) if case.contrast else None,
                 # ... and, for an option, its list of records must not hold a record of the other option only.
@@ -158,6 +159,9 @@ def unship(server_dir: Path) -> None:
     d = Path(server_dir)
     for f in [d / "tool_specs.json", d / "server.py", *d.glob("tests/test_*_tools.py")]:
         f.unlink(missing_ok=True)
+
+
+NO_REASON = "it no longer works on the app"  # a tool named by hand (`nightskill repair --tool`)
 
 
 def failures(app_name: str) -> dict[str, dict[str, Any]]:

@@ -2495,3 +2495,45 @@ def test_the_fix_of_a_tool_is_told_what_opens_the_form_whose_field_it_missed():
     told = diagnose(calls, [form])
     assert "'Modify furniture', which opened with a double click on the table row" in told and "is selected" in told
     assert "Modify furniture" not in diagnose(calls) and "no spin button named 'Price:'" in diagnose(calls)
+
+
+def test_a_tool_that_deletes_is_not_called_twice(tmp_path):
+    """What it was told to delete is gone after the first call: a second one failed the tools that worked."""
+    def spec(name: str, button: str) -> S.ToolSpec:
+        return S.ToolSpec(name=name, description="Acts on a row of the list and returns the rows.", returns="The rows",
+                          params=[{"name": "item", "type": "string", "description": "The row"}],
+                          steps=[S.Step(op="click", role="table row", name="{item}"), S.Step(op="click", role="push button", name=button),
+                                 S.Step(op="read", source="rows")],
+                          tests=[S.TestCase(args=[{"name": "item", "value": "Sofa"}], expect_contains="Lamp")])
+    S.annotate(delete := spec("calculator_delete_row", "Delete"))
+    S.annotate(mark := spec("calculator_mark_row", "Mark"))
+    assert delete.destructive and not mark.destructive
+    src = (R.render_server(APP, [delete, mark], run_id="r", root=tmp_path) / "tests" / "test_calculator_tools.py").read_text()
+    first, second = src.split("async def test_calculator_mark_row", 1)
+    assert "not repeatable" not in first.split("async def test_calculator_delete_row")[1] and "not repeatable" in second
+
+
+async def test_a_repair_run_knows_the_forms_of_the_run_that_surveyed(db):
+    from sqlalchemy import insert
+
+    from nightskill.db.tables import runs
+    from nightskill.generation import pipeline as P
+
+    async with P.get_engine().begin() as conn:
+        for rid, settings in (("r1", {"survey": {"forms": [{"window": "Modify furniture"}]}}), ("r2", {"repair": {"t": "x"}})):
+            await conn.execute(insert(runs).values(id=rid, app="home", budget_usd=1, settings=settings))
+    assert (await P.last_survey("home"))["forms"][0]["window"] == "Modify furniture"
+    assert await P.last_survey("other") == {}
+
+
+async def test_a_tool_named_for_repair_brings_why_its_test_failed(db):
+    from sqlalchemy import insert
+
+    from nightskill.db.tables import skills
+    from nightskill.generation import pipeline as P
+
+    async with P.get_engine().begin() as conn:
+        await conn.execute(insert(skills).values(app="home-notes", name="home_add", spec={"steps": []}, status="failed",
+                                                 reason="click failed: element not found", description=""))
+    assert "element not found" in await P._failure_notes("home-notes", ["home_add"], {"home_add": R.NO_REASON})
+    assert "a new error" in await P._failure_notes("home-notes", ["home_add"], {"home_add": "a new error"})

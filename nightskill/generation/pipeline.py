@@ -432,6 +432,9 @@ def _test_fix_notes(failing: list[ToolSpec], ran: dict[str, Any], results: list[
             hint += ("\n  The button stayed 'unchecked' after the click: it shows no checked state, so read its effect "
                      "where it shows instead (a cell, a menu item, a dialog field), or what the click opened.")
         hint += "".join(f"\n  {h}" for key, h in (routes or {}).items() if f"page: {key}" in mine or f"screen: {key}" in mine)
+        if "is still open, with the buttons" in mine:
+            hint += ("\n  The app asked a question it asks only sometimes (the file exists already): end the steps with a "
+                     "click on the button that goes on, as an optional step (optional: true).")
         if "inconclusive" in mine:
             hint += ("\n  The test read the same before and after the tool: the fresh app already shows what it expected. "
                      "Choose args whose result differs from how the app starts: for a tool that opens, selects or "
@@ -606,7 +609,8 @@ async def _failure_notes(app: str, names: list[str], now: dict[str, str] | None 
             " ".join(str(v) for k, v in st.items() if v not in (None, False, "") and k in ("op", "role", "name", "text", "keys", "source"))
             for st in (spec or {}).get("steps", [])
         )
-        why = (now or {}).get(name) or reason or "unknown"
+        said = (now or {}).get(name)  # a tool named by hand says nothing: why its last test failed says more
+        why = (reason if said == R.NO_REASON else said) or reason or said or "unknown"
         notes.append(f"- {name}: steps [{steps}] failed with: {why[:300]}")
     return "\n".join(notes)
 
@@ -640,6 +644,17 @@ async def _run_settings(run_id: str) -> dict[str, Any]:
     except Exception:  # noqa: BLE001 - generation without a run row (tests, a replayed run) uses the app's spec
         return {}
     return dict(row.settings or {}) if row is not None else {}
+
+
+async def last_survey(app_name: str) -> dict[str, Any]:
+    """The forms the last run that surveyed this app found: a repair run makes no survey of its own."""
+    try:
+        async with get_engine().connect() as conn:
+            rows = (await conn.execute(select(runs.c.settings).where(runs.c.app == app_name)
+                                       .order_by(runs.c.created_at.desc()).limit(20))).all()
+    except Exception:  # noqa: BLE001 - only a help for the fix
+        return {}
+    return next((row.settings["survey"] for row in rows if ((row.settings or {}).get("survey") or {}).get("forms")), {})
 
 
 def tool_prefix(app_name: str) -> str:
@@ -688,6 +703,8 @@ async def generate_for_run(run_id: str, app_name: str, only: list[str] | None = 
 
     # With the user's targets the tools to build are those tasks; otherwise the research's tasks join the hint.
     run_settings = await _run_settings(run_id)
+    if only and not run_settings.get("survey"):
+        run_settings["survey"] = await last_survey(app_name)
     app = focus(get_app(app_name), run_settings)
     # What a fresh copy needs before any task (an image open in GIMP), from the first look or the research.
     research = run_settings.get("research") if isinstance(run_settings.get("research"), dict) else {}
@@ -750,7 +767,8 @@ async def generate_for_run(run_id: str, app_name: str, only: list[str] | None = 
         results=render_results(results), outward=app.get("outward") or [], account=account_mode(),
         support=app.get("support") or [], samples=samples.describe() if app.get("kind") != "web" else "",
         start=start[:300], lessons=lesson_store.render(await lesson_store.app_toolkit(app), "build"),
-        first_screen=first, forms=describe_forms(forms_of(run_settings, prefix), survey_forms(run_settings)) if not only else "",
+        first_screen=first, forms=describe_forms([t for t in forms_of(run_settings, prefix) if not only or t.name in kept],
+                                           survey_forms(run_settings)),
     )
 
     web = app.get("kind") == "web"
