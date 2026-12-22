@@ -76,3 +76,11 @@ def test_of_rows_with_the_same_name_the_selected_one_is_meant():
     assert resolve_selector(rows, {"role": "table row", "name": "Armchair 24.1"}).id == "e3"
     assert resolve_selector(rows, {"role": "table row", "name": "Armchair 199"}).id == "e1"
     assert resolve_selector(rows[:2], {"role": "table row", "name": "Armchair"}).id == "e1"
+
+
+def test_a_table_row_comes_before_the_picture_of_the_same_name_in_a_catalog():
+    """Sweet Home 3D: the catalog still shows the "Double bed" that was just added, and a double click on the row went to it."""
+    picture = Element(id="e1", role="list item", name="Double bed", attrs={"drawn": "1"})
+    row = Element(id="e2", role="table row", name="Double bed 76.2", states=["selected"], attrs={"first": "Double bed"})
+    assert resolve_selector([picture, row], {"role": "table row", "name": "Double bed"}).id == "e2"
+    assert resolve_selector([picture, row], {"role": "list item", "name": "Double bed"}).id == "e1"

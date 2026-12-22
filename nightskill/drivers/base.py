@@ -466,6 +466,11 @@ def resolve_selector(elements: list[Element], selector: dict[str, Any]) -> Eleme
         label = str(name).strip().rstrip(": ").lower()
         if colon := [e for e in elements if e.role == role and label and e.name.strip().rstrip(": ").lower() == label]:
             return colon[0]
+        if role == "table row":  # by the cell a person calls it by: "Cheque account" is the row "1 | Cheque account".
+            # Before a row of another list with just that name: a catalog holds the "Double bed" that was added too.
+            mine = [e for e in elements if e.role == role and (e.attrs.get("first") or "").strip().lower() == str(name).strip().lower()]
+            if mine:
+                return _selected_first(mine)
         # Another case, or another role (a control learned as one role and read as another). The same role
         # first; a disabled control of another role never: the 'Body Tube' button that adds a part is not the
         # 'Body tube' row of a parts tree, and clicking it does nothing while the step seems to have worked.
@@ -479,10 +484,6 @@ def resolve_selector(elements: list[Element], selector: dict[str, Any]) -> Eleme
             short = [e for e in elements if e.role == role and e.attrs.get("drawn") and names_row(e.name, str(name))]
             if short:
                 return short[0]
-        if role == "table row":  # by the cell a person calls it by: "Cheque account" is the row "1 | Cheque account"
-            mine = [e for e in elements if e.role == role and (e.attrs.get("first") or "").strip().lower() == str(name).strip().lower()]
-            if mine:
-                return _selected_first(mine)
         # As a person retypes it: "canim ablacigim" is "Canım Ablacığım❤️". Two different ones that read the same
         # are not guessed between.
         want = fold(str(name))
