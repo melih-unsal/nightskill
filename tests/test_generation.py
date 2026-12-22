@@ -2556,3 +2556,14 @@ async def test_a_button_of_a_question_the_test_met_counts_as_seen(db):
     nothing: dict = {}
     P.saw_buttons(nothing, error)
     assert nothing == {}  # an app without recorded screens: nothing is refused there
+
+
+def test_a_row_is_named_by_its_first_cell_in_a_test_too():
+    def spec(item: str) -> S.ToolSpec:
+        return S.ToolSpec(name="home_delete", description="Deletes a row.", returns="The rows",
+                          params=[{"name": "item", "type": "string", "description": "The row"}],
+                          steps=[S.Step(op="click", role="table row", name="{item}"), S.Step(op="read", source="rows")],
+                          tests=[S.TestCase(args=[{"name": "item", "value": item}], expect_contains="Door")])
+    seen = {"table row": {"Armchair 120", "Door 430"}}
+    assert S.grounding_problem(spec("Armchair"), seen) is None
+    assert "no table row with that name" in (S.grounding_problem(spec("Arm"), seen) or "")
