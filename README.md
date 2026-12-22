@@ -13,20 +13,20 @@
 <h3 align="center">Learn an app once. Your coding agent then uses it with one tested tool call per task.</h3>
 
 <p align="center">
-  <img src="docs/videos/rocket.gif" alt="A real run, sped up: Claude Code with Haiku 5.5 tunes a model rocket in OpenRocket with the tools nightskill wrote. 17 simulated flights take it from 317 m to 510 m with the same motor; flight 9 is unstable and the next one repairs it" width="100%">
-  <br><sub>Real runs, sped up. <a href="docs/videos/rocket.mp4">The one minute video</a>, with the learning</sub>
+  <img src="docs/videos/flat.gif" alt="A real run, sped up: Claude Code with Haiku 5.5 furnishes an empty 45 square meter flat in Sweet Home 3D with the tools nightskill learned. 18 pieces for 2,992 of 3,000 euro, 20 tool calls, 6.5 minutes, $0.02" width="100%">
+  <br><sub>Real runs, sped up. <a href="docs/videos/flat.mp4">The one minute video</a>, with the learning. The big pictures are drawn afterwards from the run by Sweet Home 3D's own photo renderer</sub>
 </p>
 
-<p align="center"><b>nightskill learned a rocket simulator from its window. Then Claude flew 61% higher, for $0.20.</b></p>
+<p align="center"><b>nightskill learned an interior design app from its window. Then Claude furnished a flat, for $0.02.</b></p>
 
-| OpenRocket, one recorded run each | Time | Model cost | Result |
+| Sweet Home 3D, one recorded run each | Time | Model cost | Result |
 | --- | ---: | ---: | --- |
-| nightskill learns the app | 129 min | $1.68 | 420 settings found, 132 proven, 27 tools verified |
-| Claude Code with Haiku 5.5 tunes the rocket | 15 min | $0.20 | 317 m to **510 m** in 17 flights, same motor |
+| nightskill learns the app, two repair runs included | 162 min | $2.93 | 20 tools, each passed its test |
+| Claude Code with Haiku 5.5 furnishes an empty flat | 6.5 min | $0.02 | 18 pieces for 2,992 of 3,000 euro, every rule of the request kept |
 
-<sub>Simulated flights. Finding and proving the settings made no model call. Claude had 31 tools: 4 more passed when all
-were tested again after a fix in the checker. The final design has 1.31 calibers of stability in OpenRocket, which also
-warns that its parachute opens at 26 m/s. [The tools and the report](outputs/openrocket/report.md).</sub>
+<sub>The request gave the rooms, the doors to keep free, a price list and the budget. A script checked the saved home:
+prices, walls, overlaps, doors. It was the second run: in the first one the kitchen faced the wall, because the request
+did not say which way an angle turns a piece. [The tools and the report](outputs/sweethome3d/report.md).</sub>
 
 <p align="center">
   <img src="docs/videos/gimp-short.gif" alt="A real run, sped up: Claude Code gets one request and makes five remixes of the Mona Lisa in GIMP, with no plugin and no screenshots: cubism, pop art, pixel art, an X-ray and stained glass. 20 tool calls, 4 min 13 s, $0.36, and GIMP never restarted. Before that, nightskill learned GIMP by itself: 1005 screens, 2010 actions, 108 tools that each passed its test, in 2 h 16 min for $2.94" width="480">
@@ -58,6 +58,18 @@ run. [The script](scripts/bench/gimp.py).</sub>
 saw the original and both paintings unnamed, in a random order, and found nightskill's closer in 2 of 3; all 6 were
 recognized as The Starry Night. nightskill is slower here: its tools still click through GIMP's menus.
 [The script](scripts/bench/gimp.py) (`--task paint`).</sub>
+
+**A rocket simulator, too.** nightskill learned OpenRocket, then Claude made a model rocket fly 61% higher:
+[the one minute video](docs/videos/rocket.mp4).
+
+| OpenRocket, one recorded run each | Time | Model cost | Result |
+| --- | ---: | ---: | --- |
+| nightskill learns the app | 129 min | $1.68 | 420 settings found, 132 proven, 27 tools verified |
+| Claude Code with Haiku 5.5 tunes the rocket | 15 min | $0.20 | 317 m to **510 m** in 17 flights, same motor |
+
+<sub>Simulated flights. Finding and proving the settings made no model call. Claude had 31 tools: 4 more passed when all
+were tested again after a fix in the checker. The final design has 1.31 calibers of stability in OpenRocket, which also
+warns that its parachute opens at 26 m/s. [The tools and the report](outputs/openrocket/report.md).</sub>
 
 nightskill explores a web or desktop app in a sandbox and writes an MCP server and Agent Skills for it. A tool
 ships only when its test passed twice on a fresh copy of the app. Claude Code, Codex, Gemini CLI or any MCP client
@@ -145,7 +157,7 @@ learning them again.
 | --- | --- |
 | [Quick start](https://melih-unsal.github.io/nightskill/getting-started/) | targets, web research, Docker and desktop apps |
 | [Why nightskill?](https://melih-unsal.github.io/nightskill/#why) | compared with computer use, browser agents and Playwright MCP |
-| [Real runs](https://melih-unsal.github.io/nightskill/examples/) | 15 apps, their tools and what each run cost |
+| [Real runs](https://melih-unsal.github.io/nightskill/examples/) | apps from the hub, their tools and what each run cost |
 | [Safety](https://melih-unsal.github.io/nightskill/safety/) | approvals, your own account, tools that act for real |
 | [Command line](https://melih-unsal.github.io/nightskill/cli/) | learn, record, heal, policy, qa, hub and the rest |
 | [How it works](https://melih-unsal.github.io/nightskill/how-it-works/) | the pipeline, memory and the control room |
