@@ -319,7 +319,8 @@ def app_name_for(url: str, apps: dict[str, Any] | None = None) -> str:
         at = str((cfg or {}).get("url") or "")
         if (cfg or {}).get("kind") == "web" and at and urlparse(at if "://" in at else f"https://{at}").netloc.lower() == host:
             return name
-    return re.sub(r"[^a-z0-9]+", "-", host).strip("-")[:24] or "web-app"
+    name = re.sub(r"[^a-z0-9]+", "-", host).strip("-")[:24] or "web-app"
+    return name if name[0].isalpha() else f"app-{name}"  # 127.0.0.1:8000: its tools are Python functions
 
 
 def _app(app_dir: Path, name: str, url: str | None) -> dict[str, Any]:
@@ -333,29 +334,49 @@ def _app(app_dir: Path, name: str, url: str | None) -> dict[str, Any]:
     return {"name": name, "title": cfg.get("title") or name, "kind": "web", "url": url or cfg.get("url")}
 
 
-def save(app_dir: Path, tag: str, description: str, url: str, events: list[dict[str, Any]]) -> tuple[Any, Path]:
-    """Adds the recorded tool to the app's server and skills (replacing an earlier recording of the same tag).
-    Returns (the tool, the recording file)."""
-    from nightskill.generation.render import render_server, render_skills
-    from nightskill.generation.specs import ToolSpec
-
-    name = app_dir.name
-    spec = tool_spec(name, tag, description, events)
+def write_recording(app_dir: Path, tag: str, data: dict[str, Any]) -> Path:
+    """Keeps what was shown in the app's recordings folder, in place of an earlier recording of the same tag."""
     rec_dir = app_dir / "recordings"
     rec_dir.mkdir(parents=True, exist_ok=True)
     rec = rec_dir / f"{_snake(tag) or 'recorded'}.json"
-    rec.write_text(json.dumps({"tag": tag, "description": description, "url": url, "tool": spec.name,
-                               "at": time.strftime("%Y-%m-%dT%H:%M:%S"), "events": events,
-                               "spec": spec.model_dump()}, indent=2) + "\n")
-    app = _app(app_dir, name, url)
+    rec.write_text(json.dumps({"tag": tag, "at": time.strftime("%Y-%m-%dT%H:%M:%S"), **data}, indent=2) + "\n")
+    return rec
+
+
+def statuses(app_dir: Path) -> dict[str, str]:
+    """The status of the tools that were shown (recorded, verified, untested), by their recordings."""
+    out = {}
+    for path in sorted((app_dir / "recordings").glob("*.json")):
+        try:
+            data = json.loads(path.read_text())
+        except ValueError:
+            continue
+        if data.get("tool") and data.get("status") != "failed":
+            out[data["tool"]] = data.get("status") or "recorded"
+    return out
+
+
+def add_tool(app_dir: Path, app: dict[str, Any], spec: Any, status: str, run_id: str) -> None:
+    """Adds a tool to the app's server and skills, in place of one with the same name."""
+    from nightskill.generation.render import render_server, render_skills
+    from nightskill.generation.specs import ToolSpec
+
     specs_file = app_dir / "mcp_server" / "tool_specs.json"
     tools = [ToolSpec(**s) for s in json.loads(specs_file.read_text()).values()] if specs_file.exists() else []
     tools = [t for t in tools if t.name != spec.name] + [spec]
-    status = {t.name: "verified" for t in tools}
-    status[spec.name] = "recorded"
-    run_id = f"recorded-{_snake(tag)}"
+    was = statuses(app_dir)
+    known = {t.name: "untested" if t.untested else was.get(t.name, "verified") for t in tools}
     render_server(app, tools, run_id, root=app_dir)
-    render_skills(app, tools, status, run_id, [], root_dir=app_dir)
+    render_skills(app, tools, {**known, spec.name: status}, run_id, [], root_dir=app_dir)
+
+
+def save(app_dir: Path, tag: str, description: str, url: str, events: list[dict[str, Any]]) -> tuple[Any, Path]:
+    """Adds the recorded tool to the app's server and skills (replacing an earlier recording of the same tag).
+    Returns (the tool, the recording file)."""
+    spec = tool_spec(app_dir.name, tag, description, events)
+    rec = write_recording(app_dir, tag, {"description": description, "url": url, "tool": spec.name, "status": "recorded",
+                                         "events": events, "spec": spec.model_dump()})
+    add_tool(app_dir, _app(app_dir, app_dir.name, url), spec, "recorded", f"recorded-{_snake(tag)}")
     return spec, rec
 
 

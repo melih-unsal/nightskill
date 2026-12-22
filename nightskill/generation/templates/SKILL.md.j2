@@ -8,8 +8,10 @@ description: {{ description }}
 {{ t.description }}
 
 {% if status == "recorded" %}Recorded by hand in {{ app.title }} with `nightskill record` ({{ date }}).
-Status: **recorded** (run `nightskill test {{ app.name }}` to check it on a fresh app instance).{% else %}Learned automatically by nightskill from {{ app.title }} (run `{{ run_id }}`, {{ date }}).
+Status: **recorded** (run `nightskill test {{ app.name }}` to check it on a fresh app instance).{% elif t.plan %}An agent did this task once in {{ app.title }}, and nightskill made it a tool with `nightskill teach` ({{ date }}).
+Status: **{{ status }}**{% if status == "verified" %} (it passed its tests on {% if app.kind == "web" %}the site itself{% else %}a fresh copy of the app{% endif %}, with the values that were shown{% if t.tests|length > 1 %} and with other ones{% endif %}){% elif status == "untested" %} (never tested, since it {{ t.untested }}){% endif %}.{% else %}Learned automatically by nightskill from {{ app.title }} (run `{{ run_id }}`, {{ date }}).
 Status: **{{ status }}**{% if status == "verified" %} (generated tests passed against a fresh app instance){% elif status == "untested" %} (never tested, since it {{ t.untested }}: built from the controls seen while exploring, confidence {{ "%.2f"|format(t.confidence) }}){% endif %}.{% endif %}
+
 
 ## Fastest way: the MCP tool
 
@@ -22,7 +24,8 @@ It returns: {{ t.returns }}
 before running it. Confirm with the user before you call it.
 {% endif %}
 
-## Steps (what the tool does in the app)
+## {% if t.plan %}Plan (what the tool does in the app, in this order){% else %}Steps (what the tool does in the app){% endif %}
+
 
 {% for s in steps %}
 {{ loop.index }}. {{ s }}
@@ -53,7 +56,9 @@ Example, with the arguments of the test that passed:
 ## Notes
 
 - The app is driven through its accessibility tree; controls are named exactly as listed.
+{% if t.evidence or not t.plan %}
 - Evidence: memory items {{ evidence }}.
+{% endif %}
 {% for w in warnings %}
 - Warning: {{ w }}
 {% endfor %}

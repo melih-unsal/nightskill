@@ -63,7 +63,8 @@ def claude_skills_dir() -> Path:
 
 def _ours(folder: Path) -> bool:
     try:
-        return MARK in (folder / "SKILL.md").read_text(errors="replace")
+        text = (folder / "SKILL.md").read_text(errors="replace")
+        return any(m in text for m in (MARK, "`nightskill teach`", "`nightskill record`", "with `nightskill describe "))
     except OSError:
         return False
 

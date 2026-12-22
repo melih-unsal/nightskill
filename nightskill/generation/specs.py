@@ -135,6 +135,8 @@ class ToolSpec(Lean):
     form: SkipJsonSchema[Literal["set", "read", "add"] | None] = None
     # Set by nightskill: why the tool ships without a test (it acts for real), when it does.
     untested: SkipJsonSchema[str | None] = None
+    # Why each step is done, in the order of `steps`: a tool that was shown once (nightskill teach).
+    plan: SkipJsonSchema[list[str] | None] = None
 
 
 class CodegenOutput(Lean):

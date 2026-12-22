@@ -1,0 +1,412 @@
+"""Teach by doing: `nightskill teach`. An agent does a task once, and it becomes a tested tool."""
+
+from __future__ import annotations
+
+import asyncio
+import json
+import threading
+from functools import partial
+from http.server import SimpleHTTPRequestHandler, ThreadingHTTPServer
+from pathlib import Path
+from types import SimpleNamespace
+
+import pytest
+
+from nightskill import record as R
+from nightskill import teach as T
+from nightskill.drivers.base import Element, Snapshot
+
+ROOT = Path(__file__).resolve().parent.parent
+S = T.Shown
+
+
+def lesson(shown: list[T.Shown], task: str = "") -> T.Lesson:
+    out = T.Lesson({"name": "bank", "kind": "desktop"}, task, Path("/nowhere"))
+    out.shown = shown
+    return out
+
+
+def test_a_detour_is_what_leads_back_to_the_same_screen() -> None:
+    shown = [S("click", before="a", after="b"), S("click", before="b", after="c"), S("key", before="c", after="a"),
+             S("click", before="a", after="d")]
+    assert T.detours(shown) == {0, 1, 2}
+    # typing into a field that shows nothing of it (the screen looks the same) is not one, nor is everything that was done
+    assert T.detours([S("type", before="a", after="a"), S("click", before="a", after="b")]) == set()
+    assert T.detours([S("click", before="a", after="a")]) == set()
+
+
+def test_the_values_of_one_time_become_arguments() -> None:
+    assert T._follow("Mark Buy milk as done", {"title": "Buy milk"}) == "Mark {title} as done"
+    assert T._follow("400x300", {"width": "400", "height": "300"}) == "{width}x{height}"
+    assert T._follow("1400 pixels", {"width": "400"}) == "1400 pixels"
+    assert T._follow("Anna", {"name": "Ann"}) == "Anna"
+    # the argument's own name holds the value: it is not replaced once more
+    assert T._follow("title of it", {"title": "title of it", "x": "title"}) == "{title}"
+    assert T._follow("400", {"width": "400", "height": "400"}, "Height") == "{height}"
+
+
+def test_the_tool_has_a_plan_its_arguments_and_two_tests() -> None:
+    shown = [S("click", "menu", "File", css="#f"), S("type", "text", "Search:", text="Bed", css="#s"),
+             S("double_click", "table row", "Bed 129 cm", css="#row1", others=["Bed 129 cm", "Desk 80 cm"])]
+    notes = T.Notes(name="open_piece", description="Opens a piece.", inputs=[
+        T.Input(name="piece", value="Bed", other="Desk"), T.Input(name="unused", value="Lamp")],
+        plan=[T.PlanStep(action=1, why="a wrong menu", needed=False), T.PlanStep(action=2, why="find Bed"),
+              T.PlanStep(action=3, why="open it")])
+    spec = T.build("sweet-home", notes, shown, {0}, "rows", "Bed")
+    assert spec.name == "sweet_home_open_piece" and [p.name for p in spec.params] == ["piece"]
+    assert [(s.op, s.name, s.text, s.css) for s in spec.steps] == [
+        ("type", "Search:", "{piece}", "#s"), ("double_click", "{piece}", None, None), ("read", None, None, None)]
+    assert spec.steps[0].clear and spec.plan == ["find {piece}", "open it"]
+    assert [([a.value for a in t.args], t.expect_contains) for t in spec.tests] == [(["Bed"], "Bed"), (["Desk"], "Desk")]
+    assert T.plan_lines(spec)[1] == "Double click table row '{piece}': open it"
+    # nothing to look for in the answer: the other value must at least give another one
+    blind = T.build("sweet-home", notes, shown, {0}, "rows", None)
+    assert blind.tests[0].contrast == blind.tests[1].args and blind.tests[1].expect_contains is None
+    with pytest.raises(T.TeachError, match="nothing was shown"):
+        T.build("sweet-home", notes, shown, {0, 1, 2}, "rows", None)
+
+
+def test_a_field_without_a_name_is_called_by_its_role() -> None:
+    assert S("type", "text", None, text="Ada").says() == "Type `Ada` into text"
+
+
+def test_a_desktop_app_on_windows_or_macos_is_shown_on_the_daemon_you_started(monkeypatch) -> None:
+    from nightskill.runtime import ns_runtime as rt
+
+    app = {"name": "notes", "title": "Notes", "kind": "desktop", "platform": "macos"}
+    monkeypatch.delenv("NIGHTSKILL_DAEMON", raising=False)
+    monkeypatch.setenv("NIGHTSKILL_SANDBOX_URL", "http://127.0.0.1:7001")
+    monkeypatch.setattr(rt, "health", lambda url=None: None)
+    with pytest.raises(T.TeachError, match="start `nightskill daemon`"):
+        T.Slot(app)
+    monkeypatch.setattr(rt, "health", lambda url=None: {"ok": True})
+    monkeypatch.setattr(rt, "_serves", lambda h, app: True)
+    slot = T.Slot(app)
+    assert slot.proc is None and slot.url == "http://127.0.0.1:7001"
+    slot.stop()
+    assert T.os.environ["NIGHTSKILL_SANDBOX_URL"] == "http://127.0.0.1:7001"
+
+
+def test_one_thing_is_one_input() -> None:
+    twice = [T.Input(name="search", value="Bed", other="Desk"), T.Input(name="piece", value="Bed", other="Lamp")]
+    notes = T.Notes(name="add", description="Adds.", inputs=twice)
+    spec = T.build("home", notes, [S("type", "text", "Search:", text="Bed"), S("click", "list item", "Bed")], set(), "rows", "Bed")
+    assert [p.name for p in spec.params] == ["search"] and spec.steps[1].name == "{search}"
+    square = T.Notes(name="new", description="New.", inputs=[T.Input(name="width", value="400"), T.Input(name="height", value="400")])
+    spec = T.build("gimp", square, [S("type", "spin button", "Width", text="400"), S("type", "spin button", "Height", text="400")],
+                   set(), "window", None)
+    assert [s.text for s in spec.steps[:2]] == ["{width}", "{height}"]
+
+
+def test_the_other_value_to_test_with() -> None:
+    chosen = [S("click", "list item", "Bed", others=["Bed", "Desk"])]
+    typed = [S("type", "text", "Title", text="Buy milk")]
+    assert T._another(T.Input(name="x", value="Bed", other="desk"), chosen) == "Desk"
+    assert T._another(T.Input(name="x", value="Bed"), chosen) == "Desk"
+    assert T._another(T.Input(name="x", value="Bed", other="Lamp"), chosen) == "Lamp"  # not listed there: the model's word
+    assert T._another(T.Input(name="x", value="Buy milk"), typed) == "Buy milk two"
+    assert T._another(T.Input(name="x", value="12.50"), typed) == "12.50"  # what another amount may be is not known
+
+
+def test_the_notes_without_a_model() -> None:
+    shown = [S("type", "text", "Payee", text="Ada"), S("click", "menu", "Edit", others=["Edit", "File"]),
+             S("click", "list item", "Food", others=["Food", "Rent"], why="its category")]
+    notes = T.notes_from_actions("Add a payee with the category Food", shown)
+    assert [(i.name, i.value) for i in notes.inputs] == [("payee", "Ada"), ("list_item", "Food")]
+    assert notes.name == "add_a_payee_with" and notes.plan[2].why == "its category"
+
+
+def test_the_result_is_cut_to_what_the_inputs_say() -> None:
+    size = [T.Input(name="w", value="400"), T.Input(name="h", value="300")]
+    assert T._shortest("[Untitled]-1.0 (RGB, 1 layer) 400x300 - GIMP", size) == "400x300"
+    assert T._shortest("Buy milk is done", [T.Input(name="t", value="Buy milk")]) == "Buy milk"
+    assert T._shortest("saved", size) == "saved"
+
+
+def test_a_search_box_is_no_proof(monkeypatch) -> None:
+    """'Bed' in the search field does not show that a bed was added; the table that holds one does."""
+    me = lesson([S("type", "text", "Search:", text="Bed"), S("click", "push button", "Add")])
+    notes = T.Notes(name="add", description="", inputs=[T.Input(name="piece", value="Bed")])
+    me.first = {"rows": "[]", "fields": "{}", "window": "Home"}
+    monkeypatch.setattr(me, "new_table", lambda: False)
+    monkeypatch.setattr(me, "answers", lambda: {"rows": "[]", "fields": '{"Search:": "Bed"}', "window": "Home: a Bed"})
+    assert me.result(notes) == ("window", "Bed")
+    monkeypatch.setattr(me, "answers", lambda: {"rows": '["Bed"]', "fields": '{"Search:": "Bed"}', "window": "Home"})
+    assert me.result(notes) == ("rows", "Bed")
+    # a list that opened is the answer, also when only its window says whose it is
+    monkeypatch.setattr(me, "answers", lambda: {"rows": '[{"Payee": "Ada"}]', "window": "Bed - Home"})
+    monkeypatch.setattr(me, "new_table", lambda: True)
+    assert me.result(notes) == ("rows", None)
+
+
+def on_screen(me: T.Lesson, *elements: Element) -> None:
+    me.snap = Snapshot(app="bank", driver="fake", elements=list(elements))
+    me.raw = me.snap.model_dump()
+
+
+def button(name: str, n: int = 1, **kw: object) -> Element:
+    return Element(id=f"e{n}", role=str(kw.pop("role", "push button")), name=name, actions=["click"], **kw)
+
+
+def test_what_the_agent_may_not_do(monkeypatch) -> None:
+    me = lesson([], task="Add a task called Buy milk and mark it done")
+    acted: list[dict] = []
+    monkeypatch.setattr(me.rt, "_act", lambda a, wait=None: acted.append(a))
+    monkeypatch.setattr(me, "look", lambda: me.snap)
+    monkeypatch.setattr(me, "picture", lambda: b"")
+    monkeypatch.setattr(T.time, "sleep", lambda _: None)
+    on_screen(me, button("Mark Buy milk as done", role="checkbox"), button("Delete all", 2, states=["focused"]),
+              button("PIN", 3, role="password text"), button("Buy now", 4))
+    with pytest.raises(T.TeachError, match="refused"):
+        me.do("click", "e2")
+    with pytest.raises(T.TeachError, match="refused"):  # nor by the key that presses the same button
+        me.do("key", keys="space")
+    with pytest.raises(T.TeachError, match="refused"):
+        me.do("click", "e4")
+    with pytest.raises(T.TeachError, match="password"):
+        me.do("type", "e3", "1234")
+    with pytest.raises(T.TeachError, match="unknown action"):
+        me.do("shell", "e1")
+    with pytest.raises(T.TeachError, match="not on this screen"):
+        me.do("click", "e9")
+    assert acted == [] and me.shown == []
+    me.shown.append(S("type", "text", "Title", text="Buy milk"))
+    assert me.do("click", "e1", keys="junk") == "the screen is the same as before"  # "Buy" was typed: nothing is bought
+    assert len(acted) == 1 and me.shown[-1].name == "Mark Buy milk as done" and me.shown[-1].keys is None
+
+
+def test_the_same_effects_with_the_shown_and_the_other_values(monkeypatch) -> None:
+    shown = [S("click", "list item", "Bed", others=["Bed", "Desk"]), S("click", "push button", "Add", changed=["new row 'Bed'"])]
+    me = lesson(shown)
+    notes = T.Notes(name="add", description="Adds.", inputs=[T.Input(name="piece", value="Bed", other="Desk")])
+    calls: list[dict] = []
+    results: list[set[str]] = []
+    monkeypatch.setattr(me.rt, "reset_app", lambda app: None)
+    monkeypatch.setattr(me.rt, "call_tool", lambda app, spec, args: calls.append(args) or {"result": "Bed"})
+    monkeypatch.setattr(me, "effects", lambda: results.pop(0))
+    monkeypatch.setattr(T.time, "sleep", lambda _: None)
+    spec = T.build("bank", notes, shown, set(), "rows", "Bed")
+    results[:] = [{"new row 'Bed'"}, {"new row 'Desk'"}]
+    assert me.same_effects(spec, set(), {"new row 'Bed'"}) == "" and calls == [{"piece": "Bed"}, {"piece": "Desk"}]
+    results[:] = [{"new row 'Bed'"}, {"new row 'Bed'"}]  # it adds a bed whatever it is asked for
+    assert "new row 'Desk'" in me.same_effects(spec, set(), {"new row 'Bed'"})
+    results[:] = [set()]
+    assert "the tool did not" in me.same_effects(spec, {0}, {"new row 'Bed'"})
+
+
+def test_a_lookup_is_compared_by_its_answer(monkeypatch) -> None:
+    me = lesson([S("double_click", "table row", "Cheque account", others=["Cheque account", "Savings"])])
+    notes = T.Notes(name="show_account", description="Shows it.", inputs=[T.Input(name="account", value="Cheque account")])
+    spec = T.build("bank", notes, me.shown, set(), "rows", None)
+    assert spec.read_only and me.rt.only_looked(spec.model_dump())
+    monkeypatch.setattr(me.rt, "reset_app", lambda app: None)
+    monkeypatch.setattr(me.rt, "call_tool", lambda app, spec, args: {"result": f"rows of {args['account']}"})
+    me.answer = "rows of Cheque account"
+    assert me.same_effects(spec, set(), {"window 'Cheque account' opened"}) == ""
+    me.answer = '[{"payee": "Ada", "amount": "12"}]'
+    assert "the demonstration ended with" in me.same_effects(spec, set(), set())
+
+
+def test_a_value_the_app_shows_nowhere_is_looked_up_in_its_form(monkeypatch) -> None:
+    """OpenRocket draws a rocket's length and tells it to nobody: every length gave the same answer, the window's title."""
+    me = lesson([S("double_click", "tree item", "Nose cone"), S("type", "text", "Length", text="12"), S("click", "push button", "OK")])
+    notes = T.Notes(name="set_length", description="Sets it.", inputs=[T.Input(name="length", value="12", other="15")])
+    spec = T.build("rocket", notes, me.shown, set(), "window", None)
+    assert not spec.read_only and spec.tests[0].contrast is None and len(spec.tests) == 2
+    form = {"length": "10", "keeps": True}
+
+    def call(app, spec, args):  # noqa: ANN001, ANN202
+        old = form["length"]
+        me.rt._changes[:] = [f"Length was {old} already" if old == args["length"] else f"Length: {old} -> {args['length']} cm"]
+        if form["keeps"]:
+            form["length"] = args["length"] + form.get("tail", "")
+        return {"result": "*rocket.ork"}
+    monkeypatch.setattr(me.rt, "call_tool", call)
+    monkeypatch.setattr(me.rt, "reset_app", lambda app: form.update(length="10"))
+    monkeypatch.setattr(T.time, "sleep", lambda _: None)
+    monkeypatch.setattr(me, "effects", set)
+    assert me.same_effects(spec, set(), set()) == ""
+    form["tail"] = ".0"
+    assert me.same_effects(spec, set(), set()) == ""
+    form["keeps"] = False  # it typed, and the app forgot
+    assert "nothing the app shows says that it took {'length': '15'}" in me.same_effects(spec, set(), set())
+    me.rt._changes.clear()
+
+
+def test_one_more_row_of_a_name_that_was_there_is_a_new_row(monkeypatch) -> None:
+    """The sample home has an armchair already: adding one was not told as a new row, and the tool was not saved."""
+    def home(*names: str) -> dict:
+        return {"tables": [{"columns": ["", "Name"], "rows": [["", n] for n in names]}]}
+    me = lesson([])
+    me.begin = home("Armchair", "Door")
+    monkeypatch.setattr(me.rt, "snapshot", lambda: home("Armchair", "Door", "Armchair"))
+    assert me.one_more("new row 'Armchair'") and not me.one_more("new row 'Door'") and not me.one_more("new row 'Bed'")
+    assert not me.one_more("window 'Armchair' opened")
+
+
+def test_a_row_is_called_by_its_first_cell(monkeypatch) -> None:
+    me = lesson([])
+    monkeypatch.setattr(me.rt, "_act", lambda a, wait=None: None)
+    monkeypatch.setattr(me, "look", lambda: me.snap)
+    monkeypatch.setattr(me, "picture", lambda: b"")
+    monkeypatch.setattr(T.time, "sleep", lambda _: None)
+    on_screen(me, button("Cheque account 66", role="table row", attrs={"first": "Cheque account"}),
+              button("Savings 12", 2, role="table row", attrs={"first": "Savings"}),
+              button("Total 4", 3, role="table row", attrs={"first": "Total"}), button("Total 9", 4, role="table row", attrs={"first": "Total"}))
+    me.do("double_click", "e1")
+    me.do("double_click", "e3")  # two rows begin with it: the whole name tells them apart
+    assert [s.name for s in me.shown] == ["Cheque account", "Total 4"] and me.shown[0].others[:2] == ["Cheque account", "Savings"]
+
+
+def test_a_learned_tool_keeps_its_name(tmp_path) -> None:
+    server = tmp_path / "bank" / "mcp_server"
+    server.mkdir(parents=True)
+    (server / "tool_specs.json").write_text(json.dumps({"bank_add_payee": {}, "bank_open_payee": {}}))
+    R.write_recording(tmp_path / "bank", "open_payee", {"tool": "bank_open_payee", "status": "verified"})
+    R.write_recording(tmp_path / "bank", "list_payees", {"tool": "bank_list_payees", "status": "failed"})
+    me = T.Lesson({"name": "bank", "kind": "desktop"}, "", tmp_path)
+    assert [me.free_name(n) for n in ("add_payee", "open_payee", "new")] == ["add_payee_2", "open_payee", "new"]
+    assert R.statuses(tmp_path / "bank") == {"bank_open_payee": "verified"}
+
+
+def test_a_tool_that_deletes_on_a_site_is_not_tested(monkeypatch) -> None:
+    """Its test would delete the shown record again, and then another one."""
+    shown = [S("click", "button", "Delete Buy milk", before="a", after="b")]
+    notes = T.Notes(name="delete_task", description="Deletes a task.", inputs=[T.Input(name="title", value="Buy milk", other="Call")])
+    tested: list[str] = []
+
+    async def test(spec):  # noqa: ANN001, ANN202
+        tested.append(spec.name)
+        return {"one": {"passed": True, "message": ""}}
+
+    for kind, runs in (("web", 0), ("desktop", 1)):
+        me = lesson(shown, "Delete the task Buy milk")
+        me.app = {"name": "todo", "kind": kind}
+        for name, value in {"test": test, "result": lambda n: ("page", None), "effects": set, "same_effects": lambda *a: "",
+                            "keep": lambda n, o: None, "free_name": lambda n: n}.items():
+            monkeypatch.setattr(me, name, value)
+        tested.clear()
+        out = asyncio.run(me.learn(notes))
+        assert out["ok"] and len(tested) == runs and bool(out["spec"].untested) is (kind == "web")
+        assert out["spec"].destructive
+
+
+def test_nightskills_own_agent_does_it(monkeypatch) -> None:
+    me = lesson([], task="Open the file")
+    on_screen(me, button("Open"))
+    moves = [T.Move(action="click", element="e7", why="open"), T.Move(action="click", element="e1", why="open it"),
+             T.Move(done=True)]
+    asked: list[str] = []
+
+    async def ask(role, system, content, schema):  # noqa: ANN001, ANN202
+        asked.append(content)
+        return moves.pop(0)
+
+    def do(action, element, *_):  # noqa: ANN001, ANN202
+        if element != "e1":
+            raise T.TeachError("not on this screen")
+        me.shown.append(S("click", "push button", "Open"))
+        return "window 'File' opened"
+
+    monkeypatch.setattr(me, "do", do)
+    said: list[str] = []
+    asyncio.run(T.show(me, SimpleNamespace(ask=ask), said.append))
+    assert said == ["1. Click push button 'Open': open it"] and "not on this screen" in asked[1] and "'File' opened" in asked[2]
+    moves[:] = [T.Move(stuck="there is no file")]
+    with pytest.raises(T.TeachError, match="there is no file"):
+        asyncio.run(T.show(me, SimpleNamespace(ask=ask), said.append))
+
+
+def test_the_budget_stops_the_model() -> None:
+    spent = T.Spent(0.1)
+    spent.usd = 0.1
+    with pytest.raises(T.TeachError, match="budget"):
+        asyncio.run(spent.ask("teacher", "", "", T.Notes))
+
+
+def test_an_address_gives_a_name_that_python_takes() -> None:
+    assert R.app_name_for("http://127.0.0.1:8000/x") == "app-127-0-0-1-8000"
+
+
+def test_your_own_agent_shows_a_task_over_mcp(tmp_path, chromium, monkeypatch) -> None:
+    """The whole way on a real page: open, act with a detour, save. No model is called."""
+    from fastmcp import Client
+    from fastmcp.exceptions import ToolError
+
+    from nightskill.generation.install import install
+    from nightskill.models import llm
+
+    async def no_model(*_, **__):  # noqa: ANN002, ANN003, ANN202
+        raise AssertionError("no model is needed")
+
+    monkeypatch.setattr(llm, "invoke", no_model)
+
+    class Quiet(SimpleHTTPRequestHandler):
+        def log_message(self, *_: object) -> None:
+            pass
+
+    web = ThreadingHTTPServer(("127.0.0.1", 0), partial(Quiet, directory=str(ROOT / "docker" / "todoapp")))
+    threading.Thread(target=web.serve_forever, daemon=True).start()
+    url = f"http://127.0.0.1:{web.server_address[1]}/"
+
+    def named(screen: str, name: str) -> str:
+        return next(ln.split()[0] for ln in screen.splitlines() if name in ln)
+
+    async def go() -> str:
+        async with Client(T.mcp_server(tmp_path)) as c:
+            async def call(tool: str, **args: object) -> str:
+                return (await c.call_tool(tool, args)).content[0].text
+
+            with pytest.raises(ToolError, match="open_app first"):
+                await call("act", action="click", why="", element="e1")
+            screen = await call("open_app", app=url, task="Add a task called Buy milk and mark it as done")
+            assert (await c.call_tool("see", {})).content[0].type == "image"
+            screen = await call("act", action="type", element=named(screen, "'New task title'"), text="Buy milk", why="the title")
+            screen = await call("act", action="click", element=named(screen, "'Add'"), why="add it")
+            assert "Buy milk" in screen.split("\n")[0]
+            screen = await call("act", action="click", element=named(screen, "'Active'"), why="a look at the open ones")
+            screen = await call("act", action="click", element=named(screen, "'All'"), why="back to all")
+            await call("act", action="click", element=named(screen, "'Mark Buy milk as done'"), why="tick it")
+            return await call("save_tool", name="add_done_task", description="Adds a task and marks it as done.",
+                              inputs=[{"name": "title", "value": "Buy milk", "other": "Call Ada"}], result="Buy milk")
+
+    try:
+        said = asyncio.run(go())
+    finally:
+        web.shutdown()
+    app = next(p for p in tmp_path.iterdir() if p.is_dir())
+    assert said.startswith(f"Saved {app.name.replace('-', '_')}_add_done_task: 3 of 3 tests passed"), said
+    spec = next(iter(json.loads((app / "mcp_server" / "tool_specs.json").read_text()).values()))
+    assert [s["name"] for s in spec["steps"]] == ["New task title", "Add", "Mark {title} as done", None]
+    assert spec["plan"] == ["the title", "add it", "tick it"]
+    skill = next((app / "skills").glob("*/SKILL.md")).read_text()
+    assert "An agent did this task once" in skill and "## Plan" in skill and "in this order" in skill and ": tick it" in skill
+    assert "in this order)\n\n1. Type" in skill and "memory items" not in skill
+    # installed again after the task was shown again: the folder is known as nightskill's own
+    for _ in range(2):
+        done = install(app.name, tmp_path / "agent", outputs=tmp_path)
+        assert len(done["installed"]) == 1 and not done["skipped"]
+    rec = json.loads(next((app / "recordings").glob("*.json")).read_text())
+    assert rec["status"] == "verified" and rec["left_out"] == [2, 3] and len(rec["events"]) == 5
+    assert len(list((app / "recordings" / "add_done_task").glob("*.jpg"))) == 6
+    assert R.statuses(app) == {spec["name"]: "verified"}
+
+
+def test_a_window_left_open_is_closed_after_it_was_read() -> None:
+    me = lesson([S("type", "text", None, text="Ada")])
+    me.begin = {"windows": ["Bank"]}
+    on_screen(me, button("Close", window="Bank"), button("Add", 2, window="Payees"), button("Close", 3, window="Payees"))
+    me.raw["windows"] = ["Bank", "Payees"]
+    leave = me.way_out()
+    assert leave is not None and (leave.role, leave.name) == ("push button", "Close")
+    notes = T.Notes(name="add_payee", description="Adds a payee.", inputs=[T.Input(name="payee", value="Ada")])
+    spec = T.build("bank", notes, me.shown, set(), "items", "Ada", leave)
+    assert [s.op for s in spec.steps] == ["type", "read", "click"] and me.rt.only_looked(spec.model_dump())
+    assert T.plan_lines(spec)[-1] == "Click push button 'Close': leave the app as it was"
+    me.raw["windows"] = ["Bank"]
+    assert me.way_out() is None
+    # a form nobody confirmed is not closed: the tool would cancel it and look as if it had worked
+    for name in ("Cancel", "OK", "_Apply"):
+        on_screen(me, button(name, window="New payee"), button("Close", 2, window="New payee"))
+        me.raw["windows"] = ["Bank", "New payee"]
+        assert me.way_out() is None
