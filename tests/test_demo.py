@@ -64,3 +64,43 @@ def test_demo_command_reports_problems_without_a_traceback(monkeypatch) -> None:
     monkeypatch.setattr(demo, "run_demo", boom)
     res = CliRunner().invoke(cli.app, ["demo", "--headless"])
     assert res.exit_code == 1 and "port 8091 is in use" in res.output
+
+
+def test_the_demo_says_to_wait_before_anything_slow(monkeypatch, tmp_path):
+    """Claude Code opened before the tools are registered never sees them, so the first line says to wait, before the
+    browser download, and "Ready" comes only after the tools are installed."""
+    import io
+
+    from rich.console import Console
+
+    import nightskill.lite as lite
+
+    out = io.StringIO()
+    seen: dict[str, str] = {}
+
+    class Proc:
+        def poll(self):  # noqa: ANN202
+            return 0  # ends the demo's loop
+
+        returncode = 0
+
+    monkeypatch.setattr(demo, "check_extras", lambda: None)
+    monkeypatch.setattr(demo, "check_port", lambda *a: None)
+    monkeypatch.setattr(demo, "home", lambda opts: tmp_path)
+    monkeypatch.setattr(lite, "ensure_chromium", lambda console: seen.update(download=out.getvalue()))
+    monkeypatch.setattr(demo, "seed_crm", lambda *a: None)
+    monkeypatch.setattr(demo, "start_crm", lambda *a: Proc())
+    monkeypatch.setattr(demo, "start_daemon", lambda *a: Proc())
+    monkeypatch.setattr(demo, "wait_http", lambda *a: None)
+    monkeypatch.setattr(demo.time, "sleep", lambda s: None)
+
+    def install(opts, console):  # noqa: ANN001, ANN202
+        seen["install"] = out.getvalue()
+        return tmp_path, "claude mcp add", True
+
+    monkeypatch.setattr(demo, "install_tools", install)
+    with pytest.raises(demo.DemoError):
+        demo.run_demo(demo.DemoOptions(), Console(file=out, width=300))
+    assert "Start Claude Code only after" in seen["download"]
+    assert "Now ask Claude Code" not in seen["install"]
+    assert "Ready. Now ask Claude Code" in out.getvalue()

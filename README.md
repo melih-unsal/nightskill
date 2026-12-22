@@ -49,7 +49,8 @@ pip install "nightskill[demo]"
 nightskill demo
 ```
 
-This starts Acme CRM and gives its tools to Claude Code. Leave it running, and ask in a second terminal:
+This starts Acme CRM and gives its tools to Claude Code. **Wait until it says "Now ask Claude Code"**, because a session
+opened earlier does not get the tools. Leave it running, and ask in a second terminal:
 
 ```bash
 claude "Which Acme CRM customers are leads? Make Linus Torvalds active."

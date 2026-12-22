@@ -182,6 +182,9 @@ def run_demo(opts: DemoOptions, console: Console | None = None) -> None:
     check_port(opts.host, opts.daemon_port, "--daemon-port")
     from nightskill.lite import ensure_chromium
 
+    # A Claude Code session keeps the tools it found when it started: one opened too early never gets these.
+    console.print('[bold]Getting the demo ready.[/bold] Start Claude Code only after "Ready" shows here: a session '
+                  "that is already open does not get the new tools.")
     folder = home(opts) / "demo"
     folder.mkdir(parents=True, exist_ok=True)
     ensure_chromium(console)
@@ -199,7 +202,7 @@ def run_demo(opts: DemoOptions, console: Console | None = None) -> None:
         else:
             console.print("Register the MCP server with your agent:")
             print(cmd)
-        console.print(f"\n[bold]Now ask Claude Code, in another terminal:[/bold]\n  claude \"{QUESTION}\"\n")
+        console.print(f"\n[bold]Ready. Now ask Claude Code, in another terminal:[/bold]\n  claude \"{QUESTION}\"\n")
         console.print("It answers by clicking through the CRM, through tools nightskill learned. "
                       f"Open {opts.crm_url} to look at the app yourself. Ctrl-C stops the demo.")
         while True:
