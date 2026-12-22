@@ -199,7 +199,8 @@ def position_shift(controls: Iterable[tuple[str, Box]], words: Iterable[Word], s
     return check_positions(controls, words, screen).shift
 
 
-def parse_tsv(tsv: str, scale: float = 1.0, origin: tuple[int, int] = (0, 0)) -> list[Word]:
+def parse_tsv(tsv: str, scale: float = 1.0, origin: tuple[int, int] = (0, 0),
+              sure: float = MIN_CONFIDENCE) -> list[Word]:
     """The words of tesseract's TSV output (image_to_data), in screen pixels."""
     words = []
     for line in tsv.splitlines()[1:]:
@@ -211,14 +212,14 @@ def parse_tsv(tsv: str, scale: float = 1.0, origin: tuple[int, int] = (0, 0)) ->
             conf = float(cols[10])
         except ValueError:
             continue
-        if conf < MIN_CONFIDENCE:
+        if conf < sure:
             continue
         words.append(Word(cols[11].strip(), (round(left / scale) + origin[0], round(top / scale) + origin[1],
                                               max(1, round(width / scale)), max(1, round(height / scale)))))
     return words
 
 
-def ocr_words(image: Any, timeout: float = 20.0) -> list[Word] | None:
+def ocr_words(image: Any, timeout: float = 20.0, mode: str = "11", sure: float = MIN_CONFIDENCE) -> list[Word] | None:
     """The words on a screenshot (a PIL image), or None when there is no tesseract to read them."""
     exe = shutil.which("tesseract")
     if exe is None or image is None:
@@ -228,10 +229,10 @@ def ocr_words(image: Any, timeout: float = 20.0) -> list[Word] | None:
     # One thread: a check runs inside a snapshot, beside the app and other slots' desktops on the same machine.
     env = {**os.environ, "OMP_THREAD_LIMIT": "1"}
     try:
-        out = subprocess.run([exe, "stdin", "stdout", "--psm", "11", "tsv"], input=buf.getvalue(), capture_output=True,
+        out = subprocess.run([exe, "stdin", "stdout", "--psm", mode, "tsv"], input=buf.getvalue(), capture_output=True,
                              timeout=timeout, env=env, check=False)
     except (OSError, subprocess.SubprocessError):
         return None
     if out.returncode != 0:
         return None
-    return parse_tsv(out.stdout.decode("utf-8", "replace"))
+    return parse_tsv(out.stdout.decode("utf-8", "replace"), sure=sure)
