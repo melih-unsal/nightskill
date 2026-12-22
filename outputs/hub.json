@@ -1,5 +1,5 @@
 {
-  "generated": "2026-12-22T20:27:48+00:00",
+  "generated": "2026-12-22T21:12:24+00:00",
   "apps": [
     {
       "name": "abiword",
@@ -2798,7 +2798,7 @@
         "badge.json": "80596e3df5f5670f7c3b75df3018aa183befba8ee777a9893827a4cfe45a8e39",
         "badge.svg": "1580b5ab4eea8bdc6368c5a4398df8a1f4418d957a5a540d83e8b3b119fc52af",
         "contributors.json": "d13b2309a76da8bf1e68d93baf7225e4f46506b8fa2129e49cae4c7e99832a45",
-        "mcp_server/ns_runtime.py": "a00c9a95e174285f5e7ef83f86ee410c914daa503fafb8ae006d82990cd361b0",
+        "mcp_server/ns_runtime.py": "311d06a5f37ff0ad729f57152fd7e71fd0974b282de0f1c2bc1c3ce0677ff894",
         "mcp_server/requirements.txt": "92ec64cdffd761d398228fee785a418c7bd39a1ab24e7e0b61457ebb9e57c30d",
         "mcp_server/server.py": "ce6b4742d0d1f25bbc7216bd28a70051621d8788dc8d036efd6fe7822f9e5439",
         "mcp_server/tests/pytest.ini": "cebdc9ab7501b884aefd675a8312e9c55e7d4c92d6fe930b72b5c60aa92edd44",
@@ -3211,7 +3211,7 @@
         "badge.json": "5bfeba781c8ba7daa2ee282c719c655395bd9c0399c8dc8bcbc6668bf0dfea24",
         "badge.svg": "78e6d610a4d176a41f1c0c747ea8c7eb4d726b3609dbc78d2f590124e723a10b",
         "contributors.json": "30f8ff770838c5e51826f6c251cfbd8ed2eea5d70395ca9691454f0c6d6ea3c8",
-        "mcp_server/ns_runtime.py": "a00c9a95e174285f5e7ef83f86ee410c914daa503fafb8ae006d82990cd361b0",
+        "mcp_server/ns_runtime.py": "311d06a5f37ff0ad729f57152fd7e71fd0974b282de0f1c2bc1c3ce0677ff894",
         "mcp_server/requirements.txt": "92ec64cdffd761d398228fee785a418c7bd39a1ab24e7e0b61457ebb9e57c30d",
         "mcp_server/server.py": "a6e6ce62f3062ad6a4b45c1168fc21cb0841f13a213a20f7c453fc1c9bc356e2",
         "mcp_server/tests/pytest.ini": "cebdc9ab7501b884aefd675a8312e9c55e7d4c92d6fe930b72b5c60aa92edd44",
