@@ -43,6 +43,8 @@ nightskill policy APP [--mode M]                 which tools run, ask you first 
 nightskill audit APP                             the last tool calls of APP and how they went
 nightskill export APP [--as FORMAT]              OpenAPI, OpenAI or Anthropic tools, a Python module, a CLI, REST
 nightskill qa URL|APP [--fail-on high]           find bugs instead of learning: errors, broken links, a11y
+nightskill teach APP|URL "TASK"                  an agent does a task once, in a web or desktop app: it becomes a tool
+nightskill teach --mcp                           the same with your own agent: an MCP server with the actions
 nightskill record URL|APP --name TAG             do a task once in a browser window: it becomes a tool
 nightskill describe APP --name TAG "TEXT"        a skill from your words, using the app's tools
 nightskill chat serve | chat try "TEXT"           answer Slack and WhatsApp: runs, approvals, heal, qa
@@ -69,7 +71,7 @@ nightskill to learn?" when no `-t` was given. For Slack, WhatsApp and other apps
 whether to use your account in a separate window ([Your own account](accounts.md)). `--yes`, a script or
 `NIGHTSKILL_NO_ASK=1` asks nothing.
 `repair`, `heal`, `schedule` and `diff` are explained in [When the app changes](outputs.md#when-the-app-changes). `policy`, `approvals` and
-`audit` are explained in [Safety and approvals](safety.md), `export` in [Export to other formats](export.md), `qa` in [QA mode](qa.md), `record` and `describe` in [Teach by showing](record.md), `chat` in [Slack and WhatsApp](chat.md).
+`audit` are explained in [Safety and approvals](safety.md), `export` in [Export to other formats](export.md), `qa` in [QA mode](qa.md), `teach`, `record` and `describe` in [Teach by showing](record.md), `chat` in [Slack and WhatsApp](chat.md).
 
 `access`, `captcha`, `session`, `credentials` and `login` are explained in [Hard to reach web apps](web-apps.md).
 `research` is explained in [Research before clicking](research.md).

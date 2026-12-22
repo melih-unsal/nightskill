@@ -169,6 +169,8 @@ Those agents fit one-off tasks. nightskill is for the apps your agents use every
   and the driver itself refuses Send, Post and Delete while it learns ([Your own account](accounts.md)).
 - **Tools that act for real.** Sending a message or posting is learned up to the last control and ships untested
   when the model is confident enough, and every call waits for your approval.
+- **Teach by doing.** An agent does a task once, in a web or desktop app, and `nightskill teach` makes it a tested tool
+  with a description, a plan and arguments ([Teach](record.md)).
 - **Teach by showing.** `nightskill record` turns a task you do once into a tested tool ([Record](record.md)).
 - **Safe by default.** Tools that delete, overwrite, send or post wait for `nightskill approve`, and every call is
   logged (`nightskill audit`) ([Safety](safety.md)).
