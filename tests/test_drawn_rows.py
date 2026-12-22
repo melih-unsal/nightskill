@@ -43,3 +43,9 @@ def test_a_row_shown_cut_short_is_found_by_its_full_name():
 def test_rows_that_differ_only_in_a_lost_space_are_counted_together():
     box = (0, 0, 9, 9)
     assert [n for n, _ in numbered([("Cornersofa", box), ("Corner sofa", box)])] == ["Corner sofa", "Corner sofa (2)"]
+
+
+def test_a_label_without_its_colon_finds_the_field_not_the_text_inside_it():
+    fields = [Element(id="e1", role="spin button", name="Price:"), Element(id="e2", role="text", name="Price")]
+    assert resolve_selector(fields, {"role": "spin button", "name": "Price"}).id == "e1"
+    assert resolve_selector(fields, {"role": "text", "name": "Price"}).id == "e2"

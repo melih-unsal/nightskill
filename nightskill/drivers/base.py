@@ -453,6 +453,11 @@ def resolve_selector(elements: list[Element], selector: dict[str, Any]) -> Eleme
         exact = [e for e in elements if e.role == role and e.name == name]
         if exact:
             return exact[0]
+        # The label with or without its colon, before a control of another role that has the bare name: a Java spin
+        # button "Price:" holds a text "Price", and each look for the "Price" spin button waited for it to show.
+        label = str(name).strip().rstrip(": ").lower()
+        if colon := [e for e in elements if e.role == role and label and e.name.strip().rstrip(": ").lower() == label]:
+            return colon[0]
         # Another case, or another role (a control learned as one role and read as another). The same role
         # first; a disabled control of another role never: the 'Body Tube' button that adds a part is not the
         # 'Body tube' row of a parts tree, and clicking it does nothing while the step seems to have worked.

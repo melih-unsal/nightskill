@@ -323,3 +323,42 @@ def test_options_that_cannot_be_typed_are_told_not_enforced():
     assert param("Rough", "Smooth").options == ["Rough", "Smooth"]
     micro = param("Rough (500 \u00b5m)", "Smooth (20 \u00b5m)")
     assert micro.options is None and "'Smooth (20 \u00b5m)'" in micro.description
+
+
+class ToolbarApp(App):
+    """Sweet Home 3D's trait: "Edit preferences" in the toolbar works for no row and shows every row the same form, and
+    a row's own form opens with a double click."""
+
+    PREFERENCES = {"window": "Preferences", "tabs": {"General": [["combo box", "Unit", "Ogive", ""]]}}
+
+    def elements(self):
+        out = super().elements()
+        for e in out:
+            if e.name == "Edit":
+                e.name, e.states = "Edit preferences", []
+        return out
+
+    def act(self, a):
+        name = (a.get("selector") or {}).get("name")
+        if name == "Edit preferences" or a["kind"] == "double_click":
+            self.log.append(f"{a['kind']} {name}")
+            self.row = self.row if name == "Edit preferences" else name
+            self.form = json.loads(json.dumps(self.PREFERENCES if name == "Edit preferences" else self.saved[name]))
+            self.tab, self.changed = next(t for t in self.form["tabs"] if t), False
+            return {"ok": True}
+        return super().act(a)
+
+
+def test_a_button_that_is_the_app_s_is_not_taken_for_a_row_s(app):
+    a = ToolbarApp()
+
+    async def relaunch():
+        a.start()
+        return a.snap()
+    forms = asyncio.run(F.discover(Driver(a), relaunch=relaunch))
+    assert [(f.window, f.row, f.opener["op"]) for f in forms] == [
+        ("Preferences", "", "click"), ("Nose Cone configuration", "Nose cone", "double_click"),
+        ("Body Tube configuration", "Body tube", "double_click")]
+    # The app's language, units and fonts are never tried: with another language no control has its name any more.
+    asyncio.run(F.prove(Driver(a), forms, relaunch=relaunch))
+    assert [f.proven for f in forms[0].fields] == [None] and "whole app" in forms[0].fields[0].why
