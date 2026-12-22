@@ -394,7 +394,7 @@ first, showed these problems, all fixed for every app:
 pip install -U "nightskill[lite]"
 ```
 
-## Next release: tool calls on Linux desktops are faster
+## 0.8.18: tool calls on Linux desktops are faster
 
 A tool paused for a fixed time after each click and key, long enough for a slow app. Now nightskill watches the screen
 and goes on once the app is done; the old pause is only the limit. "Add furniture" in Sweet Home 3D, 11 steps, went
