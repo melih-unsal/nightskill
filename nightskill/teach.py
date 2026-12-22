@@ -39,6 +39,7 @@ ACTIONS = ("click", "double_click", "type", "select", "key", "drag", "draw", "op
 SOURCES = {"web": ("page",), "desktop": ("rows", "items", "fields", "window", "texts")}
 SHOT_WIDTH = 900  # pixels: enough to read a dialog, small enough to keep a picture of each step
 MAX_SHOTS = 6  # pictures the description is written from: the first screen, the last one, and between
+SAVE_WAIT = 40.0  # seconds save_tool and test_result take at most: Codex gives up on a tool call after 60
 MIN_VALUE = 2  # characters: a shorter value ("1") is in too many names to follow it there
 
 
@@ -161,6 +162,25 @@ def _within(value: str, text: str | None) -> bool:
     return bool(value.strip()) and bool(re.search(_whole(_plain(value)), _plain(text)))
 
 
+def _which_link(el: Any, before: list[dict[str, Any]]) -> str | None:
+    """A selector for a link whose name is on the page more than once ("Add" next to Customers and next to Orders): its
+    address tells which one was shown. Not an address with a number: that is one record, and the tool is for any."""
+    href = el.attrs.get("href") or ""
+    if el.role != "link" or not href or el.attrs.get("external") or re.search(r'[\d"\\]', href):
+        return None
+    links = [e for e in before if e.get("role") == "link"]
+    if sum(e.get("name") == el.name for e in links) < 2 or sum((e.get("attrs") or {}).get("href") == href for e in links) != 1:
+        return None
+    return f'a[href="{href}"]'
+
+
+def _pinned(s: Shown, values: dict[str, str]) -> str | None:
+    """The selector of a step, unless it is the address of what an argument names (/users/ada/edit)."""
+    if s.css and s.css.startswith("a[href=") and any(_within(w, s.css) for v in values.values() for w in v.split() if len(w) > 2):
+        return None
+    return s.css
+
+
 def _follow(text: str | None, inputs: dict[str, str], field_name: str = "") -> str | None:
     """`text` with the values of this demonstration replaced by their arguments: the longest value first. Two inputs
     may have the same value (400 by 400): the one named like the field gets it."""
@@ -221,7 +241,7 @@ def build(app: str, notes: Notes, shown: list[Shown], skip: set[int], source: st
             only = re.findall(r"\{\w+\}", name or "")
             name = only[0] if len(only) == 1 else name
         # A name that holds an argument finds the control of that row; a selector would always find the shown one.
-        steps.append(Step(op=op, role=s.role, name=name, css=s.css if name == s.name else None, text=text, keys=s.keys,
+        steps.append(Step(op=op, role=s.role, name=name, css=_pinned(s, values) if name == s.name else None, text=text, keys=s.keys,
                           clear=s.op == "type"))
         why = (whys.get(n) or s.why or "").strip().rstrip(".")
         plan.append(_follow(why, values) or "")
@@ -267,7 +287,9 @@ def _shortest(result: str, inputs: list[Input]) -> str:
 
 
 def _another(i: Input, shown: list[Shown]) -> str:
-    """Another value to test an input with: one the app offered at that place, or for a text any other text."""
+    """Another value to test an input with: one the app offered at that place, or for a text any other text. What the
+    model names is taken when the app offers it, or when the input was typed: an account that is not in the list is no
+    test of the tool that opens an account."""
     choices: list[str] = []
     typed = False
     for s in shown:
@@ -275,7 +297,9 @@ def _another(i: Input, shown: list[Shown]) -> str:
             choices += s.others
         typed = typed or (s.op == "type" and i.value in (s.text or ""))
     if i.other.strip() and _plain(i.other) != _plain(i.value):
-        return next((c for c in choices if _plain(c) == _plain(i.other)), i.other.strip())
+        offered = next((c for c in choices if _plain(c) == _plain(i.other)), None)
+        if offered or typed or all(_plain(c) == _plain(i.value) for c in choices):
+            return offered or i.other.strip()
     if choices:
         return next((c for c in choices if _plain(c) != _plain(i.value)), i.value)
     return f"{i.value} two" if typed and re.fullmatch(r"[^\W\d_][^\d]*", i.value) else i.value
@@ -460,6 +484,9 @@ class Lesson:
         self.look()
         changed = self.rt.screen_changes(before, self.raw)
         alike = [e for e in before.get("elements") or [] if el is not None and e.get("role") == el.role and e.get("name")]
+        if el is not None and el.role == "table cell" and el.bbox:  # what else is in that column, not in that row
+            column = [e for e in alike if e.get("bbox") and abs(e["bbox"][0] - el.bbox[0]) <= 2]
+            alike = column if len({e["name"] for e in column}) > 1 else alike
         firsts = [(e.get("attrs") or {}).get("first") for e in alike]
         name, same = (el.name or None) if el else None, [e["name"] for e in alike]
         if el is not None and el.role == "table row" and firsts.count(el.attrs.get("first")) == 1:
@@ -468,7 +495,8 @@ class Lesson:
         if action == "select" and el is not None:
             same = [o.strip() for o in re.split(r"\s*\|\s*", el.attrs.get("options", "")) if o.strip()]
         self.shown.append(Shown(op=action, role=el.role if el else None, name=name,
-                                css=el.attrs.get("css") if el else None, text=text or None, keys=keys or None, why=why.strip(),
+                                css=(el.attrs.get("css") or _which_link(el, before.get("elements") or [])) if el else None,
+                                text=text or None, keys=keys or None, why=why.strip(),
                                 changed=changed[:12], others=list(dict.fromkeys(same))[:400], before=was,
                                 after=signature(self.raw), shot=self.picture()))
         if changed:
@@ -581,6 +609,8 @@ class Lesson:
             except Exception as exc:  # noqa: BLE001
                 return str(exc)
             answers.append(said.strip())
+            if self.app.get("kind") == "web" and self.rt.refused_twice(said, test_args(spec, case)):
+                continue  # the demonstration and the tests did it on this site, which does not take it twice
             if self.rt.only_looked(spec.model_dump()):  # it closed the window it read: its answer is what it did
                 if case is spec.tests[0] and SequenceMatcher(None, said[:3000], self.answer[:3000], False).ratio() < 0.9:
                     return f"it answered {said[:200]!r}, and the demonstration ended with {self.answer[:200]!r}"
@@ -650,6 +680,8 @@ class Lesson:
             if why:
                 out = {"ok": True, "spec": mark_untested(spec, why), "tests": {}, "left_out": sorted(skip), "untested": why}
                 break
+            if self.app.get("kind") == "web" and len(spec.tests) > 1:
+                spec.tests[0].done = True
             say(f"testing {spec.name} {self.where()} ({len(spec.steps)} steps, "
                 f"{len(spec.tests)} {'test' if len(spec.tests) == 1 else 'tests'})")
             tests = await self.test(spec)
@@ -749,7 +781,7 @@ def warm_up() -> None:
         from nightskill.models import llm
         from nightskill.models.router import get_router
 
-        for role in ("task_explorer", "teacher"):
+        for role in ("demonstrator", "teacher"):
             llm._chat_model(get_router(), get_router().resolve(role), {})
     except Exception:  # noqa: BLE001, S110 - no key, no such model: the first call says so, with what to do about it
         pass
@@ -763,7 +795,7 @@ async def show(lesson: Lesson, spent: Spent, say: Callable[[str], None], max_ste
     done: list[str] = []
     failed = 0
     for _ in range(max_steps):
-        move = await spent.ask("task_explorer", system, render("teach_step", task=lesson.task, screen=lesson.screen(),
+        move = await spent.ask("demonstrator", system, render("teach_step", task=lesson.task, screen=lesson.screen(),
                                                                done="\n".join(done) or "(nothing yet)"), Move)
         if move is None:
             failed += 1
@@ -852,9 +884,41 @@ def mcp_server(outputs: Path) -> Any:
 
     mcp = FastMCP("nightskill-teach", instructions=(
         "Do a task once in a desktop or web app, and it becomes a tested tool that repeats it without you. Call "
-        "open_app, then act for each step (read the screen it returns), then save_tool. Use it when the user wants a "
+        "open_app, then act for each step (read the screen it returns), then save_tool, and test_result until the tests "
+        "are done. Use it when the user wants a "
         "task in an app done that no other tool covers, and offer to save it when they may need it again."))
     now: dict[str, Lesson] = {}
+    testing: dict[str, Any] = {}  # the tests that save_tool started, while they run
+
+    def free() -> None:
+        if "task" in testing:
+            raise ToolError("the tests of the last tool are still running in the app: call test_result")
+
+    async def tested() -> str:
+        """The result of the tests, or, when they take longer than a client waits for an answer, that they still run."""
+        me, task, told = testing["lesson"], testing["task"], []
+        ctx = get_context()
+
+        def say(line: str) -> None:  # a client that shows progress shows what is going on
+            testing["line"] = line
+            told.append(asyncio.ensure_future(ctx.report_progress(len(told), message=line)))
+        testing["say"] = say
+        if testing.get("line"):
+            say(testing["line"])
+        try:
+            done, _ = await asyncio.wait({task}, timeout=SAVE_WAIT)
+        finally:
+            testing["say"] = lambda line: testing.update(line=line)
+            await asyncio.gather(*told, return_exceptions=True)
+        if not done:
+            return f"Not saved yet, {testing.get('line') or 'testing'}: call test_result now, and again until it has the result."
+        testing.clear()
+        try:
+            out = task.result()
+        except TeachError as exc:
+            raise ToolError(str(exc)) from exc
+        now.pop("lesson").close()
+        return report(out, me.app["name"])
 
     def lesson() -> Lesson:
         if "lesson" not in now:
@@ -865,6 +929,7 @@ def mcp_server(outputs: Path) -> Any:
     async def open_app(app: str, task: str) -> str:
         """Opens a fresh copy of an app (a link, or a name from `nightskill apps`) to do `task` in it once. Returns its
         screen: every control with an id."""
+        free()
         if "lesson" in now:
             await asyncio.to_thread(now.pop("lesson").close)
         try:
@@ -880,6 +945,7 @@ def mcp_server(outputs: Path) -> Any:
         """One action in the app: click, double_click, type (text), select (text: the option), key (keys: Return,
         ctrl+s), open_url (text: a path of the site), drag or draw (text: points). `element` is an id from the screen
         as it is now, `why` says what the action does for the task. Returns what changed, and the new screen."""
+        free()
         try:
             changed = await asyncio.to_thread(lesson().do, action, element, text, keys, why)
         except TeachError as exc:
@@ -889,6 +955,7 @@ def mcp_server(outputs: Path) -> Any:
     @mcp.tool
     async def see() -> Any:
         """A picture of the app's screen, when its list of controls does not say enough."""
+        free()
         from fastmcp.utilities.types import Image
 
         return Image(data=await asyncio.to_thread(lesson().picture), format="jpeg")
@@ -897,25 +964,25 @@ def mcp_server(outputs: Path) -> Any:
     async def save_tool(name: str, description: str, inputs: list[Input], result: str = "",
                         not_needed: list[int] | None = None) -> str:
         """Makes a tool of what was done and tests it on a fresh copy of the app. The tests do the task about six times,
-        which takes from half a minute to a few minutes: tell the user first that the app opens again and is tested.
-        `name`: snake_case, starts with a verb. `description`: what it does for any input. `inputs`: what would differ the next time, each with the value used now
+        which takes from half a minute to a few minutes: tell the user first that the app opens again and is tested. When
+        they take longer than a call may, it says so: then call test_result. `name`: snake_case, starts with a verb.
+        `description`: what it does for any input. `inputs`: what would differ the next time, each with the value used now
         and another one that works too. `result`: a short text on the screen now that shows the task is done.
         `not_needed`: the numbers of actions that were detours."""
+        free()
         me = lesson()
         notes = Notes(name=name, description=description, inputs=inputs, result=result, plan=[
             PlanStep(action=n, why=s.why, needed=n not in (not_needed or [])) for n, s in enumerate(me.shown, 1)])
-        ctx, told = get_context(), []
+        testing.update(lesson=me, say=lambda line: testing.update(line=line))
+        testing["task"] = asyncio.ensure_future(me.learn(notes, lambda line: testing["say"](line)))
+        return await tested()
 
-        def say(line: str) -> None:  # a client that shows progress shows what is going on
-            told.append(asyncio.ensure_future(ctx.report_progress(len(told), message=line)))
-        try:
-            out = await me.learn(notes, say)
-        except TeachError as exc:
-            raise ToolError(str(exc)) from exc
-        finally:
-            await asyncio.gather(*told, return_exceptions=True)
-        now.pop("lesson").close()
-        return report(out, me.app["name"])
+    @mcp.tool
+    async def test_result() -> str:
+        """The result of the tests that save_tool started. Call it until it says that the tool was saved, or why not."""
+        if "task" not in testing:
+            raise ToolError("no tests are running: call save_tool first")
+        return await tested()
 
     return mcp
 

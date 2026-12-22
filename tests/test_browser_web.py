@@ -142,6 +142,18 @@ async def test_stable_selector_survives_rerender(driver: BrowserDriver) -> None:
     assert "Delete Buy milk" not in [e.name for e in (await driver.snapshot()).elements]
 
 
+async def test_two_links_to_the_same_page_are_one(driver: BrowserDriver) -> None:
+    """The menu and the list both have a link to the add form, after another "Add": by its name the first one was clicked."""
+    await driver.page.evaluate("""document.body.insertAdjacentHTML('afterbegin',
+        '<a href="/group/add">New</a><a href="/customer/add" style="display:none">New</a>' +
+        '<a href="/customer/add">New</a><a href="/customer/add">New</a>');
+        document.querySelectorAll('a').forEach(a => a.addEventListener('click', e => {
+            e.preventDefault(); document.title = a.getAttribute('href'); }))""")
+    r = await driver.act(Action(kind="click", selector={"role": "link", "name": "New", "css": 'a[href="/customer/add"]'}))
+    assert r.ok, r.error
+    assert await driver.page.title() == "/customer/add"
+
+
 async def test_links_and_navigation_stay_in_the_app(driver: BrowserDriver) -> None:
     snap = await driver.snapshot()
     promo = next(e for e in snap.elements if e.name == "Promo")

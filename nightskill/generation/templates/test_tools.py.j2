@@ -97,6 +97,10 @@ async def test_{{ case.test_name }}():
         checked = said(checked)
 {% endif %}
     output = said(result)
+{% if case.done %}
+    if rt.refused_twice(output, {{ case.args | py }}):
+        return  # the demonstration did this on the same site, which does not take it twice: another test has other values
+{% endif %}
 {% if case.check %}
     assert check(str(checked), want, None), (
         f"the check with {{ case.check.tool }} after the tool returned {checked!r}, without {want!r}: the tool did "
@@ -126,7 +130,9 @@ async def test_{{ case.test_name }}():
         if rt.REFUSED in str(exc):
             return  # it got as far as the first time, and the app says no to the same thing twice ("already exists")
         raise
-    output = said(again)
+    first, output = output, said(again)
+    if output != first and rt.refused_twice(output, {{ case.args | py }}):
+        return  # a web form that says so on the page ("Customer with this Email already exists.")
     assert check(str(output), {{ case.contains | py }}, {{ case.equals | py }}), (
         f"not repeatable: called again right after the first call it returned {output!r}. A tool must reach the "
         "state it needs with its own steps (close a dialog, clear an entry), not rely on a fresh app")

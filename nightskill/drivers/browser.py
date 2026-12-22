@@ -1143,8 +1143,13 @@ class BrowserDriver(UIDriver):
         if css:
             for scope in self._scopes():
                 loc = scope.locator(css)
-                if await loc.count() == 1:
+                found = await loc.count()
+                if found == 1:
                     return loc, next((e for e in self._last if e.attrs.get("css") == css), None)
+                if css.startswith("a[href="):  # two links to the same page (the menu's and the list's own): either will do
+                    for n in range(min(found, 5)):
+                        if await loc.nth(n).is_visible():
+                            return loc.nth(n), None
         el = await self._resolve(action)
         if el is not None:
             loc = self._scope(el.id).locator(f'[data-ns-id="{el.id}"]')

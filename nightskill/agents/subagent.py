@@ -616,7 +616,7 @@ async def _llm_decide(state: ExplorerState, rt: Runtime, tried: set[str], todo_t
     decision: ExplorerDecision | None = None
     for _round in range(2):  # at most one extra round for memory / vision tool results
         msgs = [SystemMessage(content=system), HumanMessage(content=render("explorer_step", **base, tool_results=tool_results))]
-        # A task for the user is a few decisions that each must be right; exploring is many that need not be.
+        # A task for the user has a role of its own: it may think, and can be put on a bigger model alone.
         _, decision = await invoke(_ctx(state, "task_explorer" if _focused(state) else "explorer"), msgs, schema=ExplorerDecision)
         calls += 1
         if decision is None or _round == 1:

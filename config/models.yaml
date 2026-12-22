@@ -83,12 +83,16 @@ roles:
     max_tokens: 900
     effort: low
     thinking: disabled
-  task_explorer:         # the same agent on a task you asked for (learn -t): a few decisions, each must be right
-    model: ANTHROPIC.MEDIUM
-    max_tokens: 3000      # the medium tier thinks adaptively, and the thinking counts toward this cap
+  task_explorer:         # the same agent on a task you asked for (learn -t). SMALL built no fewer of the tasks than
+    model: ANTHROPIC.SMALL  # MEDIUM on a to-do list and a messenger, for less than half the price of the run
+    max_tokens: 3000      # the thinking counts toward this cap
+    effort: low
+  demonstrator:          # nightskill teach: does the task once. On SMALL as many lessons end in a tested tool as on
+    model: ANTHROPIC.SMALL  # MEDIUM, for about a twentieth of the price
+    max_tokens: 3000
     effort: low
   teacher:               # nightskill teach: the description, inputs and plan of a task shown once, from its screens
-    model: ANTHROPIC.MEDIUM
+    model: ANTHROPIC.SMALL
     max_tokens: 4000
     effort: low
   state_labeler:

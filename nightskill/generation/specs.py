@@ -106,6 +106,8 @@ class TestCase(Lean):
     # When the second input is another option (New next to Shipped): [tested option, other option]. A list
     # of records answered for the tested option must not hold a record of the other one only.
     options: SkipJsonSchema[list[str] | None] = None
+    # The same call was done on this site before the test (`nightskill teach`): it may refuse to do it twice.
+    done: SkipJsonSchema[bool] = False
 
 
 class ToolSpec(Lean):

@@ -17,9 +17,12 @@ provider with the same tier, and the fallback is logged and shown in Settings.
 | Ollama | `OLLAMA_BASE_URL` | `qwen3:4b-instruct` | `qwen3:14b` | `qwen3:32b` |
 | vLLM | `VLLM_BASE_URL` | `Qwen/Qwen3-4B-Instruct-2507` | same | same |
 
-The shipped profile is the **budget profile**: every role uses `ANTHROPIC.SMALL` with low effort, except the
-code generator and the task explorer, which use `ANTHROPIC.MEDIUM`. The task explorer does the tasks you ask for
-(`learn -t`): a few decisions that each must be right, where exploring an app is many that need not be. The code
+The shipped profile is the **budget profile**: every role that explores or teaches uses `ANTHROPIC.SMALL` with low
+effort. `ANTHROPIC.MEDIUM` writes the code, plans the tasks you ask for, and finds what only a picture shows. The tasks
+you ask for (`learn -t`) are done on the small tier since 0.9.3. Measured once per app with a limit of $0.20: on a to-do
+list both tiers built all 3 tasks ($0.07 against $0.19), and in a messenger the small one built 2 of 2 and the medium one
+1 of 2, stopped by the limit ($0.11 against $0.26); the small one took longer there (339 against 157 seconds). `nightskill
+teach` runs on the small tier too ([measured](record.md#which-model)). The code
 generator is called a handful of times per run, reads what was learned
 from the prompt cache, and decides which tools ship: on the same exploration of galculator it built 12 verified
 tools against 9 on the small tier (two of those proved nothing), for about $0.08 instead of $0.006. For better
@@ -28,7 +31,7 @@ plans too, route the planner to a bigger tier, without editing files:
 ```bash
 NIGHTSKILL_ROLE_ORCHESTRATOR=ANTHROPIC.MEDIUM
 NIGHTSKILL_ROLE_CODEGEN=ANTHROPIC.SMALL             # back to the cheapest code generator
-NIGHTSKILL_ROLE_TASK_EXPLORER=ANTHROPIC.SMALL       # and the cheapest explorer for your tasks
+NIGHTSKILL_ROLE_TASK_EXPLORER=ANTHROPIC.MEDIUM      # a bigger model for the tasks you ask for
 NIGHTSKILL_MODEL_ANTHROPIC_SMALL=claude-haiku-5-5     # swap the model behind an alias
 NIGHTSKILL_DISABLED_PROVIDERS=openai,gemini            # ignore keys that are in your shell
 ```

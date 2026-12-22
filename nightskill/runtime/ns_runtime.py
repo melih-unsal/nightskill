@@ -50,7 +50,7 @@ from urllib.parse import urlparse
 
 import httpx
 
-VERSION = "0.9.2"  # of the nightskill this file came with (tests/test_updates.py: the package's own)
+VERSION = "0.9.3"  # of the nightskill this file came with (tests/test_updates.py: the package's own)
 SANDBOX_URL = os.environ.get("NIGHTSKILL_SANDBOX_URL", "http://localhost:7001").rstrip("/")
 _launched: set[str] = set()
 _moved_to = ""  # the daemon this process found on the next port, when the one at the usual address runs other apps
@@ -1505,6 +1505,20 @@ def check_done(spec: dict[str, Any], before: tuple[list[str], str] | None, files
     if window:
         raise ToolError(f"every step ran, but the window {window!r} is still open{_asks(window)}: the app did not finish")
     return bool(waited)  # True: its read saw the window that has closed since, so it reads again
+
+
+def refused_twice(output: str, params: dict[str, Any]) -> bool:
+    """Whether a web page answers the same call again with its form, still filled with what the tool typed, and a message
+    ("Customer with this Email already exists."): every step ran, and the site does not take the same thing twice."""
+    try:
+        page = json.loads(output)
+    except ValueError:
+        return False
+    if not isinstance(page, dict) or not page.get("messages") or not isinstance(page.get("fields"), dict):
+        return False
+    held = {_plain(str(v)) for v in page["fields"].values()}
+    typed = [_plain(_fmt(v)) for v in params.values() if v not in (None, "")]
+    return bool(typed) and all(v in held for v in typed)
 
 
 def read_before(app: dict[str, Any], spec: dict[str, Any], params: dict[str, Any]) -> str | None:
