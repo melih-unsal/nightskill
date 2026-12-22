@@ -476,6 +476,7 @@ def _read(step: dict[str, Any], params: dict[str, Any]) -> str:
     if source == "window":
         return snap.get("window_title", "")
     if source in ("items", "rows"):
+        snap = _in_front(snap)
         # A list the app draws itself (a catalog of pictures) beside a table: its items are asked for, not the rows.
         if source == "items" and any((e.get("attrs") or {}).get("drawn") for e in snap.get("elements", [])):
             return _json(_items(snap))
@@ -535,13 +536,25 @@ def _json(value: Any) -> str:
     return json.dumps(value, ensure_ascii=False)
 
 
+def _in_front(snap: dict[str, Any]) -> dict[str, Any]:
+    """The screen without the windows behind the one in front, when that one has a list or a table of its own: a tool
+    that opens a list reads that list, not the longer one in the main window behind it (HomeBank's payees were its
+    ten scheduled payments). Whole when the front window lists nothing (a toolbox, a message)."""
+    window = snap.get("window_title") or ""
+    if snap.get("platform") == "web" or not window:
+        return snap
+    front = {**snap, "elements": [e for e in snap.get("elements") or [] if e.get("window") == window],
+             "tables": [t for t in snap.get("tables") or [] if t.get("window") == window]}
+    return front if front["tables"] or _items(front) else snap
+
+
 def _items(snap: dict[str, Any]) -> list[str]:
     found = [e for e in snap.get("elements", [])
              if e["role"] in ("listitem", "list item", "table cell", "tree item") or (e.get("attrs") or {}).get("repeat")]
     # Filters and menus in a <nav> are not the content: a search result is the rows, not the filter links.
     content = [e for e in found if not re.search(r"(^|/)nav\d+(/|$)", e.get("path") or "")]
     # The delete mark at the end of a row ("Buy milk ×") is a button's label, not part of the entry.
-    return [re.sub(r"\s+[^\w\s]{1,2}$", "", e["name"]) for e in (content or found)]
+    return [re.sub(r"\s+[^\w\s]{1,2}$", "", e["name"]) for e in (content or found) if (e.get("name") or "").strip()]
 
 
 def _key(column: str, i: int, seen: set[str]) -> str:
@@ -566,9 +579,10 @@ def _grid_text(table: dict[str, Any]) -> str:
 
 
 def _records(snap: dict[str, Any]) -> list[dict[str, str]] | None:
-    """The rows of the page's main data table as records keyed by its column headers, or None without one.
+    """The rows of the page's main data table as records keyed by its column headers, or None without one
+    (a list drawn as a table without headers, such as GIMP's layers, is read by its entries).
     A column with no header (the row's select box) says nothing and is left out."""
-    tables = [t for t in snap.get("tables") or [] if t.get("columns")]
+    tables = [t for t in snap.get("tables") or [] if any(str(c).strip() for c in t.get("columns") or [])]
     if not tables:
         return None
     table = max(tables, key=lambda t: len(t.get("rows") or []))
@@ -1706,7 +1720,7 @@ def self_repair(app: dict[str, Any], spec: dict[str, Any], error: str) -> str:
 def rows_now() -> tuple[str, list[str]] | None:
     """The window title and the rows or entries the screen shows now, or None when it cannot be read."""
     try:
-        snap = snapshot()
+        snap = _in_front(snapshot())
     except Exception:  # noqa: BLE001 - only an observation, never a failure
         return None
     records = _records(snap)
