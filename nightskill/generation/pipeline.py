@@ -403,6 +403,24 @@ def diagnose(calls: list[dict[str, Any]], forms: list[Any] | None = None) -> str
     return "; ".join(lines[:2])
 
 
+_QUESTION = ("\n  The app asked a question it asks only sometimes (the file exists already): after the step that made it ask, "
+             "click the button that goes on, as an optional step (optional: true).")
+
+
+def asked_buttons(text: str) -> set[str]:
+    """The buttons of a question that was still open after a tool's steps (ns_runtime names them in the error). The
+    exploration may never have met it, and a fix that answers it was refused for a button "never seen"."""
+    return {b for part in re.findall(r"is still open, with the buttons ((?:'[^']+'(?:, )?)+)", text)
+            for b in re.findall(r"'([^']+)'", part)}
+
+
+def saw_buttons(seen: dict[str, set[str]], text: str) -> None:
+    """A question's buttons, named by a test's error, count as seen (grounding_problem)."""
+    for role in ("push button", "button"):
+        if role in seen:
+            seen[role] |= asked_buttons(text)
+
+
 def _test_fix_notes(failing: list[ToolSpec], ran: dict[str, Any], results: list[dict[str, Any]],
                     usable: list[ToolSpec] | None = None, routes: dict[str, str] | None = None,
                     blocked: dict[str, tuple[str, str]] | None = None, diagnosis: dict[str, str] | None = None) -> str:
@@ -432,9 +450,7 @@ def _test_fix_notes(failing: list[ToolSpec], ran: dict[str, Any], results: list[
             hint += ("\n  The button stayed 'unchecked' after the click: it shows no checked state, so read its effect "
                      "where it shows instead (a cell, a menu item, a dialog field), or what the click opened.")
         hint += "".join(f"\n  {h}" for key, h in (routes or {}).items() if f"page: {key}" in mine or f"screen: {key}" in mine)
-        if "is still open, with the buttons" in mine:
-            hint += ("\n  The app asked a question it asks only sometimes (the file exists already): end the steps with a "
-                     "click on the button that goes on, as an optional step (optional: true).")
+        hint += _QUESTION if asked_buttons(mine) else ""
         if "inconclusive" in mine:
             hint += ("\n  The test read the same before and after the tool: the fresh app already shows what it expected. "
                      "Choose args whose result differs from how the app starts: for a tool that opens, selects or "
@@ -611,7 +627,7 @@ async def _failure_notes(app: str, names: list[str], now: dict[str, str] | None 
         )
         said = (now or {}).get(name)  # a tool named by hand says nothing: why its last test failed says more
         why = (reason if said == R.NO_REASON else said) or reason or said or "unknown"
-        notes.append(f"- {name}: steps [{steps}] failed with: {why[:300]}")
+        notes.append(f"- {name}: steps [{steps}] failed with: {why[:300]}" + (_QUESTION if asked_buttons(why) else ""))
     return "\n".join(notes)
 
 
@@ -848,7 +864,9 @@ async def generate_for_run(run_id: str, app_name: str, only: list[str] | None = 
                     changed = True
         return ok, bad
 
-    specs = await codegen(only or [], await _failure_notes(app_name, only or [], await _repair_reasons(run_id)))
+    failed_before = await _failure_notes(app_name, only or [], await _repair_reasons(run_id))
+    saw_buttons(seen_ui, failed_before)
+    specs = await codegen(only or [], failed_before)
     candidates, rejected = check(specs, kept)
     fix_tried: set[str] = set(rejected)  # every rejected tool gets one fix with its reasons, wherever it was built
     if rejected:
@@ -1105,6 +1123,8 @@ async def generate_for_run(run_id: str, app_name: str, only: list[str] | None = 
                             v = {**v, "message": f"{ran[k]['message']} | {v['message']}"}
                         ran[k] = v
                 test_results.update(ran)
+                for v in ran.values():
+                    saw_buttons(seen_ui, str(v.get("message") or ""))
                 # A tool whose test saw rows disappear is destructive, whatever its buttons are called.
                 traces = step_traces(server_dir)
                 for name, why in removed_rows(server_dir).items():

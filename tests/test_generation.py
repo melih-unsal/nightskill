@@ -2537,3 +2537,22 @@ async def test_a_tool_named_for_repair_brings_why_its_test_failed(db):
                                                  reason="click failed: element not found", description=""))
     assert "element not found" in await P._failure_notes("home-notes", ["home_add"], {"home_add": R.NO_REASON})
     assert "a new error" in await P._failure_notes("home-notes", ["home_add"], {"home_add": "a new error"})
+
+
+async def test_a_button_of_a_question_the_test_met_counts_as_seen(db):
+    from nightskill.generation import pipeline as P
+
+    error = "every step ran, but the window 'Save' is still open, with the buttons 'Overwrite', 'Cancel': the app did not finish"
+    spec = S.ToolSpec(name="home_save_as", description="Saves the home under a new name.", returns="The window title", params=[],
+                      steps=[S.Step(op="click", role="push button", name="Save"),
+                             S.Step(op="click", role="push button", name="Overwrite", optional=True), S.Step(op="read", source="window")],
+                      tests=[S.TestCase(args=[], expect_contains="home")])
+    seen = {"push button": {"Save", "Cancel"}}
+    assert "never saw a push button named 'Overwrite'" in (S.grounding_problem(spec, seen) or "")
+    P.saw_buttons(seen, "click failed: element not found")
+    assert seen == {"push button": {"Save", "Cancel"}}
+    P.saw_buttons(seen, error)
+    assert S.grounding_problem(spec, seen) is None
+    nothing: dict = {}
+    P.saw_buttons(nothing, error)
+    assert nothing == {}  # an app without recorded screens: nothing is refused there
