@@ -105,8 +105,9 @@ a command line program or a small REST server. See [Export to other formats](exp
 
 ## Can I teach it a task myself?
 
-Yes. `nightskill record URL --name TAG` opens a browser window: do the task once, close the window, and it becomes a
-tool with a test, like the learned ones. `nightskill describe` turns a few sentences into a skill. See
+Yes. `nightskill teach APP "TASK"` lets an agent do it once, in a web or desktop app, and makes a tested tool of it.
+`nightskill record URL --name TAG` opens a browser window: do the task once, close the window, and it becomes a tool
+with a test, like the learned ones. `nightskill describe` turns a few sentences into a skill. See
 [Teach by showing](record.md).
 
 ## Can I use it from my phone?

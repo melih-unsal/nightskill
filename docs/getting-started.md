@@ -18,7 +18,7 @@ When everything is healthy, the API prints where to go:
 
 ```text
 +----------------------------------------------------+
-|              nightskill 0.8.19 is up               |
+|              nightskill 0.9.0 is up               |
 +----------------------------------------------------+
 | Control room (UI):        http://localhost:5173    |
 | API:                      http://localhost:8000    |
@@ -189,6 +189,7 @@ computer, without sending or changing anything: see [Your own account](accounts.
 | Learn only what you need | `nightskill learn gimp -t "flip the image"` | the run learns those tasks and stops when every one is reached; `nightskill research APP` shows what it found on the web first ([Web research](research.md)) |
 | Learn it signed in as you | `nightskill learn slack --lite --account` | Slack, WhatsApp and other apps with a sign-in, in a separate window on your computer ([Your own account](accounts.md)) |
 | Install a learned one | `nightskill install admin-panel` | apps already learned are in the [hub](hub.md) |
+| Teach by doing | `nightskill teach APP "Add a task"` | an agent does a task once, in a web or desktop app; it becomes a tested tool ([Teach by showing](record.md)) |
 | Teach by showing | `nightskill record APP --name refund` | do a task once in a browser window; it becomes a tested tool ([Teach by showing](record.md)) |
 | Decide what runs | `nightskill policy APP` | tools that delete or overwrite wait for `nightskill approve ID`; `audit` shows every call ([Safety](safety.md)) |
 | Keep tools working | `nightskill schedule APP --at 03:00` | every night: test each tool, repair the broken ones, `diff` what changed ([Healing](outputs.md#when-the-app-changes)) |

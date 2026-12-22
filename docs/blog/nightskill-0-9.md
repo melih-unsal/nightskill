@@ -1,0 +1,91 @@
+---
+description: "What is new in nightskill 0.9: an agent does a task once in a web or desktop app, and it becomes a tested tool with a description, a plan and arguments."
+---
+
+# nightskill 0.9: do it once, then it is a tool
+
+An agent that uses an app by looking at the screen starts from nothing every time. The tenth time costs as much as the
+first. With 0.9 the first time is kept.
+
+```bash
+nightskill teach https://www.openstreetmap.org/directions \
+    "Get the driving directions from Berlin to Munich: the distance and the time"
+```
+
+<video class="ns-video" src="../../videos/teach.mp4" poster="../../videos/posters/teach.jpg" controls muted loop playsinline preload="metadata"
+       aria-label="An agent gets driving directions on OpenStreetMap once, nightskill makes a tool of it, and the tool is called for three other pairs of cities"></video>
+
+The agent does the task once. What it did becomes a tool of the app's MCP server, and a skill, for any two places:
+
+```text
+  opening www-openstreetmap-org: the task, and then its tests, act on this site for real
+  1. Type `Berlin` into textbox 'From': enter start point
+  2. Type `Munich` into textbox 'To': Enter destination in To field
+  3. Press `Return`: Submit the route search with Enter in the To field
+  writing the description and the plan
+  testing www_openstreetmap_org_get_driving_directions on the site itself (4 steps, 2 tests)
+Saved www_openstreetmap_org_get_driving_directions: 3 of 3 tests passed.
+Gets the driving route between a start place and a destination place. Returns the total distance and the travel time, along with the turn-by-turn steps.
+Arguments: from_place, to_place
+1. Type `{from_place}` into textbox 'From' (replacing its content): enter the start point in From
+2. Type `{to_place}` into textbox 'To' (replacing its content): enter the destination in To
+3. Press `Return`: submit the search to show the route with distance and time
+4. Read the result (page)
+Model cost: $0.037
+```
+
+## What happens in between
+
+1. **Every action is recorded** with a picture of the screen and with what changed on it: a window that opened, a new
+   row, a field with another value.
+2. **The description, the arguments and the plan are written from that.** What was typed or chosen this time becomes an
+   argument. Each step says why it is done.
+3. **Detours are taken out**: the wrong menu, the dialog that was opened and cancelled.
+4. **The tool has to prove itself on a fresh copy of the app**, with the values that were shown and with other ones. If
+   adding "Bed" gave a new row "Bed", then adding "Armchair" must give a new row "Armchair". A search box that holds the
+   word is no proof. A shorter way that does not end where the demonstration ended is not taken.
+
+A tool that does not pass is not added.
+
+From then on it is one call. The same tool, called three times by an MCP client, with no model in it:
+
+| From | To | Answer | Time |
+| --- | --- | --- | ---: |
+| Istanbul | Ankara | 443 km, 4:38 h | 7.4 s |
+| Paris, France | Lyon, France | 464 km, 4:57 h | 4.5 s |
+| Madrid, Spain | Lisbon | 629 km, 6:50 h | 4.0 s |
+
+## Measured
+
+One run each on a computer with four cores, some of them at the same time:
+
+| App | Task shown | Actions | Time with its tests | Model cost |
+| --- | --- | ---: | ---: | ---: |
+| OpenStreetMap (web) | Get the driving directions from Berlin to Munich | 3 | 63 s | $0.037 |
+| A to-do list (web) | Add a task and mark it as done | 3 | 38 s | $0.024 |
+| GIMP | Create an image of 400 by 300 pixels | 5 | 95 s | $0.048 |
+| Sweet Home 3D | Add a bed from the catalog to the home | 3 | 134 s | $0.031 |
+| OpenRocket | Set the length of the nose cone to 12 | 3 | 146 s | $0.033 |
+| HomeBank | Show the transactions of an account | 1 | 150 s | $0.024 |
+
+## Your own agent can do it
+
+Then nightskill calls no model and needs no key:
+
+```bash
+claude mcp add nightskill-teach -- nightskill teach --mcp
+```
+
+[How it works, and what it refuses to do](../record.md).
+
+## Also in 0.9
+
+- A row of a table is clicked where it is, also when the table has hidden columns, and one that is not in view is
+  scrolled to with the mouse wheel. Before, a double click on such a row did nothing and reported success.
+- A list that opens empty is read as empty. Before, the tool returned the table of the window behind it.
+- When an app answers with a message box ("Duplicate payee name. Try another name."), the call fails with that text.
+  Before, a tool that closes its window at the end closed the box too and reported success.
+- A web page that says it is loading is waited for (up to 12 seconds), and a result read while it still loads comes with
+  a warning. Before, a slow answer was read as the page without it.
+- A line over a whole table ("Distance: 443km. Time: 4:38.") is read as a text of the page and not as a column's name.
+- `nightskill install-skills` updates the skills of recorded, shown and described tasks too.

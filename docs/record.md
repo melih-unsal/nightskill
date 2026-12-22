@@ -1,10 +1,71 @@
 ---
-description: "Teach nightskill by doing a task once in a browser window, or by describing it in words: it becomes a tool and a skill of the app."
+description: "Teach nightskill a task once: an agent does it, you do it in a browser window, or you describe it in words. It becomes a tested tool and a skill of the app."
 ---
 
 # Teach by showing
 
-`nightskill learn` explores an app on its own. When you already know the task you want, show it once instead.
+`nightskill learn` explores an app on its own. When you already know the task you want, one time is enough: let an
+agent do it, do it yourself, or describe it.
+
+## An agent does it once
+
+```bash
+nightskill teach https://www.openstreetmap.org/directions \
+    "Get the driving directions from Berlin to Munich: the distance and the time"
+nightskill teach homebank "Show the transactions of the account Cheque account"
+```
+
+<video class="ns-video" src="../videos/teach.mp4" poster="../videos/posters/teach.jpg" controls muted loop playsinline preload="metadata"
+       aria-label="An agent gets driving directions on OpenStreetMap once, nightskill makes a tool of it, and the tool is called for three other pairs of cities"></video>
+
+nightskill opens a copy of the app of its own, its agent does the task, and what it did becomes a tool:
+
+```text
+  opening www-openstreetmap-org: the task, and then its tests, act on this site for real
+  1. Type `Berlin` into textbox 'From': enter start point
+  2. Type `Munich` into textbox 'To': Enter destination in To field
+  3. Press `Return`: Submit the route search with Enter in the To field
+  writing the description and the plan
+  testing www_openstreetmap_org_get_driving_directions on the site itself (4 steps, 2 tests)
+Saved www_openstreetmap_org_get_driving_directions: 3 of 3 tests passed.
+Gets the driving route between a start place and a destination place. Returns the total distance and the travel time, along with the turn-by-turn steps.
+Arguments: from_place, to_place
+1. Type `{from_place}` into textbox 'From' (replacing its content): enter the start point in From
+2. Type `{to_place}` into textbox 'To' (replacing its content): enter the destination in To
+3. Press `Return`: submit the search to show the route with distance and time
+4. Read the result (page)
+Model cost: $0.037
+```
+
+- **Description, arguments and plan** are written from the actions and from pictures of the screens: what the tool
+  does for any input, what differs the next time, and why each step is done, in order. The plan is in the tool's skill.
+- **Detours are left out.** A wrong menu, or a dialog opened and cancelled, is not a step of the tool. When the tool
+  does not do the same without them, they stay.
+- **It is tested before it is added.** On a fresh copy of the app the tool runs with the values that were shown and
+  with other ones. The app must then show the same changes ("new row 'Bed'"), with the other value ("new row
+  'Armchair'"). A tool that fails is not added, and you are told why.
+- **What acts for real is not repeated.** A control that sends, buys or deletes is refused unless the task asks for it,
+  and a tool that sends is saved untested and waits for your approval. A password is never typed: sign in first with
+  `nightskill login`.
+- **A web app has no fresh copy.** The task and its tests act on the site for real: adding a contact adds a few. Use a
+  test account. A tool that deletes on a site is never tested, and waits for your approval when it is used.
+
+It needs a model key (`nightskill init`) and stops at `--budget` (default $0.50). It works with web apps and desktop
+apps. On Windows and macOS a desktop app is shown on your own screen: start `nightskill daemon` in a terminal first, as
+for `nightskill learn` ([Operating systems](platforms.md)).
+
+### With your own agent
+
+Your agent can be the one that does it. Then nightskill calls no model and needs no key:
+
+```bash
+claude mcp add nightskill-teach -- nightskill teach --mcp
+claude "Open the CRM at https://your.app, add the contact Ada Lovelace, and save that as a tool"
+```
+
+The server has four tools: `open_app`, `act`, `see` (a picture of the screen) and `save_tool`.
+
+## You do it once
 
 ```bash
 nightskill record http://localhost:3000 --name add-contact --describe "Add a contact with a name and a kind"
@@ -59,5 +120,6 @@ The skill (`skills/crm-weekly-cleanup/SKILL.md`) has your words and the list of 
 
 ## Where it is kept
 
-Recordings and descriptions are kept in `outputs/APP/recordings/` (never published to the hub: they hold what you typed), so a later `nightskill learn` or `repair` of the
+Recordings and descriptions are kept in `outputs/APP/recordings/` (never published to the hub: they hold what was typed, and
+pictures of the screens an agent saw), so a later `nightskill learn` or `repair` of the
 app keeps the described skills, and you can see exactly what was recorded (`events`) and what it became (`spec`).

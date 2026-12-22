@@ -127,7 +127,10 @@ nightskill learn gimp --lite -t "scale the image" -t "export the image as png"
 # You sign in once; afterwards: claude "Tell Ada on WhatsApp that I am on my way"
 nightskill learn whatsapp --lite --account --connect claude -t "send a message to Ada"
 
-# Teach by showing: do a task once in a browser window, and it becomes a tested tool
+# Teach by doing: an agent does a task once, and it becomes a tested tool with a plan and arguments
+nightskill teach https://www.openstreetmap.org/directions "Get the driving directions from Berlin to Munich"
+
+# Or show it yourself, in a browser window
 nightskill record https://your.app --name refund
 
 # Use apps others already learned, or share yours
