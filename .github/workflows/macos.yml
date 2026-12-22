@@ -1,0 +1,38 @@
+name: macOS on Apple silicon
+
+# Not on every push: see the install job of ci.yml.
+on:
+  schedule:
+    - cron: "20 4 * * 1"
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  install:
+    name: Install on macos-latest
+    runs-on: macos-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+
+      - name: Build the wheel
+        shell: bash
+        run: |
+          python -m pip install --quiet build
+          python -m build --wheel --outdir "$RUNNER_TEMP/dist"
+
+      - name: Install it and run nightskill --version
+        shell: bash
+        working-directory: ${{ runner.temp }}
+        run: |
+          python -m venv v
+          if [ -d v/Scripts ]; then BIN=v/Scripts; else BIN=v/bin; fi
+          "$BIN/python" -m pip install --quiet dist/*.whl
+          "$BIN/nightskill" --version
+          "$BIN/nightskill" --help > /dev/null
