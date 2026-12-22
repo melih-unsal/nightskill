@@ -64,7 +64,7 @@ claude "Add 'buy milk' to my tasks"                        # then just ask: the 
 ```
 
 No key yet? `pip install "nightskill[demo]"` and `nightskill demo` give Claude Code tested tools for an example
-admin panel, with no API key and no Docker.
+admin panel, with no API key and no Docker. Start Claude Code once the demo says it is ready.
 
 ## What you can do
 

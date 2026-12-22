@@ -48,7 +48,7 @@ asks for a search key (a free [Tavily](https://app.tavily.com) key is enough): b
 about the app on the web, see [Research before clicking](research.md). Add
 `--connect claude` (or `codex`, `gemini`, `copilot`, `all`) and the run ends with the verified skills copied into
 that agent and its MCP server registered, after you say yes. No key yet? `pip install "nightskill[demo]"` and
-`nightskill demo` run an example admin panel with its learned tools.
+`nightskill demo` run an example admin panel with its learned tools. Start Claude Code once the demo says it is ready.
 
 <video class="ns-video" src="../videos/learn.mp4" poster="../videos/posters/learn.jpg" controls muted loop playsinline preload="metadata"
        aria-label="nightskill learn todo --lite --connect claude: the agents explore a todo app, 8 tools are verified and connected to Claude Code"></video>
