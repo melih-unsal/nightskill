@@ -50,7 +50,7 @@ from urllib.parse import urlparse
 
 import httpx
 
-VERSION = "0.8.17"  # of the nightskill this file came with (tests/test_updates.py: the package's own)
+VERSION = "0.8.18"  # of the nightskill this file came with (tests/test_updates.py: the package's own)
 SANDBOX_URL = os.environ.get("NIGHTSKILL_SANDBOX_URL", "http://localhost:7001").rstrip("/")
 _launched: set[str] = set()
 _moved_to = ""  # the daemon this process found on the next port, when the one at the usual address runs other apps
@@ -120,7 +120,9 @@ def _token() -> dict[str, str] | None:
 
 
 def _client() -> httpx.Client:
-    return httpx.Client(base_url=_base_url(), timeout=60, headers=_token())
+    url = _base_url()
+    # Reading the computer's certificates takes 30 ms, for each step of a tool, and plain http does not use them.
+    return httpx.Client(base_url=url, timeout=60, headers=_token(), verify=not url.startswith("http://"))
 
 
 def _data_dirs() -> list[Path]:
@@ -327,7 +329,14 @@ def reset_app(app: dict[str, Any]) -> None:
     launch(app, force=True)
 
 
+_settled = False  # the driver waited for the app after the last action itself (ActionResult.waited)
+READ_AFTER = 0.85  # seconds from an action to a read of the screen, at least
+_done_at = float("-inf")  # when the last action was sent
+_seen: tuple[float, dict[str, Any]] | None = None  # the last snapshot and when, gone once something was done
+
+
 def snapshot() -> dict[str, Any]:
+    global _seen
     with _client() as c:
         r = c.get("/snapshot")
         r.raise_for_status()
@@ -337,6 +346,7 @@ def snapshot() -> dict[str, Any]:
         seen = {"after": _trace["done"], "window": snap.get("window_title") or "", "windows": list(snap.get("windows") or [])}
         if not _trace["seen"] or _trace["seen"][-1] != seen:  # a wait that looks again and again sees one screen
             _trace["seen"].append(seen)
+    _seen = (time.monotonic(), snap)
     return snap
 
 
@@ -415,7 +425,10 @@ def _act(action: dict[str, Any], wait: float | None = None) -> dict[str, Any]:
             r.raise_for_status()
             res = r.json()
         if res.get("ok"):
-            global _acted
+            global _acted, _settled, _seen, _done_at
+            waited = res.get("waited")  # None: a driver that pauses for 0.3 s, and the step's own pause follows
+            _done_at = time.monotonic() - (0.3 if waited is None else waited)
+            _seen, _settled = None, waited is not None and "NIGHTSKILL_STEP_DELAY" not in os.environ
             _acted = _acted or action.get("kind") != "key" or str(action.get("keys")).lower() != "escape"
             return res
         if not (action.get("selector") and "not found" in str(res.get("error"))) or time.monotonic() > deadline:
@@ -444,7 +457,9 @@ def _selector(step: dict[str, Any], params: dict[str, Any]) -> dict[str, Any]:
 
 def _read(step: dict[str, Any], params: dict[str, Any]) -> str:
     # Counters and labels update a moment after the input that changed them (search results, totals).
-    time.sleep(float(os.environ.get("NIGHTSKILL_READ_SETTLE", "0.4")))
+    # Nothing tells that one is still to come, so a read is never sooner after the last action than READ_AFTER.
+    settle = float(os.environ.get("NIGHTSKILL_READ_SETTLE", "0.4"))
+    time.sleep(max(settle, min(READ_AFTER, _done_at + READ_AFTER - time.monotonic())) if settle else 0)
     snap = snapshot()
     deadline = time.monotonic() + float(os.environ.get("NIGHTSKILL_FIND_WAIT", "6"))
     while not (snap.get("elements") or snap.get("texts")) and time.monotonic() < deadline:
@@ -461,6 +476,9 @@ def _read(step: dict[str, Any], params: dict[str, Any]) -> str:
     if source == "window":
         return snap.get("window_title", "")
     if source in ("items", "rows"):
+        # A list the app draws itself (a catalog of pictures) beside a table: its items are asked for, not the rows.
+        if source == "items" and any((e.get("attrs") or {}).get("drawn") for e in snap.get("elements", [])):
+            return _json(_items(snap))
         records = _records(snap)
         if records is not None:
             return _json(records)
@@ -1012,7 +1030,8 @@ def _run_steps(steps: list[dict[str, Any]], params: dict[str, Any]) -> str:
         else:
             raise ToolError(f"unknown step op {op}")
         _trace_step()
-        time.sleep(float(os.environ.get("NIGHTSKILL_STEP_DELAY", "0.15")))
+        if not _settled:
+            time.sleep(float(os.environ.get("NIGHTSKILL_STEP_DELAY", "0.15")))
         if i - 1 == path_end and path:
             _menu_paths[path[0][1]] = path  # the path ran to its end
     if steps and steps[-1].get("op") == "click" and steps[-1].get("role") == "menu item":
@@ -1252,6 +1271,17 @@ def left_open(before: tuple[list[str], str] | None) -> str | None:
     return front if len(now) > len(was) and _bare(front) and _bare(front) not in was else None
 
 
+def _asks(window: str) -> str:
+    """The buttons of a window that waits, for the error: "Save" with "Overwrite" and "Cancel" is a question, and
+    whoever fixes the tool learns how to answer it."""
+    try:
+        buttons = [e["name"] for e in snapshot().get("elements", [])
+                   if e["role"] in ("push button", "button") and e.get("window") == window and e.get("name")]
+    except Exception:  # noqa: BLE001 - only a hint
+        return ""
+    return f", with the buttons {', '.join(map(repr, buttons))}" if 0 < len(buttons) <= 6 else ""
+
+
 def close_opened(before: tuple[list[str], str] | None) -> bool:
     """Closes the windows a tool left open, so the next call starts from the window it expects: Escape, and for a window
     that does not take it (a report, a list in a window of its own) the window's own close. Whether they are gone."""
@@ -1429,7 +1459,7 @@ def check_done(spec: dict[str, Any], before: tuple[list[str], str] | None, files
             if time.monotonic() > deadline:
                 window = left_open(before)  # a dialog still asking is why: say that
                 if window:
-                    raise ToolError(f"every step ran, but the window {window!r} is still open: the app did not finish")
+                    raise ToolError(f"every step ran, but the window {window!r} is still open{_asks(window)}: the app did not finish")
                 raise ToolError(f"every step ran, but {path} was not {'written' if was is None else 'changed'}")
             time.sleep(0.3)
     # A dialog closes a moment after its last step: GIMP closes Export Image only once the file is written.
@@ -1441,7 +1471,7 @@ def check_done(spec: dict[str, Any], before: tuple[list[str], str] | None, files
     if window and not files and only_looked(spec) and close_opened(before):
         return False
     if window:
-        raise ToolError(f"every step ran, but the window {window!r} is still open: the app did not finish")
+        raise ToolError(f"every step ran, but the window {window!r} is still open{_asks(window)}: the app did not finish")
     return bool(waited)  # True: its read saw the window that has closed since, so it reads again
 
 
@@ -2029,7 +2059,8 @@ def _run_tool(app: dict[str, Any], spec: dict[str, Any], params: dict[str, Any])
         if files:
             out = f"{out}\n{saved_note(files)}"
         if tell:
-            _explanation = explain(first, _look())
+            # The look for a window left open was a moment ago, and nothing was done since: the same screen.
+            _explanation = explain(first, _seen[1] if _seen and time.monotonic() - _seen[0] < 0.5 else _look())
     except ToolError as exc:
         # The sandbox answered, the app did not do what the tool expects: the app may have changed.
         if _trace is not None:
