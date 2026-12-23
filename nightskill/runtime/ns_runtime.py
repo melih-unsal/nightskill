@@ -1357,12 +1357,32 @@ def _shown_as(sel: dict[str, Any], choices: list[str]) -> dict[str, Any]:
         time.sleep(0.5)
 
 
+_TICKS = ("check box", "checkbox", "switch")
+_OFF_NAME = re.compile(r"(?:^|_)(?:un(?:done|check|tick|mark|select|complete|finish)\w*|not|in(?:complete|active)\w*|reopen\w*|disable\w*|deactivate\w*|clear|off)(?:_|$)", re.I)
+_ON_NAME = re.compile(r"(?:^|_)(?:done|complete[ds]?|finish(?:ed)?|check(?:ed)?|tick(?:ed)?|enable[ds]?|activate[ds]?|select(?:ed)?|on)(?:_|$)", re.I)
+
+
+def tick(name: str) -> str | None:
+    """How a tool of this name leaves a check box: "todo_mark_done" on, "todo_mark_undone" off. None when the name does
+    not say, or says both ("toggle_done"), and the box is just clicked."""
+    if re.search(r"toggle|switch|flip|change|set_|update", name, re.I):
+        return None
+    if _OFF_NAME.search(name):
+        return "off"
+    return "on" if _ON_NAME.search(name) else None
+
+
 def prepared(spec: dict[str, Any]) -> list[dict[str, Any]]:
     """The steps of a tool, each select step with every value its combo box can show: the options of the
-    argument it picks and the value seen when the tool was learned."""
+    argument it picks and the value seen when the tool was learned. The one check box that "mark as done" clicks is
+    left ticked: a second call must not take the tick away."""
     options = {p["name"]: p.get("options") or [] for p in spec.get("params", [])}
+    boxes = [st for st in spec["steps"] if st.get("op") == "click" and st.get("role") in _TICKS]
+    want = tick(spec.get("name") or "") if len(boxes) == 1 and not (boxes[0].get("state") or boxes[0].get("when")) else None
     steps = []
     for st in spec["steps"]:
+        if want and st is boxes[0]:
+            st = {**st, "state": want}
         if st.get("op") == "select":
             picks = [o for m in re.findall(r"\{(\w+)\}", st.get("text") or "") for o in options.get(m, [])]
             if picks:
