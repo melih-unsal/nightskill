@@ -102,6 +102,14 @@ claude mcp add nightskill-teach -- nightskill teach --mcp
 - **Codex does not give up on the tests.** It waits 60 seconds for a tool; `save_tool` now answers after 40 at the
   latest, and the new `test_result` brings the rest.
 
+## 0.9.7: a delete is learned every time
+
+- **"Delete a task" no longer depends on how sure the model feels.** Such a tool is never tested, so it ships when nightskill
+  saw every control it uses. That check gave up when the tool searched with Return or opened a page first, and a low number
+  from the model then dropped the tool. Now it counts these steps too. A button nobody saw is still refused.
+- **A delete that worked says so.** A tool that searched for the item first answered that a message "does not look sent". Now it
+  returns what the app shows after the delete.
+
 ## 0.9.6: your items stay as they were
 
 - **"Mark as done" is learned without a trace.** Learning it ticked some of the tasks on your site, and they stayed ticked. Now
