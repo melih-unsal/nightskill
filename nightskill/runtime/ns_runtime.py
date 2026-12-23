@@ -1231,7 +1231,7 @@ def _skips_menu(steps: list[dict[str, Any]], i: int, params: dict[str, Any]) -> 
         return None
 
 
-CAPTCHA_TRIES = 2  # per page in this process: the CAPTCHA solver of learn answers a page twice, then a person does it
+CAPTCHA_TRIES = 2  # failures in a row on a page: after two that did not get through, a person does it
 CAPTCHA_WAIT = 150.0  # seconds a tool waits for the solver: a puzzle can take a few rounds of model calls
 _captcha_runs: dict[str, int] = {}
 _web_app = False  # the app this process works in is a web app (set by launch)
@@ -1282,7 +1282,8 @@ def solve_captchas() -> bool:
             if not await captcha.has_captcha(page):
                 return {"found": False}
             ctx = CallContext(run_id=f"tool-{uuid.uuid4().hex[:8]}", agent_id="runtime", role="captcha", persist=False)
-            return await captcha.solve_page(page, ctx, url)
+            res = await captcha.solve_page(page, ctx, url)
+            return {**res, "through": bool(res.get("solved")) and not await captcha.has_captcha(page)}
 
         try:
             with contextlib.redirect_stdout(sys.stderr):  # stdout is the MCP server's line to the agent
@@ -1295,7 +1296,8 @@ def solve_captchas() -> bool:
     t.join(CAPTCHA_WAIT)
     if not result.get("found"):
         return False
-    _captcha_runs[url] = _captcha_runs.get(url, 0) + 1
+    # A CAPTCHA that is gone is no failure: the site may ask again tomorrow, and the tool may still be running then.
+    _captcha_runs[url] = 0 if result.get("through") else _captcha_runs.get(url, 0) + 1
     return True
 
 

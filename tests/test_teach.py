@@ -588,6 +588,27 @@ def test_a_page_the_solver_failed_on_twice_is_left_to_the_person(monkeypatch) ->
     assert len(calls) == T.CAPTCHA_TRIES
 
 
+def test_a_page_the_solver_got_through_does_not_count_as_a_failure(monkeypatch) -> None:
+    from nightskill.agents import captcha
+
+    there = [True]
+
+    async def has(driver) -> bool:
+        return there[0]
+
+    async def solve(driver, ctx, url="", **kw):
+        there[0] = False
+        return {"found": True, "solved": 1, "cost_usd": 0.0, "results": [{"status": "solved"}]}
+
+    monkeypatch.setattr(captcha, "has_captcha", has)
+    monkeypatch.setattr(captcha, "solve_page", solve)
+    me = web_lesson()
+    for _ in range(4):
+        there[0] = True
+        assert me.solve_captcha() is True
+    assert me.captcha_tries == {"https://shop.example/login": 0}
+
+
 def test_a_desktop_app_has_no_captcha_solver(monkeypatch) -> None:
     from nightskill.agents import captcha
 

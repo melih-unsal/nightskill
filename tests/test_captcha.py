@@ -4,6 +4,7 @@ from __future__ import annotations
 
 import base64
 import io
+from pathlib import Path
 from typing import Any
 
 import pytest
@@ -385,6 +386,33 @@ def test_a_page_the_tool_solver_failed_on_twice_is_left_alone(monkeypatch) -> No
     monkeypatch.setattr(C, "solve_page", solve)
     assert [rt.solve_captchas() for _ in range(3)] == [True, True, False]
     assert len(calls) == rt.CAPTCHA_TRIES
+
+
+def test_a_tool_that_got_through_gets_through_again_the_next_time(monkeypatch) -> None:
+    rt = _tool_runtime(monkeypatch, {"platform": "web", "url": "https://shop.example/"})
+    there = {"captcha": True, "right": True}
+
+    async def has(driver) -> bool:
+        return there["captcha"]
+
+    async def solve(driver, ctx, url="", **kw):
+        there["captcha"] = not there["right"]
+        return {"found": True, "solved": 1, "results": []}
+
+    monkeypatch.setattr(C, "has_captcha", has)
+    monkeypatch.setattr(C, "solve_page", solve)
+    for _ in range(5):  # the same server, day after day
+        there["captcha"] = True
+        assert rt.solve_captchas() is True
+    there.update(captcha=True, right=False)  # still there after the answer: a failure, whatever the solver says
+    assert [rt.solve_captchas() for _ in range(3)] == [True, True, False]
+
+
+def test_the_small_model_reads_captchas() -> None:
+    import yaml
+
+    roles = yaml.safe_load((Path(__file__).parents[1] / "config" / "models.yaml").read_text())["roles"]
+    assert roles["captcha"]["model"].endswith(".SMALL")
 
 
 def test_a_check_the_solver_answers_is_gone_when_the_tool_asks_for_a_person(monkeypatch) -> None:
