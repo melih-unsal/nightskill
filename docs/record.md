@@ -48,13 +48,33 @@ Model cost: $0.002
   'Armchair'"). A tool that fails is not added, and you are told why.
 - **What acts for real is not repeated.** A control that sends, buys or deletes is refused unless the task asks for it,
   and a tool that sends is saved untested. A password is never typed: sign in first with
-  `nightskill login`.
+  `--account` (below).
 - **A web app has no fresh copy.** The task and its tests act on the site for real: adding a contact adds a few. Use a
   test account. A tool that deletes on a site is not tested: a site does not bring back what a test deletes.
 
 It needs a model key (`nightskill init`) and stops at `--budget` (default $0.50). It works with web apps and desktop
 apps. On Windows and macOS a desktop app is shown on your own screen: start `nightskill daemon` in a terminal first, as
 for `nightskill learn` ([Operating systems](platforms.md)).
+
+### On a site that needs your account
+
+```bash
+nightskill teach https://your-site.example "Post /home/ada/tour.mp4 to the community show and tell, titled My tour" --account
+```
+
+A browser window of nightskill's own opens on the site. You sign in there once, press Enter in the terminal, and the
+agent does the task as you. The sign-in is kept on your computer, so the next lesson and the tool do not ask again. For
+sites such as Reddit or Slack `teach` asks for this by itself. Without a task, `nightskill teach URL --account` only signs
+in: do that first when your own agent teaches (`--mcp`). The agent acts in your account for real, and some sites have
+rules about automated use: read them, and try in a place of your own first. More on [your own account](accounts.md).
+
+### Files
+
+Name a file in the task with its full path and the agent gives it to the site: a picture, a video, a document. The path
+becomes an argument of the tool. Only a file that the task names is uploaded, and never a hidden one or one in a hidden
+folder (`.ssh`, `.env`). When the site keeps its button grey until the file has arrived, the tool waits for it, up to
+three minutes. A tool that uploads counts as one that reaches other people: it is saved untested, and
+`nightskill policy APP --mode ask-outward` makes every call wait for your approval. Files work on websites.
 
 ### Which model
 
