@@ -50,6 +50,7 @@ from nightskill.agents.safety import (
     selector_of,
     undoes,
 )
+from nightskill.drivers.words import SEARCH_RX
 from nightskill.generation.specs import OUTWARD_RX
 from nightskill.agents.tools import ACTION_TOOLS, render_tools
 from nightskill.config import get_settings
@@ -195,7 +196,7 @@ def _focused(state: ExplorerState) -> bool:
 
 
 def _rules(state: ExplorerState) -> list[str]:
-    return app_rules(state.get("app_spec") or {}, _focused(state))
+    return app_rules(state.get("app_spec") or {})
 
 
 def last_controls(state: ExplorerState, snap: Snapshot) -> list[str]:
@@ -208,6 +209,29 @@ def last_controls(state: ExplorerState, snap: Snapshot) -> list[str]:
     rules = _rules(state)
     found = [e.label() + which_one(e, snap) for e in snap.actionable() if undoes(e.name or "") and forbidden_by_rules(e.name or "", rules)]
     return list(dict.fromkeys(found))[:4]
+
+
+ADD_RX = re.compile(r"^\W*(?:add|create|new|insert|ekle|yeni|oluştur|neu\w*|hinzufügen|erstellen|ajouter|créer|nouveau|nouvelle|"
+                    r"añadir|agregar|crear|nuev[oa]|adicionar|criar|nov[oa]|aggiungi|crea|nuov[oa]|добавить|создать|新建|添加|追加|추가)\b", re.I)
+_LOOKS_RX = re.compile(r"\b(?:read|list|show|view|see|open|get)\b", re.I)
+
+
+def adds_for_delete(state: ExplorerState, action: Action, el: Element | None) -> bool:
+    """Whether an action would add something in a group whose only change is a delete on a site: that task is learned on what
+    is there, and it needs no typing but in a search box."""
+    budget = state["group"].get("budget") or {}
+    wanted = budget.get("wanted") or [state["group"].get("title") or state["group"].get("objective") or ""]
+    if not _focused(state) or not any(undoes(w) for w in wanted) or not forbidden_by_rules("Delete", _rules(state)) \
+            or not all(undoes(w) or SEARCH_RX.search(w) or _LOOKS_RX.search(w) for w in wanted):
+        return False
+    name = (el.name if el is not None else (action.selector or {}).get("name")) or ""
+    if action.kind == "type":
+        role = (el.role if el is not None else (action.selector or {}).get("role")) or ""
+        return "search" not in role and not SEARCH_RX.search(name)
+    return action.kind in ("click", "double_click") and bool(ADD_RX.search(name))
+
+
+NOTHING_ADDED = "nothing is added to be deleted. Use what the app holds; when it holds nothing, finish and say so"
 
 
 def _name(el: Element) -> str:
@@ -964,6 +988,9 @@ async def _apply_decision(state: ExplorerState, rt: Runtime, d: ExplorerDecision
             if rule := forbidden_by_rules((p.text if p.tool == "select" else el.name if el is not None else "") or "", rules):
                 await l3.write(kind="note", text=f"Skipped {action.describe()}: the user's rule '{rule}'", **common)
                 continue
+            if adds_for_delete(state, action, el):
+                await l3.write(kind="note", text=f"Skipped {action.describe()}: {NOTHING_ADDED}", **common)
+                continue
             # The plan is a deliberate sequence (for example 9 - 4 = then 6 * 3 =), so repeated or already
             # tried actions stay in it. Only untried ones become free priorities for later visits.
             if action.key() not in tried:
@@ -1046,6 +1073,8 @@ async def act(state: ExplorerState, config: RunnableConfig) -> dict[str, Any]:
     if rule := forbidden_by_rules(label or "", _rules(state)):
         await l3.write(run_id=state["run_id"], app=state["app"], kind="note", agent_id=state["agent_id"], group_id=gid,
                        step=state.get("step", 0), text=f"Skipped {action.describe()}: the user's rule '{rule}'")
+        return {**update, "queue": [], "nav": []}
+    if adds_for_delete(state, action, el):
         return {**update, "queue": [], "nav": []}
     await asyncio.sleep(get_settings().action_delay_s / max(speed, 0.25))
     if action.kind == "click" and action.selector:

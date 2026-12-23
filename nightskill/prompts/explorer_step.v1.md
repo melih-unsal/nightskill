@@ -21,7 +21,7 @@ result, and plan `finish`; do not press anything again once the task is done.
 {% if last is defined and last %}
 
 On this screen, the controls that would do it for real: {{ last | join("; ") }}.
-This is where the task ends: one of them must not be pressed, not even on an example. Write the observation with the role
+This is where the task ends: one of them must not be pressed, and nothing is added to be deleted. Write the observation with the role
 and name of the control, the row or page of the item it belongs to, and how you got there, and plan `finish`.
 {% endif %}
 {% if message_fields %}

@@ -19,9 +19,7 @@ Edit menu only change the scratch copy: they are explored, so the features behin
 from __future__ import annotations
 
 import re
-from functools import lru_cache
 from typing import Any
-from urllib.parse import urlparse
 
 from nightskill.drivers.words import HARD_RX, REMOVE_RX
 
@@ -116,20 +114,11 @@ SITE_RULE = "Do not delete or remove data"
 CLEARS_RX = re.compile(r"clear (all|completed|done|finished|history|list|data)\b", re.I)  # not "Clear search"
 
 
-@lru_cache(maxsize=64)
-def public_site(url: str) -> bool:
-    """Whether a site may hold somebody's real data: not one on this computer, a private network or in the sandbox."""
-    from nightskill.agents.webforms import private
-
-    return "." in (urlparse(url).hostname or "") and not private(url)
-
-
-def app_rules(app: dict[str, Any], focused: bool = False) -> list[str]:
-    """The rules of the app's goal. On a public site nothing is deleted, whatever goal it was given, and no site is a
-    throwaway copy when it is learned for a task of yours (`focused`): "delete a task" is learned up to the button."""
+def app_rules(app: dict[str, Any]) -> list[str]:
+    """The rules of the app's goal. On a website nothing is deleted, whatever goal it was given and whoever is signed in:
+    it has no fresh copy, so "delete a task" is learned up to the button, on what is there."""
     rules = goal_rules(app.get("goal", ""))
-    site = app.get("kind") == "web" and (focused or app.get("focused") or public_site(app.get("url") or ""))
-    if site and not forbidden_by_rules("Delete", rules):
+    if app.get("kind") == "web" and not forbidden_by_rules("Delete", rules):
         rules.append(SITE_RULE)
     return rules
 

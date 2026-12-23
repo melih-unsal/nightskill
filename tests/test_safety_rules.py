@@ -48,14 +48,16 @@ def test_the_explorer_is_shown_the_rules_before_its_screen():
     assert "rules for this app" not in render("explorer_step", **base, rules=[])
 
 
-def test_a_delete_you_ask_for_is_never_pressed_on_a_site(monkeypatch):
+def test_a_delete_is_never_pressed_on_a_site():
     from nightskill.agents.app_finder import DEFAULT_GOAL
 
-    assert app_rules({"goal": DEFAULT_GOAL.format(title="Tasks")}, focused=True) == [DEFAULT_RULE]
-    site = {"kind": "web", "url": "http://127.0.0.1:8000/", "goal": "Learn everything."}
-    assert app_rules(site) == [] and app_rules(site, focused=True) == app_rules({**site, "focused": True}) == [SITE_RULE]
+    assert app_rules({"goal": DEFAULT_GOAL.format(title="Tasks")}) == [DEFAULT_RULE]
+    for url in ("http://todoapp/", "http://127.0.0.1:8000/", "https://8.8.8.8/app"):  # a test site as any other
+        for more in ({}, {"focused": True}):
+            assert app_rules({"kind": "web", "url": url, "goal": "Learn everything.", **more}) == [SITE_RULE], url
+    assert app_rules({"kind": "desktop", "goal": "Learn everything."}) == []  # each test starts a fresh copy
     # Your own rule stands as you wrote it.
-    assert app_rules({**site, "goal": "Never delete a part."}, focused=True) == ["Never delete a part"]
+    assert app_rules({"kind": "web", "url": "http://todoapp/", "goal": "Never delete a part."}) == ["Never delete a part"]
     for name in ("Clear completed", "Remove", "Görevi sil"):
         assert forbidden_by_rules(name, [SITE_RULE]), name
     assert not forbidden_by_rules("Clear search", [SITE_RULE])
@@ -69,15 +71,6 @@ def test_the_rule_holds_for_a_button_in_another_language():
 
 def _button(name: str, context: str = "", id: str = "e1") -> Element:
     return Element(id=id, role="button", name=name, actions=["click"], attrs={"context": context} if context else {})
-
-
-def test_nothing_that_is_on_a_public_site_is_deleted_whatever_the_goal_says():
-    site = {"kind": "web", "url": "https://8.8.8.8/app", "goal": "Learn everything."}
-    assert app_rules(site) == [SITE_RULE]
-    assert app_rules({**site, "goal": "Never delete a contact."}) == ["Never delete a contact"]
-    for url in ("http://todoapp/", "http://127.0.0.1:8000/", "http://localhost:3000"):  # a place to try things
-        assert app_rules({**site, "url": url}) == [], url
-    assert app_rules({"kind": "desktop", "goal": "Learn everything."}) == []
 
 
 def test_the_trace_says_which_of_several_delete_buttons_was_pressed():
@@ -105,6 +98,22 @@ def test_a_delete_task_ends_with_its_button_on_the_screen():
                 rules=[SITE_RULE])
     assert "This is where the task ends" in render("explorer_step", **base, last=last)
     assert "This is where the task ends" not in render("explorer_step", **base, last=[])
+
+
+def test_a_delete_task_adds_nothing_first():
+    from nightskill.agents.subagent import adds_for_delete
+    from nightskill.drivers.base import Action
+
+    def adds(wanted: list[str], kind: str, role: str, name: str, app: str = "web") -> bool:
+        state = {"app_spec": {"kind": app, "url": "http://127.0.0.1:8000/"}, "group": {
+            "title": "Delete a task", "objective": "", "budget": {"focused": True, "wanted": wanted}}}
+        return adds_for_delete(state, Action(kind=kind, text="x" if kind == "type" else None), Element(id="e1", role=role, name=name))
+
+    only = ["delete a task", "search tasks by title"]
+    assert adds(only, "type", "textbox", "New task") and adds(only, "click", "button", "Add") and adds(["görevi sil"], "click", "button", "Yeni görev")
+    assert not adds(only, "type", "searchbox", "Tasks") and not adds(only, "type", "textbox", "Search tasks") and not adds(only, "click", "link", "Buy milk")
+    assert not adds(["delete a task", "add a task"], "click", "button", "Add")  # the other task adds
+    assert not adds(only, "click", "button", "Add", app="desktop")  # a fresh copy
 
 
 def test_a_tool_that_deletes_says_which_one_and_is_not_tested_on_a_site():
@@ -169,3 +178,13 @@ def test_the_button_in_the_row_of_an_item(item, found):
     el = in_row([e.model_dump() for e in rows], "button", "Delete", item)
     assert (el["id"] if el else None) == found
     assert in_row([rows[2].model_dump()], "button", "Delete", "Buy milk") is None  # the only one left is another item's
+
+
+@pytest.mark.parametrize("no_delete", [True, False])
+def test_nothing_is_added_to_be_deleted_on_a_site(no_delete):
+    from nightskill.prompts import render
+
+    shown = render("codegen_context", app="t", title="T", tool_hint="", knowledge="", skills="", screens="", edges="", app_prefix="t",
+                   results="", outward=[], account=False, no_delete=no_delete, support=[], samples="", start="", lessons="",
+                   first_screen="", forms="")
+    assert ("nothing is added for it" in shown) is no_delete and ("adds two entries in setup" in shown) is not no_delete
