@@ -122,7 +122,10 @@ def test_a_tool_that_deletes_says_which_one_and_is_not_tested_on_a_site():
     assert no_item_named(tool({"op": "click", "role": "listitem", "name": "{title} Delete"}, {"op": "key", "keys": "Tab"}, bare))
     named = tool({**bare, "row": "{title}", "css": "#del-1"})
     assert no_item_named(named) is None and named.steps[0].css is None  # that button is one item's
-    assert "never used" not in (validate_spec(named, set()) or "")  # the row uses the argument
+    named.evidence, named.tests = [1], []
+    assert "never used" not in (validate_spec(named, {1}) or "")  # the row uses the argument
+    plain = named.model_copy(update={"steps": [named.steps[0].model_copy(update={"row": None}), named.steps[1]]})
+    assert "never used" in (validate_spec(plain, {1}) or "")
     assert no_item_named(tool({**bare, "name": "Delete {title}"})) is None
     assert no_item_named(tool({"op": "click", "role": "link", "name": "{title}"}, bare)) is None
     assert Step.model_validate(bare).row is None

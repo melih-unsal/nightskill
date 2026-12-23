@@ -785,6 +785,11 @@ def validate_spec(spec: ToolSpec, allowed_evidence: set[int], results: list[dict
             # "checked" is in "unchecked": a state is expected whole.
             if (case.expect_contains or "").strip().lower() in ("checked", "unchecked"):
                 case.expect_contains, case.expect_equals = None, case.expect_contains.strip().lower()
+        ends = {(c.expect_equals or "").strip().lower() for c in spec.tests}
+        if ends in ({"checked"}, {"unchecked"}) and "toggle" not in spec.name:
+            for st in spec.steps:  # "mark as done" called twice must not take the tick away again
+                if st.op == "click" and (st.role, st.name) == (last.role, last.name) and st.state is None:
+                    st.state = "on" if ends == {"checked"} else "off"
     # A cell a formula was typed into shows its result, not the formula: reading it back is reading the result.
     typed = {(st.role, st.name) for st in spec.steps if st.op == "type" and st.role and st.role != CELL}
     for st in spec.steps:
