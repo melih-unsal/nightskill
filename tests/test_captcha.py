@@ -328,3 +328,82 @@ async def test_a_puzzle_that_closes_with_its_box_empty_is_not_solved_and_the_box
     assert res["results"][0]["status"] == "solved" and res["results"][0]["kind"] == "recaptcha_checkbox"
     ticks = [kw for op, kw in page.ops if op == "click_point" and (kw["x"], kw["y"]) == (34, 34)]
     assert len(ticks) == 2
+
+
+# The solver in a saved tool's runtime: a CAPTCHA on the page is answered before the steps, as in learn and teach ----------
+
+
+def _tool_runtime(monkeypatch: pytest.MonkeyPatch, page: dict[str, Any], web: bool = True) -> Any:
+    from nightskill.runtime import ns_runtime as rt
+
+    monkeypatch.setattr(rt, "_web_app", web)
+    monkeypatch.setattr(rt, "_captcha_runs", {})
+    monkeypatch.setattr(rt, "snapshot", lambda: dict(page))
+    return rt
+
+
+def test_a_tool_on_a_web_page_answers_its_captcha_with_the_solver(monkeypatch) -> None:
+    page = {"platform": "web", "url": "https://shop.example/login#top", "human_check": ""}
+    rt = _tool_runtime(monkeypatch, page)
+    asked = []
+
+    async def has(driver) -> bool:
+        return True
+
+    async def solve(driver, ctx, url="", **kw):
+        asked.append((ctx.role, url))
+        return {"found": True, "solved": 1, "results": []}
+
+    monkeypatch.setattr(C, "has_captcha", has)
+    monkeypatch.setattr(C, "solve_page", solve)
+    assert rt.solve_captchas() is True
+    assert asked == [("captcha", "https://shop.example/login")] and rt._captcha_runs == {"https://shop.example/login": 1}
+
+
+def test_a_desktop_tool_takes_no_snapshot_and_no_solver(monkeypatch) -> None:
+    rt = _tool_runtime(monkeypatch, {"platform": "linux", "url": ""}, web=False)
+
+    def snap() -> dict[str, Any]:
+        raise AssertionError("a desktop step took a snapshot for the solver")
+
+    monkeypatch.setattr(rt, "snapshot", snap)
+    assert rt.solve_captchas() is False
+
+
+def test_a_page_the_tool_solver_failed_on_twice_is_left_alone(monkeypatch) -> None:
+    rt = _tool_runtime(monkeypatch, {"platform": "web", "url": "https://shop.example/"})
+    calls = []
+
+    async def has(driver) -> bool:
+        return True
+
+    async def solve(driver, ctx, url="", **kw):
+        calls.append(url)
+        return {"found": True, "solved": 0, "results": []}
+
+    monkeypatch.setattr(C, "has_captcha", has)
+    monkeypatch.setattr(C, "solve_page", solve)
+    assert [rt.solve_captchas() for _ in range(3)] == [True, True, False]
+    assert len(calls) == rt.CAPTCHA_TRIES
+
+
+def test_a_check_the_solver_answers_is_gone_when_the_tool_asks_for_a_person(monkeypatch) -> None:
+    from nightskill.runtime import ns_runtime as rt
+
+    pages = [{"platform": "web", "url": "https://shop.example/", "human_check": "Prove your humanity"},
+             {"platform": "web", "url": "https://shop.example/", "human_check": ""}]
+    monkeypatch.setattr(rt, "_web_app", True)
+    monkeypatch.setattr(rt, "_captcha_runs", {})
+    monkeypatch.setattr(rt, "snapshot", lambda: pages.pop(0) if len(pages) > 1 else pages[0])
+    monkeypatch.setattr(rt, "solve_captchas", lambda: True)
+    assert rt.human_check() == ""
+
+
+def test_a_check_the_solver_cannot_answer_is_still_handed_to_the_person(monkeypatch) -> None:
+    from nightskill.runtime import ns_runtime as rt
+
+    page = {"platform": "web", "url": "https://shop.example/", "human_check": "Prove your humanity"}
+    monkeypatch.setattr(rt, "_web_app", True)
+    monkeypatch.setattr(rt, "snapshot", lambda: dict(page))
+    monkeypatch.setattr(rt, "solve_captchas", lambda: False)
+    assert "prove that a person is there" in rt.human_check()

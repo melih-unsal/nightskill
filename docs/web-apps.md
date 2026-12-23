@@ -133,7 +133,7 @@ The solver
 finds CAPTCHAs in the page and its frames without a model call. A vision model answers only what needs eyes. It runs
 when the access agent sees a check, when an explorer opens a page with one, and when the explorer calls the
 `solve_captcha` tool. `nightskill teach` uses the same solver on the pages of a lesson: a CAPTCHA is answered before
-the lesson asks you to do it in the window, and it counts in the lesson's `--budget`.
+the lesson asks you to do it in the window, and it counts in the lesson's `--budget`. A tool that `teach` or `learn` saved does the same when it runs on a page with one, with the same settings.
 
 | CAPTCHA | The solver |
 | --- | --- |
