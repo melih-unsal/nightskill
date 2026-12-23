@@ -41,6 +41,8 @@ from nightskill.drivers.base import (
     resolve_selector,
 )
 
+TRAFFIC_KEPT = 40  # data requests of the page kept while a run looks for the one behind a list
+FETCH_MAX = 5_000_000  # bytes of an answer
 # Settling after an action: a single page app draws the next page only after its data request returns,
 # so a fixed pause read the old page and the effect of a click was credited to the next action.
 FIND_WAIT_S = 3.0  # how long an action waits for its element to appear
@@ -633,6 +635,7 @@ class BrowserDriver(UIDriver):
         self._last: list[Element] = []
         self._endless: set[str] = set()  # signs of loading that did not go away (see settle)
         self._requests: dict[Any, float] = {}  # open requests -> when they started
+        self._traffic: list[Any] | None = None  # the page's data requests, kept while a run looks for them (record)
         self.load_error = ""  # why the last page load failed (net::ERR_CERT_AUTHORITY_INVALID ...), or ""
         self.http_status: int | None = None  # HTTP status of the last page the main frame loaded
         self.cert_chain: list[str] = []
@@ -962,6 +965,40 @@ class BrowserDriver(UIDriver):
 
     def _request_ended(self, request: Any) -> None:
         self._requests.pop(request, None)
+        if self._traffic is not None and request.method == "GET" and request.resource_type in ("xhr", "fetch"):
+            import asyncio
+
+            self._traffic.append(asyncio.ensure_future(self._data_of(request)))
+            del self._traffic[:-TRAFFIC_KEPT]
+
+    async def _data_of(self, request: Any) -> dict[str, Any] | None:
+        """What a data request of the page brought, when it is JSON. The page asked for it, so nothing is asked twice."""
+        try:
+            response = await request.response()
+            if response is None or response.status != 200 or "json" not in (response.headers.get("content-type") or ""):
+                return None
+            body = await response.body()
+            return {"url": request.url, "body": body.decode("utf-8", "replace")} if len(body) <= FETCH_MAX else None
+        except Exception:  # noqa: BLE001 - the page went on, and its body with it
+            return None
+
+    def record(self, on: bool) -> None:
+        """Keeps the page's data requests from now on, in memory only (generation/direct.py)."""
+        self._traffic = [] if on else None
+
+    async def traffic(self) -> dict[str, Any]:
+        """The data requests since `record`, oldest first, and all the text of the page they were for."""
+        import asyncio
+
+        found = await asyncio.gather(*(self._traffic or []))
+        text = await self.page.evaluate("() => document.body ? document.body.innerText : ''")
+        return {"requests": [r for r in found if r], "text": text[:500_000]}
+
+    async def fetch(self, url: str) -> dict[str, Any]:
+        """A data address of the site, read with the browser's sign-in and without touching its page."""
+        r = await self._context.request.get(url, headers={"accept": "application/json"}, max_redirects=0, timeout=8000)
+        body = await r.body()
+        return {"status": r.status, "body": body.decode("utf-8", "replace") if len(body) <= FETCH_MAX else ""}
 
     async def settle(self, max_s: float = SETTLE_MAX_S) -> float:
         """Waits until the page is done reacting: no request of the page open (long polls aside) and the DOM

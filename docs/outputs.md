@@ -94,6 +94,27 @@ A tool that acts for real (sends, posts, or deletes on a website) ships without 
 confident enough in it, and is always destructive: see [Tools that act for real](safety.md#tools-that-act-for-real).
 In `tool_specs.json` it has `untested` (why it was not tested), `confidence` and `confidence_why`.
 
+### Reading a site without opening it
+
+A page that lists data usually asks its server for it, as JSON. After the tests, nightskill calls each verified tool that
+only reads once more and looks at what the page asked for. When one of those answers is the list on the screen, the tool
+gets that address (`direct` in `tool_specs.json`) and asks it from then on. No model is needed for this, neither to find the
+address nor to use it.
+
+On crates.io a search took 2.5 to 4.9 seconds on the page, depending on the steps, and 0.6 to 0.7 seconds this way. Read from the page, it
+returned the four results that fit on the screen, with their texts cut. The address gives all ten, whole.
+
+An address is taken only when:
+
+- its entries are the rows of the page, in the same order, and everything a row says is in its entry;
+- each argument of the tool is a part of it, seen with two different values;
+- the same request, made again without the page, gives the same entries;
+- it holds no key or token. Cookies are never saved either: when a list needs your sign-in, the signed-in browser reads it.
+
+When the site changes and the answer is not as learned, or it is empty, the tool reads the page as before. Tools that change
+something always use the page. A site that sends its lists as finished pages, and not as JSON, has no such address, and its
+tools stay as they are. `report.md` lists the addresses with both times. `NIGHTSKILL_DIRECT=0` turns this off.
+
 ## When the app changes
 
 A tool clicks the app's own controls, so an update that renames or moves one breaks it. The generated server

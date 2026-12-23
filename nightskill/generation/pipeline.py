@@ -24,6 +24,7 @@ from nightskill.db.tables import cost_entries, memory_l2, memory_l3, runs, skill
 from nightskill.events import emit
 from nightskill.agents.safety import app_rules, forbidden_by_rules
 from nightskill.generation import render as R
+from nightskill.generation.direct import find_direct
 from nightskill.generation.cleanup import clean_up, delete_tools, example_names
 from nightskill.generation.specs import (QUERY_ROLES, SEARCH_NAME, CodegenOutput, ToolSpec, acts_for_real, annotate, bulk_nobody_asked,
                                          clean_name,
@@ -1246,6 +1247,15 @@ async def generate_for_run(run_id: str, app_name: str, only: list[str] | None = 
                 # Nothing passed: the server written for the tests does not ship. Left in place, its tools read
                 # as verified ones to the next run, which kept them instead of its own.
                 R.unship(server_dir)
+            if app.get("kind") == "web" and server_dir is not None and verified:
+                # The list a tool reads often has an address of its own: read there, it needs no screen.
+                await emit(run_id, "generation", {"phase": "direct"})
+                await refresh_login(driver, app)
+                found = await find_direct(R.app_runtime_spec(app), verified, slot.api_url)
+                for t in verified:
+                    t.direct = found.get(t.name) or t.direct
+                if found:
+                    server_dir = R.render_server(app, [*verified, *untested_ok], run_id)
             examples = example_names([*await _typed(app_name), *example_values])
             if examples and app.get("kind") == "web" and not account_mode():  # a site keeps what learning added
                 await emit(run_id, "generation", {"phase": "cleanup"})
@@ -1288,7 +1298,8 @@ async def generate_for_run(run_id: str, app_name: str, only: list[str] | None = 
          "reason": reasons.get(t.name, ""), "description": t.description, "params": [p.model_dump() for p in t.params],
          "evidence": t.evidence, "needs_knowledge": reasons.get(t.name, "").startswith("no supporting evidence"),
          "destructive": bool(t.destructive), "destructive_why": t.destructive_why or "",
-         "untested": t.untested or "", "confidence": t.confidence, "confidence_why": t.confidence_why}
+         "untested": t.untested or "", "confidence": t.confidence, "confidence_why": t.confidence_why,
+         "direct": t.direct}
         for t in all_tools
     ]
     if not candidates and kept and e2e_result.get("reason") == "no verified tool":
@@ -1494,6 +1505,12 @@ async def write_report(run_id: str, app: dict[str, Any], tools: list[dict[str, A
                   "| Tool | Confidence | Why untested | Evidence |", "|---|---|---|---|"]
         lines += [f"| `{t['name']}` | {t.get('confidence', 0):.2f} | {t.get('untested', '')} | "
                   f"{(t.get('confidence_why') or '-').replace('|', '/')[:300]} |" for t in untested]
+    if fast := [t for t in tools if t.get("direct")]:
+        lines += ["", "## Read without the screen", "",
+                  "The site has an address for these lists. The tool asks it, and reads the page when that does not answer as learned.", "",
+                  "| Tool | Address | Time | On the screen |", "|---|---|---|---|"]
+        lines += [f"| `{t['name']}` | `{t['direct']['url'].replace('|', '/')}` | {t['direct'].get('ms', 0)} ms | {t['direct'].get('screen_ms', 0)} ms |"
+                  for t in fast]
     lines += ["", "## Skipped or failed", ""]
     lines += [f"- `{t['name']}`: {t['reason'] or t['status']}" for t in failed] or ["Nothing was skipped."]
     if lost:

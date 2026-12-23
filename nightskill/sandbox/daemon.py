@@ -64,6 +64,14 @@ class PageOpBody(BaseModel):
     args: dict[str, Any] = {}
 
 
+class TrafficBody(BaseModel):
+    on: bool
+
+
+class FetchBody(BaseModel):
+    url: str
+
+
 class ProbeBody(BaseModel):
     launch: str
     timeout: float = 60
@@ -380,6 +388,25 @@ def create_app(slot: int, web_only: bool = False) -> FastAPI:
         async with lock:
             state["actions"] += 1
             return await browser().page_op(body.op, **body.args)
+
+    # The data requests of a web app's page (generation/direct.py), and one of them read again (runtime read_direct).
+    @api.post("/traffic")
+    async def record(body: TrafficBody) -> dict[str, Any]:
+        async with lock:
+            browser().record(body.on)
+            return {"ok": True}
+
+    @api.get("/traffic")
+    async def traffic() -> dict[str, Any]:
+        async with lock:
+            return await browser().traffic()
+
+    @api.post("/fetch")
+    async def fetch(body: FetchBody) -> dict[str, Any]:
+        async with lock:
+            if not body.url.startswith(("https://", "http://")):
+                raise HTTPException(400, "only a web address can be read")
+            return await browser().fetch(body.url)
 
     @api.get("/screenshot")
     async def screenshot() -> Response:

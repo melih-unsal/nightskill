@@ -90,7 +90,8 @@ async def run_pytest(server_dir: Path, sandbox_url: str, timeout: float = 900,
     with tempfile.TemporaryDirectory() as tmp:
         junit = Path(tmp) / "junit.xml"
         env = {**os.environ, "NIGHTSKILL_SANDBOX_URL": sandbox_url, "PYTHONDONTWRITEBYTECODE": "1",
-               "PYTHONUNBUFFERED": "1", "NIGHTSKILL_EFFECTS_FILE": str(effects_file(server_dir)),
+               "PYTHONUNBUFFERED": "1", "NIGHTSKILL_DIRECT": "0",  # the tests are about the screen, which every tool can go back to
+               "NIGHTSKILL_EFFECTS_FILE": str(effects_file(server_dir)),
                "NIGHTSKILL_TRACE_FILE": str(trace_file(server_dir))}
         proc = await asyncio.create_subprocess_exec(
             sys.executable, "-m", "pytest", "-q", "-p", "no:cacheprovider", "-p", "nightskill.generation.pytest_progress",
