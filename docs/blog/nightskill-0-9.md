@@ -102,6 +102,21 @@ claude mcp add nightskill-teach -- nightskill teach --mcp
 - **Codex does not give up on the tests.** It waits 60 seconds for a tool; `save_tool` now answers after 40 at the
   latest, and the new `test_result` brings the rest.
 
+## 0.9.14: a whole table, one row after the other
+
+- **`nightskill run TOOL --from bank.csv`** calls a learned tool once for each row of a CSV or Excel file. No model is asked,
+  so 100 rows cost nothing. A progress bar shows how far it is and how long it still takes ([Tables](../tables.md)).
+- **No row is entered twice**, also after Ctrl-C, a crash or a power cut: the same command goes on where it stopped. A row that
+  was interrupted halfway is "unsure" and waits for you.
+- **`nightskill ui`** opens the control room on its own. Its new Tools page runs a tool once or for a table, with the same
+  progress bar, and installs an app into Claude Code, Codex, Cursor, Gemini CLI or GitHub Copilot CLI with one button.
+- **Desktop forms: suggestions no longer take the next click.** A list that opens under a field while it is typed in took the click
+  on the next field or on the last button. The entry was never added, and the tool said it was done. The list is closed first now.
+- **Faster**: web tools do not pause after a page that is quiet already, and a desktop window that was only read is closed at once
+  from the second call on.
+
+Tried with 100 expenses in HomeBank: all 100 are in the file HomeBank saved, each once, in 15 minutes and 22 seconds.
+
 ## 0.9.13: a "What's new" window no longer stops a tool
 
 - **An announcement over the page is closed**, with its Close, Not now or X, or with the only button it has (OK, Continue).
