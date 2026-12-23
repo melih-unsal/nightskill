@@ -2341,6 +2341,7 @@ def chat_serve(
     host: str = typer.Option("127.0.0.1", help="Put a tunnel or a reverse proxy with HTTPS in front of it"),
 ) -> None:
     """Answer Slack and WhatsApp messages (the webhooks of your Slack app and your WhatsApp Business number)."""
+    _quiet_logs()
     from nightskill import chat
 
     try:
@@ -2367,6 +2368,7 @@ def chat_serve(
 @chat_app.command("try")
 def chat_try(text: str = typer.Argument(..., help="A message, as you would send it: approvals, learn todo 0.5")) -> None:
     """Answer one message here, as the bot would, without Slack or WhatsApp: a request in your words, or a command."""
+    _quiet_logs()
     from nightskill import chat
 
     async def main() -> None:
