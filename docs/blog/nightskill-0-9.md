@@ -102,6 +102,19 @@ claude mcp add nightskill-teach -- nightskill teach --mcp
 - **Codex does not give up on the tests.** It waits 60 seconds for a tool; `save_tool` now answers after 40 at the
   latest, and the new `test_result` brings the rest.
 
+## 0.9.5: reading without opening the page
+
+- **Lists are read from the site's own data.** A page that lists something usually asks its server for it, as JSON. nightskill
+  now notices that request while it checks a reading tool, and the tool makes it directly from then on. On crates.io a search
+  went from 2.5 seconds or more to 0.6, with ten whole results where four cut ones came back before. No model is needed. When the site
+  changes, the tool reads the page as before ([how it is found, and what is refused](../outputs.md#reading-a-site-without-opening-it)).
+- **Nothing is added to be deleted.** Asked to learn "delete a task", nightskill used to add an example to an empty site or a test
+  site. Now a test account is treated as your own: it learns on what is there, up to the button, and adds nothing.
+- **"Mark as done" leaves it done.** Called twice, such a tool took the tick away again. This also holds for tools you
+  learned before.
+- **Searches are tried with a word that is on the screen**, not with "Test", which finds nothing. The same search is not
+  repeated without end.
+
 ## 0.9.4: you ask, it does
 
 - **No second question.** Up to 0.9.3 a tool that sends or deletes waited for `nightskill approve`, though you had just asked
