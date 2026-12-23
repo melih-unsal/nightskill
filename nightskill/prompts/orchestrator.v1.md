@@ -96,7 +96,8 @@ Rules:
   that earlier groups did end to end, with the controls they used written down in their results (copy the task's
   words). Leave out a task a group only saw or could not finish.{% if reached %} Reached so far: {{ reached|join("; ") }}.{% endif %}
 
-- A task that deletes works on what the app holds already: no example is added for it, unless the app holds nothing at all.
+- A task that deletes works on what the app holds already: never add an example for it. When the
+  app holds nothing to delete, say so and leave the task out.
 - A task that reaches other people or cannot be undone (send, post, like, follow, delete your data) is learned up to
   the final click: open it, fill it in, write down the final control (role and name) without pressing it, then
   cancel. It counts as reached when every step is written down and only the final control was not pressed: its tool

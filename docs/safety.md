@@ -50,8 +50,9 @@ server marks it with `destructiveHint`, so your coding agent may still ask you i
 ## While it learns
 
 - **A delete is learned without pressing it.** Asked to learn "delete a task" on a website, with or without `--account`,
-  nightskill finds the Delete button, notes which row or page it belongs to, and stops there. The tool ships untested and
-  says so. (A site with nothing in it gets one example, because an empty list shows no Delete button.)
+  nightskill finds the Delete button, notes which row or page it belongs to, and stops there. It adds nothing to delete either: a test
+  account and your own account are treated the same. The tool ships untested and says so. An empty list shows no Delete button,
+  so have at least one item on the site.
 - An app you only gave the name of is treated the same.
 - Examples it adds for other tasks ("add a task") have a name that starts with "nightskill". It deletes them after the
   tests, and names those it could not delete at the end of the run and in `report.md`. In your own account

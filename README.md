@@ -86,8 +86,9 @@ after half an hour without use. Not sure yet? `-t "export the image as png"` lea
 4. **Use, and repair.** The tools are a normal MCP server. When the app changes, `nightskill heal` finds the broken ones and
    learns only those again.
 
-While it learns a task on a website, nightskill never presses the button that sends, posts, buys or deletes. Afterwards the
-tools do what you ask your agent for, without a second question, and answer the app's own "Delete this task?" themselves. To be asked first, run `nightskill policy APP --mode ask-outward`.
+While it learns a website, nightskill never presses the button that sends, posts, buys or deletes, and adds nothing just to
+delete it. Afterwards the tools do what you ask your agent for, without a second question, and answer the app's own "Delete
+this task?" themselves. To be asked first, run `nightskill policy APP --mode ask-outward`.
 [More on how it works](https://melih-unsal.github.io/nightskill/how-it-works/) and on [safety](https://melih-unsal.github.io/nightskill/safety/).
 
 ## Compared with screenshots and clicks

@@ -141,9 +141,10 @@ Give 1 or 2 tests per tool: args as name/value pairs (values as strings) and the
 Every test starts from a fresh copy of the app, without what the exploration added. It may hold data of its own, so expect
 the item or its state, never a count of all items ("1 item left"). When a tool needs existing data (a task to mark done or delete, a document
 with text to search, count or replace in), list `setup` calls to other tools of this answer that create it, with their
-args. A test that expects "2 occurrences" of "apple" first writes "apple banana apple" with the writing tool. A test of
-"delete" adds two tasks in setup, under names no screen shows ("nightskill test 7"), deletes one of those two and
-nothing else, and expects the other in the result. On a website every item a test adds has a name that starts with
+args. A test that expects "2 occurrences" of "apple" first writes "apple banana apple" with the writing tool. {% if no_delete is defined and no_delete %}A
+tool that deletes gets no test and no `setup`: nothing is added for it. {% else %}A test of
+"delete" adds two entries in setup, deletes one of those two and nothing else, and expects the other in the result.
+{% endif %}On a website every item a test adds has a name that starts with
 "nightskill" (a person too: "nightskill Ada"), so that it can be found and deleted after the tests. The tool itself never creates
 the data it acts on: "mark done" only clicks the checkbox, it does not add a task first.
 A test must show the tool's effect: what the tool reads after acting has to differ from what that place showed
