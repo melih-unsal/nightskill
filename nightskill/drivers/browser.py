@@ -1322,8 +1322,8 @@ class BrowserDriver(UIDriver):
                         await self._history(history)
                         continue
                     await page.keyboard.press(_pw_key(combo))
-                await self.settle()  # Return in a search box, alt+Left: the page changes after the key
-                return ActionResult(ok=True)
+                waited = await self.settle()  # Return in a search box, alt+Left: the page changes after the key
+                return ActionResult(ok=True, waited=waited)
             if action.kind == "click_xy":
                 await self._click_at(*self._to_viewport(action.x or 0, action.y or 0))
                 await self.settle()
@@ -1401,8 +1401,8 @@ class BrowserDriver(UIDriver):
                     await loc.select_option(label=action.text, timeout=4000)
                 else:
                     await self._pick_option(loc, action.text or "")
-            await self.settle()
-            return ActionResult(ok=True, target=el, point=el.center if el is not None else None,
+            waited = await self.settle()  # the page is quiet: a tool needs no pause of its own after this
+            return ActionResult(ok=True, target=el, point=el.center if el is not None else None, waited=waited,
                                 note="; ".join([*self._dialog_log, *self._closed_popups]) or None)  # what the browser asked, and the answer
         except in_the_way.InTheWay as exc:
             return ActionResult(ok=False, error=str(exc))
