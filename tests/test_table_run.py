@@ -257,3 +257,42 @@ def test_a_read_ends_early_only_when_the_entry_is_seen() -> None:
         assert not rt._entry_shows({**snap, "texts": ["kahve"]})  # an older one
     finally:
         rt._row = None
+
+
+def test_a_form_that_kept_its_row_was_not_sent() -> None:
+    from nightskill.runtime import ns_runtime as rt
+
+    spec = {"name": "bank_add_x", "steps": [{"op": "type", "text": "{payee}"}, {"op": "type", "text": "{amount}"}]}
+    row, kept, empty = {"payee": "Food", "amount": "-22.47"}, {"Payee": "Food", "Amount": "-22.47"}, {"Payee": "", "Amount": "0.00"}
+    rt._empties.discard("bank_add_x")
+    assert not rt._still_filled(spec, row, kept)  # a form that edits something keeps it: says nothing by itself
+    assert not rt._still_filled(spec, row, empty)
+    assert rt._still_filled(spec, row, kept)  # it was empty after the row before
+    assert not rt._still_filled(spec, row, "text") and not rt._still_filled(spec, {"payee": "Food"}, kept)
+
+
+def test_a_window_that_was_only_read_is_closed_at_once_the_second_time(monkeypatch) -> None:
+    from nightskill.runtime import ns_runtime as rt
+
+    windows, keys = ["Main"], []
+
+    def act(action, wait=None):  # noqa: ANN001, ANN202
+        keys.append(action["keys"])
+        rt._seen = None
+        if action["keys"] == "alt+F4":
+            windows[:] = ["Main"]
+
+    monkeypatch.setattr(rt, "_act", act)
+    monkeypatch.setattr(rt, "snapshot", lambda: {"windows": list(windows), "window_title": windows[-1], "elements": []})
+    monkeypatch.setattr(rt, "_closed_by", {})
+    monkeypatch.setattr(rt, "_seen", None)
+    monkeypatch.setattr(rt, "WINDOW_WAIT", 0.2)
+    spec = {"name": "bank_add", "steps": [{"op": "click", "name": "Add"}, {"op": "read", "source": "fields"}, {"op": "click", "name": "Close"}]}
+    for tried in (["Escape", "Escape", "alt+F4"], ["alt+F4"]):
+        windows[:], keys[:] = ["Main", "Cheque account"], []
+        assert rt.check_done(spec, (["Main"], "Main"), {}) is False
+        assert keys == tried and windows == ["Main"]
+    windows[:], keys[:] = ["Main", "Really add?"], []
+    monkeypatch.setattr(rt, "close_opened", lambda before: False)
+    with pytest.raises(rt.ToolError, match="Really add"):  # another window is not closed unseen
+        rt.check_done(spec, (["Main"], "Main"), {})
