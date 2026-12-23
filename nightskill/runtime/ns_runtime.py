@@ -1138,13 +1138,16 @@ def run_outward(steps: list[dict[str, Any]], params: dict[str, Any]) -> str:
     """A tool that acts for real (a message, a post): what it did first, then what its last step read."""
     at = _written(steps)
     if at is None:
-        return run_steps(steps, params)
+        shown = run_steps(steps, params)
+        return _json({"status": "not confirmed", "detail": asks}) if (asks := human_check()) else shown
     run_steps(steps[:at], params)
     try:
         before = snapshot()
     except Exception:  # noqa: BLE001 - only an observation
         before = {}
     shown = run_steps(steps[at:], params)
+    if asks := human_check():
+        return _json({"status": "not confirmed", "detail": asks})
     try:
         receipt = _receipt(steps[at], params, before)
     except Exception:  # noqa: BLE001 - the steps ran: a page that cannot be read now is no failure of the tool
@@ -1234,7 +1237,20 @@ def run_steps(steps: list[dict[str, Any]], params: dict[str, Any]) -> str:
         _menu_paths.clear()  # a tool that stopped half way may have left anything chosen
         if isinstance(exc, ToolError):
             _trace_step(str(exc))
+            if asks := human_check():
+                raise ToolError(f"stopped: {asks}. It stopped at: {exc}") from exc
         raise
+
+
+def human_check() -> str:
+    """What to tell the user when the page asks to prove that a person is there, or "". A person answers that, not a tool."""
+    try:
+        asks = snapshot().get("human_check")
+    except Exception:  # noqa: BLE001 - the page cannot be read: the caller has its own error
+        return ""
+    return (f"the site asks to prove that a person is there ({asks!r}). Do not try to answer it. Ask the user to do it in "
+            "nightskill's browser window, and to say when it is done. Then look whether the last action went through "
+            "before you call a tool again") if asks else ""
 
 
 def _run_steps(steps: list[dict[str, Any]], params: dict[str, Any]) -> str:

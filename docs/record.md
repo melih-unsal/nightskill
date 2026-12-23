@@ -66,7 +66,9 @@ A browser window of nightskill's own opens on the site. You sign in there once, 
 agent does the task as you. The sign-in is kept on your computer, so the next lesson and the tool do not ask again. For
 sites such as Reddit or Slack `teach` asks for this by itself. Without a task, `nightskill teach URL --account` only signs
 in: do that first when your own agent teaches (`--mcp`). The agent acts in your account for real, and some sites have
-rules about automated use: read them, and try in a place of your own first. More on [your own account](accounts.md).
+rules about automated use: read them, and try in a place of your own first. When a site asks to prove that a person is
+there, the lesson says so and waits up to five minutes: do it in the window, and it goes on where it was. A tool that meets
+the question stops and has your agent ask you. More on [your own account](accounts.md).
 
 ### Files
 
