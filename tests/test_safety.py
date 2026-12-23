@@ -225,7 +225,7 @@ def test_you_approve_from_any_folder(server, monkeypatch, tmp_path) -> None:
     assert approvals.decide_request(asked["id"], True)["tool"] == DELETE["name"]
 
 
-def test_a_tool_that_opens_a_found_entry_asks_only_when_it_names_a_flagged_control(server) -> None:
+def test_a_tool_that_opens_an_entry_refuses_the_name_of_a_flagged_control(server) -> None:
     from nightskill.generation.specs import ToolSpec, annotate
 
     steps = [{"op": "type", "role": "textbox", "name": "Aratın", "text": "{contact}"},
@@ -238,8 +238,9 @@ def test_a_tool_that_opens_a_found_entry_asks_only_when_it_names_a_flagged_contr
     assert rt.gate({"name": "chat"}, t.model_dump(), {"contact": "Ada"}) == "allow"
     with pytest.raises(rt.ToolError, match="Belgeyi gönder"):
         rt.gate({"name": "chat"}, t.model_dump(), {"contact": "belgeyi gonder"})
-    # not searched for first: any button can be named, so every call asks, as before
-    assert annotate(ToolSpec.model_validate({**spec, "steps": steps[1:]}), flagged).destructive
+    # Not searched for first: the same, those two names are refused and the others open.
+    t = annotate(ToolSpec.model_validate({**spec, "steps": steps[1:]}), flagged)
+    assert not t.destructive and sorted(t.never or []) == ["Belgeyi gönder", "Sil"]
 
 
 def test_off_skips_the_policy(server, monkeypatch) -> None:

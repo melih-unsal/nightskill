@@ -172,7 +172,7 @@ Those agents fit one-off tasks. nightskill is for the apps your agents use every
 - **Teach by doing.** An agent does a task once, in a web or desktop app, and `nightskill teach` makes it a tested tool
   with a description, a plan and arguments ([Teach](record.md)).
 - **Teach by showing.** `nightskill record` turns a task you do once into a tested tool ([Record](record.md)).
-- **Safe while it learns.** It sends, posts and buys nothing, and deletes only what it added itself. Afterwards you choose
+- **Safe while it learns.** It sends, posts and buys nothing, and on a site it never presses Delete. Afterwards you choose
   what asks you first (`nightskill policy`), and every call is logged (`nightskill audit`) ([Safety](safety.md)).
 - **Self-healing.** `nightskill heal` tests every tool and repairs the broken ones, nightly with `schedule`, and
   `diff` shows what changed.

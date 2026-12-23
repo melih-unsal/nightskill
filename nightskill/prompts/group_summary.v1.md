@@ -26,8 +26,7 @@ Write the result for the orchestrator:
 {% if task %}
 - task_done: whether this shows the task done end to end. Go by what the trace and the last screen show, not by why it
   says it stopped. True only when every step was done on the right control and its result was seen: text typed into a
-  search field is not a message written. {% if not account %}A task that deletes is done when an example item
-  was deleted and was gone from the screen; not every app asks before it deletes. {% endif %}A task that reaches others (sending, posting{% if account %}, deleting{% endif %})
+  search field is not a message written. A task that reaches others or cannot be undone (sending, posting, deleting)
   counts as done when the place was opened and the field or the last control it is sent from was on the screen:
   it is never really sent{% if account %}, and nothing is typed into a message box, on purpose{% endif %}.
 - missing: when task_done is false, the first step not done, with the control it needs.

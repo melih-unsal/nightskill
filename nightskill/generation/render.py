@@ -80,9 +80,11 @@ def acts(t: ToolSpec) -> bool:
     desk opens on its ticket queue), and that is the right answer, not a tool that did nothing."""
     if not any(st.op == "read" for st in t.steps):
         return False
-    # Escape only closes what another tool left open: a tool that does nothing else is a lookup.
+    # Escape only closes what another tool left open, and so does emptying the search box: a tool that does nothing
+    # else is a lookup.
     moves = [st for st in t.steps if st.op not in ("read", "wait")
-             and not (st.op == "key" and (st.keys or "").strip().lower() == "escape")]
+             and not (st.op == "key" and (st.keys or "").strip().lower() == "escape")
+             and not (st.op == "type" and not st.text and not st.param)]
     navigation = all(st.op == "navigate" or (st.op == "click" and (st.role or "").lower() in NAV_ROLES
                                              and "{" not in (st.name or "")) for st in moves)
     return bool(moves) and not navigation

@@ -29,6 +29,7 @@ Environment:
 
 from __future__ import annotations
 
+import contextlib
 import fnmatch
 import hashlib
 import json
@@ -435,7 +436,40 @@ def _write_trace(error: str) -> None:
 _sure = False  # the tool running now deletes or sends: "Delete this task?" is answered OK, since that is what was asked
 
 
+def in_row(elements: list[dict[str, Any]], role: str | None, name: str | None, item: str) -> dict[str, Any] | None:
+    """The control in the row of `item`: the Delete of "Buy milk". None when no row is that item's, or when more than one
+    could be: the wrong one must not be guessed."""
+    want, own = _plain(item), _plain(name)
+    rows = [(e, _plain((e.get("attrs") or {}).get("context"))) for e in elements
+            if (not role or e.get("role") == role) and _plain(e.get("name")) == own]
+    if not want:
+        return None
+    exact = [(e, row) for e, row in rows if row in (want, f"{want} {own}".strip(), f"{own} {want}".strip())]
+    held = exact or [(e, row) for e, row in rows if re.search(rf"(?<!\w){re.escape(want)}(?!\w)", row)
+                     or len(want) > 50 and row.startswith(want[:50])]  # (a row is kept by its first 60 characters)
+    # Two rows that read the same are the same item twice, as far as anyone can tell: one of them.
+    twice = exact and len({row for _, row in held}) == 1 and len(held[0][1]) < 58
+    return held[0][0] if len(held) == 1 or twice else None
+
+
+def _find_row(action: dict[str, Any], wait: float | None) -> dict[str, Any]:
+    """The action on the control of its selector's `row`. Found here and not in the daemon: one that an older nightskill
+    started does not know `row`, and would press the first "Delete" of the page."""
+    sel = action["selector"]
+    deadline = time.monotonic() + (float(os.environ.get("NIGHTSKILL_FIND_WAIT", "6")) if wait is None else wait)
+    while True:
+        e = in_row(snapshot().get("elements") or [], sel.get("role"), sel.get("name"), str(sel["row"]))
+        if e is not None:
+            return {**{k: v for k, v in action.items() if k != "selector"}, "element_id": e.get("id")}
+        if time.monotonic() > deadline:
+            raise ToolError(f"{action.get('kind')} failed: no single row of '{sel['row']}' with a {sel.get('role')} "
+                            f"'{sel.get('name')}' is on the screen, so nothing was pressed")
+        time.sleep(0.4)
+
+
 def _act(action: dict[str, Any], wait: float | None = None) -> dict[str, Any]:
+    if (action.get("selector") or {}).get("row") is not None:  # an empty one too: it must not become the first row's
+        action = _find_row(action, wait)
     if _sure and action.get("kind") in ("click", "double_click", "click_xy", "select", "key"):
         action = {**action, "confirm": True}
     # Pages that draw themselves after they load (single page apps) show a control a moment after the click
@@ -458,6 +492,182 @@ def _act(action: dict[str, Any], wait: float | None = None) -> dict[str, Any]:
         time.sleep(0.5)
 
 
+# The question an app asks before it deletes ("Delete this task?" with Cancel and Yes, delete), answered with yes. A tool
+# learned in your own account never pressed its last button, so it could not know that a question follows.
+_answer = False  # the tool running now is such a tool
+_YES_RX = re.compile(r"\s*(yes|ok|okay|confirm|continue|proceed|sure|evet|tamam|onayla|devam|ja|bestätigen|oui|confirmer|sí|sim|"
+                     r"confirmar|aceptar|sì|conferma|bevestigen|tak|potwierdź|да|подтвердить|确定|確定|はい|확인|네)\b", re.I)
+_NO_RX = re.compile(r"\s*(cancel|no|keep|don'?t|not now|vazge\w*|iptal|hayır|abbrechen|nein|annuler|non|cancelar|annulla|"
+                    r"annuleren|nee|anuluj|nie|отмена|нет|取消|キャンセル|いいえ|취소|아니요)\b", re.I)
+
+
+def _buttons(snap: dict[str, Any]) -> dict[tuple[str, str], dict[str, Any]]:
+    return {(e.get("path") or e.get("id") or "", e.get("name") or ""): e for e in snap.get("elements") or []
+            if e.get("role") in ("button", "link", "push button")}
+
+
+def _this_one(e: dict[str, Any], kind: str = "click", **more: Any) -> dict[str, Any]:
+    """The action on exactly this control of the last screen. By its name it would be the first one called so, and every
+    row has a "Delete"."""
+    return {"kind": kind, "element_id": e.get("id"), **more}
+
+
+def _say_yes(before: dict[tuple[str, str], dict[str, Any]], pressed: str, wait: float = 1.5) -> bool:
+    """Whether a question came up after `pressed` was clicked, and was answered. Both its buttons are new on the screen:
+    a No, and next to it one that says yes, names a delete, or repeats what was pressed ("Leave group")."""
+    names, end = {n for _, n in before}, time.monotonic() + wait
+    while True:
+        new = {k: e for k, e in _buttons(snapshot()).items() if k not in before}
+        no = next((k[0] for k in new if _NO_RX.match(k[1]) and k[1] not in names), None)
+        if no is not None:
+            yes = [k for k in new if not _NO_RX.match(k[1]) and (
+                _YES_RX.match(k[1]) or _DESTROY_RX.search(k[1]) or k[1].strip().lower() == pressed.strip().lower())]
+            if yes:
+                key = max(yes, key=lambda k: len(os.path.commonprefix([k[0], no])))
+                _act(_this_one(new[key]))
+                return True
+        if time.monotonic() > end:
+            return False
+        time.sleep(0.25)
+
+
+# What may be left after the delete is done: a note with its own button.
+_AFTER_RX = re.compile(r"\s*(undo|close|dismiss|geri al|kapat|rückgängig|schließen|annuler|fermer|deshacer|cerrar|×|x)\s*$", re.I)
+
+
+def _mentions(item: str, snap: dict[str, Any]) -> int:
+    """How many controls and entries of the screen are about the item."""
+    rx = re.compile(rf"(?<!\w){re.escape(_plain(item))}(?!\w)")
+    return sum(bool(rx.search(_plain(f"{e.get('name') or ''} {(e.get('attrs') or {}).get('context') or ''}")))
+               for e in snap.get("elements") or [])
+
+
+def _came_up(before: dict[str, Any], snap: dict[str, Any]) -> tuple[list[dict[str, Any]], list[str]]:
+    """The controls and the texts that the screen did not have before."""
+    def key(e: dict[str, Any]) -> tuple[str, str]:
+        return e.get("path") or e.get("id") or "", e.get("name") or ""
+
+    old, said = {key(e) for e in before.get("elements") or []}, set(before.get("texts") or [])
+    had, has = ([e.get("name") or "" for e in s.get("elements") or []] for s in (before, snap))
+    controls = [e for e in snap.get("elements") or [] if key(e) not in old and e.get("role") in (
+        "button", "link", "push button", "checkbox", "radio", "textbox", "combobox")]
+    # A list that closed up moves its controls: only one more of a name is new.
+    controls = [e for e in controls if has.count(e.get("name") or "") > had.count(e.get("name") or "")]
+    return controls, [t for t in [*(snap.get("messages") or []), *(snap.get("texts") or [])] if t not in said]
+
+
+def _ask_model(pressed: str, item: str, controls: list[dict[str, Any]], texts: list[str],
+               done: tuple[str, ...] = ()) -> dict[str, Any] | None:
+    """What a small model would do with a question no rule knows: {"do": "press"|"type"|"done"|"stop", "n": 1, "text": ""}. It
+    needs the nightskill package and a model key on this computer; None without them."""
+    try:
+        import asyncio
+        import threading
+        import uuid
+
+        from langchain_core.messages import HumanMessage
+
+        from nightskill.models.llm import CallContext, invoke
+        from nightskill.prompts import render
+    except ImportError:
+        return None
+    lines = [f"{n}. {e.get('role')} '{e.get('name')}'" for n, e in enumerate(controls[:25], 1)]
+    message = HumanMessage(content=render("after_delete", pressed=pressed, item=item, controls="\n".join(lines) or "(none)",
+                                          done="; ".join(done),
+                                          texts="\n".join(texts)[:1500] or "(none)"))
+    said: list[str] = []
+
+    async def ask() -> None:
+        ctx = CallContext(run_id=f"tool-{uuid.uuid4().hex[:8]}", agent_id="runtime", role="task_planner", persist=False)
+        raw, _ = await asyncio.wait_for(invoke(ctx, [message]), 30)
+        text = raw.content if isinstance(raw.content, str) else "".join(
+            p.get("text", "") for p in raw.content if isinstance(p, dict))
+        said.append(text)
+
+    def run() -> None:  # a tool may be called from a running event loop: its own thread has none
+        try:
+            with contextlib.redirect_stdout(sys.stderr):  # stdout is the MCP server's line to the agent
+                asyncio.run(ask())
+        except Exception:  # noqa: BLE001 - no key, no network, a budget: the tool says what is on the screen instead
+            pass
+
+    t = threading.Thread(target=run, daemon=True)
+    t.start()
+    t.join(35)
+    found = re.search(r"\{.*\}", said[0], re.S) if said else None
+    try:
+        out = json.loads(found.group(0)) if found else None
+    except ValueError:
+        return None
+    return out if isinstance(out, dict) else None
+
+
+def _see_it_through(before: dict[str, Any], pressed: str, item: str) -> None:
+    """After the last button of a tool that was learned without pressing it: the question that comes up is answered, by its
+    shape (No and Yes) or by a small model, until the item is gone. Raises ToolError when it is still there."""
+    held, buttons = _mentions(item, before) if item else 0, _buttons(before)
+    did: list[str] = []
+    for _ in range(4):
+        end, answers = time.monotonic() + 2.0, 0
+        while True:
+            if answers < 2 and _say_yes(buttons, pressed, wait=0):
+                answers, end = answers + 1, time.monotonic() + 2.0
+                time.sleep(0.4)
+            snap = snapshot()
+            controls, texts = _came_up(before, snap)
+            asks = [e for e in controls if not _AFTER_RX.match(e.get("name") or "")]
+            gone = not held or _mentions(item, snap) < held
+            if (gone and held and not asks) or time.monotonic() > end:
+                break
+            time.sleep(0.25)
+        if not asks or (gone and len(asks) > 6):
+            break  # nothing asks, or the app went on to another page
+        move = _ask_model(pressed, item, asks, texts, tuple(did))
+        what, n = (move or {}).get("do"), (move or {}).get("n")
+        if what == "done":
+            break
+        if what not in ("press", "type") or not isinstance(n, int) or not 1 <= n <= len(asks):
+            shown = ", ".join(repr(e.get("name")) for e in asks[:8])
+            raise ToolError(f"'{pressed}' was pressed, and the app asks something this tool could not answer: "
+                            f"{' '.join(texts)[:300]} (controls: {shown}). It is still on the screen")
+        e = asks[n - 1]
+        did.append(f"pressed '{e.get('name')}'" if what == "press" else f"typed '{move.get('text') or ''}' into '{e.get('name')}'")
+        _act(_this_one(e) if what == "press" else _this_one(e, "type", text=str(move.get("text") or ""), clear=True))
+        time.sleep(0.5)
+    if held and _DESTROY_RX.search(pressed) and _mentions(item, snapshot()) >= held:
+        raise ToolError(f"'{pressed}' was pressed, and '{item}' is still on the screen: it does not look deleted")
+
+
+def _item_of(steps: list[dict[str, Any]], params: dict[str, Any]) -> str:
+    """What the last click is about: the argument in its name or its row, else the one that opened the page."""
+    for st in reversed([s for s in steps if s.get("op") in ("click", "double_click")]):
+        m = re.search(r"\{(\w+)\}", f"{st.get('row') or ''} {st.get('name') or ''}")
+        if m and params.get(m.group(1)) is not None:
+            return _fmt(params[m.group(1)])
+    return ""
+
+
+def delete_with(controls: Any) -> bool:
+    """Presses the first control that `controls(screen)` names and says yes to the question that follows. Whether there
+    is one less of them after it."""
+    global _sure
+    snap = snapshot()
+    found = controls(snap)
+    if not found:
+        return False
+    e, was = found[0], _sure
+    _sure = True
+    try:
+        _act(_this_one(e), wait=0)
+        _say_yes(_buttons(snap), e.get("name") or "")
+        time.sleep(0.5)
+        return len(controls(snapshot())) < len(found)
+    except ToolError:
+        return False
+    finally:
+        _sure = was
+
+
 def _fill(template: str | None, params: dict[str, Any]) -> str | None:
     if template is None:
         return None
@@ -474,6 +684,8 @@ def _selector(step: dict[str, Any], params: dict[str, Any]) -> dict[str, Any]:
     sel = {"role": step.get("role"), "name": _fill(step.get("name"), params) or ""}
     if step.get("css"):  # web: stable selector, survives re-renders and renamed labels
         sel["css"] = _fill(step["css"], params)
+    if step.get("row"):
+        sel["row"] = _fill(step["row"], params)
     return sel
 
 
@@ -577,7 +789,9 @@ def _in_front(snap: dict[str, Any]) -> dict[str, Any]:
 
 def _items(snap: dict[str, Any]) -> list[str]:
     found = [e for e in snap.get("elements", [])
-             if e["role"] in ("listitem", "list item", "table cell", "tree item") or (e.get("attrs") or {}).get("repeat")]
+             if e["role"] in ("listitem", "list item", "table cell", "tree item") or (e.get("attrs") or {}).get("repeat")
+             # A row named by its title: also when a search leaves only one.
+             or snap.get("platform") == "web" and (e.get("attrs") or {}).get("detail")]
     # Filters and menus in a <nav> are not the content: a search result is the rows, not the filter links.
     content = [e for e in found if not re.search(r"(^|/)nav\d+(/|$)", e.get("path") or "")]
     # The delete mark at the end of a row ("Buy milk ×") is a button's label, not part of the entry.
@@ -1044,7 +1258,11 @@ def _run_steps(steps: list[dict[str, Any]], params: dict[str, Any]) -> str:
             sel = _selector(step, params)
             if op == "select" and step.get("choices"):
                 sel = _shown_as(sel, step["choices"])
+            asks = _answer and op == "click" and not any(st.get("op") == "click" for st in steps[i:])
+            shown = snapshot() if asks else {}
             res = _act({"kind": op, "selector": sel, "text": _fill(step.get("text"), params)})
+            if asks:
+                _see_it_through(shown, sel["name"], _item_of(steps[:i], params))
             if op == "select" or step.get("state"):
                 _note_change(step, res, step.get("state") or _fill(step.get("text"), params))
         elif op == "type":
@@ -1166,7 +1384,7 @@ def chosen(spec: dict[str, Any], steps: list[dict[str, Any]], params: dict[str, 
         raise ToolError(f"nothing to do: give at least one of {', '.join(sorted(optional))}")
     out = []
     for st in steps:
-        uses = set(_SLOT.findall(" ".join(str(st.get(k) or "") for k in ("name", "text", "keys"))))
+        uses = set(_SLOT.findall(" ".join(str(st.get(k) or "") for k in ("name", "row", "text", "keys"))))
         if st.get("param"):
             uses.add(st["param"])
         if (uses & optional) - set(params) or (st.get("when") and not set(st["when"]) & set(params)):
@@ -2107,8 +2325,9 @@ def run_tool(app: dict[str, Any], spec: dict[str, Any], params: dict[str, Any]) 
 
 
 def _run_tool(app: dict[str, Any], spec: dict[str, Any], params: dict[str, Any]) -> str:
-    global _acted, _explanation, _warning, _sure
+    global _acted, _explanation, _warning, _sure, _answer
     started, _acted, _sure = time.monotonic(), False, hints(spec)[1]
+    _answer = _sure and bool(spec.get("untested")) and not reaches_others(spec["untested"])
     tell = explaining() and not hints(spec)[0] and not spec.get("untested")
     try:
         verdict = gate(app, spec, params)

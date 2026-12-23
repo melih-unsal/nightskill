@@ -10,7 +10,7 @@ Every MCP server nightskill generates checks each call against a policy that you
 
 - **You ask your agent for it, and the tool does it.** Nobody asks you a second time: a message is sent, a task is deleted,
   and when the app asks "Delete this task?", the tool answers yes.
-- **While it learns, nothing is sent, posted or bought**, and only what nightskill added itself is deleted
+- **While it learns, nothing is sent, posted or bought**, and a delete you ask it to learn on a website is never pressed
   ([below](#while-it-learns)).
 - A tool that opens an entry by its name refuses a name that is a dangerous button of the app ("Delete all").
 
@@ -49,14 +49,26 @@ server marks it with `destructiveHint`, so your coding agent may still ask you i
 
 ## While it learns
 
-- On a public site, nothing that was there before is deleted. An app you only gave the name or address of is treated the
-  same. When a task you asked for is to delete something, nightskill adds an example item, deletes that one, and answers
-  the question that comes up, so the tool knows the whole way.
-- The tool's own test on a site deletes only an item it added a moment before. When nightskill finds no such test, the
-  tool ships untested and says so.
+- **A delete is learned without pressing it.** Asked to learn "delete a task" on a website, with or without `--account`,
+  nightskill finds the Delete button, notes which row or page it belongs to, and stops there. The tool ships untested and
+  says so. (A site with nothing in it gets one example, because an empty list shows no Delete button.)
+- An app you only gave the name of is treated the same.
+- Examples it adds for other tasks ("add a task") have a name that starts with "nightskill". It deletes them after the
+  tests, and names those it could not delete at the end of the run and in `report.md`. In your own account
+  the explorers only open, read and search.
 - Your own rules in the goal ("Never delete a part") always stand.
-- In your own account (`learn --account`) nothing is deleted at all: the task is learned up to its last control.
 - [`teach`](record.md) does the task you describe, for real. "Delete the task Buy milk" deletes it.
+
+## When the app asks back
+
+A tool that deletes meets the app's question for the first time when you use it. It goes on in this order:
+
+1. The browser's own question ("OK / Cancel") is answered with OK.
+2. A new No and a new Yes ("Cancel" and "Yes, delete", in many languages) are recognised by their shape, and Yes is pressed.
+3. Anything else ("Type DELETE to go on") goes to the small model, which sees the new texts and controls and says what to
+   press or type. This step needs nightskill and a model key on the computer the tool runs on.
+
+Then it looks whether the item is gone. When it is not, or nobody could answer, the tool fails and says what the app shows.
 
 ## Tools that act for real
 

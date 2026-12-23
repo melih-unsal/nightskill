@@ -10,7 +10,7 @@ from pydantic import BaseModel, Field
 from pydantic.json_schema import SkipJsonSchema
 
 from nightskill.drivers.base import CUT_NAME
-from nightskill.drivers.words import OUTWARD_RX, fold
+from nightskill.drivers.words import OUTWARD_RX, SEARCH_RX, fold
 from nightskill.runtime.ns_runtime import _DESTROY_RX, _written
 
 
@@ -46,6 +46,8 @@ class Step(Lean):
     source: Literal["text0", "texts", "element", "items", "rows", "fields", "form", "page", "window", "state"] | None = None
     state: Literal["on", "off"] | None = Field(default=None, description="click on a toggle: only when it is not on (or off) already")
     css: str | None = Field(default=None, description="web only: stable selector shown on the screen (#id, [data-testid=...])")
+    row: str | None = Field(default=None, description="web only, click only: what the row (or card) of the control holds, when "
+                            "every row has a control of the same name: button 'Delete' with row '{title}'")
     optional: bool = Field(default=False, description="click only: a question the app asks only sometimes (Replace? "
                            "when the file is there already): clicked when it shows, else skipped")
     mode: Literal["drag", "clicks"] | None = Field(default=None, description="draw only: drag (the button held along "
@@ -280,24 +282,6 @@ def setup_problem(spec: ToolSpec, available: dict[str, "ToolSpec"],
     return None
 
 
-def deletes_what_was_there(spec: ToolSpec, app: dict[str, Any], existing: Callable[[str], bool] | None = None) -> str | None:
-    """Why the test of a tool that deletes must not run on a web app: a site has no fresh copy, so it may delete only an
-    item that its own setup added, under a name the app did not have."""
-    from nightskill.agents.safety import public_site
-
-    if app.get("kind") != "web" or not spec.destructive or spec.untested:
-        return None
-    if not spec.params:  # "Clear completed" takes whatever is there
-        return "its test deletes what others put there" if public_site(app.get("url") or "") else None
-    for case in spec.tests:
-        added = {a.value.strip().lower() for call in case.setup for a in call.args}
-        values = [a.value.strip() for a in case.args if a.value.strip()]
-        if not any(v.lower() in added and not (existing and existing(v)) for v in values):
-            return (f"its test deletes {', '.join(repr(v) for v in values) or 'an item'}, which may be the user's own: add an "
-                    "item with a new name in the TEST's `setup` (\"nightskill test 7\") and delete that one")
-    return None
-
-
 def _shipped_name(name: str, own: str, available: dict[str, "ToolSpec"]) -> str:
     """The shipped tool a test's setup or check call means, when codegen named it a little differently."""
     if name in available:
@@ -332,13 +316,13 @@ def reads_first(tools: list[ToolSpec]) -> list[ToolSpec]:
 
 
 def _action_sig(spec: ToolSpec) -> list[tuple]:
-    return [(st.op, st.role, st.name, st.text, st.keys) for st in spec.steps if st.op not in ("read", "wait")]
+    return [(st.op, st.role, st.name, st.text, st.keys, st.row) for st in spec.steps if st.op not in ("read", "wait")]
 
 
 def same_steps(spec: ToolSpec) -> tuple:
     """What a tool does, whatever its name and parameter names: two tools with this equal are one tool."""
     return tuple((st.op, st.role, st.name and re.sub(r"\{\w+\}", "{}", st.name), st.text and re.sub(r"\{\w+\}", "{}", st.text),
-                  st.keys, st.source) for st in spec.steps if st.op != "wait")
+                  st.keys, st.source, bool(st.row)) for st in spec.steps if st.op != "wait")
 
 
 def repeats_other_tool(spec: ToolSpec, others: dict[str, "ToolSpec"]) -> str | None:
@@ -354,7 +338,7 @@ def repeats_other_tool(spec: ToolSpec, others: dict[str, "ToolSpec"]) -> str | N
     return None
 
 
-SEARCH_NAME = re.compile(r"\b(search|find|filter|query|terms?|keywords?|look ?up|go to|jump to)\b", re.I)
+SEARCH_NAME = re.compile(r"\b(search|find|filter|query|terms?|keywords?|look ?up|go to|jump to)\b|" + SEARCH_RX.pattern, re.I)
 
 
 def creates_data(spec: ToolSpec) -> bool:
@@ -701,7 +685,7 @@ def safe_args(spec: ToolSpec) -> None:
     for p in spec.params:
         p.name = safe_arg(p.name)
     for st in spec.steps:
-        st.name, st.text, st.keys, st.css = slots(st.name), slots(st.text), slots(st.keys), slots(st.css)
+        st.name, st.text, st.keys, st.css, st.row = (slots(v) for v in (st.name, st.text, st.keys, st.css, st.row))
         st.param = st.param and safe_arg(st.param)
         st.when = st.when and [safe_arg(w) for w in st.when]
     for case in spec.tests:
@@ -785,7 +769,7 @@ def validate_spec(spec: ToolSpec, allowed_evidence: set[int], results: list[dict
                        else "the text, label or document instead"))
         if st.op == "click_each_char" and st.param not in params:
             return f"click_each_char uses unknown param {st.param}"
-        for field in (st.name, st.text, st.keys, st.css):
+        for field in (st.name, st.text, st.keys, st.css, st.row):
             for ph in re.findall(r"\{(\w+)\}", field or ""):
                 if ph not in params:
                     return f"placeholder {{{ph}}} is not a parameter"
@@ -845,7 +829,7 @@ def validate_spec(spec: ToolSpec, allowed_evidence: set[int], results: list[dict
             # "Explanation" after clicking "Explanation": the label is on screen whatever the tool did.
             return (f"its test expects {expected!r}, the label of a control the tool clicks, which is shown whatever "
                     "the tool did: expect a value that depends on the tool's input or on data the test setup created")
-    used = {st.param for st in spec.steps if st.param} | {ph for st in spec.steps for field in (st.name, st.text, st.keys, st.css)
+    used = {st.param for st in spec.steps if st.param} | {ph for st in spec.steps for field in (st.name, st.text, st.keys, st.css, st.row)
                                                          for ph in re.findall(r"\{(\w+)\}", field or "")}
     for p in spec.params:
         if p.name not in used:
@@ -927,8 +911,9 @@ def annotate(spec: ToolSpec, flagged: set[tuple[str, str]] | None = None) -> Too
         if hits and _searched_for(spec, st):
             never += [n for n in hits if n not in never]
             continue
-        if re.fullmatch(r"\{\w+\}", st.name.strip()):
+        if re.fullmatch(r"\{\w+\}", st.name.strip()):  # it opens an entry or picks a filter: the runtime refuses those names
             never += [n for n in hits if n not in never]
+            continue
         hit = next(iter(hits), None)
         if not why and hit:
             why = f"clicks {st.role or 'control'} '{st.name}', which can be '{hit}', flagged as dangerous by exploration"
@@ -1008,10 +993,64 @@ def name_the_contact(spec: ToolSpec) -> ToolSpec:
     return out
 
 
-def acts_for_real(spec: ToolSpec) -> str | None:
+_BULK = re.compile(r"(all|every\w*|selected|completed|done|finished|history|account|list|tümü\w*|hepsi\w*|alle\w*|tou[ts]\w*|tod[oa]s?)\b", re.I)
+
+
+def name_the_row(spec: ToolSpec, seen: dict[str, set[str]]) -> None:
+    """A click on "Delete {title}" where every row has a plain "Delete" (a screen shows its row as 'Buy milk Delete'):
+    the control is named "Delete", and the argument names its row."""
+    for st in spec.steps:
+        m = re.fullmatch(r"\s*(?:(\{\w+\})\s+([^{}]+)|([^{}]+?)\s+(\{\w+\}))\s*", st.name or "") if st.op == "click" and not st.row else None
+        if not m or not st.role:
+            continue
+        item, bare = (m.group(1) or m.group(4)), (m.group(2) or m.group(3)).strip()
+        names = seen.get(st.role.lower(), set())
+        head, tail = ("", f" {bare}") if m.group(1) else (f"{bare} ", "")
+        own = [n for n in names if n.startswith(head) and n.endswith(tail) and len(n) > len(head + tail)
+               and not _BULK.match(n[len(head):len(n) - len(tail)].strip())]
+        if bare in names and not own:
+            st.name, st.row, st.css = bare, item, None
+
+
+def bulk_nobody_asked(spec: ToolSpec, targets: list[str]) -> str | None:
+    """Why a tool that deletes everything ("Delete all", "Clear completed") must not ship from a run for the user's tasks
+    when none of them says so: it was seen next to the Delete of one item."""
+    from nightskill.agents.safety import undoes
+
+    for st in spec.steps:
+        if st.op in ("click", "double_click") and undoes(st.name or "") and "{" not in (st.name or "") and not st.row \
+                and any(_BULK.match(w) for w in re.findall(r"\w+", st.name or "")) \
+                and not any(_BULK.match(w) for g in targets for w in re.findall(r"\w+", g)):
+            return f"it presses '{st.name}', which takes away more than any task you named"
+    return None
+
+
+def no_item_named(spec: ToolSpec) -> str | None:
+    """Why a tool that deletes and is never tested must not ship: nothing in it says which item. It takes an argument, but
+    its Delete is the first one of the page, or it is reached with Tab."""
+    from nightskill.agents.safety import undoes
+
+    n = next((i for i, st in enumerate(spec.steps) if st.op in ("click", "double_click") and undoes(st.name or "")
+              and st.role not in ("listitem", "list item", "row", "table row")), None)
+    if n is None or not spec.params:
+        return None
+    st = spec.steps[n]
+    if "{" in f"{st.name or ''}{st.row or ''}":
+        st.css = None  # the stable selector of one item's button would delete that one, whatever is asked for
+        return None
+    if any(
+            "{" in f"{b.name or ''}{b.row or ''}" for b in spec.steps[:n] if b.op in ("click", "double_click") and b.role != "listitem"):
+        return None
+    return (f"its click on '{st.name}' does not say which item: with a control of that name in every row, give the step "
+            "`row` with the argument that names the item (row \"{title}\"), or open the item by its name first")
+
+
+def acts_for_real(spec: ToolSpec, rules: list[str] | None = None) -> str | None:
     """Why calling the tool would act for real, so its test must not run: it presses a control that reaches other
     people (Send, Post, Reply...), presses Enter in a message box, or, in a run in your own account
-    (learn --account), presses a control that changes the account (Delete, Archive, Leave...). None otherwise."""
+    (learn --account), presses a control that changes the account (Delete, Archive, Leave...), or a Delete that the app's `rules` (see
+    agents/safety.py app_rules) kept the explorers from pressing. None otherwise."""
+    from nightskill.agents.safety import forbidden_by_rules, undoes
     from nightskill.drivers.base import account_mode
     from nightskill.drivers.words import ACCOUNT_DANGER_RX, COMPOSER_RX, MESSAGE_RX, SEARCH_RX
 
@@ -1035,6 +1074,8 @@ def acts_for_real(spec: ToolSpec) -> str | None:
                 return f"presses '{name}' ({m.group(0).lower()}), which reaches other people"
             if account and (m := ACCOUNT_DANGER_RX.search(label)) and not SEARCH_RX.search(label):
                 return f"presses '{name}' ({m.group(0).lower()}), which changes your account"
+            if undoes(st.name or "") and forbidden_by_rules(st.name or "", rules or []):
+                return f"presses '{st.name}', and what that deletes does not come back"
         if st.op == "key" and last_typed is not None and any(ENTER_KEYS_RX.search(k) for k in (st.keys or "").split()):
             return f"presses Enter in '{last_typed}', which sends it"
         if st.op == "type" and "\n" in (st.text or "") and message:

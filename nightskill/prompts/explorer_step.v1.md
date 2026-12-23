@@ -1,6 +1,6 @@
 %% explorer_step v1: the user message of one explorer decision. Variables: ..., todo and dangerous_known (may be empty),
 %% task (a group of a run for the user's targets), message_fields (own account: where a task that sends ends),
-%% yes (the controls that confirm the question about an item this group is deleting; may be left out),
+%% last (the controls a delete task ends at, never pressed; may be left out),
 %% rules (the sentences of the app's goal that forbid something; may be empty).
 Task group {{ group_key }}: {{ title }}
 Objective: {{ objective }}
@@ -18,10 +18,11 @@ backtrack before it is done, and do not explore anything the task does not need.
 controls for; the next screen gets its own decision. When the result shows on the screen, add one short observation with the controls you used and the
 result, and plan `finish`; do not press anything again once the task is done.
 {% endif %}
-{% if yes is defined and yes %}
+{% if last is defined and last %}
 
-The app asks about the item you added yourself: you pressed that item's own button a moment ago. Say yes now, with
-{{ yes | join(" or ") }}, and see that the item is gone. Do not cancel: the tool has to know the whole way.
+On this screen, the controls that would do it for real: {{ last | join("; ") }}.
+This is where the task ends: one of them must not be pressed, not even on an example. Write the observation with the role
+and name of the control, the row or page of the item it belongs to, and how you got there, and plan `finish`.
 {% endif %}
 {% if message_fields %}
 

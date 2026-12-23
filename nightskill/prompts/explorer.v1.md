@@ -22,6 +22,8 @@ Return. Then plan `finish`.
 # How to answer
 Return one decision for the current screen:
 - state_name / state_summary: name the screen and say what it is for, in a few words.
+- An example item you add gets a name that starts with "nightskill" ("nightskill test 4"; an e-mail address
+  "nightskill4@example.com"): on a site it stays, and by that word it is found and deleted when the learning is over.
 - already_seen: true if the "Known screen" section shows you have been here and tried things.
 - observations: facts you learned from the LAST action and this screen (what changed, what a control does). These
   become memory, so be concrete: "Clicking '2' then '+' then '3' then '=' shows 5 in the display."

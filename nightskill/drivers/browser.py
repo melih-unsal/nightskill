@@ -1155,6 +1155,8 @@ class BrowserDriver(UIDriver):
         el = await self._resolve(action)
         if el is not None:
             loc = self._scope(el.id).locator(f'[data-ns-id="{el.id}"]')
+            if await loc.count() == 0 and not sel:
+                return None, None  # that very control is gone, and its id may be another one's by now
             if await loc.count() == 0:  # the page re-rendered since the snapshot: tag the elements again
                 await self.snapshot()
                 el = await self._resolve(action)

@@ -77,7 +77,7 @@ misses. The browser driver handles them:
 | Menus that open on mouse over (`onmouseover`, no click handler) | shown as menu items; the mouse goes there and stays on the open menu |
 | `javascript:__doPostBack(...)` links | treated as links of the app, not as links to another site |
 | Popup windows (`window.open`, `target=_blank` on the same site) | the agent follows the popup and returns to the app when it closes |
-| `confirm()` and `alert()` | an alert is accepted and its text noted; a confirm is accepted, except for delete, remove, void and the like, which are cancelled |
+| `confirm()` and `alert()` | an alert is accepted and its text noted; a confirm is accepted, except for delete, remove, void and the like: those are cancelled while learning, and accepted for a tool you call |
 | `<input type=button value="Save">` | named by its value |
 
 `python -m nightskill.demo.event_desk` starts Event Budget Desk, a small app in that style (login, 2FA, a

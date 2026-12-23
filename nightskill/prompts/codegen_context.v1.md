@@ -143,7 +143,8 @@ the item or its state, never a count of all items ("1 item left"). When a tool n
 with text to search, count or replace in), list `setup` calls to other tools of this answer that create it, with their
 args. A test that expects "2 occurrences" of "apple" first writes "apple banana apple" with the writing tool. A test of
 "delete" adds two tasks in setup, under names no screen shows ("nightskill test 7"), deletes one of those two and
-nothing else, and expects the other in the result. The tool itself never creates
+nothing else, and expects the other in the result. On a website every item a test adds has a name that starts with
+"nightskill" (a person too: "nightskill Ada"), so that it can be found and deleted after the tests. The tool itself never creates
 the data it acts on: "mark done" only clicks the checkbox, it does not add a task first.
 A test must show the tool's effect: what the tool reads after acting has to differ from what that place showed
 before, or the test fails as inconclusive. A fresh calculator shows 0, so the square root of 0, clearing a
@@ -179,7 +180,8 @@ you cannot build from the evidence, add one line to `missing`: "<capability>: <w
 
 ## Tasks that act for real
 Some tasks reach other people or cannot be undone: sending a message, replying, posting, inviting, buying{% if account %},
-and in this run, which uses the user's own account, also deleting, archiving, leaving or changing anything in it{% endif %}.
+and in this run, which uses the user's own account, also deleting, archiving, leaving or changing anything in it{% elif no_delete is defined and no_delete %},
+and on this site deleting{% endif %}.
 The exploration went up to their last control and never pressed it (actions marked NEVER PRESSED). They are the
 tasks a user asks an agent for most ("send Ada a message"), so build a tool for each one the evidence supports:
 - The steps go all the way: open the place (the chat, the channel, the post form), type the arguments into the
@@ -188,6 +190,10 @@ tasks a user asks an agent for most ("send Ada a message"), so build a tool for 
 - The person, chat or channel is always an argument (`contact`), also when the task names one: "send Ada a message"
   is send_message(contact, message), never send_to_ada(message). The search field gets {contact}, the entry clicked is
   named {contact}, and so is the name inside the message box's own name. One argument for it, not two.
+- A tool that deletes one of several items takes the item's name as an argument, and its last click says which one:
+  button 'Delete {title}', or, when every row has a control of the same name ("click button 'Delete' in the row 'Buy milk'"),
+  a click on button 'Delete' with `row`: "{title}". Never Tab, a position or the first one of the page. That click is the last
+  step before the read: the question the app may ask then ("Delete this task?") is answered when the tool runs.
 - Such a tool is never tested: a test would send for real. It ships on your `confidence` alone, and it acts
   for real the first time the user asks for it. Be honest: 0.9 or more only when every control of every step is on the screens
   above with that role and name, the final control was seen on the screen where the route ends, and the knowledge
