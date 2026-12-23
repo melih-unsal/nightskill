@@ -210,3 +210,35 @@ async def test_what_could_not_be_put_back_is_named_but_not_nightskills_own(monke
     assert cleanup.still_ticked("r1", []) == []
     await cleanup.put_back({"kind": "desktop"}, driver, "http://d", "r2")
     assert len(asked) == 1 and cleanup.about_tick(theirs[2]) == "Done Tea (was off)"
+
+
+def _add_tool(name: str = "tasks_add", button: str = "Add", **test: Any) -> ToolSpec:
+    return ToolSpec.model_validate({
+        "name": name, "description": "d", "returns": "r", "params": [{"name": "title", "type": "string", "description": "t"}],
+        "steps": [{"op": "type", "role": "textbox", "name": "New task", "text": "{title}"},
+                  {"op": "click", "role": "button", "name": button}, {"op": "read", "source": "items"}],
+        "tests": [{"args": [{"name": "title", "value": "Test task 1"}], "expect_contains": "Test task 1", **test}]})
+
+
+def test_what_the_tests_add_can_always_be_found_again() -> None:
+    add = _add_tool()
+    mark = ToolSpec.model_validate({
+        "name": "tasks_mark_done", "description": "d", "returns": "r", "params": add.model_dump()["params"],
+        "steps": [{"op": "click", "role": "checkbox", "name": "Mark {title} as done"}, {"op": "read", "source": "items"}],
+        "tests": [{"args": [{"name": "title", "value": "Test task 1"}], "expect_equals": "Test task 1: done", "setup": [
+            {"tool": "tasks_add", "args": [{"name": "title", "value": "Test task 1"}]}]},
+            {"args": [{"name": "title", "value": "Buy milk"}], "expect_contains": "Buy milk"}]})
+    before = mark.tests[1].model_dump()
+    for _ in range(2):  # every round of tests: once is enough
+        cleanup.mark_examples([add, mark], lambda v: v == "Buy milk")
+        assert add.tests[0].args[0].value == add.tests[0].expect_contains == "nightskill Test task 1"
+        case = mark.tests[0]
+        assert case.args[0].value == case.setup[0].args[0].value == "nightskill Test task 1"
+        assert case.expect_equals == "nightskill Test task 1: done" and mark.tests[1].model_dump() == before
+    for other in (_add_tool("words_translate", "Translate"), _add_tool(done=True)):
+        cleanup.mark_examples([other], lambda v: False)
+        assert other.tests[0].args[0].value == "Test task 1"
+    mine = _add_tool()
+    cleanup.mark_examples([mine], lambda v: True)
+    assert mine.tests[0].args[0].value == "Test task 1"
+    assert [cleanup._named(v) for v in ("ada@example.com", "ada", "Ada")] == ["nightskillada@example.com", "nightskillada", "nightskill Ada"]

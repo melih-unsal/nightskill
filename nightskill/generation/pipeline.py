@@ -25,7 +25,7 @@ from nightskill.events import emit
 from nightskill.agents.safety import app_rules, forbidden_by_rules
 from nightskill.generation import render as R
 from nightskill.generation.direct import find_direct
-from nightskill.generation.cleanup import clean_up, delete_tools, example_names, put_back, still_ticked
+from nightskill.generation.cleanup import clean_up, delete_tools, example_names, mark_examples, put_back, still_ticked
 from nightskill.generation.specs import (QUERY_ROLES, SEARCH_NAME, CodegenOutput, ToolSpec, acts_for_real, annotate, bulk_nobody_asked,
                                          clean_name,
                                          called_by_tests, name_the_row, no_item_named, confidence_from_evidence, reads_first, reads_only,
@@ -1140,6 +1140,8 @@ async def generate_for_run(run_id: str, app_name: str, only: list[str] | None = 
                     testable = [t for t in testable if t not in lost]
                 if not pending:
                     break
+                if app.get("kind") == "web":
+                    mark_examples(testable, held)
                 server_dir = R.render_server(app, testable, run_id)
                 # The tests open the app with the saved login: make sure it still opens it (one saved session
                 # serves every slot).

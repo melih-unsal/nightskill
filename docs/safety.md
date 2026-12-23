@@ -54,7 +54,8 @@ server marks it with `destructiveHint`, so your coding agent may still ask you i
   account and your own account are treated the same. The tool ships untested and says so. An empty list shows no Delete button,
   so have at least one item on the site.
 - An app you only gave the name of is treated the same.
-- Examples it adds for other tasks ("add a task") have a name that starts with "nightskill". It deletes them after the
+- Examples it adds for other tasks ("add a task") have a name that starts with "nightskill", those of the
+  tests always. It deletes them after the
   tests, and names those it could not delete at the end of the run and in `report.md`. In your own account
   the explorers only open, read and search.
 - **A check box is put back.** Learning "mark a task as done" ticks one of your tasks, and so do the tests of the new tool.
