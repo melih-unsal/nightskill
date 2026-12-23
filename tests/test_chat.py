@@ -12,6 +12,7 @@ import time
 from pathlib import Path
 from urllib.parse import urlencode
 
+import httpx
 import pytest
 from fastapi.testclient import TestClient
 from typer.testing import CliRunner
@@ -41,7 +42,10 @@ class FakeBot(C.Bot):
             return list(self.runs_.values())
         return self.runs_[path.rsplit("/", 1)[1]]
 
-    async def run_cli(self, *args, timeout=3600):
+    async def slot_up(self):
+        return True
+
+    async def run_cli(self, *args, timeout=3600, **kw):
         self.cli_calls.append(args)
         return 0, "┏━━━━┓\n│ todo_add │ works │\nAll 6 tested tools of todo work.\n"
 
@@ -127,6 +131,110 @@ def test_heal_and_qa_answer_when_done() -> None:
     assert bot.cli_calls == [("heal", "todo")]
     assert said == ["heal: done\ntodo_add │ works\nAll 6 tested tools of todo work."]
     run(bot.handle("qa http://x.test/", reply))
+
+
+class NoApi(FakeBot):
+    """A computer without Docker: no API, no sandbox; `learn --lite` prints what it prints."""
+
+    out = "Watching\n\ndone in 2.8 min, cost $0.0187. 2 verified tools: todo_add, todo_list\n" \
+          "1 tools act for real (send, post, delete) and ship untested, their last step was never pressed: todo_send\n"
+    code = 0
+
+    async def _api(self, method, path, **kw):
+        raise httpx.ConnectError("refused")
+
+    async def slot_up(self):
+        return False
+
+    async def run_cli(self, *args, timeout=3600, said=None, **kw):
+        self.cli_calls.append(args)
+        if said:
+            said("Exploring the first screen")
+            said("")
+        return self.code, self.out
+
+
+@pytest.fixture
+def no_api(tmp_path, monkeypatch):
+    monkeypatch.delenv("NIGHTSKILL_API_URL", raising=False)
+    bot = NoApi()
+    bot.notes = tmp_path / "data" / "chat_runs.json"
+    return bot
+
+
+def _said(bot, *texts: str) -> list[str]:
+    """What the bot answers to these messages, one after the other, with what it says when its jobs are done."""
+    out: list[str] = []
+
+    async def reply(text: str) -> None:
+        out.append(text)
+
+    async def go() -> None:
+        for t in texts:
+            out.append(await bot.handle(t, reply))
+            while bot.tasks:
+                await asyncio.gather(*bot.tasks)
+
+    run(go())
+    return out
+
+
+def test_learning_without_docker(no_api) -> None:
+    started, done, runs = _said(no_api, "learn todo 0.3", "runs")
+    assert "on this computer, without Docker" in started and "(budget $0.30)" in started
+    assert no_api.cli_calls == [("learn", "todo", "--lite", "--no-browser", "--no-progress", "--budget", "0.3")]
+    _said(no_api, "learn todo 0.3 add a task", "learn todo add a task")
+    assert no_api.cli_calls[1][5:] == ("--budget", "0.3", "-t", "add a task") and no_api.cli_calls[2][5:] == ("-t", "add a task")
+    rid = runs.split()[0]
+    assert done.startswith(f"Run {rid} (todo): done, $0.02, 2 verified tools: todo_add, todo_list")
+    assert "not tested: todo_send" in done and runs == f"{rid}  todo  done  $0.02"
+    again = NoApi()
+    again.notes = no_api.notes  # the server was started again
+    assert _said(again, f"status {rid}") == [done]
+    assert "no run nope" in _said(again, "status nope")[0]
+
+
+def test_a_run_without_docker_that_fails_says_why(no_api) -> None:
+    no_api.code, no_api.out = 1, "error: no model provider is set up\nfix: put a key in .env\n"
+    assert "put a key in .env" in _said(no_api, "learn todo")[1]
+    no_api.out = "failed in 0.1 min, cost $0.0000. 0 verified tools.\nerror: the page did not open\n"
+    assert _said(no_api, "learn todo")[1].endswith("(todo): failed, $0.00\nthe page did not open")
+
+
+def test_one_run_at_a_time_and_one_that_was_cut_off(no_api) -> None:
+    no_api.note({"id": "x-1", "app": "crm", "status": "running", "cost_usd": 0.0, "now": "Looking at the menu"})
+    assert "already" in _said(no_api, "learn todo")[0]
+    assert "Now: Looking at the menu" in _said(no_api, "status x-1")[0]
+    old = json.loads(no_api.notes.read_text())
+    old[0]["seen"] -= 3600
+    no_api.notes.write_text(json.dumps(old))
+    assert "stopped" in _said(no_api, "runs")[0]
+    assert _said(no_api, "learn todo")[0].startswith("Started")
+
+
+def test_an_api_you_named_is_not_replaced(no_api, monkeypatch) -> None:
+    monkeypatch.setenv("NIGHTSKILL_API_URL", "http://server.test")
+    assert "does not answer" in _said(no_api, "learn todo")[0] and no_api.cli_calls == []
+
+
+def test_heal_without_docker(no_api) -> None:
+    _said(no_api, "heal todo")
+    assert no_api.cli_calls == [("heal", "todo", "--lite", "--no-browser")]
+
+
+def test_a_command_really_runs_without_the_tokens(monkeypatch) -> None:
+    monkeypatch.setenv("NIGHTSKILL_SLACK_BOT_TOKEN", "xoxb-secret")
+    assert "NIGHTSKILL_SLACK_BOT_TOKEN" not in C.child_env()
+    lines: list[str] = []
+    code, out = run(C.Bot().run_cli("version", said=lines.append))
+    assert code == 0 and out.strip() == lines[0]
+    code, out = run(C.Bot().run_cli("version", timeout=0.01))
+    assert code == 1 and "was stopped" in out
+
+
+def test_links_as_slack_sends_them() -> None:
+    assert C.plain("<@U0BOT> qa <https://x.test/a?b=1&amp;c=2|x.test>") == "qa https://x.test/a?b=1&c=2"
+    assert C.plain("mail <mailto:a@x.test|a@x.test> &lt;3") == "mail a@x.test <3"
 
 
 def test_approvals_from_chat(tmp_path, monkeypatch) -> None:
@@ -272,8 +380,6 @@ def test_whatsapp_verify_and_messages(server) -> None:
 
 
 def test_the_real_senders_call_the_platform_apis(monkeypatch) -> None:
-    import httpx
-
     calls = []
 
     class Client:
@@ -305,8 +411,6 @@ def test_the_real_senders_call_the_platform_apis(monkeypatch) -> None:
 
 def _platform(monkeypatch, *answers) -> list[str]:
     """Slack and Meta answer with these, one per call; an exception is raised. Returns the calls made."""
-    import httpx
-
     real, left, calls = httpx.AsyncClient, list(answers), []
 
     def handler(req: httpx.Request) -> httpx.Response:
@@ -333,8 +437,6 @@ def test_an_answer_that_does_not_arrive_is_logged_with_what_to_do(monkeypatch, c
 
 
 def test_a_message_is_sent_again_only_when_it_did_not_arrive(monkeypatch, caplog) -> None:
-    import httpx
-
     monkeypatch.setattr(C.asyncio, "sleep", lambda s, real=asyncio.sleep: real(0))
     calls = _platform(monkeypatch, httpx.ConnectError("x"), (200, {"ok": True}), (429, {}), (200, {"ok": True}),
                       httpx.ReadTimeout("x"))

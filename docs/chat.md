@@ -21,7 +21,7 @@ nightskill Approved crm_send_mail: it runs once when the agent calls it again wi
 
 | command | what it does |
 |---|---|
-| `learn APP [BUDGET]` | start a run; you get a message when it is done |
+| `learn APP [BUDGET] [TASK]` | start a run, for one task (`learn todo 0.3 add a task`) or the whole app; you get a message when it is done |
 | `runs`, `status RUN` | the latest runs, or one run |
 | `approvals`, `approve ID`, `deny ID` | tool calls waiting for you, when your policy asks ([Safety and approvals](safety.md)) |
 | `heal APP` | test the tools of APP and repair the broken ones; the result comes when it is done |
@@ -44,9 +44,11 @@ nightskill chat serve                     # http://127.0.0.1:8787
 ```
 
 Slack and Meta need an HTTPS address that reaches it: a reverse proxy on your server, or a tunnel (for example
-`cloudflared tunnel --url http://localhost:8787`). The server talks to the nightskill API (`NIGHTSKILL_API_URL`, the
-same one the CLI uses), so start that too (`docker compose up`). Approvals and `heal` work on the apps of the machine
-the server runs on.
+`cloudflared tunnel --url http://localhost:8787`). Nothing else has to run: `learn` works as `nightskill learn APP --lite` on the
+machine the server runs on, one app at a time (`pip install "nightskill[lite]"`, and a model key in `.env`). When the
+nightskill API runs there (`docker compose up`) or `NIGHTSKILL_API_URL` names one, the runs start in it instead. Nobody is
+at the terminal to answer a question, so sign in to an app beforehand
+([`nightskill credentials set`](web-apps.md)). Approvals and `heal` work on the apps of that machine.
 
 When an answer does not arrive, the server's log says why and what to do: an expired token, a missing scope, a channel
 the bot is not in. The tokens are also checked when the server starts.
