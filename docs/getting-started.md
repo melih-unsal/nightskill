@@ -46,7 +46,7 @@ nightskill learn slack --lite          # a name works too: the web app, or the a
 `nightskill init` saves the key in `.env`, readable by you only; `export ANTHROPIC_API_KEY=...` works too. It also
 asks for a search key (a free [Tavily](https://app.tavily.com) key is enough): before it clicks anything, a run reads
 about the app on the web, see [Research before clicking](research.md). Add
-`--connect claude` (or `codex`, `gemini`, `copilot`, `all`) and the run ends with the verified skills copied into
+`--connect claude` (or `codex`, `cursor`, `gemini`, `copilot`, `all`) and the run ends with the verified skills copied into
 that agent and its MCP server registered, after you say yes. No key yet? `pip install "nightskill[demo]"` and
 `nightskill demo` run an example admin panel with its learned tools. Start Claude Code once the demo says it is ready.
 
