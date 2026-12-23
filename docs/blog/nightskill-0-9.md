@@ -102,6 +102,16 @@ claude mcp add nightskill-teach -- nightskill teach --mcp
 - **Codex does not give up on the tests.** It waits 60 seconds for a tool; `save_tool` now answers after 40 at the
   latest, and the new `test_result` brings the rest.
 
+## 0.9.13: a "What's new" window no longer stops a tool
+
+- **An announcement over the page is closed**, with its Close, Not now or X, or with the only button it has (OK, Continue).
+  Then the step goes on. Before, the click waited 4 seconds and the tool gave up.
+- **A loading screen is waited for**, up to 15 seconds, and the hint a message field draws over itself is no obstacle.
+- **A popup that wants something is left alone**: a question, an error, terms to accept, a form. The error now says what the
+  popup says and which buttons it has, not "Timeout 4000ms exceeded".
+
+Reported from a messenger where a message was not sent. Tried on our own copy of such a page, not on the site itself.
+
 ## 0.9.12: ask from Slack or WhatsApp, and no more approvals
 
 - **The learned tools work from a chat.** Write "tell Ada the offer is ready" to the bot of `nightskill chat serve`. A small

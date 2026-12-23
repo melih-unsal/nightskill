@@ -49,7 +49,7 @@ from urllib.parse import urlparse
 
 import httpx
 
-VERSION = "0.9.12"  # of the nightskill this file came with (tests/test_updates.py: the package's own)
+VERSION = "0.9.13"  # of the nightskill this file came with (tests/test_updates.py: the package's own)
 SANDBOX_URL = os.environ.get("NIGHTSKILL_SANDBOX_URL", "http://localhost:7001").rstrip("/")
 _launched: set[str] = set()
 _moved_to = ""  # the daemon this process found on the next port, when the one at the usual address runs other apps
@@ -509,15 +509,30 @@ def in_row(elements: list[dict[str, Any]], role: str | None, name: str | None, i
     return held[0][0] if len(held) == 1 or twice else None
 
 
+def _close_announcement() -> bool:
+    """Whether a popup that only tells something lay over the page and was closed (a website; see the driver)."""
+    try:
+        with _client() as c:
+            r = c.post("/page/op", json={"op": "close_announcement", "args": {}})
+            return r.status_code == 200 and bool(r.json().get("ok"))
+    except (httpx.HTTPError, ValueError):
+        return False
+
+
 def _find_row(action: dict[str, Any], wait: float | None) -> dict[str, Any]:
     """The action on the control of its selector's `row`. Found here and not in the daemon: one that an older nightskill
     started does not know `row`, and would press the first "Delete" of the page."""
     sel = action["selector"]
     deadline = time.monotonic() + (float(os.environ.get("NIGHTSKILL_FIND_WAIT", "6")) if wait is None else wait)
+    looked = False
     while True:
         e = in_row(snapshot().get("elements") or [], sel.get("role"), sel.get("name"), str(sel["row"]))
         if e is not None:
             return {**{k: v for k, v in action.items() if k != "selector"}, "element_id": e.get("id")}
+        if time.monotonic() > deadline and not looked:  # an announcement over the page hides its rows
+            looked = True
+            if _close_announcement():
+                continue
         if time.monotonic() > deadline:
             raise ToolError(f"{action.get('kind')} failed: no single row of '{sel['row']}' with a {sel.get('role')} "
                             f"'{sel.get('name')}' is on the screen, so nothing was pressed")
@@ -2169,6 +2184,8 @@ def self_repair(app: dict[str, Any], spec: dict[str, Any], error: str) -> str:
     Never raises: the user's error matters more than this note."""
     if (error or "").startswith(REFUSED):
         return ""  # the tool works: the app does not want what it was given
+    if re.search(r"failed: (a popup is in the way|the page is covered by)", error or ""):
+        return ""  # nor is the tool broken when a window lies over the page (drivers/in_the_way.py)
     name, tool = app.get("name"), spec.get("name")
     plain = f" If the app changed, `nightskill repair {name}` relearns this tool and tests it again."
     try:
