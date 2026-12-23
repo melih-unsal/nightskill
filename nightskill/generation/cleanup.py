@@ -18,13 +18,14 @@ import os
 import re
 import sys
 import time
-from typing import Any, Iterable
+from typing import Any, Callable, Iterable
 
 from nightskill.generation.specs import no_item_named
 from nightskill.log import get_logger
 
 log = get_logger(__name__)
 MARK = "nightskill"
+_NO_NAME_RX = re.compile(r"pass|date|time|phone|url|link|code|colou?r|amount|price", re.I)  # what no word fits in
 MAX_NAMES = 20
 MAX_COPIES = 6
 MAX_PAGES = 8
@@ -35,6 +36,58 @@ LOOK_S = 1.5  # how long a page that is up is given to show an item
 def example_names(values: Iterable[str]) -> list[str]:
     """The values that name an example item, each once: "nightskill test 7", not "Ada" and not "7"."""
     return list(dict.fromkeys(v.strip() for v in values if v and MARK in v.lower() and len(v.strip()) > len(MARK)))[:MAX_NAMES]
+
+
+def _named(value: str) -> str:
+    """The name of an example as cleanup finds it again: "Test task 1" is "nightskill Test task 1"."""
+    if re.fullmatch(r"[^\s@]+@[^\s@]+", value) or not (re.search(r"\s", value) or value[0].isupper()):
+        return MARK + value  # an address, a user name
+    return f"{MARK} {value}"
+
+
+def _adds(tool: Any) -> bool:
+    """Whether a tool adds an item: it fills in a field, and its name or a button it clicks says so. One that translates or
+    counts what it types is no such tool."""
+    from nightskill.agents.subagent import ADD_RX
+    from nightskill.generation.specs import creates_data
+
+    return creates_data(tool) and (any(w in ("add", "create", "new", "insert", "register") for w in tool.name.split("_"))
+                                   or any(s.op == "click" and ADD_RX.search(s.name or "") for s in tool.steps))
+
+
+def mark_examples(tools: Iterable[Any], held: Callable[[str], bool]) -> None:
+    """Every item the tests add to a site carries the word, whatever the model wrote: the first name a tool that adds types
+    into a field is changed in the whole test (its setup, its check and what it expects). A value the app `held` before is
+    somebody's own and stays."""
+    from nightskill.generation.specs import SEARCH_NAME
+
+    tools = list(tools)
+    param: dict[str, str] = {}
+    for t in tools:
+        if not _adds(t):
+            continue
+        strings = {p.name for p in t.params if p.type == "string" and not _NO_NAME_RX.search(p.name)}
+        for s in t.steps:
+            m = re.fullmatch(r"\s*\{(\w+)\}\s*", s.text or "") if s.op == "type" else None
+            if m and m.group(1) in strings and not SEARCH_NAME.search(s.name or ""):
+                param[t.name] = m.group(1)
+                break
+    for t in tools:
+        for case in t.tests:
+            if case.done:  # shown once by a person, with these values
+                continue
+            check = [case.check] if case.check else []
+            given = [(t.name, case.args), (t.name, case.contrast or []), *((c.tool, c.args) for c in [*case.setup, *check])]
+            added = {a.value for tool, args in given for a in args if param.get(tool) == a.name}
+            new = {v: _named(v) for v in added if re.search(r"[^\W\d_]", v) and "://" not in v and MARK not in v.lower() and not held(v)}
+            if not new:
+                continue
+            rx = re.compile("|".join(rf"(?<!\w){re.escape(v)}(?!\w)" for v in sorted(new, key=len, reverse=True)))
+            for a in [a for _, args in given for a in args]:
+                a.value = new.get(a.value, a.value)
+            for of, key in [(case, "expect_contains"), (case, "expect_equals"), *((c, "expect_contains") for c in check)]:
+                if text := getattr(of, key):
+                    setattr(of, key, rx.sub(lambda m: new[m.group(0)], text))
 
 
 def delete_tools(tools: Iterable[Any]) -> list[dict[str, Any]]:
