@@ -173,6 +173,8 @@ async def test_links_become_web_apps_or_packages(world, monkeypatch):
             return httpx.Response(200, headers={"content-type": "application/vnd.debian.binary-package"}, content=b"!")
         if request.url.path == "/pdf":
             return httpx.Response(200, headers={"content-type": "application/pdf"}, content=b"%PDF")
+        if request.url.host == "picky.example" and "text/html" not in request.headers["accept"]:
+            return httpx.Response(404)  # crates.io answers like this
         return httpx.Response(200, headers={"content-type": "text/html"}, content=b"<html><title> My  Board &amp; Co </title></html>")
 
     real = httpx.AsyncClient
@@ -181,6 +183,7 @@ async def test_links_become_web_apps_or_packages(world, monkeypatch):
     assert res.status == "found" and res.candidates[0].title == "My Board & Co" and res.candidates[0].source == "web"
     app = await af.accept(res.candidates[0])
     assert app["kind"] == "web" and app["url"] == "https://board.example/" and app["name"] == "board"
+    assert (await af.find("https://picky.example/")).status == "found"
     res = await af.find("https://example.org/tool_1.0_amd64.deb")
     assert res.status == "confirm" and res.candidates[0].install and res.candidates[0].source == "deb"
     assert (await af.find("https://example.org/pdf")).status == "not_found"
