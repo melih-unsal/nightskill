@@ -49,7 +49,7 @@ from urllib.parse import urlparse
 
 import httpx
 
-VERSION = "0.9.13"  # of the nightskill this file came with (tests/test_updates.py: the package's own)
+VERSION = "0.9.14"  # of the nightskill this file came with (tests/test_updates.py: the package's own)
 SANDBOX_URL = os.environ.get("NIGHTSKILL_SANDBOX_URL", "http://localhost:7001").rstrip("/")
 _launched: set[str] = set()
 _moved_to = ""  # the daemon this process found on the next port, when the one at the usual address runs other apps
@@ -60,6 +60,14 @@ CHECK_FAILED = "the tool ran, then the read tool that checks it failed"  # a gen
 
 class ToolError(RuntimeError):
     pass
+
+
+class Denied(ToolError):
+    """The user's policy holds this tool back: every other call of it ends the same way."""
+
+
+class AppGone(ToolError):
+    """The app had closed since the last call. Nothing was done, and what was not saved before is lost."""
 
 
 def _version_of(source: str) -> tuple[int, ...]:
@@ -555,6 +563,11 @@ def wait_enabled(selector: dict[str, Any]) -> None:
                     "so it was not pressed. Tell the user")
 
 
+# A click or a key was sent in the running call: something may have been entered in the app, also when the call fails.
+_entered = False
+_NOT_DONE = re.compile(r"not found|a popup is in the way|the page is covered by|link leaves the app|not a text field")
+
+
 def _act(action: dict[str, Any], wait: float | None = None) -> dict[str, Any]:
     if (action.get("selector") or {}).get("row") is not None:  # an empty one too: it must not become the first row's
         action = _find_row(action, wait)
@@ -562,12 +575,16 @@ def _act(action: dict[str, Any], wait: float | None = None) -> dict[str, Any]:
         action = {**action, "confirm": True}
     # Pages that draw themselves after they load (single page apps) show a control a moment after the click
     # that opened them: a control not found yet is looked for again, for a few seconds.
+    global _entered
     deadline = time.monotonic() + (float(os.environ.get("NIGHTSKILL_FIND_WAIT", "6")) if wait is None else wait)
     while True:
+        was, _entered = _entered, _entered or action.get("kind") not in ("type", "focus", "scroll", "navigate", "wait")
         with _client() as c:
             r = c.post("/act", json=action)
             r.raise_for_status()
             res = r.json()
+        if not res.get("ok") and _NOT_DONE.search(str(res.get("error"))):
+            _entered = was
         if res.get("ok"):
             global _acted, _settled, _seen, _done_at
             waited = res.get("waited")  # None: a driver that pauses for 0.3 s, and the step's own pause follows
@@ -785,8 +802,14 @@ def _read(step: dict[str, Any], params: dict[str, Any]) -> str:
     # Counters and labels update a moment after the input that changed them (search results, totals).
     # Nothing tells that one is still to come, so a read is never sooner after the last action than READ_AFTER.
     settle = float(os.environ.get("NIGHTSKILL_READ_SETTLE", "0.4"))
-    time.sleep(max(settle, min(READ_AFTER, _done_at + READ_AFTER - time.monotonic())) if settle else 0)
-    snap = snapshot()
+    until = time.monotonic() + (max(settle, min(READ_AFTER, _done_at + READ_AFTER - time.monotonic())) if settle else 0)
+    snap = snapshot() if _row is not None else None
+    while snap is not None and time.monotonic() < until and not _entry_shows(snap):
+        time.sleep(0.1)
+        snap = snapshot()
+    if snap is None:
+        time.sleep(max(0.0, until - time.monotonic()))
+        snap = snapshot()
     deadline = time.monotonic() + float(os.environ.get("NIGHTSKILL_FIND_WAIT", "6"))
     while not (snap.get("elements") or snap.get("texts")) and time.monotonic() < deadline:
         time.sleep(0.5)  # a page still loading after the last click: nothing to read yet
@@ -1725,9 +1748,14 @@ def files_to_write(spec: dict[str, Any], params: dict[str, Any]) -> dict[str, in
     return out
 
 
+def _just_seen() -> dict[str, Any] | None:
+    """The last look at the screen, when it was a moment ago and nothing was done since."""
+    return _seen[1] if _seen and time.monotonic() - _seen[0] < 0.25 else None
+
+
 def _windows() -> tuple[list[str], str] | None:
     try:
-        snap = snapshot()
+        snap = _just_seen() or snapshot()
     except Exception:  # noqa: BLE001 - only an observation
         return None
     return list(snap.get("windows") or []), snap.get("window_title") or ""
@@ -1767,16 +1795,27 @@ def _said(window: str, spec: dict[str, Any]) -> str:
     an "Error" box: it was closed as if it were the list the tool had opened, and the call reported success."""
     if hints(spec)[0]:
         return ""
-    snap = _look() or {}
+    snap = _just_seen() or _look() or {}
     says = [m for m in snap.get("messages") or [] if m != window] if snap.get("window_title") == window else []
     return " ".join(says).rstrip(". ")
+
+
+# What closed a window that a tool only read: the next call of the tool closes it at once with the same key, instead of
+# waiting whether it closes by itself and trying the others first. 5 of 15 seconds of each row in HomeBank.
+_closed_by: dict[str, str] = {}
 
 
 def close_opened(before: tuple[list[str], str] | None) -> bool:
     """Closes the windows a tool left open, so the next call starts from the window it expects: Escape, and for a window
     that does not take it (a report, a list in a window of its own) the window's own close. Whether they are gone."""
-    if left_open(before) is None:
+    window = left_open(before)
+    if window is None:
         return False
+    if known := _closed_by.get(_bare(window)):
+        with contextlib.suppress(Exception):  # only a clean up
+            _act({"kind": "key", "keys": known})
+            if left_open(before) is None:
+                return True
     for keys in ("Escape", "Escape", "alt+F4", "Escape", "alt+F4"):
         try:
             _act({"kind": "key", "keys": keys})
@@ -1784,6 +1823,7 @@ def close_opened(before: tuple[list[str], str] | None) -> bool:
             return False
         time.sleep(0.4)
         if left_open(before) is None:
+            _closed_by[_bare(window)] = keys
             return True
     return False
 
@@ -1955,6 +1995,8 @@ def check_done(spec: dict[str, Any], before: tuple[list[str], str] | None, files
     # A dialog closes a moment after its last step: GIMP closes Export Image only once the file is written.
     deadline = time.monotonic() + WINDOW_WAIT
     window = waited = left_open(before)
+    if window and _bare(window) in _closed_by and not files and only_looked(spec) and not _said(window, spec) and close_opened(before):
+        return False
     while window and time.monotonic() < deadline:
         time.sleep(0.3)
         window = left_open(before)
@@ -1965,6 +2007,98 @@ def check_done(spec: dict[str, Any], before: tuple[list[str], str] | None, files
     if window:
         raise ToolError(f"every step ran, but the window {window!r} is still open{_asks(window)}: the app did not finish")
     return bool(waited)  # True: its read saw the window that has closed since, so it reads again
+
+
+# One row of a table (nightskill run TOOL --from FILE) --------------------------------------------------------------
+
+# The row that runs now: what it enters, and how often the screen showed each of it before. None outside of a table.
+_row: dict[str, int] | None = None
+
+
+def _shows(snap: dict[str, Any], value: str) -> int:
+    names = [e.get("name") for e in snap.get("elements") or [] if e.get("role") not in TEXT_ROLES]
+    cells = [c for t in snap.get("tables") or [] for c in [_grid_text(t)]]
+    return sum(_holds(t, value) for t in [*names, *(snap.get("texts") or []), *cells])
+
+
+def _entry_shows(snap: dict[str, Any]) -> bool:
+    """Whether the app shows the row's entry already: then a read need not wait for it. Only a text with a few letters
+    says so: a "5" is on every screen."""
+    return any(_shows(snap, v) > n for v, n in (_row or {}).items())
+
+
+def _refusal(snap: dict[str, Any], params: dict[str, Any], before: list[str]) -> str:
+    """What a web page says when it did not take the row: a new message, with the form still holding what was typed."""
+    new = [m for m in snap.get("messages") or [] if m not in before]
+    held = {_plain(str(e.get("value"))) for e in snap.get("elements") or [] if e.get("role") in TEXT_ROLES and e.get("value")}
+    typed = [_plain(_fmt(v)) for v in params.values() if v not in (None, "")]
+    return " ".join(new) if new and typed and all(v in held for v in typed) else ""
+
+
+_empties: set[str] = set()  # the tools whose form was seen to be empty again after a row
+
+
+def _still_filled(spec: dict[str, Any], params: dict[str, Any], fields: Any) -> bool:
+    """Whether a tool that reads its form after it sent it finds the row still in there, while other rows left it empty: the
+    button was not pressed. A form that always keeps what was typed (one that edits something) says nothing."""
+    typed = {m for st in spec.get("steps") or [] if st.get("op") == "type" for m in re.findall(r"\{(\w+)\}", str(st.get("text") or ""))}
+    values = [_plain(_fmt(params[n])) for n in typed if params.get(n) not in (None, "")]
+    if not isinstance(fields, dict) or len(values) < 2:
+        return False
+    held = {_plain(str(v)) for v in fields.values() if v not in (None, "")}
+    if all(any(v in h for h in held) for v in values):
+        return spec.get("name") in _empties
+    _empties.add(spec.get("name") or "")
+    return False
+
+
+def run_row(app: dict[str, Any], spec: dict[str, Any], params: dict[str, Any]) -> dict[str, str]:
+    """One row of a table: {"status": "done"|"failed"|"unsure"|"stop", "detail", "result"}. "failed" is said only when
+    nothing can have been entered, so the row may run again. "unsure": it may be in the app, a person has to look."""
+    global _row
+    reads, web = hints(spec)[0], app.get("kind") == "web"
+    said: list[str] = []
+    with _turns:
+        try:
+            if not reads and app["name"] in _launched and (snap := _just_seen() or _look()):
+                said = list(snap.get("messages") or [])
+                _row = {v: _shows(snap, v) for v in map(str, params.values()) if len(re.sub(r"[\W\d_]+", "", _plain(v))) >= 4}
+            elif not reads:
+                _row = {}  # the first row: the app is not open yet, so its read waits the usual time
+            else:
+                _row = None
+            out = run_tool(app, spec, params)
+            if not reads and web and (why := _refusal(_look() or {}, params, said)):
+                _fresh_page(app)
+                return {"status": "failed", "detail": f"the app did not take it: {why[:300]}"}
+            try:
+                answer = json.loads(out)
+            except ValueError:
+                answer = None
+            if not reads and _still_filled(spec, params, answer):
+                return {"status": "unsure", "detail": "the form still held this row after it was sent, and it was empty after the "
+                                                      "rows before: the app may not have taken it", "result": out}
+            if isinstance(answer, dict) and answer.get("status") == "not confirmed":
+                return {"status": "unsure", "detail": str(answer.get("detail") or "not confirmed"), "result": out}
+            return {"status": "done", "detail": "", "result": out}
+        except (Denied, AppGone) as exc:
+            return {"status": "stop", "detail": str(exc)}
+        except Exception as exc:  # noqa: BLE001 - whatever a row meets, the next one still gets its turn
+            entered = _entered and not reads and not str(exc).startswith(REFUSED)
+            if web:
+                _fresh_page(app)
+            return {"status": "unsure" if entered else "failed", "detail": str(exc) or type(exc).__name__}
+        finally:
+            _row = None
+
+
+def _fresh_page(app: dict[str, Any]) -> None:
+    """Loads the app's page again after a row that failed: its form still holds what that row typed."""
+    try:
+        with _client() as c:
+            c.post("/page/op", json={"op": "reload", "args": {"home": True}})
+    except httpx.HTTPError:
+        pass  # the next row says what is wrong
 
 
 def refused_twice(output: str, params: dict[str, Any]) -> bool:
@@ -2182,7 +2316,7 @@ def start_repair(app: dict[str, Any], spec: dict[str, Any], settings: dict[str, 
 def self_repair(app: dict[str, Any], spec: dict[str, Any], error: str) -> str:
     """What the error of a failed call ends with: how to relearn the tool, or that nightskill is relearning it.
     Never raises: the user's error matters more than this note."""
-    if (error or "").startswith(REFUSED):
+    if (error or "").startswith(REFUSED) or _row is not None:
         return ""  # the tool works: the app does not want what it was given
     if re.search(r"failed: (a popup is in the way|the page is covered by)", error or ""):
         return ""  # nor is the tool broken when a window lies over the page (drivers/in_the_way.py)
@@ -2367,7 +2501,7 @@ def gate(app: dict[str, Any], spec: dict[str, Any], params: dict[str, Any]) -> s
         return "allow"
     verdict, why = decide(spec)
     if verdict == "deny":
-        raise ToolError(f"{spec.get('name') or 'tool'} did not run: {why}. To change that, the user runs `nightskill policy "
+        raise Denied(f"{spec.get('name') or 'tool'} did not run: {why}. To change that, the user runs `nightskill policy "
                         f"{app.get('name')}`.")
     # A wrong name, not a question for you. (`why` says that your policy allows this tool by name.)
     if danger := "" if why else _names_a_danger(spec, params):
@@ -2555,8 +2689,8 @@ def read_direct(app: dict[str, Any], spec: dict[str, Any], params: dict[str, Any
 
 
 def _run_tool(app: dict[str, Any], spec: dict[str, Any], params: dict[str, Any]) -> str:
-    global _acted, _explanation, _warning, _sure, _answer, _unseen
-    started, _acted, _sure = time.monotonic(), False, hints(spec)[1]
+    global _acted, _entered, _explanation, _warning, _sure, _answer, _unseen
+    started, _acted, _entered, _sure = time.monotonic(), False, False, hints(spec)[1]
     _answer = _sure and bool(spec.get("untested")) and not reaches_others(spec["untested"])
     tell = explaining() and not hints(spec)[0] and not spec.get("untested")
     try:
@@ -2583,14 +2717,14 @@ def _run_tool(app: dict[str, Any], spec: dict[str, Any], params: dict[str, Any])
                     "closed) and was started again: changes that were not saved are gone.")
         if not hints(spec)[0]:  # it would act on another state than the agent has in mind
             audit(app, spec, params, verdict, False, _warning, time.monotonic() - started)
-            raise ToolError(f"nothing was done: {_warning} Look at what is there now, make the lost changes again if "
+            raise AppGone(f"nothing was done: {_warning} Look at what is there now, make the lost changes again if "
                             f"they are needed, then call this tool again.{_nothing_done(app)}")
     before: tuple[list[str], str] | None = None
     try:
         _show_unseen(spec)
         defaults = {p["name"]: p["default"] for p in spec.get("params", []) if p.get("default") is not None}
         params = full_paths(spec, {**defaults, **{k: v for k, v in params.items() if v is not None}})
-        first = _look()
+        first = _just_seen() or _look()
         before = (list(first.get("windows") or []), first.get("window_title") or "") if first else None
         files = files_to_write(spec, params)
         out = (run_outward if spec.get("untested") else run_steps)(chosen(spec, prepared(spec), params), params)
