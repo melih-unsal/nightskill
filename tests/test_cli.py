@@ -38,7 +38,7 @@ def test_unreachable_api_gives_a_helpful_error(monkeypatch):
 
 
 def test_install_skills_for_another_agent(tmp_path):
-    res = runner.invoke(cli.app, ["install-skills", "calculator", "--agent", "cursor"], input="y\n")
+    res = runner.invoke(cli.app, ["install-skills", "calculator", "--agent", "nope"], input="y\n")
     assert res.exit_code == 2 and "claude, codex, cursor, gemini, copilot" in res.output
     res = runner.invoke(cli.app, ["install-skills", "calculator", "--agent", "codex", "--target", str(tmp_path / "s")], input="n\n")
     assert res.exit_code == 1 and "Codex" in res.output and not (tmp_path / "s").exists()
