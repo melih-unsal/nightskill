@@ -1158,6 +1158,8 @@ class LinuxAtspiDriver(UIDriver):
                                 selector)
 
     def _resolve(self, action: Action) -> tuple[Element | None, Any]:
+        if (action.selector or {}).get("role") in IN_PLACE_ROLES:  # never a row of the list: without it the form is as it was
+            self._close_suggestions(None)
         # Coordinates must come from the screen as it is now: refresh a stale tree.
         if not self._last or self._acted or time.time() - self._last_ts > 1.0:
             el, acc = self._in_place(action.selector or {})
@@ -1313,10 +1315,9 @@ class LinuxAtspiDriver(UIDriver):
             if action.kind == "type":
                 cell = el.role == "table cell"
                 if not _has_focus(acc):  # a click would drop the selection the agent just made (ctrl+a)
-                    self._click(el, acc)
-                    until = time.monotonic() + 0.15
-                    while time.monotonic() < until and not _focus_within(acc):
-                        time.sleep(0.01)
+                    if not self._take_focus(el, acc):
+                        return ActionResult(ok=False, error=f"nothing was typed: a click on {el.name!r} did not move the keyboard "
+                                                            "there from the field before", target=el, point=point)
                 # Typing into a one-line field sets its value, as in a browser: the old value would join the new one
                 # (1080 and 540 make 1080540; GIMP's file name 'Untitled.png' and 'test.png' make test.png.png).
                 # A document or a multi-line text keeps its text, and a sheet's cell only clears when asked.
@@ -1325,6 +1326,7 @@ class LinuxAtspiDriver(UIDriver):
                     xdotool("key", "--clearmodifiers", *(["Delete"] if cell else ["ctrl+a", "BackSpace"]))
                 self._screen().before()
                 xdotool("type", "--delay", "25", "--", action.text or "")
+                self._typed, self._may_suggest = (None, 0.0) if cell else (acc, time.monotonic())
                 if cell:
                     # Text typed into a cell is only its value once the edit is ended: a read right after would
                     # find the cell still empty, and a formula still unworked.
@@ -1520,8 +1522,40 @@ class LinuxAtspiDriver(UIDriver):
 
         return to_screen
 
+    def _close_suggestions(self, target: tuple[int, int] | None) -> None:
+        """The list of suggestions that opens under a field while it is typed in takes the next click for itself: it only
+        closes, and what is typed then goes into the field before (HomeBank: the category became the payee). So it is closed
+        first, unless the click is meant for a row of it."""
+        typed_at = self.__dict__.get("_may_suggest")
+        if not typed_at:
+            return
+        self._may_suggest = 0.0
+        time.sleep(max(0.0, typed_at + SUGGESTS_S - time.monotonic()))
+        shown = _Popups(self.app.get("wm_class") or self.app.get("process") or "", _Popups.LIST_TYPES)
+        if shown.rects() and not (target and shown.contain(*target)):
+            xdotool("key", "--clearmodifiers", "Escape")
+            until = time.monotonic() + 0.5
+            while time.monotonic() < until and _Popups(shown.wm_class, shown.types).rects():
+                time.sleep(0.02)
+
+    def _take_focus(self, el: Element, acc: Any) -> bool:
+        """Clicks a field and waits until it has the keyboard. False when the field typed in before keeps it: the text would
+        go there. An app that does not say which control has the keyboard is believed."""
+        before = self.__dict__.get("_typed")
+        for wait in (0.15, 0.5):
+            self._click(el, acc)
+            until = time.monotonic() + wait
+            while time.monotonic() < until:
+                if _focus_within(acc):
+                    return True
+                time.sleep(0.01)
+            if before is None or not _has_focus(before):
+                return True
+        return False
+
     def _click(self, el: Element, acc: Any, double: bool = False) -> None:
         center = el.center
+        self._close_suggestions(center)
         if isinstance(acc, _RowRef):
             box = acc.box()
             if box is None:  # out of view: selected, which scrolls it into view, then clicked where it is
@@ -1571,6 +1605,7 @@ class LinuxAtspiDriver(UIDriver):
 
 
 DOCUMENT_ROLE = "document text"
+SUGGESTS_S = 0.25  # from the last key to the list of suggestions: GTK waits 0.1 s before it opens it
 HOVER_S = 0.05  # the mouse over a control before the click: a toolkit presses only what it saw the mouse enter
 OPENING_ROLES = ("push button", "menu item", "toggle button", "icon", "link")  # a click on them may open a window
 # Controls that stay where they are while a form is filled (see _in_place).
@@ -2153,8 +2188,10 @@ class _Popups:
 
     MENU_TYPES = ("_NET_WM_WINDOW_TYPE_POPUP_MENU", "_NET_WM_WINDOW_TYPE_DROPDOWN_MENU")
 
-    def __init__(self, wm_class: str) -> None:
-        self.wm_class = wm_class
+    LIST_TYPES = ("_NET_WM_WINDOW_TYPE_COMBO", *MENU_TYPES)  # what a field suggests while it is typed in
+
+    def __init__(self, wm_class: str, types: tuple[str, ...] = MENU_TYPES) -> None:
+        self.wm_class, self.types = wm_class, types
         self._rects: list[tuple[int, int, int, int]] | None = None
 
     def rects(self) -> list[tuple[int, int, int, int]]:
@@ -2165,7 +2202,7 @@ class _Popups:
                     ids = xdotool("search", "--onlyvisible", "--class", self.wm_class).split()
                     for wid in ids[:30]:
                         kind = _run(["xprop", "-id", wid, "_NET_WM_WINDOW_TYPE"]).stdout
-                        if any(t in kind for t in self.MENU_TYPES):
+                        if any(t in kind for t in self.types):
                             geo = xdotool("getwindowgeometry", wid)
                             pos = re.search(r"Position: (-?\d+),(-?\d+)", geo)
                             size = re.search(r"Geometry: (\d+)x(\d+)", geo)
