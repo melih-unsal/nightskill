@@ -1748,9 +1748,14 @@ def files_to_write(spec: dict[str, Any], params: dict[str, Any]) -> dict[str, in
     return out
 
 
+def _just_seen() -> dict[str, Any] | None:
+    """The last look at the screen, when it was a moment ago and nothing was done since."""
+    return _seen[1] if _seen and time.monotonic() - _seen[0] < 0.25 else None
+
+
 def _windows() -> tuple[list[str], str] | None:
     try:
-        snap = snapshot()
+        snap = _just_seen() or snapshot()
     except Exception:  # noqa: BLE001 - only an observation
         return None
     return list(snap.get("windows") or []), snap.get("window_title") or ""
@@ -1790,16 +1795,27 @@ def _said(window: str, spec: dict[str, Any]) -> str:
     an "Error" box: it was closed as if it were the list the tool had opened, and the call reported success."""
     if hints(spec)[0]:
         return ""
-    snap = _look() or {}
+    snap = _just_seen() or _look() or {}
     says = [m for m in snap.get("messages") or [] if m != window] if snap.get("window_title") == window else []
     return " ".join(says).rstrip(". ")
+
+
+# What closed a window that a tool only read: the next call of the tool closes it at once with the same key, instead of
+# waiting whether it closes by itself and trying the others first. 5 of 15 seconds of each row in HomeBank.
+_closed_by: dict[str, str] = {}
 
 
 def close_opened(before: tuple[list[str], str] | None) -> bool:
     """Closes the windows a tool left open, so the next call starts from the window it expects: Escape, and for a window
     that does not take it (a report, a list in a window of its own) the window's own close. Whether they are gone."""
-    if left_open(before) is None:
+    window = left_open(before)
+    if window is None:
         return False
+    if known := _closed_by.get(_bare(window)):
+        with contextlib.suppress(Exception):  # only a clean up
+            _act({"kind": "key", "keys": known})
+            if left_open(before) is None:
+                return True
     for keys in ("Escape", "Escape", "alt+F4", "Escape", "alt+F4"):
         try:
             _act({"kind": "key", "keys": keys})
@@ -1807,6 +1823,7 @@ def close_opened(before: tuple[list[str], str] | None) -> bool:
             return False
         time.sleep(0.4)
         if left_open(before) is None:
+            _closed_by[_bare(window)] = keys
             return True
     return False
 
@@ -1978,6 +1995,8 @@ def check_done(spec: dict[str, Any], before: tuple[list[str], str] | None, files
     # A dialog closes a moment after its last step: GIMP closes Export Image only once the file is written.
     deadline = time.monotonic() + WINDOW_WAIT
     window = waited = left_open(before)
+    if window and _bare(window) in _closed_by and not files and only_looked(spec) and not _said(window, spec) and close_opened(before):
+        return False
     while window and time.monotonic() < deadline:
         time.sleep(0.3)
         window = left_open(before)
@@ -2016,25 +2035,6 @@ def _refusal(snap: dict[str, Any], params: dict[str, Any], before: list[str]) ->
     return " ".join(new) if new and typed and all(v in held for v in typed) else ""
 
 
-def run_row(app: dict[str, Any], spec: dict[str, Any], params: dict[str, Any]) -> dict[str, str]:
-    """One row of a table: {"status": "done"|"failed"|"unsure"|"stop", "detail", "result"}. "failed" is said only when
-    nothing can have been entered, so the row may run again. "unsure": it may be in the app, a person has to look."""
-    global _row
-    reads, web = hints(spec)[0], app.get("kind") == "web"
-    said: list[str] = []
-    with _turns:
-        try:
-            if not reads and app["name"] in _launched and (snap := _look()):
-                said = list(snap.get("messages") or [])
-                _row = {v: _shows(snap, v) for v in map(str, params.values()) if len(re.sub(r"[\W\d_]+", "", _plain(v))) >= 4}
-            elif not reads:
-                _row = {}  # the first row: the app is not open yet, so its read waits the usual time
-            else:
-                _row = None
-            out = run_tool(app, spec, params)
-            if not reads and web and (why := _refusal(_look() or {}, params, said)):
-                _fresh_page(app)
-                return {"status": "failed", "detail": f"the app did not take it: {why[:300]}"}
 _empties: set[str] = set()  # the tools whose form was seen to be empty again after a row
 
 
@@ -2052,10 +2052,32 @@ def _still_filled(spec: dict[str, Any], params: dict[str, Any], fields: Any) -> 
     return False
 
 
+def run_row(app: dict[str, Any], spec: dict[str, Any], params: dict[str, Any]) -> dict[str, str]:
+    """One row of a table: {"status": "done"|"failed"|"unsure"|"stop", "detail", "result"}. "failed" is said only when
+    nothing can have been entered, so the row may run again. "unsure": it may be in the app, a person has to look."""
+    global _row
+    reads, web = hints(spec)[0], app.get("kind") == "web"
+    said: list[str] = []
+    with _turns:
+        try:
+            if not reads and app["name"] in _launched and (snap := _just_seen() or _look()):
+                said = list(snap.get("messages") or [])
+                _row = {v: _shows(snap, v) for v in map(str, params.values()) if len(re.sub(r"[\W\d_]+", "", _plain(v))) >= 4}
+            elif not reads:
+                _row = {}  # the first row: the app is not open yet, so its read waits the usual time
+            else:
+                _row = None
+            out = run_tool(app, spec, params)
+            if not reads and web and (why := _refusal(_look() or {}, params, said)):
+                _fresh_page(app)
+                return {"status": "failed", "detail": f"the app did not take it: {why[:300]}"}
             try:
                 answer = json.loads(out)
             except ValueError:
                 answer = None
+            if not reads and _still_filled(spec, params, answer):
+                return {"status": "unsure", "detail": "the form still held this row after it was sent, and it was empty after the "
+                                                      "rows before: the app may not have taken it", "result": out}
             if isinstance(answer, dict) and answer.get("status") == "not confirmed":
                 return {"status": "unsure", "detail": str(answer.get("detail") or "not confirmed"), "result": out}
             return {"status": "done", "detail": "", "result": out}
@@ -2075,9 +2097,6 @@ def _fresh_page(app: dict[str, Any]) -> None:
     try:
         with _client() as c:
             c.post("/page/op", json={"op": "reload", "args": {"home": True}})
-            if not reads and _still_filled(spec, params, answer):
-                return {"status": "unsure", "detail": "the form still held this row after it was sent, and it was empty after the "
-                                                      "rows before: the app may not have taken it", "result": out}
     except httpx.HTTPError:
         pass  # the next row says what is wrong
 
@@ -2705,7 +2724,7 @@ def _run_tool(app: dict[str, Any], spec: dict[str, Any], params: dict[str, Any])
         _show_unseen(spec)
         defaults = {p["name"]: p["default"] for p in spec.get("params", []) if p.get("default") is not None}
         params = full_paths(spec, {**defaults, **{k: v for k, v in params.items() if v is not None}})
-        first = _look()
+        first = _just_seen() or _look()
         before = (list(first.get("windows") or []), first.get("window_title") or "") if first else None
         files = files_to_write(spec, params)
         out = (run_outward if spec.get("untested") else run_steps)(chosen(spec, prepared(spec), params), params)
