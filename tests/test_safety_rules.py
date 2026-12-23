@@ -101,19 +101,25 @@ def test_a_delete_task_ends_with_its_button_on_the_screen():
 
 
 def test_a_delete_task_adds_nothing_first():
-    from nightskill.agents.subagent import adds_for_delete
+    from nightskill.agents.subagent import adds_for_nothing
     from nightskill.drivers.base import Action
 
-    def adds(wanted: list[str], kind: str, role: str, name: str, app: str = "web") -> bool:
+    def adds(wanted: list[str], kind: str, role: str, name: str, app: str = "web", box: bool = False) -> bool:
         state = {"app_spec": {"kind": app, "url": "http://127.0.0.1:8000/"}, "group": {
             "title": "Delete a task", "objective": "", "budget": {"focused": True, "wanted": wanted}}}
-        return adds_for_delete(state, Action(kind=kind, text="x" if kind == "type" else None), Element(id="e1", role=role, name=name))
+        snap = Snapshot(app="t", driver="browser", elements=[Element(id="c", role="checkbox", name="Done", actions=["click"])] if box else [])
+        return adds_for_nothing(state, Action(kind=kind, text="x" if kind == "type" else None), Element(id="e1", role=role, name=name), snap)
 
     only = ["delete a task", "search tasks by title"]
     assert adds(only, "type", "textbox", "New task") and adds(only, "click", "button", "Add") and adds(["görevi sil"], "click", "button", "Yeni görev")
     assert not adds(only, "type", "searchbox", "Tasks") and not adds(only, "type", "textbox", "Search tasks") and not adds(only, "click", "link", "Buy milk")
     assert not adds(["delete a task", "add a task"], "click", "button", "Add")  # the other task adds
     assert not adds(only, "click", "button", "Add", app="desktop")  # a fresh copy
+    for tick in ("mark a task as done", "görevi bitti olarak işaretle"):
+        assert adds([tick], "type", "textbox", "New task", box=True)
+        assert not adds([tick], "type", "textbox", "New task")  # nothing there to tick: an example is needed
+    assert not adds(["add a task and mark it as done"], "click", "button", "Add", box=True)
+    assert not adds(["mark a task as done", "change the due date"], "type", "textbox", "Due date", box=True)
 
 
 def test_a_tool_that_deletes_says_which_one_and_is_not_tested_on_a_site():

@@ -58,7 +58,7 @@ server marks it with `destructiveHint`, so your coding agent may still ask you i
   tests, and names those it could not delete at the end of the run and in `report.md`. In your own account
   the explorers only open, read and search.
 - **A check box is put back.** Learning "mark a task as done" ticks one of your tasks, and so do the tests of the new tool.
-  nightskill notes how each box was before its first click, and puts it back after each part of the learning and after each
+  It adds no example for that when there is something to tick. It notes how each box was before its first click, and puts it back after each part of the learning and after each
   round of tests. One it could not put back is named at the end of the run and in `report.md`.
 - Your own rules in the goal ("Never delete a part") always stand.
 - [`teach`](record.md) does the task you describe, for real. "Delete the task Buy milk" deletes it.
