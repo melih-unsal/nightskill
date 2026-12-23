@@ -2227,12 +2227,50 @@ def record(
                   highlight=False)
 
 
+def _teach_account(target: str, account: bool | None) -> None:
+    """--account for a lesson: you signed in to the site, in nightskill's window for it."""
+    from nightskill import accounts
+    from nightskill import teach as T
+    from nightskill.lite import LiteError, account_window
+
+    try:
+        spec = T.app_for(target)
+    except T.TeachError as exc:
+        _fail(Problem(str(exc), "nightskill apps lists the names"))
+    url = spec.get("url") if spec.get("kind") == "web" else None
+    if not url:
+        if account:
+            _fail(Problem("--account of teach is for websites", "a desktop app is taught without it", code=2))
+        return
+    if account is None:
+        if accounts.profile_for(url) or not _interactive() or not accounts.needs_account(target, spec):
+            return
+        from nightskill.demo.run import has_screen
+
+        if not has_screen():
+            return
+        console.print(f"[yellow]?[/] {accounts.host_of(url)} shows little before you sign in. nightskill can open a browser "
+                      "window of its own for it (your browser and its tabs are not touched): you sign in there once, and "
+                      "the agent then does your task there as you, for real. What is on that screen goes to your model "
+                      "provider.", soft_wrap=True, highlight=False)
+        account = typer.confirm("Sign in there?", default=True)
+    if account:
+        try:
+            account_window(url, console)
+        except LiteError as exc:
+            _fail(exc)
+
+
 @app.command()
 def teach(
     target: Optional[str] = typer.Argument(None, metavar="APP|URL", help="The app to do it in: a name or a link"),
     task: Optional[str] = typer.Argument(None, help="What to do, once (\"Add a task called Buy milk and mark it done\")"),
     name: Optional[str] = typer.Option(None, "--name", "-n", help="The tool's name (default: from the task)"),
     budget: float = typer.Option(0.5, "--budget", "-b", help="The most to spend on the model, in US dollars"),
+    account: Optional[bool] = typer.Option(None, "--account/--no-account", help="A site that needs a sign-in (Reddit, "
+                                           "Slack): you sign in once, in a browser window of its own, and the agent and "
+                                           "the tool work there as you. Asked by default for such sites. Without a task "
+                                           "it only signs in"),
     mcp: bool = typer.Option(False, "--mcp", help="Let your own agent do it: an MCP server (stdio) with the actions"),
 ) -> None:
     """An agent does a task in an app once, and it becomes a tested tool: description, plan and arguments included.
@@ -2248,6 +2286,10 @@ def teach(
     if mcp:
         T.mcp_server(outputs).run(show_banner=False)
         return
+    if target and (task or account):
+        _teach_account(target, account)
+        if not task:
+            return
     if not target or not task:
         _fail(Problem("teach needs an app and a task", 'nightskill teach todo "Add a task called Buy milk", or --mcp for your '
                       "own agent", code=2))
@@ -2609,6 +2651,15 @@ def login_cmd(
             await drv.close()
 
     res = asyncio.run(go())
+    if headed and res["status"] == "not_needed" and _interactive():
+        # Its first page is open to all and has the sign-in behind a button (Reddit, GitHub): you sign in in the window.
+        from nightskill.lite import LiteError, account_window
+
+        try:
+            _, ok = account_window(url, console)
+        except LiteError as exc:
+            _fail(exc)
+        raise typer.Exit(0 if ok else 1)
     color = "green" if res["status"] in ("logged_in", "not_needed") else "red"
     console.print(f"[{color}]{res['status']}[/] {res.get('note', '')}")
     raise typer.Exit(0 if res["ok"] else 1)

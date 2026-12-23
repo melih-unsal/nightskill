@@ -1053,16 +1053,16 @@ def no_item_named(spec: ToolSpec) -> str | None:
             "`row` with the argument that names the item (row \"{title}\"), or open the item by its name first")
 
 
-def acts_for_real(spec: ToolSpec, rules: list[str] | None = None) -> str | None:
+def acts_for_real(spec: ToolSpec, rules: list[str] | None = None, own_account: bool = False) -> str | None:
     """Why calling the tool would act for real, so its test must not run: it presses a control that reaches other
     people (Send, Post, Reply...), presses Enter in a message box, or, in a run in your own account
-    (learn --account), presses a control that changes the account (Delete, Archive, Leave...), or a Delete that the app's `rules` (see
+    (learn --account, `own_account`), presses a control that changes the account (Delete, Archive, Leave...), or a Delete that the app's `rules` (see
     agents/safety.py app_rules) kept the explorers from pressing. None otherwise."""
     from nightskill.agents.safety import forbidden_by_rules, undoes
     from nightskill.drivers.base import account_mode
     from nightskill.drivers.words import ACCOUNT_DANGER_RX, COMPOSER_RX, MESSAGE_RX, SEARCH_RX
 
-    account = account_mode()
+    account = own_account or account_mode()
     last_typed = None
     for st in spec.steps:
         # The control's name, and what the page calls it whatever language it shows ("compose-box-input").
