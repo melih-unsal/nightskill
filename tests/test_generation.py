@@ -2671,104 +2671,6 @@ async def test_a_task_you_asked_for_is_not_given_up_quietly(db, tmp_path, monkey
     assert ("there is no tool for them yet" in Path(result["report"]).read_text()) is not third_try
 
 
-@pytest.mark.parametrize("setup,arg,url,problem", [
-    ([], "Buy milk", "http://127.0.0.1:8000/", True),  # there before the test
-    (["Buy milk"], "Buy milk", "http://127.0.0.1:8000/", True),  # a second one by that name: which one goes?
-    (["nightskill test 7", "nightskill test 8"], "nightskill test 7", "https://8.8.8.8/", False),
-    (["nightskill test 7"], "Call the bank", "https://8.8.8.8/", True),
-])
-def test_a_test_on_a_site_deletes_only_what_it_added(setup, arg, url, problem) -> None:
-    from nightskill.generation.specs import ToolSpec, annotate, deletes_what_was_there
-
-    spec = annotate(ToolSpec.model_validate({
-        "name": "todo_delete", "description": "d", "returns": "r", "params": [{"name": "title", "type": "string", "description": "t"}],
-        "steps": [{"op": "click", "role": "button", "name": "Delete {title}"}, {"op": "read", "source": "items"}],
-        "tests": [{"args": [{"name": "title", "value": arg}], "expect_contains": "x",
-                   "setup": [{"tool": "todo_add", "args": [{"name": "title", "value": v}]} for v in setup]}]}))
-    there = {"buy milk", "call the bank"}
-    why = deletes_what_was_there(spec, {"kind": "web", "url": url}, lambda v: v.lower() in there)
-    assert bool(why) is problem
-    assert deletes_what_was_there(spec, {"kind": "desktop"}, lambda v: v.lower() in there) is None  # a fresh copy
-
-
-def test_a_tool_that_deletes_whatever_is_there_is_not_tested_on_a_public_site() -> None:
-    from nightskill.generation.specs import ToolSpec, annotate, deletes_what_was_there
-
-    spec = annotate(ToolSpec.model_validate({
-        "name": "todo_clear", "description": "d", "returns": "r", "params": [], "tests": [{"args": [], "expect_contains": "x"}],
-        "steps": [{"op": "click", "role": "button", "name": "Clear completed"}, {"op": "read", "source": "items"}]}))
-    assert deletes_what_was_there(spec, {"kind": "web", "url": "https://8.8.8.8/"})
-    assert deletes_what_was_there(spec, {"kind": "web", "url": "http://127.0.0.1:8000/"}) is None
-
-
-async def test_a_delete_whose_test_would_take_your_data_ships_untested(db, tmp_path, monkeypatch):
-    """Its test never adds the item it deletes, however often it is asked: the tool ships, and that test never runs."""
-    from contextlib import asynccontextmanager
-
-    import nightskill.generation.pipeline as P
-    from nightskill.config import get_settings
-    from nightskill.memory import l2
-    from nightskill.memory.embeddings import embed_documents
-    from nightskill.sandbox.pool import Slot
-
-    monkeypatch.setattr(type(get_settings()), "outputs_dir", tmp_path, raising=False)
-    app = "siteapp"
-    vec = (await embed_documents(["Tasks"]))[0]
-    l2_id, _ = await l2.store_inference(l2.Inference(kind="fact", title="Tasks", confidence=0.95, sources=[],
-                                                     text="Add makes a task, Delete removes it."), app, "run-site", vec)
-
-    async def caps(*a, **kw):  # noqa: ANN002, ANN003
-        return []
-
-    async def settings(run_id):  # noqa: ANN001
-        return {"targets": ["add a task", "delete a task"]}
-
-    def args(value: str) -> list[dict[str, str]]:
-        return [{"name": "title", "value": value}]
-
-    read = {"op": "read", "source": "page"}
-    add = {"name": f"{app}_add_task", "description": "Adds a task.", "returns": "the page", "evidence": [l2_id],
-           "params": [{"name": "title", "type": "string", "description": "the task"}], "confidence": 0.9,
-           "steps": [{"op": "type", "role": "textbox", "name": "New", "text": "{title}"}, {"op": "key", "keys": "Return"}, read],
-           "tests": [{"args": args("Test task 1"), "expect_contains": "Test task 1"}]}
-    delete = {**add, "name": f"{app}_delete_task", "description": "Deletes a task.",
-              "steps": [{"op": "click", "role": "button", "name": "Delete {title}"}, read],
-              "tests": [{"args": args("Call the bank"), "expect_contains": "Test task 1",
-                         "setup": [{"tool": f"{app}_add_task", "args": args("Test task 1")}]}]}
-    ran: list[str] = []
-
-    async def fake_invoke(ctx, messages, *, schema=None, **kw):  # noqa: ANN001, ARG001
-        assert ctx.role == "task_codegen"  # tools for tasks you asked for
-        return None, S.CodegenOutput.model_validate({"tools": [add, delete]})
-
-    async def fake_pytest(server_dir, url, timeout=900, on_test=None, only=None):  # noqa: ANN001, ARG001
-        ran.extend(f.read_text() for f in server_dir.rglob("test_*.py"))
-        return {f"test_{app}_add_task_1": {"passed": True, "message": ""}}
-
-    class Pool:
-        @asynccontextmanager
-        async def acquire(self, **kw):  # noqa: ANN003, ARG002
-            yield Slot(name="slot1", index=1, api_url="http://fake", vnc_url=""), None
-
-    async def no_login(*a, **kw):  # noqa: ANN002, ANN003
-        return {"status": "not_needed"}
-
-    monkeypatch.setattr(P, "invoke", fake_invoke)
-    monkeypatch.setattr(P, "run_pytest", fake_pytest)
-    monkeypatch.setattr(P, "refresh_login", no_login)
-    monkeypatch.setattr(P, "get_pool", lambda: Pool())
-    monkeypatch.setattr(P, "_run_settings", settings)
-    monkeypatch.setattr(P, "grounding_problem", lambda *a: None)
-    monkeypatch.setattr(P, "confidence_from_evidence", lambda t, *a: t)
-    monkeypatch.setattr(P.capcat, "update_catalog", caps)
-    monkeypatch.setattr(P.capcat, "capabilities", caps)
-    monkeypatch.setattr(P, "get_app", lambda name: {"name": name, "title": "Site", "kind": "web", "url": "http://127.0.0.1:1/",
-                                                    "goal": "", "tool_hint": ""})
-    result = await P.generate_for_run("run-site", app, e2e=False)
-    assert {t["name"]: t["status"] for t in result["tools"]} == {f"{app}_add_task": "verified", f"{app}_delete_task": "untested"}
-    assert result["not_learned"] == [] and ran and not any(f"{app}_delete_task" in code for code in ran)
-
-
 @pytest.mark.parametrize("expect,source", [("checked", "state"), ("Mark x", "element")])
 def test_a_test_that_expects_a_tick_reads_the_tick(expect, source) -> None:
     from nightskill.generation.specs import validate_spec
@@ -2782,3 +2684,61 @@ def test_a_test_that_expects_a_tick_reads_the_tick(expect, source) -> None:
         "tests": [{"args": [{"name": "title", "value": "x"}], "expect_equals": expect}]})
     assert not validate_spec(spec, {1})
     assert spec.steps[-1].source == source
+
+
+def _box(name: str) -> dict[str, str]:
+    return {"op": "type", "role": "textbox", "name": name, "text": "{contact}"}
+
+
+def _chat_tool(name: str, *steps: dict[str, str]) -> S.ToolSpec:
+    return S.ToolSpec.model_validate({
+        "name": name, "description": "d", "returns": "r", "params": [{"name": "contact", "type": "string", "description": "who"}],
+        "steps": [*steps, {"op": "read", "source": "items"}], "tests": []})
+
+
+@pytest.mark.parametrize("box", ["Aratın veya yeni sohbet başlatın", "Kontakte suchen", "Search chats"])
+def test_a_search_box_is_one_in_every_language(box) -> None:
+    """A search only filtered the list: it was taken for a tool that stores and deletes, and reading a chat, which starts
+    with the same search, was refused."""
+    find = S.annotate(_chat_tool("chat_find_contact", _box(box)))
+    read = _chat_tool("chat_read_messages", _box(box), {"op": "click", "role": "button", "name": "{contact}"})
+    assert find.read_only and not find.destructive
+    assert S.repeats_other_tool(read, {find.name: find}) is None
+    add = _chat_tool("chat_add", _box("New contact"))
+    assert S.repeats_other_tool(_chat_tool("chat_mark", _box("New contact"), {"op": "key", "keys": "Return"}), {add.name: add})
+
+
+def test_a_filter_by_name_does_not_delete_and_never_presses_the_flagged_button() -> None:
+    spec = S.annotate(_chat_tool("chat_list", {"op": "click", "role": "button", "name": "{contact}"}), {("button", "Send file")})
+    assert not spec.destructive and spec.never == ["Send file"]
+
+
+def test_emptying_the_search_box_is_not_an_act() -> None:
+    from nightskill.generation.render import acts
+
+    assert not acts(_chat_tool("chat_list", {**_box("Search chats"), "text": ""}))
+    assert acts(_chat_tool("chat_find", _box("Search chats")))
+
+
+def test_the_one_row_a_search_leaves_is_read() -> None:
+    from nightskill.runtime import ns_runtime as rt
+
+    row = {"role": "button", "name": "Kargo", "path": "div1/div0", "attrs": {"detail": "Dün"}}
+    other = {"role": "listitem", "name": "Send file", "path": "div2/div0", "attrs": {}}
+    assert rt._items({"platform": "web", "elements": [row, other]}) == ["Kargo", "Send file"]
+
+
+@pytest.mark.parametrize("shipped,failed,lost", [
+    ("send_message", "read_messages", ["read the messages of a contact"]),
+    ("list_messages", "read_messages", []),  # it reads them: the description says so
+])
+def test_a_task_a_near_tool_does_not_do_is_named(shipped, failed, lost) -> None:
+    from nightskill.generation.pipeline import not_learned
+
+    texts = {"send_message": "Sends a text message to a contact.", "read_messages": "Reads the messages of a contact.",
+             "list_messages": "Read the messages of a contact, newest last."}
+    tasks = ["send a message to a contact", "read the messages of a contact"]
+    app = {"name": "chat", "title": "Chat", "targets": [*tasks, "find a contact by name", "list the recent chats"]}
+    tools = [{"name": f"chat_{shipped}", "description": texts[shipped], "status": "verified"},
+             {"name": f"chat_{failed}", "description": texts[failed], "status": "failed", "reason": "no"}]
+    assert [x["task"] for x in not_learned(tasks[1:], app, tools)] == lost

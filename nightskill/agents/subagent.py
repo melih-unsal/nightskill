@@ -42,14 +42,12 @@ from nightskill.agents import graph_store, todo
 from nightskill.agents.actions import _is_dangerous, _to_action
 from nightskill.agents.safety import (
     DANGER_KEYS,
-    OWN_ITEMS_RULE,
     can_be_dangerous,
     edge_blocked,
     forbidden_by_rules,
     hard_danger,
-    rules_for,
+    app_rules,
     selector_of,
-    typed_names,
     undoes,
 )
 from nightskill.generation.specs import OUTWARD_RX
@@ -72,10 +70,6 @@ from nightskill.prompts import render
 VERIFY_TEXT = re.compile(r"(verify you are human|i'?m not a robot|i am human|security verification|checking your browser)", re.I)
 
 log = get_logger(__name__)
-
-# The button that says no to a question: where one shows up, the app asks something.
-NO_RX = re.compile(r"\s*(cancel|no|keep|back|don'?t|not now|vazge\w*|iptal|hayır|abbrechen|nein|annuler|non|cancelar|"
-                   r"annulla|annuleren|nee|anuluj|nie|отмена|нет|取消|キャンセル|취소)\b", re.I)
 
 MAX_PLAN = 8
 OPENED_MIN = 3  # this many controls not seen before: a screen the plan could not know
@@ -176,7 +170,6 @@ class ExplorerState(TypedDict, total=False):
     captcha_tries: dict[str, int]  # page -> how often the CAPTCHA solver ran on it in this group
     prev_controls: list[str]
     toolkit: str  # the lessons key of the app's toolkit (memory/lessons.py)
-    asked: list[str] | None  # the last action deleted an item of this group: the names on the screen before it
     done: bool
     finish_reason: str
     result: dict[str, Any]
@@ -202,9 +195,19 @@ def _focused(state: ExplorerState) -> bool:
 
 
 def _rules(state: ExplorerState) -> list[str]:
+    return app_rules(state.get("app_spec") or {}, _focused(state))
+
+
+def last_controls(state: ExplorerState, snap: Snapshot) -> list[str]:
+    """The controls on the screen that do what the task asks for and that a rule keeps from being pressed: where a task
+    like "delete a task" ends."""
     group = state["group"]
-    asked = " ".join([group.get("objective") or "", group.get("title") or "", *((group.get("budget") or {}).get("wanted") or [])])
-    return rules_for(state.get("app_spec") or {}, asked, _focused(state))
+    task = " ".join([group.get("objective") or "", group.get("title") or "", *((group.get("budget") or {}).get("wanted") or [])])
+    if not _focused(state) or not undoes(task):
+        return []
+    rules = _rules(state)
+    found = [e.label() + which_one(e, snap) for e in snap.actionable() if undoes(e.name or "") and forbidden_by_rules(e.name or "", rules)]
+    return list(dict.fromkeys(found))[:4]
 
 
 def _name(el: Element) -> str:
@@ -219,60 +222,6 @@ def which_one(el: Element | None, snap: Snapshot) -> str:
         return ""
     row = re.sub(rf"\s*{re.escape(' '.join((el.name or '').split()))}$", "", row, flags=re.I) or row
     return f" in the row '{row[:60]}'"
-
-
-def _answers_question(state: ExplorerState, el: Element, snap: Snapshot) -> bool:
-    """Whether the control says yes to the question that came up when this group deleted its own item ("Delete this
-    task?" with Yes, delete and Cancel). Both are new on the screen: the list that is back after the delete has Delete
-    buttons too, and those are about other items."""
-    before = state.get("asked")
-    if before is None or _name(el) in before:
-        return False
-    texts = [*snap.texts, *snap.messages, *(e.name or "" for e in snap.elements if e.role in ("heading", "dialog", "alertdialog"))]
-    return any(NO_RX.match(e.name or "") and _name(e) not in before for e in snap.actionable()) \
-        or any("?" in t and undoes(t) for t in texts)
-
-
-def says_yes(state: ExplorerState, el: Element, snap: Snapshot) -> bool:
-    return el.role in ("button", "link", "push button") and not NO_RX.match(el.name or "") and _answers_question(state, el, snap)
-
-
-async def _own_or_rule(state: ExplorerState, tool: str, text: str | None, el: Element | None, snap: Snapshot) -> tuple[bool, str]:
-    """(own, rule): whether an action deletes an item of this group, and the rule it would break."""
-    label = (text or "") if tool == "select" else (el.name or "") if el is not None else ""
-    own = _focused(state) and el is not None and tool in ("click", "double_click", "select") and undoes(label) \
-        and await _made_here(state, el, snap)
-    if own is False and el is not None and tool == "click" and says_yes(state, el, snap):
-        own = _focused(state)  # "Yes", "OK": the answer, in words that name no delete
-    rule = forbidden_by_rules(label, _rules(state))
-    return bool(own), "" if own and rule == OWN_ITEMS_RULE else rule
-
-
-async def _made_here(state: ExplorerState, el: Element, snap: Snapshot) -> bool:
-    """Whether a control that deletes is about an item this group added, one whose name no screen showed before it was
-    typed: "Delete demo task 1", the only Delete on the page of demo task 1, or the button of the question that came
-    up when such a control was pressed."""
-    from nightskill.generation.pipeline import _held_data
-
-    row = " ".join((el.attrs.get("context") or "").split()).lower()  # the row a bare "Delete" sits in
-    if sum(1 for e in snap.elements if e.role == el.role and _name(e) == _name(el)
-           and " ".join((e.attrs.get("context") or "").split()).lower() == row) != 1:
-        return False
-    if _answers_question(state, el, snap):
-        return True
-    title = " ".join([snap.window_title, *(f"{e.name} {e.value or ''}" for e in snap.elements
-                                           if e.role == "heading" or "text" in e.role)]).lower()
-
-    def about(name: str, text: str) -> bool:
-        return bool(re.search(rf"(?<!\w){re.escape(name.lower())}(?!\w)", text))
-    where = [_name(el)]
-    if len(_name(el).split()) == 1:
-        where += [row] if row else [title]
-    named = [t for t in typed_names(state.get("trace", [])) if any(about(t, w) for w in where)]
-    if not named:
-        return False
-    held = await _held_data(state["app"])
-    return not any(held(t) for t in named)
 
 
 def message_fields(snap: Snapshot) -> list[str]:
@@ -691,7 +640,7 @@ async def _llm_decide(state: ExplorerState, rt: Runtime, tried: set[str], todo_t
         perception=rt.perception, screen=snap.compact(90), todo=todo_text,
         dangerous_known=_dangerous_here(snap, await _known_dangerous(state["app"])),
         task=_focused(state), message_fields=message_fields(snap),
-        rules=_rules(state), yes=[e.label() for e in snap.actionable() if says_yes(state, e, snap)],
+        rules=_rules(state), last=last_controls(state, snap),
     )
     calls = 0
     tool_results = ""
@@ -993,6 +942,7 @@ async def _apply_decision(state: ExplorerState, rt: Runtime, d: ExplorerDecision
     queue: list[dict[str, Any]] = []
     priorities: list[dict[str, Any]] = []
     objective = state["group"]["objective"]
+    rules = _rules(state)
     for p in d.plan[:MAX_PLAN]:
         item = p.model_dump()
         if p.tool not in tools:
@@ -1011,8 +961,7 @@ async def _apply_decision(state: ExplorerState, rt: Runtime, d: ExplorerDecision
             if (el is not None and el.id in danger_ids) or _is_dangerous(el, objective) or keys in DANGER_KEYS or nav_danger:
                 await l3.write(kind="note", text=f"Skipped dangerous action: {action.describe()}", **common)
                 continue
-            _, rule = await _own_or_rule(state, p.tool, p.text, el, snap)
-            if rule:
+            if rule := forbidden_by_rules((p.text if p.tool == "select" else el.name if el is not None else "") or "", rules):
                 await l3.write(kind="note", text=f"Skipped {action.describe()}: the user's rule '{rule}'", **common)
                 continue
             # The plan is a deliberate sequence (for example 9 - 4 = then 6 * 3 =), so repeated or already
@@ -1092,13 +1041,9 @@ async def act(state: ExplorerState, config: RunnableConfig) -> dict[str, Any]:
             log.info("action_skipped", reason=err, item=item)
             return update
 
-    # Looked at again on the screen as it is now: the list has moved since the plan was made, and the next Delete button
-    # is about another item.
-    named = el
-    if named is None and action.selector:
-        named = Element(id="", role=action.selector.get("role") or "", name=action.selector.get("name") or "")
-    own, rule = await _own_or_rule(state, tool or "", item.get("text"), named, snap)
-    if rule:
+    # Looked at again: an action that is replayed was not checked when it was planned.
+    label = item.get("text") if tool == "select" else el.name if el is not None else (action.selector or {}).get("name")
+    if rule := forbidden_by_rules(label or "", _rules(state)):
         await l3.write(run_id=state["run_id"], app=state["app"], kind="note", agent_id=state["agent_id"], group_id=gid,
                        step=state.get("step", 0), text=f"Skipped {action.describe()}: the user's rule '{rule}'")
         return {**update, "queue": [], "nav": []}
@@ -1108,10 +1053,6 @@ async def act(state: ExplorerState, config: RunnableConfig) -> dict[str, Any]:
         for _ in range(menus_to_close(snap, sel.get("role") or "", sel.get("name") or "", sel.get("path") or "")):
             await rt.driver.act(Action(kind="key", keys="Escape"))
             await asyncio.sleep(0.2)
-    action.confirm = own
-    # Only a delete brings up the question: what is on the screen after the answer is no answer to it.
-    asks = own and named is not None and not _answers_question(state, named, snap)
-    update["asked"] = sorted({_name(e) for e in snap.elements}) if asks else None
     result = await rt.driver.act(action)
     describe = action.describe() + which_one(el, snap) + (f": {result.note}" if result.note else "")
     target = result.target.model_dump() if result.target else (el.model_dump() if el else None)

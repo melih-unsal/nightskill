@@ -735,7 +735,8 @@ async def _run(target: str, opts: LiteOptions, console: Console, ui: Path | None
         out = {"run_id": run_id, "app": app_name, "status": row["status"], "cost_usd": float(row.get("cost_usd") or 0),
                "seconds": time.monotonic() - started, "verified": verified, "untested": untested, "error": row.get("error"),
                "outputs": str(get_settings().outputs_dir / app_name),
-               "not_learned": ((row.get("summary") or {}).get("generation") or {}).get("not_learned") or []}
+               "not_learned": ((row.get("summary") or {}).get("generation") or {}).get("not_learned") or [],
+               "left": (((row.get("summary") or {}).get("generation") or {}).get("cleanup") or {}).get("left") or []}
         _summary(console, out)
         if opts.keep_open:
             console.print(f"The API{' and the control room' if ui else ''} stay up at {opts.api_url}. Ctrl-C to quit.")
@@ -789,6 +790,9 @@ def _summary(console: Console, out: dict[str, Any]) -> None:
     for x in out.get("not_learned") or []:
         console.print(f"[yellow]not learned[/]: {x['task']} ({x['tool']} failed, see report.md). Run the same command "
                       "with --new to try again.", highlight=False)
+    if out.get("left"):
+        console.print(f"[yellow]still in the app[/]: {', '.join(out['left'])}. nightskill added these examples while it learned "
+                      "and could not delete them: delete them yourself.", highlight=False)
     if out.get("error"):
         console.print(f"[red]error[/]: {str(out['error'])[:500]}")
     if Path(out["outputs"]).exists():

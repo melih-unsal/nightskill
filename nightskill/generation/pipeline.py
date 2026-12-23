@@ -22,10 +22,12 @@ from nightskill.config import get_app, get_settings
 from nightskill.db.engine import get_engine
 from nightskill.db.tables import cost_entries, memory_l2, memory_l3, runs, skills
 from nightskill.events import emit
+from nightskill.agents.safety import app_rules, forbidden_by_rules
 from nightskill.generation import render as R
-from nightskill.generation.specs import (QUERY_ROLES, SEARCH_NAME, CodegenOutput, ToolSpec, acts_for_real, annotate, clean_name,
-                                         deletes_what_was_there,
-                                         called_by_tests, confidence_from_evidence, reads_first, reads_only,
+from nightskill.generation.cleanup import clean_up, delete_tools, example_names
+from nightskill.generation.specs import (QUERY_ROLES, SEARCH_NAME, CodegenOutput, ToolSpec, acts_for_real, annotate, bulk_nobody_asked,
+                                         clean_name,
+                                         called_by_tests, name_the_row, no_item_named, confidence_from_evidence, reads_first, reads_only,
                                          grounding_problem, mark_untested, name_the_contact,
                                          simplify_batch,
                                          seen_controls, repeats_other_tool, same_steps, setup_problem,
@@ -433,7 +435,7 @@ def _test_fix_notes(failing: list[ToolSpec], ran: dict[str, Any], results: list[
     passed = ", ".join(t.name for t in usable or []) or "none"
     for t in failing:
         steps = "; ".join(" ".join(str(v) for k, v in st.model_dump().items()
-                                   if v not in (None, False, "") and k in ("op", "role", "name", "text", "keys", "source"))
+                                   if v not in (None, False, "") and k in ("op", "role", "name", "row", "text", "keys", "source"))
                           for st in t.steps)
         tests = []
         for i, case in enumerate(t.tests, start=1):
@@ -576,6 +578,12 @@ async def _option_siblings(app: str) -> Callable[[str], list[str]]:
     return option_siblings([list(s["elements"] or []) for s in await graph_store.all_states(app)])
 
 
+async def _typed(app: str) -> list[str]:
+    """What the explorers typed into the app."""
+    return [str((e["action"] or {}).get("text") or "") for e in await graph_store.all_edges(app)
+            if (e["action"] or {}).get("kind") == "type"]
+
+
 async def _held_data(app: str) -> Callable[[str], bool]:
     """Whether a value is data the app already holds: shown on an explored screen, not typed in by the explorer
     (what the explorer typed may be gone when a test starts from a fresh app).
@@ -623,7 +631,7 @@ async def _failure_notes(app: str, names: list[str], now: dict[str, str] | None 
     notes = []
     for name, spec, reason in rows:
         steps = "; ".join(
-            " ".join(str(v) for k, v in st.items() if v not in (None, False, "") and k in ("op", "role", "name", "text", "keys", "source"))
+            " ".join(str(v) for k, v in st.items() if v not in (None, False, "") and k in ("op", "role", "name", "row", "text", "keys", "source"))
             for st in (spec or {}).get("steps", [])
         )
         said = (now or {}).get(name)  # a tool named by hand says nothing: why its last test failed says more
@@ -782,6 +790,7 @@ async def generate_for_run(run_id: str, app_name: str, only: list[str] | None = 
         "codegen_context", app=app_name, title=app.get("title", app_name), tool_hint=app.get("tool_hint", ""),
         knowledge=knowledge, skills=skill_text, screens=screens, edges=edges, app_prefix=prefix,
         results=render_results(results), outward=app.get("outward") or [], account=account_mode(),
+        no_delete=app.get("kind") == "web" and bool(forbidden_by_rules("Delete", app_rules(app))),
         support=app.get("support") or [], samples=samples.describe() if app.get("kind") != "web" else "",
         start=start[:300], lessons=lesson_store.render(await lesson_store.app_toolkit(app), "build"),
         first_screen=first, forms=describe_forms([t for t in forms_of(run_settings, prefix) if not only or t.name in kept],
@@ -824,12 +833,14 @@ async def generate_for_run(run_id: str, app_name: str, only: list[str] | None = 
                     st.source = "page"
         return out
 
-    asked_own: set[str] = set()  # tools that delete whose test was sent back for deleting what it did not add
+    rules = app_rules(app)
 
     def check(batch: list[ToolSpec], others: dict[str, ToolSpec]) -> tuple[list[ToolSpec], dict[str, str]]:
         ok, bad = [], {}
         for t in batch:
-            outward = bool(t.untested or acts_for_real(t))
+            if web:
+                name_the_row(t, seen_ui)
+            outward = bool(t.untested or acts_for_real(t, rules))
             # A tool that acts for real never runs its test, so only its steps are checked, not how strong its test is.
             steps_only = t.model_copy(update={"tests": []}) if outward else t
             reason = (validate_spec(steps_only, allowed, results, cap_ids, toggles, seen_ui, stateless)
@@ -847,13 +858,8 @@ async def generate_for_run(run_id: str, app_name: str, only: list[str] | None = 
         names = {t.name: t for t in ok} | others
         for t in list(ok):
             problem = setup_problem(t, names, held) or repeats_other_tool(t, names)
-            if not problem and (why := deletes_what_was_there(annotate(t.model_copy(deep=True), flagged), app, held)):
-                if t.name in asked_own:  # it was told once: the tool ships on its evidence, its test never runs
-                    annotate(t, flagged)
-                    t.untested = f"can delete what is yours ({t.destructive_why}), and no test was found that deletes only what it added"
-                    continue
-                asked_own.add(t.name)
-                problem = why
+            if not problem and acts_for_real(t, rules):
+                problem = no_item_named(t) or (bulk_nobody_asked(t, app["targets"]) if app.get("focused") else None)
             if problem:
                 bad[t.name] = problem
                 ok.remove(t)
@@ -999,7 +1005,7 @@ async def generate_for_run(run_id: str, app_name: str, only: list[str] | None = 
 
     if rejected and app.get("focused") and not only:
         # A task the user asked for whose tool failed the checks twice is not given up: one more look, another way.
-        lost = without_tool(app["targets"], app, [*kept.values(), *candidates])
+        lost = without_tool(app["targets"], app, [*kept.values(), *candidates], [t for t in specs if t.name in rejected])
         if lost:
             await emit(run_id, "generation", {"phase": "codegen_missing", "capabilities": lost})
             built = {**kept, **{t.name: t for t in candidates}}
@@ -1010,12 +1016,6 @@ async def generate_for_run(run_id: str, app_name: str, only: list[str] | None = 
             now = {t.name for t in extra}
             specs = [t for t in specs if t.name not in now] + [t for t in extra if t.name not in built]
             rejected = {**{n: r for n, r in rejected.items() if n not in {t.name for t in added}}, **bad}
-
-    again = [t for t in specs if t.name in asked_own and t.name in rejected and not any(c.name == t.name for c in candidates)]
-    if again:  # right steps, and still no test that deletes only its own item: it ships untested, not dropped
-        added, _ = check(again, {**kept, **{t.name: t for t in candidates}})
-        candidates += added
-        rejected = {n: r for n, r in rejected.items() if n not in {t.name for t in added}}
 
     if not only and not app.get("focused"):
         # A run for the user's targets builds those and stops there.
@@ -1070,7 +1070,7 @@ async def generate_for_run(run_id: str, app_name: str, only: list[str] | None = 
     untested_ok: list[ToolSpec] = []
     untested_low: list[ToolSpec] = []
     for t in [*candidates, *kept.values()]:
-        why = t.untested or acts_for_real(t)
+        why = t.untested or acts_for_real(t, rules)
         if not why:
             continue
         if t.name not in kept:
@@ -1095,6 +1095,8 @@ async def generate_for_run(run_id: str, app_name: str, only: list[str] | None = 
     e2e_result: dict[str, Any] = {"status": "skipped", "reason": "no verified tool"}
     server_dir = None
     fixed_by_test: list[str] = []
+    example_values: list[str] = []
+    cleanup: dict[str, list[str]] = {"removed": [], "left": []}
     if candidates:
         # Tools that only read are verified first: the tests of the tools that change the app check with them.
         candidates = reads_first(candidates)
@@ -1142,6 +1144,8 @@ async def generate_for_run(run_id: str, app_name: str, only: list[str] | None = 
                 if fresh["status"] not in ("not_needed", "kept"):
                     log.info("test_login", run_id=run_id, **fresh)
                 names = [t.name for t in (pending if round_ else testable)]
+                example_values += [a.value for t in (pending if round_ else testable) for case in t.tests
+                                   for a in [*case.args, *(x for call in case.setup for x in call.args)]]
                 shards = [names[i::len(slots)] for i in range(len(slots))]
                 trace_file(server_dir).unlink(missing_ok=True)  # an earlier generation's calls are not this round's
                 parts = await asyncio.gather(*(
@@ -1214,13 +1218,6 @@ async def generate_for_run(run_id: str, app_name: str, only: list[str] | None = 
                 fixed, still = check(answers_to(retry, [f.name for f in failing], failing), others)
                 for name, why in still.items():
                     reasons[name] = f"{reasons.get(name, '')[:300]} (fix rejected: {why})"
-                for t in [t for t in fixed if t.untested]:  # its test would delete what it did not add: never run
-                    fixed.remove(t)
-                    candidates = [c for c in candidates if c.name != t.name]
-                    confidence_from_evidence(t, seen_ui, seen_css)
-                    ships = t.confidence >= min_conf
-                    (untested_ok if ships else untested_low).append(mark_untested(t, t.untested or ""))
-                    status[t.name] = "untested" if ships else "failed"
                 if not fixed:
                     break
                 candidates = [t for t in candidates if t.name not in {f.name for f in fixed}] + fixed
@@ -1249,6 +1246,11 @@ async def generate_for_run(run_id: str, app_name: str, only: list[str] | None = 
                 # Nothing passed: the server written for the tests does not ship. Left in place, its tools read
                 # as verified ones to the next run, which kept them instead of its own.
                 R.unship(server_dir)
+            examples = example_names([*await _typed(app_name), *example_values])
+            if examples and app.get("kind") == "web" and not account_mode():  # a site keeps what learning added
+                await emit(run_id, "generation", {"phase": "cleanup"})
+                await refresh_login(driver, app)
+                cleanup = await clean_up(R.app_runtime_spec(app), examples, delete_tools([*verified, *untested_ok]), slot.api_url)
             if verified and (e2e if e2e is not None else True):
                 task, expect = e2e_case(app_name, verified[0])
                 await refresh_login(driver, app)
@@ -1293,7 +1295,8 @@ async def generate_for_run(run_id: str, app_name: str, only: list[str] | None = 
         e2e_result = {"status": "skipped", "reason": "no new tool to test: the shipped tools were verified before"}
     tools_out, test_results, e2e_result = merge_previous(previous, tools_out, test_results, e2e_result)
     lost_tasks = not_learned(run_settings.get("targets") or [], app, tools_out)
-    report = await write_report(run_id, app, tools_out, l2_items, graph, e2e_result, test_results, missing, lost_tasks)
+    report = await write_report(run_id, app, tools_out, l2_items, graph, e2e_result, test_results, missing, lost_tasks,
+                                cleanup["left"])
     try:  # what this run's report shows about apps of its toolkit, for the next one (memory/lessons.py)
         await lesson_store.learn_from_run(run_id, app, test_results)
     except Exception as exc:  # noqa: BLE001 - lessons only help: never at the cost of the run's tools
@@ -1308,6 +1311,7 @@ async def generate_for_run(run_id: str, app_name: str, only: list[str] | None = 
         "report": str(report),
         "missing": missing,
         "not_learned": lost_tasks,
+        "cleanup": cleanup,
         "fixed_by_test": fixed_by_test,
         "tests": test_results,
     }
@@ -1318,27 +1322,47 @@ async def generate_for_run(run_id: str, app_name: str, only: list[str] | None = 
     return result
 
 
-def without_tool(tasks: list[str], app: dict[str, Any], tools: Iterable[ToolSpec | dict[str, Any]]) -> list[str]:
-    """The tasks that none of the tools is about, by the words of their names and descriptions."""
-    from nightskill.agents.research import generic_words, relevant
+def without_tool(tasks: list[str], app: dict[str, Any], tools: Iterable[ToolSpec | dict[str, Any]],
+                 failed: Iterable[ToolSpec | dict[str, Any]] = ()) -> list[str]:
+    """The tasks that none of the tools is about, by the words of their names and descriptions. A tool that failed and
+    fits the task better says that it is missing: "send a message to a contact" does not read the messages of a contact."""
+    from nightskill.agents.research import generic_words, relevant, words
 
     ignore = generic_words(app.get("targets") or tasks, app.get("title") or app.get("name") or "")
-    rows = [t if isinstance(t, dict) else {"name": t.name, "description": t.description} for t in tools]
-    # Without the other tools a description names: "the title to pass to todo_delete_task" does not delete.
-    about = [f"{t['name'].replace('_', ' ')} " + re.sub(r"\b[a-z0-9]+(?:_[a-z0-9]+)+\b", " ", t.get("description") or "")
-             for t in rows]
-    return [g for g in tasks if not any(relevant(a, [g], strong=True, ignore=ignore) for a in about)]
+
+    def about(t: ToolSpec | dict[str, Any]) -> tuple[str, str]:
+        name, description = (t["name"], t.get("description")) if isinstance(t, dict) else (t.name, t.description)
+        # Without the other tools a description names: "the title to pass to todo_delete_task" does not delete.
+        return name.replace("_", " "), re.sub(r"\b[a-z0-9]+(?:_[a-z0-9]+)+\b", " ", description or "")
+
+    ships, lost = [about(t) for t in tools], [about(t) for t in failed]
+    named = {w for name, _ in ships for w in words(name)}
+
+    def fits(task: str, tool: tuple[str, str]) -> int:
+        return len(words(task) & words(" ".join(tool)))
+
+    def missing(task: str) -> bool:
+        if not any(relevant(" ".join(t), [task], strong=True, ignore=ignore) for t in ships):
+            return True
+        best = max(fits(task, t) for t in ships)
+        return any(fits(task, t) > best and (words(task) & words(t[0])) - named for t in lost)
+
+    return [g for g in tasks if missing(g)]
 
 
 def not_learned(tasks: list[str], app: dict[str, Any], tools: list[dict[str, Any]]) -> list[dict[str, str]]:
     """The tasks the user asked for that ended without a tool, with why. Only those a failed tool was about: a task
     in other words than its tool ("bul" and "find") is not called missing."""
+    from nightskill.agents.research import words
+
     ships = [t for t in tools if t["status"] in ("verified", "untested")]
+    failed = [t for t in tools if t["status"] == "failed"]
     out = []
-    for g in without_tool(tasks, app, ships):
-        failed = next((t for t in tools if t["status"] == "failed" and not without_tool([g], app, [t])), None)
-        if failed:
-            out.append({"task": g, "tool": failed["name"], "reason": str(failed.get("reason") or "")[:300]})
+    for g in without_tool(tasks, app, ships, failed):
+        about = [t for t in failed if not without_tool([g], app, [t])]
+        if about:
+            t = max(about, key=lambda t: len(words(g) & words(f"{t['name'].replace('_', ' ')} {t.get('description') or ''}")))
+            out.append({"task": g, "tool": t["name"], "reason": str(t.get("reason") or "")[:300]})
     return out
 
 
@@ -1420,7 +1444,8 @@ def useful_facts(items: list[dict[str, Any]]) -> list[dict[str, Any]]:
 
 async def write_report(run_id: str, app: dict[str, Any], tools: list[dict[str, Any]], l2_items: list[dict[str, Any]],
                        graph: dict[str, Any], e2e: dict[str, Any], tests: dict[str, Any],
-                       missing: list[str] | None = None, lost: list[dict[str, str]] | None = None) -> Any:
+                       missing: list[str] | None = None, lost: list[dict[str, str]] | None = None,
+                       left: list[str] | None = None) -> Any:
     from nightskill.agents import todo
 
     from sqlalchemy import func
@@ -1474,6 +1499,9 @@ async def write_report(run_id: str, app: dict[str, Any], tools: list[dict[str, A
     if lost:
         lines += ["", "You asked for these and there is no tool for them yet:", ""] + [
             f"- {x['task']}: `{x['tool']}` failed. {x['reason']}" for x in lost]
+    if left:
+        lines += ["", "Examples nightskill added while it learned and could not delete. Delete them yourself:", ""] + [
+            f"- {x}" for x in left]
     if missing:
         lines += ["", "Wanted but not built (not enough evidence yet):", ""] + [f"- {m}" for m in missing]
     if danger:

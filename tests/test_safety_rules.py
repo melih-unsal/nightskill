@@ -1,18 +1,13 @@
 """The user's own rules in an app's goal: the explorer sees them, and a control they name is never pressed."""
 
-import asyncio
-
 import pytest
 
 from nightskill.agents.safety import (
     DEFAULT_RULE,
-    OWN_ITEMS_RULE,
     SITE_RULE,
     app_rules,
     forbidden_by_rules,
     goal_rules,
-    rules_for,
-    typed_names,
 )
 from nightskill.drivers.base import Element, Snapshot
 
@@ -53,19 +48,17 @@ def test_the_explorer_is_shown_the_rules_before_its_screen():
     assert "rules for this app" not in render("explorer_step", **base, rules=[])
 
 
-def test_a_delete_you_ask_for_is_learned_by_doing_it_on_an_own_item(monkeypatch):
+def test_a_delete_you_ask_for_is_never_pressed_on_a_site(monkeypatch):
     from nightskill.agents.app_finder import DEFAULT_GOAL
 
-    goal = {"goal": DEFAULT_GOAL.format(title="Tasks")}
-    assert app_rules(goal) == [DEFAULT_RULE]
-    for task in ("Delete a task", "bir görevi sil"):
-        assert rules_for(goal, task, focused=True) == [OWN_ITEMS_RULE]
-        assert rules_for(goal, task, focused=False) == [DEFAULT_RULE]  # nobody asked for it
-    assert rules_for(goal, "Add a task", focused=True) == [DEFAULT_RULE]
-    # Your own rule stands, and nothing is deleted in your own account.
-    assert rules_for({"goal": "Learn it. Never delete a part."}, "Delete a part", focused=True) == ["Never delete a part"]
-    monkeypatch.setenv("NIGHTSKILL_ACCOUNT_MODE", "1")
-    assert rules_for(goal, "Delete a task", focused=True) == [DEFAULT_RULE]
+    assert app_rules({"goal": DEFAULT_GOAL.format(title="Tasks")}, focused=True) == [DEFAULT_RULE]
+    site = {"kind": "web", "url": "http://127.0.0.1:8000/", "goal": "Learn everything."}
+    assert app_rules(site) == [] and app_rules(site, focused=True) == app_rules({**site, "focused": True}) == [SITE_RULE]
+    # Your own rule stands as you wrote it.
+    assert app_rules({**site, "goal": "Never delete a part."}, focused=True) == ["Never delete a part"]
+    for name in ("Clear completed", "Remove", "Görevi sil"):
+        assert forbidden_by_rules(name, [SITE_RULE]), name
+    assert not forbidden_by_rules("Clear search", [SITE_RULE])
 
 
 def test_the_rule_holds_for_a_button_in_another_language():
@@ -78,43 +71,9 @@ def _button(name: str, context: str = "", id: str = "e1") -> Element:
     return Element(id=id, role="button", name=name, actions=["click"], attrs={"context": context} if context else {})
 
 
-@pytest.mark.parametrize("el,others,title,asked,held,allowed", [
-    (_button("Delete demo task 1"), [], "Tasks", None, [], True),
-    (_button("Delete Buy milk"), [], "Tasks", None, [], False),
-    (_button("Delete demo task 1"), [], "Tasks", None, ["demo task 1"], False),  # it was there before
-    (_button("Delete demo task 12"), [], "Tasks", None, [], False),
-    (_button("Delete", "demo task 1 open"), [_button("Delete", "Buy milk open", "e2")], "Tasks", None, [], True),
-    (_button("Delete", "Buy milk open"), [_button("Delete", "demo task 1 open", "e2")], "Tasks", None, [], False),
-    (_button("Delete"), [], "demo task 1 | Tasks", None, [], True),  # the page of the item
-    (_button("Delete"), [], "Buy milk | Tasks", None, [], False),
-    (_button("Delete"), [_button("Delete", id="e2")], "demo task 1 | Tasks", None, [], False),  # which one?
-    (_button("Yes, delete"), [_button("Cancel", id="e2")], "Tasks", ["add", "delete demo task 1"], [], True),  # the question
-    (_button("Delete"), [], "Tasks", ["cancel", "yes, delete"], [], False),  # the list is back: another item's button
-    (_button("Delete Buy milk"), [], "Tasks", ["delete", "back"], [], False),  # its page closed, the list shows
-    (_button("Delete Buy milk"), [], "Tasks", ["add", "delete buy milk"], [], False),
-])
-def test_only_what_the_group_added_is_deleted(monkeypatch, el, others, title, asked, held, allowed):
-    from nightskill.agents import subagent
-    from nightskill.generation import pipeline
-
-    async def held_data(app):
-        return lambda value: value in held
-
-    monkeypatch.setattr(pipeline, "_held_data", held_data)
-    state = {"app": "t", "asked": asked, "group": {"budget": {"focused": True}},
-             "trace": ["type 'demo task 1' into textbox 'New task' -> x", "type 'Buy milk' into searchbox 'Search' -> x"]}
-    snap = Snapshot(app="t", driver="browser", window_title=title, elements=[el, *others])
-    assert asyncio.run(subagent._made_here(state, el, snap)) is allowed
-
-
-def test_what_was_typed_into_a_search_was_not_added():
-    assert typed_names(["type 'demo task 1' into textbox 'New task'", "type 'Buy milk' into searchbox 'Search'",
-                        "click button 'Add'"]) == ["demo task 1"]
-
-
 def test_nothing_that_is_on_a_public_site_is_deleted_whatever_the_goal_says():
     site = {"kind": "web", "url": "https://8.8.8.8/app", "goal": "Learn everything."}
-    assert app_rules(site) == [SITE_RULE] and rules_for(site, "Delete a contact", focused=True) == [OWN_ITEMS_RULE]
+    assert app_rules(site) == [SITE_RULE]
     assert app_rules({**site, "goal": "Never delete a contact."}) == ["Never delete a contact"]
     for url in ("http://todoapp/", "http://127.0.0.1:8000/", "http://localhost:3000"):  # a place to try things
         assert app_rules({**site, "url": url}) == [], url
@@ -130,17 +89,80 @@ def test_the_trace_says_which_of_several_delete_buttons_was_pressed():
     assert which_one(own, Snapshot(app="t", driver="browser", elements=[own])) == "" and which_one(None, snap) == ""
 
 
-def test_the_question_about_an_own_item_is_answered_with_yes():
-    from nightskill.agents.subagent import says_yes
+def test_a_delete_task_ends_with_its_button_on_the_screen():
+    from nightskill.agents.subagent import last_controls
     from nightskill.prompts import render
 
-    yes, no = _button("Yes, delete"), _button("Cancel", id="e2")
-    snap = Snapshot(app="t", driver="browser", elements=[yes, no], texts=["Delete this task?"])
-    asked = {"asked": ["add", "delete"]}
-    assert says_yes(asked, yes, snap) and not says_yes(asked, no, snap)
-    assert not says_yes({"asked": None}, yes, snap)  # it did not press its own item's button
+    snap = Snapshot(app="t", driver="browser", elements=[_button("Add"), _button("Delete", "Buy milk Delete"),
+                                                         _button("Delete", "Call the bank Delete", "e2")])
+    app = {"kind": "web", "url": "http://127.0.0.1:8000/", "goal": ""}
+    state = {"app_spec": app, "group": {"objective": "Delete a task", "title": "", "budget": {"focused": True}}}
+    last = last_controls(state, snap)
+    assert last == ["button 'Delete' in the row 'Buy milk'", "button 'Delete' in the row 'Call the bank'"]
+    assert last_controls({**state, "group": {**state["group"], "objective": "Add a task"}}, snap) == []
     base = dict(group_key="A", title="t", objective="Delete a task", step=3, max_steps=20, l1="", recent="", known="",
                 perception="accessibility", screen="", todo="", dangerous_known="", task=True, message_fields=[], tool_results="",
-                rules=[OWN_ITEMS_RULE])
-    assert "Do not cancel" in render("explorer_step", **base, yes=[yes.label()])
-    assert "Do not cancel" not in render("explorer_step", **base, yes=[])
+                rules=[SITE_RULE])
+    assert "This is where the task ends" in render("explorer_step", **base, last=last)
+    assert "This is where the task ends" not in render("explorer_step", **base, last=[])
+
+
+def test_a_tool_that_deletes_says_which_one_and_is_not_tested_on_a_site():
+    from nightskill.generation.specs import Step, ToolSpec, acts_for_real, no_item_named, validate_spec
+    from nightskill.runtime.ns_runtime import reaches_others
+
+    def tool(*steps: dict) -> ToolSpec:
+        return ToolSpec.model_validate({"name": "todo_delete", "description": "d", "returns": "r", "tests": [], "steps": [
+            *steps, {"op": "read", "source": "items"}], "params": [{"name": "title", "type": "string", "description": "t"}]})
+
+    bare = {"op": "click", "role": "button", "name": "Delete"}
+    why = acts_for_real(tool(bare), [SITE_RULE])
+    assert why and "does not come back" in why and not reaches_others(why) and acts_for_real(tool(bare), []) is None
+    assert "row" in (no_item_named(tool(bare)) or "")
+    assert no_item_named(tool({"op": "click", "role": "listitem", "name": "{title} Delete"}, {"op": "key", "keys": "Tab"}, bare))
+    named = tool({**bare, "row": "{title}", "css": "#del-1"})
+    assert no_item_named(named) is None and named.steps[0].css is None  # that button is one item's
+    assert "never used" not in (validate_spec(named, set()) or "")  # the row uses the argument
+    assert no_item_named(tool({**bare, "name": "Delete {title}"})) is None
+    assert no_item_named(tool({"op": "click", "role": "link", "name": "{title}"}, bare)) is None
+    assert Step.model_validate(bare).row is None
+
+
+def test_delete_all_ships_only_when_a_task_says_so():
+    from nightskill.generation.specs import ToolSpec, bulk_nobody_asked
+
+    def tool(name: str, row: str | None = None) -> ToolSpec:
+        return ToolSpec.model_validate({"name": "t", "description": "d", "returns": "r", "tests": [], "params": [],
+                                        "steps": [{"op": "click", "role": "button", "name": name, "row": row}]})
+
+    for name in ("Delete all", "Clear completed", "Tümünü sil"):
+        assert bulk_nobody_asked(tool(name), ["delete a task"]), name
+    assert bulk_nobody_asked(tool("Delete all"), ["delete all tasks"]) is None
+    assert bulk_nobody_asked(tool("Delete", "{title}"), ["delete a task"]) is None
+    assert bulk_nobody_asked(tool("Delete {title}"), ["delete a task"]) is None
+
+
+@pytest.mark.parametrize("names,name,row", [
+    ({"Delete", "Delete all", "Add"}, "Delete", "{title}"),  # a plain Delete in every row
+    ({"Delete Buy milk", "Delete all"}, "Delete {title}", None),
+    ({"Delete Buy milk", "Delete"}, "Delete {title}", None),  # the plain one is on the item's own page
+])
+def test_a_plain_delete_is_found_by_its_row(names, name, row):
+    from nightskill.generation.specs import ToolSpec, name_the_row
+
+    t = ToolSpec.model_validate({"name": "todo_delete", "description": "d", "returns": "r", "tests": [], "steps": [
+        {"op": "click", "role": "button", "name": "Delete {title}"}], "params": [{"name": "title", "type": "string", "description": "t"}]})
+    name_the_row(t, {"button": names})
+    assert (t.steps[0].name, t.steps[0].row) == (name, row)
+
+
+@pytest.mark.parametrize("item,found", [("Buy milk", "e1"), ("buy MILK", "e1"), ("Buy milk and eggs", "e2"), ("bank", "e3"),
+                                        ("milk", None), ("Pay rent", None), ("", None)])
+def test_the_button_in_the_row_of_an_item(item, found):
+    from nightskill.runtime.ns_runtime import in_row
+
+    rows = [_button("Delete", "Buy milk Delete"), _button("Delete", "Buy milk and eggs Delete", "e2"),
+            _button("Delete", "Call the bank tomorrow Delete", "e3")]
+    el = in_row([e.model_dump() for e in rows], "button", "Delete", item)
+    assert (el["id"] if el else None) == found
+    assert in_row([rows[2].model_dump()], "button", "Delete", "Buy milk") is None  # the only one left is another item's

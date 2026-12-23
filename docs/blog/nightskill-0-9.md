@@ -109,8 +109,10 @@ claude mcp add nightskill-teach -- nightskill teach --mcp
   `nightskill policy APP --mode ask-destructive` brings the old behaviour back ([Safety](../safety.md)).
 - **Learning still sends nothing.** A message, a post or an order is learned up to its last control, which is never pressed.
   Its tool is not tested, and says so.
-- **It learns a delete to its end, and leaves your data alone.** Asked to learn "delete a task", nightskill adds a task,
-  deletes that one and answers the question that comes up. On a public site it deletes nothing that was there before.
+- **It learns a delete without pressing it.** Asked to learn "delete a task" on a website, nightskill stops at the button and
+  notes whose row it is in. When you use the tool, it presses the button and answers what the app asks: a plain yes or no by
+  itself, anything else ("Type DELETE to go on") with a small model, when a key is there. Then it looks whether the item is gone.
+- **It cleans up.** Examples it added to a site for other tasks are deleted after the tests, and what is left is named.
 - **`learn -t` runs on Claude Haiku 5.5 alone.** The tools for the tasks you name are written by the small model too. On a
   CRM, a to-do list and a messenger every task became a tool, for $0.02 to $0.08 a run
   ([the numbers](../models.md)). When a whole app is learned, Claude Sonnet 5.5 still writes the tools.
