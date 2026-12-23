@@ -455,6 +455,16 @@ SNAPSHOT_JS = r"""
 """
 
 
+def upload_file(path: str) -> tuple[str, str | None]:
+    """The file to upload, or why not. Hidden files and folders (.ssh, .env) hold keys: they are never uploaded."""
+    file = Path(path.strip()).expanduser()
+    if not path.strip() or not file.is_file():
+        return "", f"no file at {path!r}: give the full path of a file on this computer"
+    if any(p.startswith(".") for q in (file.absolute(), file.resolve()) for p in q.parts):
+        return "", f"{path!r} is a hidden file or in a hidden folder: such files are never uploaded"
+    return str(file.resolve()), None
+
+
 NO_LOGIN = ("not submitted: you chose not to log in to this site, so its login form is never sent. "
             "Explore what is open without logging in")
 # Is the target inside an element the mouse hovers (a CSS :hover menu), or is the mouse on a mouse-over menu title
@@ -1345,7 +1355,10 @@ class BrowserDriver(UIDriver):
 
                 if await login_dom.guarded(self, loc):
                     return ActionResult(ok=False, error=NO_LOGIN, target=el)
-            if action.kind == "click" or action.kind == "focus":
+            if action.kind == "upload":
+                if why := await self._upload(loc, action.text or ""):
+                    return ActionResult(ok=False, error=why, target=el)
+            elif action.kind == "click" or action.kind == "focus":
                 if action.kind == "click":
                     await self._note_tick(loc, known)
                 await self._click(loc)
@@ -1382,6 +1395,27 @@ class BrowserDriver(UIDriver):
                 # the click did its job, and the agent is back in the window under it.
                 return ActionResult(ok=True)
             return ActionResult(ok=False, error=_short_error(exc))
+
+    async def _upload(self, loc: Any, path: str) -> str | None:
+        """Gives a file to a control that asks for one: the file field itself, its label, or a button that opens the
+        browser's file chooser. No window of the system opens. Returns why it could not."""
+        file, why = upload_file(path)
+        if why:
+            return why
+        own = (await loc.evaluate_handle(
+            "e => e.tagName === 'INPUT' && e.type === 'file' ? e : e.control && e.control.type === 'file' ? e.control : null")).as_element()
+        if own is not None:
+            await own.set_input_files(file)
+            return None
+        from playwright.async_api import TimeoutError as NoChooser
+
+        try:
+            async with self.page.expect_file_chooser(timeout=4000) as asked:
+                await self._click(loc)
+            await (await asked.value).set_files(file)
+        except NoChooser:
+            return "it asks for no file: no file chooser opened after the click"
+        return None
 
     async def _click(self, loc: Any) -> None:
         """A click, also when a notification (a toast in an aria-live region) has slid over the control: the

@@ -54,7 +54,8 @@ def _to_action(item: dict[str, Any], snap: Snapshot) -> tuple[Action | None, Ele
         if tool == "type":
             return Action(kind="type", x=c[0], y=c[1], text=item.get("text") or ""), el, None
         return Action(kind="click_xy", x=c[0], y=c[1]), el, None
-    kind = {"click": "click", "double_click": "double_click", "type": "type", "select": "select", "drag": "drag"}.get(tool or "")
+    kind = {"click": "click", "double_click": "double_click", "type": "type", "select": "select", "drag": "drag",
+            "upload": "upload"}.get(tool or "")
     if kind is None:
         return None, el, f"unknown action tool {tool}"
     # A one-line web field that holds text gets the new text in its place, as a person would type it: a second search

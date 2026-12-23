@@ -58,7 +58,7 @@ ACTIONABLE_ROLES = {
 TEXT_ROLES = {"label", "status bar", "heading", "paragraph", "static", "statictext", "text", "caption", "terminal"}
 
 ActionKind = Literal["click", "double_click", "type", "key", "select", "scroll", "click_xy", "focus", "wait", "navigate", "drag",
-                     "draw", "canvas_change"]
+                     "draw", "canvas_change", "upload"]
 DRAG_DEFAULT = (0.35, 0.35, 0.65, 0.65)
 
 
@@ -288,7 +288,7 @@ class Action(BaseModel):
             target = f"{self.selector.get('role')}|{self.selector.get('name')}|{self.selector.get('path')}"
         elif self.x is not None:
             target = f"xy:{self.x // 20},{self.y // 20}"
-        arg = self.text if self.kind in ("type", "select", "navigate", "drag") else self.keys or ""
+        arg = self.text if self.kind in ("type", "select", "navigate", "drag", "upload") else self.keys or ""
         return f"{self.kind}:{target}:{arg or ''}"
 
     def describe(self) -> str:

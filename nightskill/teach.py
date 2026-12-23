@@ -35,7 +35,7 @@ from pydantic import BaseModel, Field
 
 from nightskill.record import RecordError, _snake
 
-ACTIONS = ("click", "double_click", "type", "select", "key", "drag", "draw", "open_url")
+ACTIONS = ("click", "double_click", "type", "select", "key", "drag", "draw", "open_url", "upload")
 SOURCES = {"web": ("page",), "desktop": ("rows", "items", "fields", "window", "texts")}
 SHOT_WIDTH = 900  # pixels: enough to read a dialog, small enough to keep a picture of each step
 MAX_SHOTS = 6  # pictures the description is written from: the first screen, the last one, and between
@@ -116,7 +116,7 @@ def detours(shown: list[Shown]) -> set[int]:
     i = 0
     while i < len(shown):
         back = next((j for j in range(len(shown) - 1, i - 1, -1) if shown[j].after == shown[i].before), None)
-        if back is not None and shown[i].before and not any(s.op in ("type", "draw") for s in shown[i:back + 1]):
+        if back is not None and shown[i].before and not any(s.op in ("type", "draw", "upload") for s in shown[i:back + 1]):
             out |= set(range(i, back + 1))
             i = back + 1
         else:
@@ -153,10 +153,12 @@ def notes_from_actions(task: str, shown: list[Shown]) -> Notes:
     name the task mentions."""
     inputs: list[Input] = []
     for s in shown:
-        value = (s.text if s.op in ("type", "select") else s.name if s.op in ("click", "double_click") else "") or ""
+        value = (s.text if s.op in ("type", "select", "upload") else s.name if s.op in ("click", "double_click") else "") or ""
         if not value.strip() or any(i.value == value for i in inputs):
             continue
-        if s.op == "type" or (s.role not in ("menu", "menu item") and len(value) >= 3 and _within(value, task)
+        if s.op == "upload":
+            inputs.append(_file_input(value, inputs))
+        elif s.op == "type" or (s.role not in ("menu", "menu item") and len(value) >= 3 and _within(value, task)
                               and any(_plain(o) != _plain(value) for o in s.others)):
             base = _snake(s.name if s.op != "click" and s.op != "double_click" else s.role or "") or "value"
             name, n = base, 2
@@ -167,6 +169,13 @@ def notes_from_actions(task: str, shown: list[Shown]) -> Notes:
     words = re.findall(r"[A-Za-z0-9]+", re.sub(r"['\"].*?['\"]", "", task))
     return Notes(name=_snake(" ".join(words[:4])) or "shown_task", description=task.strip(), inputs=inputs,
                  plan=[PlanStep(action=n, why=s.why) for n, s in enumerate(shown, 1)])
+
+
+def _file_input(path: str, inputs: list[Input]) -> Input:
+    name, n = "file", 2
+    while any(i.name == name for i in inputs):
+        name, n = f"file_{n}", n + 1
+    return Input(name=name, value=path, description="Full path of the file to upload, on this computer")
 
 
 def _plain(text: str | None) -> str:
@@ -246,7 +255,12 @@ def build(app: str, notes: Notes, shown: list[Shown], skip: set[int], source: st
     if not kept:
         raise TeachError("nothing was shown: no click, typed text or choice")
     used: dict[str, Input] = {}
-    for i in notes.inputs:
+    given = [i for i in notes.inputs if i.value]
+    for _, s in kept:  # the next time it is another file, also when the notes forgot that or wrote its name alone
+        if s.op == "upload" and s.text and not any(i.value == s.text for i in given):
+            given = [i for i in given if i.value not in (s.text or "")]
+            given.append(_file_input(s.text, given))
+    for i in given:
         name = _snake(i.name) or "value"
         if any(u.value == i.value for u in used.values()) and sum(s.op == "type" and s.text == i.value for _, s in kept) < 2:
             continue  # typed into a search, then clicked in its list: one input. A width and a height of 400 are two
@@ -481,7 +495,7 @@ class Lesson:
         if action not in ACTIONS:
             raise TeachError(f"unknown action {action!r}: use one of {', '.join(ACTIONS)}")
         # Only what the action uses: a model may fill in the rest too.
-        text = text if action in ("type", "select", "drag", "draw", "open_url") else ""
+        text = text if action in ("type", "select", "drag", "draw", "open_url", "upload") else ""
         keys = keys.strip() if action in ("key", "draw") else ""
         item = {"tool": action, "element_id": element.strip(), "text": text, "keys": keys}
         act, el, problem = _to_action(item, self.snap)
@@ -512,6 +526,8 @@ class Lesson:
         alike = [e for e in before.get("elements") or [] if el is not None and e.get("role") == el.role and e.get("name")]
         if el is not None and el.role == "table cell" and el.bbox:  # what else is in that column, not in that row
             column = [e for e in alike if e.get("bbox") and abs(e["bbox"][0] - el.bbox[0]) <= 2]
+            if pressed is not None and "insensitive" in pressed.states and any(s.op == "upload" for s in self.shown):
+                self.rt.wait_enabled(pressed.selector())
             alike = column if len({e["name"] for e in column}) > 1 else alike
         firsts = [(e.get("attrs") or {}).get("first") for e in alike]
         name, same = (el.name or None) if el else None, [e["name"] for e in alike]
@@ -689,7 +705,7 @@ class Lesson:
         source, expect = await asyncio.to_thread(self.result, notes)
         effects = await asyncio.to_thread(self.effects)
         unneeded = {p.action - 1 for p in notes.plan if not p.needed and 0 < p.action <= len(self.shown)}
-        still = {n for n, s in enumerate(self.shown) if s.before == s.after and s.op != "type"}
+        still = {n for n, s in enumerate(self.shown) if s.before == s.after and s.op not in ("type", "upload")}
         back = detours(self.shown)
         tries: list[set[int]] = []
         for skip in (unneeded | back | still, back, set()):  # the shortest first; everything that was done at last
@@ -777,7 +793,7 @@ class Move(BaseModel):
     why: str = Field("", description="what this action does for the task, in a few words")
     action: str = Field("", description="one of: " + ", ".join(ACTIONS))
     element: str = Field("", description="the id of the control on the screen now, such as e12")
-    text: str = Field("", description="the text to type, the option to choose, or the page to open")
+    text: str = Field("", description="the text to type, the option to choose, the page to open, or for upload the full path of the file")
     keys: str = Field("", description="for key: Return, Escape, ctrl+s")
 
 
@@ -969,7 +985,8 @@ def mcp_server(outputs: Path) -> Any:
     @mcp.tool
     async def act(action: str, why: str, element: str = "", text: str = "", keys: str = "") -> str:
         """One action in the app: click, double_click, type (text), select (text: the option), key (keys: Return,
-        ctrl+s), open_url (text: a path of the site), drag or draw (text: points). `element` is an id from the screen
+        ctrl+s), open_url (text: a path of the site), drag or draw (text: points), upload (element: what asks for a file;
+        text: the full path of a file that the task names). `element` is an id from the screen
         as it is now, `why` says what the action does for the task. Returns what changed, and the new screen."""
         free()
         try:

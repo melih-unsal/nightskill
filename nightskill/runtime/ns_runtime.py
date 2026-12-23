@@ -467,6 +467,22 @@ def _find_row(action: dict[str, Any], wait: float | None) -> dict[str, Any]:
         time.sleep(0.4)
 
 
+UPLOAD_WAIT = 180.0
+_uploading = False  # a file was given to the page, and nothing was clicked since
+
+
+def wait_enabled(selector: dict[str, Any]) -> None:
+    """After an upload: waits while the control is there and grey. A page takes "Post" only once the file has arrived."""
+    until = time.monotonic() + UPLOAD_WAIT
+    while time.monotonic() < until:
+        el = _find(snapshot(), selector)
+        if el is None or "insensitive" not in (el.get("states") or []):
+            return
+        time.sleep(1)
+    raise ToolError(f"{selector.get('role')} '{selector.get('name')}' stayed grey for {UPLOAD_WAIT:.0f} s after the upload, "
+                    "so it was not pressed. Tell the user")
+
+
 def _act(action: dict[str, Any], wait: float | None = None) -> dict[str, Any]:
     if (action.get("selector") or {}).get("row") is not None:  # an empty one too: it must not become the first row's
         action = _find_row(action, wait)
@@ -1223,6 +1239,7 @@ def run_steps(steps: list[dict[str, Any]], params: dict[str, Any]) -> str:
 
 def _run_steps(steps: list[dict[str, Any]], params: dict[str, Any]) -> str:
     output = "ok"
+    global _uploading
     measure = False  # a draw's note is what the tool returns, and steps came after the draw
     i, path_end, path = 0, -1, ()
     while i < len(steps):
@@ -1259,8 +1276,14 @@ def _run_steps(steps: list[dict[str, Any]], params: dict[str, Any]) -> str:
             except ToolError as exc:
                 if "not found" not in str(exc):
                     raise
+        elif op == "upload":  # web: gives a file of this computer to a control that asks for one
+            _act({"kind": "upload", "selector": _selector(step, params), "text": _fill(step.get("text"), params)})
+            _uploading = True
         elif op in ("click", "double_click", "select", "drag"):
             sel = _selector(step, params)
+            if _uploading and op == "click":
+                wait_enabled(sel)
+                _uploading = False
             if op == "select" and step.get("choices"):
                 sel = _shown_as(sel, step["choices"])
             asks = _answer and op == "click" and not any(st.get("op") == "click" for st in steps[i:])
