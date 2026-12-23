@@ -438,6 +438,12 @@ class Lesson:
         self.answer = ""  # what the tool should read at the end, as the demonstration left it
 
     def start(self) -> str:
+        if self.app.get("kind") == "web":
+            from nightskill import accounts
+
+            if profile := accounts.profile_for(self.app.get("url") or ""):  # you signed in to this site before
+                accounts.release(profile)  # a tool may have its window open, and a profile opens once at a time
+                self.app["account"] = True
         self.slot = Slot(self.app)
         try:
             self.rt.reset_app(self.app)
@@ -502,7 +508,11 @@ class Lesson:
         if act is None:
             raise TeachError(problem or f"{action} is not possible here")
         if el is not None and (el.attrs.get("type") == "password" or "password" in el.role):
-            raise TeachError("a password would be kept in the tool: sign in first (nightskill login), then show the task")
+            raise TeachError("a password would be kept in the tool: sign in first (nightskill teach URL --account opens a "
+                             "window for it), then show the task")
+        if action == "upload" and not (text.strip() and text.strip() in self.task):
+            # What a page says is no reason to give it a file of yours.
+            raise TeachError(f"refused: only a file that the task names with its full path is uploaded, not {text!r}")
         # Enter or space presses the control that has the focus: a key is no way around a control that is refused.
         pressed = el if action != "key" else next((e for e in self.snap.elements if "focused" in e.states and e.actions), None) \
             if re.search(r"(^|\+)(return|enter|kp_enter|space)$", keys.strip(), re.I) else None
@@ -516,6 +526,8 @@ class Lesson:
         act.confirm = el is not None and action in ("click", "double_click") and bool(DESTROY_RX.search(el.name or ""))
         before, was = self.raw, signature(self.raw)
         try:
+            if pressed is not None and "insensitive" in pressed.states and any(s.op == "upload" for s in self.shown):
+                self.rt.wait_enabled(pressed.selector())
             self.rt._act(act.model_dump(exclude_none=True, exclude={"element_id"}), wait=2)
         except Exception as exc:  # noqa: BLE001 - what the app or its driver says is what the agent has to hear
             self.look()
@@ -526,8 +538,6 @@ class Lesson:
         alike = [e for e in before.get("elements") or [] if el is not None and e.get("role") == el.role and e.get("name")]
         if el is not None and el.role == "table cell" and el.bbox:  # what else is in that column, not in that row
             column = [e for e in alike if e.get("bbox") and abs(e["bbox"][0] - el.bbox[0]) <= 2]
-            if pressed is not None and "insensitive" in pressed.states and any(s.op == "upload" for s in self.shown):
-                self.rt.wait_enabled(pressed.selector())
             alike = column if len({e["name"] for e in column}) > 1 else alike
         firsts = [(e.get("attrs") or {}).get("first") for e in alike]
         name, same = (el.name or None) if el else None, [e["name"] for e in alike]
@@ -715,7 +725,7 @@ class Lesson:
         leave = self.way_out()
         for n, skip in enumerate(tries, 1):
             spec = build(self.app["name"], notes, self.shown, skip, source, expect, leave)
-            why = acts_for_real(spec)
+            why = acts_for_real(spec, own_account=bool(self.app.get("account")))
             if not why and spec.destructive and self.app.get("kind") == "web":
                 # A desktop app starts again from a copy; what is deleted on a site is gone, and so would be the next one.
                 why = f"{spec.destructive_why or 'removes data'}, and a site does not bring back what a test deletes"

@@ -892,13 +892,39 @@ def app_url(target: str) -> str:
     return str((load_apps_config().get(target.strip()) or {}).get("url") or "")
 
 
+def account_window(url: str, console: Console) -> tuple[Path, bool]:
+    """nightskill's own browser window for the site at `url`, with you signed in: you do that once, in the window. The
+    profile it is kept in, and whether you are signed in there."""
+    from nightskill import accounts
+    from nightskill.demo.run import has_screen
+
+    if not has_screen():
+        raise LiteError("--account opens a browser window to sign in, and there is no screen here (no DISPLAY)",
+                        "run it on your own computer, or leave out --account")
+    profile = accounts.profile_dir(url)
+    accounts.release(profile)  # the learned tools may have it open in the background
+    if accounts.signed_in(url):
+        console.print(f"[green]account[/] signed in before: using nightskill's window for {accounts.host_of(url)} "
+                      f"({profile}). To sign in again: nightskill session delete {accounts.host_of(url)}",
+                      soft_wrap=True, highlight=False)
+        return profile, True
+    if not sys.stdin.isatty():
+        raise LiteError(f"signing in to {url} needs you at the terminal", "run it in a terminal once; later runs "
+                        "use the kept sign-in")
+    ok = asyncio.run(accounts.sign_in_window(url, profile, lambda m: console.print(f"[yellow]sign in[/] {m}",
+                                                                                     soft_wrap=True, highlight=False)))
+    console.print(f"[green]account[/] signed in; later runs and the tools use this window's profile ({profile})"
+                  if ok else "[yellow]account[/] skipped: it goes on in the window without a sign-in",
+                  soft_wrap=True, highlight=False)
+    return profile, ok
+
+
 def prepare_account(target: str, desktop: bool, opts: LiteOptions, console: Console) -> None:
     """--account: the app signed in as you, in a separate window on this computer. A web app gets a browser window
     with a profile kept for its site (you sign in there once); a desktop app on Linux runs with your own HOME on
     a private desktop shown as a window; on a Mac it already is your app on this screen."""
     from nightskill import accounts
     from nightskill.config import load_apps_config
-    from nightskill.demo.run import has_screen
     from nightskill.drivers.base import ACCOUNT_ENV
 
     # The drivers refuse what would act in the account for real (Send, Post, Delete, typing a message...).
@@ -908,26 +934,9 @@ def prepare_account(target: str, desktop: bool, opts: LiteOptions, console: Cons
         if not url:
             raise LiteError(f"{target} has no link to sign in at", "pass the app's link: nightskill learn https://... "
                             "--lite --account")
-        if not has_screen():
-            raise LiteError("--account opens a browser window to sign in, and there is no screen here (no DISPLAY)",
-                            "run it on your own computer, or leave out --account")
-        profile = accounts.profile_dir(url)
-        accounts.release(profile)  # the learned tools may have it open in the background
+        profile, _ = account_window(url, console)
         opts.show_browser = True
         opts.extra_env["NIGHTSKILL_BROWSER_PROFILE_DIR"] = str(profile)
-        if accounts.signed_in(url):
-            console.print(f"[green]account[/] signed in before: using nightskill's window for {accounts.host_of(url)} "
-                          f"({profile}). To sign in again: nightskill session delete {accounts.host_of(url)}",
-                          soft_wrap=True, highlight=False)
-            return
-        if not sys.stdin.isatty():
-            raise LiteError(f"signing in to {url} needs you at the terminal", "run it in a terminal once; later runs "
-                            "use the kept sign-in")
-        ok = asyncio.run(accounts.sign_in_window(url, profile, lambda m: console.print(f"[yellow]sign in[/] {m}",
-                                                                                         soft_wrap=True, highlight=False)))
-        console.print(f"[green]account[/] signed in; later runs and the tools use this window's profile ({profile})"
-                      if ok else "[yellow]account[/] skipped: the run goes on in the window without a sign-in",
-                      soft_wrap=True, highlight=False)
         return
     here = host_platform()
     if here == "macos":
