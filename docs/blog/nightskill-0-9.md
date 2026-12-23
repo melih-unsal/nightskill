@@ -102,6 +102,18 @@ claude mcp add nightskill-teach -- nightskill teach --mcp
 - **Codex does not give up on the tests.** It waits 60 seconds for a tool; `save_tool` now answers after 40 at the
   latest, and the new `test_result` brings the rest.
 
+## 0.9.11: a saved login is enough
+
+- **`nightskill credentials set URL` now serves `teach` and the tools too**, not only `learn`. The lesson logs in by
+  itself, and a tool logs in again when the site has ended its session. A refused login is sent once.
+- **The login may sit behind a "Log in" link or button**, in a dialog, in web components, with a slow answer or with a
+  code in a picture.
+- **A taught tool begins where its lesson began.** After a post the site opens another page, and the second call in the
+  same session did not find the form.
+
+Tried on a small forum of our own with all of that in its login, not on a public site: one lesson with nobody there, then
+the tool four times, with the session ended by the server before two of them.
+
 ## 0.9.10: CAPTCHAs in teach and in the tools
 
 - **The solver of `learn` works in `teach` too**, and in the tools that `teach` and `learn` saved. What it does not get
