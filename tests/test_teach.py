@@ -287,6 +287,7 @@ def test_a_learned_tool_keeps_its_name(tmp_path) -> None:
     R.write_recording(tmp_path / "bank", "list_payees", {"tool": "bank_list_payees", "status": "failed"})
     me = T.Lesson({"name": "bank", "kind": "desktop"}, "", tmp_path)
     assert [me.free_name(n) for n in ("add_payee", "open_payee", "new")] == ["add_payee_2", "open_payee", "new"]
+    assert me.free_name("bank_new") == "new"  # not bank_bank_new
     assert R.statuses(tmp_path / "bank") == {"bank_open_payee": "verified"}
 
 

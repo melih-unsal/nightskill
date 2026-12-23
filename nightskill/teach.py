@@ -912,7 +912,8 @@ class Lesson:
         folder = self.outputs / self.app["name"]
         specs = folder / "mcp_server" / "tool_specs.json"
         learned = set(json.loads(specs.read_text())) - set(statuses(folder)) if specs.exists() else set()
-        prefix, tag, n = re.sub(r"\W", "_", self.app["name"]), _snake(name) or "shown_task", 2
+        prefix, n = re.sub(r"\W", "_", self.app["name"]), 2
+        tag = _snake(name).removeprefix(f"{prefix}_") or "shown_task"  # --name homebank_add: the app's name once
         out = tag
         while f"{prefix}_{out}" in learned:
             out, n = f"{tag}_{n}", n + 1
