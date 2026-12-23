@@ -119,3 +119,15 @@ def test_the_model_is_asked_with_the_screen_and_its_answer_is_read(monkeypatch) 
 
     monkeypatch.setattr(llm, "invoke", no_key)
     assert rt._ask_model("Delete", "Buy milk", ODD, []) is None
+
+
+def test_a_search_before_the_delete_is_not_taken_for_a_message(monkeypatch) -> None:
+    """It answered "the text is still in its box, so it does not look sent" after a delete that worked."""
+    app = App(monkeypatch, [], [], "")
+    monkeypatch.setattr(rt, "_answer", True)
+    steps = [{"op": "type", "role": "textbox", "name": "Search tasks", "text": "{title}"}, *SPEC]
+    assert rt.run_outward(steps, {"title": "Buy milk"}) == "Tasks" and app.state == "gone"
+    write = {"op": "type", "role": "textbox", "name": "Message", "text": "{text}"}
+    assert rt._written([write, {"op": "click", "role": "button", "name": "Send"}]) == 0
+    assert rt._written([{**steps[0], "role": "searchbox"}, {"op": "click", "role": "button", "name": "Follow"}]) is None
+    assert rt._written([write, {"op": "click", "role": "button", "name": "Send to {delete}"}]) == 0

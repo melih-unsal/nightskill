@@ -1065,9 +1065,14 @@ TEXT_ROLES = ("textbox", "entry", "text", "searchbox", "combobox")
 
 
 def _written(steps: list[dict[str, Any]]) -> int | None:
-    """The step of a tool that sends which writes the message: the last one typed before the key or click that sends."""
+    """The step of a tool that sends which writes the message: the last one typed before the key or click that sends. What
+    is typed to find an item that is then deleted is no message."""
     last = max((i for i, st in enumerate(steps) if st.get("op") == "type"), default=None)
-    return last if last is not None and any(st.get("op") in ("key", "click") for st in steps[last + 1:]) else None
+    if last is None or steps[last].get("role") == "searchbox":
+        return None
+    after = [st for st in steps[last + 1:] if st.get("op") in ("key", "click")]
+    deletes = any(st["op"] == "click" and _DESTROY_RX.search(re.sub(r"\{\w+\}", " ", st.get("name") or "")) for st in after)
+    return last if after and not deletes else None
 
 
 def _holds(text: Any, message: str) -> bool:
