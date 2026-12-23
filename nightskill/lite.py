@@ -24,6 +24,7 @@ from __future__ import annotations
 import asyncio
 import contextlib
 import os
+import signal
 import socket
 import subprocess
 import sys
@@ -1020,5 +1021,59 @@ def run_lite(target: str, opts: LiteOptions, console: Console | None = None) -> 
         return asyncio.run(_run(target, opts, console, ui))
     finally:
         stop_slot(daemon, desk)
+        with contextlib.suppress(Exception):
+            pg.cleanup()
+
+
+# The control room without a run ------------------------------------------------------------------------
+
+
+async def _keep_up(opts: LiteOptions, console: Console, ui: Path) -> None:
+    from nightskill.api.main import app as api
+    from nightskill.log import configure_logging
+
+    configure_logging("lite")
+    mount_ui(api, ui)
+    server = _Server(api, opts.host, opts.api_port)
+    try:
+        await server.start()
+        console.print(f"nightskill is open at [bold cyan]{opts.api_url}/tools[/]. Ctrl-C to quit.", highlight=False)
+        if opts.open_browser:
+            with contextlib.suppress(Exception):
+                import webbrowser
+
+                webbrowser.open(f"{opts.api_url}/tools", new=2)
+        while True:
+            await asyncio.sleep(3600)
+    finally:
+        await _stop_tasks()
+        await server.stop()
+
+
+def run_ui(opts: LiteOptions, console: Console | None = None) -> None:
+    """`nightskill ui`: the control room on this computer, to run the learned tools and to learn from. Until Ctrl-C."""
+    from nightskill.config import get_settings
+
+    console = console or Console()
+    ui = find_ui_dist()
+    if ui is None:
+        raise LiteError("no control room build was found", "install nightskill from PyPI, or run `npm ci && npm run build` in frontend/")
+    data_dir = Path(get_settings().data_dir).resolve()
+    folder = lite_dir(data_dir)
+    folder.mkdir(parents=True, exist_ok=True)
+    check_ports(opts, console)
+    ensure_chromium(console)
+    # A plain `kill`, or the end of the session, stops the database and the browser too, like Ctrl-C.
+    signal.signal(signal.SIGTERM, lambda *_: signal.raise_signal(signal.SIGINT))
+    pg, db_url = start_postgres(folder / "pgdata")
+    daemon: subprocess.Popen | None = None
+    try:
+        apply_env(*lite_env(opts, db_url, data_dir, True))
+        daemon, _, _ = start_slot(opts, folder, False)
+        asyncio.run(_keep_up(opts, console, ui))
+    except KeyboardInterrupt:
+        pass
+    finally:
+        stop_slot(daemon, None)
         with contextlib.suppress(Exception):
             pg.cleanup()

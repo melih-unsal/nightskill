@@ -4,7 +4,8 @@ description: "The nightskill control room: live sandbox desktops, replay timelin
 
 # The control room
 
-Seven pages, all live over a WebSocket:
+`nightskill ui` opens it on your computer (`pip install "nightskill[lite]"`), and the Docker stack serves it on port 5173.
+Eight pages:
 
 | Page | What it shows |
 | --- | --- |
@@ -13,6 +14,7 @@ Seven pages, all live over a WebSocket:
 | **Timeline** | Replay of a run: a scrubber over every step with the screenshot, the action box, the decision and the effect. |
 | **Memory** | L0 rules (approve, edit, demote, reject), L1 retrieval playground (vector search and ripgrep), L2 inferences with their L3 evidence and screenshots, raw L3. |
 | **Learned** | The app graph, the generated tools and skills with status and reason, the report, the MCP server code, and a button that installs the skills into Claude Code, Codex, Gemini CLI or GitHub Copilot CLI (or shows the commands to run on your machine). |
+| **Tools** | Every learned tool on this computer. Fill in its arguments and run it once, or give it a CSV or Excel file and run it for each row, with a progress bar, the time that is left, a stop button and the table with every row's result at the end ([Tables](tables.md)). The install buttons put the app into Claude Code, Codex, Cursor, Gemini CLI or GitHub Copilot CLI: the skills and the MCP server in one step. No model is asked. Only the control room on this computer may use this page: a request from another website is refused. |
 | **Cost** | Spend by model, role, agent, task group and run, vision calls, every call with a link to its Langfuse trace, and a cross check against Langfuse. |
 | **Settings** | Provider status, the model of every role (change it from the UI), limits and memory thresholds. |
 
