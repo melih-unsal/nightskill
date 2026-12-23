@@ -144,6 +144,8 @@ class ToolSpec(Lean):
     direct: SkipJsonSchema[dict | None] = None
     # Why each step is done, in the order of `steps`: a tool that was shown once (nightskill teach).
     plan: SkipJsonSchema[list[str] | None] = None
+    # Web: the page the lesson began on. The tool goes back to it when another one is open (nightskill teach).
+    first_page: SkipJsonSchema[str | None] = None
 
 
 class CodegenOutput(Lean):

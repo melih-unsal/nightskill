@@ -350,6 +350,16 @@ def launch(app: dict[str, Any], force: bool = False) -> bool:
     return ours and app.get("kind") != "web"
 
 
+def _elsewhere(start: str) -> bool:
+    """Whether the web page that is open is another one than `start`, whatever host the app runs on."""
+    try:
+        here = urlparse(snapshot().get("url") or "")
+    except Exception:  # noqa: BLE001 - the page cannot be read: the steps say what is wrong
+        return False
+    there = urlparse(start)
+    return bool(here.path) and (here.path, here.query, here.fragment) != (there.path, there.query, there.fragment)
+
+
 _signs_in = True  # off while a lesson of `teach` opens the app: it logs in itself, and can ask you for a 2FA code
 _no_login: dict[str, float] = {}  # host -> when its saved login did not work: not sent again and again
 
@@ -2625,6 +2635,8 @@ def _run_tool(app: dict[str, Any], spec: dict[str, Any], params: dict[str, Any])
             return found
     try:
         again = launch(app)
+        if (start := spec.get("first_page")) and _elsewhere(start):
+            launch(app, force=True)  # a taught tool begins where its lesson did: a post that was sent opened its own page
     except Exception as exc:  # the sandbox is down, the app did not start: the audit log still has the call
         audit(app, spec, params, verdict, False, str(exc), time.monotonic() - started)
         raise ToolError(f"{str(exc).rstrip('.')}.{_nothing_done(app, spec, params, verdict)}") from exc
