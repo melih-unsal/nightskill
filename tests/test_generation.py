@@ -2742,3 +2742,18 @@ def test_a_task_a_near_tool_does_not_do_is_named(shipped, failed, lost) -> None:
     tools = [{"name": f"chat_{shipped}", "description": texts[shipped], "status": "verified"},
              {"name": f"chat_{failed}", "description": texts[failed], "status": "failed", "reason": "no"}]
     assert [x["task"] for x in not_learned(tasks[1:], app, tools)] == lost
+
+
+@pytest.mark.parametrize("name,expect,state", [("t_mark_done", "checked", "on"), ("t_reopen", "unchecked", "off"),
+                                               ("t_toggle", "checked", None)])
+def test_a_tool_that_ticks_a_box_does_not_untick_it_the_second_time(name, expect, state):
+    from nightskill.generation.specs import ToolSpec, validate_spec
+
+    spec = ToolSpec.model_validate({
+        "name": name, "description": "d", "returns": "r", "params": [{"name": "title", "type": "string", "description": "t"}],
+        "steps": [{"op": "click", "role": "checkbox", "name": "Mark {title} as done"},
+                  {"op": "read", "source": "element", "role": "checkbox", "name": "Mark {title} as done"}],
+        "tests": [{"args": [{"name": "title", "value": "Buy milk"}], "expect_contains": expect}]})
+    spec.evidence = [1]
+    assert validate_spec(spec, {1}) is None
+    assert spec.steps[0].state == state and spec.steps[1].source == "state"
