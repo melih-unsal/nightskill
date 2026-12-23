@@ -51,7 +51,7 @@ from urllib.parse import urlparse
 
 import httpx
 
-VERSION = "0.9.7"  # of the nightskill this file came with (tests/test_updates.py: the package's own)
+VERSION = "0.9.8"  # of the nightskill this file came with (tests/test_updates.py: the package's own)
 SANDBOX_URL = os.environ.get("NIGHTSKILL_SANDBOX_URL", "http://localhost:7001").rstrip("/")
 _launched: set[str] = set()
 _moved_to = ""  # the daemon this process found on the next port, when the one at the usual address runs other apps
@@ -465,6 +465,22 @@ def _find_row(action: dict[str, Any], wait: float | None) -> dict[str, Any]:
             raise ToolError(f"{action.get('kind')} failed: no single row of '{sel['row']}' with a {sel.get('role')} "
                             f"'{sel.get('name')}' is on the screen, so nothing was pressed")
         time.sleep(0.4)
+
+
+UPLOAD_WAIT = 180.0
+_uploading = False  # a file was given to the page, and nothing was clicked since
+
+
+def wait_enabled(selector: dict[str, Any]) -> None:
+    """After an upload: waits while the control is there and grey. A page takes "Post" only once the file has arrived."""
+    until = time.monotonic() + UPLOAD_WAIT
+    while time.monotonic() < until:
+        el = _find(snapshot(), selector)
+        if el is None or "insensitive" not in (el.get("states") or []):
+            return
+        time.sleep(1)
+    raise ToolError(f"{selector.get('role')} '{selector.get('name')}' stayed grey for {UPLOAD_WAIT:.0f} s after the upload, "
+                    "so it was not pressed. Tell the user")
 
 
 def _act(action: dict[str, Any], wait: float | None = None) -> dict[str, Any]:
@@ -1122,13 +1138,16 @@ def run_outward(steps: list[dict[str, Any]], params: dict[str, Any]) -> str:
     """A tool that acts for real (a message, a post): what it did first, then what its last step read."""
     at = _written(steps)
     if at is None:
-        return run_steps(steps, params)
+        shown = run_steps(steps, params)
+        return _json({"status": "not confirmed", "detail": asks}) if (asks := human_check()) else shown
     run_steps(steps[:at], params)
     try:
         before = snapshot()
     except Exception:  # noqa: BLE001 - only an observation
         before = {}
     shown = run_steps(steps[at:], params)
+    if asks := human_check():
+        return _json({"status": "not confirmed", "detail": asks})
     try:
         receipt = _receipt(steps[at], params, before)
     except Exception:  # noqa: BLE001 - the steps ran: a page that cannot be read now is no failure of the tool
@@ -1218,11 +1237,25 @@ def run_steps(steps: list[dict[str, Any]], params: dict[str, Any]) -> str:
         _menu_paths.clear()  # a tool that stopped half way may have left anything chosen
         if isinstance(exc, ToolError):
             _trace_step(str(exc))
+            if asks := human_check():
+                raise ToolError(f"stopped: {asks}. It stopped at: {exc}") from exc
         raise
+
+
+def human_check() -> str:
+    """What to tell the user when the page asks to prove that a person is there, or "". A person answers that, not a tool."""
+    try:
+        asks = snapshot().get("human_check")
+    except Exception:  # noqa: BLE001 - the page cannot be read: the caller has its own error
+        return ""
+    return (f"the site asks to prove that a person is there ({asks!r}). Do not try to answer it. Ask the user to do it in "
+            "nightskill's browser window, and to say when it is done. Then look whether the last action went through "
+            "before you call a tool again") if asks else ""
 
 
 def _run_steps(steps: list[dict[str, Any]], params: dict[str, Any]) -> str:
     output = "ok"
+    global _uploading
     measure = False  # a draw's note is what the tool returns, and steps came after the draw
     i, path_end, path = 0, -1, ()
     while i < len(steps):
@@ -1259,8 +1292,14 @@ def _run_steps(steps: list[dict[str, Any]], params: dict[str, Any]) -> str:
             except ToolError as exc:
                 if "not found" not in str(exc):
                     raise
+        elif op == "upload":  # web: gives a file of this computer to a control that asks for one
+            _act({"kind": "upload", "selector": _selector(step, params), "text": _fill(step.get("text"), params)})
+            _uploading = True
         elif op in ("click", "double_click", "select", "drag"):
             sel = _selector(step, params)
+            if _uploading and op == "click":
+                wait_enabled(sel)
+                _uploading = False
             if op == "select" and step.get("choices"):
                 sel = _shown_as(sel, step["choices"])
             asks = _answer and op == "click" and not any(st.get("op") == "click" for st in steps[i:])
