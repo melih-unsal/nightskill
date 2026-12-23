@@ -102,6 +102,22 @@ claude mcp add nightskill-teach -- nightskill teach --mcp
 - **Codex does not give up on the tests.** It waits 60 seconds for a tool; `save_tool` now answers after 40 at the
   latest, and the new `test_result` brings the rest.
 
+## 0.9.12: ask from Slack or WhatsApp, and no more approvals
+
+- **The learned tools work from a chat.** Write "tell Ada the offer is ready" to the bot of `nightskill chat serve`. A small
+  model picks the tool and its arguments, says which call it makes, and answers in your language
+  ([Slack and WhatsApp](../chat.md#in-your-own-words)). `run TOOL NAME=VALUE` calls one without a model.
+- **`learn` in the chat needs no Docker.** Without the nightskill API it runs as `learn --lite` on the same computer, and may name
+  one task: `learn todo 0.3 add a task`. `runs`, `status` and `heal` follow.
+- **An answer that does not arrive is no longer silent.** Slack refuses a message with a "200 OK". The log now says why, and
+  what to do, and the tokens are checked when the server starts.
+- **`nightskill approve`, `deny` and `approvals` are gone.** You asked for it, so the tool runs. The modes that asked first
+  (`ask-outward`, `ask-destructive`, `ask-writes`) are gone too. If you had set one, what it held back stays off until you say
+  `nightskill policy APP --mode allow`. `--mode read-only` and `--deny TOOL` still hold tools back ([Safety](../safety.md)).
+
+Tried with signed messages and a stand-in for Slack and Meta, not with a real workspace or number: an app was learned from
+the chat for $0.04 with Claude Haiku 5.5 alone, then used in Turkish and English, with 304 learned tools to choose from.
+
 ## 0.9.11: a saved login is enough
 
 - **`nightskill credentials set URL` now serves `teach` and the tools too**, not only `learn`. The lesson logs in by
