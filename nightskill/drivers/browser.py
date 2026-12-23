@@ -149,10 +149,26 @@ SNAPSHOT_JS = r"""
     if (t === 'checkbox') return 'checkbox';
     if (t === 'radio') return 'radio';
     if (['button','submit','reset'].includes(t)) return 'button';
+    if (t === 'file') return 'button';
     if (t === 'hidden') return null;
     return 'textbox';
   };
-  const textOf = (el) => (el.innerText || el.textContent || '').replace(/\s+/g, ' ').trim();
+  // Web components keep their controls in a shadow root of their own: every one of them is a part of the page.
+  const roots = [document];
+  const walk = (root) => { const got = []; for (const e of root.querySelectorAll('*')) { got.push(e);
+    if (e.shadowRoot) { roots.push(e.shadowRoot); got.push(...walk(e.shadowRoot)); } } return got; };
+  const all = document.body ? walk(document.body) : [];
+  const find = (sel) => roots.flatMap(r => [...r.querySelectorAll(sel)]);
+  // What an element is in, as it is drawn: the slot it is shown in, its parent, or the component around its shadow root.
+  const around = (el) => el.assignedSlot || el.parentElement || (el.getRootNode() instanceof ShadowRoot ? el.getRootNode().host : null);
+  const near = (el, sel) => { for (let e = el; e; e = around(e)) if (e.matches(sel)) return e; return null; };
+  const inside = (el, box) => { for (let e = el; e; e = around(e)) if (e === box) return true; return false; };
+  const textOf = (el) => { let t = (el.innerText || el.textContent || '').replace(/\s+/g, ' ').trim();
+    if (!t && roots.length > 1)  // a button of a component whose words are the page's own: <my-button>Post</my-button>
+      t = [...el.querySelectorAll('slot')].flatMap(s => s.assignedNodes({flatten: true})).map(n => n.innerText || n.textContent || '').join(' ').replace(/\s+/g, ' ').trim();
+    return t; };
+  // A picture button in front of a file field that is not shown: <label for=photo>Add photo</label>.
+  const fileOf = (el) => el.tagName === 'INPUT' ? (el.type === 'file' ? el : null) : el.tagName === 'LABEL' && el.control && el.control.type === 'file' ? el.control : null;
   // A row's text with each dropdown read as its chosen value, not as all its options ("Paid", not "New Paid Shipped").
   const rowText = (el) => { let t = textOf(el);
     for (const sel of el.querySelectorAll('select')) { const all = textOf(sel); const o = sel.selectedOptions[0];
@@ -161,10 +177,11 @@ SNAPSHOT_JS = r"""
   const nameOf = (el) => {
     const aria = el.getAttribute('aria-label'); if (aria) return aria.trim();
     const lb = el.getAttribute('aria-labelledby');
-    if (lb) { const n = lb.split(/\s+/).map(id => document.getElementById(id)).filter(Boolean).map(textOf).join(' '); if (n) return n; }
-    if (el.id) { const l = document.querySelector(`label[for="${CSS.escape(el.id)}"]`); if (l) return textOf(l); }
+    if (lb) { const n = lb.split(/\s+/).map(id => el.getRootNode().getElementById(id)).filter(Boolean).map(textOf).join(' '); if (n) return n; }
+    if (el.id) { const l = el.getRootNode().querySelector(`label[for="${CSS.escape(el.id)}"]`); if (l) return textOf(l); }
     if (el.tagName === 'INPUT' && ['button', 'submit', 'reset'].includes((el.type || '').toLowerCase()))
       return (el.value || el.getAttribute('title') || (el.type === 'submit' ? 'Submit' : '')).trim();  // classic ASP buttons
+    if (el.tagName === 'INPUT' && el.type === 'file') return (el.getAttribute('title') || el.getAttribute('name') || 'Choose file').trim();
     if (el.tagName === 'INPUT' && el.type === 'image') return (el.getAttribute('alt') || el.getAttribute('title') || '').trim();
     if (el.tagName === 'INPUT' || el.tagName === 'TEXTAREA') return (el.getAttribute('placeholder') || el.getAttribute('title') || el.getAttribute('name') || '').trim();
     const t = rowText(el); if (t) return t.slice(0, 80);
@@ -176,7 +193,7 @@ SNAPSHOT_JS = r"""
   const entryOf = (el, role) => {
     if (role !== 'button' || ['BUTTON', 'INPUT', 'A'].includes(el.tagName)) return null;
     if (el.getAttribute('aria-label') || el.getAttribute('aria-labelledby')) return null;
-    if (!el.closest('li, [role=row], [role=listitem], [role=option], article')) return null;
+    if (!near(el, 'li, [role=row], [role=listitem], [role=option], article')) return null;
     const lines = (el.innerText || '').split(/[\n\t]+/).map(s => s.replace(/\s+/g, ' ').trim()).filter(Boolean);
     if (lines.length < 2) return null;
     let i = lines[0].length <= 2 ? 1 : 0;  // the initials shown for a missing picture are not the title
@@ -199,11 +216,12 @@ SNAPSHOT_JS = r"""
     const parts = [];
     while (el && el.nodeType === 1 && el !== document.body) {
       let i = 0, sib = el; while ((sib = sib.previousElementSibling)) i++;
-      parts.unshift(el.tagName.toLowerCase() + i); el = el.parentElement;
+      parts.unshift(el.tagName.toLowerCase() + i);
+      el = el.parentElement || (el.getRootNode() instanceof ShadowRoot ? el.getRootNode().host : null);
     }
     return parts.join('/');
   };
-  const unique = (sel) => { try { return document.querySelectorAll(sel).length === 1; } catch (e) { return false; } };
+  const unique = (sel) => { try { return find(sel).length === 1; } catch (e) { return false; } };
   const stableSelector = (el) => {
     const tag = el.tagName.toLowerCase();
     for (const a of ['data-testid', 'data-test', 'data-cy', 'data-qa']) {
@@ -217,9 +235,9 @@ SNAPSHOT_JS = r"""
     return '';
   };
   const contextOf = (el) => {
-    const row = el.closest('li, tr, [role=row], [role=listitem], article');
+    const row = near(el, 'li, tr, [role=row], [role=listitem], article');
     if (row && row !== el) { const t = textOf(row); if (t) return t.slice(0, 60); }
-    const form = el.closest('form, fieldset, [role=dialog], dialog');
+    const form = near(el, 'form, fieldset, [role=dialog], dialog');
     if (form && form !== el) {
       const lg = form.querySelector('legend, h1, h2, h3, [role=heading]');
       return (form.getAttribute('aria-label') || (lg && textOf(lg)) || form.getAttribute('id') || '').slice(0, 60);
@@ -248,14 +266,15 @@ SNAPSHOT_JS = r"""
     // Said in no language: the icon a button shows, a field that takes rich or many-line text, a search form.
     if (role === 'button') { const ic = el.querySelector('[data-icon]'); if (ic) h.icon = ic.getAttribute('data-icon').slice(0, 40); }
     if (role === 'textbox' && (el.isContentEditable || el.tagName === 'TEXTAREA')) h.editor = '1';
-    if (role === 'textbox' && el.closest('[role=search], search')) h.search = '1';
+    if (role === 'textbox' && near(el, '[role=search], search')) h.search = '1';
     if (el.tagName === 'INPUT') { const t = (el.getAttribute('type') || 'text').toLowerCase(); if (!['text','checkbox','radio','button','submit'].includes(t)) h.type = t; }
+    if (fileOf(el)) h.type = 'file';
     if (el.required || el.getAttribute('aria-required') === 'true') h.required = '1';
     const ex = el.getAttribute('aria-expanded'); if (ex) h.expanded = ex;
     if (el.tagName === 'SELECT') h.options = Array.from(el.options).slice(0, 60).map(o => textOf(o)).join(' | ');
     const ctx = contextOf(el); if (ctx && ctx !== nameOf(el)) h.context = ctx;
     // A notification (a toast, "v14.6 is here! Dismiss"): on the screen for a while, not part of where it is.
-    if (el.closest('[aria-live]:not([aria-live="off"]), [role=alert], [role=status], [role=log]')) h.live = '1';
+    if (near(el, '[aria-live]:not([aria-live="off"]), [role=alert], [role=status], [role=log]')) h.live = '1';
     return h;
   };
   // A modal, a popover or a banner on top hides what is under it: those elements are on the page,
@@ -264,8 +283,9 @@ SNAPSHOT_JS = r"""
     const r = el.getBoundingClientRect();
     const x = Math.min(Math.max(r.left + r.width / 2, 1), innerWidth - 1);
     const y = Math.min(Math.max(r.top + r.height / 2, 1), innerHeight - 1);
-    const hit = document.elementFromPoint(x, y);
-    return !!hit && hit !== el && !el.contains(hit) && !hit.contains(el);
+    let hit = document.elementFromPoint(x, y);
+    while (hit && hit.shadowRoot) { const h = hit.shadowRoot.elementFromPoint(x, y); if (!h || h === hit) break; hit = h; }
+    return !!hit && !inside(hit, el) && !inside(el, hit);
   };
   // Screen offset of this document's viewport. A frame's comes from the driver: its window reports the top one's.
   const offX = opts.ox !== undefined ? opts.ox : window.screenX + Math.max(0, (outerWidth - innerWidth) / 2);
@@ -283,15 +303,15 @@ SNAPSHOT_JS = r"""
   // Inside a code editor: its lines, and its widgets (a placeholder is contenteditable=false inside it).
   const inEditor = (el) => !!(el.parentElement && el.parentElement.closest('[contenteditable=""], [contenteditable="true"], [contenteditable="plaintext-only"]'));
   const reported = new Set(); const rows = new Set(); const blocks = new Set();
-  const within = (el, set) => { for (let p = el.parentElement; p; p = p.parentElement) if (set.has(p)) return true; return false; };
+  const within = (el, set) => { for (let p = around(el); p; p = around(p)) if (set.has(p)) return true; return false; };
   const out = []; const texts = [];
   const addText = (t) => { if (t && t.length < 200 && !texts.includes(t)) texts.push(t); };
   let n = 0;
-  document.querySelectorAll('[data-ns-id]').forEach(e => e.removeAttribute('data-ns-id'));
-  const all = document.body ? document.body.querySelectorAll('*') : [];
+  find('[data-ns-id]').forEach(e => e.removeAttribute('data-ns-id'));
   for (const el of all) {
     if (!visible(el)) continue;
     let role = el.getAttribute('role') || (el.tagName === 'INPUT' ? inputRole(el) : ROLE_BY_TAG[el.tagName]);
+    if (role === 'label' && fileOf(el) && !visible(fileOf(el))) role = 'button';
     if (!role && el.tagName === 'OUTPUT') role = 'status';
     if (!role && el.getAttribute('aria-live') && el.getAttribute('aria-live') !== 'off') role = 'status';
     // A code editor (CodeMirror, Monaco's content, a rich text field) is an editable <div>.
@@ -346,7 +366,7 @@ SNAPSHOT_JS = r"""
     const states = [];
     if (el.checked || el.getAttribute('aria-checked') === 'true') states.push('checked');
     if (el.disabled || el.getAttribute('aria-disabled') === 'true') states.push('insensitive');
-    if (document.activeElement === el) states.push('focused');
+    if (el.getRootNode().activeElement === el) states.push('focused');
     if (role === 'textbox') states.push('editable');
     let actions = ['click'];
     if (el.tagName === 'CANVAS') actions = ['click', 'drag'];
@@ -355,6 +375,7 @@ SNAPSHOT_JS = r"""
     if (role === 'listitem') actions = ['double_click'];
     n += 1; const id = PREFIX + n; el.setAttribute('data-ns-id', id);
     let value = (typeof el.value === 'string' && !['checkbox', 'radio', 'button'].includes(role) && el.tagName !== 'BUTTON') ? el.value : null;
+    if (fileOf(el)) value = [...fileOf(el).files].map(f => f.name).join(', ') || null;
     // A dropdown holds the option it shows ("Active"), not the code behind it ("active").
     if (el.tagName === 'SELECT') { const o = el.selectedOptions[0]; value = o ? textOf(o) : ''; }
     // A combo box built from a button shows its choice inside it: "Language" holds "PHP".
@@ -374,7 +395,7 @@ SNAPSHOT_JS = r"""
   // A canvas (a whiteboard, a chart) has no elements for what is drawn on it: a coarse grid of the cells
   // that differ from its background tells whether an action drew something.
   const inks = [];
-  document.querySelectorAll('canvas').forEach(cv => {
+  find('canvas').forEach(cv => {
     const r = cv.getBoundingClientRect();
     if (r.width < 100 || r.height < 100 || !visible(cv)) return;
     try {
@@ -402,7 +423,7 @@ SNAPSHOT_JS = r"""
     return t || (img ? img.alt : '');
   };
   const tables = [];
-  for (const table of document.querySelectorAll('table')) {
+  for (const table of find('table')) {
     if (table.closest('nav') || !table.tBodies.length) continue;
     const tr = table.getBoundingClientRect(); if (tr.width < 2 || tr.height < 2) continue;
     let head = table.tHead ? table.tHead.rows[table.tHead.rows.length - 1] : null;
@@ -424,7 +445,7 @@ SNAPSHOT_JS = r"""
   }
   // Confirmations and errors the app shows after an action ("Saved", "The customer was changed").
   const messages = [];
-  for (const m of document.querySelectorAll('[role=alert], [role=status], [aria-live=polite], [aria-live=assertive], .messagelist li, .alert, .toast, .flash, .notification, .errornote, .errorlist li')) {
+  for (const m of find('[role=alert], [role=status], [aria-live=polite], [aria-live=assertive], .messagelist li, .alert, .toast, .flash, .notification, .errornote, .errorlist li')) {
     const r = m.getBoundingClientRect(); const t = textOf(m);
     if (r.width >= 2 && r.height >= 2 && t && t.length < 300 && !messages.includes(t)) messages.push(t);
   }
