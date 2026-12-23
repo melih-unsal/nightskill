@@ -83,6 +83,14 @@ class RemoteDriver(UIDriver):
         # trust_tls starts the browser again: as long as a launch.
         return await self._post("/page/op", {"op": op, "args": args}, timeout=self._startup_wait())
 
+    async def watch_ticks(self, on: bool = True) -> None:
+        """Notes how check boxes were before they are clicked. An older daemon cannot: then nothing is put back."""
+        await self.client.post("/ticks", json={"on": on})
+
+    async def ticks(self) -> list[dict[str, Any]]:
+        r = await self.client.get("/ticks")
+        return r.json() if r.status_code == 200 else []
+
     async def reset(self, hard: bool = False) -> None:
         await self._post("/reset", {"hard": hard}, timeout=self._startup_wait())
 

@@ -401,6 +401,18 @@ def create_app(slot: int, web_only: bool = False) -> FastAPI:
         async with lock:
             return await browser().traffic()
 
+    # The check boxes clicked since it was asked to watch them, as they were before (generation/cleanup.py).
+    @api.post("/ticks")
+    async def watch_ticks(body: TrafficBody) -> dict[str, Any]:
+        async with lock:
+            browser().watch_ticks(body.on)
+            return {"ok": True}
+
+    @api.get("/ticks")
+    async def ticks() -> list[dict[str, Any]]:
+        async with lock:
+            return browser().ticks()
+
     @api.post("/fetch")
     async def fetch(body: FetchBody) -> dict[str, Any]:
         async with lock:
