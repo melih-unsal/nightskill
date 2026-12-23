@@ -48,6 +48,9 @@ Slack and Meta need an HTTPS address that reaches it: a reverse proxy on your se
 same one the CLI uses), so start that too (`docker compose up`). Approvals and `heal` work on the apps of the machine
 the server runs on.
 
+When an answer does not arrive, the server's log says why and what to do: an expired token, a missing scope, a channel
+the bot is not in. The tokens are also checked when the server starts.
+
 ## Slack
 
 1. Create an app at api.slack.com/apps ("From scratch").

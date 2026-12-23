@@ -2357,6 +2357,9 @@ def chat_serve(
                                else "NIGHTSKILL_WHATSAPP_ALLOWED_NUMBERS", "")
         console.print(f"{platform}: " + (f"answers {users}" if users.strip() else
                                          "[yellow]nobody is allowed yet[/]: the bot tells each person the line to add"))
+        if wrong := asyncio.run(chat.check_token(platform)):
+            console.print(f"[yellow]warning[/] {platform} refuses the token, so no answer will arrive: {wrong}",
+                          soft_wrap=True, highlight=False)
     console.print(f"Webhooks on http://{host}:{port}: /slack/events, /slack/command, /whatsapp/webhook", highlight=False)
     uvicorn.run(chat.create_app(), host=host, port=port, log_level="warning")
 
