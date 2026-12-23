@@ -449,7 +449,16 @@ SNAPSHOT_JS = r"""
     const r = m.getBoundingClientRect(); const t = textOf(m);
     if (r.width >= 2 && r.height >= 2 && t && t.length < 300 && !messages.includes(t)) messages.push(t);
   }
-  return {title: document.title, url: location.href, elements: out, texts: [...inks, ...texts].slice(0, 60),
+  // "Prove your humanity", "Just a moment...": the site wants to know that a person is there. Said in the title or a
+  // heading of a page with little else on it, or asked in the window of a CAPTCHA service.
+  const ASKS = /\b(prove (your humanity|(that )?you(['\u2019]| a)re (a )?human)|(verify|confirm) (that )?you(['\u2019]| a)re (a )?(human|person|not a (ro)?bot)|are you (a )?(human|robot)|human verification|checking your browser)\b|^just a moment|insan oldu\u011funu(zu)? (do\u011frula|kan\u0131tla)/i;
+  let human = '';
+  if (window === top) {
+    if (out.length <= 15) human = [document.title, ...find('h1, h2, h3, [role=heading]').filter(visible).map(textOf)].find(t => t.length < 120 && ASKS.test(t)) || '';
+    if (!human && find('iframe').some(f => /recaptcha\/(api2|enterprise)\/bframe|hcaptcha\.com\/.*challenge|challenges\.cloudflare\.com|arkoselabs|funcaptcha/.test(f.src || '') && visible(f)
+        && f.getBoundingClientRect().height >= 200)) human = 'a CAPTCHA';
+  }
+  return {title: document.title, url: location.href, human, elements: out, texts: [...inks, ...texts].slice(0, 60),
           tables: tables.slice(0, 5), messages: messages.slice(0, 10), ox: offX, oy: offY};
 }
 """
@@ -1140,6 +1149,7 @@ class BrowserDriver(UIDriver):
             title = f"Popup window: {title}"  # a window the app opened over its own (closing it goes back)
         snap.window_title = title
         snap.url = data.get("url", "")
+        snap.human_check = data.get("human") or ""
         snap.windows = [snap.window_title]
         elements = [dict(e) for e in data["elements"]]
         texts, tables = list(data.get("texts", [])), list(data.get("tables", []))

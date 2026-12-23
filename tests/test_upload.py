@@ -69,6 +69,9 @@ def club() -> Iterator[tuple[str, dict[str, Any]]]:
                 self.send_header("set-cookie", "member=ada; Max-Age=86400; Path=/")
                 self.send_header("location", "/")
                 return self.end_headers()
+            if self.path == "/" and held.get("check"):  # asks for a person, and is gone when one has answered
+                return self._send(b"<title>Club</title><h1>Prove your humanity</h1><button>I am here</button>"
+                                  b"<script>setTimeout(() => location.reload(), 700)</script>", "text/html")
             if self.path == "/" and not self._member():  # open to all, with the way in behind a button: no login form
                 person = "<script>setTimeout(() => location.href = '/login', 300)</script>" if held.get("person") else ""
                 return self._send(f"<title>Club</title><h1>Welcome</h1><a href=/login>Log in</a>{person}".encode(), "text/html")
@@ -177,6 +180,36 @@ async def test_a_site_that_needs_a_sign_in_is_taught_as_you(machine: str, club: 
         assert held["posts"][1:] == [{"title": "Our dog", "file": "dog.png"}]
     finally:
         config._base_settings.cache_clear()
+
+
+async def test_a_check_for_a_person_waits_for_the_person(machine: str, club: Any, tmp_path: Path, monkeypatch, chromium: None) -> None:  # noqa: F811
+    from nightskill.drivers import browser
+
+    url, held = club
+    held["check"] = True
+    app = {"name": "club", "title": "Club", "kind": "web", "url": url}
+    me = T.Lesson(app, "Post Our cat", tmp_path / "out")
+    rt.launch(app)
+    with pytest.raises(T.TeachError, match="no window"):
+        me.look()
+    monkeypatch.setattr(browser, "headless_default", lambda: False)
+    me.patience = 1.0  # another agent teaches: it asks its user, and does nothing itself
+    me.look()
+    assert "Prove your humanity" in me.screen() and "ask the user" in me.screen()
+    with pytest.raises(T.TeachError, match="nothing was done"):
+        me.do("click", next(e.id for e in me.snap.elements if e.name == "I am here"))
+    steps = [{"op": "click", "role": "button", "name": "Post"}]
+    with pytest.raises(rt.ToolError, match="Ask the user to do it"):
+        rt.run_steps(steps, {})
+    said: list[str] = []
+    me.patience, me.tell = T.PERSON_WAIT_S, said.append
+    threading.Timer(1.5, lambda: held.update(check=False)).start()
+    me.look()
+    assert "in the browser window" in said[0] and said[1] == "thank you, it goes on"
+    assert any(e.name == "Title" for e in me.snap.elements) and not me.screen().startswith("The site asks")
+    held["check"] = True  # it comes after the last button
+    rt._act({"kind": "navigate", "text": url})
+    assert "not confirmed" in rt.run_outward([{"op": "read", "source": "page"}], {}) and held["posts"] == []
 
 
 def test_teach_asks_you_to_sign_in_where_a_site_shows_little_without(tmp_path: Path, monkeypatch) -> None:

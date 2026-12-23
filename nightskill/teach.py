@@ -38,6 +38,7 @@ from nightskill.record import RecordError, _snake
 ACTIONS = ("click", "double_click", "type", "select", "key", "drag", "draw", "open_url", "upload")
 SOURCES = {"web": ("page",), "desktop": ("rows", "items", "fields", "window", "texts")}
 SHOT_WIDTH = 900  # pixels: enough to read a dialog, small enough to keep a picture of each step
+PERSON_WAIT_S = 300.0  # for you to answer a site that asks whether a person is there
 MAX_SHOTS = 6  # pictures the description is written from: the first screen, the last one, and between
 SAVE_WAIT = 40.0  # seconds save_tool and test_result take at most: Codex gives up on a tool call after 60
 MIN_VALUE = 2  # characters: a shorter value ("1") is in too many names to follow it there
@@ -435,6 +436,8 @@ class Lesson:
         self.first: dict[str, str] = {}
         self.first_shot = b""
         self.begin: dict[str, Any] = {}
+        self.tell: Callable[[str], None] = lambda _: None  # says something to the person who watches
+        self.patience = PERSON_WAIT_S
         self.answer = ""  # what the tool should read at the end, as the demonstration left it
 
     def start(self) -> str:
@@ -472,10 +475,34 @@ class Lesson:
 
         self.raw = self.rt.snapshot()
         self.snap = Snapshot.model_validate(self.raw)
+        if self.snap.human_check:
+            self.wait_for_you()
         return self.snap
 
+    def wait_for_you(self) -> None:
+        """The site asks to prove that a person is there: that is for you to answer, in the window. The lesson goes on
+        where it was as soon as the question is gone."""
+        from nightskill.drivers.base import Snapshot
+        from nightskill.drivers.browser import headless_default
+
+        asks = f"the site asks to prove that a person is there ({self.snap.human_check!r})"
+        if headless_default():
+            raise TeachError(f"{asks}, and there is no window to do it in: run this on a computer with a screen, with --account")
+        self.tell(f"{asks}: do it in the browser window. The lesson waits for you, and goes on by itself")
+        until = time.monotonic() + self.patience
+        while self.snap.human_check and time.monotonic() < until:
+            time.sleep(1.5)
+            self.raw = self.rt.snapshot()
+            self.snap = Snapshot.model_validate(self.raw)
+        if not self.snap.human_check:
+            self.tell("thank you, it goes on")
+        elif self.patience == PERSON_WAIT_S:
+            raise TeachError(f"{asks}, and nobody did it in {self.patience / 60:.0f} minutes")
+
     def screen(self) -> str:
-        return self.snap.compact(110)
+        asks = (f"The site asks to prove that a person is there ({self.snap.human_check!r}). Do not try to answer it: ask the "
+                "user to do it in the browser window, then call `see`.\n\n") if self.snap.human_check else ""
+        return asks + self.snap.compact(110)
 
     def picture(self) -> bytes:
         """The screen as a small JPEG, or nothing when it cannot be taken."""
@@ -500,6 +527,10 @@ class Lesson:
 
         if action not in ACTIONS:
             raise TeachError(f"unknown action {action!r}: use one of {', '.join(ACTIONS)}")
+        if self.snap.human_check:
+            self.look()
+            if self.snap.human_check:
+                raise TeachError("nothing was done: the site asks to prove that a person is there")
         # Only what the action uses: a model may fill in the rest too.
         text = text if action in ("type", "select", "drag", "draw", "open_url", "upload") else ""
         keys = keys.strip() if action in ("key", "draw") else ""
@@ -909,6 +940,7 @@ async def teach(target: str, task: str, outputs: Path, budget: float = 0.5, name
     """nightskill's own agent does `task` in the app once, and it becomes a tool."""
     app = app_for(target)
     lesson, spent = Lesson(app, task, outputs), Spent(budget)
+    lesson.tell = say
     say(f"opening {app.get('title') or app['name']}"
         + (": the task, and then its tests, act on this site for real" if app.get("kind") == "web" else ""))
     try:
@@ -986,6 +1018,7 @@ def mcp_server(outputs: Path) -> Any:
             await asyncio.to_thread(now.pop("lesson").close)
         try:
             new = Lesson(app_for(app), task, outputs)
+            new.patience = 30.0  # an agent waits only so long for one answer: then it asks you
             screen = await asyncio.to_thread(new.start)
         except TeachError as exc:
             raise ToolError(str(exc)) from exc
@@ -1011,6 +1044,12 @@ def mcp_server(outputs: Path) -> Any:
         free()
         from fastmcp.utilities.types import Image
 
+        if lesson().snap.human_check:
+            try:
+                await asyncio.to_thread(lesson().look)
+            except TeachError as exc:
+                raise ToolError(str(exc)) from exc
+            return lesson().screen()
         return Image(data=await asyncio.to_thread(lesson().picture), format="jpeg")
 
     @mcp.tool

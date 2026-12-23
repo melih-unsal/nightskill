@@ -110,6 +110,8 @@ claude mcp add nightskill-teach -- nightskill teach --mcp
 - **Your own account.** `nightskill teach URL "TASK" --account` opens a window where you sign in once. The lesson and the
   tool then work there as you. `nightskill login URL --headed` does the same now on sites whose first page has no login
   form; it used to close at once.
+- **A site that asks for a person gets one.** At "Prove your humanity" the lesson pauses, tells you, and goes on when you
+  have done it in the window. A tool stops there and has your agent ask you, instead of failing with "element not found".
 - **Web components.** Many sites keep their buttons and fields inside components (open shadow roots). nightskill did not
   see those at all. Now it does, in `learn` as well as in `teach`.
 - **A button that sends is pressed when the task asks for it.** "Send Ada the picture" may press Send. "Add a task called

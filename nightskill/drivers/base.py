@@ -208,6 +208,7 @@ class Snapshot(BaseModel):
     # the message box in front says).
     tables: list[dict[str, Any]] = Field(default_factory=list)
     messages: list[str] = Field(default_factory=list)
+    human_check: str = ""  # web: how the page asks to prove that a person is there ("Prove your humanity"), or ""
     toolkit: str = ""  # desktop: the toolkit the app is built with, as the accessibility API names it ("" if unknown)
     ts: float = Field(default_factory=time.time)
     error: str | None = None
