@@ -2,7 +2,7 @@
 
 No model looks at a login page: the form is found from what HTML says (a password field, autocomplete, the field
 names and labels), and the user name, password and code are typed by this code only. Login forms in the app's
-own frames count too (an old frameset app logs in inside a frame).
+own frames count too (an old frameset app logs in inside a frame), and so do web components (open shadow roots).
 
 Page operations (BrowserDriver.page_op, so they also work through the sandbox daemon):
 
@@ -10,6 +10,8 @@ Page operations (BrowserDriver.page_op, so they also work through the sandbox da
   step of a two step login (only the user name on the page, the password comes next). "sso": the app signs in through
   another site (Sign in with Google, Microsoft, Okta, ...), or the browser is on that site's sign in page. Nothing
   is typed there: you sign in yourself (agents/login.py).
+- `login_open`: clicks the page's own "Log in" link or button (`door` in the state of a page that is open to all) and
+  waits for the form behind it, on a page of its own or in a dialog.
 - `login_fill(username, password)`: types them into the form and submits it (both steps of a two step login).
 - `otp_fill(code)`: types the code (one field, or one field per digit) and submits it.
 - `login_session`: the browser's cookies and storage, to keep the login (nightskill/sessions.py).
@@ -20,35 +22,46 @@ Page operations (BrowserDriver.page_op, so they also work through the sandbox da
 from __future__ import annotations
 
 import random
+import time
 from typing import Any
 
 FIND_JS = r"""() => {
   const vis = (el) => { const r = el.getBoundingClientRect(); const s = getComputedStyle(el);
     return r.width > 2 && r.height > 2 && s.visibility !== 'hidden' && s.display !== 'none'; };
+  // Everything below `root` that matches, in the order of the page, inside open shadow roots too.
+  const all = (sel, root = document) => { const out = [];
+    const walk = (r) => { for (const e of r.querySelectorAll('*')) { if (e.matches(sel)) out.push(e); if (e.shadowRoot) walk(e.shadowRoot); } };
+    walk(root); return out; };
+  const up = (el) => el.parentElement || (el.getRootNode() instanceof ShadowRoot ? el.getRootNode().host : null);
+  const formOf = (el) => { for (let e = el; e; e = up(e)) if (e.tagName === 'FORM') return e; return el.form || document.body; };
+  // A component <x-input name="username"> says on its own tag what the bare input inside it is for.
+  const host = (el) => { const h = el.getRootNode() instanceof ShadowRoot ? el.getRootNode().host : null;
+    return h ? ['label', 'aria-label', 'placeholder', 'name', 'id'].map((a) => h.getAttribute(a) || '').filter(Boolean) : []; };
   const label = (el) => !el ? '' : (((el.labels && el.labels[0] && el.labels[0].innerText) || el.getAttribute('aria-label')
-    || el.placeholder || el.name || el.id || '') + '').replace(/\s+/g, ' ').trim().slice(0, 60);
-  const words = (el) => [label(el), el.name, el.id, el.placeholder, el.getAttribute('aria-label')].join(' ');
-  const errors = () => [...document.querySelectorAll('[role=alert], .error, .err, .alert-danger, .alert-error, .validation-summary-errors, .text-danger, .field-validation-error, .errornote')]
+    || el.placeholder || el.name || el.id || host(el)[0] || '') + '').replace(/\s+/g, ' ').trim().slice(0, 60);
+  const words = (el) => [label(el), el.name, el.id, el.placeholder, el.getAttribute('aria-label'), ...host(el)].join(' ');
+  const errors = () => [...all('[role=alert], .error, .err, .alert-danger, .alert-error, .validation-summary-errors, .text-danger, .field-validation-error, .errornote')]
     .filter(vis).map((e) => e.innerText.replace(/\s+/g, ' ').trim()).filter(Boolean).join(' ').slice(0, 200);
-  const textInputs = (root) => [...root.querySelectorAll('input')].filter(vis)
+  const textInputs = (root) => all('input', root).filter(vis)
     .filter((i) => ['text', 'email', 'tel', 'number', ''].includes((i.getAttribute('type') || 'text').toLowerCase()));
   const submitOf = (root, rx) => {
-    const btns = [...root.querySelectorAll('button, input[type=submit], input[type=button], input[type=image], [role=button], a')].filter(vis);
+    const btns = all('button, input[type=submit], input[type=button], input[type=image], [role=button], a', root).filter(vis);
     const name = (b) => (b.value || b.innerText || b.getAttribute('aria-label') || b.title || '').trim();
     return btns.find((b) => (b.type === 'submit' || b.tagName === 'INPUT' && b.type === 'image') && !/forgot|reset|cancel|back/i.test(name(b)))
       || btns.find((b) => rx.test(name(b)) && !/forgot|reset|cancel|back|create|register|sign ?up/i.test(name(b)));
   };
-  document.querySelectorAll('[data-ns-login]').forEach((e) => e.removeAttribute('data-ns-login'));
+  all('[data-ns-login]').forEach((e) => e.removeAttribute('data-ns-login'));
   const tag = (el, k) => { if (el) el.setAttribute('data-ns-login', k); };
   const SUBMIT = /log ?in|sign ?in|log ?on|submit|continue|next|enter|go|verify|confirm|ok/i;
-  const pw = [...document.querySelectorAll('input[type=password]')].filter(vis);
+  const pw = all('input[type=password]').filter(vis);
   if (pw.length) {
-    const pass = pw[0]; const form = pass.form || pass.closest('form') || document.body;
+    const pass = pw[0]; const form = formOf(pass);
     const inputs = textInputs(form);
     const USER = /user|login|logon|e-?mail|account|uid|name|id\b/i;
     let user = inputs.find((i) => /username|email/.test(i.autocomplete || '')) || inputs.find((i) => USER.test(words(i)));
     if (!user) {
-      const before = inputs.filter((i) => i.compareDocumentPosition(pass) & Node.DOCUMENT_POSITION_FOLLOWING);
+      const order = all('input', form);
+      const before = inputs.filter((i) => order.indexOf(i) < order.indexOf(pass));
       user = before[before.length - 1] || null;
     }
     const submit = submitOf(form, SUBMIT);
@@ -73,7 +86,7 @@ FIND_JS = r"""() => {
   }
   if (fields.length) {
     fields.forEach((f, i) => tag(f, 'otp' + i));
-    const form = fields[0].form || document.body;
+    const form = formOf(fields[0]);
     const submit = submitOf(form, /verify|continue|submit|sign ?in|log ?in|confirm|next|ok/i); tag(submit, 'submit');
     const skip = new Set([label(fields[0]), errors()].filter(Boolean));  // the field's label and an error are not the prompt
     const prompt = (document.body.innerText || '').split('\n').map((t) => t.trim())
@@ -84,11 +97,12 @@ FIND_JS = r"""() => {
   }
   // The first step of a two step login: only the user name, and the page's title, headings or button say it is a
   // sign in (a newsletter box under a "Sign in" link in the header is not).
-  const heads = document.title + ' ' + [...document.querySelectorAll('h1, h2, legend, button, input[type=submit]')]
+  const heads = document.title + ' ' + all('h1, h2, legend, button, input[type=submit]')
     .filter(vis).map((e) => e.innerText || e.value || '').join(' ');
-  const user = inputs.length === 1 && (/username|email/.test(inputs[0].autocomplete || '') || /e-?mail|user/i.test(words(inputs[0]))) ? inputs[0] : null;
+  const asked = inputs.filter((i) => !/search|^q$/i.test([i.name, i.placeholder, i.getAttribute('role'), i.getAttribute('aria-label')].join(' ')));
+  const user = asked.length === 1 && (/username|email/.test(asked[0].autocomplete || '') || /e-?mail|user/i.test(words(asked[0]))) ? asked[0] : null;
   if (user && /sign ?in|log ?in|log ?on/i.test(heads)) {
-    const submit = submitOf(user.form || document.body, SUBMIT); tag(user, 'user'); tag(submit, 'submit');
+    const submit = submitOf(formOf(user), SUBMIT); tag(user, 'user'); tag(submit, 'submit');
     return {stage: 'user', user: true, user_label: label(user), submit: !!submit, error: errors()};
   }
   // A sign in page whose only way in is another site: "Sign in with Google", "Continue with Microsoft", "Log in
@@ -98,16 +112,23 @@ FIND_JS = r"""() => {
     [/gitlab/i, 'GitLab'], [/apple/i, 'Apple'], [/okta/i, 'Okta'], [/auth0/i, 'Auth0'], [/onelogin/i, 'OneLogin'],
     [/keycloak/i, 'Keycloak'], [/slack/i, 'Slack'], [/\bsso\b|single sign.?on|saml/i, 'single sign-on']];
   const VIA = /(sign|log) ?(in|on)|continue|login/i;
-  const sso = [...document.querySelectorAll('button, a, [role=button], input[type=submit]')].filter(vis)
+  const sso = all('button, a, [role=button], input[type=submit]').filter(vis)
     .map((b) => (b.innerText || b.value || b.getAttribute('aria-label') || b.title || '').replace(/\s+/g, ' ').trim())
     .filter((t) => t && t.length < 60 && VIA.test(t) && PROVIDERS.some(([rx]) => rx.test(t)));
-  const titles = document.title + ' ' + [...document.querySelectorAll('h1, h2, h3, legend')].filter(vis)
+  const titles = document.title + ' ' + all('h1, h2, h3, legend').filter(vis)
     .map((e) => e.innerText || '').join(' ');  // not the buttons: "Sign in with Google" itself says sign in
   if (sso.length && /sign ?in|log ?in|log ?on|welcome back|sign ?on/i.test(titles)) {
     const p = PROVIDERS.find(([rx]) => rx.test(sso[0]));
     return {stage: 'sso', provider: p[1], label: sso[0], options: sso.slice(0, 5), error: errors()};
   }
-  return {stage: 'none'};
+  // A page that is open to all, with its sign in behind a link or a button. Not when it also offers to log out.
+  const said = (b) => (b.innerText || b.value || b.getAttribute('aria-label') || b.title || '').replace(/\s+/g, ' ').trim();
+  const doors = all('a, button, [role=button], [role=link], input[type=button], input[type=submit]').filter(vis);
+  const IN = /^(log ?in|sign ?in|log ?on|sign ?on|login|giriş( yap)?|oturum aç|anmelden|einloggen|se connecter|connexion|iniciar sesión|acceder|accedi|entrar|inloggen)$/i;
+  const OUT = /^(log ?out|sign ?out|log ?off|çıkış( yap)?|oturumu kapat|abmelden|se déconnecter|cerrar sesión|esci|sair|uitloggen)$/i;
+  const door = doors.some((b) => OUT.test(said(b))) ? null : doors.find((b) => IN.test(said(b)));
+  tag(door, 'door');
+  return door ? {stage: 'none', door: said(door)} : {stage: 'none'};
 }"""
 
 # Enter in a form that holds a password field submits a login: a run that was told not to log in may not.
@@ -157,6 +178,7 @@ async def state(drv: Any) -> tuple[dict[str, Any], Any]:
     provider = provider_of(getattr(drv.page, "url", "") or "", str((getattr(drv, "app", None) or {}).get("url") or ""))
     if provider:
         return {"stage": "sso", "provider": provider, "on_provider": True}, None
+    door: tuple[dict[str, Any], Any] | None = None
     for frame in _frames(drv):
         try:
             found = await frame.evaluate(FIND_JS)
@@ -164,7 +186,33 @@ async def state(drv: Any) -> tuple[dict[str, Any], Any]:
             continue
         if found and found.get("stage") != "none":
             return found, frame
-    return {"stage": "none"}, None
+        if found and found.get("door") and door is None:
+            door = (found, frame)
+    return door or ({"stage": "none"}, None)
+
+
+ANSWER_S = 10.0  # how long a site may take to answer a login: many check it without loading another page
+
+
+async def _until(drv: Any, done: Any, seconds: float = ANSWER_S) -> tuple[dict[str, Any], Any]:
+    """The state of the page as soon as done(state) holds, or the last one after `seconds`."""
+    end = time.monotonic() + seconds
+    while True:
+        found, frame = await state(drv)
+        if done(found) or time.monotonic() > end:
+            return found, frame
+        await drv.page.wait_for_timeout(250)
+
+
+async def open_door(drv: Any) -> dict[str, Any]:
+    """Click the page's "Log in" and wait for the form behind it."""
+    found, frame = await state(drv)
+    if found.get("door"):
+        click, door = getattr(drv, "_click_locator", None), frame.locator("[data-ns-login=door]").first
+        await (click(door) if click else door.click(timeout=4000))
+        await _after(drv)
+        found, _ = await _until(drv, lambda s: s["stage"] != "none")
+    return {"ok": True, **found, "url": getattr(drv.page, "url", "")}
 
 
 async def _type_into(drv: Any, loc: Any, text: str) -> None:
@@ -206,14 +254,16 @@ async def fill_login(drv: Any, username: str, password: str) -> dict[str, Any]:
         field = frame.locator("[data-ns-login=user]").first
         await _type_into(drv, field, username)
         await _submit(drv, frame, field)
-        found, frame = await state(drv)
+        found, frame = await _until(drv, lambda s: s["stage"] != "user" or s.get("error"))
     if found["stage"] != "login":
         return {"ok": False, "error": f"no login form on the page (it shows: {found['stage']})"}
     if found.get("user"):
         await _type_into(drv, frame.locator("[data-ns-login=user]").first, username)
     pass_field = frame.locator("[data-ns-login=pass]").first
     await _type_into(drv, pass_field, password)
+    was = found.get("error")
     await _submit(drv, frame, pass_field)
+    await _until(drv, lambda s: s["stage"] != "login" or (s.get("error") and s["error"] != was))
     return {"ok": True}
 
 
@@ -288,6 +338,8 @@ async def page_op(drv: Any, op: str, **kw: Any) -> dict[str, Any]:
     if op == "login_state":
         found, _ = await state(drv)
         return {"ok": True, **found}
+    if op == "login_open":
+        return await open_door(drv)
     if op == "login_fill":
         return await fill_login(drv, str(kw.get("username") or ""), str(kw.get("password") or ""))
     if op == "otp_fill":

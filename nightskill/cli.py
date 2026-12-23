@@ -374,7 +374,7 @@ _NEEDS_SIGN_IN: set[str] = set()  # web apps picked in "did you mean" that the f
 def _account_choice(app_name: str, account: Optional[bool], ask: bool, sandbox: bool) -> bool:
     """learn --lite: whether to use the app signed in as you, in a separate window. --account or --no-account
     decides; else, for an app that shows little before a sign-in (Slack, WhatsApp...), the question."""
-    from nightskill import accounts
+    from nightskill import accounts, credentials
     from nightskill.config import load_apps_config
     from nightskill.demo.run import has_screen
     from nightskill.lite import app_kind, host_platform
@@ -392,6 +392,8 @@ def _account_choice(app_name: str, account: Optional[bool], ask: bool, sandbox: 
     spec = load_apps_config().get(app_name) or ({"url": app_name} if is_url(app_name) else {})
     if not (app_name in _NEEDS_SIGN_IN or accounts.needs_account(app_name, spec)):
         return False
+    if credentials.lookup(spec.get("url") or ""):
+        return False  # its login is saved (nightskill credentials set): the run logs in with it, and nobody is asked
     kind, here = app_kind(app_name), host_platform()
     if kind == "desktop" and here != "linux":
         return False  # a Mac: already the app on this screen; Windows: no desktop apps in lite mode
@@ -2229,7 +2231,7 @@ def record(
 
 def _teach_account(target: str, account: bool | None) -> None:
     """--account for a lesson: you signed in to the site, in nightskill's window for it."""
-    from nightskill import accounts
+    from nightskill import accounts, credentials
     from nightskill import teach as T
     from nightskill.lite import LiteError, account_window
 
@@ -2243,7 +2245,7 @@ def _teach_account(target: str, account: bool | None) -> None:
             _fail(Problem("--account of teach is for websites", "a desktop app is taught without it", code=2))
         return
     if account is None:
-        if accounts.profile_for(url) or not _interactive() or not accounts.needs_account(target, spec):
+        if credentials.lookup(url) or accounts.profile_for(url) or not _interactive() or not accounts.needs_account(target, spec):
             return
         from nightskill.demo.run import has_screen
 
@@ -2295,9 +2297,10 @@ def teach(
                       "own agent", code=2))
     try:
         out = asyncio.run(T.teach(target, task, outputs, budget, name,
-                                  lambda line: console.print(f"  {escape(line)}", highlight=False, soft_wrap=True)))
+                                  lambda line: console.print(f"  {escape(line)}", highlight=False, soft_wrap=True),
+                                  _login_ask(headed=False) if _interactive() else None))
     except T.TeachError as exc:
-        _fail(Problem(str(exc), "say the task in other words, or do it yourself once: nightskill record (web apps)"))
+        _fail(Problem(str(exc), exc.fix or "say the task in other words, or do it yourself once: nightskill record (web apps)"))
     except Exception as exc:  # noqa: BLE001
         _fail(explain(exc))
     console.print(f"[{'green' if out['ok'] else 'yellow'}]" + escape(T.report(out, out["app"])) + "[/]", highlight=False, soft_wrap=True)
@@ -2595,22 +2598,9 @@ def captcha(
     raise typer.Exit(0 if res.get("solved") else 1)
 
 
-@app.command("login")
-def login_cmd(
-    url: str = typer.Argument(..., help="The app's first page, e.g. https://intranet.example/Login.asp"),
-    headed: bool = typer.Option(False, help="Show the browser window"),
-) -> None:
-    """Log in to a site once, here in the terminal, and save the session (2FA included).
-
-    A site that signs in with Google, Microsoft or a company SSO: add --headed and sign in yourself in the window.
-
-    Uses the saved login for the site, else asks for it (the password without echo). When the site asks for a 2FA
-    code, type the code you received. The browser session is then saved, so runs and the generated MCP tools start
-    logged in and the site does not ask for a code again."""
+def _login_ask(headed: bool) -> Any:
+    """Asks at the terminal for what only you know (agents/login.py): a login, a 2FA code, a sign-in through another site."""
     import getpass
-
-    from nightskill.agents.login import login
-    from nightskill.drivers.browser import BrowserDriver
 
     async def ask(kind: str, payload: dict[str, Any]) -> dict[str, Any] | None:
         if kind == "sso":
@@ -2635,6 +2625,26 @@ def login_cmd(
             return None
         password = await asyncio.to_thread(getpass.getpass, f"    {payload.get('pass_label') or 'Password'}: ")
         return {"username": user, "password": password, "save": True}
+
+    return ask
+
+
+@app.command("login")
+def login_cmd(
+    url: str = typer.Argument(..., help="The app's first page, e.g. https://intranet.example/Login.asp"),
+    headed: bool = typer.Option(False, help="Show the browser window"),
+) -> None:
+    """Log in to a site once, here in the terminal, and save the session (2FA included).
+
+    A site that signs in with Google, Microsoft or a company SSO: add --headed and sign in yourself in the window.
+
+    Uses the saved login for the site, else asks for it (the password without echo). When the site asks for a 2FA
+    code, type the code you received. The browser session is then saved, so runs and the generated MCP tools start
+    logged in and the site does not ask for a code again."""
+    from nightskill.agents.login import login
+    from nightskill.drivers.browser import BrowserDriver
+
+    ask = _login_ask(headed)
 
     async def note(phase: str, data: dict[str, Any]) -> None:
         from nightskill.agents.login import describe
@@ -2683,18 +2693,27 @@ def credentials_list(as_json: bool = typer.Option(False, "--json")) -> None:
 @credentials_app.command("set")
 def credentials_set(
     site: str = typer.Argument(..., help="The site, e.g. https://intranet.example"),
-    user: str = typer.Option(..., "--user", help="The user name (a service account is a good idea)"),
+    user: Optional[str] = typer.Option(None, "--user", help="The user name (a service account is a good idea). Asked when "
+                                       "left out"),
 ) -> None:
-    """Save a login for a site. The password is asked without echo (or read from NIGHTSKILL_SITE_PASSWORD)."""
+    """Save a login for a site: learn, teach and the generated tools then log in there without you.
+
+    The password is asked without echo (or read from NIGHTSKILL_SITE_PASSWORD). It is kept on this computer, readable by
+    you only, and typed into the site's own login form: never sent to a model."""
     import getpass
 
     from nightskill import credentials
+
+    user = user or (typer.prompt("User name") if _interactive() else "")
+    if not user:
+        _fail(Problem("No user name given.", "add --user NAME"))
 
     password = os.environ.get("NIGHTSKILL_SITE_PASSWORD") or getpass.getpass("Password: ")
     if not password:
         _fail(Problem("No password given.", "type it when asked, or set NIGHTSKILL_SITE_PASSWORD"))
     path = credentials.save(site, user, password)
-    console.print(f"Saved the login for {path.stem} (readable by you only).")
+    console.print(f"Saved the login for {path.stem} (readable by you only). learn, teach and the tools log in there with it.",
+                  soft_wrap=True, highlight=False)
 
 
 @credentials_app.command("delete")

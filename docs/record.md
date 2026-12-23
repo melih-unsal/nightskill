@@ -70,6 +70,9 @@ rules about automated use: read them, and try in a place of your own first. When
 there, the lesson says so and waits up to five minutes: do it in the window, and it goes on where it was. A tool that meets
 the question stops and has your agent ask you. More on [your own account](accounts.md).
 
+With the login saved (`nightskill credentials set URL`), nobody has to be there: the lesson logs in by itself, and so does
+the tool when the site has ended the session. More on [logins](web-apps.md#sites-behind-a-login-2fa-included).
+
 ### Files
 
 Name a file in the task with its full path and the agent gives it to the site: a picture, a video, a document. The path

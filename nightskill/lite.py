@@ -919,6 +919,15 @@ def account_window(url: str, console: Console) -> tuple[Path, bool]:
     return profile, ok
 
 
+def signs_in_as_you(target: str) -> bool:
+    """Whether a run logs in to a chat, mail or social site with a login you saved: the same care as with --account."""
+    from nightskill import accounts, credentials
+    from nightskill.config import load_apps_config
+
+    url = app_url(target)
+    return bool(url and credentials.lookup(url)) and accounts.needs_account(target, load_apps_config().get(target.strip()) or {"url": url})
+
+
 def prepare_account(target: str, desktop: bool, opts: LiteOptions, console: Console) -> None:
     """--account: the app signed in as you, in a separate window on this computer. A web app gets a browser window
     with a profile kept for its site (you sign in there once); a desktop app on Linux runs with your own HOME on
@@ -992,6 +1001,12 @@ def run_lite(target: str, opts: LiteOptions, console: Console | None = None) -> 
             raise LiteError("--show-browser needs a screen and there is none here (no DISPLAY)", "run without it, or under xvfb-run")
     if opts.account and not opts.sandbox:
         prepare_account(target, desktop, opts, console)
+    elif not desktop and signs_in_as_you(target):
+        from nightskill.drivers.base import ACCOUNT_ENV
+
+        opts.extra_env[ACCOUNT_ENV] = "1"
+        console.print("[green]account[/] logs in with the login you saved. The run only opens, reads and searches there: Send, "
+                      "Post, Reply and Delete are refused. To learn one of those: nightskill teach", soft_wrap=True, highlight=False)
     ui = find_ui_dist()
     console.print(f"nightskill lite: data in {folder}", soft_wrap=True)
     pg, db_url = start_postgres(folder / "pgdata")

@@ -320,7 +320,8 @@ def launch(app: dict[str, Any], force: bool = False) -> bool:
 
     True when a desktop app this process worked in was gone (it crashed, or its window was closed) and had to be
     started again: what was not saved is lost, and the agent has to hear that."""
-    global _web_app
+    global _web_app, _app
+    _app = app
     _web_app = app.get("kind") == "web"  # the CAPTCHA solver only looks at web pages (solve_captchas)
     h = ensure_daemon(app)
     ours = app["name"] in _launched and not force and h.get("app", app["name"]) == app["name"]
@@ -342,7 +343,53 @@ def launch(app: dict[str, Any], force: bool = False) -> bool:
             raise ToolError(f"could not launch {app['name']}: {r.text[:200]}")
     _launched.add(app["name"])
     time.sleep(0.5)
+    if sign_in(app):
+        with _client() as c:  # the app's first page, where the tools begin, and not where the login ended
+            c.post("/launch", json={"app": {**app, "storage_state": saved_session(app.get("url", ""))}, "keep": False})
+        time.sleep(0.5)
     return ours and app.get("kind") != "web"
+
+
+_signs_in = True  # off while a lesson of `teach` opens the app: it logs in itself, and can ask you for a 2FA code
+_no_login: dict[str, float] = {}  # host -> when its saved login did not work: not sent again and again
+
+
+def sign_in(app: dict[str, Any]) -> bool:
+    """Log in to a web app whose page asks for it, with the login you saved for the site (`nightskill credentials set`):
+    the same login as `learn` and `teach` do (nightskill.agents.login). True when it logged in. Nothing happens without a
+    saved login or without the nightskill package here. A password is typed into the site's form and goes nowhere else."""
+    host = (urlparse(app.get("url") or "").hostname or "").lower().rstrip(".")
+    if not _signs_in or app.get("kind") != "web" or not host \
+            or os.environ.get("NIGHTSKILL_SITE_LOGIN", "1").lower() in ("0", "false", "no", "off") \
+            or time.monotonic() - _no_login.get(host, float("-inf")) < 600:
+        return False
+    parts = host.split(".")
+    names = [".".join(parts[i:]) + ".json" for i in range(max(len(parts) - 1, 1))]
+    if not any((d / "credentials" / n).is_file() for d in _data_dirs() for n in names):
+        return False
+    result: dict[str, Any] = {}
+
+    def run() -> None:
+        try:
+            import asyncio
+
+            from nightskill.agents import login
+
+            async def go() -> dict[str, Any]:
+                page = _PageOps()
+                st = await page.page_op("login_state")
+                return await login.login(page, app["url"], None, found=st) if login.wanted(st, app["url"]) else {}
+            with contextlib.redirect_stdout(sys.stderr):  # stdout is the MCP server's line to the agent
+                result.update(asyncio.run(go()))
+        except Exception:  # noqa: BLE001 - the tool then says what the page shows
+            pass
+
+    t = threading.Thread(target=run, daemon=True)
+    t.start()
+    t.join(CAPTCHA_WAIT)
+    if result and not result.get("ok"):
+        _no_login[host] = time.monotonic()
+    return result.get("status") == "logged_in"
 
 
 def reset_app(app: dict[str, Any]) -> None:
@@ -1234,6 +1281,7 @@ def _skips_menu(steps: list[dict[str, Any]], i: int, params: dict[str, Any]) -> 
 CAPTCHA_TRIES = 2  # failures in a row on a page: after two that did not get through, a person does it
 CAPTCHA_WAIT = 150.0  # seconds a tool waits for the solver: a puzzle can take a few rounds of model calls
 _captcha_runs: dict[str, int] = {}
+_app: dict[str, Any] = {}  # the app this process works in (set by launch)
 _web_app = False  # the app this process works in is a web app (set by launch)
 
 
@@ -1312,6 +1360,13 @@ def run_steps(steps: list[dict[str, Any]], params: dict[str, Any]) -> str:
             _trace_step(str(exc))
             if asks := human_check():
                 raise ToolError(f"stopped: {asks}. It stopped at: {exc}") from exc
+            if _app and sign_in(_app):  # the site had ended the session: renewed with the saved login
+                acted = _acted
+                launch(_app, force=True)
+                if not acted:
+                    return _run_steps(steps, params)
+                raise ToolError("the site had signed you out, and nightskill logged in again. Look whether the last action "
+                                f"went through before you call this tool again. It stopped at: {exc}") from exc
         raise
 
 
