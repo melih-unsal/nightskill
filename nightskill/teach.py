@@ -9,7 +9,9 @@ are left out, and what belongs to this one time (the name that was typed, the ac
 argument. The tool then runs on a fresh copy of the app, with the values of the demonstration and with other ones, and
 joins the app's MCP server and skills only when it passes. Otherwise nothing is added, and the reason is told.
 
-What was shown is kept in outputs/APP/recordings/ (never published to the hub): the actions, the plan, the pictures.
+A CAPTCHA on a site is answered by the solver `nightskill learn` uses (agents/captcha.py), and a site that asks for a
+person waits for you. What was shown is kept in outputs/APP/recordings/ (never published to the hub): the actions, the
+plan, the pictures.
 """
 
 from __future__ import annotations
@@ -39,6 +41,7 @@ ACTIONS = ("click", "double_click", "type", "select", "key", "drag", "draw", "op
 SOURCES = {"web": ("page",), "desktop": ("rows", "items", "fields", "window", "texts")}
 SHOT_WIDTH = 900  # pixels: enough to read a dialog, small enough to keep a picture of each step
 PERSON_WAIT_S = 300.0  # for you to answer a site that asks whether a person is there
+CAPTCHA_TRIES = 2  # per page: the CAPTCHA solver of `learn` (agents/captcha.py) answers a page twice, then you do it
 MAX_SHOTS = 6  # pictures the description is written from: the first screen, the last one, and between
 SAVE_WAIT = 40.0  # seconds save_tool and test_result take at most: Codex gives up on a tool call after 60
 MIN_VALUE = 2  # characters: a shorter value ("1") is in too many names to follow it there
@@ -345,6 +348,15 @@ def _another(i: Input, shown: list[Shown]) -> str:
 # The lesson: the app, and what is done in it ------------------------------------------------------------------------
 
 
+def _in_a_thread(run: Callable[[], Any]) -> Any:
+    """The result of an async function, run in a thread of its own: the solver is async, a lesson is not, and the caller
+    may already have an event loop (the MCP server does)."""
+    import concurrent.futures
+
+    with concurrent.futures.ThreadPoolExecutor(max_workers=1) as pool:
+        return pool.submit(lambda: asyncio.run(run())).result()
+
+
 def app_for(target: str) -> dict[str, Any]:
     """The app to show the task in: a link, a configured app or a learned one."""
     from nightskill.config import get_settings, load_apps_config
@@ -439,6 +451,8 @@ class Lesson:
         self.tell: Callable[[str], None] = lambda _: None  # says something to the person who watches
         self.patience = PERSON_WAIT_S
         self.answer = ""  # what the tool should read at the end, as the demonstration left it
+        self.spent: Spent | None = None  # the lesson's budget, when nightskill's own agent does the task
+        self.captcha_tries: dict[str, int] = {}  # page address -> how often the CAPTCHA solver answered on it
 
     def start(self) -> str:
         if self.app.get("kind") == "web":
@@ -475,9 +489,51 @@ class Lesson:
 
         self.raw = self.rt.snapshot()
         self.snap = Snapshot.model_validate(self.raw)
+        if self.solve_captcha():  # answered by the model, as `learn` does it: the screen is read again after that
+            self.raw = self.rt.snapshot()
+            self.snap = Snapshot.model_validate(self.raw)
         if self.snap.human_check:
             self.wait_for_you()
         return self.snap
+
+    def solve_captcha(self) -> bool:
+        """The CAPTCHA solver of `learn` (agents/captcha.py) on this web page: a CAPTCHA or an "I am not a robot" box is
+        answered by a model, under the same settings (NIGHTSKILL_CAPTCHA_*). True when the page had one. Its spend counts
+        in the lesson's budget. A page the solver did not get through twice is left to you."""
+        from nightskill.agents import captcha
+
+        url = (self.snap.url if self.snap is not None else "").split("#")[0]
+        if self.app.get("kind") != "web" or not url or self.captcha_tries.get(url, 0) >= CAPTCHA_TRIES:
+            return False
+        if self.spent is not None and self.spent.usd >= self.spent.budget:
+            return False
+
+        async def run() -> dict[str, Any]:
+            from nightskill.drivers.remote import RemoteDriver
+            from nightskill.models.llm import CallContext
+
+            async def on_event(phase: str, data: dict[str, Any]) -> None:
+                self.tell(f"the CAPTCHA solver: {phase.replace('_', ' ')}")
+
+            driver = RemoteDriver(self.rt._base_url())  # the slot's own browser: the page the lesson is on
+            try:
+                if not await captcha.has_captcha(driver):
+                    return {"found": False}
+                return await captcha.solve_page(driver, CallContext(role="captcha", persist=False), url, on_event=on_event)
+            finally:
+                await driver.close()
+
+        try:
+            res = _in_a_thread(run)
+        except Exception as exc:  # noqa: BLE001 - a CAPTCHA the solver cannot answer is left to you, as before
+            self.tell(f"the CAPTCHA solver did not run: {exc}")
+            return False
+        if self.spent is not None:
+            self.spent.usd += float(res.get("cost_usd") or 0)
+        if not res.get("found"):
+            return False
+        self.captcha_tries[url] = self.captcha_tries.get(url, 0) + 1
+        return True
 
     def wait_for_you(self) -> None:
         """The site asks to prove that a person is there: that is for you to answer, in the window. The lesson goes on
@@ -940,7 +996,7 @@ async def teach(target: str, task: str, outputs: Path, budget: float = 0.5, name
     """nightskill's own agent does `task` in the app once, and it becomes a tool."""
     app = app_for(target)
     lesson, spent = Lesson(app, task, outputs), Spent(budget)
-    lesson.tell = say
+    lesson.tell, lesson.spent = say, spent
     say(f"opening {app.get('title') or app['name']}"
         + (": the task, and then its tests, act on this site for real" if app.get("kind") == "web" else ""))
     try:

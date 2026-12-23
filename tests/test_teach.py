@@ -502,3 +502,126 @@ def test_a_site_that_does_not_take_the_same_thing_twice() -> None:
     assert not rt.refused_twice(json.dumps({**page, "messages": []}), ada)
     assert not rt.refused_twice(json.dumps({"title": "Customers", "messages": ["Added."], "rows": [ada]}), ada)
     assert not rt.refused_twice("Ada Byron", ada) and not rt.refused_twice(json.dumps(page), {})
+
+
+# A CAPTCHA on a site: the solver of `learn` answers it, the person only when it cannot -------------------------------
+
+
+def web_lesson(url: str = "https://shop.example/login", spent: T.Spent | None = None) -> T.Lesson:
+    out = T.Lesson({"name": "shop", "kind": "web", "url": url}, "Buy a book", Path("/nowhere"))
+    out.snap = Snapshot(app="shop", driver="fake", platform="web", url=url)
+    out.raw = out.snap.model_dump()
+    out.spent = spent
+    return out
+
+
+def test_a_captcha_on_a_site_is_answered_by_the_solver_of_learn(monkeypatch) -> None:
+    from nightskill.agents import captcha
+
+    me, told, asked = web_lesson(), [], []
+    me.tell = told.append
+
+    async def has(driver) -> bool:
+        return True
+
+    async def solve(driver, ctx, url="", **kw):
+        asked.append((ctx.role, url))
+        await kw["on_event"]("tick", {"kind": "recaptcha_checkbox"})
+        return {"found": True, "solved": 1, "cost_usd": 0.004, "results": [{"status": "solved"}]}
+
+    monkeypatch.setattr(captcha, "has_captcha", has)
+    monkeypatch.setattr(captcha, "solve_page", solve)
+    assert me.solve_captcha() is True
+    assert asked == [("captcha", "https://shop.example/login")]
+    assert "the CAPTCHA solver: tick" in told and me.captcha_tries == {"https://shop.example/login": 1}
+
+
+def test_the_solver_spend_counts_in_the_budget_of_the_lesson(monkeypatch) -> None:
+    from nightskill.agents import captcha
+
+    async def has(driver) -> bool:
+        return True
+
+    async def solve(driver, ctx, url="", **kw):
+        return {"found": True, "solved": 1, "cost_usd": 0.25, "results": []}
+
+    monkeypatch.setattr(captcha, "has_captcha", has)
+    monkeypatch.setattr(captcha, "solve_page", solve)
+    spent = T.Spent(0.5)
+    me = web_lesson(spent=spent)
+    me.solve_captcha()
+    assert spent.usd == pytest.approx(0.25)
+    spent.usd = 0.5  # the budget is spent: the solver is not asked, and the person answers
+    assert me.solve_captcha() is False and spent.usd == pytest.approx(0.5)
+
+
+def test_a_page_without_a_captcha_is_not_solved(monkeypatch) -> None:
+    from nightskill.agents import captcha
+
+    async def has(driver) -> bool:
+        return False
+
+    async def solve(driver, ctx, url="", **kw):  # pragma: no cover - must not run
+        raise AssertionError("the solver ran on a page with no CAPTCHA")
+
+    monkeypatch.setattr(captcha, "has_captcha", has)
+    monkeypatch.setattr(captcha, "solve_page", solve)
+    assert web_lesson().solve_captcha() is False
+
+
+def test_a_page_the_solver_failed_on_twice_is_left_to_the_person(monkeypatch) -> None:
+    from nightskill.agents import captcha
+
+    calls = []
+
+    async def has(driver) -> bool:
+        return True
+
+    async def solve(driver, ctx, url="", **kw):
+        calls.append(url)
+        return {"found": True, "solved": 0, "cost_usd": 0.0, "results": [{"status": "failed"}]}
+
+    monkeypatch.setattr(captcha, "has_captcha", has)
+    monkeypatch.setattr(captcha, "solve_page", solve)
+    me = web_lesson()
+    assert [me.solve_captcha(), me.solve_captcha(), me.solve_captcha()] == [True, True, False]
+    assert len(calls) == T.CAPTCHA_TRIES
+
+
+def test_a_desktop_app_has_no_captcha_solver(monkeypatch) -> None:
+    from nightskill.agents import captcha
+
+    async def has(driver) -> bool:  # pragma: no cover - must not run
+        raise AssertionError("a desktop app was checked for a CAPTCHA")
+
+    monkeypatch.setattr(captcha, "has_captcha", has)
+    me = lesson([])
+    me.snap = Snapshot(app="bank", driver="fake", platform="linux", url="")
+    assert me.solve_captcha() is False
+
+
+def test_a_solver_that_cannot_run_leaves_the_check_to_the_person(monkeypatch) -> None:
+    from nightskill.agents import captcha
+
+    async def has(driver) -> bool:
+        raise RuntimeError("the browser is gone")
+
+    monkeypatch.setattr(captcha, "has_captcha", has)
+    me = web_lesson()
+    told = []
+    me.tell = told.append
+    assert me.solve_captcha() is False
+    assert any("did not run" in t for t in told)
+
+
+def test_a_check_the_solver_answers_is_read_again_before_the_person_is_asked(monkeypatch) -> None:
+    me = web_lesson()
+    screens = [{"url": "https://shop.example/login", "human_check": "Prove your humanity", "app": "shop", "driver": "fake",
+                "platform": "web"},
+               {"url": "https://shop.example/login", "app": "shop", "driver": "fake", "platform": "web"}]
+    monkeypatch.setattr(me.rt, "snapshot", lambda: screens.pop(0) if len(screens) > 1 else screens[0])
+    monkeypatch.setattr(me, "solve_captcha", lambda: True)
+    waited = []
+    monkeypatch.setattr(me, "wait_for_you", lambda: waited.append(True))
+    me.look()
+    assert me.snap.human_check == "" and waited == []  # the screen after the solver, with no check left
