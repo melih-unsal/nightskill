@@ -78,6 +78,28 @@ class Shown:
         return {k: v for k, v in self.__dict__.items() if k not in ("shot", "before", "after", "others") and v}
 
 
+_MONEY_RX = re.compile(r"\b(pay|buy|purchase|order|checkout|donate|transfer|satın|öde|ödeme|sipariş|kaufen|bezahlen|bestellen|"
+                       r"acheter|payer|commander|comprar|pagar|acquista|paga|kopen|betalen|kup|zapłać|купить|оплатить)\w*", re.I)
+
+
+def _asked(label: str, task: str) -> bool:
+    """Whether the task asks for what a button that reaches others says: "Send" for "Send Ada a message", "Send" for "Share
+    this picture". The word must be what is to be done, not a name in the task ("Add a task called Buy milk"): it stands at
+    the start or the end of a clause. Paying is asked for in words about money, never by a task that only writes to somebody."""
+    from nightskill.drivers.words import OUTWARD_RX
+
+    if not OUTWARD_RX.search(label or ""):
+        return False
+    task = re.sub(r"\"[^\"]*\"|\u201c[^\u201d]*\u201d|(?<!\w)'[^']*'(?!\w)", " it ", task)
+    money = bool(_MONEY_RX.search(label))
+    for clause in re.split(r"[.,;:!?\n]+(?:\s|$)|\s(?:and|then|to|please|ve|sonra|und|dann|et|puis|y|luego|e|poi)\s", f" {task} ", flags=re.I):
+        for m in OUTWARD_RX.finditer(clause):
+            at_edge = not clause[:m.start()].strip() or not clause[m.end():].strip()
+            if at_edge and bool(_MONEY_RX.search(m.group(0))) == money:
+                return True
+    return False
+
+
 def signature(snap: dict[str, Any]) -> str:
     """What the screen shows, to tell whether it is the same one again: not where the focus is."""
     controls = [(e.get("role"), e.get("name"), e.get("value"), sorted({"checked", "selected", "expanded"} & set(e.get("states") or [])),
@@ -470,7 +492,8 @@ class Lesson:
         # Enter or space presses the control that has the focus: a key is no way around a control that is refused.
         pressed = el if action != "key" else next((e for e in self.snap.elements if "focused" in e.states and e.actions), None) \
             if re.search(r"(^|\+)(return|enter|kp_enter|space)$", keys.strip(), re.I) else None
-        if pressed is not None and action != "type" and _is_dangerous(self.without_typed(pressed), self.task):
+        if pressed is not None and action not in ("type", "upload") and _is_dangerous(self.without_typed(pressed), self.task) \
+                and not _asked(pressed.name, self.task):
             raise TeachError(f"refused: {pressed.label()} acts for real or deletes, and the task does not ask for it. Do not "
                              "look for a way around this")
         if action == "type":
