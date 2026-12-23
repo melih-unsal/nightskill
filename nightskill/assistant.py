@@ -1,7 +1,7 @@
 """Uses the learned tools for a request in your own words: "tell Ada I am on my way". Slack and WhatsApp (chat.py) use it.
 
 A small model picks one tool at a time and its arguments, sees what the tool returned, and answers. Each call runs in a
-process of its own through the app's own runtime (outputs/<app>/mcp_server/ns_runtime.py), so its policy, approvals and
+process of its own through the app's own runtime (outputs/<app>/mcp_server/ns_runtime.py), so its policy and
 audit log hold here as they do for a coding agent.
 """
 
@@ -10,7 +10,6 @@ from __future__ import annotations
 import asyncio
 import json
 import os
-import re
 import subprocess
 import sys
 from collections.abc import Awaitable, Callable
@@ -59,11 +58,12 @@ class Tool:
 
 
 def learned_tools() -> dict[str, Tool]:
-    """The tools of every app learned on this computer, by name."""
-    from nightskill import approvals, export
+    """The tools of every app learned on this computer, by name: those of this folder, and those your agents use."""
+    from nightskill import export, safety
+    from nightskill.generation.install import registered_servers
 
     found: dict[str, Tool] = {}
-    for d in approvals.server_dirs():
+    for d in dict.fromkeys([*safety.server_dirs(), *registered_servers()]):
         try:
             app, specs = export.load(d.parent)
         except (export.ExportError, OSError, ValueError, SyntaxError):
@@ -121,14 +121,6 @@ async def call(tool: Tool, params: dict[str, Any], env: dict[str, str] | None = 
         return {"error": f"{tool.name} ended without an answer (exit code {proc.returncode})"}
 
 
-def waiting_for(answer: dict[str, Any]) -> dict[str, Any] | None:
-    """The approval request a call stopped at, when that is why it did not run."""
-    from nightskill import approvals
-
-    m = re.search(r"approve request (\w+)|approval \(request (\w+)\)", str(answer.get("error") or ""))
-    return next((a for a in approvals.requests() if m and a["id"] in m.groups()), None)
-
-
 # the model -------------------------------------------------------------------------------------------------------
 
 
@@ -153,14 +145,6 @@ class Job:
     ran: set[str] = field(default_factory=set)  # calls that worked: never made twice for one request
     calls: int = 0
     usd: float = 0.0
-    waits: tuple[Tool, dict[str, Any]] | None = None  # the call that waits for an approval
-
-
-@dataclass
-class Stopped:
-    """The job waits for this approval request."""
-
-    request: dict[str, Any]
 
 
 Say = Callable[[str], Awaitable[None]]
@@ -170,30 +154,22 @@ def shown(tool: Tool, params: dict[str, Any]) -> str:
     return f"{tool.name}({', '.join(f'{k}={json.dumps(v, ensure_ascii=False)}' for k, v in params.items())})"
 
 
-async def step(job: Job, tool: Tool, params: dict[str, Any], env: dict[str, str] | None) -> Stopped | None:
+async def step(job: Job, tool: Tool, params: dict[str, Any], env: dict[str, str] | None) -> None:
     """Makes one call and notes what came back."""
     out = await call(tool, params, env)
-    if request := waiting_for(out):
-        job.waits = (tool, params)
-        return Stopped(request)
-    job.waits = None
     if "error" not in out:
         job.ran.add(shown(tool, params))
     job.done.append(f"{shown(tool, params)}\n-> {json.dumps(out, ensure_ascii=False)[:SEEN]}")
-    return None
 
 
-async def work(job: Job, tools: dict[str, Tool], say: Say, env: dict[str, str] | None = None) -> str | Stopped:
-    """Goes on with the job until there is an answer, or a call that needs an approval."""
+async def work(job: Job, tools: dict[str, Tool], say: Say, env: dict[str, str] | None = None) -> str:
+    """Makes the calls the model asks for until it has an answer."""
     from langchain_core.messages import HumanMessage, SystemMessage
 
     from nightskill.models import llm
     from nightskill.prompts import render
 
     budget = float(os.environ.get("NIGHTSKILL_CHAT_MAX_USD") or BUDGET_USD)
-    if job.waits:  # approved meanwhile: the same call, with the same arguments
-        if stopped := await step(job, *job.waits, env):
-            return stopped
     system = render("assistant", tools="\n".join(t.line() for t in list(tools.values())[:MAX_TOOLS]))
     for _ in range(2 * MAX_CALLS):
         if job.usd >= budget or job.calls >= MAX_CALLS:
@@ -223,7 +199,6 @@ async def work(job: Job, tools: dict[str, Tool], say: Say, env: dict[str, str] |
             continue
         job.calls += 1
         await say(f"Running {shown(tool, params)}")
-        if stopped := await step(job, tool, params, env):
-            return stopped
+        await step(job, tool, params, env)
     said = "\n".join(d[:400] for d in job.done[-3:])
     return "I stopped before this was finished." + (f" The last steps:\n{said}" if said else "")

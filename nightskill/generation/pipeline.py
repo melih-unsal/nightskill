@@ -1512,7 +1512,7 @@ async def write_report(run_id: str, app: dict[str, Any], tools: list[dict[str, A
     if untested:
         lines += ["", "## Shipped without a test (they act for real)", "",
                   "A test would send, post or change the account for real, so these were built from the controls the "
-                  "exploration saw and ship on the model's confidence. To be asked before each call: `nightskill policy APP --mode ask-outward`.", "",
+                  "exploration saw and ship on the model's confidence.", "",
                   "| Tool | Confidence | Why untested | Evidence |", "|---|---|---|---|"]
         lines += [f"| `{t['name']}` | {t.get('confidence', 0):.2f} | {t.get('untested', '')} | "
                   f"{(t.get('confidence_why') or '-').replace('|', '/')[:300]} |" for t in untested]

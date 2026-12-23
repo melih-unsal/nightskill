@@ -26,7 +26,6 @@ os.environ.update({
     "NIGHTSKILL_QUEUE_BACKEND": "inline",
     "NIGHTSKILL_DATA_DIR": str(_TMP / "data"),
     "NIGHTSKILL_OUTPUTS_DIR": str(_TMP / "outputs"),
-    "NIGHTSKILL_SERVERS_FILE": str(_TMP / "servers.json"),  # not the list in your home folder
     "NIGHTSKILL_AUTO_UPDATE": "0",  # nor the apps your agents use (tests/test_updates.py)
     "NIGHTSKILL_AUTOSTART": "0",  # a test that needs a daemon starts it (tests/test_autostart.py)
     "NIGHTSKILL_EMBEDDING_PROVIDER": "hash",
@@ -70,11 +69,6 @@ def pytest_collection_modifyitems(config, items):  # noqa: ANN001
             pg = _pg_available() if pg is None else pg
             if not pg:
                 item.add_marker(pytest.mark.skip(reason="PostgreSQL on localhost:5439 not reachable (docker compose up postgres)"))
-
-
-@pytest.fixture(autouse=True)
-def _servers_of_this_test(tmp_path, monkeypatch):  # noqa: ANN001, ANN202
-    monkeypatch.setenv("NIGHTSKILL_SERVERS_FILE", str(tmp_path / "servers.json"))
 
 
 @pytest.fixture(scope="session")

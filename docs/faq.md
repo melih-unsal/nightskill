@@ -74,8 +74,8 @@ With the Docker stack, or `nightskill learn APP --sandbox`, the app runs in a co
 files. Plain `--lite` runs a desktop app on a private desktop on your computer: off your screen, but as you, with
 your files. You can pause, step or stop a run at any time.
 
-The generated tools do what you ask your agent for, also when that is a message or a delete, and every call is logged. `nightskill policy APP` sets what runs, what asks first and what never runs. See
-[Safety and approvals](safety.md).
+The generated tools do what you ask your agent for, also when that is a message or a delete, and every call is logged. `nightskill policy APP` sets what never runs. See
+[Safety](safety.md).
 
 ## Which models does it use?
 
@@ -112,8 +112,8 @@ with a test, like the learned ones. `nightskill describe` turns a few sentences 
 
 ## Can I use it from my phone?
 
-Yes, from Slack or WhatsApp: `nightskill chat serve` starts runs, tells you when they finish and lets you approve
-tool calls. See [Slack and WhatsApp](chat.md).
+Yes, from Slack or WhatsApp: `nightskill chat serve` does what you write with the learned tools, starts
+runs and tells you when they finish. See [Slack and WhatsApp](chat.md).
 
 ## Lite mode stops with "server closed the connection unexpectedly"
 

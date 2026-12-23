@@ -78,8 +78,7 @@ the tool when the site has ended the session. More on [logins](web-apps.md#sites
 Name a file in the task with its full path and the agent gives it to the site: a picture, a video, a document. The path
 becomes an argument of the tool. Only a file that the task names is uploaded, and never a hidden one or one in a hidden
 folder (`.ssh`, `.env`). When the site keeps its button grey until the file has arrived, the tool waits for it, up to
-three minutes. A tool that uploads counts as one that reaches other people: it is saved untested, and
-`nightskill policy APP --mode ask-outward` makes every call wait for your approval. Files work on websites.
+three minutes. A tool that uploads counts as one that reaches other people: it is saved untested. Files work on websites.
 
 ### Which model
 

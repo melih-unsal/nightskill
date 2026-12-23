@@ -88,7 +88,7 @@ after half an hour without use. Not sure yet? `-t "export the image as png"` lea
 
 While it learns a website, nightskill never presses the button that sends, posts, buys or deletes, and adds nothing just to
 delete it. Afterwards the tools do what you ask your agent for, without a second question, and answer the app's own "Delete
-this task?" themselves. To be asked first, run `nightskill policy APP --mode ask-outward`.
+this task?" themselves. `nightskill policy APP` sets what may run.
 [More on how it works](https://melih-unsal.github.io/nightskill/how-it-works/) and on [safety](https://melih-unsal.github.io/nightskill/safety/).
 
 ## Compared with screenshots and clicks
@@ -214,7 +214,7 @@ learning them again.
 | [Quick start](https://melih-unsal.github.io/nightskill/getting-started/) | targets, web research, Docker and desktop apps |
 | [Why nightskill?](https://melih-unsal.github.io/nightskill/#why) | compared with computer use, browser agents and Playwright MCP |
 | [Real runs](https://melih-unsal.github.io/nightskill/examples/) | apps from the hub, their tools and what each run cost |
-| [Safety](https://melih-unsal.github.io/nightskill/safety/) | approvals, your own account, tools that act for real |
+| [Safety](https://melih-unsal.github.io/nightskill/safety/) | what may run, your own account, tools that act for real |
 | [Command line](https://melih-unsal.github.io/nightskill/cli/) | learn, record, heal, policy, qa, hub and the rest |
 | [How it works](https://melih-unsal.github.io/nightskill/how-it-works/) | the pipeline, memory and the control room |
 

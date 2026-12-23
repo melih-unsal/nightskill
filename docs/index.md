@@ -82,15 +82,6 @@ Every video is a real run, sped up where the agents work.
     `nightskill record URL` opens a window. Do the task once and close it: the steps become a tool, what you typed
     becomes its arguments, and its test runs like any other. [Teach by showing :octicons-arrow-right-24:](record.md)
 
-=== ":material-shield-check: Approvals"
-
-    <video class="ns-video" src="videos/claude.mp4" poster="videos/posters/claude.jpg" controls muted loop playsinline preload="none"
-           aria-label="Claude Code uses the tools; a delete waits for nightskill approve"></video>
-
-    Claude Code adds and completes tasks with one tool call each. With `nightskill policy
-    todo --mode ask-destructive`, as here, a delete waits until you run `nightskill approve`. Every call is in the audit log.
-    [Safety and approvals :octicons-arrow-right-24:](safety.md)
-
 === ":material-autorenew: Heal"
 
     <video class="ns-video" src="videos/heal.mp4" poster="videos/posters/heal.jpg" controls muted loop playsinline preload="none"
@@ -173,7 +164,7 @@ Those agents fit one-off tasks. nightskill is for the apps your agents use every
   with a description, a plan and arguments ([Teach](record.md)).
 - **Teach by showing.** `nightskill record` turns a task you do once into a tested tool ([Record](record.md)).
 - **Safe while it learns.** It sends, posts and buys nothing, and on a site it never presses Delete. Afterwards you choose
-  what asks you first (`nightskill policy`), and every call is logged (`nightskill audit`) ([Safety](safety.md)).
+  what never runs (`nightskill policy`), and every call is logged (`nightskill audit`) ([Safety](safety.md)).
 - **Self-healing.** `nightskill heal` tests every tool and repairs the broken ones, nightly with `schedule`, and
   `diff` shows what changed.
 - **A shared hub.** Apps already learned install in one command, checked against their SHA-256; share yours with
@@ -181,7 +172,7 @@ Those agents fit one-off tasks. nightskill is for the apps your agents use every
 - **Works with your agent.** Claude Code, Codex, Gemini CLI, Copilot CLI or any MCP client; export to OpenAPI,
   OpenAI or Anthropic tool schemas, a CLI or a REST server.
 - **Yours to keep.** An MCP server, Agent Skills and their tests, as plain files you can read before you run them.
-- **More.** Find bugs instead with `nightskill qa`, run and approve from Slack or WhatsApp, watch runs live in the
+- **More.** Find bugs instead with `nightskill qa`, use the tools from Slack or WhatsApp, watch runs live in the
   control room, and add a "learned by nightskill" badge to your app's README.
 
 ## What makes it work
@@ -251,10 +242,10 @@ Those agents fit one-off tasks. nightskill is for the apps your agents use every
 
     ---
 
-    Learning sends nothing and deletes nothing of yours. Pick what runs, what asks and what never
+    Learning sends nothing and deletes nothing of yours. Pick what runs and what never
     runs, per app, and read the log of every call.
 
-    [:octicons-arrow-right-24: Safety and approvals](safety.md)
+    [:octicons-arrow-right-24: Safety](safety.md)
 
 -   :material-autorenew:{ .lg .middle } **Heals itself**
 
@@ -297,7 +288,7 @@ Those agents fit one-off tasks. nightskill is for the apps your agents use every
     ---
 
     Export the tools to OpenAPI, OpenAI or Anthropic tool schemas, a Python module, a CLI or a REST server,
-    with the same approvals.
+    with the same policy.
 
     [:octicons-arrow-right-24: Export to other formats](export.md)
 
@@ -305,7 +296,7 @@ Those agents fit one-off tasks. nightskill is for the apps your agents use every
 
     ---
 
-    Start runs, hear when they finish and approve tool calls from Slack or WhatsApp.
+    Say what you want in Slack or WhatsApp, and the learned tools do it.
 
     [:octicons-arrow-right-24: Slack and WhatsApp](chat.md)
 

@@ -13,7 +13,7 @@ Formats:
     rest        rest_server.py: a small HTTP server (standard library only) that runs the tools
 
 The python, cli and rest files run the tools themselves, so ns_runtime.py and tool_specs.json are copied next to
-them: the folder works on its own, with the same sandbox, policy and approvals as the MCP server.
+them: the folder works on its own, with the same sandbox, policy as the MCP server.
 """
 
 from __future__ import annotations
@@ -110,7 +110,7 @@ def openapi(app: dict[str, Any], tools: list[dict[str, Any]], port: int = REST_P
                 "200": {"description": t.get("returns") or "the tool's answer", "content": {"application/json": {
                     "schema": {"type": "object", "properties": {"result": {"type": "string"}},
                                "required": ["result"]}}}},
-                "403": {"description": "the policy refused the call, or it waits for the user's approval",
+                "403": {"description": "the policy refused the call",
                         "content": error},
                 "422": {"description": "the app did not do what the tool expects", "content": error},
             },
@@ -152,7 +152,7 @@ APP = json.loads({app_json!r})
 SPECS = json.loads((Path(__file__).resolve().parent / "tool_specs.json").read_text())
 ToolError = rt.ToolError
 
-# The MCP server's folder, when it is on this machine: the same policy, approvals, audit log and failure notes.
+# The MCP server's folder, when it is on this machine: the same policy, audit log and failure notes.
 SERVER_DIR = Path({server_dir!r})
 if (SERVER_DIR / "tool_specs.json").exists():
     rt.HERE, rt.FAILURES = SERVER_DIR, SERVER_DIR / "failures.jsonl"
@@ -283,7 +283,7 @@ class Handler(BaseHTTPRequestHandler):
             return self._send(200, {{"result": rt.run_tool(APP, spec, params)}})
         except rt.ToolError as exc:
             text = str(exc)
-            refused = "approval" in text or "did not run" in text or "denied" in text
+            refused = "did not run" in text
             return self._send(403 if refused else 422, {{"error": text}})
         except Exception as exc:  # the sandbox is down
             return self._send(502, {{"error": f"{{type(exc).__name__}}: {{exc}}"}})

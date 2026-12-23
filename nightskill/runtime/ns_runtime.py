@@ -19,9 +19,9 @@ Environment:
     NIGHTSKILL_BROWSER_SESSIONS=0   open web apps without the saved login
     NIGHTSKILL_EFFECTS_FILE  where generated tests note a tool that made rows disappear (set by nightskill)
     NIGHTSKILL_TRACE_FILE    where generated tests note what each step of a call did (set by nightskill)
-    NIGHTSKILL_POLICY_FILE   the policy that decides which tools run, which wait for your approval and which never
+    NIGHTSKILL_POLICY_FILE   the policy that decides which tools run, which never
                              run (default: policy.json next to this file; see `nightskill policy`)
-    NIGHTSKILL_POLICY=off    no policy, no approvals, no audit log (nightskill's own tool checks use it)
+    NIGHTSKILL_POLICY=off    no policy, no audit log (nightskill's own tool checks use it)
     NIGHTSKILL_AUTO_REPAIR=1 relearn a tool in the background when it breaks because the app changed (off by
                              default: a repair spends model money; `nightskill failures --auto-repair on` saves it)
     NIGHTSKILL_AUTO_REPAIR_PER_DAY   how many times a day one tool is relearned by itself (default 2)
@@ -31,11 +31,9 @@ from __future__ import annotations
 
 import contextlib
 import fnmatch
-import hashlib
 import json
 import os
 import re
-import secrets
 import shlex
 import shutil
 import socket
@@ -2224,13 +2222,14 @@ def note_removed(tool: str, before: tuple[str, list[str]] | None, after: tuple[s
     return True
 
 
-# Safety: the policy, approvals and the audit log -----------------------------------------------------------------
+# Safety: the policy and the audit log ---------------------------------------------------------------------------
 
 HERE = Path(__file__).resolve().parent
-MODES = ("allow", "ask-outward", "ask-destructive", "ask-writes", "read-only")
-# You asked your agent for it and it chose the tool: nobody asks a second time, unless you want to be asked.
-DEFAULT_POLICY: dict[str, Any] = {"mode": "allow", "allow": [], "ask": [], "deny": [], "audit": True}
-APPROVAL_TTL = 15 * 60  # an approval is for one call, within this many seconds
+MODES = ("allow", "read-only")
+# Up to 0.9.11 these asked you before a call. Nobody is asked any more: what they held back does not run, until you say so.
+OLD_MODES = ("ask-outward", "ask-destructive")
+# You asked your agent for it and it chose the tool: nobody asks a second time.
+DEFAULT_POLICY: dict[str, Any] = {"mode": "allow", "allow": [], "deny": [], "audit": True}
 
 
 def _off() -> bool:
@@ -2242,15 +2241,21 @@ def policy_path() -> Path:
     return Path(os.environ.get("NIGHTSKILL_POLICY_FILE") or HERE / "policy.json")
 
 
-def load_policy() -> dict[str, Any]:
+def read_policy(path: Path) -> dict[str, Any]:
     try:
-        data = json.loads(policy_path().read_text())
+        data = json.loads(path.read_text())
     except (OSError, ValueError):
         data = {}
     out = {**DEFAULT_POLICY, **{k: v for k, v in data.items() if k in DEFAULT_POLICY}}
-    if out["mode"] not in MODES:
+    if out["mode"] == "ask-writes":
+        out["mode"] = "read-only"
+    if out["mode"] not in MODES + OLD_MODES:
         out["mode"] = DEFAULT_POLICY["mode"]
-    return out
+    return {**out, "ask": data["ask"]} if data.get("ask") else out  # of an old policy, as the modes above
+
+
+def load_policy() -> dict[str, Any]:
+    return read_policy(policy_path())
 
 
 # Tools learned before nightskill marked them: their name and the controls they click tell what they do.
@@ -2294,13 +2299,10 @@ def reaches_others(untested: str) -> bool:
 
 
 def decide(spec: dict[str, Any], policy: dict[str, Any] | None = None) -> tuple[str, str]:
-    """("allow" | "ask" | "deny", why) for one tool. Named rules first (deny, then allow, then ask), then the mode:
+    """("allow" | "deny", why) for one tool. Named rules first (deny, then allow), then the mode:
 
-    allow            every tool runs (the default)
-    ask-outward      tools that send, post or buy wait for your approval
-    ask-destructive  tools that delete or overwrite data wait for your approval too
-    ask-writes       every tool that changes the app waits for your approval
-    read-only        only tools that only read run
+    allow      every tool runs (the default)
+    read-only  only tools that only read run
     """
     p = policy or load_policy()
     name = spec.get("name") or ""
@@ -2312,55 +2314,15 @@ def decide(spec: dict[str, Any], policy: dict[str, Any] | None = None) -> tuple[
         return "deny", "the policy denies this tool"
     if hit("allow"):
         return "allow", "the policy allows this tool"
-    if hit("ask"):
-        return "ask", "the policy asks for your approval for this tool"
-    read_only, destructive, why = hints(spec)
+    read_only, destructive, _ = hints(spec)
     if p["mode"] == "read-only" and not read_only:
         return "deny", "the policy is read-only and this tool changes the app"
-    if p["mode"] == "ask-writes" and not read_only:
-        return "ask", "the policy asks for your approval before a tool changes the app"
-    if p["mode"] == "ask-outward" and reaches_others(spec.get("untested") or ""):
-        return "ask", f"this tool acts for real: it {spec['untested']}"
-    if p["mode"] == "ask-destructive" and destructive:
-        return "ask", f"this tool is destructive ({why or 'it deletes or overwrites data'})"
+    if hit("ask"):
+        return "deny", "this tool waited for your approval, and nightskill does not ask any more. --mode allow lets it run"
+    if (p["mode"] == "ask-outward" and reaches_others(spec.get("untested") or "")) or \
+            (p["mode"] == "ask-destructive" and destructive):
+        return "deny", f"the mode {p['mode']} is gone, nightskill does not ask before a call any more. --mode allow lets it run"
     return "allow", ""
-
-
-def approvals_path() -> Path:
-    return HERE / "approvals.json"
-
-
-def servers_file() -> Path:
-    """The servers on this computer that asked for an approval, so `nightskill approve` finds them from any folder."""
-    return Path(os.environ.get("NIGHTSKILL_SERVERS_FILE") or Path.home() / ".nightskill" / "servers.json")
-
-
-def _note_server() -> None:
-    try:
-        path = servers_file()
-        known = json.loads(path.read_text()) if path.is_file() else []
-        if str(HERE) not in known:
-            path.parent.mkdir(parents=True, exist_ok=True)
-            path.write_text(json.dumps([*[k for k in known if (Path(k) / "server.py").is_file()], str(HERE)], indent=2))
-    except (OSError, ValueError, TypeError):
-        pass  # the approval still works in the folder the app was learned in
-
-
-def _approvals() -> dict[str, dict[str, Any]]:
-    try:
-        return json.loads(approvals_path().read_text())
-    except (OSError, ValueError):
-        return {}
-
-
-def _save_approvals(data: dict[str, dict[str, Any]]) -> None:
-    now = time.time()
-    keep = {k: v for k, v in data.items() if now - float(v.get("created", now)) < 7 * 24 * 3600}
-    approvals_path().write_text(json.dumps(keep, indent=2))
-
-
-def call_key(tool: str, params: dict[str, Any]) -> str:
-    return hashlib.sha256(json.dumps([tool, params], sort_keys=True, default=str).encode()).hexdigest()[:16]
 
 
 def _plain(text: Any) -> str:
@@ -2382,56 +2344,19 @@ def _names_a_danger(spec: dict[str, Any], params: dict[str, Any]) -> str:
     return ""
 
 
-def _give_back(spec: dict[str, Any], params: dict[str, Any]) -> None:
-    """The approval of a call that did nothing in the app: it still stands, for what is left of its time."""
-    data, key = _approvals(), call_key(spec.get("name") or "tool", params)
-    used = [a for a in data.values() if a.get("key") == key and a.get("status") == "used"]
-    if used:
-        last = max(used, key=lambda a: float(a.get("used") or 0))
-        last["status"] = "approved"
-        last.pop("used", None)
-        _save_approvals(data)
-
-
 def gate(app: dict[str, Any], spec: dict[str, Any], params: dict[str, Any]) -> str:
-    """Raises ToolError when the policy stops the call: denied, or waiting for the user's approval. An approved call
-    runs once: the same tool with the same arguments, within 15 minutes of the approval."""
+    """Raises ToolError when the policy stops the call."""
     if _off():
         return "allow"
     verdict, why = decide(spec)
-    if verdict == "allow":
-        # A wrong name, not a question for you. (`why` says that your policy allows this tool by name.)
-        if danger := "" if why else _names_a_danger(spec, params):
-            raise ToolError(f"{spec.get('name') or 'tool'} did not run: '{danger}' is a button of the app and not an entry "
-                            "to open. Look the entry's name up first.")
-        return "allow"
-    tool = spec.get("name") or "tool"
     if verdict == "deny":
-        raise ToolError(f"{tool} did not run: {why}. To change that, the user runs `nightskill policy "
+        raise ToolError(f"{spec.get('name') or 'tool'} did not run: {why}. To change that, the user runs `nightskill policy "
                         f"{app.get('name')}`.")
-    key, now = call_key(tool, params), time.time()
-    data = _approvals()
-    for aid, a in data.items():
-        if a.get("key") != key:
-            continue
-        if a.get("status") == "approved" and now - float(a.get("decided", 0)) < APPROVAL_TTL:
-            a["status"], a["used"] = "used", now
-            _save_approvals(data)
-            return "approved"
-        if a.get("status") == "pending":
-            _note_server()  # (asked before this runtime was installed, or the list was lost)
-            raise ToolError(f"{tool} is still waiting for the user's approval (request {aid}). Ask the user to run "
-                            f"`{command('approve', aid)}`, then call it again with the same arguments.")
-        if a.get("status") == "denied" and now - float(a.get("decided", 0)) < APPROVAL_TTL:
-            raise ToolError(f"The user denied {tool} with these arguments (request {aid}). Do not call it again.")
-    aid = secrets.token_hex(3)
-    data[aid] = {"key": key, "app": app.get("name"), "tool": tool, "params": params, "why": why,
-                 "status": "pending", "created": now}
-    _save_approvals(data)
-    _note_server()
-    raise ToolError(f"{tool} needs the user's approval before it runs: {why}. Ask the user to approve request {aid} "
-                    f"(`{command('approve', aid)}`), then call it again with "
-                    "the same arguments.")
+    # A wrong name, not a question for you. (`why` says that your policy allows this tool by name.)
+    if danger := "" if why else _names_a_danger(spec, params):
+        raise ToolError(f"{spec.get('name') or 'tool'} did not run: '{danger}' is a button of the app and not an entry "
+                        "to open. Look the entry's name up first.")
+    return verdict
 
 
 def audit(app: dict[str, Any], spec: dict[str, Any], params: dict[str, Any], verdict: str, ok: bool, error: str,
@@ -2449,16 +2374,12 @@ def audit(app: dict[str, Any], spec: dict[str, Any], params: dict[str, Any], ver
         pass
 
 
-def _nothing_done(app: dict[str, Any], spec: dict[str, Any], params: dict[str, Any], verdict: str) -> str:
-    """A call that failed before it did anything: its approval is kept, and the likeliest reason is told."""
-    told = ""
-    if verdict == "approved":
-        _give_back(spec, params)
-        told = " Nothing was done in the app, so the user's approval still stands: call it again with the same arguments."
-    if account_profile(app):
-        told += (f" If the window of {app.get('title') or app.get('name')} shows a sign-in page or a QR code, the site "
-                 "signed the user out: ask them to sign in in that window, once. It stays signed in.")
-    return told
+def _nothing_done(app: dict[str, Any]) -> str:
+    """A call that failed before it did anything: the likeliest reason, for an app you are signed in to."""
+    if not account_profile(app):
+        return ""
+    return (f" If the window of {app.get('title') or app.get('name')} shows a sign-in page or a QR code, the site "
+            "signed the user out: ask them to sign in in that window, once. It stays signed in.")
 
 
 _explanation = ""  # of the last call
@@ -2624,7 +2545,7 @@ def _run_tool(app: dict[str, Any], spec: dict[str, Any], params: dict[str, Any])
     try:
         verdict = gate(app, spec, params)
     except ToolError as exc:
-        audit(app, spec, params, "denied" if "did not run" in str(exc) else "waiting", False, str(exc), 0)
+        audit(app, spec, params, "denied", False, str(exc), 0)
         raise
     if spec.get("direct"):
         given = {**{p["name"]: p["default"] for p in spec.get("params", []) if p.get("default") is not None},
@@ -2639,14 +2560,14 @@ def _run_tool(app: dict[str, Any], spec: dict[str, Any], params: dict[str, Any])
             launch(app, force=True)  # a taught tool begins where its lesson did: a post that was sent opened its own page
     except Exception as exc:  # the sandbox is down, the app did not start: the audit log still has the call
         audit(app, spec, params, verdict, False, str(exc), time.monotonic() - started)
-        raise ToolError(f"{str(exc).rstrip('.')}.{_nothing_done(app, spec, params, verdict)}") from exc
+        raise ToolError(f"{str(exc).rstrip('.')}.{_nothing_done(app)}") from exc
     if again:
         _warning = (f"{app.get('title') or app.get('name')} had closed since the last call (a crash, or its window was "
                     "closed) and was started again: changes that were not saved are gone.")
         if not hints(spec)[0]:  # it would act on another state than the agent has in mind
             audit(app, spec, params, verdict, False, _warning, time.monotonic() - started)
             raise ToolError(f"nothing was done: {_warning} Look at what is there now, make the lost changes again if "
-                            f"they are needed, then call this tool again.{_nothing_done(app, spec, params, verdict)}")
+                            f"they are needed, then call this tool again.{_nothing_done(app)}")
     before: tuple[list[str], str] | None = None
     try:
         _show_unseen(spec)
@@ -2673,7 +2594,7 @@ def _run_tool(app: dict[str, Any], spec: dict[str, Any], params: dict[str, Any])
         closed = " The window it left open was cancelled." if close_opened(before) else ""
         record_failure(app, spec, params, str(exc))
         audit(app, spec, params, verdict, False, str(exc), time.monotonic() - started)
-        told = "" if _acted else _nothing_done(app, spec, params, verdict)
+        told = "" if _acted else _nothing_done(app)
         raise ToolError(f"{exc}.{closed}{told}{self_repair(app, spec, str(exc))}") from exc
     except Exception as exc:  # the sandbox is down, a timeout: the audit log still says the call was tried
         audit(app, spec, params, verdict, False, str(exc), time.monotonic() - started)

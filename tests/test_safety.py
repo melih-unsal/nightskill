@@ -1,4 +1,4 @@
-"""The safety layer: which tools run, which wait for the user's approval, which never run, and the audit log."""
+"""The safety layer: which tools run, which never do, and the audit log."""
 
 from __future__ import annotations
 
@@ -10,7 +10,7 @@ from pathlib import Path
 import pytest
 from typer.testing import CliRunner
 
-from nightskill import approvals
+from nightskill import safety
 from nightskill.cli import app as cli
 from nightskill.runtime import ns_runtime as rt
 
@@ -58,28 +58,6 @@ def test_by_default_what_you_asked_for_runs(server) -> None:
     send = {"name": "chat_send", "destructive": True, "untested": "presses 'Send' (send), which reaches other people"}
     assert [rt.decide(s)[0] for s in (ADD, LIST, DELETE, send)] == ["allow"] * 4
     assert rt.gate({"name": "chat"}, send, {"contact": "Ada", "message": "On my way"}) == "allow"
-    assert approvals.requests() == []
-
-
-def test_ask_outward_asks_before_what_reaches_others_and_not_before_a_delete(server) -> None:
-    _policy(server, mode="ask-outward")
-    assert [rt.decide(s)[0] for s in (ADD, LIST, DELETE)] == ["allow"] * 3
-    assert rt.gate({"name": "todo"}, DELETE, {"title": "Buy milk"}) == "allow"
-    send = {"name": "chat_send", "destructive": True, "untested": "presses 'Send' (send), which reaches other people"}
-    verdict, why = rt.decide(send)
-    assert verdict == "ask" and "reaches other people" in why
-    # A delete that was never tested, since a site does not bring back what a test deletes, was still asked for.
-    gone = "clicks button 'Delete {title}', and a site does not bring back what a test deletes"
-    assert rt.decide({**DELETE, "untested": gone})[0] == "allow"
-    # One learned in your own account changes it, as you asked; one that shares something reaches others.
-    assert rt.decide({**DELETE, "untested": "presses 'Delete' (delete), which changes your account"})[0] == "allow"
-    assert rt.decide({**DELETE, "untested": "presses 'Share' (share), which reaches other people"})[0] == "ask"
-
-
-def test_ask_destructive_asks_before_a_delete(server) -> None:
-    _policy(server, mode="ask-destructive")
-    verdict, why = rt.decide(DELETE)
-    assert verdict == "ask" and "destructive" in why and "Delete" in why
 
 
 @pytest.mark.parametrize("name", ["Görevi sil", "Aufgabe löschen", "Supprimer {title}", "Удалить"])
@@ -89,10 +67,8 @@ def test_a_delete_is_known_in_other_languages(name) -> None:
 
 
 @pytest.mark.parametrize("mode,add,lst,delete", [
-    ("ask-writes", "ask", "allow", "ask"),
     ("read-only", "deny", "allow", "deny"),
     ("allow", "allow", "allow", "allow"),
-    ("ask-destructive", "allow", "allow", "ask"),
     ("nonsense", "allow", "allow", "allow"),  # an unknown mode falls back to the default
 ])
 def test_each_mode(server, mode, add, lst, delete) -> None:
@@ -101,10 +77,10 @@ def test_each_mode(server, mode, add, lst, delete) -> None:
 
 
 def test_named_rules_come_before_the_mode_and_take_patterns(server) -> None:
-    _policy(server, mode="read-only", allow=["todo_add"], deny=["*_list"], ask=["todo_*"])
+    _policy(server, mode="read-only", allow=["todo_add"], deny=["*_list"])
     assert rt.decide(ADD)[0] == "allow"
     assert rt.decide(LIST) == ("deny", "the policy denies this tool")
-    assert rt.decide(DELETE)[0] == "ask"
+    assert rt.decide(DELETE)[0] == "deny"
 
 
 def test_tools_learned_without_marks_are_judged_by_name_and_controls() -> None:
@@ -114,115 +90,10 @@ def test_tools_learned_without_marks_are_judged_by_name_and_controls() -> None:
     assert rt.hints({"name": "todo_add", "steps": [{"op": "click", "name": "Add"}]})[:2] == (False, False)
 
 
-# approvals ------------------------------------------------------------------------------------------------------
-
-
-def test_a_destructive_call_waits_then_runs_once_after_approval(server) -> None:
-    _policy(server, mode="ask-destructive")
-    app = {"name": "todo"}
-    with pytest.raises(rt.ToolError) as first:
-        rt.gate(app, DELETE, {"title": "Buy milk"})
-    pending = approvals.requests()
-    assert len(pending) == 1 and pending[0]["tool"] == "todo_delete" and pending[0]["params"] == {"title": "Buy milk"}
-    aid = pending[0]["id"]
-    assert f"nightskill approve {aid}" in str(first.value)
-
-    with pytest.raises(rt.ToolError, match="still waiting"):  # asking again does not make a second request
-        rt.gate(app, DELETE, {"title": "Buy milk"})
-    assert len(approvals.requests()) == 1
-
-    out = approvals.decide_request(aid, approve=True)
-    assert out["status"] == "approved" and out["valid_minutes"] == 15
-    with pytest.raises(rt.ToolError):  # other arguments are another call
-        rt.gate(app, DELETE, {"title": "Walk the dog"})
-    assert rt.gate(app, DELETE, {"title": "Buy milk"}) == "approved"
-    with pytest.raises(rt.ToolError, match="needs the user's approval"):  # once only
-        rt.gate(app, DELETE, {"title": "Buy milk"})
-
-
-def test_a_denied_call_is_refused_and_an_old_approval_expires(server, monkeypatch) -> None:
-    _policy(server, mode="ask-destructive")
-    app = {"name": "todo"}
-    with pytest.raises(rt.ToolError):
-        rt.gate(app, DELETE, {"title": "a"})
-    aid = approvals.requests()[0]["id"]
-    approvals.decide_request(aid, approve=False)
-    with pytest.raises(rt.ToolError, match="denied"):
-        rt.gate(app, DELETE, {"title": "a"})
-    with pytest.raises(ValueError, match="already denied"):
-        approvals.decide_request(aid, approve=True)
-    with pytest.raises(KeyError):
-        approvals.decide_request("nope", approve=True)
-
-    with pytest.raises(rt.ToolError):
-        rt.gate(app, DELETE, {"title": "b"})
-    bid = approvals.requests()[0]["id"]
-    approvals.decide_request(bid, approve=True)
-    data = json.loads((server / "approvals.json").read_text())
-    data[bid]["decided"] -= rt.APPROVAL_TTL + 1
-    (server / "approvals.json").write_text(json.dumps(data))
-    with pytest.raises(rt.ToolError, match="needs the user's approval"):
-        rt.gate(app, DELETE, {"title": "b"})
-
-
-def test_a_denied_tool_never_runs_and_nothing_is_asked(server) -> None:
+def test_a_denied_tool_never_runs(server) -> None:
     _policy(server, deny=["todo_delete"])
     with pytest.raises(rt.ToolError, match="did not run.*nightskill policy todo"):
         rt.gate({"name": "todo"}, DELETE, {"title": "a"})
-    assert approvals.requests() == []
-
-
-def test_an_approved_call_that_did_nothing_keeps_its_approval(server, monkeypatch) -> None:
-    _policy(server, mode="ask-destructive")
-    app, args = {"name": "todo", "title": "Tasks"}, {"title": "a"}
-
-    def call() -> None:
-        with pytest.raises(rt.ToolError) as err:
-            rt.run_tool(app, DELETE, args)
-        said.append(str(err.value))
-
-    def down(app: dict) -> None:
-        raise rt.ToolError("Tasks is not running")
-
-    said: list[str] = []
-    call()
-    (asked,) = approvals.requests()
-    approvals.decide_request(asked["id"], True)
-    monkeypatch.setattr(rt, "launch", down)
-    call()
-    assert "approval still stands" in said[-1]
-    monkeypatch.setattr(rt, "launch", lambda app: None)
-
-    def steps(done: bool):  # noqa: ANN202
-        def run(*a):  # noqa: ANN002, ANN202
-            rt._acted = done
-            raise rt.ToolError("element not found")
-        return run
-
-    monkeypatch.setattr(rt, "run_steps", steps(False))
-    call()
-    assert "approval still stands" in said[-1]  # the first control was not there: nothing was clicked
-    monkeypatch.setattr(rt, "run_steps", steps(True))
-    call()
-    assert "still stands" not in said[-1]  # it had begun: the approval is spent, so it never runs twice
-    call()
-    assert "needs the user's approval" in said[-1]
-
-
-def test_you_approve_from_any_folder(server, monkeypatch, tmp_path) -> None:
-    from nightskill import config
-    from nightskill.config import get_settings
-
-    _policy(server, mode="ask-destructive")
-    with pytest.raises(rt.ToolError):
-        rt.run_tool({"name": "todo"}, DELETE, {"title": "a"})
-    rt.servers_file().unlink()  # a request from before the runtime was renewed
-    with pytest.raises(rt.ToolError, match="still waiting"):
-        rt.run_tool({"name": "todo"}, DELETE, {"title": "a"})
-    elsewhere = get_settings().model_copy(update={"outputs_dir": tmp_path / "another-folder" / "outputs"})
-    monkeypatch.setattr(config, "get_settings", lambda: elsewhere)
-    (asked,) = approvals.requests()
-    assert approvals.decide_request(asked["id"], True)["tool"] == DELETE["name"]
 
 
 def test_a_tool_that_opens_an_entry_refuses_the_name_of_a_flagged_control(server) -> None:
@@ -262,7 +133,7 @@ def test_generated_tests_and_nightskill_checks_run_without_the_policy(monkeypatc
 
 
 def test_run_tool_gates_and_audits_every_call(server, monkeypatch) -> None:
-    _policy(server, mode="ask-destructive")
+    _policy(server, deny=["todo_delete"])
     monkeypatch.setattr(rt, "launch", lambda app: None)
     monkeypatch.setattr(rt, "run_steps", lambda steps, params: "done")
     app = {"name": "todo"}
@@ -270,14 +141,14 @@ def test_run_tool_gates_and_audits_every_call(server, monkeypatch) -> None:
     with pytest.raises(rt.ToolError):
         rt.run_tool(app, DELETE, {"title": "Buy milk"})
 
-    rows = approvals.audit_log("todo")
+    rows = safety.audit_log("todo")
     assert [(r["tool"], r["decision"], r["ok"]) for r in rows] == [("todo_add", "allow", True),
-                                                                  ("todo_delete", "waiting", False)]
+                                                                  ("todo_delete", "denied", False)]
     assert rows[0]["params"]["title"].endswith("...") and len(rows[0]["params"]["title"]) == 203
 
     _policy(server, audit=False)
     rt.run_tool(app, ADD, {"title": "y"})
-    assert len(approvals.audit_log("todo")) == 2
+    assert len(safety.audit_log("todo")) == 2
 
 
 # the commands ------------------------------------------------------------------------------------------------
@@ -286,10 +157,7 @@ def test_run_tool_gates_and_audits_every_call(server, monkeypatch) -> None:
 def test_policy_command_shows_and_changes_the_policy(server) -> None:
     res = CliRunner().invoke(cli, ["policy", "todo"])
     assert res.exit_code == 0, res.output
-    assert "allow" in res.output and "todo_delete" in res.output and "asks you" not in res.output
-    res = CliRunner().invoke(cli, ["policy", "todo", "--mode", "ask-destructive"])
-    assert res.exit_code == 0 and "asks you" in res.output
-    CliRunner().invoke(cli, ["policy", "todo", "--reset"])
+    assert "allow" in res.output and "todo_delete" in res.output
 
     res = CliRunner().invoke(cli, ["policy", "todo", "--mode", "read-only", "--allow", "todo_add"])
     assert res.exit_code == 0, res.output
@@ -297,48 +165,52 @@ def test_policy_command_shows_and_changes_the_policy(server) -> None:
     assert p["mode"] == "read-only" and p["allow"] == ["todo_add"]
 
     CliRunner().invoke(cli, ["policy", "todo", "--deny", "todo_add"])  # one pattern, one rule
-    p = approvals.get_policy("todo")
+    p = safety.get_policy("todo")
     assert p["allow"] == [] and p["deny"] == ["todo_add"]
 
     res = CliRunner().invoke(cli, ["policy", "todo", "--mode", "yolo"])
     assert res.exit_code == 2 and "unknown mode" in res.output
 
     CliRunner().invoke(cli, ["policy", "todo", "--reset"])
-    assert approvals.get_policy("todo") == rt.DEFAULT_POLICY
+    assert safety.get_policy("todo") == rt.DEFAULT_POLICY
 
     res = CliRunner().invoke(cli, ["policy", "photoshop"])
     assert res.exit_code != 0 and "nightskill learn photoshop" in res.output
 
 
-def test_approvals_approve_deny_and_audit_commands(server, monkeypatch) -> None:
+def test_nothing_asks_for_an_approval_any_more(server) -> None:
+    for old in ("approve", "deny", "approvals"):
+        assert CliRunner().invoke(cli, [old, "x"]).exit_code == 2  # no such command
+    assert CliRunner().invoke(cli, ["policy", "todo", "--mode", "ask-outward"]).exit_code == 2
+
+
+def test_what_an_old_policy_held_back_does_not_start_to_run_by_itself(server) -> None:
+    send = {"name": "chat_send", "destructive": True, "untested": "presses 'Send' (send), which reaches other people"}
+    _policy(server, mode="ask-outward")
+    assert [rt.decide(s)[0] for s in (ADD, LIST, DELETE, send)] == ["allow", "allow", "allow", "deny"]
+    with pytest.raises(rt.ToolError, match="--mode allow lets it run"):
+        rt.gate({"name": "chat"}, send, {})
     _policy(server, mode="ask-destructive")
-    res = CliRunner().invoke(cli, ["approvals"])
-    assert res.exit_code == 0 and "No tool call is waiting" in res.output
+    assert [rt.decide(s)[0] for s in (ADD, LIST, DELETE)] == ["allow", "allow", "deny"]
+    _policy(server, mode="ask-writes")
+    assert [rt.decide(s)[0] for s in (ADD, LIST, DELETE)] == ["deny", "allow", "deny"]
+    _policy(server, ask=["todo_*"], allow=["todo_add"])
+    assert [rt.decide(s)[0] for s in (ADD, LIST, DELETE)] == ["allow", "deny", "deny"]
+    safety.set_policy("todo", deny=["todo_x"])  # another change does not let them run
+    assert rt.decide(DELETE)[0] == "deny"
+    assert CliRunner().invoke(cli, ["policy", "todo", "--mode", "allow"]).exit_code == 0
+    assert rt.gate({"name": "todo"}, DELETE, {"title": "a"}) == "allow"
 
+
+def test_the_audit_command(server, monkeypatch) -> None:
+    _policy(server, deny=["todo_delete"])
     monkeypatch.setattr(rt, "launch", lambda app: None)
-    monkeypatch.setattr(rt, "run_steps", lambda steps, params: "deleted")
-    for title in ("Buy milk", "Walk"):
-        with pytest.raises(rt.ToolError):
-            rt.run_tool({"name": "todo"}, DELETE, {"title": title})
-    reqs = {a["params"]["title"]: a["id"] for a in approvals.requests()}
-
-    res = CliRunner().invoke(cli, ["approvals"])
-    assert res.exit_code == 0 and reqs["Buy milk"] in res.output and "todo_delete" in res.output
-
-    res = CliRunner().invoke(cli, ["approve", reqs["Buy milk"]])
-    assert res.exit_code == 0 and "approved" in res.output and "15 minutes" in res.output
-    res = CliRunner().invoke(cli, ["deny", reqs["Walk"]])
-    assert res.exit_code == 0 and "denied" in res.output
-    res = CliRunner().invoke(cli, ["approve", reqs["Walk"]])
-    assert res.exit_code != 0 and "already denied" in res.output
-    res = CliRunner().invoke(cli, ["approve", "zzzzzz"])
-    assert res.exit_code != 0 and "nightskill approvals" in res.output
-
-    assert rt.run_tool({"name": "todo"}, DELETE, {"title": "Buy milk"}) == "deleted"
+    monkeypatch.setattr(rt, "run_steps", lambda steps, params: "added")
+    rt.run_tool({"name": "todo"}, ADD, {"title": "Buy milk"})
+    with pytest.raises(rt.ToolError):
+        rt.run_tool({"name": "todo"}, DELETE, {"title": "Buy milk"})
     res = CliRunner().invoke(cli, ["audit", "todo"])
-    assert res.exit_code == 0 and "approved" in res.output and "waiting" in res.output
-    res = CliRunner().invoke(cli, ["approvals", "--all"])
-    assert "used" in res.output and "denied" in res.output
+    assert res.exit_code == 0 and "todo_add" in res.output and "denied" in res.output
 
 
 def test_the_runtime_files_never_go_to_the_hub() -> None:
@@ -347,7 +219,7 @@ def test_the_runtime_files_never_go_to_the_hub() -> None:
     assert {"policy.json", "approvals.json", "audit.jsonl"} <= RUNTIME_FILES
 
 
-def test_every_shipped_server_asks_before_destructive_tools() -> None:
+def test_every_shipped_server_checks_the_policy() -> None:
     for d in sorted((ROOT / "outputs").iterdir()):
         if (d / "mcp_server" / "ns_runtime.py").exists():
             src = (d / "mcp_server" / "ns_runtime.py").read_text()
@@ -361,7 +233,7 @@ def test_a_call_that_never_reached_the_app_is_still_in_the_audit_log(server, mon
     monkeypatch.setattr(rt, "launch", down)
     with pytest.raises(rt.ToolError, match="refused"):
         rt.run_tool({"name": "todo"}, LIST, {})
-    (row,) = approvals.audit_log("todo")
+    (row,) = safety.audit_log("todo")
     assert row["tool"] == "todo_list" and row["ok"] is False and "refused" in row["error"]
 
 

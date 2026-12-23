@@ -50,7 +50,7 @@ Ask in your own words ("add milk to my tasks"); you do not have to name the tool
 Each learned app has its own copy of the file that drives the app (`mcp_server/ns_runtime.py`). After
 `pip install -U nightskill` a server renews its copy when your agent starts it, and any `nightskill` command renews the
 copies of the apps in the current folder and of those registered with your agents. Nothing is learned again, and your
-policies and approvals stay. Apps learned before 0.8.8 need that one command, `nightskill version` for example; from
+policies stay. Apps learned before 0.8.8 need that one command, `nightskill version` for example; from
 then on it happens by itself. `NIGHTSKILL_AUTO_UPDATE=0` turns it off.
 
 A web app stays open in its browser between your agent's sessions. Every session starts the MCP server again, and
@@ -59,13 +59,7 @@ added in one session is there in the next, even in an app that keeps its data in
 tests start from a clean browser. A restart of the daemon starts a clean one too, unless the app was learned with
 `--account` or `NIGHTSKILL_BROWSER_PROFILE_DIR` keeps the browser on disk.
 
-A tool runs when your agent calls it. `nightskill policy APP` sets what runs, asks you first, or never runs. A tool that asks
-gives the agent a request id, and `nightskill approve ID`, typed in any folder, lets that one call through; see
-[Safety and approvals](safety.md).
-
-<video class="ns-video" src="../videos/claude.mp4" poster="../videos/posters/claude.jpg" controls muted loop playsinline preload="metadata"
-       aria-label="Claude Code adds and completes tasks with the learned tools; the delete waits for nightskill approve"></video>
-<span class="ns-caption">Claude Code using the tools of a learned todo app, here with <code>nightskill policy todo --mode ask-destructive</code>: the delete waits for your approval.</span>
+A tool runs when your agent calls it. `nightskill policy APP` sets which tools never run; see [Safety](safety.md).
 
 ## The skill hub
 

@@ -256,8 +256,8 @@ async def test_a_window_open_elsewhere_says_so_and_a_learning_run_takes_it_back(
 
 def test_a_signed_out_site_is_named_as_the_reason(machine: str) -> None:
     app = {"name": "chat", "title": "Chat", "kind": "web", "url": "https://chat.example/", "account": True}
-    assert "QR code" in rt._nothing_done(app, {"name": "chat_open"}, {}, "allow")
-    assert rt._nothing_done({**app, "account": None}, {"name": "chat_open"}, {}, "allow") == ""
+    assert "QR code" in rt._nothing_done(app)
+    assert rt._nothing_done({**app, "account": None}) == ""
 
 
 def send_tool(*ending: dict[str, Any]) -> dict[str, Any]:

@@ -1,4 +1,4 @@
-"""The learned tools from a chat message: the model picks one, the app's own runtime runs it, approvals hold."""
+"""The learned tools from a chat message: the model picks one, the app's own runtime runs it, its policy holds."""
 
 from __future__ import annotations
 
@@ -10,19 +10,20 @@ from types import SimpleNamespace
 
 import pytest
 
-from nightskill import approvals
 from nightskill import assistant as A
 from nightskill import chat as C
+from nightskill import safety
+from nightskill.generation import install
 from nightskill.models import llm
 
 ROOT = Path(__file__).resolve().parent.parent
-# The app's runtime with its real policy and approvals; only the app itself is played.
+# The app's runtime with its real policy; only the app itself is played.
 RUNTIME = """
 import json, pathlib
 import real_runtime as real
 real._off = lambda: False
 HERE = pathlib.Path(__file__).parent
-real.HERE, real._note_server = HERE, lambda: None
+real.HERE = HERE
 def call_tool(app, spec, params):
     real.gate(app, spec, params)
     if params.get("to") == "Nobody":
@@ -49,7 +50,8 @@ def folder(tmp_path, monkeypatch) -> Path:
     (d / "ns_runtime.py").write_text(RUNTIME)
     (d / "server.py").write_text(f"APP = json.loads({json.dumps(json.dumps({'name': 'talk', 'title': 'Talk'}))})\n")
     (d / "tool_specs.json").write_text(json.dumps(SPECS))
-    monkeypatch.setattr(approvals, "server_dirs", lambda: [d])
+    monkeypatch.setattr(install, "registered_servers", lambda: [])
+    monkeypatch.setattr(safety, "server_dirs", lambda: [d])
     return d
 
 
@@ -83,8 +85,6 @@ def talk(bot: C.Bot, *texts: str) -> list[str]:
 
     async def go() -> None:
         for t in texts:
-            if t.endswith("ID"):
-                t = t.replace("ID", approvals.requests()[0]["id"])
             out.append(await bot.handle(t, reply, "me"))
             while bot.tasks:
                 await asyncio.gather(*bot.tasks)
@@ -103,38 +103,11 @@ def test_a_request_in_words_runs_the_tool(folder, monkeypatch) -> None:
     assert "user: Ada'ya yoldayım yaz" in asked[2] and "you: Ada'ya yazdım." in asked[2]  # and remembers the talk
 
 
-def test_an_approval_in_the_chat_goes_on_with_the_request(folder, monkeypatch) -> None:
-    (folder / "policy.json").write_text('{"mode": "ask-destructive"}')
-    model(monkeypatch, use("talk_send", to="Ada", text="hi"), A.Next(answer="Sent."))
-    bot = C.Bot()
-    said = talk(bot, "tell Ada hi", "approve ID")
-    assert "waits for your approval" in said[1] and '"to": "Ada"' in said[1] and '"text": "hi"' in said[1]
-    assert said[2:] == ["Approved talk_send. Running it now.", "Sent."]
-    assert calls(folder) == [["talk_send", {"to": "Ada", "text": "hi"}]] and not bot.waiting
-
-
-def test_a_denied_request_does_not_run(folder, monkeypatch) -> None:
-    (folder / "policy.json").write_text('{"mode": "ask-destructive"}')
-    model(monkeypatch, use("talk_send", to="Ada", text="hi"))
-    assert talk(C.Bot(), "tell Ada hi", "deny ID")[-1] == "Denied talk_send: it does not run."
-    assert calls(folder) == []
-
-
-def test_an_approval_in_the_terminal_goes_on_too(folder, monkeypatch) -> None:
-    (folder / "policy.json").write_text('{"mode": "ask-destructive"}')
-    bot, said = C.Bot(), []
-
-    async def reply(text: str) -> None:
-        said.append(text)
-
-    async def go() -> None:
-        said.append(await bot.handle('run talk_send to=Ada text="on my way"', reply))
-        approvals.decide_request(approvals.requests()[0]["id"], True)  # nightskill approve
-        await bot.poll(None)
-        await asyncio.gather(*bot.tasks)
-
-    asyncio.run(go())
-    assert said[1] == "done with {'to': 'Ada', 'text': 'on my way'}" and len(calls(folder)) == 1
+def test_a_tool_the_policy_denies_does_not_run(folder, monkeypatch) -> None:
+    (folder / "policy.json").write_text('{"deny": ["talk_send"]}')
+    asked = model(monkeypatch, use("talk_send", to="Ada", text="hi"), A.Next(answer="The policy does not allow it."))
+    assert talk(C.Bot(), "tell Ada hi")[-1] == "The policy does not allow it."
+    assert calls(folder) == [] and "the policy denies this tool" in asked[1]
 
 
 def test_the_same_call_is_not_made_twice(folder, monkeypatch) -> None:
@@ -181,7 +154,8 @@ def test_a_tool_that_hangs_or_dies(folder, monkeypatch) -> None:
 
 
 def test_nothing_learned(monkeypatch) -> None:
-    monkeypatch.setattr(approvals, "server_dirs", lambda: [])
+    monkeypatch.setattr(install, "registered_servers", lambda: [])
+    monkeypatch.setattr(safety, "server_dirs", lambda: [])
     assert "No app is learned on this computer yet" in talk(C.Bot(), "send Ada a message")[0]
 
 

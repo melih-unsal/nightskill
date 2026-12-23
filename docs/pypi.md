@@ -74,11 +74,11 @@ admin panel, with no API key and no Docker. Start Claude Code once the demo says
 | Install one someone already learned | `nightskill hub search "spreadsheet"`, `nightskill install admin-panel` |
 | Share yours, with your name on its tools | `nightskill hub publish APP` |
 | Teach a task by doing it once in a browser | `nightskill record APP --name refund` |
-| Decide which tools run, ask you first or never run | `nightskill policy APP`, `nightskill approve ID`, `nightskill audit APP` |
+| Decide which tools run and which never do | `nightskill policy APP`, `nightskill audit APP` |
 | Test every tool and repair the broken ones, nightly | `nightskill heal APP`, `nightskill schedule APP --at 03:00` |
 | Find bugs instead of learning | `nightskill qa URL` |
 | Use the tools outside MCP | `nightskill export APP --as openapi` (or openai, anthropic, python, cli, rest) |
-| Start runs and approve calls from Slack or WhatsApp | `nightskill chat serve` |
+| Use the tools and start runs from Slack or WhatsApp | `nightskill chat serve` |
 | A "learned by nightskill" badge for the app's README | `nightskill badge APP` |
 
 ## What this package is

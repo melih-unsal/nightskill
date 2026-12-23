@@ -1771,14 +1771,14 @@ def _init_search(path: Path, current: dict[str, str], yes: bool) -> None:
                   highlight=False)
 
 
-# Safety: policies, approvals and the audit log -------------------------------------------------------------
+# Safety: policies and the audit log -------------------------------------------------------------
 
 
 def _server_or_fail(app_name: str) -> None:
-    from nightskill import approvals
+    from nightskill import safety
 
     try:
-        approvals.server_dir(app_name)
+        safety.server_dir(app_name)
     except FileNotFoundError as exc:
         _fail(Problem(str(exc), f"learn it (nightskill learn {app_name}) or install it (nightskill install {app_name})"))
 
@@ -1786,85 +1786,30 @@ def _server_or_fail(app_name: str) -> None:
 @app.command()
 def policy(
     app_name: str = typer.Argument(..., metavar="APP"),
-    mode: Optional[str] = typer.Option(None, help="allow (default): every tool runs; ask-outward: tools that send, "
-                                       "post or buy wait for your approval; ask-destructive: tools that delete do too; "
-                                       "ask-writes: every tool that changes the app does; read-only: only tools that read "
-                                       "run"),
+    mode: Optional[str] = typer.Option(None, help="allow (default): every tool runs; read-only: only tools that "
+                                       "read run"),
     allow: Optional[list[str]] = typer.Option(None, help="Tools that always run (a name or a pattern, repeatable)"),
-    ask: Optional[list[str]] = typer.Option(None, help="Tools that always wait for your approval"),
     deny: Optional[list[str]] = typer.Option(None, help="Tools that never run"),
     audit: Optional[bool] = typer.Option(None, "--audit/--no-audit", help="Keep a line per tool call in audit.jsonl"),
     reset: bool = typer.Option(False, "--reset", help="Back to the default policy"),
 ) -> None:
-    """Show or change which tools of APP run, wait for your approval, or never run."""
-    from nightskill import approvals
+    """Show or change which tools of APP run and which never do."""
+    from nightskill import safety
 
     _server_or_fail(app_name)
-    changing = any(x is not None for x in (mode, allow, ask, deny, audit)) or reset
+    changing = any(x is not None for x in (mode, allow, deny, audit)) or reset
     if changing:
         try:
-            approvals.set_policy(app_name, mode, allow, ask, deny, audit, reset)
+            safety.set_policy(app_name, mode, allow, deny, audit, reset)
         except ValueError as exc:
             _fail(Problem(str(exc), "nightskill policy --help explains the modes", code=2))
-    p = approvals.get_policy(app_name)
+    p = safety.get_policy(app_name)
     console.print(f"[bold]{app_name}[/bold] policy: mode {p['mode']}, audit {'on' if p['audit'] else 'off'}"
-                  + "".join(f", {k} {', '.join(p[k])}" for k in ("allow", "ask", "deny") if p[k]), highlight=False)
+                  + "".join(f", {k} {', '.join(p[k])}" for k in ("allow", "deny") if p[k]), highlight=False)
     table = Table("tool", "decision", "why")
-    colors = {"allow": "green", "ask": "yellow", "deny": "red"}
-    for name, verdict, why in approvals.explain(app_name):
-        table.add_row(name, f"[{colors[verdict]}]{'asks you' if verdict == 'ask' else verdict}[/]", why)
+    for name, verdict, why in safety.explain(app_name):
+        table.add_row(name, f"[{'green' if verdict == 'allow' else 'red'}]{verdict}[/]", why)
     console.print(table)
-
-
-@app.command("approvals")
-def approvals_list(all_: bool = typer.Option(False, "--all", help="Also the decided ones")) -> None:
-    """Tool calls waiting for your approval, in every app on this machine."""
-    from rich.markup import escape
-
-    from nightskill import approvals
-
-    rows = approvals.requests(None if all_ else "pending")
-    if not rows:
-        console.print("No tool call is waiting for your approval.")
-        return
-    table = Table("id", "app", "tool", "arguments", "why", "status", "asked")
-    for a in rows:
-        table.add_row(a["id"], a["app"], a["tool"], escape(json.dumps(a.get("params") or {}, ensure_ascii=False)[:80]),
-                      escape(a.get("why", "")[:60]), a.get("status", ""),
-                      time.strftime("%H:%M:%S", time.localtime(float(a.get("created", 0)))))
-    console.print(table)
-    console.print("Approve one with: nightskill approve ID  (or deny it: nightskill deny ID)")
-
-
-def _decide(aid: str, approve: bool) -> None:
-    from rich.markup import escape
-
-    from nightskill import approvals
-
-    try:
-        a = approvals.decide_request(aid, approve)
-    except KeyError as exc:
-        _fail(Problem(exc.args[0], "`nightskill approvals` lists the waiting requests"))
-    except ValueError as exc:
-        _fail(Problem(str(exc), "`nightskill approvals --all` shows every request"))
-    if approve:
-        args = escape(json.dumps(a.get("params") or {}, ensure_ascii=False))  # what you approve, in its own letters
-        console.print(f"[green]approved[/] {a['tool']} with {args}: it runs once when the agent calls it again within "
-                      f"{a['valid_minutes']} minutes.", highlight=False)
-    else:
-        console.print(f"[red]denied[/] {a['tool']}: the agent is told not to call it again.", highlight=False)
-
-
-@app.command()
-def approve(request_id: str = typer.Argument(..., metavar="ID")) -> None:
-    """Let a waiting tool call run (once, with the same arguments)."""
-    _decide(request_id, True)
-
-
-@app.command()
-def deny(request_id: str = typer.Argument(..., metavar="ID")) -> None:
-    """Refuse a waiting tool call."""
-    _decide(request_id, False)
 
 
 @app.command("audit")
@@ -1872,10 +1817,10 @@ def audit_cmd(app_name: str = typer.Argument(..., metavar="APP"), limit: int = t
     """The last tool calls of APP: when, which tool, with what, the decision, and how it went."""
     from rich.markup import escape
 
-    from nightskill import approvals
+    from nightskill import safety
 
     _server_or_fail(app_name)
-    rows = approvals.audit_log(app_name, limit)
+    rows = safety.audit_log(app_name, limit)
     if not rows:
         console.print(f"No tool of {app_name} was called yet (or the audit log is off: nightskill policy {app_name}).")
         return
@@ -1920,12 +1865,12 @@ def heal(
 ) -> None:
     """Test every tool of APP on the app now, and relearn the ones that broke (the app changed)."""
     _quiet_logs()
-    from nightskill import approvals
+    from nightskill import safety
     from nightskill import heal as H
     from nightskill.generation.render import failures
 
     _server_or_fail(app_name)
-    server_dir = approvals.server_dir(app_name)
+    server_dir = safety.server_dir(app_name)
     daemon = desk = None
     if lite:
         from nightskill.config import get_settings as settings
@@ -2067,11 +2012,11 @@ def diff_cmd(
     """What changed in the tools of APP since an earlier version (a repair, a regeneration, a combine)."""
     from rich.markup import escape
 
-    from nightskill import approvals
+    from nightskill import safety
     from nightskill import heal as H
 
     _server_or_fail(app_name)
-    d = approvals.server_dir(app_name)
+    d = safety.server_dir(app_name)
     vs = H.versions(d)
     if not vs:
         console.print(f"{app_name} has one version of its tools so far: a repair or a new run keeps the earlier one.")
@@ -2330,7 +2275,7 @@ def describe_cmd(
 
 # Slack and WhatsApp -----------------------------------------------------------------------------------------
 
-chat_app = typer.Typer(help="Talk to nightskill from Slack or WhatsApp: start runs, approve tool calls, heal apps.",
+chat_app = typer.Typer(help="Talk to nightskill from Slack or WhatsApp: use the learned tools, start runs, heal apps.",
                        no_args_is_help=True)
 app.add_typer(chat_app, name="chat")
 
@@ -2366,7 +2311,7 @@ def chat_serve(
 
 
 @chat_app.command("try")
-def chat_try(text: str = typer.Argument(..., help="A message, as you would send it: approvals, learn todo 0.5")) -> None:
+def chat_try(text: str = typer.Argument(..., help="A message, as you would send it: add milk to my list, learn todo 0.5")) -> None:
     """Answer one message here, as the bot would, without Slack or WhatsApp: a request in your words, or a command."""
     _quiet_logs()
     from nightskill import chat
@@ -2398,12 +2343,12 @@ def export_cmd(
     port: int = typer.Option(8765, help="The port the rest server listens on, and openapi.json names"),
 ) -> None:
     """Export the tools of APP to OpenAPI, OpenAI or Anthropic tool schemas, a Python module, a CLI or a REST server."""
-    from nightskill import approvals, export
+    from nightskill import export, safety
 
     _server_or_fail(app_name)
     formats = None if "all" in as_ else [f.strip() for x in as_ for f in x.split(",") if f.strip()]
     try:
-        written = export.export(approvals.server_dir(app_name).parent, formats, out, port)
+        written = export.export(safety.server_dir(app_name).parent, formats, out, port)
     except export.ExportError as exc:
         _fail(Problem(str(exc), f"nightskill export {app_name} --as all writes every format", code=2))
     table = Table("format", "file", "use it")
@@ -2411,7 +2356,7 @@ def export_cmd(
         table.add_row(fmt, str(path), export.usage(app_name, fmt, path))
     console.print(table)
     console.print("The python, cli and rest files drive the app through the sandbox, like the MCP server, with the "
-                  f"same policy and approvals (nightskill policy {app_name}).", highlight=False)
+                  f"same policy (nightskill policy {app_name}).", highlight=False)
 
 
 @app.command("badge")
@@ -2423,12 +2368,12 @@ def badge_cmd(
                                         "APP is in the hub)"),
 ) -> None:
     """Write the "learned by nightskill" badge of APP and print the snippet for its README."""
-    from nightskill import approvals, badge, hub
+    from nightskill import badge, hub, safety
 
     _server_or_fail(app_name)
     if fmt not in badge.FORMATS:
         _fail(Problem(f"unknown format {fmt!r}", f"use one of: {', '.join(badge.FORMATS)}", code=2))
-    app_dir = approvals.server_dir(app_name).parent
+    app_dir = safety.server_dir(app_name).parent
     try:
         hub.entry(app_name)
         in_hub = True
