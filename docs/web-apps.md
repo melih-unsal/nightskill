@@ -32,13 +32,23 @@ When the first page of a web app asks to log in, the run logs in before the agen
    its session ends.
 
 ```bash
-nightskill credentials set https://intranet.example --user svc-nightskill   # asks the password, without echo
+nightskill credentials set https://intranet.example    # asks the user name and the password (without echo); --user NAME
 nightskill credentials list                                                  # sites and user names, never passwords
 nightskill login https://intranet.example/                                   # log in once here, 2FA included
 ```
 
-`nightskill login` is the way to renew the session from the terminal when the generated tools find the login page
-again (the site ended its session).
+A saved login is enough for `learn`, for `teach` and for the tools they make: nobody has to be at the computer. It is
+also used on a site whose first page is open to all, with a "Log in" link or button: nightskill follows it to the form,
+on a page of its own or in a dialog, web components included. When the site ends the session, the next tool call logs in
+again. A login that the site refuses is sent once, not again and again, so that the site does not lock the account.
+
+What still needs you: a 2FA code, a sign-in through another site (Google, a company SSO), and a check for a person that
+the [CAPTCHA](#captchas) solver does not get through. For those, `nightskill login URL` renews the session from the
+terminal, and `nightskill teach URL --account` opens a window to sign in yourself.
+
+On chat, mail and social sites a `learn` run that logs in with a saved login only opens, reads and searches, as with
+[`--account`](accounts.md): Send, Post, Reply and Delete are refused. Teach those with `nightskill teach`, and read the
+site's rules on automated use first.
 
 Passwords and codes go to the site's own form and nowhere else: never to a model, the run's events, its logs or
 the database. Logins are kept in `<data_dir>/credentials/<host>.json` and sessions in `<data_dir>/sessions`, both

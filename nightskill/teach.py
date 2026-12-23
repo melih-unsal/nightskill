@@ -48,7 +48,7 @@ MIN_VALUE = 2  # characters: a shorter value ("1") is in too many names to follo
 
 
 class TeachError(RecordError):
-    pass
+    fix = ""  # what to do about it, when it is not another way to say the task
 
 
 # What was shown --------------------------------------------------------------------------------------------------
@@ -451,6 +451,7 @@ class Lesson:
         self.tell: Callable[[str], None] = lambda _: None  # says something to the person who watches
         self.patience = PERSON_WAIT_S
         self.answer = ""  # what the tool should read at the end, as the demonstration left it
+        self.ask: Any = None  # asks you for a 2FA code, or for a login that the site refused (agents/login.py: Ask)
         self.spent: Spent | None = None  # the lesson's budget, when nightskill's own agent does the task
         self.captcha_tries: dict[str, int] = {}  # page address -> how often in a row the CAPTCHA solver failed on it
 
@@ -462,9 +463,11 @@ class Lesson:
                 accounts.release(profile)  # a tool may have its window open, and a profile opens once at a time
                 self.app["account"] = True
         self.slot = Slot(self.app)
+        self.rt._signs_in = False  # the lesson logs in itself: it can ask you, and says what it does
         try:
             self.rt.reset_app(self.app)
             self.look()
+            self.sign_in()
             for _ in range(20):  # a page that still loads, a program that still draws its window
                 if self.snap.elements:
                     break
@@ -477,7 +480,69 @@ class Lesson:
         except BaseException:
             self.close()
             raise
+        finally:
+            self.rt._signs_in = True
         return self.screen()
+
+    def as_you(self) -> bool:
+        """Whether the tool acts in an account of yours: the window you signed in to, or a saved login of a social site."""
+        from nightskill import accounts, credentials
+
+        url = self.app.get("url") or ""
+        return bool(self.app.get("account")) or bool(self.app.get("kind") == "web" and credentials.lookup(url)
+                                                     and accounts.needs_account(self.app["name"], self.app))
+
+    def sign_in(self) -> None:
+        """Log in with the login saved for the site (`nightskill credentials set`), as `learn` does (agents/login.py):
+        nobody has to be there, unless the site asks for a 2FA code. The lesson then starts on the app's first page."""
+        from nightskill import credentials
+        from nightskill.agents import captcha, login
+        from nightskill.config import get_settings
+
+        url = self.app.get("url") or ""
+        if self.app.get("kind") != "web" or not get_settings().site_login or credentials.lookup(url) is None:
+            return
+        spent = [0.0]
+
+        async def run(again: bool = False) -> dict[str, Any]:
+            from nightskill.drivers.remote import RemoteDriver
+            from nightskill.models.llm import CallContext
+
+            driver = RemoteDriver(self.rt._base_url())
+
+            async def note(phase: str, data: dict[str, Any]) -> None:
+                self.tell(login.describe({"phase": phase, **data}))
+
+            async def solve() -> None:
+                if (self.spent is None or self.spent.usd + spent[0] < self.spent.budget) and await captcha.has_captcha(driver):
+                    self.tell("the login form has a CAPTCHA: the solver answers it")
+                    res = await captcha.solve_page(driver, CallContext(role="captcha", persist=False), url)
+                    spent[0] += float(res.get("cost_usd") or 0)
+
+            try:
+                st = await driver.page_op("login_state")
+                if login.wanted(st, url):
+                    return await login.login(driver, url, self.ask, note, found=st, solve=solve)
+                if again:
+                    await login.keep_session(driver, url)
+                return {"ok": True, "status": "logged_in" if again else "not_needed"}
+            finally:
+                await driver.close()
+
+        res = _in_a_thread(run)
+        if res.get("status") == "logged_in":
+            self.look()  # what the site asks right after a login
+            res = _in_a_thread(lambda: run(again=True))
+        if self.spent is not None:
+            self.spent.usd += spent[0]
+        if not res.get("ok"):
+            exc = TeachError(f"the login did not work: {res.get('note')}")
+            exc.fix = (f"save another one: nightskill credentials set {credentials.host_of(url)}, or sign in yourself in a "
+                       "window: add --account")
+            raise exc
+        if res["status"] == "logged_in":
+            self.rt.reset_app(self.app)
+            self.look()
 
     def close(self) -> None:
         if self.slot is not None:
@@ -596,8 +661,8 @@ class Lesson:
         if act is None:
             raise TeachError(problem or f"{action} is not possible here")
         if el is not None and (el.attrs.get("type") == "password" or "password" in el.role):
-            raise TeachError("a password would be kept in the tool: sign in first (nightskill teach URL --account opens a "
-                             "window for it), then show the task")
+            raise TeachError("a password would be kept in the tool: save the login first (nightskill credentials set SITE), "
+                             "or sign in yourself in a window (nightskill teach URL --account), then show the task")
         if action == "upload" and not (text.strip() and text.strip() in self.task):
             # What a page says is no reason to give it a file of yours.
             raise TeachError(f"refused: only a file that the task names with its full path is uploaded, not {text!r}")
@@ -813,7 +878,7 @@ class Lesson:
         leave = self.way_out()
         for n, skip in enumerate(tries, 1):
             spec = build(self.app["name"], notes, self.shown, skip, source, expect, leave)
-            why = acts_for_real(spec, own_account=bool(self.app.get("account")))
+            why = acts_for_real(spec, own_account=self.as_you())
             if not why and spec.destructive and self.app.get("kind") == "web":
                 # A desktop app starts again from a copy; what is deleted on a site is gone, and so would be the next one.
                 why = f"{spec.destructive_why or 'removes data'}, and a site does not bring back what a test deletes"
@@ -993,11 +1058,11 @@ def plan_lines(spec: Any) -> list[str]:
 
 
 async def teach(target: str, task: str, outputs: Path, budget: float = 0.5, name: str | None = None,
-                say: Callable[[str], None] = lambda _: None) -> dict[str, Any]:
+                say: Callable[[str], None] = lambda _: None, ask: Any = None) -> dict[str, Any]:
     """nightskill's own agent does `task` in the app once, and it becomes a tool."""
     app = app_for(target)
     lesson, spent = Lesson(app, task, outputs), Spent(budget)
-    lesson.tell, lesson.spent = say, spent
+    lesson.tell, lesson.spent, lesson.ask = say, spent, ask
     say(f"opening {app.get('title') or app['name']}"
         + (": the task, and then its tests, act on this site for real" if app.get("kind") == "web" else ""))
     try:
@@ -1078,7 +1143,7 @@ def mcp_server(outputs: Path) -> Any:
             new.patience = 30.0  # an agent waits only so long for one answer: then it asks you
             screen = await asyncio.to_thread(new.start)
         except TeachError as exc:
-            raise ToolError(str(exc)) from exc
+            raise ToolError(str(exc) + (f". To fix it: {exc.fix}" if exc.fix else "")) from exc
         now["lesson"] = new
         return screen
 

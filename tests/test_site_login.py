@@ -599,3 +599,176 @@ def test_the_tests_get_a_session_that_still_opens_the_app(store: Path, chromium:
         srv.shutdown()
     assert kept["status"] == "kept"
     assert ended["status"] == "needs_code" and not ended["ok"]  # a code page with nobody to ask: stops, says why
+
+
+# A login behind a link, in web components, and a site that is open to all -------------------------------------------
+
+
+def _open_site() -> tuple[Any, str, dict[str, Any]]:
+    """Open to all, with "Log In" in a component. It opens a dialog whose fields are components too, answers late and
+    without loading a page, and /_end ends every session."""
+    import http.server
+    import threading
+
+    seen: dict[str, Any] = {"logins": [], "sids": set()}
+    page = """<!doctype html><title>Pinwheel</title><input type=search name=q placeholder=Search><nav-bar></nav-bar><main></main><log-in></log-in>
+<script>const ME=%s;
+customElements.define('x-field',class extends HTMLElement{connectedCallback(){this.attachShadow({mode:'open'}).innerHTML='<input type="'+(this.getAttribute('kind')||'text')+'">'}
+ get value(){return this.shadowRoot.firstChild.value}});
+customElements.define('nav-bar',class extends HTMLElement{connectedCallback(){const r=this.attachShadow({mode:'open'});
+ r.innerHTML=ME?'<button>Log Out</button>':'<a href="#in" role=button>Log In</a>';
+ if(!ME)r.firstChild.onclick=(e)=>{e.preventDefault();setTimeout(()=>document.querySelector('log-in').open(''),400)}}});
+customElements.define('log-in',class extends HTMLElement{open(err){const r=this.shadowRoot||this.attachShadow({mode:'open'});
+ r.innerHTML='<h2>Welcome</h2><p role=alert>'+err+'</p><x-field name=username label="Email or username"></x-field><x-field kind=password label=Password></x-field><button>Log In</button><a href="/f">Forgot password?</a>';
+ r.querySelector('button').onclick=async()=>{const f=r.querySelectorAll('x-field');await new Promise(z=>setTimeout(z,900));
+  const a=await(await fetch('/login',{method:'POST',body:f[0].value+' '+f[1].value})).json();a.ok?location.reload():this.open(a.error)}}});
+document.querySelector('main').textContent=ME?'Hello '+ME:'Read what others wrote.';</script>"""
+
+    class H(http.server.BaseHTTPRequestHandler):
+        def _out(self, body: str, kind: str = "text/html", sid: str = "") -> None:
+            self.send_response(200)
+            self.send_header("Content-Type", kind)
+            if sid:
+                self.send_header("Set-Cookie", f"sid={sid}; Path=/")
+            self.end_headers()
+            self.wfile.write(body.encode())
+
+        def do_GET(self) -> None:  # noqa: N802
+            sid = (self.headers.get("Cookie") or "").partition("sid=")[2].split(";")[0]
+            self._out(page % ("'ada'" if sid in seen["sids"] else "''"))
+
+        def do_POST(self) -> None:  # noqa: N802
+            said = self.rfile.read(int(self.headers["Content-Length"])).decode()
+            seen["logins"].append(said)
+            if said != "ada s3cret":
+                return self._out('{"ok":false,"error":"Invalid username or password."}', "application/json")
+            seen["sids"].add(sid := f"s{len(seen['logins'])}")
+            self._out('{"ok":true}', "application/json", sid)
+
+        def log_message(self, *a: Any) -> None:
+            pass
+
+    srv = http.server.ThreadingHTTPServer(("127.0.0.1", 0), H)
+    threading.Thread(target=srv.serve_forever, daemon=True).start()
+    return srv, f"http://127.0.0.1:{srv.server_address[1]}/", seen
+
+
+def test_a_saved_login_is_used_behind_the_log_in_link_of_an_open_page(store: Path, chromium: None) -> None:
+    from nightskill.agents.login import wanted
+
+    srv, url, seen = _open_site()
+
+    async def go() -> None:
+        drv = await _driver(url)
+        try:
+            st = await drv.page_op("login_state")
+            assert st["stage"] == "none" and st["door"] == "Log In"
+            assert not wanted(st, url)  # nothing saved for it: an open site is used as it is
+            assert (await login(drv, url, None))["status"] == "not_needed" and not seen["logins"]
+            credentials.save(url, "ada", "s3cret")
+            assert wanted(st, url)
+            res = await login(drv, url, None)
+            assert res["status"] == "logged_in", res
+            assert seen["logins"] == ["ada s3cret"] and "Hello ada" in await drv.page.inner_text("main")
+            assert "door" not in await drv.page_op("login_state")  # it offers to log out now
+            seen["sids"].clear()  # the site ends the session: the saved login renews it
+            await drv.page.reload()
+            assert (await login(drv, url, None))["status"] == "logged_in" and len(seen["logins"]) == 2
+        finally:
+            await drv.close()
+
+    try:
+        asyncio.run(go())
+    finally:
+        srv.shutdown()
+
+
+def test_a_refused_login_is_sent_once_when_nobody_can_be_asked(store: Path, chromium: None) -> None:
+    srv, url, seen = _open_site()
+    credentials.save(url, "ada", "old one")
+
+    async def go() -> None:
+        drv = await _driver(url)
+        try:
+            res = await login(drv, url, None)
+            assert not res["ok"] and "Invalid username or password" in res["note"]
+            assert len(seen["logins"]) == 1  # a site locks an account after a few wrong ones
+        finally:
+            await drv.close()
+
+    try:
+        asyncio.run(go())
+    finally:
+        srv.shutdown()
+
+
+class _Pages:
+    """A driver whose login form is answered by a script: the states after each login_fill."""
+
+    def __init__(self, *states: dict[str, Any], opens: dict[str, Any] | None = None) -> None:
+        self.states, self.opens, self.fills = list(states), opens, 0
+
+    async def page_op(self, op: str, **kw: Any) -> dict[str, Any]:
+        if op == "login_open":
+            return {"ok": True, **(self.opens or {})}
+        if op == "login_fill":
+            self.fills += 1
+        if op == "login_state":
+            return self.states.pop(0)
+        return {"ok": True}
+
+
+def test_a_picture_that_was_read_wrong_is_read_again_and_the_login_is_kept(store: Path) -> None:
+    credentials.save("https://shop.example", "ada", "s3cret")
+    page, solved = _Pages({"stage": "login", "error": "Wrong code, type the new one."}, {"stage": "none"}), []
+
+    async def solve() -> None:
+        solved.append(1)
+
+    res = asyncio.run(login(page, "https://shop.example/", None, found={"stage": "login"}, solve=solve))
+    assert res["status"] == "logged_in" and page.fills == 2 and len(solved) == 2
+
+
+def test_a_password_is_not_typed_on_another_site_that_the_link_leads_to(store: Path) -> None:
+    from nightskill.agents.login import _one_site
+
+    credentials.save("https://shop.example", "ada", "s3cret")
+    page = _Pages(opens={"stage": "login", "url": "https://elsewhere.example.net/login"})
+    res = asyncio.run(login(page, "https://shop.example/", None, found={"stage": "none", "door": "Log in"}))
+    assert not res["ok"] and page.fills == 0 and "elsewhere.example.net" in res["note"]
+    assert _one_site("accounts.shop.example", "www.shop.example") and _one_site("shop.co.uk", "login.shop.co.uk")
+    assert not _one_site("shop.co.uk", "other.co.uk") and not _one_site("10.0.0.1", "10.1.0.1")
+
+
+def test_a_generated_tool_logs_in_again_with_the_saved_login(store: Path, monkeypatch) -> None:
+    from nightskill.agents import login as L
+    from nightskill.runtime import ns_runtime as rt
+
+    app, tried = {"name": "shop", "kind": "web", "url": "https://shop.example/"}, []
+    monkeypatch.setattr(rt, "_data_dirs", lambda: [store])
+    monkeypatch.setattr(rt, "_no_login", {})
+    monkeypatch.setattr(rt, "_PageOps", lambda: _Pages({"stage": "login"}, {"stage": "login"}, {"stage": "login"}))
+
+    async def answer(driver: Any, url: str, ask: Any, **kw: Any) -> dict[str, Any]:
+        tried.append(url)
+        return {"ok": len(tried) == 1, "status": "logged_in" if len(tried) == 1 else "failed"}
+
+    monkeypatch.setattr(L, "login", answer)
+    assert not rt.sign_in(app) and not tried  # no saved login: the page is left as it is
+    credentials.save("https://shop.example", "ada", "s3cret")
+    assert not rt.sign_in({**app, "kind": "desktop"}) and rt.sign_in(app) and len(tried) == 1
+    assert not rt.sign_in(app) and len(tried) == 2  # refused
+    assert not rt.sign_in(app) and len(tried) == 2  # and not sent again with each call
+
+
+def test_credentials_set_asks_for_what_is_missing(store: Path, monkeypatch) -> None:
+    from typer.testing import CliRunner
+
+    from nightskill import cli
+
+    monkeypatch.setenv("NIGHTSKILL_SITE_PASSWORD", "s3cret")
+    out = CliRunner().invoke(cli.app, ["credentials", "set", "shop.example"])
+    assert out.exit_code != 0 and "--user" in out.output
+    out = CliRunner().invoke(cli.app, ["credentials", "set", "shop.example", "--user", "ada"])
+    assert out.exit_code == 0 and "s3cret" not in out.output
+    assert credentials.lookup("https://www.shop.example/") == {"username": "ada", "password": "s3cret"}
