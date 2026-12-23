@@ -2035,6 +2035,23 @@ def run_row(app: dict[str, Any], spec: dict[str, Any], params: dict[str, Any]) -
             if not reads and web and (why := _refusal(_look() or {}, params, said)):
                 _fresh_page(app)
                 return {"status": "failed", "detail": f"the app did not take it: {why[:300]}"}
+_empties: set[str] = set()  # the tools whose form was seen to be empty again after a row
+
+
+def _still_filled(spec: dict[str, Any], params: dict[str, Any], fields: Any) -> bool:
+    """Whether a tool that reads its form after it sent it finds the row still in there, while other rows left it empty: the
+    button was not pressed. A form that always keeps what was typed (one that edits something) says nothing."""
+    typed = {m for st in spec.get("steps") or [] if st.get("op") == "type" for m in re.findall(r"\{(\w+)\}", str(st.get("text") or ""))}
+    values = [_plain(_fmt(params[n])) for n in typed if params.get(n) not in (None, "")]
+    if not isinstance(fields, dict) or len(values) < 2:
+        return False
+    held = {_plain(str(v)) for v in fields.values() if v not in (None, "")}
+    if all(any(v in h for h in held) for v in values):
+        return spec.get("name") in _empties
+    _empties.add(spec.get("name") or "")
+    return False
+
+
             try:
                 answer = json.loads(out)
             except ValueError:
@@ -2058,6 +2075,9 @@ def _fresh_page(app: dict[str, Any]) -> None:
     try:
         with _client() as c:
             c.post("/page/op", json={"op": "reload", "args": {"home": True}})
+            if not reads and _still_filled(spec, params, answer):
+                return {"status": "unsure", "detail": "the form still held this row after it was sent, and it was empty after the "
+                                                      "rows before: the app may not have taken it", "result": out}
     except httpx.HTTPError:
         pass  # the next row says what is wrong
 
