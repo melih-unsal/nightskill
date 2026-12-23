@@ -94,8 +94,8 @@ this task?" themselves. `nightskill policy APP` sets what may run.
 ## A whole table, without a model
 
 ```bash
-nightskill run homebank_add_transaction --from bank.csv --dry-run    # what would run, nothing is entered
-nightskill run homebank_add_transaction --from bank.csv              # one row after the other, with a progress bar
+nightskill run homebank_add_transaction --from bank.csv account="Cheque account" --dry-run   # enters nothing yet
+nightskill run homebank_add_transaction --from bank.csv account="Cheque account"             # row by row, with a progress bar
 ```
 
 A learned tool runs once for each row of a CSV or Excel file. No model is asked, so it costs nothing however long the table is.
