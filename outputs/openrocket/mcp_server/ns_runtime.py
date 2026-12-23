@@ -51,7 +51,7 @@ from urllib.parse import urlparse
 
 import httpx
 
-VERSION = "0.9.8"  # of the nightskill this file came with (tests/test_updates.py: the package's own)
+VERSION = "0.9.10"  # of the nightskill this file came with (tests/test_updates.py: the package's own)
 SANDBOX_URL = os.environ.get("NIGHTSKILL_SANDBOX_URL", "http://localhost:7001").rstrip("/")
 _launched: set[str] = set()
 _moved_to = ""  # the daemon this process found on the next port, when the one at the usual address runs other apps
@@ -320,6 +320,8 @@ def launch(app: dict[str, Any], force: bool = False) -> bool:
 
     True when a desktop app this process worked in was gone (it crashed, or its window was closed) and had to be
     started again: what was not saved is lost, and the agent has to hear that."""
+    global _web_app
+    _web_app = app.get("kind") == "web"  # the CAPTCHA solver only looks at web pages (solve_captchas)
     h = ensure_daemon(app)
     ours = app["name"] in _launched and not force and h.get("app", app["name"]) == app["name"]
     if ours and h.get("open", True):
@@ -1229,8 +1231,79 @@ def _skips_menu(steps: list[dict[str, Any]], i: int, params: dict[str, Any]) -> 
         return None
 
 
+CAPTCHA_TRIES = 2  # failures in a row on a page: after two that did not get through, a person does it
+CAPTCHA_WAIT = 150.0  # seconds a tool waits for the solver: a puzzle can take a few rounds of model calls
+_captcha_runs: dict[str, int] = {}
+_web_app = False  # the app this process works in is a web app (set by launch)
+
+
+class _PageOps:
+    """The browser of the slot daemon, as nightskill.agents.captcha reads it: an async `page_op`."""
+
+    async def page_op(self, op: str, **args: Any) -> dict[str, Any]:
+        import asyncio
+
+        def call() -> dict[str, Any]:
+            with _client() as c:
+                r = c.post("/page/op", json={"op": op, "args": args}, timeout=120)
+            if r.status_code >= 400:
+                raise RuntimeError(f"/page/op failed ({r.status_code})")
+            return r.json()
+        return await asyncio.to_thread(call)
+
+
+def solve_captchas() -> bool:
+    """The CAPTCHA solver of nightskill.agents.captcha on the web page the tool is on: the same one `learn` and `teach` use,
+    under the same NIGHTSKILL_CAPTCHA_* settings. True when a CAPTCHA was there, so the screen is read again. It needs the
+    nightskill package and a model key on this computer, as _ask_model does; without them nothing is solved."""
+    if not _web_app:
+        return False  # a desktop app: no page, and no extra snapshot for each step
+    try:
+        snap = snapshot()
+    except Exception:  # noqa: BLE001 - the page cannot be read: the step says what went wrong
+        return False
+    url = (snap.get("url") or "").split("#")[0]
+    if snap.get("platform") != "web" or not url or _captcha_runs.get(url, 0) >= CAPTCHA_TRIES:
+        return False
+    result: dict[str, Any] = {}
+
+    def run() -> None:
+        try:
+            import asyncio
+            import uuid
+
+            from nightskill.agents import captcha
+            from nightskill.models.llm import CallContext
+        except ImportError:
+            return
+
+        async def go() -> dict[str, Any]:
+            page = _PageOps()
+            if not await captcha.has_captcha(page):
+                return {"found": False}
+            ctx = CallContext(run_id=f"tool-{uuid.uuid4().hex[:8]}", agent_id="runtime", role="captcha", persist=False)
+            res = await captcha.solve_page(page, ctx, url)
+            return {**res, "through": bool(res.get("solved")) and not await captcha.has_captcha(page)}
+
+        try:
+            with contextlib.redirect_stdout(sys.stderr):  # stdout is the MCP server's line to the agent
+                result.update(asyncio.run(go()))
+        except Exception:  # noqa: BLE001 - no key, no network, a budget: the person answers the check instead
+            pass
+
+    t = threading.Thread(target=run, daemon=True)  # a tool may be called from a running event loop: its own thread has none
+    t.start()
+    t.join(CAPTCHA_WAIT)
+    if not result.get("found"):
+        return False
+    # A CAPTCHA that is gone is no failure: the site may ask again tomorrow, and the tool may still be running then.
+    _captcha_runs[url] = 0 if result.get("through") else _captcha_runs.get(url, 0) + 1
+    return True
+
+
 def run_steps(steps: list[dict[str, Any]], params: dict[str, Any]) -> str:
     _changes.clear()
+    solve_captchas()  # a CAPTCHA the page shows before the steps: answered first, as `learn` answers it
     try:
         return _run_steps(steps, params)
     except BaseException as exc:
@@ -1243,11 +1316,17 @@ def run_steps(steps: list[dict[str, Any]], params: dict[str, Any]) -> str:
 
 
 def human_check() -> str:
-    """What to tell the user when the page asks to prove that a person is there, or "". A person answers that, not a tool."""
+    """What to tell the user when the page asks to prove that a person is there, or "". The CAPTCHA solver answers it first;
+    a person answers what is left."""
     try:
         asks = snapshot().get("human_check")
     except Exception:  # noqa: BLE001 - the page cannot be read: the caller has its own error
         return ""
+    if asks and solve_captchas():
+        try:
+            asks = snapshot().get("human_check")
+        except Exception:  # noqa: BLE001
+            return ""
     return (f"the site asks to prove that a person is there ({asks!r}). Do not try to answer it. Ask the user to do it in "
             "nightskill's browser window, and to say when it is done. Then look whether the last action went through "
             "before you call a tool again") if asks else ""

@@ -41,7 +41,7 @@ ACTIONS = ("click", "double_click", "type", "select", "key", "drag", "draw", "op
 SOURCES = {"web": ("page",), "desktop": ("rows", "items", "fields", "window", "texts")}
 SHOT_WIDTH = 900  # pixels: enough to read a dialog, small enough to keep a picture of each step
 PERSON_WAIT_S = 300.0  # for you to answer a site that asks whether a person is there
-CAPTCHA_TRIES = 2  # per page: the CAPTCHA solver of `learn` (agents/captcha.py) answers a page twice, then you do it
+CAPTCHA_TRIES = 2  # failures in a row on a page: after two by the solver of `learn` (agents/captcha.py), you do it
 MAX_SHOTS = 6  # pictures the description is written from: the first screen, the last one, and between
 SAVE_WAIT = 40.0  # seconds save_tool and test_result take at most: Codex gives up on a tool call after 60
 MIN_VALUE = 2  # characters: a shorter value ("1") is in too many names to follow it there
@@ -452,7 +452,7 @@ class Lesson:
         self.patience = PERSON_WAIT_S
         self.answer = ""  # what the tool should read at the end, as the demonstration left it
         self.spent: Spent | None = None  # the lesson's budget, when nightskill's own agent does the task
-        self.captcha_tries: dict[str, int] = {}  # page address -> how often the CAPTCHA solver answered on it
+        self.captcha_tries: dict[str, int] = {}  # page address -> how often in a row the CAPTCHA solver failed on it
 
     def start(self) -> str:
         if self.app.get("kind") == "web":
@@ -519,7 +519,8 @@ class Lesson:
             try:
                 if not await captcha.has_captcha(driver):
                     return {"found": False}
-                return await captcha.solve_page(driver, CallContext(role="captcha", persist=False), url, on_event=on_event)
+                res = await captcha.solve_page(driver, CallContext(role="captcha", persist=False), url, on_event=on_event)
+                return {**res, "through": bool(res.get("solved")) and not await captcha.has_captcha(driver)}
             finally:
                 await driver.close()
 
@@ -532,7 +533,7 @@ class Lesson:
             self.spent.usd += float(res.get("cost_usd") or 0)
         if not res.get("found"):
             return False
-        self.captcha_tries[url] = self.captcha_tries.get(url, 0) + 1
+        self.captcha_tries[url] = 0 if res.get("through") else self.captcha_tries.get(url, 0) + 1
         return True
 
     def wait_for_you(self) -> None:
