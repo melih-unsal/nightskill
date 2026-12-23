@@ -102,6 +102,14 @@ claude mcp add nightskill-teach -- nightskill teach --mcp
 - **Codex does not give up on the tests.** It waits 60 seconds for a tool; `save_tool` now answers after 40 at the
   latest, and the new `test_result` brings the rest.
 
+## 0.9.10: CAPTCHAs in teach and in the tools
+
+- **The solver of `learn` works in `teach` too**, and in the tools that `teach` and `learn` saved. What it does not get
+  through twice in a row is left to you: the lesson waits, a tool has your agent ask you. The settings are the same
+  ([CAPTCHAs](../web-apps.md#captchas)): `NIGHTSKILL_CAPTCHA_SOLVER=off` turns it off. Some sites forbid automated use of an account: their rules are yours to follow.
+- **CAPTCHAs are read by the small model.** Claude Haiku 5.5 read 19 of 20 pictures of the CAPTCHA lab right, for about
+  $0.0001 each. It was Claude Sonnet before.
+
 ## 0.9.8: files, sign-ins and web components
 
 - **Files.** `teach` can give a file to a website: "Post /home/ada/tour.mp4 to show and tell, titled My tour". The tool

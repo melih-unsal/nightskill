@@ -133,7 +133,8 @@ The solver
 finds CAPTCHAs in the page and its frames without a model call. A vision model answers only what needs eyes. It runs
 when the access agent sees a check, when an explorer opens a page with one, and when the explorer calls the
 `solve_captcha` tool. `nightskill teach` uses the same solver on the pages of a lesson: a CAPTCHA is answered before
-the lesson asks you to do it in the window, and it counts in the lesson's `--budget`. A tool that `teach` or `learn` saved does the same when it runs on a page with one, with the same settings.
+the lesson asks you to do it in the window, and it counts in the lesson's `--budget`. A tool that `teach` or `learn` saved does
+the same when it runs on a page with one, with the same settings. After two failures in a row on a page it is left to you.
 
 | CAPTCHA | The solver |
 | --- | --- |
@@ -146,7 +147,9 @@ the lesson asks you to do it in the window, and it counts in the lesson's `--bud
 
 ### Measured
 
-With Claude Sonnet (the `captcha` role):
+The `captcha` role is the small tier, Claude Haiku 5.5. On 20 pictures of the CAPTCHA lab it read 19 right on the first
+try, for about $0.0001 each. For a bigger model set `NIGHTSKILL_ROLE_CAPTCHA=ANTHROPIC.MEDIUM`. What follows was measured
+with Claude Sonnet:
 
 - On the CAPTCHA lab
   ([`nightskill/demo/captcha_lab.py`](https://github.com/melih-unsal/nightskill/blob/main/nightskill/demo/captcha_lab.py)),
