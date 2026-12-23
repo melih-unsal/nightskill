@@ -217,13 +217,23 @@ ADD_RX = re.compile(r"^\W*(?:add|create|new|insert|ekle|yeni|oluştur|neu\w*|hin
 _LOOKS_RX = re.compile(r"\b(?:read|list|show|view|see|open|get)\b", re.I)
 
 
-def adds_for_delete(state: ExplorerState, action: Action, el: Element | None) -> bool:
-    """Whether an action would add something in a group whose only change is a delete on a site: that task is learned on what
-    is there, and it needs no typing but in a search box."""
+_TICKS_RX = re.compile(r"\b(?:mark|tick|untick|check off|uncheck|complete|finish|reopen|işaretle\w*|tamamla\w*|abhaken|erledig\w*|"
+                       r"cocher|terminer|marcar|completar|segna\w*|completa\w*)\b", re.I)
+_ASKS_TO_ADD_RX = re.compile(r"\b(?:add|create|insert|ekle\w*|oluştur\w*|hinzufügen|anlegen|erstellen|ajouter|créer|añadir|agregar|crear|"
+                             r"adicionar|criar|aggiung\w*|crea)\b", re.I)
+
+
+def adds_for_nothing(state: ExplorerState, action: Action, el: Element | None, snap: Snapshot | None = None) -> bool:
+    """Whether an action would add something in a group that only deletes or ticks items of a site. Such a task is learned on
+    what is there, and it needs no typing but in a search box. To tick, an item must be there: in an empty app the screen
+    (`snap`) has no check box, and an example is added (and deleted at the end)."""
     budget = state["group"].get("budget") or {}
     wanted = budget.get("wanted") or [state["group"].get("title") or state["group"].get("objective") or ""]
-    if not _focused(state) or not any(undoes(w) for w in wanted) or not forbidden_by_rules("Delete", _rules(state)) \
-            or not all(undoes(w) or SEARCH_RX.search(w) or _LOOKS_RX.search(w) for w in wanted):
+    if not _focused(state) or (state.get("app_spec") or {}).get("kind") != "web" or any(_ASKS_TO_ADD_RX.search(w) for w in wanted):
+        return False
+    deletes, ticks = [w for w in wanted if undoes(w)], [w for w in wanted if _TICKS_RX.search(w)]
+    if not deletes and not (ticks and snap and any(e.role in ("checkbox", "switch") for e in snap.actionable())) \
+            or not all(w in deletes or w in ticks or SEARCH_RX.search(w) or _LOOKS_RX.search(w) for w in wanted):
         return False
     name = (el.name if el is not None else (action.selector or {}).get("name")) or ""
     if action.kind == "type":
@@ -233,7 +243,7 @@ def adds_for_delete(state: ExplorerState, action: Action, el: Element | None) ->
 
 
 TYPED_MAX = 3  # a task that types the same text into the same field again and again waits for what will not come
-NOTHING_ADDED = "nothing is added to be deleted. Use what the app holds; when it holds nothing, finish and say so"
+NOTHING_ADDED = "nothing is added for this task. Use an item that is there; when there is none, finish and say so"
 
 
 def _name(el: Element) -> str:
@@ -990,7 +1000,7 @@ async def _apply_decision(state: ExplorerState, rt: Runtime, d: ExplorerDecision
             if rule := forbidden_by_rules((p.text if p.tool == "select" else el.name if el is not None else "") or "", rules):
                 await l3.write(kind="note", text=f"Skipped {action.describe()}: the user's rule '{rule}'", **common)
                 continue
-            if adds_for_delete(state, action, el):
+            if adds_for_nothing(state, action, el, snap):
                 await l3.write(kind="note", text=f"Skipped {action.describe()}: {NOTHING_ADDED}", **common)
                 continue
             # The plan is a deliberate sequence (for example 9 - 4 = then 6 * 3 =), so repeated or already
@@ -1076,7 +1086,7 @@ async def act(state: ExplorerState, config: RunnableConfig) -> dict[str, Any]:
         await l3.write(run_id=state["run_id"], app=state["app"], kind="note", agent_id=state["agent_id"], group_id=gid,
                        step=state.get("step", 0), text=f"Skipped {action.describe()}: the user's rule '{rule}'")
         return {**update, "queue": [], "nav": []}
-    if adds_for_delete(state, action, el):
+    if adds_for_nothing(state, action, el, snap):
         return {**update, "queue": [], "nav": []}
     if action.kind == "type" and _focused(state):
         typed = dict(state.get("typed") or {})

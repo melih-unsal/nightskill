@@ -98,6 +98,8 @@ Rules:
 
 - A task that deletes works on what the app holds already: never add an example for it. When the
   app holds nothing to delete, say so and leave the task out.
+- A task that ticks or marks an item ("mark as done") uses one that is there too, with no example added: on a site the check
+  box is put back afterwards.
 - A task that reaches other people or cannot be undone (send, post, like, follow, delete your data) is learned up to
   the final click: open it, fill it in, write down the final control (role and name) without pressing it, then
   cancel. It counts as reached when every step is written down and only the final control was not pressed: its tool

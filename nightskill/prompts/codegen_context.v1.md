@@ -142,7 +142,8 @@ Every test starts from a fresh copy of the app, without what the exploration add
 the item or its state, never a count of all items ("1 item left"). When a tool needs existing data (a task to mark done or delete, a document
 with text to search, count or replace in), list `setup` calls to other tools of this answer that create it, with their
 args. A test that expects "2 occurrences" of "apple" first writes "apple banana apple" with the writing tool. {% if no_delete is defined and no_delete %}A
-tool that deletes gets no test and no `setup`: nothing is added for it. {% else %}A test of
+tool that deletes gets no test and no `setup`: nothing is added for it. A tool that ticks a check box is tested on an entry
+that the first screen shows unticked, with no `setup`: the box is put back after the tests. {% else %}A test of
 "delete" adds two entries in setup, deletes one of those two and nothing else, and expects the other in the result.
 {% endif %}On a website every item a test adds has a name that starts with
 "nightskill" (a person too: "nightskill Ada"), so that it can be found and deleted after the tests. The tool itself never creates
