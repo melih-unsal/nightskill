@@ -5,7 +5,7 @@
 
 Commands (in a DM, after @nightskill in a channel, or after /nightskill):
 
-    learn APP [BUDGET]    start a run; you get a message when it is done
+    learn APP [BUDGET] [TASK]  start a run, for one task or the whole app; you get a message when it is done
     runs | status RUN     the latest runs, or one run
     approvals             tool calls waiting for an approval
     approve ID | deny ID  answer one
@@ -27,12 +27,13 @@ import json
 import logging
 import os
 import re
-import shutil
+import secrets
 import subprocess
 import sys
 import time
 from collections.abc import Awaitable, Callable
 from dataclasses import dataclass, field
+from pathlib import Path
 from typing import Any
 
 import httpx
@@ -40,7 +41,7 @@ import httpx
 Send = Callable[[str], Awaitable[None]]
 
 HELP = """nightskill commands:
-learn APP [BUDGET]  start a run (you get a message when it is done)
+learn APP [BUDGET] [TASK]  start a run, for one task or the whole app (you get a message when it is done)
 runs  |  status RUN  the latest runs, or one run
 approvals  |  approve ID  |  deny ID  tool calls waiting for you
 heal APP  test the tools of APP and repair the broken ones
@@ -50,12 +51,25 @@ help"""
 
 SLACK_API = "https://slack.com/api"
 GRAPH_API = "https://graph.facebook.com/v21.0"
+BEAT_S = 15.0  # a command that prints nothing is still noted as running this often
 
 
 def _api_url() -> str:
     from nightskill.config import get_settings
 
     return (env("NIGHTSKILL_API_URL") or get_settings().api_url).rstrip("/")
+
+
+def _runs_file() -> Path:
+    from nightskill.config import get_settings
+
+    return Path(get_settings().data_dir) / "chat_runs.json"
+
+
+def child_env(**more: str) -> dict[str, str]:
+    """The environment of a command the bot starts: nobody is there to answer, and the bot's tokens stay here."""
+    mine = {k: v for k, v in os.environ.items() if not k.startswith(("NIGHTSKILL_SLACK_", "NIGHTSKILL_WHATSAPP_"))}
+    return {**mine, "NIGHTSKILL_NO_BROWSER": "1", "NIGHTSKILL_NO_ASK": "1", "COLUMNS": "100", "NO_COLOR": "1", **more}
 
 
 def env(name: str) -> str:
@@ -100,6 +114,13 @@ def whatsapp_signature_ok(body: bytes, signature: str, secret: str | None = None
     return hmac.compare_digest(f"sha256={mac}", signature)
 
 
+def plain(text: str) -> str:
+    """A message as it was typed: Slack sends a link as <https://x.y|x.y>, a mention as <@U1> and & as &amp;."""
+    t = re.sub(r"<@[A-Z0-9]+(?:\|[^>]*)?>", "", text or "")
+    t = re.sub(r"<((?:https?://|mailto:)[^|>]+)(?:\|[^>]*)?>", r"\1", t).replace("mailto:", "")
+    return t.replace("&lt;", "<").replace("&gt;", ">").replace("&amp;", "&").strip()
+
+
 # the commands ----------------------------------------------------------------------------------------------------
 
 
@@ -113,6 +134,7 @@ class Bot:
     last_status: dict[str, str] = field(default_factory=dict)
     told_approvals: set[str] = field(default_factory=set)
     tasks: set[asyncio.Task] = field(default_factory=set)
+    notes: Path = field(default_factory=lambda: _runs_file())  # the runs of this computer, without the API
 
     async def _api(self, method: str, path: str, **kw: Any) -> Any:
         async with httpx.AsyncClient(base_url=self.api, timeout=30) as c:
@@ -125,18 +147,39 @@ class Bot:
             raise RuntimeError(f"{detail or r.status_code}")
         return r.json()
 
-    async def run_cli(self, *args: str, timeout: float = 3600) -> tuple[int, str]:
-        exe = shutil.which("nightskill")
-        cmd = [exe, *args] if exe else [sys.executable, "-m", "nightskill.cli", *args]
-        proc = await asyncio.create_subprocess_exec(*cmd, stdout=subprocess.PIPE, stderr=subprocess.STDOUT,
-                                                    env={**os.environ, "NIGHTSKILL_NO_BROWSER": "1", "COLUMNS": "100",
-                                                         "NO_COLOR": "1"})
+    async def run_cli(self, *args: str, timeout: float | None = 3600, said: Callable[[str], None] | None = None,
+                      **more_env: str) -> tuple[int, str]:
+        """Runs a nightskill command. `said` gets each line it prints, and "" now and then while it prints none."""
+        proc = await asyncio.create_subprocess_exec(sys.executable, "-m", "nightskill", *args, stdin=subprocess.DEVNULL,
+                                                    stdout=subprocess.PIPE, stderr=subprocess.STDOUT, limit=1 << 20,
+                                                    env=child_env(**more_env))
+        lines: list[str] = []
+
+        async def read() -> None:
+            async for raw in proc.stdout:
+                lines.append(raw.decode(errors="ignore"))
+                if said:
+                    said(lines[-1].strip())
+
+        reader, end = asyncio.ensure_future(read()), time.monotonic() + (timeout or float("inf"))
+        while not (await asyncio.wait({reader}, timeout=min(BEAT_S, max(0.0, end - time.monotonic()))))[0]:
+            if time.monotonic() >= end:
+                proc.kill()
+                await proc.wait()
+                reader.cancel()
+                return 1, f"nightskill {' '.join(args)} took longer than {timeout:.0f}s and was stopped"
+            if said:
+                said("")
+        await proc.wait()
+        return proc.returncode or 0, "".join(lines)
+
+    async def slot_up(self) -> bool:
+        """Whether the sandbox of the Docker stack runs here; without it heal starts a browser of its own."""
         try:
-            out, _ = await asyncio.wait_for(proc.communicate(), timeout)
-        except TimeoutError:
-            proc.kill()
-            return 1, f"nightskill {' '.join(args)} took longer than {timeout:.0f}s and was stopped"
-        return proc.returncode or 0, out.decode(errors="ignore")
+            async with httpx.AsyncClient(timeout=2) as c:
+                return (await c.get("http://localhost:7001/health")).status_code == 200
+        except httpx.HTTPError:
+            return False
 
     def background(self, coro: Awaitable[None]) -> None:
         task = asyncio.ensure_future(coro)
@@ -150,7 +193,7 @@ class Bot:
 
     async def handle(self, text: str, reply: Send) -> str:
         """The answer to one message. Long jobs answer now that they started, then `reply` when they are done."""
-        words = re.sub(r"<@[A-Z0-9]+>", "", text or "").strip().split()
+        words = plain(text).split()
         if not words:
             return HELP
         cmd, args = words[0].lower().lstrip("/"), words[1:]
@@ -168,7 +211,8 @@ class Bot:
             if cmd in ("approve", "deny") and args:
                 return self.decide(args[0], cmd == "approve")
             if cmd == "heal" and args:
-                return self.job(["heal", args[0]], f"Healing {args[0]}: testing its tools now.", reply)
+                lite = [] if await self.slot_up() else ["--lite", "--no-browser"]
+                return self.job(["heal", args[0], *lite], f"Healing {args[0]}: testing its tools now.", reply)
             if cmd == "qa" and args:
                 return self.job(["qa", args[0], "--fail-on", "never"], f"Testing {args[0]} for bugs.", reply)
             if cmd == "hub":
@@ -183,27 +227,89 @@ class Bot:
 
     async def learn(self, args: list[str], reply: Send) -> str:
         if not args:
-            return "Which app? learn APP [BUDGET], for example: learn todo 0.5"
+            return "Which app? learn APP [BUDGET] [TASK], for example: learn todo 0.5 add a task"
         body: dict[str, Any] = {"app": args[0]}
-        if len(args) > 1:
-            try:
-                body["budget_usd"] = float(args[1].lstrip("$"))
-            except ValueError:
-                return f"'{args[1]}' is not a budget: learn {args[0]} 0.5"
-        run = await self._api("POST", "/api/runs", json=body)
+        task = args[1:]
+        if task and re.fullmatch(r"\$?\d+(\.\d+)?", task[0]):
+            body["budget_usd"] = float(task.pop(0).lstrip("$"))
+        elif len(task) == 1:
+            return f"'{task[0]}' is not a budget: learn {args[0]} 0.5"
+        if task:
+            body["targets"] = [" ".join(task)]
+        try:
+            run = await self._api("POST", "/api/runs", json=body)
+        except httpx.ConnectError:
+            if env("NIGHTSKILL_API_URL"):
+                raise  # an API you named is down: not a run on another computer than you meant
+            return self.learn_here(args[0], body.get("budget_usd"), reply, body.get("targets"))
         self.watched[run["id"]] = reply
         self.last_status[run["id"]] = run.get("status", "pending")
         return f"Started run {run['id']} for {args[0]} (budget ${run.get('budget_usd', 0):.2f}). I will tell you when it is done."
 
+    def learn_here(self, app: str, budget: float | None, reply: Send, targets: list[str] | None = None) -> str:
+        """`learn --lite` in the background: no Docker and no API to start first."""
+        if any(r["status"] == "running" for r in self.local_runs()):
+            return "One app is being learned already (runs shows it). Ask again when it is done."
+        run = {"id": f"{re.sub(r'[^a-z0-9]+', '-', app.lower()).strip('-')[:30]}-{secrets.token_hex(2)}", "app": app,
+               "status": "running", "cost_usd": 0.0, "budget_usd": budget, "started": time.time()}
+        self.note(run)
+
+        async def go() -> None:
+            def said(line: str) -> None:
+                self.note({**run, "now": line[:200] or run.get("now", "")})
+                run["now"] = line[:200] or run.get("now", "")
+
+            more = ["--budget", str(budget)] if budget is not None else []
+            more += [x for t in targets or [] for x in ("-t", t)]
+            code, out = await self.run_cli("learn", app, "--lite", "--no-browser", "--no-progress", *more, timeout=None,
+                                           said=said, COLUMNS="2000")
+            run.pop("now", None)
+            run.update(lite_result(code, out))
+            self.note(run)
+            await reply(describe_run(run))
+
+        self.background(go())
+        spend = f" (budget ${budget:.2f})" if budget is not None else ""
+        return f"Started run {run['id']} for {app}{spend} on this computer, without Docker. I will tell you when it is done."
+
+    def note(self, run: dict[str, Any]) -> None:
+        kept = [r for r in self._noted() if r["id"] != run["id"]]
+        self.notes.parent.mkdir(parents=True, exist_ok=True)
+        new = self.notes.with_suffix(".new")
+        new.write_text(json.dumps([{**run, "seen": time.time()}, *kept][:20], indent=2))
+        new.replace(self.notes)
+
+    def _noted(self) -> list[dict[str, Any]]:
+        try:
+            return json.loads(self.notes.read_text())
+        except (OSError, ValueError):
+            return []
+
+    def local_runs(self) -> list[dict[str, Any]]:
+        """The runs the bot started without the API. One nobody has heard of for a while ended with its server."""
+        return [{**r, "status": "stopped", "error": "the chat server ended during the run: learn it again to go on"}
+                if r["status"] == "running" and time.time() - r.get("seen", 0) > 4 * BEAT_S else r for r in self._noted()]
+
     async def runs(self) -> str:
-        rows = await self._api("GET", "/api/runs", params={"limit": 8})
+        rows = self.local_runs()
+        try:
+            rows = await self._api("GET", "/api/runs", params={"limit": 8}) + rows
+        except httpx.ConnectError:
+            if env("NIGHTSKILL_API_URL"):
+                raise
         if not rows:
             return "No run yet. Start one: learn APP"
-        return "\n".join(f"{r['id']}  {r['app']}  {r['status']}  ${float(r.get('cost_usd') or 0):.2f}" for r in rows)
+        return "\n".join(f"{r['id']}  {r['app']}  {r['status']}  ${float(r.get('cost_usd') or 0):.2f}" for r in rows[:8])
 
     async def status(self, run_id: str) -> str:
-        r = await self._api("GET", f"/api/runs/{run_id}")
-        return describe_run(r)
+        if mine := next((r for r in self.local_runs() if r["id"] == run_id), None):
+            return describe_run(mine)
+        try:
+            return describe_run(await self._api("GET", f"/api/runs/{run_id}"))
+        except httpx.ConnectError:
+            if env("NIGHTSKILL_API_URL"):
+                raise
+            return f"There is no run {run_id}. runs lists the latest ones."
 
     def approvals(self) -> str:
         from nightskill import approvals
@@ -279,14 +385,32 @@ def approval_line(a: dict[str, Any]) -> str:
     return f"{a['id']}  {a.get('app')}  {a.get('tool')} {args}  ({a.get('why', '')[:80]})"
 
 
+def lite_result(code: int, out: str) -> dict[str, Any]:
+    """How a `learn --lite` ended, from what it printed, as the API tells it."""
+    m = re.search(r"^(\w+) in [\d.]+ min, cost \$([\d.]+?)\. \d+ verified tools(?:: (.+)|\.)?$", out, re.M)
+    if m is None:
+        return {"status": "failed", "error": "\n".join(summarize_output("learn", code, out).splitlines()[1:][-6:])}
+    res: dict[str, Any] = {"status": m[1], "cost_usd": float(m[2]), "summary": {
+        "tools": [{"name": n.strip(), "status": "verified"} for n in (m[3] or "").split(",") if n.strip()]}}
+    if untested := re.search(r"ship untested, .*?: (.+)$", out, re.M):
+        res["untested"] = untested[1].strip()
+    if error := re.search(r"^error: (.+)$", out, re.M):
+        res["error"] = error[1]
+    return res
+
+
 def describe_run(r: dict[str, Any]) -> str:
     s = r.get("summary") or {}
     tools = [t["name"] for t in s.get("tools") or [] if isinstance(t, dict) and t.get("status") == "verified"]
     line = f"Run {r['id']} ({r.get('app')}): {r.get('status')}, ${float(r.get('cost_usd') or 0):.2f}"
     if isinstance(tools, list) and tools:
         line += f", {len(tools)} verified tools: {', '.join(map(str, tools[:6]))}"
+    if r.get("untested"):
+        line += f"\nThey act for real and were not tested: {r['untested'][:300]}"
+    if r.get("now"):
+        line += f"\nNow: {r['now']}"
     if r.get("error"):
-        line += f"\n{str(r['error'])[:300]}"
+        line += f"\n{str(r['error'])[:600]}"
     if r.get("status") == "paused" and r.get("pause_reason"):
         line += f"\nPaused: {str(r['pause_reason'])[:300]}"
     return line
