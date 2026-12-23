@@ -297,7 +297,7 @@ def tool_spec(app: str, tag: str, description: str, events: list[dict[str, Any]]
     prefix = re.sub(r"\W", "_", app)
     steps, params, values = to_steps(events)
     spec = ToolSpec(
-        name=simple_name(f"{prefix}_{_snake(tag) or 'recorded'}", prefix),
+        name=simple_name(f"{prefix}_{_snake(tag).removeprefix(f'{prefix}_') or 'recorded'}", prefix),
         description=simple_description(description.strip() or f"Does '{tag}' in {app}, as recorded", prefix),
         params=[Param(**p) for p in params],
         steps=[Step(**s) for s in steps],
