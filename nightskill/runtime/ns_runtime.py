@@ -2329,7 +2329,7 @@ def call_tool(app: dict[str, Any], spec: dict[str, Any], params: dict[str, Any])
 
 
 def run_tool(app: dict[str, Any], spec: dict[str, Any], params: dict[str, Any]) -> str:
-    global _trace, _explanation, _warning
+    global _trace, _explanation, _warning, _sure, _answer
     _explanation = _warning = ""
     tracing = bool(os.environ.get("NIGHTSKILL_TRACE_FILE"))
     _trace = {"tool": spec.get("name"), "steps": [], "seen": [], "done": 0} if tracing else None
@@ -2341,11 +2341,95 @@ def run_tool(app: dict[str, Any], spec: dict[str, Any], params: dict[str, Any]) 
         raise
     finally:
         _write_trace(error)
-        _trace = None
+        _trace, _sure, _answer = None, False, False  # what a deleting tool may say yes to ends with it
+
+
+# Reading without the screen. A page that lists data asks its server for it, as JSON. A tool that only reads such a list
+# can ask the same address: tens of milliseconds, where opening the page takes seconds.
+_not_direct: set[str] = set()  # tools whose address did not answer as learned: this session reads their screen
+_unseen: tuple[dict[str, Any], dict[str, Any]] | None = None  # the last call read that way: the app does not show its list
+
+
+def _show_unseen(spec: dict[str, Any]) -> None:
+    """Goes where the last direct read would have gone, for a tool that starts from the page as it is ("read this page",
+    "open the first result"). One that opens its own page first does not need it."""
+    global _unseen, _sure, _answer
+    last, _unseen = _unseen, None
+    if last is None or (spec["steps"] and spec["steps"][0].get("op") == "navigate"):
+        return
+    was, _sure, _answer = (_sure, _answer), False, False  # these steps only look: nothing they meet is said yes to
+    try:
+        run_steps(chosen(last[0], prepared(last[0]), last[1]), last[1])
+    except ToolError:
+        pass  # the tool itself says what it does not find
+    finally:
+        _sure, _answer = was
+
+
+def direct_url(direct: dict[str, Any], params: dict[str, Any]) -> str | None:
+    """The address with the call's arguments in it, or None when one is missing or could lead to another address."""
+    from urllib.parse import quote
+
+    out = str(direct["url"])
+    for slot, name, lower in set(re.findall(r"(\{(\w+)(\|lower)?\})", out)):
+        value = _fmt(params[name]) if params.get(name) is not None else ""
+        if value.strip() in ("", ".", ".."):
+            return None
+        out = out.replace(slot, quote(value.lower() if lower else value, safe=""))
+    return out
+
+
+def direct_records(direct: dict[str, Any], body: Any) -> list[dict[str, Any]] | None:
+    """The list in the answer, each entry with the fields the page shows. None when the answer has another shape."""
+    for key in direct["path"]:
+        body = body.get(key) if isinstance(body, dict) else None
+    if not isinstance(body, list) or not all(isinstance(x, dict) for x in body):
+        return None
+    names = {tuple(f): f[-1] if [g[-1] for g in direct["fields"]].count(f[-1]) == 1 else "_".join(f) for f in direct["fields"]}
+    out = []
+    for entry in body:
+        rec = {}
+        for field, name in names.items():
+            value: Any = entry
+            for key in field:
+                value = value.get(key) if isinstance(value, dict) else None
+            if value is not None and not isinstance(value, (dict, list)):
+                rec[name] = value
+        out.append(rec)
+    key = names[tuple(direct["key"])]
+    return out if all(rec.get(key) for rec in out) else None
+
+
+def read_direct(app: dict[str, Any], spec: dict[str, Any], params: dict[str, Any]) -> str | None:
+    """What the tool reads, from the site's own data address. None when that did not work or found nothing: then the
+    screen is read, which also shows why there is nothing."""
+    direct = spec.get("direct")
+    if not direct or not hints(spec)[0] or spec.get("name") in _not_direct \
+            or os.environ.get("NIGHTSKILL_DIRECT", "1").lower() in ("0", "false", "no", "off"):
+        return None
+    url = direct_url(direct, params)
+    if url is None:
+        return None
+    try:
+        if direct.get("signed_in"):  # only the browser has the sign-in, and it stays there
+            launch(app)
+            with _client() as c:
+                r = c.post("/fetch", json={"url": url})
+                r.raise_for_status()
+                status, text = r.json()["status"], r.json()["body"]
+        else:
+            r = httpx.get(url, headers={"accept": "application/json", "user-agent": f"nightskill/{VERSION}"}, timeout=8)
+            status, text = r.status_code, r.text
+        records = direct_records(direct, json.loads(text)) if status == 200 else None
+    except (httpx.HTTPError, ToolError, ValueError, KeyError):
+        records = None
+    if records is None:
+        _not_direct.add(spec.get("name") or "")
+    return _json(records) if records else None
 
 
 def _run_tool(app: dict[str, Any], spec: dict[str, Any], params: dict[str, Any]) -> str:
-    global _acted, _explanation, _warning, _sure, _answer
+    global _acted, _explanation, _warning, _sure, _answer, _unseen
     started, _acted, _sure = time.monotonic(), False, hints(spec)[1]
     _answer = _sure and bool(spec.get("untested")) and not reaches_others(spec["untested"])
     tell = explaining() and not hints(spec)[0] and not spec.get("untested")
@@ -2354,6 +2438,13 @@ def _run_tool(app: dict[str, Any], spec: dict[str, Any], params: dict[str, Any])
     except ToolError as exc:
         audit(app, spec, params, "denied" if "did not run" in str(exc) else "waiting", False, str(exc), 0)
         raise
+    if spec.get("direct"):
+        given = {**{p["name"]: p["default"] for p in spec.get("params", []) if p.get("default") is not None},
+                 **{k: v for k, v in params.items() if v is not None}}
+        if (found := read_direct(app, spec, given)) is not None:
+            _unseen = (spec, given)
+            audit(app, spec, params, verdict, True, "", time.monotonic() - started)
+            return found
     try:
         again = launch(app)
     except Exception as exc:  # the sandbox is down, the app did not start: the audit log still has the call
@@ -2368,6 +2459,7 @@ def _run_tool(app: dict[str, Any], spec: dict[str, Any], params: dict[str, Any])
                             f"they are needed, then call this tool again.{_nothing_done(app, spec, params, verdict)}")
     before: tuple[list[str], str] | None = None
     try:
+        _show_unseen(spec)
         defaults = {p["name"]: p["default"] for p in spec.get("params", []) if p.get("default") is not None}
         params = full_paths(spec, {**defaults, **{k: v for k, v in params.items() if v is not None}})
         first = _look()

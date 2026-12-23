@@ -30,6 +30,7 @@ Everything is documented in [`.env.example`](https://github.com/melih-unsal/nigh
 | `NIGHTSKILL_BROWSER_CHANNEL` | | `chrome` or `msedge`: the installed browser instead of Playwright's Chromium |
 | `NIGHTSKILL_CAPTCHA_SOLVER` | `full` | `full` answers CAPTCHAs, `checkbox` only ticks "I am not a robot" boxes, `off` |
 | `NIGHTSKILL_CAPTCHA_DENY` | | hosts where CAPTCHAs are never solved (`mybank.example,.gov`) |
+| `NIGHTSKILL_DIRECT` | `1` | read a site's lists from its own data address when one was found ([how](outputs.md#reading-a-site-without-opening-it)); `0` always reads the page |
 | `NIGHTSKILL_CLAUDE_E2E` | `true` | after the tests, try one verified tool end to end with the `claude` CLI when it is installed |
 | `NIGHTSKILL_LOG_FILE` | empty | write the JSON logs to this file instead of stdout |
 

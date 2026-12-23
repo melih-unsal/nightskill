@@ -736,6 +736,7 @@ async def _run(target: str, opts: LiteOptions, console: Console, ui: Path | None
                "seconds": time.monotonic() - started, "verified": verified, "untested": untested, "error": row.get("error"),
                "outputs": str(get_settings().outputs_dir / app_name),
                "not_learned": ((row.get("summary") or {}).get("generation") or {}).get("not_learned") or [],
+               "direct": [t["name"] for t in ((row.get("summary") or {}).get("generation") or {}).get("tools") or [] if t.get("direct")],
                "left": (((row.get("summary") or {}).get("generation") or {}).get("cleanup") or {}).get("left") or []}
         _summary(console, out)
         if opts.keep_open:
@@ -784,6 +785,8 @@ def _summary(console: Console, out: dict[str, Any]) -> None:
     color = "green" if out["status"] == "done" else "red"
     console.print(f"\n[{color}]{out['status']}[/] in {out['seconds'] / 60:.1f} min, cost ${out['cost_usd']:.4f}. "
                   f"{len(out['verified'])} verified tools" + (f": {', '.join(out['verified'])}" if out["verified"] else "."))
+    if out.get("direct"):
+        console.print(f"{len(out['direct'])} read the site's own data, without opening the page: {', '.join(out['direct'])}")
     if out.get("untested"):
         console.print(f"{len(out['untested'])} tools act for real (send, post, delete) and ship untested, their last step was "
                       f"never pressed: {', '.join(out['untested'])}")

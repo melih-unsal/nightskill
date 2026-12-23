@@ -51,7 +51,8 @@ def {{ t.name }}({% for p in signature(t) %}{{ p.name }}: {{ py_type(p) }}{% if 
 {% endfor %}
 {% endif %}
 
-    Returns: {{ t.returns }}
+    Returns: {{ t.returns }}{% if t.direct %} As JSON records with {{ t.direct.fields | map("last") | unique | join(", ") }}, or as the page shows it.{% endif %}
+
 {% if t.destructive %}
 
     Destructive: {{ t.destructive_why }}. Call it when the user asked for it.
