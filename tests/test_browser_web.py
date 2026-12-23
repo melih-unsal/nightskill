@@ -193,7 +193,9 @@ async def test_a_modal_on_top_hides_the_page_under_it(driver: BrowserDriver) -> 
     close = next(e for e in snap.elements if e.name == "Close")
     assert "css" not in close.attrs  # React's useId changes on every render: not a stable selector
     r = await driver.act(Action(kind="click", selector={"role": "button", "name": "Delete Buy milk", "css": "#add"}))
-    assert not r.ok and "intercepts pointer events" in r.error  # the reason survives, so the explorer can react
+    # Its Close does nothing here: the click fails, and the reason names the popup, so the explorer can react.
+    assert not r.ok and "a popup is in the way" in r.error and "Upgrade To Pro" in r.error and "'Close'" in r.error
+    assert "did not make it go away" in r.error and "left alone" not in r.error
 
 
 async def test_web_widgets_that_are_not_html_controls(driver: BrowserDriver) -> None:
