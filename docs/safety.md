@@ -84,7 +84,8 @@ can be asked to "send Ada a message":
   that the app sends with Enter) in the element tree, and look at a screenshot when the tree does not name it. That
   control is never pressed.
 - Codegen builds the whole tool from those screens, final control included, and rates how sure it is that the steps
-  do the task (`confidence`, 0 to 1), with the evidence behind it.
+  do the task (`confidence`, 0 to 1), with the evidence behind it. When nightskill finds every control of the tool on a
+  screen it recorded, the number is at least 0.85, whatever the model said.
 - The tool is never tested, since its test would send. It ships when its controls were all seen and its confidence
   is at least `NIGHTSKILL_GEN_UNTESTED_MIN_CONFIDENCE` (0.8 by default); below that, it is reported as failed with
   the reason.
