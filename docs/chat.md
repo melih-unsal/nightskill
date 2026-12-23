@@ -1,26 +1,48 @@
 ---
-description: "Use nightskill from Slack or WhatsApp: start runs, hear when they finish, approve tool calls, heal apps and look for bugs."
+description: "Use the apps nightskill learned from Slack or WhatsApp, in your own words. Start runs, hear when they finish and approve tool calls."
 ---
 
 # Slack and WhatsApp
 
-Leave a run going overnight and follow it from your phone. `nightskill chat serve` answers messages in Slack and
-WhatsApp, tells you when a run you started is done, and asks you there when an agent wants to run a destructive
-tool.
+Use the apps nightskill learned from your phone. `nightskill chat serve` answers messages in Slack and WhatsApp: it does
+what you ask with the learned tools, starts runs and tells you when they are done, and asks you there when a tool needs
+your approval.
 
 ```text
 you        @nightskill learn crm 0.5
-nightskill Started run crm-1218-a1b2 for crm (budget $0.50). I will tell you when it is done.
-nightskill Run crm-1218-a1b2 (crm): done, $0.41, 12 verified tools: crm_add_contact, ...
-nightskill An agent is waiting for your approval:
-           f8b783  crm  crm_send_mail {"to": "Ada"}  (this tool acts for real: it presses 'Send')
+nightskill Started run crm-a1b2 for crm (budget $0.50) on this computer, without Docker. I will tell you when it is done.
+nightskill Run crm-a1b2 (crm): done, $0.41, 12 verified tools: crm_add_contact, ...
+you        write Ada that the offer is ready
+nightskill Running crm_send_mail(to="Ada", text="The offer is ready")
+nightskill This waits for your approval:
+           f8b783  crm  crm_send_mail {"to": "Ada", "text": "The offer is ready"}  (this tool acts for real: it presses 'Send')
            Reply approve f8b783 or deny f8b783
 you        approve f8b783
-nightskill Approved crm_send_mail: it runs once when the agent calls it again within 15 minutes.
+nightskill Approved crm_send_mail. Running it now.
+nightskill I wrote Ada that the offer is ready.
 ```
+
+## In your own words
+
+A message that is not a command below is a request. A small model picks the learned tool for it and its arguments, one call
+at a time, and answers in your language; "and Bob too" refers to what you wrote before. The tools run on the computer the
+server runs on, in the apps as they are signed in there. A request makes at most 8 calls and stops at $0.05 for the model
+(`NIGHTSKILL_CHAT_MAX_USD`; the model is the role `assistant` in [`config/models.yaml`](models.md)).
+
+**A tool that sends or deletes runs without a second question**, as it does when your coding agent calls it, because you
+asked for it. In a chat the model reads what you typed on a phone, so you may want to see the recipient and the text first:
+
+```bash
+nightskill policy crm --mode ask-outward        # sending, posting and buying wait for approve ID
+nightskill policy crm --mode ask-destructive    # deleting too
+```
+
+## Commands
 
 | command | what it does |
 |---|---|
+| `tools`, `tools APP` | what is learned on this computer |
+| `run TOOL NAME=VALUE` | call one tool as it is, without a model: `run todo_add title="Buy milk"` |
 | `learn APP [BUDGET] [TASK]` | start a run, for one task (`learn todo 0.3 add a task`) or the whole app; you get a message when it is done |
 | `runs`, `status RUN` | the latest runs, or one run |
 | `approvals`, `approve ID`, `deny ID` | tool calls waiting for you, when your policy asks ([Safety and approvals](safety.md)) |
@@ -28,14 +50,16 @@ nightskill Approved crm_send_mail: it runs once when the agent calls it again wi
 | `qa URL` | look for bugs in a web app ([QA mode](qa.md)) |
 | `hub`, `search WORDS` | apps already learned |
 
-Try them without any platform: `nightskill chat try "approvals"`.
+Try them without any platform: `nightskill chat try "approvals"`, `nightskill chat try "add milk to my list"`.
 
 ## Who can use it
 
 Nobody, until you say so. Put the Slack user ids or WhatsApp numbers in `NIGHTSKILL_SLACK_ALLOWED_USERS` and
 `NIGHTSKILL_WHATSAPP_ALLOWED_NUMBERS` (comma separated). Someone not on the list gets the exact line to add, so you
-can copy their id from the bot's answer. Every webhook is checked against the platform's signature (Slack's signing
-secret, Meta's app secret) before anything runs, and a Slack request older than five minutes is refused.
+can copy their id from the bot's answer. Whoever is on it can use every app learned on that computer, signed in as you, so
+name only people you would let sit at it. Every webhook is checked against the platform's signature (Slack's signing
+secret, Meta's app secret) before anything runs, and a Slack request older than five minutes is refused. A
+message is acted on once, and not at all when WhatsApp delivers it more than 15 minutes late.
 
 ## Run the server
 

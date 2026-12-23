@@ -31,6 +31,7 @@ Everything is documented in [`.env.example`](https://github.com/melih-unsal/nigh
 | `NIGHTSKILL_CAPTCHA_SOLVER` | `full` | `full` answers CAPTCHAs, `checkbox` only ticks "I am not a robot" boxes, `off` |
 | `NIGHTSKILL_CAPTCHA_DENY` | | hosts where CAPTCHAs are never solved (`mybank.example,.gov`) |
 | `NIGHTSKILL_DIRECT` | `1` | read a site's lists from its own data address when one was found ([how](outputs.md#reading-a-site-without-opening-it)); `0` always reads the page |
+| `NIGHTSKILL_CHAT_MAX_USD` | `0.05` | what the model may cost for one request in [Slack or WhatsApp](chat.md#in-your-own-words) |
 | `NIGHTSKILL_CLAUDE_E2E` | `true` | after the tests, try one verified tool end to end with the `claude` CLI when it is installed |
 | `NIGHTSKILL_LOG_FILE` | empty | write the JSON logs to this file instead of stdout |
 

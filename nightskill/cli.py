@@ -2366,7 +2366,7 @@ def chat_serve(
 
 @chat_app.command("try")
 def chat_try(text: str = typer.Argument(..., help="A message, as you would send it: approvals, learn todo 0.5")) -> None:
-    """Answer one message here, as the bot would, without Slack or WhatsApp."""
+    """Answer one message here, as the bot would, without Slack or WhatsApp: a request in your words, or a command."""
     from nightskill import chat
 
     async def main() -> None:
@@ -2377,7 +2377,7 @@ def chat_try(text: str = typer.Argument(..., help="A message, as you would send 
             console.print(msg, highlight=False, markup=False)
             done.set()
 
-        console.print(await bot.handle(text, reply), highlight=False, markup=False)
+        console.print(await bot.handle(text, reply, "terminal"), highlight=False, markup=False)
         if bot.tasks:  # heal and qa answer when they are done
             await asyncio.wait(bot.tasks)
 

@@ -1,10 +1,13 @@
-"""Talk to nightskill from Slack or WhatsApp: start runs, follow them, approve tool calls, heal and test apps.
+"""Talk to nightskill from Slack or WhatsApp: use the learned tools, start runs, approve tool calls, heal and test apps.
 
     nightskill chat serve                 the webhook server (Slack events and slash command, WhatsApp Cloud API)
     nightskill chat try "approvals"       the same commands in the terminal, without a platform
 
-Commands (in a DM, after @nightskill in a channel, or after /nightskill):
+In a DM, after @nightskill in a channel, or after /nightskill: what you want done, in your own words (assistant.py
+picks the learned tool), or one of these commands:
 
+    tools [APP]           the learned tools
+    run TOOL NAME=VALUE   call one tool, without a model
     learn APP [BUDGET] [TASK]  start a run, for one task or the whole app; you get a message when it is done
     runs | status RUN     the latest runs, or one run
     approvals             tool calls waiting for an approval
@@ -28,6 +31,7 @@ import logging
 import os
 import re
 import secrets
+import shlex
 import subprocess
 import sys
 import time
@@ -40,7 +44,9 @@ import httpx
 
 Send = Callable[[str], Awaitable[None]]
 
-HELP = """nightskill commands:
+HELP = """Say what you want done in your own words and I use the tools I learned, or use one of the nightskill commands:
+tools [APP]  what I have learned
+run TOOL NAME=VALUE  call one tool as it is
 learn APP [BUDGET] [TASK]  start a run, for one task or the whole app (you get a message when it is done)
 runs  |  status RUN  the latest runs, or one run
 approvals  |  approve ID  |  deny ID  tool calls waiting for you
@@ -51,6 +57,9 @@ help"""
 
 SLACK_API = "https://slack.com/api"
 GRAPH_API = "https://graph.facebook.com/v21.0"
+NOTHING_LEARNED = "No app is learned on this computer yet: learn APP, or nightskill install APP for one from the hub."
+TALK_S = 1800.0  # a message within this time may refer to the ones before it
+LATE_S = 900.0  # a message that arrives later than this is not acted on
 BEAT_S = 15.0  # a command that prints nothing is still noted as running this often
 
 
@@ -134,6 +143,9 @@ class Bot:
     last_status: dict[str, str] = field(default_factory=dict)
     told_approvals: set[str] = field(default_factory=set)
     tasks: set[asyncio.Task] = field(default_factory=set)
+    waiting: dict[str, tuple[Any, Send, str]] = field(default_factory=dict)  # approval id -> job, reply, who asked
+    talks: dict[str, tuple[float, list[str]]] = field(default_factory=dict)  # who -> last time, the last messages
+    turn: asyncio.Lock = field(default_factory=asyncio.Lock)  # the apps are used by one request at a time
     notes: Path = field(default_factory=lambda: _runs_file())  # the runs of this computer, without the API
 
     async def _api(self, method: str, path: str, **kw: Any) -> Any:
@@ -191,39 +203,136 @@ class Bot:
         if not task.cancelled() and task.exception():
             logging.getLogger("uvicorn.error").error("an answer failed", exc_info=task.exception())
 
-    async def handle(self, text: str, reply: Send) -> str:
-        """The answer to one message. Long jobs answer now that they started, then `reply` when they are done."""
+    async def handle(self, text: str, reply: Send, who: str = "") -> str:
+        """The answer to one message. Long jobs answer now that they started, then `reply` when they are done. `who`
+        is the conversation a request in words may refer back to."""
         words = plain(text).split()
         if not words:
             return HELP
         cmd, args = words[0].lower().lstrip("/"), words[1:]
         try:
-            if cmd in ("help", "?", "start"):
+            if cmd in ("help", "?", "start") and not args:
                 return HELP
             if cmd == "learn":
                 return await self.learn(args, reply)
-            if cmd == "runs":
+            if cmd == "runs" and not args:
                 return await self.runs()
-            if cmd == "status":
+            if cmd == "status" and len(args) < 2:
                 return await self.status(args[0]) if args else await self.runs()
-            if cmd == "approvals":
+            if cmd == "approvals" and not args:
                 return self.approvals()
-            if cmd in ("approve", "deny") and args:
+            if cmd in ("approve", "deny") and len(args) == 1:
                 return self.decide(args[0], cmd == "approve")
-            if cmd == "heal" and args:
+            if cmd == "heal" and len(args) == 1:
                 lite = [] if await self.slot_up() else ["--lite", "--no-browser"]
                 return self.job(["heal", args[0], *lite], f"Healing {args[0]}: testing its tools now.", reply)
-            if cmd == "qa" and args:
+            if cmd == "qa" and len(args) == 1:
                 return self.job(["qa", args[0], "--fail-on", "never"], f"Testing {args[0]} for bugs.", reply)
-            if cmd == "hub":
+            if cmd == "hub" and not args:
                 return self.hub()
             if cmd == "search" and args:
                 return self.hub(" ".join(args))
+            if cmd == "tools" and len(args) < 2:
+                return self.tools(args[0] if args else "")
+            if cmd == "run" and args and "_" in args[0]:
+                return await self.run_tool(plain(text).split(None, 1)[1], reply, who)
+            return await self.ask(plain(text), reply, who)
         except httpx.HTTPError:
             return f"The nightskill API at {self.api} does not answer. Start it (docker compose up), then try again."
         except Exception as exc:  # noqa: BLE001  (a chat answer, never a crash of the server)
             return f"That did not work: {exc}"
-        return f"I do not know '{cmd}'.\n\n{HELP}"
+
+    # the learned tools ------------------------------------------------------------------------------------------
+
+    def tools(self, app: str = "") -> str:
+        from nightskill.assistant import learned_tools
+
+        apps: dict[str, list[str]] = {}
+        for t in learned_tools().values():
+            apps.setdefault(t.folder.parent.name, []).append(t.line())
+        if app:
+            return "\n".join(apps.get(app) or [f"There is no learned app {app} here. tools lists them."])
+        return "\n".join(f"{name}  {len(lines)} tools" for name, lines in apps.items()) + "\n\ntools APP lists the tools of one." \
+            if apps else NOTHING_LEARNED
+
+    async def run_tool(self, line: str, reply: Send, who: str) -> str:
+        """`run TOOL NAME=VALUE ...`: the call as it is written, and what it returned."""
+        from nightskill import assistant as A
+
+        try:
+            name, *pairs = shlex.split(line)
+        except ValueError as exc:
+            return f"I cannot read that: {exc}. Put a value with spaces in quotes: title=\"Buy milk\""
+        tool = A.learned_tools().get(name)
+        if tool is None:
+            return f"There is no tool {name} here. tools lists them."
+        if wrong := [p for p in pairs if "=" not in p]:
+            return f"{wrong[0]!r} has no name. It is {tool.line()}"
+        try:
+            params = A.arguments(tool, dict(p.split("=", 1) for p in pairs))
+        except A.BadArguments as exc:
+            return str(exc)
+        async with self.turn:
+            out = await A.call(tool, params, child_env())
+            if request := A.waiting_for(out):
+                return self.needs_you(request, A.Job(line, waits=(tool, params)), reply, who, direct=True)
+        return self.told(out)
+
+    @staticmethod
+    def told(out: dict[str, Any]) -> str:
+        if "error" in out:
+            return f"That did not work: {out['error']}"
+        return "\n".join(str(out[k]) for k in ("warning", "explanation", "result") if out.get(k)) or "Done."
+
+    async def ask(self, text: str, reply: Send, who: str) -> str:
+        """A request in the user's own words: the learned tools do it."""
+        from nightskill import assistant as A
+
+        if not A.learned_tools():
+            return f"I do not know '{text.split()[0]}'. {NOTHING_LEARNED}\n\n{HELP}"
+        at, before = self.talks.get(who, (0.0, []))
+        return await self.go_on(A.Job(text, before=before if who and time.time() - at < TALK_S else []), reply, who)
+
+    async def go_on(self, job: Any, reply: Send, who: str) -> str:
+        from nightskill import assistant as A
+
+        async with self.turn:
+            out = await A.work(job, A.learned_tools(), reply, child_env())
+            if isinstance(out, A.Stopped):
+                return self.needs_you(out.request, job, reply, who)
+        if who:
+            self.talks[who] = (time.time(), [*job.before, f"user: {job.text}", *(f"tool: {d[:600]}" for d in job.done[-2:]),
+                                             f"you: {out}"][-12:])
+        return out
+
+    def needs_you(self, request: dict[str, Any], job: Any, reply: Send, who: str, direct: bool = False) -> str:
+        """The question for an approval; the job goes on when it is given, here or with `nightskill approve`."""
+        aid = request["id"]
+        self.waiting[aid] = (job.waits if direct else job, reply, who)
+        self.told_approvals.add(aid)
+        return f"This waits for your approval:\n{approval_line(request)}\nReply approve {aid} or deny {aid}"
+
+    def go_on_after(self, aid: str) -> bool:
+        """Starts again what waited for this approval, if something did."""
+        from nightskill import assistant as A
+
+        job, reply, who = self.waiting.pop(aid, (None, None, ""))
+        if job is None:
+            return False
+
+        async def go() -> None:
+            try:
+                if isinstance(job, A.Job):
+                    await reply(await self.go_on(job, reply, who))
+                else:
+                    async with self.turn:
+                        out = await A.call(*job, child_env())
+                    await reply(self.told(out))
+            except Exception as exc:  # noqa: BLE001 - it was approved: say that it did not happen
+                await reply(f"That did not work: {exc}")
+
+        self.background(go())
+        return True
 
     async def learn(self, args: list[str], reply: Send) -> str:
         if not args:
@@ -329,6 +438,10 @@ class Bot:
         except ValueError as exc:
             return str(exc)
         self.told_approvals.add(aid)
+        if approve and self.go_on_after(aid):
+            return f"Approved {a['tool']}. Running it now."
+        if self.waiting.pop(aid, None):
+            return f"Denied {a['tool']}: it does not run."
         if approve:
             return f"Approved {a['tool']}: it runs once when the agent calls it again within {a['valid_minutes']} minutes."
         return f"Denied {a['tool']}: the agent is told not to call it again."
@@ -369,10 +482,17 @@ class Bot:
                     await reply(describe_run(r))
                     if r.get("status") != "paused":
                         self.watched.pop(run_id, None)
-        if notify is None:
-            return
         from nightskill import approvals
 
+        if self.waiting:  # answered with `nightskill approve`, or never
+            asked = {a["id"]: a.get("status") for a in approvals.requests(None)}
+            for aid in list(self.waiting):
+                if asked.get(aid) == "approved":
+                    self.go_on_after(aid)
+                elif asked.get(aid) != "pending":
+                    self.waiting.pop(aid, None)
+        if notify is None or self.turn.locked():  # a call of this bot asks in its own conversation
+            return
         for a in approvals.requests():
             if a["id"] not in self.told_approvals:
                 self.told_approvals.add(a["id"])
@@ -381,7 +501,7 @@ class Bot:
 
 
 def approval_line(a: dict[str, Any]) -> str:
-    args = json.dumps(a.get("params") or {})[:120]
+    args = json.dumps(a.get("params") or {}, ensure_ascii=False)[:600]
     return f"{a['id']}  {a.get('app')}  {a.get('tool')} {args}  ({a.get('why', '')[:80]})"
 
 
@@ -491,7 +611,7 @@ def whatsapp_problem(code: int, data: dict[str, Any]) -> str:
 async def _post(url: str, token: str, body: dict[str, Any] | None) -> tuple[int, dict[str, Any]]:
     """(status, answer) of a call to a platform. It is made once more when it did not get through or came too fast.
     Without a body it only reads."""
-    head = {"Authorization": f"Bearer {token}"}
+    head = {"Authorization": f"Bearer {token}"} if token else {}
     for last in (False, True):
         try:
             async with httpx.AsyncClient(timeout=15) as c:
@@ -531,14 +651,16 @@ def whatsapp_failures(payload: dict[str, Any]) -> list[str]:
             for err in st.get("errors") or [{"title": "failed"}]]
 
 
-def whatsapp_messages(payload: dict[str, Any]) -> list[tuple[str, str]]:
-    """(from, text) of the text messages in a WhatsApp Cloud API webhook."""
+def whatsapp_messages(payload: dict[str, Any]) -> list[tuple[str, str, str, float]]:
+    """(from, text, id, when it was sent or 0) of the text messages in a WhatsApp Cloud API webhook."""
     out = []
     for entry in payload.get("entry") or []:
         for change in entry.get("changes") or []:
             for m in (change.get("value") or {}).get("messages") or []:
                 if m.get("type") == "text" and m.get("from"):
-                    out.append((m["from"], (m.get("text") or {}).get("body", "")))
+                    sent = str(m.get("timestamp") or "")
+                    out.append((m["from"], (m.get("text") or {}).get("body", ""), m.get("id") or "",
+                                float(sent) if sent.isdigit() else 0.0))
     return out
 
 
@@ -605,6 +727,7 @@ def create_app(bot: Bot | None = None, poll_seconds: float = 5.0, inline: bool =
             return Response("ok")
         user, channel = ev.get("user", ""), ev.get("channel", "")
         thread = ev.get("thread_ts") or ev.get("ts")
+        talk = channel if ev.get("channel_type") == "im" else thread  # what a message can refer back to
 
         async def reply(text: str) -> None:
             await slack_post(channel, text, thread)
@@ -613,7 +736,7 @@ def create_app(bot: Bot | None = None, poll_seconds: float = 5.0, inline: bool =
             if not allowed("slack", user):
                 await reply(not_allowed("slack", user))
                 return
-            await reply(await bot.handle(ev.get("text", ""), reply))
+            await reply(await bot.handle(ev.get("text", ""), reply, f"slack {user} {talk}"))
 
         if inline:
             await answer()
@@ -632,10 +755,24 @@ def create_app(bot: Bot | None = None, poll_seconds: float = 5.0, inline: bool =
         if not allowed("slack", user):
             text = not_allowed("slack", user)
         else:
+            url, asked = form.get("response_url", ""), time.time()
+
             async def reply(msg: str) -> None:
+                # Only you see an answer there, also where the bot is not in the channel. Slack takes it for 30 minutes.
+                if url.startswith("https://hooks.slack.com/") and time.time() - asked < 1700:
+                    if (await _post(url, "", {"response_type": "ephemeral", "text": msg[:3900]}))[0] == 200:
+                        return
                 await slack_post(channel, msg)
 
-            text = await asyncio.wait_for(bot.handle(form.get("text", ""), reply), 2.5)
+            doing = asyncio.ensure_future(bot.handle(form.get("text", ""), reply, f"slack {user} {channel}"))
+            if (await asyncio.wait({doing}, timeout=2.0))[0]:
+                text = doing.result()
+            else:  # Slack waits 3 seconds
+                async def later() -> None:
+                    await reply(await doing)
+
+                bot.background(later())
+                text = "Working on it."
         return Response(json.dumps({"response_type": "ephemeral", "text": text}), media_type="application/json")
 
     @app.get("/whatsapp/webhook")
@@ -654,15 +791,23 @@ def create_app(bot: Bot | None = None, poll_seconds: float = 5.0, inline: bool =
         data = json.loads(body or b"{}")
         for why in whatsapp_failures(data):
             not_sent("whatsapp", why)
-        for sender, text in whatsapp_messages(data):
+        for sender, text, mid, at in whatsapp_messages(data):
+            if mid and mid in seen:  # Meta sends a webhook again when it saw no answer
+                continue
+            seen.add(mid)
+            late = bool(at) and time.time() - at > LATE_S
+
             async def reply(msg: str, to: str = sender) -> None:
                 await whatsapp_send(to, msg)
 
-            async def answer(text: str = text, sender: str = sender, reply: Send = reply) -> None:
+            async def answer(text: str = text, sender: str = sender, reply: Send = reply, late: bool = late) -> None:
                 if not allowed("whatsapp", sender):
                     await reply(not_allowed("whatsapp", sender))
                     return
-                await reply(await bot.handle(text, reply))
+                if late:
+                    await reply(f"Your message '{text[:80]}' arrived late, so I did nothing. Send it again if you still want it.")
+                    return
+                await reply(await bot.handle(text, reply, f"whatsapp {sender}"))
 
             if inline:
                 await answer()

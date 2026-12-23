@@ -98,14 +98,17 @@ def test_only_allowed_people(monkeypatch) -> None:
 # the commands ---------------------------------------------------------------------------------------------------
 
 
-def test_commands() -> None:
+def test_commands(monkeypatch) -> None:
+    from nightskill import assistant
+
+    monkeypatch.setattr(assistant, "learned_tools", lambda: {})
     bot = FakeBot()
     said: list[str] = []
 
     async def reply(text: str) -> None:
         said.append(text)
 
-    assert run(bot.handle("help", reply)).startswith("nightskill commands")
+    assert run(bot.handle("help", reply)).startswith("Say what you want done")
     assert run(bot.handle("<@U0BOT> runs", reply)) == "r1  todo  running  $0.01"
     out = run(bot.handle("learn todo $0.4", reply))
     assert out.startswith("Started run r2 for todo (budget $0.40)") and "r2" in bot.watched
@@ -310,6 +313,9 @@ def server(monkeypatch):
     async def whatsapp_send(to, text):
         sent.append(("whatsapp", to, text))
 
+    from nightskill import assistant
+
+    monkeypatch.setattr(assistant, "learned_tools", lambda: {})
     monkeypatch.setattr(C, "slack_post", slack_post)
     monkeypatch.setattr(C, "whatsapp_send", whatsapp_send)
     with TestClient(C.create_app(FakeBot(), poll_seconds=0, inline=True)) as client:
@@ -349,6 +355,41 @@ def test_slack_mentions_are_answered_in_the_thread(server) -> None:
     assert sent == [("slack", "C1", "r1  todo  running  $0.01"),
                     ("slack", "C1", C.not_allowed("slack", "U9")),
                     ("slack", "D1", "r1  todo  running  $0.01")]
+
+
+def test_a_slash_command_that_takes_longer_is_answered_later(monkeypatch, server) -> None:
+    client, sent = server
+    calls = _platform(monkeypatch, (200, {}))
+
+    async def slow(text, reply, who=""):
+        await asyncio.sleep(2.2)
+        return "42"
+
+    monkeypatch.setattr(client.app.state.bot, "handle", slow)
+
+    def ask(url: str) -> str:
+        body = urlencode({"user_id": "U1", "channel_id": "C1", "text": "how many", "response_url": url}).encode()
+        return client.post("/slack/command", content=body, headers=_slack_headers(body)).json()["text"]
+
+    assert ask("https://hooks.slack.com/commands/1") == ask("https://evil.test/") == "Working on it."
+    end = time.time() + 5
+    while time.time() < end and not (calls and sent):
+        time.sleep(0.05)
+    assert calls == ["POST /commands/1"] and sent == [("slack", "C1", "42")]
+
+
+def test_a_whatsapp_message_is_acted_on_once_and_in_time(server) -> None:
+    client, sent = server
+
+    def post(mid: str, age: float) -> None:
+        body = json.dumps({"entry": [{"changes": [{"value": {"messages": [
+            {"id": mid, "timestamp": str(int(time.time() - age)), "from": "905551112233", "type": "text", "text": {"body": "runs"}}]}}]}]}).encode()
+        client.post("/whatsapp/webhook", content=body, headers=_wa_headers(body))
+
+    post("m1", 5)
+    post("m1", 5)  # Meta sends it again
+    post("m2", 7200)  # the server was off for two hours
+    assert [t[:20] for _, _, t in sent] == ["r1  todo  running  $", "Your message 'runs' "]
 
 
 def test_the_slash_command(server) -> None:

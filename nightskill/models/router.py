@@ -31,6 +31,7 @@ BUILTIN_ROLES: dict[str, dict[str, Any]] = {
     "task_codegen": {"model": "ANTHROPIC.SMALL", "max_tokens": 8000, "effort": "low"},
     "demonstrator": {"model": "ANTHROPIC.SMALL", "max_tokens": 3000, "effort": "low"},
     "teacher": {"model": "ANTHROPIC.SMALL", "max_tokens": 4000, "effort": "low"},
+    "assistant": {"model": "ANTHROPIC.SMALL", "max_tokens": 3000, "effort": "low"},
     "page_writer": {"model": "ANTHROPIC.SMALL", "max_tokens": 3500, "effort": "low", "thinking": "disabled"},
 }
 
