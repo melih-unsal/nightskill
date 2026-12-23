@@ -61,6 +61,8 @@ Return one decision for the current screen:
   "what's new" tour): dismiss it without restoring (Discard, Don't Restore, Close, Skip), so you start from a clean
   app and not from someone else's files.
 - Use safe dummy data in forms: "Test item 1", "hello world", 12, "test@example.com". Never real personal data.
+- To try a search or a filter, take a word of an entry you see on the screen. "Test" finds nothing in most apps, and an empty
+  result does not show what the search does. When a search shows nothing, try another word, never the same again.
 - A list of people, chats, files or records shows only some of them, in an order that changes. To open one, type its
   name into the app's search field, then click the entry with that name: the tool then works for any of them, also
   the ones not on the screen. Type the name as the app writes it, never with the case ending the task gives it

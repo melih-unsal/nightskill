@@ -188,3 +188,45 @@ async def test_without_expectations_the_plan_runs_as_before(db, fake_llm, monkey
     driver, calls, state = await explore(monkeypatch, fake_llm, plan)
     assert len(calls) == 1 and driver.clicks[:3] == ["Nose Cone", "Edit", "Body Tube"]
     assert not any("NOT AS EXPECTED" in line for line in state["trace"])
+
+
+@pytest.mark.db
+@pytest.mark.parametrize("focused", [True, False])
+async def test_a_task_does_not_type_the_same_search_forever(db, monkeypatch, focused):
+    import io
+    import uuid
+
+    from PIL import Image
+
+    from nightskill.config import get_settings
+
+    class Search(RocketDesigner):
+        async def snapshot(self) -> Snapshot:
+            box = Element(id="q", role="textbox", name="Search", actions=["type"], path="0.1", bbox=(1, 1, 9, 9))
+            return Snapshot(app="rocket", driver="fake", window_title="Parts", elements=[box], texts=["0 parts"])
+
+        async def act(self, action: Action) -> ActionResult:
+            self.clicks.append(action.text)
+            return ActionResult(ok=True)
+
+        async def screenshot(self) -> bytes:
+            out = io.BytesIO()
+            Image.new("RGB", (40, 30), "white").save(out, "PNG")
+            return out.getvalue()
+
+    monkeypatch.setattr(type(get_settings()), "action_delay_s", 0.0, raising=False)
+    driver, run = Search(), uuid.uuid4().hex[:12]
+    rt = SA.Runtime(driver=driver, gate=Gate(), memory=Memory())
+    cfg = {"configurable": {"runtime": rt}}
+    group = {"id": f"g-{run}", "key": "A", "title": "Search", "objective": "Search a part", "tools": ["type"],
+             "budget": {"max_steps": 20, "focused": focused}}
+    state: dict = SA.initial_state(run_id=run, app_spec={"name": f"r-{run}", "title": "R", "kind": "web", "url": "http://t/"},
+                                   group=group, agent_id="a1")
+    for text in ("Test",) * 3 + ("Tube",) + ("Test",) * 2:
+        rt.snapshot = await driver.snapshot()
+        state.update(cur_hash="h", pending={"tool": "type", "element_id": "q", "text": text})
+        state.update(await SA.act(state, cfg))
+        if state.get("done"):
+            break
+    assert driver.clicks == ["Test"] * 3 + ["Tube"] + ([] if focused else ["Test"] * 2)
+    assert bool(state.get("done")) is focused and not str(state.get("finish_reason") or "").startswith("objective reached")

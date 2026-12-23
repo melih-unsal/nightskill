@@ -170,6 +170,7 @@ class ExplorerState(TypedDict, total=False):
     access_runs: int  # how often the access agent ran in this group (agents/access.py)
     captcha_tries: dict[str, int]  # page -> how often the CAPTCHA solver ran on it in this group
     prev_controls: list[str]
+    typed: dict[str, int]  # field and text -> how often this group typed it (see TYPED_MAX)
     toolkit: str  # the lessons key of the app's toolkit (memory/lessons.py)
     done: bool
     finish_reason: str
@@ -231,6 +232,7 @@ def adds_for_delete(state: ExplorerState, action: Action, el: Element | None) ->
     return action.kind in ("click", "double_click") and bool(ADD_RX.search(name))
 
 
+TYPED_MAX = 3  # a task that types the same text into the same field again and again waits for what will not come
 NOTHING_ADDED = "nothing is added to be deleted. Use what the app holds; when it holds nothing, finish and say so"
 
 
@@ -1076,6 +1078,13 @@ async def act(state: ExplorerState, config: RunnableConfig) -> dict[str, Any]:
         return {**update, "queue": [], "nav": []}
     if adds_for_delete(state, action, el):
         return {**update, "queue": [], "nav": []}
+    if action.kind == "type" and _focused(state):
+        typed = dict(state.get("typed") or {})
+        typed[action.key()] = typed.get(action.key(), 0) + 1
+        if typed[action.key()] > TYPED_MAX:
+            return {**update, "queue": [], "nav": [], "done": True,
+                    "finish_reason": f"{action.describe()} was done {TYPED_MAX} times, and once more shows nothing new"}
+        update["typed"] = typed
     await asyncio.sleep(get_settings().action_delay_s / max(speed, 0.25))
     if action.kind == "click" and action.selector:
         sel = action.selector
