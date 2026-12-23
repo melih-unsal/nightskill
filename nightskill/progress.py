@@ -163,3 +163,45 @@ class RunBar:
 
     def __exit__(self, *exc: Any) -> None:
         self.stop()
+
+
+class TableBar:
+    """The bar of `nightskill run TOOL --from FILE`: rows done, what became of them, and the time that is left.
+
+        add_expense ━━━━━━━━━━━━━━━━━━━━────────  87/120  85 done, 1 failed, 1 unsure  0:58 left
+
+    Without a terminal it prints a line for each tenth of the rows."""
+
+    def __init__(self, console: Console, name: str, total: int, *, enabled: bool | None = None) -> None:
+        from rich.progress import BarColumn, MofNCompleteColumn, Progress, TextColumn
+
+        self.console, self.total, self.ran = console, total, 0
+        self.enabled = enabled_for(console) if enabled is None else enabled
+        self.count = {"done": 0, "failed": 0, "unsure": 0}
+        self.started, self._tenth = time.monotonic(), 0
+        self.progress = Progress(TextColumn("{task.description}", markup=False), BarColumn(), MofNCompleteColumn(),
+                                 TextColumn("{task.fields[said]}", markup=False), console=console, disable=not self.enabled)
+        self.task = self.progress.add_task(name, total=total, said="")
+
+    def __enter__(self) -> "TableBar":
+        self.progress.start()
+        return self
+
+    def __exit__(self, *_: object) -> None:
+        self.progress.stop()
+
+    def said(self) -> str:
+        counts = ", ".join(f"{n} {k}" for k, n in self.count.items() if n or k == "done")
+        left = (time.monotonic() - self.started) / self.ran * (self.total - self.ran) if self.ran else 0
+        return counts + (f"  {clock(left)} left" if self.ran >= 2 and self.ran < self.total else "")
+
+    def row(self, line: int, said: dict[str, str]) -> None:
+        self.ran += 1
+        self.count[said["status"]] += 1
+        self.progress.update(self.task, completed=self.ran, said=self.said())
+        if said["status"] != "done":
+            self.console.print(f"row {line} {said['status']}: {said.get('detail', '')[:200]}", style="yellow", highlight=False,
+                               markup=False)
+        if not self.enabled and self.ran * 10 // self.total > self._tenth:
+            self._tenth = self.ran * 10 // self.total
+            self.console.print(f"{self.ran}/{self.total} rows: {self.said()}", highlight=False)

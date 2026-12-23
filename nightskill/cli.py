@@ -17,6 +17,7 @@ import subprocess
 import sys
 import time
 import webbrowser
+from collections import Counter
 from pathlib import Path
 from typing import Any, Optional
 
@@ -1824,6 +1825,136 @@ def audit_cmd(app_name: str = typer.Argument(..., metavar="APP"), limit: int = t
         table.add_row(r.get("at", ""), r.get("tool", ""), escape(json.dumps(r.get("params") or {}, ensure_ascii=False)[:60]),
                       r.get("decision", ""), "[green]ok[/]" if r.get("ok") else f"[red]{escape(r.get('error', '')[:50])}[/]",
                       str(r.get("seconds", "")))
+def _pairs(values: list[str] | None, what: str) -> dict[str, str]:
+    out = {}
+    for v in values or []:
+        name, eq, value = v.partition("=")
+        if not eq or not name.strip():
+            _fail(Problem(f"{v!r} is not {what}", "nightskill run --help shows how to write it", code=2))
+        out[name.strip()] = value.strip()
+    return out
+
+
+@app.command("run")
+def run_cmd(
+    tool_name: str = typer.Argument(..., metavar="TOOL", help="A learned tool, as `nightskill chat try tools` lists it"),
+    args: Optional[list[str]] = typer.Argument(None, metavar="[NAME=VALUE]...", help="Its arguments. With --from: the same "
+                                               "value for every row"),
+    table: Optional[Path] = typer.Option(None, "--from", help="A CSV or Excel (.xlsx) file: the tool runs once for each row"),
+    columns: Optional[list[str]] = typer.Option(None, "--map", help="COLUMN=ARGUMENT, for a column with another name (repeatable)"),
+    dry_run: bool = typer.Option(False, "--dry-run", help="Check the table and show the first calls; run nothing"),
+    limit: int = typer.Option(0, min=0, help="Run at most this many rows now. The same command goes on after them"),
+    pause: float = typer.Option(0.0, min=0, help="Seconds between two rows, for a site that does not like haste"),
+    retry_unsure: bool = typer.Option(False, "--retry-unsure", help="Also run the rows again that may be in the app already"),
+    encoding: Optional[str] = typer.Option(None, help="The encoding of a CSV that is not UTF-8 (cp1254: Turkish Excel)"),
+    out: Optional[Path] = typer.Option(None, "--out", help="Where the table with the results goes. Default: beside the table"),
+) -> None:
+    """Run a learned tool, once or for each row of a table. No model is asked.
+
+    nightskill run add_expense --from expenses.csv account=Cash
+
+    A row that is done is not run again when you repeat the command, so an interrupted table goes on where it stopped."""
+    import signal
+    import threading
+
+    from rich.markup import escape
+
+    from nightskill import assistant as A
+    from nightskill import table_run as T
+    from nightskill.progress import TableBar
+
+    tools = A.learned_tools()
+    tool = tools.get(tool_name)
+    if tool is None:
+        import difflib
+
+        near = difflib.get_close_matches(tool_name, tools, 3, 0.5)
+        _fail(Problem(f"there is no learned tool {tool_name}", f"did you mean {', '.join(near)}?" if near else
+                      "nightskill chat try tools lists them; learn an app first (nightskill learn APP)"))
+    given = _pairs(args, "NAME=VALUE")
+    if table is None:
+        try:
+            params = A.arguments(tool, given)
+        except A.BadArguments as exc:
+            _fail(Problem(str(exc), f"nightskill run {tool_name} NAME=VALUE", code=2))
+        if dry_run:
+            console.print(f"Would run {escape(A.shown(tool, params))}", highlight=False)
+            return
+        said = asyncio.run(A.call(tool, params))
+        if "error" in said:
+            _fail(Problem(said["error"], "nightskill audit shows the last calls"))
+        console.print(escape(str(said.get("result", ""))), highlight=False)
+        return
+
+    try:
+        names, source = T.read_table(table, encoding)
+        used = T.match_columns(tool, names, _pairs(columns, "COLUMN=ARGUMENT"), given)
+        rows = T.prepare(tool, source, used, given)
+    except T.TableError as exc:
+        _fail(Problem(str(exc), f"nightskill run {tool_name} --from {table} --dry-run checks it without running anything", code=2))
+    journal = T.Journal(table, tool_name)
+    unused = [c for c in names if c not in used.values()]
+    console.print(f"{len(rows)} rows. " + ", ".join(f"{c} -> {n}" for n, c in used.items())
+                  + (f". Not used: {', '.join(unused)}" if unused else ""), highlight=False, markup=False)
+    bad = [r for r in rows if r.problem]
+    for r in bad[:5]:
+        console.print(f"  row {r.line} is not run: {r.problem}", style="yellow", highlight=False, markup=False)
+    if len(bad) > 5:
+        console.print(f"  and {len(bad) - 5} more rows with a problem", style="yellow", highlight=False)
+    was = Counter(journal.status(r) for r in rows if not r.problem)
+    if was["done"] or was["unsure"]:
+        console.print(f"From before: {was['done']} done" + (f", {was['unsure']} unsure" if was["unsure"] else "") + ", not run again."
+                      if not retry_unsure else f"From before: {was['done']} done, not run again. {was['unsure']} unsure, run again.",
+                      highlight=False)
+    known = {r.key for r in rows}
+    if gone := sum(e["status"] == "done" and k not in known for k, e in journal.last.items()):
+        console.print(f"{gone} rows that were done before are not in the table as it is now. If you changed a value or an argument "
+                      f"of them, they run again as new rows ({journal.path.name} has the list).", style="yellow", highlight=False)
+    left = T.todo(rows, journal, retry_unsure, limit)
+    if dry_run:
+        for r in left[:3]:
+            console.print(f"  row {r.line}: {A.shown(tool, r.params)}", highlight=False, markup=False)
+        console.print(f"{len(left)} rows would run. Nothing was run.", highlight=False)
+        return
+
+    stop, before = threading.Event(), signal.getsignal(signal.SIGINT)
+
+    def interrupted(*_: object) -> None:
+        if stop.is_set():
+            raise KeyboardInterrupt
+        stop.set()
+        console.print("Stopping after this row. Ctrl-C again stops now, and this row is then unsure.")
+
+    report = T.Report()
+    try:
+        with journal:
+            signal.signal(signal.SIGINT, interrupted)
+            with TableBar(console, tool_name, len(left)) as bar:
+                report = T.run_rows(tool, left, journal, lambda r, said: bar.row(r.line, said), stop, pause)
+    except T.Busy as exc:
+        _fail(Problem(str(exc), "wait for it to end"))
+    except KeyboardInterrupt:
+        report.stopped = "stopped by you in the middle of a row"
+        journal = T.Journal(table, tool_name)
+    finally:
+        signal.signal(signal.SIGINT, before)
+    target = out or table.with_name(f"{table.stem}.{tool_name}.csv")
+    T.write_result(target, names, source, rows, journal, with_result=any(st.get("op") == "read" for st in tool.spec["steps"]))
+    all_ = Counter(status for _, status, _, _ in T.outcome(rows, journal))
+    console.print(f"[green]{all_['done']} done[/], [red]{all_['failed']} failed[/], [yellow]{all_['unsure']} unsure[/], "
+                  f"{all_['not run']} not run. The table with each row's result: {escape(str(target))}", highlight=False)
+    for r, status, detail, _ in [x for x in T.outcome(rows, journal) if x[1] in ("failed", "unsure")][:5]:
+        console.print(f"  row {r.line} {status}: {detail[:200]}", highlight=False, markup=False)
+    if all_["unsure"]:
+        console.print("An unsure row may be in the app already: look before you run it again with --retry-unsure.")
+    if report.stopped:
+        console.print(f"Stopped: {report.stopped}", style="yellow", highlight=False, markup=False)
+    if report.now["done"] and tool.app.get("kind") != "web":
+        console.print(f"If {tool.app.get('title') or tool.app['name']} does not save by itself, save there now.", highlight=False)
+    if all_["failed"] or all_["unsure"] or bad or report.stopped:
+        raise typer.Exit(1)
+
+
     console.print(table)
 
 

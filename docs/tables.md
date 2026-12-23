@@ -1,0 +1,63 @@
+---
+description: "Run a learned tool once for each row of a CSV or Excel file: no model, a progress bar, and no row entered twice."
+---
+
+# Run a tool for a whole table
+
+A bank export, a list of customers, a price list: `nightskill run` takes a learned tool and calls it once for each row of
+the table.
+
+```bash
+nightskill run crm_add_contact --from contacts.csv --dry-run     # what would run; enters nothing
+nightskill run crm_add_contact --from contacts.csv --limit 1     # one row, then look at it in the app
+nightskill run crm_add_contact --from contacts.csv               # the rest
+```
+
+No model is asked for any row, so a thousand rows cost as much as one: nothing. The time is the app's own.
+
+The same is on the **Tools** page of `nightskill ui`: choose the file, choose the columns, press Run.
+
+## Which column goes where
+
+A column with the name of an argument goes there by itself (`First Name` fits `first_name`). For the others you say it:
+
+```bash
+nightskill run book_add --from bank.csv --map Datum=date --map Betrag=amount account=Cash
+```
+
+`account=Cash` is the same for every row. A column that is not used is named, and an argument the tool needs without a column
+stops the run before it starts. Nothing is guessed. A decimal comma (`1.234,50`) is read as a number when the whole column is
+written that way.
+
+## No row twice
+
+Next to the table, nightskill keeps a journal of every row it started and how the row ended. The same command again goes on
+where it stopped, also after Ctrl-C, a crash or a power cut.
+
+| A row is | What it means | The next run |
+| --- | --- | --- |
+| done | The tool ran to its end. | leaves it out |
+| failed | Nothing was entered, and the reason is in the result. | tries it again |
+| unsure | It may be in the app: nightskill or the app stopped in the middle of it. | leaves it out, until you looked and say `--retry-unsure` |
+
+A row counts as another row when you change one of its values. After five failures in a row the run stops by itself.
+
+Ctrl-C ends the run after the current row. Pressed twice it ends at once, and that row is unsure.
+
+At the end there is a copy of your table, `contacts.crm_add_contact.csv`, with the status, the reason and the time of each row.
+Your own file is not changed.
+
+## Options
+
+| Option | |
+| --- | --- |
+| `--from FILE` | `.csv`, `.tsv` or `.xlsx` (the first sheet) |
+| `--map COLUMN=ARGUMENT` | as often as you need |
+| `--dry-run` | shows the columns, the rows that cannot run and the first calls |
+| `--limit N` | the next N rows only |
+| `--pause SECONDS` | between two rows, for a site that does not like haste |
+| `--retry-unsure` | also the rows that are unsure |
+| `--encoding` | when the letters come out wrong, for example `cp1254` |
+| `--out FILE` | where the result goes |
+
+Desktop apps that do not save by themselves still have to be saved at the end: run the app's save tool, or save in the app.

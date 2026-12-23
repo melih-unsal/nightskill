@@ -91,6 +91,17 @@ delete it. Afterwards the tools do what you ask your agent for, without a second
 this task?" themselves. `nightskill policy APP` sets what may run.
 [More on how it works](https://melih-unsal.github.io/nightskill/how-it-works/) and on [safety](https://melih-unsal.github.io/nightskill/safety/).
 
+## A whole table, without a model
+
+```bash
+nightskill run homebank_add_transaction --from bank.csv --dry-run    # what would run, nothing is entered
+nightskill run homebank_add_transaction --from bank.csv              # one row after the other, with a progress bar
+```
+
+A learned tool runs once for each row of a CSV or Excel file. No model is asked, so it costs nothing however long the table is.
+A row that was entered is never entered again, also after Ctrl-C or a crash. `nightskill ui` does the same in the browser.
+[More on tables](https://melih-unsal.github.io/nightskill/tables/).
+
 ## Compared with screenshots and clicks
 
 | Mirror, rotate, scale, brighten and export a photo in GIMP | Time | Cost | Actions |
