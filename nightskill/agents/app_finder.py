@@ -295,7 +295,9 @@ async def _find_url(url: str) -> FindResult:
         url = "https://" + url
     try:
         async with httpx.AsyncClient(timeout=12, follow_redirects=True,
-                                     headers={"User-Agent": "nightskill-app-finder"}) as c:
+                                     # Some sites send their page only to who asks for one, as a browser does.
+                                     headers={"User-Agent": "nightskill-app-finder",
+                                              "Accept": "text/html,application/xhtml+xml,*/*;q=0.8"}) as c:
             async with c.stream("GET", url) as r:
                 ctype = r.headers.get("content-type", "").lower()
                 final = str(r.url)
