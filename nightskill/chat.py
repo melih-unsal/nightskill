@@ -24,6 +24,7 @@ import asyncio
 import hashlib
 import hmac
 import json
+import logging
 import os
 import re
 import shutil
@@ -140,7 +141,12 @@ class Bot:
     def background(self, coro: Awaitable[None]) -> None:
         task = asyncio.ensure_future(coro)
         self.tasks.add(task)
-        task.add_done_callback(self.tasks.discard)
+        task.add_done_callback(self._ended)
+
+    def _ended(self, task: asyncio.Task) -> None:
+        self.tasks.discard(task)
+        if not task.cancelled() and task.exception():
+            logging.getLogger("uvicorn.error").error("an answer failed", exc_info=task.exception())
 
     async def handle(self, text: str, reply: Send) -> str:
         """The answer to one message. Long jobs answer now that they started, then `reply` when they are done."""
@@ -298,26 +304,107 @@ def summarize_output(command: str, code: int, out: str) -> str:
 # Slack --------------------------------------------------------------------------------------------------------
 
 
-async def slack_post(channel: str, text: str, thread_ts: str | None = None) -> None:
+async def slack_post(channel: str, text: str, thread_ts: str | None = None) -> bool:
     token = env("NIGHTSKILL_SLACK_BOT_TOKEN")
     if not token:
-        return
+        return not_sent("slack", "NIGHTSKILL_SLACK_BOT_TOKEN is not set")
     body: dict[str, Any] = {"channel": channel, "text": text[:3900]}
     if thread_ts:
         body["thread_ts"] = thread_ts
-    async with httpx.AsyncClient(timeout=15) as c:
-        await c.post(f"{env('NIGHTSKILL_SLACK_API_URL') or SLACK_API}/chat.postMessage", json=body,
-                     headers={"Authorization": f"Bearer {token}"})
+    code, data = await _post(f"{env('NIGHTSKILL_SLACK_API_URL') or SLACK_API}/chat.postMessage", token, body)
+    if code == 200 and data.get("ok"):
+        return True
+    return not_sent("slack", slack_problem(code, data))  # Slack says no with a 200
 
 
-async def whatsapp_send(to: str, text: str) -> None:
+async def whatsapp_send(to: str, text: str) -> bool:
     token, phone_id = env("NIGHTSKILL_WHATSAPP_TOKEN"), env("NIGHTSKILL_WHATSAPP_PHONE_NUMBER_ID")
     if not token or not phone_id:
-        return
+        return not_sent("whatsapp", "NIGHTSKILL_WHATSAPP_TOKEN or NIGHTSKILL_WHATSAPP_PHONE_NUMBER_ID is not set")
     body = {"messaging_product": "whatsapp", "to": to, "type": "text", "text": {"body": text[:4000]}}
-    async with httpx.AsyncClient(timeout=15) as c:
-        await c.post(f"{env('NIGHTSKILL_WHATSAPP_API_URL') or GRAPH_API}/{phone_id}/messages", json=body,
-                     headers={"Authorization": f"Bearer {token}"})
+    code, data = await _post(f"{env('NIGHTSKILL_WHATSAPP_API_URL') or GRAPH_API}/{phone_id}/messages", token, body)
+    return code == 200 or not_sent("whatsapp", whatsapp_problem(code, data))
+
+
+# what went wrong ------------------------------------------------------------------------------------------------
+
+SLACK_FIXES = {
+    "invalid_auth": "copy the Bot User OAuth Token again to NIGHTSKILL_SLACK_BOT_TOKEN",
+    "not_authed": "copy the Bot User OAuth Token again to NIGHTSKILL_SLACK_BOT_TOKEN",
+    "token_revoked": "install the Slack app again and copy its new token to NIGHTSKILL_SLACK_BOT_TOKEN",
+    "account_inactive": "install the Slack app again and copy its new token to NIGHTSKILL_SLACK_BOT_TOKEN",
+    "not_in_channel": "invite the bot to the channel: /invite @nightskill",
+    "channel_not_found": "invite the bot to the channel, and check the channel id",
+}
+WHATSAPP_FIXES = {
+    190: "the token is wrong or has expired: put a new one in NIGHTSKILL_WHATSAPP_TOKEN (one of a system user does not expire)",
+    131030: "a test number only writes to the numbers you added to its list, under WhatsApp, API Setup",
+    131047: "WhatsApp lets a business write first only within 24 hours of the person's last message: write to the bot once",
+}
+
+
+def not_sent(platform: str, why: str) -> bool:
+    """Says in the server's log that an answer did not arrive, and why. Always False."""
+    logging.getLogger("uvicorn.error").error("%s: the message was not sent: %s", platform, why)
+    return False
+
+
+def slack_problem(code: int, data: dict[str, Any]) -> str:
+    error = str(data.get("error") or f"HTTP {code}")
+    fix = SLACK_FIXES.get(error, "")
+    if error == "missing_scope":
+        fix = f"add the scope {data.get('needed')} under OAuth & Permissions and install the app again"
+    return f"{error} ({fix})" if fix else error
+
+
+def whatsapp_problem(code: int, data: dict[str, Any]) -> str:
+    err = data.get("error") if isinstance(data.get("error"), dict) else data
+    fix = WHATSAPP_FIXES.get(err.get("code") or 0, "")
+    said = str(err.get("message") or err.get("title") or data.get("error") or f"HTTP {code}")[:200]
+    return f"{said} ({fix})" if fix else said
+
+
+async def _post(url: str, token: str, body: dict[str, Any] | None) -> tuple[int, dict[str, Any]]:
+    """(status, answer) of a call to a platform. It is made once more when it did not get through or came too fast.
+    Without a body it only reads."""
+    head = {"Authorization": f"Bearer {token}"}
+    for last in (False, True):
+        try:
+            async with httpx.AsyncClient(timeout=15) as c:
+                r = await (c.get(url, headers=head) if body is None else c.post(url, json=body, headers=head))
+        except httpx.HTTPError as exc:
+            if last or not isinstance(exc, httpx.ConnectError):  # after a timeout it may have arrived: not twice
+                return 0, {"error": f"{type(exc).__name__}: no answer from {httpx.URL(url).host}"}
+            await asyncio.sleep(1)
+            continue
+        if r.status_code == 429 and not last:
+            wait = r.headers.get("Retry-After", "")
+            await asyncio.sleep(min(int(wait) if wait.isdigit() else 1, 10))
+            continue
+        try:
+            data = r.json()
+        except ValueError:
+            data = {}
+        return r.status_code, data if isinstance(data, dict) else {}
+    return 0, {}
+
+
+async def check_token(platform: str) -> str:
+    """Asks the platform whether its token works, without sending anything: "" or what is wrong."""
+    if platform == "slack":
+        code, data = await _post(f"{env('NIGHTSKILL_SLACK_API_URL') or SLACK_API}/auth.test",
+                                 env("NIGHTSKILL_SLACK_BOT_TOKEN"), {})
+        return "" if code == 200 and data.get("ok") else slack_problem(code, data)
+    code, data = await _post(f"{env('NIGHTSKILL_WHATSAPP_API_URL') or GRAPH_API}/"
+                             f"{env('NIGHTSKILL_WHATSAPP_PHONE_NUMBER_ID')}", env("NIGHTSKILL_WHATSAPP_TOKEN"), None)
+    return "" if code == 200 else whatsapp_problem(code, data)
+
+
+def whatsapp_failures(payload: dict[str, Any]) -> list[str]:
+    """Why messages that WhatsApp first accepted did not arrive: it says so later, in a webhook of its own."""
+    return [whatsapp_problem(0, err) for entry in payload.get("entry") or [] for change in entry.get("changes") or []
+            for st in (change.get("value") or {}).get("statuses") or [] if st.get("status") == "failed"
+            for err in st.get("errors") or [{"title": "failed"}]]
 
 
 def whatsapp_messages(payload: dict[str, Any]) -> list[tuple[str, str]]:
@@ -359,7 +446,7 @@ def create_app(bot: Bot | None = None, poll_seconds: float = 5.0, inline: bool =
                 try:
                     await bot.poll(notify if has_notify else None)
                 except Exception:  # noqa: BLE001
-                    pass
+                    logging.getLogger("uvicorn.error").exception("looking for finished runs and approvals failed")
                 await asyncio.sleep(poll_seconds)
 
         task = asyncio.create_task(loop()) if poll_seconds > 0 else None
@@ -440,7 +527,10 @@ def create_app(bot: Bot | None = None, poll_seconds: float = 5.0, inline: bool =
         body = await request.body()
         if not whatsapp_signature_ok(body, request.headers.get("X-Hub-Signature-256", "")):
             return Response("bad signature", status_code=401)
-        for sender, text in whatsapp_messages(json.loads(body or b"{}")):
+        data = json.loads(body or b"{}")
+        for why in whatsapp_failures(data):
+            not_sent("whatsapp", why)
+        for sender, text in whatsapp_messages(data):
             async def reply(msg: str, to: str = sender) -> None:
                 await whatsapp_send(to, msg)
 

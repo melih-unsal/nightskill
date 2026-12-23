@@ -288,6 +288,7 @@ def test_the_real_senders_call_the_platform_apis(monkeypatch) -> None:
 
         async def post(self, url, json, headers):
             calls.append((url, json, headers["Authorization"]))
+            return httpx.Response(200, json={"ok": True})
 
     monkeypatch.setattr(httpx, "AsyncClient", Client)
     monkeypatch.setenv("NIGHTSKILL_SLACK_BOT_TOKEN", "xoxb-1")
@@ -300,6 +301,61 @@ def test_the_real_senders_call_the_platform_apis(monkeypatch) -> None:
     assert calls[1] == ("https://graph.facebook.com/v21.0/123/messages",
                         {"messaging_product": "whatsapp", "to": "905551112233", "type": "text", "text": {"body": "hi"}},
                         "Bearer wa-1")
+
+
+def _platform(monkeypatch, *answers) -> list[str]:
+    """Slack and Meta answer with these, one per call; an exception is raised. Returns the calls made."""
+    import httpx
+
+    real, left, calls = httpx.AsyncClient, list(answers), []
+
+    def handler(req: httpx.Request) -> httpx.Response:
+        calls.append(f"{req.method} {req.url.path}")
+        a = left.pop(0)
+        if isinstance(a, Exception):
+            raise a
+        return httpx.Response(a[0], json=a[1], headers={"Retry-After": "0"})
+
+    monkeypatch.setattr(httpx, "AsyncClient", lambda **kw: real(transport=httpx.MockTransport(handler), **kw))
+    for var, value in {"SLACK_BOT_TOKEN": "xoxb-secret", "WHATSAPP_TOKEN": "wa-secret", "WHATSAPP_PHONE_NUMBER_ID": "123"}.items():
+        monkeypatch.setenv(f"NIGHTSKILL_{var}", value)
+    return calls
+
+
+def test_an_answer_that_does_not_arrive_is_logged_with_what_to_do(monkeypatch, caplog) -> None:
+    _platform(monkeypatch, (200, {"ok": False, "error": "invalid_auth"}),
+              (200, {"ok": False, "error": "missing_scope", "needed": "chat:write"}),
+              (401, {"error": {"code": 190, "message": "Session has expired"}}))
+    assert not run(C.slack_post("C1", "hi")) and "NIGHTSKILL_SLACK_BOT_TOKEN" in caplog.text
+    assert not run(C.slack_post("C1", "hi")) and "add the scope chat:write" in caplog.text
+    assert not run(C.whatsapp_send("905551112233", "hi")) and "Session has expired" in caplog.text
+    assert "secret" not in caplog.text
+
+
+def test_a_message_is_sent_again_only_when_it_did_not_arrive(monkeypatch, caplog) -> None:
+    import httpx
+
+    monkeypatch.setattr(C.asyncio, "sleep", lambda s, real=asyncio.sleep: real(0))
+    calls = _platform(monkeypatch, httpx.ConnectError("x"), (200, {"ok": True}), (429, {}), (200, {"ok": True}),
+                      httpx.ReadTimeout("x"))
+    assert run(C.slack_post("C1", "hi")) and run(C.slack_post("C1", "hi")) and len(calls) == 4
+    assert not run(C.slack_post("C1", "hi")) and len(calls) == 5  # it may have arrived
+    assert "ReadTimeout" in caplog.text
+
+
+def test_the_token_is_checked_without_sending(monkeypatch) -> None:
+    calls = _platform(monkeypatch, (200, {"ok": True}), (200, {"id": "123"}), (200, {"ok": False, "error": "token_revoked"}))
+    assert run(C.check_token("slack")) == "" and run(C.check_token("whatsapp")) == ""
+    assert "install the Slack app again" in run(C.check_token("slack"))
+    assert calls[:2] == ["POST /api/auth.test", "GET /v21.0/123"]
+
+
+def test_whatsapp_says_later_that_a_message_did_not_arrive(server, caplog) -> None:
+    client, sent = server
+    body = json.dumps({"entry": [{"changes": [{"value": {"statuses": [
+        {"status": "delivered"}, {"status": "failed", "errors": [{"code": 131047, "title": "Re-engagement message"}]}]}}]}]}).encode()
+    assert client.post("/whatsapp/webhook", content=body, headers=_wa_headers(body)).status_code == 200
+    assert "within 24 hours" in caplog.text and sent == []
 
 
 def test_chat_commands_in_the_terminal(monkeypatch) -> None:
