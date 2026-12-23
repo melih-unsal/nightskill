@@ -102,6 +102,19 @@ claude mcp add nightskill-teach -- nightskill teach --mcp
 - **Codex does not give up on the tests.** It waits 60 seconds for a tool; `save_tool` now answers after 40 at the
   latest, and the new `test_result` brings the rest.
 
+## 0.9.8: files, sign-ins and web components
+
+- **Files.** `teach` can give a file to a website: "Post /home/ada/tour.mp4 to show and tell, titled My tour". The tool
+  takes the path, the title and the place as arguments, and waits until the site has the file before it presses Post.
+  Only a file that the task names is uploaded, never one in a hidden folder.
+- **Your own account.** `nightskill teach URL "TASK" --account` opens a window where you sign in once. The lesson and the
+  tool then work there as you. `nightskill login URL --headed` does the same now on sites whose first page has no login
+  form; it used to close at once.
+- **Web components.** Many sites keep their buttons and fields inside components (open shadow roots). nightskill did not
+  see those at all. Now it does, in `learn` as well as in `teach`.
+- **A button that sends is pressed when the task asks for it.** "Send Ada the picture" may press Send. "Add a task called
+  Buy milk" still does not press Buy.
+
 ## 0.9.7: a delete is learned every time
 
 - **"Delete a task" no longer depends on how sure the model feels.** Such a tool is never tested, so it ships when nightskill
