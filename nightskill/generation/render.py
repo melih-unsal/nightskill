@@ -62,6 +62,8 @@ def step_text(step: dict[str, Any]) -> str:
     if op == "draw":
         how = "Click each point" if step.get("mode") == "clicks" else "Drag through the points"
         return f"{how} `{step.get('text')}` on the canvas (image pixels)"
+    if op == "upload":
+        return f"Upload the file `{step.get('text')}` with {target}"
     if op == "select":
         return f"Choose `{step.get('text')}` in {target}"
     if op == "click" and step.get("optional"):

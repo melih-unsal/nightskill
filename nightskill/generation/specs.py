@@ -35,7 +35,7 @@ class Lean(BaseModel):
 
 class Step(Lean):
     op: Literal["click", "double_click", "type", "key", "click_each_char", "select", "drag", "draw", "navigate", "read",
-                "wait"]
+                "wait", "upload"]
     role: str | None = None
     name: str | None = None
     text: str | None = None
@@ -758,7 +758,7 @@ def validate_spec(spec: ToolSpec, allowed_evidence: set[int], results: list[dict
             typed_queries.add((st.role, st.name))
         if st.op in ("click", "double_click", "type", "select", "drag") and st.role:
             last_target = st
-        if st.op in ("click", "double_click", "type", "select", "drag") and not st.role:
+        if st.op in ("click", "double_click", "type", "select", "drag", "upload") and not st.role:
             return f"step {st.op} has no role"
         if st.op == "navigate" and not (st.text or "").startswith("/"):
             return "navigate takes the path of a page of the app, starting with /, never another site"
@@ -1076,6 +1076,8 @@ def acts_for_real(spec: ToolSpec, rules: list[str] | None = None) -> str | None:
             last_typed = name if message or (account and not lookup and not looks_up) else None
             if account and message:
                 return f"writes into '{st.name or name}', where others may see it"
+        if st.op == "upload":
+            return f"uploads a file to '{st.name or name}', where others may see it"
         if st.op in ("click", "double_click", "select"):
             label = f"{name} {st.text or ''}" if st.op == "select" else name
             if m := OUTWARD_RX.search(label):
@@ -1206,7 +1208,7 @@ def grounding_problem(spec: ToolSpec, seen: dict[str, set[str]]) -> str | None:
         return None
     every = set().union(*seen.values())
     for st in spec.steps:
-        if st.op not in ("click", "double_click", "type", "select") or not st.role or st.name is None:
+        if st.op not in ("click", "double_click", "type", "select", "upload") or not st.role or st.name is None:
             continue
         names = seen.get(st.role.lower(), set())
         if "{" in st.name:
