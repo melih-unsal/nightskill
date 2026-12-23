@@ -194,3 +194,25 @@ def test_nothing_is_added_to_be_deleted_on_a_site(no_delete):
                    results="", outward=[], account=False, no_delete=no_delete, support=[], samples="", start="", lessons="",
                    first_screen="", forms="")
     assert ("nothing is added for it" in shown) is no_delete and ("adds two entries in setup" in shown) is not no_delete
+
+
+def test_a_delete_whose_button_was_seen_ships_however_the_model_rates_it() -> None:
+    from nightskill.generation.specs import ToolSpec, confidence_from_evidence, seen_controls
+
+    seen = seen_controls(["e1 searchbox 'Search tasks'", "e2 textbox 'New task'", "e3 button 'Delete' in 'Buy milk Home'"])
+    search = {"op": "type", "role": "searchbox", "name": "Search tasks", "text": "{title}"}
+    enter, read = {"op": "key", "keys": "Return"}, {"op": "read", "source": "texts"}
+    delete = {"op": "click", "role": "button", "name": "Delete", "row": "{title}"}
+
+    def rated(*steps: dict) -> float:
+        return confidence_from_evidence(ToolSpec.model_validate({
+            "name": "tasks_delete", "description": "d", "returns": "r", "confidence": 0.7, "steps": list(steps), "tests": [],
+            "params": [{"name": "title", "type": "string", "description": "t"}]}), seen, set()).confidence
+
+    assert rated(delete, read) == rated(search, delete, read) == 0.85
+    assert rated(search, enter, delete, read) == 0.85  # a search that filters on Return
+    assert rated({"op": "navigate", "text": "/tasks"}, delete, read) == 0.85
+    assert rated(search, enter, {**delete, "name": "Remove"}, read) == 0.7  # a button nobody saw
+    assert rated({**search, "role": "textbox", "name": "New task"}, enter, delete, read) == 0.7  # Return adds something here
+    assert rated(delete, search, enter, read) == 0.7
+    assert rated({"op": "navigate", "text": "/tasks/{title}/delete"}, delete, read) == 0.7

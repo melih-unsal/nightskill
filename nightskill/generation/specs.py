@@ -1098,16 +1098,24 @@ def confidence_from_evidence(spec: ToolSpec, seen: dict[str, set[str]], seen_css
     """A tool that acts for real ships on its confidence, and the model's number for the same evidence moves a few
     points from run to run. What can be checked is checked here: when every control it clicks or types into was on a
     recorded screen, and it ends with a control that was seen or with Return in a message field, which is how
-    messengers send, the confidence is at least SEEN_CONFIDENCE. It never lowers the model's own."""
-    from nightskill.drivers.words import COMPOSER_RX, MESSAGE_RX
+    messengers send, the confidence is at least SEEN_CONFIDENCE. It never lowers the model's own.
 
-    last_typed = ""
-    for st in spec.steps:
+    On its way to that control it may open a page or press Return in a search field: when that leads nowhere, the
+    control is not there and nothing is pressed."""
+    from nightskill.drivers.words import COMPOSER_RX, MESSAGE_RX, SEARCH_RX
+    from nightskill.agents.safety import undoes
+
+    last_typed, in_search = "", False
+    for n, st in enumerate(spec.steps):
         if st.op in ("read", "wait"):
+            continue
+        on_the_way = any(s.op in ("click", "double_click") for s in spec.steps[n + 1:])
+        if st.op == "navigate" and on_the_way and not (undoes(st.text or "") or OUTWARD_RX.search(st.text or "")):
             continue
         if st.op == "key":
             keys = (st.keys or "").split()
-            if any(ENTER_KEYS_RX.search(k) for k in keys) and not (MESSAGE_RX.search(last_typed) or COMPOSER_RX.search(last_typed)):
+            if any(ENTER_KEYS_RX.search(k) for k in keys) and not (in_search and on_the_way) \
+                    and not (MESSAGE_RX.search(last_typed) or COMPOSER_RX.search(last_typed)):
                 return spec
             continue
         if st.op not in ("click", "double_click", "type", "select") or not st.role:
@@ -1119,6 +1127,7 @@ def confidence_from_evidence(spec: ToolSpec, seen: dict[str, set[str]], seen_css
             return spec
         if st.op == "type":
             last_typed = f"{st.name or ''} {re.sub(r'[^a-zA-Z]+', ' ', st.css or '')}"
+            in_search = st.role.lower() in ("searchbox", "search box") or bool(SEARCH_RX.search(st.name or ""))
     if spec.confidence < SEEN_CONFIDENCE:
         spec.confidence = SEEN_CONFIDENCE
         spec.confidence_why = f"every control it uses was on a recorded screen. {spec.confidence_why or ''}".strip()
