@@ -29,6 +29,7 @@ from pathlib import Path
 from typing import Any
 from urllib.parse import urlparse
 
+from nightskill.drivers import in_the_way
 from nightskill.drivers.atspi import take_screenshot_png
 from nightskill.drivers.base import (
     Action,
@@ -644,6 +645,7 @@ class BrowserDriver(UIDriver):
         self._openers: list[Any] = []  # the windows under the popup the agent is in (empty: the app's own window)
         self._confirm = False  # the last action was meant to delete or send: see Action.confirm
         self._dialog_log: list[str] = []  # browser dialogs since the last snapshot
+        self._closed_popups: list[str] = []  # by the running action
         self._looked_at = ""  # the page url last looked at for it
         self.account_profile = False  # the window you signed in to with learn --account (accounts.py)
         self.cdp_url = cdp_url if cdp_url is not None else _env("NIGHTSKILL_BROWSER_CDP_URL")
@@ -1300,7 +1302,7 @@ class BrowserDriver(UIDriver):
         return el
 
     async def act(self, action: Action) -> ActionResult:
-        self._confirm = action.confirm
+        self._confirm, self._closed_popups = action.confirm, []
         if self.page is not None:
             await self._live()
         page = self.page
@@ -1345,8 +1347,11 @@ class BrowserDriver(UIDriver):
                 await page.wait_for_timeout(400)
                 await self.snapshot()
                 loc, el = await self._locator(action)
+            if loc is None and await self.close_announcement():
+                await self.snapshot()
+                loc, el = await self._locator(action)
             if loc is None:
-                return ActionResult(ok=False, error=self._not_found(action))
+                return ActionResult(ok=False, error="; ".join([self._not_found(action), *self._closed_popups]))
             sel = action.selector or {}
             # Found by its selector but not in the snapshot: judged by what the selector says it is.
             known = el or Element(id="", role=sel.get("role") or "", name=sel.get("name") or "",
@@ -1373,7 +1378,7 @@ class BrowserDriver(UIDriver):
                     await self._note_tick(loc, known)
                 await self._click(loc)
             elif action.kind == "double_click":
-                await self._click_locator(loc, count=2)
+                await self._click(loc, count=2)
             elif action.kind == "drag":
                 await loc.scroll_into_view_if_needed(timeout=4000)
                 box = await loc.bounding_box()
@@ -1398,7 +1403,9 @@ class BrowserDriver(UIDriver):
                     await self._pick_option(loc, action.text or "")
             await self.settle()
             return ActionResult(ok=True, target=el, point=el.center if el is not None else None,
-                                note="; ".join(self._dialog_log) or None)  # what the browser asked, and the answer
+                                note="; ".join([*self._dialog_log, *self._closed_popups]) or None)  # what the browser asked, and the answer
+        except in_the_way.InTheWay as exc:
+            return ActionResult(ok=False, error=str(exc))
         except Exception as exc:  # noqa: BLE001
             if action.kind == "click" and page is not None and page.is_closed() and "closed" in str(exc):
                 # A Close button that closed its own window (window.close()) while the click was finishing:
@@ -1427,9 +1434,10 @@ class BrowserDriver(UIDriver):
             return "it asks for no file: no file chooser opened after the click"
         return None
 
-    async def _click(self, loc: Any) -> None:
+    async def _click(self, loc: Any, count: int = 1) -> None:
         """A click, also when a notification (a toast in an aria-live region) has slid over the control: the
-        notification is not in the way for a person, who would click next to it. A modal dialog still blocks.
+        notification is not in the way for a person, who would click next to it. An announcement over the page is
+        closed and a loading screen waited for (in_the_way.py); a popup that asks something still blocks.
         A control in a closed <details> (a filter group that a click on its title folded) is unfolded first:
         it is one click away for a person, and the tool should not depend on whether the group starts open."""
         try:
@@ -1437,11 +1445,59 @@ class BrowserDriver(UIDriver):
         except Exception:  # noqa: BLE001
             pass
         try:
-            await self._click_locator(loc)
+            await self._click_locator(loc, count=count)
         except Exception as exc:  # noqa: BLE001
-            if "intercepts pointer events" not in str(exc) or not await loc.evaluate(NOTIFICATION_ON_TOP):
+            if "intercepts pointer events" not in str(exc):
                 raise
-            await loc.dispatch_event("click")
+            if await loc.evaluate(NOTIFICATION_ON_TOP):
+                await loc.dispatch_event("dblclick" if count == 2 else "click")
+            elif await self._make_way(loc):
+                await self._click_locator(loc, count=count)
+
+    async def _make_way(self, loc: Any) -> bool:
+        """Clears what lies over a control. False when the control has the focus instead of needing a click."""
+        until, popups = time.monotonic() + in_the_way.COVER_WAIT_S, 0
+        while True:
+            over = await loc.evaluate(in_the_way.COVER_JS, timeout=4000)
+            if over["kind"] in ("free", "other"):  # gone by now, or nothing to remove: the click says what it is
+                return True
+            if over["kind"] == "field":
+                await loc.focus(timeout=2000)
+                return False
+            if over["kind"] == "popup":
+                popups += 1
+                if popups > in_the_way.MAX_POPUPS:
+                    raise in_the_way.InTheWay(in_the_way.left_alone(over))
+                await self._close_popup(over)
+            elif time.monotonic() > until:
+                raise in_the_way.InTheWay(f"the page is covered by \"{in_the_way.title(over) or 'something without text'}\", "
+                                          f"still after {in_the_way.COVER_WAIT_S:.0f} s")
+            await self.page.wait_for_timeout(300)
+
+    async def _close_popup(self, popup: dict[str, Any]) -> None:
+        button, why = in_the_way.way_out(popup)
+        if button is None:
+            raise in_the_way.InTheWay(in_the_way.left_alone(popup, why))
+        for scope in self._scopes():
+            loc = scope.locator(f'[data-ns-way="{button}"]')
+            if await loc.count() == 1:
+                await self._click_locator(loc)
+                self._closed_popups.append(f"closed a popup that was in the way: \"{in_the_way.title(popup)}\" "
+                                           f"('{popup['buttons'][button]}')")
+                return
+
+    async def close_announcement(self) -> bool:
+        """Closes a popup over the middle of the page, when that decides nothing. For a control that is not found: what
+        a popup covers is not on the screen."""
+        try:
+            over = await self.page.evaluate(in_the_way.COVER_JS, None)
+            if over["kind"] != "popup" or in_the_way.way_out(over)[0] is None:
+                return False
+            await self._close_popup(over)
+            await self.settle()
+            return True
+        except Exception:  # noqa: BLE001 - the control stays not found, which is what the caller reports
+            return False
 
     # The mouse (drivers/human_mouse.py) ------------------------------------------------------------------------
 
@@ -1694,6 +1750,8 @@ class BrowserDriver(UIDriver):
             from nightskill.drivers import login_dom
 
             return await login_dom.page_op(self, op, **kw)
+        if op == "close_announcement":
+            return {"ok": await self.close_announcement()}
         if op == "click_point":
             x, y = int(kw.get("x") or 0), int(kw.get("y") or 0)
             await self._click_at(x, y, force=bool(kw.get("human")))
