@@ -17,6 +17,7 @@ from sqlalchemy import and_, desc, func, select, update
 
 from nightskill import __version__, control, credentials, human
 from nightskill import sessions as browser_sessions
+from nightskill.api.tools import router as tools_router
 from nightskill.config import EDITABLE_SETTINGS, get_settings, load_apps_config, save_overrides
 from nightskill.db.engine import get_engine, init_db
 from nightskill.db.tables import cost_entries, events, memory_l2, memory_l3, runs, skills, task_groups
@@ -65,6 +66,7 @@ async def lifespan(app: FastAPI) -> AsyncIterator[None]:
 
 app = FastAPI(title="nightskill", version=__version__, lifespan=lifespan)
 app.add_middleware(CORSMiddleware, allow_origins=["*"], allow_methods=["*"], allow_headers=["*"])
+app.include_router(tools_router)
 
 
 def _jsonable(row: Any) -> dict[str, Any]:

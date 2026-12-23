@@ -8,6 +8,7 @@ const links = [
   ["/timeline", "Timeline"],
   ["/memory", "Memory"],
   ["/learned", "Learned"],
+  ["/tools", "Tools"],
   ["/cost", "Cost"],
   ["/settings", "Settings"],
 ] as const;

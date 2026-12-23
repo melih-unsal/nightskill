@@ -78,6 +78,17 @@ const routes: Record<string, unknown> = {
     agent: "codex", installed: [], skipped: [], error: "~/.codex does not exist on this machine",
     commands: { nightskill: "nightskill install-skills calculator --agent codex", copy: "cp codex", requirements: "pip install -r req", mcp: "codex mcp add nightskill-calculator" },
   },
+  "/api/tools": [
+    { name: "book_add", app: "book", title: "Book", kind: "desktop", description: "Adds an expense.", reads: false, untested: "", params: [{ name: "date", type: "string" }, { name: "amount", type: "number" }, { name: "memo", type: "string", optional: true }] },
+    { name: "calc_compute", app: "calculator", title: "Calculator", kind: "desktop", description: "Computes.", reads: true, untested: "", params: [] },
+  ],
+  "/api/agents": [{ agent: "claude", label: "Claude Code", here: true }, { agent: "cursor", label: "Cursor", here: true }, { agent: "gemini", label: "Gemini CLI", here: false }],
+  "/api/tools-of/book/connect": { agent: "cursor", label: "Cursor", connected: true, skills: 2, skipped: [], error: "", command: "" },
+  "/api/tools/book_add/call": { result: "added" },
+  "/api/table-runs": [],
+  "/api/tables": { name: "bank.csv", columns: ["Date", "Total", "Memo"], rows: 100, first: [] },
+  "/api/tools/book_add/check-table": { rows: 100, left: 98, done: 1, unsure: 1, bad: 0, problems: [], unused: [], columns: {}, first: [{ row: 2, call: "book_add(date=\"2026-12-01\")" }] },
+  "/api/tools/book_add/run-table": { id: "r1", tool: "book_add", table: "bank.csv", running: true, total: 98, ran: 20, done: 18, failed: 2, unsure: 0, seconds: 40, seconds_left: 156, trouble: [{ row: 7, status: "failed", why: "no such date" }], last: "", stopped: "", error: "", has_result: false },
   "/api/cost": { total_usd: 0.01, calls: 3, vision_calls: 0, all_time_usd: 0.01, global_max_usd: 4.5, langfuse_url: "http://lf", by_model: [{ key: "claude-haiku-5-5", calls: 3, input_tokens: 10, output_tokens: 5, cache_read_tokens: 0, cost_usd: 0.01 }], by_role: [], by_agent: [], by_group: [], by_run: [], by_alias: [], entries: [] },
   "/api/settings": {
     providers: [{ name: "anthropic", kind: "anthropic", enabled: true, reason: "API key found", tiers: { SMALL: "claude-haiku-5-5", MEDIUM: "claude-sonnet-5-5", LARGE: "claude-opus-5-5" } }],
@@ -309,6 +320,47 @@ describe("pages render", () => {
     fireEvent.change(screen.getByLabelText("Login password"), { target: { value: "pw" } });
     fireEvent.click(screen.getByRole("button", { name: "Save login" }));
     await waitFor(() => expect(posted).toContainEqual({ path: "/api/credentials", body: { site: "https://intranet.example", username: "svc", password: "pw" } }));
+  });
+});
+
+describe("tools", () => {
+  const posted: { path: string; body: any }[] = [];
+  beforeEach(() => {
+    posted.length = 0;
+    const plain = globalThis.fetch;
+    vi.stubGlobal("fetch", vi.fn(async (input: string, init?: RequestInit) => {
+      if (init?.method === "POST") posted.push({ path: String(input), body: typeof init.body === "string" ? JSON.parse(init.body) : init.body });
+      return plain(input);
+    }));
+  });
+  it("runs a tool once with what is typed", async () => {
+    at("/tools/book_add");
+    fireEvent.change(await screen.findByLabelText("date"), { target: { value: "2026-12-01" } });
+    fireEvent.click(screen.getByRole("button", { name: "Run" }));
+    expect(await screen.findByText("added")).toBeInTheDocument();
+    expect(posted[0]).toEqual({ path: "/api/tools/book_add/call", body: { params: { date: "2026-12-01" } } });
+  });
+  it("runs a table with a progress bar: columns by name, the rest chosen", async () => {
+    at("/tools/book_add");
+    fireEvent.click(await screen.findByRole("tab", { name: "Run for a table" }));
+    fireEvent.change(screen.getByLabelText("Table (CSV or Excel)"), { target: { files: [new File(["x"], "bank.csv")] } });
+    expect(await screen.findByLabelText("Column for date")).toHaveValue("Date");
+    expect(screen.getByLabelText("Column for amount")).toHaveValue(""); // "Total" is not guessed
+    fireEvent.change(screen.getByLabelText("Column for amount"), { target: { value: "Total" } });
+    fireEvent.click(await screen.findByRole("button", { name: "Run 98 rows" }));
+    const bar = await screen.findByRole("progressbar", { name: "Rows done" });
+    expect(bar).toHaveAttribute("aria-valuenow", "20");
+    expect(screen.getByText("about 2 min 36 s left")).toBeInTheDocument();
+    expect(screen.getByText("Row 7, failed: no such date")).toBeInTheDocument();
+    expect(screen.getByRole("button", { name: "Stop" })).toBeEnabled();
+    expect(posted.find((p) => p.path.endsWith("/run-table"))?.body).toMatchObject({ table: "bank.csv", columns: { date: "Date", amount: "Total", memo: "Memo" }, limit: 0 });
+  });
+  it("installs an app into the agents that are here", async () => {
+    at("/tools/book_add");
+    expect(await screen.findByRole("button", { name: "Install to Gemini CLI" })).toBeDisabled();
+    fireEvent.click(screen.getByRole("button", { name: "Install to Cursor" }));
+    expect(await screen.findByText(/Book is installed in Cursor/)).toBeInTheDocument();
+    expect(posted).toEqual([{ path: "/api/tools-of/book/connect", body: { agent: "cursor" } }]);
   });
 });
 

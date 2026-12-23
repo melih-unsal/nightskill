@@ -168,3 +168,28 @@ input, select, textarea { background: #050811; color: var(--text); border: 1px s
 /* A button that reads like a link (inline actions in a line of text). */
 .linklike { background: none; border: none; padding: 0; color: var(--accent2, #22d3ee); cursor: pointer; font: inherit; }
 .linklike:hover { text-decoration: underline; }
+
+/* Tools: the list, one tool, and a table that runs. */
+.page.tools { display: grid; grid-template-columns: minmax(220px, 300px) minmax(0, 1fr); gap: 14px; align-items: start; }
+.tools aside { max-height: calc(100vh - 100px); overflow: auto; }
+.tools aside input { width: 100%; margin-bottom: 8px; }
+.tools summary { cursor: pointer; padding: 6px 0; font-weight: 600; }
+.tools .tool { display: block; width: 100%; text-align: left; background: none; border: 0; border-radius: 6px; color: var(--muted); padding: 5px 8px; cursor: pointer; font: inherit; font-size: 13px; overflow-wrap: anywhere; }
+.tools .tool:hover, .tools .tool.active { background: var(--panel2); color: var(--text); }
+.tools h1 { overflow-wrap: anywhere; }
+.tools .tabs { margin: 14px 0; }
+.tools .field { display: grid; grid-template-columns: minmax(120px, 200px) minmax(0, 1fr); gap: 10px; align-items: center; margin-bottom: 8px; }
+.tools .file { display: flex; flex-wrap: wrap; gap: 10px; align-items: center; margin-bottom: 10px; }
+.tools .warn { color: #fbbf24; }
+.tools .trouble { max-height: 180px; overflow: auto; }
+.tools pre { white-space: pre-wrap; overflow-wrap: anywhere; max-height: 340px; overflow: auto; }
+.ellipsis { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.connect { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; }
+.connect .card { flex-basis: 100%; }
+.rows-bar { display: flex; height: 14px; border-radius: 7px; overflow: hidden; background: var(--panel2); border: 1px solid var(--line); margin: 10px 0 6px; }
+.rows-bar span { transition: width .4s ease; }
+.rows-bar .done { background: #22c55e; } .rows-bar .unsure { background: #fbbf24; } .rows-bar .failed { background: #ef4444; }
+.rows-bar.wait { height: 6px; background: linear-gradient(90deg, var(--panel2) 25%, var(--accent) 50%, var(--panel2) 75%) 0 0 / 200% 100%; animation: wait 1.2s linear infinite; }
+@keyframes wait { from { background-position: 200% 0; } to { background-position: 0 0; } }
+@media (prefers-reduced-motion: reduce) { .rows-bar.wait { animation: none; } .rows-bar span { transition: none; } }
+@media (max-width: 760px) { .topbar { flex-wrap: wrap; } .topbar nav { flex-wrap: wrap; order: 3; flex-basis: 100%; } .page.tools { grid-template-columns: 1fr; } .tools aside { max-height: 40vh; } }

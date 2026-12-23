@@ -7,6 +7,7 @@ import Memory from "./pages/Memory";
 import Runs from "./pages/Runs";
 import Settings from "./pages/Settings";
 import Timeline from "./pages/Timeline";
+import Tools from "./pages/Tools";
 
 export default function App() {
   return (
@@ -20,6 +21,8 @@ export default function App() {
         <Route path="memory" element={<Memory />} />
         <Route path="learned" element={<Learned />} />
         <Route path="learned/:app" element={<Learned />} />
+        <Route path="tools" element={<Tools />} />
+        <Route path="tools/:name" element={<Tools />} />
         <Route path="cost" element={<Cost />} />
         <Route path="settings" element={<Settings />} />
       </Route>

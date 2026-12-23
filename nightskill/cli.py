@@ -128,6 +128,23 @@ def serve(host: str = "0.0.0.0", port: int = 8000) -> None:
 
 
 @app.command()
+def ui(
+    port: Optional[int] = typer.Option(None, help="Its port (8100, or the next free one)"),
+    no_browser: bool = typer.Option(False, "--no-browser", help="Do not open it in the browser"),
+) -> None:
+    """Open nightskill as an app in the browser: run the learned tools, once or for a table, and connect them to your agents."""
+    from nightskill.lite import LiteError, LiteOptions, run_ui
+
+    opts = LiteOptions(open_browser=not no_browser)
+    if port:
+        opts.api_port, opts.ports_given = port, frozenset({"api"})
+    try:
+        run_ui(opts, console)
+    except LiteError as exc:
+        _fail(exc)
+
+
+@app.command()
 def daemon(
     port: int = typer.Option(7101, help="Port the worker connects to"),
     host: str = typer.Option("127.0.0.1", help="Use 0.0.0.0 to accept connections from another machine or a VM"),
@@ -1808,23 +1825,6 @@ def policy(
     console.print(table)
 
 
-@app.command("audit")
-def audit_cmd(app_name: str = typer.Argument(..., metavar="APP"), limit: int = typer.Option(20)) -> None:
-    """The last tool calls of APP: when, which tool, with what, the decision, and how it went."""
-    from rich.markup import escape
-
-    from nightskill import safety
-
-    _server_or_fail(app_name)
-    rows = safety.audit_log(app_name, limit)
-    if not rows:
-        console.print(f"No tool of {app_name} was called yet (or the audit log is off: nightskill policy {app_name}).")
-        return
-    table = Table("at", "tool", "arguments", "decision", "result", "s")
-    for r in rows:
-        table.add_row(r.get("at", ""), r.get("tool", ""), escape(json.dumps(r.get("params") or {}, ensure_ascii=False)[:60]),
-                      r.get("decision", ""), "[green]ok[/]" if r.get("ok") else f"[red]{escape(r.get('error', '')[:50])}[/]",
-                      str(r.get("seconds", "")))
 def _pairs(values: list[str] | None, what: str) -> dict[str, str]:
     out = {}
     for v in values or []:
@@ -1955,6 +1955,23 @@ def run_cmd(
         raise typer.Exit(1)
 
 
+@app.command("audit")
+def audit_cmd(app_name: str = typer.Argument(..., metavar="APP"), limit: int = typer.Option(20)) -> None:
+    """The last tool calls of APP: when, which tool, with what, the decision, and how it went."""
+    from rich.markup import escape
+
+    from nightskill import safety
+
+    _server_or_fail(app_name)
+    rows = safety.audit_log(app_name, limit)
+    if not rows:
+        console.print(f"No tool of {app_name} was called yet (or the audit log is off: nightskill policy {app_name}).")
+        return
+    table = Table("at", "tool", "arguments", "decision", "result", "s")
+    for r in rows:
+        table.add_row(r.get("at", ""), r.get("tool", ""), escape(json.dumps(r.get("params") or {}, ensure_ascii=False)[:60]),
+                      r.get("decision", ""), "[green]ok[/]" if r.get("ok") else f"[red]{escape(r.get('error', '')[:50])}[/]",
+                      str(r.get("seconds", "")))
     console.print(table)
 
 
