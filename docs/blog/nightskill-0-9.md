@@ -102,6 +102,16 @@ claude mcp add nightskill-teach -- nightskill teach --mcp
 - **Codex does not give up on the tests.** It waits 60 seconds for a tool; `save_tool` now answers after 40 at the
   latest, and the new `test_result` brings the rest.
 
+## 0.9.6: your items stay as they were
+
+- **"Mark as done" is learned without a trace.** Learning it ticked some of the tasks on your site, and they stayed ticked. Now
+  nightskill notes how each check box was before its first click, and puts it back after each part of the learning and each
+  round of tests. One it could not put back is named at the end of the run.
+- **No example is added for it.** It learns on a task that is there. Only a site without any check box gets one, which is
+  deleted afterwards.
+- **What the tests add is always found again.** Its name starts with "nightskill" also when the model forgot that, so the
+  cleanup deletes it ([Safety](../safety.md#while-it-learns)).
+
 ## 0.9.5: reading without opening the page
 
 - **Lists are read from the site's own data.** A page that lists something usually asks its server for it, as JSON. nightskill
