@@ -124,6 +124,7 @@ nav:
   - Use the tools:
       - Outputs and healing: outputs.md
       - Use with coding agents: coding-agents.md
+      - Run a tool for a whole table: tables.md
       - Safety: safety.md
       - Export to other formats: export.md
       - Slack and WhatsApp: chat.md
