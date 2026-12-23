@@ -95,9 +95,9 @@ def test_rendering_a_server_writes_its_badge(tmp_path):
 def test_the_cli_writes_the_badge_and_prints_the_snippet(tmp_path, monkeypatch):
     out = tmp_path / "outputs"
     shutil.copytree(ROOT / "outputs" / "todo", out / "todo", ignore=shutil.ignore_patterns("__pycache__", "badge.*"))
-    from nightskill import approvals
+    from nightskill import safety
 
-    monkeypatch.setattr(approvals, "server_dirs", lambda: [out / "todo" / "mcp_server"])
+    monkeypatch.setattr(safety, "server_dirs", lambda: [out / "todo" / "mcp_server"])
     monkeypatch.setattr(hub, "load_index", lambda: {"apps": []})
     r = CliRunner().invoke(cli, ["badge", "todo"])
     assert r.exit_code == 0, r.output

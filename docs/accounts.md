@@ -88,8 +88,8 @@ box. It finds the person with the app's search, opens the chat and stops at the 
 when it shows (many apps show it only once there is text, and the tool then sends with Enter). The tool is then built from that evidence and ships without a test, when the model is
 confident enough in it ([Tools that act for real](safety.md#tools-that-act-for-real)). The person is always an argument of the tool, also when
 your task names one. Give the name as the app shows it: emoji can be left out, and case and accents too when the app's
-own search finds it that way. A name that fits no chat, or more than one, sends nothing. To be asked
-before each message, run `nightskill policy APP --mode ask-outward` ([Safety and approvals](safety.md)).
+own search finds it that way. A name that fits no chat, or more than one, sends nothing. The message goes when
+your agent calls the tool; `nightskill policy APP --deny TOOL` forbids it ([Safety](safety.md)).
 
 The tool answers with a `status`: "sent" when the app shows the message and its box is empty, with the chat it went to.
 Otherwise it says "not confirmed" and why, and your agent reads the chat before it tries again. Whether the message was

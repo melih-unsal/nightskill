@@ -96,7 +96,7 @@ def registered_servers() -> list[Path]:
 def update_learned_apps() -> list[str]:
     """After an update of nightskill: the apps learned before it get its runtime, in this folder and in any other one
     an agent uses them from. Returns their names."""
-    from nightskill.approvals import server_dirs
+    from nightskill.safety import server_dirs
     from nightskill.runtime.ns_runtime import auto_update
 
     if not auto_update():

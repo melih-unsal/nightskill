@@ -191,12 +191,12 @@ computer, without sending or changing anything: see [Your own account](accounts.
 | Install a learned one | `nightskill install admin-panel` | apps already learned are in the [hub](hub.md) |
 | Teach by doing | `nightskill teach APP "Add a task"` | an agent does a task once, in a web or desktop app; it becomes a tested tool ([Teach by showing](record.md)) |
 | Teach by showing | `nightskill record APP --name refund` | do a task once in a browser window; it becomes a tested tool ([Teach by showing](record.md)) |
-| Decide what runs | `nightskill policy APP` | `--mode ask-outward` makes tools that send, post or buy wait for `nightskill approve ID`; `audit` shows every call ([Safety](safety.md)) |
+| Decide what runs | `nightskill policy APP` | `--mode read-only` lets only tools that read run, `--deny TOOL` stops one; `audit` shows every call ([Safety](safety.md)) |
 | Keep tools working | `nightskill schedule APP --at 03:00` | every night: test each tool, repair the broken ones, `diff` what changed ([Healing](outputs.md#when-the-app-changes)) |
 | Find bugs instead | `nightskill qa URL` | console errors, broken links, failed requests, accessibility issues; JUnit for CI ([QA mode](qa.md)) |
 
-Also: [export](export.md) the tools as OpenAPI, OpenAI or Anthropic tool schemas, a CLI or a REST server; start
-runs and approve tool calls from [Slack or WhatsApp](chat.md); add a "learned by nightskill" badge to an app's
+Also: [export](export.md) the tools as OpenAPI, OpenAI or Anthropic tool schemas, a CLI or a REST server; use
+the tools from [Slack or WhatsApp](chat.md); add a "learned by nightskill" badge to an app's
 README with `nightskill badge APP`. Every command: [Command line](cli.md).
 
 ## Your first run
@@ -244,7 +244,7 @@ Apps the app finder adds are kept in `data/apps.user.yaml`; hand written ones go
 ## Next steps
 
 - [Use with coding agents](coding-agents.md): install the skills, or apps someone already learned from the hub.
-- [Safety and approvals](safety.md): which tools run, which ask you first, and the log of every call.
+- [Safety](safety.md): which tools run, which never do, and the log of every call.
 - [When the app changes](outputs.md#when-the-app-changes): heal broken tools, nightly if you want.
 - [Teach by showing](record.md): do a task once in a browser window, and it becomes a tool.
 - [How it works](how-it-works.md): the planner, the explorers and the safety rules.

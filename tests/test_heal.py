@@ -19,11 +19,11 @@ TOOLS = ["todo_add", "todo_mark_done", "todo_delete", "todo_list"]
 
 @pytest.fixture
 def todo(tmp_path, monkeypatch) -> Path:
-    from nightskill import approvals
+    from nightskill import safety
 
     shutil.copytree(ROOT / "outputs" / "todo", tmp_path / "todo", ignore=shutil.ignore_patterns("__pycache__"))
     d = tmp_path / "todo" / "mcp_server"
-    monkeypatch.setattr(approvals, "server_dir", lambda app: d if app == "todo" else (_ for _ in ()).throw(
+    monkeypatch.setattr(safety, "server_dir", lambda app: d if app == "todo" else (_ for _ in ()).throw(
         FileNotFoundError(f"no learned app {app!r} on this machine")))
     return d
 

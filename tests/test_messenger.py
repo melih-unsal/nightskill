@@ -323,20 +323,6 @@ def test_a_task_that_sends_is_known_by_the_words_people_ask_with(task: str, send
     assert asks_to_send(task) is sends
 
 
-def test_a_call_waiting_for_you_shows_its_words_as_written(monkeypatch: pytest.MonkeyPatch) -> None:
-    from typer.testing import CliRunner
-
-    from nightskill import approvals, cli
-
-    call = {"id": "a1", "app": "m", "tool": "m_send", "params": {"contact": "Çağrı", "message": "İyi akşamlar"}, "why": "",
-            "valid_minutes": 10}
-    monkeypatch.setattr(approvals, "requests", lambda status: [call])
-    monkeypatch.setattr(approvals, "decide_request", lambda aid, approve: call)
-    out = CliRunner().invoke(cli.app, ["approve", "a1"]).output
-    assert "Çağrı" in out and "İyi akşamlar" in out
-    assert "u00c7" not in CliRunner().invoke(cli.app, ["approvals"]).output
-
-
 def test_a_task_has_its_own_model_also_with_an_old_models_yaml() -> None:
     from nightskill.models.router import ModelRouter
 

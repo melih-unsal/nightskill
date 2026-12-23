@@ -38,8 +38,7 @@ nightskill hub publish APP [--dry-run]           share an app you learned: check
 nightskill hub contributors                      everyone who taught the hub an app, most tools first
 nightskill hub combine APP FOLDER                combine another learned copy of APP into yours
 nightskill badge APP [--format html]             the "learned by nightskill" badge for the app's README
-nightskill approvals | approve ID | deny ID      tool calls waiting for your approval, and your answer
-nightskill policy APP [--mode M]                 which tools run, ask you first or never run
+nightskill policy APP [--mode M]                 which tools run and which never do
 nightskill audit APP                             the last tool calls of APP and how they went
 nightskill export APP [--as FORMAT]              OpenAPI, OpenAI or Anthropic tools, a Python module, a CLI, REST
 nightskill qa URL|APP [--fail-on high]           find bugs instead of learning: errors, broken links, a11y
@@ -71,8 +70,8 @@ found ([Research before clicking](research.md#how-it-searches)), and "Is there a
 nightskill to learn?" when no `-t` was given. For Slack, WhatsApp and other apps with a sign-in it also asks
 whether to use your account in a separate window ([Your own account](accounts.md)). `--yes`, a script or
 `NIGHTSKILL_NO_ASK=1` asks nothing.
-`repair`, `heal`, `schedule` and `diff` are explained in [When the app changes](outputs.md#when-the-app-changes). `policy`, `approvals` and
-`audit` are explained in [Safety and approvals](safety.md), `export` in [Export to other formats](export.md), `qa` in [QA mode](qa.md), `teach`, `record` and `describe` in [Teach by showing](record.md), `chat` in [Slack and WhatsApp](chat.md).
+`repair`, `heal`, `schedule` and `diff` are explained in [When the app changes](outputs.md#when-the-app-changes). `policy` and
+`audit` are explained in [Safety](safety.md), `export` in [Export to other formats](export.md), `qa` in [QA mode](qa.md), `teach`, `record` and `describe` in [Teach by showing](record.md), `chat` in [Slack and WhatsApp](chat.md).
 
 `access`, `captcha`, `session`, `credentials` and `login` are explained in [Hard to reach web apps](web-apps.md).
 `research` is explained in [Research before clicking](research.md).

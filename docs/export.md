@@ -36,8 +36,8 @@ python rest_server.py &
 curl -X POST localhost:8765/tools/todo_add -d '{"title": "Walk the dog"}'
 ```
 
-The REST server answers `200 {"result": ...}`, `403` when the policy refused the call or it waits for your
-approval, `422` when the app did not do what the tool expects, and `400` for wrong arguments.
+The REST server answers `200 {"result": ...}`, `403` when the policy refused the call,
+`422` when the app did not do what the tool expects, and `400` for wrong arguments.
 `GET /tools` lists the tools and `GET /openapi.json` describes them.
 
 ## With a model API
@@ -58,6 +58,6 @@ for block in msg.content:
 
 ## Safety
 
-Exported tools keep the [policy and approvals](safety.md) of the app: on the machine that learned it, they use the
-MCP server's `policy.json`, approvals and audit log, so `nightskill approve` works the same. The `export` folder is
+Exported tools keep the [policy](safety.md) of the app: on the machine that learned it, they use the
+MCP server's `policy.json` and audit log. The `export` folder is
 never published to the hub; `nightskill export` writes it again any time.

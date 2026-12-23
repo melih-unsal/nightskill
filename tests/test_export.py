@@ -113,7 +113,7 @@ def test_the_python_module_calls_the_runtime(todo, tmp_path, monkeypatch) -> Non
     assert mod.todo_add("Buy milk") == "ok"
     assert calls == [("todo", "todo_add", {"title": "Buy milk"})]
     assert "todo_delete" in mod.__all__ and mod.ToolError is mod.rt.ToolError
-    # the policy, approvals and audit log are the MCP server's
+    # the policy and audit log are the MCP server's
     assert mod.rt.HERE == (todo / "mcp_server").resolve()
     sys.modules.pop("ns_runtime", None)
 
@@ -141,7 +141,7 @@ def test_the_rest_server_runs_tools_and_reports_refusals(todo, tmp_path, monkeyp
 
     def run_tool(app, spec, params):
         if spec["name"] == "todo_delete":
-            raise mod.rt.ToolError("todo_delete needs the user's approval before it runs")
+            raise mod.rt.ToolError("todo_delete did not run: the policy denies this tool")
         if spec["name"] == "todo_mark_done":
             raise mod.rt.ToolError("click failed: element not found")
         return f"{spec['name']} {params}"
@@ -174,14 +174,14 @@ def test_the_rest_server_runs_tools_and_reports_refusals(todo, tmp_path, monkeyp
 
 
 def test_export_command(tmp_path, monkeypatch) -> None:
-    from nightskill import approvals
+    from nightskill import safety
 
     def server_dir(app: str) -> Path:
         if not (OUTPUTS / app).is_dir():
             raise FileNotFoundError(f"no learned app {app!r} on this machine")
         return OUTPUTS / app / "mcp_server"
 
-    monkeypatch.setattr(approvals, "server_dir", server_dir)
+    monkeypatch.setattr(safety, "server_dir", server_dir)
     res = CliRunner().invoke(cli, ["export", "todo", "--out", str(tmp_path), "--as", "openai,anthropic"])
     assert res.exit_code == 0, res.output
     assert sorted(p.name for p in tmp_path.iterdir()) == ["anthropic_tools.json", "openai_tools.json"]

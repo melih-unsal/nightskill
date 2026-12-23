@@ -1,5 +1,4 @@
-"""Slack and WhatsApp: signed webhooks, allowed people, the commands, and messages when runs finish or a tool waits
-for an approval."""
+"""Slack and WhatsApp: signed webhooks, allowed people, the commands, and messages when runs finish."""
 
 from __future__ import annotations
 
@@ -7,7 +6,6 @@ import asyncio
 import hashlib
 import hmac
 import json
-import shutil
 import time
 from pathlib import Path
 from urllib.parse import urlencode
@@ -240,42 +238,6 @@ def test_links_as_slack_sends_them() -> None:
     assert C.plain("mail <mailto:a@x.test|a@x.test> &lt;3") == "mail a@x.test <3"
 
 
-def test_approvals_from_chat(tmp_path, monkeypatch) -> None:
-    from nightskill import approvals
-    from nightskill.runtime import ns_runtime as rt
-
-    d = tmp_path / "todo" / "mcp_server"
-    shutil.copytree(ROOT / "outputs" / "todo" / "mcp_server", d, ignore=shutil.ignore_patterns("__pycache__"))
-    monkeypatch.setattr(approvals, "server_dirs", lambda: [d])
-    monkeypatch.setattr(rt, "HERE", d)
-    monkeypatch.setattr(rt, "_off", lambda: False)
-    (d / "policy.json").write_text('{"mode": "ask-destructive"}')
-    spec = {"name": "todo_delete", "destructive": True, "destructive_why": "clicks 'Delete'", "steps": []}
-    with pytest.raises(rt.ToolError):
-        rt.gate({"name": "todo"}, spec, {"title": "Buy milk"})
-    aid = approvals.requests()[0]["id"]
-
-    bot = FakeBot()
-    told: list[str] = []
-
-    async def notify(text: str) -> None:
-        told.append(text)
-
-    run(bot.poll(notify))
-    assert len(told) == 1 and f"approve {aid}" in told[0] and "todo_delete" in told[0]
-    run(bot.poll(notify))
-    assert len(told) == 1  # told once
-
-    async def reply(text: str) -> None:
-        pass
-
-    assert aid in run(bot.handle("approvals", reply))
-    assert run(bot.handle(f"approve {aid}", reply)).startswith("Approved todo_delete")
-    assert "already approved" in run(bot.handle(f"deny {aid}", reply))
-    assert "no request" in run(bot.handle("approve nope", reply))
-    assert rt.gate({"name": "todo"}, spec, {"title": "Buy milk"}) == "approved"
-
-
 def test_a_finished_run_is_announced_once() -> None:
     bot = FakeBot()
     said: list[str] = []
@@ -284,14 +246,14 @@ def test_a_finished_run_is_announced_once() -> None:
         said.append(text)
 
     run(bot.handle("learn todo 0.5", reply))
-    run(bot.poll(None))
+    run(bot.poll())
     assert said == []
     bot.runs_["r2"].update(status="done", cost_usd=0.03,
                            summary={"tools": [{"name": "todo_add", "status": "verified"},
                                               {"name": "todo_x", "status": "failed"}]})
-    run(bot.poll(None))
+    run(bot.poll())
     assert said == ["Run r2 (todo): done, $0.03, 1 verified tools: todo_add"] and "r2" not in bot.watched
-    run(bot.poll(None))
+    run(bot.poll())
     assert len(said) == 1
 
 
@@ -503,7 +465,7 @@ def test_whatsapp_says_later_that_a_message_did_not_arrive(server, caplog) -> No
 
 def test_chat_commands_in_the_terminal(monkeypatch) -> None:
     res = CliRunner().invoke(cli, ["chat", "try", "help"])
-    assert res.exit_code == 0 and "approve ID" in res.output
+    assert res.exit_code == 0 and "run TOOL" in res.output
     for var in ("NIGHTSKILL_SLACK_SIGNING_SECRET", "NIGHTSKILL_SLACK_BOT_TOKEN", "NIGHTSKILL_WHATSAPP_APP_SECRET"):
         monkeypatch.delenv(var, raising=False)
     res = CliRunner().invoke(cli, ["chat", "serve"])

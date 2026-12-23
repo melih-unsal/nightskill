@@ -42,8 +42,8 @@ scripts/           start the daemon on Windows (and Windows Sandbox) or macOS
 ```
 
 Next to `cli.py`, one module per feature of the command line: `hub.py` and `hub_merge.py` (the skill hub),
-`approvals.py` and `runtime/ns_runtime.py` (the policy, approvals and audit log the generated servers use),
-`heal.py` (heal, schedule, diff), `qa.py`, `record.py`, `export.py`, `chat.py` (Slack and WhatsApp),
+`safety.py` and `runtime/ns_runtime.py` (the policy and audit log the generated servers use),
+`heal.py` (heal, schedule, diff), `qa.py`, `record.py`, `export.py`, `chat.py` and `assistant.py` (Slack and WhatsApp),
 `badge.py`, `resolve.py` (the app finder), `setup_wizard.py` (`init`, `doctor --fix`), `progress.py` and
 `errors.py` (what the terminal shows).
 

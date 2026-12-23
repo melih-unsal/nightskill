@@ -13,5 +13,5 @@ description: "What is planned next for nightskill."
 - More chat platforms next to Slack and WhatsApp (Microsoft Teams, Discord).
 
 Done recently: an agent's one time becomes a tool (`teach`), teach by showing (`record`, `describe`), healing on a schedule and tool diffs (`heal`, `schedule`,
-`diff`), sharing to the hub with credit (`hub publish`, `hub contributors`), approvals and an audit log, export
+`diff`), sharing to the hub with credit (`hub publish`, `hub contributors`), policies and an audit log, export
 to other formats, QA mode, Slack and WhatsApp, the control room in the pip package, and the "learned by nightskill" badge.

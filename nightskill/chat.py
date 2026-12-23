@@ -1,7 +1,7 @@
-"""Talk to nightskill from Slack or WhatsApp: use the learned tools, start runs, approve tool calls, heal and test apps.
+"""Talk to nightskill from Slack or WhatsApp: use the learned tools, start runs, heal and test apps.
 
     nightskill chat serve                 the webhook server (Slack events and slash command, WhatsApp Cloud API)
-    nightskill chat try "approvals"       the same commands in the terminal, without a platform
+    nightskill chat try "learn todo 0.5"  the same in the terminal, without a platform
 
 In a DM, after @nightskill in a channel, or after /nightskill: what you want done, in your own words (assistant.py
 picks the learned tool), or one of these commands:
@@ -10,8 +10,6 @@ picks the learned tool), or one of these commands:
     run TOOL NAME=VALUE   call one tool, without a model
     learn APP [BUDGET] [TASK]  start a run, for one task or the whole app; you get a message when it is done
     runs | status RUN     the latest runs, or one run
-    approvals             tool calls waiting for an approval
-    approve ID | deny ID  answer one
     heal APP              test the tools of APP and repair the broken ones
     qa URL                look for bugs in a web app
     hub | search WORDS    the apps in the hub
@@ -49,7 +47,6 @@ tools [APP]  what I have learned
 run TOOL NAME=VALUE  call one tool as it is
 learn APP [BUDGET] [TASK]  start a run, for one task or the whole app (you get a message when it is done)
 runs  |  status RUN  the latest runs, or one run
-approvals  |  approve ID  |  deny ID  tool calls waiting for you
 heal APP  test the tools of APP and repair the broken ones
 qa URL  look for bugs in a web app
 hub  |  search WORDS  apps already learned
@@ -141,9 +138,7 @@ class Bot:
     api: str = field(default_factory=lambda: _api_url())
     watched: dict[str, Send] = field(default_factory=dict)  # run id -> where to say it is done
     last_status: dict[str, str] = field(default_factory=dict)
-    told_approvals: set[str] = field(default_factory=set)
     tasks: set[asyncio.Task] = field(default_factory=set)
-    waiting: dict[str, tuple[Any, Send, str]] = field(default_factory=dict)  # approval id -> job, reply, who asked
     talks: dict[str, tuple[float, list[str]]] = field(default_factory=dict)  # who -> last time, the last messages
     turn: asyncio.Lock = field(default_factory=asyncio.Lock)  # the apps are used by one request at a time
     notes: Path = field(default_factory=lambda: _runs_file())  # the runs of this computer, without the API
@@ -219,10 +214,6 @@ class Bot:
                 return await self.runs()
             if cmd == "status" and len(args) < 2:
                 return await self.status(args[0]) if args else await self.runs()
-            if cmd == "approvals" and not args:
-                return self.approvals()
-            if cmd in ("approve", "deny") and len(args) == 1:
-                return self.decide(args[0], cmd == "approve")
             if cmd == "heal" and len(args) == 1:
                 lite = [] if await self.slot_up() else ["--lite", "--no-browser"]
                 return self.job(["heal", args[0], *lite], f"Healing {args[0]}: testing its tools now.", reply)
@@ -235,7 +226,7 @@ class Bot:
             if cmd == "tools" and len(args) < 2:
                 return self.tools(args[0] if args else "")
             if cmd == "run" and args and "_" in args[0]:
-                return await self.run_tool(plain(text).split(None, 1)[1], reply, who)
+                return await self.run_tool(plain(text).split(None, 1)[1])
             return await self.ask(plain(text), reply, who)
         except httpx.HTTPError:
             return f"The nightskill API at {self.api} does not answer. Start it (docker compose up), then try again."
@@ -255,7 +246,7 @@ class Bot:
         return "\n".join(f"{name}  {len(lines)} tools" for name, lines in apps.items()) + "\n\ntools APP lists the tools of one." \
             if apps else NOTHING_LEARNED
 
-    async def run_tool(self, line: str, reply: Send, who: str) -> str:
+    async def run_tool(self, line: str) -> str:
         """`run TOOL NAME=VALUE ...`: the call as it is written, and what it returned."""
         from nightskill import assistant as A
 
@@ -274,12 +265,6 @@ class Bot:
             return str(exc)
         async with self.turn:
             out = await A.call(tool, params, child_env())
-            if request := A.waiting_for(out):
-                return self.needs_you(request, A.Job(line, waits=(tool, params)), reply, who, direct=True)
-        return self.told(out)
-
-    @staticmethod
-    def told(out: dict[str, Any]) -> str:
         if "error" in out:
             return f"That did not work: {out['error']}"
         return "\n".join(str(out[k]) for k in ("warning", "explanation", "result") if out.get(k)) or "Done."
@@ -291,48 +276,13 @@ class Bot:
         if not A.learned_tools():
             return f"I do not know '{text.split()[0]}'. {NOTHING_LEARNED}\n\n{HELP}"
         at, before = self.talks.get(who, (0.0, []))
-        return await self.go_on(A.Job(text, before=before if who and time.time() - at < TALK_S else []), reply, who)
-
-    async def go_on(self, job: Any, reply: Send, who: str) -> str:
-        from nightskill import assistant as A
-
+        job = A.Job(text, before=before if who and time.time() - at < TALK_S else [])
         async with self.turn:
             out = await A.work(job, A.learned_tools(), reply, child_env())
-            if isinstance(out, A.Stopped):
-                return self.needs_you(out.request, job, reply, who)
         if who:
             self.talks[who] = (time.time(), [*job.before, f"user: {job.text}", *(f"tool: {d[:600]}" for d in job.done[-2:]),
                                              f"you: {out}"][-12:])
         return out
-
-    def needs_you(self, request: dict[str, Any], job: Any, reply: Send, who: str, direct: bool = False) -> str:
-        """The question for an approval; the job goes on when it is given, here or with `nightskill approve`."""
-        aid = request["id"]
-        self.waiting[aid] = (job.waits if direct else job, reply, who)
-        self.told_approvals.add(aid)
-        return f"This waits for your approval:\n{approval_line(request)}\nReply approve {aid} or deny {aid}"
-
-    def go_on_after(self, aid: str) -> bool:
-        """Starts again what waited for this approval, if something did."""
-        from nightskill import assistant as A
-
-        job, reply, who = self.waiting.pop(aid, (None, None, ""))
-        if job is None:
-            return False
-
-        async def go() -> None:
-            try:
-                if isinstance(job, A.Job):
-                    await reply(await self.go_on(job, reply, who))
-                else:
-                    async with self.turn:
-                        out = await A.call(*job, child_env())
-                    await reply(self.told(out))
-            except Exception as exc:  # noqa: BLE001 - it was approved: say that it did not happen
-                await reply(f"That did not work: {exc}")
-
-        self.background(go())
-        return True
 
     async def learn(self, args: list[str], reply: Send) -> str:
         if not args:
@@ -420,32 +370,6 @@ class Bot:
                 raise
             return f"There is no run {run_id}. runs lists the latest ones."
 
-    def approvals(self) -> str:
-        from nightskill import approvals
-
-        rows = approvals.requests()
-        if not rows:
-            return "No tool call is waiting for your approval."
-        return "\n".join(approval_line(a) for a in rows[:10]) + "\n\nAnswer with: approve ID or deny ID"
-
-    def decide(self, aid: str, approve: bool) -> str:
-        from nightskill import approvals
-
-        try:
-            a = approvals.decide_request(aid, approve)
-        except KeyError:
-            return f"There is no request {aid}. approvals lists the waiting ones."
-        except ValueError as exc:
-            return str(exc)
-        self.told_approvals.add(aid)
-        if approve and self.go_on_after(aid):
-            return f"Approved {a['tool']}. Running it now."
-        if self.waiting.pop(aid, None):
-            return f"Denied {a['tool']}: it does not run."
-        if approve:
-            return f"Approved {a['tool']}: it runs once when the agent calls it again within {a['valid_minutes']} minutes."
-        return f"Denied {a['tool']}: the agent is told not to call it again."
-
     def job(self, args: list[str], started: str, reply: Send) -> str:
         async def run() -> None:
             code, out = await self.run_cli(*args)
@@ -468,9 +392,9 @@ class Bot:
         return "\n".join(f"{a['name']}  {a.get('tools_count', len(a.get('tools') or []))} tools  {a.get('title', '')}"
                          for a in apps[:20]) or "The hub is empty."
 
-    # what happens without a message: runs finishing, new approval requests --------------------------------------
+    # what happens without a message: runs finishing ---------------------------------------------------------------
 
-    async def poll(self, notify: Send | None) -> None:
+    async def poll(self) -> None:
         for run_id, reply in list(self.watched.items()):
             try:
                 r = await self._api("GET", f"/api/runs/{run_id}")
@@ -482,27 +406,6 @@ class Bot:
                     await reply(describe_run(r))
                     if r.get("status") != "paused":
                         self.watched.pop(run_id, None)
-        from nightskill import approvals
-
-        if self.waiting:  # answered with `nightskill approve`, or never
-            asked = {a["id"]: a.get("status") for a in approvals.requests(None)}
-            for aid in list(self.waiting):
-                if asked.get(aid) == "approved":
-                    self.go_on_after(aid)
-                elif asked.get(aid) != "pending":
-                    self.waiting.pop(aid, None)
-        if notify is None or self.turn.locked():  # a call of this bot asks in its own conversation
-            return
-        for a in approvals.requests():
-            if a["id"] not in self.told_approvals:
-                self.told_approvals.add(a["id"])
-                await notify("An agent is waiting for your approval:\n" + approval_line(a)
-                             + f"\nReply approve {a['id']} or deny {a['id']}")
-
-
-def approval_line(a: dict[str, Any]) -> str:
-    args = json.dumps(a.get("params") or {}, ensure_ascii=False)[:600]
-    return f"{a['id']}  {a.get('app')}  {a.get('tool')} {args}  ({a.get('why', '')[:80]})"
 
 
 def lite_result(code: int, out: str) -> dict[str, Any]:
@@ -677,22 +580,14 @@ def create_app(bot: Bot | None = None, poll_seconds: float = 5.0, inline: bool =
 
     bot = bot or Bot()
 
-    async def notify(text: str) -> None:
-        if env("NIGHTSKILL_SLACK_NOTIFY_CHANNEL"):
-            await slack_post(env("NIGHTSKILL_SLACK_NOTIFY_CHANNEL"), text)
-        if env("NIGHTSKILL_WHATSAPP_NOTIFY_TO"):
-            await whatsapp_send(env("NIGHTSKILL_WHATSAPP_NOTIFY_TO"), text)
-
-    has_notify = bool(env("NIGHTSKILL_SLACK_NOTIFY_CHANNEL") or env("NIGHTSKILL_WHATSAPP_NOTIFY_TO"))
-
     @asynccontextmanager
     async def lifespan(_: Any):
         async def loop() -> None:
             while True:
                 try:
-                    await bot.poll(notify if has_notify else None)
+                    await bot.poll()
                 except Exception:  # noqa: BLE001
-                    logging.getLogger("uvicorn.error").exception("looking for finished runs and approvals failed")
+                    logging.getLogger("uvicorn.error").exception("looking for finished runs failed")
                 await asyncio.sleep(poll_seconds)
 
         task = asyncio.create_task(loop()) if poll_seconds > 0 else None
