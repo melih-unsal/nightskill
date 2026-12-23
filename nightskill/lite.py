@@ -737,6 +737,7 @@ async def _run(target: str, opts: LiteOptions, console: Console, ui: Path | None
                "outputs": str(get_settings().outputs_dir / app_name),
                "not_learned": ((row.get("summary") or {}).get("generation") or {}).get("not_learned") or [],
                "direct": [t["name"] for t in ((row.get("summary") or {}).get("generation") or {}).get("tools") or [] if t.get("direct")],
+               "ticked": (((row.get("summary") or {}).get("generation") or {}).get("cleanup") or {}).get("ticked") or [],
                "left": (((row.get("summary") or {}).get("generation") or {}).get("cleanup") or {}).get("left") or []}
         _summary(console, out)
         if opts.keep_open:
@@ -796,6 +797,9 @@ def _summary(console: Console, out: dict[str, Any]) -> None:
     if out.get("left"):
         console.print(f"[yellow]still in the app[/]: {', '.join(out['left'])}. nightskill added these examples while it learned "
                       "and could not delete them: delete them yourself.", highlight=False)
+    if out.get("ticked"):
+        console.print(f"[yellow]not put back[/]: {'; '.join(out['ticked'])}. nightskill clicked these check boxes while it "
+                      "learned: put them back yourself.", highlight=False)
     if out.get("error"):
         console.print(f"[red]error[/]: {str(out['error'])[:500]}")
     if Path(out["outputs"]).exists():

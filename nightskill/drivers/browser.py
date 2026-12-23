@@ -344,7 +344,7 @@ SNAPSHOT_JS = r"""
     }
     const r = el.getBoundingClientRect();
     const states = [];
-    if (el.checked) states.push('checked');
+    if (el.checked || el.getAttribute('aria-checked') === 'true') states.push('checked');
     if (el.disabled || el.getAttribute('aria-disabled') === 'true') states.push('insensitive');
     if (document.activeElement === el) states.push('focused');
     if (role === 'textbox') states.push('editable');
@@ -635,6 +635,7 @@ class BrowserDriver(UIDriver):
         self._last: list[Element] = []
         self._endless: set[str] = set()  # signs of loading that did not go away (see settle)
         self._requests: dict[Any, float] = {}  # open requests -> when they started
+        self._ticks: dict[tuple[str, str, str], dict[str, Any]] | None = None  # check boxes clicked, as they were (watch_ticks)
         self._traffic: list[Any] | None = None  # the page's data requests, kept while a run looks for them (record)
         self.load_error = ""  # why the last page load failed (net::ERR_CERT_AUTHORITY_INVALID ...), or ""
         self.http_status: int | None = None  # HTTP status of the last page the main frame loaded
@@ -982,6 +983,26 @@ class BrowserDriver(UIDriver):
         except Exception:  # noqa: BLE001 - the page went on, and its body with it
             return None
 
+    def watch_ticks(self, on: bool) -> None:
+        """Notes how each check box was before it is clicked, so that learning can put it back (generation/cleanup.py)."""
+        self._ticks = (self._ticks or {}) if on else None
+
+    def ticks(self) -> list[dict[str, Any]]:
+        return list((self._ticks or {}).values())
+
+    async def _note_tick(self, loc: Any, known: Element) -> None:
+        """Only the first click on a box counts: before it, the box was as its owner left it."""
+        if self._ticks is None or known.role not in ("checkbox", "switch"):
+            return
+        row = " ".join(str(known.attrs.get("context") or "").split())
+        key = (known.role, known.name or "", row)
+        if key not in self._ticks:
+            try:
+                on = await loc.evaluate("e => e.checked === true || e.getAttribute('aria-checked') === 'true'", timeout=2000)
+            except Exception:  # noqa: BLE001 - as the last look at the page had it
+                on = "checked" in known.states
+            self._ticks[key] = {"url": self.page.url, "role": known.role, "name": known.name or "", "row": row, "on": bool(on)}
+
     def record(self, on: bool) -> None:
         """Keeps the page's data requests from now on, in memory only (generation/direct.py)."""
         self._traffic = [] if on else None
@@ -1304,6 +1325,8 @@ class BrowserDriver(UIDriver):
                 if await login_dom.guarded(self, loc):
                     return ActionResult(ok=False, error=NO_LOGIN, target=el)
             if action.kind == "click" or action.kind == "focus":
+                if action.kind == "click":
+                    await self._note_tick(loc, known)
                 await self._click(loc)
             elif action.kind == "double_click":
                 await self._click_locator(loc, count=2)

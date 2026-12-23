@@ -50,6 +50,8 @@ from nightskill.db.tables import events, runs, task_groups
 from nightskill.drivers.base import Action, Snapshot, account_mode
 from nightskill.drivers.words import SEARCH_RX, asks_to_send
 from nightskill.events import emit
+from nightskill.generation.cleanup import put_back
+from nightskill.generation.render import app_runtime_spec
 from nightskill.log import get_logger, log_context
 from nightskill.memory import l3
 from nightskill.memory.l0 import render_l0
@@ -1075,11 +1077,16 @@ async def _run_group(run_id: str, app_spec: dict[str, Any], group: dict[str, Any
                          slot={"name": slot.name, "vnc_url": slot.vnc_url})
             config = {"configurable": {**thread["configurable"], "runtime": rt}, "recursion_limit": RECURSION_LIMIT}
             snapshot = await graph.aget_state(thread) if checkpointer else None
-            if snapshot is not None and snapshot.next:
-                log.info("group_resumed", group=group["id"], next=list(snapshot.next))
-                final = await graph.ainvoke(None, config)
-            else:
-                final = await graph.ainvoke(initial_state(run_id=run_id, app_spec=app_spec, group=group, agent_id=agent_id), config)
+            if app_spec.get("kind") == "web" and hasattr(driver, "watch_ticks"):
+                await driver.watch_ticks()
+            try:
+                if snapshot is not None and snapshot.next:
+                    log.info("group_resumed", group=group["id"], next=list(snapshot.next))
+                    final = await graph.ainvoke(None, config)
+                else:
+                    final = await graph.ainvoke(initial_state(run_id=run_id, app_spec=app_spec, group=group, agent_id=agent_id), config)
+            finally:
+                await put_back(app_runtime_spec(app_spec), driver, slot.api_url, run_id)
     return final.get("result") or {}
 
 

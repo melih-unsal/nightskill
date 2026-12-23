@@ -25,7 +25,7 @@ from nightskill.events import emit
 from nightskill.agents.safety import app_rules, forbidden_by_rules
 from nightskill.generation import render as R
 from nightskill.generation.direct import find_direct
-from nightskill.generation.cleanup import clean_up, delete_tools, example_names
+from nightskill.generation.cleanup import clean_up, delete_tools, example_names, put_back, still_ticked
 from nightskill.generation.specs import (QUERY_ROLES, SEARCH_NAME, CodegenOutput, ToolSpec, acts_for_real, annotate, bulk_nobody_asked,
                                          clean_name,
                                          called_by_tests, name_the_row, no_item_named, confidence_from_evidence, reads_first, reads_only,
@@ -579,10 +579,11 @@ async def _option_siblings(app: str) -> Callable[[str], list[str]]:
     return option_siblings([list(s["elements"] or []) for s in await graph_store.all_states(app)])
 
 
-async def _typed(app: str) -> list[str]:
-    """What the explorers typed into the app."""
-    return [str((e["action"] or {}).get("text") or "") for e in await graph_store.all_edges(app)
-            if (e["action"] or {}).get("kind") == "type"]
+async def _typed(app: str, searches: bool = True) -> list[str]:
+    """What the explorers typed into the app; without `searches`, only what they may have added to it."""
+    actions = [e["action"] or {} for e in await graph_store.all_edges(app) if (e["action"] or {}).get("kind") == "type"]
+    return [str(a.get("text") or "") for a in actions if searches or not (
+        SEARCH_NAME.search(str((a.get("selector") or {}).get("name") or "")) or "search" in str((a.get("selector") or {}).get("role") or ""))]
 
 
 async def _held_data(app: str) -> Callable[[str], bool]:
@@ -1107,12 +1108,13 @@ async def generate_for_run(run_id: str, app_name: str, only: list[str] | None = 
             slot, driver = await stack.enter_async_context(pool.acquire(run_id=run_id, agent_id="verifier",
                                                                         platform=app_platform(app)))
             # Tests of many tools take long (every test restarts the app): free slots of the same system share them.
-            slots = [slot]
+            slots, drivers = [slot], [driver]
             has_free = getattr(pool, "has_free", lambda _platform: False)
             while len(slots) < max(1, get_settings().max_parallel_agents) and has_free(app_platform(app)):
-                more, _ = await stack.enter_async_context(pool.acquire(run_id=run_id, agent_id=f"verifier{len(slots) + 1}",
+                more, its = await stack.enter_async_context(pool.acquire(run_id=run_id, agent_id=f"verifier{len(slots) + 1}",
                                                                        platform=app_platform(app)))
                 slots.append(more)
+                drivers.append(its)
 
             def on_test_in(slot_name: str) -> Callable[[str], Any]:
                 async def on_test(test: str) -> None:
@@ -1149,10 +1151,16 @@ async def generate_for_run(run_id: str, app_name: str, only: list[str] | None = 
                                    for a in [*case.args, *(x for call in case.setup for x in call.args)]]
                 shards = [names[i::len(slots)] for i in range(len(slots))]
                 trace_file(server_dir).unlink(missing_ok=True)  # an earlier generation's calls are not this round's
+                if app.get("kind") == "web":
+                    for d in drivers:
+                        if hasattr(d, "watch_ticks"):
+                            await d.watch_ticks()
                 parts = await asyncio.gather(*(
                     run_pytest(server_dir, s.api_url, on_test=on_test_in(s.name), only=share if round_ or len(slots) > 1 else None,
                                timeout=max(900.0, 90.0 * len(share)))
                     for s, share in zip(slots, shards) if share))
+                for s, d in zip(slots, drivers):  # the next round finds each box as this one did
+                    await put_back(R.app_runtime_spec(app), d, s.api_url, run_id)
                 ran = {}
                 for part in parts:
                     for k, v in part.items():
@@ -1305,9 +1313,10 @@ async def generate_for_run(run_id: str, app_name: str, only: list[str] | None = 
     if not candidates and kept and e2e_result.get("reason") == "no verified tool":
         e2e_result = {"status": "skipped", "reason": "no new tool to test: the shipped tools were verified before"}
     tools_out, test_results, e2e_result = merge_previous(previous, tools_out, test_results, e2e_result)
+    cleanup["ticked"] = still_ticked(run_id, await _typed(app_name, searches=False))
     lost_tasks = not_learned(run_settings.get("targets") or [], app, tools_out)
     report = await write_report(run_id, app, tools_out, l2_items, graph, e2e_result, test_results, missing, lost_tasks,
-                                cleanup["left"])
+                                cleanup["left"], cleanup["ticked"])
     try:  # what this run's report shows about apps of its toolkit, for the next one (memory/lessons.py)
         await lesson_store.learn_from_run(run_id, app, test_results)
     except Exception as exc:  # noqa: BLE001 - lessons only help: never at the cost of the run's tools
@@ -1456,7 +1465,7 @@ def useful_facts(items: list[dict[str, Any]]) -> list[dict[str, Any]]:
 async def write_report(run_id: str, app: dict[str, Any], tools: list[dict[str, Any]], l2_items: list[dict[str, Any]],
                        graph: dict[str, Any], e2e: dict[str, Any], tests: dict[str, Any],
                        missing: list[str] | None = None, lost: list[dict[str, str]] | None = None,
-                       left: list[str] | None = None) -> Any:
+                       left: list[str] | None = None, ticked: list[str] | None = None) -> Any:
     from nightskill.agents import todo
 
     from sqlalchemy import func
@@ -1519,6 +1528,9 @@ async def write_report(run_id: str, app: dict[str, Any], tools: list[dict[str, A
     if left:
         lines += ["", "Examples nightskill added while it learned and could not delete. Delete them yourself:", ""] + [
             f"- {x}" for x in left]
+    if ticked:
+        lines += ["", "Check boxes nightskill clicked while it learned and could not put back. Put them back yourself:", ""] + [
+            f"- {x}" for x in ticked]
     if missing:
         lines += ["", "Wanted but not built (not enough evidence yet):", ""] + [f"- {m}" for m in missing]
     if danger:
