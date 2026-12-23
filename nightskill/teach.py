@@ -878,6 +878,8 @@ class Lesson:
         leave = self.way_out()
         for n, skip in enumerate(tries, 1):
             spec = build(self.app["name"], notes, self.shown, skip, source, expect, leave)
+            if self.app.get("kind") == "web":
+                spec.first_page = self.begin.get("url") or None
             why = acts_for_real(spec, own_account=self.as_you())
             if not why and spec.destructive and self.app.get("kind") == "web":
                 # A desktop app starts again from a copy; what is deleted on a site is gone, and so would be the next one.

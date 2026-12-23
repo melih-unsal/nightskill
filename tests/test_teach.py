@@ -646,3 +646,28 @@ def test_a_check_the_solver_answers_is_read_again_before_the_person_is_asked(mon
     monkeypatch.setattr(me, "wait_for_you", lambda: waited.append(True))
     me.look()
     assert me.snap.human_check == "" and waited == []  # the screen after the solver, with no check left
+
+
+def test_a_taught_tool_goes_back_to_the_page_its_lesson_began_on(monkeypatch) -> None:
+    from nightskill.runtime import ns_runtime as rt
+
+    here, launches = ["http://127.0.0.1:9/"], []  # where the site went after the first post
+    monkeypatch.setattr(rt, "snapshot", lambda: {"url": here[0]})
+    assert rt._elsewhere("https://board.example/submit") and not rt._elsewhere("https://board.example/")
+
+    def launch(app: dict, force: bool = False) -> bool:
+        launches.append(force)
+        return False
+
+    monkeypatch.setattr(rt, "launch", launch)
+    monkeypatch.setattr(rt, "run_steps", lambda steps, params: "ok")
+    monkeypatch.setattr(rt, "_look", lambda: None)
+    app = {"name": "board", "kind": "web", "url": "https://board.example/submit"}
+    spec = {"name": "post", "params": [], "steps": [{"op": "click", "role": "button", "name": "New"}],
+            "first_page": "https://board.example/submit"}
+    rt._run_tool(app, spec, {})
+    assert launches == [False, True]
+    here[0] = "http://127.0.0.1:9/submit"
+    rt._run_tool(app, spec, {})
+    rt._run_tool(app, {**spec, "first_page": None}, {})
+    assert launches == [False, True, False, False]
