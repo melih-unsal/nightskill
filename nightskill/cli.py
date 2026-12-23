@@ -303,7 +303,7 @@ def learn(
                              "without asking"),
     connect: Optional[str] = typer.Option(None, "--connect", "-c", metavar="AGENT",
                                           help="When the run ends, copy the skills into this coding agent and "
-                                          "register the MCP server: claude, codex, gemini, copilot or all"),
+                                          "register the MCP server: claude, codex, cursor, gemini, copilot or all"),
     account: Optional[bool] = typer.Option(None, "--account/--no-account", help="--lite on your own computer: "
                                            "use the app signed in as you, in a separate window (Slack, WhatsApp "
                                            "and other apps that need a sign-in). Asked by default for such apps"),
@@ -581,7 +581,7 @@ def _connect_agents(agent: str) -> list[str]:
 
         found = agents_installed()
         if not found:
-            _fail(Problem("none of Claude Code, Codex, Gemini CLI or Copilot CLI is installed here",
+            _fail(Problem("none of Claude Code, Codex, Cursor, Gemini CLI or Copilot CLI is installed here",
                           "install one of them, or leave out --connect and use nightskill install-skills later"))
         return found
     if agent not in AGENTS:
@@ -593,25 +593,20 @@ def _register_mcp(app_name: str, agent: str, server: str, sandbox_url: str = "ht
                   app_url: str | None = None, yes: bool = False, daemon: str | None = None) -> bool:
     """Registers the app's MCP server with the agent's own `mcp add` when its CLI is here (asking first), else
     prints the command. True when it was registered."""
-    import shlex
-    import shutil
-    import subprocess
+    from nightskill.generation.install import BY_FILE, agent_path, mcp_setup, register
 
-    from nightskill.generation.install import mcp_remove, mcp_setup
-
-    cmd = mcp_setup(app_name, agent, server, sandbox_url, app_url, python=sys.executable,
-                    data_dir=str(Path(get_settings().data_dir).resolve()), daemon=daemon)
-    cli = {"claude": "claude", "codex": "codex", "gemini": "gemini"}.get(agent)
-    if cli and shutil.which(cli) and (yes or typer.confirm(f"Register the MCP server with `{cli} mcp add`?", default=True)):
-        done = subprocess.run(shlex.split(cmd), capture_output=True, text=True)
-        if done.returncode != 0 and "already exists" in f"{done.stdout} {done.stderr}" and (rm := mcp_remove(app_name, agent)):
-            # Connected before (an earlier run of this app): replace it, it may point at another server path.
-            subprocess.run(shlex.split(rm), capture_output=True, text=True)
-            done = subprocess.run(shlex.split(cmd), capture_output=True, text=True)
-        if done.returncode == 0:
-            console.print("MCP server registered.")
+    how = dict(sandbox_url=sandbox_url, app_url=app_url, python=sys.executable,
+               data_dir=str(Path(get_settings().data_dir).resolve()), daemon=daemon)
+    by_file = agent in BY_FILE
+    if (by_file or shutil.which(agent)) and (yes or typer.confirm(
+            f"Add the MCP server to {agent_path(agent, 'mcp')}?" if by_file else f"Register the MCP server with `{agent} mcp add`?",
+            default=True)):
+        done, what = register(app_name, agent, server, **how)
+        if done:
+            console.print(f"MCP server registered{f' in {what}' if by_file else ''}.", soft_wrap=True, highlight=False)
             return True
-        show(console, f"`{cli} mcp add` failed: {done.stderr.strip()[:300]}", "run the command below by hand")
+        show(console, what, "run the command below by hand" if not by_file else "add the lines below by hand")
+    cmd = mcp_setup(app_name, agent, server, **how)
     console.print("Register the MCP server with:")
     print(cmd)  # plain print: a wrapped command cannot be pasted
     return False
@@ -1280,7 +1275,7 @@ def test_outputs(
 def install_skills(
     app_name: str = typer.Argument(..., metavar="APP"),
     agent: str = typer.Option("claude", "--agent", "-a",
-                              help="claude, codex, gemini, copilot, or all (every agent installed on this machine)"),
+                              help="claude, codex, cursor, gemini, copilot, or all (every agent installed on this machine)"),
     target: Optional[Path] = typer.Option(None, help="Destination folder (default: the agent's skills folder)"),
     yes: bool = typer.Option(False, "--yes", "-y", help="Do not ask for confirmation"),
 ) -> None:
@@ -1292,7 +1287,7 @@ def install_skills(
         _fail(Problem(f"unknown agent {agent!r}", f"use one of {', '.join(AGENTS)}, or all", code=2))
     agents = [a for a in AGENTS if agent_path(a, "home").exists()] if agent == "all" else [agent]
     if not agents:
-        _fail(Problem("none of Claude Code, Codex, Gemini CLI or Copilot CLI is installed here",
+        _fail(Problem("none of Claude Code, Codex, Cursor, Gemini CLI or Copilot CLI is installed here",
                       "install one of them, or copy the skills to a folder of your choice with --target"))
     dests = {a: (target or skills_dir(a)) for a in agents}
     where = ", ".join(f"{dests[a]} ({AGENTS[a]['label']})" for a in agents)
@@ -1461,7 +1456,7 @@ def hub_publish(
 @app.command("install")
 def install_from_hub(
     app_name: str = typer.Argument(..., metavar="APP"),
-    agent: str = typer.Option("claude", "--agent", "-a", help="claude, codex, gemini or copilot"),
+    agent: str = typer.Option("claude", "--agent", "-a", help="claude, codex, cursor, gemini or copilot"),
     sandbox_url: str = typer.Option("http://localhost:7001", help="The nightskill daemon the tools drive the app through"),
     app_url: str = typer.Option(None, "--app-url", help="Web apps: where the app runs for you, if not where it was learned"),
     yes: bool = typer.Option(False, "--yes", "-y", help="Do not ask for confirmation"),

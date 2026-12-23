@@ -31,7 +31,10 @@ nightskill failures [APP] [--auto-repair on]    the tools that broke in use late
 nightskill heal APP [--check-only] [--lite]      test every tool on the app now and repair the broken ones
 nightskill schedule APP --at 03:00 [--lite]      heal every day (cron, or the Task Scheduler on Windows)
 nightskill diff APP [--back N]                   what changed in the tools since an earlier version
-nightskill install-skills APP [--agent A]        copy skills to claude, codex, gemini, copilot or all (asks first)
+nightskill run TOOL [NAME=VALUE ...]             run a learned tool once, without a model
+nightskill run TOOL --from FILE                  once for each row of a CSV or Excel table (see Tables)
+nightskill ui                                    the same in the browser, with install buttons for your agents
+nightskill install-skills APP [--agent A]        copy skills to claude, codex, cursor, gemini, copilot or all (asks first)
 nightskill hub | install APP [--agent A]         apps already learned, and their skills and MCP server
 nightskill hub search WORDS                      apps and tools in the hub that match ("word count")
 nightskill hub publish APP [--dry-run]           share an app you learned: checked, then a pull request
@@ -88,7 +91,7 @@ nightskill init                                          # provider, key (checke
 nightskill learn https://your.app --lite --connect claude
 ```
 
-`--connect AGENT` (claude, codex, gemini, copilot or all) waits for the run, then copies the verified skills into the
+`--connect AGENT` (claude, codex, cursor, gemini, copilot or all) waits for the run, then copies the verified skills into the
 agent's folder, registers the MCP server with the agent's own `mcp add` (asking first, unless `--yes`), and prints a
 first thing to ask, for example `claude "Use the nightskill-todo tools to add a new task to the list by its title"`.
 

@@ -73,7 +73,7 @@ claude "Add 'buy milk' to my tasks"
 ```
 
 nightskill's own agents do the learning, on the model you pick. Your agent uses the result: `--connect` takes `claude`,
-`codex`, `gemini`, `copilot` or `all`. There is nothing to start or keep open: the tool opens the app in the background when it is first used, and closes it
+`codex`, `cursor`, `gemini`, `copilot` or `all`. There is nothing to start or keep open: the tool opens the app in the background when it is first used, and closes it
 after half an hour without use. Not sure yet? `-t "export the image as png"` learns only the tasks you name.
 
 ## How it works
@@ -186,7 +186,7 @@ nightskill record https://your.app --name refund
 
 # Use apps others already learned, or share yours
 nightskill hub search "spreadsheet"
-nightskill install homebank --agent codex     # claude, codex, gemini, copilot or all
+nightskill install homebank --agent codex     # claude, codex, cursor, gemini, copilot or all
 nightskill hub publish my-app
 
 # Keep the tools working when the app changes
@@ -200,7 +200,7 @@ nightskill badge my-app                       # a "learned by nightskill" badge 
 
 **Connecting an app later.** `--connect claude` gives the tools to Claude Code at the end of `learn`. If you left it out,
 `nightskill install-skills my-app` does the same afterwards: it copies the skills and prints the command that registers
-the tools (`--agent codex`, `gemini`, `copilot` or `all` for other agents).
+the tools (`--agent codex`, `cursor`, `gemini`, `copilot` or `all` for other agents).
 
 **Updating.** `pip install -U "nightskill[lite]"` is all. The apps you already learned update themselves, without
 learning them again.

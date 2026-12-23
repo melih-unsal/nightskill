@@ -7,6 +7,7 @@ copied as they are; only the folder and the way the MCP server is registered dif
     codex    OpenAI Codex         ~/.agents/skills   (the shared folder; Gemini CLI and Copilot CLI read it too)
     gemini   Gemini CLI           ~/.gemini/skills
     copilot  GitHub Copilot CLI   ~/.copilot/skills
+    cursor   Cursor               ~/.cursor/skills
 
 Each folder can be overridden with NIGHTSKILL_<AGENT>_SKILLS_DIR.
 """
@@ -18,6 +19,7 @@ import os
 import re
 import shlex
 import shutil
+import subprocess
 from pathlib import Path
 from typing import Any
 
@@ -30,10 +32,13 @@ AGENTS: dict[str, dict[str, str]] = {
     "claude": {"label": "Claude Code", "dir": "~/.claude/skills", "home": "~/.claude", "mcp": "~/.claude.json"},
     "codex": {"label": "Codex", "dir": "~/.agents/skills", "home": "~/.codex", "mcp": "~/.codex/config.toml",
               "note": "The shared Agent Skills folder: Gemini CLI and GitHub Copilot CLI read it too."},
+    "cursor": {"label": "Cursor", "dir": "~/.cursor/skills", "home": "~/.cursor", "mcp": "~/.cursor/mcp.json"},
     "gemini": {"label": "Gemini CLI", "dir": "~/.gemini/skills", "home": "~/.gemini", "mcp": "~/.gemini/settings.json"},
     "copilot": {"label": "GitHub Copilot CLI", "dir": "~/.copilot/skills", "home": "~/.copilot",
                 "mcp": "~/.copilot/mcp-config.json"},
 }
+# Agents without an `mcp add` command: their settings file lists the servers.
+BY_FILE = ("copilot", "cursor")
 
 
 def agent_path(agent: str, key: str) -> Path:
@@ -163,10 +168,62 @@ def _shell_path(path: str) -> str:
     return f'"{path}"' if path.startswith("$PWD") else shlex.quote(path)
 
 
+def _mcp_env(sandbox_url: str, app_url: str | None, data_dir: str | None, daemon: str | None) -> dict[str, str]:
+    return {"NIGHTSKILL_SANDBOX_URL": sandbox_url} | ({"NIGHTSKILL_APP_URL": app_url} if app_url else {}) \
+        | ({"NIGHTSKILL_DATA_DIR": data_dir} if data_dir else {}) | ({"NIGHTSKILL_DAEMON": daemon} if daemon else {})
+
+
+def _mcp_entry(agent: str, python: str, server: str, envs: dict[str, str]) -> dict[str, Any]:
+    entry: dict[str, Any] = {"command": python, "args": [server], "env": envs}
+    return {"type": "local", **entry, "tools": ["*"]} if agent == "copilot" else {"type": "stdio", **entry}
+
+
+def add_to_file(app: str, agent: str, server: str, sandbox_url: str = "http://localhost:7001", app_url: str | None = None,
+                python: str = "python", data_dir: str | None = None, daemon: str | None = None) -> Path:
+    """Registers the app's MCP server in the settings file of an agent that has no command for it. What else is in the file
+    stays, and a file that is no JSON is left alone (ValueError)."""
+    path = agent_path(agent, "mcp")
+    text = path.read_text(encoding="utf-8") if path.exists() else ""
+    try:
+        settings = json.loads(text) if text.strip() else {}
+    except ValueError:
+        settings = None
+    if not isinstance(settings, dict) or not isinstance(settings.get("mcpServers", {}), dict):
+        raise ValueError(f"{path} is not plain JSON, so it was not changed")
+    settings.setdefault("mcpServers", {})[f"nightskill-{app}"] = _mcp_entry(
+        agent, python, server, _mcp_env(sandbox_url, app_url, data_dir, daemon))
+    path.parent.mkdir(parents=True, exist_ok=True)
+    part = path.with_name(path.name + ".nightskill")
+    part.write_text(json.dumps(settings, indent=2, ensure_ascii=False) + "\n", encoding="utf-8")
+    if path.exists():
+        shutil.copymode(path, part)
+    part.replace(path)
+    return path
+
+
+def register(app: str, agent: str, server: str, **how: Any) -> tuple[bool, str]:
+    """(done, what): registers the app's MCP server with the agent itself. When that cannot be done here, `what` says why
+    or is empty (the agent's command is not on this computer); mcp_setup() gives what to run by hand."""
+    if check_agent(agent) in BY_FILE:
+        try:
+            return True, str(add_to_file(app, agent, server, **how))
+        except (OSError, ValueError) as exc:
+            return False, str(exc)
+    if not shutil.which(agent):
+        return False, ""
+    cmd = mcp_setup(app, agent, server, **how)
+    done = subprocess.run(shlex.split(cmd), capture_output=True, text=True, timeout=60)
+    if done.returncode != 0 and "already exists" in f"{done.stdout} {done.stderr}" and (rm := mcp_remove(app, agent)):
+        # Connected before (an earlier run of this app): replace it, it may point at another server path.
+        subprocess.run(shlex.split(rm), capture_output=True, text=True, timeout=60)
+        done = subprocess.run(shlex.split(cmd), capture_output=True, text=True, timeout=60)
+    return (True, f"{agent} mcp add") if done.returncode == 0 else (False, f"`{agent} mcp add` failed: {done.stderr.strip()[:300]}")
+
+
 def mcp_setup(app: str, agent: str, server: str, sandbox_url: str = "http://localhost:7001",
               app_url: str | None = None, python: str = "python", data_dir: str | None = None,
               daemon: str | None = None) -> str:
-    """How to register the app's MCP server with `agent`: a shell command, or a JSON snippet for Copilot.
+    """How to register the app's MCP server with `agent`: a shell command, or a JSON snippet for Copilot and Cursor.
 
     `server` is the path of outputs/<app>/mcp_server/server.py on the user's machine, `python` the interpreter
     that runs it there: the CLI passes its own (sys.executable), which has the server's packages, because a bare
@@ -174,8 +231,7 @@ def mcp_setup(app: str, agent: str, server: str, sandbox_url: str = "http://loca
     kept, `daemon` the options of the daemon the server starts in the background when they are not the usual ones.
     """
     name = f"nightskill-{app}"
-    envs = {"NIGHTSKILL_SANDBOX_URL": sandbox_url} | ({"NIGHTSKILL_APP_URL": app_url} if app_url else {}) \
-        | ({"NIGHTSKILL_DATA_DIR": data_dir} if data_dir else {}) | ({"NIGHTSKILL_DAEMON": daemon} if daemon else {})
+    envs = _mcp_env(sandbox_url, app_url, data_dir, daemon)
     pairs = [shlex.quote(f"{k}={v}") for k, v in envs.items()]
     path = _shell_path(server)
     py = python if python == "python" else shlex.quote(python)
@@ -186,9 +242,8 @@ def mcp_setup(app: str, agent: str, server: str, sandbox_url: str = "http://loca
         return f"codex mcp add {name} " + " ".join(f"--env {p}" for p in pairs) + f" -- {py} {path}"
     if agent == "gemini":
         return "gemini mcp add -s user " + " ".join(f"-e {p}" for p in pairs) + f" {name} {py} {path}"
-    snippet = {"mcpServers": {name: {"type": "local", "command": python, "args": [server],
-                                     "env": envs, "tools": ["*"]}}}
-    head = "# add to ~/.copilot/mcp-config.json" + (" ($PWD: your nightskill folder)" if server.startswith("$PWD") else "")
+    snippet = {"mcpServers": {name: _mcp_entry(agent, python, server, envs)}}
+    head = f"# add to {AGENTS[agent]['mcp']}" + (" ($PWD: your nightskill folder)" if server.startswith("$PWD") else "")
     return head + "\n" + json.dumps(snippet, indent=2)
 
 

@@ -1,5 +1,5 @@
 ---
-description: "Install the generated Agent Skills and MCP server into Claude Code, OpenAI Codex, Gemini CLI or GitHub Copilot CLI."
+description: "Install the generated Agent Skills and MCP server into Claude Code, OpenAI Codex, Cursor, Gemini CLI or GitHub Copilot CLI."
 ---
 
 # Use with coding agents
@@ -12,15 +12,19 @@ them, pick the agent:
 | --- | --- | --- |
 | Claude Code | `~/.claude/skills`, or `$CLAUDE_CONFIG_DIR/skills` when that is set | `claude` (default) |
 | OpenAI Codex | `~/.agents/skills` (the shared folder; Gemini CLI and Copilot CLI read it too) | `codex` |
+| Cursor | `~/.cursor/skills` | `cursor` |
 | Gemini CLI | `~/.gemini/skills` | `gemini` |
 | GitHub Copilot CLI | `~/.copilot/skills` | `copilot` |
 
 ```bash
 nightskill install-skills calculator                 # Claude Code; asks first
-nightskill install-skills calculator --agent codex   # or gemini, copilot, or all (every agent installed here)
+nightskill install-skills calculator --agent codex   # or cursor, gemini, copilot, or all (every agent installed here)
 ```
 
-or pick the agent next to "Install skills" on the Learned page. The API runs in a container that cannot see
+or open `nightskill ui` and press "Install to Claude Code", "Install to Codex", "Install to Cursor" and so on next to a tool: it copies
+the skills and registers the MCP server in one step.
+
+With the Docker stack, pick the agent next to "Install skills" on the Learned page. There the API runs in a container that cannot see
 your home folder, so there the page shows the commands to run on your machine instead, ready to copy. A skill
 keeps its own folder name (the `name` in its SKILL.md), and a folder nightskill did not write is never
 replaced. Override a folder with `NIGHTSKILL_<AGENT>_SKILLS_DIR`.
@@ -34,7 +38,9 @@ codex mcp add nightskill-calculator --env NIGHTSKILL_SANDBOX_URL=http://localhos
 gemini mcp add -s user -e NIGHTSKILL_SANDBOX_URL=http://localhost:7001 nightskill-calculator python "$PWD/outputs/calculator/mcp_server/server.py"
 ```
 
-For GitHub Copilot CLI, add the server to `~/.copilot/mcp-config.json` (`"type": "local"`, `"command": "python"`,
+Cursor keeps its servers in `~/.cursor/mcp.json`. `nightskill install calculator --agent cursor`, `learn --connect cursor` and the
+button write the entry there and leave the rest of the file as it is. The same goes for GitHub Copilot CLI and
+`~/.copilot/mcp-config.json`. By hand, add the server to `~/.copilot/mcp-config.json` (`"type": "local"`, `"command": "python"`,
 the server path in `"args"`, the same `env`); `nightskill install-skills calculator --agent copilot` prints the
 exact snippet.
 
