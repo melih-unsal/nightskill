@@ -22,6 +22,7 @@ Environment:
     NIGHTSKILL_POLICY_FILE   the policy that decides which tools run, which never
                              run (default: policy.json next to this file; see `nightskill policy`)
     NIGHTSKILL_POLICY=off    no policy, no audit log (nightskill's own tool checks use it)
+    NIGHTSKILL_KEEP_CALLS=0  do not keep the calls of the last day for `nightskill job save`
     NIGHTSKILL_AUTO_REPAIR=1 relearn a tool in the background when it breaks because the app changed (off by
                              default: a repair spends model money; `nightskill failures --auto-repair on` saves it)
     NIGHTSKILL_AUTO_REPAIR_PER_DAY   how many times a day one tool is relearned by itself (default 2)
@@ -49,7 +50,7 @@ from urllib.parse import urlparse
 
 import httpx
 
-VERSION = "0.9.16"  # of the nightskill this file came with (tests/test_updates.py: the package's own)
+VERSION = "0.9.17"  # of the nightskill this file came with (tests/test_updates.py: the package's own)
 SANDBOX_URL = os.environ.get("NIGHTSKILL_SANDBOX_URL", "http://localhost:7001").rstrip("/")
 _launched: set[str] = set()
 _moved_to = ""  # the daemon this process found on the next port, when the one at the usual address runs other apps
@@ -347,7 +348,7 @@ def launch(app: dict[str, Any], force: bool = False) -> bool:
 
     True when a desktop app this process worked in was gone (it crashed, or its window was closed) and had to be
     started again: what was not saved is lost, and the agent has to hear that."""
-    global _web_app, _app
+    global _web_app, _app, _opened
     _app = app
     _web_app = app.get("kind") == "web"  # the CAPTCHA solver only looks at web pages (solve_captchas)
     h = ensure_daemon(app)
@@ -369,6 +370,7 @@ def launch(app: dict[str, Any], force: bool = False) -> bool:
         r = c.post("/launch", json={"app": app, "keep": not force})
         if r.status_code >= 400:
             raise ToolError(f"could not launch {app['name']}: {r.text[:200]}")
+        _opened = app.get("kind") != "web" and not r.json().get("kept")
     _launched.add(app["name"])
     time.sleep(0.5)
     if sign_in(app):
@@ -432,6 +434,17 @@ def sign_in(app: dict[str, Any]) -> bool:
 
 def reset_app(app: dict[str, Any]) -> None:
     launch(app, force=True)
+
+
+def close_app(app: dict[str, Any]) -> bool:
+    """Close a desktop app that is open in its daemon, so that the next call opens it anew. Its files and settings stay
+    (reset_app clears them); what was not saved is gone. True when it was open."""
+    if app.get("kind") == "web" or ensure_daemon(app).get("app") != app["name"]:
+        return False
+    with _client() as c:
+        c.post("/close").raise_for_status()
+    _launched.discard(app["name"])
+    return True
 
 
 _settled = False  # the driver waited for the app after the last action itself (ActionResult.waited)
@@ -2747,6 +2760,36 @@ def audit(app: dict[str, Any], spec: dict[str, Any], params: dict[str, Any], ver
         pass
 
 
+KEEP_CALLS, KEEP_CALLS_S = 200, 86400  # how many calls `nightskill job save` can look back on, and how long
+KEEP_CALL_SIZE = 200_000
+
+
+def keep_call(app: dict[str, Any], spec: dict[str, Any], params: dict[str, Any], result: str, began: float) -> None:
+    """Adds a call that worked, whole and with its result, to calls.jsonl next to this file: `nightskill job save` makes one
+    command of the last ones. Only this user can read it, a day later a call is gone, and without the audit log or without
+    nightskill on this computer nothing is kept."""
+    if _off() or os.environ.get("NIGHTSKILL_KEEP_CALLS", "").lower() in ("off", "0", "false", "no") or not _nightskill() \
+            or not load_policy().get("audit", True):
+        return
+    now, path = time.time(), HERE / "calls.jsonl"
+    row = _json_row({"began": round(began, 3), "ended": round(now, 3), "app": app.get("name"), "tool": spec.get("name"),
+                     "params": params, "result": result, "opened": _opened})
+    if len(row) > KEEP_CALL_SIZE:
+        return
+    try:
+        rows = [r for r in _jsonl(path) if now - float(r.get("ended") or 0) < KEEP_CALLS_S][1 - KEEP_CALLS:]
+        tmp = path.with_name(f".calls.{os.getpid()}")
+        with os.fdopen(os.open(tmp, os.O_WRONLY | os.O_CREAT | os.O_TRUNC, 0o600), "w", encoding="utf-8") as f:
+            f.write("\n".join([*map(_json_row, rows), row]) + "\n")
+        os.replace(tmp, path)
+    except (OSError, ValueError):
+        pass
+
+
+def _json_row(row: dict[str, Any]) -> str:
+    return json.dumps(row, default=str)
+
+
 def _nothing_done(app: dict[str, Any]) -> str:
     """A call that failed before it did anything: the likeliest reason, for an app you are signed in to."""
     if not account_profile(app):
@@ -2757,6 +2800,7 @@ def _nothing_done(app: dict[str, Any]) -> str:
 
 _explanation = ""  # of the last call
 _warning = ""  # of the last call: the app was started again, what was not saved is gone
+_opened = False  # whether the last call opened the (desktop) app, and did not go on with an open one
 
 
 TURN_WAIT = 40.0  # seconds a call waits for the ones before it: agents give up on a call after about 60
@@ -2805,14 +2849,16 @@ def call_tool(app: dict[str, Any], spec: dict[str, Any], params: dict[str, Any])
     """run_tool as an agent gets it: {"result": what the tool returns} and, for a tool that acts, "explanation";
     "warning" when the app had to be started again."""
     with _turns:
+        began = time.time()
         out = run_tool(app, spec, params)
+        keep_call(app, spec, params, out, began)
         return {"result": out, **({"explanation": _explanation} if _explanation else {}),
                 **({"warning": _warning} if _warning else {})}
 
 
 def run_tool(app: dict[str, Any], spec: dict[str, Any], params: dict[str, Any]) -> str:
-    global _trace, _explanation, _warning, _sure, _answer
-    _explanation = _warning = ""
+    global _trace, _explanation, _warning, _sure, _answer, _opened
+    _explanation, _warning, _opened = "", "", False
     tracing = bool(os.environ.get("NIGHTSKILL_TRACE_FILE"))
     _trace = {"tool": spec.get("name"), "steps": [], "seen": [], "done": 0} if tracing else None
     error = ""
