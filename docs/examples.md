@@ -95,6 +95,42 @@ nightskill install homebank --agent openclaw
 nightskill install libreoffice-calc --agent openclaw
 ```
 
+## One message each: OBS Studio, Inkscape, Audacity
+
+Three apps from the hub. Each video is one recorded run of Claude Haiku 5.5 with only that app's tools, sped up 1.5 to 3 times.
+
+### OBS Studio
+
+"Set up OBS for my podcast: a profile called Podcast and a scene collection called Season 2. Make a scene Intro with the text
+"Season 2" and a scene Interview with the text "Q and A". Then turn on studio mode."
+
+<video class="ns-video" src="../videos/obs.mp4" poster="../videos/posters/obs.jpg" controls muted loop playsinline preload="none"
+       aria-label="Claude Haiku 5.5 sets up OBS Studio from one message: a profile, a scene collection, two scenes with titles and studio mode, 7 tool calls"></video>
+
+### Inkscape
+
+"Make a square sticker, 90 x 90 mm, with a QR code for https://github.com/melih-unsal/nightskill in the middle, 74 mm wide.
+Export it as /tmp/sticker.png."
+
+<video class="ns-video" src="../videos/inkscape.mp4" poster="../videos/posters/inkscape.jpg" controls muted loop playsinline preload="none"
+       aria-label="Claude Haiku 5.5 makes a QR code sticker in Inkscape from one message and exports it to PNG, 5 tool calls"></video>
+
+### Audacity
+
+"I need a test tone for my speakers: a 440 Hz sine with its peak at exactly -6 dB. Save it as tone-440.wav in the folder /tmp."
+
+<video class="ns-video" src="../videos/audacity.mp4" poster="../videos/posters/audacity.jpg" controls muted loop playsinline preload="none"
+       aria-label="Claude Haiku 5.5 makes a 440 Hz test tone with its peak at -6 dB in Audacity and saves it as WAV, 3 tool calls"></video>
+
+| One recorded run each | Tool calls | Time | Model cost | Result |
+| --- | ---: | ---: | ---: | --- |
+| OBS Studio | 7 | 30 s | $0.002 | both scenes with their titles on the recording, studio mode on |
+| Inkscape | 5 | 46 s | $0.002 | a QR reader reads the link from the exported PNG |
+| Audacity | 3 | 21 s | $0.001 | the WAV file measures 440 Hz, peak -6.0 dB |
+
+`nightskill install obs`, `nightskill install inkscape` or `nightskill install audacity` gives your agent the same tools.
+Audacity's tone is always 30 seconds long: the tool sets the frequency, not the duration.
+
 ## Furnish a flat: Sweet Home 3D
 
 nightskill learned an interior design app from its window. Then Claude furnished an empty flat with the tools. The big
