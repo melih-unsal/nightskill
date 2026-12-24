@@ -223,6 +223,24 @@ apps:
       mode. Never start a stream.
     tool_hint: add a scene, add a text source with a given text, make a scene collection, make a profile, turn on studio mode.
 
+  audacity:
+    title: Audacity
+    install_hint: install it with your package manager (apt install audacity)
+    kind: desktop
+    # Starts with an empty project: no welcome window, no search for updates, its unsaved sound in a folder of its own.
+    launch: >-
+      mkdir -p "$HOME/.config/audacity"; [ -e "$HOME/.config/audacity/audacity.cfg" ] ||
+      printf 'PrefsVersion=1.1.1r1\n[GUI]\nShowSplashScreen=0\n[Update]\nDefaultUpdatesChecking=0\n[Version]\nMajor=3\nMinor=4\nMicro=2\n[Directories]\nTempDir=%s\n' "$HOME/.audacity-tmp" > "$HOME/.config/audacity/audacity.cfg";
+      audacity
+    process: audacity
+    wm_class: Audacity
+    startup_timeout: 60
+    reset: rm -rf "$HOME/.audacity-tmp" "$HOME/.config/audacity" "$HOME/.local/share/audacity"
+    goal: >
+      Learn the sound editor: generating a tone and noise, effects on the whole track such as normalizing its peak, and
+      exporting the sound as a file.
+    tool_hint: generate a tone of a given frequency, generate noise, normalize the peak to a given level, export the sound as WAV into a folder.
+
   homebank:
     title: HomeBank
     install_hint: install it with your package manager (apt install homebank)
