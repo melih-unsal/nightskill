@@ -469,3 +469,18 @@ def test_a_settings_window_without_an_ok_is_done_and_closed(app) -> None:
     app.on_key = None
     with pytest.raises(rt.ToolError, match="is still open"):
         rt.call_tool(APP, spec, {})
+
+
+def test_a_folder_and_a_file_name_in_two_fields_are_one_file(tmp_path, monkeypatch) -> None:
+    """Audacity's export asks for them apart. The folder itself was taken for the file: saving over a file that was
+    there already left the folder unchanged, and the tool said that nothing was written."""
+    monkeypatch.setattr(rt, "_same_machine", lambda: True)
+    spec = {"name": "export_wav", "description": "Exports the sound as a WAV file.", "steps": [
+        {"op": "type", "text": "{folder}"}, {"op": "type", "text": "{file_name}"}]}
+    there = tmp_path / "tone.wav"
+    there.write_bytes(b"old")
+    was = there.stat().st_mtime_ns
+    assert rt.files_to_write(spec, {"folder": str(tmp_path), "file_name": "tone.wav"}) == {str(there): was}
+    assert rt.files_to_write(spec, {"folder": str(tmp_path), "file_name": "new.wav"}) == {str(tmp_path / "new.wav"): None}
+    assert rt.files_to_write(spec, {"folder": str(tmp_path), "file_name": "Track 1"}) == {}  # not known to be a file
+    assert rt.files_to_write(spec, {"folder": "tones", "file_name": str(there)}) == {str(there): was}

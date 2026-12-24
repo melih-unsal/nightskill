@@ -1630,7 +1630,8 @@ def _run_steps(steps: list[dict[str, Any]], params: dict[str, Any]) -> str:
             raise ToolError(f"unknown step op {op}")
         _trace_step()
         if _replaces and op in ("click", "key") and i > 1 and not _answers(steps[i:]) and any(
-                st.get("op") == "type" and _fill(st.get("text"), params) in _replaces for st in steps[:i]):
+                st.get("op") == "type" and any(_fill(st.get("text"), params) in (p, Path(p).name) for p in _replaces)
+                for st in steps[:i]):
             _replace_file()
         if not _settled:
             time.sleep(float(os.environ.get("NIGHTSKILL_STEP_DELAY", "0.15")))
@@ -1870,13 +1871,17 @@ def saved_note(files: dict[str, int | None]) -> str:
 
 def files_to_write(spec: dict[str, Any], params: dict[str, Any]) -> dict[str, int | None]:
     """The files a tool that saves or exports types the path of, with their change time before it runs (None:
-    not there yet). Only full paths on this computer: a bare name lands in the dialog's folder."""
+    not there yet). Only full paths on this computer: a bare name lands in the dialog's folder. That folder may be
+    typed as well, in a field of its own (Audacity's "Folder" and "File Name")."""
     if not WRITES_RX.search(f"{spec.get('name', '')} {spec.get('description', '')}"):
         return {}
     typed = {m for st in spec["steps"] if st.get("op") == "type" for m in re.findall(r"\{(\w+)\}", st.get("text") or "")}
     out: dict[str, int | None] = {}
-    for name in typed:
-        path = Path(str(params.get(name) or "")).expanduser()
+    paths = [Path(str(params.get(name) or "")).expanduser() for name in typed]
+    folders = [p for p in paths if p.is_absolute() and p.is_dir()]
+    if len(folders) == 1:
+        paths = [folders[0] / p if len(p.parts) == 1 and p.suffix else p for p in paths if p != folders[0]]
+    for path in paths:
         if path.is_absolute() and path.parent.is_dir():
             out[str(path)] = path.stat().st_mtime_ns if path.exists() else None
     if out and not _same_machine():
