@@ -10,16 +10,28 @@
   <a href="LICENSE"><img alt="License: Apache 2.0" src="https://img.shields.io/badge/license-Apache%202.0-8b5cf6"></a>
 </p>
 
-<h3 align="center">Learn an app once. Your coding agent then uses it with one tested tool call per task.</h3>
+<h3 align="center">Your AI does the job once. After that, it's one command, no model, $0.</h3>
+
+<p align="center"><sub>For the jobs you repeat, in apps nightskill has learned. $0 is the model cost of each run. Learning a new app uses a model once, and the apps in the hub are ready to install.</sub></p>
 
 nightskill explores a web or desktop app, even one with no API, and writes an MCP server for it: tools such as "add a
 customer" or "export the image", each tested on the real app. Claude Code, Codex, Gemini CLI, OpenClaw or any
 MCP client then makes one tool call instead of looping over screenshots.
 
 <p align="center">
-  <img src="docs/videos/flat.gif" alt="A real run, sped up: Claude Code with Haiku 5.5 furnishes an empty 45 square meter flat in Sweet Home 3D with the tools nightskill learned. 18 pieces for 2,992 of 3,000 euro, 20 tool calls, 6.5 minutes, $0.02" width="100%">
-  <br><sub>A real run, sped up. nightskill learned an interior design app from its window, then Claude furnished a flat with its tools, for $0.02. <a href="docs/videos/flat.mp4">The one minute video</a>, <a href="https://melih-unsal.github.io/nightskill/examples/#furnish-a-flat-sweet-home-3d">the numbers</a></sub>
+  <img src="docs/videos/one-command.gif" alt="A real run, sped up: OpenClaw with Haiku 5.5 makes a spending report from HomeBank in LibreOffice Calc once, for $0.007 in 88 seconds. nightskill job save makes one command of it. After a new expense, the command makes the report again with a new row and a new slice in the chart, in 48 seconds, with no model, for $0" width="100%">
+  <br><sub>A real run, sped up. OpenClaw made the report once for $0.007 with Claude Haiku 5.5. Then one command made it again on new data, with no model. <a href="docs/videos/one-command.mp4">The 38 second video</a>, <a href="https://melih-unsal.github.io/nightskill/examples/#done-once-then-one-command">the numbers</a></sub>
 </p>
+
+## Done once, then one command
+
+```bash
+nightskill job save month-report     # what your agent just did, in one app or in several
+nightskill run month-report          # the same again, with no model
+```
+
+The tool calls of a finished job become one command. What was read is read again, so a new expense in HomeBank is a new row in
+the LibreOffice table and a new slice in its chart, for $0. [More on jobs](https://melih-unsal.github.io/nightskill/jobs/).
 
 ## What your agent gets
 
@@ -101,16 +113,6 @@ nightskill run homebank_add_transaction --from bank.csv account="Cheque account"
 A learned tool runs once for each row of a CSV or Excel file. No model is asked, so it costs nothing however long the table is.
 A row that was entered is never entered again, also after Ctrl-C or a crash. `nightskill ui` does the same in the browser.
 [More on tables](https://melih-unsal.github.io/nightskill/tables/).
-
-## Done once, then one command
-
-```bash
-nightskill job save month-report     # what your agent just did, in one app or in several
-nightskill run month-report          # the same again, with no model
-```
-
-The tool calls of a finished job become one command. What was read is read again, so a new expense in HomeBank is a new row in
-the LibreOffice table and a new slice in its chart, for $0. [More on jobs](https://melih-unsal.github.io/nightskill/jobs/).
 
 ## Compared with screenshots and clicks
 
@@ -203,6 +205,11 @@ A lesson takes one to three minutes, most of it testing, and costs less than a c
   [local model](https://melih-unsal.github.io/nightskill/local-models/). nightskill has no telemetry.
 
 ## More demos
+
+<p align="center">
+  <img src="docs/videos/flat.gif" alt="A real run, sped up: Claude Code with Haiku 5.5 furnishes an empty 45 square meter flat in Sweet Home 3D with the tools nightskill learned. 18 pieces for 2,992 of 3,000 euro, 20 tool calls, 6.5 minutes, $0.02" width="100%">
+  <br><sub>A real run, sped up. nightskill learned an interior design app from its window, then Claude furnished a flat with its tools, for $0.02. <a href="docs/videos/flat.mp4">The one minute video</a>, <a href="https://melih-unsal.github.io/nightskill/examples/#furnish-a-flat-sweet-home-3d">the numbers</a></sub>
+</p>
 
 - **GIMP**, learned by itself in 2 h 16 min for $2.94: 108 tools. Claude then made five remixes of the Mona Lisa.
   [Video](docs/videos/gimp-short.mp4), [numbers](https://melih-unsal.github.io/nightskill/examples/#remix-the-mona-lisa-gimp)
