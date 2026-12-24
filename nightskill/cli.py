@@ -2086,8 +2086,8 @@ def _run_job(job: Any, tools: dict, given: dict[str, str], dry_run: bool) -> Non
         app_name = job.steps[ran.done]["app"]
         _fail(Problem(ran.error, f"{ran.done} of {total} steps were done. If {app_name} changed, nightskill heal {app_name} repairs "
                                  "its tools; the job needs no change"))
-    if tools[job.steps[-1]["tool"]].spec.get("read_only"):
-        console.print(escape(ran.result), highlight=False)
+    for answer in ran.answers:
+        console.print(escape(answer), highlight=False)
     console.print(f"Done: {total} calls in {ran.seconds:.0f} s. No model was asked, so it cost $0.", highlight=False)
 
 

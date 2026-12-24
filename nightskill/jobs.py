@@ -21,6 +21,7 @@ import yaml
 
 from nightskill import job_fill as F
 from nightskill.assistant import BadArguments, Tool, arguments, shown
+from nightskill.runtime.ns_runtime import hints
 from nightskill.table_run import Worker
 
 GAP_S = 300  # a call that came longer after the one before it belongs to another job
@@ -127,15 +128,26 @@ def make(name: str, calls: list[dict[str, Any]], tools: dict[str, Tool], inputs:
 
 
 def folder() -> Path:
+    """Where jobs are saved. Installed from PyPI the data folder is the one nightskill runs in, but a command has to work
+    from any folder: then it is ~/.nightskill/jobs."""
+    from nightskill.config import INSTALLED, ROOT, get_settings
+
+    data = Path(get_settings().data_dir)
+    return Path.home() / ".nightskill" / "jobs" if INSTALLED and data == ROOT / "data" else data / "jobs"
+
+
+def folders() -> list[Path]:
+    """`folder()`, then the data folder, where 0.9.18 and 0.9.19 saved them."""
     from nightskill.config import get_settings
 
-    return Path(get_settings().data_dir) / "jobs"
+    return list(dict.fromkeys([folder(), Path(get_settings().data_dir) / "jobs"]))
 
 
 def path(name: str) -> Path:
     if not re.fullmatch(r"[A-Za-z0-9][A-Za-z0-9_-]{0,63}", name):
         raise JobError(f"{name!r} is not a name for a job: use letters, digits, - and _")
-    return folder() / f"{name}.yaml"
+    files = [f / f"{name}.yaml" for f in folders()]
+    return next((f for f in files if f.exists()), files[0])
 
 
 def save(job: Job) -> Path:
@@ -176,7 +188,7 @@ def load(name: str) -> Job | None:
 
 
 def names() -> list[str]:
-    return sorted(f.stem for f in folder().glob("*.yaml"))
+    return sorted({f.stem for d in folders() for f in d.glob("*.yaml")})
 
 
 def told(job: Job, tools: dict[str, Tool]) -> list[str]:
@@ -213,6 +225,7 @@ class Ran:
     seconds: float = 0.0
     error: str = ""  # why it stopped
     result: str = ""  # of the last step
+    answers: list[str] = field(default_factory=list)  # what was only looked up: no later step uses it
 
 
 def check(job: Job, tools: dict[str, Tool], given: dict[str, str]) -> dict[str, str]:
@@ -233,6 +246,7 @@ def run(job: Job, tools: dict[str, Tool], given: dict[str, str], tell: Callable[
     seen: dict[int, list[F.Record]] = {}
     ends: dict[str, int] = {}
     apps: dict[str, Any] = {}
+    used = {s.get("from") for step in job.steps for v in step["args"].values() if isinstance(v, dict) for s in v["fill"].values()}
     try:
         for i, step in enumerate(job.steps, 1):
             tool, at = tools[step["tool"]], time.monotonic()
@@ -260,6 +274,8 @@ def run(job: Job, tools: dict[str, Tool], given: dict[str, str], tell: Callable[
                 return ran
             seen[i] = F.records(ran.result)[0]
             ran.done = i
+            if hints(tool.spec)[0] and i not in used:
+                ran.answers.append(ran.result)
             tell(i, shown(tool, args), time.monotonic() - at)
         return ran
     finally:
