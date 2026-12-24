@@ -322,7 +322,7 @@ def look(app: dict[str, Any], specs: list[dict[str, Any]]) -> dict[str, dict[str
                 with rt._client() as c:
                     c.post("/traffic", json={"on": True}).raise_for_status()
                     began = time.monotonic()
-                    output = rt.run_tool(app, spec, call)  # noqa: B023 - called in this round only
+                    output = rt.run_tool(app, spec, call, keep=False)  # noqa: B023 - called in this round only
                     took = time.monotonic() - began
                     seen = c.get("/traffic").raise_for_status().json()
                     c.post("/traffic", json={"on": False})

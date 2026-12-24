@@ -135,7 +135,7 @@ def test_reading_a_number(value, mark, number):
 def server(tmp_path, monkeypatch):
     monkeypatch.setattr(rt, "HERE", tmp_path)
     monkeypatch.setattr(rt, "_off", lambda: False)
-    monkeypatch.setattr(rt, "run_tool", lambda app, spec, params: params.get("text", ""))
+    monkeypatch.setattr(rt, "_run_tool", lambda app, spec, params: params.get("text", ""))
     return tmp_path
 
 
@@ -148,6 +148,13 @@ def test_calls_are_kept_whole_for_a_day(server, monkeypatch):
     now = time.time()
     monkeypatch.setattr(rt.time, "time", lambda: now + rt.KEEP_CALLS_S + 60)
     rt.call_tool({"name": "book"}, {"name": "add"}, {"text": "new"})
+    assert len((server / "calls.jsonl").read_text().splitlines()) == 1
+
+
+def test_the_calls_of_a_server_from_an_older_nightskill_are_kept_too(server):
+    """It calls run_tool itself: `job save` found nothing after the demo and with 12 apps of the hub."""
+    assert rt.run_tool({"name": "book"}, {"name": "add"}, {"text": "x"}) == "x"
+    rt.run_tool({"name": "book"}, {"name": "add"}, {"text": "of a test"}, keep=False)
     assert len((server / "calls.jsonl").read_text().splitlines()) == 1
 
 
@@ -164,7 +171,7 @@ def test_a_call_that_failed_is_not_kept(server, monkeypatch):
     def fails(*_):
         raise rt.ToolError("no")
 
-    monkeypatch.setattr(rt, "run_tool", fails)
+    monkeypatch.setattr(rt, "_run_tool", fails)
     with pytest.raises(rt.ToolError):
         rt.call_tool({"name": "book"}, {"name": "add"}, {})
     assert not (server / "calls.jsonl").exists()
