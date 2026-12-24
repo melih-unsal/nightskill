@@ -1086,6 +1086,8 @@ def _fields(snap: dict[str, Any]) -> dict[str, Any]:
         if (e["role"] not in FIELD_ROLES or not name or name in out or re.search(r"(^|/)(nav|tr|thead|tbody|li)\d+(/|$)", path)
                 or (" " not in name and re.search(r"[-_\d]", name)) or name.startswith("--")):
             continue
+        if "insensitive" in (e.get("states") or []) and not re.search(r"[^\W0]", str(e.get("value") or "")) and e["role"] == "spin button":
+            continue  # greyed out at 0.000: the size of a selection when nothing is selected, not a size
         if e["role"] in ("checkbox", "check box", "switch"):
             out[name] = "checked" in (e.get("states") or [])
         else:
@@ -2334,13 +2336,13 @@ def _shot() -> bytes | None:
         return None
 
 
-def drawn_note(blank: bytes | None, wait: float = 3.0) -> str:
+def drawn_note(blank: bytes | None, wait: float = 3.0, least: int | None = None) -> str:
     """What an agent is told after a tool whose effect no text shows (a sound wave, a shape), instead of "nothing is
     different"."""
     end = time.monotonic() + wait
     while blank is not None and (now := _shot()) is not None:
         try:
-            changed = drew(blank, now)
+            changed = drew(blank, now, least) if least else drew(blank, now)
         except ImportError:  # a server that runs without Pillow
             return ""
         if changed:
@@ -2366,6 +2368,7 @@ def picture() -> bytes:
     return r.content
 
 
+PICTURE = 3000  # pixels: more than a button under the mouse
 DRAWN = 300  # pixels: a caret is some 30, a word of a title is several hundred
 
 
@@ -3019,8 +3022,9 @@ def _run_tool(app: dict[str, Any], spec: dict[str, Any], params: dict[str, Any])
         _replaces[:] = [p for p, was in files.items() if was is not None]
         _files.clear()
         _files.update(files)
-        drawn = tell and app.get("kind") != "web" and any(t.get("drawn") for t in spec.get("tests") or [])
-        blank = _shot() if drawn else None
+        desktop = tell and app.get("kind") != "web"
+        drawn = desktop and any(t.get("drawn") for t in spec.get("tests") or [])
+        blank = _shot() if desktop else None
         out = (run_outward if spec.get("untested") else run_steps)(chosen(spec, prepared(spec), params), params)
         reads = [st for st in spec["steps"] if st.get("op") == "read"]
         if check_done(spec, before, files) and reads and (reads[-1].get("source") or "text0") in ("window", "text0"):
@@ -3034,6 +3038,8 @@ def _run_tool(app: dict[str, Any], spec: dict[str, Any], params: dict[str, Any])
             _explanation = explain(first, _seen[1] if _seen and time.monotonic() - _seen[0] < 0.5 else _look())
             if drawn and (note := drawn_note(blank)):
                 _explanation = note if _explanation == SAME else f"{_explanation}; {note}"
+            elif _explanation == SAME and (note := drawn_note(blank, 0, PICTURE)) and "same" not in note:
+                _explanation = note  # a page that was resized: no text says so, and "nothing is different" was wrong
     except ToolError as exc:
         # The sandbox answered, the app did not do what the tool expects: the app may have changed.
         if _trace is not None:
