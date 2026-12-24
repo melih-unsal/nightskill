@@ -202,3 +202,27 @@ def test_every_app_in_the_hub_passes_the_publish_check() -> None:
     for d in sorted((ROOT / "outputs").iterdir()):
         if (d / "mcp_server" / "tool_specs.json").exists():
             assert hub.check(d) == [], d.name
+
+
+def test_a_download_waits_when_github_is_busy_and_leaves_no_half_app(tmp_path, monkeypatch):
+    real, asked, waited, broken = httpx.Client, [], [], []
+
+    def answer(request):
+        asked.append(request.url.path)
+        if broken and request.url.path.endswith("tool_specs.json"):
+            return httpx.Response(404)
+        if len(asked) == 1:
+            return httpx.Response(429, headers={"retry-after": "7"})
+        return httpx.Response(503) if len(asked) == 2 else httpx.Response(200, content=b"x")
+
+    files = ["mcp_server/server.py", "mcp_server/tool_specs.json"]
+    monkeypatch.setattr(hub, "repo_outputs", lambda: None)
+    monkeypatch.setattr(hub, "entry", lambda name: {"name": name, "files": files})
+    monkeypatch.setattr(hub.time, "sleep", waited.append)
+    monkeypatch.setattr(hub.httpx, "Client", lambda **kw: real(transport=httpx.MockTransport(answer), **kw))
+    out = hub.fetch("todo", tmp_path / "one")
+    assert waited == [7, 2] and all((out / f).read_bytes() == b"x" for f in files)
+    broken.append(True)
+    with pytest.raises(httpx.HTTPStatusError):
+        hub.fetch("todo", tmp_path / "two")
+    assert not (tmp_path / "two").exists()
