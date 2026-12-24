@@ -95,6 +95,22 @@ nightskill install homebank --agent openclaw
 nightskill install libreoffice-calc --agent openclaw
 ```
 
+## Done once, then one command
+
+<video class="ns-video" src="../videos/one-command.mp4" poster="../videos/posters/one-command.jpg" controls muted loop playsinline preload="none"
+       aria-label="OpenClaw makes a spending report from HomeBank in LibreOffice Calc once for $0.007; nightskill job save makes one command of it, and the command makes the report again with a new expense in it, for $0"></video>
+
+An agent did the job once, and [`nightskill job save`](jobs.md) made one command of its five tool calls. Between the two runs an
+expense in a new category was added in HomeBank.
+
+| The same report | Time | Model cost | Rows in the table |
+| --- | ---: | ---: | --- |
+| OpenClaw with Claude Haiku 5.5, 11 calls | 88 s | $0.007 | 5 categories, total 16337.30 |
+| `nightskill run spending-report`, 5 calls | 48 s | $0 | 6 categories, total 18337.20 |
+
+One take each, on HomeBank's example file. The table, the range of the chart and the total were made again from what HomeBank showed.
+The cost of learning the two apps happened once before and is not in the table.
+
 ## One message each: OBS Studio, Inkscape, Audacity
 
 Three apps from the hub. Each video is one recorded run of Claude Haiku 5.5 with only that app's tools, sped up 1.5 to 3 times.

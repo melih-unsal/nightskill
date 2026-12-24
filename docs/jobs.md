@@ -15,6 +15,12 @@ nightskill run month-report          # the same again, with no model
 `job save` takes the calls the agent made last with the learned tools, in one app or in several, and makes one command of them.
 `run` makes those calls again and prints how long each took. It costs nothing, however often you run it.
 
+<video class="ns-video" src="../videos/one-command.mp4" poster="../videos/posters/one-command.jpg" controls muted loop playsinline preload="none"
+       aria-label="OpenClaw makes a spending report from HomeBank in LibreOffice Calc once for $0.007; nightskill job save makes one command of it, and the command makes the report again with a new expense in it, for $0"></video>
+
+One real take, sped up: OpenClaw makes the report once with Claude Haiku 5.5, for $0.007 in 88 seconds. Then the same job is one
+command: 48 seconds, no model, and an expense that was added in between is a new row and a new slice.
+
 ## New data, new result
 
 It is not a replay of old text. The agent read a report like this one in HomeBank:
