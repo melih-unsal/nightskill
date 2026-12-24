@@ -115,6 +115,18 @@ passed. nightskill's time includes starting GIMP; its server has 128 tools, from
 Computer use, browser-use and Playwright MCP have a model decide the steps while the task runs. That is the better choice
 for something you do once. nightskill is for the apps your agent uses again and again.
 
+## One message, two apps
+
+<p align="center">
+  <img src="docs/videos/openclaw.gif" alt="A real run, sped up where the badge says so: one message to OpenClaw, and it reads the spending per category in HomeBank, makes a table and a chart in LibreOffice Calc and saves a PDF. 1:32 minutes, $0.006, 6 calls to app tools" width="100%">
+  <br><sub>A real run of <a href="https://docs.openclaw.ai">OpenClaw</a> with Claude Haiku 5.5 on HomeBank's example data, sped up where the badge says so, and cut: 1:32 minutes, $0.006. <a href="docs/videos/openclaw.mp4">The 40 second video</a>, <a href="https://melih-unsal.github.io/nightskill/examples/#one-message-two-apps-openclaw">the numbers</a></sub>
+</p>
+
+```bash
+nightskill install homebank --agent openclaw
+nightskill install libreoffice-calc --agent openclaw
+```
+
 ## Do it once, and it is a tool
 
 <p align="center">
