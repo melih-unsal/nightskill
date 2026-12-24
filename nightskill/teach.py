@@ -415,6 +415,27 @@ def app_for(target: str) -> dict[str, Any]:
     raise TeachError(f"unknown app {target!r}: pass a link (https://...) or a name from `nightskill apps`")
 
 
+def own_slot(first: int = 121, many: int = 20) -> tuple[int, Any]:
+    """The number of a private desktop that no other lesson uses now, and the open file that keeps it. Each number is a
+    home folder of its own: two office apps with one home are one app, and the reset of one closes the other."""
+    from nightskill.config import get_settings
+
+    folder = Path(get_settings().data_dir) / "private-desktop"
+    folder.mkdir(parents=True, exist_ok=True)
+    for number in range(first, first + many):
+        lock = (folder / f"slot{number}.lock").open("w")
+        try:
+            import fcntl
+
+            fcntl.flock(lock, fcntl.LOCK_EX | fcntl.LOCK_NB)
+            return number, lock
+        except ImportError:  # Windows has no private desktop
+            return number, lock
+        except OSError:
+            lock.close()
+    raise TeachError(f"{many} lessons run at the same time already: wait for one to end")
+
+
 class Slot:
     """A nightskill daemon of its own for the lesson, so an app you or your agent have open is never touched. A desktop
     app on Windows or macOS has one screen, yours: there it is the daemon you started, as for `nightskill learn`."""
@@ -441,6 +462,10 @@ class Slot:
             free.bind(("127.0.0.1", 0))
             port = free.getsockname()[1]
         self.url = f"http://127.0.0.1:{port}"
+        self.lock: Any = None
+        if "--private" in options:
+            number, self.lock = own_slot()
+            options = [*options, "--slot", str(number)]
         self.log = Path(tempfile.gettempdir()) / f"nightskill-teach-{port}.log"
         with self.log.open("wb") as out:
             self.proc = subprocess.Popen([sys.executable, "-m", "nightskill", "daemon", *options, "--port", str(port), "--idle", "60"],
@@ -469,6 +494,8 @@ class Slot:
                 self.proc.wait(15)
             except subprocess.TimeoutExpired:
                 self.proc.kill()
+        if self.lock is not None:
+            self.lock.close()
 
 
 def differs(one: bytes, two: bytes) -> bool:

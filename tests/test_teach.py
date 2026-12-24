@@ -87,6 +87,19 @@ def test_a_desktop_app_on_windows_or_macos_is_shown_on_the_daemon_you_started(mo
     assert T.os.environ["NIGHTSKILL_SANDBOX_URL"] == "http://127.0.0.1:7001"
 
 
+def test_lessons_at_the_same_time_have_a_home_folder_each(tmp_path, monkeypatch) -> None:
+    from nightskill import config
+
+    monkeypatch.setattr(config, "get_settings", lambda: SimpleNamespace(data_dir=tmp_path))
+    one, held = T.own_slot()
+    two, other = T.own_slot()
+    assert (one, two) == (121, 122)
+    held.close()
+    again, third = T.own_slot()
+    assert again == 121  # a lesson that ended gives its place back
+    other.close(), third.close()
+
+
 def test_one_thing_is_one_input() -> None:
     twice = [T.Input(name="search", value="Bed", other="Desk"), T.Input(name="piece", value="Bed", other="Lamp")]
     notes = T.Notes(name="add", description="Adds.", inputs=twice)
