@@ -295,3 +295,91 @@ def test_a_send_that_cannot_be_seen_is_not_called_sent(monkeypatch: pytest.Monke
     # no message typed before the click (a delete, a like): the tool's own reading, as before
     click = [{"op": "click", "role": "button", "name": "Like"}, {"op": "read", "source": "texts"}]
     assert rt.run_outward(click, {}) == "Yükleniyor"
+
+
+def test_a_daemon_that_was_killed_is_started_again_and_the_agent_hears_it(
+        machine: str, site: Any, monkeypatch: pytest.MonkeyPatch, chromium: None) -> None:
+    """OpenClaw stops everything its MCP servers started, with SIGKILL when it has to: the next call opens the app
+    again."""
+    import signal
+
+    url, _ = site
+    app = {"name": "chat", "title": "Chat", "kind": "web", "url": url}
+    rt.launch(app)
+    pid = next(int(p.name) for p in Path("/proc").iterdir() if p.name.isdigit() and _cmdline(p).endswith(
+        "\0".join(["--port", machine.rsplit(":", 1)[1], "--idle", "30"])))
+    os.kill(pid, signal.SIGKILL)
+    deadline = time.monotonic() + 10
+    while rt.health() is not None and time.monotonic() < deadline:
+        time.sleep(0.1)
+    assert rt.health() is None
+    rt.launch(app)
+    assert rt.health()["app"] == "chat" and rt.snapshot()["elements"]
+
+
+def _cmdline(p: Path) -> str:
+    try:
+        return (p / "cmdline").read_text().rstrip("\0")
+    except OSError:
+        return ""
+
+
+@pytest.fixture
+def desks(monkeypatch: pytest.MonkeyPatch) -> dict[int, dict[str, Any]]:
+    """Private desktops by port, without a display: what their daemons would say."""
+    up: dict[int, dict[str, Any]] = {}
+
+    def start(app: dict[str, Any], port: int, url: str, slot: int = 101) -> dict[str, Any]:
+        up[port] = {"slot": slot, "platform": "linux", "private": True, "for": app["name"], "app": None}
+        return up[port]
+
+    for name in ("NIGHTSKILL_AUTOSTART", "NIGHTSKILL_DAEMON"):
+        monkeypatch.delenv(name, raising=False)
+    monkeypatch.setenv("NIGHTSKILL_SANDBOX_URL", "http://localhost:7001")
+    monkeypatch.setattr(rt.sys, "platform", "linux")
+    monkeypatch.setattr(rt, "_moved_to", "")
+    monkeypatch.setattr(rt, "_start_daemon", start)
+    monkeypatch.setattr(rt, "health", lambda base="": up.get(int((base or rt._base_url()).rsplit(":", 1)[1])))
+    return up
+
+
+def test_a_second_app_gets_a_desktop_of_its_own(desks: dict[int, dict[str, Any]], monkeypatch: pytest.MonkeyPatch) -> None:
+    """Two apps at once: on one desktop, opening HomeBank closed Calc with the table that was not saved in it."""
+    calc, bank = {"name": "calc", "kind": "desktop"}, {"name": "bank", "kind": "desktop"}
+
+    def session(app: dict[str, Any]) -> str:  # each MCP server is a process of its own
+        monkeypatch.setattr(rt, "_moved_to", "")
+        assert rt.ensure_daemon(app)["for"] == app["name"]
+        desks[int(rt._base_url().rsplit(":", 1)[1])]["app"] = app["name"]
+        return rt._base_url()[-4:]
+
+    assert [session(calc), session(bank), session(calc), session(bank)] == ["7001", "7002", "7001", "7002"]
+    assert desks[7001]["slot"] != desks[7002]["slot"]  # and a HOME of its own
+    del desks[7001]  # Calc's daemon stopped: HomeBank stays where it is, and Calc starts a new one
+    assert [session(bank), session(calc)] == ["7002", "7001"]
+
+
+def test_a_desktop_you_share_is_used_by_every_app(desks: dict[int, dict[str, Any]], monkeypatch: pytest.MonkeyPatch) -> None:
+    desks[7001] = {"slot": 1, "platform": "linux", "app": "calc"}  # the Docker desktop, or an older daemon
+    assert rt.ensure_daemon({"name": "bank", "kind": "desktop"})["slot"] == 1
+    desks[7001]["private"] = True
+    monkeypatch.setenv("NIGHTSKILL_AUTOSTART", "0")  # no other one may be started
+    assert rt.ensure_daemon({"name": "bank", "kind": "desktop"})["slot"] == 1
+
+
+def test_an_app_whose_daemon_stopped_is_told_as_gone(monkeypatch: pytest.MonkeyPatch) -> None:
+    class Client:
+        def __enter__(self) -> Any:
+            return self
+
+        def __exit__(self, *a: Any) -> bool:
+            return False
+
+        def post(self, *a: Any, **k: Any) -> Any:
+            return type("R", (), {"status_code": 200, "text": ""})()
+
+    monkeypatch.setattr(rt, "_client", Client)
+    monkeypatch.setattr(rt.time, "sleep", lambda s: None)
+    monkeypatch.setattr(rt, "_launched", {"paint"})
+    monkeypatch.setattr(rt, "ensure_daemon", lambda a: {"app": None, "open": False})  # a new daemon, with nothing open
+    assert rt.launch({"name": "paint", "kind": "desktop"}) is True
