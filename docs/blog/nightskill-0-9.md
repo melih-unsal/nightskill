@@ -102,6 +102,11 @@ claude mcp add nightskill-teach -- nightskill teach --mcp
 - **Codex does not give up on the tests.** It waits 60 seconds for a tool; `save_tool` now answers after 40 at the
   latest, and the new `test_result` brings the rest.
 
+## 0.9.19: a steadier download
+
+- `nightskill install` and `nightskill demo` wait and ask again when GitHub answers that it is busy, and write an app only when
+  all of its files are here. Before, a download that broke off left half an app.
+
 ## 0.9.18: one command, no model
 
 - **`nightskill job save NAME`** makes one command of what your agent just did with the learned tools, in one app or across
