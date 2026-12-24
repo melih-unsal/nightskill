@@ -26,6 +26,7 @@ import shutil
 import socket
 import sys
 import time
+from pathlib import Path
 from typing import Any
 
 import uvicorn
@@ -334,8 +335,10 @@ def create_app(slot: int, web_only: bool = False) -> FastAPI:
                     await drv.launch(body.app)
             else:
                 # A previous instance is killed so every launch starts from a clean, known state.
+                # One that has ended left its settings behind (OBS keeps the scenes a test made): those go too, when
+                # they are this slot's own.
                 drv.app = body.app
-                if await _running(drv, body.app):
+                if await _running(drv, body.app) or (body.app.get("reset") and not body.keep and _own_home()):
                     await drv.reset()
                 else:
                     await drv.launch(body.app)
@@ -436,6 +439,11 @@ def create_app(slot: int, web_only: bool = False) -> FastAPI:
         return Response(content=png, media_type="image/png")
 
     return api
+
+
+def _own_home() -> bool:
+    """Whether the apps of this slot have a HOME of their own (serve --private), not yours."""
+    return os.environ.get("NIGHTSKILL_PRIVATE_DESKTOP") == "1" and "private-desktop" in Path.home().parts
 
 
 async def _running(drv: UIDriver, app: dict[str, Any]) -> bool:

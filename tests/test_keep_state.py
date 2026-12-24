@@ -156,3 +156,46 @@ def test_a_desktop_app_stays_as_the_last_session_left_it(monkeypatch) -> None:
         assert c.post("/launch", json={"app": app}).status_code == 200  # a test
         assert c.post("/launch", json={"app": {**app, "name": "inkscape"}, "keep": True}).status_code == 200
     assert calls[:2] == ["launch", "reset"] and "kept" not in calls
+
+
+def test_a_test_starts_clean_although_the_app_has_ended(monkeypatch, tmp_path) -> None:
+    """The scenes a lesson made in OBS were still there when its test began, because the lesson had closed OBS."""
+    from fastapi.testclient import TestClient
+
+    from nightskill.sandbox import daemon
+
+    calls: list[str] = []
+
+    class Desktop:
+        app: dict[str, Any] = {}
+
+        async def launch(self, app: dict[str, Any]) -> None:
+            calls.append("launch")
+
+        async def reset(self) -> None:
+            calls.append("reset")
+
+        async def running(self) -> bool:
+            return False
+
+        async def close(self) -> None:
+            return None
+
+    async def no_samples() -> None:
+        return None
+
+    monkeypatch.delenv("NIGHTSKILL_DAEMON_TOKEN", raising=False)
+    monkeypatch.setattr(daemon, "make_driver", lambda app: Desktop())
+    monkeypatch.setattr(daemon, "fresh_samples", no_samples, raising=False)
+    app = {"name": "obs", "kind": "desktop", "launch": "obs", "reset": "rm -rf ~/.config/obs-studio"}
+
+    def start(home, private: str, **body: Any) -> str:  # noqa: ANN001
+        monkeypatch.setenv("HOME", str(home))
+        monkeypatch.setenv("NIGHTSKILL_PRIVATE_DESKTOP", private)
+        with TestClient(daemon.create_app(303), raise_server_exceptions=False) as c:
+            assert c.post("/launch", json={"app": app, **body}).status_code == 200
+        return calls[-1]
+    own = tmp_path / "private-desktop" / "slot1"
+    assert start(own, "1") == "reset"
+    assert start(own, "1", keep=True) == "launch"  # an agent's session: the work of the last one stays
+    assert start(tmp_path, "1") == "launch" and start(own, "0") == "launch"  # your own HOME
