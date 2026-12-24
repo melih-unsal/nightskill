@@ -93,7 +93,7 @@ def draw_strokes(text: str | None) -> list[list[tuple[float, float]]]:
     return strokes
 
 # Web element hints shown to the agent, in this order (see BrowserDriver).
-WEB_HINTS = ("detail", "icon", "css", "href", "placeholder", "type", "unit", "options", "context", "expanded", "required", "repeat")
+WEB_HINTS = ("detail", "icon", "css", "href", "placeholder", "type", "unit", "options", "context", "expanded", "required", "repeat", "hint")
 
 
 SHORT_ID = re.compile(r"^e\d+\s+")
@@ -452,6 +452,26 @@ def _selected_first(same: list[Element]) -> Element:
     return same[0]
 
 
+BUTTON_ROLES = ("push button", "toggle button", "button")
+
+
+def name_apart(elements: list[Element], groups: dict[str, str]) -> None:
+    """Buttons with one name in different panels of a window are told apart by the panel: OBS has an "Add" under Scenes and
+    an "Add" under Sources, and every click went to the first. That one keeps its name, for the tools that know it; the
+    other one is "Add (Sources)". `groups`: the names of the panels, by their paths."""
+    first: dict[tuple[str, str, str], str] = {}
+    for e in elements:
+        if e.role not in BUTTON_ROLES or not e.name:
+            continue
+        parts = e.path.split(".")
+        group = next((g for n in range(len(parts) - 1, 1, -1) if (g := groups.get(".".join(parts[:n])))), "")
+        if not group:
+            continue
+        e.attrs["group"] = group
+        if first.setdefault((e.window or "", e.role, e.name), group) != group:
+            e.attrs["plain"], e.name = e.name, f"{e.name} ({group})"
+
+
 def resolve_selector(elements: list[Element], selector: dict[str, Any]) -> Element | None:
     """Find an element by path first, then by role and name. Used by every driver."""
     if not selector:
@@ -467,7 +487,10 @@ def resolve_selector(elements: list[Element], selector: dict[str, Any]) -> Eleme
             if e.path == path and e.role == role and (not name or e.name == name):
                 return e
     if name:
-        exact = [e for e in elements if e.role == role and e.name == name]
+        exact = [e for e in elements if e.role == role and name in (e.name, e.attrs.get("plain"))]
+        if not exact and role in BUTTON_ROLES and (part := re.fullmatch(r"(.+) \((.+)\)", str(name))):
+            # "Add (Sources)" while the other panel's Add is hidden: then it is called "Add" (name_apart).
+            exact = [e for e in elements if e.role == role and (e.name, e.attrs.get("group")) == part.groups()]
         if exact:
             # Of several alike, one that can be used: a filter with four rows of the same fields has only the first enabled.
             return _selected_first([e for e in exact if "insensitive" not in e.states] or exact)
