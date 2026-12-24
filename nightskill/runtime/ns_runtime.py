@@ -886,6 +886,8 @@ def _read(step: dict[str, Any], params: dict[str, Any]) -> str:
         if source == "items" and any((e.get("attrs") or {}).get("drawn") for e in snap.get("elements", [])):
             return _json(_items(snap))
         records = _records(snap)
+        if not snap.get("tables") and (sheet := sheet_rows(snap)):  # its entries are the cells' addresses: no answer
+            return _json(_with_headers(sheet))
         return _json(records if records or (records is not None and not _items(snap)) else _items(snap))
     if source == "fields":
         fields = _fields(snap)
@@ -906,6 +908,8 @@ def _read(step: dict[str, Any], params: dict[str, Any]) -> str:
         return "checked" if "checked" in (el.get("states") or []) else "unchecked"
     if source == "element":
         want = _selector(step, params)
+        if want["role"] == "table cell" and (ends := cell_range(want["name"])):
+            return _json(sheet_rows(snap, ends))
         same = [e for e in snap.get("elements", []) if e["role"] == want["role"]]
         found = [e for e in same if not want["name"] or e["name"] == want["name"]]
         label = re.match(r"^([^:]{2,40}):\s+\S", want["name"])
@@ -949,6 +953,55 @@ def _in_front(snap: dict[str, Any]) -> dict[str, Any]:
     front = {**snap, "elements": [e for e in snap.get("elements") or [] if e.get("window") == window],
              "tables": [t for t in snap.get("tables") or [] if t.get("window") == window]}
     return front if front["tables"] or _items(front) else snap
+
+
+_CELL = re.compile(r"([A-Z]{1,3})([1-9]\d{0,6})")
+
+
+def _cell_at(address: str) -> tuple[int, int] | None:
+    """(row, column) of a cell's address from 0: 'B2' is (1, 1). None for anything else."""
+    m = _CELL.fullmatch((address or "").strip().upper())
+    if not m:
+        return None
+    col = 0
+    for ch in m[1]:
+        col = col * 26 + ord(ch) - ord("A") + 1
+    return int(m[2]) - 1, col - 1
+
+
+def cell_range(address: str) -> tuple[int, int, int, int] | None:
+    """(top, left, bottom, right) of a range of a sheet, 'A1:C5'."""
+    a, colon, b = (address or "").partition(":")
+    one, two = _cell_at(a), _cell_at(b)
+    if not colon or one is None or two is None:
+        return None
+    return min(one[0], two[0]), min(one[1], two[1]), max(one[0], two[0]), max(one[1], two[1])
+
+
+def sheet_cells(snap: dict[str, Any]) -> dict[str, str]:
+    """The cells of a sheet that hold a value, by their address."""
+    return {e["name"]: str(e["value"]) for e in snap.get("elements") or []
+            if e.get("role") == "table cell" and e.get("value") not in (None, "") and _cell_at(e.get("name") or "")}
+
+
+def sheet_rows(snap: dict[str, Any], ends: tuple[int, int, int, int] | None = None) -> list[list[str]]:
+    """The values of a range of the sheet on the screen, row by row; without a range, from the first cell that holds a
+    value to the last."""
+    cells = {at: v for a, v in sheet_cells(snap).items() if (at := _cell_at(a))}
+    if ends is None:
+        if not cells:
+            return []
+        ends = (min(r for r, _ in cells), min(c for _, c in cells), max(r for r, _ in cells), max(c for _, c in cells))
+    top, left, bottom, right = ends
+    return [[cells.get((r, c), "") for c in range(left, right + 1)] for r in range(top, bottom + 1)]
+
+
+def _with_headers(rows: list[list[str]]) -> list[Any]:
+    """Rows as records keyed by the first one, when that reads as headers; else as they are."""
+    head = rows[0]
+    if len(rows) < 2 or not all(head) or len(set(head)) < len(head) or any(re.fullmatch(r"[-+\d.,\s%$€£]+", h) for h in head):
+        return rows
+    return [dict(zip(head, r)) for r in rows[1:]]
 
 
 def _items(snap: dict[str, Any]) -> list[str]:
@@ -1486,6 +1539,12 @@ def human_check() -> str:
             "before you call a tool again") if asks else ""
 
 
+def _answers(steps: list[dict[str, Any]]) -> bool:
+    """Whether the tool's next step answers the question about the file itself (its own "Replace", learned with it)."""
+    after = next((st for st in steps if st.get("op") != "wait"), {})
+    return after.get("op") == "click" and bool(_REPLACE_RX.match(str(after.get("name") or "")))
+
+
 def _run_steps(steps: list[dict[str, Any]], params: dict[str, Any]) -> str:
     output = "ok"
     global _uploading
@@ -1539,12 +1598,6 @@ def _run_steps(steps: list[dict[str, Any]], params: dict[str, Any]) -> str:
             shown = snapshot() if asks else {}
             res = _act({"kind": op, "selector": sel, "text": _fill(step.get("text"), params)})
             if asks:
-def _answers(steps: list[dict[str, Any]]) -> bool:
-    """Whether the tool's next step answers the question about the file itself (its own "Replace", learned with it)."""
-    after = next((st for st in steps if st.get("op") != "wait"), {})
-    return after.get("op") == "click" and bool(_REPLACE_RX.match(str(after.get("name") or "")))
-
-
                 _see_it_through(shown, sel["name"], _item_of(steps[:i], params))
             if op == "select" or step.get("state"):
                 _note_change(step, res, step.get("state") or _fill(step.get("text"), params))
@@ -1572,6 +1625,9 @@ def _answers(steps: list[dict[str, Any]]) -> bool:
         else:
             raise ToolError(f"unknown step op {op}")
         _trace_step()
+        if _replaces and op in ("click", "key") and i > 1 and not _answers(steps[i:]) and any(
+                st.get("op") == "type" and _fill(st.get("text"), params) in _replaces for st in steps[:i]):
+            _replace_file()
         if not _settled:
             time.sleep(float(os.environ.get("NIGHTSKILL_STEP_DELAY", "0.15")))
         if i - 1 == path_end and path:
@@ -1625,9 +1681,6 @@ def _shown_as(sel: dict[str, Any], choices: list[str]) -> dict[str, Any]:
     folded = {c.strip().lower() for c in choices}
     while True:
         try:
-        if _replaces and op in ("click", "key") and i > 1 and not _answers(steps[i:]) and any(
-                st.get("op") == "type" and _fill(st.get("text"), params) in _replaces for st in steps[:i]):
-            _replace_file()
             snap = snapshot()
         except Exception:  # noqa: BLE001 - the step itself says what is wrong
             return sel
@@ -1991,6 +2044,9 @@ def screen_changes(before: dict[str, Any], after: dict[str, Any]) -> list[str]:
             out.append(f"{next((v for v in row.values() if v and v == key[1]), key[1])}: {', '.join(diff[:6])}")
     now_tables = {k[0] for k in rows_now}
     out += [f"row {k[1]!r} is gone" for k in rows_was if k[0] in now_tables and k not in rows_now]
+    cells_was, cells_now = sheet_cells(before), sheet_cells(after)
+    out += [f"cell {a}: {cells_was.get(a) or 'empty'} -> {cells_now.get(a) or 'empty'}"[:120]
+            for a in [*cells_now, *(a for a in cells_was if a not in cells_now)] if cells_was.get(a) != cells_now.get(a)][:40]
     val_was, val_now = _values(before), _values(after)
     out += [f"{k[1]}: {val_was[k] or 'empty'} -> {v or 'empty'}" for k, v in val_now.items() if k in val_was and val_was[k] != v]
     lists_was = [e["name"] for e in before.get("elements") or [] if e.get("role") in _LIST_ROLES and e.get("name")]
@@ -2789,6 +2845,7 @@ def _run_tool(app: dict[str, Any], spec: dict[str, Any], params: dict[str, Any])
         first = _just_seen() or _look()
         before = (list(first.get("windows") or []), first.get("window_title") or "") if first else None
         files = files_to_write(spec, params)
+        _replaces[:] = [p for p, was in files.items() if was is not None]
         out = (run_outward if spec.get("untested") else run_steps)(chosen(spec, prepared(spec), params), params)
         reads = [st for st in spec["steps"] if st.get("op") == "read"]
         if check_done(spec, before, files) and reads and (reads[-1].get("source") or "text0") in ("window", "text0"):
@@ -2818,4 +2875,3 @@ def _run_tool(app: dict[str, Any], spec: dict[str, Any], params: dict[str, Any])
 
 if _renew_myself():  # nightskill was updated: this session already runs the new file
     exec(compile(Path(__file__).read_text(encoding="utf-8"), __file__, "exec"), globals())
-        _replaces[:] = [p for p, was in files.items() if was is not None]

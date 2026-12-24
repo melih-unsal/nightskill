@@ -345,6 +345,40 @@ def test_a_sheet_lists_the_cells_on_screen_that_hold_a_value(monkeypatch):
     assert atspi._shown_cells(table) == [0, 16384, 16386, 2 * 16384, 3 * 16384]
 
 
+def test_a_filter_hides_rows_and_the_ones_below_are_still_listed(monkeypatch):
+    import sys
+    import types
+
+    from nightskill.drivers import atspi
+
+    monkeypatch.setitem(sys.modules, "pyatspi", types.SimpleNamespace(STATE_SHOWING="showing", STATE_FOCUSED="focused"))
+
+    def cell(r: int, c: int):  # noqa: ANN202
+        on = r < 30 and c < 3 and r not in (2, 3, 4)
+        return types.SimpleNamespace(
+            getState=lambda: types.SimpleNamespace(contains=lambda s: on and s == "showing"),
+            queryText=lambda: types.SimpleNamespace(getText=lambda a, b: "x" if c == 0 and r in (0, 1, 2, 3, 5) else ""))
+
+    table = types.SimpleNamespace(queryTable=lambda: types.SimpleNamespace(nRows=1000, nColumns=10, getAccessibleAt=cell))
+    assert atspi._shown_cells(table) == [0, 10, 50]
+
+
+def test_the_ends_of_a_range():
+    from nightskill.drivers.atspi import range_ends
+
+    assert range_ends("B2:D6") == ((1, 1), (5, 3))
+    assert range_ends("B2") is None and range_ends("a:b") is None and range_ends("") is None
+
+
+def test_a_table_is_typed_cell_by_cell(monkeypatch):
+    from nightskill.drivers import atspi
+
+    did: list[str] = []
+    monkeypatch.setattr(atspi, "xdotool", lambda *a: did.append(a[-1] if a[0] == "type" else "+".join(a[2:])) or "")
+    atspi.type_in_cells("Item\tPrice\nFood\t12.50\n")
+    assert did == ["Item", "Delete+Tab", "Price", "Delete+Return", "Food", "Delete+Tab", "12.50", "Delete+Return"]
+
+
 def test_a_cell_address_gives_its_row_and_column():
     from nightskill.drivers.atspi import cell_index
 
@@ -387,7 +421,8 @@ def test_an_empty_cell_on_screen_is_found_by_its_address_and_filled(monkeypatch)
     assert drv._cell("Z99") == (None, None)  # not on screen
     res = drv._act_sync(Action(kind="type", selector={"role": "table cell", "name": "C7"}, text="=2+3", clear=True))
     assert res.ok
-    # A click on the cell, Delete (never ctrl+a: that selects the whole sheet), the text, then Return to end the edit.
+    # A click on the cell, Delete (never ctrl+a: that selects the whole sheet), the text, Delete once more (what the sheet
+    # offers to complete it with), then Return to end the edit.
     assert [k for k in keys if k[0] in ("click", "key", "type")] == [
         ("click", "--delay", "0", "1"), ("key", "--clearmodifiers", "Delete"), ("type", "--delay", "25", "--", "=2+3"),
         ("key", "--clearmodifiers", "Delete", "Return")]

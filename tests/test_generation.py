@@ -357,6 +357,23 @@ def test_runtime_reads_a_sheet_cell_by_its_address(monkeypatch):
     assert rt._read({"source": "element", "role": "table cell", "name": "B9"}, {}) == ""  # not listed: empty
 
 
+def test_runtime_reads_a_sheet_as_rows(monkeypatch):
+    from nightskill.runtime import ns_runtime as rt
+
+    def cell(name, value):  # noqa: ANN001, ANN202
+        return {"role": "table cell", "name": name, "value": value}
+    sheet = {"elements": [cell("B2", "Item"), cell("C2", "Price"), cell("B3", "Bread"), cell("C3", "3.2"), cell("B4", "Milk"),
+                          cell("A9", None)], "texts": [], "tables": []}
+    monkeypatch.setattr(rt, "snapshot", lambda: sheet)
+    assert json.loads(rt._read({"source": "rows"}, {})) == [{"Item": "Bread", "Price": "3.2"}, {"Item": "Milk", "Price": ""}]
+    # a range is a list of rows, with what is empty in it
+    ranged = {"source": "element", "role": "table cell", "name": "{range}"}
+    assert json.loads(rt._read(ranged, {"range": "C2:B4"})) == [["Item", "Price"], ["Bread", "3.2"], ["Milk", ""]]
+    # what a tool wrote into the sheet is told by the cells' addresses
+    before = {"elements": [cell("B2", "Item")], "texts": [], "tables": []}
+    assert "cell C2: empty -> Price" in rt.screen_changes(before, sheet)
+
+
 def test_a_tool_may_name_any_cell_of_a_sheet():
     spec = S.ToolSpec.model_validate({
         "name": "calc_put", "description": "Use to put a value.", "returns": "value", "evidence": [1],
