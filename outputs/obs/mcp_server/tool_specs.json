@@ -1,0 +1,764 @@
+{
+  "obs_add_text_source": {
+    "name": "obs_add_text_source",
+    "description": "Adds a text source with the given name and text to the current scene of OBS Studio and shows it on the canvas. Returns the new source in the Sources list with its text set.",
+    "params": [
+      {
+        "name": "source_name",
+        "type": "string",
+        "description": "name of the new text source (for example Title)",
+        "options": null,
+        "optional": false,
+        "default": null
+      },
+      {
+        "name": "text",
+        "type": "string",
+        "description": "text the source shows (for example Hello world)",
+        "options": null,
+        "optional": false,
+        "default": null
+      }
+    ],
+    "steps": [
+      {
+        "op": "click",
+        "role": "push button",
+        "name": "Add (Sources)",
+        "text": null,
+        "keys": null,
+        "param": null,
+        "clear": false,
+        "seconds": null,
+        "source": null,
+        "state": null,
+        "css": null,
+        "row": null,
+        "optional": false,
+        "mode": null,
+        "when": null,
+        "record": null
+      },
+      {
+        "op": "click",
+        "role": "menu item",
+        "name": "Text (FreeType 2)",
+        "text": null,
+        "keys": null,
+        "param": null,
+        "clear": false,
+        "seconds": null,
+        "source": null,
+        "state": null,
+        "css": null,
+        "row": null,
+        "optional": false,
+        "mode": null,
+        "when": null,
+        "record": null
+      },
+      {
+        "op": "type",
+        "role": "text",
+        "name": null,
+        "text": "{source_name}",
+        "keys": null,
+        "param": null,
+        "clear": true,
+        "seconds": null,
+        "source": null,
+        "state": null,
+        "css": null,
+        "row": null,
+        "optional": false,
+        "mode": null,
+        "when": null,
+        "record": null
+      },
+      {
+        "op": "click",
+        "role": "push button",
+        "name": "OK",
+        "text": null,
+        "keys": null,
+        "param": null,
+        "clear": false,
+        "seconds": null,
+        "source": null,
+        "state": null,
+        "css": null,
+        "row": null,
+        "optional": false,
+        "mode": null,
+        "when": null,
+        "record": null
+      },
+      {
+        "op": "type",
+        "role": "text",
+        "name": null,
+        "text": "{text}",
+        "keys": null,
+        "param": null,
+        "clear": true,
+        "seconds": null,
+        "source": null,
+        "state": null,
+        "css": null,
+        "row": null,
+        "optional": false,
+        "mode": null,
+        "when": null,
+        "record": null
+      },
+      {
+        "op": "click",
+        "role": "push button",
+        "name": "OK",
+        "text": null,
+        "keys": null,
+        "param": null,
+        "clear": false,
+        "seconds": null,
+        "source": null,
+        "state": null,
+        "css": null,
+        "row": null,
+        "optional": false,
+        "mode": null,
+        "when": null,
+        "record": null
+      },
+      {
+        "op": "read",
+        "role": null,
+        "name": null,
+        "text": null,
+        "keys": null,
+        "param": null,
+        "clear": false,
+        "seconds": null,
+        "source": "rows",
+        "state": null,
+        "css": null,
+        "row": null,
+        "optional": false,
+        "mode": null,
+        "when": null,
+        "record": null
+      }
+    ],
+    "returns": "what the app shows after the last step",
+    "tests": [
+      {
+        "args": [
+          {
+            "name": "source_name",
+            "value": "Title"
+          },
+          {
+            "name": "text",
+            "value": "Hello world"
+          }
+        ],
+        "setup": [],
+        "expect_contains": "Title",
+        "expect_equals": null,
+        "check": null,
+        "contrast": null,
+        "options": null,
+        "done": false,
+        "drawn": false
+      },
+      {
+        "args": [
+          {
+            "name": "source_name",
+            "value": "Subtitle"
+          },
+          {
+            "name": "text",
+            "value": "Good morning"
+          }
+        ],
+        "setup": [],
+        "expect_contains": "Subtitle",
+        "expect_equals": null,
+        "check": null,
+        "contrast": null,
+        "options": null,
+        "done": false,
+        "drawn": false
+      }
+    ],
+    "evidence": [],
+    "confidence": 1.0,
+    "confidence_why": "",
+    "capability": null,
+    "read_only": false,
+    "destructive": false,
+    "destructive_why": null,
+    "never": null,
+    "form": null,
+    "untested": null,
+    "direct": null,
+    "plan": [
+      "open the Add menu under Sources",
+      "choose the Text (FreeType 2) source type",
+      "name the new source {source_name}",
+      "create the text source and open its properties",
+      "enter the text in the Text field",
+      "confirm the text with OK, closing the properties"
+    ],
+    "first_page": null
+  },
+  "obs_create_scene_collection": {
+    "name": "obs_create_scene_collection",
+    "description": "Creates a new OBS scene collection with the given name through the Scene Collection menu and switches to it. Returns the app showing the new collection as the active one.",
+    "params": [
+      {
+        "name": "collection_name",
+        "type": "string",
+        "description": "name of the new scene collection (for example Interviews)",
+        "options": null,
+        "optional": false,
+        "default": null
+      }
+    ],
+    "steps": [
+      {
+        "op": "click",
+        "role": "menu item",
+        "name": "Scene Collection",
+        "text": null,
+        "keys": null,
+        "param": null,
+        "clear": false,
+        "seconds": null,
+        "source": null,
+        "state": null,
+        "css": null,
+        "row": null,
+        "optional": false,
+        "mode": null,
+        "when": null,
+        "record": null
+      },
+      {
+        "op": "click",
+        "role": "menu item",
+        "name": "New",
+        "text": null,
+        "keys": null,
+        "param": null,
+        "clear": false,
+        "seconds": null,
+        "source": null,
+        "state": null,
+        "css": null,
+        "row": null,
+        "optional": false,
+        "mode": null,
+        "when": null,
+        "record": null
+      },
+      {
+        "op": "type",
+        "role": "text",
+        "name": null,
+        "text": "{collection_name}",
+        "keys": null,
+        "param": null,
+        "clear": true,
+        "seconds": null,
+        "source": null,
+        "state": null,
+        "css": null,
+        "row": null,
+        "optional": false,
+        "mode": null,
+        "when": null,
+        "record": null
+      },
+      {
+        "op": "click",
+        "role": "push button",
+        "name": "OK",
+        "text": null,
+        "keys": null,
+        "param": null,
+        "clear": false,
+        "seconds": null,
+        "source": null,
+        "state": null,
+        "css": null,
+        "row": null,
+        "optional": false,
+        "mode": null,
+        "when": null,
+        "record": null
+      },
+      {
+        "op": "read",
+        "role": null,
+        "name": null,
+        "text": null,
+        "keys": null,
+        "param": null,
+        "clear": false,
+        "seconds": null,
+        "source": "window",
+        "state": null,
+        "css": null,
+        "row": null,
+        "optional": false,
+        "mode": null,
+        "when": null,
+        "record": null
+      }
+    ],
+    "returns": "what the app shows after the last step",
+    "tests": [
+      {
+        "args": [
+          {
+            "name": "collection_name",
+            "value": "Interviews"
+          }
+        ],
+        "setup": [],
+        "expect_contains": "Interviews",
+        "expect_equals": null,
+        "check": null,
+        "contrast": null,
+        "options": null,
+        "done": false,
+        "drawn": false
+      },
+      {
+        "args": [
+          {
+            "name": "collection_name",
+            "value": "Podcasts"
+          }
+        ],
+        "setup": [],
+        "expect_contains": "Podcasts",
+        "expect_equals": null,
+        "check": null,
+        "contrast": null,
+        "options": null,
+        "done": false,
+        "drawn": false
+      }
+    ],
+    "evidence": [],
+    "confidence": 1.0,
+    "confidence_why": "",
+    "capability": null,
+    "read_only": false,
+    "destructive": false,
+    "destructive_why": null,
+    "never": null,
+    "form": null,
+    "untested": null,
+    "direct": null,
+    "plan": [
+      "open the Scene Collection menu to find the new collection option",
+      "open the New scene collection dialog from the Scene Collection submenu",
+      "enter the name of the new scene collection",
+      "confirm the new scene collection name"
+    ],
+    "first_page": null
+  },
+  "obs_add_scene": {
+    "name": "obs_add_scene",
+    "description": "Adds a new scene with the given name to the Scenes panel of OBS Studio and lists it there. Returns the updated list of scenes.",
+    "params": [
+      {
+        "name": "scene_name",
+        "type": "string",
+        "description": "name of the new scene (for example Intro)",
+        "options": null,
+        "optional": false,
+        "default": null
+      }
+    ],
+    "steps": [
+      {
+        "op": "click",
+        "role": "push button",
+        "name": "Add",
+        "text": null,
+        "keys": null,
+        "param": null,
+        "clear": false,
+        "seconds": null,
+        "source": null,
+        "state": null,
+        "css": null,
+        "row": null,
+        "optional": false,
+        "mode": null,
+        "when": null,
+        "record": null
+      },
+      {
+        "op": "type",
+        "role": "text",
+        "name": null,
+        "text": "{scene_name}",
+        "keys": null,
+        "param": null,
+        "clear": true,
+        "seconds": null,
+        "source": null,
+        "state": null,
+        "css": null,
+        "row": null,
+        "optional": false,
+        "mode": null,
+        "when": null,
+        "record": null
+      },
+      {
+        "op": "click",
+        "role": "push button",
+        "name": "OK",
+        "text": null,
+        "keys": null,
+        "param": null,
+        "clear": false,
+        "seconds": null,
+        "source": null,
+        "state": null,
+        "css": null,
+        "row": null,
+        "optional": false,
+        "mode": null,
+        "when": null,
+        "record": null
+      },
+      {
+        "op": "read",
+        "role": null,
+        "name": null,
+        "text": null,
+        "keys": null,
+        "param": null,
+        "clear": false,
+        "seconds": null,
+        "source": "rows",
+        "state": null,
+        "css": null,
+        "row": null,
+        "optional": false,
+        "mode": null,
+        "when": null,
+        "record": null
+      }
+    ],
+    "returns": "what the app shows after the last step",
+    "tests": [
+      {
+        "args": [
+          {
+            "name": "scene_name",
+            "value": "Intro"
+          }
+        ],
+        "setup": [],
+        "expect_contains": "Intro",
+        "expect_equals": null,
+        "check": null,
+        "contrast": null,
+        "options": null,
+        "done": false,
+        "drawn": false
+      },
+      {
+        "args": [
+          {
+            "name": "scene_name",
+            "value": "Gameplay"
+          }
+        ],
+        "setup": [],
+        "expect_contains": "Gameplay",
+        "expect_equals": null,
+        "check": null,
+        "contrast": null,
+        "options": null,
+        "done": false,
+        "drawn": false
+      }
+    ],
+    "evidence": [],
+    "confidence": 1.0,
+    "confidence_why": "",
+    "capability": null,
+    "read_only": false,
+    "destructive": false,
+    "destructive_why": null,
+    "never": null,
+    "form": null,
+    "untested": null,
+    "direct": null,
+    "plan": [
+      "open the Add Scene dialog from the Scenes panel",
+      "name the new scene {scene_name} in the dialog",
+      "confirm the name so the scene is added to the list"
+    ],
+    "first_page": null
+  },
+  "obs_turn_on_studio_mode": {
+    "name": "obs_turn_on_studio_mode",
+    "description": "Turns Studio Mode on in OBS Studio by clicking its checkbox in the Controls dock, which shows the preview and program panes side by side. Returns the app with Studio Mode enabled.",
+    "params": [],
+    "steps": [
+      {
+        "op": "click",
+        "role": "check box",
+        "name": "Studio Mode",
+        "text": null,
+        "keys": null,
+        "param": null,
+        "clear": false,
+        "seconds": null,
+        "source": null,
+        "state": null,
+        "css": null,
+        "row": null,
+        "optional": false,
+        "mode": null,
+        "when": null,
+        "record": null
+      },
+      {
+        "op": "read",
+        "role": null,
+        "name": null,
+        "text": null,
+        "keys": null,
+        "param": null,
+        "clear": false,
+        "seconds": null,
+        "source": "texts",
+        "state": null,
+        "css": null,
+        "row": null,
+        "optional": false,
+        "mode": null,
+        "when": null,
+        "record": null
+      }
+    ],
+    "returns": "what the app shows after the last step",
+    "tests": [
+      {
+        "args": [],
+        "setup": [],
+        "expect_contains": "Preview: Scene",
+        "expect_equals": null,
+        "check": null,
+        "contrast": null,
+        "options": null,
+        "done": false,
+        "drawn": false
+      }
+    ],
+    "evidence": [],
+    "confidence": 1.0,
+    "confidence_why": "",
+    "capability": null,
+    "read_only": false,
+    "destructive": false,
+    "destructive_why": null,
+    "never": null,
+    "form": null,
+    "untested": null,
+    "direct": null,
+    "plan": [
+      "Click the Studio Mode checkbox in the Controls dock to enable it, which opens the preview and program panes"
+    ],
+    "first_page": null
+  },
+  "obs_create_profile": {
+    "name": "obs_create_profile",
+    "description": "Creates a new OBS Studio profile with the given name from the Profile menu, without the auto-configuration wizard. Returns the app with the new profile active.",
+    "params": [
+      {
+        "name": "profile_name",
+        "type": "string",
+        "description": "name of the new profile (for example Podcast)",
+        "options": null,
+        "optional": false,
+        "default": null
+      }
+    ],
+    "steps": [
+      {
+        "op": "click",
+        "role": "menu item",
+        "name": "Profile",
+        "text": null,
+        "keys": null,
+        "param": null,
+        "clear": false,
+        "seconds": null,
+        "source": null,
+        "state": null,
+        "css": null,
+        "row": null,
+        "optional": false,
+        "mode": null,
+        "when": null,
+        "record": null
+      },
+      {
+        "op": "click",
+        "role": "menu item",
+        "name": "New",
+        "text": null,
+        "keys": null,
+        "param": null,
+        "clear": false,
+        "seconds": null,
+        "source": null,
+        "state": null,
+        "css": null,
+        "row": null,
+        "optional": false,
+        "mode": null,
+        "when": null,
+        "record": null
+      },
+      {
+        "op": "type",
+        "role": "text",
+        "name": null,
+        "text": "{profile_name}",
+        "keys": null,
+        "param": null,
+        "clear": true,
+        "seconds": null,
+        "source": null,
+        "state": null,
+        "css": null,
+        "row": null,
+        "optional": false,
+        "mode": null,
+        "when": null,
+        "record": null
+      },
+      {
+        "op": "click",
+        "role": "check box",
+        "name": "Show auto-configuration wizard",
+        "text": null,
+        "keys": null,
+        "param": null,
+        "clear": false,
+        "seconds": null,
+        "source": null,
+        "state": "off",
+        "css": null,
+        "row": null,
+        "optional": false,
+        "mode": null,
+        "when": null,
+        "record": null
+      },
+      {
+        "op": "click",
+        "role": "push button",
+        "name": "OK",
+        "text": null,
+        "keys": null,
+        "param": null,
+        "clear": false,
+        "seconds": null,
+        "source": null,
+        "state": null,
+        "css": null,
+        "row": null,
+        "optional": false,
+        "mode": null,
+        "when": null,
+        "record": null
+      },
+      {
+        "op": "read",
+        "role": null,
+        "name": null,
+        "text": null,
+        "keys": null,
+        "param": null,
+        "clear": false,
+        "seconds": null,
+        "source": "window",
+        "state": null,
+        "css": null,
+        "row": null,
+        "optional": false,
+        "mode": null,
+        "when": null,
+        "record": null
+      }
+    ],
+    "returns": "what the app shows after the last step",
+    "tests": [
+      {
+        "args": [
+          {
+            "name": "profile_name",
+            "value": "Podcast"
+          }
+        ],
+        "setup": [],
+        "expect_contains": "Podcast",
+        "expect_equals": null,
+        "check": null,
+        "contrast": null,
+        "options": null,
+        "done": false,
+        "drawn": false
+      },
+      {
+        "args": [
+          {
+            "name": "profile_name",
+            "value": "Streaming"
+          }
+        ],
+        "setup": [],
+        "expect_contains": "Streaming",
+        "expect_equals": null,
+        "check": null,
+        "contrast": null,
+        "options": null,
+        "done": false,
+        "drawn": false
+      }
+    ],
+    "evidence": [],
+    "confidence": 1.0,
+    "confidence_why": "",
+    "capability": null,
+    "read_only": false,
+    "destructive": false,
+    "destructive_why": null,
+    "never": null,
+    "form": null,
+    "untested": null,
+    "direct": null,
+    "plan": [
+      "open the Profile menu to find New",
+      "open the Add Profile dialog",
+      "enter the profile name in the name field",
+      "untick the auto-configuration wizard so it does not start",
+      "confirm the dialog to create the profile"
+    ],
+    "first_page": null
+  }
+}
