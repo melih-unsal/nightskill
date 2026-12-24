@@ -185,6 +185,18 @@ def detours(shown: list[Shown]) -> set[int]:
     return out if len(out) < len(shown) else set()
 
 
+def without_keys_lost(shown: list[Shown], skip: set[int]) -> set[int]:
+    """`skip` without the clicks right before a key that stays: a click on a row that was selected already changes nothing
+    to see, and it is why ctrl+a selects the rows. The tests may pass without it, when the app has the keyboard there
+    after a start and not later."""
+    out = set(skip)
+    for i in sorted(skip, reverse=True):
+        after = next((s for n, s in enumerate(shown) if n > i and n not in out), None)
+        if shown[i].op in ("click", "double_click") and after is not None and after.op == "key" and "escape" not in (after.keys or "").lower():
+            out.discard(i)
+    return out
+
+
 # What it means: the notes a model writes from the actions and the pictures, or the agent itself ---------------------
 
 
@@ -1099,6 +1111,7 @@ class Lesson:
         back = detours(self.shown)
         tries: list[set[int]] = []
         for skip in (unneeded | back | still, back, set()):  # the shortest first; everything that was done at last
+            skip = without_keys_lost(self.shown, skip)
             if len(skip) < len(self.shown) and skip not in tries:
                 tries.append(skip)
         out: dict[str, Any] = {"ok": False, "where": self.where()}
