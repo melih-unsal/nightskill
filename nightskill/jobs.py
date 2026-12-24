@@ -202,6 +202,16 @@ def told(job: Job, tools: dict[str, Tool]) -> list[str]:
     return out
 
 
+def _looks_up(tool: Tool) -> bool:
+    """Whether the tool only reads. One from an older nightskill has no mark for it, and its name starts with the app's:
+    admin_panel_filter_customers is a lookup by the rest of its name. Only what is printed depends on this."""
+    reads, destroys, _ = hints(tool.spec)
+    if tool.spec.get("read_only") is not None or reads or destroys:
+        return reads
+    app = re.sub(r"\W+", "_", str(tool.app.get("name") or "")).lower()
+    return bool(re.match(r"(list|show|get|find|search|filter|read|view|count|lookup|check)(_|$)", tool.name.removeprefix(f"{app}_")))
+
+
 def _call(tool: str, args: dict[str, Any]) -> str:
     return f"{tool}({', '.join(f'{k}={json.dumps(v, ensure_ascii=False)}' for k, v in args.items())})"
 
@@ -274,7 +284,7 @@ def run(job: Job, tools: dict[str, Tool], given: dict[str, str], tell: Callable[
                 return ran
             seen[i] = F.records(ran.result)[0]
             ran.done = i
-            if hints(tool.spec)[0] and i not in used:
+            if _looks_up(tool) and i not in used:
                 ran.answers.append(ran.result)
             tell(i, shown(tool, args), time.monotonic() - at)
         return ran
