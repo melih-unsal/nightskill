@@ -91,7 +91,7 @@ Postgres, API and sandbox slot (a browser, or a private desktop for a desktop ap
 ## From nothing to tools in one command
 
 ```bash
-pip install "nightskill[lite]"
+uv tool install "nightskill[lite]"                       # or pipx, or pip in a virtual environment
 nightskill init                                          # provider, key (checked, saved readable by you only), browser
 nightskill learn https://your.app --lite --connect claude
 ```

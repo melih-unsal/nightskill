@@ -28,7 +28,7 @@ then uses the app with one tool call per task.</p>
 <div class="ns-install" markdown>
 
 ```bash
-pip install "nightskill[lite]" && nightskill learn https://your.app --lite --connect claude
+uv tool install "nightskill[lite]" && nightskill learn https://your.app --lite --connect claude
 ```
 
 </div>
@@ -53,7 +53,7 @@ Every video is a real run, sped up where the agents work.
     <video class="ns-video" src="videos/learn.mp4" poster="videos/posters/learn.jpg" controls muted loop playsinline preload="none"
            aria-label="nightskill learn todo --lite --connect claude: 8 tools verified and connected to Claude Code"></video>
 
-    `pip install "nightskill[lite]"` runs everything in one process: no Docker, no database to set up. A link or a
+    `uv tool install "nightskill[lite]"` runs everything in one process: no Docker, no database to set up. A link or a
     name is enough, and `--connect claude` ends with the tools in your agent. Here: 8 verified tools in 3.8 minutes
     for $0.08. [Quick start :octicons-arrow-right-24:](getting-started.md#try-it-without-docker)
 
@@ -364,7 +364,7 @@ Haiku and the code generator on Claude Sonnet, as they still do when a whole app
 ## Three commands
 
 ```bash
-pip install "nightskill[lite]"
+uv tool install "nightskill[lite]"
 nightskill init                                            # pick a model provider, check the key
 nightskill learn https://your.app --lite --connect claude  # learn, test, install into Claude Code
 nightskill learn slack --lite                              # or a name: the web app, or the app on this computer
