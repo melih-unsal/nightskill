@@ -50,7 +50,7 @@ from urllib.parse import urlparse
 
 import httpx
 
-VERSION = "0.9.20"  # of the nightskill this file came with (tests/test_updates.py: the package's own)
+VERSION = "0.9.22"  # of the nightskill this file came with (tests/test_updates.py: the package's own)
 SANDBOX_URL = os.environ.get("NIGHTSKILL_SANDBOX_URL", "http://localhost:7001").rstrip("/")
 _launched: set[str] = set()
 _moved_to = ""  # the daemon this process found on the next port, when the one at the usual address runs other apps
@@ -380,6 +380,15 @@ def launch(app: dict[str, Any], force: bool = False) -> bool:
     return ours and app.get("kind") != "web"
 
 
+def closed_now(app: dict[str, Any]) -> bool:
+    """Whether the desktop app that this process works in is no longer open. A step that finds nothing then is not a
+    tool that broke, and learning it again would not help."""
+    if app.get("kind") == "web" or app.get("name") not in _launched:
+        return False
+    h = health() or {}
+    return h.get("app") == app["name"] and h.get("open") is False
+
+
 def _elsewhere(start: str) -> bool:
     """Whether the web page that is open is another one than `start`, whatever host the app runs on."""
     try:
@@ -445,6 +454,13 @@ def close_app(app: dict[str, Any]) -> bool:
         c.post("/close").raise_for_status()
     _launched.discard(app["name"])
     return True
+
+
+def unsaved(app: dict[str, Any]) -> list[str]:
+    """The windows of a desktop app, open in its daemon, that say they have changes to save ("*house.xhb")."""
+    if app.get("kind") == "web" or ensure_daemon(app).get("app") != app["name"]:
+        return []
+    return [w for w in snapshot().get("windows") or [] if w.strip().startswith("*")]
 
 
 _settled = False  # the driver waited for the app after the last action itself (ActionResult.waited)
@@ -681,11 +697,12 @@ def agrees_to_replace(button: str) -> bool:
     return bool(_REPLACE_RX.match(button) or re.fullmatch(r"_?yes", button.strip(), re.I))
 
 
-def _replace_file(wait: float = 1.2) -> bool:
+def _replace_file(wait: float = 1.2, paths: list[str] | None = None) -> bool:
     """Whether the app asked to replace a file that the running call saves, and was told yes. The question is a window
-    with a few buttons, a No and a Yes among them, that names the file."""
+    with a few buttons, a No and a Yes among them, that names the file. "Save anyway?" may not name it: then the document
+    that is open is that file (LibreOffice, when the file was changed or deleted since it was opened)."""
     end = time.monotonic() + wait
-    while _replaces:
+    while _replaces if paths is None else paths:
         snap = snapshot()
         front = snap.get("window_title")
         mine = [e for e in snap.get("elements") or [] if e.get("window") == front and e.get("role") in ("push button", "button")
@@ -694,11 +711,14 @@ def _replace_file(wait: float = 1.2) -> bool:
             next((e for e in mine if _YES_RX.match(e["name"].lstrip("_"))), None)
         if yes and len(mine) <= 4 and any(_NO_RX.match(e["name"].lstrip("_")) for e in mine):
             said = " ".join([*(snap.get("messages") or []), *(snap.get("texts") or [])])
-            path = next((p for p in _replaces if Path(p).name in said), None)
+            if _REPLACE_RX.match(yes["name"]):
+                said = " ".join([said, *(snap.get("windows") or [])])
+            path = next((p for p in (_replaces if paths is None else paths) if Path(p).name in said), None)
             if path:
                 _act(_this_one(yes))
-                _replaces.remove(path)
-                _changes.append(f"replaced the file that was at {path}")
+                if path in _replaces:
+                    _replaces.remove(path)
+                    _changes.append(f"replaced the file that was at {path}")
                 return True
         if time.monotonic() > end:
             break
@@ -1086,6 +1106,8 @@ def _fields(snap: dict[str, Any]) -> dict[str, Any]:
         if (e["role"] not in FIELD_ROLES or not name or name in out or re.search(r"(^|/)(nav|tr|thead|tbody|li)\d+(/|$)", path)
                 or (" " not in name and re.search(r"[-_\d]", name)) or name.startswith("--")):
             continue
+        if "insensitive" in (e.get("states") or []) and not re.search(r"[^\W0]", str(e.get("value") or "")) and e["role"] == "spin button":
+            continue  # greyed out at 0.000: the size of a selection when nothing is selected, not a size
         if e["role"] in ("checkbox", "check box", "switch"):
             out[name] = "checked" in (e.get("states") or [])
         else:
@@ -1613,7 +1635,7 @@ def _run_steps(steps: list[dict[str, Any]], params: dict[str, Any]) -> str:
                 sel = _shown_as(sel, step["choices"])
             asks = _answer and op == "click" and not any(st.get("op") == "click" for st in steps[i:])
             shown = snapshot() if asks else {}
-            res = _act({"kind": op, "selector": sel, "text": _fill(step.get("text"), params)})
+            res = _dialog_answer(step, {"kind": op, "selector": sel, "text": _fill(step.get("text"), params)})
             if asks:
                 _see_it_through(shown, sel["name"], _item_of(steps[:i], params))
             if op == "select" or step.get("state"):
@@ -1902,6 +1924,28 @@ def files_to_write(spec: dict[str, Any], params: dict[str, Any]) -> dict[str, in
     return out
 
 
+_files: dict[str, int | None] = {}  # what the running call writes, as files_to_write found it
+
+
+def _file_new(path: str, was: int | None) -> bool:
+    p = Path(path)
+    return p.exists() and p.stat().st_size > 0 and (was is None or p.stat().st_mtime_ns > was)
+
+
+def _dialog_answer(step: dict[str, Any], action: dict[str, Any]) -> dict[str, Any]:
+    """Clicks a button. When it does not come up and the file of the call is written already, the app had nothing to ask
+    this time: LibreOffice asks which format to keep once, and not when the table is a CSV file already."""
+    saved = bool(_files) and step.get("role") in ("push button", "button") and all(_file_new(p, was) for p, was in _files.items())
+    try:
+        return _act(action, wait=OPTIONAL_WAIT) if saved else _act(action)
+    except ToolError as exc:
+        if "not found" in str(exc) and saved:
+            return {"ok": True}
+        if "not found" in str(exc) and _files and _replace_file(0, list(_files)):
+            return _dialog_answer(step, action)
+        raise
+
+
 def _just_seen() -> dict[str, Any] | None:
     """The last look at the screen, when it was a moment ago and nothing was done since."""
     return _seen[1] if _seen and time.monotonic() - _seen[0] < 0.25 else None
@@ -2159,8 +2203,8 @@ def check_done(spec: dict[str, Any], before: tuple[list[str], str] | None, files
     file it saves is there and new."""
     deadline = time.monotonic() + WRITE_WAIT
     for path, was in files.items():
-        p = Path(path)
-        while not (p.exists() and p.stat().st_size > 0 and (was is None or p.stat().st_mtime_ns > was)):
+        while not _file_new(path, was):
+            _replace_file(0, [path])
             if time.monotonic() > deadline:
                 window = left_open(before)  # a dialog still asking is why: say that
                 if window:
@@ -2315,13 +2359,13 @@ def _shot() -> bytes | None:
         return None
 
 
-def drawn_note(blank: bytes | None, wait: float = 3.0) -> str:
+def drawn_note(blank: bytes | None, wait: float = 3.0, least: int | None = None) -> str:
     """What an agent is told after a tool whose effect no text shows (a sound wave, a shape), instead of "nothing is
     different"."""
     end = time.monotonic() + wait
     while blank is not None and (now := _shot()) is not None:
         try:
-            changed = drew(blank, now)
+            changed = drew(blank, now, least) if least else drew(blank, now)
         except ImportError:  # a server that runs without Pillow
             return ""
         if changed:
@@ -2347,6 +2391,7 @@ def picture() -> bytes:
     return r.content
 
 
+PICTURE = 3000  # pixels: more than a button under the mouse
 DRAWN = 300  # pixels: a caret is some 30, a word of a title is several hundred
 
 
@@ -2773,7 +2818,7 @@ def keep_call(app: dict[str, Any], spec: dict[str, Any], params: dict[str, Any],
         return
     now, path = time.time(), HERE / "calls.jsonl"
     row = _json_row({"began": round(began, 3), "ended": round(now, 3), "app": app.get("name"), "tool": spec.get("name"),
-                     "params": params, "result": result, "opened": _opened})
+                     "params": params, "result": result, "opened": _opened, "changed": _changed})
     if len(row) > KEEP_CALL_SIZE:
         return
     try:
@@ -2800,6 +2845,7 @@ def _nothing_done(app: dict[str, Any]) -> str:
 
 _explanation = ""  # of the last call
 _warning = ""  # of the last call: the app was started again, what was not saved is gone
+_changed: bool | None = None  # whether the last call left the (desktop) app with changes to save; None: it was not looked at
 _opened = False  # whether the last call opened the (desktop) app, and did not go on with an open one
 
 
@@ -2856,13 +2902,15 @@ def call_tool(app: dict[str, Any], spec: dict[str, Any], params: dict[str, Any])
 
 def run_tool(app: dict[str, Any], spec: dict[str, Any], params: dict[str, Any], keep: bool = True) -> str:
     """What a tool returns, as text. Servers that an older nightskill wrote call this one, so the call is kept here."""
-    global _trace, _explanation, _warning, _sure, _answer, _opened
-    _explanation, _warning, _opened = "", "", False
+    global _trace, _explanation, _warning, _sure, _answer, _opened, _changed
+    _explanation, _warning, _opened, _changed = "", "", False, None
     tracing = bool(os.environ.get("NIGHTSKILL_TRACE_FILE"))
     _trace = {"tool": spec.get("name"), "steps": [], "seen": [], "done": 0} if tracing else None
     error, began = "", time.time()
     try:
         out = _run_tool(app, spec, params)
+        if app.get("kind") != "web" and _seen:
+            _changed = any(w.strip().startswith("*") for w in _seen[1].get("windows") or [])
         if keep:
             keep_call(app, spec, params, out, began)
         return out
@@ -2998,8 +3046,11 @@ def _run_tool(app: dict[str, Any], spec: dict[str, Any], params: dict[str, Any])
         before = (list(first.get("windows") or []), first.get("window_title") or "") if first else None
         files = files_to_write(spec, params)
         _replaces[:] = [p for p, was in files.items() if was is not None]
-        drawn = tell and app.get("kind") != "web" and any(t.get("drawn") for t in spec.get("tests") or [])
-        blank = _shot() if drawn else None
+        _files.clear()
+        _files.update(files)
+        desktop = tell and app.get("kind") != "web"
+        drawn = desktop and any(t.get("drawn") for t in spec.get("tests") or [])
+        blank = _shot() if desktop else None
         out = (run_outward if spec.get("untested") else run_steps)(chosen(spec, prepared(spec), params), params)
         reads = [st for st in spec["steps"] if st.get("op") == "read"]
         if check_done(spec, before, files) and reads and (reads[-1].get("source") or "text0") in ("window", "text0"):
@@ -3013,7 +3064,15 @@ def _run_tool(app: dict[str, Any], spec: dict[str, Any], params: dict[str, Any])
             _explanation = explain(first, _seen[1] if _seen and time.monotonic() - _seen[0] < 0.5 else _look())
             if drawn and (note := drawn_note(blank)):
                 _explanation = note if _explanation == SAME else f"{_explanation}; {note}"
+            elif _explanation == SAME and (note := drawn_note(blank, 0, PICTURE)) and "same" not in note:
+                _explanation = note  # a page that was resized: no text says so, and "nothing is different" was wrong
     except ToolError as exc:
+        if closed_now(app):
+            _launched.discard(app["name"])  # told here: the next call opens it and does its work
+            why = (f"{app.get('title') or app.get('name')} closed while this tool ran (a crash, or its window was closed): "
+                   "changes that were not saved are gone. The next call opens it again")
+            audit(app, spec, params, verdict, False, why, time.monotonic() - started)
+            raise AppGone(why) from exc
         # The sandbox answered, the app did not do what the tool expects: the app may have changed.
         if _trace is not None:
             _trace["frozen"] = True  # the screen as the tool left it, not as the clean up below leaves it

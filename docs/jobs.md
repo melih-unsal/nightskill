@@ -93,6 +93,21 @@ nightskill run month-report --fresh       # open them anew, without those change
 You need no agent to make a job: calls made with `nightskill run TOOL` count, too. An agent with a terminal can save the job
 itself: "save this as month-report with nightskill job save".
 
+## Five jobs
+
+An agent (Claude Haiku 5.5) did each of these once. Then the job was saved, something in the app was changed, and the job ran
+again. One run of each on one computer, nightskill 0.9.22:
+
+| Job | Apps | The agent, once | Changed | The job, no model |
+| --- | --- | --- | --- | --- |
+| Leads of a CRM as a CSV file | admin panel, LibreOffice Calc | 24 s, $0.0007 | a new lead | 19 s |
+| Spending per category on a slide, as PDF | HomeBank, LibreOffice Impress | 38 s, $0.0011 | a new expense | 27 s |
+| A calendar page as a picture | Inkscape | 26 s, $0.0006 | `month=2` | 21 s |
+| Flight simulations as a CSV file | OpenRocket, LibreOffice Calc | 38 s, $0.0055 | a longer nose cone | 26 s |
+| An order on a slide, as PDF | admin panel, LibreOffice Impress | 14 s, $0.0008 | `order=5` | 11 s |
+
+Each file had the new data in it: the lead, the category, February, the new apogees, the other order.
+
 ## Run it on a schedule
 
 ```cron
