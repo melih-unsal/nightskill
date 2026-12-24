@@ -37,7 +37,7 @@ mode runs everything in one process: an embedded Postgres with pgvector, an in-m
 API and one sandbox slot (a headless Chromium for a web app, a private desktop for a desktop app).
 
 ```bash
-pip install "nightskill[lite]"         # or: uvx --from "nightskill[lite]" nightskill learn ...
+uv tool install "nightskill[lite]"     # or pipx, or pip in a virtual environment
 nightskill init                        # pick a model provider and a web search, check the keys, get the browser
 nightskill learn https://some.site --lite --budget 0.5
 nightskill learn slack --lite          # a name works too: the web app, or the app installed here
@@ -47,7 +47,7 @@ nightskill learn slack --lite          # a name works too: the web app, or the a
 asks for a search key (a free [Tavily](https://app.tavily.com) key is enough): before it clicks anything, a run reads
 about the app on the web, see [Research before clicking](research.md). Add
 `--connect claude` (or `codex`, `cursor`, `gemini`, `copilot`, `all`) and the run ends with the verified skills copied into
-that agent and its MCP server registered, after you say yes. No key yet? `pip install "nightskill[demo]"` and
+that agent and its MCP server registered, after you say yes. No key yet? `uv tool install "nightskill[demo]"` and
 `nightskill demo` run an example admin panel with its learned tools. Start Claude Code once the demo says it is ready.
 
 <video class="ns-video" src="../videos/learn.mp4" poster="../videos/posters/learn.jpg" controls muted loop playsinline preload="metadata"
@@ -158,10 +158,14 @@ that run from its last checkpoint, with what it already spent and learned. `--ne
 
 | You want | Install | Needs |
 | --- | --- | --- |
-| Web apps | `pip install "nightskill[lite]"` | Python 3.12 and one model key (or a [local model](local-models.md)) |
-| Desktop apps on your Linux computer, no Docker | `pip install "nightskill[lite]"` | the same, plus the packages in [Desktop apps without Docker](#desktop-apps-without-docker) |
-| The example, no key | `pip install "nightskill[demo]"` | Python 3.12 |
+| Web apps | `uv tool install "nightskill[lite]"` | Python 3.12 and one model key (or a [local model](local-models.md)) |
+| Desktop apps on your Linux computer, no Docker | `uv tool install "nightskill[lite]"` | the same, plus the packages in [Desktop apps without Docker](#desktop-apps-without-docker) |
+| The example, no key | `uv tool install "nightskill[demo]"` | Python 3.12 |
 | Any desktop app, and the control room | `git clone`, then `docker compose up` | Docker with Compose v2, about 8 GB of free RAM |
+
+[uv](https://docs.astral.sh/uv/getting-started/installation/) puts `nightskill` on your PATH in an environment of its own, and brings
+Python 3.12 when you do not have it. `pipx install` does the same. Plain `pip install` works in a virtual environment; outside of one,
+newer Linux distributions and Homebrew refuse it (`externally-managed-environment`).
 
 Windows and macOS apps run through `nightskill daemon` on that machine ([Operating systems](platforms.md)).
 

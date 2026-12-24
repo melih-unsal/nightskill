@@ -57,9 +57,13 @@ The tools click through the real app, with no model in them. They are plain file
 ## Try it, no API key needed
 
 ```bash
-pip install "nightskill[demo]"
+uv tool install "nightskill[demo]"
 nightskill demo
 ```
+
+No [uv](https://docs.astral.sh/uv/getting-started/installation/)? `pipx install "nightskill[demo]"` does the same, or `pip` in a
+virtual environment. It needs Python 3.12 or newer, which uv brings along, and no Docker. The first start downloads a
+browser, about 340 MB.
 
 This starts Acme CRM and gives its tools to Claude Code. **Wait until it says "Now ask Claude Code"**, because a session
 opened earlier does not get the tools. Leave it running, and ask in a second terminal:
@@ -68,12 +72,10 @@ opened earlier does not get the tools. Leave it running, and ask in a second ter
 claude "Which Acme CRM customers are leads? Make Linus Torvalds active."
 ```
 
-It needs Python 3.12 or newer and no Docker. The first start downloads a browser, about 340 MB.
-
 ## Learn your own app
 
 ```bash
-pip install "nightskill[lite]"
+uv tool install "nightskill[lite]"
 nightskill init                    # pick a model provider, check the key
 nightskill learn https://your.app --lite --connect claude
 ```
@@ -160,7 +162,7 @@ When you know the one task you want, show it once instead of learning the whole 
 the same tested tool. All three need nightskill once:
 
 ```bash
-pip install "nightskill[lite]"
+uv tool install "nightskill[lite]"
 ```
 
 **nightskill's own agent** (uses the model key from `nightskill init`):
