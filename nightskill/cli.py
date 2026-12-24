@@ -8,6 +8,7 @@ and from inside a container (`docker compose exec api nightskill ...`).
 from __future__ import annotations
 
 import asyncio
+import contextlib
 import json
 import os
 import re
@@ -2422,9 +2423,9 @@ def describe_cmd(
                   highlight=False)
 
 
-# Slack and WhatsApp -----------------------------------------------------------------------------------------
+# Slack, WhatsApp and Telegram
 
-chat_app = typer.Typer(help="Talk to nightskill from Slack or WhatsApp: use the learned tools, start runs, heal apps.",
+chat_app = typer.Typer(help="Talk to nightskill from Slack, WhatsApp or Telegram: use the learned tools, start runs, heal apps.",
                        no_args_is_help=True)
 app.add_typer(chat_app, name="chat")
 
@@ -2434,7 +2435,8 @@ def chat_serve(
     port: int = typer.Option(8787, help="Port of the webhook server"),
     host: str = typer.Option("127.0.0.1", help="Put a tunnel or a reverse proxy with HTTPS in front of it"),
 ) -> None:
-    """Answer Slack and WhatsApp messages (the webhooks of your Slack app and your WhatsApp Business number)."""
+    """Answer Slack, WhatsApp and Telegram messages. Slack and WhatsApp call this server (webhooks); Telegram is asked
+    for new messages, so with Telegram alone no port is opened."""
     _quiet_logs()
     from nightskill import chat
 
@@ -2444,13 +2446,19 @@ def chat_serve(
         _fail(Problem("the chat server needs the server extra", 'pip install "nightskill[server]"'))
     ready = chat.configured()
     if not ready:
-        _fail(Problem("neither Slack nor WhatsApp is set up",
-                      "set NIGHTSKILL_SLACK_SIGNING_SECRET and NIGHTSKILL_SLACK_BOT_TOKEN (Slack), or the "
-                      "NIGHTSKILL_WHATSAPP_* variables (WhatsApp) in .env; the docs page Chat walks through it"))
+        _fail(Problem("neither Slack, WhatsApp nor Telegram is set up",
+                      "set NIGHTSKILL_TELEGRAM_BOT_TOKEN (Telegram), NIGHTSKILL_SLACK_SIGNING_SECRET and "
+                      "NIGHTSKILL_SLACK_BOT_TOKEN (Slack), or the NIGHTSKILL_WHATSAPP_* variables (WhatsApp) in .env; "
+                      "the docs page Chat walks through it"))
+    webhooks = [p for p in ready if p != "telegram"]
+    if webhooks:
+        try:
+            import uvicorn
+        except ImportError:
+            _fail(Problem("the chat server needs the server extra", 'pip install "nightskill[server]"'))
     for platform in ready:
-        users = os.environ.get("NIGHTSKILL_SLACK_ALLOWED_USERS" if platform == "slack"
-                               else "NIGHTSKILL_WHATSAPP_ALLOWED_NUMBERS", "")
-        console.print(f"{platform}: " + (f"answers {users}" if users.strip() else
+        users = ", ".join(chat.allowed_users(platform))
+        console.print(f"{platform}: " + (f"answers {users}" if users else
                                          "[yellow]nobody is allowed yet[/]: the bot tells each person the line to add"))
         if wrong := asyncio.run(chat.check_token(platform)):
             console.print(f"[yellow]warning[/] {platform} refuses the token, so no answer will arrive: {wrong}",
@@ -2461,7 +2469,7 @@ def chat_serve(
 
 @chat_app.command("try")
 def chat_try(text: str = typer.Argument(..., help="A message, as you would send it: add milk to my list, learn todo 0.5")) -> None:
-    """Answer one message here, as the bot would, without Slack or WhatsApp: a request in your words, or a command."""
+    """Answer one message here, as the bot would, without Slack, WhatsApp or Telegram: a request in your words, or a command."""
     _quiet_logs()
     from nightskill import chat
 
@@ -2536,6 +2544,11 @@ def badge_cmd(
     if not in_hub:
         console.print(f"\nShare the app (nightskill hub publish {app_name}) and the badge can link to its hub page "
                       "and update itself as the tools grow.", highlight=False)
+    if not webhooks:
+        console.print("Reading the bot's messages. Ctrl-C to quit.", highlight=False)
+        with contextlib.suppress(KeyboardInterrupt):
+            asyncio.run(chat.serve_telegram())
+        return
 
 
 # Memory ------------------------------------------------------------------------------

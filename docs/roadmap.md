@@ -10,8 +10,8 @@ description: "What is planned next for nightskill."
   can show a task in both), and recordings as a seed for the planner of a full learning run.
 - More apps in the hub (Thunderbird, Inkscape, KeePassXC, internal web apps you send us), each with its run report.
 - Signed hub entries.
-- More chat platforms next to Slack and WhatsApp (Microsoft Teams, Discord).
+- More chat platforms next to Slack, WhatsApp and Telegram (Microsoft Teams, Discord).
 
 Done recently: an agent's one time becomes a tool (`teach`), teach by showing (`record`, `describe`), healing on a schedule and tool diffs (`heal`, `schedule`,
 `diff`), sharing to the hub with credit (`hub publish`, `hub contributors`), policies and an audit log, export
-to other formats, QA mode, Slack and WhatsApp, the control room in the pip package, and the "learned by nightskill" badge.
+to other formats, QA mode, Slack, WhatsApp and Telegram, the control room in the pip package, and the "learned by nightskill" badge.

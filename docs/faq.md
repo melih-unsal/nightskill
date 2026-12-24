@@ -112,8 +112,8 @@ with a test, like the learned ones. `nightskill describe` turns a few sentences 
 
 ## Can I use it from my phone?
 
-Yes, from Slack or WhatsApp: `nightskill chat serve` does what you write with the learned tools, starts
-runs and tells you when they finish. See [Slack and WhatsApp](chat.md).
+Yes, from Slack, WhatsApp or Telegram: `nightskill chat serve` does what you write with the learned tools, starts
+runs and tells you when they finish. See [Slack, WhatsApp and Telegram](chat.md).
 
 ## Lite mode stops with "server closed the connection unexpectedly"
 

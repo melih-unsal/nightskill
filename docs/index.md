@@ -172,7 +172,7 @@ Those agents fit one-off tasks. nightskill is for the apps your agents use every
 - **Works with your agent.** Claude Code, Codex, Cursor, Gemini CLI, Copilot CLI, OpenClaw or any MCP client; export to OpenAPI,
   OpenAI or Anthropic tool schemas, a CLI or a REST server.
 - **Yours to keep.** An MCP server, Agent Skills and their tests, as plain files you can read before you run them.
-- **More.** Find bugs instead with `nightskill qa`, use the tools from Slack or WhatsApp, watch runs live in the
+- **More.** Find bugs instead with `nightskill qa`, use the tools from Slack, WhatsApp or Telegram, watch runs live in the
   control room, and add a "learned by nightskill" badge to your app's README.
 
 ## What makes it work
@@ -296,9 +296,9 @@ Those agents fit one-off tasks. nightskill is for the apps your agents use every
 
     ---
 
-    Say what you want in Slack or WhatsApp, and the learned tools do it.
+    Say what you want in Slack, WhatsApp or Telegram, and the learned tools do it.
 
-    [:octicons-arrow-right-24: Slack and WhatsApp](chat.md)
+    [:octicons-arrow-right-24: Slack, WhatsApp and Telegram](chat.md)
 
 -   :material-check-circle-outline:{ .lg .middle } **Show it off**
 

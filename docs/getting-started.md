@@ -196,7 +196,7 @@ computer, without sending or changing anything: see [Your own account](accounts.
 | Find bugs instead | `nightskill qa URL` | console errors, broken links, failed requests, accessibility issues; JUnit for CI ([QA mode](qa.md)) |
 
 Also: [export](export.md) the tools as OpenAPI, OpenAI or Anthropic tool schemas, a CLI or a REST server; use
-the tools from [Slack or WhatsApp](chat.md); add a "learned by nightskill" badge to an app's
+the tools from [Slack, WhatsApp or Telegram](chat.md); add a "learned by nightskill" badge to an app's
 README with `nightskill badge APP`. Every command: [Command line](cli.md).
 
 ## Your first run

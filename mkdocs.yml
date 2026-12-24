@@ -127,7 +127,7 @@ nav:
       - Run a tool for a whole table: tables.md
       - Safety: safety.md
       - Export to other formats: export.md
-      - Slack and WhatsApp: chat.md
+      - Slack, WhatsApp and Telegram: chat.md
       - "QA mode: find bugs": qa.md
   - Reference:
       - Model providers: models.md

@@ -1,6 +1,7 @@
-"""Talk to nightskill from Slack or WhatsApp: use the learned tools, start runs, heal and test apps.
+"""Talk to nightskill from Slack, WhatsApp or Telegram: use the learned tools, start runs, heal and test apps.
 
-    nightskill chat serve                 the webhook server (Slack events and slash command, WhatsApp Cloud API)
+    nightskill chat serve                 the webhook server (Slack events and slash command, WhatsApp Cloud API); Telegram is asked
+                                          for new messages, so it needs no public address
     nightskill chat try "learn todo 0.5"  the same in the terminal, without a platform
 
 In a DM, after @nightskill in a channel, or after /nightskill: what you want done, in your own words (assistant.py
@@ -15,8 +16,9 @@ picks the learned tool), or one of these commands:
     hub | search WORDS    the apps in the hub
     help
 
-Only the people you allow can use it (NIGHTSKILL_SLACK_ALLOWED_USERS, NIGHTSKILL_WHATSAPP_ALLOWED_NUMBERS): an
-empty list allows nobody. Each request is checked against the platform's signature before anything runs.
+Only the people you allow can use it (NIGHTSKILL_SLACK_ALLOWED_USERS, NIGHTSKILL_WHATSAPP_ALLOWED_NUMBERS,
+NIGHTSKILL_TELEGRAM_ALLOWED_USERS): an empty list allows nobody. Each webhook is checked against the platform's
+signature before anything runs.
 """
 
 # No `from __future__ import annotations` here: FastAPI reads the handlers' annotations at runtime, and it is
@@ -54,6 +56,9 @@ help"""
 
 SLACK_API = "https://slack.com/api"
 GRAPH_API = "https://graph.facebook.com/v21.0"
+TELEGRAM_API = "https://api.telegram.org"
+ALLOWED = {"slack": "NIGHTSKILL_SLACK_ALLOWED_USERS", "whatsapp": "NIGHTSKILL_WHATSAPP_ALLOWED_NUMBERS",
+           "telegram": "NIGHTSKILL_TELEGRAM_ALLOWED_USERS"}
 NOTHING_LEARNED = "No app is learned on this computer yet: learn APP, or nightskill install APP for one from the hub."
 TALK_S = 1800.0  # a message within this time may refer to the ones before it
 LATE_S = 900.0  # a message that arrives later than this is not acted on
@@ -72,9 +77,12 @@ def _runs_file() -> Path:
     return Path(get_settings().data_dir) / "chat_runs.json"
 
 
+BOT_SETTINGS = ("NIGHTSKILL_SLACK_", "NIGHTSKILL_WHATSAPP_", "NIGHTSKILL_TELEGRAM_")
+
+
 def child_env(**more: str) -> dict[str, str]:
     """The environment of a command the bot starts: nobody is there to answer, and the bot's tokens stay here."""
-    mine = {k: v for k, v in os.environ.items() if not k.startswith(("NIGHTSKILL_SLACK_", "NIGHTSKILL_WHATSAPP_"))}
+    mine = {k: v for k, v in os.environ.items() if not k.startswith(BOT_SETTINGS)}
     return {**mine, "NIGHTSKILL_NO_BROWSER": "1", "NIGHTSKILL_NO_ASK": "1", "COLUMNS": "100", "NO_COLOR": "1", **more}
 
 
@@ -82,15 +90,21 @@ def env(name: str) -> str:
     return os.environ.get(name, "").strip()
 
 
+def allowed_users(platform: str) -> list[str]:
+    return [u.strip().lstrip("+") for u in env(ALLOWED[platform]).split(",") if u.strip()]
+
+
 def allowed(platform: str, user: str) -> bool:
-    raw = env("NIGHTSKILL_SLACK_ALLOWED_USERS" if platform == "slack" else "NIGHTSKILL_WHATSAPP_ALLOWED_NUMBERS")
-    users = {u.strip().lstrip("+") for u in raw.split(",") if u.strip()}
-    return "*" in users or user.lstrip("+") in users
+    users = allowed_users(platform)
+    return bool(user) and ("*" in users or user.lstrip("+") in users)
+
+
+def late_answer(text: str) -> str:
+    return f"Your message '{text[:80]}' arrived late, so I did nothing. Send it again if you still want it."
 
 
 def not_allowed(platform: str, user: str) -> str:
-    var = "NIGHTSKILL_SLACK_ALLOWED_USERS" if platform == "slack" else "NIGHTSKILL_WHATSAPP_ALLOWED_NUMBERS"
-    return f"You are not allowed to use this nightskill. The owner can add you: {var}={user}"
+    return f"You are not allowed to use this nightskill. The owner can add you: {ALLOWED[platform]}={user}"
 
 
 # signatures ----------------------------------------------------------------------------------------------------
@@ -473,6 +487,135 @@ async def whatsapp_send(to: str, text: str) -> bool:
     return code == 200 or not_sent("whatsapp", whatsapp_problem(code, data))
 
 
+# Telegram
+
+
+async def telegram_call(method: str, body: dict[str, Any], timeout: float = 15,
+                        photo: bytes | None = None) -> tuple[int, dict[str, Any]]:
+    """One call of the Bot API. The token is a part of the address there, so the HTTP client must not log addresses."""
+    token = env("NIGHTSKILL_TELEGRAM_BOT_TOKEN")
+    if not re.fullmatch(r"\d+:[\w-]+", token):
+        return 401, {"description": "NIGHTSKILL_TELEGRAM_BOT_TOKEN is not a bot token" if token else
+                     "NIGHTSKILL_TELEGRAM_BOT_TOKEN is not set"}
+    for name in ("httpx", "httpcore"):
+        if logging.getLogger(name).getEffectiveLevel() < logging.WARNING:
+            logging.getLogger(name).setLevel(logging.WARNING)
+    base = (env("NIGHTSKILL_TELEGRAM_API_URL") or TELEGRAM_API).rstrip("/")
+    return await _post(f"{base}/bot{token}/{method}", "", body, timeout, ("photo", photo) if photo else None)
+
+
+async def telegram_send(chat_id: str, text: str, photo: bytes | None = None) -> bool:
+    """A message, and a screenshot under it if there is one."""
+    code, data = await telegram_call("sendMessage", {"chat_id": chat_id, "text": text[:4000],
+                                                     "link_preview_options": {"is_disabled": True}})
+    if code == 200 and photo:
+        code, data = await telegram_call("sendPhoto", {"chat_id": chat_id}, 60, photo)
+    return code == 200 or not_sent("telegram", telegram_problem(code, data))
+
+
+def telegram_messages(updates: list[dict[str, Any]]) -> list[tuple[int, str, str, str, float]]:
+    """(update id, who, chat, text, when it was sent) of the text messages people wrote to the bot itself. Groups are
+    left out: everybody there would read the answers."""
+    out = []
+    for u in updates:
+        m = u.get("message") or {}
+        who, chat = m.get("from") or {}, m.get("chat") or {}
+        if m.get("text") and who.get("id") and not who.get("is_bot") and chat.get("type") == "private":
+            out.append((u["update_id"], str(who["id"]), str(chat["id"]), m["text"], float(m.get("date") or 0)))
+    return out
+
+
+class Telegram:
+    """Asks Telegram for new messages and answers them: no public address and no open port."""
+
+    WAIT_S = 50  # how long Telegram holds a question open while nobody writes
+
+    def __init__(self, bot: Bot, inline: bool = False) -> None:
+        self.bot, self.inline = bot, inline
+        self.file = bot.notes.with_name("chat_telegram.json")
+        self.next: int | None = None
+        self.problem = ""
+        try:
+            self.seen: list[int] = json.loads(self.file.read_text())
+        except (OSError, ValueError):
+            self.seen = []
+
+    def new(self, update_id: int) -> bool:
+        """Whether this message was not acted on yet, also not before a restart. Noted on disk before anything runs."""
+        if update_id in self.seen:
+            return False
+        self.seen = [*self.seen, update_id][-200:]
+        self.file.parent.mkdir(parents=True, exist_ok=True)
+        tmp = self.file.with_suffix(".new")
+        tmp.write_text(json.dumps(self.seen))
+        tmp.replace(self.file)
+        return True
+
+    async def once(self) -> bool:
+        """Waits for messages and answers them. False when Telegram could not be asked."""
+        body: dict[str, Any] = {"timeout": self.WAIT_S, "allowed_updates": ["message"]}
+        if self.next is not None:
+            body["offset"] = self.next  # the ones before it are done, Telegram forgets them
+        code, data = await telegram_call("getUpdates", body, self.WAIT_S + 15)
+        if code != 200 or not data.get("ok"):
+            problem = telegram_problem(code, data)
+            if problem != self.problem:  # said once, not at every try
+                logging.getLogger("uvicorn.error").error("telegram: no messages can be read: %s", problem)
+            self.problem = problem
+            return False
+        self.problem = ""
+        updates = data.get("result") or []
+        if updates:
+            self.next = max(u["update_id"] for u in updates) + 1
+        for update_id, who, chat, text, at in telegram_messages(updates):
+            if not self.new(update_id):
+                continue
+            if self.inline:
+                await self.answer(who, chat, text, at)
+            else:
+                self.bot.background(self.answer(who, chat, text, at))
+        return True
+
+    async def answer(self, who: str, chat: str, text: str, at: float) -> None:
+        async def reply(msg: str) -> None:
+            await telegram_send(chat, msg)
+
+        if not allowed("telegram", who):
+            await reply(not_allowed("telegram", who))
+        elif time.time() - at > LATE_S:
+            await reply(late_answer(text))
+        else:
+            await reply(await self.bot.handle(text, reply, f"telegram {who}"))
+
+    async def forever(self) -> None:
+        pause = 1.0
+        while True:
+            try:
+                ok = await self.once()
+            except Exception:  # noqa: BLE001  (one odd message must not end the bot)
+                logging.getLogger("uvicorn.error").exception("reading the Telegram messages failed")
+                ok = False
+            pause = 1.0 if ok else min(pause * 2, 60.0)
+            if not ok:
+                await asyncio.sleep(pause)
+
+
+async def watch_runs(bot: Bot, poll_seconds: float = 5.0) -> None:
+    """Tells people when the runs they started are done."""
+    while True:
+        try:
+            await bot.poll()
+        except Exception:  # noqa: BLE001
+            logging.getLogger("uvicorn.error").exception("looking for finished runs failed")
+        await asyncio.sleep(poll_seconds)
+
+
+async def serve_telegram(bot: Bot | None = None) -> None:
+    """The bot when only Telegram is set up: no web server at all."""
+    bot = bot or Bot()
+    await asyncio.gather(watch_runs(bot), Telegram(bot).forever())
+
+
 # what went wrong ------------------------------------------------------------------------------------------------
 
 SLACK_FIXES = {
@@ -487,6 +630,14 @@ WHATSAPP_FIXES = {
     190: "the token is wrong or has expired: put a new one in NIGHTSKILL_WHATSAPP_TOKEN (one of a system user does not expire)",
     131030: "a test number only writes to the numbers you added to its list, under WhatsApp, API Setup",
     131047: "WhatsApp lets a business write first only within 24 hours of the person's last message: write to the bot once",
+}
+
+
+TELEGRAM_FIXES = {
+    401: "copy the token @BotFather gave you again to NIGHTSKILL_TELEGRAM_BOT_TOKEN",
+    403: "open the bot in Telegram and press Start: a bot cannot write first",
+    404: "copy the token @BotFather gave you again to NIGHTSKILL_TELEGRAM_BOT_TOKEN",
+    409: "another program reads this bot's messages, or it has a webhook: stop the other one, or make a bot for nightskill",
 }
 
 
@@ -511,33 +662,51 @@ def whatsapp_problem(code: int, data: dict[str, Any]) -> str:
     return f"{said} ({fix})" if fix else said
 
 
-async def _post(url: str, token: str, body: dict[str, Any] | None) -> tuple[int, dict[str, Any]]:
+def telegram_problem(code: int, data: dict[str, Any]) -> str:
+    said = str(data.get("description") or data.get("error") or f"HTTP {code}")[:200]
+    fix = TELEGRAM_FIXES.get(code, "")
+    if code == 400 and "chat not found" in said:
+        fix = TELEGRAM_FIXES[403]
+    return f"{said} ({fix})" if fix else said
+
+
+async def _post(url: str, token: str, body: dict[str, Any] | None, timeout: float = 15,
+                file: tuple[str, bytes] | None = None) -> tuple[int, dict[str, Any]]:
     """(status, answer) of a call to a platform. It is made once more when it did not get through or came too fast.
-    Without a body it only reads."""
+    Without a body it only reads. `file` (field name, PNG) is sent along with the body as a form."""
     head = {"Authorization": f"Bearer {token}"} if token else {}
     for last in (False, True):
         try:
-            async with httpx.AsyncClient(timeout=15) as c:
-                r = await (c.get(url, headers=head) if body is None else c.post(url, json=body, headers=head))
+            async with httpx.AsyncClient(timeout=timeout) as c:
+                if body is None:
+                    r = await c.get(url, headers=head)
+                elif file:
+                    r = await c.post(url, data=body, headers=head, files={file[0]: ("screen.png", file[1], "image/png")})
+                else:
+                    r = await c.post(url, json=body, headers=head)
         except httpx.HTTPError as exc:
             if last or not isinstance(exc, httpx.ConnectError):  # after a timeout it may have arrived: not twice
                 return 0, {"error": f"{type(exc).__name__}: no answer from {httpx.URL(url).host}"}
             await asyncio.sleep(1)
             continue
-        if r.status_code == 429 and not last:
-            wait = r.headers.get("Retry-After", "")
-            await asyncio.sleep(min(int(wait) if wait.isdigit() else 1, 10))
-            continue
         try:
             data = r.json()
         except ValueError:
             data = {}
-        return r.status_code, data if isinstance(data, dict) else {}
+        data = data if isinstance(data, dict) else {}
+        if r.status_code == 429 and not last:
+            wait = r.headers.get("Retry-After") or str((data.get("parameters") or {}).get("retry_after", ""))
+            await asyncio.sleep(min(int(wait) if wait.isdigit() else 1, 10))
+            continue
+        return r.status_code, data
     return 0, {}
 
 
 async def check_token(platform: str) -> str:
     """Asks the platform whether its token works, without sending anything: "" or what is wrong."""
+    if platform == "telegram":
+        code, data = await telegram_call("getMe", {})
+        return "" if code == 200 and data.get("ok") else telegram_problem(code, data)
     if platform == "slack":
         code, data = await _post(f"{env('NIGHTSKILL_SLACK_API_URL') or SLACK_API}/auth.test",
                                  env("NIGHTSKILL_SLACK_BOT_TOKEN"), {})
@@ -582,17 +751,11 @@ def create_app(bot: Bot | None = None, poll_seconds: float = 5.0, inline: bool =
 
     @asynccontextmanager
     async def lifespan(_: Any):
-        async def loop() -> None:
-            while True:
-                try:
-                    await bot.poll()
-                except Exception:  # noqa: BLE001
-                    logging.getLogger("uvicorn.error").exception("looking for finished runs failed")
-                await asyncio.sleep(poll_seconds)
-
-        task = asyncio.create_task(loop()) if poll_seconds > 0 else None
+        tasks = [asyncio.create_task(watch_runs(bot, poll_seconds))] if poll_seconds > 0 else []
+        if tasks and "telegram" in configured():
+            tasks.append(asyncio.create_task(Telegram(bot).forever()))
         yield
-        if task:
+        for task in tasks:
             task.cancel()
 
     app = FastAPI(title="nightskill chat", lifespan=lifespan)
@@ -602,7 +765,8 @@ def create_app(bot: Bot | None = None, poll_seconds: float = 5.0, inline: bool =
     @app.get("/health")
     async def health() -> dict[str, Any]:
         return {"ok": True, "slack": bool(env("NIGHTSKILL_SLACK_SIGNING_SECRET")),
-                "whatsapp": bool(env("NIGHTSKILL_WHATSAPP_APP_SECRET"))}
+                "whatsapp": bool(env("NIGHTSKILL_WHATSAPP_APP_SECRET")),
+                "telegram": bool(env("NIGHTSKILL_TELEGRAM_BOT_TOKEN"))}
 
     @app.post("/slack/events")
     async def slack_events(request: Request) -> Response:
@@ -700,7 +864,7 @@ def create_app(bot: Bot | None = None, poll_seconds: float = 5.0, inline: bool =
                     await reply(not_allowed("whatsapp", sender))
                     return
                 if late:
-                    await reply(f"Your message '{text[:80]}' arrived late, so I did nothing. Send it again if you still want it.")
+                    await reply(late_answer(text))
                     return
                 await reply(await bot.handle(text, reply, f"whatsapp {sender}"))
 
@@ -721,4 +885,6 @@ def configured() -> list[str]:
     if env("NIGHTSKILL_WHATSAPP_APP_SECRET") and env("NIGHTSKILL_WHATSAPP_TOKEN") and \
             env("NIGHTSKILL_WHATSAPP_PHONE_NUMBER_ID") and env("NIGHTSKILL_WHATSAPP_VERIFY_TOKEN"):
         out.append("whatsapp")
+    if env("NIGHTSKILL_TELEGRAM_BOT_TOKEN"):
+        out.append("telegram")
     return out

@@ -91,7 +91,7 @@ roles:
     model: ANTHROPIC.SMALL  # MEDIUM, for about a twentieth of the price
     max_tokens: 3000
     effort: low
-  assistant:             # nightskill chat: picks the learned tool a Slack or WhatsApp message asks for (assistant.py)
+  assistant:             # nightskill chat: picks the learned tool a Slack, WhatsApp or Telegram message asks for (assistant.py)
     model: ANTHROPIC.SMALL
     max_tokens: 3000
     effort: low
