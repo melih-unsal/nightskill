@@ -8,6 +8,8 @@ path, so a package of this environment always wins.
 from __future__ import annotations
 
 import glob
+import os
+import re
 import sys
 
 SYSTEM_DIRS = ("/usr/lib/python3/dist-packages", "/usr/lib/python3.{minor}/site-packages",
@@ -23,6 +25,18 @@ def system_dirs(minor: int | None = None) -> list[str]:
         if glob.glob(f"{d}/gi/_gi.cpython-3{minor}-*.so") or glob.glob(f"{d}/gi/_gi.abi3*.so"):
             out.append(d)
     return out
+
+
+def system_python(minor: int | None = None) -> tuple[int, str] | None:
+    """(minor version, path) of the Python that the system's PyGObject was built for, when that is another one."""
+    mine = sys.version_info[1] if minor is None else minor
+    for d in SYSTEM_DIRS:
+        for so in sorted(glob.glob(d.replace("{minor}", "*") + "/gi/_gi.cpython-3*.so"), reverse=True):
+            built = int(re.search(r"_gi\.cpython-3(\d+)", so)[1])
+            path = f"/usr/bin/python3.{built}"
+            if built != mine and os.path.exists(path):
+                return built, path
+    return None
 
 
 def ensure_pyatspi() -> None:
