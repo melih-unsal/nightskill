@@ -44,7 +44,7 @@ def card(app: dict[str, Any]) -> str:
         + (f' <span class="ns-hub-by">by {", ".join("@" + _e(b) for b in t.get("by", []))}</span>' if t.get("by") else "")
         + "</li>" for t in tools)
     meta = [f"{len(tools)} verified tools", _e(app.get("kind", "")), _e(app.get("platform", "")) if app.get("kind") != "web" else "",
-            f"learned {_e(app.get('learned_at', ''))}" if app.get("learned_at") else "",
+            f"last verified {_e(day)}" if (day := app.get("verified_at") or app.get("learned_at") or "") else "",
             f"${float(app['cost_usd']):.2f} to learn" if app.get("cost_usd") else ""]
     return f"""<div class="ns-hub-card" data-text="{_e(text.lower())}">
 <div class="ns-hub-head"><strong>{_e(app.get("title") or app["name"])}</strong> <span class="ns-hub-meta">{" | ".join(m for m in meta if m)}</span></div>

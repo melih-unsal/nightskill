@@ -79,7 +79,9 @@ def _report_numbers(report: str) -> dict[str, Any]:
     if m := re.search(r"Run: `([^`]+)`", report):
         out["run_id"] = m.group(1)
     if m := re.search(r"Generated: (\S+)", report):
-        out["learned_at"] = m.group(1)[:10]
+        out["learned_at"] = out["verified_at"] = m.group(1)[:10]
+    if m := re.search(r"^- Last verified: (\d{4}-\d\d-\d\d)", report, re.M):
+        out["verified_at"] = m.group(1)
     return out
 
 

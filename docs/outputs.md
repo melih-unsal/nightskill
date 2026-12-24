@@ -173,7 +173,8 @@ A test that first calls another tool to set things up (a task to mark done befor
 that other tool when it fails, so only the tool that broke is relearned. Every time a run, a repair or a combine
 replaces `tool_specs.json`, the earlier version is kept in `mcp_server/history/` (the last 20), and `nightskill diff
 crm --back 2` compares with an older one. `health.json` and `history/` stay on your machine: they are never
-published to the hub.
+published to the hub. When every tested tool works, `heal` writes the day into `report.md` ("Last verified"), and the hub
+shows it.
 
 ## Tool names and descriptions
 

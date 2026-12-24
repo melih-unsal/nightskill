@@ -84,6 +84,23 @@ def test_heal_says_all_is_well(todo, monkeypatch) -> None:
     assert res.exit_code == 0 and "All 4 tested tools of todo work" in res.output
 
 
+def test_the_report_says_when_the_tools_were_last_verified(tmp_path) -> None:
+    from nightskill.hub import _report_numbers
+
+    report = tmp_path / "report.md"
+    H.note_verified(tmp_path, "2026-12-20", 3, 3)  # an app without a report gets none
+    assert not report.exists()
+    report.write_text("# nightskill report: Todo\n\n- Run: `r1`  \n- Generated: 2026-12-01T10:00:00+00:00  \n\n## Verified tools\n")
+    assert _report_numbers(report.read_text())["verified_at"] == "2026-12-01"
+    H.note_verified(tmp_path, "2026-12-20", 3, 3)
+    H.note_verified(tmp_path, "2026-12-24", 2, 3)
+    text = report.read_text()
+    assert text.count("- Last verified: ") == 1 and "2026-12-24 (2 of 3 tools passed their tests)" in text
+    assert text.index("Generated") < text.index("Last verified") < text.index("## Verified tools")
+    numbers = _report_numbers(text)
+    assert (numbers["learned_at"], numbers["verified_at"]) == ("2026-12-01", "2026-12-24")
+
+
 def test_heal_check_only_lists_the_broken_tools_and_repairs_nothing(todo, monkeypatch) -> None:
     import nightskill.cli as C
 

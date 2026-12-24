@@ -81,7 +81,20 @@ def check(server_dir: Path, sandbox_url: str) -> dict[str, Any]:
     health = {"at": time.strftime("%Y-%m-%dT%H:%M:%S"), "app": server_dir.parent.name,
               **summarize(results, tools), "seconds": round(time.monotonic() - started, 1)}
     (server_dir / "health.json").write_text(json.dumps(health, indent=2) + "\n")
+    if health["ok"]:
+        note_verified(server_dir.parent, health["at"][:10], len(health["working"]), len(tools))
     return health
+
+
+def note_verified(app_dir: Path, day: str, working: int, tools: int) -> None:
+    """Writes into the app's report.md when its tools last passed their tests on the app: the hub shows that day."""
+    report = app_dir / "report.md"
+    if not report.exists():
+        return
+    lines = [ln for ln in report.read_text().split("\n") if not ln.startswith("- Last verified: ")]
+    after = next((n for n, ln in enumerate(lines) if ln.startswith("- Generated: ")), 0)
+    lines.insert(after + 1, f"- Last verified: {day} ({working} of {tools} tools passed their tests)  ")
+    report.write_text("\n".join(lines))
 
 
 def last_health(server_dir: Path) -> dict[str, Any] | None:
