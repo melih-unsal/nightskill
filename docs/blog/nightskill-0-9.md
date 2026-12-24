@@ -102,6 +102,11 @@ claude mcp add nightskill-teach -- nightskill teach --mcp
 - **Codex does not give up on the tests.** It waits 60 seconds for a tool; `save_tool` now answers after 40 at the
   latest, and the new `test_result` brings the rest.
 
+## 0.9.21: a job prints its answer
+
+- `nightskill run NAME` prints what the job looked up also when an older nightskill learned the app, as in `nightskill demo`.
+  0.9.20 made the calls and did not show the answer.
+
 ## 0.9.20: the first five minutes
 
 We followed the README on a clean computer and fixed what got in the way.
