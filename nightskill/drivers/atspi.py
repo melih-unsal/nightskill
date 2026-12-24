@@ -262,23 +262,25 @@ class _RowRef:
         self.table, self.row, self.shift = table, row, shift
 
     def _places(self) -> tuple[Any, Any] | None:
-        """(the box of its last cell that is drawn, the box of the view the table scrolls in or None). HomeBank hides
-        its last columns: they have a size and no place."""
+        """(the box of its last cell that can be seen, the box of the view the table scrolls in or None). HomeBank hides
+        its last columns: they have a size and no place. A table wider than its view has its last columns beside it: a
+        click there would land in another part of the app, or outside its window."""
         import pyatspi
 
         try:
             t = self.table.queryTable()
+            view, v = self.table.parent, None
+            if view is not None and view.getRoleName() in ("viewport", "scroll pane"):
+                v = view.queryComponent().getExtents(pyatspi.DESKTOP_COORDS)
+                v = v if v.width > 0 and v.height > 0 else None
+            drawn = None
             for col in range(max(t.nColumns - 1, 0), -1, -1):
                 ext = t.getAccessibleAt(self.row, col).queryComponent().getExtents(pyatspi.DESKTOP_COORDS)
                 if ext.width > 0 and ext.height > 0 and ext.x > NOWHERE:
-                    break
-            else:
-                return None
-            view = self.table.parent
-            if view is not None and view.getRoleName() in ("viewport", "scroll pane"):
-                v = view.queryComponent().getExtents(pyatspi.DESKTOP_COORDS)
-                return ext, v if v.width > 0 and v.height > 0 else None
-            return ext, None
+                    if v is None or v.x <= ext.x + ext.width / 2 < v.x + v.width:
+                        return ext, v
+                    drawn = drawn or (ext, v)
+            return drawn
         except Exception:  # noqa: BLE001
             return None
 
