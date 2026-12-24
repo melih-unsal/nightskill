@@ -1620,6 +1620,12 @@ class LinuxAtspiDriver(UIDriver):
         time.sleep(max(0.0, typed_at + SUGGESTS_S - time.monotonic()))
         shown = _Popups(_window_classes(self.app), _Popups.LIST_TYPES)
         if shown.rects() and not (target and shown.contain(*target)):
+            # A list with nothing to suggest closes by itself (a new file's name): the Escape would then close the form.
+            stays = time.monotonic() + SUGGESTS_NOTHING_S
+            while time.monotonic() < stays:
+                time.sleep(0.03)
+                if not _Popups(shown.wm_class, shown.types).rects():
+                    return
             xdotool("key", "--clearmodifiers", "Escape")
             until = time.monotonic() + 0.5
             while time.monotonic() < until and _Popups(shown.wm_class, shown.types).rects():
@@ -1693,6 +1699,7 @@ class LinuxAtspiDriver(UIDriver):
 
 DOCUMENT_ROLE = "document text"
 SLIDE_ROLE = "document presentation"
+SUGGESTS_NOTHING_S = 0.4  # how long a list of suggestions that has none is shown before it closes: 0.3 s in GTK's file dialog
 SUGGESTS_S = 0.25  # from the last key to the list of suggestions: GTK waits 0.1 s before it opens it
 HOVER_S = 0.05  # the mouse over a control before the click: a toolkit presses only what it saw the mouse enter
 OPENING_ROLES = ("push button", "menu item", "toggle button", "icon", "link")  # a click on them may open a window
