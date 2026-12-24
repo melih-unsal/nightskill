@@ -244,6 +244,7 @@ def create_app(slot: int, web_only: bool = False) -> FastAPI:
             "for": os.environ.get("NIGHTSKILL_DAEMON_APP", ""),
             # Whether the app is still on the screen: you may have closed the browser window.
             "open": state["driver"] is not None and getattr(state["driver"], "is_open", True),
+            "note": _why_closed(state),
             "profile": getattr(state["driver"], "profile_dir", "") or "",
             "idle_s": int(time.time() - state["used"]),
             "actions": state["actions"],
@@ -439,6 +440,16 @@ def create_app(slot: int, web_only: bool = False) -> FastAPI:
         return Response(content=png, media_type="image/png")
 
     return api
+
+
+def _why_closed(state: dict[str, Any]) -> str:
+    """What is known about why the app closed by itself: "" while it is open."""
+    app = state["app"] or {}
+    if state["driver"] is None or getattr(state["driver"], "is_open", True) or is_web(app) or host_platform() != "linux":
+        return ""
+    from nightskill.java_bridge import crash_note
+
+    return crash_note(app.get("launch") or "")
 
 
 def _own_home() -> bool:

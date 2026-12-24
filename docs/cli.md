@@ -103,7 +103,8 @@ first thing to ask, for example `claude "Use the nightskill-todo tools to add a 
 
 `nightskill doctor` checks the services and what this machine needs; `--local` checks only this machine (lite
 mode), and `--fix` repairs what it can here: it installs Chromium, creates the data and outputs folders, copies
-`.env.example` to `.env`, and pulls missing Ollama models.
+`.env.example` to `.env`, pulls missing Ollama models, and updates the library that shows Java apps
+(`libatk-wrapper-java`) when it is older than 0.44.
 
 ## Did you mean ...?
 

@@ -144,3 +144,11 @@ def needs_chromium() -> None:
 @pytest.fixture
 def chromium() -> None:
     needs_chromium()
+
+
+@pytest.fixture(autouse=True)
+def _no_system_packages(monkeypatch: pytest.MonkeyPatch) -> None:
+    """`doctor --fix` in a test never installs packages on this computer (the fixed library of Java apps)."""
+    from nightskill import java_bridge
+
+    monkeypatch.setattr(java_bridge, "_out", lambda *cmd: "")
