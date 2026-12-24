@@ -80,7 +80,7 @@ class Shown:
         """Whether the picture changed from before this action to after `last` (this one): a turned shape or a page on its
         side is only drawn, and the text of the screen is the same as before."""
         end = (last or self).shot
-        return bool(self.was_shot and end) and differs(self.was_shot, end)
+        return bool(self.was_shot and end) and differs(self.was_shot, end, DRAWN // 5)  # a small one, too: a step too many does no harm
 
     def says(self) -> str:
         from nightskill.generation.render import step_text
@@ -537,7 +537,7 @@ class Slot:
             self.lock.close()
 
 
-def differs(one: bytes, two: bytes) -> bool:
+def differs(one: bytes, two: bytes, least: int = DRAWN) -> bool:
     """Whether two pictures of the screen show something else: more than a caret that blinks or the digits of a clock."""
     from PIL import Image, ImageChops
 
@@ -545,7 +545,7 @@ def differs(one: bytes, two: bytes) -> bool:
     if a.size != b.size:
         return True
     changed = ImageChops.difference(a, b).point(lambda v: 255 if v > 40 else 0)
-    return changed.histogram()[255] >= DRAWN
+    return changed.histogram()[255] >= least
 
 
 def before_it(folder: Path, lines: list[str]) -> tuple[list[Any], dict[str, Any]]:

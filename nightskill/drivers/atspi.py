@@ -582,14 +582,14 @@ class LinuxAtspiDriver(UIDriver):
 
     def _reset_sync(self) -> None:
         process = self.app.get("process")
-        if process:
-            _kill_on_display(process)
+        stopped = _kill_on_display(process) if process else []
         if self.proc and self.proc.poll() is None:
             try:
                 os.killpg(self.proc.pid, 15)
             except ProcessLookupError:
                 pass
         time.sleep(0.8)
+        _wait_gone(stopped)  # OBS writes its scenes when it ends: after the reset they would be back
         if self.app.get("reset"):
             _run(["bash", "-lc", self.app["reset"]], timeout=30)
         self._launch_sync()
@@ -2399,15 +2399,33 @@ def _descends_from(pid: int, root: int, depth: int = 6) -> bool:
     return False
 
 
-def _kill_on_display(process: str, display: str | None = None) -> None:
-    """Stop the app's processes that run on this slot's display. Slots on one machine (several Xvfb displays)
-    run the same program: a plain pkill would close the app in every other slot as well."""
+def _wait_gone(pids: list[int], seconds: float = 5.0) -> None:
+    """Waits until the processes have ended, and stops for good those that do not end."""
+    def running(pid: int) -> bool:
+        try:
+            return Path(f"/proc/{pid}/stat").read_text().rsplit(")", 1)[1].split()[0] != "Z"
+        except (OSError, IndexError):
+            return False
+    until = time.monotonic() + seconds
+    while (left := [p for p in pids if running(p)]) and time.monotonic() < until:
+        time.sleep(0.1)
+    for p in left:
+        try:
+            os.kill(p, 9)
+        except OSError:
+            continue
+
+
+def _kill_on_display(process: str, display: str | None = None) -> list[int]:
+    """Stop the app's processes that run on this slot's display, and say which. Slots on one machine (several Xvfb
+    displays) run the same program: a plain pkill would close the app in every other slot as well."""
     display = display if display is not None else os.environ.get("DISPLAY", "")
     proc = Path("/proc")
     if not display or not proc.is_dir():
         _run(["pkill", "-x", process])
-        return
+        return []
     want = f"DISPLAY={display}".encode()
+    stopped = []
     for d in proc.iterdir():
         if not d.name.isdigit():
             continue
@@ -2417,8 +2435,10 @@ def _kill_on_display(process: str, display: str | None = None) -> None:
             if want not in (d / "environ").read_bytes().split(b"\0"):
                 continue
             os.kill(int(d.name), 15)
+            stopped.append(int(d.name))
         except (OSError, ValueError):
             continue
+    return stopped
 
 
 def _labelled_by(acc: Any) -> str:
