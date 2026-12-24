@@ -119,12 +119,19 @@ def signature(snap: dict[str, Any]) -> str:
 
 def detours(shown: list[Shown]) -> set[int]:
     """The actions that led back to a screen seen before (a menu opened and closed, a wrong dialog cancelled): what
-    lies between did nothing for the task. Text that is typed never counts as one, wherever it led."""
+    lies between did nothing for the task. Text that is typed never counts as one, wherever it led, nor does a setting
+    that was changed and kept: a dialog closed with OK shows the screen from before, too."""
+    def did_something(loop: list[Shown]) -> bool:
+        if any(s.op in ("type", "draw", "upload") for s in loop):
+            return True
+        kept = not any((s.op == "key" and "escape" in (s.keys or "").lower()) or (s.name or "").lower() in ("cancel", "close") for s in loop)
+        return kept and any(s.op == "select" or any(re.search(r"\b(off -> on|on -> off)\b", c) for c in s.changed) for s in loop)
+
     out: set[int] = set()
     i = 0
     while i < len(shown):
         back = next((j for j in range(len(shown) - 1, i - 1, -1) if shown[j].after == shown[i].before), None)
-        if back is not None and shown[i].before and not any(s.op in ("type", "draw", "upload") for s in shown[i:back + 1]):
+        if back is not None and shown[i].before and not did_something(shown[i:back + 1]):
             out |= set(range(i, back + 1))
             i = back + 1
         else:

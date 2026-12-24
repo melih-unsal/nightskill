@@ -35,6 +35,15 @@ def test_a_detour_is_what_leads_back_to_the_same_screen() -> None:
     assert T.detours([S("click", before="a", after="a")]) == set()
 
 
+def test_a_setting_that_was_kept_is_not_a_detour() -> None:
+    def dialog(last: str) -> list[T.Shown]:
+        return [S("click", "menu item", "Page Style...", before="a", after="b"),
+                S("click", "radio button", "Landscape", before="b", after="c", changed=["Landscape: off -> on"]),
+                S("click", "push button", last, before="c", after="a"), S("click", "menu", "File", before="a", after="d")]
+    assert T.detours(dialog("OK")) == set()
+    assert T.detours(dialog("Cancel")) == {0, 1, 2}
+
+
 def test_the_values_of_one_time_become_arguments() -> None:
     assert T._follow("Mark Buy milk as done", {"title": "Buy milk"}) == "Mark {title} as done"
     assert T._follow("400x300", {"width": "400", "height": "300"}) == "{width}x{height}"
