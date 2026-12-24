@@ -119,7 +119,8 @@ what the tools need to run:
 - Desktop apps run on a private desktop the tools start themselves (Linux, with the app installed), in the Docker
   desktop (`docker compose up desktop`), or through `nightskill daemon` on the machine that has the app.
 
-Search before you learn: `nightskill hub search "spreadsheet"` lists the apps and tools that match.
+Search before you learn: `nightskill hub search "spreadsheet"` lists the apps and tools that match, and `nightskill hub`
+shows for each app the day its tools last passed their tests on the real app.
 
 To add an app you learned, run `nightskill hub publish APP`: it checks the folder (no keys, tokens or saved
 sessions), then opens a pull request with your GitHub name on the tools. An app the hub already has is combined
