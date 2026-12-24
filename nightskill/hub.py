@@ -22,6 +22,7 @@ import re
 import shutil
 import subprocess
 import tempfile
+import time
 from datetime import datetime, timezone
 from pathlib import Path
 from typing import Any, Callable
@@ -122,9 +123,8 @@ def load_index() -> dict[str, Any]:
     local = repo_outputs()
     if local is not None:
         return json.loads((local / INDEX).read_text())
-    r = httpx.get(f"{RAW}/{INDEX}", timeout=30, follow_redirects=True)
-    r.raise_for_status()
-    return r.json()
+    with httpx.Client(timeout=30, follow_redirects=True) as c:
+        return json.loads(_download(c, f"{RAW}/{INDEX}"))
 
 
 def entry(name: str, index: dict[str, Any] | None = None) -> dict[str, Any]:
@@ -136,6 +136,21 @@ def entry(name: str, index: dict[str, Any] | None = None) -> dict[str, Any]:
     raise KeyError(f"{name!r} is not in the hub. Learned apps: {known}")
 
 
+TRIES = 5
+
+
+def _download(c: httpx.Client, url: str) -> bytes:
+    """A file of the hub. GitHub answers 429 when many files are asked for at once: then it waits and asks again."""
+    for i in range(TRIES):
+        r = c.get(url)
+        if r.status_code not in (429, 500, 502, 503, 504) or i == TRIES - 1:
+            break
+        after = r.headers.get("retry-after", "")
+        time.sleep(min(float(after), 30) if after.isdigit() else 2**i)
+    r.raise_for_status()
+    return r.content
+
+
 def fetch(name: str, dest_root: Path | None = None) -> Path:
     """The folder of a hub app on this machine: the checkout's own, or downloaded into the outputs dir."""
     e = entry(name)
@@ -144,17 +159,19 @@ def fetch(name: str, dest_root: Path | None = None) -> Path:
         return local / name
     dest = (dest_root or get_settings().outputs_dir) / name
     sums = e.get("sha256") or {}
+    files: dict[str, bytes] = {}
     with httpx.Client(timeout=60, follow_redirects=True) as c:
         for rel in e["files"]:
             if ".." in Path(rel).parts or Path(rel).is_absolute():
                 raise ValueError(f"the hub lists a file outside the app's folder: {rel}")
-            r = c.get(f"{RAW}/{name}/{rel}")
-            r.raise_for_status()
-            if rel in sums and hashlib.sha256(r.content).hexdigest() != sums[rel]:
+            files[rel] = _download(c, f"{RAW}/{name}/{rel}")
+            if rel in sums and hashlib.sha256(files[rel]).hexdigest() != sums[rel]:
                 raise ValueError(f"{name}/{rel} does not match the hub's checksum: the download was changed on the way. "
                                  "Nothing of it was installed.")
-            (dest / rel).parent.mkdir(parents=True, exist_ok=True)
-            (dest / rel).write_bytes(r.content)
+    # Only when all are here, and the server last: a download that breaks off leaves no half app.
+    for rel in sorted(files, key=lambda f: Path(f).name == "server.py"):
+        (dest / rel).parent.mkdir(parents=True, exist_ok=True)
+        (dest / rel).write_bytes(files[rel])
     return dest
 
 
