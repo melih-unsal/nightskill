@@ -102,6 +102,14 @@ claude mcp add nightskill-teach -- nightskill teach --mcp
 - **Codex does not give up on the tests.** It waits 60 seconds for a tool; `save_tool` now answers after 40 at the
   latest, and the new `test_result` brings the rest.
 
+## 0.9.18: one command, no model
+
+- **`nightskill job save NAME`** makes one command of what your agent just did with the learned tools, in one app or across
+  several, and `nightskill run NAME` does it again with no model. It is not a replay of old text: what was read is read again, and
+  the table, the range of the chart and the total are made again from it. An idea of a reader on Reddit.
+  [One command, no model](../jobs.md)
+- On video: OpenClaw makes a report in two apps for $0.007, then the command makes it on new data for $0.
+
 ## 0.9.17: three apps on video
 
 - **OBS Studio, Inkscape and Audacity, one message each**: [three recorded runs](../examples.md#one-message-each-obs-studio-inkscape-audacity)
