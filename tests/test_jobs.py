@@ -1,0 +1,276 @@
+"""A job done once runs again as one command: every argument is made again from what the steps before it read."""
+
+from __future__ import annotations
+
+import json
+import stat
+import time
+
+import pytest
+from typer.testing import CliRunner
+
+from nightskill import job_fill as F
+from nightskill import jobs as J
+from nightskill import safety
+from nightskill.assistant import Tool
+from nightskill.generation import install
+from nightskill.runtime import ns_runtime as rt
+
+
+def report(*rows: tuple[str, str]) -> str:
+    return json.dumps([{"category": c, "expense": e, "income": "", "total": e} for c, e in rows], ensure_ascii=False)
+
+
+OLD = report(("Bills", "-10\u00a0078,22 \u20ac"), ("Car", "-3\u00a0418,08 \u20ac"), ("Alimony", "-1\u00a0260,00 \u20ac"), ("Health", "-405,00 \u20ac"),
+             ("Total", "-15\u00a0161,30 \u20ac"))
+NEW = report(("Car", "-9\u00a0000,50 \u20ac"), ("Bills", "-78,20 \u20ac"), ("Total", "-9\u00a0078,70 \u20ac"))
+HEAD = "Category\tSpent\n"
+ROWS = "Bills\t10078.22\nCar\t3418.08\nAlimony\t1260.00\nHealth\t405.00"
+
+
+def again(text: str, old: str = OLD, new: str = NEW, inputs: dict | None = None) -> tuple[str, list[str]]:
+    """What an argument that was `text` after `old` is after `new`, and the notes."""
+    links = F.Links(inputs=inputs or {})
+    links.seen.append((1, *F.records(old)))
+    links.typed.append(set())
+    args, notes = F.link(2, {}, {"text": text}, links)
+    assert F.fill(args["text"], {1: F.records(old)[0]}, {}, inputs or {}) == text
+    return F.fill(args["text"], {1: F.records(new)[0]}, {}, inputs or {}), notes
+
+
+@pytest.mark.parametrize("was, now", [
+    (HEAD + ROWS + "\nTotal\t15161.30", HEAD + "Car\t9000.50\nBills\t78.20\nTotal\t9078.70"),
+    (HEAD + ROWS, HEAD + "Car\t9000.50\nBills\t78.20"),
+    (HEAD + ROWS + "\nTOGETHER\t15161.30", HEAD + "Car\t9000.50\nBills\t78.20\nTOGETHER\t9078.70"),
+    (HEAD + ROWS.replace(".00", ""), HEAD + "Car\t9000.5\nBills\t78.2"),
+    (HEAD + "Bills\t10,078.22\nCar\t3,418.08", HEAD + "Car\t9,000.50\nBills\t78.20"),
+    (HEAD + "Alimony\t1260.00\nBills\t10078.22\nCar\t3418.08\nHealth\t405.00", HEAD + "Bills\t78.20\nCar\t9000.50"),
+    ("| Bills | 10078 |\n| Car | 3418 |\n| Alimony | 1260 |\n| Health | 405 |", "| Car | 9001 |\n| Bills | 78 |"),
+    ("Bills, Car, Alimony, Health", "Car, Bills"),
+    ("Spent 15161.30 EUR, the most on Bills: 10078.22", "Spent 9078.70 EUR, the most on Car: 9000.50"),
+], ids=["all", "without the total", "own total line", "short numbers", "the first two", "by name", "rounded", "a list", "a sentence"])
+def test_text_the_agent_wrote_is_made_again(was, now):
+    assert again(was) == (now, [])
+
+
+def test_a_sum_that_the_agent_added_up_is_added_up_again():
+    old = json.dumps([{"task": "Paint", "hours": "12.5"}, {"task": "Clean", "hours": "8"}, {"task": "Fix", "hours": "3.25"}])
+    new = json.dumps([{"task": "Paint", "hours": "100"}, {"task": "Clean", "hours": "8"}])
+    assert again("Paint\t12.5\nClean\t8\nFix\t3.25\nAll\t23.75", old, new) == ("Paint\t100\nClean\t8\nAll\t108", [])
+
+
+def test_rows_that_were_picked_by_a_value():
+    rows = [{"name": n, "state": s, "due": d} for n, s, d in
+            (("Ada", "open", "May 2"), ("Bo", "paid", "May 3"), ("Cy", "open", "June 1"), ("Di", "paid", "June 9"), ("Ed", "open", "July 4"))]
+    new = [{"name": "Flo", "state": "paid", "due": "May 1"}, {"name": "Gil", "state": "open", "due": "May 9"}]
+    assert again("Ada: May 2\nCy: June 1\nEd: July 4", json.dumps(rows), json.dumps(new))[0] == "Gil: May 9"
+
+
+def test_one_value_of_one_record():
+    assert again("305.21", '{"Apogee": "305.21 m", "State": "done"}', '{"Apogee": "410.75 m", "State": "done"}')[0] == "410.75"
+    assert again("INV-20", '{"number": "INV-20"}', '{"number": "INV-21"}')[0] == "INV-21"
+
+
+def test_what_is_not_clear_stays_and_is_told():
+    assert again("Car")[0] == "Car"  # why this one of them, only the model knew
+    assert "picked" in again("Car")[1][0]
+    text = "Bills\t10078.22\nAlimony\t1260.00\nCar\t3418.08"  # an order that follows from nothing
+    now, notes = again(text, new=OLD.replace("260,00", "300,00"))
+    assert now == text.replace("1260", "1300") and "none that is new" in notes[0]
+    assert again("Version 2026 of 3 pages") == ("Version 2026 of 3 pages", [])
+
+
+def test_an_input_is_filled_wherever_its_value_was():
+    links = F.Links(inputs={"month": "May"})
+    args, _ = F.link(1, {}, {"range": "May", "title": "Spending in May", "who": "Mayor"}, links)
+    assert {k: F.fill(v, {}, {}, {"month": "June"}) for k, v in args.items()} == \
+        {"range": "June", "title": "Spending in June", "who": "Mayor"}
+
+
+def test_a_range_ends_where_the_table_ends():
+    links = F.Links()
+    links.seen.append((1, *F.records(OLD)))
+    links.typed.append(set())
+    table, _ = F.link(2, {}, {"start": "B3", "text": HEAD + ROWS + "\nTotal\t15161.30"}, links)
+    links.seen.append((2, *F.records("[]")))
+    args, _ = F.link(3, {}, {"a": "B3:C7", "b": "=SUM(C4:C8)", "c": "D3:E7", "d": "B10", "e": "B4"}, links)
+    now = {k: F.fill(v, {1: F.records(NEW)[0]}, {}, {}) for k, v in table.items()}
+    ends = {"2.text": F.table_end(now, "text")}
+    assert ends == {"2.text": 6}
+    assert {k: F.fill(v, {}, ends, {}) for k, v in args.items()} == \
+        {"a": "B3:C5", "b": "=SUM(C4:C6)", "c": "D3:E7", "d": "B8", "e": "B4"}
+
+
+def test_a_value_that_was_typed_before_does_not_come_from_the_result_that_shows_it():
+    links = F.Links()
+    F.link(1, {}, {"amount": "1234.50"}, links)
+    links.seen.append((1, *F.records('{"Amount": "1234.50"}')))
+    args, notes = F.link(2, {}, {"value": "1234.50"}, links)
+    assert args == {"value": "1234.50"} and notes == []
+
+
+def test_a_result_without_the_rows_stops_the_run():
+    links = F.Links()
+    links.seen.append((1, *F.records(OLD)))
+    links.typed.append(set())
+    args, _ = F.link(2, {}, {"text": HEAD + ROWS}, links)
+    for new, why in (("[]", "no rows"), ('[{"name": "Car", "cost": "1"}]', "no longer has 'category'"),
+                     (report(("Car", "n/a")), "not a number")):
+        with pytest.raises(F.FillError, match=why):
+            F.fill(args["text"], {1: F.records(new)[0]}, {}, {})
+
+
+@pytest.mark.parametrize("value, mark, number", [("-10\u00a0078,22 \u20ac", ",", "-10078.22"), ("$1,260.00", ".", "1260.00"), ("(12.5)", ".", "-12.5"),
+                                                 ("1.260", ",", "1260"), ("1.260", ".", "1.260"), ("12/05/26", ".", None), ("a1", ".", None),
+                                                 ("10.078,22", ".", None)])
+def test_reading_a_number(value, mark, number):
+    n = F.read_number(value, mark)
+    assert (None if n is None else str(n)) == number
+
+
+# the calls that are kept -------------------------------------------------------------------------------------------
+
+
+@pytest.fixture
+def server(tmp_path, monkeypatch):
+    monkeypatch.setattr(rt, "HERE", tmp_path)
+    monkeypatch.setattr(rt, "_off", lambda: False)
+    monkeypatch.setattr(rt, "run_tool", lambda app, spec, params: params.get("text", ""))
+    return tmp_path
+
+
+def test_calls_are_kept_whole_for_a_day(server, monkeypatch):
+    long = "line\u2028\n" * 100
+    rt.call_tool({"name": "book"}, {"name": "add"}, {"text": long})
+    kept = [json.loads(x) for x in (server / "calls.jsonl").read_text().split("\n") if x]
+    assert [(k["app"], k["tool"], k["params"], k["result"]) for k in kept] == [("book", "add", {"text": long}, long)]
+    assert stat.S_IMODE((server / "calls.jsonl").stat().st_mode) == 0o600
+    now = time.time()
+    monkeypatch.setattr(rt.time, "time", lambda: now + rt.KEEP_CALLS_S + 60)
+    rt.call_tool({"name": "book"}, {"name": "add"}, {"text": "new"})
+    assert len((server / "calls.jsonl").read_text().splitlines()) == 1
+
+
+def test_no_calls_are_kept_without_the_audit_log(server, monkeypatch):
+    (server / "policy.json").write_text('{"audit": false}')
+    rt.call_tool({"name": "book"}, {"name": "add"}, {})
+    (server / "policy.json").unlink()
+    monkeypatch.setenv("NIGHTSKILL_KEEP_CALLS", "0")
+    rt.call_tool({"name": "book"}, {"name": "add"}, {})
+    assert not (server / "calls.jsonl").exists()
+
+
+def test_a_call_that_failed_is_not_kept(server, monkeypatch):
+    def fails(*_):
+        raise rt.ToolError("no")
+
+    monkeypatch.setattr(rt, "run_tool", fails)
+    with pytest.raises(rt.ToolError):
+        rt.call_tool({"name": "book"}, {"name": "add"}, {})
+    assert not (server / "calls.jsonl").exists()
+
+
+# saving and running ------------------------------------------------------------------------------------------------
+
+# Two apps are played: a bank that reads what is in data.json, and a sheet that notes what it is given.
+RUNTIME = """
+import json, pathlib
+D = pathlib.Path(__file__).parent
+def close_app(app): (D / "log").open("a").write("close\\n"); return True
+def call_tool(app, spec, params):
+    (D / "log").open("a").write(json.dumps(params) + "\\n")
+    if spec["name"] == "bank_report": return {"result": (D / "data.json").read_text()}
+    if params.get("range") == "A1:B2": raise RuntimeError("nothing to draw")
+    return {"result": "ok"}
+"""
+
+
+def spec(name: str, *params: str) -> dict:
+    return {"name": name, "description": "", "steps": [], "params": [{"name": p, "type": "string"} for p in params]}
+
+
+TOOLS = {"bank": [spec("bank_report", "range")], "sheet": [spec("sheet_write", "cell", "text"), spec("sheet_chart", "range", "title")]}
+
+
+@pytest.fixture
+def apps(tmp_path, monkeypatch):
+    dirs = []
+    for name, specs in TOOLS.items():
+        d = tmp_path / "outputs" / name / "mcp_server"
+        d.mkdir(parents=True)
+        (d / "ns_runtime.py").write_text(RUNTIME)
+        (d / "server.py").write_text(f"APP = json.loads({json.dumps(json.dumps({'name': name, 'title': name.title(), 'kind': 'desktop'}))})\n")
+        (d / "tool_specs.json").write_text(json.dumps({s["name"]: s for s in specs}))
+        dirs.append(d)
+    monkeypatch.setattr(install, "registered_servers", lambda: [])
+    monkeypatch.setattr(safety, "server_dirs", lambda: dirs)
+    monkeypatch.setattr(J, "folder", lambda: tmp_path / "jobs")
+    bank, sheet = dirs
+    now = time.time()
+    made = [(bank, "bank_report", {"range": "May"}, OLD, 1000, True),  # another job, a while before
+            (bank, "bank_report", {"range": "June"}, OLD, 60, False),
+            (sheet, "sheet_write", {"cell": "A1", "text": HEAD + ROWS}, "ok", 50, True),
+            (sheet, "sheet_chart", {"range": "A1:B5", "title": "June"}, "ok", 40, False)]
+    for d, tool, params, result, ago, opened in made:
+        with (d / "calls.jsonl").open("a") as f:
+            f.write(json.dumps({"began": now - ago, "ended": now - ago + 5, "app": d.parent.name, "tool": tool, "params": params,
+                                "result": result, "opened": opened}) + "\n")
+    (bank / "data.json").write_text(NEW)
+    return bank, sheet
+
+
+def cli(*args: str):
+    from nightskill.cli import app
+
+    return CliRunner().invoke(app, list(args), env={"COLUMNS": "200"})
+
+
+def log(folder) -> list:
+    return [x if x == "close" else json.loads(x) for x in (folder / "log").read_text().splitlines()]
+
+
+def test_the_last_job_runs_again_with_new_data(apps):
+    bank, sheet = apps
+    said = cli("job", "save", "month", "--input", "month=June")
+    assert said.exit_code == 0, said.output
+    assert "4." not in said.output and "goes on with what is" in said.output  # not the job before the break
+    assert "month" in cli("job", "list").output and "every row that step 1 reads" in cli("job", "show", "month").output
+    assert "Nothing was run" in cli("run", "month", "--dry-run").output and not (bank / "log").exists()
+    said = cli("run", "month", "month=July")
+    assert said.exit_code == 0, said.output
+    assert "Done: 3 calls" in said.output and "No model was asked" in said.output
+    assert log(bank) == [{"range": "July"}]  # it was open when the job began
+    assert log(sheet) == ["close", {"cell": "A1", "text": HEAD + "Car\t9000.50\nBills\t78.20"}, {"range": "A1:B3", "title": "July"}]
+
+
+def test_a_run_stops_at_the_step_that_fails(apps):
+    bank, sheet = apps
+    assert cli("job", "save", "month").exit_code == 0
+    (bank / "data.json").write_text(report(("Car", "-1,00 \u20ac")))
+    said = cli("run", "month")
+    assert said.exit_code == 1 and "step 3" in said.output and "nothing to draw" in said.output and "2 of 3" in said.output
+    (bank / "data.json").write_text("[]")
+    (sheet / "log").unlink()
+    said = cli("run", "month")
+    assert said.exit_code == 1 and "step 2" in said.output and "no rows" in said.output and not (sheet / "log").exists()
+
+
+def test_what_save_refuses(apps):
+    assert cli("job", "save", "month").exit_code == 0
+    assert "--force" in cli("job", "save", "month").output
+    assert cli("job", "save", "month", "--force", "--skip", "3", "--fresh").exit_code == 0
+    assert "sheet_chart" not in cli("job", "show", "month").output and [s.get("fresh") for s in J.load("month").steps] == [True, True]
+    assert "name of a tool" in cli("job", "save", "bank_report").output
+    assert "not a name" in cli("job", "save", "../x").output
+    assert "no argument of these calls" in cli("job", "save", "other", "--input", "x=May").output
+    assert "no input year" in cli("run", "month", "year=2026").output
+    assert "not for a saved job" in " ".join(cli("run", "month", "--from", "x.csv").output.split())
+    assert "Deleted" in cli("job", "delete", "month").output and "no learned tool" in cli("run", "month").output
+
+
+def test_the_calls_of_a_run_are_not_the_next_job(monkeypatch, tmp_path):
+    seen = {}
+    monkeypatch.setattr(J.Worker.__init__.__globals__["subprocess"], "Popen", lambda *a, **k: seen.update(k) or (_ for _ in ()).throw(OSError()))
+    with pytest.raises(OSError):
+        J.AppProcess(Tool({"name": "book"}, {"name": "add"}, tmp_path))
+    assert seen["env"]["NIGHTSKILL_KEEP_CALLS"] == "0"
