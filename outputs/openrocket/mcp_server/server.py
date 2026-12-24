@@ -513,7 +513,7 @@ def openrocket_set_trapezoidal_fin_set(number_of_fins: float | None = None, fin_
 
 @mcp.tool(annotations={'readOnlyHint': False, 'openWorldHint': False, 'destructiveHint': False})
 def openrocket_run_simulations() -> dict[str, str]:
-    r"""Runs every flight simulation of the rocket design in the Flight simulations tab and returns the table with the results of each simulation, such as velocity, apogee and flight time.
+    r"""Runs all flight simulations of the rocket design in OpenRocket and returns the table of results with velocity, apogee, deployment velocity, optimum delay, maximum velocity and acceleration for each simulation.
 
     Returns: what the app shows after the last step
     """

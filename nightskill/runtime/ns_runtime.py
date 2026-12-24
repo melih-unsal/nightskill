@@ -1612,6 +1612,8 @@ def _run_steps(steps: list[dict[str, Any]], params: dict[str, Any]) -> str:
             _menu_paths.clear()  # a button or a list may choose another tool
         if op == "click" and step.get("record"):
             _open_record(step, params)
+        elif op == "click" and step.get("any_row"):
+            _any_row(step, params)
         elif op == "click" and step.get("state") in ("on", "off") and _is_on(step, params) == (step["state"] == "on"):
             # The toggle is already as the tool wants it: a click would turn it back.
             _changes.append(f"{_fill(step.get('name'), params)} was {step['state']} already")
@@ -1705,6 +1707,19 @@ def _points(text: str | None) -> str:
     if not strokes:
         raise ToolError(f"no points in {raw[:60]!r}: give them in the image's pixels as 'x,y x,y', strokes split by ';'")
     return "; ".join(strokes)
+
+
+def _any_row(step: dict[str, Any], params: dict[str, Any]) -> None:
+    """A click that only brings the keyboard to a list, for the ctrl+a after it: on the row of the lesson, or on the
+    first one when the list holds other rows now."""
+    sel = _selector(step, params)
+    try:
+        _act({"kind": "click", "selector": sel}, wait=OPTIONAL_WAIT)
+    except ToolError as exc:
+        first = next((e for e in snapshot().get("elements") or [] if e.get("role") == sel["role"] and e.get("name")), None)
+        if "not found" not in str(exc) or first is None:
+            raise
+        _act(_this_one(first))
 
 
 OPTIONAL_WAIT = 1.0  # seconds an optional step looks for its control before the tool goes on without it
