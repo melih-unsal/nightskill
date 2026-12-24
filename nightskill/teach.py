@@ -135,6 +135,15 @@ def confirms(s: Shown) -> bool:
         re.search(r"window '.*' closed", c) for c in s.changed)
 
 
+def ticked(s: Shown) -> str | None:
+    """How a click left a check box, "on" or "off". The app may remember it: OBS did, and the next call of the tool that
+    had turned its setup wizard off turned it on again."""
+    if s.op != "click" or s.role not in ("check box", "checkbox", "switch"):
+        return None
+    ends = {m[1] for c in s.changed if (m := re.fullmatch(re.escape(s.name or "") + r": (?:on|off) -> (on|off)", c))}
+    return ends.pop() if len(ends) == 1 else None
+
+
 def new_windows(before: list[str], now: list[str]) -> set[str]:
     """The windows that opened since. One whose title changed ("Scenes: Untitled" became "Scenes: Interviews" in OBS)
     is the same window: a tool that closes it closes the app."""
@@ -358,7 +367,7 @@ def build(app: str, notes: Notes, shown: list[Shown], skip: set[int], source: st
             name = only[0] if len(only) == 1 else name
         # A name that holds an argument finds the control of that row; a selector would always find the shown one.
         steps.append(Step(op=op, role=s.role, name=name, css=_pinned(s, values) if name == s.name else None, text=text, keys=s.keys,
-                          clear=s.op == "type", optional=saves and s.op == "click" and rt.agrees_to_replace(s.name or "")))
+                          clear=s.op == "type", state=None if "toggle" in _snake(notes.name) else ticked(s), optional=saves and s.op == "click" and rt.agrees_to_replace(s.name or "")))
         why = (whys.get(n) or s.why or "").strip().rstrip(".")
         plan.append(_follow(why, values) or "")
     cell = next((_follow(s.name, values) for s in reversed(shown) if s.role == CELL), None) if source == "element" else None
