@@ -688,11 +688,12 @@ def agrees_to_replace(button: str) -> bool:
     return bool(_REPLACE_RX.match(button) or re.fullmatch(r"_?yes", button.strip(), re.I))
 
 
-def _replace_file(wait: float = 1.2) -> bool:
+def _replace_file(wait: float = 1.2, paths: list[str] | None = None) -> bool:
     """Whether the app asked to replace a file that the running call saves, and was told yes. The question is a window
-    with a few buttons, a No and a Yes among them, that names the file."""
+    with a few buttons, a No and a Yes among them, that names the file. "Save anyway?" may not name it: then the document
+    that is open is that file (LibreOffice, when the file was changed or deleted since it was opened)."""
     end = time.monotonic() + wait
-    while _replaces:
+    while _replaces if paths is None else paths:
         snap = snapshot()
         front = snap.get("window_title")
         mine = [e for e in snap.get("elements") or [] if e.get("window") == front and e.get("role") in ("push button", "button")
@@ -701,11 +702,14 @@ def _replace_file(wait: float = 1.2) -> bool:
             next((e for e in mine if _YES_RX.match(e["name"].lstrip("_"))), None)
         if yes and len(mine) <= 4 and any(_NO_RX.match(e["name"].lstrip("_")) for e in mine):
             said = " ".join([*(snap.get("messages") or []), *(snap.get("texts") or [])])
-            path = next((p for p in _replaces if Path(p).name in said), None)
+            if _REPLACE_RX.match(yes["name"]):
+                said = " ".join([said, *(snap.get("windows") or [])])
+            path = next((p for p in (_replaces if paths is None else paths) if Path(p).name in said), None)
             if path:
                 _act(_this_one(yes))
-                _replaces.remove(path)
-                _changes.append(f"replaced the file that was at {path}")
+                if path in _replaces:
+                    _replaces.remove(path)
+                    _changes.append(f"replaced the file that was at {path}")
                 return True
         if time.monotonic() > end:
             break
@@ -1928,6 +1932,8 @@ def _dialog_answer(step: dict[str, Any], action: dict[str, Any]) -> dict[str, An
     except ToolError as exc:
         if "not found" in str(exc) and saved:
             return {"ok": True}
+        if "not found" in str(exc) and _files and _replace_file(0, list(_files)):
+            return _dialog_answer(step, action)
         raise
 
 
@@ -2189,6 +2195,7 @@ def check_done(spec: dict[str, Any], before: tuple[list[str], str] | None, files
     deadline = time.monotonic() + WRITE_WAIT
     for path, was in files.items():
         while not _file_new(path, was):
+            _replace_file(0, [path])
             if time.monotonic() > deadline:
                 window = left_open(before)  # a dialog still asking is why: say that
                 if window:
