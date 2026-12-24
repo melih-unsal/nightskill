@@ -102,6 +102,22 @@ claude mcp add nightskill-teach -- nightskill teach --mcp
 - **Codex does not give up on the tests.** It waits 60 seconds for a tool; `save_tool` now answers after 40 at the
   latest, and the new `test_result` brings the rest.
 
+## 0.9.22: five more jobs
+
+We let an agent do [five different jobs](../jobs.md#five-jobs) in six apps, saved each, changed the data and ran it again.
+
+- **Names and texts follow the data, too.** "Product: C manual" on the slide of an order is read again at each run, like the
+  numbers before.
+- **Changes in an app that are not saved stay.** A job that only reads there goes on with them; another one asks first, with
+  `--keep-open` and `--fresh` as the answers.
+- **Saving a file a second time.** An export is done once the file is written, also when the app has nothing left to ask, and
+  "Save anyway?" is answered when the open document is the file that the call names.
+- **An agent hears that a page or a drawing changed** when no text in the window says so.
+- **Teach a tool again.** `nightskill teach APP "TASK" --name TOOL --replace` puts a new lesson in the place of a tool, once
+  it passed its tests.
+- **Desktop apps after `uv tool install`.** When nightskill runs on another Python than the system's, it says so with the command
+  that puts it right.
+
 ## 0.9.21: a job prints its answer
 
 - `nightskill run NAME` prints what the job looked up also when an older nightskill learned the app, as in `nightskill demo`.
