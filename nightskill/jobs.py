@@ -27,7 +27,7 @@ from nightskill.table_run import Worker
 GAP_S = 300  # a call that came longer after the one before it belongs to another job
 STEP_S = 240.0
 
-# Runs in an app's folder, one for each app of the job. A line is {"close": true} or {"spec", "params"}.
+# Runs in an app's folder, one for each app of the job. A line is {"unsaved": true}, {"close": true} or {"spec", "params"}.
 WORKER = """
 import json, os, sys
 out = os.fdopen(os.dup(1), "w")
@@ -38,7 +38,10 @@ app = json.loads(sys.stdin.readline())["app"]
 for line in sys.stdin:
     job = json.loads(line)
     try:
-        said = {"closed": rt.close_app(app)} if job.get("close") else rt.call_tool(app, job["spec"], job["params"])
+        if job.get("unsaved"):
+            said = {"unsaved": rt.unsaved(app) if hasattr(rt, "unsaved") else []}
+        else:
+            said = {"closed": rt.close_app(app)} if job.get("close") else rt.call_tool(app, job["spec"], job["params"])
     except Exception as exc:
         said = {"error": str(exc) or type(exc).__name__}
     out.write(json.dumps(said, default=str) + "\\n")
@@ -53,7 +56,7 @@ class JobError(ValueError):
 @dataclass
 class Job:
     name: str
-    steps: list[dict[str, Any]]  # {"app", "tool", "args", "fresh"?, "unsure"?}
+    steps: list[dict[str, Any]]  # {"app", "tool", "args", "fresh"?, "reads"?, "unsure"?}
     inputs: dict[str, str] = field(default_factory=dict)
     saved: str = ""
 
@@ -61,8 +64,8 @@ class Job:
 # the calls that were made ----------------------------------------------------------------------------------------
 
 
-def recent_calls(tools: dict[str, Tool]) -> list[dict[str, Any]]:
-    """The kept calls of all learned apps, the oldest first."""
+def recent_calls(tools: dict[str, Tool], every: bool = False) -> list[dict[str, Any]]:
+    """The kept calls of all learned apps, the oldest first. `every`: of these apps, also with tools that are not given."""
     out = []
     for folder in {t.folder for t in tools.values()}:
         try:
@@ -74,7 +77,7 @@ def recent_calls(tools: dict[str, Tool]) -> list[dict[str, Any]]:
                 row = json.loads(line)
             except ValueError:
                 continue
-            if isinstance(row, dict) and row.get("tool") in tools and tools[row["tool"]].folder == folder:
+            if isinstance(row, dict) and (every or row.get("tool") in tools and tools[row["tool"]].folder == folder):
                 out.append(row)
     return sorted(out, key=lambda r: r["began"])
 
@@ -113,6 +116,8 @@ def make(name: str, calls: list[dict[str, Any]], tools: dict[str, Tool], inputs:
         if tool.app["name"] not in opened and tool.app.get("kind") != "web":
             if call.get("opened") or fresh:
                 step["fresh"] = True
+                if all(c.get("changed") is False for c in calls if c["tool"] in tools and tools[c["tool"]].app["name"] == tool.app["name"]):
+                    step["reads"] = True  # nothing of it was in the app afterwards: it can go on with what others changed there
             else:
                 notes.append(f"step {i}: {tool.app.get('title') or tool.app['name']} was open already, so a run goes on with what is "
                              "open there. --fresh makes each run open it anew")
@@ -248,10 +253,50 @@ def check(job: Job, tools: dict[str, Tool], given: dict[str, str]) -> dict[str, 
     return {**job.inputs, **given}
 
 
+def _mark(app: str) -> Path:
+    return folder() / f".{re.sub(r'[^A-Za-z0-9_-]', '_', app)}.ran"
+
+
+def mine(app: str, until: float | None = None) -> None:
+    """Notes that what is in the app until now (or `until`) is the work of a job."""
+    file = _mark(app)
+    file.parent.mkdir(parents=True, exist_ok=True)
+    file.touch()
+    if until:
+        os.utime(file, (until, until))
+
+
+def _others_left(tool: Tool) -> str:
+    """The tool that last changed something in the app after a job did, "" when none did."""
+    try:
+        since = _mark(tool.app["name"]).stat().st_mtime
+    except OSError:
+        since = 0.0
+    calls = [c for c in recent_calls({tool.name: tool}, every=True) if c.get("changed") and float(c["ended"]) > since + 0.01]
+    return calls[-1]["tool"] if calls else ""
+
+
+def _anew(app: Any, tool: Tool, step: dict[str, Any], keep_open: bool | None) -> str:
+    """Closes an app that the job wants to open anew; "" or why not. Changes that somebody made there and did not save are
+    not thrown away: a job that only reads goes on with them, another one asks what to do."""
+    if keep_open:
+        return ""
+    if keep_open is None and app.ask({"unsaved": True}).get("unsaved"):
+        if step.get("reads"):
+            return ""
+        if by := _others_left(tool):
+            return (f"{tool.app.get('title') or tool.app['name']} has changes that are not saved ({by} made some), and the job opens it "
+                    "anew. Nothing was done. Save them there first, or run the job with --keep-open to go on with them, or with "
+                    "--fresh to lose them")
+    app.ask({"close": True})
+    return ""
+
+
 def run(job: Job, tools: dict[str, Tool], given: dict[str, str], tell: Callable[[int, str, float], None],
-        process: Callable[[Tool], Any] = AppProcess) -> Ran:
+        process: Callable[[Tool], Any] = AppProcess, keep_open: bool | None = None) -> Ran:
     """Makes the job's calls one after the other and stops at the first that does not work. `tell(step, call, seconds)`
-    hears of each: before it with 0 seconds, and after it."""
+    hears of each: before it with 0 seconds, and after it. `keep_open`: True goes on with the desktop apps as they are,
+    False opens each anew, None as the job was saved."""
     inputs, began, ran = check(job, tools, given), time.monotonic(), Ran()
     seen: dict[int, list[F.Record]] = {}
     ends: dict[str, int] = {}
@@ -272,8 +317,10 @@ def run(job: Job, tools: dict[str, Tool], given: dict[str, str], tell: Callable[
             app = apps.get(tool.app["name"])
             if app is None:
                 app = apps[tool.app["name"]] = process(tool)
-                if step.get("fresh"):
-                    app.ask({"close": True})
+                if (step.get("fresh") or keep_open is False and tool.app.get("kind") != "web") and \
+                        (why := _anew(app, tool, step, keep_open)):
+                    ran.error = f"step {i}, {tool.name}, was not run: {why}"
+                    return ran
             said = app.ask({"spec": tool.spec, "params": args})
             if "error" in said:
                 ran.error = f"step {i}, {tool.name}: {said['error']}"
@@ -290,5 +337,7 @@ def run(job: Job, tools: dict[str, Tool], given: dict[str, str], tell: Callable[
         return ran
     finally:
         ran.seconds = time.monotonic() - began
-        for app in apps.values():
+        for name, app in apps.items():
             app.close()
+            if ran.done:
+                mine(name)

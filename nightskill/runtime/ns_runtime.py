@@ -447,6 +447,13 @@ def close_app(app: dict[str, Any]) -> bool:
     return True
 
 
+def unsaved(app: dict[str, Any]) -> list[str]:
+    """The windows of a desktop app, open in its daemon, that say they have changes to save ("*house.xhb")."""
+    if app.get("kind") == "web" or ensure_daemon(app).get("app") != app["name"]:
+        return []
+    return [w for w in snapshot().get("windows") or [] if w.strip().startswith("*")]
+
+
 _settled = False  # the driver waited for the app after the last action itself (ActionResult.waited)
 READ_AFTER = 0.85  # seconds from an action to a read of the screen, at least
 _done_at = float("-inf")  # when the last action was sent
@@ -2795,7 +2802,7 @@ def keep_call(app: dict[str, Any], spec: dict[str, Any], params: dict[str, Any],
         return
     now, path = time.time(), HERE / "calls.jsonl"
     row = _json_row({"began": round(began, 3), "ended": round(now, 3), "app": app.get("name"), "tool": spec.get("name"),
-                     "params": params, "result": result, "opened": _opened})
+                     "params": params, "result": result, "opened": _opened, "changed": _changed})
     if len(row) > KEEP_CALL_SIZE:
         return
     try:
@@ -2822,6 +2829,7 @@ def _nothing_done(app: dict[str, Any]) -> str:
 
 _explanation = ""  # of the last call
 _warning = ""  # of the last call: the app was started again, what was not saved is gone
+_changed: bool | None = None  # whether the last call left the (desktop) app with changes to save; None: it was not looked at
 _opened = False  # whether the last call opened the (desktop) app, and did not go on with an open one
 
 
@@ -2878,13 +2886,15 @@ def call_tool(app: dict[str, Any], spec: dict[str, Any], params: dict[str, Any])
 
 def run_tool(app: dict[str, Any], spec: dict[str, Any], params: dict[str, Any], keep: bool = True) -> str:
     """What a tool returns, as text. Servers that an older nightskill wrote call this one, so the call is kept here."""
-    global _trace, _explanation, _warning, _sure, _answer, _opened
-    _explanation, _warning, _opened = "", "", False
+    global _trace, _explanation, _warning, _sure, _answer, _opened, _changed
+    _explanation, _warning, _opened, _changed = "", "", False, None
     tracing = bool(os.environ.get("NIGHTSKILL_TRACE_FILE"))
     _trace = {"tool": spec.get("name"), "steps": [], "seen": [], "done": 0} if tracing else None
     error, began = "", time.time()
     try:
         out = _run_tool(app, spec, params)
+        if app.get("kind") != "web" and _seen:
+            _changed = any(w.strip().startswith("*") for w in _seen[1].get("windows") or [])
         if keep:
             keep_call(app, spec, params, out, began)
         return out

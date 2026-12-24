@@ -1932,6 +1932,8 @@ def run_cmd(
     retry_unsure: bool = typer.Option(False, "--retry-unsure", help="Also run the rows again that may be in the app already"),
     encoding: Optional[str] = typer.Option(None, help="The encoding of a CSV that is not UTF-8 (cp1254: Turkish Excel)"),
     out: Optional[Path] = typer.Option(None, "--out", help="Where the table with the results goes. Default: beside the table"),
+    keep_open: bool = typer.Option(False, "--keep-open", help="A job: go on with the desktop apps as they are open"),
+    fresh: bool = typer.Option(False, "--fresh", help="A job: open every desktop app anew; what is not saved there is lost"),
 ) -> None:
     """Run a learned tool, once or for each row of a table, or a job you saved. No model is asked.
 
@@ -1959,7 +1961,7 @@ def run_cmd(
         if job := _job(tool_name):
             if table is not None:
                 _fail(Problem("--from is for a tool, not for a saved job", f"nightskill run {tool_name}", code=2))
-            return _run_job(job, tools, _pairs(args, "NAME=VALUE"), dry_run)
+            return _run_job(job, tools, _pairs(args, "NAME=VALUE"), dry_run, True if keep_open else False if fresh else None)
         near = difflib.get_close_matches(tool_name, [*tools, *J.names()], 3, 0.5)
         _fail(Problem(f"there is no learned tool {tool_name}", f"did you mean {', '.join(near)}?" if near else
                       "nightskill chat try tools lists them; learn an app first (nightskill learn APP)"))
@@ -2056,7 +2058,7 @@ def _job(name: str) -> Any:
         _fail(Problem(str(exc), "nightskill job save makes it anew"))
 
 
-def _run_job(job: Any, tools: dict, given: dict[str, str], dry_run: bool) -> None:
+def _run_job(job: Any, tools: dict, given: dict[str, str], dry_run: bool, keep_open: bool | None = None) -> None:
     from rich.markup import escape
 
     from nightskill import jobs as J
@@ -2082,12 +2084,14 @@ def _run_job(job: Any, tools: dict, given: dict[str, str], dry_run: bool) -> Non
 
     try:
         with status:
-            ran = J.run(job, tools, given, tell)
+            ran = J.run(job, tools, given, tell, keep_open=keep_open)
     except J.JobError as exc:
         _fail(Problem(str(exc), f"nightskill job show {job.name}", code=2))
     except KeyboardInterrupt:
         console.print("Stopped by you. The step that ran may have done its work.")
         raise typer.Exit(130) from None
+    if ran.error and "--keep-open" in ran.error:
+        _fail(Problem(ran.error, f"nightskill run {job.name} --keep-open"))
     if ran.error:
         app_name = job.steps[ran.done]["app"]
         _fail(Problem(ran.error, f"{ran.done} of {total} steps were done. If {app_name} changed, nightskill heal {app_name} repairs "
@@ -2147,6 +2151,8 @@ def job_save(
     if name in J.names() and not force:
         _fail(Problem(f"there is a job {name} already", "add --force to replace it, or choose another name", code=2))
     file = J.save(job)
+    for call in calls:  # what the agent left in the apps is this job's own work: a run may open them anew
+        J.mine(tools[call["tool"]].app["name"], call["ended"])
     console.print(f"Saved to {file}", highlight=False, markup=False, soft_wrap=True)
     more = "".join(f" {n}={shlex.quote(v)}" for n, v in job.inputs.items())
     console.print(f"Run it, with no model: nightskill run {name}{more}", highlight=False, markup=False, soft_wrap=True)
