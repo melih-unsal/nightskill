@@ -8,6 +8,7 @@ so they all run on one dedicated thread.
 from __future__ import annotations
 
 import asyncio
+import hashlib
 import html
 import io
 import logging
@@ -862,6 +863,9 @@ class LinuxAtspiDriver(UIDriver):
                 if el is not None and role in ("spin button", "text", "entry") and (unit := _unit_after(acc)):
                     el.attrs["unit"] = unit
                 if el is not None and tooltip:
+                drop_down = _drop_down(acc) if role == "toggle button" and not name else None
+                if drop_down is not None:
+                    role, name = "combo box", _label_of(drop_down).rstrip(": ") or _label_left(acc)
                     el.attrs["tooltip"] = tooltip
                 if el is not None and options:
                     el.value = shown or el.value
@@ -885,6 +889,8 @@ class LinuxAtspiDriver(UIDriver):
                             box.append(txt)
                         if txt not in texts:
                             texts.append(txt)
+                if el is not None and drop_down is not None and el.bbox:
+                    el.value = self._drawn_value(el.bbox) or None
                 if role in ("list", "tree") and showing and _tells_no_rows(acc):
                     blind.append((acc, path, role, title, shift))
                 # A table read as its rows: as texts, its cells lost every repeated value ("17.8 m/s" in two rows)
@@ -1104,6 +1110,27 @@ class LinuxAtspiDriver(UIDriver):
         except Exception:  # noqa: BLE001
             pass
         value = None
+    def _drawn_value(self, box: tuple[int, int, int, int]) -> str:
+        """What a drop-down list shows, read from the screen when the app does not tell it; "" without tesseract."""
+        if shutil.which("tesseract") is None:
+            return ""
+        try:
+            import mss
+            from PIL import Image
+
+            with mss.mss() as sct:
+                raw = sct.grab({"left": box[0], "top": box[1], "width": box[2], "height": box[3]})
+        except Exception:  # noqa: BLE001 - no display to grab
+            return ""
+        seen = self.__dict__.setdefault("_drawn_values", {})
+        key = hashlib.sha1(raw.bgra, usedforsecurity=False).digest()
+        if key not in seen:
+            img = Image.frombytes("RGB", raw.size, raw.bgra, "raw", "BGRX")
+            img = img.crop((3, 3, max(4, img.width - 28), max(4, img.height - 3)))  # without the frame and the arrow
+            words = position_check.ocr_words(img.resize((img.width * 3, img.height * 3)), mode="7", sure=30) or []
+            seen[key] = " ".join(w.text for w in sorted(words, key=lambda w: w.box[0]))
+        return seen[key]
+
         try:
             ti = acc.queryText()
             if ti.characterCount:
@@ -1289,7 +1316,9 @@ class LinuxAtspiDriver(UIDriver):
                 if action.kind == "select" and action.text:
                     time.sleep(0.4)
                     self._snapshot_sync()
-                    opt = self._find({"role": "menu item", "name": action.text})
+                    opt = self._find({"role": "menu item", "name": action.text}) or next(
+                        (e for e, _ in self._last if e.role in ("table cell", "list item") and not e.window
+                         and e.name.strip().lower() == action.text.strip().lower()), None)
                     if opt is None:
                         return ActionResult(ok=False, error=f"option {action.text!r} not found", target=el, point=point)
                     oacc = next(p[1] for p in self._last if p[0] is opt)
@@ -1323,6 +1352,11 @@ class LinuxAtspiDriver(UIDriver):
                 # A document or a multi-line text keeps its text, and a sheet's cell only clears when asked.
                 if action.clear or (not cell and (el.role == "spin button" or _single_line(acc))):
                     # In a sheet ctrl+a selects every cell: Delete empties the one cell instead.
+                        offered = [e.name for e, _ in self._last if e.role in ("table cell", "list item") and not e.window]
+                        if offered:
+                            xdotool("key", "--clearmodifiers", "Escape")  # closes the list again
+                            return ActionResult(ok=False, target=el, point=point, error=(
+                                f"option {action.text!r} not found; it offers {', '.join(map(repr, offered[:30]))}"))
                     xdotool("key", "--clearmodifiers", *(["Delete"] if cell else ["ctrl+a", "BackSpace"]))
                 self._screen().before()
                 xdotool("type", "--delay", "25", "--", action.text or "")
@@ -2076,6 +2110,20 @@ def _menu_options(acc: Any) -> list[str]:
         menu = next((k for k in (acc.getChildAtIndex(i) for i in range(min(acc.childCount, 4)))
                      if k is not None and k.getRoleName() == "menu"), None)
         items = [menu.getChildAtIndex(i) for i in range(min(menu.childCount, 200))] if menu is not None else []
+def _drop_down(acc: Any) -> Any:
+    """The combo box that a nameless toggle button stands for: LibreOffice hides the real one and shows a button next to
+    it that opens a list. None for any other button."""
+    import pyatspi
+
+    try:
+        parent = acc.parent
+        near = [parent.getChildAtIndex(i) for i in range(min(parent.childCount, 6))] if parent is not None else []
+        return next((o for o in near if o is not None and o.getRoleName() == "combo box"
+                     and not o.getState().contains(pyatspi.STATE_SHOWING)), None)
+    except Exception:  # noqa: BLE001 - the window changed
+        return None
+
+
         names = [(i.name or "").strip() for i in items if i.getRoleName() in ("menu item", "check menu item")]
     except Exception:  # noqa: BLE001
         return []

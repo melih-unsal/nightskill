@@ -390,7 +390,29 @@ def test_an_empty_cell_on_screen_is_found_by_its_address_and_filled(monkeypatch)
     # A click on the cell, Delete (never ctrl+a: that selects the whole sheet), the text, then Return to end the edit.
     assert [k for k in keys if k[0] in ("click", "key", "type")] == [
         ("click", "--delay", "0", "1"), ("key", "--clearmodifiers", "Delete"), ("type", "--delay", "25", "--", "=2+3"),
-        ("key", "--clearmodifiers", "Return")]
+        ("key", "--clearmodifiers", "Delete", "Return")]
+
+
+def test_a_button_that_stands_for_a_hidden_combo_box_is_one(monkeypatch):
+    import sys
+    import types
+
+    from nightskill.drivers import atspi
+
+    monkeypatch.setitem(sys.modules, "pyatspi", types.SimpleNamespace(STATE_SHOWING="showing"))
+
+    def node(role: str, shown: bool, kids: tuple = ()):  # noqa: ANN202
+        me = types.SimpleNamespace(getRoleName=lambda: role, childCount=len(kids), getChildAtIndex=lambda i: kids[i], parent=None,
+                                   getState=lambda: types.SimpleNamespace(contains=lambda s: shown))
+        for k in kids:
+            k.parent = me
+        return me
+    button, hidden = node("toggle button", True), node("combo box", False)
+    node("filler", True, (node("text", False), hidden, button))
+    assert atspi._drop_down(button) is hidden
+    beside = node("toggle button", True)
+    node("filler", True, (node("combo box", True), beside))  # a button next to a combo box a person sees is a button
+    assert atspi._drop_down(beside) is None and atspi._drop_down(node("toggle button", True)) is None
 
 
 def test_an_open_gtk2_menu_is_read_from_its_popup_window(monkeypatch) -> None:
