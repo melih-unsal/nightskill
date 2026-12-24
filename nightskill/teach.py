@@ -135,6 +135,17 @@ def confirms(s: Shown) -> bool:
         re.search(r"window '.*' closed", c) for c in s.changed)
 
 
+def new_windows(before: list[str], now: list[str]) -> set[str]:
+    """The windows that opened since. One whose title changed ("Scenes: Untitled" became "Scenes: Interviews" in OBS)
+    is the same window: a tool that closes it closes the app."""
+    opened = set(now) - set(before)
+    for gone in set(before) - set(now):
+        alike = {w: SequenceMatcher(None, gone, w).ratio() for w in opened}
+        if alike and alike[best := max(alike, key=lambda w: alike[w])] > 0.6:
+            opened.discard(best)
+    return opened
+
+
 def only_checked(shown: list[Shown], windows: set[str]) -> bool:
     """Whether the window that is open at the end was opened to look at what was set before: nothing was set in it."""
     opened = next((n for n in range(len(shown) - 1, -1, -1) if any(f"window {w!r} opened" in c for w in windows for c in shown[n].changed)), None)
@@ -947,7 +958,7 @@ class Lesson:
         None for a window that still asks (it has OK, Apply or Cancel): closing that one would undo the task, and the
         tool would look as if it had worked. Unless it was only opened again to look at what was set: that one is
         cancelled."""
-        opened = set(self.raw.get("windows") or []) - set(self.begin.get("windows") or [])
+        opened = new_windows(self.begin.get("windows") or [], self.raw.get("windows") or [])
         buttons = [e for e in (self.snap.actionable() if opened and self.snap else []) if e.window in opened and "button" in e.role]
         asks = {e.window for e in buttons if re.match(r"_?(ok|apply|save|cancel|dismiss)\b", e.name.strip(), re.I)}
         looked = only_checked(self.shown, opened)

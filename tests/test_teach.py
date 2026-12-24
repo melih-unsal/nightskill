@@ -91,6 +91,14 @@ def test_a_dialog_opened_again_to_look_is_cancelled() -> None:
     assert not T.only_checked([opened], {"Page Style"})
 
 
+def test_a_window_whose_title_changed_is_not_a_new_one():
+    main = "OBS 30.0.2 - Profile: Untitled - Scenes: "
+    assert T.new_windows([main + "Untitled", "Stats"], [main + "Interviews", "Stats"]) == set()
+    assert T.new_windows([main + "Untitled"], [main + "Interviews", "Settings"]) == {"Settings"}
+    assert T.new_windows(["Welcome", "Report"], ["Report", "Page Style"]) == {"Page Style"}
+
+
+
 def test_the_values_of_one_time_become_arguments() -> None:
     assert T._follow("Mark Buy milk as done", {"title": "Buy milk"}) == "Mark {title} as done"
     assert T._follow("400x300", {"width": "400", "height": "300"}) == "{width}x{height}"
