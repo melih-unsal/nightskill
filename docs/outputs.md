@@ -159,8 +159,11 @@ nightskill heal crm --check-only           # test the tools, write mcp_server/he
 nightskill heal crm --lite                 # test, then repair the broken ones (web apps without Docker)
 nightskill schedule crm --at 03:00 --lite  # every day at 3 am: cron on Linux and macOS, Task Scheduler on Windows
 nightskill schedule crm --print            # only show the line; --remove stops it
+nightskill schedule crm --lite --notify telegram   # and a message in Telegram when something broke or was repaired
 nightskill diff crm                        # what the last repair or run changed in the tools
 ```
+
+The report goes to your own bot, which takes two minutes to make: [Telegram](chat.md#telegram).
 
 <video class="ns-video" src="../videos/heal.mp4" poster="../videos/posters/heal.jpg" controls muted loop playsinline preload="metadata"
        aria-label="nightskill heal: after the app renamed its controls, three broken tools are relearned and ship again"></video>

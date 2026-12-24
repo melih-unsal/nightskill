@@ -103,7 +103,7 @@ def test_heal_repairs_what_failed_in_tests_and_for_agents(todo, monkeypatch) -> 
     monkeypatch.setattr("nightskill.generation.render.failures",
                         lambda app: {"todo_list": {"error": "element not found"}})
     asked = {}
-    monkeypatch.setattr(C, "_repair", lambda app_name, reasons, budget, *a: asked.update(app=app_name, reasons=reasons,
+    monkeypatch.setattr(C, "_repair", lambda app_name, reasons, budget, *a, **kw: asked.update(app=app_name, reasons=reasons,
                                                                                          budget=budget))
     res = CliRunner().invoke(cli, ["heal", "todo", "--budget", "0.2"])
     assert res.exit_code == 0, res.output

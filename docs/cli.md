@@ -30,6 +30,7 @@ nightskill test APP [--e2e]                      run the generated tests on this
 nightskill failures [APP] [--auto-repair on]    the tools that broke in use lately; on: relearn them by itself
 nightskill heal APP [--check-only] [--lite]      test every tool on the app now and repair the broken ones
 nightskill schedule APP --at 03:00 [--lite]      heal every day (cron, or the Task Scheduler on Windows)
+learn, heal and schedule --notify telegram        a report in Telegram when the run ends (heal: when something broke)
 nightskill diff APP [--back N]                   what changed in the tools since an earlier version
 nightskill run TOOL [NAME=VALUE ...]             run a learned tool once, without a model
 nightskill run TOOL --from FILE                  once for each row of a CSV or Excel table (see Tables)
