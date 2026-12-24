@@ -32,7 +32,7 @@ def out_dir(app: str, root: Path | None = None) -> Path:
 def app_runtime_spec(app: dict[str, Any]) -> dict[str, Any]:
     # The version goes with each failure the server notes: which version of the app broke the tool.
     keys = ("name", "title", "kind", "launch", "process", "atspi_name", "wm_class", "url", "reset", "startup_timeout",
-            "version")
+            "prepare", "version")
     from nightskill.drivers.base import account_mode
 
     spec = {k: app[k] for k in keys if k in app and app[k] not in (None, "")}
