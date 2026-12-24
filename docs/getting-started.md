@@ -117,8 +117,10 @@ sudo apt install xvfb dbus-x11 at-spi2-core xdotool python3-gi python3-pyatspi l
 A name that is no app on this computer but an apt package (`nightskill learn "gnome mines" --lite`) is offered
 in the "did you mean" list too, and installed the same way after a yes.
 
-A Python from conda, pyenv or a venv works too: nightskill uses the system `python3-pyatspi` when its build matches
-your Python. The app must be installed on this computer; its program and window class come from its menu entry
+nightskill has to run on the same Python version as the system's (`/usr/bin/python3 --version`), because `python3-pyatspi`
+is built for that one. `uv tool install` may take a newer one. nightskill then says so, with the command that installs it
+again the right way: `uv tool install --reinstall --python /usr/bin/python3.12 "nightskill[lite]"`. A conda, pyenv or venv Python of
+that version works too. The app must be installed on this computer; its program and window class come from its menu entry
 and are saved in `data/apps.user.yaml`. After the run, the tools start a private desktop for the app by themselves,
 off your screen, when your agent first uses them.
 

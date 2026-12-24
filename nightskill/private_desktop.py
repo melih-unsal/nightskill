@@ -12,6 +12,7 @@ Needs, once: sudo apt install xvfb dbus-x11 at-spi2-core xdotool python3-gi pyth
 
 from __future__ import annotations
 
+import contextlib
 import os
 import re
 import shutil
@@ -20,6 +21,7 @@ import subprocess
 import sys
 import tempfile
 import time
+import tomllib
 from pathlib import Path
 
 APT = "sudo apt install xvfb dbus-x11 at-spi2-core xdotool python3-gi python3-pyatspi libatk-adaptor"
@@ -61,9 +63,29 @@ def problems() -> list[str]:
     return missing
 
 
+def reinstall_with(python: str) -> str:
+    """The command that installs nightskill again with another Python, the way it was installed."""
+    home, extras = Path(sys.prefix), "lite"
+    if (receipt := home / "uv-receipt.toml").is_file():
+        with contextlib.suppress(OSError, ValueError, LookupError):
+            wants = tomllib.loads(receipt.read_text())["tool"]["requirements"]
+            extras = ",".join(next(r for r in wants if r["name"] == "nightskill").get("extras") or [extras])
+        return f'uv tool install --reinstall --python {python} "nightskill[{extras}]"'
+    if (home / "pipx_metadata.json").is_file():
+        return f"pipx reinstall --python {python} nightskill"
+    return f"{python} -m venv nightskill-venv && nightskill-venv/bin/pip install \"nightskill[{extras}]\""
+
+
 def fix_for(missing: list[str]) -> str:
     extra = ""
     if "python3-pyatspi" in missing:
+        from nightskill.drivers.system_gi import system_python
+
+        # The packages are there, for the system's Python, and nightskill runs on another one: apt has nothing to add.
+        if (found := system_python()) and found[0] >= 12:
+            what = [m for m in missing if m != "python3-pyatspi"]
+            return ((f"install them once: {APT}. Then " if what else "") + "nightskill has to run on the system's Python, "
+                    f"3.{found[0]}, which this Linux made its accessibility packages for: {reinstall_with(found[1])}")
         extra = (" PyGObject comes from the system: nightskill finds it when this Python has the system's version"
                  f" (python3 --version), so for Python {sys.version_info.major}.{sys.version_info.minor} use that"
                  " version, or `pip install PyGObject pyatspi` in this environment.")

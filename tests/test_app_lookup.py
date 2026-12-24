@@ -104,6 +104,26 @@ def test_the_systems_pygobject_is_found_for_the_same_python(tmp_path: Path, monk
     assert system_gi.system_dirs(minor=13) == []  # another version's build would not load
 
 
+def test_nightskill_on_another_python_than_the_systems_is_told_the_command(
+        tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:
+    """uv tool install takes the newest Python, and the accessibility packages are made for the system's own."""
+    (tmp_path / "dist" / "gi").mkdir(parents=True)
+    (tmp_path / "dist" / "gi" / "_gi.cpython-312-x86_64-linux-gnu.so").write_bytes(b"")
+    monkeypatch.setattr(system_gi, "SYSTEM_DIRS", (str(tmp_path / "dist"),))
+    monkeypatch.setattr(system_gi.os.path, "exists", lambda p: True)
+    assert system_gi.system_python(minor=12) is None
+    assert system_gi.system_python(minor=13) == (12, "/usr/bin/python3.12")
+    monkeypatch.setattr(system_gi, "system_python", lambda: (12, "/usr/bin/python3.12"))
+    monkeypatch.setattr(sys, "prefix", str(tmp_path))
+    (tmp_path / "uv-receipt.toml").write_text('[tool]\nrequirements = [{ name = "nightskill", extras = ["demo"] }]\n')
+    fix = PD.fix_for(["python3-pyatspi"])
+    assert fix.endswith('uv tool install --reinstall --python /usr/bin/python3.12 "nightskill[demo]"') and "apt" not in fix
+    (tmp_path / "uv-receipt.toml").unlink()
+    (tmp_path / "pipx_metadata.json").write_text("{}")
+    assert PD.fix_for(["python3-pyatspi"]).endswith("pipx reinstall --python /usr/bin/python3.12 nightskill")
+    assert PD.fix_for(["xvfb", "python3-pyatspi"]).startswith("install them once: sudo apt install")
+
+
 def test_what_a_private_desktop_needs(monkeypatch: pytest.MonkeyPatch) -> None:
     monkeypatch.setattr(sys, "platform", "linux")
     monkeypatch.setattr(shutil, "which", lambda p: None if p == "Xvfb" else "/usr/bin/" + p)
@@ -111,6 +131,7 @@ def test_what_a_private_desktop_needs(monkeypatch: pytest.MonkeyPatch) -> None:
     monkeypatch.setattr(PD, "pyatspi_ok", lambda python=None: False)
     missing = PD.problems()
     assert missing == ["xvfb", "at-spi2-core", "python3-pyatspi"]
+    monkeypatch.setattr(system_gi, "system_python", lambda: None)
     fix = PD.fix_for(missing)
     assert fix.startswith("install them once: sudo apt install xvfb") and "PyGObject" in fix
 

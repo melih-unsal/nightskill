@@ -1591,6 +1591,12 @@ def install_from_hub(
             f"; the tools open {where}" + ("" if app_url else " (change it with --app-url)") + "."
     elif starts_itself(folder) and sys.platform.startswith("linux"):
         daemon = "They start it in the background by themselves, on a private desktop that keeps the app off your screen."
+        from rich.markup import escape
+
+        from nightskill import private_desktop as PD
+
+        if missing := PD.problems():  # said now, and not by the first call of the agent
+            daemon += f"\n\n[yellow]One thing is missing[/yellow] ({', '.join(missing)}): {escape(PD.fix_for(missing))}"
     else:
         daemon = ("Start one on the machine that has the app (`nightskill daemon --port 7001`; on Linux "
                   "`nightskill daemon --private --port 7001` keeps it off your screen), "
