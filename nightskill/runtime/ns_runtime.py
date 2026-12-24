@@ -380,6 +380,15 @@ def launch(app: dict[str, Any], force: bool = False) -> bool:
     return ours and app.get("kind") != "web"
 
 
+def closed_now(app: dict[str, Any]) -> bool:
+    """Whether the desktop app that this process works in is no longer open. A step that finds nothing then is not a
+    tool that broke, and learning it again would not help."""
+    if app.get("kind") == "web" or app.get("name") not in _launched:
+        return False
+    h = health() or {}
+    return h.get("app") == app["name"] and h.get("open") is False
+
+
 def _elsewhere(start: str) -> bool:
     """Whether the web page that is open is another one than `start`, whatever host the app runs on."""
     try:
@@ -3058,6 +3067,12 @@ def _run_tool(app: dict[str, Any], spec: dict[str, Any], params: dict[str, Any])
             elif _explanation == SAME and (note := drawn_note(blank, 0, PICTURE)) and "same" not in note:
                 _explanation = note  # a page that was resized: no text says so, and "nothing is different" was wrong
     except ToolError as exc:
+        if closed_now(app):
+            _launched.discard(app["name"])  # told here: the next call opens it and does its work
+            why = (f"{app.get('title') or app.get('name')} closed while this tool ran (a crash, or its window was closed): "
+                   "changes that were not saved are gone. The next call opens it again")
+            audit(app, spec, params, verdict, False, why, time.monotonic() - started)
+            raise AppGone(why) from exc
         # The sandbox answered, the app did not do what the tool expects: the app may have changed.
         if _trace is not None:
             _trace["frozen"] = True  # the screen as the tool left it, not as the clean up below leaves it

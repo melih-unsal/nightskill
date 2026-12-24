@@ -119,6 +119,31 @@ def test_a_tool_call_keeps_the_app_and_a_test_starts_it_clean(monkeypatch) -> No
     assert [j["keep"] for j in sent] == [True, False, True, True]
 
 
+def test_an_app_that_closes_while_a_tool_runs_is_not_a_broken_tool(monkeypatch) -> None:
+    """OpenRocket crashed in the middle of a call: "element not found, relearn this tool" sent the agent the wrong way."""
+    app, here = {"name": "rocket", "title": "Rocket", "kind": "desktop"}, {"app": "rocket", "open": True}
+    noted: list[str] = []
+
+    def steps(*_: Any) -> str:
+        here["open"] = stays
+        raise ns_runtime.ToolError("click failed: element not found in the current screen")
+
+    for name, value in {"_launched": {"rocket"}, "health": lambda url=None: here, "gate": lambda *a: "allowed", "launch": lambda *a, **k: False,
+                        "_look": lambda: {}, "_just_seen": lambda: {}, "run_steps": steps, "close_opened": lambda b: False,
+                        "audit": lambda *a: None, "record_failure": lambda *a: noted.append("failed")}.items():
+        monkeypatch.setattr(ns_runtime, name, value)
+    spec = {"name": "rocket_run", "read_only": True, "steps": [{"op": "click", "role": "button", "name": "Run"}], "params": []}
+    stays = False
+    with pytest.raises(ns_runtime.AppGone, match="Rocket closed while this tool ran") as told:
+        ns_runtime._run_tool(app, spec, {})
+    assert "relearn" not in str(told.value) and not noted and not ns_runtime._launched  # the next call opens it
+    ns_runtime._launched.add("rocket")
+    stays = True  # it is still open: then the step says what is wrong
+    with pytest.raises(ns_runtime.ToolError, match="element not found"):
+        ns_runtime._run_tool(app, spec, {})
+    assert noted == ["failed"]
+
+
 def test_a_desktop_app_stays_as_the_last_session_left_it(monkeypatch) -> None:
     """GIMP with the image an agent painted in it: the next session's first tool call goes on with that image. A
     test (keep false) still starts the app again from a clean state."""
