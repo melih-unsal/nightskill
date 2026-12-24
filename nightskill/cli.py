@@ -212,7 +212,7 @@ def daemon(
                 _fail(Problem(f"--account: {problem}", "run it in your desktop session"))
         desk = PD.PrivateDesktop(visible=account, own_home=account, title=f"nightskill slot {slot}")
         folder = Path(get_settings().data_dir) / "private-desktop" / f"slot{slot}"
-        os.environ.update(desk.start(Path.home() if account else folder, folder))
+        os.environ.update(desk.start(Path.home() if account else folder, folder), NIGHTSKILL_PRIVATE_DESKTOP="1")
         import signal
 
         def _exit(signum: int, frame: object) -> None:

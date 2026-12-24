@@ -238,6 +238,9 @@ def create_app(slot: int, web_only: bool = False) -> FastAPI:
             # Which computer the app runs on: a tool that saves a file checks the file only when it is this one.
             "host": socket.gethostname(),
             "app": (state["app"] or {}).get("name"),
+            # A desktop of its own (--private), and the app whose tools started it: other apps' tools start another.
+            "private": os.environ.get("NIGHTSKILL_PRIVATE_DESKTOP") == "1",
+            "for": os.environ.get("NIGHTSKILL_DAEMON_APP", ""),
             # Whether the app is still on the screen: you may have closed the browser window.
             "open": state["driver"] is not None and getattr(state["driver"], "is_open", True),
             "profile": getattr(state["driver"], "profile_dir", "") or "",
