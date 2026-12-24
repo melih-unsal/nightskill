@@ -74,6 +74,13 @@ class Shown:
     before: str = ""  # the screen it acted on, and the one it led to: a detour comes back to where it left
     after: str = ""
     shot: bytes = b""
+    was_shot: bytes = b""  # the picture before the action
+
+    def drew(self, last: Shown | None = None) -> bool:
+        """Whether the picture changed from before this action to after `last` (this one): a turned shape or a page on its
+        side is only drawn, and the text of the screen is the same as before."""
+        end = (last or self).shot
+        return bool(self.was_shot and end) and differs(self.was_shot, end)
 
     def says(self) -> str:
         from nightskill.generation.render import step_text
@@ -83,7 +90,7 @@ class Shown:
         return step_text({"op": self.op, "role": self.role, "name": self.name, "text": self.text, "keys": self.keys})
 
     def data(self) -> dict[str, Any]:
-        return {k: v for k, v in self.__dict__.items() if k not in ("shot", "before", "after", "others") and v}
+        return {k: v for k, v in self.__dict__.items() if k not in ("shot", "was_shot", "before", "after", "others") and v}
 
 
 _MONEY_RX = re.compile(r"\b(pay|buy|purchase|order|checkout|donate|transfer|satın|öde|ödeme|sipariş|kaufen|bezahlen|bestellen|"
@@ -122,6 +129,12 @@ def set_something(s: Shown) -> bool:
     return s.op in ("type", "select", "draw", "upload") or any(re.search(r"\b(off -> on|on -> off)\b", c) for c in s.changed)
 
 
+def confirms(s: Shown) -> bool:
+    """Whether the action confirmed a window: OK, Apply or Save, and the window closed."""
+    return s.op == "click" and bool(re.fullmatch(r"_?(ok|apply|save)", (s.name or "").strip(), re.I)) and any(
+        re.search(r"window '.*' closed", c) for c in s.changed)
+
+
 def only_checked(shown: list[Shown], windows: set[str]) -> bool:
     """Whether the window that is open at the end was opened to look at what was set before: nothing was set in it."""
     opened = next((n for n in range(len(shown) - 1, -1, -1) if any(f"window {w!r} opened" in c for w in windows for c in shown[n].changed)), None)
@@ -131,9 +144,10 @@ def only_checked(shown: list[Shown], windows: set[str]) -> bool:
 def detours(shown: list[Shown]) -> set[int]:
     """The actions that led back to a screen seen before (a menu opened and closed, a wrong dialog cancelled): what
     lies between did nothing for the task. Text that is typed never counts as one, wherever it led, nor does a setting
-    that was changed and kept: a dialog closed with OK shows the screen from before, too."""
+    that was changed and kept: a dialog closed with OK shows the screen from before, too. The OK itself never is one:
+    without it, a dialog that is opened again to look at the result would be left as if nothing had to be confirmed."""
     def did_something(loop: list[Shown]) -> bool:
-        if any(s.op in ("type", "draw", "upload") for s in loop):
+        if any(s.op in ("type", "draw", "upload") or confirms(s) for s in loop):
             return True
         kept = not any((s.op == "key" and "escape" in (s.keys or "").lower()) or (s.name or "").lower() in ("cancel", "close") for s in loop)
         return kept and any(map(set_something, loop))
@@ -141,7 +155,8 @@ def detours(shown: list[Shown]) -> set[int]:
     out: set[int] = set()
     i = 0
     while i < len(shown):
-        back = next((j for j in range(len(shown) - 1, i - 1, -1) if shown[j].after == shown[i].before), None)
+        back = next((j for j in range(len(shown) - 1, i - 1, -1)
+                     if shown[j].after == shown[i].before and not shown[i].drew(shown[j])), None)
         if back is not None and shown[i].before and not did_something(shown[i:back + 1]):
             out |= set(range(i, back + 1))
             i = back + 1
@@ -336,7 +351,8 @@ def build(app: str, notes: Notes, shown: list[Shown], skip: set[int], source: st
         why = (whys.get(n) or s.why or "").strip().rstrip(".")
         plan.append(_follow(why, values) or "")
     cell = next((_follow(s.name, values) for s in reversed(shown) if s.role == CELL), None) if source == "element" else None
-    if cell and steps and (steps[-1].op, steps[-1].name) == ("click", cell):
+    goes = re.match(r"(go|navigate|jump|move|select)_", _snake(notes.name) or "")  # a tool that is there to choose them
+    if cell and steps and (steps[-1].op, steps[-1].name) == ("click", cell) and not goes:
         steps.pop()  # the cells are read where they are: choosing them did nothing else
         plan.pop()
     steps.append(Step(op="read", source=source, role=CELL if cell else None, name=cell))
@@ -833,6 +849,7 @@ class Lesson:
         # "Delete this task?" after a click on Delete: the task is to delete it.
         act.confirm = el is not None and action in ("click", "double_click") and bool(DESTROY_RX.search(el.name or ""))
         before, was = self.raw, signature(self.raw)
+        pictured = self.shown[-1].shot if self.shown else self.first_shot
         try:
             if pressed is not None and "insensitive" in pressed.states and any(s.op == "upload" for s in self.shown):
                 self.rt.wait_enabled(pressed.selector())
@@ -860,7 +877,7 @@ class Lesson:
                                 css=(el.attrs.get("css") or _which_link(el, before.get("elements") or [])) if el else None,
                                 text=text or None, keys=keys or None, why=why.strip(),
                                 changed=changed[:12], others=list(dict.fromkeys(same))[:400], before=was,
-                                after=signature(self.raw), shot=self.picture()))
+                                after=signature(self.raw), shot=self.picture(), was_shot=pictured))
         if changed:
             return "; ".join(changed)[:600]
         return "the screen is the same as before" if self.shown[-1].after == was else "the screen changed"
@@ -1062,7 +1079,7 @@ class Lesson:
         source, expect = await asyncio.to_thread(self.result, notes)
         effects = await asyncio.to_thread(self.effects)
         unneeded = {p.action - 1 for p in notes.plan if not p.needed and 0 < p.action <= len(self.shown)}
-        still = {n for n, s in enumerate(self.shown) if s.before == s.after and s.op not in ("type", "upload", "select")}
+        still = {n for n, s in enumerate(self.shown) if s.before == s.after and s.op not in ("type", "upload", "select") and not s.drew()}
         back = detours(self.shown)
         tries: list[set[int]] = []
         for skip in (unneeded | back | still, back, set()):  # the shortest first; everything that was done at last
