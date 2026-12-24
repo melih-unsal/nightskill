@@ -1534,6 +1534,10 @@ def hub_publish(
             res = hub.publish(app_name, folder, repo=repo, note=note, combine=combine)
     except (RuntimeError, ValueError) as exc:
         _fail(Problem(f"publishing failed: {exc}", "check `gh auth status`, then try again"))
+    if not res["url"]:
+        console.print(f"The hub already has these tools of {app_name} from @{res['login']}: nothing to add, so no pull "
+                      f"request was opened. Install it with `nightskill install {app_name}`.", soft_wrap=True)
+        return
     if res.get("merged", {}).get("summary"):
         console.print(f"The hub already had {app_name}: combined, {res['merged']['summary']}.", soft_wrap=True)
     console.print(f"[green]Thank you, @{res['login']}![/green] Pull request: {res['url']}")

@@ -98,6 +98,27 @@ def test_publishing_an_app_the_hub_has_combines_it(tmp_path: Path) -> None:
     assert "Combined with the hub's copy: 1 new (todo_items_left)" in next(a for a in pr if a.startswith("body="))
 
 
+def test_publishing_what_the_hub_already_has_opens_nothing(tmp_path: Path) -> None:
+    """The same tools again gave a pull request with a line in the report and no tool in it."""
+    from tests.test_hub_publish import FakeGitHub
+
+    upstream = tmp_path / "upstream"
+    _copy(upstream / "outputs" / "todo")
+    mine = _copy(tmp_path / "mine" / "todo")
+    names = sorted(hub_merge.load_specs(mine))
+    hub.credit(upstream / "outputs" / "todo", "ada", names)
+    gh = FakeGitHub(upstream)
+    res = hub.publish("todo", mine, run=gh, workdir=tmp_path / "work", combine=hub_merge.combine)
+    assert res["url"] == "" and res["tools"] == names and not res["updated"]
+    assert not any(c[:2] == ["git", "push"] or "pulls" in " ".join(c) for c in gh.calls)
+    # a person the hub does not name yet, or a tool that changed, is still a pull request
+    other = FakeGitHub(upstream, login="grace")
+    assert hub.publish("todo", mine, run=other, workdir=tmp_path / "work2", combine=hub_merge.combine)["url"]
+    again = FakeGitHub(upstream)
+    changed = _another_run(_copy(tmp_path / "changed" / "todo"))
+    assert hub.publish("todo", changed, run=again, workdir=tmp_path / "work3", combine=hub_merge.combine)["url"]
+
+
 def test_the_cli_combines_another_copy_into_yours(tmp_path: Path) -> None:
     from nightskill.config import get_settings
 
