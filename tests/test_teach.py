@@ -81,6 +81,17 @@ def test_a_tool_that_goes_to_a_cell_clicks_it() -> None:
     assert steps("read_cell") == ["read"]
 
 
+def test_a_check_box_is_left_as_it_was_shown() -> None:
+    """OBS remembers its "Show auto-configuration wizard": a second click would tick it again."""
+    shown = [S("click", "check box", "Show wizard", changed=["Show wizard: on -> off"]), S("click", "push button", "OK")]
+
+    def states(name: str, shown: list[T.Shown]) -> list[str | None]:
+        return [s.state for s in T.build("obs", T.Notes(name=name, description="d"), shown, set(), "window", None).steps]
+    assert states("create_profile", shown) == ["off", None, None]
+    assert states("toggle_wizard", shown) == [None, None, None]
+    assert states("create_profile", [S("click", "check box", "Show wizard")]) == [None, None]
+
+
 def test_a_dialog_opened_again_to_look_is_cancelled() -> None:
     opened = S("click", "menu item", "Page Style...", changed=["window 'Page Style' opened"])
     choose = S("click", "radio button", "Landscape", changed=["Landscape: off -> on"])
