@@ -21,6 +21,7 @@ nightskill export todo --out ./todo-tools --port 9000
 | `python` | `APP_tools.py` | a Python module, one typed function per tool |
 | `cli` | `APP_cli.py` | a command line, one subcommand per tool |
 | `rest` | `rest_server.py` | an HTTP server (standard library only) that serves `openapi.json` |
+| `clawhub` | `clawhub/nightskill-APP/SKILL.md` | one skill for the whole app, in the format of [ClawHub](https://docs.openclaw.ai/clawhub/skill-format), the skill registry of OpenClaw |
 
 ## Running the tools
 
@@ -39,6 +40,16 @@ curl -X POST localhost:8765/tools/todo_add -d '{"title": "Walk the dog"}'
 The REST server answers `200 {"result": ...}`, `403` when the policy refused the call,
 `422` when the app did not do what the tool expects, and `400` for wrong arguments.
 `GET /tools` lists the tools and `GET /openapi.json` describes them.
+
+## For ClawHub
+
+`nightskill export homebank --as clawhub` writes one folder with one `SKILL.md`. It holds no code: it says when to use
+the app, lists its main tools, the number of tools and the day they last passed their tests, and tells how to install
+nightskill and the tools (`nightskill install homebank --agent openclaw`). Every program it needs is declared, so OpenClaw
+shows what is missing. The folder goes through the same check for keys and logins as an app on its way to the hub.
+
+Nothing is published: look at the folder first. ClawHub releases every skill under MIT-0, whatever the license of the
+repository it comes from.
 
 ## With a model API
 

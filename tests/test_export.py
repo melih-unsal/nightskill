@@ -80,8 +80,8 @@ def test_odd_parameter_names_become_python_names() -> None:
 @pytest.mark.parametrize("app", APPS)
 def test_every_shipped_app_exports_files_that_compile(app, tmp_path) -> None:
     written = E.export(OUTPUTS / app, out=tmp_path)
-    assert [f for f, _ in written] == ["openapi", "openai", "anthropic", "python", "cli", "rest"]
-    for _, path in written:
+    assert [f for f, _ in written] == ["openapi", "openai", "anthropic", "python", "cli", "rest", "clawhub"]
+    for _, path in written[:-1]:
         if path.suffix == ".py":
             compile(path.read_text(), str(path), "exec")
         else:

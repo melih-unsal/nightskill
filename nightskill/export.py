@@ -11,6 +11,7 @@ Formats:
     python      APP_tools.py: a Python module, one function per tool
     cli         APP_cli.py: a command line, one subcommand per tool
     rest        rest_server.py: a small HTTP server (standard library only) that runs the tools
+    clawhub     clawhub/nightskill-APP/SKILL.md: one skill for the whole app, ready for ClawHub (nothing is published)
 
 The python, cli and rest files run the tools themselves, so ns_runtime.py and tool_specs.json are copied next to
 them: the folder works on its own, with the same sandbox, policy as the MCP server.
@@ -26,7 +27,7 @@ import shutil
 from pathlib import Path
 from typing import Any
 
-FORMATS = ("openapi", "openai", "anthropic", "python", "cli", "rest")
+FORMATS = ("openapi", "openai", "anthropic", "python", "cli", "rest", "clawhub")
 JSON_TYPES = {"string": "string", "number": "number", "integer": "integer", "boolean": "boolean"}
 PY_TYPES = {"string": "str", "number": "float", "integer": "int", "boolean": "bool"}
 REST_PORT = 8765
@@ -339,6 +340,13 @@ def export(app_dir: Path, formats: list[str] | None = None, out: Path | None = N
         put("cli", f"{stem}_cli.py", cli_script(app, tools, app_dir / "mcp_server"))
     if "rest" in formats:
         put("rest", "rest_server.py", rest_server(app, app_dir / "mcp_server", port))
+    if "clawhub" in formats:
+        from nightskill.generation import clawhub
+
+        try:
+            written.append(("clawhub", clawhub.write(app_dir, out / "clawhub")))
+        except ValueError as exc:
+            raise ExportError(str(exc)) from exc
     if {"python", "cli", "rest"} & set(formats):
         for f in ("ns_runtime.py", "tool_specs.json"):
             shutil.copy(app_dir / "mcp_server" / f, out / f)
@@ -354,4 +362,5 @@ def usage(app: str, fmt: str, path: Path) -> str:
         "python": f"from {path.stem} import *  (folder on sys.path)",
         "cli": f"python {path.name} --help",
         "rest": f"python {path.name}, then POST /tools/NAME on port {REST_PORT}",
+        "clawhub": "read it, then publish the folder to ClawHub yourself",
     }[fmt]
