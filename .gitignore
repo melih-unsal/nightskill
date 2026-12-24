@@ -72,5 +72,6 @@ outputs/*
 nightskill/demo/acme_crm/seed.sqlite3
 failures.jsonl
 audit.jsonl
+calls.jsonl
 approvals.json
 scripts/bench/results/

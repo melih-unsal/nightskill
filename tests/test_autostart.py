@@ -376,7 +376,7 @@ def test_an_app_whose_daemon_stopped_is_told_as_gone(monkeypatch: pytest.MonkeyP
             return False
 
         def post(self, *a: Any, **k: Any) -> Any:
-            return type("R", (), {"status_code": 200, "text": ""})()
+            return type("R", (), {"status_code": 200, "text": "", "json": lambda self: {"ok": True}})()
 
     monkeypatch.setattr(rt, "_client", Client)
     monkeypatch.setattr(rt.time, "sleep", lambda s: None)
