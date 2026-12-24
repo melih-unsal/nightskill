@@ -102,6 +102,24 @@ claude mcp add nightskill-teach -- nightskill teach --mcp
 - **Codex does not give up on the tests.** It waits 60 seconds for a tool; `save_tool` now answers after 40 at the
   latest, and the new `test_result` brings the rest.
 
+## 0.9.15: OpenClaw, stronger office apps and a report on Telegram
+
+- **OpenClaw is an agent like the others.** `nightskill install homebank --agent openclaw` gives it the tools of an app: one skill
+  for the whole app and its MCP server. `--connect openclaw`, `--agent all`, `doctor` and the control room know it too
+  ([OpenClaw](../coding-agents.md#openclaw)).
+- **Two desktop apps at the same time.** Each gets a private desktop of its own. Before, opening the second one closed the first.
+  [One message in OpenClaw](../examples.md#one-message-two-apps-openclaw) read the spending in HomeBank and made a chart and a PDF
+  in LibreOffice Calc, for $0.006.
+- **More tools in the hub.** LibreOffice Calc has 13 (tables, charts, formulas, sort, filter, PDF and CSV), HomeBank 14, and
+  Inkscape (8) and LibreOffice Impress (6) are new. `nightskill hub` shows the day each app was last verified.
+- **`teach` works in spreadsheets, slides and file dialogs.** It types a table into cells, chooses a range, fills the boxes
+  of a slide, and answers the question an app asks before it replaces a file.
+- **Telegram** next to Slack and WhatsApp, with no public address and no open port, and `--notify telegram` for `learn`, `heal` and
+  `schedule`: a report when the run ends. A scheduled heal writes only when something broke or was repaired
+  ([Chat](../chat.md)). Tested against a local copy of the Bot API, not yet with a real bot.
+- **`nightskill export APP --as clawhub`** writes a skill for ClawHub, the skill registry of OpenClaw. It publishes nothing
+  ([Export](../export.md#for-clawhub)).
+
 ## 0.9.14: a whole table, one row after the other
 
 - **`nightskill run TOOL --from bank.csv`** calls a learned tool once for each row of a CSV or Excel file. No model is asked,

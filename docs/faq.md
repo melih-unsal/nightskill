@@ -25,7 +25,7 @@ the clicking. See the comparison on the [home page](index.md#why).
 
 ## How much does a run cost?
 
-Of the 16 apps in the hub, 11 cost under $0.40 each to learn. Large ones cost more: GIMP, with 108 tools, took 2 h 16 min
+Of the 18 apps in the hub, 13 cost under $0.40 each to learn. Large ones cost more: GIMP, with 108 tools, took 2 h 16 min
 and $2.94 ([real runs](examples.md)).
 Every run has a hard USD budget (default `0.50`), and a global cap guards all runs. Local models cost nothing.
 See [Cost and observability](cost.md).

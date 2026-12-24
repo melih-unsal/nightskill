@@ -49,7 +49,7 @@ from urllib.parse import urlparse
 
 import httpx
 
-VERSION = "0.9.14"  # of the nightskill this file came with (tests/test_updates.py: the package's own)
+VERSION = "0.9.15"  # of the nightskill this file came with (tests/test_updates.py: the package's own)
 SANDBOX_URL = os.environ.get("NIGHTSKILL_SANDBOX_URL", "http://localhost:7001").rstrip("/")
 _launched: set[str] = set()
 _moved_to = ""  # the daemon this process found on the next port, when the one at the usual address runs other apps
@@ -231,11 +231,23 @@ def command(*args: str) -> str:
     return " ".join([shlex.quote(str(script)) if script.exists() else "nightskill", *args])
 
 
+def _autostart(app: dict[str, Any]) -> bool:
+    off = os.environ.get("NIGHTSKILL_AUTOSTART", "1").lower() in ("0", "false", "no", "off")
+    return not off and _daemon_options(app) is not None and bool(_nightskill())
+
+
+def _taken(h: dict[str, Any], app: dict[str, Any]) -> bool:
+    """Whether another app lives on that daemon's private desktop. It holds one app: opening a second one there closes
+    the first, with what was not saved in it, so a second app gets a desktop of its own."""
+    holder = h.get("app") or h.get("for")
+    return bool(h.get("private") and holder and holder != app["name"]) and _autostart(app)
+
+
 def ensure_daemon(app: dict[str, Any]) -> dict[str, Any]:
     """The health of a daemon that can run `app`, started in the background when there is none on this computer."""
     global _moved_to
     h = health()
-    if h is not None and _serves(h, app):
+    if h is not None and _serves(h, app) and not _taken(h, app):
         return h
     url = urlparse(_base_url())
     local = url.hostname in ("localhost", "127.0.0.1", "::1")
@@ -244,28 +256,37 @@ def ensure_daemon(app: dict[str, Any]) -> dict[str, Any]:
             raise ToolError(f"nothing answers at {_base_url()}, where this app runs (NIGHTSKILL_SANDBOX_URL): start "
                             "the nightskill daemon there")
         return h
-    first = url.port or 7001
-    for port in range(first, first + 10):
-        there = f"{url.scheme or 'http'}://{url.hostname}:{port}"
+    first = (urlparse(os.environ.get("NIGHTSKILL_SANDBOX_URL", SANDBOX_URL)).port if _moved_to else url.port) or 7001
+    places = {port: f"{url.scheme or 'http'}://{url.hostname}:{port}" for port in range(first, first + 10)}
+    if app.get("kind") != "web":  # open on another port already: an earlier session of the agent started it there
+        for there in places.values():
+            h = health(there)
+            if h is not None and h.get("app") == app["name"] and _serves(h, app):
+                _moved_to = there
+                return h
+    for port, there in places.items():
         h = health(there)
         if h is None:
-            h = _start_daemon(app, port, there)
-        if _serves(h, app):
+            h = _start_daemon(app, port, there, slot=101 + port - first)
+        if _serves(h, app) and not _taken(h, app):
             _moved_to = there
             return h
     raise ToolError(f"ports {first} to {first + 9} are all taken by something else: free one, or set "
                     "NIGHTSKILL_SANDBOX_URL to another port")
 
 
-def _start_daemon(app: dict[str, Any], port: int, url: str) -> dict[str, Any]:
+def _start_daemon(app: dict[str, Any], port: int, url: str, slot: int = 101) -> dict[str, Any]:
     options, program = _daemon_options(app), _nightskill()
     by_hand = command("daemon", *(options or []), "--port", str(port))
-    if os.environ.get("NIGHTSKILL_AUTOSTART", "1").lower() in ("0", "false", "no", "off") or options is None or not program:
+    if not _autostart(app) or options is None or not program:
         raise ToolError(f"{app.get('title') or app.get('name')} is not running: no nightskill daemon answers at {url}. "
                         f"Ask the user to start one in a terminal and leave it open: `{by_hand}`. Opening the app "
                         "themselves does not help: the tools use a window of their own")
+    if "--private" in options and slot != 101:
+        options = [*options, "--slot", str(slot)]  # a HOME of its own: one app's reset clears its Documents
     data = next((d for d in _data_dirs() if d.is_dir()), None)
     env = {k: v for k, v in os.environ.items() if k not in ("NIGHTSKILL_ACCOUNT_MODE", "NIGHTSKILL_BROWSER_PROFILE_DIR")}
+    env["NIGHTSKILL_DAEMON_APP"] = app["name"]  # whose it is, until the app is open in it
     if data is not None:
         env["NIGHTSKILL_DATA_DIR"] = str(data.resolve())
     import tempfile
@@ -330,8 +351,9 @@ def launch(app: dict[str, Any], force: bool = False) -> bool:
     _app = app
     _web_app = app.get("kind") == "web"  # the CAPTCHA solver only looks at web pages (solve_captchas)
     h = ensure_daemon(app)
-    ours = app["name"] in _launched and not force and h.get("app", app["name"]) == app["name"]
-    if ours and h.get("open", True):
+    # No app at all: the daemon stopped since the last call and is a new one, so the app is gone as well.
+    ours = app["name"] in _launched and not force and (h.get("app") or app["name"]) == app["name"]
+    if ours and h.get("open", True) and h.get("app", app["name"]):
         return False  # still there: no other app took its place, and nobody closed its window
     url = os.environ.get("NIGHTSKILL_APP_URL")
     if url and app.get("kind") == "web":
@@ -636,6 +658,41 @@ def _say_yes(before: dict[tuple[str, str], dict[str, Any]], pressed: str, wait: 
         time.sleep(0.25)
 
 
+# The question of an app that saves over a file. The call named that file, so it is answered yes, and the answer says so.
+_replaces: list[str] = []  # the full paths of the running call that hold a file already
+_REPLACE_RX = re.compile(r"\s*_?(replace|overwrite|save anyway|ersetzen|überschreiben|remplacer|écraser|reemplazar|sobrescribir|"
+                         r"sostituisci|sovrascrivi|substituir|değiştir|üzerine yaz)\b", re.I)
+
+
+def agrees_to_replace(button: str) -> bool:
+    return bool(_REPLACE_RX.match(button) or re.fullmatch(r"_?yes", button.strip(), re.I))
+
+
+def _replace_file(wait: float = 1.2) -> bool:
+    """Whether the app asked to replace a file that the running call saves, and was told yes. The question is a window
+    with a few buttons, a No and a Yes among them, that names the file."""
+    end = time.monotonic() + wait
+    while _replaces:
+        snap = snapshot()
+        front = snap.get("window_title")
+        mine = [e for e in snap.get("elements") or [] if e.get("window") == front and e.get("role") in ("push button", "button")
+                and e.get("name")]
+        yes = next((e for e in mine if _REPLACE_RX.match(e["name"])), None) or \
+            next((e for e in mine if _YES_RX.match(e["name"].lstrip("_"))), None)
+        if yes and len(mine) <= 4 and any(_NO_RX.match(e["name"].lstrip("_")) for e in mine):
+            said = " ".join([*(snap.get("messages") or []), *(snap.get("texts") or [])])
+            path = next((p for p in _replaces if Path(p).name in said), None)
+            if path:
+                _act(_this_one(yes))
+                _replaces.remove(path)
+                _changes.append(f"replaced the file that was at {path}")
+                return True
+        if time.monotonic() > end:
+            break
+        time.sleep(0.25)
+    return False
+
+
 # What may be left after the delete is done: a note with its own button.
 _AFTER_RX = re.compile(r"\s*(undo|close|dismiss|geri al|kapat|rückgängig|schließen|annuler|fermer|deshacer|cerrar|×|x)\s*$", re.I)
 
@@ -833,6 +890,8 @@ def _read(step: dict[str, Any], params: dict[str, Any]) -> str:
         if source == "items" and any((e.get("attrs") or {}).get("drawn") for e in snap.get("elements", [])):
             return _json(_items(snap))
         records = _records(snap)
+        if not snap.get("tables") and (sheet := sheet_rows(snap)):  # its entries are the cells' addresses: no answer
+            return _json(_with_headers(sheet))
         return _json(records if records or (records is not None and not _items(snap)) else _items(snap))
     if source == "fields":
         fields = _fields(snap)
@@ -853,6 +912,8 @@ def _read(step: dict[str, Any], params: dict[str, Any]) -> str:
         return "checked" if "checked" in (el.get("states") or []) else "unchecked"
     if source == "element":
         want = _selector(step, params)
+        if want["role"] == "table cell" and (ends := cell_range(want["name"])):
+            return _json(sheet_rows(snap, ends))
         same = [e for e in snap.get("elements", []) if e["role"] == want["role"]]
         found = [e for e in same if not want["name"] or e["name"] == want["name"]]
         label = re.match(r"^([^:]{2,40}):\s+\S", want["name"])
@@ -896,6 +957,55 @@ def _in_front(snap: dict[str, Any]) -> dict[str, Any]:
     front = {**snap, "elements": [e for e in snap.get("elements") or [] if e.get("window") == window],
              "tables": [t for t in snap.get("tables") or [] if t.get("window") == window]}
     return front if front["tables"] or _items(front) else snap
+
+
+_CELL = re.compile(r"([A-Z]{1,3})([1-9]\d{0,6})")
+
+
+def _cell_at(address: str) -> tuple[int, int] | None:
+    """(row, column) of a cell's address from 0: 'B2' is (1, 1). None for anything else."""
+    m = _CELL.fullmatch((address or "").strip().upper())
+    if not m:
+        return None
+    col = 0
+    for ch in m[1]:
+        col = col * 26 + ord(ch) - ord("A") + 1
+    return int(m[2]) - 1, col - 1
+
+
+def cell_range(address: str) -> tuple[int, int, int, int] | None:
+    """(top, left, bottom, right) of a range of a sheet, 'A1:C5'."""
+    a, colon, b = (address or "").partition(":")
+    one, two = _cell_at(a), _cell_at(b)
+    if not colon or one is None or two is None:
+        return None
+    return min(one[0], two[0]), min(one[1], two[1]), max(one[0], two[0]), max(one[1], two[1])
+
+
+def sheet_cells(snap: dict[str, Any]) -> dict[str, str]:
+    """The cells of a sheet that hold a value, by their address."""
+    return {e["name"]: str(e["value"]) for e in snap.get("elements") or []
+            if e.get("role") == "table cell" and e.get("value") not in (None, "") and _cell_at(e.get("name") or "")}
+
+
+def sheet_rows(snap: dict[str, Any], ends: tuple[int, int, int, int] | None = None) -> list[list[str]]:
+    """The values of a range of the sheet on the screen, row by row; without a range, from the first cell that holds a
+    value to the last."""
+    cells = {at: v for a, v in sheet_cells(snap).items() if (at := _cell_at(a))}
+    if ends is None:
+        if not cells:
+            return []
+        ends = (min(r for r, _ in cells), min(c for _, c in cells), max(r for r, _ in cells), max(c for _, c in cells))
+    top, left, bottom, right = ends
+    return [[cells.get((r, c), "") for c in range(left, right + 1)] for r in range(top, bottom + 1)]
+
+
+def _with_headers(rows: list[list[str]]) -> list[Any]:
+    """Rows as records keyed by the first one, when that reads as headers; else as they are."""
+    head = rows[0]
+    if len(rows) < 2 or not all(head) or len(set(head)) < len(head) or any(re.fullmatch(r"[-+\d.,\s%$€£]+", h) for h in head):
+        return rows
+    return [dict(zip(head, r)) for r in rows[1:]]
 
 
 def _items(snap: dict[str, Any]) -> list[str]:
@@ -1433,6 +1543,12 @@ def human_check() -> str:
             "before you call a tool again") if asks else ""
 
 
+def _answers(steps: list[dict[str, Any]]) -> bool:
+    """Whether the tool's next step answers the question about the file itself (its own "Replace", learned with it)."""
+    after = next((st for st in steps if st.get("op") != "wait"), {})
+    return after.get("op") == "click" and bool(_REPLACE_RX.match(str(after.get("name") or "")))
+
+
 def _run_steps(steps: list[dict[str, Any]], params: dict[str, Any]) -> str:
     output = "ok"
     global _uploading
@@ -1513,6 +1629,9 @@ def _run_steps(steps: list[dict[str, Any]], params: dict[str, Any]) -> str:
         else:
             raise ToolError(f"unknown step op {op}")
         _trace_step()
+        if _replaces and op in ("click", "key") and i > 1 and not _answers(steps[i:]) and any(
+                st.get("op") == "type" and _fill(st.get("text"), params) in _replaces for st in steps[:i]):
+            _replace_file()
         if not _settled:
             time.sleep(float(os.environ.get("NIGHTSKILL_STEP_DELAY", "0.15")))
         if i - 1 == path_end and path:
@@ -1929,6 +2048,9 @@ def screen_changes(before: dict[str, Any], after: dict[str, Any]) -> list[str]:
             out.append(f"{next((v for v in row.values() if v and v == key[1]), key[1])}: {', '.join(diff[:6])}")
     now_tables = {k[0] for k in rows_now}
     out += [f"row {k[1]!r} is gone" for k in rows_was if k[0] in now_tables and k not in rows_now]
+    cells_was, cells_now = sheet_cells(before), sheet_cells(after)
+    out += [f"cell {a}: {cells_was.get(a) or 'empty'} -> {cells_now.get(a) or 'empty'}"[:120]
+            for a in [*cells_now, *(a for a in cells_was if a not in cells_now)] if cells_was.get(a) != cells_now.get(a)][:40]
     val_was, val_now = _values(before), _values(after)
     out += [f"{k[1]}: {val_was[k] or 'empty'} -> {v or 'empty'}" for k, v in val_now.items() if k in val_was and val_was[k] != v]
     lists_was = [e["name"] for e in before.get("elements") or [] if e.get("role") in _LIST_ROLES and e.get("name")]
@@ -2727,6 +2849,7 @@ def _run_tool(app: dict[str, Any], spec: dict[str, Any], params: dict[str, Any])
         first = _just_seen() or _look()
         before = (list(first.get("windows") or []), first.get("window_title") or "") if first else None
         files = files_to_write(spec, params)
+        _replaces[:] = [p for p, was in files.items() if was is not None]
         out = (run_outward if spec.get("untested") else run_steps)(chosen(spec, prepared(spec), params), params)
         reads = [st for st in spec["steps"] if st.get("op") == "read"]
         if check_done(spec, before, files) and reads and (reads[-1].get("source") or "text0") in ("window", "text0"):
