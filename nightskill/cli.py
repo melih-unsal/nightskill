@@ -1420,12 +1420,12 @@ def hub_list() -> None:
     index = hub.load_index()
     table = Table(title="nightskill hub: learned apps, ready to install")
     for col in ("app", "kind", "verified tools", "last verified", "screens", "learning cost", "taught by"):
-        table.add_column(col)
+        table.add_column(col, no_wrap=col == "last verified")  # half a date says nothing
     for e in index["apps"]:
         by = ", ".join(f"@{c['github']}" for c in e.get("contributors", [])[:3])
         table.add_row(f"{e['name']} ({e['title']})", e["platform"], str(len(e["tools"])),
                       e.get("verified_at") or e.get("learned_at") or "", str(e.get("screens", "")),
-                      _usd(e.get("cost_usd")), by)
+                      _usd(e["cost_usd"]) if e.get("cost_usd") else "", by)
     console.print(table)
     console.print("Search it with: nightskill hub search WORDS. Install an app with: nightskill install APP --agent claude")
 
