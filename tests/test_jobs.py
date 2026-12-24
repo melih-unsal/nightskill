@@ -212,6 +212,8 @@ def apps(tmp_path, monkeypatch):
     monkeypatch.setattr(install, "registered_servers", lambda: [])
     monkeypatch.setattr(safety, "server_dirs", lambda: dirs)
     monkeypatch.setattr(J, "folder", lambda: tmp_path / "jobs")
+    monkeypatch.setattr(J, "folders", lambda: [tmp_path / "jobs"])
+    monkeypatch.setenv("NIGHTSKILL_DEMO_DIR", str(tmp_path / "demo"))
     bank, sheet = dirs
     now = time.time()
     made = [(bank, "bank_report", {"range": "May"}, OLD, 1000, True),  # another job, a while before
@@ -281,3 +283,31 @@ def test_the_calls_of_a_run_are_not_the_next_job(monkeypatch, tmp_path):
     with pytest.raises(OSError):
         J.AppProcess(Tool({"name": "book"}, {"name": "add"}, tmp_path))
     assert seen["env"]["NIGHTSKILL_KEEP_CALLS"] == "0"
+
+
+def test_a_job_that_only_looks_something_up_says_what_it_found(apps):
+    bank, _ = apps
+    specs = json.loads((bank / "tool_specs.json").read_text())
+    specs["bank_report"]["read_only"] = True
+    (bank / "tool_specs.json").write_text(json.dumps(specs))
+    assert cli("job", "save", "look", "--last", "3", "--skip", "2", "--skip", "3").exit_code == 0
+    said = cli("run", "look")
+    assert said.exit_code == 0 and "9" in said.output and "000,50" in said.output, said.output
+    assert cli("job", "save", "month").exit_code == 0
+    assert "000,50" not in cli("run", "month").output  # a later step uses it
+
+
+def test_installed_from_pypi_a_job_is_found_from_every_folder(tmp_path, monkeypatch):
+    from nightskill import config
+
+    monkeypatch.setattr(config, "INSTALLED", True)
+    monkeypatch.setattr(config, "ROOT", tmp_path / "work")
+    monkeypatch.setattr(config, "get_settings", lambda: type("S", (), {"data_dir": tmp_path / "work" / "data"}))
+    monkeypatch.setattr(J.Path, "home", classmethod(lambda cls: tmp_path / "me"))
+    assert J.save(J.Job("new", [])) == tmp_path / "me" / ".nightskill" / "jobs" / "new.yaml"
+    old = tmp_path / "work" / "data" / "jobs" / "old.yaml"  # saved by 0.9.19
+    old.parent.mkdir(parents=True)
+    old.write_text("steps: []\n")
+    assert J.names() == ["new", "old"] and J.load("old") is not None
+    monkeypatch.setattr(config, "get_settings", lambda: type("S", (), {"data_dir": tmp_path / "own"}))
+    assert J.folder() == tmp_path / "own" / "jobs"
