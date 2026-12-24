@@ -116,3 +116,15 @@ async def test_install_into_cursor_keeps_its_other_servers(client, tool, tmp_pat
     f.write_text("{ // my notes\n}")  # no plain JSON: left as it is, and said
     said = (await client.post("/api/tools-of/book/connect", json={"agent": "cursor"})).json()
     assert not said["connected"] and "was not changed" in said["error"] and f.read_text().startswith("{ // my")
+
+
+async def test_openclaw_gets_one_skill_for_the_whole_app(client, tool, tmp_path, monkeypatch) -> None:  # noqa: F811
+    monkeypatch.setenv("HOME", str(tmp_path))
+    for name in ("OPENCLAW_STATE_DIR", "OPENCLAW_HOME", "OPENCLAW_PROFILE", "OPENCLAW_CONFIG_PATH"):
+        monkeypatch.delenv(name, raising=False)
+    monkeypatch.setattr("shutil.which", lambda name: None)
+    (tmp_path / ".openclaw").mkdir()
+    said = (await client.post("/api/tools-of/book/connect", json={"agent": "openclaw"})).json()
+    assert said["skills"] == 1 and said["command"].startswith("openclaw mcp add nightskill-book ")
+    text = (tmp_path / ".openclaw" / "skills" / "nightskill-book" / "SKILL.md").read_text()
+    assert "`book_add`" in text and "`nightskill-book` MCP server" in text

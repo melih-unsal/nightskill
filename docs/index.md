@@ -16,7 +16,7 @@ hide:
 
 <p class="ns-lead">Point nightskill at a web app, or a desktop app on <b>Linux, Windows or macOS</b>, even one with
 no API. Agents explore it once in a sandbox and write an <b>MCP server</b> and <b>Agent Skills</b> for it, and every
-tool is <b>tested on the real app</b> before it ships. Claude Code, Codex, Cursor, Gemini CLI, Copilot CLI or any MCP client
+tool is <b>tested on the real app</b> before it ships. Claude Code, Codex, Cursor, Gemini CLI, Copilot CLI, OpenClaw or any MCP client
 then uses the app with one tool call per task.</p>
 
 [Get started :material-rocket-launch:](getting-started.md){ .md-button .md-button--primary }
@@ -131,7 +131,7 @@ ERP screen, a government or bank portal, a desktop program.
 | Model cost | paid on every task, again and again | paid once, while learning (most apps in the hub: under $0.40) |
 | Reliability | depends on the model reading pixels | a tool ships only if its test passed on the real app |
 | Risky buttons | found the hard way | marked dangerous while learning and never pressed |
-| Works with | one agent framework | any MCP client, plus Agent Skills for Claude Code, Codex, Cursor, Gemini CLI, Copilot CLI |
+| Works with | one agent framework | any MCP client, plus Agent Skills for Claude Code, Codex, Cursor, Gemini CLI, Copilot CLI, OpenClaw |
 
 Compared with the other ways an agent can use an app:
 
@@ -169,7 +169,7 @@ Those agents fit one-off tasks. nightskill is for the apps your agents use every
   `diff` shows what changed.
 - **A shared hub.** Apps already learned install in one command, checked against their SHA-256; share yours with
   `hub publish`.
-- **Works with your agent.** Claude Code, Codex, Cursor, Gemini CLI, Copilot CLI or any MCP client; export to OpenAPI,
+- **Works with your agent.** Claude Code, Codex, Cursor, Gemini CLI, Copilot CLI, OpenClaw or any MCP client; export to OpenAPI,
   OpenAI or Anthropic tool schemas, a CLI or a REST server.
 - **Yours to keep.** An MCP server, Agent Skills and their tests, as plain files you can read before you run them.
 - **More.** Find bugs instead with `nightskill qa`, use the tools from Slack or WhatsApp, watch runs live in the

@@ -8,6 +8,7 @@ copied as they are; only the folder and the way the MCP server is registered dif
     gemini   Gemini CLI           ~/.gemini/skills
     copilot  GitHub Copilot CLI   ~/.copilot/skills
     cursor   Cursor               ~/.cursor/skills
+    openclaw OpenClaw             ~/.openclaw/skills (one skill per app, see app_skill.py)
 
 Each folder can be overridden with NIGHTSKILL_<AGENT>_SKILLS_DIR.
 """
@@ -36,14 +37,36 @@ AGENTS: dict[str, dict[str, str]] = {
     "gemini": {"label": "Gemini CLI", "dir": "~/.gemini/skills", "home": "~/.gemini", "mcp": "~/.gemini/settings.json"},
     "copilot": {"label": "GitHub Copilot CLI", "dir": "~/.copilot/skills", "home": "~/.copilot",
                 "mcp": "~/.copilot/mcp-config.json"},
+    "openclaw": {"label": "OpenClaw", "dir": "~/.openclaw/skills", "home": "~/.openclaw", "mcp": "~/.openclaw/openclaw.json",
+                 "note": "One skill per app. A running session sees new tools after /new."},
 }
 # Agents without an `mcp add` command: their settings file lists the servers.
 BY_FILE = ("copilot", "cursor")
+# Agents that get one skill for the whole app instead of one per tool.
+ONE_SKILL = ("openclaw",)
+
+
+def _openclaw_dir() -> Path:
+    """OpenClaw's state folder, found the way OpenClaw finds it."""
+    def env(key: str) -> str:
+        value = os.environ.get(key, "").strip()
+        return "" if value in ("undefined", "null") else value
+
+    if state := env("OPENCLAW_STATE_DIR"):
+        return Path(state).expanduser()
+    profile = env("OPENCLAW_PROFILE")
+    name = f".openclaw-{profile}" if profile and profile != "default" else ".openclaw"
+    return Path(env("OPENCLAW_HOME") or "~").expanduser() / name
 
 
 def agent_path(agent: str, key: str) -> Path:
     """The agent's home folder ("home"), skills folder ("dir") or MCP settings file ("mcp") on this machine. Claude Code
-    keeps all three in CLAUDE_CONFIG_DIR when that is set (a second account, a clean profile)."""
+    keeps all three in CLAUDE_CONFIG_DIR when that is set (a second account, a clean profile), OpenClaw in its state
+    folder."""
+    if agent == "openclaw":
+        base, settings = _openclaw_dir(), os.environ.get("OPENCLAW_CONFIG_PATH", "").strip()
+        return {"home": base, "dir": base / "skills",
+                "mcp": Path(settings).expanduser() if settings else base / "openclaw.json"}[key]
     config = os.environ.get("CLAUDE_CONFIG_DIR", "").strip() if agent == "claude" else ""
     if config:
         base = Path(config).expanduser()
@@ -126,12 +149,13 @@ def install(app: str, target: Path | None = None, agent: str = "claude", outputs
     """Copies every skill of `app` into `target` (default: the agent's skills folder).
 
     A skill keeps its own folder name, which is the `name` in its SKILL.md as the Agent Skills format
-    expects. A folder that exists and was not written by nightskill is left alone and reported.
+    expects. A folder that exists and was not written by nightskill is left alone and reported. OpenClaw gets one
+    skill for the whole app.
     `outputs` is where the app's folder is (default: the outputs dir; the hub passes its own).
     """
     check_agent(agent)
     src = (outputs or get_settings().outputs_dir) / app / "skills"
-    if not src.exists():
+    if not (src.exists() or (agent in ONE_SKILL and (src.parent / "mcp_server" / "tool_specs.json").is_file())):
         raise FileNotFoundError(f"No generated skills for {app!r} at {src}. Run a learning run first.")
     dest_root = (target or skills_dir(agent)).expanduser()
     refresh_runtime(src.parent)
@@ -143,6 +167,14 @@ def install(app: str, target: Path | None = None, agent: str = "claude", outputs
     if target is not None and not dest_root.parent.exists():
         raise FileNotFoundError(f"{dest_root.parent} does not exist on this machine")
     dest_root.mkdir(parents=True, exist_ok=True)
+    if agent in ONE_SKILL:
+        from nightskill.generation.app_skill import skill_name, write
+
+        dest = dest_root / skill_name(app)
+        if dest.exists() and not _ours(dest):
+            return {"agent": agent, "installed": [], "target": str(dest_root),
+                    "skipped": [f"{dest} (exists and was not written by nightskill)"]}
+        return {"agent": agent, "installed": [str(write(src.parent, dest_root))], "skipped": [], "target": str(dest_root)}
     # Folders of older nightskill versions were named nightskill-<app>-<skill>: replace them too.
     for old in dest_root.glob(f"nightskill-{app}-*"):
         if old.is_dir() and _ours(old):
@@ -240,6 +272,11 @@ def mcp_setup(app: str, agent: str, server: str, sandbox_url: str = "http://loca
         return f"claude mcp add -s user {name} " + " ".join(f"-e {p}" for p in pairs) + f" -- {py} {path}"
     if agent == "codex":
         return f"codex mcp add {name} " + " ".join(f"--env {p}" for p in pairs) + f" -- {py} {path}"
+    if agent == "openclaw":
+        # --no-probe: with it `add` also works while OpenClaw's Gateway runs. The first call of a tool may start the app,
+        # which takes longer than the 60 seconds OpenClaw waits when nothing is said.
+        return (f"openclaw mcp add {name} --command {py} --arg {path} " + " ".join(f"--env {p}" for p in pairs)
+                + " --timeout 300 --connect-timeout 60 --no-probe")
     if agent == "gemini":
         return "gemini mcp add -s user " + " ".join(f"-e {p}" for p in pairs) + f" {name} {py} {path}"
     snippet = {"mcpServers": {name: _mcp_entry(agent, python, server, envs)}}
@@ -251,7 +288,19 @@ def mcp_remove(app: str, agent: str) -> str | None:
     """The command that unregisters the app's MCP server, so connecting the same app again replaces it."""
     name = f"nightskill-{app}"
     return {"claude": f"claude mcp remove -s user {name}", "codex": f"codex mcp remove {name}",
-            "gemini": f"gemini mcp remove -s user {name}"}.get(agent)
+            "gemini": f"gemini mcp remove -s user {name}", "openclaw": f"openclaw mcp unset {name}"}.get(agent)
+
+
+def _write_command(app: str, folder: str) -> str:
+    """A shell command that writes the app's one skill, for a computer without nightskill."""
+    from nightskill.generation.app_skill import render, skill_name
+
+    app_dir, dest = get_settings().outputs_dir / app, f"{folder}/{skill_name(app)}"
+    try:
+        text = render(app_dir)
+    except (OSError, ValueError):  # nothing learned yet
+        return f"mkdir -p {dest}"
+    return f"mkdir -p {dest} && cat > {dest}/SKILL.md <<'NIGHTSKILL'\n{text}NIGHTSKILL"
 
 
 def host_commands(app: str, agent: str, repo: str = "$PWD") -> dict[str, str]:
@@ -263,6 +312,8 @@ def host_commands(app: str, agent: str, repo: str = "$PWD") -> dict[str, str]:
     folder = AGENTS[agent]["dir"]
     outputs = f"{repo}/outputs/{app}"
     copy = f'mkdir -p {folder} && cp -r "{outputs}/skills/"* {folder}/'
+    if agent in ONE_SKILL:
+        copy = _write_command(app, folder)
     server = f"{outputs}/mcp_server/server.py"
     return {
         "nightskill": f"nightskill install-skills {app} --agent {agent}",

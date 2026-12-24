@@ -13,8 +13,8 @@
 <h3 align="center">Learn an app once. Your coding agent then uses it with one tested tool call per task.</h3>
 
 nightskill explores a web or desktop app, even one with no API, and writes an MCP server for it: tools such as "add a
-customer" or "export the image", each tested on the real app. Claude Code, Codex, Gemini CLI or any MCP client then makes
-one tool call instead of looping over screenshots.
+customer" or "export the image", each tested on the real app. Claude Code, Codex, Gemini CLI, OpenClaw or any
+MCP client then makes one tool call instead of looping over screenshots.
 
 <p align="center">
   <img src="docs/videos/flat.gif" alt="A real run, sped up: Claude Code with Haiku 5.5 furnishes an empty 45 square meter flat in Sweet Home 3D with the tools nightskill learned. 18 pieces for 2,992 of 3,000 euro, 20 tool calls, 6.5 minutes, $0.02" width="100%">
@@ -73,7 +73,7 @@ claude "Add 'buy milk' to my tasks"
 ```
 
 nightskill's own agents do the learning, on the model you pick. Your agent uses the result: `--connect` takes `claude`,
-`codex`, `cursor`, `gemini`, `copilot` or `all`. There is nothing to start or keep open: the tool opens the app in the background when it is first used, and closes it
+`codex`, `cursor`, `gemini`, `copilot`, `openclaw` or `all`. There is nothing to start or keep open: the tool opens the app in the background when it is first used, and closes it
 after half an hour without use. Not sure yet? `-t "export the image as png"` learns only the tasks you name.
 
 ## How it works
@@ -197,8 +197,11 @@ nightskill record https://your.app --name refund
 
 # Use apps others already learned, or share yours
 nightskill hub search "spreadsheet"
-nightskill install homebank --agent codex     # claude, codex, cursor, gemini, copilot or all
+nightskill install homebank --agent codex     # claude, codex, cursor, gemini, copilot, openclaw or all
 nightskill hub publish my-app
+
+# In OpenClaw: one command per app, then ask it in its chat ("Which payees are in HomeBank?")
+nightskill install homebank --agent openclaw
 
 # Keep the tools working when the app changes
 nightskill heal my-app                        # test every tool now and repair the broken ones
@@ -211,7 +214,7 @@ nightskill badge my-app                       # a "learned by nightskill" badge 
 
 **Connecting an app later.** `--connect claude` gives the tools to Claude Code at the end of `learn`. If you left it out,
 `nightskill install-skills my-app` does the same afterwards: it copies the skills and prints the command that registers
-the tools (`--agent codex`, `cursor`, `gemini`, `copilot` or `all` for other agents).
+the tools (`--agent codex`, `cursor`, `gemini`, `copilot`, `openclaw` or `all` for other agents).
 
 **Updating.** `pip install -U "nightskill[lite]"` is all. The apps you already learned update themselves, without
 learning them again.

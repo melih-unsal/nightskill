@@ -321,7 +321,7 @@ def learn(
                              "without asking"),
     connect: Optional[str] = typer.Option(None, "--connect", "-c", metavar="AGENT",
                                           help="When the run ends, copy the skills into this coding agent and "
-                                          "register the MCP server: claude, codex, cursor, gemini, copilot or all"),
+                                          "register the MCP server: claude, codex, cursor, gemini, copilot, openclaw or all"),
     account: Optional[bool] = typer.Option(None, "--account/--no-account", help="--lite on your own computer: "
                                            "use the app signed in as you, in a separate window (Slack, WhatsApp "
                                            "and other apps that need a sign-in). Asked by default for such apps"),
@@ -591,7 +591,7 @@ def _thank(entry: dict[str, Any]) -> None:
         console.print(f"  [magenta]{escape(line)}[/magenta]", highlight=False)
 
 
-def _connect_agents(agent: str) -> list[str]:
+def _connect_agents(agent: str, option: str = "--connect") -> list[str]:
     from nightskill.generation.install import AGENTS
 
     if agent == "all":
@@ -599,11 +599,12 @@ def _connect_agents(agent: str) -> list[str]:
 
         found = agents_installed()
         if not found:
-            _fail(Problem("none of Claude Code, Codex, Cursor, Gemini CLI or Copilot CLI is installed here",
-                          "install one of them, or leave out --connect and use nightskill install-skills later"))
+            _fail(Problem("none of Claude Code, Codex, Cursor, Gemini CLI, Copilot CLI or OpenClaw is installed here",
+                          "install one of them" + (", or leave out --connect and use nightskill install-skills later"
+                                                   if option == "--connect" else " first")))
         return found
     if agent not in AGENTS:
-        _fail(Problem(f"unknown agent {agent!r} for --connect", f"use one of {', '.join(AGENTS)}, or all", code=2))
+        _fail(Problem(f"unknown agent {agent!r} for {option}", f"use one of {', '.join(AGENTS)}, or all", code=2))
     return [agent]
 
 
@@ -658,7 +659,8 @@ def _connect(app_name: str, agents: list[str], folder: Path, yes: bool, sandbox_
         except FileNotFoundError as exc:
             show(console, str(exc), f"install {label}, or connect another agent with --connect")
             continue
-        console.print(f"{label}: {len(res['installed'])} skills in {res['target']}", soft_wrap=True)
+        count = len(res["installed"])
+        console.print(f"{label}: {count} skill{'' if count == 1 else 's'} in {res['target']}", soft_wrap=True)
         _register_mcp(app_name, agent, server, sandbox_url, app_url, yes,
                       daemon="--sandbox" if sandbox else "--private --account" if account and _is_desktop(folder) else None)
     title = app_name
@@ -679,7 +681,8 @@ def _connect(app_name: str, agents: list[str], folder: Path, yes: bool, sandbox_
     from rich.markup import escape
 
     ask = json.dumps(example_prompt(app_name, title, tools), ensure_ascii=False)
-    console.print(f"\nTry it: [bold]{escape(agents[0] if agents else 'claude')} {escape(ask)}[/bold]", soft_wrap=True)
+    start = "openclaw agent --agent main --message" if agents[:1] == ["openclaw"] else agents[0] if agents else "claude"
+    console.print(f"\nTry it: [bold]{escape(start)} {escape(ask)}[/bold]", soft_wrap=True)
 
 
 @app.command()
@@ -1293,7 +1296,7 @@ def test_outputs(
 def install_skills(
     app_name: str = typer.Argument(..., metavar="APP"),
     agent: str = typer.Option("claude", "--agent", "-a",
-                              help="claude, codex, cursor, gemini, copilot, or all (every agent installed on this machine)"),
+                              help="claude, codex, cursor, gemini, copilot, openclaw, or all (every agent installed on this machine)"),
     target: Optional[Path] = typer.Option(None, help="Destination folder (default: the agent's skills folder)"),
     yes: bool = typer.Option(False, "--yes", "-y", help="Do not ask for confirmation"),
 ) -> None:
@@ -1305,7 +1308,7 @@ def install_skills(
         _fail(Problem(f"unknown agent {agent!r}", f"use one of {', '.join(AGENTS)}, or all", code=2))
     agents = [a for a in AGENTS if agent_path(a, "home").exists()] if agent == "all" else [agent]
     if not agents:
-        _fail(Problem("none of Claude Code, Codex, Cursor, Gemini CLI or Copilot CLI is installed here",
+        _fail(Problem("none of Claude Code, Codex, Cursor, Gemini CLI, Copilot CLI or OpenClaw is installed here",
                       "install one of them, or copy the skills to a folder of your choice with --target"))
     dests = {a: (target or skills_dir(a)) for a in agents}
     where = ", ".join(f"{dests[a]} ({AGENTS[a]['label']})" for a in agents)
@@ -1474,39 +1477,42 @@ def hub_publish(
 @app.command("install")
 def install_from_hub(
     app_name: str = typer.Argument(..., metavar="APP"),
-    agent: str = typer.Option("claude", "--agent", "-a", help="claude, codex, cursor, gemini or copilot"),
+    agent: str = typer.Option("claude", "--agent", "-a", help="claude, codex, cursor, gemini, copilot, openclaw, or all (every agent "
+                              "installed on this machine)"),
     sandbox_url: str = typer.Option("http://localhost:7001", help="The nightskill daemon the tools drive the app through"),
     app_url: str = typer.Option(None, "--app-url", help="Web apps: where the app runs for you, if not where it was learned"),
     yes: bool = typer.Option(False, "--yes", "-y", help="Do not ask for confirmation"),
 ) -> None:
     """Install a learned app from the hub: its Agent Skills and its MCP server, for a coding agent."""
     from nightskill import hub
-    from nightskill.generation.install import AGENTS, check_agent, install, skills_dir, starts_itself
+    from nightskill.generation.install import AGENTS, install, skills_dir, starts_itself
 
+    agents = _connect_agents(agent, "--agent")
     try:
-        check_agent(agent)
         e = hub.entry(app_name)
-    except ValueError as exc:
-        _fail(Problem(exc.args[0], f"use one of {', '.join(AGENTS)}", code=2))
     except KeyError as exc:
         _fail(Problem(exc.args[0], f"pick one of those, or learn it yourself: nightskill learn {app_name}", code=2))
     console.print(f"[bold]{e['title']}[/bold]: {len(e['tools'])} verified tools")
     for t in e["tools"]:
         console.print(f"  {t['name']}: {t['description'][:110]}")
     _thank(e)
-    if not yes and not typer.confirm(f"Install them for {AGENTS[agent]['label']} (skills into {skills_dir(agent)})?"):
+    where_to = ", ".join(f"{AGENTS[a]['label']} (skills into {skills_dir(a)})" for a in agents)
+    if not yes and not typer.confirm(f"Install them for {where_to}?"):
         raise typer.Exit(1)
     folder = hub.fetch(app_name)
-    try:
-        res = install(app_name, agent=agent, outputs=folder.parent)
-    except FileNotFoundError as exc:
-        _fail(Problem(str(exc), f"install {AGENTS[agent]['label']} first, or pick another agent with --agent"))
-    console.print(f"installed {len(res['installed'])} skills into {res['target']}")
-    for p in res["skipped"]:
-        console.print(f"[yellow]skipped[/yellow] {p}", soft_wrap=True)
     server = str(folder.resolve() / "mcp_server" / "server.py")
-    _server_needs(folder, yes)
-    _register_mcp(app_name, agent, server, sandbox_url, app_url, yes)
+    for n, a in enumerate(agents):
+        try:
+            res = install(app_name, agent=a, outputs=folder.parent)
+        except FileNotFoundError as exc:
+            _fail(Problem(str(exc), f"install {AGENTS[a]['label']} first, or pick another agent with --agent"))
+        count = len(res["installed"])
+        console.print(f"installed {count} skill{'' if count == 1 else 's'} into {res['target']}", soft_wrap=True)
+        for p in res["skipped"]:
+            console.print(f"[yellow]skipped[/yellow] {p}", soft_wrap=True)
+        if n == 0:
+            _server_needs(folder, yes)
+        _register_mcp(app_name, a, server, sandbox_url, app_url, yes)
     if e.get("kind") == "web":
         where = app_url or e.get("launch", "")
         daemon = ("They start it in the background by themselves" if starts_itself(folder) else
