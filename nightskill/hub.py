@@ -37,7 +37,7 @@ INDEX = "hub.json"
 # recordings: what someone typed while recording (the tool made from it is shared, its raw events are not)
 _SKIP = {"__pycache__", ".pytest_cache", "export", "history", "recordings"}
 # Files a generated server writes while it is used: what happened on one machine, never part of the app.
-RUNTIME_FILES = {"failures.jsonl", "audit.jsonl", "approvals.json", "policy.json", "health.json", ".coverage"}
+RUNTIME_FILES = {"failures.jsonl", "audit.jsonl", "calls.jsonl", "approvals.json", "policy.json", "health.json", ".coverage"}
 MAX_FILE_BYTES = 10 * 1024 * 1024
 SECRET_PATTERNS = [
     (re.compile(r"sk-ant-[A-Za-z0-9_\-]{20,}"), "an Anthropic API key"),

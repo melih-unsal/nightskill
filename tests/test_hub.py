@@ -81,6 +81,8 @@ def test_a_web_tool_can_open_the_app_where_it_runs_for_you(monkeypatch) -> None:
 
             class R:
                 status_code = 200
+
+                def json(self): return {"ok": True}
             return R()
 
     monkeypatch.setattr(ns_runtime, "_client", FakeClient)

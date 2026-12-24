@@ -248,11 +248,13 @@ class Journal:
 class Worker:
     """The process that holds the app's runtime. Ctrl-C does not reach it, so the row it is at can end."""
 
+    code = WORKER
+
     def __init__(self, tool: Tool) -> None:
         own = {"creationflags": subprocess.CREATE_NEW_PROCESS_GROUP} if os.name == "nt" else {"start_new_session": True}
-        self.proc = subprocess.Popen([sys.executable, "-c", WORKER, str(tool.folder)], stdin=subprocess.PIPE, stdout=subprocess.PIPE,
+        self.proc = subprocess.Popen([sys.executable, "-c", self.code, str(tool.folder)], stdin=subprocess.PIPE, stdout=subprocess.PIPE,
                                      stderr=subprocess.DEVNULL, text=True, encoding="utf-8",
-                                     env={**os.environ, "NIGHTSKILL_EXPLAIN": "0"}, **own)
+                                     env={**os.environ, "NIGHTSKILL_EXPLAIN": "0", "NIGHTSKILL_KEEP_CALLS": "0"}, **own)
         self.said: queue.Queue[str] = queue.Queue()
         threading.Thread(target=self._listen, daemon=True).start()
         self._tell({"app": tool.app, "spec": tool.spec})

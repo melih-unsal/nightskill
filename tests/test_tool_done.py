@@ -380,7 +380,7 @@ def test_launch_tells_an_app_that_was_gone(monkeypatch, kind, is_open, force, ag
     class Client:
         def __enter__(self): return self
         def __exit__(self, *a): return False
-        def post(self, *a, **k): return type("R", (), {"status_code": 200, "text": ""})()
+        def post(self, *a, **k): return type("R", (), {"status_code": 200, "text": "", "json": lambda self: {"ok": True, "kept": is_open}})()
 
     monkeypatch.setattr(rt, "_client", Client)
     monkeypatch.setattr(rt.time, "sleep", lambda s: None)
@@ -388,6 +388,7 @@ def test_launch_tells_an_app_that_was_gone(monkeypatch, kind, is_open, force, ag
     monkeypatch.setattr(rt, "_launched", set())
     app = {"name": "paint", "kind": kind, "storage_state": None}
     assert rt.launch(app, force) is False  # the first launch of a session loses nothing
+    assert rt._opened is (kind == "desktop" and not is_open)  # nightskill job save: a run opens the app again
     assert rt.launch(app, force) is again
 
 
