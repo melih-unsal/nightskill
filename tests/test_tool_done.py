@@ -253,6 +253,30 @@ def test_a_question_that_does_not_come_is_fine_once_the_file_is_written(app, tmp
             rt.run_tool(APP, csv_spec(), {"path": str(out)})
 
 
+@pytest.mark.parametrize("there", [True, False], ids=["changed by others", "deleted"])
+def test_save_anyway_is_answered_when_the_open_document_is_that_file(app, tmp_path, monkeypatch, there) -> None:
+    out = tmp_path / "a.csv"
+    if there:
+        out.write_text("old")
+    app.windows, app.front = ["a.csv - Calc"], "a.csv - Calc"
+    app.controls = [{"role": "text", "name": "Name"}, {"role": "push button", "name": "Save"}]
+    asks = [{"role": "push button", "name": n, "id": n, "window": "Document Has Been Changed"} for n in ("Save Anyway", "Cancel")]
+
+    def act(action: dict[str, Any], wait: float | None = None) -> dict[str, Any]:
+        if action.get("element_id") == "Save Anyway":
+            out.write_text("new,1")
+            app.windows, app.front, app.controls = ["a.csv - Calc"], "a.csv - Calc", app.controls[:2]
+        elif (action.get("selector") or {}).get("name") == "Save":
+            app.windows, app.front, app.controls = [*app.windows, "Document Has Been Changed"], "Document Has Been Changed", app.controls + asks
+        elif (action.get("selector") or {}).get("name") in ("Use Text CSV Format", "OK"):
+            raise rt.ToolError("click failed: element not found in the current screen")
+        return {"ok": True}
+
+    monkeypatch.setattr(rt, "_act", act)
+    rt.run_tool(APP, csv_spec(), {"path": str(out)})
+    assert out.read_text() == "new,1"
+
+
 def test_a_greyed_out_zero_is_not_an_answer() -> None:
     def field(name: str, value: str, *states: str) -> dict[str, Any]:
         return {"role": "spin button", "name": name, "value": value, "states": list(states)}
