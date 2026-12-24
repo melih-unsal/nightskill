@@ -176,20 +176,23 @@ def diff(old: dict[str, Any], new: dict[str, Any]) -> dict[str, Any]:
 MARK = "# nightskill heal"
 
 
-def heal_command(app: str, lite: bool, budget: float) -> list[str]:
+def heal_command(app: str, lite: bool, budget: float, notify: str | None = None) -> list[str]:
     exe = shutil.which("nightskill") or f"{sys.executable} -m nightskill.cli"
     head = shlex.split(exe) if " " in exe else [exe]
-    return [*head, "heal", app, *(["--lite"] if lite else []), "--budget", f"{budget:g}", "--no-browser"]
+    return [*head, "heal", app, *(["--lite"] if lite else []), "--budget", f"{budget:g}", "--no-browser",
+            *(["--notify", notify] if notify else [])]
 
 
-def cron_line(app: str, hour: int, minute: int, lite: bool, budget: float, cwd: Path, log: Path) -> str:
-    cmd = " ".join(shlex.quote(c) for c in heal_command(app, lite, budget))
+def cron_line(app: str, hour: int, minute: int, lite: bool, budget: float, cwd: Path, log: Path,
+              notify: str | None = None) -> str:
+    cmd = " ".join(shlex.quote(c) for c in heal_command(app, lite, budget, notify))
     return (f"{minute} {hour} * * * cd {shlex.quote(str(cwd))} && NIGHTSKILL_NO_BROWSER=1 {cmd} "
             f">> {shlex.quote(str(log))} 2>&1 {MARK} {app}")
 
 
-def schtasks_args(app: str, hour: int, minute: int, lite: bool, budget: float, cwd: Path, log: Path) -> list[str]:
-    cmd = subprocess.list2cmdline(heal_command(app, lite, budget))
+def schtasks_args(app: str, hour: int, minute: int, lite: bool, budget: float, cwd: Path, log: Path,
+                  notify: str | None = None) -> list[str]:
+    cmd = subprocess.list2cmdline(heal_command(app, lite, budget, notify))
     return ["schtasks", "/Create", "/F", "/SC", "DAILY", "/TN", f"nightskill-heal-{app}", "/ST", f"{hour:02d}:{minute:02d}",
             "/TR", f'cmd /c "cd /d {cwd} && set NIGHTSKILL_NO_BROWSER=1 && {cmd} >> {log} 2>&1"']
 

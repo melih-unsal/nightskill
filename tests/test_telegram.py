@@ -1,4 +1,4 @@
-"""Telegram: messages read by long polling, allowed people, against a local Bot API."""
+"""Telegram: messages read by long polling, allowed people, and the report of a run, against a local Bot API."""
 
 from __future__ import annotations
 
@@ -8,11 +8,14 @@ import logging
 import threading
 import time
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
+from pathlib import Path
 
 import pytest
 from typer.testing import CliRunner
 
 from nightskill import chat as C
+from nightskill import heal as H
+from nightskill import notify as N
 from nightskill.cli import app as cli
 
 TOKEN = "123456:very-secret_part"
@@ -181,3 +184,118 @@ def test_telegram_alone_opens_no_port(api, monkeypatch) -> None:
         monkeypatch.delenv(var, raising=False)
     res = CliRunner().invoke(cli, ["chat", "serve"])
     assert res.exit_code == 0 and served and "telegram: answers 7" in res.output, res.output
+
+
+# The report of a run
+
+
+def _specs(d: Path) -> Path:
+    (d / "mcp_server").mkdir(parents=True)
+    (d / "mcp_server" / "tool_specs.json").write_text(json.dumps({
+        "todo_done": {"name": "todo_done", "tests": [{"args": [{"name": "title", "value": "x"}], "setup": [{"tool": "todo_add"}]}]},
+        "todo_add": {"name": "todo_add", "tests": [{"args": [{"name": "title", "value": "Buy milk"}], "setup": []}]}}))
+    return d
+
+
+def test_a_learning_run_ends_with_a_report_and_its_last_picture(api, monkeypatch, tmp_path) -> None:
+    from nightskill import lite
+
+    out = _specs(tmp_path / "todo")
+    shot = tmp_path / "shot.png"
+    shot.write_bytes(b"PNGDATA")
+    monkeypatch.setattr(N, "last_screenshot", lambda run_id: str(shot))
+    monkeypatch.setattr(lite, "run_lite", lambda *a, **k: {
+        "run_id": "r1", "app": "todo", "status": "done", "seconds": 130, "cost_usd": 0.0312, "error": None,
+        "verified": ["todo_done", "todo_add"], "failed": {"todo_sort": "click failed:\n element not found"}, "outputs": str(out)})
+    res = CliRunner().invoke(cli, ["learn", "todo", "--lite", "--no-browser", "--notify", "telegram"])
+    assert res.exit_code == 0 and "Report sent in Telegram." in res.output, res.output
+    assert api.texts() == ['todo: learning done in 2 min\n2 verified tools: todo_done, todo_add\n1 failed:\n'
+                           '- todo_sort: click failed: element not found\nCost: $0.03\nTry: run todo_add title="Buy milk"']
+    method, body = api.sent[1]
+    assert method == "sendPhoto" and b"PNGDATA" in body["form"] and b'name="photo"' in body["form"]
+
+
+def test_a_run_that_cannot_start_is_reported(api, monkeypatch) -> None:
+    from nightskill import lite
+
+    def no(*a, **k):
+        raise lite.LiteError("no model key", "run nightskill init")
+
+    monkeypatch.setattr(lite, "run_lite", no)
+    res = CliRunner().invoke(cli, ["learn", "todo", "--lite", "--notify", "telegram"])
+    assert res.exit_code != 0 and api.texts() == ["todo: learning did not start\nError: no model key"]
+
+
+def test_notify_is_checked_before_the_run(monkeypatch) -> None:
+    from nightskill import lite
+
+    monkeypatch.setattr(lite, "run_lite", lambda *a, **k: pytest.fail("started without a bot"))
+    monkeypatch.delenv("NIGHTSKILL_TELEGRAM_BOT_TOKEN", raising=False)
+    res = CliRunner().invoke(cli, ["learn", "todo", "--lite", "--notify", "telegram"])
+    assert res.exit_code == 2 and "@BotFather" in res.output
+    monkeypatch.setenv("NIGHTSKILL_TELEGRAM_BOT_TOKEN", TOKEN)
+    monkeypatch.setenv("NIGHTSKILL_TELEGRAM_ALLOWED_USERS", "")
+    assert "NIGHTSKILL_TELEGRAM_ALLOWED_USERS" in CliRunner().invoke(cli, ["heal", "todo", "--notify", "telegram"]).output
+    assert "does not know 'mail'" in CliRunner().invoke(cli, ["learn", "todo", "--lite", "--notify", "mail"]).output
+
+
+@pytest.fixture
+def healed(api, monkeypatch, tmp_path):
+    """`heal todo` with these results of the tests, and a repair that fixes only todo_add."""
+    from nightskill import lite, safety
+
+    out = _specs(tmp_path / "todo")
+    monkeypatch.setattr(safety, "server_dir", lambda app: out / "mcp_server")
+    monkeypatch.setattr("nightskill.generation.render.failures", lambda app: {})
+    monkeypatch.setattr(lite, "start_slot", lambda *a, **k: (None, None, "a browser"))
+    monkeypatch.setattr(lite, "ensure_chromium", lambda c: None)
+    monkeypatch.setattr(lite, "run_lite", lambda *a, **k: {
+        "run_id": "r1", "app": "todo", "status": "done", "cost_usd": 0.004, "verified": ["todo_add"], "outputs": str(out),
+        "failed": {}, "error": None})
+
+    def heal(working, failing, *more, error=""):
+        monkeypatch.setattr(H, "check", lambda d, url: {"ok": not failing, "working": working, "failing": failing, "untested": [],
+                                                        "blocked": [], "tests": 2, "error": error, "seconds": 1, "app": "todo"})
+        return CliRunner().invoke(cli, ["heal", "todo", "--lite", "--notify", "telegram", *more])
+
+    return heal
+
+
+def test_heal_writes_nothing_when_all_is_well(api, healed) -> None:
+    res = healed(["todo_add"], {})
+    assert res.exit_code == 0 and api.sent == [], res.output
+
+
+def test_heal_tells_what_broke_and_what_was_repaired(api, healed) -> None:
+    healed([], {"todo_add": "element not found", "todo_done": "click failed"})
+    assert api.texts() == ['todo: repaired 1 of 2 broken tools\nRepaired: todo_add\n1 failed:\n- todo_done: click failed\n'
+                           'Cost: $0.0040\nTry: run todo_add title="Buy milk"']
+    healed(["todo_add"], {"todo_done": "click failed"}, "--check-only")
+    assert api.texts()[1] == "todo: 1 of 2 tools are broken\n1 failed:\n- todo_done: click failed"
+
+
+def test_heal_tells_when_it_could_not_test(api, healed) -> None:
+    healed([], {}, error="ConnectError: connection refused")
+    assert api.texts()[0].startswith("todo: its tools could not be tested\nError: the tests of todo did not run")
+
+
+def test_the_schedule_passes_it_on(api, healed, monkeypatch, tmp_path) -> None:
+    env = tmp_path / ".env"
+    monkeypatch.setenv("NIGHTSKILL_ENV_FILE", str(env))
+    res = CliRunner().invoke(cli, ["schedule", "todo", "--lite", "--notify", "telegram", "--print"])
+    assert "--notify telegram" in res.output and "not in your .env file" in res.output.replace("\n", " ")
+    env.write_text(f"NIGHTSKILL_TELEGRAM_BOT_TOKEN={TOKEN}\nNIGHTSKILL_TELEGRAM_ALLOWED_USERS=7\n")
+    res = CliRunner().invoke(cli, ["schedule", "todo", "--lite", "--notify", "telegram", "--print"])
+    assert "warning" not in res.output and "secret" not in res.output
+
+
+def test_the_last_picture_of_a_run(monkeypatch, tmp_path) -> None:
+    from nightskill.config import get_settings
+
+    monkeypatch.setattr(type(get_settings()), "runs_dir", tmp_path, raising=False)
+    assert N.last_screenshot("r1") is None
+    (tmp_path / "r1" / "shots").mkdir(parents=True)
+    for n in ("a", "b"):
+        (tmp_path / "r1" / "shots" / f"{n}.png").write_bytes(b"x")
+        time.sleep(0.01)
+    assert N.last_screenshot("r1").endswith("b.png")

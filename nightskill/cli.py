@@ -285,6 +285,10 @@ def apps() -> None:
     console.print(t)
 
 
+NOTIFY: Any = typer.Option(None, "--notify", metavar="telegram", help="Send a report when it ends, to the people in "
+                           "NIGHTSKILL_TELEGRAM_ALLOWED_USERS")
+
+
 @app.command()
 def learn(
     app_name: str = typer.Argument(..., metavar="APP",
@@ -326,6 +330,7 @@ def learn(
     account: Optional[bool] = typer.Option(None, "--account/--no-account", help="--lite on your own computer: "
                                            "use the app signed in as you, in a separate window (Slack, WhatsApp "
                                            "and other apps that need a sign-in). Asked by default for such apps"),
+    notify: Optional[str] = NOTIFY,
 ) -> None:
     """Start a learning run, follow it, and (with --connect) give its tools to your coding agent.
 
@@ -339,6 +344,9 @@ def learn(
     With --sandbox (lite mode with Docker for the app alone) the app runs in a container, not on this computer:
     nightskill learn gnumeric --sandbox"""
     agents = _connect_agents(connect) if connect else []
+    _check_notify(notify)
+    if notify and not (follow or lite or sandbox):
+        _fail(Problem("--notify needs this command to stay until the run ends", "leave out --detach", code=2))
     targets = _read_targets(target, targets_file)
     if no_progress:
         os.environ["NIGHTSKILL_NO_PROGRESS"] = "1"
@@ -365,10 +373,12 @@ def learn(
         try:
             res = run_lite(app_name, opts, console)
         except LiteError as exc:
+            _notify_error(notify, app_name, "learning did not start", exc)
             _fail(exc)
         except KeyboardInterrupt:
             console.print("stopped: run the same command again to continue, or add --new to start over")
             raise typer.Exit(130) from None
+        _notify_learned(notify, res)
         if agents and res["status"] == "done":
             _connect(res["app"], agents, Path(res["outputs"]), yes, sandbox=sandbox, account=use_account)
         raise typer.Exit(0 if res["status"] == "done" else 1)
@@ -381,10 +391,47 @@ def learn(
     _open(f"{ui}/live/{run['id']}", no_browser)
     if follow or agents:
         r = _follow(run["id"])
+        if notify:
+            _notify_learned(notify, _learned(run["id"], app_name, r))
         if agents and r.get("status") == "done":
             _connect(app_name, agents, get_settings().outputs_dir / app_name, yes)
     else:
         console.print(f"Follow it with: nightskill status {run['id']}")
+
+
+def _check_notify(notify: Optional[str]) -> None:
+    from nightskill.notify import problem
+
+    if notify and (wrong := problem(notify)):
+        _fail(wrong)
+
+
+def _learned(run_id: str, app_name: str, run: dict[str, Any]) -> dict[str, Any]:
+    """A run of the API, told as run_lite tells one of its own."""
+    rows = [s for s in _req("GET", f"/api/apps/{app_name}/skills") if s.get("run_id") in (run_id, None)]
+    return {"run_id": run_id, "app": app_name, "status": run.get("status"), "cost_usd": float(run.get("cost_usd") or 0),
+            "verified": [s["name"] for s in rows if s.get("status") == "verified"], "error": run.get("error"),
+            "failed": {s["name"]: s.get("reason") or "" for s in rows if s.get("status") == "failed"},
+            "outputs": str(get_settings().outputs_dir / app_name)}
+
+
+def _notify_learned(notify: Optional[str], res: dict[str, Any]) -> None:
+    from nightskill import notify as N
+
+    if notify:
+        _notified(N.send(N.learn_report(res, Path(res["outputs"]) / "mcp_server"), N.last_screenshot(res["run_id"])))
+
+
+def _notify_error(notify: Optional[str], app_name: str, headline: str, exc: Exception) -> None:
+    from nightskill import notify as N
+
+    if notify:
+        _notified(N.send(N.report(app_name, headline, error=explain(exc).what)))
+
+
+def _notified(arrived: bool) -> None:
+    console.print("Report sent in Telegram." if arrived else
+                  "[yellow]warning[/] the report did not reach everybody in Telegram; the reason is above")
 
 
 _NEEDS_SIGN_IN: set[str] = set()  # web apps picked in "did you mean" that the finder said ask for a sign-in
@@ -749,9 +796,21 @@ def _lite_ports(api_port: int | None, daemon_port: int | None) -> dict[str, Any]
 
 
 def _repair(app_name: str, reasons: dict[str, str], budget: float, lite: bool, api_port: int | None, daemon_port: int | None,
-            no_browser: bool, sandbox: bool = False) -> None:
+            no_browser: bool, sandbox: bool = False, notify: str | None = None) -> None:
     """A repair run for these tools, each with why it needs one."""
     names = list(reasons)
+
+    def tell(res: dict[str, Any], fixed: list[str]) -> None:
+        from nightskill import notify as N
+
+        if notify:
+            said = f"repaired {len(fixed)} of {len(names)} broken tools"
+            still = {n: (res.get("failed") or {}).get(n) or why for n, why in reasons.items() if n not in fixed}
+            _notified(N.send(N.report(app_name, said, repaired=fixed, failed=still, cost=res.get("cost_usd"),
+                                      error=str(res.get("error") or ""),
+                                      try_=N.example(Path(res["outputs"]) / "mcp_server", fixed)),
+                             N.last_screenshot(res["run_id"])))
+
     for n, why in reasons.items():
         console.print(f"[yellow]repair[/] {n}: {why[:160]}", soft_wrap=True)
     if lite:
@@ -763,17 +822,23 @@ def _repair(app_name: str, reasons: dict[str, str], budget: float, lite: bool, a
         try:
             res = run_lite(app_name, opts, console)
         except LiteError as exc:
+            _notify_error(notify, app_name, f"{len(names)} tools are broken ({', '.join(names[:5])}) and the repair did "
+                          "not start", exc)
             _fail(exc)
         fixed = [n for n in names if n in res.get("verified", [])]
         console.print(f"repaired {len(fixed)} of {len(names)}" + (f": {', '.join(fixed)}" if fixed else ""))
         from nightskill.heal import mark_repaired
 
         mark_repaired(get_settings().outputs_dir / app_name / "mcp_server", fixed)
+        tell(res, fixed)
         raise typer.Exit(0 if len(fixed) == len(names) else 1)
     run = _req("POST", "/api/runs", json={"app": app_name, "budget_usd": budget, "repair": reasons})
     console.print(f"Started repair run [bold]{run['id']}[/bold] for {', '.join(names)}.")
     ui = os.environ.get("NIGHTSKILL_UI_URL", get_settings().ui_url).rstrip("/")
     _open(f"{ui}/live/{run['id']}", no_browser)
+    if notify:
+        res = _learned(run["id"], app_name, _follow(run["id"]))
+        tell(res, [n for n in names if n in res["verified"]])
 
 
 def _pick(message: str, options: list[str], yes: bool) -> int | None:
@@ -2012,9 +2077,12 @@ def heal(
     api_port: Optional[int] = typer.Option(None, help="--lite: port of the API during the repair (default 8100, or "
                                            "the next free one)"),
     no_browser: bool = typer.Option(False, "--no-browser", help="Do not open the control room"),
+    notify: Optional[str] = typer.Option(None, "--notify", metavar="telegram", help="Send a report when something broke, "
+                                         "was repaired or could not be tested. Nothing is sent when every tool works"),
 ) -> None:
     """Test every tool of APP on the app now, and relearn the ones that broke (the app changed)."""
     _quiet_logs()
+    _check_notify(notify)
     from nightskill import safety
     from nightskill import heal as H
     from nightskill.generation.render import failures
@@ -2037,6 +2105,7 @@ def heal(
                 ensure_chromium(console)
             daemon, desk, where = start_slot(opts, lite_dir(Path(settings().data_dir)), desktop, "heal-daemon.log")
         except LiteError as exc:
+            _notify_error(notify, app_name, "its tools could not be tested", exc)
             _fail(exc)
         console.print(where, soft_wrap=True)
     try:
@@ -2048,8 +2117,10 @@ def heal(
 
             stop_slot(daemon, desk)
     if health["error"] and not health["working"] and not health["failing"]:
-        _fail(Problem(f"the tests of {app_name} did not run: {health['error'].strip().splitlines()[-1][:200]}",
-                      "start the sandbox (docker compose up), or use --lite"))
+        not_run = Problem(f"the tests of {app_name} did not run: {health['error'].strip().splitlines()[-1][:200]}",
+                          "start the sandbox (docker compose up), or use --lite")
+        _notify_error(notify, app_name, "its tools could not be tested", not_run)
+        _fail(not_run)
     _health_table(health)
     broken = {**{t: str(f.get("error") or "failed for an agent") for t, f in failures(app_name).items()},
               **health["failing"]}
@@ -2060,8 +2131,13 @@ def heal(
     console.print(f"{len(broken)} broken: {', '.join(broken)}", highlight=False)
     if check_only:
         console.print(f"Repair them with: nightskill heal {app_name}" + (" --lite" if lite else ""))
+        if notify:
+            from nightskill import notify as N
+
+            _notified(N.send(N.report(app_name, f"{len(broken)} of {len(broken) + len(health['working'])} tools are broken",
+                                      failed=broken)))
         raise typer.Exit(1)
-    _repair(app_name, broken, budget, lite, api_port, daemon_port, no_browser)
+    _repair(app_name, broken, budget, lite, api_port, daemon_port, no_browser, notify=notify)
 
 
 @app.command("failures")
@@ -2111,6 +2187,8 @@ def schedule(
     at: str = typer.Option("03:00", "--at", help="Time of day, HH:MM, on this machine's clock"),
     lite: bool = typer.Option(False, "--lite", help="Heal with --lite (without Docker)"),
     budget: float = typer.Option(0.3, help="USD budget of each repair"),
+    notify: Optional[str] = typer.Option(None, "--notify", metavar="telegram", help="Send a report when something broke, "
+                                         "was repaired or could not be tested. Nothing is sent when every tool works"),
     print_only: bool = typer.Option(False, "--print", help="Only print the line; change nothing"),
     remove: bool = typer.Option(False, "--remove", help="Stop healing APP on a schedule"),
     yes: bool = typer.Option(False, "--yes", "-y", help="Do not ask for confirmation"),
@@ -2125,6 +2203,7 @@ def schedule(
             console.print(f"{app_name} was not scheduled.")
         return
     _server_or_fail(app_name)
+    _check_notify(notify)
     try:
         hour, minute = H.parse_time(at)
     except ValueError as exc:
@@ -2132,12 +2211,18 @@ def schedule(
     cwd = Path.cwd()
     log = Path(get_settings().data_dir).resolve() / "logs" / f"heal-{app_name}.log"
     if os.name == "nt":
-        entry: str | list[str] = H.schtasks_args(app_name, hour, minute, lite, budget, cwd, log)
+        entry: str | list[str] = H.schtasks_args(app_name, hour, minute, lite, budget, cwd, log, notify)
         shown = subprocess.list2cmdline(entry)
     else:
-        entry = H.cron_line(app_name, hour, minute, lite, budget, cwd, log)
+        entry = H.cron_line(app_name, hour, minute, lite, budget, cwd, log, notify)
         shown = entry
     console.print(shown, soft_wrap=True, highlight=False, markup=False)
+    if notify:
+        from nightskill.notify import saved
+
+        if not saved():
+            console.print("[yellow]warning[/] the bot's token or the allowed users are not in your .env file, so the "
+                          "scheduled run will not find them", soft_wrap=True)
     if print_only:
         return
     if os.name != "nt" and not shutil.which("crontab"):
@@ -2440,10 +2525,6 @@ def chat_serve(
     _quiet_logs()
     from nightskill import chat
 
-    try:
-        import uvicorn
-    except ImportError:
-        _fail(Problem("the chat server needs the server extra", 'pip install "nightskill[server]"'))
     ready = chat.configured()
     if not ready:
         _fail(Problem("neither Slack, WhatsApp nor Telegram is set up",
@@ -2463,6 +2544,11 @@ def chat_serve(
         if wrong := asyncio.run(chat.check_token(platform)):
             console.print(f"[yellow]warning[/] {platform} refuses the token, so no answer will arrive: {wrong}",
                           soft_wrap=True, highlight=False)
+    if not webhooks:
+        console.print("Reading the bot's messages. Ctrl-C to quit.", highlight=False)
+        with contextlib.suppress(KeyboardInterrupt):
+            asyncio.run(chat.serve_telegram())
+        return
     console.print(f"Webhooks on http://{host}:{port}: /slack/events, /slack/command, /whatsapp/webhook", highlight=False)
     uvicorn.run(chat.create_app(), host=host, port=port, log_level="warning")
 
@@ -2544,11 +2630,6 @@ def badge_cmd(
     if not in_hub:
         console.print(f"\nShare the app (nightskill hub publish {app_name}) and the badge can link to its hub page "
                       "and update itself as the tools grow.", highlight=False)
-    if not webhooks:
-        console.print("Reading the bot's messages. Ctrl-C to quit.", highlight=False)
-        with contextlib.suppress(KeyboardInterrupt):
-            asyncio.run(chat.serve_telegram())
-        return
 
 
 # Memory ------------------------------------------------------------------------------

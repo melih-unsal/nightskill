@@ -205,7 +205,7 @@ nightskill install homebank --agent openclaw
 
 # Keep the tools working when the app changes
 nightskill heal my-app                        # test every tool now and repair the broken ones
-nightskill schedule my-app --at 03:00         # the same, every night
+nightskill schedule my-app --at 03:00         # the same, every night (--notify telegram: a message when something broke)
 
 # Take the tools elsewhere
 nightskill export my-app --as openapi,rest    # OpenAPI, OpenAI or Anthropic tools, Python, a CLI, a REST server

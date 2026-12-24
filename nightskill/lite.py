@@ -733,8 +733,10 @@ async def _run(target: str, opts: LiteOptions, console: Console, ui: Path | None
         progress.bar.stop()
         verified = [s["name"] for s in skills if s.get("status") == "verified"]
         untested = [s["name"] for s in skills if s.get("status") == "untested"]
+        failed = {s["name"]: s.get("reason") or "" for s in skills if s.get("status") == "failed" and s.get("run_id") == run_id}
         out = {"run_id": run_id, "app": app_name, "status": row["status"], "cost_usd": float(row.get("cost_usd") or 0),
                "seconds": time.monotonic() - started, "verified": verified, "untested": untested, "error": row.get("error"),
+               "failed": failed,
                "outputs": str(get_settings().outputs_dir / app_name),
                "not_learned": ((row.get("summary") or {}).get("generation") or {}).get("not_learned") or [],
                "direct": [t["name"] for t in ((row.get("summary") or {}).get("generation") or {}).get("tools") or [] if t.get("direct")],

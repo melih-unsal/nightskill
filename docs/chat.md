@@ -1,11 +1,12 @@
 ---
-description: "Use the apps nightskill learned from Slack or WhatsApp, in your own words. Start runs and hear when they finish."
+description: "Use the apps nightskill learned from Slack, WhatsApp or Telegram, in your own words. Start runs and hear when they finish."
 ---
 
-# Slack and WhatsApp
+# Slack, WhatsApp and Telegram
 
-Use the apps nightskill learned from your phone. `nightskill chat serve` answers messages in Slack and WhatsApp: it does
-what you ask with the learned tools, starts runs and tells you when they are done.
+Use the apps nightskill learned from your phone. `nightskill chat serve` answers messages in Slack, WhatsApp and Telegram: it
+does what you ask with the learned tools, starts runs and tells you when they are done. Telegram is the quickest to set
+up: it needs no public address ([Telegram](#telegram)).
 
 ```text
 you        @nightskill learn crm 0.5
@@ -43,12 +44,13 @@ Try them without any platform: `nightskill chat try "tools"`, `nightskill chat t
 
 ## Who can use it
 
-Nobody, until you say so. Put the Slack user ids or WhatsApp numbers in `NIGHTSKILL_SLACK_ALLOWED_USERS` and
-`NIGHTSKILL_WHATSAPP_ALLOWED_NUMBERS` (comma separated). Someone not on the list gets the exact line to add, so you
+Nobody, until you say so. Put the Slack user ids, WhatsApp numbers or Telegram user ids in
+`NIGHTSKILL_SLACK_ALLOWED_USERS`, `NIGHTSKILL_WHATSAPP_ALLOWED_NUMBERS` and `NIGHTSKILL_TELEGRAM_ALLOWED_USERS` (comma
+separated). Someone not on the list gets the exact line to add, so you
 can copy their id from the bot's answer. Whoever is on it can use every app learned on that computer, signed in as you, so
 name only people you would let sit at it. Every webhook is checked against the platform's signature (Slack's signing
 secret, Meta's app secret) before anything runs, and a Slack request older than five minutes is refused. A
-message is acted on once, and not at all when WhatsApp delivers it more than 15 minutes late.
+message is acted on once, and not at all when WhatsApp or Telegram delivers it more than 15 minutes late.
 
 ## Run the server
 
@@ -65,6 +67,42 @@ at the terminal to answer a question, so sign in to an app beforehand
 
 When an answer does not arrive, the server's log says why and what to do: an expired token, a missing scope, a channel
 the bot is not in. The tokens are also checked when the server starts.
+
+## Telegram
+
+The server asks Telegram for new messages (long polling), so there is no public address, no tunnel and no open port. With
+Telegram alone `pip install nightskill` is enough, without the server extra.
+
+1. Write `/newbot` to [@BotFather](https://t.me/BotFather) in Telegram and copy the token it gives you to
+   `NIGHTSKILL_TELEGRAM_BOT_TOKEN` in `.env`.
+2. Start `nightskill chat serve`, open your bot in Telegram and press Start. It answers with the line to add, with your
+   user id: `NIGHTSKILL_TELEGRAM_ALLOWED_USERS=123456789`.
+3. Add that line to `.env` and start the server again.
+
+The bot answers in its own chat and not in groups, where everybody would read the answers. One program at a time can read
+a bot's messages, so make a bot of its own for nightskill.
+
+### A report when nobody is watching
+
+`--notify telegram` sends a report to the people on that list when a run ends. The chat server does not have to run for it.
+
+```bash
+nightskill learn my-app --lite --notify telegram                  # when the run is done
+nightskill schedule my-app --at 03:00 --lite --notify telegram    # every night, only when something broke or was repaired
+```
+
+```text
+todo: repaired 1 of 2 broken tools
+Repaired: todo_add
+1 failed:
+- todo_mark_done: click failed: element not found
+Cost: $0.0040
+Try: run todo_add title="Buy milk"
+```
+
+It names the app, the verified tools, the failed ones with the reason, the cost and one command to try in the chat. When
+the run took screenshots, the last one is attached: it shows the app as it was, so think of that before you put somebody
+else on the list. `heal` writes nothing when every tool works, and it does write when the tests could not run.
 
 ## Slack
 
