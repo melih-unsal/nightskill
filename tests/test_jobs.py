@@ -311,3 +311,9 @@ def test_installed_from_pypi_a_job_is_found_from_every_folder(tmp_path, monkeypa
     assert J.names() == ["new", "old"] and J.load("old") is not None
     monkeypatch.setattr(config, "get_settings", lambda: type("S", (), {"data_dir": tmp_path / "own"}))
     assert J.folder() == tmp_path / "own" / "jobs"
+
+
+@pytest.mark.parametrize("name, reads", [("admin_panel_filter_customers_by_status", True), ("admin_panel_list_orders_by_status", True),
+                                         ("admin_panel_change_customer_status", False), ("admin_panel_delete_order", False)])
+def test_a_lookup_of_an_older_nightskill_is_known_by_its_name(name, reads):
+    assert J._looks_up(Tool({"name": "admin-panel"}, spec(name), None)) is reads
