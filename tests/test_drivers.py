@@ -688,3 +688,77 @@ def test_a_row_of_data_is_never_taken_for_a_button_of_its_name():
     assert resolve_selector([add], {"role": "tree item", "name": "Engine block"}) is None
     entry = Element(id="e2", role="link", name="engine block", actions=["click"])
     assert resolve_selector([add, entry], {"role": "list item", "name": "Engine block"}) is entry
+
+
+def test_two_buttons_with_one_name_are_told_apart_by_their_panel():
+    from nightskill.drivers.base import name_apart
+
+    def screen(*paths: str) -> list[Element]:
+        els = [Element(id=p, role="push button", name="Add", path=p, window="Studio") for p in paths]
+        name_apart(els, {"0.3": "Scenes", "0.4": "Sources"})
+        return els
+    both = screen("0.3.1", "0.3.2", "0.4.0.1", "0.7")
+    assert [e.name for e in both] == ["Add", "Add", "Add (Sources)", "Add"]  # the first panel keeps the name tools know
+
+    def click(els: list[Element], name: str) -> str:
+        return resolve_selector(els, {"role": "push button", "name": name}).id
+    assert click(both, "Add (Sources)") == "0.4.0.1" and click(both, "Add") == "0.3.1"
+    assert click(screen("0.4.0.1"), "Add (Sources)") == "0.4.0.1"  # the other panel is hidden
+    both[0].states, both[1].states = ["insensitive"], ["insensitive"]
+    both[3].states = ["insensitive"]
+    assert click(both, "Add") == "0.4.0.1"  # as before: of controls with one name, the one that can be used
+
+
+def test_an_open_menu_that_qt_does_not_list_is_found_by_its_event(monkeypatch):
+    import sys
+    import types
+
+    class Node:
+        def __init__(self, role, parent=None, showing=True):
+            self.role, self.parent, self.showing, self.childCount = role, parent, showing, 2
+
+        def getRoleName(self):
+            return self.role
+
+        def getState(self):
+            return types.SimpleNamespace(contains=lambda s: self.showing)
+    listeners, waiting = [], []
+    monkeypatch.setitem(sys.modules, "pyatspi", types.SimpleNamespace(STATE_SHOWING=1, Registry=types.SimpleNamespace(
+        registerEventListener=lambda fn, kind: listeners.append(fn))))
+
+    class Context:
+        def iteration(self, block):
+            return bool(waiting) and (listeners[0](waiting.pop(0)) or True)
+    glib = types.SimpleNamespace(MainContext=types.SimpleNamespace(default=Context))
+    monkeypatch.setitem(sys.modules, "gi", types.SimpleNamespace(repository=types.SimpleNamespace(GLib=glib)))
+    monkeypatch.setitem(sys.modules, "gi.repository", types.SimpleNamespace(GLib=glib))
+    monkeypatch.setattr(A, "toolkit_name", lambda app: app)
+    drv = A.LinuxAtspiDriver.__new__(A.LinuxAtspiDriver)
+    assert drv._loose_menus("GTK") == [] and not listeners
+    menu, of_the_bar = Node("popup menu"), Node("popup menu", parent=Node("menu item"))
+    waiting += [types.SimpleNamespace(detail1=1, source=n) for n in (menu, of_the_bar, Node("frame"))]
+    assert drv._loose_menus("Qt") == [menu] == drv._loose_menus("Qt") and len(listeners) == 1
+    menu.showing = False
+    assert drv._loose_menus("Qt") == []
+
+
+def test_a_label_in_a_box_of_its_own_names_the_field_beside_it(monkeypatch):
+    class Node:
+        def __init__(self, role, name="", box=None, kids=()):
+            self.role, self.name, self.box, self.kids, self.childCount, self.parent = role, name, box, kids, len(kids), None
+            for k in kids:
+                k.parent = self
+
+        def getRoleName(self):
+            return self.role
+
+        def getChildAtIndex(self, i):
+            return self.kids[i]
+    monkeypatch.setattr(A, "_extents", lambda acc: acc.box)
+    field = Node("spin button", box=(173, 766, 72, 34))
+    Node("panel", kids=[Node("label", "Stroke:", (30, 784, 46, 16)), Node("panel", kids=[Node("label", "O:", (158, 774, 14, 16))]), field])
+    assert A._label_left(field) == "O"
+
+
+def test_the_tooltip_explains_a_name_of_one_letter():
+    assert Element(id="e1", role="spin button", name="O", attrs={"hint": "Opacity (%)"}).short().endswith("hint=Opacity (%)")

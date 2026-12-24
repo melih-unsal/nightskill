@@ -36,6 +36,7 @@ from nightskill.drivers.base import (
     DRAW_MODES,
     drag_points,
     draw_strokes,
+    name_apart,
     resolve_selector,
 )
 from nightskill.drivers import drawn_rows, position_check
@@ -665,7 +666,40 @@ class LinuxAtspiDriver(UIDriver):
                         frames.append(w)
                 except Exception:  # noqa: BLE001 - a window that closed while it was listed
                     continue
-        return frames
+        return frames + self._loose_menus(app)
+
+    def _loose_menus(self, app: Any) -> list[Any]:
+        """The open menus that belong to no window. Qt leaves them out of the app's windows (the menu of OBS's Add
+        button, a context menu), and only the event that says one is shown leads to it."""
+        if not toolkit_name(app).lower().startswith("qt"):
+            return []
+        import pyatspi
+        from gi.repository import GLib
+
+        if self.__dict__.get("_menus") is None:
+            self._menus: list[Any] = []
+
+            def shown(event: Any) -> None:
+                try:
+                    if event.detail1 and event.source.getRoleName() == "popup menu":
+                        self._menus.append(event.source)
+                except Exception:  # noqa: BLE001, S110 - it closed at once
+                    pass
+            pyatspi.Registry.registerEventListener(shown, "object:state-changed:showing")
+        context = GLib.MainContext.default()
+        for _ in range(500):  # the events that came since the last look
+            if not context.iteration(False):
+                break
+        still = []
+        for menu in self._menus:
+            try:
+                if menu.getState().contains(pyatspi.STATE_SHOWING) and menu.childCount and menu not in still \
+                        and _parent_role(menu) not in ("menu", "menu item"):  # that one is read with its menu bar
+                    still.append(menu)
+            except Exception:  # noqa: BLE001 - it closed
+                continue
+        self._menus = still
+        return list(still)
 
     def _raise_window(self) -> None:
         wm_class = self.app.get("wm_class") or self.app.get("process")
@@ -753,7 +787,7 @@ class LinuxAtspiDriver(UIDriver):
         if role not in IN_PLACE_ROLES or not name:
             return None, None
         front = [p for p in self._last if p[0].window == self._front]
-        found = [p for p in front if p[0].role == role and p[0].name == name]
+        found = [p for p in front if p[0].role == role and name in (p[0].name, p[0].attrs.get("plain"))]
         if len(found) != 1 or any(e.role in MENU_ITEM_ROLES for e, _ in self._last):
             return None, None
         el, acc = found[0]
@@ -813,6 +847,7 @@ class LinuxAtspiDriver(UIDriver):
         # For the position check (_position_check): the controls that show their name, with their boxes as
         # reported, the menus they may be in, and each window's place.
         named: list[tuple[str, str, tuple[int, int, int, int]]] = []
+        groups: dict[str, str] = {}  # the named panels of the windows, by their paths
         menu_paths: set[str] = set()
         window_keys: dict[int, tuple] = {}
         told_in: dict[str, list[str]] = {}  # what each message box says ("The payee already exists")
@@ -823,7 +858,10 @@ class LinuxAtspiDriver(UIDriver):
                 title = frame.name or ""
             except Exception:  # noqa: BLE001 - the window closed while it was read
                 continue
-            snap.windows.append(title)
+            if _role(frame) == "popup menu":
+                title = active_title or (snap.windows[0] if snap.windows else "")  # no window: it is drawn over one
+            else:
+                snap.windows.append(title)
             try:
                 if frame.getState().contains(pyatspi.STATE_ACTIVE):
                     active_title = title
@@ -902,11 +940,15 @@ class LinuxAtspiDriver(UIDriver):
                     el.value = self._drawn_value(el.bbox) or None
                 if el is not None and tooltip:
                     el.attrs["tooltip"] = tooltip
+                if el is not None and el.actions and 0 < len(name) <= 2 and role in FORM_FIELD_ROLES and (tip := _described(acc)):
+                    el.attrs["hint"] = tip  # "O" says nothing, and its tooltip "Opacity"
                 if el is not None and options:
                     el.value = shown or el.value
                     el.attrs["options"] = " | ".join(options[:60])
                 if role in ("menu", "popup menu"):
                     menu_paths.add(path)
+                if name and depth and len(name) <= 40 and role in GROUP_ROLES:
+                    groups[path] = name
                 if el is not None and el.bbox is not None and role in position_check.TEXT_SHOWN_ROLES and (
                         name or el.value):
                     named.append((path, name or el.value or "", el.bbox))
@@ -974,6 +1016,7 @@ class LinuxAtspiDriver(UIDriver):
                     pairs.append((el, acc))
         snap.elements = [p[0] for p in pairs]
         _number_boxes(snap.elements)
+        name_apart(snap.elements, groups)
         snap.texts = texts[:40]
         snap.tables = grids
         snap.messages = told_in.get(snap.window_title, [])[:4]
@@ -2138,6 +2181,23 @@ def _combo_options(acc: Any) -> list[str]:
     return []
 
 
+GROUP_ROLES = ("frame", "internal frame", "panel", "grouping", "tool bar")
+
+
+def _role(acc: Any) -> str:
+    try:
+        return acc.getRoleName()
+    except Exception:  # noqa: BLE001 - it closed
+        return ""
+
+
+def _parent_role(acc: Any) -> str:
+    try:
+        return _role(acc.parent) if acc.parent is not None else ""
+    except Exception:  # noqa: BLE001
+        return ""
+
+
 def _number_boxes(elements: list[Element]) -> None:
     """The second box of a slide with the same name gets a number: a slide with two columns has two boxes called
     PresentationOutliner, and only one of them could be written to."""
@@ -2188,6 +2248,8 @@ def _label_left(acc: Any) -> str:
     best: tuple[int, str] | None = None
     for other in near:
         try:
+            while other is not None and other.childCount == 1 and other.getRoleName() in ("panel", "filler"):
+                other = other.getChildAtIndex(0)  # a label in a box of its own, for its tooltip: Inkscape's "O:"
             name = (other.name or "").strip() if other is not None and other.getRoleName() == "label" else ""
             at = _extents(other) if name.endswith(":") else None
         except Exception:  # noqa: BLE001
