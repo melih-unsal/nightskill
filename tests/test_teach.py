@@ -44,6 +44,17 @@ def test_a_setting_that_was_kept_is_not_a_detour() -> None:
     assert T.detours(dialog("Cancel")) == {0, 1, 2}
 
 
+def test_a_click_right_before_a_key_stays_also_when_it_showed_nothing() -> None:
+    # OpenRocket: the first row was selected already, so the click on it changed nothing to see. Without it ctrl+a went
+    # to the tab, and one simulation of five was run.
+    shown = [S("click", "page tab", "Flight simulations", before="a", after="b"), S("click", "table row", "Simulation 1", before="b", after="b"),
+             S("key", keys="ctrl+a", before="b", after="c"), S("click", "push button", "Run simulations", before="c", after="d")]
+    assert T.without_keys_lost(shown, {1}) == set()
+    assert T.without_keys_lost(shown, {1, 2}) == {1, 2}  # the key is left out, too
+    menu = [S("click", "menu", "Edit", before="a", after="b"), S("key", keys="Escape", before="b", after="b")]
+    assert T.without_keys_lost(menu, {0}) == {0}
+
+
 def test_the_ok_before_a_second_look_is_not_a_detour() -> None:
     shown = [S("click", "menu item", "Page Style...", before="a", after="b"),
              S("click", "radio button", "Landscape", before="b", after="c", changed=["Landscape: off -> on"]),
