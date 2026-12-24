@@ -49,7 +49,7 @@ from urllib.parse import urlparse
 
 import httpx
 
-VERSION = "0.9.15"  # of the nightskill this file came with (tests/test_updates.py: the package's own)
+VERSION = "0.9.16"  # of the nightskill this file came with (tests/test_updates.py: the package's own)
 SANDBOX_URL = os.environ.get("NIGHTSKILL_SANDBOX_URL", "http://localhost:7001").rstrip("/")
 _launched: set[str] = set()
 _moved_to = ""  # the daemon this process found on the next port, when the one at the usual address runs other apps
@@ -1630,7 +1630,8 @@ def _run_steps(steps: list[dict[str, Any]], params: dict[str, Any]) -> str:
             raise ToolError(f"unknown step op {op}")
         _trace_step()
         if _replaces and op in ("click", "key") and i > 1 and not _answers(steps[i:]) and any(
-                st.get("op") == "type" and _fill(st.get("text"), params) in _replaces for st in steps[:i]):
+                st.get("op") == "type" and any(_fill(st.get("text"), params) in (p, Path(p).name) for p in _replaces)
+                for st in steps[:i]):
             _replace_file()
         if not _settled:
             time.sleep(float(os.environ.get("NIGHTSKILL_STEP_DELAY", "0.15")))
@@ -1870,13 +1871,17 @@ def saved_note(files: dict[str, int | None]) -> str:
 
 def files_to_write(spec: dict[str, Any], params: dict[str, Any]) -> dict[str, int | None]:
     """The files a tool that saves or exports types the path of, with their change time before it runs (None:
-    not there yet). Only full paths on this computer: a bare name lands in the dialog's folder."""
+    not there yet). Only full paths on this computer: a bare name lands in the dialog's folder. That folder may be
+    typed as well, in a field of its own (Audacity's "Folder" and "File Name")."""
     if not WRITES_RX.search(f"{spec.get('name', '')} {spec.get('description', '')}"):
         return {}
     typed = {m for st in spec["steps"] if st.get("op") == "type" for m in re.findall(r"\{(\w+)\}", st.get("text") or "")}
     out: dict[str, int | None] = {}
-    for name in typed:
-        path = Path(str(params.get(name) or "")).expanduser()
+    paths = [Path(str(params.get(name) or "")).expanduser() for name in typed]
+    folders = [p for p in paths if p.is_absolute() and p.is_dir()]
+    if len(folders) == 1:
+        paths = [folders[0] / p if len(p.parts) == 1 and p.suffix else p for p in paths if p != folders[0]]
+    for path in paths:
         if path.is_absolute() and path.parent.is_dir():
             out[str(path)] = path.stat().st_mtime_ns if path.exists() else None
     if out and not _same_machine():
@@ -2108,6 +2113,9 @@ def _with_known_tables(before: dict[str, Any], after: dict[str, Any]) -> dict[st
     return {**before, "tables": [*(before.get("tables") or []), *known]}
 
 
+SAME = "no control, table or window the app shows is different after the call"
+
+
 def explain(before: dict[str, Any] | None, after: dict[str, Any] | None) -> str:
     """One line on what the call did: what its steps set, then what else changed on the screen. "" when it cannot
     tell: a table that shows for the first time has nothing to be compared with."""
@@ -2121,7 +2129,7 @@ def explain(before: dict[str, Any] | None, after: dict[str, Any] | None) -> str:
     if not parts and new_table:
         return ""
     if not parts:
-        return "no control, table or window the app shows is different after the call"
+        return SAME
     line = "; ".join(dict.fromkeys(parts))
     return line if len(line) <= EXPLAIN_MAX else line[:EXPLAIN_MAX - 4].rsplit("; ", 1)[0] + "; ..."
 
@@ -2282,6 +2290,33 @@ def read_before(app: dict[str, Any], spec: dict[str, Any], params: dict[str, Any
         return _read(reads[-1], params)
     except Exception:  # noqa: BLE001 - the control appears only after the tool acts
         return None
+
+
+def _shot() -> bytes | None:
+    try:
+        with _client() as c:
+            r = c.get("/screenshot")
+            r.raise_for_status()
+            return r.content
+    except Exception:  # noqa: BLE001 - only an observation
+        return None
+
+
+def drawn_note(blank: bytes | None, wait: float = 3.0) -> str:
+    """What an agent is told after a tool whose effect no text shows (a sound wave, a shape), instead of "nothing is
+    different"."""
+    end = time.monotonic() + wait
+    while blank is not None and (now := _shot()) is not None:
+        try:
+            changed = drew(blank, now)
+        except ImportError:  # a server that runs without Pillow
+            return ""
+        if changed:
+            return "the picture in the window changed (compared by nightskill)"
+        if time.monotonic() > end:
+            return "the picture in the window is the same as before the call"
+        time.sleep(0.4)
+    return ""
 
 
 def picture() -> bytes:
@@ -2915,6 +2950,8 @@ def _run_tool(app: dict[str, Any], spec: dict[str, Any], params: dict[str, Any])
         before = (list(first.get("windows") or []), first.get("window_title") or "") if first else None
         files = files_to_write(spec, params)
         _replaces[:] = [p for p, was in files.items() if was is not None]
+        drawn = tell and app.get("kind") != "web" and any(t.get("drawn") for t in spec.get("tests") or [])
+        blank = _shot() if drawn else None
         out = (run_outward if spec.get("untested") else run_steps)(chosen(spec, prepared(spec), params), params)
         reads = [st for st in spec["steps"] if st.get("op") == "read"]
         if check_done(spec, before, files) and reads and (reads[-1].get("source") or "text0") in ("window", "text0"):
@@ -2926,6 +2963,8 @@ def _run_tool(app: dict[str, Any], spec: dict[str, Any], params: dict[str, Any])
         if tell:
             # The look for a window left open was a moment ago, and nothing was done since: the same screen.
             _explanation = explain(first, _seen[1] if _seen and time.monotonic() - _seen[0] < 0.5 else _look())
+            if drawn and (note := drawn_note(blank)):
+                _explanation = note if _explanation == SAME else f"{_explanation}; {note}"
     except ToolError as exc:
         # The sandbox answered, the app did not do what the tool expects: the app may have changed.
         if _trace is not None:
