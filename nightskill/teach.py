@@ -635,6 +635,7 @@ class Lesson:
         self.tell: Callable[[str], None] = lambda _: None  # says something to the person who watches
         self.patience = PERSON_WAIT_S
         self.answer = ""  # what the tool should read at the end, as the demonstration left it
+        self.replace = False  # the new tool takes the place of the learned one with its name
         self.ask: Any = None  # asks you for a 2FA code, or for a login that the site refused (agents/login.py: Ask)
         self.spent: Spent | None = None  # the lesson's budget, when nightskill's own agent does the task
         self.captcha_tries: dict[str, int] = {}  # page address -> how often in a row the CAPTCHA solver failed on it
@@ -1151,8 +1152,8 @@ class Lesson:
         return out
 
     def free_name(self, name: str) -> str:
-        """The name, or with a number after it when the app has a learned tool called so: that one stays as it is. A tool
-        that was shown before under the same name is replaced."""
+        """The name, or with a number after it when the app has a learned tool called so: that one stays as it is
+        unless `replace` is set. A tool that was shown before under the same name is replaced."""
         from nightskill.record import statuses
 
         folder = self.outputs / self.app["name"]
@@ -1161,7 +1162,7 @@ class Lesson:
         prefix, n = re.sub(r"\W", "_", self.app["name"]), 2
         tag = _snake(name).removeprefix(f"{prefix}_") or "shown_task"  # --name homebank_add: the app's name once
         out = tag
-        while f"{prefix}_{out}" in learned:
+        while f"{prefix}_{out}" in learned and not self.replace:
             out, n = f"{tag}_{n}", n + 1
         return out
 
@@ -1309,11 +1310,12 @@ def plan_lines(spec: Any) -> list[str]:
 
 
 async def teach(target: str, task: str, outputs: Path, budget: float = 0.5, name: str | None = None,
-                say: Callable[[str], None] = lambda _: None, ask: Any = None, after: list[str] | None = None) -> dict[str, Any]:
+                say: Callable[[str], None] = lambda _: None, ask: Any = None, after: list[str] | None = None,
+                replace: bool = False) -> dict[str, Any]:
     """nightskill's own agent does `task` in the app once, and it becomes a tool."""
     app = app_for(target)
     lesson, spent = Lesson(app, task, outputs, after), Spent(budget)
-    lesson.tell, lesson.spent, lesson.ask = say, spent, ask
+    lesson.tell, lesson.spent, lesson.ask, lesson.replace = say, spent, ask, replace
     say(f"opening {app.get('title') or app['name']}"
         + (": the task, and then its tests, act on this site for real" if app.get("kind") == "web" else ""))
     try:

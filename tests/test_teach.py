@@ -387,6 +387,8 @@ def test_a_learned_tool_keeps_its_name(tmp_path) -> None:
     me = T.Lesson({"name": "bank", "kind": "desktop"}, "", tmp_path)
     assert [me.free_name(n) for n in ("add_payee", "open_payee", "new")] == ["add_payee_2", "open_payee", "new"]
     assert me.free_name("bank_new") == "new"  # not bank_bank_new
+    me.replace = True
+    assert me.free_name("bank_add_payee") == "add_payee"
     assert R.statuses(tmp_path / "bank") == {"bank_open_payee": "verified"}
 
 

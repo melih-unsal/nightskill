@@ -68,6 +68,16 @@ Bread	3.20
 Milk	1.10'"
 ```
 
+### In place of a tool
+
+A learned tool that does its task only partly is taught again. With `--replace` the new one takes its name and its place,
+so your agents and your saved jobs go on with it. A lesson that does not pass its tests leaves the old one as it is.
+
+```bash
+nightskill teach openrocket "Run all flight simulations of the design: select every simulation first" \
+  --name openrocket_run_simulations --replace
+```
+
 ### Spreadsheets
 
 In a spreadsheet the agent names a cell or a range by its address, `B2` or `A1:C5`, and writes a whole table at once: a tab
