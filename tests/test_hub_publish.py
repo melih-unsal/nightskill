@@ -179,7 +179,7 @@ def test_publish_refuses_a_folder_with_a_secret_before_any_command(tmp_path: Pat
 
 
 def test_the_cli_searches_and_checks_before_publishing(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:
-    from nightskill.config import get_settings
+    from nightskill import config
 
     res = CliRunner().invoke(cli, ["hub", "search", "word", "count"])
     assert res.exit_code == 0 and "abiword_word_count" in res.output
@@ -187,7 +187,8 @@ def test_the_cli_searches_and_checks_before_publishing(tmp_path: Path, monkeypat
     assert res.exit_code == 1 and "nightskill learn" in res.output
     res = CliRunner().invoke(cli, ["hub"])
     assert res.exit_code == 0 and "learned apps, ready to install" in res.output
-    _copy("todo", get_settings().outputs_dir)
+    monkeypatch.setattr(config._base_settings(), "outputs_dir", tmp_path / "outputs")  # not the one tests share
+    _copy("todo", tmp_path / "outputs")
     res = CliRunner().invoke(cli, ["hub", "publish", "todo", "--dry-run"])
     assert res.exit_code == 0 and "6 verified tools" in res.output and "no secrets found" in res.output
     monkeypatch.setenv("PATH", str(tmp_path))  # no gh here
