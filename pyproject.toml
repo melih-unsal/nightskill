@@ -70,7 +70,7 @@ sandbox = [
   "fastapi>=0.115",
   "uvicorn[standard]>=0.30",
   "mss>=9",
-  "playwright>=1.45",
+  "playwright>=1.49",
   "cryptography>=41",
 ]
 # `nightskill daemon` on a Windows machine: UI Automation tree, SendInput, screenshots.

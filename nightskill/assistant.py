@@ -58,12 +58,14 @@ class Tool:
 
 
 def learned_tools() -> dict[str, Tool]:
-    """The tools of every app learned on this computer, by name: those of this folder, and those your agents use."""
+    """The tools of every app learned on this computer, by name: those of this folder, those your agents use, and the demo's."""
     from nightskill import export, safety
+    from nightskill.demo.run import DemoOptions, home
     from nightskill.generation.install import registered_servers
 
     found: dict[str, Tool] = {}
-    for d in dict.fromkeys([*safety.server_dirs(), *registered_servers()]):
+    demo = home(DemoOptions()) / "outputs" / "admin-panel" / "mcp_server"  # also when no agent has it
+    for d in dict.fromkeys([*safety.server_dirs(), *registered_servers(), demo]):
         try:
             app, specs = export.load(d.parent)
         except (export.ExportError, OSError, ValueError, SyntaxError):

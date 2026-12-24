@@ -189,7 +189,7 @@ async def crawl(start: str, max_pages: int = 30, click: bool = True, max_clicks:
     seen, queue = {start}, deque([(start, [f"open {start}"])])
     context_steps: list[str] = []
     async with async_playwright() as pw:
-        browser = await pw.chromium.launch(headless=headless)
+        browser = await pw.chromium.launch(headless=headless, channel="chromium")
         ctx = await browser.new_context(viewport={"width": 1280, "height": 800}, ignore_https_errors=True)
         page = await ctx.new_page()
 

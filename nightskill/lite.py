@@ -24,6 +24,8 @@ from __future__ import annotations
 import asyncio
 import contextlib
 import os
+import re
+import shlex
 import signal
 import socket
 import subprocess
@@ -278,13 +280,31 @@ def chromium_installed() -> bool:
 
 
 def ensure_chromium(console: Console) -> None:
-    if chromium_installed():
-        return
-    console.print("Installing Chromium for Playwright (once): python -m playwright install chromium")
-    res = subprocess.run([sys.executable, "-m", "playwright", "install", "chromium"])
-    if res.returncode != 0 or not chromium_installed():
-        raise LiteError("could not install Chromium", "run `python -m playwright install chromium` "
-                        "(on Linux maybe with --with-deps) and try again")
+    if not chromium_installed():
+        # Without the headless shell, a second browser of 130 MB: the full one runs without a window too.
+        args = ["-m", "playwright", "install", "--no-shell", "chromium"]
+        console.print("Installing Chromium for Playwright, about 210 MB, once")
+        res = subprocess.run([sys.executable, *args])
+        if res.returncode != 0 or not chromium_installed():
+            raise LiteError("could not install Chromium", f"run `{shlex.join([sys.executable, *args])}` and try again")
+    if why := chromium_problem():
+        raise LiteError(f"Chromium does not start here: {why}", "on Linux it needs some system packages: "
+                        f"`sudo {shlex.join([sys.executable, '-m', 'playwright', 'install-deps', 'chromium'])}`")
+
+
+def chromium_problem() -> str:
+    """Why the browser does not start on this computer, "" when it does: a fresh Linux often lacks its libraries, and
+    without this check only the first tool call would say so."""
+    from playwright.sync_api import sync_playwright
+
+    try:
+        with sync_playwright() as p:
+            p.chromium.launch(headless=True, channel="chromium").close()
+        return ""
+    except Exception as exc:  # noqa: BLE001
+        text = str(exc)
+        lib = re.search(r"error while loading shared libraries: ([^:\s]+)", text)
+        return f"{lib[1]} is missing" if lib else next((x.strip() for x in text.splitlines() if x.strip()), type(exc).__name__)[:200]
 
 
 def start_daemon(opts: LiteOptions, log_path: Path, desktop_env: dict[str, str] | None = None,
