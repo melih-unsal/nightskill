@@ -266,7 +266,7 @@ def about_tick(tick: dict[str, Any]) -> str:
 
 def _deleted(app: dict[str, Any], name: str, tool: dict[str, Any], rt: Any) -> bool:
     try:
-        rt.run_tool(app, tool["spec"], {tool["param"]: name})
+        rt.run_tool(app, tool["spec"], {tool["param"]: name}, keep=False)
         return True
     except rt.ToolError:
         return False  # none by that name (any more)

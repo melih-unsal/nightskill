@@ -233,7 +233,7 @@ def test_in_your_own_account_only_the_signed_in_browser_asks(monkeypatch) -> Non
         def json(self): return {"requests": run["requests"], "text": run["text"]}
 
     monkeypatch.setenv("NIGHTSKILL_DIRECT", "0")
-    for name, do in {"_client": C, "reset_app": lambda a: None, "launch": lambda a: False, "run_tool": lambda *a: run["output"],
+    for name, do in {"_client": C, "reset_app": lambda a: None, "launch": lambda a: False, "run_tool": lambda *a, **k: run["output"],
                      "read_direct": lambda app, spec, p: tried.append(spec["direct"]["signed_in"])}.items():
         monkeypatch.setattr(rt, name, do)
     spec = _spec(params=[], tests=[])
