@@ -262,7 +262,7 @@ def connect(app_name: str, body: ConnectBody) -> dict[str, Any]:
     """Copies the app's skills into the agent's folder and registers its MCP server there."""
     import sys
 
-    from nightskill.generation.install import AGENTS, install, mcp_setup, register
+    from nightskill.generation.install import AGENTS, ONE_SKILL, install, mcp_setup, register
 
     if body.agent not in AGENTS:
         raise HTTPException(400, f"unknown agent {body.agent!r}: use one of {', '.join(AGENTS)}")
@@ -273,7 +273,7 @@ def connect(app_name: str, body: ConnectBody) -> dict[str, Any]:
     how = {"python": sys.executable, "data_dir": str(Path(get_settings().data_dir).resolve())}
     out: dict[str, Any] = {"agent": body.agent, "label": AGENTS[body.agent]["label"], "command": mcp_setup(name, body.agent, server, **how)}
     try:  # an app without skills (one you taught or recorded) still has its tools
-        copied = install(name, agent=body.agent, outputs=folder.parent.parent) if (folder.parent / "skills").is_dir() \
+        copied = install(name, agent=body.agent, outputs=folder.parent.parent) if body.agent in ONE_SKILL or (folder.parent / "skills").is_dir() \
             else {"installed": [], "skipped": []}
     except (FileNotFoundError, PermissionError) as exc:
         return {**out, "connected": False, "error": str(exc)}

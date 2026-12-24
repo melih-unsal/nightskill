@@ -87,7 +87,7 @@ async def test_app_finder_endpoints(client, monkeypatch):
 
 async def test_skills_install_for_each_coding_agent(client, monkeypatch, tmp_path):
     agents = (await client.get("/api/skill-agents", params={"app": "calculator"})).json()
-    assert [a["agent"] for a in agents] == ["claude", "codex", "cursor", "gemini", "copilot"]
+    assert [a["agent"] for a in agents] == ["claude", "codex", "cursor", "gemini", "copilot", "openclaw"]
     assert agents[1]["dir"] == "~/.agents/skills" and "codex mcp add" in agents[1]["commands"]["mcp"]
     monkeypatch.setenv("HOME", str(tmp_path))  # like the API container: no ~/.codex here
     res = (await client.post("/api/apps/calculator/install-skills", json={"agent": "codex"})).json()

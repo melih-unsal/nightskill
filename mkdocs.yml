@@ -3,7 +3,7 @@ site_url: https://melih-unsal.github.io/nightskill/
 site_description: >-
   nightskill is an open source agent that learns any desktop or web app overnight in a sandbox and turns
   what it learned into verified Agent Skills and an MCP server for Claude Code, Codex, Gemini CLI,
-  Copilot CLI or any MCP client.
+  Copilot CLI, OpenClaw or any MCP client.
 site_author: Melih Ünsal
 repo_url: https://github.com/melih-unsal/nightskill
 repo_name: melih-unsal/nightskill

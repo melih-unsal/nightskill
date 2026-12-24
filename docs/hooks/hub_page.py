@@ -85,7 +85,7 @@ nothing but nightskill: no learning run, no model key.
 
 ```bash
 pip install nightskill
-nightskill install calculator --agent claude      # or codex, cursor, gemini, copilot
+nightskill install calculator --agent claude      # or codex, cursor, gemini, copilot, openclaw
 ```
 
 `nightskill install` downloads the app's files from this repository (each one checked against its SHA-256), copies

@@ -34,7 +34,7 @@ nightskill diff APP [--back N]                   what changed in the tools since
 nightskill run TOOL [NAME=VALUE ...]             run a learned tool once, without a model
 nightskill run TOOL --from FILE                  once for each row of a CSV or Excel table (see Tables)
 nightskill ui                                    the same in the browser, with install buttons for your agents
-nightskill install-skills APP [--agent A]        copy skills to claude, codex, cursor, gemini, copilot or all (asks first)
+nightskill install-skills APP [--agent A]        copy skills to claude, codex, cursor, gemini, copilot, openclaw or all
 nightskill hub | install APP [--agent A]         apps already learned, and their skills and MCP server
 nightskill hub search WORDS                      apps and tools in the hub that match ("word count")
 nightskill hub publish APP [--dry-run]           share an app you learned: checked, then a pull request
@@ -91,7 +91,7 @@ nightskill init                                          # provider, key (checke
 nightskill learn https://your.app --lite --connect claude
 ```
 
-`--connect AGENT` (claude, codex, cursor, gemini, copilot or all) waits for the run, then copies the verified skills into the
+`--connect AGENT` (claude, codex, cursor, gemini, copilot, openclaw or all) waits for the run, then copies the verified skills into the
 agent's folder, registers the MCP server with the agent's own `mcp add` (asking first, unless `--yes`), and prints a
 first thing to ask, for example `claude "Use the nightskill-todo tools to add a new task to the list by its title"`.
 

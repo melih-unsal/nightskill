@@ -1,5 +1,5 @@
 ---
-description: "Install the generated Agent Skills and MCP server into Claude Code, OpenAI Codex, Cursor, Gemini CLI or GitHub Copilot CLI."
+description: "Install the generated Agent Skills and MCP server into Claude Code, OpenAI Codex, Cursor, Gemini CLI, GitHub Copilot CLI or OpenClaw."
 ---
 
 # Use with coding agents
@@ -15,10 +15,11 @@ them, pick the agent:
 | Cursor | `~/.cursor/skills` | `cursor` |
 | Gemini CLI | `~/.gemini/skills` | `gemini` |
 | GitHub Copilot CLI | `~/.copilot/skills` | `copilot` |
+| OpenClaw | `~/.openclaw/skills`, one skill per app | `openclaw` |
 
 ```bash
 nightskill install-skills calculator                 # Claude Code; asks first
-nightskill install-skills calculator --agent codex   # or cursor, gemini, copilot, or all (every agent installed here)
+nightskill install-skills calculator --agent codex   # or cursor, gemini, copilot, openclaw, or all (every agent installed here)
 ```
 
 or open `nightskill ui` and press "Install to Claude Code", "Install to Codex", "Install to Cursor" and so on next to a tool: it copies
@@ -44,10 +45,40 @@ button write the entry there and leave the rest of the file as it is. The same g
 the server path in `"args"`, the same `env`); `nightskill install-skills calculator --agent copilot` prints the
 exact snippet.
 
-There is nothing to keep running. When a tool is called and nothing answers at `NIGHTSKILL_SANDBOX_URL` on this
+## OpenClaw
+
+[OpenClaw](https://docs.openclaw.ai) answers you in its own chat window or in a chat app, and with nightskill it works in your
+apps too:
+
+```bash
+nightskill install homebank --agent openclaw
+openclaw agent --agent main --message "Which payees are in HomeBank?"
+```
+
+`install` writes one skill for the whole app to `~/.openclaw/skills/nightskill-homebank` (OpenClaw puts every skill it finds into
+the prompt, and GIMP alone has 135 tools) and registers the MCP server:
+
+```bash
+openclaw mcp add nightskill-homebank --command python --arg "$PWD/outputs/homebank/mcp_server/server.py" \
+  --env NIGHTSKILL_SANDBOX_URL=http://localhost:7001 --timeout 300 --connect-timeout 60 --no-probe
+```
+
+- Installing the same app again replaces its entry. By hand: `openclaw mcp unset nightskill-homebank`.
+- It works while OpenClaw's Gateway runs. In a session that is already open, `/new` shows the new tools.
+- `OPENCLAW_STATE_DIR`, `OPENCLAW_HOME`, `OPENCLAW_PROFILE` and `OPENCLAW_CONFIG_PATH` are followed.
+- When the Gateway stops, or a one-shot run ends, OpenClaw stops everything its servers started, the app included. The next call
+  opens the app again. What was not saved is gone, so ask it to save. To keep an app open longer than OpenClaw, keep
+  `nightskill daemon --private --port 7001` running in a terminal of your own.
+- OpenClaw also reads `~/.agents/skills`, where `--agent codex` puts its skill per tool.
+
+## Nothing to keep running
+
+When a tool is called and nothing answers at `NIGHTSKILL_SANDBOX_URL` on this
 computer, the MCP server starts a nightskill daemon in the background (a browser for a web app, a private desktop for a
 Linux app, the container for an app learned with `--sandbox`), opens the app in it, and the daemon stops by itself after
-half an hour without a call. Its log is `data/daemon/<port>.log`. With the Docker stack up, its desktop is used instead.
+half an hour without a call. Its log is `data/daemon/<port>.log`. Two desktop apps get a private desktop each, so you
+can use both in one conversation: the second daemon is on the next free port. With the Docker stack up, its desktop is
+used instead.
 `NIGHTSKILL_AUTOSTART=0` in the server's environment turns this off; then keep `nightskill daemon --web-only --port
 7001` running yourself. Desktop apps on a Mac or Windows use the real screen, so there you always start it yourself.
 

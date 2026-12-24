@@ -8,7 +8,7 @@
 
 Point nightskill at a desktop app on **Linux, Windows or macOS**, or at a web app. A team of agents explores
 it in a sandbox desktop, remembers what works, and turns that knowledge into **verified Agent Skills** and a
-ready to use **MCP server** for Claude Code, Codex, Cursor, Gemini CLI, Copilot CLI or any MCP client.
+ready to use **MCP server** for Claude Code, Codex, Cursor, Gemini CLI, Copilot CLI, OpenClaw or any MCP client.
 
 - **Documentation:** https://melih-unsal.github.io/nightskill/
 - **Source and demo videos:** https://github.com/melih-unsal/nightskill

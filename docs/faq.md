@@ -87,7 +87,7 @@ whole app is learned, the medium tier writes the tools. See [Model providers](mo
 ## Which coding agents can use the result?
 
 Any MCP client can call the server. The skills install into Claude Code, OpenAI Codex, Cursor, Gemini CLI and GitHub
-Copilot CLI with one command. See [Use with coding agents](coding-agents.md).
+Copilot CLI, and into OpenClaw, with one command. See [Use with coding agents](coding-agents.md).
 
 ## What happens when a tool does not work?
 

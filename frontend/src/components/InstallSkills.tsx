@@ -16,7 +16,7 @@ function Command({ text }: { text: string }) {
 }
 
 /**
- * Copies an app's skills into Claude Code, Codex, Gemini CLI or GitHub Copilot CLI, only when asked.
+ * Copies an app's skills into Claude Code, Codex, Gemini CLI, GitHub Copilot CLI or OpenClaw, only when asked.
  * The API usually runs in a container without your home folder: then it shows the commands to run instead.
  */
 export default function InstallSkills({ app, disabled }: { app: string; disabled: boolean }) {

@@ -3,12 +3,15 @@
 import importlib.util
 import json
 import sys
+from pathlib import Path
 
 import pytest
 from fastmcp import Client
 
 from nightskill.generation import render as R
 from nightskill.generation import specs as S
+
+HUB = Path(__file__).resolve().parent.parent / "outputs"
 
 APP = {"name": "calculator", "title": "Calculator", "kind": "desktop", "launch": "galculator", "process": "galculator"}
 
@@ -202,6 +205,46 @@ def test_install_into_every_coding_agent(tmp_path, monkeypatch):
         cmds = host_commands("calculator", agent)
         assert cmds["nightskill"] == f"nightskill install-skills calculator --agent {agent}"
         assert AGENTS[agent]["dir"] in cmds["copy"] and '"$PWD/outputs/calculator/mcp_server/server.py"' in cmds["mcp"] + cmds["requirements"].replace("requirements.txt", "server.py")
+
+
+def test_openclaw_gets_one_skill_per_app(tmp_path, monkeypatch):
+    """OpenClaw puts every skill it finds in the prompt: GIMP alone would be 135 of them."""
+    import yaml
+
+    from nightskill.generation import app_skill as A
+    from nightskill.generation.install import MARK, agent_path, install, mcp_setup, skills_dir
+
+    for name in ("OPENCLAW_STATE_DIR", "OPENCLAW_HOME", "OPENCLAW_PROFILE", "OPENCLAW_CONFIG_PATH"):
+        monkeypatch.delenv(name, raising=False)
+    monkeypatch.setenv("HOME", str(tmp_path))
+    with pytest.raises(FileNotFoundError, match="OpenClaw"):
+        install("gimp-2-10", agent="openclaw", outputs=HUB)
+    (tmp_path / ".openclaw" / "skills" / "mine").mkdir(parents=True)
+    for _ in range(2):
+        for app in ("gimp-2-10", "homebank"):
+            res = install(app, agent="openclaw", outputs=HUB)
+            assert res["installed"] == [str(tmp_path / ".openclaw" / "skills" / f"nightskill-{app}")] and not res["skipped"]
+    assert sorted(p.name for p in skills_dir("openclaw").iterdir()) == ["mine", "nightskill-gimp-2-10", "nightskill-homebank"]
+    text = (skills_dir("openclaw") / "nightskill-gimp-2-10" / "SKILL.md").read_text()
+    head = yaml.safe_load(text.split("---")[1])
+    assert head["name"] == "nightskill-gimp-2-10" and len(head["description"]) <= A.MAX_DESCRIPTION
+    assert MARK in text and len(text) < 6000 and f"and {len(A.specs_of(HUB / 'gimp-2-10')) - A.MAX_TOOLS} more" in text
+    mine = skills_dir("openclaw") / "nightskill-homebank" / "SKILL.md"
+    mine.write_text("my own notes")
+    assert "not written by nightskill" in install("homebank", agent="openclaw", outputs=HUB)["skipped"][0]
+    assert mine.read_text() == "my own notes"
+
+    assert mcp_setup("homebank", "openclaw", "/a b/server.py", python="/x y/python").startswith(
+        "openclaw mcp add nightskill-homebank --command '/x y/python' --arg '/a b/server.py' --env NIGHTSKILL_SANDBOX_URL=")
+    # OpenClaw's own ways to keep its state somewhere else
+    monkeypatch.setenv("OPENCLAW_PROFILE", "work")
+    assert agent_path("openclaw", "home") == tmp_path / ".openclaw-work"
+    monkeypatch.setenv("OPENCLAW_HOME", str(tmp_path / "svc"))
+    assert agent_path("openclaw", "mcp") == tmp_path / "svc" / ".openclaw-work" / "openclaw.json"
+    monkeypatch.setenv("OPENCLAW_STATE_DIR", str(tmp_path / "state"))
+    assert skills_dir("openclaw") == tmp_path / "state" / "skills"
+    monkeypatch.setenv("OPENCLAW_CONFIG_PATH", str(tmp_path / "c.json"))
+    assert agent_path("openclaw", "mcp") == tmp_path / "c.json"
 
 
 def test_read_element_inherits_the_previous_target():
