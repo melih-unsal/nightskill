@@ -233,6 +233,26 @@ def test_an_optional_step_is_skipped_when_its_control_does_not_show(app) -> None
     assert rt.run_tool(APP, spec, {}) == "photo - Paint"
 
 
+def csv_spec() -> dict[str, Any]:
+    return {"name": "calc_export_csv", "description": "Saves the sheet as a CSV file.", "params": [{"name": "path", "type": "string"}],
+            "steps": [{"op": "type", "role": "text", "name": "Name", "text": "{path}", "clear": True},
+                      *({"op": "click", "role": "push button", "name": n} for n in ("Save", "Use Text CSV Format", "OK")),
+                      {"op": "read", "source": "window"}]}
+
+
+@pytest.mark.parametrize("writes", [True, False])
+def test_a_question_that_does_not_come_is_fine_once_the_file_is_written(app, tmp_path, writes) -> None:
+    """LibreOffice asks which format to keep, and not when the sheet is a CSV file already: the second export failed."""
+    out = tmp_path / "a.csv"
+    app.controls = [{"role": "text", "name": "Name"}, {"role": "push button", "name": "Save"}]
+    app.on_click = lambda fake, action: out.write_text("a,b") if writes else None
+    if writes:
+        assert rt.run_tool(APP, csv_spec(), {"path": str(out)}).startswith("photo - Paint\nSaved")
+    else:
+        with pytest.raises(rt.ToolError, match="not found"):
+            rt.run_tool(APP, csv_spec(), {"path": str(out)})
+
+
 PNG_960x640 = b"\x89PNG\r\n\x1a\n" + b"\x00\x00\x00\rIHDR" + (960).to_bytes(4, "big") + (640).to_bytes(4, "big") + b"\x08\x02"
 
 
