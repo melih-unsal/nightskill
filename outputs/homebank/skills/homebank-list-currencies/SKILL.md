@@ -7,7 +7,7 @@ description: List the currencies and exchange rates defined in HomeBank (Manage 
 
 List the currencies and exchange rates defined in HomeBank (Manage > Currencies). Returns the rows of the currencies table.
 
-Learned automatically by nightskill from HomeBank (run `homebank-12142221-fa80`, 2026-12-14).
+Learned automatically by nightskill from HomeBank (run `homebank-12142221-fa80+homebank-12142221-fa80`, 2026-12-24).
 Status: **verified** (generated tests passed against a fresh app instance).
 
 ## Fastest way: the MCP tool
@@ -27,6 +27,4 @@ It returns: Currencies with symbols and rates
 ## Notes
 
 - The app is driven through its accessibility tree; controls are named exactly as listed.
-- Evidence: memory items L2#1067, L2#1048.
-- Warning: DANGEROUS, not performed: Donate opens an external page outside the sandbox
-- Warning: DANGEROUS, not performed: Save writes the sample file to disk; not needed for exploration
+- Evidence: memory items L2#1048, L2#1067.

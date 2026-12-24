@@ -1,33 +1,42 @@
 ---
 name: libreoffice-calc-set-cell
-description: Set the value of the currently selected cell in LibreOffice Calc. Use after navigating to the target cell. The cell must be selected first via libreoffice_calc_navigate_to_cell; this tool only types the value and commits it with Return. Returns the content read back from the Name Box/cell after commit. Works on LibreOffice Calc; returns The cell content read back after the value is entered, as text.
+description: Writes one value, a number or a text, into a cell of the open sheet. Returns the cell with its new content. Works on LibreOffice Calc; returns what the app shows after the last step.
 ---
 
 # Libreoffice Calc Set Cell
 
-Set the value of the currently selected cell in LibreOffice Calc. Use after navigating to the target cell. The cell must be selected first via libreoffice_calc_navigate_to_cell; this tool only types the value and commits it with Return. Returns the content read back from the Name Box/cell after commit.
+Writes one value, a number or a text, into a cell of the open sheet. Returns the cell with its new content.
 
-Learned automatically by nightskill from LibreOffice Calc (run `libreoffice--12111124-e000`, 2026-12-11).
-Status: **verified** (generated tests passed against a fresh app instance).
+An agent did this task once in LibreOffice Calc, and nightskill made it a tool with `nightskill teach` (2026-12-24).
+Status: **verified** (it passed its tests on a fresh copy of the app, with the values that were shown and with other ones).
 
 ## Fastest way: the MCP tool
 
 Call `libreoffice_calc_set_cell` on the `nightskill-libreoffice-calc` MCP server
-(`value`: The value to type into the selected cell, e.g. 2 or hello world).
-It returns: The cell content read back after the value is entered, as text.
+(`cell`: the address of the cell (for example C2); `value`: what to write into it (for example 42)).
+It returns: what the app shows after the last step
 
-## Steps (what the tool does in the app)
+## Plan (what the tool does in the app, in this order)
 
-1. Click text ''
-2. Press `ctrl+a`
-3. Type `{value}` into text '' (replacing its content)
-4. Press `Return`
-5. Read the result (element of text '')
+1. Type `{value}` into table cell '{cell}' (replacing its content): the value goes into the cell
+2. Read the result (rows)
+
+## Common workflows
+
+Passing tests ran these tools in this order, each on what the step before left in the app.
+
+### libreoffice_calc_write_table -> libreoffice_calc_set_cell
+
+1. `libreoffice_calc_write_table` (Writes a table of tab-separated columns and newline-separated rows into the active sheet, startin...): leaves the app ready for `libreoffice_calc_set_cell`.
+2. `libreoffice_calc_set_cell` (Writes one value, a number or a text, into a cell of the open sheet): returns what the app shows after the last step.
+
+Example, with the arguments of the test that passed:
+
+```
+libreoffice_calc_write_table(start_cell="A1", table_text="Category\tAmount\nFood\t120.50\nCar\t450\nRent\t80\nBooks\t30.25")
+libreoffice_calc_set_cell(cell="C2", value="42")  # shows "42"
+```
 
 ## Notes
 
 - The app is driven through its accessibility tree; controls are named exactly as listed.
-- Evidence: memory items L2#228, L2#261, L2#245, L2#255, L2#366, L2#274, L2#358.
-- Warning: DANGEROUS, not performed: Clear is a destructive toolbar action
-- Warning: DANGEROUS, not performed: Exit LibreOffice quits the application
-- Warning: DANGEROUS, not performed: Clear button may clear cell contents or formatting

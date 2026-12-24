@@ -1,0 +1,1500 @@
+{
+  "inkscape_make_qr_code": {
+    "name": "inkscape_make_qr_code",
+    "description": "Creates a QR code of a given text or link in the open Inkscape document, placed on the page. Returns the QR code as a vector group in the document.",
+    "params": [
+      {
+        "name": "text",
+        "type": "string",
+        "description": "the text or link to encode in the QR code (for example https://example.com)",
+        "options": null,
+        "optional": false,
+        "default": null
+      }
+    ],
+    "steps": [
+      {
+        "op": "click",
+        "role": "menu",
+        "name": "Extensions",
+        "text": null,
+        "keys": null,
+        "param": null,
+        "clear": false,
+        "seconds": null,
+        "source": null,
+        "state": null,
+        "css": null,
+        "row": null,
+        "optional": false,
+        "mode": null,
+        "when": null,
+        "record": null
+      },
+      {
+        "op": "click",
+        "role": "menu",
+        "name": "Render",
+        "text": null,
+        "keys": null,
+        "param": null,
+        "clear": false,
+        "seconds": null,
+        "source": null,
+        "state": null,
+        "css": null,
+        "row": null,
+        "optional": false,
+        "mode": null,
+        "when": null,
+        "record": null
+      },
+      {
+        "op": "click",
+        "role": "menu",
+        "name": "Barcode",
+        "text": null,
+        "keys": null,
+        "param": null,
+        "clear": false,
+        "seconds": null,
+        "source": null,
+        "state": null,
+        "css": null,
+        "row": null,
+        "optional": false,
+        "mode": null,
+        "when": null,
+        "record": null
+      },
+      {
+        "op": "click",
+        "role": "menu item",
+        "name": "QR Code...",
+        "text": null,
+        "keys": null,
+        "param": null,
+        "clear": false,
+        "seconds": null,
+        "source": null,
+        "state": null,
+        "css": null,
+        "row": null,
+        "optional": false,
+        "mode": null,
+        "when": null,
+        "record": null
+      },
+      {
+        "op": "type",
+        "role": "text",
+        "name": "Text",
+        "text": "{text}",
+        "keys": null,
+        "param": null,
+        "clear": true,
+        "seconds": null,
+        "source": null,
+        "state": null,
+        "css": null,
+        "row": null,
+        "optional": false,
+        "mode": null,
+        "when": null,
+        "record": null
+      },
+      {
+        "op": "click",
+        "role": "push button",
+        "name": "Apply",
+        "text": null,
+        "keys": null,
+        "param": null,
+        "clear": false,
+        "seconds": null,
+        "source": null,
+        "state": null,
+        "css": null,
+        "row": null,
+        "optional": false,
+        "mode": null,
+        "when": null,
+        "record": null
+      },
+      {
+        "op": "click",
+        "role": "push button",
+        "name": "Close",
+        "text": null,
+        "keys": null,
+        "param": null,
+        "clear": false,
+        "seconds": null,
+        "source": null,
+        "state": null,
+        "css": null,
+        "row": null,
+        "optional": false,
+        "mode": null,
+        "when": null,
+        "record": null
+      },
+      {
+        "op": "read",
+        "role": null,
+        "name": null,
+        "text": null,
+        "keys": null,
+        "param": null,
+        "clear": false,
+        "seconds": null,
+        "source": "window",
+        "state": null,
+        "css": null,
+        "row": null,
+        "optional": false,
+        "mode": null,
+        "when": null,
+        "record": null
+      }
+    ],
+    "returns": "what the app shows after the last step",
+    "tests": [
+      {
+        "args": [
+          {
+            "name": "text",
+            "value": "https://example.com"
+          }
+        ],
+        "setup": [],
+        "expect_contains": null,
+        "expect_equals": null,
+        "check": null,
+        "contrast": null,
+        "options": null,
+        "done": false
+      },
+      {
+        "args": [
+          {
+            "name": "text",
+            "value": "https://inkscape.org"
+          }
+        ],
+        "setup": [],
+        "expect_contains": null,
+        "expect_equals": null,
+        "check": null,
+        "contrast": null,
+        "options": null,
+        "done": false
+      }
+    ],
+    "evidence": [],
+    "confidence": 1.0,
+    "confidence_why": "",
+    "capability": null,
+    "read_only": false,
+    "destructive": false,
+    "destructive_why": null,
+    "never": null,
+    "form": null,
+    "untested": null,
+    "direct": null,
+    "plan": [
+      "open the Extensions menu to reach Render, Barcode, QR Code",
+      "open the Render submenu to find Barcode",
+      "open the Barcode submenu of Render",
+      "open the QR Code dialog",
+      "set the QR text field to the link",
+      "apply the QR code with the typed text",
+      "close the QR Code window now that Apply has run"
+    ],
+    "first_page": null
+  },
+  "inkscape_set_size": {
+    "name": "inkscape_set_size",
+    "description": "Selects everything in the drawing and sets its width and height to the given values. Returns the drawing with the selection resized to those dimensions.",
+    "params": [
+      {
+        "name": "width",
+        "type": "string",
+        "description": "width to set, in the document units (for example 80)",
+        "options": null,
+        "optional": false,
+        "default": null
+      },
+      {
+        "name": "height",
+        "type": "string",
+        "description": "height to set, in the document units (for example 60)",
+        "options": null,
+        "optional": false,
+        "default": null
+      }
+    ],
+    "steps": [
+      {
+        "op": "click",
+        "role": "menu",
+        "name": "Edit",
+        "text": null,
+        "keys": null,
+        "param": null,
+        "clear": false,
+        "seconds": null,
+        "source": null,
+        "state": null,
+        "css": null,
+        "row": null,
+        "optional": false,
+        "mode": null,
+        "when": null,
+        "record": null
+      },
+      {
+        "op": "click",
+        "role": "menu item",
+        "name": "Select All",
+        "text": null,
+        "keys": null,
+        "param": null,
+        "clear": false,
+        "seconds": null,
+        "source": null,
+        "state": null,
+        "css": null,
+        "row": null,
+        "optional": false,
+        "mode": null,
+        "when": null,
+        "record": null
+      },
+      {
+        "op": "type",
+        "role": "spin button",
+        "name": "W",
+        "text": "{width}",
+        "keys": null,
+        "param": null,
+        "clear": true,
+        "seconds": null,
+        "source": null,
+        "state": null,
+        "css": null,
+        "row": null,
+        "optional": false,
+        "mode": null,
+        "when": null,
+        "record": null
+      },
+      {
+        "op": "type",
+        "role": "spin button",
+        "name": "H",
+        "text": "{height}",
+        "keys": null,
+        "param": null,
+        "clear": true,
+        "seconds": null,
+        "source": null,
+        "state": null,
+        "css": null,
+        "row": null,
+        "optional": false,
+        "mode": null,
+        "when": null,
+        "record": null
+      },
+      {
+        "op": "key",
+        "role": null,
+        "name": null,
+        "text": null,
+        "keys": "Return",
+        "param": null,
+        "clear": false,
+        "seconds": null,
+        "source": null,
+        "state": null,
+        "css": null,
+        "row": null,
+        "optional": false,
+        "mode": null,
+        "when": null,
+        "record": null
+      },
+      {
+        "op": "read",
+        "role": null,
+        "name": null,
+        "text": null,
+        "keys": null,
+        "param": null,
+        "clear": false,
+        "seconds": null,
+        "source": "fields",
+        "state": null,
+        "css": null,
+        "row": null,
+        "optional": false,
+        "mode": null,
+        "when": null,
+        "record": null
+      }
+    ],
+    "returns": "what the app shows after the last step",
+    "tests": [
+      {
+        "args": [
+          {
+            "name": "width",
+            "value": "80"
+          },
+          {
+            "name": "height",
+            "value": "60"
+          }
+        ],
+        "setup": [
+          {
+            "tool": "inkscape_make_qr_code",
+            "args": [
+              {
+                "name": "text",
+                "value": "https://example.com"
+              }
+            ]
+          }
+        ],
+        "expect_contains": "80",
+        "expect_equals": null,
+        "check": null,
+        "contrast": null,
+        "options": null,
+        "done": false
+      },
+      {
+        "args": [
+          {
+            "name": "width",
+            "value": "120"
+          },
+          {
+            "name": "height",
+            "value": "45"
+          }
+        ],
+        "setup": [
+          {
+            "tool": "inkscape_make_qr_code",
+            "args": [
+              {
+                "name": "text",
+                "value": "https://example.com"
+              }
+            ]
+          }
+        ],
+        "expect_contains": "120",
+        "expect_equals": null,
+        "check": null,
+        "contrast": null,
+        "options": null,
+        "done": false
+      }
+    ],
+    "evidence": [],
+    "confidence": 1.0,
+    "confidence_why": "",
+    "capability": null,
+    "read_only": false,
+    "destructive": false,
+    "destructive_why": null,
+    "never": null,
+    "form": null,
+    "untested": null,
+    "direct": null,
+    "plan": [
+      "open the Edit menu to find Select All",
+      "select everything in the drawing",
+      "set the width of the selection",
+      "set the height of the selection",
+      "confirm the height so it is applied"
+    ],
+    "first_page": null
+  },
+  "inkscape_move_to": {
+    "name": "inkscape_move_to",
+    "description": "Moves everything in the open Inkscape drawing to a given X and Y position on the page by selecting all and typing the coordinates into the toolbar. Returns the drawing with all objects moved to that position.",
+    "params": [
+      {
+        "name": "x",
+        "type": "string",
+        "description": "the X position to move the selection to (for example 20)",
+        "options": null,
+        "optional": false,
+        "default": null
+      },
+      {
+        "name": "y",
+        "type": "string",
+        "description": "the Y position to move the selection to (for example 30)",
+        "options": null,
+        "optional": false,
+        "default": null
+      }
+    ],
+    "steps": [
+      {
+        "op": "click",
+        "role": "menu",
+        "name": "Edit",
+        "text": null,
+        "keys": null,
+        "param": null,
+        "clear": false,
+        "seconds": null,
+        "source": null,
+        "state": null,
+        "css": null,
+        "row": null,
+        "optional": false,
+        "mode": null,
+        "when": null,
+        "record": null
+      },
+      {
+        "op": "click",
+        "role": "menu item",
+        "name": "Select All",
+        "text": null,
+        "keys": null,
+        "param": null,
+        "clear": false,
+        "seconds": null,
+        "source": null,
+        "state": null,
+        "css": null,
+        "row": null,
+        "optional": false,
+        "mode": null,
+        "when": null,
+        "record": null
+      },
+      {
+        "op": "type",
+        "role": "spin button",
+        "name": "X",
+        "text": "{x}",
+        "keys": null,
+        "param": null,
+        "clear": true,
+        "seconds": null,
+        "source": null,
+        "state": null,
+        "css": null,
+        "row": null,
+        "optional": false,
+        "mode": null,
+        "when": null,
+        "record": null
+      },
+      {
+        "op": "type",
+        "role": "spin button",
+        "name": "Y",
+        "text": "{y}",
+        "keys": null,
+        "param": null,
+        "clear": true,
+        "seconds": null,
+        "source": null,
+        "state": null,
+        "css": null,
+        "row": null,
+        "optional": false,
+        "mode": null,
+        "when": null,
+        "record": null
+      },
+      {
+        "op": "key",
+        "role": null,
+        "name": null,
+        "text": null,
+        "keys": "Return",
+        "param": null,
+        "clear": false,
+        "seconds": null,
+        "source": null,
+        "state": null,
+        "css": null,
+        "row": null,
+        "optional": false,
+        "mode": null,
+        "when": null,
+        "record": null
+      },
+      {
+        "op": "read",
+        "role": null,
+        "name": null,
+        "text": null,
+        "keys": null,
+        "param": null,
+        "clear": false,
+        "seconds": null,
+        "source": "texts",
+        "state": null,
+        "css": null,
+        "row": null,
+        "optional": false,
+        "mode": null,
+        "when": null,
+        "record": null
+      }
+    ],
+    "returns": "what the app shows after the last step",
+    "tests": [
+      {
+        "args": [
+          {
+            "name": "x",
+            "value": "20"
+          },
+          {
+            "name": "y",
+            "value": "30"
+          }
+        ],
+        "setup": [
+          {
+            "tool": "inkscape_make_qr_code",
+            "args": [
+              {
+                "name": "text",
+                "value": "https://example.com"
+              }
+            ]
+          }
+        ],
+        "expect_contains": "Group of 2 objects in layer Layer 1. Click selection again to toggle scale/",
+        "expect_equals": null,
+        "check": null,
+        "contrast": null,
+        "options": null,
+        "done": false
+      },
+      {
+        "args": [
+          {
+            "name": "x",
+            "value": "45"
+          },
+          {
+            "name": "y",
+            "value": "60"
+          }
+        ],
+        "setup": [
+          {
+            "tool": "inkscape_make_qr_code",
+            "args": [
+              {
+                "name": "text",
+                "value": "https://example.com"
+              }
+            ]
+          }
+        ],
+        "expect_contains": null,
+        "expect_equals": null,
+        "check": null,
+        "contrast": null,
+        "options": null,
+        "done": false
+      }
+    ],
+    "evidence": [],
+    "confidence": 1.0,
+    "confidence_why": "",
+    "capability": null,
+    "read_only": false,
+    "destructive": false,
+    "destructive_why": null,
+    "never": null,
+    "form": null,
+    "untested": null,
+    "direct": null,
+    "plan": [
+      "open the Edit menu to find Select All",
+      "select everything in the drawing",
+      "set the selection's X position in the toolbar",
+      "set the selection's Y position in the toolbar",
+      "confirm the Y value so the selection moves to the target position"
+    ],
+    "first_page": null
+  },
+  "inkscape_make_calendar": {
+    "name": "inkscape_make_calendar",
+    "description": "Creates a calendar page for one month of a given year in the open Inkscape document, using the Render Calendar extension. Returns the calendar drawn on the page.",
+    "params": [
+      {
+        "name": "year",
+        "type": "string",
+        "description": "four-digit year of the calendar (for example 2027)",
+        "options": null,
+        "optional": false,
+        "default": null
+      },
+      {
+        "name": "month",
+        "type": "string",
+        "description": "month number from 1 to 12, 0 for all months (for example 3)",
+        "options": null,
+        "optional": false,
+        "default": null
+      }
+    ],
+    "steps": [
+      {
+        "op": "click",
+        "role": "menu",
+        "name": "Extensions",
+        "text": null,
+        "keys": null,
+        "param": null,
+        "clear": false,
+        "seconds": null,
+        "source": null,
+        "state": null,
+        "css": null,
+        "row": null,
+        "optional": false,
+        "mode": null,
+        "when": null,
+        "record": null
+      },
+      {
+        "op": "click",
+        "role": "menu",
+        "name": "Render",
+        "text": null,
+        "keys": null,
+        "param": null,
+        "clear": false,
+        "seconds": null,
+        "source": null,
+        "state": null,
+        "css": null,
+        "row": null,
+        "optional": false,
+        "mode": null,
+        "when": null,
+        "record": null
+      },
+      {
+        "op": "click",
+        "role": "menu item",
+        "name": "Calendar...",
+        "text": null,
+        "keys": null,
+        "param": null,
+        "clear": false,
+        "seconds": null,
+        "source": null,
+        "state": null,
+        "css": null,
+        "row": null,
+        "optional": false,
+        "mode": null,
+        "when": null,
+        "record": null
+      },
+      {
+        "op": "type",
+        "role": "spin button",
+        "name": "Year (4 digits)",
+        "text": "{year}",
+        "keys": null,
+        "param": null,
+        "clear": true,
+        "seconds": null,
+        "source": null,
+        "state": null,
+        "css": null,
+        "row": null,
+        "optional": false,
+        "mode": null,
+        "when": null,
+        "record": null
+      },
+      {
+        "op": "type",
+        "role": "spin button",
+        "name": "Month (0 for all)",
+        "text": "{month}",
+        "keys": null,
+        "param": null,
+        "clear": true,
+        "seconds": null,
+        "source": null,
+        "state": null,
+        "css": null,
+        "row": null,
+        "optional": false,
+        "mode": null,
+        "when": null,
+        "record": null
+      },
+      {
+        "op": "click",
+        "role": "push button",
+        "name": "Apply",
+        "text": null,
+        "keys": null,
+        "param": null,
+        "clear": false,
+        "seconds": null,
+        "source": null,
+        "state": null,
+        "css": null,
+        "row": null,
+        "optional": false,
+        "mode": null,
+        "when": null,
+        "record": null
+      },
+      {
+        "op": "click",
+        "role": "push button",
+        "name": "Close",
+        "text": null,
+        "keys": null,
+        "param": null,
+        "clear": false,
+        "seconds": null,
+        "source": null,
+        "state": null,
+        "css": null,
+        "row": null,
+        "optional": false,
+        "mode": null,
+        "when": null,
+        "record": null
+      },
+      {
+        "op": "read",
+        "role": null,
+        "name": null,
+        "text": null,
+        "keys": null,
+        "param": null,
+        "clear": false,
+        "seconds": null,
+        "source": "window",
+        "state": null,
+        "css": null,
+        "row": null,
+        "optional": false,
+        "mode": null,
+        "when": null,
+        "record": null
+      }
+    ],
+    "returns": "what the app shows after the last step",
+    "tests": [
+      {
+        "args": [
+          {
+            "name": "year",
+            "value": "2027"
+          },
+          {
+            "name": "month",
+            "value": "3"
+          }
+        ],
+        "setup": [],
+        "expect_contains": null,
+        "expect_equals": null,
+        "check": null,
+        "contrast": null,
+        "options": null,
+        "done": false
+      },
+      {
+        "args": [
+          {
+            "name": "year",
+            "value": "2028"
+          },
+          {
+            "name": "month",
+            "value": "7"
+          }
+        ],
+        "setup": [],
+        "expect_contains": null,
+        "expect_equals": null,
+        "check": null,
+        "contrast": null,
+        "options": null,
+        "done": false
+      }
+    ],
+    "evidence": [],
+    "confidence": 1.0,
+    "confidence_why": "",
+    "capability": null,
+    "read_only": false,
+    "destructive": false,
+    "destructive_why": null,
+    "never": null,
+    "form": null,
+    "untested": null,
+    "direct": null,
+    "plan": [
+      "open the Extensions menu to reach the calendar entry",
+      "open the Render submenu that holds Calendar",
+      "open the Calendar dialog",
+      "set the calendar year",
+      "set the calendar month",
+      "apply the settings so the calendar is drawn on the page",
+      "close the dialog now that the calendar is drawn"
+    ],
+    "first_page": null
+  },
+  "inkscape_fit_page_to_drawing": {
+    "name": "inkscape_fit_page_to_drawing",
+    "description": "Selects all objects in the drawing and resizes the page to fit them exactly. Returns the drawing with the page boundary matching the objects' bounding box.",
+    "params": [],
+    "steps": [
+      {
+        "op": "click",
+        "role": "menu",
+        "name": "Edit",
+        "text": null,
+        "keys": null,
+        "param": null,
+        "clear": false,
+        "seconds": null,
+        "source": null,
+        "state": null,
+        "css": null,
+        "row": null,
+        "optional": false,
+        "mode": null,
+        "when": null,
+        "record": null
+      },
+      {
+        "op": "click",
+        "role": "menu item",
+        "name": "Select All",
+        "text": null,
+        "keys": null,
+        "param": null,
+        "clear": false,
+        "seconds": null,
+        "source": null,
+        "state": null,
+        "css": null,
+        "row": null,
+        "optional": false,
+        "mode": null,
+        "when": null,
+        "record": null
+      },
+      {
+        "op": "click",
+        "role": "menu",
+        "name": "Edit",
+        "text": null,
+        "keys": null,
+        "param": null,
+        "clear": false,
+        "seconds": null,
+        "source": null,
+        "state": null,
+        "css": null,
+        "row": null,
+        "optional": false,
+        "mode": null,
+        "when": null,
+        "record": null
+      },
+      {
+        "op": "click",
+        "role": "menu item",
+        "name": "Resize Page to Selection",
+        "text": null,
+        "keys": null,
+        "param": null,
+        "clear": false,
+        "seconds": null,
+        "source": null,
+        "state": null,
+        "css": null,
+        "row": null,
+        "optional": false,
+        "mode": null,
+        "when": null,
+        "record": null
+      },
+      {
+        "op": "read",
+        "role": null,
+        "name": null,
+        "text": null,
+        "keys": null,
+        "param": null,
+        "clear": false,
+        "seconds": null,
+        "source": "fields",
+        "state": null,
+        "css": null,
+        "row": null,
+        "optional": false,
+        "mode": null,
+        "when": null,
+        "record": null
+      }
+    ],
+    "returns": "what the app shows after the last step",
+    "tests": [
+      {
+        "args": [],
+        "setup": [
+          {
+            "tool": "inkscape_make_qr_code",
+            "args": [
+              {
+                "name": "text",
+                "value": "https://example.com"
+              }
+            ]
+          }
+        ],
+        "expect_contains": null,
+        "expect_equals": null,
+        "check": null,
+        "contrast": null,
+        "options": null,
+        "done": false
+      }
+    ],
+    "evidence": [],
+    "confidence": 1.0,
+    "confidence_why": "",
+    "capability": null,
+    "read_only": false,
+    "destructive": false,
+    "destructive_why": null,
+    "never": null,
+    "form": null,
+    "untested": null,
+    "direct": null,
+    "plan": [
+      "open the Edit menu to reach Select All",
+      "select all objects so the page can be fitted to them",
+      "open the Edit menu to reach Resize Page to Selection",
+      "resize the page to the selected objects"
+    ],
+    "first_page": null
+  },
+  "inkscape_rotate_drawing": {
+    "name": "inkscape_rotate_drawing",
+    "description": "Rotates all objects in the open Inkscape drawing 90 degrees clockwise by selecting everything and using the Object menu rotate command. Returns the drawing with its objects turned, with the selection still active.",
+    "params": [],
+    "steps": [
+      {
+        "op": "click",
+        "role": "menu",
+        "name": "Edit",
+        "text": null,
+        "keys": null,
+        "param": null,
+        "clear": false,
+        "seconds": null,
+        "source": null,
+        "state": null,
+        "css": null,
+        "row": null,
+        "optional": false,
+        "mode": null,
+        "when": null,
+        "record": null
+      },
+      {
+        "op": "click",
+        "role": "menu item",
+        "name": "Select All",
+        "text": null,
+        "keys": null,
+        "param": null,
+        "clear": false,
+        "seconds": null,
+        "source": null,
+        "state": null,
+        "css": null,
+        "row": null,
+        "optional": false,
+        "mode": null,
+        "when": null,
+        "record": null
+      },
+      {
+        "op": "click",
+        "role": "menu",
+        "name": "Object",
+        "text": null,
+        "keys": null,
+        "param": null,
+        "clear": false,
+        "seconds": null,
+        "source": null,
+        "state": null,
+        "css": null,
+        "row": null,
+        "optional": false,
+        "mode": null,
+        "when": null,
+        "record": null
+      },
+      {
+        "op": "click",
+        "role": "menu item",
+        "name": "Rotate 90\u00b0 CW",
+        "text": null,
+        "keys": null,
+        "param": null,
+        "clear": false,
+        "seconds": null,
+        "source": null,
+        "state": null,
+        "css": null,
+        "row": null,
+        "optional": false,
+        "mode": null,
+        "when": null,
+        "record": null
+      },
+      {
+        "op": "read",
+        "role": null,
+        "name": null,
+        "text": null,
+        "keys": null,
+        "param": null,
+        "clear": false,
+        "seconds": null,
+        "source": "texts",
+        "state": null,
+        "css": null,
+        "row": null,
+        "optional": false,
+        "mode": null,
+        "when": null,
+        "record": null
+      }
+    ],
+    "returns": "what the app shows after the last step",
+    "tests": [
+      {
+        "args": [],
+        "setup": [
+          {
+            "tool": "inkscape_make_qr_code",
+            "args": [
+              {
+                "name": "text",
+                "value": "https://example.com"
+              }
+            ]
+          }
+        ],
+        "expect_contains": "Group of 2 objects in layer Layer 1.",
+        "expect_equals": null,
+        "check": null,
+        "contrast": null,
+        "options": null,
+        "done": false
+      }
+    ],
+    "evidence": [],
+    "confidence": 1.0,
+    "confidence_why": "",
+    "capability": null,
+    "read_only": false,
+    "destructive": false,
+    "destructive_why": null,
+    "never": null,
+    "form": null,
+    "untested": null,
+    "direct": null,
+    "plan": [
+      "open the Edit menu to reach Select All",
+      "select all objects in the drawing so they can be rotated together",
+      "open the Object menu to reach the rotate command",
+      "rotate the selection 90 degrees clockwise"
+    ],
+    "first_page": null
+  },
+  "inkscape_save_as": {
+    "name": "inkscape_save_as",
+    "description": "Saves the open drawing as an SVG file at a given full file path, using Save As in the File menu. Returns the document saved at that path.",
+    "params": [
+      {
+        "name": "file_path",
+        "type": "string",
+        "description": "full path of the SVG file to save, including the folder and the .svg name (for example /tmp/drawing.svg)",
+        "options": null,
+        "optional": false,
+        "default": null
+      }
+    ],
+    "steps": [
+      {
+        "op": "click",
+        "role": "menu",
+        "name": "File",
+        "text": null,
+        "keys": null,
+        "param": null,
+        "clear": false,
+        "seconds": null,
+        "source": null,
+        "state": null,
+        "css": null,
+        "row": null,
+        "optional": false,
+        "mode": null,
+        "when": null,
+        "record": null
+      },
+      {
+        "op": "click",
+        "role": "menu item",
+        "name": "Save As...",
+        "text": null,
+        "keys": null,
+        "param": null,
+        "clear": false,
+        "seconds": null,
+        "source": null,
+        "state": null,
+        "css": null,
+        "row": null,
+        "optional": false,
+        "mode": null,
+        "when": null,
+        "record": null
+      },
+      {
+        "op": "type",
+        "role": "text",
+        "name": "Name",
+        "text": "{file_path}",
+        "keys": null,
+        "param": null,
+        "clear": true,
+        "seconds": null,
+        "source": null,
+        "state": null,
+        "css": null,
+        "row": null,
+        "optional": false,
+        "mode": null,
+        "when": null,
+        "record": null
+      },
+      {
+        "op": "click",
+        "role": "push button",
+        "name": "Save",
+        "text": null,
+        "keys": null,
+        "param": null,
+        "clear": false,
+        "seconds": null,
+        "source": null,
+        "state": null,
+        "css": null,
+        "row": null,
+        "optional": false,
+        "mode": null,
+        "when": null,
+        "record": null
+      },
+      {
+        "op": "read",
+        "role": null,
+        "name": null,
+        "text": null,
+        "keys": null,
+        "param": null,
+        "clear": false,
+        "seconds": null,
+        "source": "window",
+        "state": null,
+        "css": null,
+        "row": null,
+        "optional": false,
+        "mode": null,
+        "when": null,
+        "record": null
+      }
+    ],
+    "returns": "what the app shows after the last step",
+    "tests": [
+      {
+        "args": [
+          {
+            "name": "file_path",
+            "value": "/tmp/drawing.svg"
+          }
+        ],
+        "setup": [
+          {
+            "tool": "inkscape_make_qr_code",
+            "args": [
+              {
+                "name": "text",
+                "value": "https://example.com"
+              }
+            ]
+          }
+        ],
+        "expect_contains": null,
+        "expect_equals": null,
+        "check": null,
+        "contrast": null,
+        "options": null,
+        "done": false
+      },
+      {
+        "args": [
+          {
+            "name": "file_path",
+            "value": "/tmp/poster.svg"
+          }
+        ],
+        "setup": [
+          {
+            "tool": "inkscape_make_qr_code",
+            "args": [
+              {
+                "name": "text",
+                "value": "https://example.com"
+              }
+            ]
+          }
+        ],
+        "expect_contains": null,
+        "expect_equals": null,
+        "check": null,
+        "contrast": null,
+        "options": null,
+        "done": false
+      }
+    ],
+    "evidence": [],
+    "confidence": 1.0,
+    "confidence_why": "",
+    "capability": null,
+    "read_only": false,
+    "destructive": false,
+    "destructive_why": null,
+    "never": null,
+    "form": null,
+    "untested": null,
+    "direct": null,
+    "plan": [
+      "open the File menu to reach Save As",
+      "open the Save As dialog to save the drawing as SVG at the given path",
+      "enter the full save path in the Name field",
+      "the file type is Inkscape SVG and the full path in the name writes the SVG file"
+    ],
+    "first_page": null
+  },
+  "inkscape_export_png": {
+    "name": "inkscape_export_png",
+    "description": "Exports the drawing of the open Inkscape document as a PNG picture to a given file path. Returns a confirmation that the drawing was exported to that path.",
+    "params": [
+      {
+        "name": "path",
+        "type": "string",
+        "description": "full file path for the PNG file to write (for example /tmp/drawing.png)",
+        "options": null,
+        "optional": false,
+        "default": null
+      }
+    ],
+    "steps": [
+      {
+        "op": "click",
+        "role": "menu",
+        "name": "File",
+        "text": null,
+        "keys": null,
+        "param": null,
+        "clear": false,
+        "seconds": null,
+        "source": null,
+        "state": null,
+        "css": null,
+        "row": null,
+        "optional": false,
+        "mode": null,
+        "when": null,
+        "record": null
+      },
+      {
+        "op": "click",
+        "role": "menu item",
+        "name": "Export...",
+        "text": null,
+        "keys": null,
+        "param": null,
+        "clear": false,
+        "seconds": null,
+        "source": null,
+        "state": null,
+        "css": null,
+        "row": null,
+        "optional": false,
+        "mode": null,
+        "when": null,
+        "record": null
+      },
+      {
+        "op": "type",
+        "role": "text",
+        "name": null,
+        "text": "{path}",
+        "keys": null,
+        "param": null,
+        "clear": true,
+        "seconds": null,
+        "source": null,
+        "state": null,
+        "css": null,
+        "row": null,
+        "optional": false,
+        "mode": null,
+        "when": null,
+        "record": null
+      },
+      {
+        "op": "click",
+        "role": "push button",
+        "name": "Export",
+        "text": null,
+        "keys": null,
+        "param": null,
+        "clear": false,
+        "seconds": null,
+        "source": null,
+        "state": null,
+        "css": null,
+        "row": null,
+        "optional": false,
+        "mode": null,
+        "when": null,
+        "record": null
+      },
+      {
+        "op": "read",
+        "role": null,
+        "name": null,
+        "text": null,
+        "keys": null,
+        "param": null,
+        "clear": false,
+        "seconds": null,
+        "source": "texts",
+        "state": null,
+        "css": null,
+        "row": null,
+        "optional": false,
+        "mode": null,
+        "when": null,
+        "record": null
+      }
+    ],
+    "returns": "what the app shows after the last step",
+    "tests": [
+      {
+        "args": [
+          {
+            "name": "path",
+            "value": "/tmp/drawing.png"
+          }
+        ],
+        "setup": [
+          {
+            "tool": "inkscape_make_qr_code",
+            "args": [
+              {
+                "name": "text",
+                "value": "https://example.com"
+              }
+            ]
+          }
+        ],
+        "expect_contains": "/tmp/drawing.png.",
+        "expect_equals": null,
+        "check": null,
+        "contrast": null,
+        "options": null,
+        "done": false
+      },
+      {
+        "args": [
+          {
+            "name": "path",
+            "value": "/tmp/poster.png"
+          }
+        ],
+        "setup": [
+          {
+            "tool": "inkscape_make_qr_code",
+            "args": [
+              {
+                "name": "text",
+                "value": "https://example.com"
+              }
+            ]
+          }
+        ],
+        "expect_contains": "/tmp/poster.png.",
+        "expect_equals": null,
+        "check": null,
+        "contrast": null,
+        "options": null,
+        "done": false
+      }
+    ],
+    "evidence": [],
+    "confidence": 1.0,
+    "confidence_why": "",
+    "capability": null,
+    "read_only": false,
+    "destructive": false,
+    "destructive_why": null,
+    "never": null,
+    "form": null,
+    "untested": null,
+    "direct": null,
+    "plan": [
+      "open the File menu to reach export",
+      "open the Export dialog to export as PNG",
+      "set the export file name to the requested path",
+      "export the drawing as PNG to that path"
+    ],
+    "first_page": null
+  }
+}

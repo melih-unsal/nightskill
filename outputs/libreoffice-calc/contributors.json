@@ -4,11 +4,20 @@
       "github": "melih-unsal",
       "tools": [
         "libreoffice_calc_enter_formula",
-        "libreoffice_calc_navigate_to_cell",
+        "libreoffice_calc_export_csv",
+        "libreoffice_calc_export_pdf",
+        "libreoffice_calc_filter_rows_above",
+        "libreoffice_calc_format_numbers",
+        "libreoffice_calc_make_chart",
         "libreoffice_calc_read_cell",
-        "libreoffice_calc_set_cell"
+        "libreoffice_calc_read_range",
+        "libreoffice_calc_save_as",
+        "libreoffice_calc_set_cell",
+        "libreoffice_calc_set_page_orientation",
+        "libreoffice_calc_sort_table",
+        "libreoffice_calc_write_table"
       ],
-      "at": "2026-12-11"
+      "at": "2026-12-24"
     }
   ]
 }

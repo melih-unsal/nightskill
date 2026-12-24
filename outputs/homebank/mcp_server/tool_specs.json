@@ -14,7 +14,13 @@
         "clear": false,
         "seconds": null,
         "source": null,
-        "css": null
+        "state": null,
+        "css": null,
+        "row": null,
+        "optional": false,
+        "mode": null,
+        "when": null,
+        "record": null
       },
       {
         "op": "click",
@@ -26,7 +32,13 @@
         "clear": false,
         "seconds": null,
         "source": null,
-        "css": null
+        "state": null,
+        "css": null,
+        "row": null,
+        "optional": false,
+        "mode": null,
+        "when": null,
+        "record": null
       },
       {
         "op": "read",
@@ -38,7 +50,13 @@
         "clear": false,
         "seconds": null,
         "source": "items",
-        "css": null
+        "state": null,
+        "css": null,
+        "row": null,
+        "optional": false,
+        "mode": null,
+        "when": null,
+        "record": null
       },
       {
         "op": "key",
@@ -50,7 +68,13 @@
         "clear": false,
         "seconds": null,
         "source": null,
-        "css": null
+        "state": null,
+        "css": null,
+        "row": null,
+        "optional": false,
+        "mode": null,
+        "when": null,
+        "record": null
       }
     ],
     "returns": "names of the payees",
@@ -59,14 +83,29 @@
         "args": [],
         "setup": [],
         "expect_contains": "Allianz",
-        "expect_equals": null
+        "expect_equals": null,
+        "check": null,
+        "contrast": null,
+        "options": null,
+        "done": false
       }
     ],
     "evidence": [
       962,
       963
     ],
-    "confidence": 0.8
+    "confidence": 0.8,
+    "confidence_why": "",
+    "capability": null,
+    "read_only": false,
+    "destructive": false,
+    "destructive_why": null,
+    "never": null,
+    "form": null,
+    "untested": null,
+    "direct": null,
+    "plan": null,
+    "first_page": null
   },
   "homebank_list_categories": {
     "name": "homebank_list_categories",
@@ -83,7 +122,13 @@
         "clear": false,
         "seconds": null,
         "source": null,
-        "css": null
+        "state": null,
+        "css": null,
+        "row": null,
+        "optional": false,
+        "mode": null,
+        "when": null,
+        "record": null
       },
       {
         "op": "click",
@@ -95,7 +140,13 @@
         "clear": false,
         "seconds": null,
         "source": null,
-        "css": null
+        "state": null,
+        "css": null,
+        "row": null,
+        "optional": false,
+        "mode": null,
+        "when": null,
+        "record": null
       },
       {
         "op": "read",
@@ -107,7 +158,13 @@
         "clear": false,
         "seconds": null,
         "source": "items",
-        "css": null
+        "state": null,
+        "css": null,
+        "row": null,
+        "optional": false,
+        "mode": null,
+        "when": null,
+        "record": null
       },
       {
         "op": "key",
@@ -119,7 +176,13 @@
         "clear": false,
         "seconds": null,
         "source": null,
-        "css": null
+        "state": null,
+        "css": null,
+        "row": null,
+        "optional": false,
+        "mode": null,
+        "when": null,
+        "record": null
       }
     ],
     "returns": "names of the categories and subcategories",
@@ -128,7 +191,11 @@
         "args": [],
         "setup": [],
         "expect_contains": "Alimony",
-        "expect_equals": null
+        "expect_equals": null,
+        "check": null,
+        "contrast": null,
+        "options": null,
+        "done": false
       }
     ],
     "evidence": [
@@ -136,7 +203,18 @@
       979,
       1074
     ],
-    "confidence": 0.8
+    "confidence": 0.8,
+    "confidence_why": "",
+    "capability": null,
+    "read_only": false,
+    "destructive": false,
+    "destructive_why": null,
+    "never": null,
+    "form": null,
+    "untested": null,
+    "direct": null,
+    "plan": null,
+    "first_page": null
   },
   "homebank_list_all_transactions": {
     "name": "homebank_list_all_transactions",
@@ -153,7 +231,13 @@
         "clear": false,
         "seconds": null,
         "source": null,
-        "css": null
+        "state": null,
+        "css": null,
+        "row": null,
+        "optional": false,
+        "mode": null,
+        "when": null,
+        "record": null
       },
       {
         "op": "click",
@@ -165,7 +249,13 @@
         "clear": false,
         "seconds": null,
         "source": null,
-        "css": null
+        "state": null,
+        "css": null,
+        "row": null,
+        "optional": false,
+        "mode": null,
+        "when": null,
+        "record": null
       },
       {
         "op": "click",
@@ -177,7 +267,13 @@
         "clear": false,
         "seconds": null,
         "source": null,
-        "css": null
+        "state": null,
+        "css": null,
+        "row": null,
+        "optional": false,
+        "mode": null,
+        "when": null,
+        "record": null
       },
       {
         "op": "read",
@@ -189,7 +285,13 @@
         "clear": false,
         "seconds": null,
         "source": "rows",
-        "css": null
+        "state": null,
+        "css": null,
+        "row": null,
+        "optional": false,
+        "mode": null,
+        "when": null,
+        "record": null
       },
       {
         "op": "key",
@@ -201,7 +303,13 @@
         "clear": false,
         "seconds": null,
         "source": null,
-        "css": null
+        "state": null,
+        "css": null,
+        "row": null,
+        "optional": false,
+        "mode": null,
+        "when": null,
+        "record": null
       }
     ],
     "returns": "JSON records of the transactions",
@@ -210,15 +318,30 @@
         "args": [],
         "setup": [],
         "expect_contains": "2",
-        "expect_equals": null
+        "expect_equals": null,
+        "check": null,
+        "contrast": null,
+        "options": null,
+        "done": false
       }
     ],
     "evidence": [
-      1019,
+      980,
       1009,
-      980
+      1019
     ],
-    "confidence": 0.6
+    "confidence": 0.6,
+    "confidence_why": "",
+    "capability": null,
+    "read_only": true,
+    "destructive": false,
+    "destructive_why": null,
+    "never": null,
+    "form": null,
+    "untested": null,
+    "direct": null,
+    "plan": null,
+    "first_page": null
   },
   "homebank_list_currencies": {
     "name": "homebank_list_currencies",
@@ -235,7 +358,13 @@
         "clear": false,
         "seconds": null,
         "source": null,
-        "css": null
+        "state": null,
+        "css": null,
+        "row": null,
+        "optional": false,
+        "mode": null,
+        "when": null,
+        "record": null
       },
       {
         "op": "click",
@@ -247,7 +376,13 @@
         "clear": false,
         "seconds": null,
         "source": null,
-        "css": null
+        "state": null,
+        "css": null,
+        "row": null,
+        "optional": false,
+        "mode": null,
+        "when": null,
+        "record": null
       },
       {
         "op": "click",
@@ -259,7 +394,13 @@
         "clear": false,
         "seconds": null,
         "source": null,
-        "css": null
+        "state": null,
+        "css": null,
+        "row": null,
+        "optional": false,
+        "mode": null,
+        "when": null,
+        "record": null
       },
       {
         "op": "read",
@@ -271,7 +412,13 @@
         "clear": false,
         "seconds": null,
         "source": "rows",
-        "css": null
+        "state": null,
+        "css": null,
+        "row": null,
+        "optional": false,
+        "mode": null,
+        "when": null,
+        "record": null
       },
       {
         "op": "key",
@@ -283,7 +430,13 @@
         "clear": false,
         "seconds": null,
         "source": null,
-        "css": null
+        "state": null,
+        "css": null,
+        "row": null,
+        "optional": false,
+        "mode": null,
+        "when": null,
+        "record": null
       }
     ],
     "returns": "Currencies with symbols and rates",
@@ -292,14 +445,29 @@
         "args": [],
         "setup": [],
         "expect_contains": "BTC",
-        "expect_equals": null
+        "expect_equals": null,
+        "check": null,
+        "contrast": null,
+        "options": null,
+        "done": false
       }
     ],
     "evidence": [
-      1067,
-      1048
+      1048,
+      1067
     ],
-    "confidence": 0.8
+    "confidence": 0.8,
+    "confidence_why": "",
+    "capability": null,
+    "read_only": false,
+    "destructive": false,
+    "destructive_why": null,
+    "never": null,
+    "form": null,
+    "untested": null,
+    "direct": null,
+    "plan": null,
+    "first_page": null
   },
   "homebank_list_assignments": {
     "name": "homebank_list_assignments",
@@ -316,7 +484,13 @@
         "clear": false,
         "seconds": null,
         "source": null,
-        "css": null
+        "state": null,
+        "css": null,
+        "row": null,
+        "optional": false,
+        "mode": null,
+        "when": null,
+        "record": null
       },
       {
         "op": "click",
@@ -328,7 +502,13 @@
         "clear": false,
         "seconds": null,
         "source": null,
-        "css": null
+        "state": null,
+        "css": null,
+        "row": null,
+        "optional": false,
+        "mode": null,
+        "when": null,
+        "record": null
       },
       {
         "op": "click",
@@ -340,7 +520,13 @@
         "clear": false,
         "seconds": null,
         "source": null,
-        "css": null
+        "state": null,
+        "css": null,
+        "row": null,
+        "optional": false,
+        "mode": null,
+        "when": null,
+        "record": null
       },
       {
         "op": "read",
@@ -352,7 +538,13 @@
         "clear": false,
         "seconds": null,
         "source": "rows",
-        "css": null
+        "state": null,
+        "css": null,
+        "row": null,
+        "optional": false,
+        "mode": null,
+        "when": null,
+        "record": null
       },
       {
         "op": "key",
@@ -364,7 +556,13 @@
         "clear": false,
         "seconds": null,
         "source": null,
-        "css": null
+        "state": null,
+        "css": null,
+        "row": null,
+        "optional": false,
+        "mode": null,
+        "when": null,
+        "record": null
       }
     ],
     "returns": "Assignment rules (keyword, payee, category)",
@@ -373,13 +571,28 @@
         "args": [],
         "setup": [],
         "expect_contains": "freebox",
-        "expect_equals": null
+        "expect_equals": null,
+        "check": null,
+        "contrast": null,
+        "options": null,
+        "done": false
       }
     ],
     "evidence": [
       1044
     ],
-    "confidence": 0.8
+    "confidence": 0.8,
+    "confidence_why": "",
+    "capability": null,
+    "read_only": false,
+    "destructive": false,
+    "destructive_why": null,
+    "never": null,
+    "form": null,
+    "untested": null,
+    "direct": null,
+    "plan": null,
+    "first_page": null
   },
   "homebank_list_scheduled_transactions": {
     "name": "homebank_list_scheduled_transactions",
@@ -396,7 +609,13 @@
         "clear": false,
         "seconds": null,
         "source": null,
-        "css": null
+        "state": null,
+        "css": null,
+        "row": null,
+        "optional": false,
+        "mode": null,
+        "when": null,
+        "record": null
       },
       {
         "op": "click",
@@ -408,7 +627,13 @@
         "clear": false,
         "seconds": null,
         "source": null,
-        "css": null
+        "state": null,
+        "css": null,
+        "row": null,
+        "optional": false,
+        "mode": null,
+        "when": null,
+        "record": null
       },
       {
         "op": "click",
@@ -420,7 +645,13 @@
         "clear": false,
         "seconds": null,
         "source": null,
-        "css": null
+        "state": null,
+        "css": null,
+        "row": null,
+        "optional": false,
+        "mode": null,
+        "when": null,
+        "record": null
       },
       {
         "op": "read",
@@ -432,7 +663,13 @@
         "clear": false,
         "seconds": null,
         "source": "rows",
-        "css": null
+        "state": null,
+        "css": null,
+        "row": null,
+        "optional": false,
+        "mode": null,
+        "when": null,
+        "record": null
       },
       {
         "op": "key",
@@ -444,7 +681,13 @@
         "clear": false,
         "seconds": null,
         "source": null,
-        "css": null
+        "state": null,
+        "css": null,
+        "row": null,
+        "optional": false,
+        "mode": null,
+        "when": null,
+        "record": null
       }
     ],
     "returns": "Scheduled transactions with frequency and amounts",
@@ -453,13 +696,28 @@
         "args": [],
         "setup": [],
         "expect_contains": "Lafor\u00eat",
-        "expect_equals": null
+        "expect_equals": null,
+        "check": null,
+        "contrast": null,
+        "options": null,
+        "done": false
       }
     ],
     "evidence": [
       1047
     ],
-    "confidence": 0.75
+    "confidence": 0.75,
+    "confidence_why": "",
+    "capability": null,
+    "read_only": false,
+    "destructive": false,
+    "destructive_why": null,
+    "never": null,
+    "form": null,
+    "untested": null,
+    "direct": null,
+    "plan": null,
+    "first_page": null
   },
   "homebank_list_tags": {
     "name": "homebank_list_tags",
@@ -476,7 +734,13 @@
         "clear": false,
         "seconds": null,
         "source": null,
-        "css": null
+        "state": null,
+        "css": null,
+        "row": null,
+        "optional": false,
+        "mode": null,
+        "when": null,
+        "record": null
       },
       {
         "op": "click",
@@ -488,7 +752,13 @@
         "clear": false,
         "seconds": null,
         "source": null,
-        "css": null
+        "state": null,
+        "css": null,
+        "row": null,
+        "optional": false,
+        "mode": null,
+        "when": null,
+        "record": null
       },
       {
         "op": "click",
@@ -500,7 +770,13 @@
         "clear": false,
         "seconds": null,
         "source": null,
-        "css": null
+        "state": null,
+        "css": null,
+        "row": null,
+        "optional": false,
+        "mode": null,
+        "when": null,
+        "record": null
       },
       {
         "op": "read",
@@ -512,7 +788,13 @@
         "clear": false,
         "seconds": null,
         "source": "items",
-        "css": null
+        "state": null,
+        "css": null,
+        "row": null,
+        "optional": false,
+        "mode": null,
+        "when": null,
+        "record": null
       },
       {
         "op": "key",
@@ -524,7 +806,13 @@
         "clear": false,
         "seconds": null,
         "source": null,
-        "css": null
+        "state": null,
+        "css": null,
+        "row": null,
+        "optional": false,
+        "mode": null,
+        "when": null,
+        "record": null
       }
     ],
     "returns": "Tag names",
@@ -533,14 +821,29 @@
         "args": [],
         "setup": [],
         "expect_contains": "(no tag)",
-        "expect_equals": null
+        "expect_equals": null,
+        "check": null,
+        "contrast": null,
+        "options": null,
+        "done": false
       }
     ],
     "evidence": [
       1075,
       1077
     ],
-    "confidence": 0.8
+    "confidence": 0.8,
+    "confidence_why": "",
+    "capability": null,
+    "read_only": false,
+    "destructive": false,
+    "destructive_why": null,
+    "never": null,
+    "form": null,
+    "untested": null,
+    "direct": null,
+    "plan": null,
+    "first_page": null
   },
   "homebank_read_budget": {
     "name": "homebank_read_budget",
@@ -557,7 +860,13 @@
         "clear": false,
         "seconds": null,
         "source": null,
-        "css": null
+        "state": null,
+        "css": null,
+        "row": null,
+        "optional": false,
+        "mode": null,
+        "when": null,
+        "record": null
       },
       {
         "op": "click",
@@ -569,7 +878,13 @@
         "clear": false,
         "seconds": null,
         "source": null,
-        "css": null
+        "state": null,
+        "css": null,
+        "row": null,
+        "optional": false,
+        "mode": null,
+        "when": null,
+        "record": null
       },
       {
         "op": "click",
@@ -581,7 +896,13 @@
         "clear": false,
         "seconds": null,
         "source": null,
-        "css": null
+        "state": null,
+        "css": null,
+        "row": null,
+        "optional": false,
+        "mode": null,
+        "when": null,
+        "record": null
       },
       {
         "op": "read",
@@ -593,7 +914,13 @@
         "clear": false,
         "seconds": null,
         "source": "rows",
-        "css": null
+        "state": null,
+        "css": null,
+        "row": null,
+        "optional": false,
+        "mode": null,
+        "when": null,
+        "record": null
       },
       {
         "op": "key",
@@ -605,7 +932,13 @@
         "clear": false,
         "seconds": null,
         "source": null,
-        "css": null
+        "state": null,
+        "css": null,
+        "row": null,
+        "optional": false,
+        "mode": null,
+        "when": null,
+        "record": null
       }
     ],
     "returns": "Budget values per category and month",
@@ -614,14 +947,29 @@
         "args": [],
         "setup": [],
         "expect_contains": "Income",
-        "expect_equals": null
+        "expect_equals": null,
+        "check": null,
+        "contrast": null,
+        "options": null,
+        "done": false
       }
     ],
     "evidence": [
-      1066,
-      1046
+      1046,
+      1066
     ],
-    "confidence": 0.7
+    "confidence": 0.7,
+    "confidence_why": "",
+    "capability": null,
+    "read_only": true,
+    "destructive": false,
+    "destructive_why": null,
+    "never": null,
+    "form": null,
+    "untested": null,
+    "direct": null,
+    "plan": null,
+    "first_page": null
   },
   "homebank_read_statistics_report": {
     "name": "homebank_read_statistics_report",
@@ -638,7 +986,13 @@
         "clear": false,
         "seconds": null,
         "source": null,
-        "css": null
+        "state": null,
+        "css": null,
+        "row": null,
+        "optional": false,
+        "mode": null,
+        "when": null,
+        "record": null
       },
       {
         "op": "click",
@@ -650,7 +1004,13 @@
         "clear": false,
         "seconds": null,
         "source": null,
-        "css": null
+        "state": null,
+        "css": null,
+        "row": null,
+        "optional": false,
+        "mode": null,
+        "when": null,
+        "record": null
       },
       {
         "op": "click",
@@ -662,7 +1022,13 @@
         "clear": false,
         "seconds": null,
         "source": null,
-        "css": null
+        "state": null,
+        "css": null,
+        "row": null,
+        "optional": false,
+        "mode": null,
+        "when": null,
+        "record": null
       },
       {
         "op": "read",
@@ -674,7 +1040,13 @@
         "clear": false,
         "seconds": null,
         "source": "fields",
-        "css": null
+        "state": null,
+        "css": null,
+        "row": null,
+        "optional": false,
+        "mode": null,
+        "when": null,
+        "record": null
       },
       {
         "op": "key",
@@ -686,7 +1058,13 @@
         "clear": false,
         "seconds": null,
         "source": null,
-        "css": null
+        "state": null,
+        "css": null,
+        "row": null,
+        "optional": false,
+        "mode": null,
+        "when": null,
+        "record": null
       }
     ],
     "returns": "JSON record of the labeled fields of the Statistics Report",
@@ -695,15 +1073,30 @@
         "args": [],
         "setup": [],
         "expect_contains": "Quarter",
-        "expect_equals": null
+        "expect_equals": null,
+        "check": null,
+        "contrast": null,
+        "options": null,
+        "done": false
       }
     ],
     "evidence": [
-      1064,
       1011,
-      1045
+      1045,
+      1064
     ],
-    "confidence": 0.7
+    "confidence": 0.7,
+    "confidence_why": "",
+    "capability": null,
+    "read_only": false,
+    "destructive": false,
+    "destructive_why": null,
+    "never": null,
+    "form": null,
+    "untested": null,
+    "direct": null,
+    "plan": null,
+    "first_page": null
   },
   "homebank_read_trend_time_report": {
     "name": "homebank_read_trend_time_report",
@@ -720,7 +1113,13 @@
         "clear": false,
         "seconds": null,
         "source": null,
-        "css": null
+        "state": null,
+        "css": null,
+        "row": null,
+        "optional": false,
+        "mode": null,
+        "when": null,
+        "record": null
       },
       {
         "op": "click",
@@ -732,7 +1131,13 @@
         "clear": false,
         "seconds": null,
         "source": null,
-        "css": null
+        "state": null,
+        "css": null,
+        "row": null,
+        "optional": false,
+        "mode": null,
+        "when": null,
+        "record": null
       },
       {
         "op": "click",
@@ -744,7 +1149,13 @@
         "clear": false,
         "seconds": null,
         "source": null,
-        "css": null
+        "state": null,
+        "css": null,
+        "row": null,
+        "optional": false,
+        "mode": null,
+        "when": null,
+        "record": null
       },
       {
         "op": "read",
@@ -756,7 +1167,13 @@
         "clear": false,
         "seconds": null,
         "source": "fields",
-        "css": null
+        "state": null,
+        "css": null,
+        "row": null,
+        "optional": false,
+        "mode": null,
+        "when": null,
+        "record": null
       },
       {
         "op": "key",
@@ -768,7 +1185,13 @@
         "clear": false,
         "seconds": null,
         "source": null,
-        "css": null
+        "state": null,
+        "css": null,
+        "row": null,
+        "optional": false,
+        "mode": null,
+        "when": null,
+        "record": null
       }
     ],
     "returns": "JSON record of the labeled fields of the Trend Time report",
@@ -777,14 +1200,29 @@
         "args": [],
         "setup": [],
         "expect_contains": "Quarter",
-        "expect_equals": null
+        "expect_equals": null,
+        "check": null,
+        "contrast": null,
+        "options": null,
+        "done": false
       }
     ],
     "evidence": [
       1012,
       13906
     ],
-    "confidence": 0.65
+    "confidence": 0.65,
+    "confidence_why": "",
+    "capability": null,
+    "read_only": false,
+    "destructive": false,
+    "destructive_why": null,
+    "never": null,
+    "form": null,
+    "untested": null,
+    "direct": null,
+    "plan": null,
+    "first_page": null
   },
   "homebank_read_budget_manage": {
     "name": "homebank_read_budget_manage",
@@ -801,7 +1239,13 @@
         "clear": false,
         "seconds": null,
         "source": null,
-        "css": null
+        "state": null,
+        "css": null,
+        "row": null,
+        "optional": false,
+        "mode": null,
+        "when": null,
+        "record": null
       },
       {
         "op": "click",
@@ -813,7 +1257,13 @@
         "clear": false,
         "seconds": null,
         "source": null,
-        "css": null
+        "state": null,
+        "css": null,
+        "row": null,
+        "optional": false,
+        "mode": null,
+        "when": null,
+        "record": null
       },
       {
         "op": "click",
@@ -825,7 +1275,13 @@
         "clear": false,
         "seconds": null,
         "source": null,
-        "css": null
+        "state": null,
+        "css": null,
+        "row": null,
+        "optional": false,
+        "mode": null,
+        "when": null,
+        "record": null
       },
       {
         "op": "read",
@@ -837,7 +1293,13 @@
         "clear": false,
         "seconds": null,
         "source": "items",
-        "css": null
+        "state": null,
+        "css": null,
+        "row": null,
+        "optional": false,
+        "mode": null,
+        "when": null,
+        "record": null
       },
       {
         "op": "key",
@@ -849,7 +1311,13 @@
         "clear": false,
         "seconds": null,
         "source": null,
-        "css": null
+        "state": null,
+        "css": null,
+        "row": null,
+        "optional": false,
+        "mode": null,
+        "when": null,
+        "record": null
       }
     ],
     "returns": "names of the category rows shown in Manage Budget",
@@ -858,13 +1326,28 @@
         "args": [],
         "setup": [],
         "expect_contains": "Alimony",
-        "expect_equals": null
+        "expect_equals": null,
+        "check": null,
+        "contrast": null,
+        "options": null,
+        "done": false
       }
     ],
     "evidence": [
       1059
     ],
-    "confidence": 0.65
+    "confidence": 0.65,
+    "confidence_why": "",
+    "capability": null,
+    "read_only": false,
+    "destructive": false,
+    "destructive_why": null,
+    "never": null,
+    "form": null,
+    "untested": null,
+    "direct": null,
+    "plan": null,
+    "first_page": null
   },
   "homebank_read_balance_report": {
     "name": "homebank_read_balance_report",
@@ -881,7 +1364,13 @@
         "clear": false,
         "seconds": null,
         "source": null,
-        "css": null
+        "state": null,
+        "css": null,
+        "row": null,
+        "optional": false,
+        "mode": null,
+        "when": null,
+        "record": null
       },
       {
         "op": "click",
@@ -893,7 +1382,13 @@
         "clear": false,
         "seconds": null,
         "source": null,
-        "css": null
+        "state": null,
+        "css": null,
+        "row": null,
+        "optional": false,
+        "mode": null,
+        "when": null,
+        "record": null
       },
       {
         "op": "click",
@@ -905,7 +1400,13 @@
         "clear": false,
         "seconds": null,
         "source": null,
-        "css": null
+        "state": null,
+        "css": null,
+        "row": null,
+        "optional": false,
+        "mode": null,
+        "when": null,
+        "record": null
       },
       {
         "op": "wait",
@@ -917,7 +1418,13 @@
         "clear": false,
         "seconds": 1.0,
         "source": null,
-        "css": null
+        "state": null,
+        "css": null,
+        "row": null,
+        "optional": false,
+        "mode": null,
+        "when": null,
+        "record": null
       },
       {
         "op": "read",
@@ -929,7 +1436,13 @@
         "clear": false,
         "seconds": null,
         "source": "texts",
-        "css": null
+        "state": null,
+        "css": null,
+        "row": null,
+        "optional": false,
+        "mode": null,
+        "when": null,
+        "record": null
       },
       {
         "op": "key",
@@ -941,7 +1454,13 @@
         "clear": false,
         "seconds": null,
         "source": null,
-        "css": null
+        "state": null,
+        "css": null,
+        "row": null,
+        "optional": false,
+        "mode": null,
+        "when": null,
+        "record": null
       }
     ],
     "returns": "Visible text of the Balance report, including 'Account filter'",
@@ -950,12 +1469,575 @@
         "args": [],
         "setup": [],
         "expect_contains": "Account filter",
-        "expect_equals": null
+        "expect_equals": null,
+        "check": null,
+        "contrast": null,
+        "options": null,
+        "done": false
       }
     ],
     "evidence": [
       1023
     ],
-    "confidence": 0.6
+    "confidence": 0.6,
+    "confidence_why": "",
+    "capability": null,
+    "read_only": false,
+    "destructive": false,
+    "destructive_why": null,
+    "never": null,
+    "form": null,
+    "untested": null,
+    "direct": null,
+    "plan": null,
+    "first_page": null
+  },
+  "homebank_add_transaction": {
+    "name": "homebank_add_transaction",
+    "description": "Adds an expense transaction with a date, amount, payee, category and memo to a chosen account in HomeBank, and returns to the account list with the new row shown.",
+    "params": [
+      {
+        "name": "account",
+        "type": "string",
+        "description": "the account to add the transaction to (for example Cheque account)",
+        "options": null,
+        "optional": false,
+        "default": null
+      },
+      {
+        "name": "date",
+        "type": "string",
+        "description": "the transaction date in month/day/year (for example 11/03/26)",
+        "options": null,
+        "optional": false,
+        "default": null
+      },
+      {
+        "name": "amount",
+        "type": "string",
+        "description": "the amount, negative for an expense (for example -12.50)",
+        "options": null,
+        "optional": false,
+        "default": null
+      },
+      {
+        "name": "payee",
+        "type": "string",
+        "description": "the payee name (for example Bakery)",
+        "options": null,
+        "optional": false,
+        "default": null
+      },
+      {
+        "name": "category",
+        "type": "string",
+        "description": "the category to type in (for example Food)",
+        "options": null,
+        "optional": false,
+        "default": null
+      },
+      {
+        "name": "memo",
+        "type": "string",
+        "description": "the memo text (for example Bread rolls)",
+        "options": null,
+        "optional": false,
+        "default": null
+      }
+    ],
+    "steps": [
+      {
+        "op": "double_click",
+        "role": "table cell",
+        "name": "{account}",
+        "text": null,
+        "keys": null,
+        "param": null,
+        "clear": false,
+        "seconds": null,
+        "source": null,
+        "state": null,
+        "css": null,
+        "row": null,
+        "optional": false,
+        "mode": null,
+        "when": null,
+        "record": null
+      },
+      {
+        "op": "click",
+        "role": "push button",
+        "name": "Add",
+        "text": null,
+        "keys": null,
+        "param": null,
+        "clear": false,
+        "seconds": null,
+        "source": null,
+        "state": null,
+        "css": null,
+        "row": null,
+        "optional": false,
+        "mode": null,
+        "when": null,
+        "record": null
+      },
+      {
+        "op": "type",
+        "role": "text",
+        "name": "Date",
+        "text": "{date}",
+        "keys": null,
+        "param": null,
+        "clear": true,
+        "seconds": null,
+        "source": null,
+        "state": null,
+        "css": null,
+        "row": null,
+        "optional": false,
+        "mode": null,
+        "when": null,
+        "record": null
+      },
+      {
+        "op": "type",
+        "role": "spin button",
+        "name": "Amount",
+        "text": "{amount}",
+        "keys": null,
+        "param": null,
+        "clear": true,
+        "seconds": null,
+        "source": null,
+        "state": null,
+        "css": null,
+        "row": null,
+        "optional": false,
+        "mode": null,
+        "when": null,
+        "record": null
+      },
+      {
+        "op": "type",
+        "role": "text",
+        "name": "Payee",
+        "text": "{payee}",
+        "keys": null,
+        "param": null,
+        "clear": true,
+        "seconds": null,
+        "source": null,
+        "state": null,
+        "css": null,
+        "row": null,
+        "optional": false,
+        "mode": null,
+        "when": null,
+        "record": null
+      },
+      {
+        "op": "type",
+        "role": "text",
+        "name": "Category",
+        "text": "{category}",
+        "keys": null,
+        "param": null,
+        "clear": true,
+        "seconds": null,
+        "source": null,
+        "state": null,
+        "css": null,
+        "row": null,
+        "optional": false,
+        "mode": null,
+        "when": null,
+        "record": null
+      },
+      {
+        "op": "type",
+        "role": "text",
+        "name": "Memo",
+        "text": "{memo}",
+        "keys": null,
+        "param": null,
+        "clear": true,
+        "seconds": null,
+        "source": null,
+        "state": null,
+        "css": null,
+        "row": null,
+        "optional": false,
+        "mode": null,
+        "when": null,
+        "record": null
+      },
+      {
+        "op": "click",
+        "role": "push button",
+        "name": "Add",
+        "text": null,
+        "keys": null,
+        "param": null,
+        "clear": false,
+        "seconds": null,
+        "source": null,
+        "state": null,
+        "css": null,
+        "row": null,
+        "optional": false,
+        "mode": null,
+        "when": null,
+        "record": null
+      },
+      {
+        "op": "read",
+        "role": null,
+        "name": null,
+        "text": null,
+        "keys": null,
+        "param": null,
+        "clear": false,
+        "seconds": null,
+        "source": "fields",
+        "state": null,
+        "css": null,
+        "row": null,
+        "optional": false,
+        "mode": null,
+        "when": null,
+        "record": null
+      },
+      {
+        "op": "click",
+        "role": "push button",
+        "name": "Close",
+        "text": null,
+        "keys": null,
+        "param": null,
+        "clear": false,
+        "seconds": null,
+        "source": null,
+        "state": null,
+        "css": null,
+        "row": null,
+        "optional": false,
+        "mode": null,
+        "when": null,
+        "record": null
+      }
+    ],
+    "returns": "what the app shows after the last step",
+    "tests": [
+      {
+        "args": [
+          {
+            "name": "account",
+            "value": "Cheque account"
+          },
+          {
+            "name": "date",
+            "value": "11/03/26"
+          },
+          {
+            "name": "amount",
+            "value": "-12.50"
+          },
+          {
+            "name": "payee",
+            "value": "Bakery"
+          },
+          {
+            "name": "category",
+            "value": "Food"
+          },
+          {
+            "name": "memo",
+            "value": "Bread rolls"
+          }
+        ],
+        "setup": [],
+        "expect_contains": "Cheque account",
+        "expect_equals": null,
+        "check": null,
+        "contrast": null,
+        "options": null,
+        "done": false
+      },
+      {
+        "args": [
+          {
+            "name": "account",
+            "value": "Paypal Account"
+          },
+          {
+            "name": "date",
+            "value": "12/01/26"
+          },
+          {
+            "name": "amount",
+            "value": "-8.20"
+          },
+          {
+            "name": "payee",
+            "value": "Grocer"
+          },
+          {
+            "name": "category",
+            "value": "Bills"
+          },
+          {
+            "name": "memo",
+            "value": "Weekly shopping"
+          }
+        ],
+        "setup": [],
+        "expect_contains": "Paypal Account",
+        "expect_equals": null,
+        "check": null,
+        "contrast": null,
+        "options": null,
+        "done": false
+      }
+    ],
+    "evidence": [],
+    "confidence": 1.0,
+    "confidence_why": "",
+    "capability": null,
+    "read_only": false,
+    "destructive": false,
+    "destructive_why": null,
+    "never": null,
+    "form": null,
+    "untested": null,
+    "direct": null,
+    "plan": [
+      "open the account window to add a transaction in it",
+      "open the Add transaction dialog",
+      "set the transaction date",
+      "enter the amount",
+      "enter the payee",
+      "set the category",
+      "fill in the memo",
+      "add the transaction with the Add button",
+      "",
+      "leave the app as it was"
+    ],
+    "first_page": null
+  },
+  "homebank_spending_per_category": {
+    "name": "homebank_spending_per_category",
+    "description": "Shows the spending per main category over a chosen date range, one row per main category with the biggest first. Returns the expense total for that range.",
+    "params": [
+      {
+        "name": "range",
+        "type": "string",
+        "description": "the date range to show, chosen from the Range list (for example All Date)",
+        "options": null,
+        "optional": false,
+        "default": null
+      }
+    ],
+    "steps": [
+      {
+        "op": "click",
+        "role": "menu",
+        "name": "Reports",
+        "text": null,
+        "keys": null,
+        "param": null,
+        "clear": false,
+        "seconds": null,
+        "source": null,
+        "state": null,
+        "css": null,
+        "row": null,
+        "optional": false,
+        "mode": null,
+        "when": null,
+        "record": null
+      },
+      {
+        "op": "click",
+        "role": "menu item",
+        "name": "Statistics...",
+        "text": null,
+        "keys": null,
+        "param": null,
+        "clear": false,
+        "seconds": null,
+        "source": null,
+        "state": null,
+        "css": null,
+        "row": null,
+        "optional": false,
+        "mode": null,
+        "when": null,
+        "record": null
+      },
+      {
+        "op": "select",
+        "role": "combo box",
+        "name": "Range",
+        "text": "{range}",
+        "keys": null,
+        "param": null,
+        "clear": false,
+        "seconds": null,
+        "source": null,
+        "state": null,
+        "css": null,
+        "row": null,
+        "optional": false,
+        "mode": null,
+        "when": null,
+        "record": null
+      },
+      {
+        "op": "select",
+        "role": "combo box",
+        "name": "Type",
+        "text": "Expense",
+        "keys": null,
+        "param": null,
+        "clear": false,
+        "seconds": null,
+        "source": null,
+        "state": null,
+        "css": null,
+        "row": null,
+        "optional": false,
+        "mode": null,
+        "when": null,
+        "record": null
+      },
+      {
+        "op": "click",
+        "role": "check box",
+        "name": "Sort by amount",
+        "text": null,
+        "keys": null,
+        "param": null,
+        "clear": false,
+        "seconds": null,
+        "source": null,
+        "state": null,
+        "css": null,
+        "row": null,
+        "optional": false,
+        "mode": null,
+        "when": null,
+        "record": null
+      },
+      {
+        "op": "click",
+        "role": "push button",
+        "name": "Collapse all",
+        "text": null,
+        "keys": null,
+        "param": null,
+        "clear": false,
+        "seconds": null,
+        "source": null,
+        "state": null,
+        "css": null,
+        "row": null,
+        "optional": false,
+        "mode": null,
+        "when": null,
+        "record": null
+      },
+      {
+        "op": "read",
+        "role": null,
+        "name": null,
+        "text": null,
+        "keys": null,
+        "param": null,
+        "clear": false,
+        "seconds": null,
+        "source": "rows",
+        "state": null,
+        "css": null,
+        "row": null,
+        "optional": false,
+        "mode": null,
+        "when": null,
+        "record": null
+      },
+      {
+        "op": "key",
+        "role": null,
+        "name": null,
+        "text": null,
+        "keys": "alt+F4",
+        "param": null,
+        "clear": false,
+        "seconds": null,
+        "source": null,
+        "state": null,
+        "css": null,
+        "row": null,
+        "optional": false,
+        "mode": null,
+        "when": null,
+        "record": null
+      }
+    ],
+    "returns": "what the app shows after the last step",
+    "tests": [
+      {
+        "args": [
+          {
+            "name": "range",
+            "value": "All Date"
+          }
+        ],
+        "setup": [],
+        "expect_contains": null,
+        "expect_equals": null,
+        "check": null,
+        "contrast": null,
+        "options": null,
+        "done": false
+      },
+      {
+        "args": [
+          {
+            "name": "range",
+            "value": "This Month"
+          }
+        ],
+        "setup": [],
+        "expect_contains": null,
+        "expect_equals": null,
+        "check": null,
+        "contrast": null,
+        "options": null,
+        "done": false
+      }
+    ],
+    "evidence": [],
+    "confidence": 1.0,
+    "confidence_why": "",
+    "capability": null,
+    "read_only": false,
+    "destructive": true,
+    "destructive_why": "presses alt+F4",
+    "never": null,
+    "form": null,
+    "untested": null,
+    "direct": null,
+    "plan": [
+      "open the Reports menu to reach Statistics",
+      "open the Statistics Report window",
+      "set the date range to {range}",
+      "set Type to Expense so only expense categories show",
+      "tick Sort by amount so the biggest categories come first",
+      "collapse all so only the main categories remain, one row each",
+      "",
+      "leave the app as it was"
+    ],
+    "first_page": null
   }
 }

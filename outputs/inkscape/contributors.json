@@ -1,0 +1,18 @@
+{
+  "contributors": [
+    {
+      "github": "melih-unsal",
+      "tools": [
+        "inkscape_export_png",
+        "inkscape_fit_page_to_drawing",
+        "inkscape_make_calendar",
+        "inkscape_make_qr_code",
+        "inkscape_move_to",
+        "inkscape_rotate_drawing",
+        "inkscape_save_as",
+        "inkscape_set_size"
+      ],
+      "at": "2026-12-24"
+    }
+  ]
+}

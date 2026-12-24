@@ -60,7 +60,7 @@ apps:
 
   libreoffice-calc:
     title: LibreOffice Calc
-    install_hint: the desktop image was built with INSTALL_LIBREOFFICE=false; set it to true in .env and run docker compose build desktop
+    install_hint: install it with your package manager (apt install libreoffice-calc libreoffice-gtk3); in the desktop image set INSTALL_LIBREOFFICE=true in .env and run docker compose build desktop
     kind: desktop
     launch: libreoffice --calc --norestore --nologo
     process: soffice.bin
@@ -171,6 +171,39 @@ apps:
       Learn the word processor: typing text in the document, reading the document text, Find and Replace,
       making text bold, the word count dialog and saving the document to ~/Documents. Never change the preferences.
     tool_hint: write text into the document, read the document text, find and replace text, count the words, save the document under a file name.
+
+  libreoffice-impress:
+    title: LibreOffice Impress
+    install_hint: install it with your package manager (apt install libreoffice-impress libreoffice-gtk3)
+    kind: desktop
+    launch: libreoffice --impress --norestore --nologo
+    process: soffice.bin
+    atspi_name: soffice
+    wm_class: libreoffice
+    startup_timeout: 60
+    reset: rm -rf "$HOME/.config/libreoffice"
+    goal: >
+      Learn the presentation program: writing the title and the text of a slide, adding slides, choosing a layout,
+      inserting a table, and exporting the presentation as a PDF file.
+    tool_hint: write the title and the text of a slide, add a slide, insert a table, export the presentation as PDF, save it under a file name.
+
+  inkscape:
+    title: Inkscape
+    install_hint: install it with your package manager (apt install inkscape)
+    kind: desktop
+    # Starts with an empty document, without the welcome window.
+    launch: >-
+      mkdir -p "$HOME/.config/inkscape"; [ -e "$HOME/.config/inkscape/preferences.xml" ] ||
+      printf '<inkscape version="1"><group id="options"><group id="boot" enabled="0"/></group></inkscape>' > "$HOME/.config/inkscape/preferences.xml";
+      inkscape
+    process: inkscape
+    wm_class: Inkscape
+    startup_timeout: 60
+    reset: rm -rf "$HOME/.config/inkscape"
+    goal: >
+      Learn the vector drawing program: making a QR code, the size and place of what is selected, the size of the page,
+      and exporting the drawing as a picture.
+    tool_hint: make a QR code, set the size and the position of the selected object, set the page size, export the drawing as PNG, save it under a file name.
 
   homebank:
     title: HomeBank

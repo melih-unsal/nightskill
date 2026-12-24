@@ -1,5 +1,5 @@
 {
-  "generated": "2026-12-23T22:57:39+00:00",
+  "generated": "2026-12-24T02:49:30+00:00",
   "apps": [
     {
       "name": "abiword",
@@ -56,6 +56,7 @@
       "actions": 152,
       "run_id": "abiword-12142221-24a1",
       "learned_at": "2026-12-14",
+      "verified_at": "2026-12-14",
       "files": [
         "app_graph.json",
         "badge.json",
@@ -176,6 +177,7 @@
       "actions": 187,
       "run_id": "admin-panel-12141901-b5e5",
       "learned_at": "2026-12-14",
+      "verified_at": "2026-12-14",
       "files": [
         "app_graph.json",
         "badge.json",
@@ -325,6 +327,7 @@
       "actions": 144,
       "run_id": "calculator-12141456-e63f",
       "learned_at": "2026-12-14",
+      "verified_at": "2026-12-14",
       "files": [
         "app_graph.json",
         "badge.json",
@@ -480,6 +483,7 @@
       "actions": 181,
       "run_id": "espocrm-12171951-629d",
       "learned_at": "2026-12-17",
+      "verified_at": "2026-12-17",
       "files": [
         "app_graph.json",
         "badge.json",
@@ -572,6 +576,7 @@
       "actions": 62,
       "run_id": "gedit-12142241-9585",
       "learned_at": "2026-12-14",
+      "verified_at": "2026-12-14",
       "files": [
         "app_graph.json",
         "badge.json",
@@ -1570,6 +1575,7 @@
       "actions": 2010,
       "run_id": "gimp-2-10-12210053-4c10",
       "learned_at": "2026-12-21",
+      "verified_at": "2026-12-21",
       "files": [
         "app_graph.json",
         "badge.json",
@@ -1908,6 +1914,7 @@
       "actions": 120,
       "run_id": "gnumeric-12142212-9987",
       "learned_at": "2026-12-14",
+      "verified_at": "2026-12-14",
       "files": [
         "app_graph.json",
         "badge.json",
@@ -2032,12 +2039,26 @@
           "by": [
             "melih-unsal"
           ]
+        },
+        {
+          "name": "homebank_add_transaction",
+          "description": "Adds an expense transaction with a date, amount, payee, category and memo to a chosen account in HomeBank, and returns to the account list with the new row shown.",
+          "by": [
+            "melih-unsal"
+          ]
+        },
+        {
+          "name": "homebank_spending_per_category",
+          "description": "Shows the spending per main category over a chosen date range, one row per main category with the biggest first. Returns the expense total for that range.",
+          "by": [
+            "melih-unsal"
+          ]
         }
       ],
       "contributors": [
         {
           "github": "melih-unsal",
-          "tools": 12
+          "tools": 14
         }
       ],
       "cost_usd": 0.2264,
@@ -2045,6 +2066,7 @@
       "actions": 165,
       "run_id": "homebank-12142221-fa80",
       "learned_at": "2026-12-14",
+      "verified_at": "2026-12-24",
       "files": [
         "app_graph.json",
         "badge.json",
@@ -2057,6 +2079,7 @@
         "mcp_server/tests/test_homebank_tools.py",
         "mcp_server/tool_specs.json",
         "report.md",
+        "skills/homebank-add-transaction/SKILL.md",
         "skills/homebank-list-all-transactions/SKILL.md",
         "skills/homebank-list-assignments/SKILL.md",
         "skills/homebank-list-categories/SKILL.md",
@@ -2068,32 +2091,148 @@
         "skills/homebank-read-budget-manage/SKILL.md",
         "skills/homebank-read-budget/SKILL.md",
         "skills/homebank-read-statistics-report/SKILL.md",
-        "skills/homebank-read-trend-time-report/SKILL.md"
+        "skills/homebank-read-trend-time-report/SKILL.md",
+        "skills/homebank-spending-per-category/SKILL.md"
       ],
       "sha256": {
         "app_graph.json": "487b5df83460aeb24a4a4068d5447b48e4a1109aa458d4021a82e4c8e10fb21e",
-        "badge.json": "8348acf17515962df5b302d250081671e2b641a282b37df5ea73dcafaab447f8",
-        "badge.svg": "2c39d014f37fbf6f06dedfb50614ce63ac20821744898392877c0d4c38f816be",
-        "contributors.json": "37e3c9fcbb94005562e1923ca52e887a452146b99177e5473f5fb7cdbd3be138",
-        "mcp_server/ns_runtime.py": "d5a800ea53bc4601dbbf51e3ac005424c603a81f7d3b641deafe01b8348a0491",
+        "badge.json": "983d720828caf0c5920135342906ea8025d1316fee86ef28f917ef8172ba0e1b",
+        "badge.svg": "1cad3532db82807aa6b0ef6b18db5bafa1e884e13d14f42ffa6cdec857a51daf",
+        "contributors.json": "7ff29ef78c62a67d7f2f07d0a170fcc42158583e60493b0a95a0ef6c9eebef1c",
+        "mcp_server/ns_runtime.py": "474a9e31736c1a1a89ad6161d897da68f8a5aac4e309c4935d6769b833ea50dd",
         "mcp_server/requirements.txt": "92ec64cdffd761d398228fee785a418c7bd39a1ab24e7e0b61457ebb9e57c30d",
-        "mcp_server/server.py": "b552e05f3259fe6cb08fb4baabc5d7b01f2c1965834ba7b228e2abfa0c2162e8",
+        "mcp_server/server.py": "a220dc44102f36cee4d9fb47cad5bf8a2a45f64c821f996a49414589ffa589ee",
         "mcp_server/tests/pytest.ini": "cebdc9ab7501b884aefd675a8312e9c55e7d4c92d6fe930b72b5c60aa92edd44",
-        "mcp_server/tests/test_homebank_tools.py": "17db1cd34cb56bcf24aa466e2337b8090761a87423112f9231b92ae6dc75325d",
-        "mcp_server/tool_specs.json": "eecdb4c753b33cec5929df237c02b6fdfdf366e77ea26cbd3f235d0c782e3813",
-        "report.md": "a2972ea43f7ac44c94d6439df5c75366ed363bf057e92948e92476459379770d",
-        "skills/homebank-list-all-transactions/SKILL.md": "60fde739e7c64244f4e3e24100aa39500847607ad6e7fbaa11a4d95ad00340cf",
-        "skills/homebank-list-assignments/SKILL.md": "71fda279c90349398595a88bd84086240972e481c74329cbe24dc0bb5834fe58",
-        "skills/homebank-list-categories/SKILL.md": "69356051102b1a82124e60637305ab3cec048baeb058c7a7fd9a9037a202836a",
-        "skills/homebank-list-currencies/SKILL.md": "893d7ef742de60fdd3cfd06ee2e657b815e059103bf5be90be731987dc849028",
-        "skills/homebank-list-payees/SKILL.md": "b022e99c10ed89e4fab0b7f48cbf3a1235e9f6eb6184ff9ff136b6114430209b",
-        "skills/homebank-list-scheduled-transactions/SKILL.md": "4705adc0a4e299f9c4f1e9d16fe7beee9eab5f870012bc0deed299df69a51be3",
-        "skills/homebank-list-tags/SKILL.md": "98cba57fa0d002f4bdd09031632a4ad4fe66fd4cf9fa7363c5deff9407f72d76",
-        "skills/homebank-read-balance-report/SKILL.md": "06265b149678622774370b545304924b67302a79c750ec2efdf097ee067e81d1",
-        "skills/homebank-read-budget-manage/SKILL.md": "aea29e8b027f560916a274a24713783614f29a46c7a0491d4e138d25cd11269f",
-        "skills/homebank-read-budget/SKILL.md": "64bd03654e9abfdaa96156f865c7e24c7fb45411af9c4c9395a4e092bec729aa",
-        "skills/homebank-read-statistics-report/SKILL.md": "32b1d9cc4cd7c0e81ecb3a0ca7a85b07f376661c03cf8a3f2c753f9b59c2dada",
-        "skills/homebank-read-trend-time-report/SKILL.md": "205e78973ee74313f5cee0a806c5226f56770bff39b3ae5247b37b9d0b6a714b"
+        "mcp_server/tests/test_homebank_tools.py": "6e522746ff878a9651906d22ae2022fba49fc3025bd6e080da2448e5e4b986a4",
+        "mcp_server/tool_specs.json": "0d5a8941fab2dc9f2ad19f98fbbf47bf614b1dc54624784beb5b393556e11f29",
+        "report.md": "6c8898bf575abc3587ecf588e71dcb4e506db0e7ddfec5a653a65924de9c9b13",
+        "skills/homebank-add-transaction/SKILL.md": "4349eefb87e6c7e99660c56fe3645c9f5f448d68faa94ac6e9dc4cbf4490f01b",
+        "skills/homebank-list-all-transactions/SKILL.md": "bd7e68afac9f0cdc19b9f8e9a7db8e6f33d693bfb6c63bef7b534084836ea99d",
+        "skills/homebank-list-assignments/SKILL.md": "12bd32d01fd53ccfb7de79771b3d5a4ef880096f3e273f964c28eee3576fbc60",
+        "skills/homebank-list-categories/SKILL.md": "f6c479fd4d2a51f812a52a252ac1b4faca37ba5a397614bce16745d4f612e579",
+        "skills/homebank-list-currencies/SKILL.md": "e76a64628abf8075ce48780f67f0af8d6dd0ef3ba9e16073ff82cdd1d669b3e8",
+        "skills/homebank-list-payees/SKILL.md": "54c5f40cabc56b9aa2c15fe6260e559a5f9f02418d117f736980ea40c692e11b",
+        "skills/homebank-list-scheduled-transactions/SKILL.md": "6e67dcd12b980a9c2efcebff3d90d59f5cd6d6784006a5bd891bff9524b5d1a8",
+        "skills/homebank-list-tags/SKILL.md": "87aca550a24a9c1bf3afe1c2aa394b191ffe1404f632ab81667d04570c9663b5",
+        "skills/homebank-read-balance-report/SKILL.md": "e8c9b36930317baf9f9fdf72d95d67dd21b208b931d200136439fbc01197ab57",
+        "skills/homebank-read-budget-manage/SKILL.md": "c6906018612ab7eb39505cda4be07d17a58d4ddd18afa573c522f6d1a92ffeed",
+        "skills/homebank-read-budget/SKILL.md": "c231d6e77c86c6494f606c2bc63ce6f8da057ce9ba721541a8820e0e46113c50",
+        "skills/homebank-read-statistics-report/SKILL.md": "be105d7ffe686b2aca4c6fdc1a624ae4600ff5fae55c3812c286ade56ede1dd8",
+        "skills/homebank-read-trend-time-report/SKILL.md": "d661aad1834a1089de33b9894582fa5f464363b615dadbb365cb7a361ee8e62d",
+        "skills/homebank-spending-per-category/SKILL.md": "158ca1c65de828d61565efbe269d40feaeaba70b2ef3aa96231b4356d2145ffb"
+      }
+    },
+    {
+      "name": "inkscape",
+      "title": "Inkscape",
+      "kind": "desktop",
+      "platform": "linux",
+      "launch": "mkdir -p \"$HOME/.config/inkscape\"; printf '<inkscape version=\"1\"><group id=\"options\"><group id=\"boot\" enabled=\"0\"/></group></inkscape>' > \"$HOME/.config/inkscape/preferences.xml\"; inkscape",
+      "about": "Learn the vector drawing program: making a QR code, the size and place of what is selected, the size of the page, and exporting the drawing as a picture.",
+      "tools": [
+        {
+          "name": "inkscape_make_qr_code",
+          "description": "Creates a QR code of a given text or link in the open Inkscape document, placed on the page. Returns the QR code as a vector group in the document.",
+          "by": [
+            "melih-unsal"
+          ]
+        },
+        {
+          "name": "inkscape_set_size",
+          "description": "Selects everything in the drawing and sets its width and height to the given values. Returns the drawing with the selection resized to those dimensions.",
+          "by": [
+            "melih-unsal"
+          ]
+        },
+        {
+          "name": "inkscape_move_to",
+          "description": "Moves everything in the open Inkscape drawing to a given X and Y position on the page by selecting all and typing the coordinates into the toolbar. Returns the drawing with all objects moved to that position.",
+          "by": [
+            "melih-unsal"
+          ]
+        },
+        {
+          "name": "inkscape_make_calendar",
+          "description": "Creates a calendar page for one month of a given year in the open Inkscape document, using the Render Calendar extension. Returns the calendar drawn on the page.",
+          "by": [
+            "melih-unsal"
+          ]
+        },
+        {
+          "name": "inkscape_fit_page_to_drawing",
+          "description": "Selects all objects in the drawing and resizes the page to fit them exactly. Returns the drawing with the page boundary matching the objects' bounding box.",
+          "by": [
+            "melih-unsal"
+          ]
+        },
+        {
+          "name": "inkscape_rotate_drawing",
+          "description": "Rotates all objects in the open Inkscape drawing 90 degrees clockwise by selecting everything and using the Object menu rotate command. Returns the drawing with its objects turned, with the selection still active.",
+          "by": [
+            "melih-unsal"
+          ]
+        },
+        {
+          "name": "inkscape_save_as",
+          "description": "Saves the open drawing as an SVG file at a given full file path, using Save As in the File menu. Returns the document saved at that path.",
+          "by": [
+            "melih-unsal"
+          ]
+        },
+        {
+          "name": "inkscape_export_png",
+          "description": "Exports the drawing of the open Inkscape document as a PNG picture to a given file path. Returns a confirmation that the drawing was exported to that path.",
+          "by": [
+            "melih-unsal"
+          ]
+        }
+      ],
+      "contributors": [
+        {
+          "github": "melih-unsal",
+          "tools": 8
+        }
+      ],
+      "verified_at": "2026-12-24",
+      "files": [
+        "badge.json",
+        "badge.svg",
+        "contributors.json",
+        "mcp_server/ns_runtime.py",
+        "mcp_server/requirements.txt",
+        "mcp_server/server.py",
+        "mcp_server/tests/pytest.ini",
+        "mcp_server/tests/test_inkscape_tools.py",
+        "mcp_server/tool_specs.json",
+        "report.md",
+        "skills/inkscape-export-png/SKILL.md",
+        "skills/inkscape-fit-page-to-drawing/SKILL.md",
+        "skills/inkscape-make-calendar/SKILL.md",
+        "skills/inkscape-make-qr-code/SKILL.md",
+        "skills/inkscape-move-to/SKILL.md",
+        "skills/inkscape-rotate-drawing/SKILL.md",
+        "skills/inkscape-save-as/SKILL.md",
+        "skills/inkscape-set-size/SKILL.md"
+      ],
+      "sha256": {
+        "badge.json": "f4e34b1b86d51e36cc1d2257fefedd7689902abe7a203820a07d4b24224f1878",
+        "badge.svg": "ab710a2d08fd8766a0e4ad53ae40788b878a584d2d35758bc6db5303be7160e2",
+        "contributors.json": "a0a7419ac5971c76703c533d647c44073d2c6558d4fc514567e160dd1ff3ee98",
+        "mcp_server/ns_runtime.py": "474a9e31736c1a1a89ad6161d897da68f8a5aac4e309c4935d6769b833ea50dd",
+        "mcp_server/requirements.txt": "92ec64cdffd761d398228fee785a418c7bd39a1ab24e7e0b61457ebb9e57c30d",
+        "mcp_server/server.py": "bd1b7b5773c0d63f3b8a18a9f26fb700cc9784346816a388183685a805bd5a85",
+        "mcp_server/tests/pytest.ini": "cebdc9ab7501b884aefd675a8312e9c55e7d4c92d6fe930b72b5c60aa92edd44",
+        "mcp_server/tests/test_inkscape_tools.py": "cacd87c8ecce24c744bff1eee959030efa94c78b60b89db1ac4ae9a2097487b1",
+        "mcp_server/tool_specs.json": "d25082235e016a53d53bb57e97f79ffe727704275c129be1665cc3eed261b12b",
+        "report.md": "264058604f906a14ab7cadd11f50e889c77cf364027e9557fb5953a86e2f70df",
+        "skills/inkscape-export-png/SKILL.md": "5b2b84fb609f37d18cc77f59862af0a55236b36024d191790e8f3a3d2d9e95fe",
+        "skills/inkscape-fit-page-to-drawing/SKILL.md": "d97adb41f7137c6a796e4aa558b59f1ccd555e9820ef1dfd3189e7d33ada9f0f",
+        "skills/inkscape-make-calendar/SKILL.md": "e92638322245d75b7e2b21851b443a8d91a5c52472e3f69c3b11c067ad304a7d",
+        "skills/inkscape-make-qr-code/SKILL.md": "b44758530b4820df2857f6897359ba6fe56b4746fb3525ef3a08ea8dd528e9ed",
+        "skills/inkscape-move-to/SKILL.md": "8d0bfa482bb224f1d871939839ca86edc0b8d140a4c12a57c5a5dcac6b7ea2be",
+        "skills/inkscape-rotate-drawing/SKILL.md": "6135b48daae4d092200ad1b3692fb895140ed35eff4728784b9f3a80af54ff55",
+        "skills/inkscape-save-as/SKILL.md": "a316fe0ac5dbc55f5e9ea287d179e60b20c80057c60fd58f112387fb3f4d4b78",
+        "skills/inkscape-set-size/SKILL.md": "f1e21d020a9de45a500bf932c693952a45d260893d70572e6fcfb66a31a60019"
       }
     },
     {
@@ -2105,29 +2244,92 @@
       "about": "Learn the spreadsheet: selecting a cell by clicking it (its address is its name), typing values and formulas into cells, reading cell values, formatting the selected cells from the toolbar, and the main menus.",
       "tools": [
         {
-          "name": "libreoffice_calc_navigate_to_cell",
-          "description": "Use before setting or reading a cell to move the selection to a cell reference such as B1. Returns the Name Box display, which should read the target reference.",
+          "name": "libreoffice_calc_write_table",
+          "description": "Writes a table of tab-separated columns and newline-separated rows into the active sheet, starting at a given cell. Returns the sheet with the table filled in from that cell.",
           "by": [
             "melih-unsal"
           ]
         },
         {
-          "name": "libreoffice_calc_read_cell",
-          "description": "Use to read the current content of a cell. Navigates to the cell via the Name Box and returns the text of the formula bar field.",
+          "name": "libreoffice_calc_read_range",
+          "description": "Selects a given range of cells in the open spreadsheet so its values can be read. Returns the selected range's contents shown in the sheet, with a status bar summary of the selection.",
+          "by": [
+            "melih-unsal"
+          ]
+        },
+        {
+          "name": "libreoffice_calc_format_numbers",
+          "description": "Applies a typed number format code to a chosen cell range in the spreadsheet via the Format Cells dialog, and returns the range with the new format shown in its cells.",
+          "by": [
+            "melih-unsal"
+          ]
+        },
+        {
+          "name": "libreoffice_calc_make_chart",
+          "description": "Makes a pie chart from a range of cells in the current sheet, with a title set on the Chart Elements page, and returns to the sheet with the chart inserted.",
+          "by": [
+            "melih-unsal"
+          ]
+        },
+        {
+          "name": "libreoffice_calc_sort_table",
+          "description": "Sorts a table range in LibreOffice Calc by one chosen column, largest values first, using the Data Sort dialog with Descending. Returns the same range with its rows reordered by that column.",
+          "by": [
+            "melih-unsal"
+          ]
+        },
+        {
+          "name": "libreoffice_calc_export_csv",
+          "description": "Saves the open spreadsheet as a CSV file at a given full path, keeping the CSV format and default export options. Returns the document saved under that path.",
+          "by": [
+            "melih-unsal"
+          ]
+        },
+        {
+          "name": "libreoffice_calc_export_pdf",
+          "description": "Exports the current spreadsheet as a PDF file at a path the user gives, replacing any existing file there. Returns the PDF file written to that path.",
+          "by": [
+            "melih-unsal"
+          ]
+        },
+        {
+          "name": "libreoffice_calc_filter_rows_above",
+          "description": "Shows only the rows of a table whose value in one column is above a limit, and hides the others. Returns the rows that are left.",
+          "by": [
+            "melih-unsal"
+          ]
+        },
+        {
+          "name": "libreoffice_calc_save_as",
+          "description": "Saves the open spreadsheet as an ODS file at a given full path, overwriting if needed. Returns the document window titled with the saved file name.",
           "by": [
             "melih-unsal"
           ]
         },
         {
           "name": "libreoffice_calc_set_cell",
-          "description": "Set the value of the currently selected cell in LibreOffice Calc. Use after navigating to the target cell. The cell must be selected first via libreoffice_calc_navigate_to_cell; this tool only types the value and commits it with Return. Returns the content read back from the Name Box/cell after commit.",
+          "description": "Writes one value, a number or a text, into a cell of the open sheet. Returns the cell with its new content.",
           "by": [
             "melih-unsal"
           ]
         },
         {
           "name": "libreoffice_calc_enter_formula",
-          "description": "Enter a formula into the currently selected cell of LibreOffice Calc. Use after navigating to the target cell with libreoffice_calc_navigate_to_cell. Types the formula starting with '=' and commits it with Return. Returns the formula text read back from the cell.",
+          "description": "Writes a formula into a cell of the open sheet. Returns the cell with its result.",
+          "by": [
+            "melih-unsal"
+          ]
+        },
+        {
+          "name": "libreoffice_calc_read_cell",
+          "description": "Reads one cell of the open sheet. Returns what the cell shows.",
+          "by": [
+            "melih-unsal"
+          ]
+        },
+        {
+          "name": "libreoffice_calc_set_page_orientation",
+          "description": "Sets the pages of the sheet to Landscape or Portrait: with Landscape a table and the chart beside it fit on one page of a PDF. Returns the page settings.",
           "by": [
             "melih-unsal"
           ]
@@ -2136,12 +2338,13 @@
       "contributors": [
         {
           "github": "melih-unsal",
-          "tools": 4
+          "tools": 13
         }
       ],
       "cost_usd": 0.0605,
       "run_id": "libreoffice--12111124-e000",
       "learned_at": "2026-12-11",
+      "verified_at": "2026-12-24",
       "files": [
         "app_graph.json",
         "badge.json",
@@ -2155,26 +2358,139 @@
         "mcp_server/tool_specs.json",
         "report.md",
         "skills/libreoffice-calc-enter-formula/SKILL.md",
-        "skills/libreoffice-calc-navigate-to-cell/SKILL.md",
+        "skills/libreoffice-calc-export-csv/SKILL.md",
+        "skills/libreoffice-calc-export-pdf/SKILL.md",
+        "skills/libreoffice-calc-filter-rows-above/SKILL.md",
+        "skills/libreoffice-calc-format-numbers/SKILL.md",
+        "skills/libreoffice-calc-make-chart/SKILL.md",
         "skills/libreoffice-calc-read-cell/SKILL.md",
-        "skills/libreoffice-calc-set-cell/SKILL.md"
+        "skills/libreoffice-calc-read-range/SKILL.md",
+        "skills/libreoffice-calc-save-as/SKILL.md",
+        "skills/libreoffice-calc-set-cell/SKILL.md",
+        "skills/libreoffice-calc-set-page-orientation/SKILL.md",
+        "skills/libreoffice-calc-sort-table/SKILL.md",
+        "skills/libreoffice-calc-write-table/SKILL.md"
       ],
       "sha256": {
         "app_graph.json": "dc80bde1b3e1f0f0c282f7604033a09709684798718c05edbb2f997d0e7657b8",
-        "badge.json": "df740c45799683224a63eddfa94373cb0be784a748a19b93aa03dfe18b8017ab",
-        "badge.svg": "ced590bb4fcdb896bd2ad1977e6ecd7d829914a8bd1dfe218043e79b7d4cae68",
-        "contributors.json": "9055027aab3c1b5dcf69068411c677b3b47591e2617cfc99c2a3258c14e8a98c",
-        "mcp_server/ns_runtime.py": "d5a800ea53bc4601dbbf51e3ac005424c603a81f7d3b641deafe01b8348a0491",
+        "badge.json": "92020a5f323cc03d4ea9539e478e88d363386d7a6ef37fc35c49fa9a92c79470",
+        "badge.svg": "6014ad27e65bed79fdf468bafba3d7ce84a0cfe3b8ef3bcf54b8b810ad4321d8",
+        "contributors.json": "25e66459b49428fc32a3bcbedcad905c0f091b000df25150a269f9f74ac244db",
+        "mcp_server/ns_runtime.py": "474a9e31736c1a1a89ad6161d897da68f8a5aac4e309c4935d6769b833ea50dd",
         "mcp_server/requirements.txt": "92ec64cdffd761d398228fee785a418c7bd39a1ab24e7e0b61457ebb9e57c30d",
-        "mcp_server/server.py": "44ad351a0478f17d35b6043c914155b44f3187c0110c9968d61fa75eaed89a4f",
+        "mcp_server/server.py": "2fb7bda0654879d51e9d0f76cd72a9ed78ff558534d51df7e80960c76d7cbd62",
         "mcp_server/tests/pytest.ini": "cebdc9ab7501b884aefd675a8312e9c55e7d4c92d6fe930b72b5c60aa92edd44",
-        "mcp_server/tests/test_libreoffice_calc_tools.py": "8974fdadd6ab7961c5d520ff3143a6e03ea4306de0073b0eb42ff5bb9ccd6b75",
-        "mcp_server/tool_specs.json": "6ac5e88640c2c89dcaecab35b9db32fbf4cd2068516b846d236ccda2f0e59560",
-        "report.md": "df168f962026bd756469d85f9bdaa4bf8fe999d7945dd39dfdf07ead86135369",
-        "skills/libreoffice-calc-enter-formula/SKILL.md": "33671a035e2ef31b6a42fdf3871165e3aa86e76992ebd5ce33e28c5067b72055",
-        "skills/libreoffice-calc-navigate-to-cell/SKILL.md": "80a65658f81f343c889906786dc5f9a5306e28ccf4e46e5fbff4e6c8db9a782c",
-        "skills/libreoffice-calc-read-cell/SKILL.md": "651d39b896f11860a3a47f11046c078e96f8b1777696c23b4edb9f1d041538b1",
-        "skills/libreoffice-calc-set-cell/SKILL.md": "fe3dc58a00b715cf8f1d7884d4ac553fcd5f7167cf64910ce99b3cd6de08a3aa"
+        "mcp_server/tests/test_libreoffice_calc_tools.py": "ade9b339d317c6b6023a794cf2f1e82f6b266ae8634340b644e291b3f1f8ae7b",
+        "mcp_server/tool_specs.json": "d9e5acef3907af24517cd6f35098c3819bdb4458428d196ba3a6b5b1056f84bc",
+        "report.md": "23f5d4abc7d1abbba4f25b0369bc9fc319f4096eaf664ae9a5949b19a5bfda31",
+        "skills/libreoffice-calc-enter-formula/SKILL.md": "64b91fc66b7a266a73180df73cef478199de62536ecc2fcc37716ac4ed2f90b8",
+        "skills/libreoffice-calc-export-csv/SKILL.md": "e01b65ee695bd058604311a8067b072ffe7db1195ac756e849f311e9d0b1b1c1",
+        "skills/libreoffice-calc-export-pdf/SKILL.md": "fad9ec04be946c17332ccb3d2fed845146aa1c3ac09e0391a381a17c1b87a417",
+        "skills/libreoffice-calc-filter-rows-above/SKILL.md": "b12a949e9ee427bb51fa66794e49ee0b4254727d86e328e5d2e45a7834a58525",
+        "skills/libreoffice-calc-format-numbers/SKILL.md": "657108c832b0c7ab32d91afb47f7d8adf73b9c7e91874e52e9a6b1f105114ac3",
+        "skills/libreoffice-calc-make-chart/SKILL.md": "3118e3b731a8d6d7e457697807cdca0269ed798d94b552eff7648db7e44dd408",
+        "skills/libreoffice-calc-read-cell/SKILL.md": "5fd6a4fe5d638307e2d080246fe1855b9a3dd6ac867c2ec5b6de0864a4ba71ff",
+        "skills/libreoffice-calc-read-range/SKILL.md": "72084adb9aa5483324239d533fb78961b91bbeaa5137c05334fe63eaac801dd0",
+        "skills/libreoffice-calc-save-as/SKILL.md": "0a4efe4fd1be22b28921007402520325d17ec97d3ce066be74bec4ea3089b995",
+        "skills/libreoffice-calc-set-cell/SKILL.md": "52b73257b25fb686f3a6f5046cb898bd6374d31c0761adfac14282f3fdb63554",
+        "skills/libreoffice-calc-set-page-orientation/SKILL.md": "9cc37866224df00ff2629380dc61e1534f066f1f69c671508b2102b2ed8e0598",
+        "skills/libreoffice-calc-sort-table/SKILL.md": "a09ef018af1e7cdb9c7d48e24cd1ee78264bd085543182e9a2a8a894e8804953",
+        "skills/libreoffice-calc-write-table/SKILL.md": "2d0aa83860066883d72697edeb93c58e806b470d6b70bb9630093f23ccce3cb5"
+      }
+    },
+    {
+      "name": "libreoffice-impress",
+      "title": "LibreOffice Impress",
+      "kind": "desktop",
+      "platform": "linux",
+      "launch": "libreoffice --impress --norestore --nologo",
+      "about": "Learn the presentation program: writing the title and the text of a slide, adding slides, choosing a layout, inserting a table, and exporting the presentation as a PDF file.",
+      "tools": [
+        {
+          "name": "libreoffice_impress_write_slide",
+          "description": "Sets the title and the text of the open slide in LibreOffice Impress, with one line per item in the text. Returns the slide with the given title and text lines.",
+          "by": [
+            "melih-unsal"
+          ]
+        },
+        {
+          "name": "libreoffice_impress_insert_table",
+          "description": "Inserts a table with a chosen number of columns and rows into the current slide of the presentation. Returns the slide with the new table selected.",
+          "by": [
+            "melih-unsal"
+          ]
+        },
+        {
+          "name": "libreoffice_impress_export_pdf",
+          "description": "Exports the open presentation as a PDF file at a path the user gives. Returns the PDF file at that path and closes the export dialog.",
+          "by": [
+            "melih-unsal"
+          ]
+        },
+        {
+          "name": "libreoffice_impress_save_as",
+          "description": "Saves the open presentation under a given file path as an ODP file, using File, Save As. Returns the presentation saved at that path, with its window titled with the file name.",
+          "by": [
+            "melih-unsal"
+          ]
+        },
+        {
+          "name": "libreoffice_impress_add_slide",
+          "description": "Adds a new slide after the current one in the open presentation and writes a title and a body text into it. Returns the presentation with the new slide added at the end of the current position, showing the given title and text.",
+          "by": [
+            "melih-unsal"
+          ]
+        },
+        {
+          "name": "libreoffice_impress_set_layout",
+          "description": "Changes the layout of the open slide by picking one entry in the Layouts list of the Properties sidebar. Returns the slide with that layout's placeholders for title and content.",
+          "by": [
+            "melih-unsal"
+          ]
+        }
+      ],
+      "contributors": [
+        {
+          "github": "melih-unsal",
+          "tools": 6
+        }
+      ],
+      "verified_at": "2026-12-24",
+      "files": [
+        "badge.json",
+        "badge.svg",
+        "contributors.json",
+        "mcp_server/ns_runtime.py",
+        "mcp_server/requirements.txt",
+        "mcp_server/server.py",
+        "mcp_server/tests/pytest.ini",
+        "mcp_server/tests/test_libreoffice_impress_tools.py",
+        "mcp_server/tool_specs.json",
+        "report.md",
+        "skills/libreoffice-impress-add-slide/SKILL.md",
+        "skills/libreoffice-impress-export-pdf/SKILL.md",
+        "skills/libreoffice-impress-insert-table/SKILL.md",
+        "skills/libreoffice-impress-save-as/SKILL.md",
+        "skills/libreoffice-impress-set-layout/SKILL.md",
+        "skills/libreoffice-impress-write-slide/SKILL.md"
+      ],
+      "sha256": {
+        "badge.json": "65412d184900238f898725a7db252c94a4c187daa7c733c95819191dd0ef43f6",
+        "badge.svg": "27cf8c4a9b47290c6c4f667517c52eced6d9afc908cba0ace78db0647cad6d85",
+        "contributors.json": "4bdd958ee7e8d0f8d22a24047543af3ee70cbdef29e3c4fdb91339fe5166a1c7",
+        "mcp_server/ns_runtime.py": "474a9e31736c1a1a89ad6161d897da68f8a5aac4e309c4935d6769b833ea50dd",
+        "mcp_server/requirements.txt": "92ec64cdffd761d398228fee785a418c7bd39a1ab24e7e0b61457ebb9e57c30d",
+        "mcp_server/server.py": "bf8b78da945c779f4f3c5c43ec73c91b7818a4fa066e09e812ba50034e02fb19",
+        "mcp_server/tests/pytest.ini": "cebdc9ab7501b884aefd675a8312e9c55e7d4c92d6fe930b72b5c60aa92edd44",
+        "mcp_server/tests/test_libreoffice_impress_tools.py": "b23e6c08e4c9ea99c4f190b423089b2a6a23cccc776a2f13ad3f617f01bde605",
+        "mcp_server/tool_specs.json": "db42b58de945062c886e86e863fc0e7450541ea8a67ecb7eae4aaf6fd529661c",
+        "report.md": "bd42d6076ad862d6a5b06db6d7aab848e596665eafbe0d8215fce3b933a828af",
+        "skills/libreoffice-impress-add-slide/SKILL.md": "dfa1834f12e4ba56bf143633a38a8a380bf2cd44c14fd882023cc8259dcf6d0e",
+        "skills/libreoffice-impress-export-pdf/SKILL.md": "cee25140868fc1fd9ceb97414510b7f096dc3ddf3c20b544b0fb89b7f1211b07",
+        "skills/libreoffice-impress-insert-table/SKILL.md": "2d859aec5839043094f8a727d50c6946064aa6516631cf7ff11e1c0e34343f6a",
+        "skills/libreoffice-impress-save-as/SKILL.md": "03ae041e3789ba224c0276067e20c45971262bd04907c181d304a7a6ec287944",
+        "skills/libreoffice-impress-set-layout/SKILL.md": "b6af4ac84d55e55b8133fff5d245e2d2492f1fc19d10841ea6cbcda283e8dac0",
+        "skills/libreoffice-impress-write-slide/SKILL.md": "cc5f1b56ec0ad7021da08c5ac5e1f53f9f52b8823cad86029419d6e1eea8dba8"
       }
     },
     {
@@ -2421,6 +2737,7 @@
       "actions": 1589,
       "run_id": "libreoffice--12172204-738b",
       "learned_at": "2026-12-17",
+      "verified_at": "2026-12-17",
       "files": [
         "app_graph.json",
         "badge.json",
@@ -2749,6 +3066,7 @@
       "actions": 587,
       "run_id": "openrocket-12212330-fa1c",
       "learned_at": "2026-12-22",
+      "verified_at": "2026-12-22",
       "files": [
         "app_graph.json",
         "badge.json",
@@ -2900,6 +3218,7 @@
       "actions": 339,
       "run_id": "osticket-12172049-2ded",
       "learned_at": "2026-12-17",
+      "verified_at": "2026-12-17",
       "files": [
         "app_graph.json",
         "badge.json",
@@ -2980,6 +3299,7 @@
       "actions": 482,
       "run_id": "regex101-12112203-4f63",
       "learned_at": "2026-12-11",
+      "verified_at": "2026-12-11",
       "files": [
         "app_graph.json",
         "badge.json",
@@ -3173,6 +3493,7 @@
       "actions": 1001,
       "run_id": "sweethome3d-12221240-25ed",
       "learned_at": "2026-12-22",
+      "verified_at": "2026-12-22",
       "files": [
         "app_graph.json",
         "badge.json",
@@ -3316,6 +3637,7 @@
       "actions": 86,
       "run_id": "texteditor-12141635-782a",
       "learned_at": "2026-12-14",
+      "verified_at": "2026-12-14",
       "files": [
         "app_graph.json",
         "badge.json",
@@ -3421,6 +3743,7 @@
       "actions": 34,
       "run_id": "todo-12141635-e5ff",
       "learned_at": "2026-12-14",
+      "verified_at": "2026-12-14",
       "files": [
         "app_graph.json",
         "badge.json",
