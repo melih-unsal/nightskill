@@ -110,6 +110,8 @@ class TestCase(Lean):
     options: SkipJsonSchema[list[str] | None] = None
     # The same call was done on this site before the test (`nightskill teach`): it may refuse to do it twice.
     done: SkipJsonSchema[bool] = False
+    # What the tool does is only drawn (a sound wave, a shape) and no text tells it: the picture must change.
+    drawn: SkipJsonSchema[bool] = False
 
 
 class ToolSpec(Lean):

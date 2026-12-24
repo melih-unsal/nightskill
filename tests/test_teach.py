@@ -863,3 +863,40 @@ def test_a_report_without_a_close_button_is_closed_with_a_key(monkeypatch) -> No
     pressed.clear()
     now.update(windows=["Bank", "Report"], window_title="Bank")  # the report is behind: a key would close the bank
     assert me.way_out() is None and not pressed
+
+
+def test_a_tool_that_only_draws_is_proven_by_the_picture(tmp_path, monkeypatch) -> None:
+    from nightskill.generation.render import render_server
+    from nightskill.generation.specs import Step, TestCase, ToolSpec
+    from nightskill.runtime import ns_runtime as rt
+
+    assert rt.drew(_picture(False), _picture(True)) and not rt.drew(_picture(True), _picture(True))
+    spec = ToolSpec(name="wave_silence", description="Adds silence", returns="", tests=[TestCase(args=[])], steps=[
+        Step(op="click", role="push button", name="Silence"), Step(op="read", source="rows")])
+
+    def tests() -> str:
+        d = render_server({"name": "wave", "title": "Wave", "kind": "desktop", "launch": "true"}, [spec], "r1", tmp_path)
+        text = (d / "tests" / "test_wave_tools.py").read_text()
+        compile(text, "tests", "exec")
+        return text
+    assert "rt.picture()" not in tests() and "the same as before it acted, so the test" in tests()
+    spec.tests[0].drawn = True
+    assert "assert rt.drew(blank, rt.picture())" in tests()
+
+
+def test_the_picture_is_taken_once_the_app_stands_still(monkeypatch) -> None:
+    from nightskill.runtime import ns_runtime as rt
+
+    taken = [_picture(False), _picture(True), _picture(True), _picture(False)]
+
+    class Client:
+        def __enter__(self) -> "Client":
+            return self
+
+        def __exit__(self, *a: object) -> None: ...
+
+        def get(self, path: str) -> SimpleNamespace:
+            return SimpleNamespace(content=taken.pop(0), raise_for_status=lambda: None)
+    monkeypatch.setattr(rt, "_client", Client)
+    monkeypatch.setattr(rt.time, "sleep", lambda _: None)
+    assert rt.picture() == _picture(True) and len(taken) == 1
