@@ -52,8 +52,8 @@ sign and with two decimals. It shows you what it found:
 
 Next month there is a new category, so the table is a row longer and the chart covers it.
 
-It finds rows and lists, also when the agent sorted them, took the first few or left out the total, sums, single values in a
-sentence, and the cells where a table ends. A link counts only when it gives the text the agent wrote again, character for
+It finds rows and lists, also when the agent sorted them, took the first few or left out the total, sums, single values and names
+in a sentence, and the cells where a table ends. A link counts only when it gives the text the agent wrote again, character for
 character. What it cannot explain stays as it was, and a note says so. No model is asked for this either.
 
 ## Values you want to change
@@ -78,8 +78,17 @@ The calls that worked, back to the first break of five minutes. Look first, then
 | `--fresh` | opens every desktop app anew at each run |
 | `--force` | replaces the job of that name |
 
-A desktop app that was opened by the job is opened anew by each run, so the table does not land in last month's sheet. What was
-not saved in its window is gone then. An app that was open before the job goes on as it is; `job save` tells you when that is so.
+A desktop app that was opened by the job is opened anew by each run, so the table does not land in last month's sheet. An app that
+was open before the job goes on as it is; `job save` tells you when that is so.
+
+Changes that you or an agent made in such an app since then, and did not save, are not thrown away when the app marks them in its
+window title (`*house.xhb`), as most do; LibreOffice does not. A job that only reads there
+goes on with them. Another one stops before its first step in that app and asks you to choose:
+
+```bash
+nightskill run month-report --keep-open   # go on with the apps as they are
+nightskill run month-report --fresh       # open them anew, without those changes
+```
 
 You need no agent to make a job: calls made with `nightskill run TOOL` count, too. An agent with a terminal can save the job
 itself: "save this as month-report with nightskill job save".

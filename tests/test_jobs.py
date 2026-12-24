@@ -206,6 +206,7 @@ def test_a_call_that_failed_is_not_kept(server, monkeypatch):
 RUNTIME = """
 import json, pathlib
 D = pathlib.Path(__file__).parent
+def unsaved(app): return ["*Untitled"] if (D / "unsaved").exists() else []
 def close_app(app): (D / "log").open("a").write("close\\n"); return True
 def call_tool(app, spec, params):
     (D / "log").open("a").write(json.dumps(params) + "\\n")
@@ -285,6 +286,39 @@ def test_a_run_stops_at_the_step_that_fails(apps):
     (sheet / "log").unlink()
     said = cli("run", "month")
     assert said.exit_code == 1 and "step 2" in said.output and "no rows" in said.output and not (sheet / "log").exists()
+
+
+def test_a_run_does_not_throw_away_what_others_did_not_save(apps):
+    """An expense that was just added was gone, and the report without it said that all was done."""
+    _, sheet = apps
+    text = (sheet / "calls.jsonl").read_text()
+    assert cli("job", "save", "month").exit_code == 0
+    (sheet / "unsaved").touch()  # left there by the agent that did the job: its own work
+    assert cli("run", "month").exit_code == 0 and log(sheet)[0] == "close"
+    assert cli("run", "month").exit_code == 0  # left there by the run before
+    (sheet / "log").unlink()
+    now = time.time() + 1
+    by_hand = {"began": now, "ended": now, "app": "sheet", "tool": "sheet_write", "params": {}, "result": "ok", "changed": True}
+    (sheet / "calls.jsonl").write_text(text + json.dumps(by_hand) + "\n")
+    said = cli("run", "month")
+    assert said.exit_code == 1 and "not saved (sheet_write" in " ".join(said.output.split()) and "--keep-open" in said.output
+    assert not (sheet / "log").exists()
+    assert cli("run", "month", "--keep-open").exit_code == 0 and "close" not in log(sheet)
+    (sheet / "log").unlink()
+    (sheet / "calls.jsonl").write_text(text + json.dumps({**by_hand, "ended": now + 60}) + "\n")
+    assert cli("run", "month", "--fresh").exit_code == 0 and log(sheet)[0] == "close"
+
+
+def test_a_job_that_only_reads_in_an_app_goes_on_with_its_changes(apps):
+    bank, _ = apps
+    rows = [json.loads(x) for x in (bank / "calls.jsonl").read_text().splitlines()]
+    (bank / "calls.jsonl").write_text("".join(json.dumps({**r, "opened": True, "changed": False}) + "\n" for r in rows))
+    assert cli("job", "save", "month").exit_code == 0
+    assert J.load("month").steps[0]["reads"] and "reads" not in J.load("month").steps[1]
+    (bank / "unsaved").touch()
+    assert cli("run", "month").exit_code == 0 and log(bank) == [{"range": "June"}]
+    (bank / "unsaved").unlink()
+    assert cli("run", "month").exit_code == 0 and "close" in log(bank)
 
 
 def test_what_save_refuses(apps):
