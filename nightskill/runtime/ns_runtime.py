@@ -3071,6 +3071,8 @@ def _run_tool(app: dict[str, Any], spec: dict[str, Any], params: dict[str, Any])
             _launched.discard(app["name"])  # told here: the next call opens it and does its work
             why = (f"{app.get('title') or app.get('name')} closed while this tool ran (a crash, or its window was closed): "
                    "changes that were not saved are gone. The next call opens it again")
+            if note := (health() or {}).get("note"):
+                why += f". {note}"
             audit(app, spec, params, verdict, False, why, time.monotonic() - started)
             raise AppGone(why) from exc
         # The sandbox answered, the app did not do what the tool expects: the app may have changed.

@@ -191,6 +191,13 @@ def local_checks() -> list[Check]:
                             lambda: (shutil.copy(example, env_file()), env_file().chmod(0o600),
                                      f"copied {example.name} to {env_file()}")[2]))
     checks.append(_browser_check())
+    from nightskill import java_bridge as J
+
+    if version := J.old():
+        checks.append(Check("Java apps", False, f"{J.PACKAGES[0]} {version} {J.WHY}",
+                            f"install version {'.'.join(map(str, J.FIXED))} of it (Ubuntu's package, with sudo apt-get)"
+                            if J.can_update() else "this system has no newer version of it: a newer release of it does",
+                            J.update if J.can_update() else None))
     try:
         from nightskill.models.router import get_router
 

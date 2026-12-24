@@ -185,12 +185,12 @@ def apt_has(package: str) -> bool:
 
 def apt_install_here(packages: str | list[str], run: Any = None) -> int:
     """`sudo apt-get install PACKAGE...` on this terminal: sudo asks for the password here and the install waits
-    for it. Returns the exit code."""
+    for it. A package may be a .deb file of this computer, by its full path. Returns the exit code."""
     from nightskill.sandbox import local_apps
 
     names = [packages] if isinstance(packages, str) else list(packages)
     for package in names:
-        if not local_apps.PACKAGE_RE.match(package):
+        if not local_apps.PACKAGE_RE.match(package) and not (os.path.isabs(package) and os.path.isfile(package)):
             raise ValueError(f"{package!r} is not a package name")
     cmd = ["apt-get", "install", "-y", "--no-install-recommends", *names]
     if os.geteuid() != 0:

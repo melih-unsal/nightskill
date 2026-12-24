@@ -1052,10 +1052,33 @@ def _host_ready(app_name: str, yes: bool) -> None:
 
     # Installed already (python3-pyatspi for another Python than this one): apt cannot help, the run says what can.
     want = [p for p in dict.fromkeys(want) if not local_apps.is_installed(p)]
-    if not want:
+    if want:
+        _install_here(spec.get("title") or app_name, want, yes)
+    _java_ready(spec, yes)
+
+
+def _java_ready(spec: dict[str, Any], yes: bool) -> None:
+    """A Java app, and the library that shows its controls is a version that crashes it: the fixed one, after a yes."""
+    from nightskill import java_bridge as J
+
+    if not J.is_java(spec.get("launch") or "") or not (version := J.old()):
         return
+    console.print(f"[yellow]note[/]  {J.PACKAGES[0]} {version} on this computer {J.WHY}.", soft_wrap=True)
+    if not J.can_update():
+        return
+    if not (yes or typer.confirm("Install the fixed version (Ubuntu's package)? sudo asks for your password.", default=True)):
+        return
+    try:
+        console.print(f"[green]fixed[/] {J.update()}", soft_wrap=True, highlight=False)
+    except Exception as exc:  # noqa: BLE001 - the app can still be learned, it may only close now and then
+        show(console, f"could not update {J.PACKAGES[0]}: {exc}", "nightskill doctor --fix tries it again")
+
+
+def _install_here(title: str, want: list[str], yes: bool) -> None:
+    from nightskill import app_lookup as L
+
     cmd = f"sudo apt-get install {' '.join(want)}"
-    console.print(f"[yellow]note[/]  To learn {spec.get('title') or app_name} here this computer needs "
+    console.print(f"[yellow]note[/]  To learn {title} here this computer needs "
                   f"{', '.join(want)}.", soft_wrap=True)
     if not (yes or typer.confirm(f"Install them with `{cmd}`? sudo asks for your password.", default=True)):
         return  # the run then stops with what to do
