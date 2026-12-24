@@ -58,6 +58,30 @@ runs it, and the
 [tests](https://github.com/melih-unsal/nightskill/blob/main/outputs/calculator/mcp_server/tests/test_calculator_tools.py)
 that proved it works.
 
+## One message, two apps: OpenClaw
+
+One message in [OpenClaw](coding-agents.md#openclaw)'s own chat: "Look up in HomeBank what I spent per category, make a
+spreadsheet with a chart of it and save it as a one page PDF." It worked in two desktop apps with the tools from the hub.
+
+<video class="ns-video" src="../videos/openclaw.mp4" poster="../videos/posters/openclaw.jpg" controls muted loop playsinline preload="none"
+       aria-label="One message to OpenClaw: it reads the spending in HomeBank, makes a table and a chart in LibreOffice Calc and saves a PDF"></video>
+
+| OpenClaw with Claude Haiku 5.5, one recorded run | |
+| --- | ---: |
+| Time, from the message to the answer | 1:32 min |
+| Model cost | $0.006 |
+| Calls to app tools | 6: one in HomeBank, five in LibreOffice Calc |
+| All tool calls | 14, most of the others to read how a tool is used |
+
+The data is HomeBank's example file. The amounts in the PDF are the ones HomeBank shows: 16,337.30 in total, 10,078.22 of
+it bills. The video shows the third of three recorded takes. In the first one the PDF was not saved, because of a bug in how
+nightskill handled LibreOffice's file dialog, fixed since; the second one worked too, but a browser message covered the chat.
+
+```bash
+nightskill install homebank --agent openclaw
+nightskill install libreoffice-calc --agent openclaw
+```
+
 ## Furnish a flat: Sweet Home 3D
 
 nightskill learned an interior design app from its window. Then Claude furnished an empty flat with the tools. The big
