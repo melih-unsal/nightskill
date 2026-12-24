@@ -1,5 +1,5 @@
 {
-  "generated": "2026-12-24T03:15:28+00:00",
+  "generated": "2026-12-24T08:00:31+00:00",
   "apps": [
     {
       "name": "abiword",
@@ -221,6 +221,83 @@
         "skills/admin-panel-read-order/SKILL.md": "788566b533c30dbf3e948c46398c5aa7eff76e31f19603e9793bd7106aa54e85",
         "skills/admin-panel-search-customers/SKILL.md": "18b88b3d3657d75370ce076addcb61eaebc773d63ce0694044a48c3b6fc5dcd3",
         "skills/admin-panel-update-customer-city/SKILL.md": "8cc32364f8969b91cbfbd63f299a008fcf922a5439fcb4036c5d333cd3862115"
+      }
+    },
+    {
+      "name": "audacity",
+      "title": "Audacity",
+      "kind": "desktop",
+      "platform": "linux",
+      "launch": "mkdir -p \"$HOME/.config/audacity\"; [ -e \"$HOME/.config/audacity/audacity.cfg\" ] || printf 'PrefsVersion=1.1.1r1\\n[GUI]\\nShowSplashScreen=0\\n[Update]\\nDefaultUpdatesChecking=0\\n[Version]\\nMajor=3\\nMinor=4\\nMicro=2\\n[Directories]\\nTempDir=%s\\n' \"$HOME/.audacity-tmp\" > \"$HOME/.config/audacity/audacity.cfg\"; audacity",
+      "about": "Learn the sound editor: generating a tone and noise, effects on the whole track such as normalizing its peak, and exporting the sound as a file.",
+      "tools": [
+        {
+          "name": "audacity_generate_sine_tone",
+          "description": "Generates a sine tone of a chosen frequency on a new track using the Tone generator, with the default duration and amplitude kept. Returns the generated audio track.",
+          "by": [
+            "melih-unsal"
+          ]
+        },
+        {
+          "name": "audacity_normalize",
+          "description": "Selects the whole audio track and normalizes its peak amplitude to a chosen dB level using the Normalize effect, then shows the track with the new level.",
+          "by": [
+            "melih-unsal"
+          ]
+        },
+        {
+          "name": "audacity_export_wav",
+          "description": "Exports the whole project audio as a WAV file into a chosen folder under a chosen file name, replacing any existing file with that name. Returns no output on screen; the Audacity window is shown again once the export is written.",
+          "by": [
+            "melih-unsal"
+          ]
+        },
+        {
+          "name": "audacity_generate_white_noise",
+          "description": "Generates white noise of a chosen amplitude as a new audio track using the Generate Noise dialog. Returns the audio track with the noise in it.",
+          "by": [
+            "melih-unsal"
+          ]
+        }
+      ],
+      "contributors": [
+        {
+          "github": "melih-unsal",
+          "tools": 4
+        }
+      ],
+      "verified_at": "2026-12-24",
+      "files": [
+        "badge.json",
+        "badge.svg",
+        "contributors.json",
+        "mcp_server/ns_runtime.py",
+        "mcp_server/requirements.txt",
+        "mcp_server/server.py",
+        "mcp_server/tests/pytest.ini",
+        "mcp_server/tests/test_audacity_tools.py",
+        "mcp_server/tool_specs.json",
+        "report.md",
+        "skills/audacity-export-wav/SKILL.md",
+        "skills/audacity-generate-sine-tone/SKILL.md",
+        "skills/audacity-generate-white-noise/SKILL.md",
+        "skills/audacity-normalize/SKILL.md"
+      ],
+      "sha256": {
+        "badge.json": "df740c45799683224a63eddfa94373cb0be784a748a19b93aa03dfe18b8017ab",
+        "badge.svg": "ced590bb4fcdb896bd2ad1977e6ecd7d829914a8bd1dfe218043e79b7d4cae68",
+        "contributors.json": "f33659007614497ba562b60ffb7e099c164ce0dfda8fe3971d3db8fd502d65b7",
+        "mcp_server/ns_runtime.py": "d77d125fffbe1fd11ff45ff9173b5f1eb61d60d94834802cbbaae954e7161c0b",
+        "mcp_server/requirements.txt": "92ec64cdffd761d398228fee785a418c7bd39a1ab24e7e0b61457ebb9e57c30d",
+        "mcp_server/server.py": "2f8150ef7e973b059313bb2e96a891fc70043184611486cab7f8d5f0f9297e4b",
+        "mcp_server/tests/pytest.ini": "cebdc9ab7501b884aefd675a8312e9c55e7d4c92d6fe930b72b5c60aa92edd44",
+        "mcp_server/tests/test_audacity_tools.py": "e64057aed16873a4e9d8b6bb041ea6c0bdddbc5925982db1d337a712c83eb319",
+        "mcp_server/tool_specs.json": "8240a4cdaf7850200b3f9f023c9b3b61b3574188b9305098319de40e41a53015",
+        "report.md": "d24189a13f216b41cec19c7ffa45ed47845d9c54bbc3e5d8a06805a09e6ef759",
+        "skills/audacity-export-wav/SKILL.md": "f6c9c53fa860c174274212f0575638ced9b1b0d8ced1417e604efed84b2e7aa2",
+        "skills/audacity-generate-sine-tone/SKILL.md": "c35887bb42bf6333f777ee9bf4dcc86a15987e56a52266c455f29adaff4b8b5f",
+        "skills/audacity-generate-white-noise/SKILL.md": "850ee2b8fe043ac2c7724fa8689f38a7582b6fd10162faa182118a7288e9b8b8",
+        "skills/audacity-normalize/SKILL.md": "4eef87ef3b3ea739b940f694ea1b35b481a0352f40bb7c3e02ab74ff8e5e71db"
       }
     },
     {
@@ -2099,7 +2176,7 @@
         "badge.json": "983d720828caf0c5920135342906ea8025d1316fee86ef28f917ef8172ba0e1b",
         "badge.svg": "1cad3532db82807aa6b0ef6b18db5bafa1e884e13d14f42ffa6cdec857a51daf",
         "contributors.json": "7ff29ef78c62a67d7f2f07d0a170fcc42158583e60493b0a95a0ef6c9eebef1c",
-        "mcp_server/ns_runtime.py": "d19c1e0297223e0343be1ddf3f3a5f3a06f888a84bf63025faaf32f978c1dcca",
+        "mcp_server/ns_runtime.py": "d77d125fffbe1fd11ff45ff9173b5f1eb61d60d94834802cbbaae954e7161c0b",
         "mcp_server/requirements.txt": "92ec64cdffd761d398228fee785a418c7bd39a1ab24e7e0b61457ebb9e57c30d",
         "mcp_server/server.py": "a220dc44102f36cee4d9fb47cad5bf8a2a45f64c821f996a49414589ffa589ee",
         "mcp_server/tests/pytest.ini": "cebdc9ab7501b884aefd675a8312e9c55e7d4c92d6fe930b72b5c60aa92edd44",
@@ -2127,7 +2204,7 @@
       "title": "Inkscape",
       "kind": "desktop",
       "platform": "linux",
-      "launch": "mkdir -p \"$HOME/.config/inkscape\"; printf '<inkscape version=\"1\"><group id=\"options\"><group id=\"boot\" enabled=\"0\"/></group></inkscape>' > \"$HOME/.config/inkscape/preferences.xml\"; inkscape",
+      "launch": "mkdir -p \"$HOME/.config/inkscape\"; [ -e \"$HOME/.config/inkscape/preferences.xml\" ] || printf '<inkscape version=\"1\"><group id=\"options\"><group id=\"boot\" enabled=\"0\"/></group></inkscape>' > \"$HOME/.config/inkscape/preferences.xml\"; inkscape",
       "about": "Learn the vector drawing program: making a QR code, the size and place of what is selected, the size of the page, and exporting the drawing as a picture.",
       "tools": [
         {
@@ -2185,12 +2262,26 @@
           "by": [
             "melih-unsal"
           ]
+        },
+        {
+          "name": "inkscape_set_page_size",
+          "description": "Sets the width and height of the page in Inkscape's Document Properties. Returns the document with the page set to the given size.",
+          "by": [
+            "melih-unsal"
+          ]
+        },
+        {
+          "name": "inkscape_set_opacity_of_all_objects",
+          "description": "Selects all objects in the open Inkscape document and sets their opacity to a given percentage. Returns the document with every object at that opacity.",
+          "by": [
+            "melih-unsal"
+          ]
         }
       ],
       "contributors": [
         {
           "github": "melih-unsal",
-          "tools": 8
+          "tools": 10
         }
       ],
       "verified_at": "2026-12-24",
@@ -2212,19 +2303,21 @@
         "skills/inkscape-move-to/SKILL.md",
         "skills/inkscape-rotate-drawing/SKILL.md",
         "skills/inkscape-save-as/SKILL.md",
+        "skills/inkscape-set-opacity-of-all-objects/SKILL.md",
+        "skills/inkscape-set-page-size/SKILL.md",
         "skills/inkscape-set-size/SKILL.md"
       ],
       "sha256": {
-        "badge.json": "f4e34b1b86d51e36cc1d2257fefedd7689902abe7a203820a07d4b24224f1878",
-        "badge.svg": "ab710a2d08fd8766a0e4ad53ae40788b878a584d2d35758bc6db5303be7160e2",
-        "contributors.json": "a0a7419ac5971c76703c533d647c44073d2c6558d4fc514567e160dd1ff3ee98",
-        "mcp_server/ns_runtime.py": "d19c1e0297223e0343be1ddf3f3a5f3a06f888a84bf63025faaf32f978c1dcca",
+        "badge.json": "6117eb223dbfd27de2982ae527cf2375419973965aa65b3e8087f28712e2084b",
+        "badge.svg": "fa967ac7e9b893383daf9d61c6e1ffb0e28534cdf57bbca1fdc0937d36dc5b2a",
+        "contributors.json": "67840d18130ad36eeb18568e179756d2ee5353f44463b29d0a154786e60a38b5",
+        "mcp_server/ns_runtime.py": "d77d125fffbe1fd11ff45ff9173b5f1eb61d60d94834802cbbaae954e7161c0b",
         "mcp_server/requirements.txt": "92ec64cdffd761d398228fee785a418c7bd39a1ab24e7e0b61457ebb9e57c30d",
-        "mcp_server/server.py": "bd1b7b5773c0d63f3b8a18a9f26fb700cc9784346816a388183685a805bd5a85",
+        "mcp_server/server.py": "07a67c9f7749957687a562fc55989fdf79273e9651fe2c734f6e6314325e3df0",
         "mcp_server/tests/pytest.ini": "cebdc9ab7501b884aefd675a8312e9c55e7d4c92d6fe930b72b5c60aa92edd44",
-        "mcp_server/tests/test_inkscape_tools.py": "cacd87c8ecce24c744bff1eee959030efa94c78b60b89db1ac4ae9a2097487b1",
-        "mcp_server/tool_specs.json": "d25082235e016a53d53bb57e97f79ffe727704275c129be1665cc3eed261b12b",
-        "report.md": "264058604f906a14ab7cadd11f50e889c77cf364027e9557fb5953a86e2f70df",
+        "mcp_server/tests/test_inkscape_tools.py": "7b372a02b7f902f29514f4627d2bcb554c7d23d24ac440078b36348f528c7165",
+        "mcp_server/tool_specs.json": "25894c2ef8ac48f6b97e9dde9a8949057922dc24f7cc92353f91fb5efd70e600",
+        "report.md": "01820faa854258e0531d646ab9d65bdf31ba8868612a5f31172429c9e4db4696",
         "skills/inkscape-export-png/SKILL.md": "5b2b84fb609f37d18cc77f59862af0a55236b36024d191790e8f3a3d2d9e95fe",
         "skills/inkscape-fit-page-to-drawing/SKILL.md": "d97adb41f7137c6a796e4aa558b59f1ccd555e9820ef1dfd3189e7d33ada9f0f",
         "skills/inkscape-make-calendar/SKILL.md": "e92638322245d75b7e2b21851b443a8d91a5c52472e3f69c3b11c067ad304a7d",
@@ -2232,6 +2325,8 @@
         "skills/inkscape-move-to/SKILL.md": "8d0bfa482bb224f1d871939839ca86edc0b8d140a4c12a57c5a5dcac6b7ea2be",
         "skills/inkscape-rotate-drawing/SKILL.md": "6135b48daae4d092200ad1b3692fb895140ed35eff4728784b9f3a80af54ff55",
         "skills/inkscape-save-as/SKILL.md": "a316fe0ac5dbc55f5e9ea287d179e60b20c80057c60fd58f112387fb3f4d4b78",
+        "skills/inkscape-set-opacity-of-all-objects/SKILL.md": "e51a3a6e410e3d162136b4d4d522c3d8746090657655d4f2b6b47de78187b413",
+        "skills/inkscape-set-page-size/SKILL.md": "c96221e547f8286d5356ab3db16c632455d48cb56cfac667b33ab7c2df7d061a",
         "skills/inkscape-set-size/SKILL.md": "f1e21d020a9de45a500bf932c693952a45d260893d70572e6fcfb66a31a60019"
       }
     },
@@ -2376,7 +2471,7 @@
         "badge.json": "92020a5f323cc03d4ea9539e478e88d363386d7a6ef37fc35c49fa9a92c79470",
         "badge.svg": "6014ad27e65bed79fdf468bafba3d7ce84a0cfe3b8ef3bcf54b8b810ad4321d8",
         "contributors.json": "25e66459b49428fc32a3bcbedcad905c0f091b000df25150a269f9f74ac244db",
-        "mcp_server/ns_runtime.py": "d19c1e0297223e0343be1ddf3f3a5f3a06f888a84bf63025faaf32f978c1dcca",
+        "mcp_server/ns_runtime.py": "d77d125fffbe1fd11ff45ff9173b5f1eb61d60d94834802cbbaae954e7161c0b",
         "mcp_server/requirements.txt": "92ec64cdffd761d398228fee785a418c7bd39a1ab24e7e0b61457ebb9e57c30d",
         "mcp_server/server.py": "2fb7bda0654879d51e9d0f76cd72a9ed78ff558534d51df7e80960c76d7cbd62",
         "mcp_server/tests/pytest.ini": "cebdc9ab7501b884aefd675a8312e9c55e7d4c92d6fe930b72b5c60aa92edd44",
@@ -2478,7 +2573,7 @@
         "badge.json": "65412d184900238f898725a7db252c94a4c187daa7c733c95819191dd0ef43f6",
         "badge.svg": "27cf8c4a9b47290c6c4f667517c52eced6d9afc908cba0ace78db0647cad6d85",
         "contributors.json": "4bdd958ee7e8d0f8d22a24047543af3ee70cbdef29e3c4fdb91339fe5166a1c7",
-        "mcp_server/ns_runtime.py": "d19c1e0297223e0343be1ddf3f3a5f3a06f888a84bf63025faaf32f978c1dcca",
+        "mcp_server/ns_runtime.py": "d77d125fffbe1fd11ff45ff9173b5f1eb61d60d94834802cbbaae954e7161c0b",
         "mcp_server/requirements.txt": "92ec64cdffd761d398228fee785a418c7bd39a1ab24e7e0b61457ebb9e57c30d",
         "mcp_server/server.py": "bf8b78da945c779f4f3c5c43ec73c91b7818a4fa066e09e812ba50034e02fb19",
         "mcp_server/tests/pytest.ini": "cebdc9ab7501b884aefd675a8312e9c55e7d4c92d6fe930b72b5c60aa92edd44",
@@ -2830,6 +2925,92 @@
       }
     },
     {
+      "name": "obs",
+      "title": "OBS Studio",
+      "kind": "desktop",
+      "platform": "linux",
+      "launch": "mkdir -p \"$HOME/.config/obs-studio\"; [ -e \"$HOME/.config/obs-studio/global.ini\" ] || printf '[General]\\nFirstRun=true\\nEnableAutoUpdates=false\\n' > \"$HOME/.config/obs-studio/global.ini\"; obs --multi --disable-shutdown-check --disable-updater --disable-missing-files-check",
+      "about": "Learn the recording and streaming studio: adding scenes and sources, scene collections and profiles, and studio mode. Never start a stream.",
+      "tools": [
+        {
+          "name": "obs_add_text_source",
+          "description": "Adds a text source with the given name and text to the current scene of OBS Studio and shows it on the canvas. Returns the new source in the Sources list with its text set.",
+          "by": [
+            "melih-unsal"
+          ]
+        },
+        {
+          "name": "obs_create_scene_collection",
+          "description": "Creates a new OBS scene collection with the given name through the Scene Collection menu and switches to it. Returns the app showing the new collection as the active one.",
+          "by": [
+            "melih-unsal"
+          ]
+        },
+        {
+          "name": "obs_add_scene",
+          "description": "Adds a new scene with the given name to the Scenes panel of OBS Studio and lists it there. Returns the updated list of scenes.",
+          "by": [
+            "melih-unsal"
+          ]
+        },
+        {
+          "name": "obs_turn_on_studio_mode",
+          "description": "Turns Studio Mode on in OBS Studio by clicking its checkbox in the Controls dock, which shows the preview and program panes side by side. Returns the app with Studio Mode enabled.",
+          "by": [
+            "melih-unsal"
+          ]
+        },
+        {
+          "name": "obs_create_profile",
+          "description": "Creates a new OBS Studio profile with the given name from the Profile menu, without the auto-configuration wizard. Returns the app with the new profile active.",
+          "by": [
+            "melih-unsal"
+          ]
+        }
+      ],
+      "contributors": [
+        {
+          "github": "melih-unsal",
+          "tools": 5
+        }
+      ],
+      "verified_at": "2026-12-24",
+      "files": [
+        "badge.json",
+        "badge.svg",
+        "contributors.json",
+        "mcp_server/ns_runtime.py",
+        "mcp_server/requirements.txt",
+        "mcp_server/server.py",
+        "mcp_server/tests/pytest.ini",
+        "mcp_server/tests/test_obs_tools.py",
+        "mcp_server/tool_specs.json",
+        "report.md",
+        "skills/obs-add-scene/SKILL.md",
+        "skills/obs-add-text-source/SKILL.md",
+        "skills/obs-create-profile/SKILL.md",
+        "skills/obs-create-scene-collection/SKILL.md",
+        "skills/obs-turn-on-studio-mode/SKILL.md"
+      ],
+      "sha256": {
+        "badge.json": "8614f9dbeaf665cd9bbc82c5b07d5d51995264766da9f3563faef0c011c4ca87",
+        "badge.svg": "df4a79c2548441fe29910a80a06e507ba27ae8850b065d36dacb34477dcb33dd",
+        "contributors.json": "f3f500cd118c1ef132521909db322676a91ab2030d06d65b03fe26b120635563",
+        "mcp_server/ns_runtime.py": "d77d125fffbe1fd11ff45ff9173b5f1eb61d60d94834802cbbaae954e7161c0b",
+        "mcp_server/requirements.txt": "92ec64cdffd761d398228fee785a418c7bd39a1ab24e7e0b61457ebb9e57c30d",
+        "mcp_server/server.py": "c7cd09c83c2fc02d40d3e7c2f9e7ce9d68c5b750e466e6066281ea81f8759def",
+        "mcp_server/tests/pytest.ini": "cebdc9ab7501b884aefd675a8312e9c55e7d4c92d6fe930b72b5c60aa92edd44",
+        "mcp_server/tests/test_obs_tools.py": "27b4a93814ce4b6cb52873f0054f82bf9b661e66ef5c91eca5597b4494c7a7ef",
+        "mcp_server/tool_specs.json": "7fc99c42839951a44ce1a4c315b4df37006a20c0faaab826284ddcfde12ce9a9",
+        "report.md": "dc8e8f27a7a4b7361230035d6505c088e4d2311e91c6cf93c653976d1a8760c8",
+        "skills/obs-add-scene/SKILL.md": "0aab147f3a95c7f2d2dabce514208f51d6b113283ff06e4db3fdae490a1f2a78",
+        "skills/obs-add-text-source/SKILL.md": "28ffe632c98f437113ab1dd18b095d9ae7c425c1dc24c0f1d84967e84d53ea32",
+        "skills/obs-create-profile/SKILL.md": "a7646236e1441e5f128706b931347e25524107c85d400ffa84d3bb9d66eb9a29",
+        "skills/obs-create-scene-collection/SKILL.md": "c1aecffaf8aa5b9dcff58de4cd214d96ca29e63435d7bd1df36876cefeb5bd1b",
+        "skills/obs-turn-on-studio-mode/SKILL.md": "89c1f5a119e70dcb9647dd9cfe882002eecc053ea56f6c490abfdd71f2d0fd01"
+      }
+    },
+    {
       "name": "openrocket",
       "title": "OpenRocket",
       "kind": "desktop",
@@ -3116,7 +3297,7 @@
         "badge.json": "80596e3df5f5670f7c3b75df3018aa183befba8ee777a9893827a4cfe45a8e39",
         "badge.svg": "1580b5ab4eea8bdc6368c5a4398df8a1f4418d957a5a540d83e8b3b119fc52af",
         "contributors.json": "d13b2309a76da8bf1e68d93baf7225e4f46506b8fa2129e49cae4c7e99832a45",
-        "mcp_server/ns_runtime.py": "d19c1e0297223e0343be1ddf3f3a5f3a06f888a84bf63025faaf32f978c1dcca",
+        "mcp_server/ns_runtime.py": "d77d125fffbe1fd11ff45ff9173b5f1eb61d60d94834802cbbaae954e7161c0b",
         "mcp_server/requirements.txt": "92ec64cdffd761d398228fee785a418c7bd39a1ab24e7e0b61457ebb9e57c30d",
         "mcp_server/server.py": "7dd03635cfd25995a445289d175c92e6080bc4267bf6d6d63967549efaf6d3f4",
         "mcp_server/tests/pytest.ini": "cebdc9ab7501b884aefd675a8312e9c55e7d4c92d6fe930b72b5c60aa92edd44",
@@ -3532,7 +3713,7 @@
         "badge.json": "5bfeba781c8ba7daa2ee282c719c655395bd9c0399c8dc8bcbc6668bf0dfea24",
         "badge.svg": "78e6d610a4d176a41f1c0c747ea8c7eb4d726b3609dbc78d2f590124e723a10b",
         "contributors.json": "30f8ff770838c5e51826f6c251cfbd8ed2eea5d70395ca9691454f0c6d6ea3c8",
-        "mcp_server/ns_runtime.py": "d19c1e0297223e0343be1ddf3f3a5f3a06f888a84bf63025faaf32f978c1dcca",
+        "mcp_server/ns_runtime.py": "d77d125fffbe1fd11ff45ff9173b5f1eb61d60d94834802cbbaae954e7161c0b",
         "mcp_server/requirements.txt": "92ec64cdffd761d398228fee785a418c7bd39a1ab24e7e0b61457ebb9e57c30d",
         "mcp_server/server.py": "8ba5f1f5dd2857bc36c1ebd7bc6a72cbcb64907a2aadb24114d450c40b4eb014",
         "mcp_server/tests/pytest.ini": "cebdc9ab7501b884aefd675a8312e9c55e7d4c92d6fe930b72b5c60aa92edd44",

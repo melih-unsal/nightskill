@@ -49,7 +49,7 @@ from urllib.parse import urlparse
 
 import httpx
 
-VERSION = "0.9.15"  # of the nightskill this file came with (tests/test_updates.py: the package's own)
+VERSION = "0.9.16"  # of the nightskill this file came with (tests/test_updates.py: the package's own)
 SANDBOX_URL = os.environ.get("NIGHTSKILL_SANDBOX_URL", "http://localhost:7001").rstrip("/")
 _launched: set[str] = set()
 _moved_to = ""  # the daemon this process found on the next port, when the one at the usual address runs other apps
@@ -1630,7 +1630,8 @@ def _run_steps(steps: list[dict[str, Any]], params: dict[str, Any]) -> str:
             raise ToolError(f"unknown step op {op}")
         _trace_step()
         if _replaces and op in ("click", "key") and i > 1 and not _answers(steps[i:]) and any(
-                st.get("op") == "type" and _fill(st.get("text"), params) in _replaces for st in steps[:i]):
+                st.get("op") == "type" and any(_fill(st.get("text"), params) in (p, Path(p).name) for p in _replaces)
+                for st in steps[:i]):
             _replace_file()
         if not _settled:
             time.sleep(float(os.environ.get("NIGHTSKILL_STEP_DELAY", "0.15")))
@@ -1840,12 +1841,29 @@ def _colors(path: Path) -> str:
     return f"average color #{r:02x}{g:02x}{b:02x} ({color_name(r, g, b)}){flat}"
 
 
+def _pages(path: Path) -> str:
+    """How many pages a saved PDF has: "one page" was asked for, and the chart was on the second one. "" when it is no
+    PDF or does not tell."""
+    try:
+        if path.stat().st_size > 50_000_000 or not (data := path.read_bytes()).startswith(b"%PDF"):
+            return ""
+    except OSError:
+        return ""
+    import zlib
+
+    for m in re.finditer(rb"/ObjStm\b.*?stream\r?\n", data, re.S):  # newer files keep their page objects compressed
+        with contextlib.suppress(zlib.error):
+            data += zlib.decompressobj().decompress(data[m.end():])
+    n = len(re.findall(rb"/Type\s*/Page\b", data))
+    return f"{n} page{'s' if n != 1 else ''}" if n else ""
+
+
 def saved_note(files: dict[str, int | None]) -> str:
     """What the tool's check found for each file it saved: the agent need not look at the file itself."""
     lines = []
     for path in files:
         p = Path(path)
-        size, px, colors = p.stat().st_size, _pixels(p), _colors(p)
+        size, px, colors = p.stat().st_size, _pixels(p) or _pages(p), _colors(p)
         lines.append(f"Saved {path}: {px + ', ' if px else ''}{size:,} bytes, {colors + ', ' if colors else ''}"
                      "written just now (checked by nightskill).")
     return "\n".join(lines)
@@ -1853,13 +1871,17 @@ def saved_note(files: dict[str, int | None]) -> str:
 
 def files_to_write(spec: dict[str, Any], params: dict[str, Any]) -> dict[str, int | None]:
     """The files a tool that saves or exports types the path of, with their change time before it runs (None:
-    not there yet). Only full paths on this computer: a bare name lands in the dialog's folder."""
+    not there yet). Only full paths on this computer: a bare name lands in the dialog's folder. That folder may be
+    typed as well, in a field of its own (Audacity's "Folder" and "File Name")."""
     if not WRITES_RX.search(f"{spec.get('name', '')} {spec.get('description', '')}"):
         return {}
     typed = {m for st in spec["steps"] if st.get("op") == "type" for m in re.findall(r"\{(\w+)\}", st.get("text") or "")}
     out: dict[str, int | None] = {}
-    for name in typed:
-        path = Path(str(params.get(name) or "")).expanduser()
+    paths = [Path(str(params.get(name) or "")).expanduser() for name in typed]
+    folders = [p for p in paths if p.is_absolute() and p.is_dir()]
+    if len(folders) == 1:
+        paths = [folders[0] / p if len(p.parts) == 1 and p.suffix else p for p in paths if p != folders[0]]
+    for path in paths:
         if path.is_absolute() and path.parent.is_dir():
             out[str(path)] = path.stat().st_mtime_ns if path.exists() else None
     if out and not _same_machine():
@@ -1907,6 +1929,21 @@ def _asks(window: str) -> str:
     except Exception:  # noqa: BLE001 - only a hint
         return ""
     return f", with the buttons {', '.join(map(repr, buttons))}" if 0 < len(buttons) <= 6 else ""
+
+
+_WAITS = re.compile(r"^_?(ok|apply|save|cancel|dismiss|yes|no|continue|next|finish|discard|replace|overwrite|open|create|"
+                    r"insert|import|export|add|delete|print|submit|send|run|start|go|rename|convert)\b", re.I)
+
+
+def sets_at_once(window: str) -> bool:
+    """Whether a window that is still open waits for nothing: it has fields, and no button that would confirm or cancel
+    them. What is set in it is in effect at once (Inkscape's Document Properties), so the tool is done and closes it."""
+    try:
+        controls = [e for e in snapshot().get("elements", []) if e.get("window") == window]
+    except Exception:  # noqa: BLE001 - then it counts as one that waits
+        return False
+    fields = [e for e in controls if e["role"] in (*_VALUE_ROLES, "check box", "checkbox", "radio button", "radio", "slider")]
+    return bool(fields) and not any("button" in e["role"] and _WAITS.match((e.get("name") or "").strip()) for e in controls)
 
 
 def _said(window: str, spec: dict[str, Any]) -> str:
@@ -2076,6 +2113,9 @@ def _with_known_tables(before: dict[str, Any], after: dict[str, Any]) -> dict[st
     return {**before, "tables": [*(before.get("tables") or []), *known]}
 
 
+SAME = "no control, table or window the app shows is different after the call"
+
+
 def explain(before: dict[str, Any] | None, after: dict[str, Any] | None) -> str:
     """One line on what the call did: what its steps set, then what else changed on the screen. "" when it cannot
     tell: a table that shows for the first time has nothing to be compared with."""
@@ -2089,7 +2129,7 @@ def explain(before: dict[str, Any] | None, after: dict[str, Any] | None) -> str:
     if not parts and new_table:
         return ""
     if not parts:
-        return "no control, table or window the app shows is different after the call"
+        return SAME
     line = "; ".join(dict.fromkeys(parts))
     return line if len(line) <= EXPLAIN_MAX else line[:EXPLAIN_MAX - 4].rsplit("; ", 1)[0] + "; ..."
 
@@ -2125,6 +2165,8 @@ def check_done(spec: dict[str, Any], before: tuple[list[str], str] | None, files
     if window and (said := _said(window, spec)):
         raise ToolError(f"{REFUSED}, {window!r}: {said[:300]}")
     if window and not files and only_looked(spec) and close_opened(before):
+        return False
+    if window and sets_at_once(window) and close_opened(before):
         return False
     if window:
         raise ToolError(f"every step ran, but the window {window!r} is still open{_asks(window)}: the app did not finish")
@@ -2248,6 +2290,64 @@ def read_before(app: dict[str, Any], spec: dict[str, Any], params: dict[str, Any
         return _read(reads[-1], params)
     except Exception:  # noqa: BLE001 - the control appears only after the tool acts
         return None
+
+
+def _shot() -> bytes | None:
+    try:
+        with _client() as c:
+            r = c.get("/screenshot")
+            r.raise_for_status()
+            return r.content
+    except Exception:  # noqa: BLE001 - only an observation
+        return None
+
+
+def drawn_note(blank: bytes | None, wait: float = 3.0) -> str:
+    """What an agent is told after a tool whose effect no text shows (a sound wave, a shape), instead of "nothing is
+    different"."""
+    end = time.monotonic() + wait
+    while blank is not None and (now := _shot()) is not None:
+        try:
+            changed = drew(blank, now)
+        except ImportError:  # a server that runs without Pillow
+            return ""
+        if changed:
+            return "the picture in the window changed (compared by nightskill)"
+        if time.monotonic() > end:
+            return "the picture in the window is the same as before the call"
+        time.sleep(0.4)
+    return ""
+
+
+def picture() -> bytes:
+    """What the app looks like once it stands still, for a test of a tool whose effect is only drawn: a window that is
+    still being painted would count as the effect."""
+    last = b""
+    for _ in range(8):
+        time.sleep(1.0)
+        with _client() as c:
+            r = c.get("/screenshot")
+            r.raise_for_status()
+        if last and not drew(last, r.content):
+            break
+        last = r.content
+    return r.content
+
+
+DRAWN = 300  # pixels: a caret is some 30, a word of a title is several hundred
+
+
+def drew(one: bytes, two: bytes, least: int = DRAWN) -> bool:
+    """Whether two pictures of the screen show something else: more than a caret that blinks or the digits of a clock."""
+    import io
+
+    from PIL import Image, ImageChops
+
+    a, b = (Image.open(io.BytesIO(p)).convert("L") for p in (one, two))
+    if a.size != b.size:
+        return True
+    changed = ImageChops.difference(a, b).point(lambda v: 255 if v > 40 else 0)
+    return changed.histogram()[255] >= least
 
 
 FAILURES = Path(__file__).resolve().parent / "failures.jsonl"
@@ -2850,6 +2950,8 @@ def _run_tool(app: dict[str, Any], spec: dict[str, Any], params: dict[str, Any])
         before = (list(first.get("windows") or []), first.get("window_title") or "") if first else None
         files = files_to_write(spec, params)
         _replaces[:] = [p for p, was in files.items() if was is not None]
+        drawn = tell and app.get("kind") != "web" and any(t.get("drawn") for t in spec.get("tests") or [])
+        blank = _shot() if drawn else None
         out = (run_outward if spec.get("untested") else run_steps)(chosen(spec, prepared(spec), params), params)
         reads = [st for st in spec["steps"] if st.get("op") == "read"]
         if check_done(spec, before, files) and reads and (reads[-1].get("source") or "text0") in ("window", "text0"):
@@ -2861,6 +2963,8 @@ def _run_tool(app: dict[str, Any], spec: dict[str, Any], params: dict[str, Any])
         if tell:
             # The look for a window left open was a moment ago, and nothing was done since: the same screen.
             _explanation = explain(first, _seen[1] if _seen and time.monotonic() - _seen[0] < 0.5 else _look())
+            if drawn and (note := drawn_note(blank)):
+                _explanation = note if _explanation == SAME else f"{_explanation}; {note}"
     except ToolError as exc:
         # The sandbox answered, the app did not do what the tool expects: the app may have changed.
         if _trace is not None:

@@ -40,8 +40,10 @@ cent, and each tool passed its tests on a fresh copy of the app:
 | --- | ---: | --- |
 | [LibreOffice Calc](https://github.com/melih-unsal/nightskill/blob/main/outputs/libreoffice-calc/report.md) | **13** | write and read a table, chart, sort, filter, number format, page orientation, save, export to PDF and CSV |
 | [HomeBank](https://github.com/melih-unsal/nightskill/blob/main/outputs/homebank/report.md) | **14** | add a transaction, spending per category |
-| [Inkscape](https://github.com/melih-unsal/nightskill/blob/main/outputs/inkscape/report.md) | **8** | QR code, calendar, size, position, rotate, fit the page, save, export to PNG |
+| [Inkscape](https://github.com/melih-unsal/nightskill/blob/main/outputs/inkscape/report.md) | **10** | QR code, calendar, size, position, rotate, opacity, page size, fit the page, save, export to PNG |
 | [LibreOffice Impress](https://github.com/melih-unsal/nightskill/blob/main/outputs/libreoffice-impress/report.md) | **6** | title slide, new slide, layout, table, save, export to PDF |
+| [OBS Studio](https://github.com/melih-unsal/nightskill/blob/main/outputs/obs/report.md) | **5** | scene, text source, scene collection, profile, studio mode |
+| [Audacity](https://github.com/melih-unsal/nightskill/blob/main/outputs/audacity/report.md) | **4** | tone, noise, normalize, export to WAV |
 
 The runs in the 0.7 videos are newer, in lite mode with no Docker: Todo gave 8 verified tools for $0.08 and
 Galculator 12 for $0.27.

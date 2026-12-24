@@ -102,6 +102,23 @@ claude mcp add nightskill-teach -- nightskill teach --mcp
 - **Codex does not give up on the tests.** It waits 60 seconds for a tool; `save_tool` now answers after 40 at the
   latest, and the new `test_result` brings the rest.
 
+## 0.9.16: teach reaches more of a desktop app
+
+- **OBS Studio (5 tools) and Audacity (4) are new in the hub**, and Inkscape can set the size of the page and the opacity of the
+  objects (10 now).
+- **Controls that were invisible before.** The menu that opens from a button in Qt apps (OBS), two buttons with the same name in
+  two panels (now "Add" and "Add (Sources)"), and a field whose label sits in a box of its own (Inkscape's opacity).
+- **`teach` proves what an app only draws**, such as a sound wave, by comparing the picture before and after. The tool then
+  tells the agent that the picture changed.
+- **A settings window without an OK button** counts as done when its values are set, and is closed.
+- **A window whose title changes is the same window.** Before, a lesson that switched to another project closed the app at its
+  end, and the settings it left behind made the test fail.
+- **A check box is left as it was shown.** An app may remember it (OBS does), and the next call would have clicked it back.
+- **A tool that saves a PDF says how many pages it has.** "I wanted one page" is now something the agent can check.
+- **`nightskill hub` never cuts a date in half.**
+- [The same message in OpenClaw with and without nightskill](../examples.md#one-message-two-apps-openclaw), three runs each:
+  $0.005 instead of $0.055, and 1:28 instead of 2:09 minutes.
+
 ## 0.9.15: OpenClaw, stronger office apps and a report on Telegram
 
 - **OpenClaw is an agent like the others.** `nightskill install homebank --agent openclaw` gives it the tools of an app: one skill
