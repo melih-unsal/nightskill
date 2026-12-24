@@ -8,6 +8,7 @@ so they all run on one dedicated thread.
 from __future__ import annotations
 
 import asyncio
+import contextlib
 import hashlib
 import html
 import io
@@ -435,6 +436,25 @@ def type_in_cells(text: str) -> None:
             xdotool("key", "--clearmodifiers", "Delete", "Tab" if n < len(cells) - 1 else "Return")
 
 
+def own_home() -> bool:
+    """Whether the apps run with a HOME of nightskill's (a private desktop, the sandbox container), not yours."""
+    return "private-desktop" in Path.home().parts or "DESKTOP_SLOTS" in os.environ
+
+
+def settings_of(app: dict[str, Any]) -> str:
+    """The command that writes the settings an app starts with (`prepare` in config/apps.yaml). Tools that were rendered
+    before the app had one bring none: then it is the one of the app of that name with the same command."""
+    if app.get("prepare"):
+        return str(app["prepare"])
+    from nightskill.config import load_apps_config
+
+    try:
+        known = load_apps_config().get(app.get("name") or "") or {}
+    except Exception:  # noqa: BLE001 - the file of apps cannot be read: the app starts with its defaults
+        return ""
+    return str(known.get("prepare") or "") if known.get("launch") == app.get("launch") else ""
+
+
 class LinuxAtspiDriver(UIDriver):
     name = "atspi"
 
@@ -473,6 +493,10 @@ class LinuxAtspiDriver(UIDriver):
         self._last, self._last_ts = [], 0.0
         cmd = self.app["launch"]
         env = {**os.environ, "GTK_MODULES": "gail:atk-bridge", "NO_AT_BRIDGE": "0", "GTK_A11Y": "atspi"}
+        if (prepare := settings_of(self.app)) and own_home():
+            # Settings the app starts with. A failure leaves its defaults, so the app still opens.
+            with contextlib.suppress(subprocess.SubprocessError, OSError):
+                subprocess.run(["bash", "-c", prepare], env=env, capture_output=True, timeout=20)
         env["JAVA_TOOL_OPTIONS"] = f"{_java_options(env.get('HOME', ''))} {env.get('JAVA_TOOL_OPTIONS', '')}".strip()  # yours, last, win
         err_log = tempfile.TemporaryFile()
         self.proc = subprocess.Popen(

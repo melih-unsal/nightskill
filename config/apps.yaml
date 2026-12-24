@@ -62,6 +62,15 @@ apps:
     title: LibreOffice Calc
     install_hint: install it with your package manager (apt install libreoffice-calc libreoffice-gtk3); in the desktop image set INSTALL_LIBREOFFICE=true in .env and run docker compose build desktop
     kind: desktop
+    # An agent's text stays as it wrote it: LibreOffice makes a long dash of " - ", "the" of "teh", a capital of the
+    # first letter. In nightskill's own desktop all of its AutoCorrect is off; your own settings are not touched.
+    prepare: &as_typed >-
+      X="$HOME/.config/libreoffice/4/user/registrymodifications.xcu"; grep -qs '"ChangeDash"' "$X" && exit;
+      [ -s "$X" ] || { mkdir -p "${X%/*}"; echo '<oor:items xmlns:oor="http://openoffice.org/2001/registry"></oor:items>' > "$X"; };
+      I=$(for k in UseReplacementTable TwoCapitalsAtStart CapitalAtStartSentence ChangeUnderlineWeight SetInetAttribute
+      SetDOIAttribute ChangeOrdinalNumber ChangeDash AddNonBreakingSpace RemoveDoubleSpaces CorrectAccidentalCapsLock
+      ReplaceSingleQuote ReplaceDoubleQuote; do printf '%s' "<item oor:path=\"/org.openoffice.Office.Common/AutoCorrect\"><prop oor:name=\"$k\" oor:op=\"fuse\"><value>false</value></prop></item>"; done);
+      sed -i "s#</oor:items>#$I&#" "$X"
     launch: libreoffice --calc --norestore --nologo
     process: soffice.bin
     atspi_name: soffice
@@ -131,6 +140,7 @@ apps:
     title: LibreOffice Writer
     install_hint: the desktop image was built with INSTALL_LIBREOFFICE=false; set it to true in .env and run docker compose build desktop
     kind: desktop
+    prepare: *as_typed
     launch: libreoffice --writer --norestore --nologo
     process: soffice.bin
     atspi_name: soffice
@@ -176,6 +186,7 @@ apps:
     title: LibreOffice Impress
     install_hint: install it with your package manager (apt install libreoffice-impress libreoffice-gtk3)
     kind: desktop
+    prepare: *as_typed
     launch: libreoffice --impress --norestore --nologo
     process: soffice.bin
     atspi_name: soffice

@@ -37,7 +37,8 @@ Everything is documented in [`.env.example`](https://github.com/melih-unsal/nigh
 | `NIGHTSKILL_LOG_FILE` | empty | write the JSON logs to this file instead of stdout |
 
 Apps live in [`config/apps.yaml`](https://github.com/melih-unsal/nightskill/blob/main/config/apps.yaml): how to launch and reset them, the learning goal and
-hints for naming tools. Apps the app finder adds go to `data/apps.user.yaml` in the same format (a name in
+hints for naming tools. `prepare` is a command that writes the settings an app starts with; it runs only in nightskill's own
+desktop, never in your home folder. Apps the app finder adds go to `data/apps.user.yaml` in the same format (a name in
 `config/apps.yaml` wins). `ALLOW_APP_INSTALL` (default `true`, a build argument of the desktop image) lets
 the finder install apps you confirm. Prompts are versioned files in [`nightskill/prompts/`](https://github.com/melih-unsal/nightskill/blob/main/nightskill/prompts); select
 another version with `NIGHTSKILL_PROMPT_<NAME>=v2`.
