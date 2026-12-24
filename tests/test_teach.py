@@ -55,6 +55,13 @@ def test_a_click_right_before_a_key_stays_also_when_it_showed_nothing() -> None:
     assert T.without_keys_lost(menu, {0}) == {0}
 
 
+def test_before_ctrl_a_any_row_of_the_list_will_do() -> None:
+    shown = [S("click", "page tab", "Flight simulations"), S("click", "table row", "Simulation 1"), S("key", keys="ctrl+a"),
+             S("click", "table row", "Simulation 2"), S("click", "push button", "Run simulations")]
+    steps = T.build("rocket", T.Notes(name="run_all", description="d"), shown, set(), "rows", None).steps
+    assert [s.any_row for s in steps] == [None, True, None, None, None, None]
+
+
 def test_the_ok_before_a_second_look_is_not_a_detour() -> None:
     shown = [S("click", "menu item", "Page Style...", before="a", after="b"),
              S("click", "radio button", "Landscape", before="b", after="c", changed=["Landscape: off -> on"]),

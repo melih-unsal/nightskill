@@ -57,6 +57,9 @@ class Step(Lean):
     when: SkipJsonSchema[list[str] | None] = None
     # Set by nightskill too: a click that opens a record of a web list. It fails when two records have the name.
     record: SkipJsonSchema[bool | None] = None
+    # Set by nightskill too: a click on a row that only gives its list the keyboard (ctrl+a comes next). Without a row of
+    # that name the first one does.
+    any_row: SkipJsonSchema[bool | None] = None
 
 
 class Param(Lean):

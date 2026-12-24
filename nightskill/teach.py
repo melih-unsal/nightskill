@@ -378,7 +378,10 @@ def build(app: str, notes: Notes, shown: list[Shown], skip: set[int], source: st
             only = re.findall(r"\{\w+\}", name or "")
             name = only[0] if len(only) == 1 else name
         # A name that holds an argument finds the control of that row; a selector would always find the shown one.
-        steps.append(Step(op=op, role=s.role, name=name, css=_pinned(s, values) if name == s.name else None, text=text, keys=s.keys,
+        after_it = next((k for m, k in kept if m > n), None)
+        any_row = s.op == "click" and s.role in ROW_ROLES and after_it is not None and after_it.op == "key" and \
+            (after_it.keys or "").replace(" ", "").lower() in ("ctrl+a", "control+a", "cmd+a")
+        steps.append(Step(op=op, role=s.role, name=name, any_row=any_row or None, css=_pinned(s, values) if name == s.name else None, text=text, keys=s.keys,
                           clear=s.op == "type", state=None if "toggle" in _snake(notes.name) else ticked(s), optional=saves and s.op == "click" and rt.agrees_to_replace(s.name or "")))
         why = (whys.get(n) or s.why or "").strip().rstrip(".")
         plan.append(_follow(why, values) or "")

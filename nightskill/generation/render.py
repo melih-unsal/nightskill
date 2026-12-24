@@ -68,6 +68,8 @@ def step_text(step: dict[str, Any]) -> str:
         return f"Choose `{step.get('text')}` in {target}"
     if op == "click" and step.get("optional"):
         return f"Click {target} if it shows"
+    if op == "click" and step.get("any_row"):
+        return f"Click {target}, or the first {step.get('role')} when there is none of that name"
     if op == "click" and step.get("state"):
         return f"Turn {target} {step['state']} (click it unless it is {step['state']} already)"
     return f"{op.replace('_', ' ').capitalize()} {target}"
