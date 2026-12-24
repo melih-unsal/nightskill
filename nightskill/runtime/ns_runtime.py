@@ -658,6 +658,37 @@ def _say_yes(before: dict[tuple[str, str], dict[str, Any]], pressed: str, wait: 
         time.sleep(0.25)
 
 
+# The question of an app that saves over a file. The call named that file, so it is answered yes, and the answer says so.
+_replaces: list[str] = []  # the full paths of the running call that hold a file already
+_REPLACE_RX = re.compile(r"\s*_?(replace|overwrite|save anyway|ersetzen|überschreiben|remplacer|écraser|reemplazar|sobrescribir|"
+                         r"sostituisci|sovrascrivi|substituir|değiştir|üzerine yaz)\b", re.I)
+
+
+def _replace_file(wait: float = 1.2) -> bool:
+    """Whether the app asked to replace a file that the running call saves, and was told yes. The question is a window
+    with a few buttons, a No and a Yes among them, that names the file."""
+    end = time.monotonic() + wait
+    while _replaces:
+        snap = snapshot()
+        front = snap.get("window_title")
+        mine = [e for e in snap.get("elements") or [] if e.get("window") == front and e.get("role") in ("push button", "button")
+                and e.get("name")]
+        yes = next((e for e in mine if _REPLACE_RX.match(e["name"])), None) or \
+            next((e for e in mine if _YES_RX.match(e["name"].lstrip("_"))), None)
+        if yes and len(mine) <= 4 and any(_NO_RX.match(e["name"].lstrip("_")) for e in mine):
+            said = " ".join([*(snap.get("messages") or []), *(snap.get("texts") or [])])
+            path = next((p for p in _replaces if Path(p).name in said), None)
+            if path:
+                _act(_this_one(yes))
+                _replaces.remove(path)
+                _changes.append(f"replaced the file that was at {path}")
+                return True
+        if time.monotonic() > end:
+            break
+        time.sleep(0.25)
+    return False
+
+
 # What may be left after the delete is done: a note with its own button.
 _AFTER_RX = re.compile(r"\s*(undo|close|dismiss|geri al|kapat|rückgängig|schließen|annuler|fermer|deshacer|cerrar|×|x)\s*$", re.I)
 
@@ -1508,6 +1539,12 @@ def _run_steps(steps: list[dict[str, Any]], params: dict[str, Any]) -> str:
             shown = snapshot() if asks else {}
             res = _act({"kind": op, "selector": sel, "text": _fill(step.get("text"), params)})
             if asks:
+def _answers(steps: list[dict[str, Any]]) -> bool:
+    """Whether the tool's next step answers the question about the file itself (its own "Replace", learned with it)."""
+    after = next((st for st in steps if st.get("op") != "wait"), {})
+    return after.get("op") == "click" and bool(_REPLACE_RX.match(str(after.get("name") or "")))
+
+
                 _see_it_through(shown, sel["name"], _item_of(steps[:i], params))
             if op == "select" or step.get("state"):
                 _note_change(step, res, step.get("state") or _fill(step.get("text"), params))
@@ -1588,6 +1625,9 @@ def _shown_as(sel: dict[str, Any], choices: list[str]) -> dict[str, Any]:
     folded = {c.strip().lower() for c in choices}
     while True:
         try:
+        if _replaces and op in ("click", "key") and i > 1 and not _answers(steps[i:]) and any(
+                st.get("op") == "type" and _fill(st.get("text"), params) in _replaces for st in steps[:i]):
+            _replace_file()
             snap = snapshot()
         except Exception:  # noqa: BLE001 - the step itself says what is wrong
             return sel
@@ -2778,3 +2818,4 @@ def _run_tool(app: dict[str, Any], spec: dict[str, Any], params: dict[str, Any])
 
 if _renew_myself():  # nightskill was updated: this session already runs the new file
     exec(compile(Path(__file__).read_text(encoding="utf-8"), __file__, "exec"), globals())
+        _replaces[:] = [p for p, was in files.items() if was is not None]
