@@ -47,6 +47,7 @@ nightskill audit APP                             the last tool calls of APP and 
 nightskill export APP [--as FORMAT]              OpenAPI, OpenAI or Anthropic tools, a Python module, a CLI, REST
 nightskill qa URL|APP [--fail-on high]           find bugs instead of learning: errors, broken links, a11y
 nightskill teach APP|URL "TASK"                  an agent does a task once, in a web or desktop app: it becomes a tool
+nightskill teach APP "TASK" --after 'TOOL A=B'    the same, after a tool of the app put something there to work on
 nightskill teach URL "TASK" --account            the same on a site you sign in to, once, in a window of its own
 nightskill teach --mcp                           the same with your own agent: an MCP server with the actions
 nightskill record URL|APP --name TAG             do a task once in a browser window: it becomes a tool

@@ -672,3 +672,111 @@ def test_a_taught_tool_goes_back_to_the_page_its_lesson_began_on(monkeypatch) ->
     rt._run_tool(app, spec, {})
     rt._run_tool(app, {**spec, "first_page": None}, {})
     assert launches == [False, True, False, False]
+
+
+SHEET = [Element(id="e1", role="table cell", name="A1", value="Item", actions=["click"]),
+         Element(id="e2", role="table cell", name="B1", value="Price", actions=["click"])]
+
+
+def test_a_cell_or_a_range_is_named_by_its_address(monkeypatch) -> None:
+    me = lesson([], task="Write a table into the sheet")
+    acted: list[dict] = []
+    monkeypatch.setattr(me.rt, "_act", lambda a, wait=None: acted.append(a))
+    monkeypatch.setattr(me, "look", lambda: me.snap)
+    monkeypatch.setattr(me, "picture", lambda: b"")
+    monkeypatch.setattr(T.time, "sleep", lambda _: None)
+    on_screen(me, *SHEET, button("Save", 3))
+    me.do("click", "a1:c5", why="choose the table")
+    me.do("type", "B2:C3", text="1\t2\n3\t4", why="fill it")
+    assert [(s.op, s.role, s.name) for s in me.shown] == [("click", "table cell", "A1:C5"), ("type", "table cell", "B2")]
+    assert acted[0]["selector"] == {"role": "table cell", "name": "A1:C5"}
+    on_screen(me, button("Save", 3))  # no sheet on the screen: B2 is the id of nothing
+    assert T._in_sheet({"tool": "click", "element_id": "B2", "text": "", "keys": ""}, me.snap) is None
+
+
+def test_a_typed_table_is_one_input_and_its_place_another() -> None:
+    table = "Item\tPrice\nBread\t3.20"
+    shown = [S("click", "table cell", "A1"), S("type", "table cell", "A1", text=table)]
+    notes = T.Notes(name="write_table", description="Writes a table.", inputs=[
+        T.Input(name="item", value="Bread", other="Milk"), T.Input(name="price", value="3.20", other="1.10")])
+    spec = T.build("calc", notes, shown, {0}, "rows", "Bread")
+    assert sorted(p.name for p in spec.params) == ["cell", "table"]
+    assert (spec.steps[0].name, spec.steps[0].text) == ("{cell}", "{table}")
+    other = {a.name: a.value for a in spec.tests[1].args}
+    assert other == {"cell": "A3", "table": "Item two\tPrice two\nBread two\t3.20"}
+
+
+def test_the_cells_chosen_last_are_the_answer() -> None:
+    notes = T.Notes(name="read_range", description="Reads a range.", inputs=[T.Input(name="range", value="A1:B3", other="A1:B2")])
+    spec = T.build("calc", notes, [S("click", "table cell", "A1:B3")], set(), "element", "Bread")
+    assert [(s.op, s.role, s.name) for s in spec.steps] == [("read", "table cell", "{range}")]
+    typed = [S("type", "table cell", "B6", text="=SUM(B2:B5)"), S("click", "table cell", "B6")]
+    notes = T.Notes(name="write_formula", description="Writes a formula.", inputs=[T.Input(name="formula", value="=SUM(B2:B5)")])
+    spec = T.build("calc", notes, typed, set(), "element", "95")
+    assert [(s.op, s.name) for s in spec.steps] == [("type", "{cell}"), ("read", "{cell}")]
+
+
+def test_what_comes_before_the_task(tmp_path) -> None:
+    from nightskill.generation.specs import Param, Step, ToolSpec
+
+    write = ToolSpec(name="calc_write", description="Writes.", params=[
+        Param(name="cell", type="string", description="where"), Param(name="table", type="string", description="what")],
+                     steps=[Step(op="type", role="table cell", name="{cell}", text="{table}")], returns="the sheet", tests=[])
+    (tmp_path / "mcp_server").mkdir()
+    (tmp_path / "mcp_server" / "tool_specs.json").write_text(json.dumps({"calc_write": write.model_dump()}))
+    calls, used = T.before_it(tmp_path, ["calc_write cell=A1 table='a b=c'"])
+    assert [(a.name, a.value) for a in calls[0].args] == [("cell", "A1"), ("table", "a b=c")] and list(used) == ["calc_write"]
+    with pytest.raises(T.TeachError, match="has no tool 'calc_read'; it has calc_write"):
+        T.before_it(tmp_path, ["calc_read"])
+    with pytest.raises(T.TeachError, match="'A1' has no name"):
+        T.before_it(tmp_path, ["calc_write A1"])
+    assert T.before_it(tmp_path / "none", []) == ([], {})
+    notes = T.Notes(name="sort", description="Sorts.", inputs=[T.Input(name="column", value="Price", other="Item")])
+    spec = T.build("calc", notes, [S("click", "list item", "Price")], set(), "rows", None, None, calls)
+    assert [[c.tool for c in t.setup] for t in spec.tests] == [["calc_write"], ["calc_write"]]
+
+
+def test_a_value_that_only_the_picture_shows(monkeypatch) -> None:
+    import io
+
+    from PIL import Image, ImageDraw
+
+    def screen(title: str) -> bytes:
+        img = Image.new("RGB", (400, 200), "white")
+        ImageDraw.Draw(img).rectangle((10, 10, 10 + 12 * len(title), 40), fill="black")
+        out = io.BytesIO()
+        img.save(out, format="PNG")
+        return out.getvalue()
+
+    me = lesson([])
+    monkeypatch.setattr(me.rt, "call_tool", lambda *a: {"result": ""})
+    monkeypatch.setattr(me.rt, "_changes", [])
+    spec = SimpleNamespace(model_dump=lambda: {})
+    first, second = {"title": "Spending", "range": "A1:B5"}, {"title": "Cost", "range": "A1:B4"}
+    monkeypatch.setattr(me, "drawn", lambda spec, args: screen(args["title"]))
+    # the title changes the picture, the range does not: only the range is not shown to have been taken
+    assert "'range': 'A1:B4'" in (why := me.not_kept(spec, second, first)) and "title" not in why
+    monkeypatch.setattr(me, "drawn", lambda spec, args: screen(args["title"] + args["range"][-1] * int(args["range"][-1])))
+    assert me.not_kept(spec, second, first) == ""
+    assert "title" in me.not_kept(spec, second)  # without the first values there is nothing to compare with
+
+
+def test_a_report_without_a_close_button_is_closed_with_a_key(monkeypatch) -> None:
+    me = lesson([S("click", "menu item", "Report")])
+    me.begin = {"windows": ["Bank"]}
+    on_screen(me, button("Print", window="Report"))
+    me.raw["windows"] = ["Bank", "Report"]
+    now, pressed = {"windows": ["Bank", "Report"], "window_title": "Report"}, []
+
+    def act(a: dict, wait: float | None = None) -> None:
+        pressed.append(a["keys"])
+        if a["keys"] == "alt+F4":
+            now.update(windows=["Bank"], window_title="Bank")
+    monkeypatch.setattr(me.rt, "_act", act)
+    monkeypatch.setattr(me.rt, "snapshot", lambda: dict(now))
+    monkeypatch.setattr(T.time, "sleep", lambda _: None)
+    leave = me.way_out()
+    assert leave is not None and (leave.op, leave.keys) == ("key", "alt+F4") and pressed == ["Escape", "ctrl+w", "alt+F4"]
+    pressed.clear()
+    now.update(windows=["Bank", "Report"], window_title="Bank")  # the report is behind: a key would close the bank
+    assert me.way_out() is None and not pressed
