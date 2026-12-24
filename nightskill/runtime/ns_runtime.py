@@ -2284,6 +2284,37 @@ def read_before(app: dict[str, Any], spec: dict[str, Any], params: dict[str, Any
         return None
 
 
+def picture() -> bytes:
+    """What the app looks like once it stands still, for a test of a tool whose effect is only drawn: a window that is
+    still being painted would count as the effect."""
+    last = b""
+    for _ in range(8):
+        time.sleep(1.0)
+        with _client() as c:
+            r = c.get("/screenshot")
+            r.raise_for_status()
+        if last and not drew(last, r.content):
+            break
+        last = r.content
+    return r.content
+
+
+DRAWN = 300  # pixels: a caret is some 30, a word of a title is several hundred
+
+
+def drew(one: bytes, two: bytes, least: int = DRAWN) -> bool:
+    """Whether two pictures of the screen show something else: more than a caret that blinks or the digits of a clock."""
+    import io
+
+    from PIL import Image, ImageChops
+
+    a, b = (Image.open(io.BytesIO(p)).convert("L") for p in (one, two))
+    if a.size != b.size:
+        return True
+    changed = ImageChops.difference(a, b).point(lambda v: 255 if v > 40 else 0)
+    return changed.histogram()[255] >= least
+
+
 FAILURES = Path(__file__).resolve().parent / "failures.jsonl"
 
 

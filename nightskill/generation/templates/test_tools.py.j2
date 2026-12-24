@@ -74,6 +74,9 @@ async def test_{{ case.test_name }}():
 {% if case.acts %}
         before = rt.read_before(server.APP, server.SPECS["{{ case.tool }}"], {{ case.args | py }})
 {% endif %}
+{% if case.drawn %}
+        blank = rt.picture()
+{% endif %}
 {% if case.watch %}
         shown = rt.rows_now()
 {% endif %}
@@ -117,7 +120,11 @@ async def test_{{ case.test_name }}():
 {% else %}
     assert check(str(output), {{ case.contains | py }}, {{ case.equals | py }}), f"got {output!r}"
 {% endif %}
-{% if case.acts %}
+{% if case.drawn %}
+    assert rt.drew(blank, rt.picture()), (
+        f"inconclusive: the tool read {output!r} and the picture of the app is the same as before it acted, so the test "
+        "cannot tell whether it did anything")
+{% elif case.acts %}
     assert before is None or str(before).strip() != str(output).strip(), (
         f"inconclusive: the tool read {output!r}, the same as before it acted, so the test cannot tell whether "
         "it did anything. Use args or a setup that make its effect show (the square root of 9, not of 0)")

@@ -538,14 +538,10 @@ class Slot:
 
 
 def differs(one: bytes, two: bytes, least: int = DRAWN) -> bool:
-    """Whether two pictures of the screen show something else: more than a caret that blinks or the digits of a clock."""
-    from PIL import Image, ImageChops
+    """Whether two pictures of the screen show something else (ns_runtime.drew)."""
+    from nightskill.runtime import ns_runtime as rt
 
-    a, b = (Image.open(io.BytesIO(p)).convert("L") for p in (one, two))
-    if a.size != b.size:
-        return True
-    changed = ImageChops.difference(a, b).point(lambda v: 255 if v > 40 else 0)
-    return changed.histogram()[255] >= least
+    return rt.drew(one, two, least)
 
 
 def before_it(folder: Path, lines: list[str]) -> tuple[list[Any], dict[str, Any]]:
@@ -1086,9 +1082,15 @@ class Lesson:
             if len(skip) < len(self.shown) and skip not in tries:
                 tries.append(skip)
         out: dict[str, Any] = {"ok": False, "where": self.where()}
+        # No text tells what was done, and the picture does: a wave of sound, a shape.
+        last = self.shown[-1].shot
+        drawn = self.app.get("kind") != "web" and self.answer.strip() == self.first.get(source, "").strip() and bool(
+            self.first_shot and last) and differs(self.first_shot, last)
         leave = self.way_out()
         for n, skip in enumerate(tries, 1):
             spec = build(self.app["name"], notes, self.shown, skip, source, expect, leave, self.after)
+            for case in spec.tests:
+                case.drawn = drawn
             if self.app.get("kind") == "web":
                 spec.first_page = self.begin.get("url") or None
             why = acts_for_real(spec, own_account=self.as_you())
