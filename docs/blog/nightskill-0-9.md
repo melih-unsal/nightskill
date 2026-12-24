@@ -102,6 +102,18 @@ claude mcp add nightskill-teach -- nightskill teach --mcp
 - **Codex does not give up on the tests.** It waits 60 seconds for a tool; `save_tool` now answers after 40 at the
   latest, and the new `test_result` brings the rest.
 
+## 0.9.20: the first five minutes
+
+We followed the README on a clean computer and fixed what got in the way.
+
+- **`nightskill job save` works after the demo** and with every app that an older nightskill learned. Before, it said that no tool
+  was called.
+- **A saved job runs from any folder**, and a job that looks something up prints what it found.
+- **`nightskill demo`** downloads one browser and not two (210 MB, it was 340), checks that the browser starts before it says
+  "Ready", and has a command to try a tool without an agent.
+- **Install with `uv tool install "nightskill[lite]"`**: newer Linux distributions and Homebrew refuse a plain `pip install`.
+- Lite mode starts for the second user of a computer too.
+
 ## 0.9.19: a steadier download
 
 - `nightskill install` and `nightskill demo` wait and ask again when GitHub answers that it is busy, and write an app only when
