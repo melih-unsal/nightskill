@@ -1926,6 +1926,21 @@ def _asks(window: str) -> str:
     return f", with the buttons {', '.join(map(repr, buttons))}" if 0 < len(buttons) <= 6 else ""
 
 
+_WAITS = re.compile(r"^_?(ok|apply|save|cancel|dismiss|yes|no|continue|next|finish|discard|replace|overwrite|open|create|"
+                    r"insert|import|export|add|delete|print|submit|send|run|start|go|rename|convert)\b", re.I)
+
+
+def sets_at_once(window: str) -> bool:
+    """Whether a window that is still open waits for nothing: it has fields, and no button that would confirm or cancel
+    them. What is set in it is in effect at once (Inkscape's Document Properties), so the tool is done and closes it."""
+    try:
+        controls = [e for e in snapshot().get("elements", []) if e.get("window") == window]
+    except Exception:  # noqa: BLE001 - then it counts as one that waits
+        return False
+    fields = [e for e in controls if e["role"] in (*_VALUE_ROLES, "check box", "checkbox", "radio button", "radio", "slider")]
+    return bool(fields) and not any("button" in e["role"] and _WAITS.match((e.get("name") or "").strip()) for e in controls)
+
+
 def _said(window: str, spec: dict[str, Any]) -> str:
     """What the message box a tool that acts ended at says, else "". HomeBank answers a payee that is there already with
     an "Error" box: it was closed as if it were the list the tool had opened, and the call reported success."""
@@ -2142,6 +2157,8 @@ def check_done(spec: dict[str, Any], before: tuple[list[str], str] | None, files
     if window and (said := _said(window, spec)):
         raise ToolError(f"{REFUSED}, {window!r}: {said[:300]}")
     if window and not files and only_looked(spec) and close_opened(before):
+        return False
+    if window and sets_at_once(window) and close_opened(before):
         return False
     if window:
         raise ToolError(f"every step ran, but the window {window!r} is still open{_asks(window)}: the app did not finish")
