@@ -60,22 +60,33 @@ that proved it works.
 
 ## One message, two apps: OpenClaw
 
-One message in [OpenClaw](coding-agents.md#openclaw)'s own chat: "Look up in HomeBank what I spent per category, make a
-spreadsheet with a chart of it and save it as a one page PDF." It worked in two desktop apps with the tools from the hub.
+The same message to the same [OpenClaw](coding-agents.md#openclaw), once alone and once with the tools from the hub: "Look up in
+HomeBank what I spent per category, make a spreadsheet with a chart of it in LibreOffice Calc and save it as a one page PDF. Do it in
+the two apps, not with scripts or by reading their files."
 
 <video class="ns-video" src="../videos/openclaw.mp4" poster="../videos/posters/openclaw.jpg" controls muted loop playsinline preload="none"
-       aria-label="One message to OpenClaw: it reads the spending in HomeBank, makes a table and a chart in LibreOffice Calc and saves a PDF"></video>
+       aria-label="The same message to OpenClaw alone and to OpenClaw with nightskill, side by side: both make the PDF, alone for $0.055 and with nightskill for $0.005"></video>
 
-| OpenClaw with Claude Haiku 5.5, one recorded run | |
-| --- | ---: |
-| Time, from the message to the answer | 1:32 min |
-| Model cost | $0.006 |
-| Calls to app tools | 6: one in HomeBank, five in LibreOffice Calc |
-| All tool calls | 14, most of the others to read how a tool is used |
+| OpenClaw with Claude Haiku 5.5 | Run 1 | Run 2 | Run 3 | Median |
+| --- | ---: | ---: | ---: | ---: |
+| Alone: model cost | $0.055 | $0.046 | $0.066 | $0.055 |
+| With nightskill: model cost | $0.005 | $0.007 | $0.005 | **$0.005** |
+| Alone: time | 2:09 | 2:18 | 2:07 | 2:09 |
+| With nightskill: time | 1:28 | 1:57 | 1:27 | **1:28** |
+| Alone: tool calls | 48 | 53 | 51 | 51 |
+| With nightskill: tool calls | 11 | 17 | 11 | **11** |
 
-The data is HomeBank's example file. The amounts in the PDF are the ones HomeBank shows: 16,337.30 in total, 10,078.22 of
-it bills. The video shows the third of three recorded takes. In the first one the PDF was not saved, because of a bug in how
-nightskill handled LibreOffice's file dialog, fixed since; the second one worked too, but a browser message covered the chat.
+- **Both get it done.** All six PDFs have one page and the five amounts HomeBank shows, 16,337.30 in total. A script checked them.
+- **Alone** OpenClaw has its own `computer` tool: it gets a picture of the screen, clicks or types, and looks again. The right side is the
+  same OpenClaw with that tool too, plus nightskill's tools for the two apps.
+- **The data** is HomeBank's example file, and each run starts a new conversation. Cost and calls are from OpenClaw's own log, and the
+  cost agrees with the price list.
+- **Learning is not in these numbers.** The hub lists $0.29 for the learning runs of the two apps. It is paid once, and installing them from the
+  hub costs nothing.
+- **What went wrong on the way.** One of three earlier runs with nightskill 0.9.15 saved a PDF of two pages, and nothing told the agent. Since 0.9.16 a tool
+  that saves a PDF says how many pages it has, and all three runs with nightskill were made again: in run 2 the agent read "2 pages",
+  turned the page and saved it once more. A trial of OpenClaw alone, not counted here, cost $0.295, because its conversation passed 100,000 tokens,
+  where the model's price goes up.
 
 ```bash
 nightskill install homebank --agent openclaw
