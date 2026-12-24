@@ -10,6 +10,8 @@
         "inkscape_move_to",
         "inkscape_rotate_drawing",
         "inkscape_save_as",
+        "inkscape_set_opacity_of_all_objects",
+        "inkscape_set_page_size",
         "inkscape_set_size"
       ],
       "at": "2026-12-24"

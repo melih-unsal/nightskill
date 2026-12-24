@@ -173,7 +173,8 @@
         "check": null,
         "contrast": null,
         "options": null,
-        "done": false
+        "done": false,
+        "drawn": false
       },
       {
         "args": [
@@ -188,7 +189,8 @@
         "check": null,
         "contrast": null,
         "options": null,
-        "done": false
+        "done": false,
+        "drawn": false
       }
     ],
     "evidence": [],
@@ -373,7 +375,8 @@
         "check": null,
         "contrast": null,
         "options": null,
-        "done": false
+        "done": false,
+        "drawn": false
       },
       {
         "args": [
@@ -402,7 +405,8 @@
         "check": null,
         "contrast": null,
         "options": null,
-        "done": false
+        "done": false,
+        "drawn": false
       }
     ],
     "evidence": [],
@@ -585,7 +589,8 @@
         "check": null,
         "contrast": null,
         "options": null,
-        "done": false
+        "done": false,
+        "drawn": false
       },
       {
         "args": [
@@ -614,7 +619,8 @@
         "check": null,
         "contrast": null,
         "options": null,
-        "done": false
+        "done": false,
+        "drawn": false
       }
     ],
     "evidence": [],
@@ -823,7 +829,8 @@
         "check": null,
         "contrast": null,
         "options": null,
-        "done": false
+        "done": false,
+        "drawn": false
       },
       {
         "args": [
@@ -842,7 +849,8 @@
         "check": null,
         "contrast": null,
         "options": null,
-        "done": false
+        "done": false,
+        "drawn": false
       }
     ],
     "evidence": [],
@@ -983,7 +991,8 @@
         "check": null,
         "contrast": null,
         "options": null,
-        "done": false
+        "done": false,
+        "drawn": false
       }
     ],
     "evidence": [],
@@ -1121,7 +1130,8 @@
         "check": null,
         "contrast": null,
         "options": null,
-        "done": false
+        "done": false,
+        "drawn": false
       }
     ],
     "evidence": [],
@@ -1273,7 +1283,8 @@
         "check": null,
         "contrast": null,
         "options": null,
-        "done": false
+        "done": false,
+        "drawn": false
       },
       {
         "args": [
@@ -1298,7 +1309,8 @@
         "check": null,
         "contrast": null,
         "options": null,
-        "done": false
+        "done": false,
+        "drawn": false
       }
     ],
     "evidence": [],
@@ -1450,7 +1462,8 @@
         "check": null,
         "contrast": null,
         "options": null,
-        "done": false
+        "done": false,
+        "drawn": false
       },
       {
         "args": [
@@ -1475,7 +1488,8 @@
         "check": null,
         "contrast": null,
         "options": null,
-        "done": false
+        "done": false,
+        "drawn": false
       }
     ],
     "evidence": [],
@@ -1494,6 +1508,360 @@
       "open the Export dialog to export as PNG",
       "set the export file name to the requested path",
       "export the drawing as PNG to that path"
+    ],
+    "first_page": null
+  },
+  "inkscape_set_page_size": {
+    "name": "inkscape_set_page_size",
+    "description": "Sets the width and height of the page in Inkscape's Document Properties. Returns the document with the page set to the given size.",
+    "params": [
+      {
+        "name": "width",
+        "type": "string",
+        "description": "page width in mm (for example 120)",
+        "options": null,
+        "optional": false,
+        "default": null
+      },
+      {
+        "name": "height",
+        "type": "string",
+        "description": "page height in mm (for example 80)",
+        "options": null,
+        "optional": false,
+        "default": null
+      }
+    ],
+    "steps": [
+      {
+        "op": "click",
+        "role": "menu",
+        "name": "File",
+        "text": null,
+        "keys": null,
+        "param": null,
+        "clear": false,
+        "seconds": null,
+        "source": null,
+        "state": null,
+        "css": null,
+        "row": null,
+        "optional": false,
+        "mode": null,
+        "when": null,
+        "record": null
+      },
+      {
+        "op": "click",
+        "role": "menu item",
+        "name": "Document Properties...",
+        "text": null,
+        "keys": null,
+        "param": null,
+        "clear": false,
+        "seconds": null,
+        "source": null,
+        "state": null,
+        "css": null,
+        "row": null,
+        "optional": false,
+        "mode": null,
+        "when": null,
+        "record": null
+      },
+      {
+        "op": "type",
+        "role": "spin button",
+        "name": "Width",
+        "text": "{width}",
+        "keys": null,
+        "param": null,
+        "clear": true,
+        "seconds": null,
+        "source": null,
+        "state": null,
+        "css": null,
+        "row": null,
+        "optional": false,
+        "mode": null,
+        "when": null,
+        "record": null
+      },
+      {
+        "op": "type",
+        "role": "spin button",
+        "name": "Height",
+        "text": "{height}",
+        "keys": null,
+        "param": null,
+        "clear": true,
+        "seconds": null,
+        "source": null,
+        "state": null,
+        "css": null,
+        "row": null,
+        "optional": false,
+        "mode": null,
+        "when": null,
+        "record": null
+      },
+      {
+        "op": "read",
+        "role": null,
+        "name": null,
+        "text": null,
+        "keys": null,
+        "param": null,
+        "clear": false,
+        "seconds": null,
+        "source": "fields",
+        "state": null,
+        "css": null,
+        "row": null,
+        "optional": false,
+        "mode": null,
+        "when": null,
+        "record": null
+      }
+    ],
+    "returns": "what the app shows after the last step",
+    "tests": [
+      {
+        "args": [
+          {
+            "name": "width",
+            "value": "120"
+          },
+          {
+            "name": "height",
+            "value": "80"
+          }
+        ],
+        "setup": [],
+        "expect_contains": "120",
+        "expect_equals": null,
+        "check": null,
+        "contrast": null,
+        "options": null,
+        "done": false,
+        "drawn": false
+      },
+      {
+        "args": [
+          {
+            "name": "width",
+            "value": "210"
+          },
+          {
+            "name": "height",
+            "value": "297"
+          }
+        ],
+        "setup": [],
+        "expect_contains": "210",
+        "expect_equals": null,
+        "check": null,
+        "contrast": null,
+        "options": null,
+        "done": false,
+        "drawn": false
+      }
+    ],
+    "evidence": [],
+    "confidence": 1.0,
+    "confidence_why": "",
+    "capability": null,
+    "read_only": false,
+    "destructive": false,
+    "destructive_why": null,
+    "never": null,
+    "form": null,
+    "untested": null,
+    "direct": null,
+    "plan": [
+      "open the File menu to reach Document Properties",
+      "open Document Properties from the File menu",
+      "set the page width to {width} mm",
+      "set the page height to {height} mm"
+    ],
+    "first_page": null
+  },
+  "inkscape_set_opacity_of_all_objects": {
+    "name": "inkscape_set_opacity_of_all_objects",
+    "description": "Selects all objects in the open Inkscape document and sets their opacity to a given percentage. Returns the document with every object at that opacity.",
+    "params": [
+      {
+        "name": "opacity",
+        "type": "string",
+        "description": "opacity in percent to set on all objects (for example 40)",
+        "options": null,
+        "optional": false,
+        "default": null
+      }
+    ],
+    "steps": [
+      {
+        "op": "click",
+        "role": "menu",
+        "name": "Edit",
+        "text": null,
+        "keys": null,
+        "param": null,
+        "clear": false,
+        "seconds": null,
+        "source": null,
+        "state": null,
+        "css": null,
+        "row": null,
+        "optional": false,
+        "mode": null,
+        "when": null,
+        "record": null
+      },
+      {
+        "op": "click",
+        "role": "menu item",
+        "name": "Select All",
+        "text": null,
+        "keys": null,
+        "param": null,
+        "clear": false,
+        "seconds": null,
+        "source": null,
+        "state": null,
+        "css": null,
+        "row": null,
+        "optional": false,
+        "mode": null,
+        "when": null,
+        "record": null
+      },
+      {
+        "op": "type",
+        "role": "spin button",
+        "name": "O",
+        "text": "{opacity}",
+        "keys": null,
+        "param": null,
+        "clear": true,
+        "seconds": null,
+        "source": null,
+        "state": null,
+        "css": null,
+        "row": null,
+        "optional": false,
+        "mode": null,
+        "when": null,
+        "record": null
+      },
+      {
+        "op": "key",
+        "role": null,
+        "name": null,
+        "text": null,
+        "keys": "Return",
+        "param": null,
+        "clear": false,
+        "seconds": null,
+        "source": null,
+        "state": null,
+        "css": null,
+        "row": null,
+        "optional": false,
+        "mode": null,
+        "when": null,
+        "record": null
+      },
+      {
+        "op": "read",
+        "role": null,
+        "name": null,
+        "text": null,
+        "keys": null,
+        "param": null,
+        "clear": false,
+        "seconds": null,
+        "source": "texts",
+        "state": null,
+        "css": null,
+        "row": null,
+        "optional": false,
+        "mode": null,
+        "when": null,
+        "record": null
+      }
+    ],
+    "returns": "what the app shows after the last step",
+    "tests": [
+      {
+        "args": [
+          {
+            "name": "opacity",
+            "value": "40"
+          }
+        ],
+        "setup": [
+          {
+            "tool": "inkscape_make_qr_code",
+            "args": [
+              {
+                "name": "text",
+                "value": "https://example.com"
+              }
+            ]
+          }
+        ],
+        "expect_contains": "Group of 2 objects in layer Layer 1.",
+        "expect_equals": null,
+        "check": null,
+        "contrast": null,
+        "options": null,
+        "done": false,
+        "drawn": false
+      },
+      {
+        "args": [
+          {
+            "name": "opacity",
+            "value": "75"
+          }
+        ],
+        "setup": [
+          {
+            "tool": "inkscape_make_qr_code",
+            "args": [
+              {
+                "name": "text",
+                "value": "https://example.com"
+              }
+            ]
+          }
+        ],
+        "expect_contains": null,
+        "expect_equals": null,
+        "check": null,
+        "contrast": null,
+        "options": null,
+        "done": false,
+        "drawn": false
+      }
+    ],
+    "evidence": [],
+    "confidence": 1.0,
+    "confidence_why": "",
+    "capability": null,
+    "read_only": false,
+    "destructive": false,
+    "destructive_why": null,
+    "never": null,
+    "form": null,
+    "untested": null,
+    "direct": null,
+    "plan": [
+      "open the Edit menu to reach Select All",
+      "select all objects in the document",
+      "type the opacity into the O field to set the selection's opacity",
+      "press Enter to apply the typed opacity to the selected objects"
     ],
     "first_page": null
   }

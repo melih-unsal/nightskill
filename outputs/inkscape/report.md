@@ -1,7 +1,7 @@
 # nightskill report: Inkscape
-- Last verified: 2026-12-24 (8 of 8 tools passed their tests)  
+- Last verified: 2026-12-24 (10 of 10 tools passed their tests)  
 
-8 tools, taught one task at a time with `nightskill teach` and tested on Inkscape 1.2.2 (2026-12-24). Every tool passed its tests on a fresh copy of the app.
+10 tools, taught one task at a time with `nightskill teach` and tested on Inkscape 1.2.2 (2026-12-24). Every tool passed its tests on a fresh copy of the app.
 
 | Tool | What it does | Tests |
 |---|---|---|
@@ -13,3 +13,5 @@
 | `inkscape_rotate_drawing` | Rotates all objects in the open Inkscape drawing 90 degrees clockwise by selecting everything and using the Object menu rotate command | 1 passed |
 | `inkscape_save_as` | Saves the open drawing as an SVG file at a given full file path, using Save As in the File menu | 2 passed |
 | `inkscape_export_png` | Exports the drawing of the open Inkscape document as a PNG picture to a given file path | 2 passed |
+| `inkscape_set_page_size` | Sets the width and height of the page in Inkscape's Document Properties | 2 passed |
+| `inkscape_set_opacity_of_all_objects` | Selects all objects in the open Inkscape document and sets their opacity to a given percentage | 2 passed |
