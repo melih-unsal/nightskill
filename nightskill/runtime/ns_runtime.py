@@ -1840,12 +1840,29 @@ def _colors(path: Path) -> str:
     return f"average color #{r:02x}{g:02x}{b:02x} ({color_name(r, g, b)}){flat}"
 
 
+def _pages(path: Path) -> str:
+    """How many pages a saved PDF has: "one page" was asked for, and the chart was on the second one. "" when it is no
+    PDF or does not tell."""
+    try:
+        if path.stat().st_size > 50_000_000 or not (data := path.read_bytes()).startswith(b"%PDF"):
+            return ""
+    except OSError:
+        return ""
+    import zlib
+
+    for m in re.finditer(rb"/ObjStm\b.*?stream\r?\n", data, re.S):  # newer files keep their page objects compressed
+        with contextlib.suppress(zlib.error):
+            data += zlib.decompressobj().decompress(data[m.end():])
+    n = len(re.findall(rb"/Type\s*/Page\b", data))
+    return f"{n} page{'s' if n != 1 else ''}" if n else ""
+
+
 def saved_note(files: dict[str, int | None]) -> str:
     """What the tool's check found for each file it saved: the agent need not look at the file itself."""
     lines = []
     for path in files:
         p = Path(path)
-        size, px, colors = p.stat().st_size, _pixels(p), _colors(p)
+        size, px, colors = p.stat().st_size, _pixels(p) or _pages(p), _colors(p)
         lines.append(f"Saved {path}: {px + ', ' if px else ''}{size:,} bytes, {colors + ', ' if colors else ''}"
                      "written just now (checked by nightskill).")
     return "\n".join(lines)
