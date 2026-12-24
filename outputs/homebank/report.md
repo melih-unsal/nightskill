@@ -2,6 +2,7 @@
 
 - Run: `homebank-12142221-fa80`  
 - Generated: 2026-12-14T22:40:53+00:00  
+- Last verified: 2026-12-24 (14 of 14 tools passed their tests)  
 - Run cost: $0.2264 (budget $0.45)  
 - App graph: 50 screens, 165 actions tried, 2 dangerous actions avoided  
 - Not explored yet: 0 menus, tabs and buttons
@@ -94,3 +95,7 @@ assert False
 - test_homebank_read_trend_time_report_1: passed
 - test_homebank_read_balance_report_1: passed
 - test_homebank_read_budget_manage_1: passed
+
+## Combined in the hub (2026-12-24)
+
+Run `homebank-12142221-fa80`: 2 new (homebank_add_transaction, homebank_spending_per_category); 12 already in the hub (homebank_list_payees, homebank_list_categories, homebank_list_all_transactions, homebank_list_currencies, homebank_list_assignments, homebank_list_scheduled_transactions, homebank_list_tags, homebank_read_budget, homebank_read_statistics_report, homebank_read_trend_time_report, homebank_read_budget_manage, homebank_read_balance_report). The hub now has 14 verified tools.

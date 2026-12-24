@@ -33,6 +33,16 @@ new capabilities from the catalog are added. Acme CRM and Todo were regenerated 
 - **Actions seen (dangerous)**: actions tried or found, and how many were marked dangerous and never pressed.
 - **Verified tools**: tools whose generated test passed against a fresh instance of the app, twice in a row. Only those ship.
 
+More tools were taught later, one task at a time, with `nightskill teach` on Claude Haiku 5.5. A lesson cost less than one
+cent, and each tool passed its tests on a fresh copy of the app:
+
+| App | Tools now | What was added |
+| --- | ---: | --- |
+| [LibreOffice Calc](https://github.com/melih-unsal/nightskill/blob/main/outputs/libreoffice-calc/report.md) | **13** | write and read a table, chart, sort, filter, number format, page orientation, save, export to PDF and CSV |
+| [HomeBank](https://github.com/melih-unsal/nightskill/blob/main/outputs/homebank/report.md) | **14** | add a transaction, spending per category |
+| [Inkscape](https://github.com/melih-unsal/nightskill/blob/main/outputs/inkscape/report.md) | **8** | QR code, calendar, size, position, rotate, fit the page, save, export to PNG |
+| [LibreOffice Impress](https://github.com/melih-unsal/nightskill/blob/main/outputs/libreoffice-impress/report.md) | **6** | title slide, new slide, layout, table, save, export to PDF |
+
 The runs in the 0.7 videos are newer, in lite mode with no Docker: Todo gave 8 verified tools for $0.08 and
 Galculator 12 for $0.27.
 

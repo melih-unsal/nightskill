@@ -2,6 +2,7 @@
 
 - Run: `libreoffice--12111124-e000`  
 - Generated: 2026-12-11T11:29:41+00:00  
+- Last verified: 2026-12-24 (13 of 13 tools passed their tests)  
 - Run cost: $0.0605 (budget $0.10)  
 - App graph: 58 screens, 277 actions (86 marked dangerous)
 
@@ -81,3 +82,7 @@ Skipped: the `claude` CLI is not installed on this machine.
 - test_libreoffice_calc_read_cell_1: passed
 - test_libreoffice_calc_set_cell_1: passed
 - test_libreoffice_calc_enter_formula_1: passed
+
+## New tools in the hub (2026-12-24)
+
+10 tools were taught one task at a time and tested on LibreOffice 24.2: write_table, read_range, format_numbers, make_chart, sort_table, filter_rows_above, export_csv, export_pdf, save_as and set_page_orientation. read_cell, set_cell and enter_formula were taught again: they take the address of the cell now. navigate_to_cell is gone, no tool needs it any more. The hub now has 13 verified tools.

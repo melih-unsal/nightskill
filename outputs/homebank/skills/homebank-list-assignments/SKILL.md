@@ -7,7 +7,7 @@ description: List the keyword-to-payee assignment rules (Manage > Assignments). 
 
 List the keyword-to-payee assignment rules (Manage > Assignments). Returns the rules table rows.
 
-Learned automatically by nightskill from HomeBank (run `homebank-12142221-fa80`, 2026-12-14).
+Learned automatically by nightskill from HomeBank (run `homebank-12142221-fa80+homebank-12142221-fa80`, 2026-12-24).
 Status: **verified** (generated tests passed against a fresh app instance).
 
 ## Fastest way: the MCP tool
@@ -28,5 +28,3 @@ It returns: Assignment rules (keyword, payee, category)
 
 - The app is driven through its accessibility tree; controls are named exactly as listed.
 - Evidence: memory items L2#1044.
-- Warning: DANGEROUS, not performed: Donate opens an external page outside the sandbox
-- Warning: DANGEROUS, not performed: Save writes the sample file to disk; not needed for exploration

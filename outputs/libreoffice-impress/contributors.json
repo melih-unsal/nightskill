@@ -1,0 +1,16 @@
+{
+  "contributors": [
+    {
+      "github": "melih-unsal",
+      "tools": [
+        "libreoffice_impress_add_slide",
+        "libreoffice_impress_export_pdf",
+        "libreoffice_impress_insert_table",
+        "libreoffice_impress_save_as",
+        "libreoffice_impress_set_layout",
+        "libreoffice_impress_write_slide"
+      ],
+      "at": "2026-12-24"
+    }
+  ]
+}

@@ -160,7 +160,7 @@ A lesson takes one to three minutes, most of it testing, and costs less than a c
 
 ## What to know first
 
-- **Learning costs time and money.** 11 of the 16 apps in the hub cost under $0.40 each. GIMP, with 108 tools, took
+- **Learning costs time and money.** Most of the 18 apps in the hub cost under $0.40 each. GIMP, with 108 tools, took
   2 h 16 min and $2.94. Every run stops at its budget ($0.50 unless you change it).
 - **The tools are as fast as the app.** They click through it, so a call takes seconds, not milliseconds. If your app has
   a good API or MCP server, use that.

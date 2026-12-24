@@ -1,0 +1,1005 @@
+{
+  "libreoffice_impress_write_slide": {
+    "name": "libreoffice_impress_write_slide",
+    "description": "Sets the title and the text of the open slide in LibreOffice Impress, with one line per item in the text. Returns the slide with the given title and text lines.",
+    "params": [
+      {
+        "name": "title",
+        "type": "string",
+        "description": "the slide title (for example Spending in 2023)",
+        "options": null,
+        "optional": false,
+        "default": null
+      },
+      {
+        "name": "text_lines",
+        "type": "string",
+        "description": "the items for the text, one per line (for example Rent\nCar\nFood)",
+        "options": null,
+        "optional": false,
+        "default": null
+      }
+    ],
+    "steps": [
+      {
+        "op": "click",
+        "role": "text",
+        "name": "PresentationTitle",
+        "text": null,
+        "keys": null,
+        "param": null,
+        "clear": false,
+        "seconds": null,
+        "source": null,
+        "state": null,
+        "css": null,
+        "row": null,
+        "optional": false,
+        "mode": null,
+        "when": null,
+        "record": null
+      },
+      {
+        "op": "type",
+        "role": "text",
+        "name": "PresentationTitle",
+        "text": "{title}",
+        "keys": null,
+        "param": null,
+        "clear": true,
+        "seconds": null,
+        "source": null,
+        "state": null,
+        "css": null,
+        "row": null,
+        "optional": false,
+        "mode": null,
+        "when": null,
+        "record": null
+      },
+      {
+        "op": "click",
+        "role": "text",
+        "name": "PresentationSubtitle",
+        "text": null,
+        "keys": null,
+        "param": null,
+        "clear": false,
+        "seconds": null,
+        "source": null,
+        "state": null,
+        "css": null,
+        "row": null,
+        "optional": false,
+        "mode": null,
+        "when": null,
+        "record": null
+      },
+      {
+        "op": "type",
+        "role": "text",
+        "name": "PresentationSubtitle",
+        "text": "{text_lines}",
+        "keys": null,
+        "param": null,
+        "clear": true,
+        "seconds": null,
+        "source": null,
+        "state": null,
+        "css": null,
+        "row": null,
+        "optional": false,
+        "mode": null,
+        "when": null,
+        "record": null
+      },
+      {
+        "op": "read",
+        "role": null,
+        "name": null,
+        "text": null,
+        "keys": null,
+        "param": null,
+        "clear": false,
+        "seconds": null,
+        "source": "fields",
+        "state": null,
+        "css": null,
+        "row": null,
+        "optional": false,
+        "mode": null,
+        "when": null,
+        "record": null
+      }
+    ],
+    "returns": "what the app shows after the last step",
+    "tests": [
+      {
+        "args": [
+          {
+            "name": "title",
+            "value": "Spending in 2023"
+          },
+          {
+            "name": "text_lines",
+            "value": "Rent\nCar\nFood"
+          }
+        ],
+        "setup": [],
+        "expect_contains": "Spending in 2023",
+        "expect_equals": null,
+        "check": null,
+        "contrast": null,
+        "options": null,
+        "done": false
+      },
+      {
+        "args": [
+          {
+            "name": "title",
+            "value": "Monthly budget in 2024"
+          },
+          {
+            "name": "text_lines",
+            "value": "Groceries\nTravel\nUtilities"
+          }
+        ],
+        "setup": [],
+        "expect_contains": "Monthly budget in 2024",
+        "expect_equals": null,
+        "check": null,
+        "contrast": null,
+        "options": null,
+        "done": false
+      }
+    ],
+    "evidence": [],
+    "confidence": 1.0,
+    "confidence_why": "",
+    "capability": null,
+    "read_only": false,
+    "destructive": false,
+    "destructive_why": null,
+    "never": null,
+    "form": null,
+    "untested": null,
+    "direct": null,
+    "plan": [
+      "select the title placeholder",
+      "type the slide title",
+      "select the subtitle text placeholder",
+      "type the items, one per line"
+    ],
+    "first_page": null
+  },
+  "libreoffice_impress_insert_table": {
+    "name": "libreoffice_impress_insert_table",
+    "description": "Inserts a table with a chosen number of columns and rows into the current slide of the presentation. Returns the slide with the new table selected.",
+    "params": [
+      {
+        "name": "columns",
+        "type": "string",
+        "description": "number of columns in the table (for example 3)",
+        "options": null,
+        "optional": false,
+        "default": null
+      },
+      {
+        "name": "rows",
+        "type": "string",
+        "description": "number of rows in the table (for example 4)",
+        "options": null,
+        "optional": false,
+        "default": null
+      }
+    ],
+    "steps": [
+      {
+        "op": "click",
+        "role": "menu",
+        "name": "Insert",
+        "text": null,
+        "keys": null,
+        "param": null,
+        "clear": false,
+        "seconds": null,
+        "source": null,
+        "state": null,
+        "css": null,
+        "row": null,
+        "optional": false,
+        "mode": null,
+        "when": null,
+        "record": null
+      },
+      {
+        "op": "click",
+        "role": "menu item",
+        "name": "Table...",
+        "text": null,
+        "keys": null,
+        "param": null,
+        "clear": false,
+        "seconds": null,
+        "source": null,
+        "state": null,
+        "css": null,
+        "row": null,
+        "optional": false,
+        "mode": null,
+        "when": null,
+        "record": null
+      },
+      {
+        "op": "type",
+        "role": "spin button",
+        "name": "Number of columns",
+        "text": "{columns}",
+        "keys": null,
+        "param": null,
+        "clear": true,
+        "seconds": null,
+        "source": null,
+        "state": null,
+        "css": null,
+        "row": null,
+        "optional": false,
+        "mode": null,
+        "when": null,
+        "record": null
+      },
+      {
+        "op": "type",
+        "role": "spin button",
+        "name": "Number of rows",
+        "text": "{rows}",
+        "keys": null,
+        "param": null,
+        "clear": true,
+        "seconds": null,
+        "source": null,
+        "state": null,
+        "css": null,
+        "row": null,
+        "optional": false,
+        "mode": null,
+        "when": null,
+        "record": null
+      },
+      {
+        "op": "click",
+        "role": "push button",
+        "name": "OK",
+        "text": null,
+        "keys": null,
+        "param": null,
+        "clear": false,
+        "seconds": null,
+        "source": null,
+        "state": null,
+        "css": null,
+        "row": null,
+        "optional": false,
+        "mode": null,
+        "when": null,
+        "record": null
+      },
+      {
+        "op": "read",
+        "role": null,
+        "name": null,
+        "text": null,
+        "keys": null,
+        "param": null,
+        "clear": false,
+        "seconds": null,
+        "source": "rows",
+        "state": null,
+        "css": null,
+        "row": null,
+        "optional": false,
+        "mode": null,
+        "when": null,
+        "record": null
+      }
+    ],
+    "returns": "what the app shows after the last step",
+    "tests": [
+      {
+        "args": [
+          {
+            "name": "columns",
+            "value": "3"
+          },
+          {
+            "name": "rows",
+            "value": "4"
+          }
+        ],
+        "setup": [],
+        "expect_contains": null,
+        "expect_equals": null,
+        "check": null,
+        "contrast": null,
+        "options": null,
+        "done": false
+      },
+      {
+        "args": [
+          {
+            "name": "columns",
+            "value": "4"
+          },
+          {
+            "name": "rows",
+            "value": "5"
+          }
+        ],
+        "setup": [],
+        "expect_contains": null,
+        "expect_equals": null,
+        "check": null,
+        "contrast": null,
+        "options": null,
+        "done": false
+      }
+    ],
+    "evidence": [],
+    "confidence": 1.0,
+    "confidence_why": "",
+    "capability": null,
+    "read_only": false,
+    "destructive": false,
+    "destructive_why": null,
+    "never": null,
+    "form": null,
+    "untested": null,
+    "direct": null,
+    "plan": [
+      "open the Insert menu to reach Table",
+      "open the Table dialog from the Insert menu",
+      "set number of columns to 3",
+      "set rows to 4 in the Insert Table dialog",
+      "confirm the table dialog with 3 columns and 4 rows"
+    ],
+    "first_page": null
+  },
+  "libreoffice_impress_export_pdf": {
+    "name": "libreoffice_impress_export_pdf",
+    "description": "Exports the open presentation as a PDF file at a path the user gives. Returns the PDF file at that path and closes the export dialog.",
+    "params": [
+      {
+        "name": "file_path",
+        "type": "string",
+        "description": "full path of the PDF file to write (for example /tmp/slides.pdf)",
+        "options": null,
+        "optional": false,
+        "default": null
+      }
+    ],
+    "steps": [
+      {
+        "op": "click",
+        "role": "push button",
+        "name": "Export Directly as PDF",
+        "text": null,
+        "keys": null,
+        "param": null,
+        "clear": false,
+        "seconds": null,
+        "source": null,
+        "state": null,
+        "css": null,
+        "row": null,
+        "optional": false,
+        "mode": null,
+        "when": null,
+        "record": null
+      },
+      {
+        "op": "type",
+        "role": "text",
+        "name": "Name",
+        "text": "{file_path}",
+        "keys": null,
+        "param": null,
+        "clear": true,
+        "seconds": null,
+        "source": null,
+        "state": null,
+        "css": null,
+        "row": null,
+        "optional": false,
+        "mode": null,
+        "when": null,
+        "record": null
+      },
+      {
+        "op": "click",
+        "role": "push button",
+        "name": "Export",
+        "text": null,
+        "keys": null,
+        "param": null,
+        "clear": false,
+        "seconds": null,
+        "source": null,
+        "state": null,
+        "css": null,
+        "row": null,
+        "optional": false,
+        "mode": null,
+        "when": null,
+        "record": null
+      },
+      {
+        "op": "read",
+        "role": null,
+        "name": null,
+        "text": null,
+        "keys": null,
+        "param": null,
+        "clear": false,
+        "seconds": null,
+        "source": "texts",
+        "state": null,
+        "css": null,
+        "row": null,
+        "optional": false,
+        "mode": null,
+        "when": null,
+        "record": null
+      }
+    ],
+    "returns": "what the app shows after the last step",
+    "tests": [
+      {
+        "args": [
+          {
+            "name": "file_path",
+            "value": "/tmp/slides.pdf"
+          }
+        ],
+        "setup": [
+          {
+            "tool": "libreoffice_impress_write_slide",
+            "args": [
+              {
+                "name": "title",
+                "value": "Spending in 2023"
+              },
+              {
+                "name": "text_lines",
+                "value": "Rent\nCar\nFood"
+              }
+            ]
+          }
+        ],
+        "expect_contains": null,
+        "expect_equals": null,
+        "check": null,
+        "contrast": null,
+        "options": null,
+        "done": false
+      },
+      {
+        "args": [
+          {
+            "name": "file_path",
+            "value": "/tmp/handout.pdf"
+          }
+        ],
+        "setup": [
+          {
+            "tool": "libreoffice_impress_write_slide",
+            "args": [
+              {
+                "name": "title",
+                "value": "Spending in 2023"
+              },
+              {
+                "name": "text_lines",
+                "value": "Rent\nCar\nFood"
+              }
+            ]
+          }
+        ],
+        "expect_contains": null,
+        "expect_equals": null,
+        "check": null,
+        "contrast": null,
+        "options": null,
+        "done": false
+      }
+    ],
+    "evidence": [],
+    "confidence": 1.0,
+    "confidence_why": "",
+    "capability": null,
+    "read_only": false,
+    "destructive": false,
+    "destructive_why": null,
+    "never": null,
+    "form": null,
+    "untested": null,
+    "direct": null,
+    "plan": [
+      "open the PDF export dialog from the toolbar button",
+      "enter the full path as the file name",
+      "confirm the export to the given path"
+    ],
+    "first_page": null
+  },
+  "libreoffice_impress_save_as": {
+    "name": "libreoffice_impress_save_as",
+    "description": "Saves the open presentation under a given file path as an ODP file, using File, Save As. Returns the presentation saved at that path, with its window titled with the file name.",
+    "params": [
+      {
+        "name": "path",
+        "type": "string",
+        "description": "full file path to save the presentation to (for example /tmp/slides.odp)",
+        "options": null,
+        "optional": false,
+        "default": null
+      }
+    ],
+    "steps": [
+      {
+        "op": "click",
+        "role": "menu",
+        "name": "File",
+        "text": null,
+        "keys": null,
+        "param": null,
+        "clear": false,
+        "seconds": null,
+        "source": null,
+        "state": null,
+        "css": null,
+        "row": null,
+        "optional": false,
+        "mode": null,
+        "when": null,
+        "record": null
+      },
+      {
+        "op": "click",
+        "role": "menu item",
+        "name": "Save As...",
+        "text": null,
+        "keys": null,
+        "param": null,
+        "clear": false,
+        "seconds": null,
+        "source": null,
+        "state": null,
+        "css": null,
+        "row": null,
+        "optional": false,
+        "mode": null,
+        "when": null,
+        "record": null
+      },
+      {
+        "op": "type",
+        "role": "text",
+        "name": "Name",
+        "text": "{path}",
+        "keys": null,
+        "param": null,
+        "clear": true,
+        "seconds": null,
+        "source": null,
+        "state": null,
+        "css": null,
+        "row": null,
+        "optional": false,
+        "mode": null,
+        "when": null,
+        "record": null
+      },
+      {
+        "op": "click",
+        "role": "push button",
+        "name": "Save",
+        "text": null,
+        "keys": null,
+        "param": null,
+        "clear": false,
+        "seconds": null,
+        "source": null,
+        "state": null,
+        "css": null,
+        "row": null,
+        "optional": false,
+        "mode": null,
+        "when": null,
+        "record": null
+      },
+      {
+        "op": "read",
+        "role": null,
+        "name": null,
+        "text": null,
+        "keys": null,
+        "param": null,
+        "clear": false,
+        "seconds": null,
+        "source": "window",
+        "state": null,
+        "css": null,
+        "row": null,
+        "optional": false,
+        "mode": null,
+        "when": null,
+        "record": null
+      }
+    ],
+    "returns": "what the app shows after the last step",
+    "tests": [
+      {
+        "args": [
+          {
+            "name": "path",
+            "value": "/tmp/slides.odp"
+          }
+        ],
+        "setup": [
+          {
+            "tool": "libreoffice_impress_write_slide",
+            "args": [
+              {
+                "name": "title",
+                "value": "Spending in 2023"
+              },
+              {
+                "name": "text_lines",
+                "value": "Rent\nCar\nFood"
+              }
+            ]
+          }
+        ],
+        "expect_contains": "slides.odp \u2014 LibreOffice Impress",
+        "expect_equals": null,
+        "check": null,
+        "contrast": null,
+        "options": null,
+        "done": false
+      },
+      {
+        "args": [
+          {
+            "name": "path",
+            "value": "/tmp/deck.odp"
+          }
+        ],
+        "setup": [
+          {
+            "tool": "libreoffice_impress_write_slide",
+            "args": [
+              {
+                "name": "title",
+                "value": "Spending in 2023"
+              },
+              {
+                "name": "text_lines",
+                "value": "Rent\nCar\nFood"
+              }
+            ]
+          }
+        ],
+        "expect_contains": null,
+        "expect_equals": null,
+        "check": null,
+        "contrast": null,
+        "options": null,
+        "done": false
+      }
+    ],
+    "evidence": [],
+    "confidence": 1.0,
+    "confidence_why": "",
+    "capability": null,
+    "read_only": false,
+    "destructive": false,
+    "destructive_why": null,
+    "never": null,
+    "form": null,
+    "untested": null,
+    "direct": null,
+    "plan": [
+      "open the File menu to find Save As",
+      "open the Save As dialog",
+      "enter the full path as the file name",
+      "save the presentation to the path, confirming the dialog"
+    ],
+    "first_page": null
+  },
+  "libreoffice_impress_add_slide": {
+    "name": "libreoffice_impress_add_slide",
+    "description": "Adds a new slide after the current one in the open presentation and writes a title and a body text into it. Returns the presentation with the new slide added at the end of the current position, showing the given title and text.",
+    "params": [
+      {
+        "name": "title",
+        "type": "string",
+        "description": "the title of the new slide (for example Next steps)",
+        "options": null,
+        "optional": false,
+        "default": null
+      },
+      {
+        "name": "text",
+        "type": "string",
+        "description": "the text of the new slide's outliner (for example Cook at home)",
+        "options": null,
+        "optional": false,
+        "default": null
+      }
+    ],
+    "steps": [
+      {
+        "op": "click",
+        "role": "push button",
+        "name": "New Slide",
+        "text": null,
+        "keys": null,
+        "param": null,
+        "clear": false,
+        "seconds": null,
+        "source": null,
+        "state": null,
+        "css": null,
+        "row": null,
+        "optional": false,
+        "mode": null,
+        "when": null,
+        "record": null
+      },
+      {
+        "op": "type",
+        "role": "text",
+        "name": "PresentationTitle",
+        "text": "{title}",
+        "keys": null,
+        "param": null,
+        "clear": true,
+        "seconds": null,
+        "source": null,
+        "state": null,
+        "css": null,
+        "row": null,
+        "optional": false,
+        "mode": null,
+        "when": null,
+        "record": null
+      },
+      {
+        "op": "type",
+        "role": "text",
+        "name": "PresentationOutliner",
+        "text": "{text}",
+        "keys": null,
+        "param": null,
+        "clear": true,
+        "seconds": null,
+        "source": null,
+        "state": null,
+        "css": null,
+        "row": null,
+        "optional": false,
+        "mode": null,
+        "when": null,
+        "record": null
+      },
+      {
+        "op": "read",
+        "role": null,
+        "name": null,
+        "text": null,
+        "keys": null,
+        "param": null,
+        "clear": false,
+        "seconds": null,
+        "source": "fields",
+        "state": null,
+        "css": null,
+        "row": null,
+        "optional": false,
+        "mode": null,
+        "when": null,
+        "record": null
+      }
+    ],
+    "returns": "what the app shows after the last step",
+    "tests": [
+      {
+        "args": [
+          {
+            "name": "title",
+            "value": "Next steps"
+          },
+          {
+            "name": "text",
+            "value": "Cook at home"
+          }
+        ],
+        "setup": [
+          {
+            "tool": "libreoffice_impress_write_slide",
+            "args": [
+              {
+                "name": "title",
+                "value": "Spending in 2023"
+              },
+              {
+                "name": "text_lines",
+                "value": "Rent\nCar\nFood"
+              }
+            ]
+          }
+        ],
+        "expect_contains": "Cook at home",
+        "expect_equals": null,
+        "check": null,
+        "contrast": null,
+        "options": null,
+        "done": false
+      },
+      {
+        "args": [
+          {
+            "name": "title",
+            "value": "Next actions"
+          },
+          {
+            "name": "text",
+            "value": "Buy groceries"
+          }
+        ],
+        "setup": [
+          {
+            "tool": "libreoffice_impress_write_slide",
+            "args": [
+              {
+                "name": "title",
+                "value": "Spending in 2023"
+              },
+              {
+                "name": "text_lines",
+                "value": "Rent\nCar\nFood"
+              }
+            ]
+          }
+        ],
+        "expect_contains": "Buy groceries",
+        "expect_equals": null,
+        "check": null,
+        "contrast": null,
+        "options": null,
+        "done": false
+      }
+    ],
+    "evidence": [],
+    "confidence": 1.0,
+    "confidence_why": "",
+    "capability": null,
+    "read_only": false,
+    "destructive": false,
+    "destructive_why": null,
+    "never": null,
+    "form": null,
+    "untested": null,
+    "direct": null,
+    "plan": [
+      "adds a new slide after the current one",
+      "writes the title into the new slide's title placeholder",
+      "writes the text into the new slide's outliner"
+    ],
+    "first_page": null
+  },
+  "libreoffice_impress_set_layout": {
+    "name": "libreoffice_impress_set_layout",
+    "description": "Changes the layout of the open slide by picking one entry in the Layouts list of the Properties sidebar. Returns the slide with that layout's placeholders for title and content.",
+    "params": [
+      {
+        "name": "layout",
+        "type": "string",
+        "description": "the layout to pick from the Layouts list (for example Title and 2 Content)",
+        "options": null,
+        "optional": false,
+        "default": null
+      }
+    ],
+    "steps": [
+      {
+        "op": "click",
+        "role": "list item",
+        "name": "{layout}",
+        "text": null,
+        "keys": null,
+        "param": null,
+        "clear": false,
+        "seconds": null,
+        "source": null,
+        "state": null,
+        "css": null,
+        "row": null,
+        "optional": false,
+        "mode": null,
+        "when": null,
+        "record": null
+      },
+      {
+        "op": "read",
+        "role": null,
+        "name": null,
+        "text": null,
+        "keys": null,
+        "param": null,
+        "clear": false,
+        "seconds": null,
+        "source": "fields",
+        "state": null,
+        "css": null,
+        "row": null,
+        "optional": false,
+        "mode": null,
+        "when": null,
+        "record": null
+      }
+    ],
+    "returns": "what the app shows after the last step",
+    "tests": [
+      {
+        "args": [
+          {
+            "name": "layout",
+            "value": "Title and 2 Content"
+          }
+        ],
+        "setup": [],
+        "expect_contains": null,
+        "expect_equals": null,
+        "check": null,
+        "contrast": [
+          {
+            "name": "layout",
+            "value": "Title Only"
+          }
+        ],
+        "options": null,
+        "done": false
+      },
+      {
+        "args": [
+          {
+            "name": "layout",
+            "value": "Title Only"
+          }
+        ],
+        "setup": [],
+        "expect_contains": null,
+        "expect_equals": null,
+        "check": null,
+        "contrast": null,
+        "options": null,
+        "done": false
+      }
+    ],
+    "evidence": [],
+    "confidence": 1.0,
+    "confidence_why": "",
+    "capability": null,
+    "read_only": true,
+    "destructive": false,
+    "destructive_why": null,
+    "never": null,
+    "form": null,
+    "untested": null,
+    "direct": null,
+    "plan": [
+      "picks the layout {layout} in the Layouts list, so the slide gets two content placeholders"
+    ],
+    "first_page": null
+  }
+}

@@ -52,6 +52,8 @@ outputs/*
 !outputs/gimp-2-10/
 !outputs/openrocket/
 !outputs/sweethome3d/
+!outputs/libreoffice-impress/
+!outputs/inkscape/
 
 # Editors and OS
 .vscode/

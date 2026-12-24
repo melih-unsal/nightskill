@@ -1,404 +1,2592 @@
 {
-  "libreoffice_calc_navigate_to_cell": {
-    "name": "libreoffice_calc_navigate_to_cell",
-    "description": "Use before setting or reading a cell to move the selection to a cell reference such as B1. Returns the Name Box display, which should read the target reference.",
+  "libreoffice_calc_write_table": {
+    "name": "libreoffice_calc_write_table",
+    "description": "Writes a table of tab-separated columns and newline-separated rows into the active sheet, starting at a given cell. Returns the sheet with the table filled in from that cell.",
     "params": [
       {
-        "name": "cell",
+        "name": "start_cell",
         "type": "string",
-        "description": "Cell reference such as B1"
+        "description": "the cell where the table starts (for example A1)",
+        "options": null,
+        "optional": false,
+        "default": null
+      },
+      {
+        "name": "table_text",
+        "type": "string",
+        "description": "the table, columns separated by tabs and rows by new lines (for example Item\tPrice\nBread\t3.20\nMilk\t1.10)",
+        "options": null,
+        "optional": false,
+        "default": null
       }
     ],
     "steps": [
       {
-        "op": "click",
-        "role": "text",
-        "name": "",
-        "text": null,
-        "keys": null,
-        "param": null,
-        "clear": false,
-        "seconds": null,
-        "source": null,
-        "css": null
-      },
-      {
-        "op": "key",
-        "role": null,
-        "name": null,
-        "text": null,
-        "keys": "ctrl+a",
-        "param": null,
-        "clear": false,
-        "seconds": null,
-        "source": null,
-        "css": null
-      },
-      {
         "op": "type",
-        "role": "text",
-        "name": "",
-        "text": "{cell}",
-        "keys": null,
-        "param": null,
-        "clear": false,
-        "seconds": null,
-        "source": null,
-        "css": null
-      },
-      {
-        "op": "key",
-        "role": null,
-        "name": null,
-        "text": null,
-        "keys": "Return",
-        "param": null,
-        "clear": false,
-        "seconds": null,
-        "source": null,
-        "css": null
-      },
-      {
-        "op": "read",
-        "role": "text",
-        "name": "",
-        "text": null,
-        "keys": null,
-        "param": null,
-        "clear": false,
-        "seconds": null,
-        "source": "element",
-        "css": ""
-      }
-    ],
-    "returns": "The Name Box text after navigation, e.g. B1",
-    "tests": [
-      {
-        "args": [
-          {
-            "name": "cell",
-            "value": "B1"
-          }
-        ],
-        "setup": [],
-        "expect_contains": "B1",
-        "expect_equals": null
-      }
-    ],
-    "evidence": [
-      261,
-      255,
-      245,
-      228,
-      432
-    ],
-    "confidence": 0.7
-  },
-  "libreoffice_calc_read_cell": {
-    "name": "libreoffice_calc_read_cell",
-    "description": "Use to read the current content of a cell. Navigates to the cell via the Name Box and returns the text of the formula bar field.",
-    "params": [
-      {
-        "name": "cell",
-        "type": "string",
-        "description": "Cell reference such as A1"
-      }
-    ],
-    "steps": [
-      {
-        "op": "click",
-        "role": "text",
-        "name": "",
-        "text": null,
-        "keys": null,
-        "param": null,
-        "clear": false,
-        "seconds": null,
-        "source": null,
-        "css": null
-      },
-      {
-        "op": "key",
-        "role": null,
-        "name": null,
-        "text": null,
-        "keys": "ctrl+a",
-        "param": null,
-        "clear": false,
-        "seconds": null,
-        "source": null,
-        "css": null
-      },
-      {
-        "op": "type",
-        "role": "text",
-        "name": "",
-        "text": "{cell}",
+        "role": "table cell",
+        "name": "{start_cell}",
+        "text": "{table_text}",
         "keys": null,
         "param": null,
         "clear": true,
         "seconds": null,
         "source": null,
-        "css": null
-      },
-      {
-        "op": "key",
-        "role": null,
-        "name": null,
-        "text": null,
-        "keys": "Return",
-        "param": null,
-        "clear": false,
-        "seconds": null,
-        "source": null,
-        "css": null
+        "state": null,
+        "css": null,
+        "row": null,
+        "optional": false,
+        "mode": null,
+        "when": null,
+        "record": null
       },
       {
         "op": "read",
-        "role": "text",
-        "name": "",
+        "role": null,
+        "name": null,
+        "text": null,
+        "keys": null,
+        "param": null,
+        "clear": false,
+        "seconds": null,
+        "source": "rows",
+        "state": null,
+        "css": null,
+        "row": null,
+        "optional": false,
+        "mode": null,
+        "when": null,
+        "record": null
+      }
+    ],
+    "returns": "what the app shows after the last step",
+    "tests": [
+      {
+        "args": [
+          {
+            "name": "start_cell",
+            "value": "A1"
+          },
+          {
+            "name": "table_text",
+            "value": "Item\tPrice\nBread\t3.20\nMilk\t1.10"
+          }
+        ],
+        "setup": [],
+        "expect_contains": null,
+        "expect_equals": null,
+        "check": null,
+        "contrast": null,
+        "options": null,
+        "done": false
+      },
+      {
+        "args": [
+          {
+            "name": "start_cell",
+            "value": "C5"
+          },
+          {
+            "name": "table_text",
+            "value": "Item\tPrice\nTea\t2.50"
+          }
+        ],
+        "setup": [],
+        "expect_contains": null,
+        "expect_equals": null,
+        "check": null,
+        "contrast": null,
+        "options": null,
+        "done": false
+      }
+    ],
+    "evidence": [],
+    "confidence": 1.0,
+    "confidence_why": "",
+    "capability": null,
+    "read_only": false,
+    "destructive": false,
+    "destructive_why": null,
+    "never": null,
+    "form": null,
+    "untested": null,
+    "direct": null,
+    "plan": [
+      "types the whole table with tabs between columns and new lines between rows, starting at {start_cell}"
+    ],
+    "first_page": null
+  },
+  "libreoffice_calc_read_range": {
+    "name": "libreoffice_calc_read_range",
+    "description": "Selects a given range of cells in the open spreadsheet so its values can be read. Returns the selected range's contents shown in the sheet, with a status bar summary of the selection.",
+    "params": [
+      {
+        "name": "range",
+        "type": "string",
+        "description": "the cell range to select, as typed in the Name Box (for example A1:B3)",
+        "options": null,
+        "optional": false,
+        "default": null
+      }
+    ],
+    "steps": [
+      {
+        "op": "read",
+        "role": "table cell",
+        "name": "{range}",
         "text": null,
         "keys": null,
         "param": null,
         "clear": false,
         "seconds": null,
         "source": "element",
-        "css": ""
+        "state": null,
+        "css": null,
+        "row": null,
+        "optional": false,
+        "mode": null,
+        "when": null,
+        "record": null
       }
     ],
-    "returns": "The formula bar content of the selected cell",
+    "returns": "what the app shows after the last step",
     "tests": [
       {
         "args": [
           {
-            "name": "cell",
-            "value": "A1"
+            "name": "range",
+            "value": "A1:B3"
           }
         ],
-        "setup": [],
-        "expect_contains": "A1",
-        "expect_equals": null
+        "setup": [
+          {
+            "tool": "libreoffice_calc_write_table",
+            "args": [
+              {
+                "name": "start_cell",
+                "value": "A1"
+              },
+              {
+                "name": "table_text",
+                "value": "Category\tAmount\nFood\t120.50\nCar\t45\nRent\t800\nBooks\t30.25"
+              }
+            ]
+          }
+        ],
+        "expect_contains": null,
+        "expect_equals": null,
+        "check": null,
+        "contrast": [
+          {
+            "name": "range",
+            "value": "C2:D5"
+          }
+        ],
+        "options": null,
+        "done": false
+      },
+      {
+        "args": [
+          {
+            "name": "range",
+            "value": "C2:D5"
+          }
+        ],
+        "setup": [
+          {
+            "tool": "libreoffice_calc_write_table",
+            "args": [
+              {
+                "name": "start_cell",
+                "value": "A1"
+              },
+              {
+                "name": "table_text",
+                "value": "Category\tAmount\nFood\t120.50\nCar\t45\nRent\t800\nBooks\t30.25"
+              }
+            ]
+          }
+        ],
+        "expect_contains": null,
+        "expect_equals": null,
+        "check": null,
+        "contrast": null,
+        "options": null,
+        "done": false
       }
     ],
-    "evidence": [
-      261,
-      245,
-      228,
-      432
-    ],
-    "confidence": 0.55
+    "evidence": [],
+    "confidence": 1.0,
+    "confidence_why": "",
+    "capability": null,
+    "read_only": true,
+    "destructive": false,
+    "destructive_why": null,
+    "never": null,
+    "form": null,
+    "untested": null,
+    "direct": null,
+    "plan": [],
+    "first_page": null
   },
-  "libreoffice_calc_set_cell": {
-    "name": "libreoffice_calc_set_cell",
-    "description": "Set the value of the currently selected cell in LibreOffice Calc. Use after navigating to the target cell. The cell must be selected first via libreoffice_calc_navigate_to_cell; this tool only types the value and commits it with Return. Returns the content read back from the Name Box/cell after commit.",
+  "libreoffice_calc_format_numbers": {
+    "name": "libreoffice_calc_format_numbers",
+    "description": "Applies a typed number format code to a chosen cell range in the spreadsheet via the Format Cells dialog, and returns the range with the new format shown in its cells.",
     "params": [
       {
-        "name": "value",
+        "name": "range",
         "type": "string",
-        "description": "The value to type into the selected cell, e.g. 2 or hello world"
+        "description": "the cell range to format, such as B2:B5 (for example B2:B5)",
+        "options": null,
+        "optional": false,
+        "default": null
+      },
+      {
+        "name": "format_code",
+        "type": "string",
+        "description": "the number format code to apply (for example #,##0.00 [$\u20ac-407])",
+        "options": null,
+        "optional": false,
+        "default": null
       }
     ],
     "steps": [
       {
         "op": "click",
-        "role": "text",
-        "name": "",
+        "role": "table cell",
+        "name": "{range}",
         "text": null,
         "keys": null,
         "param": null,
         "clear": false,
         "seconds": null,
         "source": null,
-        "css": ""
+        "state": null,
+        "css": null,
+        "row": null,
+        "optional": false,
+        "mode": null,
+        "when": null,
+        "record": null
+      },
+      {
+        "op": "click",
+        "role": "menu",
+        "name": "Format",
+        "text": null,
+        "keys": null,
+        "param": null,
+        "clear": false,
+        "seconds": null,
+        "source": null,
+        "state": null,
+        "css": null,
+        "row": null,
+        "optional": false,
+        "mode": null,
+        "when": null,
+        "record": null
+      },
+      {
+        "op": "click",
+        "role": "menu item",
+        "name": "Cells...",
+        "text": null,
+        "keys": null,
+        "param": null,
+        "clear": false,
+        "seconds": null,
+        "source": null,
+        "state": null,
+        "css": null,
+        "row": null,
+        "optional": false,
+        "mode": null,
+        "when": null,
+        "record": null
+      },
+      {
+        "op": "type",
+        "role": "text",
+        "name": "Format Code",
+        "text": "{format_code}",
+        "keys": null,
+        "param": null,
+        "clear": true,
+        "seconds": null,
+        "source": null,
+        "state": null,
+        "css": null,
+        "row": null,
+        "optional": false,
+        "mode": null,
+        "when": null,
+        "record": null
+      },
+      {
+        "op": "click",
+        "role": "push button",
+        "name": "Adds the number format code that you entered to the user-defined category.",
+        "text": null,
+        "keys": null,
+        "param": null,
+        "clear": false,
+        "seconds": null,
+        "source": null,
+        "state": null,
+        "css": null,
+        "row": null,
+        "optional": false,
+        "mode": null,
+        "when": null,
+        "record": null
+      },
+      {
+        "op": "click",
+        "role": "push button",
+        "name": "OK",
+        "text": null,
+        "keys": null,
+        "param": null,
+        "clear": false,
+        "seconds": null,
+        "source": null,
+        "state": null,
+        "css": null,
+        "row": null,
+        "optional": false,
+        "mode": null,
+        "when": null,
+        "record": null
+      },
+      {
+        "op": "read",
+        "role": null,
+        "name": null,
+        "text": null,
+        "keys": null,
+        "param": null,
+        "clear": false,
+        "seconds": null,
+        "source": "fields",
+        "state": null,
+        "css": null,
+        "row": null,
+        "optional": false,
+        "mode": null,
+        "when": null,
+        "record": null
+      }
+    ],
+    "returns": "what the app shows after the last step",
+    "tests": [
+      {
+        "args": [
+          {
+            "name": "range",
+            "value": "B2:B5"
+          },
+          {
+            "name": "format_code",
+            "value": "#,##0.00 [$\u20ac-407]"
+          }
+        ],
+        "setup": [
+          {
+            "tool": "libreoffice_calc_write_table",
+            "args": [
+              {
+                "name": "start_cell",
+                "value": "A1"
+              },
+              {
+                "name": "table_text",
+                "value": "Category\tAmount\nFood\t120.50\nCar\t45\nRent\t800\nBooks\t30.25"
+              }
+            ]
+          }
+        ],
+        "expect_contains": "Sum: 995.75 \u20ac",
+        "expect_equals": null,
+        "check": null,
+        "contrast": null,
+        "options": null,
+        "done": false
+      },
+      {
+        "args": [
+          {
+            "name": "range",
+            "value": "C2:C6"
+          },
+          {
+            "name": "format_code",
+            "value": "#,##0.00 [$$-409]"
+          }
+        ],
+        "setup": [
+          {
+            "tool": "libreoffice_calc_write_table",
+            "args": [
+              {
+                "name": "start_cell",
+                "value": "A1"
+              },
+              {
+                "name": "table_text",
+                "value": "Category\tAmount\nFood\t120.50\nCar\t45\nRent\t800\nBooks\t30.25"
+              }
+            ]
+          }
+        ],
+        "expect_contains": null,
+        "expect_equals": null,
+        "check": null,
+        "contrast": null,
+        "options": null,
+        "done": false
+      }
+    ],
+    "evidence": [],
+    "confidence": 1.0,
+    "confidence_why": "",
+    "capability": null,
+    "read_only": false,
+    "destructive": false,
+    "destructive_why": null,
+    "never": null,
+    "form": null,
+    "untested": null,
+    "direct": null,
+    "plan": [
+      "select the range to format",
+      "open the Format menu to reach Cells",
+      "open the Format Cells dialog",
+      "enter the format code in the Format Code field",
+      "add the code to the user-defined list so it is applied",
+      "confirm and apply the format to the range"
+    ],
+    "first_page": null
+  },
+  "libreoffice_calc_make_chart": {
+    "name": "libreoffice_calc_make_chart",
+    "description": "Makes a pie chart from a range of cells in the current sheet, with a title set on the Chart Elements page, and returns to the sheet with the chart inserted.",
+    "params": [
+      {
+        "name": "range",
+        "type": "string",
+        "description": "the cell range that holds the data, with labels in the first row and column (for example A1:B5)",
+        "options": null,
+        "optional": false,
+        "default": null
+      },
+      {
+        "name": "title",
+        "type": "string",
+        "description": "the chart title (for example Spending)",
+        "options": null,
+        "optional": false,
+        "default": null
+      }
+    ],
+    "steps": [
+      {
+        "op": "click",
+        "role": "table cell",
+        "name": "{range}",
+        "text": null,
+        "keys": null,
+        "param": null,
+        "clear": false,
+        "seconds": null,
+        "source": null,
+        "state": null,
+        "css": null,
+        "row": null,
+        "optional": false,
+        "mode": null,
+        "when": null,
+        "record": null
+      },
+      {
+        "op": "click",
+        "role": "menu",
+        "name": "Insert",
+        "text": null,
+        "keys": null,
+        "param": null,
+        "clear": false,
+        "seconds": null,
+        "source": null,
+        "state": null,
+        "css": null,
+        "row": null,
+        "optional": false,
+        "mode": null,
+        "when": null,
+        "record": null
+      },
+      {
+        "op": "click",
+        "role": "menu item",
+        "name": "Chart...",
+        "text": null,
+        "keys": null,
+        "param": null,
+        "clear": false,
+        "seconds": null,
+        "source": null,
+        "state": null,
+        "css": null,
+        "row": null,
+        "optional": false,
+        "mode": null,
+        "when": null,
+        "record": null
+      },
+      {
+        "op": "click",
+        "role": "table row",
+        "name": "Pie",
+        "text": null,
+        "keys": null,
+        "param": null,
+        "clear": false,
+        "seconds": null,
+        "source": null,
+        "state": null,
+        "css": null,
+        "row": null,
+        "optional": false,
+        "mode": null,
+        "when": null,
+        "record": null
+      },
+      {
+        "op": "click",
+        "role": "push button",
+        "name": "Next >",
+        "text": null,
+        "keys": null,
+        "param": null,
+        "clear": false,
+        "seconds": null,
+        "source": null,
+        "state": null,
+        "css": null,
+        "row": null,
+        "optional": false,
+        "mode": null,
+        "when": null,
+        "record": null
+      },
+      {
+        "op": "click",
+        "role": "push button",
+        "name": "Next >",
+        "text": null,
+        "keys": null,
+        "param": null,
+        "clear": false,
+        "seconds": null,
+        "source": null,
+        "state": null,
+        "css": null,
+        "row": null,
+        "optional": false,
+        "mode": null,
+        "when": null,
+        "record": null
+      },
+      {
+        "op": "click",
+        "role": "push button",
+        "name": "Next >",
+        "text": null,
+        "keys": null,
+        "param": null,
+        "clear": false,
+        "seconds": null,
+        "source": null,
+        "state": null,
+        "css": null,
+        "row": null,
+        "optional": false,
+        "mode": null,
+        "when": null,
+        "record": null
+      },
+      {
+        "op": "type",
+        "role": "text",
+        "name": "Title",
+        "text": "{title}",
+        "keys": null,
+        "param": null,
+        "clear": true,
+        "seconds": null,
+        "source": null,
+        "state": null,
+        "css": null,
+        "row": null,
+        "optional": false,
+        "mode": null,
+        "when": null,
+        "record": null
+      },
+      {
+        "op": "click",
+        "role": "push button",
+        "name": "Finish",
+        "text": null,
+        "keys": null,
+        "param": null,
+        "clear": false,
+        "seconds": null,
+        "source": null,
+        "state": null,
+        "css": null,
+        "row": null,
+        "optional": false,
+        "mode": null,
+        "when": null,
+        "record": null
       },
       {
         "op": "key",
         "role": null,
         "name": null,
         "text": null,
-        "keys": "ctrl+a",
+        "keys": "Escape",
         "param": null,
         "clear": false,
         "seconds": null,
         "source": null,
-        "css": null
+        "state": null,
+        "css": null,
+        "row": null,
+        "optional": false,
+        "mode": null,
+        "when": null,
+        "record": null
+      },
+      {
+        "op": "key",
+        "role": null,
+        "name": null,
+        "text": null,
+        "keys": "Escape",
+        "param": null,
+        "clear": false,
+        "seconds": null,
+        "source": null,
+        "state": null,
+        "css": null,
+        "row": null,
+        "optional": false,
+        "mode": null,
+        "when": null,
+        "record": null
+      },
+      {
+        "op": "read",
+        "role": null,
+        "name": null,
+        "text": null,
+        "keys": null,
+        "param": null,
+        "clear": false,
+        "seconds": null,
+        "source": "fields",
+        "state": null,
+        "css": null,
+        "row": null,
+        "optional": false,
+        "mode": null,
+        "when": null,
+        "record": null
+      }
+    ],
+    "returns": "what the app shows after the last step",
+    "tests": [
+      {
+        "args": [
+          {
+            "name": "range",
+            "value": "A1:B5"
+          },
+          {
+            "name": "title",
+            "value": "Spending"
+          }
+        ],
+        "setup": [
+          {
+            "tool": "libreoffice_calc_write_table",
+            "args": [
+              {
+                "name": "start_cell",
+                "value": "A1"
+              },
+              {
+                "name": "table_text",
+                "value": "Category\tAmount\nFood\t120.50\nCar\t450\nRent\t80\nBooks\t30.25"
+              }
+            ]
+          }
+        ],
+        "expect_contains": null,
+        "expect_equals": null,
+        "check": null,
+        "contrast": null,
+        "options": null,
+        "done": false
+      },
+      {
+        "args": [
+          {
+            "name": "range",
+            "value": "A1:B4"
+          },
+          {
+            "name": "title",
+            "value": "Expenses"
+          }
+        ],
+        "setup": [
+          {
+            "tool": "libreoffice_calc_write_table",
+            "args": [
+              {
+                "name": "start_cell",
+                "value": "A1"
+              },
+              {
+                "name": "table_text",
+                "value": "Category\tAmount\nFood\t120.50\nCar\t450\nRent\t80\nBooks\t30.25"
+              }
+            ]
+          }
+        ],
+        "expect_contains": null,
+        "expect_equals": null,
+        "check": null,
+        "contrast": null,
+        "options": null,
+        "done": false
+      }
+    ],
+    "evidence": [],
+    "confidence": 1.0,
+    "confidence_why": "",
+    "capability": null,
+    "read_only": false,
+    "destructive": false,
+    "destructive_why": null,
+    "never": null,
+    "form": null,
+    "untested": null,
+    "direct": null,
+    "plan": [
+      "select the data range so the chart data range is prefilled",
+      "open the Insert menu to reach Chart",
+      "open the Chart Type dialog",
+      "select the Pie chart type",
+      "go to the Data Range page",
+      "go to the Data Series page, range already in place",
+      "go to the Chart Elements page where the title is set",
+      "type the chart title",
+      "finish the chart with the title",
+      "leave the chart edit mode state after insert",
+      "second Escape returns to the sheet"
+    ],
+    "first_page": null
+  },
+  "libreoffice_calc_sort_table": {
+    "name": "libreoffice_calc_sort_table",
+    "description": "Sorts a table range in LibreOffice Calc by one chosen column, largest values first, using the Data Sort dialog with Descending. Returns the same range with its rows reordered by that column.",
+    "params": [
+      {
+        "name": "range",
+        "type": "string",
+        "description": "the table range to sort, as a cell range (for example A1:B5)",
+        "options": null,
+        "optional": false,
+        "default": null
+      },
+      {
+        "name": "column",
+        "type": "string",
+        "description": "the column header to sort by (for example Amount)",
+        "options": null,
+        "optional": false,
+        "default": null
+      }
+    ],
+    "steps": [
+      {
+        "op": "click",
+        "role": "table cell",
+        "name": "{range}",
+        "text": null,
+        "keys": null,
+        "param": null,
+        "clear": false,
+        "seconds": null,
+        "source": null,
+        "state": null,
+        "css": null,
+        "row": null,
+        "optional": false,
+        "mode": null,
+        "when": null,
+        "record": null
+      },
+      {
+        "op": "click",
+        "role": "menu",
+        "name": "Data",
+        "text": null,
+        "keys": null,
+        "param": null,
+        "clear": false,
+        "seconds": null,
+        "source": null,
+        "state": null,
+        "css": null,
+        "row": null,
+        "optional": false,
+        "mode": null,
+        "when": null,
+        "record": null
+      },
+      {
+        "op": "click",
+        "role": "menu item",
+        "name": "Sort...",
+        "text": null,
+        "keys": null,
+        "param": null,
+        "clear": false,
+        "seconds": null,
+        "source": null,
+        "state": null,
+        "css": null,
+        "row": null,
+        "optional": false,
+        "mode": null,
+        "when": null,
+        "record": null
+      },
+      {
+        "op": "select",
+        "role": "combo box",
+        "name": "Column",
+        "text": "{column}",
+        "keys": null,
+        "param": null,
+        "clear": false,
+        "seconds": null,
+        "source": null,
+        "state": null,
+        "css": null,
+        "row": null,
+        "optional": false,
+        "mode": null,
+        "when": null,
+        "record": null
+      },
+      {
+        "op": "click",
+        "role": "radio button",
+        "name": "Descending",
+        "text": null,
+        "keys": null,
+        "param": null,
+        "clear": false,
+        "seconds": null,
+        "source": null,
+        "state": null,
+        "css": null,
+        "row": null,
+        "optional": false,
+        "mode": null,
+        "when": null,
+        "record": null
+      },
+      {
+        "op": "click",
+        "role": "push button",
+        "name": "OK",
+        "text": null,
+        "keys": null,
+        "param": null,
+        "clear": false,
+        "seconds": null,
+        "source": null,
+        "state": null,
+        "css": null,
+        "row": null,
+        "optional": false,
+        "mode": null,
+        "when": null,
+        "record": null
+      },
+      {
+        "op": "read",
+        "role": null,
+        "name": null,
+        "text": null,
+        "keys": null,
+        "param": null,
+        "clear": false,
+        "seconds": null,
+        "source": "rows",
+        "state": null,
+        "css": null,
+        "row": null,
+        "optional": false,
+        "mode": null,
+        "when": null,
+        "record": null
+      }
+    ],
+    "returns": "what the app shows after the last step",
+    "tests": [
+      {
+        "args": [
+          {
+            "name": "range",
+            "value": "A1:B5"
+          },
+          {
+            "name": "column",
+            "value": "Amount"
+          }
+        ],
+        "setup": [
+          {
+            "tool": "libreoffice_calc_write_table",
+            "args": [
+              {
+                "name": "start_cell",
+                "value": "A1"
+              },
+              {
+                "name": "table_text",
+                "value": "Category\tAmount\nFood\t120.50\nCar\t450\nRent\t80\nBooks\t30.25"
+              }
+            ]
+          }
+        ],
+        "expect_contains": "Amount",
+        "expect_equals": null,
+        "check": null,
+        "contrast": null,
+        "options": null,
+        "done": false
+      },
+      {
+        "args": [
+          {
+            "name": "range",
+            "value": "A1:B4"
+          },
+          {
+            "name": "column",
+            "value": "Category"
+          }
+        ],
+        "setup": [
+          {
+            "tool": "libreoffice_calc_write_table",
+            "args": [
+              {
+                "name": "start_cell",
+                "value": "A1"
+              },
+              {
+                "name": "table_text",
+                "value": "Category\tAmount\nFood\t120.50\nCar\t450\nRent\t80\nBooks\t30.25"
+              }
+            ]
+          }
+        ],
+        "expect_contains": "Category",
+        "expect_equals": null,
+        "check": null,
+        "contrast": null,
+        "options": null,
+        "done": false
+      }
+    ],
+    "evidence": [],
+    "confidence": 1.0,
+    "confidence_why": "",
+    "capability": null,
+    "read_only": false,
+    "destructive": false,
+    "destructive_why": null,
+    "never": null,
+    "form": null,
+    "untested": null,
+    "direct": null,
+    "plan": [
+      "select the table range to sort",
+      "open the Data menu to find Sort",
+      "open the Sort dialog",
+      "set the first sort key to the column to sort by",
+      "choose Descending so the biggest values come first",
+      "apply the sort"
+    ],
+    "first_page": null
+  },
+  "libreoffice_calc_export_csv": {
+    "name": "libreoffice_calc_export_csv",
+    "description": "Saves the open spreadsheet as a CSV file at a given full path, keeping the CSV format and default export options. Returns the document saved under that path.",
+    "params": [
+      {
+        "name": "file_path",
+        "type": "string",
+        "description": "full path of the CSV file to save, ending in .csv (for example /tmp/spending.csv)",
+        "options": null,
+        "optional": false,
+        "default": null
+      }
+    ],
+    "steps": [
+      {
+        "op": "click",
+        "role": "menu",
+        "name": "File",
+        "text": null,
+        "keys": null,
+        "param": null,
+        "clear": false,
+        "seconds": null,
+        "source": null,
+        "state": null,
+        "css": null,
+        "row": null,
+        "optional": false,
+        "mode": null,
+        "when": null,
+        "record": null
+      },
+      {
+        "op": "click",
+        "role": "menu item",
+        "name": "Save As...",
+        "text": null,
+        "keys": null,
+        "param": null,
+        "clear": false,
+        "seconds": null,
+        "source": null,
+        "state": null,
+        "css": null,
+        "row": null,
+        "optional": false,
+        "mode": null,
+        "when": null,
+        "record": null
       },
       {
         "op": "type",
         "role": "text",
-        "name": "",
+        "name": "Name",
+        "text": "{file_path}",
+        "keys": null,
+        "param": null,
+        "clear": true,
+        "seconds": null,
+        "source": null,
+        "state": null,
+        "css": null,
+        "row": null,
+        "optional": false,
+        "mode": null,
+        "when": null,
+        "record": null
+      },
+      {
+        "op": "click",
+        "role": "push button",
+        "name": "Save",
+        "text": null,
+        "keys": null,
+        "param": null,
+        "clear": false,
+        "seconds": null,
+        "source": null,
+        "state": null,
+        "css": null,
+        "row": null,
+        "optional": false,
+        "mode": null,
+        "when": null,
+        "record": null
+      },
+      {
+        "op": "click",
+        "role": "push button",
+        "name": "Use Text CSV Format",
+        "text": null,
+        "keys": null,
+        "param": null,
+        "clear": false,
+        "seconds": null,
+        "source": null,
+        "state": null,
+        "css": null,
+        "row": null,
+        "optional": false,
+        "mode": null,
+        "when": null,
+        "record": null
+      },
+      {
+        "op": "click",
+        "role": "push button",
+        "name": "OK",
+        "text": null,
+        "keys": null,
+        "param": null,
+        "clear": false,
+        "seconds": null,
+        "source": null,
+        "state": null,
+        "css": null,
+        "row": null,
+        "optional": false,
+        "mode": null,
+        "when": null,
+        "record": null
+      },
+      {
+        "op": "read",
+        "role": null,
+        "name": null,
+        "text": null,
+        "keys": null,
+        "param": null,
+        "clear": false,
+        "seconds": null,
+        "source": "window",
+        "state": null,
+        "css": null,
+        "row": null,
+        "optional": false,
+        "mode": null,
+        "when": null,
+        "record": null
+      }
+    ],
+    "returns": "what the app shows after the last step",
+    "tests": [
+      {
+        "args": [
+          {
+            "name": "file_path",
+            "value": "/tmp/spending.csv"
+          }
+        ],
+        "setup": [
+          {
+            "tool": "libreoffice_calc_write_table",
+            "args": [
+              {
+                "name": "start_cell",
+                "value": "A1"
+              },
+              {
+                "name": "table_text",
+                "value": "Category\tAmount\nFood\t120.50\nCar\t450\nRent\t80\nBooks\t30.25"
+              }
+            ]
+          }
+        ],
+        "expect_contains": null,
+        "expect_equals": null,
+        "check": null,
+        "contrast": null,
+        "options": null,
+        "done": false
+      },
+      {
+        "args": [
+          {
+            "name": "file_path",
+            "value": "/tmp/monthly_budget.csv"
+          }
+        ],
+        "setup": [
+          {
+            "tool": "libreoffice_calc_write_table",
+            "args": [
+              {
+                "name": "start_cell",
+                "value": "A1"
+              },
+              {
+                "name": "table_text",
+                "value": "Category\tAmount\nFood\t120.50\nCar\t450\nRent\t80\nBooks\t30.25"
+              }
+            ]
+          }
+        ],
+        "expect_contains": null,
+        "expect_equals": null,
+        "check": null,
+        "contrast": null,
+        "options": null,
+        "done": false
+      }
+    ],
+    "evidence": [],
+    "confidence": 1.0,
+    "confidence_why": "",
+    "capability": null,
+    "read_only": false,
+    "destructive": false,
+    "destructive_why": null,
+    "never": null,
+    "form": null,
+    "untested": null,
+    "direct": null,
+    "plan": [
+      "open the File menu to reach Save As",
+      "open the Save As dialog",
+      "enter the full save path in the Name field",
+      "click Save to start saving; file type left as it is",
+      "keep CSV format for the file",
+      "confirm the CSV export options with the defaults"
+    ],
+    "first_page": null
+  },
+  "libreoffice_calc_export_pdf": {
+    "name": "libreoffice_calc_export_pdf",
+    "description": "Exports the current spreadsheet as a PDF file at a path the user gives, replacing any existing file there. Returns the PDF file written to that path.",
+    "params": [
+      {
+        "name": "file_path",
+        "type": "string",
+        "description": "full path of the PDF file to write (for example /tmp/spending.pdf)",
+        "options": null,
+        "optional": false,
+        "default": null
+      }
+    ],
+    "steps": [
+      {
+        "op": "click",
+        "role": "push button",
+        "name": "Export Directly as PDF",
+        "text": null,
+        "keys": null,
+        "param": null,
+        "clear": false,
+        "seconds": null,
+        "source": null,
+        "state": null,
+        "css": null,
+        "row": null,
+        "optional": false,
+        "mode": null,
+        "when": null,
+        "record": null
+      },
+      {
+        "op": "type",
+        "role": "text",
+        "name": "Name",
+        "text": "{file_path}",
+        "keys": null,
+        "param": null,
+        "clear": true,
+        "seconds": null,
+        "source": null,
+        "state": null,
+        "css": null,
+        "row": null,
+        "optional": false,
+        "mode": null,
+        "when": null,
+        "record": null
+      },
+      {
+        "op": "click",
+        "role": "push button",
+        "name": "Export",
+        "text": null,
+        "keys": null,
+        "param": null,
+        "clear": false,
+        "seconds": null,
+        "source": null,
+        "state": null,
+        "css": null,
+        "row": null,
+        "optional": false,
+        "mode": null,
+        "when": null,
+        "record": null
+      },
+      {
+        "op": "click",
+        "role": "push button",
+        "name": "Yes",
+        "text": null,
+        "keys": null,
+        "param": null,
+        "clear": false,
+        "seconds": null,
+        "source": null,
+        "state": null,
+        "css": null,
+        "row": null,
+        "optional": true,
+        "mode": null,
+        "when": null,
+        "record": null
+      },
+      {
+        "op": "read",
+        "role": null,
+        "name": null,
+        "text": null,
+        "keys": null,
+        "param": null,
+        "clear": false,
+        "seconds": null,
+        "source": "rows",
+        "state": null,
+        "css": null,
+        "row": null,
+        "optional": false,
+        "mode": null,
+        "when": null,
+        "record": null
+      }
+    ],
+    "returns": "what the app shows after the last step",
+    "tests": [
+      {
+        "args": [
+          {
+            "name": "file_path",
+            "value": "/tmp/spending.pdf"
+          }
+        ],
+        "setup": [
+          {
+            "tool": "libreoffice_calc_write_table",
+            "args": [
+              {
+                "name": "start_cell",
+                "value": "A1"
+              },
+              {
+                "name": "table_text",
+                "value": "Category\tAmount\nFood\t120.50\nCar\t450\nRent\t80\nBooks\t30.25"
+              }
+            ]
+          }
+        ],
+        "expect_contains": null,
+        "expect_equals": null,
+        "check": null,
+        "contrast": null,
+        "options": null,
+        "done": false
+      },
+      {
+        "args": [
+          {
+            "name": "file_path",
+            "value": "/tmp/report.pdf"
+          }
+        ],
+        "setup": [
+          {
+            "tool": "libreoffice_calc_write_table",
+            "args": [
+              {
+                "name": "start_cell",
+                "value": "A1"
+              },
+              {
+                "name": "table_text",
+                "value": "Category\tAmount\nFood\t120.50\nCar\t450\nRent\t80\nBooks\t30.25"
+              }
+            ]
+          }
+        ],
+        "expect_contains": null,
+        "expect_equals": null,
+        "check": null,
+        "contrast": null,
+        "options": null,
+        "done": false
+      }
+    ],
+    "evidence": [],
+    "confidence": 1.0,
+    "confidence_why": "",
+    "capability": null,
+    "read_only": false,
+    "destructive": false,
+    "destructive_why": null,
+    "never": null,
+    "form": null,
+    "untested": null,
+    "direct": null,
+    "plan": [
+      "open the export-as-PDF dialog",
+      "enter the output path in the Name field",
+      "press Export to start the export",
+      "confirm replacing the existing file so the PDF is written"
+    ],
+    "first_page": null
+  },
+  "libreoffice_calc_filter_rows_above": {
+    "name": "libreoffice_calc_filter_rows_above",
+    "description": "Shows only the rows of a table whose value in one column is above a limit, and hides the others. Returns the rows that are left.",
+    "params": [
+      {
+        "name": "range",
+        "type": "string",
+        "description": "the cells of the table with its header row (for example A1:B5) (for example A1:B5)",
+        "options": null,
+        "optional": false,
+        "default": null
+      },
+      {
+        "name": "column",
+        "type": "string",
+        "description": "the header of the column to look at (for example Amount)",
+        "options": null,
+        "optional": false,
+        "default": null
+      },
+      {
+        "name": "limit",
+        "type": "string",
+        "description": "rows with a value above this stay (for example 100)",
+        "options": null,
+        "optional": false,
+        "default": null
+      }
+    ],
+    "steps": [
+      {
+        "op": "click",
+        "role": "table cell",
+        "name": "{range}",
+        "text": null,
+        "keys": null,
+        "param": null,
+        "clear": false,
+        "seconds": null,
+        "source": null,
+        "state": null,
+        "css": null,
+        "row": null,
+        "optional": false,
+        "mode": null,
+        "when": null,
+        "record": null
+      },
+      {
+        "op": "click",
+        "role": "menu",
+        "name": "Data",
+        "text": null,
+        "keys": null,
+        "param": null,
+        "clear": false,
+        "seconds": null,
+        "source": null,
+        "state": null,
+        "css": null,
+        "row": null,
+        "optional": false,
+        "mode": null,
+        "when": null,
+        "record": null
+      },
+      {
+        "op": "click",
+        "role": "menu",
+        "name": "More Filters",
+        "text": null,
+        "keys": null,
+        "param": null,
+        "clear": false,
+        "seconds": null,
+        "source": null,
+        "state": null,
+        "css": null,
+        "row": null,
+        "optional": false,
+        "mode": null,
+        "when": null,
+        "record": null
+      },
+      {
+        "op": "click",
+        "role": "menu item",
+        "name": "Standard Filter...",
+        "text": null,
+        "keys": null,
+        "param": null,
+        "clear": false,
+        "seconds": null,
+        "source": null,
+        "state": null,
+        "css": null,
+        "row": null,
+        "optional": false,
+        "mode": null,
+        "when": null,
+        "record": null
+      },
+      {
+        "op": "select",
+        "role": "combo box",
+        "name": "Field name",
+        "text": "{column}",
+        "keys": null,
+        "param": null,
+        "clear": false,
+        "seconds": null,
+        "source": null,
+        "state": null,
+        "css": null,
+        "row": null,
+        "optional": false,
+        "mode": null,
+        "when": null,
+        "record": null
+      },
+      {
+        "op": "select",
+        "role": "combo box",
+        "name": "Condition",
+        "text": ">",
+        "keys": null,
+        "param": null,
+        "clear": false,
+        "seconds": null,
+        "source": null,
+        "state": null,
+        "css": null,
+        "row": null,
+        "optional": false,
+        "mode": null,
+        "when": null,
+        "record": null
+      },
+      {
+        "op": "type",
+        "role": "text",
+        "name": "Value",
+        "text": "{limit}",
+        "keys": null,
+        "param": null,
+        "clear": true,
+        "seconds": null,
+        "source": null,
+        "state": null,
+        "css": null,
+        "row": null,
+        "optional": false,
+        "mode": null,
+        "when": null,
+        "record": null
+      },
+      {
+        "op": "click",
+        "role": "push button",
+        "name": "OK",
+        "text": null,
+        "keys": null,
+        "param": null,
+        "clear": false,
+        "seconds": null,
+        "source": null,
+        "state": null,
+        "css": null,
+        "row": null,
+        "optional": false,
+        "mode": null,
+        "when": null,
+        "record": null
+      },
+      {
+        "op": "read",
+        "role": null,
+        "name": null,
+        "text": null,
+        "keys": null,
+        "param": null,
+        "clear": false,
+        "seconds": null,
+        "source": "rows",
+        "state": null,
+        "css": null,
+        "row": null,
+        "optional": false,
+        "mode": null,
+        "when": null,
+        "record": null
+      }
+    ],
+    "returns": "what the app shows after the last step",
+    "tests": [
+      {
+        "args": [
+          {
+            "name": "range",
+            "value": "A1:B5"
+          },
+          {
+            "name": "column",
+            "value": "Amount"
+          },
+          {
+            "name": "limit",
+            "value": "100"
+          }
+        ],
+        "setup": [
+          {
+            "tool": "libreoffice_calc_write_table",
+            "args": [
+              {
+                "name": "start_cell",
+                "value": "A1"
+              },
+              {
+                "name": "table_text",
+                "value": "Category\tAmount\nFood\t120.50\nCar\t450\nRent\t80\nBooks\t30.25"
+              }
+            ]
+          }
+        ],
+        "expect_contains": "Amount",
+        "expect_equals": null,
+        "check": null,
+        "contrast": null,
+        "options": null,
+        "done": false
+      },
+      {
+        "args": [
+          {
+            "name": "range",
+            "value": "A1:B4"
+          },
+          {
+            "name": "column",
+            "value": "Amount"
+          },
+          {
+            "name": "limit",
+            "value": "50"
+          }
+        ],
+        "setup": [
+          {
+            "tool": "libreoffice_calc_write_table",
+            "args": [
+              {
+                "name": "start_cell",
+                "value": "A1"
+              },
+              {
+                "name": "table_text",
+                "value": "Category\tAmount\nFood\t120.50\nCar\t450\nRent\t80\nBooks\t30.25"
+              }
+            ]
+          }
+        ],
+        "expect_contains": "Amount",
+        "expect_equals": null,
+        "check": null,
+        "contrast": null,
+        "options": null,
+        "done": false
+      }
+    ],
+    "evidence": [],
+    "confidence": 1.0,
+    "confidence_why": "",
+    "capability": null,
+    "read_only": false,
+    "destructive": false,
+    "destructive_why": null,
+    "never": null,
+    "form": null,
+    "untested": null,
+    "direct": null,
+    "plan": [
+      "choose the table with its header row",
+      "open the Data menu",
+      "open the submenu",
+      "open the filter dialog",
+      "the column to look at",
+      "keep what is above the limit",
+      "the limit",
+      "apply the filter"
+    ],
+    "first_page": null
+  },
+  "libreoffice_calc_save_as": {
+    "name": "libreoffice_calc_save_as",
+    "description": "Saves the open spreadsheet as an ODS file at a given full path, overwriting if needed. Returns the document window titled with the saved file name.",
+    "params": [
+      {
+        "name": "path",
+        "type": "string",
+        "description": "full file path to save to, ending in .ods (for example /tmp/spending.ods)",
+        "options": null,
+        "optional": false,
+        "default": null
+      }
+    ],
+    "steps": [
+      {
+        "op": "click",
+        "role": "menu",
+        "name": "File",
+        "text": null,
+        "keys": null,
+        "param": null,
+        "clear": false,
+        "seconds": null,
+        "source": null,
+        "state": null,
+        "css": null,
+        "row": null,
+        "optional": false,
+        "mode": null,
+        "when": null,
+        "record": null
+      },
+      {
+        "op": "click",
+        "role": "menu item",
+        "name": "Save As...",
+        "text": null,
+        "keys": null,
+        "param": null,
+        "clear": false,
+        "seconds": null,
+        "source": null,
+        "state": null,
+        "css": null,
+        "row": null,
+        "optional": false,
+        "mode": null,
+        "when": null,
+        "record": null
+      },
+      {
+        "op": "type",
+        "role": "text",
+        "name": "Name",
+        "text": "{path}",
+        "keys": null,
+        "param": null,
+        "clear": true,
+        "seconds": null,
+        "source": null,
+        "state": null,
+        "css": null,
+        "row": null,
+        "optional": false,
+        "mode": null,
+        "when": null,
+        "record": null
+      },
+      {
+        "op": "click",
+        "role": "push button",
+        "name": "Save",
+        "text": null,
+        "keys": null,
+        "param": null,
+        "clear": false,
+        "seconds": null,
+        "source": null,
+        "state": null,
+        "css": null,
+        "row": null,
+        "optional": false,
+        "mode": null,
+        "when": null,
+        "record": null
+      },
+      {
+        "op": "read",
+        "role": null,
+        "name": null,
+        "text": null,
+        "keys": null,
+        "param": null,
+        "clear": false,
+        "seconds": null,
+        "source": "window",
+        "state": null,
+        "css": null,
+        "row": null,
+        "optional": false,
+        "mode": null,
+        "when": null,
+        "record": null
+      }
+    ],
+    "returns": "what the app shows after the last step",
+    "tests": [
+      {
+        "args": [
+          {
+            "name": "path",
+            "value": "/tmp/spending.ods"
+          }
+        ],
+        "setup": [
+          {
+            "tool": "libreoffice_calc_write_table",
+            "args": [
+              {
+                "name": "start_cell",
+                "value": "A1"
+              },
+              {
+                "name": "table_text",
+                "value": "Category\tAmount\nFood\t120.50\nCar\t450\nRent\t80\nBooks\t30.25"
+              }
+            ]
+          }
+        ],
+        "expect_contains": "spending.ods \u2014 LibreOffice Calc",
+        "expect_equals": null,
+        "check": null,
+        "contrast": null,
+        "options": null,
+        "done": false
+      },
+      {
+        "args": [
+          {
+            "name": "path",
+            "value": "/tmp/budget.ods"
+          }
+        ],
+        "setup": [
+          {
+            "tool": "libreoffice_calc_write_table",
+            "args": [
+              {
+                "name": "start_cell",
+                "value": "A1"
+              },
+              {
+                "name": "table_text",
+                "value": "Category\tAmount\nFood\t120.50\nCar\t450\nRent\t80\nBooks\t30.25"
+              }
+            ]
+          }
+        ],
+        "expect_contains": null,
+        "expect_equals": null,
+        "check": null,
+        "contrast": null,
+        "options": null,
+        "done": false
+      }
+    ],
+    "evidence": [],
+    "confidence": 1.0,
+    "confidence_why": "",
+    "capability": null,
+    "read_only": false,
+    "destructive": false,
+    "destructive_why": null,
+    "never": null,
+    "form": null,
+    "untested": null,
+    "direct": null,
+    "plan": [
+      "open the File menu to reach Save As",
+      "open the Save As dialog",
+      "enter the full save path in the Name field",
+      "save to the typed path; the app warns the file is locked"
+    ],
+    "first_page": null
+  },
+  "libreoffice_calc_set_cell": {
+    "name": "libreoffice_calc_set_cell",
+    "description": "Writes one value, a number or a text, into a cell of the open sheet. Returns the cell with its new content.",
+    "params": [
+      {
+        "name": "cell",
+        "type": "string",
+        "description": "the address of the cell (for example C2)",
+        "options": null,
+        "optional": false,
+        "default": null
+      },
+      {
+        "name": "value",
+        "type": "string",
+        "description": "what to write into it (for example 42)",
+        "options": null,
+        "optional": false,
+        "default": null
+      }
+    ],
+    "steps": [
+      {
+        "op": "type",
+        "role": "table cell",
+        "name": "{cell}",
         "text": "{value}",
         "keys": null,
         "param": null,
         "clear": true,
         "seconds": null,
         "source": null,
-        "css": null
-      },
-      {
-        "op": "key",
-        "role": null,
-        "name": null,
-        "text": null,
-        "keys": "Return",
-        "param": null,
-        "clear": false,
-        "seconds": null,
-        "source": null,
-        "css": null
+        "state": null,
+        "css": null,
+        "row": null,
+        "optional": false,
+        "mode": null,
+        "when": null,
+        "record": null
       },
       {
         "op": "read",
-        "role": "text",
-        "name": "",
+        "role": null,
+        "name": null,
         "text": null,
         "keys": null,
         "param": null,
         "clear": false,
         "seconds": null,
-        "source": "element",
-        "css": ""
+        "source": "rows",
+        "state": null,
+        "css": null,
+        "row": null,
+        "optional": false,
+        "mode": null,
+        "when": null,
+        "record": null
       }
     ],
-    "returns": "The cell content read back after the value is entered, as text.",
+    "returns": "what the app shows after the last step",
     "tests": [
       {
         "args": [
           {
+            "name": "cell",
+            "value": "C2"
+          },
+          {
             "name": "value",
-            "value": "2"
+            "value": "42"
           }
         ],
         "setup": [
           {
-            "tool": "libreoffice_calc_navigate_to_cell",
+            "tool": "libreoffice_calc_write_table",
             "args": [
               {
-                "name": "cell",
+                "name": "start_cell",
                 "value": "A1"
+              },
+              {
+                "name": "table_text",
+                "value": "Category\tAmount\nFood\t120.50\nCar\t450\nRent\t80\nBooks\t30.25"
               }
             ]
           }
         ],
-        "expect_contains": "2",
-        "expect_equals": null
+        "expect_contains": "42",
+        "expect_equals": null,
+        "check": null,
+        "contrast": null,
+        "options": null,
+        "done": false
+      },
+      {
+        "args": [
+          {
+            "name": "cell",
+            "value": "D5"
+          },
+          {
+            "name": "value",
+            "value": "17"
+          }
+        ],
+        "setup": [
+          {
+            "tool": "libreoffice_calc_write_table",
+            "args": [
+              {
+                "name": "start_cell",
+                "value": "A1"
+              },
+              {
+                "name": "table_text",
+                "value": "Category\tAmount\nFood\t120.50\nCar\t450\nRent\t80\nBooks\t30.25"
+              }
+            ]
+          }
+        ],
+        "expect_contains": "17",
+        "expect_equals": null,
+        "check": null,
+        "contrast": null,
+        "options": null,
+        "done": false
       }
     ],
-    "evidence": [
-      228,
-      261,
-      245,
-      255,
-      366,
-      274,
-      358
+    "evidence": [],
+    "confidence": 1.0,
+    "confidence_why": "",
+    "capability": null,
+    "read_only": false,
+    "destructive": false,
+    "destructive_why": null,
+    "never": null,
+    "form": null,
+    "untested": null,
+    "direct": null,
+    "plan": [
+      "the value goes into the cell"
     ],
-    "confidence": 0.6
+    "first_page": null
   },
   "libreoffice_calc_enter_formula": {
     "name": "libreoffice_calc_enter_formula",
-    "description": "Enter a formula into the currently selected cell of LibreOffice Calc. Use after navigating to the target cell with libreoffice_calc_navigate_to_cell. Types the formula starting with '=' and commits it with Return. Returns the formula text read back from the cell.",
+    "description": "Writes a formula into a cell of the open sheet. Returns the cell with its result.",
     "params": [
+      {
+        "name": "cell",
+        "type": "string",
+        "description": "the address of the cell (for example B7)",
+        "options": null,
+        "optional": false,
+        "default": null
+      },
       {
         "name": "formula",
         "type": "string",
-        "description": "The formula to enter, starting with '=', e.g. =1+2"
+        "description": "the formula, starting with = (for example =SUM(B2:B5))",
+        "options": null,
+        "optional": false,
+        "default": null
       }
     ],
     "steps": [
       {
-        "op": "click",
-        "role": "text",
-        "name": "",
-        "text": null,
-        "keys": null,
-        "param": null,
-        "clear": false,
-        "seconds": null,
-        "source": null,
-        "css": ""
-      },
-      {
-        "op": "key",
-        "role": null,
-        "name": null,
-        "text": null,
-        "keys": "ctrl+a",
-        "param": null,
-        "clear": false,
-        "seconds": null,
-        "source": null,
-        "css": null
-      },
-      {
         "op": "type",
-        "role": "text",
-        "name": "",
+        "role": "table cell",
+        "name": "{cell}",
         "text": "{formula}",
         "keys": null,
         "param": null,
         "clear": true,
         "seconds": null,
         "source": null,
-        "css": null
-      },
-      {
-        "op": "key",
-        "role": null,
-        "name": null,
-        "text": null,
-        "keys": "Return",
-        "param": null,
-        "clear": false,
-        "seconds": null,
-        "source": null,
-        "css": null
+        "state": null,
+        "css": null,
+        "row": null,
+        "optional": false,
+        "mode": null,
+        "when": null,
+        "record": null
       },
       {
         "op": "read",
-        "role": "text",
-        "name": "",
+        "role": null,
+        "name": null,
+        "text": null,
+        "keys": null,
+        "param": null,
+        "clear": false,
+        "seconds": null,
+        "source": "rows",
+        "state": null,
+        "css": null,
+        "row": null,
+        "optional": false,
+        "mode": null,
+        "when": null,
+        "record": null
+      }
+    ],
+    "returns": "what the app shows after the last step",
+    "tests": [
+      {
+        "args": [
+          {
+            "name": "cell",
+            "value": "B7"
+          },
+          {
+            "name": "formula",
+            "value": "=SUM(B2:B5)"
+          }
+        ],
+        "setup": [
+          {
+            "tool": "libreoffice_calc_write_table",
+            "args": [
+              {
+                "name": "start_cell",
+                "value": "A1"
+              },
+              {
+                "name": "table_text",
+                "value": "Category\tAmount\nFood\t120.50\nCar\t450\nRent\t80\nBooks\t30.25"
+              }
+            ]
+          }
+        ],
+        "expect_contains": null,
+        "expect_equals": null,
+        "check": null,
+        "contrast": null,
+        "options": null,
+        "done": false
+      },
+      {
+        "args": [
+          {
+            "name": "cell",
+            "value": "D2"
+          },
+          {
+            "name": "formula",
+            "value": "=MAX(B2:B5)"
+          }
+        ],
+        "setup": [
+          {
+            "tool": "libreoffice_calc_write_table",
+            "args": [
+              {
+                "name": "start_cell",
+                "value": "A1"
+              },
+              {
+                "name": "table_text",
+                "value": "Category\tAmount\nFood\t120.50\nCar\t450\nRent\t80\nBooks\t30.25"
+              }
+            ]
+          }
+        ],
+        "expect_contains": null,
+        "expect_equals": null,
+        "check": null,
+        "contrast": null,
+        "options": null,
+        "done": false
+      }
+    ],
+    "evidence": [],
+    "confidence": 1.0,
+    "confidence_why": "",
+    "capability": null,
+    "read_only": false,
+    "destructive": false,
+    "destructive_why": null,
+    "never": null,
+    "form": null,
+    "untested": null,
+    "direct": null,
+    "plan": [
+      "the formula goes into the cell"
+    ],
+    "first_page": null
+  },
+  "libreoffice_calc_read_cell": {
+    "name": "libreoffice_calc_read_cell",
+    "description": "Reads one cell of the open sheet. Returns what the cell shows.",
+    "params": [
+      {
+        "name": "cell",
+        "type": "string",
+        "description": "the address of the cell (for example B2)",
+        "options": null,
+        "optional": false,
+        "default": null
+      }
+    ],
+    "steps": [
+      {
+        "op": "read",
+        "role": "table cell",
+        "name": "{cell}",
         "text": null,
         "keys": null,
         "param": null,
         "clear": false,
         "seconds": null,
         "source": "element",
-        "css": ""
+        "state": null,
+        "css": null,
+        "row": null,
+        "optional": false,
+        "mode": null,
+        "when": null,
+        "record": null
       }
     ],
-    "returns": "The formula text read back from the cell after it is entered.",
+    "returns": "what the app shows after the last step",
     "tests": [
       {
         "args": [
           {
-            "name": "formula",
-            "value": "=1+2"
+            "name": "cell",
+            "value": "B2"
           }
         ],
         "setup": [
           {
-            "tool": "libreoffice_calc_navigate_to_cell",
+            "tool": "libreoffice_calc_write_table",
             "args": [
               {
-                "name": "cell",
+                "name": "start_cell",
                 "value": "A1"
+              },
+              {
+                "name": "table_text",
+                "value": "Category\tAmount\nFood\t120.50\nCar\t450\nRent\t80\nBooks\t30.25"
               }
             ]
           }
         ],
-        "expect_contains": "=1+2",
-        "expect_equals": null
+        "expect_contains": null,
+        "expect_equals": null,
+        "check": null,
+        "contrast": [
+          {
+            "name": "cell",
+            "value": "B3"
+          }
+        ],
+        "options": null,
+        "done": false
+      },
+      {
+        "args": [
+          {
+            "name": "cell",
+            "value": "B3"
+          }
+        ],
+        "setup": [
+          {
+            "tool": "libreoffice_calc_write_table",
+            "args": [
+              {
+                "name": "start_cell",
+                "value": "A1"
+              },
+              {
+                "name": "table_text",
+                "value": "Category\tAmount\nFood\t120.50\nCar\t450\nRent\t80\nBooks\t30.25"
+              }
+            ]
+          }
+        ],
+        "expect_contains": null,
+        "expect_equals": null,
+        "check": null,
+        "contrast": null,
+        "options": null,
+        "done": false
       }
     ],
-    "evidence": [
-      261,
-      245,
-      255,
-      414,
-      420,
-      419
+    "evidence": [],
+    "confidence": 1.0,
+    "confidence_why": "",
+    "capability": null,
+    "read_only": true,
+    "destructive": false,
+    "destructive_why": null,
+    "never": null,
+    "form": null,
+    "untested": null,
+    "direct": null,
+    "plan": [],
+    "first_page": null
+  },
+  "libreoffice_calc_set_page_orientation": {
+    "name": "libreoffice_calc_set_page_orientation",
+    "description": "Sets the pages of the sheet to Landscape or Portrait: with Landscape a table and the chart beside it fit on one page of a PDF. Returns the page settings.",
+    "params": [
+      {
+        "name": "orientation",
+        "type": "string",
+        "description": "Landscape or Portrait (for example Landscape)",
+        "options": null,
+        "optional": false,
+        "default": null
+      }
     ],
-    "confidence": 0.5
+    "steps": [
+      {
+        "op": "click",
+        "role": "menu",
+        "name": "Format",
+        "text": null,
+        "keys": null,
+        "param": null,
+        "clear": false,
+        "seconds": null,
+        "source": null,
+        "state": null,
+        "css": null,
+        "row": null,
+        "optional": false,
+        "mode": null,
+        "when": null,
+        "record": null
+      },
+      {
+        "op": "click",
+        "role": "menu item",
+        "name": "Page Style...",
+        "text": null,
+        "keys": null,
+        "param": null,
+        "clear": false,
+        "seconds": null,
+        "source": null,
+        "state": null,
+        "css": null,
+        "row": null,
+        "optional": false,
+        "mode": null,
+        "when": null,
+        "record": null
+      },
+      {
+        "op": "click",
+        "role": "page tab",
+        "name": "Page",
+        "text": null,
+        "keys": null,
+        "param": null,
+        "clear": false,
+        "seconds": null,
+        "source": null,
+        "state": null,
+        "css": null,
+        "row": null,
+        "optional": false,
+        "mode": null,
+        "when": null,
+        "record": null
+      },
+      {
+        "op": "click",
+        "role": "radio button",
+        "name": "{orientation}",
+        "text": null,
+        "keys": null,
+        "param": null,
+        "clear": false,
+        "seconds": null,
+        "source": null,
+        "state": null,
+        "css": null,
+        "row": null,
+        "optional": false,
+        "mode": null,
+        "when": null,
+        "record": null
+      },
+      {
+        "op": "click",
+        "role": "push button",
+        "name": "OK",
+        "text": null,
+        "keys": null,
+        "param": null,
+        "clear": false,
+        "seconds": null,
+        "source": null,
+        "state": null,
+        "css": null,
+        "row": null,
+        "optional": false,
+        "mode": null,
+        "when": null,
+        "record": null
+      },
+      {
+        "op": "click",
+        "role": "menu",
+        "name": "Format",
+        "text": null,
+        "keys": null,
+        "param": null,
+        "clear": false,
+        "seconds": null,
+        "source": null,
+        "state": null,
+        "css": null,
+        "row": null,
+        "optional": false,
+        "mode": null,
+        "when": null,
+        "record": null
+      },
+      {
+        "op": "click",
+        "role": "menu item",
+        "name": "Page Style...",
+        "text": null,
+        "keys": null,
+        "param": null,
+        "clear": false,
+        "seconds": null,
+        "source": null,
+        "state": null,
+        "css": null,
+        "row": null,
+        "optional": false,
+        "mode": null,
+        "when": null,
+        "record": null
+      },
+      {
+        "op": "read",
+        "role": null,
+        "name": null,
+        "text": null,
+        "keys": null,
+        "param": null,
+        "clear": false,
+        "seconds": null,
+        "source": "fields",
+        "state": null,
+        "css": null,
+        "row": null,
+        "optional": false,
+        "mode": null,
+        "when": null,
+        "record": null
+      },
+      {
+        "op": "click",
+        "role": "push button",
+        "name": "Cancel",
+        "text": null,
+        "keys": null,
+        "param": null,
+        "clear": false,
+        "seconds": null,
+        "source": null,
+        "state": null,
+        "css": null,
+        "row": null,
+        "optional": false,
+        "mode": null,
+        "when": null,
+        "record": null
+      }
+    ],
+    "returns": "what the app shows after the last step",
+    "tests": [
+      {
+        "args": [
+          {
+            "name": "orientation",
+            "value": "Landscape"
+          }
+        ],
+        "setup": [
+          {
+            "tool": "libreoffice_calc_write_table",
+            "args": [
+              {
+                "name": "start_cell",
+                "value": "A1"
+              },
+              {
+                "name": "table_text",
+                "value": "Category\tAmount\nFood\t120.50\nCar\t450\nRent\t80\nBooks\t30.25"
+              }
+            ]
+          }
+        ],
+        "expect_contains": null,
+        "expect_equals": null,
+        "check": null,
+        "contrast": null,
+        "options": null,
+        "done": false
+      },
+      {
+        "args": [
+          {
+            "name": "orientation",
+            "value": "Portrait"
+          }
+        ],
+        "setup": [
+          {
+            "tool": "libreoffice_calc_write_table",
+            "args": [
+              {
+                "name": "start_cell",
+                "value": "A1"
+              },
+              {
+                "name": "table_text",
+                "value": "Category\tAmount\nFood\t120.50\nCar\t450\nRent\t80\nBooks\t30.25"
+              }
+            ]
+          }
+        ],
+        "expect_contains": null,
+        "expect_equals": null,
+        "check": null,
+        "contrast": null,
+        "options": null,
+        "done": false
+      }
+    ],
+    "evidence": [],
+    "confidence": 1.0,
+    "confidence_why": "",
+    "capability": null,
+    "read_only": false,
+    "destructive": false,
+    "destructive_why": null,
+    "never": null,
+    "form": null,
+    "untested": null,
+    "direct": null,
+    "plan": [
+      "open the Format menu",
+      "open the page style",
+      "the tab with the paper",
+      "the orientation",
+      "apply it",
+      "open the menu again",
+      "look at the page style",
+      "",
+      "leave the app as it was"
+    ],
+    "first_page": null
   }
 }

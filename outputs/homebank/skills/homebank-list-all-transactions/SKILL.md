@@ -7,7 +7,7 @@ description: List transactions of all accounts via Transactions > Show all... Re
 
 List transactions of all accounts via Transactions > Show all... Returns the rows of the transaction table.
 
-Learned automatically by nightskill from HomeBank (run `homebank-12142221-fa80`, 2026-12-14).
+Learned automatically by nightskill from HomeBank (run `homebank-12142221-fa80+homebank-12142221-fa80`, 2026-12-24).
 Status: **verified** (generated tests passed against a fresh app instance).
 
 ## Fastest way: the MCP tool
@@ -27,6 +27,4 @@ It returns: JSON records of the transactions
 ## Notes
 
 - The app is driven through its accessibility tree; controls are named exactly as listed.
-- Evidence: memory items L2#1019, L2#1009, L2#980.
-- Warning: DANGEROUS, not performed: Donate opens an external page outside the sandbox
-- Warning: DANGEROUS, not performed: Save writes the sample file to disk; not needed for exploration
+- Evidence: memory items L2#980, L2#1009, L2#1019.

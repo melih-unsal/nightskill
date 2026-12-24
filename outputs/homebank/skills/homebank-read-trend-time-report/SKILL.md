@@ -7,7 +7,7 @@ description: Open the Trend Time report from the Reports menu and return its fie
 
 Open the Trend Time report from the Reports menu and return its fields (date range, interval and options). Closes it afterwards.
 
-Learned automatically by nightskill from HomeBank (run `homebank-12142221-fa80`, 2026-12-14).
+Learned automatically by nightskill from HomeBank (run `homebank-12142221-fa80+homebank-12142221-fa80`, 2026-12-24).
 Status: **verified** (generated tests passed against a fresh app instance).
 
 ## Fastest way: the MCP tool
@@ -28,5 +28,3 @@ It returns: JSON record of the labeled fields of the Trend Time report
 
 - The app is driven through its accessibility tree; controls are named exactly as listed.
 - Evidence: memory items L2#1012, L2#13906.
-- Warning: DANGEROUS, not performed: Donate opens an external page outside the sandbox
-- Warning: DANGEROUS, not performed: Save writes the sample file to disk; not needed for exploration
