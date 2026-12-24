@@ -49,7 +49,7 @@ from urllib.parse import urlparse
 
 import httpx
 
-VERSION = "0.9.14"  # of the nightskill this file came with (tests/test_updates.py: the package's own)
+VERSION = "0.9.15"  # of the nightskill this file came with (tests/test_updates.py: the package's own)
 SANDBOX_URL = os.environ.get("NIGHTSKILL_SANDBOX_URL", "http://localhost:7001").rstrip("/")
 _launched: set[str] = set()
 _moved_to = ""  # the daemon this process found on the next port, when the one at the usual address runs other apps
@@ -231,11 +231,23 @@ def command(*args: str) -> str:
     return " ".join([shlex.quote(str(script)) if script.exists() else "nightskill", *args])
 
 
+def _autostart(app: dict[str, Any]) -> bool:
+    off = os.environ.get("NIGHTSKILL_AUTOSTART", "1").lower() in ("0", "false", "no", "off")
+    return not off and _daemon_options(app) is not None and bool(_nightskill())
+
+
+def _taken(h: dict[str, Any], app: dict[str, Any]) -> bool:
+    """Whether another app lives on that daemon's private desktop. It holds one app: opening a second one there closes
+    the first, with what was not saved in it, so a second app gets a desktop of its own."""
+    holder = h.get("app") or h.get("for")
+    return bool(h.get("private") and holder and holder != app["name"]) and _autostart(app)
+
+
 def ensure_daemon(app: dict[str, Any]) -> dict[str, Any]:
     """The health of a daemon that can run `app`, started in the background when there is none on this computer."""
     global _moved_to
     h = health()
-    if h is not None and _serves(h, app):
+    if h is not None and _serves(h, app) and not _taken(h, app):
         return h
     url = urlparse(_base_url())
     local = url.hostname in ("localhost", "127.0.0.1", "::1")
@@ -244,28 +256,37 @@ def ensure_daemon(app: dict[str, Any]) -> dict[str, Any]:
             raise ToolError(f"nothing answers at {_base_url()}, where this app runs (NIGHTSKILL_SANDBOX_URL): start "
                             "the nightskill daemon there")
         return h
-    first = url.port or 7001
-    for port in range(first, first + 10):
-        there = f"{url.scheme or 'http'}://{url.hostname}:{port}"
+    first = (urlparse(os.environ.get("NIGHTSKILL_SANDBOX_URL", SANDBOX_URL)).port if _moved_to else url.port) or 7001
+    places = {port: f"{url.scheme or 'http'}://{url.hostname}:{port}" for port in range(first, first + 10)}
+    if app.get("kind") != "web":  # open on another port already: an earlier session of the agent started it there
+        for there in places.values():
+            h = health(there)
+            if h is not None and h.get("app") == app["name"] and _serves(h, app):
+                _moved_to = there
+                return h
+    for port, there in places.items():
         h = health(there)
         if h is None:
-            h = _start_daemon(app, port, there)
-        if _serves(h, app):
+            h = _start_daemon(app, port, there, slot=101 + port - first)
+        if _serves(h, app) and not _taken(h, app):
             _moved_to = there
             return h
     raise ToolError(f"ports {first} to {first + 9} are all taken by something else: free one, or set "
                     "NIGHTSKILL_SANDBOX_URL to another port")
 
 
-def _start_daemon(app: dict[str, Any], port: int, url: str) -> dict[str, Any]:
+def _start_daemon(app: dict[str, Any], port: int, url: str, slot: int = 101) -> dict[str, Any]:
     options, program = _daemon_options(app), _nightskill()
     by_hand = command("daemon", *(options or []), "--port", str(port))
-    if os.environ.get("NIGHTSKILL_AUTOSTART", "1").lower() in ("0", "false", "no", "off") or options is None or not program:
+    if not _autostart(app) or options is None or not program:
         raise ToolError(f"{app.get('title') or app.get('name')} is not running: no nightskill daemon answers at {url}. "
                         f"Ask the user to start one in a terminal and leave it open: `{by_hand}`. Opening the app "
                         "themselves does not help: the tools use a window of their own")
+    if "--private" in options and slot != 101:
+        options = [*options, "--slot", str(slot)]  # a HOME of its own: one app's reset clears its Documents
     data = next((d for d in _data_dirs() if d.is_dir()), None)
     env = {k: v for k, v in os.environ.items() if k not in ("NIGHTSKILL_ACCOUNT_MODE", "NIGHTSKILL_BROWSER_PROFILE_DIR")}
+    env["NIGHTSKILL_DAEMON_APP"] = app["name"]  # whose it is, until the app is open in it
     if data is not None:
         env["NIGHTSKILL_DATA_DIR"] = str(data.resolve())
     import tempfile
@@ -330,8 +351,9 @@ def launch(app: dict[str, Any], force: bool = False) -> bool:
     _app = app
     _web_app = app.get("kind") == "web"  # the CAPTCHA solver only looks at web pages (solve_captchas)
     h = ensure_daemon(app)
-    ours = app["name"] in _launched and not force and h.get("app", app["name"]) == app["name"]
-    if ours and h.get("open", True):
+    # No app at all: the daemon stopped since the last call and is a new one, so the app is gone as well.
+    ours = app["name"] in _launched and not force and (h.get("app") or app["name"]) == app["name"]
+    if ours and h.get("open", True) and h.get("app", app["name"]):
         return False  # still there: no other app took its place, and nobody closed its window
     url = os.environ.get("NIGHTSKILL_APP_URL")
     if url and app.get("kind") == "web":
