@@ -2584,12 +2584,12 @@ def chat_try(text: str = typer.Argument(..., help="A message, as you would send 
 @app.command("export")
 def export_cmd(
     app_name: str = typer.Argument(..., metavar="APP"),
-    as_: list[str] = typer.Option(["all"], "--as", help="openapi, openai, anthropic, python, cli, rest or all "
+    as_: list[str] = typer.Option(["all"], "--as", help="openapi, openai, anthropic, python, cli, rest, clawhub or all "
                                   "(repeatable)"),
     out: Optional[Path] = typer.Option(None, "--out", help="Folder to write to (default outputs/APP/export)"),
     port: int = typer.Option(8765, help="The port the rest server listens on, and openapi.json names"),
 ) -> None:
-    """Export the tools of APP to OpenAPI, OpenAI or Anthropic tool schemas, a Python module, a CLI or a REST server."""
+    """Export the tools of APP to OpenAPI, OpenAI or Anthropic tool schemas, a Python module, a CLI, a REST server or a ClawHub skill."""
     from nightskill import export, safety
 
     _server_or_fail(app_name)

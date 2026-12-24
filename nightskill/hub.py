@@ -313,8 +313,14 @@ def check(app_dir: Path) -> list[str]:
     skills = app_dir / "skills"
     if not skills.is_dir() or not list(skills.glob("*/SKILL.md")):
         problems.append("skills/ has no SKILL.md")
-    for rel in _files(app_dir):
-        path = app_dir / rel
+    return problems + unshareable(app_dir)
+
+
+def unshareable(folder: Path) -> list[str]:
+    """The files of a folder that cannot be shared: huge ones, and those that hold a key or a login."""
+    problems = []
+    for rel in _files(folder):
+        path = folder / rel
         if path.stat().st_size > MAX_FILE_BYTES:
             problems.append(f"{rel} is larger than {MAX_FILE_BYTES // (1024 * 1024)} MB")
             continue

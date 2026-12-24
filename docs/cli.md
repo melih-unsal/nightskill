@@ -44,7 +44,7 @@ nightskill hub combine APP FOLDER                combine another learned copy of
 nightskill badge APP [--format html]             the "learned by nightskill" badge for the app's README
 nightskill policy APP [--mode M]                 which tools run and which never do
 nightskill audit APP                             the last tool calls of APP and how they went
-nightskill export APP [--as FORMAT]              OpenAPI, OpenAI or Anthropic tools, a Python module, a CLI, REST
+nightskill export APP [--as FORMAT]              OpenAPI, OpenAI or Anthropic tools, a Python module, a CLI, REST, ClawHub
 nightskill qa URL|APP [--fail-on high]           find bugs instead of learning: errors, broken links, a11y
 nightskill teach APP|URL "TASK"                  an agent does a task once, in a web or desktop app: it becomes a tool
 nightskill teach APP "TASK" --after 'TOOL A=B'    the same, after a tool of the app put something there to work on
