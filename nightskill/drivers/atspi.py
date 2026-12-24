@@ -973,6 +973,7 @@ class LinuxAtspiDriver(UIDriver):
                     el.id = f"e{counter}"
                     pairs.append((el, acc))
         snap.elements = [p[0] for p in pairs]
+        _number_boxes(snap.elements)
         snap.texts = texts[:40]
         snap.tables = grids
         snap.messages = told_in.get(snap.window_title, [])[:4]
@@ -2128,6 +2129,17 @@ def _combo_options(acc: Any) -> list[str]:
                 nxt.append(k)
         level = nxt
     return []
+
+
+def _number_boxes(elements: list[Element]) -> None:
+    """The second box of a slide with the same name gets a number: a slide with two columns has two boxes called
+    PresentationOutliner, and only one of them could be written to."""
+    seen: dict[str, int] = {}
+    for e in elements:
+        if e.attrs.get("box") == "slide":
+            seen[e.name] = seen.get(e.name, 0) + 1
+            if seen[e.name] > 1:
+                e.name = f"{e.name} {seen[e.name]}"
 
 
 def _box_text(acc: Any) -> str | None:

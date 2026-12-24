@@ -469,7 +469,8 @@ def resolve_selector(elements: list[Element], selector: dict[str, Any]) -> Eleme
     if name:
         exact = [e for e in elements if e.role == role and e.name == name]
         if exact:
-            return _selected_first(exact)
+            # Of several alike, one that can be used: a filter with four rows of the same fields has only the first enabled.
+            return _selected_first([e for e in exact if "insensitive" not in e.states] or exact)
         # The label with or without its colon, before a control of another role that has the bare name: a Java spin
         # button "Price:" holds a text "Price", and each look for the "Price" spin button waited for it to show.
         label = str(name).strip().rstrip(": ").lower()
