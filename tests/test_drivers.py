@@ -382,6 +382,18 @@ def test_an_app_whose_dialogs_are_of_another_window_class():
     assert A._window_classes({"process": "gedit"}) == "gedit"
 
 
+def test_of_controls_with_one_name_the_one_that_can_be_used():
+    rows = [Element(id=str(n), role="combo box", name="Field name", states=["insensitive"] if n < 2 else []) for n in range(3)]
+    assert resolve_selector(rows, {"role": "combo box", "name": "Field name"}).id == "2"
+    assert resolve_selector(rows[:2], {"role": "combo box", "name": "Field name"}).id == "0"
+
+
+def test_two_boxes_of_a_slide_with_one_name():
+    boxes = [Element(id=str(n), role="text", name="PresentationOutliner", attrs={"box": "slide"}) for n in range(2)]
+    A._number_boxes([*boxes, other := Element(id="9", role="text", name="PresentationOutliner")])
+    assert [b.name for b in boxes] == ["PresentationOutliner", "PresentationOutliner 2"] and other.name == "PresentationOutliner"
+
+
 def test_the_text_of_a_box_on_a_slide():
     class Node:
         def __init__(self, role, text="", kids=()):

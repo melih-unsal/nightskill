@@ -373,6 +373,11 @@ def _another(i: Input, shown: list[Shown]) -> str:
         if s.op in ("click", "double_click", "select") and i.value in (s.name if s.op != "select" else s.text, ):
             choices += s.others
         typed = typed or (s.op == "type" and i.value in (s.text or ""))
+    if Path(i.value).is_absolute() and Path(i.other).name:
+        # Another file, but in a folder that is there for sure: a made-up one makes the app say "no such folder".
+        there = Path(i.value).with_name(Path(i.other).name)
+        if there != Path(i.value):
+            return str(there)
     if i.other.strip() and _plain(i.other) != _plain(i.value):
         offered = next((c for c in choices if _plain(c) == _plain(i.other)), None)
         if offered or typed or all(_plain(c) == _plain(i.value) for c in choices):

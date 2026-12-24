@@ -728,6 +728,11 @@ def test_the_question_about_a_file_that_is_there_is_asked_only_sometimes() -> No
     assert not any(s.optional for s in T.build("calc", asked, shown[1:], set(), "window", None).steps)
 
 
+def test_another_file_is_in_the_same_folder() -> None:
+    other = T._another(T.Input(name="path", value="/tmp/drawing.svg", other="/home/user/art/poster.svg"), [])
+    assert Path(other) == Path("/tmp/poster.svg")  # the model's folder is not on this machine
+
+
 def test_the_cells_chosen_last_are_the_answer() -> None:
     notes = T.Notes(name="read_range", description="Reads a range.", inputs=[T.Input(name="range", value="A1:B3", other="A1:B2")])
     spec = T.build("calc", notes, [S("click", "table cell", "A1:B3")], set(), "element", "Bread")
