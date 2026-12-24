@@ -270,6 +270,19 @@ def test_an_image_of_one_flat_color_is_said_to_be_maybe_empty(tmp_path) -> None:
     assert "average color #000000 (black), all one flat color: it may be empty" in rt.saved_note({str(black): None})
 
 
+def test_the_answer_gives_the_number_of_pages_of_a_saved_pdf(tmp_path) -> None:
+    import zlib
+
+    pdf = tmp_path / "report.pdf"
+    page = b"<</Type/Page/Parent 1 0 R>>"
+    pdf.write_bytes(b"%PDF-1.4\n1 0 obj\n<</Type/Pages/Count 2>>\nendobj\n2 0 obj\n" + page + b"\nendobj\n3 0 obj\n" + page + b"\nendobj")
+    assert f"Saved {pdf}: 2 pages, " in rt.saved_note({str(pdf): None})
+    pdf.write_bytes(b"%PDF-1.5\n4 0 obj\n<</Type/ObjStm/Filter/FlateDecode>>\nstream\n" + zlib.compress(page) + b"\nendstream")
+    assert f"Saved {pdf}: 1 page, " in rt.saved_note({str(pdf): None})
+    pdf.write_bytes(b"%PDF-1.5\nnothing to count")
+    assert "page" not in rt.saved_note({str(pdf): None})
+
+
 def test_color_names() -> None:
     assert [rt.color_name(*c) for c in [(30, 80, 200), (240, 240, 240), (120, 120, 120), (200, 120, 30)]] == \
         ["blue", "white", "gray", "orange"]
