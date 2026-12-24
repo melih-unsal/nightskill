@@ -205,6 +205,24 @@ apps:
       and exporting the drawing as a picture.
     tool_hint: make a QR code, set the size and the position of the selected object, set the page size, export the drawing as PNG, save it under a file name.
 
+  obs:
+    title: OBS Studio
+    install_hint: install it with your package manager (apt install obs-studio)
+    kind: desktop
+    # Starts without the setup wizard and without looking for updates. --multi: another copy may be open.
+    launch: >-
+      mkdir -p "$HOME/.config/obs-studio"; [ -e "$HOME/.config/obs-studio/global.ini" ] ||
+      printf '[General]\nFirstRun=true\nEnableAutoUpdates=false\n' > "$HOME/.config/obs-studio/global.ini";
+      obs --multi --disable-shutdown-check --disable-updater --disable-missing-files-check
+    process: obs
+    wm_class: obs
+    startup_timeout: 60
+    reset: rm -rf "$HOME/.config/obs-studio"
+    goal: >
+      Learn the recording and streaming studio: adding scenes and sources, scene collections and profiles, and studio
+      mode. Never start a stream.
+    tool_hint: add a scene, add a text source with a given text, make a scene collection, make a profile, turn on studio mode.
+
   homebank:
     title: HomeBank
     install_hint: install it with your package manager (apt install homebank)

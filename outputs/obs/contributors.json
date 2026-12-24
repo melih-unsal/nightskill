@@ -1,0 +1,15 @@
+{
+  "contributors": [
+    {
+      "github": "melih-unsal",
+      "tools": [
+        "obs_add_scene",
+        "obs_add_text_source",
+        "obs_create_profile",
+        "obs_create_scene_collection",
+        "obs_turn_on_studio_mode"
+      ],
+      "at": "2026-12-24"
+    }
+  ]
+}
