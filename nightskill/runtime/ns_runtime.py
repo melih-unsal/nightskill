@@ -1613,7 +1613,7 @@ def _run_steps(steps: list[dict[str, Any]], params: dict[str, Any]) -> str:
                 sel = _shown_as(sel, step["choices"])
             asks = _answer and op == "click" and not any(st.get("op") == "click" for st in steps[i:])
             shown = snapshot() if asks else {}
-            res = _act({"kind": op, "selector": sel, "text": _fill(step.get("text"), params)})
+            res = _dialog_answer(step, {"kind": op, "selector": sel, "text": _fill(step.get("text"), params)})
             if asks:
                 _see_it_through(shown, sel["name"], _item_of(steps[:i], params))
             if op == "select" or step.get("state"):
@@ -1902,6 +1902,26 @@ def files_to_write(spec: dict[str, Any], params: dict[str, Any]) -> dict[str, in
     return out
 
 
+_files: dict[str, int | None] = {}  # what the running call writes, as files_to_write found it
+
+
+def _file_new(path: str, was: int | None) -> bool:
+    p = Path(path)
+    return p.exists() and p.stat().st_size > 0 and (was is None or p.stat().st_mtime_ns > was)
+
+
+def _dialog_answer(step: dict[str, Any], action: dict[str, Any]) -> dict[str, Any]:
+    """Clicks a button. When it does not come up and the file of the call is written already, the app had nothing to ask
+    this time: LibreOffice asks which format to keep once, and not when the table is a CSV file already."""
+    saved = bool(_files) and step.get("role") in ("push button", "button") and all(_file_new(p, was) for p, was in _files.items())
+    try:
+        return _act(action, wait=OPTIONAL_WAIT) if saved else _act(action)
+    except ToolError as exc:
+        if "not found" in str(exc) and saved:
+            return {"ok": True}
+        raise
+
+
 def _just_seen() -> dict[str, Any] | None:
     """The last look at the screen, when it was a moment ago and nothing was done since."""
     return _seen[1] if _seen and time.monotonic() - _seen[0] < 0.25 else None
@@ -2159,8 +2179,7 @@ def check_done(spec: dict[str, Any], before: tuple[list[str], str] | None, files
     file it saves is there and new."""
     deadline = time.monotonic() + WRITE_WAIT
     for path, was in files.items():
-        p = Path(path)
-        while not (p.exists() and p.stat().st_size > 0 and (was is None or p.stat().st_mtime_ns > was)):
+        while not _file_new(path, was):
             if time.monotonic() > deadline:
                 window = left_open(before)  # a dialog still asking is why: say that
                 if window:
@@ -2998,6 +3017,8 @@ def _run_tool(app: dict[str, Any], spec: dict[str, Any], params: dict[str, Any])
         before = (list(first.get("windows") or []), first.get("window_title") or "") if first else None
         files = files_to_write(spec, params)
         _replaces[:] = [p for p, was in files.items() if was is not None]
+        _files.clear()
+        _files.update(files)
         drawn = tell and app.get("kind") != "web" and any(t.get("drawn") for t in spec.get("tests") or [])
         blank = _shot() if drawn else None
         out = (run_outward if spec.get("untested") else run_steps)(chosen(spec, prepared(spec), params), params)
