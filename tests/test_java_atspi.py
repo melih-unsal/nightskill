@@ -270,6 +270,15 @@ def test_the_rows_of_a_table_are_controls_named_by_their_first_cells_and_placed_
     assert resolve_selector([e for e, _ in rows], {"role": "table row", "name": "[B4-4]"}) is rows[1][0]
 
 
+def test_a_row_of_a_table_wider_than_its_view_is_clicked_inside_the_view(atspi):
+    # OpenRocket's simulation table: the click on a row's last cell landed beside the window, and the keys after it
+    # (ctrl+a) went nowhere.
+    table = Pickable(["Name", "Ground hit velocity"], [["Simulation 1", "4.4 m/s"]], view=(336, 244, 460, 40))
+    grid = atspi._table_grid_at(table)
+    (row, _), = atspi._row_elements(table, grid["rows"], grid["_at"], "Design", (0, 0), (1280, 800))
+    assert row.bbox == (336, 244, 424, 20)  # the name: the middle of the last cell is outside the view
+
+
 def test_an_app_whose_launch_ended_with_an_error_is_no_longer_open(atspi):
     import asyncio
     import subprocess
