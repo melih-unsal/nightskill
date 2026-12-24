@@ -887,6 +887,15 @@ class LinuxAtspiDriver(UIDriver):
                 if in_tree and role == "panel" and not name and (row := _tooltip_title(acc)):
                     role, name = "tree item", row  # a Java tree row: its renderer is a nameless panel (see _tooltip_title)
                 el = self._element(acc, role, name, state_set, path, title, w, h, shift)
+                if role == "panel" and name and parent_role == SLIDE_ROLE and (words := _box_text(acc)) is not None:
+                    # A box of a slide: written into like a field, once a double click has opened it.
+                    el = self._element(acc, "text", name, state_set, path, title, w, h, shift)
+                    if el is not None and el.bbox:
+                        el.value, el.actions, el.attrs["box"] = words or None, ["type", "click"], "slide"
+                        # Its first line: an empty box has buttons in the middle (insert a table, a picture).
+                        el.bbox = (*el.bbox[:3], min(el.bbox[3], 40))
+                    else:
+                        el = None
                 if el is not None and role in ("spin button", "text", "entry") and (unit := _unit_after(acc)):
                     el.attrs["unit"] = unit
                 if el is not None and drop_down is not None and el.bbox:
@@ -1376,6 +1385,18 @@ class LinuxAtspiDriver(UIDriver):
                 xdotool("mouseup", "1")
                 time.sleep(0.3)
                 return ActionResult(ok=True, target=el, point=point)
+            if action.kind == "type" and el.attrs.get("box") == "slide":
+                self._click(el, acc, double=True)
+                time.sleep(0.4)
+                xdotool("key", "--clearmodifiers", "ctrl+a", "BackSpace")
+                for n, line in enumerate((action.text or "").split("\n")):
+                    if n:
+                        xdotool("key", "--clearmodifiers", "Return")
+                    if line:
+                        xdotool("type", "--delay", "25", "--", line)
+                xdotool("key", "--clearmodifiers", "Escape", "Escape")  # out of the text, then out of the box
+                self._done(0.35)
+                return ActionResult(ok=True, target=el, point=point)
             if action.kind == "type":
                 cell = el.role == "table cell"
                 if not _has_focus(acc):  # a click would drop the selection the agent just made (ctrl+a)
@@ -1670,6 +1691,7 @@ class LinuxAtspiDriver(UIDriver):
 
 
 DOCUMENT_ROLE = "document text"
+SLIDE_ROLE = "document presentation"
 SUGGESTS_S = 0.25  # from the last key to the list of suggestions: GTK waits 0.1 s before it opens it
 HOVER_S = 0.05  # the mouse over a control before the click: a toolkit presses only what it saw the mouse enter
 OPENING_ROLES = ("push button", "menu item", "toggle button", "icon", "link")  # a click on them may open a window
@@ -2108,6 +2130,17 @@ def _combo_options(acc: Any) -> list[str]:
     return []
 
 
+def _box_text(acc: Any) -> str | None:
+    """The text of a box on a slide, a line for each paragraph; None for a shape that holds no text."""
+    try:
+        kids = [acc.getChildAtIndex(i) for i in range(min(acc.childCount, 60))]
+        if not kids or any(k.getRoleName() not in ("paragraph", "heading", "list item") for k in kids):
+            return None
+        return "\n".join(k.queryText().getText(0, -1).strip() for k in kids).strip()
+    except Exception:  # noqa: BLE001 - the slide changed while it was read
+        return None
+
+
 def _drop_down(acc: Any) -> Any:
     """The combo box that a nameless toggle button stands for: LibreOffice hides the real one and shows a button next to
     it that opens a list. None for any other button."""
@@ -2259,6 +2292,13 @@ def _focus_within(acc: Any, depth: int = 3) -> bool:
         return False
 
 
+def _window_classes(app: dict[str, Any]) -> str:
+    """What an app's windows call themselves, as a pattern for xdotool. One app can use two names: LibreOffice's main
+    window is of class libreoffice, its file dialog and the names that one suggests are of class soffice."""
+    names = [str(app.get(k) or "") for k in ("wm_class", "atspi_name")]
+    return "|".join(dict.fromkeys(n for n in names if n)) or str(app.get("process") or "")
+
+
 class _Popups:
     """The menus open on the screen, as X windows: GTK2 apps (GIMP 2.10, Inkscape 0.92) never set SHOWING on the
     items of a popup menu, open or not, and keep a closed menu's last position. An item counts as shown when it lies
@@ -2292,13 +2332,6 @@ class _Popups:
         return self._rects
 
     def contain(self, x: float, y: float) -> bool:
-def _window_classes(app: dict[str, Any]) -> str:
-    """What an app's windows call themselves, as a pattern for xdotool. One app can use two names: LibreOffice's main
-    window is of class libreoffice, its file dialog and the names that one suggests are of class soffice."""
-    names = [str(app.get(k) or "") for k in ("wm_class", "atspi_name")]
-    return "|".join(dict.fromkeys(n for n in names if n)) or str(app.get("process") or "")
-
-
         return any(rx <= x < rx + rw and ry <= y < ry + rh for rx, ry, rw, rh in self.rects())
 
 

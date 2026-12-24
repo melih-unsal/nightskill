@@ -1,4 +1,7 @@
+from types import SimpleNamespace
+
 import pytest
+from nightskill.drivers import atspi as A
 from nightskill.drivers.base import Action, Element, Snapshot, resolve_selector
 from nightskill.drivers.statehash import describe_effect, effect_text, near_same, state_hash, structure, volatile_view
 
@@ -361,6 +364,42 @@ def test_a_filter_hides_rows_and_the_ones_below_are_still_listed(monkeypatch):
 
     table = types.SimpleNamespace(queryTable=lambda: types.SimpleNamespace(nRows=1000, nColumns=10, getAccessibleAt=cell))
     assert atspi._shown_cells(table) == [0, 10, 50]
+
+
+def test_what_has_no_name_does_not_push_the_menus_out_of_the_prompt():
+    from nightskill.drivers.base import Element, Snapshot
+
+    swatches = [Element(id=f"e{n}", role="list item", name="", actions=["click"]) for n in range(90)]
+    snap = Snapshot(app="draw", driver="fake", elements=[*swatches, Element(id="e99", role="menu", name="File", actions=["click"])])
+    assert "e99" in snap.compact(40) and "... 51 more" in snap.compact(40)
+    assert snap.compact(120).index("e99") > snap.compact(120).index("e89")  # all fit: the order of the screen
+
+
+def test_an_app_whose_dialogs_are_of_another_window_class():
+    calc = {"wm_class": "libreoffice", "atspi_name": "soffice", "process": "soffice.bin"}
+    assert A._window_classes(calc) == "libreoffice|soffice"  # its file dialog's suggestions are found too
+    assert A._window_classes({"wm_class": "homebank", "process": "homebank"}) == "homebank"
+    assert A._window_classes({"process": "gedit"}) == "gedit"
+
+
+def test_the_text_of_a_box_on_a_slide():
+    class Node:
+        def __init__(self, role, text="", kids=()):
+            self.role, self.text, self.kids, self.childCount = role, text, kids, len(kids)
+
+        def getChildAtIndex(self, i):
+            return self.kids[i]
+
+        def getRoleName(self):
+            return self.role
+
+        def queryText(self):
+            return SimpleNamespace(getText=lambda a, b: self.text)
+
+    lines = [Node("paragraph", "Rent"), Node("paragraph", "Car\n")]
+    assert A._box_text(Node("panel", kids=lines)) == "Rent\nCar"
+    assert A._box_text(Node("panel")) is None  # a picture or a line
+    assert A._box_text(Node("panel", kids=[Node("table")])) is None
 
 
 def test_the_ends_of_a_range():

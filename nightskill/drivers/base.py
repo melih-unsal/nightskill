@@ -246,6 +246,9 @@ class Snapshot(BaseModel):
             lines.append("visible text: " + " | ".join(t[:60] for t in self.texts[:20]))
         acts = self.actionable()
         lines.append(f"actionable elements ({len(acts)}):")
+        if len(acts) > max_elements:
+            # What does not fit is what says nothing: 91 nameless swatches of a color palette hid Inkscape's menus.
+            acts = sorted(acts, key=lambda e: not (e.name or e.value or e.attrs))
         # The window in front first: with a dialog open over a big main window (GIMP's Export Image), the dialog's
         # own controls would otherwise come after the main window's and be cut off.
         front = [e for e in acts if e.window and e.window == self.window_title] if len(self.windows) > 1 else []
