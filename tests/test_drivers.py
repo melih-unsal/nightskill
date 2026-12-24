@@ -278,6 +278,27 @@ def test_a_reset_stops_the_app_on_its_own_display_only():
             p.wait()
 
 
+def test_a_reset_waits_until_the_app_has_ended():
+    import subprocess
+    import sys
+    import time
+
+    from nightskill.drivers import atspi
+
+    slow = subprocess.Popen([sys.executable, "-c", "import time; time.sleep(0.5)"])
+    stuck = subprocess.Popen([sys.executable, "-c", "import time; time.sleep(30)"])
+    try:
+        began = time.monotonic()
+        atspi._wait_gone([slow.pid])
+        assert 0.2 < time.monotonic() - began < 4
+        atspi._wait_gone([stuck.pid], 0.2)
+        assert stuck.wait(timeout=5) == -9
+    finally:
+        for p in (slow, stuck):
+            p.kill()
+            p.wait()
+
+
 async def test_a_snapshot_reads_again_when_a_closing_dialog_vanishes_under_it(monkeypatch):
     from nightskill.drivers import atspi
     from nightskill.drivers.base import Snapshot
