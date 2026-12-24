@@ -125,6 +125,7 @@ nav:
       - Outputs and healing: outputs.md
       - Use with coding agents: coding-agents.md
       - Run a tool for a whole table: tables.md
+      - "One command, no model": jobs.md
       - Safety: safety.md
       - Export to other formats: export.md
       - Slack, WhatsApp and Telegram: chat.md

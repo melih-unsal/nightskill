@@ -102,6 +102,16 @@ A learned tool runs once for each row of a CSV or Excel file. No model is asked,
 A row that was entered is never entered again, also after Ctrl-C or a crash. `nightskill ui` does the same in the browser.
 [More on tables](https://melih-unsal.github.io/nightskill/tables/).
 
+## Done once, then one command
+
+```bash
+nightskill job save month-report     # what your agent just did, in one app or in several
+nightskill run month-report          # the same again, with no model
+```
+
+The tool calls of a finished job become one command. What was read is read again, so a new expense in HomeBank is a new row in
+the LibreOffice table and a new slice in its chart, for $0. [More on jobs](https://melih-unsal.github.io/nightskill/jobs/).
+
 ## Compared with screenshots and clicks
 
 | Mirror, rotate, scale, brighten and export a photo in GIMP | Time | Cost | Actions |

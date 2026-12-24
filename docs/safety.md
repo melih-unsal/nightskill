@@ -106,7 +106,8 @@ Next to each server, in `outputs/APP/mcp_server/`:
 |---|---|
 | `policy.json` | the policy (`nightskill policy` writes it) |
 | `audit.jsonl` | one line per call; long arguments are cut at 200 characters |
+| `calls.jsonl` | the calls of the last day, whole and with their results, for [`nightskill job save`](jobs.md); only your user can read it |
 
-Neither is shared when you publish an app to the hub. `NIGHTSKILL_POLICY_FILE` points a server at another
+None of them is shared when you publish an app to the hub. `NIGHTSKILL_POLICY_FILE` points a server at another
 policy, for example one kept for a whole team. `NIGHTSKILL_POLICY=off` turns the layer off: nightskill does this
 for its own tool checks, and the generated tests run without it.
