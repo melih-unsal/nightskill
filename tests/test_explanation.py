@@ -156,3 +156,17 @@ def test_a_call_that_waited_too_long_is_not_run_behind_the_agent_s_back(monkeypa
     go_on.set()
     slow.join(5)
     assert rt.call_tool({}, {}, {"n": 3})["result"] == "ok" and ran == [1, 3]
+
+
+def test_a_tool_whose_effect_is_only_drawn_says_whether_the_picture_changed(call, monkeypatch):
+    """Audacity's Normalize changed the sound wave, and the answer was "nothing is different"."""
+    shots = [b"flat", b"flat", b"wave"]
+    monkeypatch.setattr(rt, "_shot", lambda: shots.pop(0) if len(shots) > 1 else shots[0])
+    monkeypatch.setattr(rt, "drew", lambda one, two: one != two)
+    drawn = {"tests": [{"drawn": True}]}
+    assert call(**drawn)[0]["explanation"].endswith("-> 5 cm; the picture in the window changed (compared by nightskill)")
+    monkeypatch.setattr(rt, "_note_change", lambda *a: None)
+    shots[:] = [b"flat", b"wave"]
+    assert call(**drawn)[0]["explanation"] == "the picture in the window changed (compared by nightskill)"
+    assert rt.drawn_note(b"wave", wait=0) == "the picture in the window is the same as before the call"
+    assert rt.drawn_note(None) == ""
