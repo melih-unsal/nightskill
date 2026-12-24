@@ -44,6 +44,16 @@ def test_a_setting_that_was_kept_is_not_a_detour() -> None:
     assert T.detours(dialog("Cancel")) == {0, 1, 2}
 
 
+def test_a_dialog_opened_again_to_look_is_cancelled() -> None:
+    opened = S("click", "menu item", "Page Style...", changed=["window 'Page Style' opened"])
+    choose = S("click", "radio button", "Landscape", changed=["Landscape: off -> on"])
+    ok = S("click", "push button", "OK", changed=["window 'Page Style' closed"])
+    assert T.only_checked([opened, choose, ok, opened], {"Page Style"})
+    assert not T.only_checked([opened, choose], {"Page Style"})  # still asks: cancelling it would undo the task
+    assert not T.only_checked([opened, choose, ok, opened, choose], {"Page Style"})
+    assert not T.only_checked([opened], {"Page Style"})
+
+
 def test_the_values_of_one_time_become_arguments() -> None:
     assert T._follow("Mark Buy milk as done", {"title": "Buy milk"}) == "Mark {title} as done"
     assert T._follow("400x300", {"width": "400", "height": "300"}) == "{width}x{height}"
