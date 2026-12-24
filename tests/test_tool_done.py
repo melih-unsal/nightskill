@@ -401,3 +401,34 @@ def test_items_of_a_drawn_list_are_read_beside_a_table(app, monkeypatch) -> None
     monkeypatch.setattr(rt, "_records", lambda s: [{"name": "Armchair", "price": "199"}])
     assert rt._read({"op": "read", "source": "items"}, {}) == '["Bar table"]'
     assert "Armchair" in rt._read({"op": "read", "source": "rows"}, {})
+
+
+def test_the_question_about_the_file_is_answered_by_a_tool_that_never_saw_it(app, tmp_path) -> None:
+    """The file was not there when the tool was learned, so no step presses Yes. The call names the file, and the answer
+    says that it was replaced. A question about anything else stays, as an error."""
+    out = tmp_path / "card.pdf"
+    out.write_bytes(b"old")
+    spec = {**export_spec(), "steps": [st for st in export_spec()["steps"] if not st.get("optional")][:2]}
+    asks = f"A file named {out.name} already exists. Do you want to replace it?"
+
+    def on_key(fake: FakeApp, keys: str) -> None:
+        if keys == "Return":
+            fake.windows, fake.front, fake.texts = ["photo - Paint", "Question"], "Question", [asks]
+            fake.controls = [{"role": "push button", "name": "No", "id": "e1"}, {"role": "push button", "name": "Yes", "id": "e2"}]
+
+    def act(action: dict[str, Any], wait: float | None = None) -> dict[str, Any]:
+        if action.get("element_id") == "e2":
+            out.write_bytes(b"new pdf")
+            app.windows, app.front, app.controls, app.texts = ["photo - Paint"], "photo - Paint", [], []
+            return {"ok": True}
+        return app.act(action, wait)
+    app.controls, app.on_key = [{"role": "text", "name": "Name"}], on_key
+    rt._act = act  # the fixture puts the real one back
+    said = rt.call_tool(APP, spec, {"name": str(out)})
+    assert out.read_bytes() == b"new pdf" and f"replaced the file that was at {out}" in said["explanation"], said
+
+    asks = "Do you want to close without saving?"
+    app.controls, out_was = [{"role": "text", "name": "Name"}], out.read_bytes()
+    with pytest.raises(rt.ToolError, match="Question"):
+        rt.call_tool(APP, spec, {"name": str(out)})
+    assert out.read_bytes() == out_was
