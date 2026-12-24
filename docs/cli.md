@@ -50,7 +50,7 @@ nightskill teach URL "TASK" --account            the same on a site you sign in 
 nightskill teach --mcp                           the same with your own agent: an MCP server with the actions
 nightskill record URL|APP --name TAG             do a task once in a browser window: it becomes a tool
 nightskill describe APP --name TAG "TEXT"        a skill from your words, using the app's tools
-nightskill chat serve | chat try "TEXT"           use the learned tools from Slack and WhatsApp, in your words
+nightskill chat serve | chat try "TEXT"           use the learned tools from Slack, WhatsApp and Telegram
 nightskill memory l0 | search Q | grep P | promote | approve ID | reject ID
 nightskill providers | doctor | hello            check providers, services, slots and tracing
 nightskill doctor --fix [--local]                repair the browser, folders, .env and local models (asks first)

@@ -466,7 +466,8 @@ def test_whatsapp_says_later_that_a_message_did_not_arrive(server, caplog) -> No
 def test_chat_commands_in_the_terminal(monkeypatch) -> None:
     res = CliRunner().invoke(cli, ["chat", "try", "help"])
     assert res.exit_code == 0 and "run TOOL" in res.output
-    for var in ("NIGHTSKILL_SLACK_SIGNING_SECRET", "NIGHTSKILL_SLACK_BOT_TOKEN", "NIGHTSKILL_WHATSAPP_APP_SECRET"):
+    for var in ("NIGHTSKILL_SLACK_SIGNING_SECRET", "NIGHTSKILL_SLACK_BOT_TOKEN", "NIGHTSKILL_WHATSAPP_APP_SECRET",
+                "NIGHTSKILL_TELEGRAM_BOT_TOKEN"):
         monkeypatch.delenv(var, raising=False)
     res = CliRunner().invoke(cli, ["chat", "serve"])
-    assert res.exit_code != 0 and "neither Slack nor WhatsApp is set up" in res.output
+    assert res.exit_code != 0 and "neither Slack, WhatsApp nor Telegram is set up" in res.output

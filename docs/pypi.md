@@ -78,7 +78,7 @@ admin panel, with no API key and no Docker. Start Claude Code once the demo says
 | Test every tool and repair the broken ones, nightly | `nightskill heal APP`, `nightskill schedule APP --at 03:00` |
 | Find bugs instead of learning | `nightskill qa URL` |
 | Use the tools outside MCP | `nightskill export APP --as openapi` (or openai, anthropic, python, cli, rest) |
-| Use the tools and start runs from Slack or WhatsApp | `nightskill chat serve` |
+| Use the tools and start runs from Slack, WhatsApp or Telegram | `nightskill chat serve` |
 | A "learned by nightskill" badge for the app's README | `nightskill badge APP` |
 
 ## What this package is
