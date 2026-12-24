@@ -445,3 +445,27 @@ def test_the_question_about_the_file_is_answered_by_a_tool_that_never_saw_it(app
     with pytest.raises(rt.ToolError, match="Question"):
         rt.call_tool(APP, spec, {"name": str(out)})
     assert out.read_bytes() == out_was
+
+
+def test_a_settings_window_without_an_ok_is_done_and_closed(app) -> None:
+    """What is set there is in effect at once: the window has fields, and no button that would confirm or cancel them."""
+    def opens(a: FakeApp, action: dict[str, Any]) -> None:
+        if action["selector"]["name"] == "Document Properties...":
+            a.windows, a.front = ["photo - Paint", "Document Properties"], "Document Properties"
+
+    def keys(a: FakeApp, k: str) -> None:
+        if k == "Escape":
+            a.windows, a.front = ["photo - Paint"], "photo - Paint"
+    app.on_click, app.on_key = opens, keys
+    page = [{"role": "menu item", "name": "Document Properties...", "window": "photo - Paint"},
+            {"role": "spin button", "name": "Width", "value": "210", "window": "Document Properties"},
+            {"role": "push button", "name": "Fit to drawing", "window": "Document Properties"}]
+    spec = {"name": "paint_page", "params": [], "returns": "", "steps": [
+        {"op": "click", "role": "menu item", "name": "Document Properties..."}, {"op": "read", "source": "window"}]}
+    app.controls = page
+    rt.call_tool(APP, spec, {})
+    assert app.windows == ["photo - Paint"]
+    app.controls = [*page, {"role": "push button", "name": "OK", "window": "Document Properties"}]
+    app.on_key = None
+    with pytest.raises(rt.ToolError, match="is still open"):
+        rt.call_tool(APP, spec, {})
