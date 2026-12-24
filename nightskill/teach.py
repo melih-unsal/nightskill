@@ -117,6 +117,17 @@ def signature(snap: dict[str, Any]) -> str:
                       default=str)
 
 
+def set_something(s: Shown) -> bool:
+    """Whether the action changed a setting: it typed, chose, or turned a check box or a radio button."""
+    return s.op in ("type", "select", "draw", "upload") or any(re.search(r"\b(off -> on|on -> off)\b", c) for c in s.changed)
+
+
+def only_checked(shown: list[Shown], windows: set[str]) -> bool:
+    """Whether the window that is open at the end was opened to look at what was set before: nothing was set in it."""
+    opened = next((n for n in range(len(shown) - 1, -1, -1) if any(f"window {w!r} opened" in c for w in windows for c in shown[n].changed)), None)
+    return opened is not None and any(map(set_something, shown[:opened])) and not any(map(set_something, shown[opened:]))
+
+
 def detours(shown: list[Shown]) -> set[int]:
     """The actions that led back to a screen seen before (a menu opened and closed, a wrong dialog cancelled): what
     lies between did nothing for the task. Text that is typed never counts as one, wherever it led, nor does a setting
@@ -125,7 +136,7 @@ def detours(shown: list[Shown]) -> set[int]:
         if any(s.op in ("type", "draw", "upload") for s in loop):
             return True
         kept = not any((s.op == "key" and "escape" in (s.keys or "").lower()) or (s.name or "").lower() in ("cancel", "close") for s in loop)
-        return kept and any(s.op == "select" or any(re.search(r"\b(off -> on|on -> off)\b", c) for c in s.changed) for s in loop)
+        return kept and any(map(set_something, loop))
 
     out: set[int] = set()
     i = 0
@@ -921,12 +932,15 @@ class Lesson:
     def way_out(self) -> Shown | None:
         """The Close button of a window that was opened and is still there: the task is done and nobody closed it.
         None for a window that still asks (it has OK, Apply or Cancel): closing that one would undo the task, and the
-        tool would look as if it had worked."""
+        tool would look as if it had worked. Unless it was only opened again to look at what was set: that one is
+        cancelled."""
         opened = set(self.raw.get("windows") or []) - set(self.begin.get("windows") or [])
         buttons = [e for e in (self.snap.actionable() if opened and self.snap else []) if e.window in opened and "button" in e.role]
         asks = {e.window for e in buttons if re.match(r"_?(ok|apply|save|cancel|dismiss)\b", e.name.strip(), re.I)}
+        looked = only_checked(self.shown, opened)
         for e in buttons:
-            if e.window not in asks and re.fullmatch(r"_?(close|done)", e.name.strip(), re.I):
+            if (e.window not in asks and re.fullmatch(r"_?(close|done)", e.name.strip(), re.I)) or (
+                    looked and re.fullmatch(r"_?cancel", e.name.strip(), re.I)):
                 return Shown("click", e.role, e.name, css=e.attrs.get("css"), why="leave the app as it was")
         if opened and not asks and self.app.get("kind") != "web":  # a report without a Close button
             for keys in ("Escape", "ctrl+w", "alt+F4"):
