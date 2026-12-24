@@ -253,6 +253,13 @@ def test_a_question_that_does_not_come_is_fine_once_the_file_is_written(app, tmp
             rt.run_tool(APP, csv_spec(), {"path": str(out)})
 
 
+def test_a_greyed_out_zero_is_not_an_answer() -> None:
+    def field(name: str, value: str, *states: str) -> dict[str, Any]:
+        return {"role": "spin button", "name": name, "value": value, "states": list(states)}
+    snap = {"elements": [field("W", "0.000", "insensitive"), field("H", "12", "insensitive"), field("X", "0.000")]}
+    assert rt._fields(snap) == {"H": "12", "X": "0.000"}
+
+
 PNG_960x640 = b"\x89PNG\r\n\x1a\n" + b"\x00\x00\x00\rIHDR" + (960).to_bytes(4, "big") + (640).to_bytes(4, "big") + b"\x08\x02"
 
 

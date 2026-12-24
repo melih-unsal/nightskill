@@ -158,6 +158,16 @@ def test_a_call_that_waited_too_long_is_not_run_behind_the_agent_s_back(monkeypa
     assert rt.call_tool({}, {}, {"n": 3})["result"] == "ok" and ran == [1, 3]
 
 
+def test_a_change_that_no_text_shows_is_told_by_the_picture(call, monkeypatch):
+    """Inkscape's page was fit to the drawing, the answer said that nothing is different, and the agent gave up."""
+    shots = [b"wide", b"fit"]
+    monkeypatch.setattr(rt, "_shot", lambda: shots.pop(0) if len(shots) > 1 else shots[0])
+    monkeypatch.setattr(rt, "drew", lambda one, two, least: one != two)
+    monkeypatch.setattr(rt, "_note_change", lambda *a: None)
+    assert call()[0]["explanation"] == "the picture in the window changed (compared by nightskill)"
+    assert call()[0]["explanation"] == rt.SAME
+
+
 def test_a_tool_whose_effect_is_only_drawn_says_whether_the_picture_changed(call, monkeypatch):
     """Audacity's Normalize changed the sound wave, and the answer was "nothing is different"."""
     shots = [b"flat", b"flat", b"wave"]
