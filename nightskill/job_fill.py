@@ -11,7 +11,8 @@ A filled argument is {"text": "Category\\tSpent\\n{rows}", "fill": {"rows": {...
     {"from": 1, "row": "{category}\\t{expense}", ...}    a line for each record that step 1 read
     {"from": 1, "sum": "expense", ...}                  the sum of a column of them
     {"from": 1, "field": "expense", "at": 0}            one value: of the first record (-1: the last), or of the record
-                                                        where a field has a value ({"category": "Total"})
+                                                        where a field has a value ({"category": "Total"}). With
+                                                        "alone": of the only record there is
     {"end_of": "2.table_text", "add": -1}               the sheet row in which the table that step 2 wrote ends
 
 The first two "from" kinds can choose records with `without`, `only`, `sort` and `first`. `numbers` and `number` say how
@@ -458,6 +459,8 @@ def _one_value(token: str, links: Links, text: str) -> tuple[str, dict[str, Any]
                 number = {"number": how} if how else {}
                 if not many:
                     return f, {"from": step, "field": f, **number}
+                if len(recs) == 1:
+                    return f, {"from": step, "field": f, "at": 0, "alone": True, **number}
                 if not name or [x.get(name) for x in recs].count(r.get(name)) > 1:
                     continue
                 totals = _total_rows(recs, marks)
@@ -530,6 +533,33 @@ def _link_cells(m: _Marked, links: Links) -> None:
                 break
 
 
+def _link_texts(m: _Marked, links: Links) -> None:
+    """The texts of the one thing that a step read, inside a longer text: "Product: Punch cards" on the slide of an order.
+    A short one ("New", "10") counts where its field's name stands before it, or where nothing else stands beside it."""
+    for step, recs, many in links.seen:
+        if len(recs) != 1:
+            continue
+        for f, value in sorted(recs[0].items(), key=lambda x: -len(x[1])):
+            if not value or any(value in t for typed in links.typed[:step] for t in typed):
+                continue  # an argument had it before: the result only shows it again
+            slot = {"from": step, "field": f, **({"at": 0, "alone": True} if many else {})}
+            named = rf"(?i:(?<!\w){re.escape(f.replace('_', ' '))})\s?[:=|\t-]?\s*(?P<v>{re.escape(value)})(?!\w|[.,]\d)"
+            while found := re.search(named, m.text):
+                m.put(*found.span("v"), f, slot)
+            if VALUE.fullmatch(value):  # a number in a cell of its own: 25 for 25.00
+                for cell in reversed(list(re.finditer(r"[^\t\n|]+", m.text))):
+                    shown = cell[0].strip()
+                    if len(re.sub(r"\D", "", shown)) >= 2 and NUMBER.fullmatch(shown) and \
+                            (how := next(_ways(shown, value, _marks(recs)), None)):
+                        at = cell.start() + cell[0].index(shown)
+                        m.put(at, at + len(shown), f, {**slot, "number": how})
+                continue
+            free = re.escape(value) + (r"(?!\w)" if len(value) >= 5 else r"(?=\s*(?:$|[\n\t|;,)]))")
+            before = r"(?<!\w)" if len(value) >= 5 else r"(?:^|[\n\t|:;,(])\s?"
+            while len(value) > 1 and (found := re.search(f"{before}(?P<v>{free})", m.text)):
+                m.put(*found.span("v"), f, slot)
+
+
 def _link_inputs(m: _Marked, links: Links) -> None:
     for name, value in links.inputs.items():
         while value and (found := re.search(rf"(?<!\w){re.escape(value)}(?!\w)", m.text)):
@@ -558,6 +588,7 @@ def link(step: int, spec: dict[str, Any], args: dict[str, Any], links: Links) ->
                                   text.count("\n") + 1, line.count("\t") + 1, rows.head_lines, rows.foot_lines + rows.totals)
                 break
             _link_inputs(m, links)
+            _link_texts(m, links)
             _link_numbers(m, links)
             _link_cells(m, links)
             if not m.slots:
@@ -581,10 +612,25 @@ def link(step: int, spec: dict[str, Any], args: dict[str, Any], links: Links) ->
         if stale := [t for t in NUMBER.findall(left) if _telling(t) and _read_before(t, links)]:
             notes.append(f"step {step}, {name}: {', '.join(stale[:3])} came from an earlier step, but how is not clear. It stays "
                          "as it is now in every run")
+        elif picked := _picked(left, made, links) if left != text or len(text) > 60 or "\n" in text else None:
+            notes.append(f"step {step}, {name}: {picked[1]!r} was picked from what step {picked[0]} read. It stays {picked[1]!r} in every run")
         if table is not None:
             links.tables.append(table)
     links.typed.append({t for v in args.values() for t in _tokens(str(v))} | {str(v) for v in args.values()})
     return out, notes
+
+
+def _picked(left: str, made: Any, links: Links) -> tuple[int, str] | None:
+    """The name of one record of a list that stands in a text and is not made again: (step, name)."""
+    follows = {s.get("from") for s in made["fill"].values()} if isinstance(made, dict) else set()
+    for step, recs, many in links.seen:
+        name = _name_field(recs) if many and 1 < len(recs) <= MOST and step not in follows else ""
+        for r in recs if name else []:
+            value = r[name]
+            if len(value) >= 5 and re.search(rf"(?<!\w){re.escape(value)}(?!\w)", left) and \
+                    not any(value in t for typed in links.typed[:step] for t in typed):
+                return step, value
+    return None
 
 
 def _typed_before(recs: list[Record], links: Links, step: int) -> bool:
@@ -615,11 +661,11 @@ def _link_whole(m: _Marked, links: Links, notes: list[str], where: str) -> None:
             for f, value in r.items():
                 if value != m.text:
                     continue
-                if many:  # why this one of them, only the model knew
+                if many and len(recs) > 1:  # why this one of them, only the model knew
                     notes.append(f"{where}: {value!r} was picked from what step {step} read (its row {i + 1}). It stays {value!r} in "
                                  "every run")
                 else:
-                    m.put(0, len(m.text), f, {"from": step, "field": f})
+                    m.put(0, len(m.text), f, {"from": step, "field": f, **({"at": 0, "alone": True} if many else {})})
                 return
 
 
@@ -649,6 +695,8 @@ def _slot(slot: dict[str, Any], seen: dict[int, list[Record]], ends: dict[str, i
                 total += n
             return write_number(total, how)
         at = slot.get("at", 0)
+        if slot.get("alone") and len(recs) != 1:
+            raise FillError(f"it has {len(recs) or 'no'} rows now, and not one")
         found = [r for r in recs if all(r.get(f) == v for f, v in at.items())] if isinstance(at, dict) else recs[at:][:1]
         if not found:
             raise FillError("it has no " + (", ".join(f"{f} {v!r}" for f, v in at.items()) if isinstance(at, dict) else "rows"))
@@ -703,7 +751,7 @@ def told(value: dict[str, Any]) -> list[str]:
             out.append(f"{{{name}}}: the sum of {slot['sum']} in step {slot['from']}{which}")
         else:
             at = slot.get("at")
-            whose = "" if at is None else " of the first row" if at == 0 else " of the last row" if at == -1 else \
+            whose = "" if at is None or slot.get("alone") else " of the first row" if at == 0 else " of the last row" if at == -1 else \
                 " of " + ", ".join(map(str, at.values()))
             out.append(f"{{{name}}}: {slot['field']}{whose}, as step {slot['from']} reads it")
     return out

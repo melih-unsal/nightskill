@@ -71,7 +71,30 @@ def test_one_value_of_one_record():
     assert again("INV-20", '{"number": "INV-20"}', '{"number": "INV-21"}')[0] == "INV-21"
 
 
+ORDER = '{"Customer": "Ada Lovelace", "Product": "Punch cards", "Quantity": "10", "Total": "25.00", "Status": "New"}'
+NEXT = '{"Customer": "Dennis Ritchie", "Product": "C book", "Quantity": "3", "Total": "45.00", "Status": "Paid"}'
+
+
+@pytest.mark.parametrize("was, now", [
+    ("Product: Punch cards\nQuantity: 10\nTotal: 25.00", "Product: C book\nQuantity: 3\nTotal: 45.00"),
+    ("Punch cards for Ada Lovelace", "C book for Dennis Ritchie"),
+    ("Ada Lovelace\tNew\t25", "Dennis Ritchie\tPaid\t45"),
+    ("New order: status New", "New order: status Paid"),
+], ids=["a line each", "a sentence", "a row", "a word that is also another"])
+def test_the_texts_of_one_record_are_filled_inside_a_text(was, now):
+    """The slide of order 5 said the product of order 8, and the run said that all was done."""
+    assert again(was, ORDER, NEXT) == (now, [])
+
+
+def test_a_list_of_one_is_that_one_and_has_to_stay_it():
+    one, two = '[{"name": "Ada", "phone": "555-10"}]', '[{"name": "Bo", "phone": "555-20"}]'
+    assert again("Ada", one, two) == ("Bo", []) and again("Call Ada: 555-10", one, two)[0].endswith("555-20")
+    with pytest.raises(F.FillError, match="2 rows now, and not one"):
+        again("555-10", one, two[:-1] + "," + one[1:])
+
+
 def test_what_is_not_clear_stays_and_is_told():
+    assert "'Alimony' was picked" in again("Ask the bank about Alimony\nand send it")[1][0]
     assert again("Car")[0] == "Car"  # why this one of them, only the model knew
     assert "picked" in again("Car")[1][0]
     text = "Bills\t10078.22\nAlimony\t1260.00\nCar\t3418.08"  # an order that follows from nothing
