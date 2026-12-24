@@ -193,6 +193,7 @@ def start_postgres(pgdata: Path) -> tuple[Any, str]:
     """Starts (or reuses) the embedded Postgres in `pgdata`. Returns (server, SQLAlchemy URL)."""
     with warnings.catch_warnings():
         warnings.simplefilter("ignore")  # platformdirs warns about XDG_RUNTIME_DIR on headless Linux
+        make_runtime_dir()
         try:
             import pixeltable_pgserver as pgserver
         except ImportError as exc:
@@ -202,6 +203,17 @@ def start_postgres(pgdata: Path) -> tuple[Any, str]:
         server = pgserver.get_server(pgdata, cleanup_mode="stop")
     check_pgvector(server.get_uri(database="postgres"), pgdata)
     return server, server.get_uri(database="postgres", driver="psycopg")
+
+
+def make_runtime_dir() -> None:
+    """The user's own folder for the lock file of the embedded Postgres. Without it the lock is /tmp/.lockfile for everybody,
+    and the second user of a computer may not open the first one's. Not for root: Postgres then runs as another user."""
+    if getattr(os, "geteuid", lambda: 0)() == 0:
+        return
+    with contextlib.suppress(ImportError, OSError):
+        import platformdirs
+
+        platformdirs.user_runtime_path("python_PostgresServer").mkdir(parents=True, exist_ok=True)
 
 
 # The user the embedded Postgres runs as when nightskill runs as root (Postgres refuses to run as root).

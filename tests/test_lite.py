@@ -612,3 +612,15 @@ def test_a_run_stopped_at_the_spend_limit_over_all_runs_ends_the_command_with_th
     assert told is not None and told.startswith(reason) and "same command again" in told
     assert over_global_spend({"status": "paused", "pause_reason": "budget"}) is None  # wrapped up instead
     assert over_global_spend({"status": "running", "pause_reason": None}) is None
+
+
+def test_every_user_gets_a_lock_folder_of_their_own(tmp_path, monkeypatch) -> None:
+    import platformdirs
+
+    monkeypatch.setattr(platformdirs, "user_runtime_path", lambda name: tmp_path / "run" / name)
+    monkeypatch.setattr(lite.os, "geteuid", lambda: 0, raising=False)
+    lite.make_runtime_dir()
+    assert not (tmp_path / "run").exists()  # as root, Postgres runs as a user who could not enter it
+    monkeypatch.setattr(lite.os, "geteuid", lambda: 1000, raising=False)
+    lite.make_runtime_dir()
+    assert (tmp_path / "run" / "python_PostgresServer").is_dir()
