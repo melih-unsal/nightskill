@@ -1,0 +1,808 @@
+{
+  "audacity_generate_sine_tone": {
+    "name": "audacity_generate_sine_tone",
+    "description": "Generates a sine tone of a chosen frequency on a new track using the Tone generator, with the default duration and amplitude kept. Returns the generated audio track.",
+    "params": [
+      {
+        "name": "frequency",
+        "type": "string",
+        "description": "frequency of the tone in Hz (for example 300)",
+        "options": null,
+        "optional": false,
+        "default": null
+      }
+    ],
+    "steps": [
+      {
+        "op": "click",
+        "role": "menu",
+        "name": "Generate",
+        "text": null,
+        "keys": null,
+        "param": null,
+        "clear": false,
+        "seconds": null,
+        "source": null,
+        "state": null,
+        "css": null,
+        "row": null,
+        "optional": false,
+        "mode": null,
+        "when": null,
+        "record": null
+      },
+      {
+        "op": "click",
+        "role": "menu item",
+        "name": "Tone...",
+        "text": null,
+        "keys": null,
+        "param": null,
+        "clear": false,
+        "seconds": null,
+        "source": null,
+        "state": null,
+        "css": null,
+        "row": null,
+        "optional": false,
+        "mode": null,
+        "when": null,
+        "record": null
+      },
+      {
+        "op": "type",
+        "role": "text",
+        "name": "Frequency (Hz)",
+        "text": "{frequency}",
+        "keys": null,
+        "param": null,
+        "clear": true,
+        "seconds": null,
+        "source": null,
+        "state": null,
+        "css": null,
+        "row": null,
+        "optional": false,
+        "mode": null,
+        "when": null,
+        "record": null
+      },
+      {
+        "op": "click",
+        "role": "push button",
+        "name": "Generate",
+        "text": null,
+        "keys": null,
+        "param": null,
+        "clear": false,
+        "seconds": null,
+        "source": null,
+        "state": null,
+        "css": null,
+        "row": null,
+        "optional": false,
+        "mode": null,
+        "when": null,
+        "record": null
+      },
+      {
+        "op": "read",
+        "role": null,
+        "name": null,
+        "text": null,
+        "keys": null,
+        "param": null,
+        "clear": false,
+        "seconds": null,
+        "source": "rows",
+        "state": null,
+        "css": null,
+        "row": null,
+        "optional": false,
+        "mode": null,
+        "when": null,
+        "record": null
+      }
+    ],
+    "returns": "what the app shows after the last step",
+    "tests": [
+      {
+        "args": [
+          {
+            "name": "frequency",
+            "value": "300"
+          }
+        ],
+        "setup": [],
+        "expect_contains": null,
+        "expect_equals": null,
+        "check": null,
+        "contrast": null,
+        "options": null,
+        "done": false,
+        "drawn": true
+      },
+      {
+        "args": [
+          {
+            "name": "frequency",
+            "value": "440"
+          }
+        ],
+        "setup": [],
+        "expect_contains": null,
+        "expect_equals": null,
+        "check": null,
+        "contrast": null,
+        "options": null,
+        "done": false,
+        "drawn": true
+      }
+    ],
+    "evidence": [],
+    "confidence": 1.0,
+    "confidence_why": "",
+    "capability": null,
+    "read_only": false,
+    "destructive": false,
+    "destructive_why": null,
+    "never": null,
+    "form": null,
+    "untested": null,
+    "direct": null,
+    "plan": [
+      "open the Generate menu to find the Tone generator",
+      "open the Tone dialog to set the frequency",
+      "set the frequency field to the wanted Hz value",
+      "generate the sine tone with the Generate button and close the dialog"
+    ],
+    "first_page": null
+  },
+  "audacity_normalize": {
+    "name": "audacity_normalize",
+    "description": "Selects the whole audio track and normalizes its peak amplitude to a chosen dB level using the Normalize effect, then shows the track with the new level.",
+    "params": [
+      {
+        "name": "peak_level",
+        "type": "string",
+        "description": "peak amplitude target in dB (for example -6.0)",
+        "options": null,
+        "optional": false,
+        "default": null
+      }
+    ],
+    "steps": [
+      {
+        "op": "key",
+        "role": null,
+        "name": null,
+        "text": null,
+        "keys": "ctrl+a",
+        "param": null,
+        "clear": false,
+        "seconds": null,
+        "source": null,
+        "state": null,
+        "css": null,
+        "row": null,
+        "optional": false,
+        "mode": null,
+        "when": null,
+        "record": null
+      },
+      {
+        "op": "click",
+        "role": "menu",
+        "name": "Effect",
+        "text": null,
+        "keys": null,
+        "param": null,
+        "clear": false,
+        "seconds": null,
+        "source": null,
+        "state": null,
+        "css": null,
+        "row": null,
+        "optional": false,
+        "mode": null,
+        "when": null,
+        "record": null
+      },
+      {
+        "op": "click",
+        "role": "menu",
+        "name": "Volume and Compression",
+        "text": null,
+        "keys": null,
+        "param": null,
+        "clear": false,
+        "seconds": null,
+        "source": null,
+        "state": null,
+        "css": null,
+        "row": null,
+        "optional": false,
+        "mode": null,
+        "when": null,
+        "record": null
+      },
+      {
+        "op": "click",
+        "role": "menu",
+        "name": "Volume and Compression",
+        "text": null,
+        "keys": null,
+        "param": null,
+        "clear": false,
+        "seconds": null,
+        "source": null,
+        "state": null,
+        "css": null,
+        "row": null,
+        "optional": false,
+        "mode": null,
+        "when": null,
+        "record": null
+      },
+      {
+        "op": "click",
+        "role": "menu",
+        "name": "Volume and Compression",
+        "text": null,
+        "keys": null,
+        "param": null,
+        "clear": false,
+        "seconds": null,
+        "source": null,
+        "state": null,
+        "css": null,
+        "row": null,
+        "optional": false,
+        "mode": null,
+        "when": null,
+        "record": null
+      },
+      {
+        "op": "click",
+        "role": "menu item",
+        "name": "Normalize...",
+        "text": null,
+        "keys": null,
+        "param": null,
+        "clear": false,
+        "seconds": null,
+        "source": null,
+        "state": null,
+        "css": null,
+        "row": null,
+        "optional": false,
+        "mode": null,
+        "when": null,
+        "record": null
+      },
+      {
+        "op": "type",
+        "role": "text",
+        "name": null,
+        "text": "{peak_level}",
+        "keys": null,
+        "param": null,
+        "clear": true,
+        "seconds": null,
+        "source": null,
+        "state": null,
+        "css": null,
+        "row": null,
+        "optional": false,
+        "mode": null,
+        "when": null,
+        "record": null
+      },
+      {
+        "op": "click",
+        "role": "push button",
+        "name": "Apply",
+        "text": null,
+        "keys": null,
+        "param": null,
+        "clear": false,
+        "seconds": null,
+        "source": null,
+        "state": null,
+        "css": null,
+        "row": null,
+        "optional": false,
+        "mode": null,
+        "when": null,
+        "record": null
+      },
+      {
+        "op": "read",
+        "role": null,
+        "name": null,
+        "text": null,
+        "keys": null,
+        "param": null,
+        "clear": false,
+        "seconds": null,
+        "source": "rows",
+        "state": null,
+        "css": null,
+        "row": null,
+        "optional": false,
+        "mode": null,
+        "when": null,
+        "record": null
+      }
+    ],
+    "returns": "what the app shows after the last step",
+    "tests": [
+      {
+        "args": [
+          {
+            "name": "peak_level",
+            "value": "-6.0"
+          }
+        ],
+        "setup": [
+          {
+            "tool": "audacity_generate_sine_tone",
+            "args": [
+              {
+                "name": "frequency",
+                "value": "300"
+              }
+            ]
+          }
+        ],
+        "expect_contains": null,
+        "expect_equals": null,
+        "check": null,
+        "contrast": null,
+        "options": null,
+        "done": false,
+        "drawn": true
+      },
+      {
+        "args": [
+          {
+            "name": "peak_level",
+            "value": "-3.0"
+          }
+        ],
+        "setup": [
+          {
+            "tool": "audacity_generate_sine_tone",
+            "args": [
+              {
+                "name": "frequency",
+                "value": "300"
+              }
+            ]
+          }
+        ],
+        "expect_contains": null,
+        "expect_equals": null,
+        "check": null,
+        "contrast": null,
+        "options": null,
+        "done": false,
+        "drawn": true
+      }
+    ],
+    "evidence": [],
+    "confidence": 1.0,
+    "confidence_why": "",
+    "capability": null,
+    "read_only": false,
+    "destructive": false,
+    "destructive_why": null,
+    "never": null,
+    "form": null,
+    "untested": null,
+    "direct": null,
+    "plan": [
+      "select all audio so the effect applies to the whole track",
+      "open the Effect menu",
+      "open the Volume and Compression submenu",
+      "try to open the Normalize entry in the submenu",
+      "look again at the submenu to find Normalize",
+      "open the Normalize dialog",
+      "set the peak normalize target in dB",
+      "apply the normalize effect and close the dialog"
+    ],
+    "first_page": null
+  },
+  "audacity_export_wav": {
+    "name": "audacity_export_wav",
+    "description": "Exports the whole project audio as a WAV file into a chosen folder under a chosen file name, replacing any existing file with that name. Returns no output on screen; the Audacity window is shown again once the export is written.",
+    "params": [
+      {
+        "name": "folder",
+        "type": "string",
+        "description": "the folder to save the file in (for example /tmp)",
+        "options": null,
+        "optional": false,
+        "default": null
+      },
+      {
+        "name": "file_name",
+        "type": "string",
+        "description": "the name of the exported file (for example tone.wav)",
+        "options": null,
+        "optional": false,
+        "default": null
+      }
+    ],
+    "steps": [
+      {
+        "op": "click",
+        "role": "menu",
+        "name": "File",
+        "text": null,
+        "keys": null,
+        "param": null,
+        "clear": false,
+        "seconds": null,
+        "source": null,
+        "state": null,
+        "css": null,
+        "row": null,
+        "optional": false,
+        "mode": null,
+        "when": null,
+        "record": null
+      },
+      {
+        "op": "click",
+        "role": "menu item",
+        "name": "Export Audio...",
+        "text": null,
+        "keys": null,
+        "param": null,
+        "clear": false,
+        "seconds": null,
+        "source": null,
+        "state": null,
+        "css": null,
+        "row": null,
+        "optional": false,
+        "mode": null,
+        "when": null,
+        "record": null
+      },
+      {
+        "op": "type",
+        "role": "text",
+        "name": "Folder",
+        "text": "{folder}",
+        "keys": null,
+        "param": null,
+        "clear": true,
+        "seconds": null,
+        "source": null,
+        "state": null,
+        "css": null,
+        "row": null,
+        "optional": false,
+        "mode": null,
+        "when": null,
+        "record": null
+      },
+      {
+        "op": "type",
+        "role": "text",
+        "name": "File Name",
+        "text": "{file_name}",
+        "keys": null,
+        "param": null,
+        "clear": true,
+        "seconds": null,
+        "source": null,
+        "state": null,
+        "css": null,
+        "row": null,
+        "optional": false,
+        "mode": null,
+        "when": null,
+        "record": null
+      },
+      {
+        "op": "click",
+        "role": "push button",
+        "name": "Export",
+        "text": null,
+        "keys": null,
+        "param": null,
+        "clear": false,
+        "seconds": null,
+        "source": null,
+        "state": null,
+        "css": null,
+        "row": null,
+        "optional": false,
+        "mode": null,
+        "when": null,
+        "record": null
+      },
+      {
+        "op": "click",
+        "role": "push button",
+        "name": "Yes",
+        "text": null,
+        "keys": null,
+        "param": null,
+        "clear": false,
+        "seconds": null,
+        "source": null,
+        "state": null,
+        "css": null,
+        "row": null,
+        "optional": true,
+        "mode": null,
+        "when": null,
+        "record": null
+      },
+      {
+        "op": "read",
+        "role": null,
+        "name": null,
+        "text": null,
+        "keys": null,
+        "param": null,
+        "clear": false,
+        "seconds": null,
+        "source": "rows",
+        "state": null,
+        "css": null,
+        "row": null,
+        "optional": false,
+        "mode": null,
+        "when": null,
+        "record": null
+      }
+    ],
+    "returns": "what the app shows after the last step",
+    "tests": [
+      {
+        "args": [
+          {
+            "name": "folder",
+            "value": "/tmp"
+          },
+          {
+            "name": "file_name",
+            "value": "tone.wav"
+          }
+        ],
+        "setup": [
+          {
+            "tool": "audacity_generate_sine_tone",
+            "args": [
+              {
+                "name": "frequency",
+                "value": "300"
+              }
+            ]
+          }
+        ],
+        "expect_contains": null,
+        "expect_equals": null,
+        "check": null,
+        "contrast": null,
+        "options": null,
+        "done": false,
+        "drawn": false
+      },
+      {
+        "args": [
+          {
+            "name": "folder",
+            "value": "/var/tmp"
+          },
+          {
+            "name": "file_name",
+            "value": "mix.wav"
+          }
+        ],
+        "setup": [
+          {
+            "tool": "audacity_generate_sine_tone",
+            "args": [
+              {
+                "name": "frequency",
+                "value": "300"
+              }
+            ]
+          }
+        ],
+        "expect_contains": null,
+        "expect_equals": null,
+        "check": null,
+        "contrast": null,
+        "options": null,
+        "done": false,
+        "drawn": false
+      }
+    ],
+    "evidence": [],
+    "confidence": 1.0,
+    "confidence_why": "",
+    "capability": null,
+    "read_only": false,
+    "destructive": false,
+    "destructive_why": null,
+    "never": null,
+    "form": null,
+    "untested": null,
+    "direct": null,
+    "plan": [
+      "open the File menu to find Export Audio",
+      "open the Export Audio dialog",
+      "set the folder to the target directory",
+      "enter the file name {file_name}",
+      "start the export as WAV",
+      "confirm replacing the existing file so the export completes"
+    ],
+    "first_page": null
+  },
+  "audacity_generate_white_noise": {
+    "name": "audacity_generate_white_noise",
+    "description": "Generates white noise of a chosen amplitude as a new audio track using the Generate Noise dialog. Returns the audio track with the noise in it.",
+    "params": [
+      {
+        "name": "amplitude",
+        "type": "string",
+        "description": "the amplitude of the noise, between 0 and 1 (for example 0.3)",
+        "options": null,
+        "optional": false,
+        "default": null
+      }
+    ],
+    "steps": [
+      {
+        "op": "click",
+        "role": "menu",
+        "name": "Generate",
+        "text": null,
+        "keys": null,
+        "param": null,
+        "clear": false,
+        "seconds": null,
+        "source": null,
+        "state": null,
+        "css": null,
+        "row": null,
+        "optional": false,
+        "mode": null,
+        "when": null,
+        "record": null
+      },
+      {
+        "op": "click",
+        "role": "menu item",
+        "name": "Noise...",
+        "text": null,
+        "keys": null,
+        "param": null,
+        "clear": false,
+        "seconds": null,
+        "source": null,
+        "state": null,
+        "css": null,
+        "row": null,
+        "optional": false,
+        "mode": null,
+        "when": null,
+        "record": null
+      },
+      {
+        "op": "type",
+        "role": "text",
+        "name": "Amplitude (0-1)",
+        "text": "{amplitude}",
+        "keys": null,
+        "param": null,
+        "clear": true,
+        "seconds": null,
+        "source": null,
+        "state": null,
+        "css": null,
+        "row": null,
+        "optional": false,
+        "mode": null,
+        "when": null,
+        "record": null
+      },
+      {
+        "op": "click",
+        "role": "push button",
+        "name": "Generate",
+        "text": null,
+        "keys": null,
+        "param": null,
+        "clear": false,
+        "seconds": null,
+        "source": null,
+        "state": null,
+        "css": null,
+        "row": null,
+        "optional": false,
+        "mode": null,
+        "when": null,
+        "record": null
+      },
+      {
+        "op": "read",
+        "role": null,
+        "name": null,
+        "text": null,
+        "keys": null,
+        "param": null,
+        "clear": false,
+        "seconds": null,
+        "source": "rows",
+        "state": null,
+        "css": null,
+        "row": null,
+        "optional": false,
+        "mode": null,
+        "when": null,
+        "record": null
+      }
+    ],
+    "returns": "what the app shows after the last step",
+    "tests": [
+      {
+        "args": [
+          {
+            "name": "amplitude",
+            "value": "0.3"
+          }
+        ],
+        "setup": [],
+        "expect_contains": null,
+        "expect_equals": null,
+        "check": null,
+        "contrast": null,
+        "options": null,
+        "done": false,
+        "drawn": true
+      },
+      {
+        "args": [
+          {
+            "name": "amplitude",
+            "value": "0.5"
+          }
+        ],
+        "setup": [],
+        "expect_contains": null,
+        "expect_equals": null,
+        "check": null,
+        "contrast": null,
+        "options": null,
+        "done": false,
+        "drawn": true
+      }
+    ],
+    "evidence": [],
+    "confidence": 1.0,
+    "confidence_why": "",
+    "capability": null,
+    "read_only": false,
+    "destructive": false,
+    "destructive_why": null,
+    "never": null,
+    "form": null,
+    "untested": null,
+    "direct": null,
+    "plan": [
+      "open the Generate menu to find Noise",
+      "open the Noise dialog from the Generate menu",
+      "set amplitude to the wanted value in the Noise window",
+      "noise type is already White and amplitude is set; generate the noise now"
+    ],
+    "first_page": null
+  }
+}

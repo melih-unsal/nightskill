@@ -1,0 +1,14 @@
+{
+  "contributors": [
+    {
+      "github": "melih-unsal",
+      "tools": [
+        "audacity_export_wav",
+        "audacity_generate_white_noise",
+        "audacity_generate_sine_tone",
+        "audacity_normalize"
+      ],
+      "at": "2026-12-24"
+    }
+  ]
+}

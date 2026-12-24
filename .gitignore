@@ -55,6 +55,7 @@ outputs/*
 !outputs/libreoffice-impress/
 !outputs/inkscape/
 !outputs/obs/
+!outputs/audacity/
 
 # Editors and OS
 .vscode/
