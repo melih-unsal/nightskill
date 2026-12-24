@@ -664,6 +664,10 @@ _REPLACE_RX = re.compile(r"\s*_?(replace|overwrite|save anyway|ersetzen|übersch
                          r"sostituisci|sovrascrivi|substituir|değiştir|üzerine yaz)\b", re.I)
 
 
+def agrees_to_replace(button: str) -> bool:
+    return bool(_REPLACE_RX.match(button) or re.fullmatch(r"_?yes", button.strip(), re.I))
+
+
 def _replace_file(wait: float = 1.2) -> bool:
     """Whether the app asked to replace a file that the running call saves, and was told yes. The question is a window
     with a few buttons, a No and a Yes among them, that names the file."""

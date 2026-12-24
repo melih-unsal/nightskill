@@ -808,7 +808,7 @@ class LinuxAtspiDriver(UIDriver):
         grids: list[dict[str, Any]] = []  # the tables on screen, as columns and rows (see _table_grid)
         counter = 0
         active_title = ""
-        popups = _Popups(self.app.get("wm_class") or self.app.get("process") or "")
+        popups = _Popups(_window_classes(self.app))
         menu_shifts: dict[tuple[str, int], tuple[int, int]] | None = None  # Java apps: see _java_menu_shifts
         # For the position check (_position_check): the controls that show their name, with their boxes as
         # reported, the menus they may be in, and each window's place.
@@ -1596,7 +1596,7 @@ class LinuxAtspiDriver(UIDriver):
             return
         self._may_suggest = 0.0
         time.sleep(max(0.0, typed_at + SUGGESTS_S - time.monotonic()))
-        shown = _Popups(self.app.get("wm_class") or self.app.get("process") or "", _Popups.LIST_TYPES)
+        shown = _Popups(_window_classes(self.app), _Popups.LIST_TYPES)
         if shown.rects() and not (target and shown.contain(*target)):
             xdotool("key", "--clearmodifiers", "Escape")
             until = time.monotonic() + 0.5
@@ -2292,6 +2292,13 @@ class _Popups:
         return self._rects
 
     def contain(self, x: float, y: float) -> bool:
+def _window_classes(app: dict[str, Any]) -> str:
+    """What an app's windows call themselves, as a pattern for xdotool. One app can use two names: LibreOffice's main
+    window is of class libreoffice, its file dialog and the names that one suggests are of class soffice."""
+    names = [str(app.get(k) or "") for k in ("wm_class", "atspi_name")]
+    return "|".join(dict.fromkeys(n for n in names if n)) or str(app.get("process") or "")
+
+
         return any(rx <= x < rx + rw and ry <= y < ry + rh for rx, ry, rw, rh in self.rects())
 
 

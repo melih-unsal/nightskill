@@ -282,6 +282,7 @@ def build(app: str, notes: Notes, shown: list[Shown], skip: set[int], source: st
                                              simple_description)
 
     from nightskill.drivers.base import ENTRY_ROLES, ROW_ROLES
+    from nightskill.runtime import ns_runtime as rt
 
     prefix = re.sub(r"\W", "_", app)
     kept = [(n, s) for n, s in enumerate(shown) if n not in skip]
@@ -302,7 +303,9 @@ def build(app: str, notes: Notes, shown: list[Shown], skip: set[int], source: st
     values = {n: i.value for n, i in used.items()}
     whys = {p.action - 1: p.why for p in notes.plan}
     steps, plan = [], []
+    saves = False  # a file's full path was typed: the app asks about it only when that file is there already
     for n, s in kept:
+        saves = saves or (s.op == "type" and Path(s.text or "").is_absolute())
         name, text = _follow(s.name, values), _follow(s.text, values, s.name or "")
         op = "navigate" if s.op == "open_url" else s.op
         if name != s.name and s.role in {*ENTRY_ROLES, *ROW_ROLES}:
@@ -311,7 +314,7 @@ def build(app: str, notes: Notes, shown: list[Shown], skip: set[int], source: st
             name = only[0] if len(only) == 1 else name
         # A name that holds an argument finds the control of that row; a selector would always find the shown one.
         steps.append(Step(op=op, role=s.role, name=name, css=_pinned(s, values) if name == s.name else None, text=text, keys=s.keys,
-                          clear=s.op == "type"))
+                          clear=s.op == "type", optional=saves and s.op == "click" and rt.agrees_to_replace(s.name or "")))
         why = (whys.get(n) or s.why or "").strip().rstrip(".")
         plan.append(_follow(why, values) or "")
     cell = next((_follow(s.name, values) for s in reversed(shown) if s.role == CELL), None) if source == "element" else None

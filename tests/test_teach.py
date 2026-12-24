@@ -706,6 +706,15 @@ def test_a_typed_table_is_one_input_and_its_place_another() -> None:
     assert other == {"cell": "A3", "table": "Item two\tPrice two\nBread two\t3.20"}
 
 
+def test_the_question_about_a_file_that_is_there_is_asked_only_sometimes() -> None:
+    shown = [S("type", "text", "Name", text="/tmp/a.pdf"), S("click", "push button", "Export"), S("click", "push button", "Yes")]
+    notes = T.Notes(name="export", description="Exports.", inputs=[T.Input(name="path", value="/tmp/a.pdf", other="/tmp/b.pdf")])
+    spec = T.build("calc", notes, shown, set(), "window", None)
+    assert [bool(s.optional) for s in spec.steps] == [False, False, True, False]
+    asked = T.Notes(name="agree", description="Agrees.", inputs=[])  # no file: the question belongs to the task
+    assert not any(s.optional for s in T.build("calc", asked, shown[1:], set(), "window", None).steps)
+
+
 def test_the_cells_chosen_last_are_the_answer() -> None:
     notes = T.Notes(name="read_range", description="Reads a range.", inputs=[T.Input(name="range", value="A1:B3", other="A1:B2")])
     spec = T.build("calc", notes, [S("click", "table cell", "A1:B3")], set(), "element", "Bread")
