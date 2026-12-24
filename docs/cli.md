@@ -140,7 +140,8 @@ Runs of the same app rarely ship the same tools, so an app the hub already has i
 tools with the same steps become one (the hub's name stays, the tests of both are kept), new tools are added,
 and a tool with the same name but other steps is replaced by the newer one, which was verified on the app as it
 is now. The server, its tests and the skills are rendered again from the combined list, and `report.md` notes
-what each contribution added. `nightskill hub combine APP FOLDER` does the same on your machine.
+what each contribution added. When the hub already has every tool as it is under your name, no pull request is opened.
+`nightskill hub combine APP FOLDER` does the same on your machine.
 
 Your GitHub name goes with what you share. Each app keeps a `contributors.json` with who gave which tools, and an
 update keeps the earlier contributors. `nightskill hub` shows who taught each app, `nightskill install` thanks

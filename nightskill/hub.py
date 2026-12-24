@@ -367,6 +367,16 @@ def allow_in_gitignore(clone: Path, app: str) -> None:
     ignore.write_text("\n".join(lines) + "\n")
 
 
+def in_the_hub(target: Path, app_dir: Path, login: str) -> bool:
+    """True when the hub's copy already holds every tool of `app_dir` as it is, with `login` named for each."""
+    path = Path("mcp_server") / "tool_specs.json"
+    if not (target / path).exists():
+        return False
+    held, new = (json.loads((d / path).read_text()) for d in (target, app_dir))
+    mine = {t for c in contributors(target) if c["github"].lower() == login.lower() for t in c.get("tools", [])}
+    return all(held.get(name) == spec for name, spec in new.items()) and set(new) <= mine
+
+
 def publish(app: str, app_dir: Path, *, repo: str = UPSTREAM, run: Runner = run_command,
             workdir: Path | None = None, note: str = "", combine: Callable[[Path, Path], dict[str, Any]] | None = None,
             ) -> dict[str, Any]:
@@ -374,7 +384,8 @@ def publish(app: str, app_dir: Path, *, repo: str = UPSTREAM, run: Runner = run_
 
     Returns {"login", "branch", "url", "tools"}. The app's folder is checked first (check()); the hub's index is
     rebuilt in the pull request, so `nightskill hub` lists the app once it is merged. When the hub already has the
-    app, `combine(hub_folder, new_folder)` merges the two (the hub keeps the tools of both)."""
+    app, `combine(hub_folder, new_folder)` merges the two (the hub keeps the tools of both); when that would change
+    no tool, nothing is opened and "url" is empty."""
     problems = check(app_dir)
     if problems:
         raise ValueError("; ".join(problems))
@@ -393,6 +404,9 @@ def publish(app: str, app_dir: Path, *, repo: str = UPSTREAM, run: Runner = run_
     target = clone / "outputs" / app
     existed = target.exists()
     merged: dict[str, Any] = {}
+    if existed and combine is not None and in_the_hub(target, app_dir, login):
+        held = sorted(json.loads((target / "mcp_server" / "tool_specs.json").read_text()))
+        return {"login": login, "branch": "", "url": "", "tools": held, "updated": False, "merged": {}}
     if existed and combine is not None:
         merged = combine(target, app_dir)
     else:
