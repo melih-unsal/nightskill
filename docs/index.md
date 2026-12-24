@@ -66,6 +66,14 @@ Every video is a real run, sped up where the agents work.
     $0.055 alone, $0.005 with nightskill (median of 3 runs each). `nightskill install homebank --agent openclaw`
     [The numbers :octicons-arrow-right-24:](examples.md#one-message-two-apps-openclaw)
 
+=== ":material-play-circle: One command, $0"
+
+    <video class="ns-video" src="videos/one-command.mp4" poster="videos/posters/one-command.jpg" controls muted loop playsinline preload="none"
+           aria-label="OpenClaw makes a spending report from HomeBank in LibreOffice Calc once for $0.007; nightskill job save makes one command of it, and the command makes the report again with a new expense in it, for $0"></video>
+
+    An agent did a job in two apps once, for $0.007. `nightskill job save` makes one command of it: the same report on new data,
+    with no model, for $0. [One command, no model :octicons-arrow-right-24:](jobs.md)
+
 === ":material-video: OBS, Inkscape, Audacity"
 
     <video class="ns-video" src="videos/obs.mp4" poster="videos/posters/obs.jpg" controls muted loop playsinline preload="none"
