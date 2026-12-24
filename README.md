@@ -63,7 +63,7 @@ nightskill demo
 
 No [uv](https://docs.astral.sh/uv/getting-started/installation/)? `pipx install "nightskill[demo]"` does the same, or `pip` in a
 virtual environment. It needs Python 3.12 or newer, which uv brings along, and no Docker. The first start downloads a
-browser, about 340 MB.
+browser, about 210 MB.
 
 This starts Acme CRM and gives its tools to Claude Code. **Wait until it says "Now ask Claude Code"**, because a session
 opened earlier does not get the tools. Leave it running, and ask in a second terminal:
@@ -71,6 +71,15 @@ opened earlier does not get the tools. Leave it running, and ask in a second ter
 ```bash
 claude "Which Acme CRM customers are leads? Make Linus Torvalds active."
 ```
+
+Then make one command of what it did, and run that with no model:
+
+```bash
+nightskill job save leads
+nightskill run leads
+```
+
+No Claude Code? `nightskill run admin_panel_filter_customers_by_status status=Lead` calls a tool without any agent.
 
 ## Learn your own app
 

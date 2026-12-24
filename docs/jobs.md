@@ -102,7 +102,10 @@ nightskill run NAME --dry-run        the same, with the inputs of this run
 nightskill job delete NAME           delete it; the tools stay
 ```
 
-A job is a text file, `data/jobs/NAME.yaml`, that you can read, change and copy to another computer with the same tools.
+`run` also prints what the job only looked up, and not what a later step used.
+
+A job is a text file, `~/.nightskill/jobs/NAME.yaml`, that you can read, change and copy to another computer with the same tools. In a
+checkout of nightskill, or with `NIGHTSKILL_DATA_DIR` set, it is in `jobs/` of that data folder.
 
 So that a job can be saved afterwards, each app keeps its calls of the last day with their results in
 `outputs/APP/mcp_server/calls.jsonl`. Only your user can read the file, it never leaves the computer and is not shared with the

@@ -50,7 +50,7 @@ from urllib.parse import urlparse
 
 import httpx
 
-VERSION = "0.9.18"  # of the nightskill this file came with (tests/test_updates.py: the package's own)
+VERSION = "0.9.20"  # of the nightskill this file came with (tests/test_updates.py: the package's own)
 SANDBOX_URL = os.environ.get("NIGHTSKILL_SANDBOX_URL", "http://localhost:7001").rstrip("/")
 _launched: set[str] = set()
 _moved_to = ""  # the daemon this process found on the next port, when the one at the usual address runs other apps
@@ -2849,21 +2849,23 @@ def call_tool(app: dict[str, Any], spec: dict[str, Any], params: dict[str, Any])
     """run_tool as an agent gets it: {"result": what the tool returns} and, for a tool that acts, "explanation";
     "warning" when the app had to be started again."""
     with _turns:
-        began = time.time()
         out = run_tool(app, spec, params)
-        keep_call(app, spec, params, out, began)
         return {"result": out, **({"explanation": _explanation} if _explanation else {}),
                 **({"warning": _warning} if _warning else {})}
 
 
-def run_tool(app: dict[str, Any], spec: dict[str, Any], params: dict[str, Any]) -> str:
+def run_tool(app: dict[str, Any], spec: dict[str, Any], params: dict[str, Any], keep: bool = True) -> str:
+    """What a tool returns, as text. Servers that an older nightskill wrote call this one, so the call is kept here."""
     global _trace, _explanation, _warning, _sure, _answer, _opened
     _explanation, _warning, _opened = "", "", False
     tracing = bool(os.environ.get("NIGHTSKILL_TRACE_FILE"))
     _trace = {"tool": spec.get("name"), "steps": [], "seen": [], "done": 0} if tracing else None
-    error = ""
+    error, began = "", time.time()
     try:
-        return _run_tool(app, spec, params)
+        out = _run_tool(app, spec, params)
+        if keep:
+            keep_call(app, spec, params, out, began)
+        return out
     except BaseException as exc:
         error = str(exc)
         raise
