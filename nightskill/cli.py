@@ -2454,6 +2454,9 @@ def teach(
                                            "Slack): you sign in once, in a browser window of its own, and the agent and "
                                            "the tool work there as you. Asked by default for such sites. Without a task "
                                            "it only signs in"),
+    after: Optional[list[str]] = typer.Option(None, "--after", metavar="'TOOL NAME=VALUE ...'", help="Call this tool of the "
+                                              "app first (repeatable): a table to sort, a task to mark done. The tests of "
+                                              "the new tool start with it too"),
     mcp: bool = typer.Option(False, "--mcp", help="Let your own agent do it: an MCP server (stdio) with the actions"),
 ) -> None:
     """An agent does a task in an app once, and it becomes a tested tool: description, plan and arguments included.
@@ -2479,7 +2482,7 @@ def teach(
     try:
         out = asyncio.run(T.teach(target, task, outputs, budget, name,
                                   lambda line: console.print(f"  {escape(line)}", highlight=False, soft_wrap=True),
-                                  _login_ask(headed=False) if _interactive() else None))
+                                  _login_ask(headed=False) if _interactive() else None, after))
     except T.TeachError as exc:
         _fail(Problem(str(exc), exc.fix or "say the task in other words, or do it yourself once: nightskill record (web apps)"))
     except Exception as exc:  # noqa: BLE001

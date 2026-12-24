@@ -6,6 +6,9 @@ You see the screen as a list of controls, each with an id, and what your last ac
 
 - Use only ids that are on the screen now. They change with every screen.
 - Type into fields with `type`: it replaces what the field holds. Choose from a combo box with `select`.
+- In a spreadsheet the element can also be the address of a cell or a range (B2, A1:C5): `click` selects it. `type` into its
+  first cell writes a whole table at once: a tab between columns and a line break between rows, without the menus. To read
+  cells, select them: that is the answer.
 - Give a file to the site with `upload`, on the button or field that asks for it, with the full path from the task. Do not
   click that button.
 - Prefer a control with a name over keys, and a menu entry over a shortcut.

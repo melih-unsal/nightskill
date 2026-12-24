@@ -56,6 +56,24 @@ It needs a model key (`nightskill init`) and stops at `--budget` (default $0.50)
 apps. On Windows and macOS a desktop app is shown on your own screen: start `nightskill daemon` in a terminal first, as
 for `nightskill learn` ([Operating systems](platforms.md)).
 
+### A task that needs something to be there
+
+Every lesson starts on a fresh copy of the app, and there is nothing to sort in an empty sheet. `--after` calls a tool the
+app already has first, with its arguments, and the tests of the new tool start with it too. Repeat it for more than one.
+
+```bash
+nightskill teach libreoffice-calc "Sort A1:B3 by the column Price, the highest first" \
+  --after "libreoffice_calc_write_table start_cell=A1 table_text='Item	Price
+Bread	3.20
+Milk	1.10'"
+```
+
+### Spreadsheets
+
+In a spreadsheet the agent names a cell or a range by its address, `B2` or `A1:C5`, and writes a whole table at once: a tab
+between the columns, a line break between the rows. The table is one argument of the tool, its place another. A range
+that is chosen last is what the tool returns, as rows.
+
 ### On a site that needs your account
 
 ```bash
