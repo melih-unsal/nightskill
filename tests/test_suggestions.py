@@ -56,6 +56,15 @@ def test_no_escape_without_a_list_it_would_close_the_form(desk) -> None:
     assert desk.did == []
 
 
+def test_a_list_with_nothing_to_suggest_closes_by_itself(desk, monkeypatch) -> None:
+    """The name of a new file: the Escape came when the list was gone, and closed the whole dialog."""
+    closes = time.monotonic() + 0.15
+    monkeypatch.setattr(A._Popups, "rects", lambda self: [LIST] if time.monotonic() < closes else [])
+    desk._may_suggest = time.monotonic() - 1
+    desk._close_suggestions((150, 300))
+    assert desk.did == []
+
+
 def test_a_list_that_opens_a_moment_after_the_last_key_is_seen(desk) -> None:
     desk._may_suggest, desk.opens_at = time.monotonic(), time.monotonic() + 0.12
     desk._close_suggestions(None)
