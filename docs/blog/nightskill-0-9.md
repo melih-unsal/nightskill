@@ -102,6 +102,13 @@ claude mcp add nightskill-teach -- nightskill teach --mcp
 - **Codex does not give up on the tests.** It waits 60 seconds for a tool; `save_tool` now answers after 40 at the
   latest, and the new `test_result` brings the rest.
 
+## 0.9.17: three apps on video
+
+- **OBS Studio, Inkscape and Audacity, one message each**: [three recorded runs](../examples.md#one-message-each-obs-studio-inkscape-audacity)
+  of Claude Haiku 5.5 with the tools from the hub, in 21 to 46 seconds and for $0.001 to $0.002.
+- **`nightskill hub publish` opens no empty pull request.** When the hub already has every tool as it is under your name, it says
+  so and stops.
+
 ## 0.9.16: teach reaches more of a desktop app
 
 - **OBS Studio (5 tools) and Audacity (4) are new in the hub**, and Inkscape can set the size of the page and the opacity of the
