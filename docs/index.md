@@ -66,6 +66,15 @@ Every video is a real run, sped up where the agents work.
     $0.055 alone, $0.005 with nightskill (median of 3 runs each). `nightskill install homebank --agent openclaw`
     [The numbers :octicons-arrow-right-24:](examples.md#one-message-two-apps-openclaw)
 
+=== ":material-video: OBS, Inkscape, Audacity"
+
+    <video class="ns-video" src="videos/obs.mp4" poster="videos/posters/obs.jpg" controls muted loop playsinline preload="none"
+           aria-label="Claude Haiku 5.5 sets up OBS Studio from one message: a profile, a scene collection, two scenes with titles and studio mode, 7 tool calls"></video>
+
+    One message sets up OBS Studio: a profile, a scene collection, two scenes with their titles, studio mode. 7 tool calls,
+    30 seconds, $0.002 with Claude Haiku 5.5. `nightskill install obs`
+    [Inkscape and Audacity too :octicons-arrow-right-24:](examples.md#one-message-each-obs-studio-inkscape-audacity)
+
 === ":material-rocket: A rocket simulator"
 
     <video class="ns-video" src="videos/rocket.mp4" poster="videos/posters/rocket.jpg" controls muted loop playsinline preload="none"
