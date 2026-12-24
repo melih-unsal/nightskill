@@ -102,6 +102,15 @@ claude mcp add nightskill-teach -- nightskill teach --mcp
 - **Codex does not give up on the tests.** It waits 60 seconds for a tool; `save_tool` now answers after 40 at the
   latest, and the new `test_result` brings the rest.
 
+## 0.9.23: text stays as written
+
+- **Office apps keep the text of an agent as it is.** " - ", straight quotes, "1/2" and a small first letter arrive in
+  LibreOffice Calc, Writer and Impress the way they were written. This is set in nightskill's own desktop; your settings stay yours.
+- **Java apps get the newer accessibility library.** `nightskill learn` and `nightskill doctor --fix` offer version 0.44 of
+  `libatk-wrapper-java`, which keeps OpenRocket open through long series of simulations.
+- **"Select all" works on any list.** A tool that was shown on one row and then pressed ctrl+a starts from the first row when the
+  list holds other names.
+
 ## 0.9.22: five more jobs
 
 We let an agent do [five different jobs](../jobs.md#five-jobs) in six apps, saved each, changed the data and ran it again.
