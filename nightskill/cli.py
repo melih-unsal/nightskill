@@ -1914,7 +1914,8 @@ def _pairs(values: list[str] | None, what: str) -> dict[str, str]:
 
 @app.command("run")
 def run_cmd(
-    tool_name: str = typer.Argument(..., metavar="TOOL", help="A learned tool, as `nightskill chat try tools` lists it"),
+    tool_name: str = typer.Argument(..., metavar="TOOL_OR_JOB", help="A learned tool, as `nightskill chat try tools` lists it, or a "
+                                    "job you saved (nightskill job list)"),
     args: Optional[list[str]] = typer.Argument(None, metavar="[NAME=VALUE]...", help="Its arguments. With --from: the same "
                                                "value for every row"),
     table: Optional[Path] = typer.Option(None, "--from", help="A CSV or Excel (.xlsx) file: the tool runs once for each row"),
@@ -1926,9 +1927,11 @@ def run_cmd(
     encoding: Optional[str] = typer.Option(None, help="The encoding of a CSV that is not UTF-8 (cp1254: Turkish Excel)"),
     out: Optional[Path] = typer.Option(None, "--out", help="Where the table with the results goes. Default: beside the table"),
 ) -> None:
-    """Run a learned tool, once or for each row of a table. No model is asked.
+    """Run a learned tool, once or for each row of a table, or a job you saved. No model is asked.
 
     nightskill run add_expense --from expenses.csv account=Cash
+
+    nightskill run month-report
 
     A row that is done is not run again when you repeat the command, so an interrupted table goes on where it stopped."""
     import signal
@@ -1945,7 +1948,13 @@ def run_cmd(
     if tool is None:
         import difflib
 
-        near = difflib.get_close_matches(tool_name, tools, 3, 0.5)
+        from nightskill import jobs as J
+
+        if job := _job(tool_name):
+            if table is not None:
+                _fail(Problem("--from is for a tool, not for a saved job", f"nightskill run {tool_name}", code=2))
+            return _run_job(job, tools, _pairs(args, "NAME=VALUE"), dry_run)
+        near = difflib.get_close_matches(tool_name, [*tools, *J.names()], 3, 0.5)
         _fail(Problem(f"there is no learned tool {tool_name}", f"did you mean {', '.join(near)}?" if near else
                       "nightskill chat try tools lists them; learn an app first (nightskill learn APP)"))
     given = _pairs(args, "NAME=VALUE")
@@ -2030,6 +2039,157 @@ def run_cmd(
         console.print(f"If {tool.app.get('title') or tool.app['name']} does not save by itself, save there now.", highlight=False)
     if all_["failed"] or all_["unsure"] or bad or report.stopped:
         raise typer.Exit(1)
+
+
+def _job(name: str) -> Any:
+    from nightskill import jobs as J
+
+    try:
+        return J.load(name)
+    except J.JobError as exc:
+        _fail(Problem(str(exc), "nightskill job save makes it anew"))
+
+
+def _run_job(job: Any, tools: dict, given: dict[str, str], dry_run: bool) -> None:
+    from rich.markup import escape
+
+    from nightskill import jobs as J
+
+    if dry_run:
+        try:
+            inputs = J.check(job, tools, given)
+        except J.JobError as exc:
+            _fail(Problem(str(exc), f"nightskill job show {job.name}", code=2))
+        for line in J.told(job, tools):
+            console.print(line, highlight=False, markup=False, soft_wrap=True)
+        console.print("".join(f"{n}={v}. " for n, v in inputs.items()) + "Nothing was run.", highlight=False, markup=False)
+        return
+    total = len(job.steps)
+    status = console.status("")
+
+    def tell(i: int, call: str, seconds: float) -> None:
+        short = call if len(call) <= 100 else call[:97] + "..."
+        if seconds:
+            console.print(f"[green]{i}/{total}[/] {escape(short)}  [dim]{seconds:.1f} s[/]", highlight=False, soft_wrap=True)
+        else:
+            status.update(f"{i}/{total} {escape(short)}")
+
+    try:
+        with status:
+            ran = J.run(job, tools, given, tell)
+    except J.JobError as exc:
+        _fail(Problem(str(exc), f"nightskill job show {job.name}", code=2))
+    except KeyboardInterrupt:
+        console.print("Stopped by you. The step that ran may have done its work.")
+        raise typer.Exit(130) from None
+    if ran.error:
+        app_name = job.steps[ran.done]["app"]
+        _fail(Problem(ran.error, f"{ran.done} of {total} steps were done. If {app_name} changed, nightskill heal {app_name} repairs "
+                                 "its tools; the job needs no change"))
+    if tools[job.steps[-1]["tool"]].spec.get("read_only"):
+        console.print(escape(ran.result), highlight=False)
+    console.print(f"Done: {total} calls in {ran.seconds:.0f} s. No model was asked, so it cost $0.", highlight=False)
+
+
+job_app = typer.Typer(help="Jobs: what your agent did once, as one command that needs no model.", no_args_is_help=True)
+app.add_typer(job_app, name="job")
+
+
+@job_app.command("save")
+def job_save(
+    name: str = typer.Argument(..., help="What to call it: month-report. `nightskill run month-report` then runs it"),
+    inputs: Optional[list[str]] = typer.Option(None, "--input", metavar="NAME=VALUE", help="A value of these calls that you want to "
+                                               "give at each run: month=\"This Month\" (repeatable)"),
+    last: int = typer.Option(0, "--last", min=0, help="Take the last N calls. Default: back to the first break of five minutes"),
+    skip: Optional[list[int]] = typer.Option(None, "--skip", metavar="STEP", help="Leave this step out (repeatable)"),
+    fresh: bool = typer.Option(False, "--fresh", help="Open every desktop app anew at each run"),
+    dry_run: bool = typer.Option(False, "--dry-run", help="Show the job; save nothing"),
+    force: bool = typer.Option(False, "--force", help="Replace a job of the same name"),
+) -> None:
+    """Make one command of what your agent just did with the learned tools.
+
+    nightskill job save month-report --input month="This Month"
+
+    What a step read is read again at each run, and what was made of it is made again: no model is asked."""
+    from rich.markup import escape
+
+    from nightskill import assistant as A
+    from nightskill import jobs as J
+
+    tools = A.learned_tools()
+    given = _pairs(inputs, "NAME=VALUE")
+    try:
+        J.path(name)
+        if name in tools:
+            raise J.JobError(f"{name} is the name of a tool: choose another one")
+        calls = J.last_job(J.recent_calls(tools), last)
+        if bad := [n for n in skip or [] if not 1 <= n <= len(calls)]:
+            raise J.JobError(f"there is no step {bad[0]} to skip")
+        calls = [c for i, c in enumerate(calls, 1) if i not in (skip or [])]
+        if not calls:
+            raise J.JobError("no learned tool was called in the last day")
+        job, notes = J.make(name, calls, tools, given, fresh)
+    except J.JobError as exc:
+        _fail(Problem(str(exc), "let your agent do the job once, then save it (nightskill job save --help)", code=2))
+    for line in J.told(job, tools):
+        console.print(line, highlight=False, markup=False, soft_wrap=True)
+    for note in notes:
+        console.print("[yellow]note[/] " + escape(note), highlight=False, soft_wrap=True)
+    if dry_run:
+        console.print("Nothing was saved.")
+        return
+    if name in J.names() and not force:
+        _fail(Problem(f"there is a job {name} already", "add --force to replace it, or choose another name", code=2))
+    file = J.save(job)
+    console.print(f"Saved to {file}", highlight=False, markup=False, soft_wrap=True)
+    more = "".join(f" {n}={shlex.quote(v)}" for n, v in job.inputs.items())
+    console.print(f"Run it, with no model: nightskill run {name}{more}", highlight=False, markup=False, soft_wrap=True)
+
+
+@job_app.command("list")
+def job_list() -> None:
+    """The jobs you saved."""
+    from nightskill import jobs as J
+
+    names = J.names()
+    if not names:
+        console.print("No job is saved yet. Let your agent do one with the learned tools, then: nightskill job save NAME")
+        return
+    table = Table("job", "steps", "apps", "inputs", "saved")
+    for name in names:
+        job = _job(name)
+        table.add_row(name, str(len(job.steps)), ", ".join(dict.fromkeys(s["app"] for s in job.steps)),
+                      ", ".join(f"{n}={v}" for n, v in job.inputs.items()), job.saved)
+    console.print(table)
+
+
+@job_app.command("show")
+def job_show(name: str = typer.Argument(..., help="as `nightskill job list` shows it")) -> None:
+    """The steps of a job, and what each argument is made of."""
+    from nightskill import assistant as A
+    from nightskill import jobs as J
+
+    job = _job(name) or _no_job(name)
+    for line in J.told(job, A.learned_tools()):
+        console.print(line, highlight=False, markup=False, soft_wrap=True)
+    if job.inputs:
+        console.print("Inputs: " + ", ".join(f"{n}={v}" for n, v in job.inputs.items()), highlight=False, markup=False)
+    console.print(f"You can change it in {J.path(name)}", highlight=False, markup=False, soft_wrap=True)
+
+
+@job_app.command("delete")
+def job_delete(name: str = typer.Argument(..., help="as `nightskill job list` shows it")) -> None:
+    """Delete a saved job. The tools it uses stay."""
+    from nightskill import jobs as J
+
+    if name not in J.names():
+        _no_job(name)
+    J.path(name).unlink()
+    console.print(f"Deleted {name}.", highlight=False)
+
+
+def _no_job(name: str) -> None:
+    _fail(Problem(f"there is no saved job {name}", "nightskill job list shows them", code=2))
 
 
 @app.command("audit")
