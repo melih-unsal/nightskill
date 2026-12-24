@@ -44,6 +44,43 @@ def test_a_setting_that_was_kept_is_not_a_detour() -> None:
     assert T.detours(dialog("Cancel")) == {0, 1, 2}
 
 
+def test_the_ok_before_a_second_look_is_not_a_detour() -> None:
+    shown = [S("click", "menu item", "Page Style...", before="a", after="b"),
+             S("click", "radio button", "Landscape", before="b", after="c", changed=["Landscape: off -> on"]),
+             S("click", "push button", "OK", before="c", after="a", changed=["window 'Page Style' closed"]),
+             S("click", "menu item", "Page Style...", before="a", after="c")]  # shows the same dialog as before the OK
+    assert T.detours(shown) == set()
+
+
+def _picture(turned: bool) -> bytes:
+    import io
+
+    from PIL import Image, ImageDraw
+
+    img = Image.new("RGB", (400, 300), "white")
+    ImageDraw.Draw(img).rectangle((180, 100, 220, 200) if turned else (150, 130, 250, 170), fill="black")
+    img.save(out := io.BytesIO(), format="PNG")
+    return out.getvalue()
+
+
+def test_what_is_only_drawn_is_not_a_detour() -> None:
+    """Object, Rotate 90: the texts of the screen are the same afterwards, the shape is not."""
+    def turn(after: bytes) -> list[T.Shown]:
+        return [S("click", "menu item", "Select All", before="a", after="b", shot=_picture(False)),
+                S("click", "menu", "Object", before="b", after="c", was_shot=_picture(False), shot=_picture(False)),
+                S("click", "menu item", "Rotate 90", before="c", after="b", was_shot=_picture(False), shot=after)]
+    assert T.detours(turn(_picture(True))) == set()
+    assert T.detours(turn(_picture(False))) == {1, 2}
+
+
+def test_a_tool_that_goes_to_a_cell_clicks_it() -> None:
+    def steps(name: str) -> list[str]:
+        notes = T.Notes(name=name, description="d", inputs=[T.Input(name="cell", value="A3", other="A5")])
+        return [s.op for s in T.build("calc", notes, [S("click", T.CELL, "A3")], set(), "element", None).steps]
+    assert steps("navigate_to_cell") == ["click", "read"]
+    assert steps("read_cell") == ["read"]
+
+
 def test_a_dialog_opened_again_to_look_is_cancelled() -> None:
     opened = S("click", "menu item", "Page Style...", changed=["window 'Page Style' opened"])
     choose = S("click", "radio button", "Landscape", changed=["Landscape: off -> on"])
