@@ -2625,6 +2625,8 @@ def teach(
     target: Optional[str] = typer.Argument(None, metavar="APP|URL", help="The app to do it in: a name or a link"),
     task: Optional[str] = typer.Argument(None, help="What to do, once (\"Add a task called Buy milk and mark it done\")"),
     name: Optional[str] = typer.Option(None, "--name", "-n", help="The tool's name (default: from the task)"),
+    replace: bool = typer.Option(False, "--replace", help="With --name: in place of the app's tool with that name, once the "
+                                 "new one passed its tests"),
     budget: float = typer.Option(0.5, "--budget", "-b", help="The most to spend on the model, in US dollars"),
     account: Optional[bool] = typer.Option(None, "--account/--no-account", help="A site that needs a sign-in (Reddit, "
                                            "Slack): you sign in once, in a browser window of its own, and the agent and "
@@ -2648,6 +2650,8 @@ def teach(
     if mcp:
         T.mcp_server(outputs).run(show_banner=False)
         return
+    if replace and not name:
+        _fail(Problem("--replace needs --name", "add --name with the tool that the new one takes the place of", code=2))
     if target and (task or account):
         _teach_account(target, account)
         if not task:
@@ -2658,7 +2662,7 @@ def teach(
     try:
         out = asyncio.run(T.teach(target, task, outputs, budget, name,
                                   lambda line: console.print(f"  {escape(line)}", highlight=False, soft_wrap=True),
-                                  _login_ask(headed=False) if _interactive() else None, after))
+                                  _login_ask(headed=False) if _interactive() else None, after, replace))
     except T.TeachError as exc:
         _fail(Problem(str(exc), exc.fix or "say the task in other words, or do it yourself once: nightskill record (web apps)"))
     except Exception as exc:  # noqa: BLE001
