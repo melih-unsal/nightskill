@@ -1,6 +1,6 @@
 """`nightskill demo`: try learned tools on a real no-API app in one command, with no Docker and no API key.
 
-    pip install "nightskill[demo]"
+    uv tool install "nightskill[demo]"     # or pip, in a venv
     nightskill demo
 
 It starts three things on this machine and keeps them up until Ctrl-C:
@@ -31,6 +31,7 @@ from nightskill.errors import Problem
 
 APP = "admin-panel"
 CRM_DIR = Path(__file__).parent / "acme_crm"
+TRY = ("admin_panel_filter_customers_by_status", "status=Lead")
 QUESTION = "Which Acme CRM customers are leads? Make Linus Torvalds active."
 
 
@@ -145,7 +146,7 @@ def check_port(host: str, port: int, flag: str) -> None:
     from nightskill.lite import port_free
 
     if not port_free(host, port):
-        raise DemoError(f"port {port} is in use", f"stop what runs there, or pick another with {flag}")
+        raise DemoError(f"port {port} is in use", f"use the demo that already runs, stop what runs there, or pick another port with {flag}")
 
 
 def install_tools(opts: DemoOptions, console: Console) -> tuple[Path, str, bool]:
@@ -155,24 +156,43 @@ def install_tools(opts: DemoOptions, console: Console) -> tuple[Path, str, bool]
     from nightskill.generation.install import install
 
     folder = hub.fetch(APP, dest_root=home(opts) / "outputs")
-    try:
-        res = install(APP, agent="claude", outputs=folder.parent)
-        console.print(f"Installed {len(res['installed'])} Agent Skills into {res['target']}")
-    except (FileNotFoundError, ValueError) as exc:  # no Claude Code on this machine: the MCP server still works
-        console.print(f"[yellow]Agent Skills not installed: {exc}[/yellow]")
     server = folder.resolve() / "mcp_server" / "server.py"
     name = f"nightskill-{APP}"
     cmd = ["claude", "mcp", "add", "-s", "user", name, "-e", f"NIGHTSKILL_SANDBOX_URL={opts.daemon_url}",
            "-e", f"NIGHTSKILL_APP_URL={opts.crm_url}", "--", sys.executable, str(server)]
     shown = " ".join(f'"{c}"' if " " in c else c for c in cmd)
-    if not opts.register or not shutil.which("claude"):
-        return folder, shown, False
-    subprocess.run(["claude", "mcp", "remove", "-s", "user", name], capture_output=True, text=True)
-    done = subprocess.run(cmd, capture_output=True, text=True)
-    if done.returncode != 0:
-        console.print(f"[yellow]claude mcp add failed: {(done.stderr or done.stdout).strip()[:300]}[/yellow]")
-        return folder, shown, False
-    return folder, shown, True
+    registered = False
+    if opts.register and shutil.which("claude"):
+        subprocess.run(["claude", "mcp", "remove", "-s", "user", name], capture_output=True, text=True)
+        done = subprocess.run(cmd, capture_output=True, text=True)
+        registered = done.returncode == 0
+        if not registered:
+            console.print(f"[yellow]claude mcp add failed: {(done.stderr or done.stdout).strip()[:300]}[/yellow]")
+    # After `claude mcp add`: on a computer where Claude Code never ran, that makes its folder.
+    try:
+        res = install(APP, agent="claude", outputs=folder.parent)
+        console.print(f"Installed {len(res['installed'])} Agent Skills into {res['target']}")
+    except (FileNotFoundError, ValueError) as exc:  # no Claude Code on this machine: the MCP server still works
+        if registered:
+            console.print(f"[yellow]Agent Skills not installed: {exc}[/yellow]")
+    return folder, shown, registered
+
+
+def ready(opts: DemoOptions, cmd: str, registered: bool) -> list[str]:
+    """What to do now, in another terminal: with an agent, or without one."""
+    from rich.markup import escape
+
+    from nightskill.runtime.ns_runtime import command
+
+    job = [f"Then make one command of what it did, and run that with no model:\n  {command('job', 'save', 'leads')}\n"
+           f"  {command('run', 'leads')}\n"]
+    if registered:
+        lines = ["Registered the MCP server with Claude Code (claude mcp add -s user).",
+                 f"\n[bold]Ready. Now ask Claude Code, in another terminal:[/bold]\n  claude \"{QUESTION}\"\n", *job]
+    else:
+        lines = [f"\n[bold]Ready. Try a tool in another terminal, no agent needed:[/bold]\n  {command('run', *TRY)}\n",
+                 f"To give the tools to Claude Code, run this and then ask it \"{QUESTION}\"\n  {escape(cmd)}\n", *job]
+    return [*lines, f"The tools click through the CRM. Open {opts.crm_url} to look at it yourself. Ctrl-C stops the demo."]
 
 
 def run_demo(opts: DemoOptions, console: Console | None = None) -> None:
@@ -197,14 +217,8 @@ def run_demo(opts: DemoOptions, console: Console | None = None) -> None:
         wait_http(f"{opts.daemon_url}/health", daemon, "The browser slot", folder / "daemon.log")
         console.print(f"Acme CRM on {opts.crm_url} (a Django admin with no API), browser slot on {opts.daemon_url}")
         _, cmd, registered = install_tools(opts, console)
-        if registered:
-            console.print("Registered the MCP server with Claude Code (claude mcp add -s user).")
-        else:
-            console.print("Register the MCP server with your agent:")
-            print(cmd)
-        console.print(f"\n[bold]Ready. Now ask Claude Code, in another terminal:[/bold]\n  claude \"{QUESTION}\"\n")
-        console.print("It answers by clicking through the CRM, through tools nightskill learned. "
-                      f"Open {opts.crm_url} to look at the app yourself. Ctrl-C stops the demo.")
+        for line in ready(opts, cmd, registered):
+            console.print(line, highlight=False, soft_wrap=True)
         while True:
             time.sleep(1)
             for proc, what, log in ((crm, "The CRM", "crm.log"), (daemon, "The browser slot", "daemon.log")):

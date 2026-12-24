@@ -125,7 +125,7 @@ class Recorder:
         from playwright.async_api import async_playwright
 
         self._pw = await async_playwright().start()
-        self._browser = await self._pw.chromium.launch(headless=self.headless)
+        self._browser = await self._pw.chromium.launch(headless=self.headless, channel="chromium")
         ctx = await self._browser.new_context(viewport=None if not self.headless else {"width": 1280, "height": 800},
                                               ignore_https_errors=True)
         await ctx.expose_binding("__nsRecord", lambda source, ev: self.events.append(ev))

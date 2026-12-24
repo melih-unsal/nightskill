@@ -104,3 +104,38 @@ def test_the_demo_says_to_wait_before_anything_slow(monkeypatch, tmp_path):
     assert "Start Claude Code only after" in seen["download"]
     assert "Now ask Claude Code" not in seen["install"]
     assert "Ready. Now ask Claude Code" in out.getvalue()
+
+
+def test_the_demo_says_how_to_try_it_with_an_agent_and_without_one() -> None:
+    opts = demo.DemoOptions()
+    with_agent, without = ("\n".join(demo.ready(opts, "claude mcp add x [y]", r)) for r in (True, False))
+    assert f'claude "{demo.QUESTION}"' in with_agent and "claude mcp add x" not in with_agent
+    assert " ".join(demo.TRY) in without and r"claude mcp add x \[y]" in without
+    assert all("job save leads" in t and "run leads" in t for t in (with_agent, without))
+
+
+def test_skills_are_installed_after_claude_code_made_its_folder(tmp_path: Path, monkeypatch) -> None:
+    done = []
+    monkeypatch.setattr("nightskill.hub.fetch", lambda name, dest_root=None: tmp_path / "admin-panel")
+    monkeypatch.setattr("nightskill.generation.install.install",
+                        lambda *a, **kw: done.append("skills") or {"installed": [1], "target": "x"})
+    monkeypatch.setattr(demo.shutil, "which", lambda name: "/usr/bin/claude")
+    monkeypatch.setattr(demo.subprocess, "run", lambda cmd, **kw: done.append(cmd[2]) or subprocess.CompletedProcess(cmd, 0))
+    demo.install_tools(demo.DemoOptions(data_dir=tmp_path), demo.Console(quiet=True))
+    assert done == ["remove", "add", "skills"]
+
+
+def test_a_browser_that_does_not_start_stops_with_the_command_that_repairs_it(monkeypatch) -> None:
+    from nightskill import lite
+
+    ran = []
+    installed = iter([False, True, True])
+    monkeypatch.setattr(lite, "chromium_installed", lambda: next(installed))
+    monkeypatch.setattr(lite, "chromium_problem", lambda: "")
+    monkeypatch.setattr(lite.subprocess, "run", lambda cmd, **kw: ran.append(cmd) or subprocess.CompletedProcess(cmd, 0))
+    lite.ensure_chromium(demo.Console(quiet=True))
+    assert ran[0][-2:] == ["--no-shell", "chromium"]
+    monkeypatch.setattr(lite, "chromium_problem", lambda: "libnss3.so is missing")
+    with pytest.raises(lite.LiteError, match="libnss3.so is missing") as err:
+        lite.ensure_chromium(demo.Console(quiet=True))
+    assert len(ran) == 1 and "install-deps chromium" in err.value.fix
