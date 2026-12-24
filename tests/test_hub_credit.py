@@ -91,3 +91,11 @@ def test_install_thanks_the_people_behind_the_app(tmp_path: Path, monkeypatch: p
     assert "@ada: 2 tools (todo_add, todo_list)" in res.output
     res = CliRunner().invoke(cli, ["hub", "contributors"])
     assert res.exit_code == 0 and "@ada" in res.output
+
+
+def test_the_hub_list_shows_whole_dates_in_a_narrow_terminal_and_no_cost_it_does_not_know(monkeypatch) -> None:
+    monkeypatch.setenv("COLUMNS", "80")
+    out = CliRunner().invoke(cli, ["hub"]).output
+    apps = json.loads((ROOT / "outputs" / hub.INDEX).read_text())["apps"]
+    assert all((a.get("verified_at") or a["learned_at"]) in out for a in apps)
+    assert "$0.00" not in out  # an app that was only taught has no cost of a learning run
