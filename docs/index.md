@@ -57,13 +57,13 @@ Every video is a real run, sped up where the agents work.
     name is enough, and `--connect claude` ends with the tools in your agent. Here: 8 verified tools in 3.8 minutes
     for $0.08. [Quick start :octicons-arrow-right-24:](getting-started.md#try-it-without-docker)
 
-=== ":material-message-text: OpenClaw, two apps"
+=== ":material-message-text: OpenClaw, 10x cheaper"
 
     <video class="ns-video" src="videos/openclaw.mp4" poster="videos/posters/openclaw.jpg" controls muted loop playsinline preload="none"
-           aria-label="One message to OpenClaw: it reads the spending in HomeBank, makes a table and a chart in LibreOffice Calc and saves a PDF"></video>
+           aria-label="The same message to OpenClaw alone and to OpenClaw with nightskill, side by side"></video>
 
-    One message to OpenClaw, and it reads the spending in HomeBank, makes a table and a chart in LibreOffice Calc and saves
-    a PDF: 1:32 minutes, $0.006. `nightskill install homebank --agent openclaw`
+    The same message to OpenClaw, with and without nightskill: spending from HomeBank, a chart in LibreOffice Calc, a PDF.
+    $0.055 alone, $0.005 with nightskill (median of 3 runs each). `nightskill install homebank --agent openclaw`
     [The numbers :octicons-arrow-right-24:](examples.md#one-message-two-apps-openclaw)
 
 === ":material-rocket: A rocket simulator"
