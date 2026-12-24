@@ -34,6 +34,9 @@ learn, heal and schedule --notify telegram        a report in Telegram when the 
 nightskill diff APP [--back N]                   what changed in the tools since an earlier version
 nightskill run TOOL [NAME=VALUE ...]             run a learned tool once, without a model
 nightskill run TOOL --from FILE                  once for each row of a CSV or Excel table (see Tables)
+nightskill job save NAME [--input N=VALUE]       what your agent just did, as one command (see One command, no model)
+nightskill run NAME [N=VALUE ...]                that job again, without a model
+nightskill job list | show NAME | delete NAME    the saved jobs
 nightskill ui                                    the same in the browser, with install buttons for your agents
 nightskill install-skills APP [--agent A]        copy skills to claude, codex, cursor, gemini, copilot, openclaw or all
 nightskill hub | install APP [--agent A]         apps already learned, and their skills and MCP server
