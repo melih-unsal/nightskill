@@ -23,6 +23,13 @@ command: 48 seconds, no model, and an expense that was added in between is a new
 
 ## Without a lesson: what your agent does in its browser
 
+<video class="ns-video" src="../videos/watch.mp4" poster="../videos/posters/watch.jpg" controls muted loop playsinline preload="none"
+       aria-label="Two real runs side by side, in real time: Claude Code with Haiku 5.5 places one order in a demo web shop in 22 seconds for $0.011; the command nightskill made by watching that run places 28 orders with other products and names in the same 22 seconds, with no model"></video>
+
+Two real runs next to each other, in real time. Claude Code (Haiku 5.5) places an order in a demo web shop: 22 seconds, $0.011. nightskill watched, and made a
+command of it in 21 seconds for $0.005. The command places 28 orders with other products and names in the same 22 seconds, with no model. All
+30 orders of the table were right.
+
 ```bash
 nightskill watch --connect claude    # once
 ```
@@ -47,7 +54,7 @@ nightskill run add-crm-customer --from leads.csv status=Lead
 With `--show-browser` you see what it does.
 
 **How it learns.** Claude Code keeps its sessions as files on your computer, with the code of every browser step. A small model
-reads such a session once and says what the inputs are and where on the page the answer was. That costs about half a cent or less. nightskill does
+reads such a session once and says what the inputs are and where on the page the answer was. That costs about a cent or less. nightskill does
 not take its word for it:
 
 - The steps, with this time's inputs in them, have to be the steps that were recorded.
@@ -69,25 +76,29 @@ a login form is taken out before that. It is kept with your other [logins](accou
 It reads sessions of Claude Code with Playwright MCP; other agents and other browser tools are not read yet. It repeats steps and does not decide: a job in which
 your agent had to choose by what it saw is not one for this.
 
-**Measured.** Claude Code (Haiku 5.5) did each of these once, with no word about nightskill. Then the job ran three times, each time with inputs it had not
-seen, with `nightskill run` from a cold start. All 15 answers were right: they were checked against the site itself, its API or the database.
+**Measured.** Claude Code (Haiku 5.5) did each of these once, with no word about nightskill. Then the job ran six times with three sets of inputs it had
+not seen, with `nightskill run` from a cold start. All 42 answers were right: they were checked against the site itself, its API, its prices or the
+database.
 
 | What was asked | Claude Code, once | The job, median | |
 | --- | ---: | ---: | ---: |
-| Order a product in a web shop, with name and zip | 19.9 s, $0.0098 | 1.7 s | 11.8x |
-| Add a lead from an email to a CRM | 11.0 s, $0.0057 | 1.2 s | 9.3x |
-| An exchange rate of a past day | 7.9 s, $0.0045 | 1.3 s | 6.2x |
-| The top 5 Hacker News stories on a topic, past month | 9.4 s, $0.0045 | 1.5 s | 6.1x |
-| The forecast for a city | 14.7 s, $0.0091 | 4.9 s | 3.0x |
+| Order a product in a web shop, with name and zip | 19.9 s, $0.0098 | 1.8 s | 10.8x |
+| Add a customer to a CRM, and an order for them | 15.7 s, $0.0114 | 1.8 s | 9.0x |
+| Order three products in a web shop | 16.5 s, $0.0089 | 2.1 s | 7.9x |
+| Add a lead from an email to a CRM | 11.0 s, $0.0057 | 1.4 s | 7.7x |
+| An exchange rate of a past day | 7.9 s, $0.0045 | 1.6 s | 5.0x |
+| The top 5 Hacker News stories on a topic, past month | 9.4 s, $0.0045 | 2.0 s | 4.8x |
+| The forecast for a city | 14.7 s, $0.0091 | 4.2 s | 3.5x |
 
-Learning took 2 to 16 seconds and $0.001 to $0.004 for each, once. The job is as fast as the site is: the forecast waits for the site's own city search. Through Claude
-the second time is not five times faster, since Claude still reads your request and writes the answer (9 s in one run); the command is.
+The more steps a job has, the more it gains. A look at one page is as fast as the site is. Learning took 2 to 28 seconds and $0.001 to $0.006 for each, once.
+Through Claude the second time is not that much faster, since Claude still reads your request and writes the answer (9 s in one run); the command is.
 
 A brief from three sites at once is harder: it was learned in 3 of 4 tries, and its city stayed fixed, since Claude had typed the coordinates of Denver from
 memory.
 
-**A whole table.** The same 25 leads from a CSV file, into the same empty list: Claude Code with the file in the request took 66 s and $0.029, and `nightskill run
-add-crm-customer --from leads.csv` took 12.7 s, with no model. Both added all 25.
+**A whole table.** The 30 orders above took 23 s in one browser window that is used again for each row; what the site kept of the row before
+is taken out first. An agent that gets a whole table is faster than one order at a time, too: given 25 leads for a CRM at once, Claude Code took 66 s and $0.029 in one
+run, and 59 s and $0.015 in another, in which it wrote a small script for most of them. The command took 12.7 s, with no model. All 25 were right each time.
 
 ## New data, new result
 

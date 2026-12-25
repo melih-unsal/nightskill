@@ -66,6 +66,14 @@ Every video is a real run, sped up where the agents work.
     $0.055 alone, $0.005 with nightskill (median of 3 runs each). `nightskill install homebank --agent openclaw`
     [The numbers :octicons-arrow-right-24:](examples.md#one-message-two-apps-openclaw)
 
+=== ":material-eye: Once with Claude, then a command"
+
+    <video class="ns-video" src="videos/watch.mp4" poster="videos/posters/watch.jpg" controls muted loop playsinline preload="none"
+           aria-label="Two real runs side by side, in real time: Claude Code with Haiku 5.5 places one order in a demo web shop in 22 seconds for $0.011; the command nightskill made by watching that run places 28 orders with other products and names in the same 22 seconds, with no model"></video>
+
+    Real time: Claude Code places one order in 22 seconds. nightskill watched, and its command places 28 in the same time, with
+    no model. `nightskill watch --connect claude` [How it learns :octicons-arrow-right-24:](jobs.md#without-a-lesson-what-your-agent-does-in-its-browser)
+
 === ":material-play-circle: One command, $0"
 
     <video class="ns-video" src="videos/one-command.mp4" poster="videos/posters/one-command.jpg" controls muted loop playsinline preload="none"

@@ -95,6 +95,21 @@ nightskill install homebank --agent openclaw
 nightskill install libreoffice-calc --agent openclaw
 ```
 
+## Once with Claude, then a command
+
+<video class="ns-video" src="../videos/watch.mp4" poster="../videos/posters/watch.jpg" controls muted loop playsinline preload="none"
+       aria-label="Two real runs side by side, in real time: Claude Code with Haiku 5.5 places one order in a demo web shop in 22 seconds for $0.011; the command nightskill made by watching that run places 28 orders with other products and names in the same 22 seconds, with no model"></video>
+
+`nightskill watch --connect claude` was on while Claude Code ordered in a demo web shop for the first time.
+
+| Real time, one take each | Time | Model cost | Orders |
+| --- | ---: | ---: | ---: |
+| Claude Code with Haiku 5.5 and Playwright MCP | 22 s | $0.011 | 1 |
+| nightskill makes a command of it, by itself | 21 s | $0.005 | |
+| `nightskill run saucedemo-place-order --from orders.csv` | 23 s | $0 | 30 |
+
+Each total was checked against the price list. [More jobs, and how it learns](jobs.md#without-a-lesson-what-your-agent-does-in-its-browser).
+
 ## Done once, then one command
 
 <video class="ns-video" src="../videos/one-command.mp4" poster="../videos/posters/one-command.jpg" controls muted loop playsinline preload="none"
