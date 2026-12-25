@@ -846,7 +846,7 @@ async def _hear(since: float, budget: float, tell: Callable[[str], None]) -> Non
         note |= {"reply": "wrong" if wrong else "fine", "usd": round(note.get("usd", 0) + reader.spent.usd, 5)}
         path.write_text(json.dumps(note))
         job = W.load(note["job"]) if wrong else None
-        if job and job.as_dict() == note.get("made"):  # not when it was learned anew since
+        if job and W.replace(job, fixes=[]).as_dict() == note.get("made"):  # not when it was learned anew since
             if note.get("before"):
                 W.save(W.from_dict(note["before"]))
                 tell(f"you said it was wrong: {job.name} is again what it was before")
