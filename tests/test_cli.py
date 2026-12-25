@@ -12,8 +12,8 @@ def test_help_lists_the_main_commands():
 
 
 def test_version_and_apps():
-    assert runner.invoke(cli.app, ["version"]).output.strip() == "0.9.24"
-    assert runner.invoke(cli.app, ["--version"]).output.strip() == "0.9.24"
+    assert runner.invoke(cli.app, ["version"]).output.strip() == "0.9.25"
+    assert runner.invoke(cli.app, ["--version"]).output.strip() == "0.9.25"
     assert "learn" in runner.invoke(cli.app, []).output  # no arguments: the help, as before
     assert "calculator" in runner.invoke(cli.app, ["apps"]).output
 
