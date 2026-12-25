@@ -405,6 +405,7 @@ def load(name: str) -> WebJob | None:
 
 # A row of a table after the other, in a process that Ctrl-C does not reach (table_run.Worker).
 ROWS = "from nightskill.web_job import rows; rows()"
+SHOWN = "from nightskill.web_job import rows; rows(headless=False)"
 
 
 def as_tool(job: WebJob) -> Any:
@@ -422,11 +423,11 @@ def row_failed(job: WebJob, exc: WebJobError) -> str:
     return "unsure" if job.acts and exc.at >= first else "failed"
 
 
-def rows() -> None:
+def rows(headless: bool = True) -> None:
     import sys
 
     async def go() -> None:
-        job, browser = load(json.loads(sys.stdin.readline())["spec"]["name"]), Browser()
+        job, browser = load(json.loads(sys.stdin.readline())["spec"]["name"]), Browser(headless)
         try:
             while line := await asyncio.to_thread(sys.stdin.readline):
                 try:

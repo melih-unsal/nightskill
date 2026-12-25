@@ -44,6 +44,8 @@ nightskill run add-crm-customer name="Nora Lind" email=nora@birch.example compan
 nightskill run add-crm-customer --from leads.csv status=Lead
 ```
 
+With `--show-browser` you see what it does.
+
 **How it learns.** Claude Code keeps its sessions as files on your computer, with the code of every browser step. A small model
 reads such a session once and says what the inputs are and where on the page the answer was. That costs about half a cent or less. nightskill does
 not take its word for it:

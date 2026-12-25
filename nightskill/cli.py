@@ -1957,6 +1957,7 @@ def run_cmd(
     out: Optional[Path] = typer.Option(None, "--out", help="Where the table with the results goes. Default: beside the table"),
     keep_open: bool = typer.Option(False, "--keep-open", help="A job: go on with the desktop apps as they are open"),
     fresh: bool = typer.Option(False, "--fresh", help="A job: open every desktop app anew; what is not saved there is lost"),
+    show_browser: bool = typer.Option(False, "--show-browser", help="A job learned by watching: see the browser while it runs"),
 ) -> None:
     """Run a learned tool, once or for each row of a table, or a job you saved. No model is asked.
 
@@ -1980,7 +1981,7 @@ def run_cmd(
     except W.WebJobError as exc:
         _fail(Problem(str(exc), "nightskill job delete removes it", code=2))
     if web and table is None:
-        return _run_web_job(web, _pairs(args, "NAME=VALUE"), dry_run)
+        return _run_web_job(web, _pairs(args, "NAME=VALUE"), dry_run, show_browser)
     tools = {} if web else A.learned_tools()
     tool = W.as_tool(web) if web else tools.get(tool_name)
     if tool is None:
@@ -2055,7 +2056,7 @@ def run_cmd(
             signal.signal(signal.SIGINT, interrupted)
             with TableBar(console, tool_name, len(left)) as bar:
                 report = T.run_rows(tool, left, journal, lambda r, said: bar.row(r.line, said), stop, pause,
-                                    type("Rows", (T.Worker,), {"code": W.ROWS}) if web else T.Worker)
+                                    type("Rows", (T.Worker,), {"code": W.SHOWN if show_browser else W.ROWS}) if web else T.Worker)
     except T.Busy as exc:
         _fail(Problem(str(exc), "wait for it to end"))
     except KeyboardInterrupt:
@@ -2090,7 +2091,7 @@ def _job(name: str) -> Any:
         _fail(Problem(str(exc), "nightskill job save makes it anew"))
 
 
-def _run_web_job(job: Any, given: dict[str, str], dry_run: bool) -> None:
+def _run_web_job(job: Any, given: dict[str, str], dry_run: bool, show: bool = False) -> None:
     from nightskill import web_job as W
 
     try:
@@ -2102,7 +2103,7 @@ def _run_web_job(job: Any, given: dict[str, str], dry_run: bool) -> None:
             return
         began = time.monotonic()
         with console.status(job.site):
-            said = asyncio.run(_once(job, given))
+            said = asyncio.run(_once(job, given, show))
     except W.WebJobError as exc:
         _fail(Problem(str(exc), f"nightskill job show {job.name}; or let your agent do it again, and it is learned anew", code=2))
     console.print(said, highlight=False, markup=False, soft_wrap=True)
@@ -2110,10 +2111,10 @@ def _run_web_job(job: Any, given: dict[str, str], dry_run: bool) -> None:
     console.print(f"[dim]{time.monotonic() - began:.1f} s, no model, $0.{was}[/]", highlight=False, soft_wrap=True)
 
 
-async def _once(job: Any, given: dict[str, str]) -> str:
+async def _once(job: Any, given: dict[str, str], show: bool) -> str:
     from nightskill import web_job as W
 
-    browser = W.Browser()
+    browser = W.Browser(headless=not show)
     try:
         return await W.run(job, given, browser)
     finally:
