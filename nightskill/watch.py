@@ -68,6 +68,7 @@ class Seen:
     ended: float = 0.0
     login: tuple[str, str] | None = None
     unknown: list[str] = field(default_factory=list)  # what it did that cannot be repeated from here
+    reply: str = ""  # what you wrote next
 
     done: bool = False  # the agent gave its answer after the last step
 
@@ -118,6 +119,9 @@ def sessions(file: Path) -> list[Seen]:
         message = entry.get("message") or {}
         content, at = message.get("content"), _stamp(entry.get("timestamp") or "")
         if entry.get("type") == "user" and isinstance(content, str) and not entry.get("isMeta"):
+            before = next((j for j in reversed(jobs) if j.steps), None)
+            if before and before.done and not before.reply and not content.lstrip().startswith("<"):
+                before.reply = content
             jobs.append(Seen(file.stem, content, began=at, ended=at))
         if not jobs or not isinstance(content, list):
             continue
@@ -576,6 +580,10 @@ def spent_today() -> float:
     return total
 
 
+class Verdict(BaseModel):
+    wrong: bool = Field(description="the person says that what was done is wrong, did not work, or is not what was meant")
+
+
 class Reader:
     """The model that reads a session once: the one `nightskill init` set up, or Claude Code itself when there is none."""
 
@@ -587,22 +595,69 @@ class Reader:
         if not self.own and not shutil.which("claude"):
             raise W.WebJobError("no model is set up (nightskill init), and there is no claude command")
 
-    async def __call__(self, system: str, text: str) -> Reading | None:
+    async def __call__(self, system: str, text: str, form: type[BaseModel] = Reading) -> Any:
         if self.own:
-            return await self.spent.ask("watcher", system, text, Reading)
+            return await self.spent.ask("watcher", system, text, form)
         cmd = ["claude", "-p", "--model", "haiku", "--tools", "", "--strict-mcp-config", "--no-session-persistence", "--setting-sources", "",
-               "--system-prompt", system, "--json-schema", json.dumps(Reading.model_json_schema()), "--output-format", "json"]
+               "--system-prompt", system, "--json-schema", json.dumps(form.model_json_schema()), "--output-format", "json"]
         run = await asyncio.create_subprocess_exec(*cmd, stdin=subprocess.PIPE, stdout=subprocess.PIPE, stderr=subprocess.PIPE,
                                                    cwd=tempfile.gettempdir())
         out, err = await run.communicate(text.encode())
         try:
             said = json.loads(out)
             self.spent.usd += float(said.get("total_cost_usd") or 0)
-            return Reading.model_validate(said["structured_output"])
+            return form.model_validate(said["structured_output"])
         except (ValueError, KeyError, TypeError):
             if run.returncode:
                 raise W.WebJobError(f"claude -p did not work: {(err or out).decode(errors='replace').strip()[:200]}") from None
             return None
+
+
+async def refused(seen: Seen, reader: Reader) -> bool:
+    """Whether you said next that it was wrong."""
+    from nightskill.prompts import render
+
+    if not seen.reply:
+        return False
+    said = await reader(render("watch_reply"), f"THE REQUEST\n{seen.asked[:1500]}\n\nWHAT THE AGENT SAID AT THE END\n{seen.answer[:1500]}\n\n"
+                                               f"WHAT THE PERSON WROTE NEXT\n{seen.reply[:1500]}", Verdict)
+    return bool(said and said.wrong)
+
+
+def replies(since: float) -> list[tuple[Seen, Path, dict[str, Any]]]:
+    """The jobs that were learned before you wrote the next thing, which may be that it was wrong."""
+    out = []
+    for file in files(since):
+        for n, seen in enumerate(sessions(file)):
+            if seen.reply and seen.began >= since:
+                try:
+                    note = json.loads((path := _notes() / f"{seen.session}-{n}.json").read_text() or "{}")
+                except (OSError, ValueError):
+                    continue
+                if note.get("job") and "reply" not in note:
+                    out.append((seen, path, note))
+    return out
+
+
+async def _hear(since: float, budget: float, tell: Callable[[str], None]) -> None:
+    """Takes back a job when you said that what it was learned from was wrong."""
+    from nightskill import jobs
+
+    for seen, path, note in replies(since):
+        if spent_today() >= budget:
+            return
+        reader = Reader()
+        wrong = await refused(seen, reader)
+        note |= {"reply": "wrong" if wrong else "fine", "usd": round(note.get("usd", 0) + reader.spent.usd, 5)}
+        path.write_text(json.dumps(note))
+        job = W.load(note["job"]) if wrong else None
+        if job and job.as_dict() == note.get("made"):  # not when it was learned anew since
+            if note.get("before"):
+                W.save(W.from_dict(note["before"]))
+                tell(f"you said it was wrong: {job.name} is again what it was before")
+            else:
+                jobs.path(job.name).unlink(missing_ok=True)
+                tell(f"you said it was wrong: forgot {job.name}")
 
 
 async def look(since: float, budget: float, tell: Callable[[str], None] = lambda _: None) -> list[W.WebJob]:
@@ -623,6 +678,7 @@ async def look(since: float, budget: float, tell: Callable[[str], None] = lambda
                     lock.unlink()
             await asyncio.sleep(1)
     try:
+        await _hear(since, budget, tell)
         for seen, note in waiting(since):
             if spent_today() >= budget:
                 tell(f"${budget:.2f} was spent on this today (--budget)")
@@ -637,11 +693,15 @@ async def look(since: float, budget: float, tell: Callable[[str], None] = lambda
             result: dict[str, Any] = {"asked": seen.asked[:80]}
             tell(f"your agent did this in {seen.seconds:.0f} s: {seen.asked[:100]}")
             try:
+                if await refused(seen, reader):
+                    raise NotDone("you said that it was wrong")
                 job = await learn(seen, reader, tell, browser)
                 job.name = _free_name(job)
+                before = W.load(job.name)
                 W.save(job)
                 made.append(job)
-                result["job"] = job.name
+                result |= {"job": job.name, "made": job.as_dict(), **({"before": before.as_dict()} if before else {}),
+                           **({"reply": "fine"} if seen.reply else {})}
             except Offline as exc:
                 tell(f"later again: {exc}")
                 result = {}
@@ -782,7 +842,7 @@ async def follow(budget: float, tell: Callable[[str], None], learned: Callable[[
         newest = max((f.stat().st_mtime for f in files(connected_at())), default=0.0)
         if newest > last and (end or time.time() - newest > QUIET_S):
             last = newest
-            if waiting(connected_at()):
+            if waiting(connected_at()) or replies(connected_at()):
                 for job in await look(connected_at(), budget, tell):
                     learned(job)
         if end:

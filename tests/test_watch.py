@@ -474,6 +474,50 @@ async def test_what_went_on_from_an_open_page_is_no_job(tmp_path):
         await watch.learn(seen, None)
 
 
+def replied(file: Path, text: str) -> None:
+    with file.open("a") as f:
+        f.write("\n" + json.dumps({"type": "user", "timestamp": "2026-12-24T10:01:30Z", "message": {"content": text}}))
+
+
+@pytest.mark.parametrize("late", [True, False])
+@pytest.mark.parametrize("older", [True, False])
+async def test_a_job_is_taken_back_when_you_say_that_it_was_wrong(weather, tmp_path, monkeypatch, late, older):
+    from nightskill import jobs
+
+    monkeypatch.setattr(jobs, "folder", lambda: tmp_path / "jobs")
+    monkeypatch.setattr(jobs, "folders", lambda: [tmp_path / "jobs"])
+    monkeypatch.setattr(watch, "files", lambda since: [weather])
+
+    class Reader:
+        def __init__(self) -> None:
+            self.spent = type("S", (), {"usd": 0.001})()
+
+        async def __call__(self, system: str, text: str, form: type = watch.Reading) -> object:
+            # a job that changes something is not tried, so no browser is needed
+            return reading(changes=True) if form is watch.Reading else watch.Verdict(wrong="wrong" in text.rpartition("\n")[2])
+    monkeypatch.setattr(watch, "Reader", Reader)
+    host = watch.sessions(weather)[-1].steps[0].url.split("/")[2]
+    if older:
+        web_job.save(web_job.WebJob("high-of-city", "older", host, ["await page.goto('https://a.example/');"],
+                                       [{"step": 0, "pattern": "x"}], "x"))
+    if late:
+        assert len(await watch.look(0, 1.0)) == 1 and web_job.load("high-of-city").description == "The high of a city."
+    replied(weather, "that is wrong")
+    told = []
+    assert await watch.look(0, 1.0, told.append) == [] and any("you said" in t and "wrong" in t for t in told)
+    job = web_job.load("high-of-city")
+    assert job.description == "older" if older else job is None
+    assert watch.replies(0) == [] and await watch.look(0, 1.0) == []
+
+
+async def test_a_job_stays_when_the_next_thing_you_write_is_something_else(weather, tmp_path, monkeypatch):
+    replied(weather, "<command-name>/clear</command-name>")
+    assert watch.sessions(weather)[-1].reply == ""
+    replied(weather, "thanks")
+    assert watch.sessions(weather)[-1].reply == "thanks"
+    assert not await watch.refused(watch.Seen("s", "x"), None)  # nothing was written: nobody is asked
+
+
 @pytest.mark.usefixtures("chromium")
 async def test_a_run_never_asks_a_model(weather, monkeypatch):
     from nightskill.models import router
