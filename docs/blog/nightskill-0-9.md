@@ -102,6 +102,14 @@ claude mcp add nightskill-teach -- nightskill teach --mcp
 - **Codex does not give up on the tests.** It waits 60 seconds for a tool; `save_tool` now answers after 40 at the
   latest, and the new `test_result` brings the rest.
 
+## 0.9.31: see a job travel as a link
+
+<video class="ns-video" src="../../videos/share.mp4" poster="../../videos/posters/share.jpg" controls muted loop playsinline preload="none"
+       aria-label="Claude Code looks up a forecast once, the job becomes a link, and a second install without Claude and without a key runs it for other cities"></video>
+
+- **A video of the whole way**: Claude Code does a job once, `nightskill job share` makes a link of it, and a clean install without Claude and without
+  a key runs it. It is on the [page about sharing](../share.md) and in the README. The program is the same as 0.9.30.
+
 ## 0.9.30: send a job as a link
 
 ```bash
