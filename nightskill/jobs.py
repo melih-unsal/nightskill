@@ -213,13 +213,8 @@ def told(job: Job, tools: dict[str, Tool]) -> list[str]:
 
 
 def _looks_up(tool: Tool) -> bool:
-    """Whether the tool only reads. One from an older nightskill has no mark for it, and its name starts with the app's:
-    admin_panel_filter_customers is a lookup by the rest of its name. Only what is printed depends on this."""
-    reads, destroys, _ = hints(tool.spec)
-    if tool.spec.get("read_only") is not None or reads or destroys:
-        return reads
-    app = re.sub(r"\W+", "_", str(tool.app.get("name") or "")).lower()
-    return bool(re.match(r"(list|show|get|find|search|filter|read|view|count|lookup|check)(_|$)", tool.name.removeprefix(f"{app}_")))
+    """Whether the tool only reads. Only what is printed depends on this."""
+    return hints(tool.spec)[0]
 
 
 def _call(tool: str, args: dict[str, Any]) -> str:
