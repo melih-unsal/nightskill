@@ -7,7 +7,9 @@ line.
   belongs to the site. Go through the request word by word: each place, currency, date, name, topic and number in it is an
   input, also when it is only used to pick a row of the page. One thing is one input. `value` is this time's value in the form the steps need, and `description` says that
   form: a date typed as 2026-11-03 is "the day, as YYYY-MM-DD". A number of results that was asked for is an input, too. When a
-  form has first and last name apart, those are two inputs. Never make an input of <<login.user>> or <<login.password>>: leave
+  form has first and last name apart, those are two inputs. Name an input as
+  a table of such things would name its column, which is mostly the label of the field: name, email, company, not customer_name.
+  Never make an input of <<login.user>> or <<login.password>>: leave
   those as they are.
 - `lines`: the steps that hold an input, the whole line again with <<name>> where the value was. A value in another form takes
   a filter: <<product|slug>> ("Blue Desk" -> "blue-desk"), <<name|first>>, <<name|rest>>, <<x|lower>>, <<x|upper>>, <<x|digits>>.
