@@ -517,12 +517,68 @@ def _against(seen: Seen, records: list[dict[str, str]], job: W.WebJob, found: li
     return []
 
 
+COUNTS = ("one", "two", "three", "four", "five", "six", "seven", "eight", "nine", "ten")
+
+
+def _lists(job: W.WebJob) -> W.WebJob:
+    """Steps that were done for one thing after the other become steps for each entry of a list: an order of three products
+    is then an order of any number of them. The recorded steps say so, no model."""
+    def holes(text: str) -> list[str]:
+        return [m.group(1) for m in W.HOLE.finditer(text) if not m.group(1).startswith("login.")]
+
+    def one(first: int, size: int) -> tuple[list[str], list[str]]:
+        block = job.steps[first:first + size]
+        return [W.HOLE.sub(lambda m: f"<<{m.group(2) or ''}>>" if not m.group(1).startswith("login.") else m.group(), s) for s in block], holes("\n".join(block))
+
+    best: tuple[int, int, list[str]] | None = None
+    for size in range(1, len(job.steps) // 2 + 1):
+        for first in range(len(job.steps) - 2 * size + 1):
+            shape, names = one(first, size)
+            if len(set(names)) != 1:
+                continue
+            found = [names[0]]
+            while (at := first + size * len(found)) + size <= len(job.steps):
+                like, other = one(at, size)
+                if like != shape or len(set(other)) != 1 or other[0] in found:
+                    break
+                found.append(other[0])
+            if len(found) > 1 and (best is None or size * len(found) > best[1] * len(best[2])):
+                best = first, size, found
+    if best is None:
+        return job
+    first, size, found = best
+    end = first + size * len(found)  # the step after them
+    rest = "\n".join([*job.steps[:first], *job.steps[end:], *(str(r.get(k) or "") for r in job.reads for k in ("pattern", "limit", "after", "until"))])
+    if set(found) & set(holes(rest)) or any(first <= r["step"] < end - 1 for r in job.reads):
+        return job
+    words = [n.split("_") for n in found]
+    same = [w for w in words[0] if all(w in other for other in words) and w not in COUNTS] or ["item"]
+    name = "_".join(same) + ("" if same[-1].endswith("s") else "s")
+    if name in job.inputs:
+        return job
+    together = r".{1,12}?".join(rf"<<\s*{n}\s*>>" for n in found)
+    answer, line = (re.sub(together, f"<<{name}>>", t) for t in (job.answer, job.line))
+    if set(found) & set(holes(answer + line)):
+        return job
+    entry = {"description": f"one or more, each: {job.inputs[found[0]]['description']}", "example": [job.inputs[n]["example"] for n in found], "list": True}
+    inputs: dict[str, Any] = {}
+    for n, v in job.inputs.items():
+        inputs.update({name: entry} if n == found[0] else {} if n in found else {n: v})
+    many = COUNTS[len(found) - 1] if len(found) <= len(COUNTS) else str(len(found))
+    return replace(job, inputs=inputs, answer=answer, line=line, repeat=[{"input": name, "first": first, "last": first + size - 1}],
+                   description=re.sub(rf"\b(?:the )?(?:{many}|{len(found)})(?= (?:\w+ )?{same[-1]})", "any number of", job.description, flags=re.I),
+                   steps=[re.sub(rf"<<\s*{found[0]}(?=\s*[|>])", f"<<{name}", s) if first <= n < end else s
+                          for n, s in enumerate(job.steps) if not first + size <= n < end],
+                   reads=[{**r, "step": r["step"] - (size * (len(found) - 1) if r["step"] >= end - 1 else 0)} for r in job.reads])
+
+
 def known(seen: Seen) -> str:
     """The jobs of the same sites that exist already, so the same thing done twice stays one job."""
     hosts, out = {urlparse(s.url).netloc for s in seen.steps}, []
     for name in W.names():
         if (job := W.load(name)) and job.site in hosts:
-            out.append(f"{name}: {job.description} Inputs: {', '.join(job.inputs)}")
+            names = [f"{n.removesuffix('s')}_1, {n.removesuffix('s')}_2 and so on" if v.get("list") else n for n, v in job.inputs.items()]
+            out.append(f"{name}: {job.description} Inputs: {', '.join(names)}")
     return "\n\nJOBS THAT EXIST ALREADY. When this is one of them, use its name and its input names.\n" + "\n".join(out) if out else ""
 
 
@@ -578,12 +634,12 @@ async def learn(seen: Seen, ask: Callable[[str, str], Any], tell: Callable[[str]
                 now = exc.page
         if not wrong:
             _keep_login(seen, job)
-            return job
+            return _lists(job)
         tell(f"not right yet: {wrong[0][:200]}")
     if nearly:
         nearly.tried = True
         _keep_login(seen, nearly)
-        return nearly
+        return _lists(nearly)
     raise W.WebJobError(f"no job could be made of it: {wrong[0]}")
 
 
@@ -726,17 +782,17 @@ class Verdict(BaseModel):
 class Reader:
     """The model that reads a session once: the one `nightskill init` set up, or Claude Code itself when there is none."""
 
-    def __init__(self, budget: float = 0.05) -> None:
+    def __init__(self, budget: float = 0.05, role: str = "watcher") -> None:
         from nightskill.models.router import get_router
         from nightskill.teach import Spent
 
-        self.spent, self.own = Spent(budget), bool(get_router().enabled_providers())
+        self.role, self.spent, self.own = role, Spent(budget), bool(get_router().enabled_providers())
         if not self.own and not shutil.which("claude"):
             raise W.WebJobError("no model is set up (nightskill init), and there is no claude command")
 
     async def __call__(self, system: str, text: str, form: type[BaseModel] = Reading) -> Any:
         if self.own:
-            return await self.spent.ask("watcher", system, text, form)
+            return await self.spent.ask(self.role, system, text, form)
         cmd = ["claude", "-p", "--model", "haiku", "--tools", "", "--strict-mcp-config", "--no-session-persistence", "--setting-sources", "",
                "--system-prompt", system, "--json-schema", json.dumps(form.model_json_schema()), "--output-format", "json"]
         run = await asyncio.create_subprocess_exec(*cmd, stdin=subprocess.PIPE, stdout=subprocess.PIPE, stderr=subprocess.PIPE,
@@ -899,7 +955,7 @@ def server() -> Any:
                 raise ToolError(f"there is no job {self.name} any more")
             used[0] = began
             try:
-                said = await W.run(job, {k: str(v) for k, v in arguments.items()}, browser)
+                said = await W.run(job, {k: v if isinstance(v, list) else str(v) for k, v in arguments.items()}, browser)
             except W.WebJobError as exc:
                 raise ToolError(f"{exc}. " + ("Some of its steps were done: look at the site before you do it again."
                                               if job.acts else "Do it with your browser tools.")) from None
@@ -923,7 +979,8 @@ def server() -> Any:
             if name not in shown:
                 mcp.add_tool(JobTool(name=name, description=tool_text(job), parameters={
                     "type": "object", "required": list(job.inputs), "properties": {
-                        k: {"type": "string", "description": v.get("description", "")} for k, v in job.inputs.items()}}))
+                        k: {"type": "array", "items": {"type": "string"}, "description": v.get("description", "")} if v.get("list") else
+                        {"type": "string", "description": v.get("description", "")} for k, v in job.inputs.items()}}))
                 shown[name] = job
         return True
 

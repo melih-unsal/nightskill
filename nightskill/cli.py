@@ -1938,20 +1938,24 @@ def policy(
     console.print(table)
 
 
-def _pairs(values: list[str] | None, what: str) -> dict[str, str]:
-    out = {}
+def _pairs(values: list[str] | None, what: str, lists: set[str] | None = None) -> dict[str, Any]:
+    """NAME=VALUE as a dict. A name of `lists` can be there more than once, one entry each time."""
+    out: dict[str, Any] = {}
     for v in values or []:
         name, eq, value = v.partition("=")
         if not eq or not name.strip():
             _fail(Problem(f"{v!r} is not {what}", "nightskill run --help shows how to write it", code=2))
-        out[name.strip()] = value.strip()
+        name, value = name.strip(), value.strip()
+        if lists and name in lists and name in out:
+            out[name] = [*(out[name] if isinstance(out[name], list) else [out[name]]), value]
+        else:
+            out[name] = value
     return out
 
 
 @app.command("run")
 def run_cmd(
-    tool_name: str = typer.Argument(..., metavar="TOOL_OR_JOB", help="A learned tool, as `nightskill chat try tools` lists it, or a "
-                                    "job you saved (nightskill job list)"),
+    tool_name: str = typer.Argument(..., metavar="JOB_OR_TOOL", help="A job (nightskill job list), or a learned tool (nightskill chat try tools)"),
     args: Optional[list[str]] = typer.Argument(None, metavar="[NAME=VALUE]...", help="Its arguments. With --from: the same "
                                                "value for every row"),
     table: Optional[Path] = typer.Option(None, "--from", help="A CSV or Excel (.xlsx) file: the tool runs once for each row"),
@@ -1966,7 +1970,9 @@ def run_cmd(
     fresh: bool = typer.Option(False, "--fresh", help="A job: open every desktop app anew; what is not saved there is lost"),
     show_browser: bool = typer.Option(False, "--show-browser", help="A job learned by watching: see the browser while it runs"),
 ) -> None:
-    """Run a learned tool, once or for each row of a table, or a job you saved. No model is asked.
+    """Run a job or a learned tool, once or for each row of a table. No model is asked.
+
+    nightskill run order-items products=@input.csv zip=80202
 
     nightskill run add_expense --from expenses.csv account=Cash
 
@@ -1985,7 +1991,7 @@ def run_cmd(
     except W.WebJobError as exc:
         _fail(Problem(str(exc), "nightskill job delete removes it", code=2))
     if web and table is None:
-        return _run_web_job(web, _pairs(args, "NAME=VALUE"), dry_run, show_browser)
+        return _run_web_job(web, _pairs(args, "NAME=VALUE", {n for n, v in web.inputs.items() if v.get("list")}), dry_run, show_browser)
     from nightskill import assistant as A
     from nightskill import table_run as T
     from nightskill.progress import TableBar
@@ -2104,6 +2110,7 @@ def _run_web_job(job: Any, given: dict[str, str], dry_run: bool, show: bool = Fa
 
     try:
         if dry_run:
+            job, given = W.spread(job, given)
             W.values_of(job, given)
             for line in W.told(job):
                 console.print(line, highlight=False, markup=False, soft_wrap=True)
@@ -2243,7 +2250,8 @@ def job_list() -> None:
     for name in names:
         job = _job(name)
         if isinstance(job, W.WebJob):
-            table.add_row(name, str(len(job.steps)), job.site, ", ".join(f"{n}={v.get('example', '')}" for n, v in job.inputs.items()),
+            table.add_row(name, str(len(job.steps)), job.site, ", ".join(
+                f"{n}={', '.join(v['example']) if v.get('list') else v.get('example', '')}" for n, v in job.inputs.items()),
                           "by watching")
             continue
         table.add_row(name, str(len(job.steps)), ", ".join(dict.fromkeys(s["app"] for s in job.steps)),
@@ -2318,7 +2326,7 @@ def watch_cmd(
     def learned(job: Any) -> None:
         console.print(f"[green]learned[/] {job.name}  " + ("[dim]not tried: it changes something on the site[/]" if job.acts else
                                                           "[dim]tried without a model, also with other inputs[/]"), highlight=False)
-        say("  nightskill run " + job.name + "".join(f" {n}={shlex.quote(v['example'])}" for n, v in job.inputs.items()))
+        say("  " + V.W.command(job))
 
     try:
         if connected:

@@ -690,3 +690,91 @@ def test_a_job_that_answers_with_a_list_alone_is_kept(tmp_path, monkeypatch):
     job = web_job.WebJob("x", "x", "x", ["await page.goto('https://a.example/');"], [{"step": 0, "pattern": "(?P<a>x)", "many": True}], "", "<<a>>")
     web_job.save(job)
     assert web_job.load("x") == job
+
+
+# lists
+
+
+def order_of_three(**more: object) -> web_job.WebJob:
+    steps = ["await page.goto('https://shop.example/');", *(f"await page.locator('#add-<<{n}|slug>>').click();" for n in ("product_one", "product_two", "product_three")),
+             "await page.getByLabel('Name').fill('<<name>>');", "await page.getByRole('button', { name: 'Finish' }).click();"]
+    base = dict(name="order-items", description="Adds three products to the cart and orders them.", site="shop.example", steps=steps,
+                reads=[{"step": 3, "pattern": r"(?P<count>\d+) in the cart"}, {"step": 5, "pattern": r"Total (?P<total>\S+)"}], acts=True,
+                answer="<<count>> ordered: <<product_one>>, <<product_two>> and <<product_three>>. Total <<total>>",
+                inputs={n: {"description": f"{n}, as the shop writes it", "example": v} for n, v in (
+                    ("product_one", "Desk"), ("product_two", "Blue Lamp"), ("product_three", "Chair"), ("name", "Ada"))})
+    return web_job.WebJob(**{**base, **more})
+
+
+def test_steps_for_one_thing_after_the_other_become_steps_for_a_list():
+    job = watch._lists(order_of_three())
+    assert list(job.inputs) == ["products", "name"] and job.inputs["products"]["example"] == ["Desk", "Blue Lamp", "Chair"]
+    assert job.description == "Adds any number of products to the cart and orders them."
+    assert len(job.steps) == 4 and job.repeat == [{"input": "products", "first": 1, "last": 1}] and [r["step"] for r in job.reads] == [1, 3]
+    assert job.answer == "<<count>> ordered: <<products>>. Total <<total>>"
+    same, given = web_job.spread(job, {})
+    assert [web_job.fill(s, given | {"name": "Ada"}) for s in same.steps] == [web_job.fill(s, web_job.values_of(order_of_three(), {})) for s in order_of_three().steps]
+    more, _ = web_job.spread(job, {"products": ["A", "B", "C", "D", "E"]})
+    assert len(more.steps) == 8 and [r["step"] for r in more.reads] == [5, 7]
+    assert web_job.from_dict(job.as_dict()) == job
+
+
+def test_a_list_can_take_several_steps_for_each_entry():
+    steps = ["await page.goto('https://shop.example/');"]
+    for n in ("item_1", "item_2"):
+        steps += [f"await page.getByLabel('Search').fill('<<{n}>>');", "await page.getByRole('button', { name: 'Add' }).click();"]
+    job = watch._lists(order_of_three(steps=steps, reads=[{"step": 4, "pattern": "x"}], answer="ok",
+                             inputs={n: {"description": "", "example": n} for n in ("item_1", "item_2")}))
+    assert job.repeat == [{"input": "items", "first": 1, "last": 2}] and len(job.steps) == 3 and job.reads[0]["step"] == 2
+
+
+@pytest.mark.parametrize("change", [
+    {"reads": [{"step": 2, "pattern": "x"}]},  # something is read between them
+    {"reads": [{"step": 5, "pattern": "<<product_two>> is on its way"}]},  # one of them is needed by itself
+    {"answer": "The first one was <<product_one>>"},
+    {"steps": ["await page.getByLabel('First').fill('<<product_one>>');", "await page.getByLabel('Last').fill('<<product_two>>');"]},
+    {"steps": ["await page.getByLabel('City').fill('<<product_one>>');", "await page.getByLabel('City').fill('<<product_one>>');"]},
+])
+def test_what_is_no_list_stays_as_it_is(change):
+    job = order_of_three(**({"reads": [], "answer": "ok"} | change))
+    assert watch._lists(job) is job
+
+
+def test_the_entries_of_a_list_can_be_written_in_many_ways(tmp_path):
+    for value in (["A b", "C"], '["A b", "C"]', "A b\nC\n", "A b; C", "A b, C"):
+        assert web_job.items(value) == ["A b", "C"]
+    (tmp_path / "in.csv").write_text("Item,Asked by\n\"Desk, oak\",Ada\nLamp,Bo\n,Cy\n")
+    (tmp_path / "one.csv").write_text("whatever\nDesk\n")
+    assert web_job.items(f"@{tmp_path}/in.csv", "items") == ["Desk, oak", "Lamp"]  # the column of that name
+    assert web_job.items(f"@{tmp_path}/in.csv:Asked by", "products") == ["Ada", "Bo", "Cy"]
+    assert web_job.items(f"@{tmp_path}/one.csv", "products") == ["Desk"]
+    for value, why in ((f"@{tmp_path}/in.csv", "no column products"), (f"@{tmp_path}/no.csv", "no file"), ("", "is empty")):
+        with pytest.raises(web_job.WebJobError, match=why):
+            web_job.items(value, "products")
+
+
+def test_the_command_of_a_job_can_be_typed_again():
+    import shlex
+
+    from nightskill.cli import _pairs
+
+    job = watch._lists(order_of_three())
+    words = shlex.split(web_job.command(job, {"products": ["Desk, oak", "It's"], "name": "Ada Park"}))
+    assert words[:3] == ["nightskill", "run", "order-items"]
+    assert _pairs(words[3:], "NAME=VALUE", {"products"}) == {"products": ["Desk, oak", "It's"], "name": "Ada Park"}
+    assert "products=@in.csv:Item" in web_job.command(job, {"products": "@in.csv:Item", "name": "x"})
+
+
+@pytest.mark.usefixtures("chromium")
+async def test_a_list_job_runs_with_more_and_with_fewer_entries(site):
+    job = watch._lists(web_job.WebJob("j", "", "a.example", [f"await page.goto('{site}/');", *(f"await page.getByLabel('City').pressSequentially('<<{n}>>');" for n in ("c_1", "c_2")),
+                                      "await page.getByRole('button', { name: 'Search' }).click();"], [{"step": 3, "pattern": r"Weather in (?P<all>\w+)"}], "<<all>> from <<cs>>",
+                                      inputs={n: {"description": "", "example": v} for n, v in (("c_1", "Ro"), ("c_2", "me"))}))
+    browser = web_job.Browser()
+    try:
+        assert await web_job.run(job, {}, browser) == "Rome from Ro, me"
+        assert await web_job.run(job, {"cs": ["O", "s", "l", "o"]}, browser) == "Oslo from O, s, l, o"
+        with pytest.raises(web_job.WebJobError, match="no input city"):
+            await web_job.run(job, {"city": "x"}, browser)
+    finally:
+        await browser.close()
