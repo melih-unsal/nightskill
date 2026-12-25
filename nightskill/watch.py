@@ -35,7 +35,7 @@ from nightskill.js_steps import NotUnderstood, parse, statements
 PASSWORD = re.compile(r"passw|passwort|parola|sifre|contrase|mot de passe|\bpwd\b", re.I)
 SKIPS = re.compile(r"\)[*+]|\)\{\d*,|\[\\s\\S\][*+]")
 PAGE_CHARS = 24000
-TRIES = 5
+TRIES = 7
 QUIET_S = 2.0  # a session file that was not written to for so long: the answer is there
 LOCK_S = 300.0  # so old, a lock is of a process that is gone
 IDLE_S = 600.0  # then the browser of the jobs is closed
@@ -220,6 +220,8 @@ class Read(BaseModel):
     pattern: str = Field(description="a Python regular expression with named groups")
     many: bool = Field(False, description="every match is a record")
     limit: str = Field("", description="with many: how many records at most, a number or <<input>>")
+    after: str = Field("", description="with many: words of the line above the list, such as its heading, that are there for any input")
+    until: str = Field("", description="with many: words of the line below the list, such as the next heading")
 
 
 class Reading(BaseModel):
@@ -281,14 +283,15 @@ def assemble(seen: Seen, r: Reading, whole: bool = True) -> tuple[W.WebJob, list
                     continue
             if not _same(json.dumps(again, default=str), json.dumps(W.filled(lines[new.step], values), default=str)):
                 wrong.append(f"step {new.step} with the inputs of this time is {W.fill(new.line, values)!r}, but it was "
-                             f"{seen.steps[new.step].line!r}. Change only the values, or use a filter")
+                             f"{seen.steps[new.step].line!r}. Change only the values, or use a filter. When the value is not in it as it is, leave "
+                             "the step out of `lines`: a number of results can be the `limit` of a read")
                 continue
         except (W.WebJobError, NotUnderstood) as exc:
             wrong.append(f"step {new.step}: {exc}")
             continue
         lines[new.step] = new.line
     lines = {n: _only_input(line) for n, line in lines.items()}
-    used = set(re.findall(r"<<\s*([\w.]+)", " ".join([*lines.values(), *(x.pattern + x.limit for x in r.reads)])))
+    used = set(re.findall(r"<<\s*([\w.]+)", " ".join([*lines.values(), *(x.pattern + x.limit + x.after + x.until for x in r.reads)])))
     if not whole:
         shown = set(re.findall(r"<<\s*([\w.]+)", r.answer + r.line))
         r.inputs = [i for i in r.inputs if i.name in used or i.name in shown]
@@ -306,7 +309,17 @@ def assemble(seen: Seen, r: Reading, whole: bool = True) -> tuple[W.WebJob, list
         if len(SKIPS.findall(x.pattern)) > 2:  # each one more makes it a thousand times slower on a long page
             wrong.append(f"the pattern {x.pattern!r} skips lines in more than two places: make several reads of it")
             continue
-        read = {"step": place[x.step], "pattern": x.pattern, **({"many": True} if x.many else {}), **({"limit": x.limit} if x.limit else {})}
+        read = {"step": place[x.step], "pattern": x.pattern, **({"many": True} if x.many else {}), **{k: v for k in ("limit", "after", "until") if (v := getattr(x, k))}}
+        for k in [k for k in ("after", "until") if k in read]:
+            holes = set(re.findall(r"<<\s*([\w.]+)", read[k])) - set(values)
+            line = "" if holes else W.fill(read[k], values)
+            on = sum(line in one for one in text.splitlines())
+            if on > 1 and not holes:
+                wrong.append(f"`{k}` is {read[k]!r}, which is on {on} lines of the page after step {x.step}. Take words that are only on that one")
+            if holes or not on:
+                wrong.append(f"`{k}` is {read[k]!r}" + (f", and {', '.join(sorted(holes))} is no input" if holes else
+                             f", which is not on the page after step {x.step}. It is a part of one line, not a pattern"))
+                read.pop(k)
         try:
             got = W.find(text, read, values)
         except (re.error, W.WebJobError) as exc:
@@ -314,6 +327,10 @@ def assemble(seen: Seen, r: Reading, whole: bool = True) -> tuple[W.WebJob, list
             continue
         if not got:
             wrong.append(f"the pattern {x.pattern!r} finds nothing on the page after step {x.step}" + _there(x.step, seen))
+        elif left := W.left_out(text, read, values):
+            wrong.append(f"after step {x.step} {_past(left)}")
+        elif x.many and (why := _loose(x.pattern, got)):
+            wrong.append(f"the pattern {x.pattern!r} {why}")
         reads.append(read)
         found.append(got)
     job = W.WebJob(re.sub(r"[^a-z0-9]+", "-", r.name.lower()).strip("-")[:60] or "job", r.description.strip(),
@@ -334,6 +351,10 @@ def assemble(seen: Seen, r: Reading, whole: bool = True) -> tuple[W.WebJob, list
         wrong += _needed(seen, kept)
     if not wrong and job.acts:
         wrong += _proof(seen, r.reads, kept, lines, values)
+    lists = [len(rows) for read, rows in zip(reads, found, strict=True) if read.get("many")]
+    if not wrong and lists and sum(lists) < _entries(seen.answer):
+        n = next(k for k, read in zip((x.step for x in r.reads), reads, strict=True) if read.get("many"))
+        wrong.append(f"the agent's list has {_entries(seen.answer)} entries, and the patterns find {sum(lists)}" + _rest(seen, n, str(found)))
     if not wrong:
         wrong += _against(seen, [f for rows in found for f in rows], job, found, values, whole)
     return job, wrong
@@ -420,6 +441,19 @@ def _there(step: int, seen: Seen) -> str:
     return ""
 
 
+def _rest(seen: Seen, step: int, found: str) -> str:
+    """Where the page has what of the answer was not found."""
+    lines = seen.steps[step].text.splitlines()
+    missing = {f for f in _facts(seen.answer) - _facts(seen.asked) if f not in found}
+    at = [n for n, line in enumerate(lines) if any(re.search(rf"(?<![\w.]){re.escape(f)}(?![\w])", line) for f in missing)]
+    if not at:
+        return ". The page may have all of them in another place"
+    most = max(at, key=lambda n: sum(n <= m < n + 12 for m in at))  # where most of it is together
+    head = next((line for line in reversed(lines[:most]) if line.startswith("heading")), "")
+    return (". What is missing is on the page here: " + json.dumps(lines[max(most - 2, 0):most + 7], ensure_ascii=False)
+            + (f", under the line {head!r}. Read the list there, with `after` and `until`" if head else ""))
+
+
 def _looked_at(seen: Seen) -> set[str]:
     """The sites where the agent arrived and read something. A site that only led on to another is not one."""
     ends: list[Step] = []
@@ -461,10 +495,10 @@ def _against(seen: Seen, records: list[dict[str, str]], job: W.WebJob, found: li
     words = set(told.split())
 
     def retold(value: str) -> bool:
-        """Whether a longer text was given in the agent's own words: half of its words and of its numbers are there."""
+        """Whether a longer text was given in the agent's own words: half of its numbers and a third of its words are there."""
         own = {w.strip(".") for w in _norm(value).split()}
         numbers, rest = {w for w in own if w.isdigit()}, {w for w in own if len(w) > 3 and not w.isdigit()}
-        return len(own) > 5 and all(len(s & words) * 2 >= len(s) for s in (numbers, rest))
+        return len(own) > 5 and len(numbers & words) * 2 >= len(numbers) and len(rest & words) * 3 >= len(rest)
     there = [v for v in got if _norm(v).strip() in told or retold(v)]
     if len(there) * 2 < len(got):
         return [f"the patterns find {got[:8]}, which is not what the agent answered"]
@@ -504,6 +538,7 @@ async def learn(seen: Seen, ask: Callable[[str, str], Any], tell: Callable[[str]
         raise W.WebJobError("it went on from a page that was open already")
     system, text, wrong = render("watch"), shown_to_model(seen) + known(seen), []
     last = now = ""  # the last try, and the page where it stopped
+    nearly = None  # a job that is right, and says itself which entry of a list it could not read
     for n in range(TRIES):
         reading = await ask(system, text + (f"\n\nYOUR LAST TRY\n{last}\n\nWHAT IS WRONG WITH IT. Keep the rest as it is.\n" + "\n".join(f"- {w}" for w in wrong) if wrong else "")
                             + (f"\n\nTHE PAGE WHERE IT STOPPED\n{now[:PAGE_CHARS]}" if now else ""))
@@ -523,9 +558,13 @@ async def learn(seen: Seen, ask: Callable[[str, str], Any], tell: Callable[[str]
                 if not wrong and (others := {i.name: i.other for i in reading.inputs if i.other and i.other != i.value}):
                     tell("trying it with other inputs")
                     given = ", ".join(f"{k}={v}" for k, v in others.items())
+                    left: list[str] = []
                     try:
-                        if await W.run(job, others, browser) == said:
+                        if await W.run(job, others, browser, missed=left) == said:
                             wrong = [f"with {given} it gives the same answer: the inputs change nothing"]
+                        elif left:
+                            wrong = [f"with {given} {_past(left)}"]
+                            nearly = job if len(left) * 4 <= said.count("\n") + 1 else nearly
                     except W.WebJobError as exc:
                         now = exc.page
                         wrong = [f"it works for this time only. With {given}: {exc}. Leave out of the patterns what is only of "
@@ -541,6 +580,10 @@ async def learn(seen: Seen, ask: Callable[[str, str], Any], tell: Callable[[str]
             _keep_login(seen, job)
             return job
         tell(f"not right yet: {wrong[0][:200]}")
+    if nearly:
+        nearly.tried = True
+        _keep_login(seen, nearly)
+        return nearly
     raise W.WebJobError(f"no job could be made of it: {wrong[0]}")
 
 
@@ -548,16 +591,41 @@ async def _try(job: W.WebJob, browser: W.Browser) -> tuple[W.WebJob, str]:
     """Runs a job that changes nothing, and once more with pauses when the site is not as fast as we are."""
     needless: set[int] = set()
     try:
-        said = await W.run(job, {}, browser, needless=needless)
+        said = await W.run(job, {}, browser, needless=needless, missed=[])
     except W.WebJobError:
         if len(job.steps) == 1:
             raise
         job, needless = replace(job, slow=True), set()
-        said = await W.run(job, {}, browser, needless=needless)
+        said = await W.run(job, {}, browser, needless=needless, missed=[])
     if needless:  # it came there sooner than the agent did
         job = W.without(job, needless)
-        said = await W.run(job, {}, browser)
+        said = await W.run(job, {}, browser, missed=[])
     return job, said
+
+
+def _past(left: list[str]) -> str:
+    return (f"the pattern goes past {len(left)} entries of the list, which look a little different. It has to match every one. Their "
+            f"first lines: {json.dumps(left[:3], ensure_ascii=False)}")
+
+
+def _loose(pattern: str, rows: list[dict[str, str]]) -> str:
+    """Why the pattern of a list would miss entries for other inputs, or give them twice."""
+    for name, inner in re.findall(r"\(\?P<(\w+)>((?:\\.|\[(?:\\.|[^\]])*\]|\((?:\\.|\[(?:\\.|[^\]])*\]|[^()\\])*\)|[^()\\])*)\)", pattern):
+        plain = re.sub(r"\(\?!(?:\\.|[^()\\])*\)|\\.|\[(?:\\.|[^\]])*\]", " ", inner)
+        if "://" not in inner and (words := re.findall(r"[A-Za-z]{3,}", plain)):
+            return (f"takes only a {name} that says {' or '.join(dict.fromkeys(words))}: another entry may say it in other words. Match any text "
+                    "there, and say with `after` and `until` where the list begins and ends")
+    first = [next(iter(row.values()), "") for row in rows]
+    if len(set(first)) * 3 <= len(first) * 2:
+        twice = next(v for v in first if first.count(v) > 1)
+        return f"finds the same entries twice, such as {twice[:60]!r}: the list is on the page in two places. Take one, with `after` and `until`"
+    return ""
+
+
+def _entries(answer: str) -> int:
+    """How many entries the list in an answer has: the rows of its table, or its numbered lines, or its points."""
+    rows = [line for line in answer.splitlines() if line.startswith("|") and not re.fullmatch(r"[|\s:-]+", line)]
+    return max(len(rows) - 1, 0) or len(re.findall(r"(?m)^\d+[.)] ", answer)) or len(re.findall(r"(?m)^[-*] ", answer))
 
 
 def _tidy(job: W.WebJob) -> W.WebJob:

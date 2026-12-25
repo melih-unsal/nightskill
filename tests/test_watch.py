@@ -601,3 +601,92 @@ def test_a_step_that_an_order_needs_is_not_left_out(tmp_path, skip, needs):
                                   "Order the chair", "Thank you"))[-1]
     wrong = watch._needed(seen, watch._kept(seen, set(skip)))
     assert not wrong if needs is None else any(f"leaves out step {needs} " in w for w in wrong), wrong
+
+
+STORIES = "".join(f"article\nlink\nurl: https://n.example/{n}\n{title}\n{by}link \"{points} points\"\n" for n, title, by, points in (
+    (1, "One", "", 118), (2, "Show: two", "(two.example)\n", 114), (3, "Three", "", 90), (4, "Four", "(four.example)\n", 80)))
+STRICT = r'article\nlink\nurl: [^\n]+\n(?P<title>[^\n]+)\nlink "(?P<points>\d+) points"'
+
+
+@pytest.mark.parametrize("text, read, left", [
+    (STORIES, {"pattern": STRICT, "many": True}, 2),
+    (STORIES, {"pattern": STRICT, "many": True, "limit": "2"}, 1),
+    (STORIES, {"pattern": STRICT, "many": True, "limit": "1"}, 0),
+    (STORIES, {"pattern": STRICT}, 0),
+    (STORIES * 2 + "list\n" + STORIES, {"pattern": STRICT, "many": True, "limit": "5", "until": "list"}, 8),  # cut off too early: 4 of 12 are read
+    (STORIES, {"pattern": STRICT.replace(r'\nlink "', r'\n(?:\([^\n]*\n)?link "'), "many": True}, 0),
+    ("Mon\nHigh 3\nTue\nLow 1\nWed\nRising to 5\nThu\nHigh 4\nFri\nLow 2", {"pattern": r"(?P<day>\w+)\n(?P<t>(?:High|Low) \d)", "many": True}, 1),
+    ("Mon\nHigh 3\nTue\nLow 1\nmore\nto\nread\nThu\nHigh 4\nFri\nLow 2", {"pattern": r"(?P<day>\w+)\n(?P<t>(?:High|Low) \d)", "many": True}, 0),
+])
+def test_an_entry_of_a_list_that_is_not_read_is_noticed(text, read, left):
+    assert len(web_job.left_out(text, read, {})) == left
+
+
+def test_a_list_has_as_many_entries_as_the_agent_gave(weather):
+    assert watch._entries("| Day | High |\n|---|:--|\n| Mon | 3 |\n| Tue | 4 |\n\n- a note") == 2
+    assert watch._entries("1. One\n   - by Ann\n2. Two") == 2 and watch._entries("- a\n- b\n- c") == 3 and watch._entries("21 C") == 0
+    seen = watch.sessions(weather)[-1]
+    seen.answer += "\n1. a\n2. b"
+    many = [watch.Read(step=2, pattern=r"High: (?P<high>\d+) C", many=True)]
+    assert "has 2 entries, and the patterns find 1" in watch.assemble(seen, reading(reads=many, answer="", line="<<high>>"))[1][0]
+
+
+@pytest.mark.usefixtures("chromium")
+async def test_an_answer_says_that_its_list_is_not_complete(tmp_path, monkeypatch):
+    monkeypatch.setattr(web_job, "READY_S", 0.5)
+    page = tmp_path / "x.html"
+    page.write_text("<ul><li><a href=/1>One</a> 5<li><a href=/2>Two</a> none<li><a href=/3>Three</a> 7</ul>")
+    job = web_job.WebJob("x", "x", "", [f"await page.goto('{page.as_uri()}');"],
+                         [{"step": 0, "pattern": r'listitem\nlink "(?P<name>\w+)"\nurl: [^\n]+\n(?P<v>\d+)', "many": True}], "All:", "<<name>> <<v>>")
+    browser, missed = web_job.Browser(), []
+    try:
+        said = await web_job.run(job, {}, browser)
+        assert said.startswith("All:\nOne 5\nThree 7\nNot complete: 1 more in this list could not be read: ") and "Two" in said
+        assert await web_job.run(job, {}, browser, missed=missed) == "All:\nOne 5\nThree 7" and len(missed) == 1
+    finally:
+        await browser.close()
+
+
+def test_a_list_is_read_between_its_heading_and_the_next(weather):
+    page = "Mon\nicon\nheading \"All days\"\nMon\nHigh 3\nTue\nRising to 5\nheading \"More\"\nLinks\nMaps"
+    read = {"pattern": r"(?P<day>[^\n]+)\n(?P<t>[^\n]+)", "many": True, "after": "All days", "until": 'heading "More"'}
+    assert web_job.find(page, read, {}) == [{"day": "Mon", "t": "High 3"}, {"day": "Tue", "t": "Rising to 5"}]
+    assert web_job.find(page, {**read, "after": "<<what>> days"}, {"what": "All"})[1]["day"] == "Tue"
+    assert web_job.find("still loading", read, {}) == []
+
+
+@pytest.mark.parametrize("pattern, days, why", [
+    (r"\n(?P<day>[^\n]+)\n(?P<t>[^\n]*(?:high near|low around) \d+[^\n]*)", "Mon Tue", "says high or near or low or around"),
+    (r"\n(?P<day>[^\n]+)\n(?P<t>[^\n]+)", "Mon Tue Mon Tue", "the same entries twice, such as 'Mon'"),
+    (r"\n(?P<day>[^\n]+)\n(?P<t>[^\n]+)", "Mon Tue Wed Thu Mon", ""),  # two stories may have one title
+    (r"high near (?P<t>\d+)\n(?P<link>https://[^\n]+)", "Mon Tue", ""),
+    (r"article\n(?P<title>(?:(?!link)[^\n]+\n)*?)link \"(?P<points>\d+) points", "Mon Tue", ""),
+])
+def test_a_list_is_not_matched_by_the_words_of_its_values(pattern, days, why):
+    said = watch._loose(pattern, [{"day": d} for d in days.split()])
+    assert why in said if why else said == ""
+
+
+def test_what_is_wrong_with_a_list_says_where_the_rest_of_it_is(weather):
+    seen = watch.sessions(weather)[-1]
+    seen.answer = "\n".join(f"{n}. {day} {t}" for n, (day, t) in enumerate((("Mon", 31), ("Tue", 32), ("Wed", 33)), 1))
+    seen.steps[2].text = 'Rome\nMon: 31\nheading "All days"\nMon\n31 C\nTue\n32 C\nWed\n33 C\nheading "More"'
+    many = {"step": 2, "many": True}
+
+    def wrong(**read: str) -> str:
+        return " ".join(watch.assemble(seen, reading(reads=[watch.Read(**many, **read)], answer="", line="<<day>> <<t>>"))[1])
+    assert "'heading \"All days\"'" in wrong(pattern=r"(?P<day>\w+): (?P<t>\d+)") and "33 C" in wrong(pattern=r"(?P<day>\w+): (?P<t>\d+)")
+    whole = r"(?P<day>[^\n]+)\n(?P<t>\d+) C"
+    assert "is on 2 lines" in wrong(pattern=whole, after="heading")
+    assert "day is no input" in wrong(pattern=whole, after="<<day>>") and "not on the page" in wrong(pattern=whole, until="Less")
+    assert wrong(pattern=whole, after="All days", until='heading "More"') == ""
+
+
+def test_a_job_that_answers_with_a_list_alone_is_kept(tmp_path, monkeypatch):
+    from nightskill import jobs
+
+    monkeypatch.setattr(jobs, "folder", lambda: tmp_path)
+    monkeypatch.setattr(jobs, "folders", lambda: [tmp_path])
+    job = web_job.WebJob("x", "x", "x", ["await page.goto('https://a.example/');"], [{"step": 0, "pattern": "(?P<a>x)", "many": True}], "", "<<a>>")
+    web_job.save(job)
+    assert web_job.load("x") == job
