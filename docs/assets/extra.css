@@ -222,3 +222,11 @@
 .ns-hub-cmd { margin: 0.3rem 0; }
 .ns-hub-credit { font-size: 0.72rem; margin: 0.3rem 0; }
 .ns-hub-card details { font-size: 0.72rem; }
+
+/* Guides: pictures of real windows and charts, on white in both color schemes */
+.ns-fig { margin: 1rem 0 1.2rem; }
+.ns-fig img { display: block; width: 100%; max-width: 44rem; border-radius: 8px; border: 1px solid var(--md-default-fg-color--lightest); background: #fff; }
+.ns-fig figcaption { max-width: 44rem; margin: 0.4rem 0 0; font-size: 0.7rem; font-style: normal; text-align: left; color: var(--md-default-fg-color--light); }
+.md-typeset figure.ns-fig { display: block; width: auto; text-align: left; }
+.ns-tested { font-size: 0.7rem; color: var(--md-default-fg-color--light); }
+.ns-guides img { display: block; width: 100%; aspect-ratio: 16 / 9; object-fit: cover; object-position: top left; border-radius: 6px; border: 1px solid var(--md-default-fg-color--lightest); }
