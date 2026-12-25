@@ -66,3 +66,7 @@ Your own file is not changed.
 | `--out FILE` | where the result goes |
 
 Desktop apps that do not save by themselves still have to be saved at the end: run the app's save tool, or save in the app.
+
+## Guides
+
+[Fill a web form from a CSV](guides/fill-web-form-from-csv.md), [enter no row twice](guides/bulk-data-entry-without-duplicates.md) and [export a web table to CSV](guides/web-table-to-csv.md), each with a short script.
