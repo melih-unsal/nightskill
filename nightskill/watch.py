@@ -45,6 +45,10 @@ class Offline(W.WebJobError):
     """The site could not be reached now, which says nothing about the job."""
 
 
+class NotDone(W.WebJobError):
+    """The agent did not get done what it was asked for. A program that repeats it would not either."""
+
+
 @dataclass
 class Step:
     line: str  # Playwright code
@@ -214,6 +218,8 @@ class Read(BaseModel):
 
 
 class Reading(BaseModel):
+    done: bool = Field(description="the agent got done what it was asked for, all of it")
+    why: str = Field("", description="when not done: what it did not get done, in a few words")
     name: str = Field(description="a short command name with dashes: exchange-rate")
     description: str = Field(description="one sentence: what the job does for any input, and what it gives back")
     inputs: list[In]
@@ -313,6 +319,8 @@ def assemble(seen: Seen, r: Reading, whole: bool = True) -> tuple[W.WebJob, list
         wrong.append(f"nothing is read from {', '.join(sorted(gone))}, where the agent looked, too: the job must do all of the request")
     if not r.reads:
         wrong.append("nothing is read: say where the answer, or the site's own words that it is done, is on a page")
+    if not wrong and job.acts:
+        wrong += _proof(seen, r.reads, kept, lines, values)
     if not wrong:
         wrong += _against(seen, [f for rows in found for f in rows], job, found, values, whole)
     return job, wrong
@@ -363,6 +371,22 @@ def _only_input(line: str) -> str:
     return line if len(holes) != 1 else line[:m.start()] + f"getByText({m.group(1)}{holes[0].group()}{m.group(1)})" + line[m.end():]
 
 
+def _proof(seen: Seen, reads: list[Read], kept: list[int], lines: dict[int, str], values: dict[str, str]) -> list[str]:
+    """A job that changes something has to see that it is done: something after its last change that was not there before it."""
+    clicks = [n for n in kept if parse(lines[n])[-1][0] in ("click", "dblclick", "press", "selectOption", "check", "uncheck", "setInputFiles")]
+    last = max([n for n in kept if W.acts(lines[n])] or clicks, default=None)
+    if last is None:
+        return []
+    before = next((s.text for s in seen.steps[last - 1::-1] if s.text), "") if last else ""
+    for x in reads:
+        if x.step >= last and W.find(seen.steps[x.step].text, {"pattern": x.pattern}, values) != W.find(before, {"pattern": x.pattern}, values):
+            return []
+    old = set(before.splitlines())
+    new = [line for line in seen.steps[last].text.splitlines() if line not in old and len(line) > 8][:12]
+    return [f"nothing that is read says that it was done: after step {last} read the site's own words for it, which were not there "
+            f"before. New on that page: {json.dumps(new, ensure_ascii=False)}"]
+
+
 def _against(seen: Seen, records: list[dict[str, str]], job: W.WebJob, found: list[Any], values: dict[str, str],
              whole: bool) -> list[str]:
     """What the job read must be what the agent answered."""
@@ -402,6 +426,8 @@ async def learn(seen: Seen, ask: Callable[[str, str], Any], tell: Callable[[str]
     hide_login(seen)
     if seen.unknown:
         raise W.WebJobError(f"the agent did something that cannot be repeated from here: {seen.unknown[0]}")
+    if parse(seen.steps[0].line)[-1][0] != "goto":
+        raise W.WebJobError("it went on from a page that was open already")
     system, text, wrong = render("watch"), shown_to_model(seen) + known(seen), []
     last = now = ""  # the last try, and the page where it stopped
     for n in range(TRIES):
@@ -410,6 +436,8 @@ async def learn(seen: Seen, ask: Callable[[str, str], Any], tell: Callable[[str]
         if reading is None:
             wrong = ["it was not in the asked form"]
             continue
+        if not reading.done:
+            raise NotDone(f"your agent did not get it done: {reading.why.strip() or 'it says so itself'}")
         last, now = reading.model_dump_json(exclude_defaults=True), ""
         job, wrong = assemble(seen, reading, whole=n == 0)
         if not wrong and not job.acts and browser is not None:
