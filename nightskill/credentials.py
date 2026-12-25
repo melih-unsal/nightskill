@@ -25,17 +25,24 @@ def credentials_dir() -> Path:
     return Path(get_settings().data_dir) / "credentials"
 
 
-def path_for(url_or_host: str) -> Path:
+def _dirs() -> list[Path]:
+    """That folder, then the one of the jobs that were learned by watching: they run from any folder."""
+    from nightskill.jobs import home
+
+    return list(dict.fromkeys([credentials_dir(), home() / "credentials"]))
+
+
+def path_for(url_or_host: str, folder: Path | None = None) -> Path:
     host = host_of(url_or_host)
     if not host or "/" in host or host.startswith("."):
         raise ValueError(f"not a site: {url_or_host!r}")
-    return credentials_dir() / f"{host}.json"
+    return (folder or credentials_dir()) / f"{host}.json"
 
 
-def save(url_or_host: str, username: str, password: str) -> Path:
+def save(url_or_host: str, username: str, password: str, folder: Path | None = None) -> Path:
     if not username or not password:
         raise ValueError("a login needs a user name and a password")
-    path = path_for(url_or_host)
+    path = path_for(url_or_host, folder)
     path.parent.mkdir(parents=True, exist_ok=True)
     os.chmod(path.parent, 0o700)
     fd = os.open(path, os.O_WRONLY | os.O_CREAT | os.O_TRUNC, 0o600)
@@ -47,9 +54,10 @@ def save(url_or_host: str, username: str, password: str) -> Path:
 
 def saved() -> list[dict[str, Any]]:
     """The saved logins: site, user name and when. Never the password."""
-    out = []
-    d = credentials_dir()
-    for p in sorted(d.glob("*.json")) if d.is_dir() else []:
+    out: list[dict[str, Any]] = []
+    for p in sorted((f for d in _dirs() for f in d.glob("*.json")), key=lambda f: f.stem):
+        if any(o["host"] == p.stem for o in out):
+            continue
         try:
             data = json.loads(p.read_text())
         except (OSError, ValueError):
@@ -59,11 +67,10 @@ def saved() -> list[dict[str, Any]]:
 
 
 def delete(url_or_host: str) -> bool:
-    path = path_for(url_or_host)
-    if path.exists():
+    there = [p for d in _dirs() if (p := path_for(url_or_host, d)).exists()]
+    for path in there:
         path.unlink()
-        return True
-    return False
+    return bool(there)
 
 
 def lookup(url: str) -> dict[str, str] | None:
@@ -73,8 +80,8 @@ def lookup(url: str) -> dict[str, str] | None:
         return None
     parts = host.split(".")
     for i in range(max(len(parts) - 1, 1)):
-        path = credentials_dir() / f"{'.'.join(parts[i:])}.json"
-        if path.is_file():
+        name = f"{'.'.join(parts[i:])}.json"
+        if path := next((d / name for d in _dirs() if (d / name).is_file()), None):
             try:
                 data = json.loads(path.read_text())
             except (OSError, ValueError):

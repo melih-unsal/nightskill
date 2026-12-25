@@ -417,3 +417,19 @@ async def test_one_window_for_all_rows_keeps_nothing_of_the_row_before(monkeypat
     finally:
         await browser.close()
         srv.shutdown()
+
+
+def test_the_login_of_a_job_is_found_from_any_folder(tmp_path, monkeypatch):
+    from nightskill import credentials, jobs
+
+    monkeypatch.setattr(credentials, "credentials_dir", lambda: tmp_path / "project" / "credentials")
+    monkeypatch.setattr(jobs, "home", lambda: tmp_path / "home")
+    seen = watch.Seen("s", "", [watch.Step("await page.goto('https://shop.example/');", "https://shop.example/"),
+                                watch.Step("await page.getByLabel('Password').fill('<<login.password>>');", "https://shop.example/")],
+                      login=("ada", "s3cret"))
+    watch._keep_login(seen, web_job.WebJob("order", "", "shop.example", [], [], ""))
+    assert [p.relative_to(tmp_path).as_posix() for p in tmp_path.rglob("*.json")] == ["home/credentials/shop.example.json"]
+    assert credentials.lookup("https://shop.example/") == {"username": "ada", "password": "s3cret"}
+    credentials.save("shop.example", "own", "one")  # the folder's own login comes first
+    assert credentials.lookup("shop.example")["username"] == "own" and len(credentials.saved()) == 1
+    assert credentials.delete("shop.example") and credentials.lookup("shop.example") is None
