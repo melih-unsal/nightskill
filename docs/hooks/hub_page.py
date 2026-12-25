@@ -9,6 +9,7 @@ from __future__ import annotations
 
 import html
 import json
+import shutil
 from pathlib import Path
 from typing import Any
 
@@ -131,3 +132,15 @@ def on_files(files: Any, config: Any) -> Any:
     index = json.loads(path.read_text()) if path.exists() else {"apps": []}
     files.append(File.generated(config, "hub.md", content=page(index)))
     return files
+
+
+def on_post_build(config: Any) -> None:
+    """The files of the hub under /files/, where `nightskill install` and `nightskill demo` get them when GitHub is busy."""
+    outputs, site = ROOT / "outputs", Path(config["site_dir"]) / "files"
+    site.mkdir(parents=True, exist_ok=True)
+    shutil.copyfile(outputs / "hub.json", site / "hub.json")
+    for app in json.loads((outputs / "hub.json").read_text())["apps"]:
+        for f in app["files"]:
+            to = site / app["name"] / f
+            to.parent.mkdir(parents=True, exist_ok=True)
+            shutil.copyfile(outputs / app["name"] / f, to)
