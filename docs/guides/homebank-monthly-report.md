@@ -107,3 +107,9 @@ nightskill install libreoffice-calc
 ```
 
 If a text file each month is all you need, use the script.
+
+## Read next
+
+- [LibreOffice Calc from a script or an agent](libreoffice-calc-ai-agent.md): put the numbers into a sheet with a chart.
+- [OpenClaw with desktop apps](openclaw-desktop-apps.md): ask for the report in a chat message.
+- [Export a web table to CSV](web-table-to-csv.md): for a bank site that shows a table and has no export.

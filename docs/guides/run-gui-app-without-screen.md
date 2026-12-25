@@ -92,3 +92,10 @@ For Wayland there is `weston --backend=headless`. Windows and macOS have no such
 ## For agents
 
 An agent that operates desktop apps should have a screen of its own. Else it moves your mouse, and your click lands in its dialog. [nightskill](../index.md), our open source tool, starts each learned app on such a private screen by itself, with a window manager and the bus, and stops it half an hour after the last call. [How that is set up](../platforms.md).
+
+## Read next
+
+- [Automate a Java Swing app](automate-java-swing-app.md): when the window shows no controls.
+- [Automate Audacity](audacity-with-ai-agent.md): an app that also has a script pipe.
+- [Set up OBS with a script or an agent](obs-with-ai-agent.md): an app that you can control over a WebSocket.
+- [OpenClaw with desktop apps](openclaw-desktop-apps.md): give OpenClaw a screen of its own.

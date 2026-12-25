@@ -113,3 +113,10 @@ nightskill teach https://www.openstreetmap.org/directions \
 </figure>
 
 That lesson cost $0.002. Calling the function costs nothing, and took 3 to 8 seconds in the video. `nightskill record URL` is the way without a model: you click, and the typed values become arguments. [Both ways](../record.md).
+
+## Read next
+
+- [Turn a Claude Code browser session into a script](claude-code-browser-session-to-script.md): let an agent find the steps.
+- [Fill a web form from a CSV file](fill-web-form-from-csv.md): run it for every row of a table.
+- [Playwright: element intercepts pointer events](playwright-intercepts-pointer-events.md): when a replayed click is blocked.
+- [Bulk data entry without duplicates](bulk-data-entry-without-duplicates.md): go on after a crash without entering a row twice.

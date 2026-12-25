@@ -88,3 +88,9 @@ Yes. Start it with `--isolated --storage-state=session.json`, and the agent is s
 ## In our own tool
 
 [nightskill](../index.md) keeps logins in a file that only you can read and takes a password out of everything it records: a saved job says `<<login.password>>` where it was typed. If you only need one script for one site, you do not need nightskill for that. [Accounts and logins](../accounts.md).
+
+## Read next
+
+- [Playwright and cookie banners](playwright-cookie-banner.md): keep the consent choice as well.
+- [Export a web table to CSV](web-table-to-csv.md): export a list behind the login.
+- [Fill a web form from a CSV file](fill-web-form-from-csv.md): fill in a form behind the login.

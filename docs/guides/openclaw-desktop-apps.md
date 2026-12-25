@@ -78,3 +78,10 @@ Yes, with a virtual screen. All runs in the table were made that way.
 ## Who wrote this
 
 We make [nightskill](../index.md), the open source tool that made the app tools in the table, and have nothing to do with OpenClaw. The runs, the message and the failed trials are described in [Real runs](../examples.md#one-message-two-apps-openclaw), so that you can repeat them.
+
+## Read next
+
+- [Computer use vs MCP tools](computer-use-vs-mcp-tools.md): the two ways side by side, three runs each.
+- [Prompt injection in browser agents](prompt-injection-browser-agents.md): what hidden text can do to an agent.
+- [HomeBank monthly report](homebank-monthly-report.md): the report without any agent.
+- [Local models for computer agents](local-models-for-agents.md): how long a step takes with Ollama.

@@ -94,3 +94,9 @@ Some, mostly on top of `mod-script-pipe`. That module gives every program on you
 ## Our tools for Audacity
 
 There are four of them: tone, noise, normalize, export to WAV. That is little, and it is all that `nightskill install audacity` gives you today. They were learned by [nightskill](../index.md), our open source project, and `nightskill teach audacity "..."` adds one for a task that you describe. [How teaching works](../record.md).
+
+## Read next
+
+- [Set up OBS with a script or an agent](obs-with-ai-agent.md): the same choice for the program that records.
+- [Automate a desktop app that has no API](automate-desktop-app-without-api.md): the order to check for any other app.
+- [Computer use vs MCP tools](computer-use-vs-mcp-tools.md): what an agent costs with and without tools for the app.

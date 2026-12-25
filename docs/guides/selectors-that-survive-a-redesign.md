@@ -77,3 +77,9 @@ It can. The risk is case 3 from above: a guess that is wrong is worse than a sto
 
 [nightskill](../index.md) records what an agent does in an app and makes tools of it. For websites it takes a test id, a hand written id or the field's name when there is one, and role plus name after that. Numbered ids such as `react-select-123` are ignored. When a field was
 renamed, a small model may point to the new one, once. When the Save button was renamed, the job stops: 10 of 10 runs in our test with a renamed Save button or a missing field saved nothing. [Details](../jobs.md).
+
+## Read next
+
+- [When automation breaks after an app update](tools-break-after-app-update.md): find out the same night when one did not.
+- [Record a browser task and replay it with other inputs](record-browser-task-with-inputs.md): check what a recorder picked.
+- [Playwright: element intercepts pointer events](playwright-intercepts-pointer-events.md): when the element is right and the click still fails.

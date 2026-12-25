@@ -84,3 +84,9 @@ Claude had 31 functions for OpenRocket, such as changing a fin set, running the 
 pip install "nightskill[lite]"
 nightskill install openrocket
 ```
+
+## Read next
+
+- [Automate a desktop app that has no API](automate-desktop-app-without-api.md): do this with another app.
+- [GIMP with an AI agent](gimp-with-ai-agent.md): an agent that works on pictures.
+- [Run a GUI app without a screen](run-gui-app-without-screen.md): let it run on a server.

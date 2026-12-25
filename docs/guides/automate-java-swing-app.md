@@ -97,3 +97,9 @@ There are drivers of that kind, for example Marathon. They need an agent inside 
 ## Where the agent's tools came from
 
 [nightskill](../index.md), our open source project, learned Sweet Home 3D from its window: 20 tools in 162 minutes for $2.93, two repair runs included. `nightskill install sweethome3d` gives them to your agent without that cost. It switches the bridge on by itself for Java apps.
+
+## Read next
+
+- [Optimize an OpenRocket design with an agent](openrocket-optimization-ai.md): a Java app that an agent worked in for 17 flights.
+- [Run a GUI app without a screen](run-gui-app-without-screen.md): start the app on a server or in CI.
+- [Computer use vs MCP tools](computer-use-vs-mcp-tools.md): when looking at the screen is good enough.

@@ -86,3 +86,9 @@ Yes. Put the cookie or the handler into the fixture that makes the page.
 
 An AI agent sees a banner and clicks it. A recorded script does not, if there was no banner on the day it was recorded. In [nightskill](../index.md), the open source tool we make, a job that is blocked by a window asks a small model once which button closes it. That one look
 cost $0.0004 and the first run took 15 to 20 seconds. After that the step is part of the job, and the next run took 1 to 2 seconds with no model. [How that works, and where it stops](../jobs.md).
+
+## Read next
+
+- [Playwright: element intercepts pointer events](playwright-intercepts-pointer-events.md): when it is not a banner that is in the way.
+- [Record a browser task and replay it with other inputs](record-browser-task-with-inputs.md): a recording that takes inputs and waits for the right thing.
+- [Find broken links and console errors in CI](find-broken-links-console-errors-ci.md): check a whole site in CI.

@@ -86,3 +86,9 @@ For one page, yes. For 50 pages it reads every row as tokens. In our count a sin
 ## For apps where you need it every week
 
 [nightskill](../index.md) is our open source tool that learns to operate an app and gives the result to a coding agent, or to one command that you put into cron: [leads of a CRM as a CSV file](../jobs.md#five-jobs) took 19 seconds that way, with no model. For a one time export the script above is less work.
+
+## Read next
+
+- [Fill a web form from a CSV file](fill-web-form-from-csv.md): the other direction, from a file to the site.
+- [Save a login session in Playwright](save-login-session-playwright.md): for a list behind a login.
+- [LibreOffice Calc from a script or an agent](libreoffice-calc-ai-agent.md): sort, filter and chart the file.

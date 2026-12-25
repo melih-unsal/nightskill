@@ -97,3 +97,10 @@ With UNO or with tools for the window, yes. Save first. LibreOffice does not mar
 ## Where these tools come from
 
 `nightskill install libreoffice-calc` gives an agent 13 tools for Calc: write and read a table, chart, sort, filter, number format, page, save, export. They were learned by [nightskill](../index.md), our open source project, from the app's window. They are slower than `openpyxl`, so use them for jobs that need the app. [All apps](../hub.md).
+
+## Read next
+
+- [Fill a web form from a CSV file](fill-web-form-from-csv.md): send the rows of the sheet to a website.
+- [Export a web table to CSV](web-table-to-csv.md): get a table from a website into the sheet.
+- [HomeBank monthly report](homebank-monthly-report.md): a source for a monthly sheet.
+- [Make a QR code in Inkscape](inkscape-qr-code.md): another app with a good command line.

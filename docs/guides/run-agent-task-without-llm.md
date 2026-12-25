@@ -94,3 +94,9 @@ In our open source tool [nightskill](../index.md) this is `nightskill job save m
 </figure>
 
 Four other jobs that we tried took 11 to 27 seconds and $0 each: [the table](../jobs.md#five-jobs). It needs tools for the apps in question, from the [hub](../hub.md) or learned by nightskill.
+
+## Read next
+
+- [Turn a Claude Code browser session into a script](claude-code-browser-session-to-script.md): the same for a job in the browser.
+- [What a browser agent costs](browser-agent-cost.md): what each run with a model costs.
+- [HomeBank monthly report](homebank-monthly-report.md): a monthly report from one file.
