@@ -1981,8 +1981,8 @@ def run_cmd(
         _fail(Problem(str(exc), "nightskill job delete removes it", code=2))
     if web and table is None:
         return _run_web_job(web, _pairs(args, "NAME=VALUE"), dry_run)
-    tools = A.learned_tools()
-    tool = tools.get(tool_name)
+    tools = {} if web else A.learned_tools()
+    tool = W.as_tool(web) if web else tools.get(tool_name)
     if tool is None:
         import difflib
 
@@ -2054,7 +2054,8 @@ def run_cmd(
         with journal:
             signal.signal(signal.SIGINT, interrupted)
             with TableBar(console, tool_name, len(left)) as bar:
-                report = T.run_rows(tool, left, journal, lambda r, said: bar.row(r.line, said), stop, pause)
+                report = T.run_rows(tool, left, journal, lambda r, said: bar.row(r.line, said), stop, pause,
+                                    type("Rows", (T.Worker,), {"code": W.ROWS}) if web else T.Worker)
     except T.Busy as exc:
         _fail(Problem(str(exc), "wait for it to end"))
     except KeyboardInterrupt:

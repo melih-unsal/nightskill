@@ -6,6 +6,7 @@ import http.server
 import json
 import threading
 import time
+from concurrent.futures import ThreadPoolExecutor
 from pathlib import Path
 
 import pytest
@@ -96,6 +97,19 @@ def session(tmp_path: Path, steps: list[tuple[str, str, str, str]], asked: str, 
     return file
 
 
+@pytest.fixture(scope="session")
+def chromium():
+    def path() -> str:
+        from playwright.sync_api import sync_playwright
+
+        with sync_playwright() as pw:
+            return pw.chromium.executable_path
+    pytest.importorskip("playwright.sync_api")
+    with ThreadPoolExecutor(1) as apart:  # not in the thread of a running loop
+        if not Path(apart.submit(path).result()).exists():
+            pytest.skip("no Chromium binary")
+
+
 @pytest.fixture
 def site():
     class Site(http.server.BaseHTTPRequestHandler):
@@ -146,6 +160,7 @@ def test_an_agent_that_still_works_is_left_alone(tmp_path):
     assert not seen.done
 
 
+@pytest.mark.usefixtures("chromium")
 async def test_the_job_is_tried_with_other_inputs_and_then_runs_without_a_model(weather):
     asked = []
 
@@ -163,6 +178,7 @@ async def test_the_job_is_tried_with_other_inputs_and_then_runs_without_a_model(
         await browser.close()
 
 
+@pytest.mark.usefixtures("chromium")
 async def test_a_pattern_that_only_fits_this_time_is_refused(weather, monkeypatch):
     monkeypatch.setattr(web_job, "WAIT_S", 0.5)
     answers = [reading(reads=[watch.Read(step=2, pattern=r"High: (?P<high>21) C")]), reading()]
@@ -250,6 +266,7 @@ async def test_a_password_stays_out_of_the_model_the_job_and_the_log(tmp_path, m
     assert "fill('<<login.password>>')" in job.steps[2] and credentials.lookup("https://a.example/") == {"username": "ada", "password": "tops3cret"}
 
 
+@pytest.mark.usefixtures("chromium")
 async def test_a_session_is_looked_at_once(weather, tmp_path, monkeypatch):
     from nightskill import jobs
 
@@ -281,6 +298,7 @@ async def test_no_more_is_spent_than_the_budget_of_the_day(weather, tmp_path, mo
     assert await watch.look(0, 0.25, said.append) == [] and "$0.25 was spent" in said[0]
 
 
+@pytest.mark.usefixtures("chromium")
 async def test_the_server_offers_the_jobs(tmp_path, monkeypatch, site):
     from fastmcp import Client
 
@@ -304,6 +322,7 @@ async def test_the_server_offers_the_jobs(tmp_path, monkeypatch, site):
     assert closed
 
 
+@pytest.mark.usefixtures("chromium")
 def test_run_list_show_and_delete_know_a_job_of_a_website(tmp_path, monkeypatch, site):
     from typer.testing import CliRunner
 
@@ -330,3 +349,36 @@ def test_a_look_that_nothing_is_read_from_is_left_out():
     job = web_job.WebJob("j", "", "a.example", [goto.format(1), look, goto.format(2), look, look], [{"step": 3, "pattern": "x"}], "")
     tidy = watch._tidy(job)
     assert tidy.steps == [goto.format(2), look] and tidy.reads[0]["step"] == 1
+
+
+def test_a_row_that_may_be_on_the_site_already_is_unsure():
+    save = ["await page.goto('https://a.example/');", "await page.getByLabel('Name').fill('<<n>>');",
+            "await page.getByRole('button', { name: 'Save' }).click();"]
+    job, exc = web_job.WebJob("j", "", "a.example", save, [], "", acts=True), web_job.WebJobError("x")
+    exc.at = 1
+    assert web_job.row_failed(job, exc) == "failed"
+    exc.at = 2
+    assert web_job.row_failed(job, exc) == "unsure"
+
+
+@pytest.mark.usefixtures("chromium")
+def test_a_job_runs_for_each_row_of_a_table(tmp_path, monkeypatch, site):
+    from typer.testing import CliRunner
+
+    from nightskill import cli
+    from nightskill.config import _base_settings
+
+    monkeypatch.setenv("NIGHTSKILL_DATA_DIR", str(tmp_path))
+    _base_settings.cache_clear()
+    try:
+        web_job.save(web_job.WebJob("high-of-city", "The high of a city.", "a.example", [f"await page.goto('{site}/result?city=<<city>>');"],
+                                    [{"step": 0, "pattern": r"High: (?P<high>\d+) C"}], "<<high>> C",
+                                    inputs={"city": {"description": "a city", "example": "Rome"}}))
+        table = tmp_path / "cities.csv"
+        table.write_text("City,Note\nRome,a\nOslo,b\n")
+        ran = CliRunner().invoke(cli.app, ["run", "high-of-city", "--from", str(table)])
+        assert ran.exit_code == 0 and "2 done" in ran.output, ran.output
+        assert "3 C" in (tmp_path / "cities.high-of-city.csv").read_text()
+        assert "From before: 2 done" in CliRunner().invoke(cli.app, ["run", "high-of-city", "--from", str(table)]).output.replace("\n", " ")
+    finally:
+        _base_settings.cache_clear()
