@@ -10,6 +10,7 @@ from typing import Any, Iterator
 
 import pytest
 
+from nightskill.drivers.base import Snapshot
 from nightskill import teach as T
 from nightskill.drivers.browser import upload_file
 from nightskill.generation.specs import ToolSpec, acts_for_real
@@ -277,3 +278,15 @@ def test_an_upload_is_a_step_like_the_others() -> None:
     from nightskill.generation.render import step_text
 
     assert step_text(spec.steps[0].model_dump()) == "Upload the file `{file}` with button 'Add photo'"
+
+
+def test_the_lesson_goes_on_when_the_page_after_the_check_is_there(tmp_path: Path, monkeypatch) -> None:
+    title = {"id": "e1", "role": "textbox", "name": "Title"}
+    pages = [{"app": "club", "driver": "browser", **p} for p in ({"human_check": "Prove your humanity"}, {}, {"elements": [title]})]
+    me = T.Lesson({"name": "club", "title": "Club", "kind": "web", "url": "http://127.0.0.1:1/"}, "Post", tmp_path)
+    monkeypatch.setattr("nightskill.drivers.browser.headless_default", lambda: False)
+    monkeypatch.setattr(T.time, "sleep", lambda s: None)
+    monkeypatch.setattr(me, "rt", type("R", (), {"snapshot": lambda self: pages.pop(0)})())
+    me.snap = Snapshot.model_validate(pages.pop(0))
+    me.wait_for_you()
+    assert [e.name for e in me.snap.elements] == ["Title"] and pages == []

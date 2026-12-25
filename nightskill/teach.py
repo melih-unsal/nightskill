@@ -815,10 +815,12 @@ class Lesson:
             raise TeachError(f"{asks}, and there is no window to do it in: run this on a computer with a screen, with --account")
         self.tell(f"{asks}: do it in the browser window. The lesson waits for you, and goes on by itself")
         until = time.monotonic() + self.patience
-        while self.snap.human_check and time.monotonic() < until:
+        asked = True
+        while asked and time.monotonic() < until:
             time.sleep(1.5)
             self.raw = self.rt.snapshot()
             self.snap = Snapshot.model_validate(self.raw)
+            asked = bool(self.snap.human_check) or not self.snap.elements  # the page that comes after it is still loading
         if not self.snap.human_check:
             self.tell("thank you, it goes on")
         elif self.patience == PERSON_WAIT_S:
