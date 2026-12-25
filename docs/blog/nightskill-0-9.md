@@ -102,6 +102,21 @@ claude mcp add nightskill-teach -- nightskill teach --mcp
 - **Codex does not give up on the tests.** It waits 60 seconds for a tool; `save_tool` now answers after 40 at the
   latest, and the new `test_result` brings the rest.
 
+## 0.9.30: send a job as a link
+
+```bash
+nightskill job share city-forecast             # a link. The job is in the link itself, nothing is uploaded
+nightskill run LINK city="Austin, TX"          # on any computer: no Claude, no API key, no model
+```
+
+- **What Claude did once, others run with one command.** They see what the job opens, does and needs, say yes once, and after
+  that its name is enough. The forecast above took 5.3 seconds, the first run from the link.
+- **The link opens in a browser too.** The [page](../share.md) shows the same, with the command to copy. The job is in the part of
+  the address that a browser does not send to a server. Three jobs to try are there.
+- **Your logins are never in a link**, and the values you used are not in a job that sends or saves something.
+- **A stranger's job gets little.** It runs in a window where you are signed in nowhere. A login is typed at its own site only,
+  and a password only into a password field. No agent is offered the job.
+
 ## 0.9.29: the demo starts, also when GitHub is busy
 
 - **A second place for the tools of the hub.** `nightskill demo` and `nightskill install` download an app from GitHub. When
