@@ -213,8 +213,8 @@ class Browser:
 
         if self._browser is None or not self._browser.is_connected():
             self._pw = self._pw or await async_playwright().start()
-            self._browser = await self._pw.chromium.launch(headless=self.headless, args=["--blink-settings=imagesEnabled=false"]
-                                                            if self.headless else [])
+            self._browser = await self._pw.chromium.launch(headless=self.headless, channel="chromium", args=[
+                "--blink-settings=imagesEnabled=false"] if self.headless else [])
         from nightskill.sessions import lookup
 
         kept, self._kept = self._kept, None

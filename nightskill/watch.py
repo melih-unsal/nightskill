@@ -473,10 +473,11 @@ def _keep_login(seen: Seen, job: W.WebJob) -> None:
     if seen.login is None:
         return
     from nightskill import credentials
+    from nightskill.jobs import home
 
     n = next(n for n, s in enumerate(seen.steps) if "<<login.password>>" in s.line)
     job.site = next((urlparse(s.url).netloc for s in reversed(seen.steps[:n]) if s.url), job.site)
-    credentials.save(job.site, *seen.login)
+    credentials.save(job.site, *seen.login, home() / "credentials")
 
 
 # Which sessions, and who reads them --------------------------------------------------------------------------------
@@ -732,9 +733,9 @@ def server() -> Any:
 def learn_apart() -> subprocess.Popen:
     """Learns in a process of its own. It ends by itself, after a last look, when the pipe to it closes: also when the agent
     was closed right after its answer and took this server with it."""
-    from nightskill.config import get_settings
+    from nightskill.jobs import home
 
-    log = Path(get_settings().data_dir).resolve() / "logs" / "watch.log"
+    log = home().resolve() / "logs" / "watch.log"
     log.parent.mkdir(parents=True, exist_ok=True)
     with log.open("a", encoding="utf-8") as out:
         return subprocess.Popen([sys.executable, "-m", "nightskill", "watch", "--connected"], stdin=subprocess.PIPE, stdout=out,

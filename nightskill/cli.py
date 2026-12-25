@@ -2330,11 +2330,24 @@ def _watch_connect(agent: str) -> None:
 
     if agent != "claude":
         _fail(Problem(f"watching {agent} is not possible yet", "nightskill watch --connect claude", code=2))
-    V.connect_now()
-    cmd = ["claude", "mcp", "add", "-s", "user", "nightskill-watch", "-e", f"NIGHTSKILL_DATA_DIR={Path(get_settings().data_dir).resolve()}",
+    from nightskill.config import ROOT
+    from nightskill.jobs import home
+    from nightskill.lite import LiteError, ensure_chromium
+
+    env = {}  # the server runs in the folder of each session
+    if home() == Path(get_settings().data_dir):
+        env["NIGHTSKILL_DATA_DIR"] = str(home().resolve())
+    if (keys := Path(os.environ.get("NIGHTSKILL_ENV_FILE", ROOT / ".env"))).exists():
+        env["NIGHTSKILL_ENV_FILE"] = str(keys.resolve())
+    cmd = ["claude", "mcp", "add", "-s", "user", "nightskill-watch", *(x for k, v in env.items() for x in ("-e", f"{k}={v}")),
            "--", sys.executable, "-m", "nightskill", "watch", "--serve"]
     if not shutil.which("claude"):
         _fail(Problem("there is no claude command on this computer", shlex.join(cmd)))
+    try:
+        ensure_chromium(console)
+    except LiteError as exc:
+        _fail(exc)
+    V.connect_now()
     subprocess.run(["claude", "mcp", "remove", "-s", "user", "nightskill-watch"], capture_output=True, text=True, timeout=60)
     done = subprocess.run(cmd, capture_output=True, text=True, timeout=60)
     if done.returncode:

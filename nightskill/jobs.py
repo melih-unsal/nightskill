@@ -132,13 +132,18 @@ def make(name: str, calls: list[dict[str, Any]], tools: dict[str, Tool], inputs:
     return Job(name, steps, links.inputs, time.strftime("%Y-%m-%d")), notes
 
 
-def folder() -> Path:
-    """Where jobs are saved. Installed from PyPI the data folder is the one nightskill runs in, but a command has to work
-    from any folder: then it is ~/.nightskill/jobs."""
+def home() -> Path:
+    """Where jobs and what they need are kept. Installed from PyPI the data folder is the one nightskill runs in, but a command
+    has to work from any folder: then it is ~/.nightskill."""
     from nightskill.config import INSTALLED, ROOT, get_settings
 
     data = Path(get_settings().data_dir)
-    return Path.home() / ".nightskill" / "jobs" if INSTALLED and data == ROOT / "data" else data / "jobs"
+    return Path.home() / ".nightskill" if INSTALLED and data == ROOT / "data" else data
+
+
+def folder() -> Path:
+    """Where jobs are saved."""
+    return home() / "jobs"
 
 
 def folders() -> list[Path]:
