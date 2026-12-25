@@ -21,6 +21,68 @@ nightskill run month-report          # the same again, with no model
 One real take, sped up: OpenClaw makes the report once with Claude Haiku 5.5, for $0.007 in 88 seconds. Then the same job is one
 command: 48 seconds, no model, and an expense that was added in between is a new row and a new slice.
 
+## Without a lesson: what your agent does in its browser
+
+```bash
+nightskill watch --connect claude    # once
+```
+
+From then on use Claude Code as always. When it does something in a browser with
+[Playwright MCP](https://github.com/microsoft/playwright-mcp), nightskill makes a command of it by itself:
+
+```text
+your agent did this in 11 s: I got this email: 'Hi, this is Ada Park from Northwind Labs ...'
+learned add-crm-customer  not tried: it changes something on the site
+  nightskill run add-crm-customer name='Ada Park' email=ada.park@example.com company='Northwind Labs' status=Lead
+```
+
+You teach nothing and press nothing. Claude gets the job as a tool, so the next time you ask for something like it, it makes
+one call and opens no browser. Or run it yourself:
+
+```bash
+nightskill run add-crm-customer name="Nora Lind" email=nora@birch.example company="Birch Studio" status=Lead
+```
+
+**How it learns.** Claude Code keeps its sessions as files on your computer, with the code of every browser step. A small model
+reads such a session once and says what the inputs are and where on the page the answer was. That costs about half a cent or less. nightskill does
+not take its word for it:
+
+- The steps, with this time's inputs in them, have to be the steps that were recorded.
+- What it reads has to be what your agent answered, from every site your agent looked at.
+- A job that only looks something up is run without a model, and then again **with other inputs**. A job that only works for
+  Denver is not kept.
+- A job that sends, saves, orders or deletes something is never tried by itself. It is marked as such, and runs when you or your
+  agent ask for it.
+
+After that no model is asked. When a site changed, the job says at which step it stopped; let your agent do it again, and it is
+learned anew.
+
+**What stays where.** The jobs are files in the `jobs` folder that `nightskill job show NAME` names. The steps and pages of a session go to the model you
+picked with `nightskill init`, or, when there is none, to Claude through your own `claude` command. A password that your agent typed into
+a login form is taken out before that. It is kept with your other [logins](accounts.md), readable by you alone, and the job file only says
+`<<login.password>>`.
+
+`nightskill watch` without `--connect` looks once at what was done in the last 24 hours. `--budget` is the most it may spend in a day, $0.25 by default.
+It reads sessions of Claude Code with Playwright MCP; other agents and other browser tools are not read yet. It repeats steps and does not decide: a job in which
+your agent had to choose by what it saw is not one for this.
+
+**Measured.** Claude Code (Haiku 5.5) did each of these once, with no word about nightskill. Then the job ran three times, each time with inputs it had not
+seen, with `nightskill run` from a cold start. All 15 answers were right: they were checked against the site itself, its API or the database.
+
+| What was asked | Claude Code, once | The job, median | |
+| --- | ---: | ---: | ---: |
+| Order a product in a web shop, with name and zip | 19.9 s, $0.0098 | 1.7 s | 11.8x |
+| Add a lead from an email to a CRM | 11.0 s, $0.0057 | 1.2 s | 9.3x |
+| An exchange rate of a past day | 7.9 s, $0.0045 | 1.3 s | 6.2x |
+| The top 5 Hacker News stories on a topic, past month | 9.4 s, $0.0045 | 1.5 s | 6.1x |
+| The forecast for a city | 14.7 s, $0.0091 | 4.9 s | 3.0x |
+
+Learning took 2 to 16 seconds and $0.001 to $0.004 for each, once. The job is as fast as the site is: the forecast waits for the site's own city search. Through Claude
+the second time is not five times faster, since Claude still reads your request and writes the answer (9 s in one run); the command is.
+
+A brief from three sites at once is harder: it was learned in 3 of 4 tries, and its city stayed fixed, since Claude had typed the coordinates of Denver from
+memory.
+
 ## New data, new result
 
 It is not a replay of old text. The agent read a report like this one in HomeBank:

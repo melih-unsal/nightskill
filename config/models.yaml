@@ -99,6 +99,10 @@ roles:
     model: ANTHROPIC.SMALL
     max_tokens: 4000
     effort: low
+  watcher:               # nightskill watch: what of a browser session to repeat, and where the answer was. Read once
+    model: ANTHROPIC.SMALL
+    max_tokens: 12000
+    effort: low
   state_labeler:
     model: ANTHROPIC.SMALL
     max_tokens: 900

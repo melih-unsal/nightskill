@@ -34,6 +34,7 @@ learn, heal and schedule --notify telegram        a report in Telegram when the 
 nightskill diff APP [--back N]                   what changed in the tools since an earlier version
 nightskill run TOOL [NAME=VALUE ...]             run a learned tool once, without a model
 nightskill run TOOL --from FILE                  once for each row of a CSV or Excel table (see Tables)
+nightskill watch --connect claude                once: what Claude does in a browser becomes a command by itself (see One command, no model)
 nightskill job save NAME [--input N=VALUE]       what your agent just did, as one command (see One command, no model)
 nightskill run NAME [N=VALUE ...]                that job again, without a model
 nightskill job list | show NAME | delete NAME    the saved jobs

@@ -1,0 +1,760 @@
+"""What your agent did in its own browser becomes a command, without a lesson.
+
+Claude Code writes each session to a file on this computer. When the agent used a browser through Playwright MCP, that file holds the
+code of every step and the text of the pages. A small model reads it once: which steps mattered, what is different the next
+time, where on the page the answer was. Everything it says is checked here: the steps with the agent's own inputs must be the
+recorded ones, and the patterns must find the agent's answer in the recorded pages. A job that only looks something up is then
+run once, and must give the same answer again. From then on no model is needed (web_job.py).
+"""
+
+from __future__ import annotations
+
+import asyncio
+import contextlib
+import json
+import os
+import re
+import shutil
+import subprocess
+import sys
+import tempfile
+import threading
+import time
+from collections.abc import Callable
+from dataclasses import dataclass, field, replace
+from datetime import datetime
+from pathlib import Path
+from typing import Any
+from urllib.parse import unquote_plus, urlparse
+
+from pydantic import BaseModel, Field
+
+from nightskill import web_job as W
+from nightskill.js_steps import NotUnderstood, parse, statements
+
+PASSWORD = re.compile(r"passw|passwort|parola|sifre|contrase|mot de passe|\bpwd\b", re.I)
+SKIPS = re.compile(r"\)[*+]|\)\{\d*,|\[\\s\\S\][*+]")
+PAGE_CHARS = 24000
+TRIES = 5
+QUIET_S = 2.0  # a session file that was not written to for so long: the answer is there
+LOCK_S = 300.0  # so old, a lock is of a process that is gone
+IDLE_S = 600.0  # then the browser of the jobs is closed
+
+
+class Offline(W.WebJobError):
+    """The site could not be reached now, which says nothing about the job."""
+
+
+@dataclass
+class Step:
+    line: str  # Playwright code
+    url: str = ""  # of the page after it
+    text: str = ""  # what the agent saw of the page after it
+
+
+@dataclass
+class Seen:
+    """Something the agent was asked, and did in a browser."""
+
+    session: str
+    asked: str
+    steps: list[Step] = field(default_factory=list)
+    answer: str = ""
+    began: float = 0.0
+    ended: float = 0.0
+    login: tuple[str, str] | None = None
+    unknown: list[str] = field(default_factory=list)  # what it did that cannot be repeated from here
+
+    done: bool = False  # the agent gave its answer after the last step
+
+    @property
+    def seconds(self) -> float:
+        return round(self.ended - self.began, 1)
+
+
+# Reading a session -------------------------------------------------------------------------------------------------
+
+
+def _stamp(text: str) -> float:
+    try:
+        return datetime.fromisoformat(text.replace("Z", "+00:00")).timestamp()
+    except ValueError:
+        return 0.0
+
+
+def _said(content: Any) -> str:
+    return content if isinstance(content, str) else "\n".join(c.get("text", "") for c in content or [] if isinstance(c, dict))
+
+
+def _part(result: str, title: str) -> str:
+    m = re.search(rf"^### {title}[^\n]*\n(.*?)(?=^### |\Z)", result, re.S | re.M)
+    return m.group(1).strip() if m else ""
+
+
+def _page_text(result: str, cwd: str) -> str:
+    """The page in a tool's answer: written out, or in the file it names."""
+    if m := re.search(r"```yaml\n(.*?)\n```", _part(result, "Snapshot"), re.S):
+        return W.plain(m.group(1))
+    if m := re.search(r"\[Snapshot\]\(([^)]+\.ya?ml)\)", result):
+        file = Path(cwd) / m.group(1)
+        if file.is_file():
+            return W.plain(file.read_text(encoding="utf-8", errors="replace"))
+    return ""
+
+
+def sessions(file: Path) -> list[Seen]:
+    """The browser jobs in a Claude Code session file: one for each thing you asked."""
+    jobs: list[Seen] = []
+    waits: dict[str, str] = {}
+    for raw in file.read_text(encoding="utf-8", errors="replace").splitlines():
+        try:
+            entry = json.loads(raw)
+        except ValueError:
+            continue
+        message = entry.get("message") or {}
+        content, at = message.get("content"), _stamp(entry.get("timestamp") or "")
+        if entry.get("type") == "user" and isinstance(content, str) and not entry.get("isMeta"):
+            jobs.append(Seen(file.stem, content, began=at, ended=at))
+        if not jobs or not isinstance(content, list):
+            continue
+        now = jobs[-1]
+        for part in content:
+            kind = part.get("type") if isinstance(part, dict) else ""
+            if entry["type"] == "user" and kind == "text" and not entry.get("isMeta") and not now.steps:
+                now.asked = f"{now.asked}\n{part['text']}".strip()
+            elif entry["type"] == "assistant" and kind == "text":
+                now.answer, now.ended, now.done = part["text"], at, message.get("stop_reason") != "tool_use"
+            elif kind == "tool_use":
+                now.done = False
+                if "playwright" not in part["name"]:
+                    continue
+                waits[part["id"]] = part["name"].rpartition("browser_")[2]
+            elif kind == "tool_result" and part.get("tool_use_id") in waits:
+                _step(now, waits.pop(part["tool_use_id"]), _said(part.get("content")), entry.get("cwd") or "")
+    return [j for j in jobs if j.steps]
+
+
+def _step(now: Seen, tool: str, result: str, cwd: str) -> None:
+    if _part(result, "Error"):
+        return
+    code = re.search(r"```js\n(.*?)\n```", _part(result, "Ran Playwright code"), re.S)
+    url = re.search(r"Page URL: (\S+)", result)
+    done = 0
+    for line in statements(code.group(1)) if code else []:
+        line = re.sub(r"\s*\n\s*", " ", line.strip()) if "evaluate(" not in line else line.strip()
+        if W.understood(line):
+            now.steps.append(Step(line, now.steps[-1].url if now.steps else ""))
+            done += 1
+        elif tool not in ("take_screenshot", "wait_for", "close", "resize", "snapshot", "console_messages", "network_requests"):
+            now.unknown.append(line[:120])
+    if not now.steps:
+        return
+    last = now.steps[-1]
+    last.url = url.group(1) if url else last.url
+    if done and "evaluate(" in last.line:
+        got = _part(result, "Result")
+        last.text = got if got[:1] in "[{\"" and not got.startswith('"') else _unquoted(got)
+    elif text := _page_text(result, cwd):
+        last.text = text
+    elif tool == "find" and not last.text:
+        last.text = W.plain(_part(result, "Result"))
+
+
+def _unquoted(text: str) -> str:
+    try:
+        return W.as_text(json.loads(text))
+    except ValueError:
+        return text
+
+
+def hide_login(seen: Seen) -> None:
+    """Takes the password out of what was seen before a model reads it, and the user name typed with it."""
+    if seen.login:
+        return
+    for n, s in enumerate(seen.steps):
+        calls = parse(s.line)
+        if calls[-1][0] not in ("fill", "pressSequentially") or not PASSWORD.search(s.line.split(".fill(")[0]):
+            continue
+        secret, user = str(calls[-1][1][0]), ""
+        if n and parse(seen.steps[n - 1].line)[-1][0] in ("fill", "pressSequentially"):
+            user = str(parse(seen.steps[n - 1].line)[-1][1][0])
+            seen.steps[n - 1].line = _with(seen.steps[n - 1].line, user, "<<login.user>>")
+        s.line = _with(s.line, secret, "<<login.password>>")
+        seen.login = (user, secret)
+        for step in seen.steps:
+            step.text = step.text.replace(secret, "***")
+        seen.asked, seen.answer = seen.asked.replace(secret, "***"), seen.answer.replace(secret, "***")
+
+
+def _with(line: str, old: str, new: str) -> str:
+    head, sep, tail = line.rpartition("(")
+    return head + sep + tail.replace(old, new) if old else line
+
+
+# What a model reads out of it, once ---------------------------------------------------------------------------------
+
+
+class In(BaseModel):
+    name: str = Field(description="snake_case")
+    value: str = Field(description="its value this time, in the form the steps need")
+    description: str = Field(description="what to pass and in which form, with an example")
+    other: str = Field(description="another value that works on this site too, in the same form: another city, another day")
+
+
+class NewLine(BaseModel):
+    step: int
+    line: str = Field(description="the whole line again, with <<input>> in place of its value")
+
+
+class Read(BaseModel):
+    step: int = Field(description="the step after which it is on the page")
+    pattern: str = Field(description="a Python regular expression with named groups")
+    many: bool = Field(False, description="every match is a record")
+    limit: str = Field("", description="with many: how many records at most, a number or <<input>>")
+
+
+class Reading(BaseModel):
+    name: str = Field(description="a short command name with dashes: exchange-rate")
+    description: str = Field(description="one sentence: what the job does for any input, and what it gives back")
+    inputs: list[In]
+    skip: list[int] = Field(description="steps that were a detour: the job works without them")
+    lines: list[NewLine] = Field(description="only the steps that hold an input")
+    reads: list[Read]
+    answer: str = Field(description="the answer in one sentence, with <<group>> and <<input>>. Over a list: the line above it")
+    line: str = Field("", description="with a read of many: one record as a line of text, with <<group>>; <<n>> is its number")
+    changes: bool = Field(description="true when a step sends, saves, orders, deletes or changes something on the site")
+
+
+def _facts(text: str) -> set[str]:
+    return {t.strip(".,") for t in re.findall(r"[\w@.,:/+-]*\d[\w@.,:/%-]*", text) if len(t.strip(".,")) > 1}
+
+
+def shown_to_model(seen: Seen) -> str:
+    """The steps and the pages that matter: the last one, and those that hold something of the answer."""
+    facts = _facts(seen.answer) - _facts(seen.asked)
+    score = {n: sum(f in s.text for f in facts) for n, s in enumerate(seen.steps) if s.text}
+    keep = {max(score)} | {n for n, _ in sorted(score.items(), key=lambda x: -x[1])[:3] if score[n]} if score else set()
+    out = [f"THE REQUEST\n{seen.asked}\n\nTHE ANSWER THE AGENT GAVE\n{seen.answer[:4000]}\n\nTHE STEPS"]
+    out += [f"{n}: {s.line}" + (f"   -> {s.url}" if s.url else "") for n, s in enumerate(seen.steps)]
+    for n in sorted(keep):
+        out.append(f"\nTHE PAGE AFTER STEP {n}\n{seen.steps[n].text[:PAGE_CHARS]}")
+    return "\n".join(out)
+
+
+def _same(a: str, b: str) -> bool:
+    return " ".join(unquote_plus(a).split()) == " ".join(unquote_plus(b).split())
+
+
+def _norm(text: str) -> str:
+    return re.sub(r"[^\w.]+", " ", text.replace("\u2212", "-")).lower()
+
+
+def assemble(seen: Seen, r: Reading, whole: bool = True) -> tuple[W.WebJob, list[str]]:
+    """The job, and what is wrong with it. The recorded steps and pages say so, no model. `whole`: it must say most of what
+    the agent said."""
+    wrong: list[str] = []
+    values = {i.name: i.value for i in r.inputs} | {"login.user": "<<login.user>>", "login.password": "<<login.password>>"}
+    lines = {n: s.line for n, s in enumerate(seen.steps)}
+    for new in r.lines:
+        if new.step not in lines:
+            wrong.append(f"there is no step {new.step}")
+            continue
+        if ".first()" not in lines[new.step]:
+            new.line = new.line.replace(".first()", "")
+        try:
+            again = W.filled(new.line, values)
+            if _only_input(new.line) != new.line or "getByText(" in new.line and W.HOLE.search(new.line):
+                short = str(again[-2][1][0]) if len(again) > 1 and again[-2][0] == "getByText" else ""
+                if short and short in lines[new.step].replace("\\'", "'"):
+                    lines[new.step] = new.line
+                    continue
+            if not _same(json.dumps(again, default=str), json.dumps(W.filled(lines[new.step], values), default=str)):
+                wrong.append(f"step {new.step} with the inputs of this time is {W.fill(new.line, values)!r}, but it was "
+                             f"{seen.steps[new.step].line!r}. Change only the values, or use a filter")
+                continue
+        except (W.WebJobError, NotUnderstood) as exc:
+            wrong.append(f"step {new.step}: {exc}")
+            continue
+        lines[new.step] = new.line
+    lines = {n: _only_input(line) for n, line in lines.items()}
+    used = set(re.findall(r"<<\s*([\w.]+)", " ".join([*lines.values(), *(x.pattern + x.limit for x in r.reads)])))
+    if not whole:
+        shown = set(re.findall(r"<<\s*([\w.]+)", r.answer + r.line))
+        r.inputs = [i for i in r.inputs if i.name in used or i.name in shown]
+    for i in r.inputs:
+        if i.name not in used:
+            wrong.append(f"the input {i.name} is in no step and no pattern: leave it out or use it")
+    kept = _kept(seen, set(r.skip))
+    place = {n: k for k, n in enumerate(kept)}
+    reads, found = [], []
+    for x in r.reads:
+        text = seen.steps[x.step].text if 0 <= x.step < len(seen.steps) else ""
+        if x.step not in place or not text:
+            wrong.append(f"a read is after step {x.step}, which has no page or was skipped")
+            continue
+        if len(SKIPS.findall(x.pattern)) > 2:  # each one more makes it a thousand times slower on a long page
+            wrong.append(f"the pattern {x.pattern!r} skips lines in more than two places: make several reads of it")
+            continue
+        read = {"step": place[x.step], "pattern": x.pattern, **({"many": True} if x.many else {}), **({"limit": x.limit} if x.limit else {})}
+        try:
+            got = W.find(text, read, values)
+        except (re.error, W.WebJobError) as exc:
+            wrong.append(f"the pattern {x.pattern!r}: {exc}")
+            continue
+        if not got:
+            wrong.append(f"the pattern {x.pattern!r} finds nothing on the page after step {x.step}" + _there(x.step, seen))
+        reads.append(read)
+        found.append(got)
+    job = W.WebJob(re.sub(r"[^a-z0-9]+", "-", r.name.lower()).strip("-")[:60] or "job", r.description.strip(),
+                   urlparse(seen.steps[0].url or "").netloc, [lines[n] for n in kept], reads, r.answer.replace("\\n", "\n"), r.line.replace("\\n", "\n"),
+                   {i.name: {"description": i.description, "example": i.value} for i in r.inputs},
+                   acts=r.changes or any(W.acts(lines[n]) for n in kept), was={"seconds": seen.seconds})
+    if gone := _looked_at(seen) - {urlparse(seen.steps[x.step].url).netloc for x in r.reads if 0 <= x.step < len(seen.steps)}:
+        wrong.append(f"nothing is read from {', '.join(sorted(gone))}, where the agent looked, too: the job must do all of the request")
+    if not r.reads:
+        wrong.append("nothing is read: say where the answer, or the site's own words that it is done, is on a page")
+    if not wrong:
+        wrong += _against(seen, [f for rows in found for f in rows], job, found, values, whole)
+    return job, wrong
+
+
+def _kept(seen: Seen, skip: set[int]) -> list[int]:
+    """The steps without the detours. A page that a later step was done on is no detour."""
+    kept: list[int] = []
+    for n, s in enumerate(seen.steps):
+        on = seen.steps[n - 1].url if n else ""  # the page this step was done on
+        if n in skip:
+            continue
+        if parse(s.line)[-1][0] != "goto" and on and (not kept or seen.steps[kept[-1]].url != on):
+            opened = next((k for k in range(n - 1, -1, -1) if parse(seen.steps[k].line)[-1][0] == "goto"), None)
+            if opened is not None and opened not in kept and seen.steps[opened].url == on:
+                kept.append(opened)
+        kept.append(n)
+    return kept
+
+
+def _there(step: int, seen: Seen) -> str:
+    """Where the page says what the agent answered, line by line, as the pattern has to match it. A page that was still loading
+    does not have it, and the next look of the agent does."""
+    site = urlparse(seen.steps[step].url).netloc
+    facts = sorted(_facts(seen.answer) - _facts(seen.asked), key=len, reverse=True)
+    for n in [step, *(n for n, s in enumerate(seen.steps) if n != step and urlparse(s.url).netloc == site)]:
+        lines = seen.steps[n].text.splitlines()
+        if at := next(([n for n, line in enumerate(lines) if f in line] for f in facts if f in seen.steps[n].text), None):
+            where = "There it says" if n == step else f"That page has nothing of the answer, the one after step {n} has. It says"
+            return f". {where}, line by line: " + json.dumps(lines[max(at[0] - 6, 0):at[0] + 5], ensure_ascii=False)
+    return ""
+
+
+def _looked_at(seen: Seen) -> set[str]:
+    """The sites where the agent arrived and read something. A site that only led on to another is not one."""
+    ends: list[Step] = []
+    for n, s in enumerate(seen.steps):
+        if n and parse(s.line)[-1][0] != "goto" and ends:
+            ends.pop()
+        ends.append(s)
+    return {urlparse(s.url).netloc for s in ends if s.url and s.text}
+
+
+def _only_input(line: str) -> str:
+    """A suggestion or a row is chosen by the input in it. What stands beside it ("Rome, Italy (City of") is of this time."""
+    m = re.search(r"getByText\((['\"`])((?:\\.|(?!\1).)*)\1(?:, \{[^}]*\})?\)", line)
+    holes = list(W.HOLE.finditer(m.group(2))) if m else []
+    return line if len(holes) != 1 else line[:m.start()] + f"getByText({m.group(1)}{holes[0].group()}{m.group(1)})" + line[m.end():]
+
+
+def _against(seen: Seen, records: list[dict[str, str]], job: W.WebJob, found: list[Any], values: dict[str, str],
+             whole: bool) -> list[str]:
+    """What the job read must be what the agent answered."""
+    told = _norm(seen.answer)
+    got = [v for r in records for v in r.values() if v and _norm(v).strip()]
+    there = [v for v in got if _norm(v).strip() in told]
+    if len(there) * 2 < len(got):
+        return [f"the patterns find {got[:8]}, which is not what the agent answered"]
+    try:
+        said = W.say(job, found, values)
+    except W.WebJobError as exc:
+        listed = {k for read, rows in zip(job.reads, found, strict=True) if read.get("many") for row in rows for k in row}
+        only = sorted(listed & set(re.findall(r"<<\s*([\w.]+)", job.answer)))
+        return [f"`answer` is the sentence above the list: {', '.join(only)} of the list can only be in `line`" if only else f"the answer: {exc}"]
+    pages = "\n".join(s.text for s in seen.steps)
+    facts = {f for f in _facts(seen.answer) - _facts(seen.asked) if f in pages}
+    missing = facts - {f for f in facts if f in said}
+    if len(missing) > len(facts) * (0.5 if whole else 0.9):
+        return [f"the answer is now {said[:300]!r}. The agent also gave {', '.join(sorted(missing)[:12])}"]
+    return []
+
+
+def known(seen: Seen) -> str:
+    """The jobs of the same sites that exist already, so the same thing done twice stays one job."""
+    hosts, out = {urlparse(s.url).netloc for s in seen.steps}, []
+    for name in W.names():
+        if (job := W.load(name)) and job.site in hosts:
+            out.append(f"{name}: {job.description} Inputs: {', '.join(job.inputs)}")
+    return "\n\nJOBS THAT EXIST ALREADY. When this is one of them, use its name and its input names.\n" + "\n".join(out) if out else ""
+
+
+async def learn(seen: Seen, ask: Callable[[str, str], Any], tell: Callable[[str], None] = lambda _: None,
+                browser: W.Browser | None = None) -> W.WebJob:
+    """The job of something the agent did. `ask` gives a Reading for a system text and a user text."""
+    from nightskill.prompts import render
+
+    hide_login(seen)
+    if seen.unknown:
+        raise W.WebJobError(f"the agent did something that cannot be repeated from here: {seen.unknown[0]}")
+    system, text, wrong = render("watch"), shown_to_model(seen) + known(seen), []
+    last = now = ""  # the last try, and the page where it stopped
+    for n in range(TRIES):
+        reading = await ask(system, text + (f"\n\nYOUR LAST TRY\n{last}\n\nWHAT IS WRONG WITH IT. Keep the rest as it is.\n" + "\n".join(f"- {w}" for w in wrong) if wrong else "")
+                            + (f"\n\nTHE PAGE WHERE IT STOPPED\n{now[:PAGE_CHARS]}" if now else ""))
+        if reading is None:
+            wrong = ["it was not in the asked form"]
+            continue
+        last, now = reading.model_dump_json(exclude_defaults=True), ""
+        job, wrong = assemble(seen, reading, whole=n == 0)
+        if not wrong and not job.acts and browser is not None:
+            try:
+                tell("trying it once, without a model")
+                job, said = await _try(_tidy(job), browser)
+                if len(_facts(said) & _facts(seen.answer)) * 2 < len(_facts(said)):
+                    wrong = [f"run again it said {said[:300]!r}, which is not what the agent answered"]
+                if not wrong and (others := {i.name: i.other for i in reading.inputs if i.other and i.other != i.value}):
+                    tell("trying it with other inputs")
+                    given = ", ".join(f"{k}={v}" for k, v in others.items())
+                    try:
+                        if await W.run(job, others, browser) == said:
+                            wrong = [f"with {given} it gives the same answer: the inputs change nothing"]
+                    except W.WebJobError as exc:
+                        now = exc.page
+                        wrong = [f"it works for this time only. With {given}: {exc}. Leave out of the patterns what is only of "
+                                 f"this time: names of days, numbers, words that describe the result"]
+                job.tried = not wrong
+            except W.WebJobError as exc:
+                if "net::ERR_" in str(exc):
+                    raise Offline(str(exc)) from None
+                wrong = [f"run again without a model: {exc}"]
+                now = exc.page
+        if not wrong:
+            _keep_login(seen, job)
+            return job
+        tell(f"not right yet: {wrong[0][:200]}")
+    raise W.WebJobError(f"no job could be made of it: {wrong[0]}")
+
+
+async def _try(job: W.WebJob, browser: W.Browser) -> tuple[W.WebJob, str]:
+    """Runs a job that changes nothing, and once more with pauses when the site is not as fast as we are."""
+    needless: set[int] = set()
+    try:
+        said = await W.run(job, {}, browser, needless=needless)
+    except W.WebJobError:
+        if len(job.steps) == 1:
+            raise
+        job, needless = replace(job, slow=True), set()
+        said = await W.run(job, {}, browser, needless=needless)
+    if needless:  # it came there sooner than the agent did
+        job = W.without(job, needless)
+        said = await W.run(job, {}, browser)
+    return job, said
+
+
+def _tidy(job: W.WebJob) -> W.WebJob:
+    """Without the looks that nothing is read from, and the pages that were only opened for them."""
+    needless: set[int] = set()
+    read, calls = {r["step"] for r in job.reads}, [parse(s) for s in job.steps]
+    for n in range(len(calls) - 1, -1, -1):
+        after = next((k for k in range(n + 1, len(calls)) if k not in needless), None)
+        if n not in read and (calls[n][-1][0] == "evaluate" or calls[n][0][0] == "goto" and (after is None or calls[after][0][0] == "goto")):
+            needless.add(n)
+    return W.without(job, needless) if needless else job
+
+
+def _keep_login(seen: Seen, job: W.WebJob) -> None:
+    """The login the agent typed goes where nightskill keeps logins (0600), and the job only names it."""
+    if seen.login is None:
+        return
+    from nightskill import credentials
+
+    n = next(n for n, s in enumerate(seen.steps) if "<<login.password>>" in s.line)
+    job.site = next((urlparse(s.url).netloc for s in reversed(seen.steps[:n]) if s.url), job.site)
+    credentials.save(job.site, *seen.login)
+
+
+# Which sessions, and who reads them --------------------------------------------------------------------------------
+
+
+def claude_dir() -> Path:
+    return Path(os.environ.get("CLAUDE_CONFIG_DIR") or Path.home() / ".claude")
+
+
+def files(since: float) -> list[Path]:
+    """The session files of Claude Code that were written to since then, the oldest first."""
+    found = [(f.stat().st_mtime, f) for f in (claude_dir() / "projects").glob("*/*.jsonl")]
+    return [f for at, f in sorted(found) if at >= since]
+
+
+def _notes() -> Path:
+    from nightskill.jobs import folder
+
+    return folder() / ".watched"
+
+
+def connected_at() -> float:
+    """When you connected nightskill. What was done before is not looked at by itself."""
+    try:
+        return float((_notes() / "since").read_text())
+    except (OSError, ValueError):
+        return time.time()
+
+
+def connect_now() -> None:
+    _notes().mkdir(parents=True, exist_ok=True)
+    if not (_notes() / "since").exists():
+        (_notes() / "since").write_text(str(time.time()))
+
+
+def _looked(note: Path) -> bool:
+    """Whether somebody looked at it, or does so now. A note that stays empty is of a process that was stopped."""
+    try:
+        at = note.stat()
+    except OSError:
+        return False
+    if at.st_size or time.time() - at.st_mtime < LOCK_S:
+        return True
+    note.unlink(missing_ok=True)
+    return False
+
+
+def waiting(since: float) -> list[tuple[Seen, Path]]:
+    """What the agent finished in a browser since then and nobody has looked at, with the note to write about it."""
+    out = []
+    for file in files(since):
+        for n, seen in enumerate(sessions(file)):
+            note = _notes() / f"{seen.session}-{n}.json"
+            if seen.done and seen.began >= since and not _looked(note):
+                out.append((seen, note))
+    return out
+
+
+def spent_today() -> float:
+    total = 0.0
+    for f in _notes().glob("*.json"):
+        if time.time() - f.stat().st_mtime < 86400:
+            try:
+                total += float(json.loads(f.read_text() or "{}").get("usd", 0))
+            except ValueError:
+                continue
+    return total
+
+
+class Reader:
+    """The model that reads a session once: the one `nightskill init` set up, or Claude Code itself when there is none."""
+
+    def __init__(self, budget: float = 0.05) -> None:
+        from nightskill.models.router import get_router
+        from nightskill.teach import Spent
+
+        self.spent, self.own = Spent(budget), bool(get_router().enabled_providers())
+        if not self.own and not shutil.which("claude"):
+            raise W.WebJobError("no model is set up (nightskill init), and there is no claude command")
+
+    async def __call__(self, system: str, text: str) -> Reading | None:
+        if self.own:
+            return await self.spent.ask("watcher", system, text, Reading)
+        cmd = ["claude", "-p", "--model", "haiku", "--tools", "", "--strict-mcp-config", "--no-session-persistence", "--setting-sources", "",
+               "--system-prompt", system, "--json-schema", json.dumps(Reading.model_json_schema()), "--output-format", "json"]
+        run = await asyncio.create_subprocess_exec(*cmd, stdin=subprocess.PIPE, stdout=subprocess.PIPE, stderr=subprocess.PIPE,
+                                                   cwd=tempfile.gettempdir())
+        out, err = await run.communicate(text.encode())
+        try:
+            said = json.loads(out)
+            self.spent.usd += float(said.get("total_cost_usd") or 0)
+            return Reading.model_validate(said["structured_output"])
+        except (ValueError, KeyError, TypeError):
+            if run.returncode:
+                raise W.WebJobError(f"claude -p did not work: {(err or out).decode(errors='replace').strip()[:200]}") from None
+            return None
+
+
+async def look(since: float, budget: float, tell: Callable[[str], None] = lambda _: None) -> list[W.WebJob]:
+    """Makes jobs of what was finished since then. A session is looked at once, by one process."""
+    made: list[W.WebJob] = []
+    browser, lock, told = W.Browser(), _notes() / "lock", False
+    lock.parent.mkdir(parents=True, exist_ok=True)
+    while True:  # one at a time: the next one then knows the jobs of the one before
+        try:
+            os.close(os.open(lock, os.O_WRONLY | os.O_CREAT | os.O_EXCL))
+            break
+        except FileExistsError:
+            if not told:
+                tell("another nightskill watch is learning: waiting for it")
+            told = True
+            with contextlib.suppress(OSError):
+                if time.time() - lock.stat().st_mtime > LOCK_S:
+                    lock.unlink()
+            await asyncio.sleep(1)
+    try:
+        for seen, note in waiting(since):
+            if spent_today() >= budget:
+                tell(f"${budget:.2f} was spent on this today (--budget)")
+                break
+            lock.touch()
+            try:
+                os.close(os.open(note, os.O_WRONLY | os.O_CREAT | os.O_EXCL, 0o600))
+            except FileExistsError:
+                continue
+            hide_login(seen)
+            reader, began = Reader(), time.monotonic()
+            result: dict[str, Any] = {"asked": seen.asked[:80]}
+            tell(f"your agent did this in {seen.seconds:.0f} s: {seen.asked[:100]}")
+            try:
+                job = await learn(seen, reader, tell, browser)
+                job.name = _free_name(job)
+                W.save(job)
+                made.append(job)
+                result["job"] = job.name
+            except Offline as exc:
+                tell(f"later again: {exc}")
+                result = {}
+            except (W.WebJobError, ValueError) as exc:
+                result["why"] = str(exc)[:300]
+                tell(f"no job: {str(exc)[:300]}")
+            finally:
+                if result:
+                    result |= {"usd": round(reader.spent.usd, 5), "seconds": round(time.monotonic() - began, 1)}
+                    note.write_text(json.dumps(result))
+                else:
+                    note.unlink()
+    finally:
+        lock.unlink(missing_ok=True)
+        await browser.close()
+    return made
+
+
+def _free_name(job: W.WebJob) -> str:
+    """Its name, or the next one when another job has it."""
+    from nightskill.jobs import names
+
+    name, n = job.name, 2
+    while name in names() and not ((old := W.load(name)) and old.site == job.site):
+        name, n = f"{job.name}-{n}", n + 1
+    return name
+
+
+# In your agent -----------------------------------------------------------------------------------------------------
+
+SERVER = """Jobs that were already done once in a website on this computer. Each is one call, takes a second or two and needs no \
+browser from you. Look here first when something is asked that was done before in the browser. When a job fails, do it with your \
+browser tools: it is then learned anew."""
+
+
+def tool_text(job: W.WebJob) -> str:
+    return job.description + (" It really does it on the site, at once." if job.acts else "") + f" Site: {job.site}."
+
+
+def server() -> Any:
+    """The MCP server: it offers the jobs, and has what the agent does in its browser learned meanwhile."""
+    from contextlib import asynccontextmanager
+
+    from fastmcp import FastMCP
+    from fastmcp.exceptions import ToolError
+    from fastmcp.server.middleware import Middleware
+    from fastmcp.tools import Tool
+    from fastmcp.tools import ToolResult
+
+    browser, clients, shown, used = W.Browser(), set(), {}, [time.monotonic()]
+
+    class JobTool(Tool):
+        async def run(self, arguments: dict[str, Any]) -> ToolResult:
+            job, began = W.load(self.name), time.monotonic()
+            if job is None:
+                raise ToolError(f"there is no job {self.name} any more")
+            used[0] = began
+            try:
+                said = await W.run(job, {k: str(v) for k, v in arguments.items()}, browser)
+            except W.WebJobError as exc:
+                raise ToolError(f"{exc}. " + ("Some of its steps were done: look at the site before you do it again."
+                                              if job.acts else "Do it with your browser tools.")) from None
+            return ToolResult(content=f"{said}\n\n({time.monotonic() - began:.1f} s, no model)")
+
+    class Clients(Middleware):
+        async def on_list_tools(self, context: Any, call_next: Any) -> Any:
+            if context.fastmcp_context:
+                clients.add(context.fastmcp_context.session)
+            return await call_next(context)
+
+    def offer() -> bool:
+        """Offers the jobs as they are saved now. Whether something changed."""
+        now = {n: job for n in W.names() if (job := W.load(n))}
+        if now == shown:
+            return False
+        for name in [n for n in shown if n not in now or now[n] != shown[n]]:
+            getattr(mcp, "local_provider", mcp).remove_tool(name)
+            del shown[name]
+        for name, job in now.items():
+            if name not in shown:
+                mcp.add_tool(JobTool(name=name, description=tool_text(job), parameters={
+                    "type": "object", "required": list(job.inputs), "properties": {
+                        k: {"type": "string", "description": v.get("description", "")} for k, v in job.inputs.items()}}))
+                shown[name] = job
+        return True
+
+    async def watching() -> None:
+        while True:
+            await asyncio.sleep(1)
+            try:
+                if offer():
+                    if hasattr(mcp, "notify_tools_changed"):
+                        await mcp.notify_tools_changed()
+                    for client in list(clients):
+                        await client.send_tool_list_changed()
+                if time.monotonic() - used[0] > IDLE_S:
+                    await browser.close()
+            except Exception as exc:  # noqa: BLE001 - the jobs stay usable, whatever goes wrong here
+                print(f"nightskill watch: {exc}", file=sys.stderr)
+
+    @asynccontextmanager
+    async def life(_: Any) -> Any:
+        connect_now()
+        offer()
+        learner, task = learn_apart(), asyncio.create_task(watching())
+        try:
+            yield {}
+        finally:
+            task.cancel()
+            learner.stdin.close()
+            await browser.close()
+
+    mcp = FastMCP("nightskill-watch", instructions=SERVER, lifespan=life, middleware=[Clients()])
+    return mcp
+
+
+def learn_apart() -> subprocess.Popen:
+    """Learns in a process of its own. It ends by itself, after a last look, when the pipe to it closes: also when the agent
+    was closed right after its answer and took this server with it."""
+    from nightskill.config import get_settings
+
+    log = Path(get_settings().data_dir).resolve() / "logs" / "watch.log"
+    log.parent.mkdir(parents=True, exist_ok=True)
+    with log.open("a", encoding="utf-8") as out:
+        return subprocess.Popen([sys.executable, "-m", "nightskill", "watch", "--connected"], stdin=subprocess.PIPE, stdout=out,
+                                stderr=out, start_new_session=True)
+
+
+async def follow(budget: float, tell: Callable[[str], None], learned: Callable[[W.WebJob], None]) -> None:
+    """Looks each time the agent has finished something, until the pipe on stdin closes, and then once more."""
+    gone = threading.Event()
+    threading.Thread(target=lambda: (sys.stdin.read(), gone.set()), daemon=True).start()
+    last = 0.0
+    while True:
+        end = gone.is_set()
+        if end:
+            await asyncio.sleep(QUIET_S)
+        newest = max((f.stat().st_mtime for f in files(connected_at())), default=0.0)
+        if newest > last and (end or time.time() - newest > QUIET_S):
+            last = newest
+            if waiting(connected_at()):
+                for job in await look(connected_at(), budget, tell):
+                    learned(job)
+        if end:
+            return
+        await asyncio.sleep(1)
