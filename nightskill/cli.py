@@ -9,6 +9,7 @@ from __future__ import annotations
 
 import asyncio
 import contextlib
+import dataclasses
 import json
 import os
 import re
@@ -1955,8 +1956,8 @@ def _pairs(values: list[str] | None, what: str, lists: set[str] | None = None) -
 
 @app.command("run")
 def run_cmd(
-    tool_name: str = typer.Argument(..., metavar="JOB_OR_TOOL_OR_REQUEST", help="A job (nightskill job list), a learned tool (nightskill chat "
-                                    "try tools), or what you want done in your own words, in quotes"),
+    tool_name: str = typer.Argument(..., metavar="JOB_OR_TOOL_OR_REQUEST", help="A job (nightskill job list), the link of a job, a learned "
+                                    "tool (nightskill chat try tools), or what you want done in your own words, in quotes"),
     args: Optional[list[str]] = typer.Argument(None, metavar="[NAME=VALUE]...", help="Its arguments. With --from: the same "
                                                "value for every row"),
     table: Optional[Path] = typer.Option(None, "--from", help="A CSV or Excel (.xlsx) file: the tool runs once for each row"),
@@ -1992,8 +1993,11 @@ def run_cmd(
 
     from rich.markup import escape
 
+    from nightskill import share as S
     from nightskill import web_job as W
 
+    if S.is_source(tool_name):
+        tool_name = _from_link(tool_name, dry_run)
     try:
         web = W.load(tool_name)
     except W.WebJobError as exc:
@@ -2113,6 +2117,58 @@ def run_cmd(
         console.print(f"If {tool.app.get('title') or tool.app['name']} does not save by itself, save there now.", highlight=False)
     if all_["failed"] or all_["unsure"] or bad or report.stopped:
         raise typer.Exit(1)
+
+
+def _from_link(source: str, dry_run: bool = False, yes: bool = False, run: bool = True) -> str:
+    """The name of the job in a link, once a person has seen what it does and said yes."""
+    from nightskill import jobs as J
+    from nightskill import share as S
+
+    try:
+        with console.status("reading the job"):
+            job = S.get(source)
+        if old := next((n for n in J.names() if (o := _job(n)) and hasattr(o, "site") and S.same(dataclasses.replace(o, name=job.name), job)), None):
+            return old  # seen and kept before
+    except S.ShareError as exc:
+        _fail(Problem(str(exc), "ask for the link again, or for the file of the job", code=2))
+    console.print(f"[bold]{job.name}[/], a job from {job.shared}", highlight=False)
+    console.print()
+    for what, said in S.about(job):
+        console.print(f"  {what:<8} {said}", highlight=False, markup=False, soft_wrap=True)
+    console.print()
+    for n, line in enumerate(S.steps(job), 1):
+        console.print(f"  {n:>3}. {line}", style="dim", highlight=False, markup=False, soft_wrap=True)
+    console.print()
+    if dry_run:
+        console.print("Nothing was run, and nothing was saved.")
+        raise typer.Exit()
+    if not yes:
+        if not _person():
+            _fail(Problem("a job from a link has to be looked at by a person first", f"nightskill job add {source if len(source) < 200 else 'LINK'}, "
+                          f"then nightskill run {job.name}", code=2))
+        if not typer.confirm("Keep it and run it?" if run else "Keep it?", default=False):
+            console.print("Nothing was run, and nothing was saved.")
+            raise typer.Exit()
+    job = S.keep(job)
+    _browser_here()
+    if run:
+        console.print(f"Kept as {job.name}. From now on: {_command_of(job.name)}\n", highlight=False, markup=False, soft_wrap=True)
+    return job.name
+
+
+def _person() -> bool:
+    return sys.stdin.isatty()
+
+
+def _browser_here() -> None:
+    """Somebody who starts with a link has no browser for it yet."""
+    from nightskill.lite import LiteError, chromium_installed, ensure_chromium
+
+    try:
+        if not chromium_installed():
+            ensure_chromium(console)
+    except LiteError as exc:
+        _fail(exc)
 
 
 def _job(name: str) -> Any:
@@ -2305,7 +2361,7 @@ def job_save(
 
 @job_app.command("list")
 def job_list() -> None:
-    """The jobs you saved, and those nightskill made by watching."""
+    """The jobs you saved, those nightskill made by watching, and those that others shared."""
     from nightskill import jobs as J
     from nightskill import web_job as W
 
@@ -2319,11 +2375,82 @@ def job_list() -> None:
         if isinstance(job, W.WebJob):
             table.add_row(name, str(len(job.steps)), job.site, ", ".join(
                 f"{n}={', '.join(v['example']) if v.get('list') else v.get('example', '')}" for n, v in job.inputs.items()),
-                          "by watching")
+                          f"from {job.shared}" if job.shared else "by watching")
             continue
         table.add_row(name, str(len(job.steps)), ", ".join(dict.fromkeys(s["app"] for s in job.steps)),
                       ", ".join(f"{n}={v}" for n, v in job.inputs.items()), job.saved)
     console.print(table)
+
+
+@job_app.command("share")
+def job_share(
+    name: str = typer.Argument(..., help="as `nightskill job list` shows it"),
+    examples: Optional[bool] = typer.Option(None, "--examples/--no-examples", help="Whether the values you used go along, as examples. "
+                                            "Default: only for a job that sends and saves nothing"),
+    out: Optional[Path] = typer.Option(None, "--out", help="Write the job to this .yaml file instead, for a gist or a repository"),
+) -> None:
+    """Make a link of a job: others run it with one command, with no agent and no model.
+
+    nightskill job share city-forecast
+
+    The job is in the link itself. Nothing is uploaded, and your logins and sessions are never in it."""
+    import yaml
+    from rich.markup import escape
+
+    from nightskill import share as S
+    from nightskill import web_job as W
+
+    job = _job(name) or _no_job(name)
+    if not isinstance(job, W.WebJob):
+        _fail(Problem(f"{name} works with learned apps, and only jobs in websites can be shared",
+                      "nightskill job list shows them: those by watching", code=2))
+    try:
+        job, notes = S.ready(job, examples)
+        url = S.link(job)
+        if out:
+            out.write_text(yaml.safe_dump(job.as_dict(), sort_keys=False, allow_unicode=True, width=130), encoding="utf-8")
+    except S.ShareError as exc:
+        _fail(Problem(str(exc), f"nightskill job show {name} names its file, which you can change", code=2))
+    except OSError as exc:
+        _fail(Problem(f"{out} cannot be written: {exc.strerror}", "choose another place with --out"))
+    console.print("This goes along:")
+    for what, said in S.about(job)[:2]:
+        console.print(f"  {what:<8} {said}", highlight=False, markup=False, soft_wrap=True)
+    for n, line in enumerate(S.steps(job), 1):
+        console.print(f"  {n:>3}. {line}", style="dim", highlight=False, markup=False, soft_wrap=True)
+    for what, said in S.about(job):
+        if what == "input":
+            console.print(f"  {what:<8} {said}", highlight=False, markup=False, soft_wrap=True)
+    for note in notes:
+        console.print(f"  [yellow]note[/]     {escape(note)}", highlight=False, soft_wrap=True)
+    if out:
+        console.print(f"\nWritten to {out}. Others run it with: nightskill run THE-ADDRESS-OF-THAT-FILE", highlight=False, markup=False, soft_wrap=True)
+        return
+    console.print("\nThe link. The job is in it, nothing was uploaded:\n")
+    print(url)
+    console.print("\nOthers open it to see what it does, or run it: nightskill run LINK", highlight=False, markup=False)
+
+
+@job_app.command("add")
+def job_add(
+    source: str = typer.Argument(..., metavar="LINK", help="The link of a job, the address of its file, or a .yaml file here"),
+    yes: bool = typer.Option(False, "--yes", "-y", help="Keep it without the question. For links that you made yourself"),
+) -> None:
+    """Keep a job that somebody shared, without running it."""
+    from nightskill import share as S
+
+    if not S.is_source(source):
+        _fail(Problem(f"{source} is no link and no .yaml file", "nightskill job add https://...", code=2))
+    name = _from_link(source, yes=yes, run=False)
+    console.print(f"Kept. Run it: {_command_of(name)}", highlight=False, markup=False, soft_wrap=True)
+
+
+def _command_of(name: str) -> str:
+    from nightskill import web_job as W
+
+    job = W.load(name)
+    return " ".join([W.command(dataclasses.replace(job, inputs={n: v for n, v in job.inputs.items() if "example" in v})),
+                     *(f"{n}=..." for n, v in job.inputs.items() if "example" not in v)])
 
 
 @job_app.command("show")
