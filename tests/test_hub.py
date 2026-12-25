@@ -4,6 +4,8 @@ import json
 import shutil
 from pathlib import Path
 
+import httpx
+import pytest
 from typer.testing import CliRunner
 
 from nightskill import hub
@@ -169,3 +171,58 @@ def test_the_docs_hub_page_lists_every_app_with_who_taught_it():
     assert '<a href="https://github.com/ada"' in text and "by @ada" in text
     assert "is%3Amerged+author%3Aada" in text and "| [@melih-unsal](https://github.com/melih-unsal) |" in text
     assert text.isascii(), "basic characters only"
+
+
+# downloads --------------------------------------------------------------------------------------------------------
+
+
+def _site(monkeypatch, answers: list) -> tuple[httpx.Client, list[float]]:
+    """A site that gives these answers one after the other, and the waits in between."""
+    waits: list[float] = []
+    monkeypatch.setattr(hub.time, "sleep", waits.append)
+
+    def answer(request: httpx.Request) -> httpx.Response:
+        a = answers.pop(0)
+        if isinstance(a, Exception):
+            raise a
+        return a
+
+    return httpx.Client(transport=httpx.MockTransport(answer)), waits
+
+
+def test_a_busy_github_is_given_time(monkeypatch, capsys) -> None:
+    """Its CDN answers "503, try again after 0 seconds": asked five times at once, it was as busy the fifth time."""
+    busy = [httpx.Response(503, headers={"retry-after": "0"}) for _ in range(4)]
+    c, waits = _site(monkeypatch, [*busy, httpx.Response(200, content=b"{}")])
+    assert hub._download(c, "https://raw.githubusercontent.com/a/hub.json") == b"{}"
+    assert waits == [1, 2, 4, 8]
+    assert capsys.readouterr().err.count("busy") == 1  # said once, not at every try
+
+
+def test_a_longer_wait_that_the_site_asks_for_is_kept(monkeypatch) -> None:
+    c, waits = _site(monkeypatch, [httpx.Response(429, headers={"retry-after": "7"}), httpx.Response(200, content=b"x")])
+    assert hub._download(c, "https://x.io/a") == b"x" and waits == [7]
+
+
+def test_a_download_that_breaks_off_is_asked_for_again(monkeypatch) -> None:
+    c, waits = _site(monkeypatch, [httpx.RemoteProtocolError("server disconnected"), httpx.Response(200, content=b"x")])
+    assert hub._download(c, "https://x.io/a") == b"x" and waits == [1]
+
+
+@pytest.mark.parametrize("answer,error", [(httpx.Response(404), httpx.HTTPStatusError), (httpx.ConnectError("offline"), httpx.ConnectError)])
+def test_a_missing_file_or_no_internet_is_said_at_once(monkeypatch, answer, error) -> None:
+    c, waits = _site(monkeypatch, [answer])
+    with pytest.raises(error):
+        hub._download(c, "https://x.io/a")
+    assert waits == []
+
+
+def test_a_github_that_stays_busy_is_no_bug_of_nightskill(monkeypatch) -> None:
+    from nightskill.errors import explain
+
+    c, waits = _site(monkeypatch, [httpx.Response(503) for _ in range(hub.TRIES)])
+    with pytest.raises(httpx.HTTPStatusError) as e:
+        hub._download(c, "https://raw.githubusercontent.com/a/hub.json")
+    assert 25 <= sum(waits) <= 60
+    said = explain(e.value)
+    assert "raw.githubusercontent.com is busy" in str(said) and "again in a minute" in said.fix and "issue" not in said.fix
