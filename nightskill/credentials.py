@@ -73,13 +73,13 @@ def delete(url_or_host: str) -> bool:
     return bool(there)
 
 
-def lookup(url: str) -> dict[str, str] | None:
-    """The login saved for the site of `url`: its host, else a parent domain (app.example for crm.app.example)."""
+def lookup(url: str, exact: bool = False) -> dict[str, str] | None:
+    """The login saved for the site of `url`: its host, else a parent domain (app.example for crm.app.example). `exact`: only its host."""
     host = host_of(url or "")
     if not host:
         return None
     parts = host.split(".")
-    for i in range(max(len(parts) - 1, 1)):
+    for i in range(1 if exact else max(len(parts) - 1, 1)):
         name = f"{'.'.join(parts[i:])}.json"
         if path := next((d / name for d in _dirs() if (d / name).is_file()), None):
             try:

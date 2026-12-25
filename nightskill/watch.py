@@ -576,7 +576,7 @@ def known(seen: Seen) -> str:
     """The jobs of the same sites that exist already, so the same thing done twice stays one job."""
     hosts, out = {urlparse(s.url).netloc for s in seen.steps}, []
     for name in W.names():
-        if (job := W.load(name)) and job.site in hosts:
+        if (job := W.load(name)) and job.site in hosts and not job.shared:
             names = [f"{n.removesuffix('s')}_1, {n.removesuffix('s')}_2 and so on" if v.get("list") else n for n, v in job.inputs.items()]
             out.append(f"{name}: {job.description} Inputs: {', '.join(names)}")
     return "\n\nJOBS THAT EXIST ALREADY. When this is one of them, use its name and its input names.\n" + "\n".join(out) if out else ""
@@ -920,7 +920,7 @@ def _free_name(job: W.WebJob) -> str:
     from nightskill.jobs import names
 
     name, n = job.name, 2
-    while name in names() and not ((old := W.load(name)) and old.site == job.site):
+    while name in names() and not ((old := W.load(name)) and old.site == job.site and not old.shared):
         name, n = f"{job.name}-{n}", n + 1
     return name
 
@@ -951,7 +951,7 @@ def server() -> Any:
     class JobTool(Tool):
         async def run(self, arguments: dict[str, Any]) -> ToolResult:
             job, began = W.load(self.name), time.monotonic()
-            if job is None:
+            if job is None or job.shared:
                 raise ToolError(f"there is no job {self.name} any more")
             used[0] = began
             try:
@@ -968,8 +968,8 @@ def server() -> Any:
             return await call_next(context)
 
     def offer() -> bool:
-        """Offers the jobs as they are saved now. Whether something changed."""
-        now = {n: job for n in W.names() if (job := W.load(n))}
+        """Offers the jobs as they are saved now, but none from a link: its words are a stranger's. Whether something changed."""
+        now = {n: job for n in W.names() if (job := W.load(n)) and not job.shared}
         if now == shown:
             return False
         for name in [n for n in shown if n not in now or now[n] != shown[n]]:

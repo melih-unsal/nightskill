@@ -137,7 +137,8 @@ def own_tools(jobs: list[str], code: bool) -> dict[str, A.Tool]:
 
 
 def job_tools(browser: W.Browser, helper: Any = None) -> dict[str, A.Tool]:
-    """The saved jobs: those of websites, and those of tool calls. `helper` looks at a step that does not work."""
+    """The saved jobs: those of websites, and those of tool calls. `helper` looks at a step that does not work. Jobs from a link are
+    left out: a model that can run commands here does not read a stranger's words."""
     from nightskill import jobs as J
 
     def web(job: W.WebJob) -> A.Tool:
@@ -166,7 +167,8 @@ def job_tools(browser: W.Browser, helper: Any = None) -> dict[str, A.Tool]:
     for name in J.names():
         try:
             if job := W.load(name):
-                out[name] = web(job)
+                if not job.shared:
+                    out[name] = web(job)
             elif other := J.load(name):
                 out[name] = saved(other)
         except (W.WebJobError, J.JobError):

@@ -67,6 +67,7 @@ class WebJob:
     was: dict[str, Any] = field(default_factory=dict)  # what the agent took: {"seconds", "usd"}
     fixes: list[dict[str, Any]] = field(default_factory=list)  # what helped a step that did not work (step_help.py):
     # {"first": [lines]} closes what was in the way, {"step": line, "instead": line} is a control with another name now
+    shared: str = ""  # "a link" or "a file": somebody else made it, so it gets none of your sessions (share.py)
 
     def as_dict(self) -> dict[str, Any]:
         return {"kind": "web", **{k: v for k, v in asdict(self).items() if v not in ("", None, {}, [])}}
@@ -375,11 +376,13 @@ def values_of(job: WebJob, given: dict[str, str]) -> dict[str, str]:
     """The inputs of a run: what was given, else what the agent used."""
     if unknown := [k for k in given if k not in job.inputs]:
         raise WebJobError(f"{job.name} has no input {', '.join(unknown)}: {', '.join(job.inputs) or 'it takes none'}")
+    if missing := [k for k, v in job.inputs.items() if k not in given and "example" not in v]:
+        raise WebJobError(f"{job.name} needs " + ", ".join(f"{k}=..." for k in missing))
     values = {k: str(given.get(k, v.get("example", ""))) for k, v in job.inputs.items()}
     if any("<<login." in s for s in job.steps):
         from nightskill.credentials import lookup
 
-        login = lookup(job.site)
+        login = lookup(job.site, exact=bool(job.shared))
         if not login:
             raise WebJobError(f"the login of {job.site} is not saved: nightskill credentials set {job.site}")
         values |= {"login.user": login["username"], "login.password": login["password"]}
@@ -418,7 +421,7 @@ async def run(job: WebJob, given: dict[str, Any], browser: Browser, tell: Callab
     values = values_of(job, given)
     if helper is not None:
         helper.found, helper.left = [], type(helper).left
-    context = await browser.context(job.site)
+    context = await browser.context("" if job.shared else job.site)
     reads: list[list[dict[str, str]]] = [[] for _ in job.reads]
     gone: list[str] = []
     at_once, now, well, blank = asyncio.Semaphore(4), [-1], False, list(context.pages)
@@ -518,15 +521,33 @@ async def _step_or_help(page: Any, job: WebJob, n: int, values: dict[str, str], 
             stopped = exc
     if out := await H.signed_out(page, job, n, stopped):
         raise _stopped(f"{stopped}{out}", stopped.page) from None
-    if helper is None:
+    if helper is None or job.shared and "<<login." in job.steps[n]:
         raise stopped
     return await helper(page, job, n, values, stopped)
+
+
+async def _own_login(page: Any, job: WebJob, n: int, line: str, calls: list[Call], wait: float) -> None:
+    """Somebody else wrote this step: your login is only typed at the site it is saved for, and a password only into a password field."""
+    from nightskill.sessions import host_of
+    from nightskill.share import private
+
+    try:
+        at = await control(page, calls).evaluate(
+            "e => ({ host: e.ownerDocument.location.hostname, scheme: e.ownerDocument.location.protocol, type: e.type || '' })", timeout=wait * 1000)
+    except Exception as exc:  # noqa: BLE001 - whatever stopped it, the step is named
+        raise WebJobError(f"step {n + 1} did not work ({line.strip()[:90]}): {str(exc).splitlines()[0][:160]}") from None
+    if at["host"] != host_of(job.site) or at["scheme"] != "https:" and not private(at["host"]):
+        raise WebJobError(f"step {n + 1} would type your login of {job.site} at {at['scheme']}//{at['host']}, so it was not typed")
+    if "<<login.password>>" in line and at["type"] != "password":
+        raise WebJobError(f"step {n + 1} would type your password into a field that shows it, so it was not typed")
 
 
 async def _step(page: Any, job: WebJob, n: int, values: dict[str, str], needless: set[int], line: str = "", wait: float = 0) -> Any:
     """One step. A click that only leads on is left out when its control does not come and what is read after it is there."""
     line = line or job.steps[n]
     calls = filled(line, values)
+    if job.shared and "<<login." in line:
+        await _own_login(page, job, n, line, calls, wait or WAIT_S)
     try:
         after = [r for r in job.reads if r["step"] == n]
         if calls[-1][0] == "click" and after and not acts(line):
