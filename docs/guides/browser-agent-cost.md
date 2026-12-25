@@ -90,3 +90,9 @@ Not by itself. It reads the same pages again.
 ## About the last column
 
 The commands in the table were made by [nightskill](../index.md), our open source tool. It reads the session of Claude Code once, for $0.001 to $0.006, and writes the steps down as a command with inputs. It fits jobs that are always the same. When the job needs a decision, keep the agent. [All numbers and how we checked them](../jobs.md).
+
+## Read next
+
+- [Run an agent's task again without the LLM](run-agent-task-without-llm.md): the second run for $0.
+- [Local models for computer agents](local-models-for-agents.md): no bill, but how long does it take?.
+- [What MCP tool definitions cost](mcp-tool-definitions-cost.md): the part that you pay before the first question.

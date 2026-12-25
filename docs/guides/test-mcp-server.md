@@ -101,3 +101,9 @@ Against a copy of the app that you throw away. If there is none, test up to the 
 ## Tests that nobody has to write
 
 [nightskill](../index.md), our open source project, writes MCP servers for apps, and a tool is only shipped when its test passed twice on a fresh copy of the app. Tools that send something for real are the exception: they ship untested and say so. [What such a server looks like](../outputs.md).
+
+## Read next
+
+- [MCP permissions](mcp-tool-permissions.md): decide what a tool may do.
+- [When automation breaks after an app update](tools-break-after-app-update.md): run the tests every night.
+- [Find broken links and console errors in CI](find-broken-links-console-errors-ci.md): the same idea for a website.

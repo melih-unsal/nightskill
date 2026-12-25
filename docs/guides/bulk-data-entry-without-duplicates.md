@@ -99,3 +99,9 @@ It is the same idea for an app that has no API. With an API, send an idempotency
 
 Our own tool, [nightskill](../index.md), keeps such a journal next to the table: `nightskill run TOOL --from contacts.csv` goes on after a Ctrl-C or a crash, and names the unsure rows. In
 three runs of 200 rows each, all 600 records were right and none was there twice. The [page about tables](../tables.md) has the details. If one form is all you have, the 50 lines above are enough.
+
+## Read next
+
+- [Fill a web form from a CSV file](fill-web-form-from-csv.md): the form itself, with a tested script.
+- [Save a login session in Playwright](save-login-session-playwright.md): a long run that does not stop at the sign-in page.
+- [Export a web table to CSV](web-table-to-csv.md): read the list back and compare it with your file.

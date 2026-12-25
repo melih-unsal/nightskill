@@ -85,3 +85,9 @@ The same idea with another library in the functions: [automate a desktop app wit
 
 [nightskill](../index.md), our open source project, writes such servers. It opens the app, explores its forms and lists, writes the functions, and ships the ones whose test passed twice. For this CRM it made nine tools. The run on the video cost $0.46, other apps were between $0.06 and $2.69, see [the list](../examples.md). `nightskill demo` starts the CRM with its tools on your
 computer, with no key, so that you can look at the result first.
+
+## Read next
+
+- [What MCP tool definitions cost](mcp-tool-definitions-cost.md): what each tool adds to a request.
+- [When automation breaks after an app update](tools-break-after-app-update.md): notice it when the site changes.
+- [Prompt injection in browser agents](prompt-injection-browser-agents.md): what a page can say to the agent.

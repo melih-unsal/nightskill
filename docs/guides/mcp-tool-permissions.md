@@ -110,3 +110,9 @@ nightskill audit crm --limit 20
 ```
 
 It holds for every agent that uses the server. It has no question before a call: a tool runs or it does not. [The page about safety](../safety.md) has the rest.
+
+## Read next
+
+- [Build an MCP server for a web app without an API](mcp-server-for-app-without-api.md): put the rule into a server of your own.
+- [Test an MCP server with pytest](test-mcp-server.md): check through the protocol what a tool really changes.
+- [OpenClaw with desktop apps](openclaw-desktop-apps.md): the same care in OpenClaw.

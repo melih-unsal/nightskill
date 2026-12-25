@@ -124,3 +124,9 @@ It is often a chat widget or a payment window. If it is a third party's, block i
 An AI agent with a browser meets the same dialogs, and each one costs it a look at the page and some tokens. Saved scripts just stop. We build [nightskill](../index.md), where a saved job that finds a window in front of its
 button asks a small model once what closes it, keeps the answer, and needs no model the next time. With a cookie window or a renamed field in the way, 14 of 14 test runs ended with the right record. It never lets the model press Save
 or Pay, so with a renamed Save button it stops. [More about that](../jobs.md).
+
+## Read next
+
+- [Selectors that survive a redesign](selectors-that-survive-a-redesign.md): find the right element first.
+- [Record a browser task and replay it with other inputs](record-browser-task-with-inputs.md): turn clicks into a function.
+- [Find broken links and console errors in CI](find-broken-links-console-errors-ci.md): collect the script errors of every page.

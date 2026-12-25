@@ -103,3 +103,9 @@ The five pages of the shop took 2.5 seconds, with the start of the browser. A re
 ```
 
 It writes a JUnit file that GitLab and Jenkins can show, and the steps to repeat each finding. It does not press Save, Send, Pay or Delete, and fills in no forms, so it does not replace your tests. [What it checks](../qa.md).
+
+## Read next
+
+- [Playwright and cookie banners](playwright-cookie-banner.md): keep the banner out of the check.
+- [When automation breaks after an app update](tools-break-after-app-update.md): the same nightly check for scripts and tools.
+- [Playwright: element intercepts pointer events](playwright-intercepts-pointer-events.md): for tests that also click.

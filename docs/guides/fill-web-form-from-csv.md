@@ -121,3 +121,10 @@ Then the site does not want a script there. Ask its owner for an import or an AP
 We make [nightskill](../index.md), an open source tool that writes such a script for you. Claude Code fills in the form once, nightskill turns the steps
 into a command, and `nightskill run add-crm-lead --from leads.csv` does the table. 200 rows took 125 seconds and cost nothing. It needs Claude Code
 with Playwright MCP for that first time, and it repeats steps: it does not decide anything. [How it works](../jobs.md).
+
+## Read next
+
+- [Record a browser task and replay it with other inputs](record-browser-task-with-inputs.md): get the script by clicking instead of writing.
+- [Playwright: element intercepts pointer events](playwright-intercepts-pointer-events.md): when something lies over the Save button.
+- [Export a web table to CSV](web-table-to-csv.md): the other direction, from the site to a file.
+- [LibreOffice Calc from a script or an agent](libreoffice-calc-ai-agent.md): prepare the sheet by script.

@@ -99,3 +99,10 @@ Less, since only the name and one line of each skill are loaded until it is used
 ## Where the servers come from
 
 The 20 servers were made by [nightskill](../index.md), our open source tool that learns an app and writes an MCP server and skills for it. The large ones are why we counted: GIMP with 135 tools is too much for a client that loads all of it. [Here is how to use them with different agents](../coding-agents.md).
+
+## Read next
+
+- [Build an MCP server for a web app without an API](mcp-server-for-app-without-api.md): write a server with a few good tools.
+- [Computer use vs MCP tools](computer-use-vs-mcp-tools.md): what tools save during the job.
+- [Local models for computer agents](local-models-for-agents.md): where every token takes time.
+- [GIMP with an AI agent](gimp-with-ai-agent.md): what the 135 tools are for.

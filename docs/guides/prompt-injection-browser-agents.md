@@ -99,3 +99,9 @@ It asks before a tool runs, unless you allowed it, and you can deny tools for go
 ## Who we are
 
 This page is from the makers of [nightskill](../index.md), an open source tool that turns what an agent did in an app into commands without a model. The example above is from there. [What it does and does not do](../safety.md).
+
+## Read next
+
+- [Playwright MCP token usage](playwright-mcp-token-usage.md): how large the snapshot is that the agent reads.
+- [OpenClaw with desktop apps](openclaw-desktop-apps.md): an agent that also has your desktop.
+- [Build an MCP server for a web app without an API](mcp-server-for-app-without-api.md): give it functions instead of pages.

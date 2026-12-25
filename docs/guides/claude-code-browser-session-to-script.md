@@ -101,3 +101,11 @@ A script stops. That is right for a button that sends something. For names that 
 ### Does it work with Codex or Cursor?
 
 Way 1 works with every agent that can write files.
+
+## Read next
+
+- [Record a browser task and replay it with other inputs](record-browser-task-with-inputs.md): click it yourself once, no agent needed.
+- [Run an agent's task again without the LLM](run-agent-task-without-llm.md): the same idea for desktop apps, with cron.
+- [Fill a web form from a CSV file](fill-web-form-from-csv.md): run the script for every row of a table.
+- [Playwright MCP token usage](playwright-mcp-token-usage.md): where the tokens of the session went.
+- [Bulk data entry without duplicates](bulk-data-entry-without-duplicates.md): before you run it on 500 rows.

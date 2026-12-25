@@ -106,3 +106,9 @@ Yes, and the first one stays in the conversation as well.
 ## No look at all
 
 If you do the same thing on the same site each day, the cheapest snapshot is none. We make [nightskill](../index.md), which reads what Claude Code did with Playwright MCP and writes a command from it. The command clicks without asking a model. It works for steps that repeat, and not for exploring. [How that works](../jobs.md).
+
+## Read next
+
+- [What a browser agent costs](browser-agent-cost.md): the same in dollars, for seven jobs.
+- [Turn a Claude Code browser session into a script](claude-code-browser-session-to-script.md): keep the steps and stop looking.
+- [Prompt injection in browser agents](prompt-injection-browser-agents.md): what else is in a snapshot.

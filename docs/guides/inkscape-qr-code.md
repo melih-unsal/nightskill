@@ -85,3 +85,9 @@ SVG or PDF.
 ## The tools in the video
 
 `nightskill install inkscape` gives them to your agent. They come from [nightskill](../index.md), the open source project behind this page, which learned them from Inkscape's menus and dialogs: QR code, calendar, size, position, rotate, opacity, page size, save, export. [More apps](../hub.md).
+
+## Read next
+
+- [GIMP with an AI agent](gimp-with-ai-agent.md): the same for photos and pixels.
+- [LibreOffice Calc from a script or an agent](libreoffice-calc-ai-agent.md): keep the list of links in a sheet.
+- [Automate a desktop app that has no API](automate-desktop-app-without-api.md): for apps without a command line.

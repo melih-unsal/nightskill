@@ -83,3 +83,9 @@ Search for an MCP server for it first. GIMP, Blender, LibreOffice and many other
 ## Who measured this
 
 We did, and we make one of the two sides: the tools in both tests were learned by [nightskill](../index.md), our open source project. So we publish the message, the three runs of each and what went wrong [in the list of real runs](../examples.md#one-message-two-apps-openclaw), and the GIMP test is a script in the repository (`scripts/bench/gimp.py`).
+
+## Read next
+
+- [OpenClaw with desktop apps](openclaw-desktop-apps.md): set up both ways in OpenClaw.
+- [Automate a desktop app that has no API](automate-desktop-app-without-api.md): make tools for a desktop app.
+- [What MCP tool definitions cost](mcp-tool-definitions-cost.md): what many tools cost in return.

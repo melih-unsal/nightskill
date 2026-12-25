@@ -98,3 +98,9 @@ nightskill schedule todo --at 03:00 --lite --notify telegram        # each night
 ```
 
 A to-do app had renamed its controls, and three tools were broken. They were learned again and passed their tests, for $0.03. A tool that sends something for real has no test of that kind, so there you still look yourself. [Details](../outputs.md).
+
+## Read next
+
+- [Test an MCP server with pytest](test-mcp-server.md): a test for each tool.
+- [Run an agent's task again without the LLM](run-agent-task-without-llm.md): a scheduled job that needs this check.
+- [Find broken links and console errors in CI](find-broken-links-console-errors-ci.md): for a site of your own.

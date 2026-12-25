@@ -106,3 +106,11 @@ It needs a switch: [automate a Java Swing app](automate-java-swing-app.md).
 
 [nightskill](../index.md) is our open source program that does this work by itself. It opens the app on a private screen, reads the tree, tries menus and forms, and writes functions such as `homebank_add_transaction(...)` that a coding agent can call. Each is tested on a fresh copy of the app. Learning costs model money once, for
 example $0.23 for HomeBank. Several apps are [learned already](../hub.md). For one button in one app, use the script above.
+
+## Read next
+
+- [OpenClaw with desktop apps](openclaw-desktop-apps.md): the same question for OpenClaw users.
+- [Automate Audacity](audacity-with-ai-agent.md): an app with a script pipe.
+- [Set up OBS with a script or an agent](obs-with-ai-agent.md): an app with a WebSocket server.
+- [Optimize an OpenRocket design with an agent](openrocket-optimization-ai.md): an agent that tries, reads the result and tries again.
+- [When automation breaks after an app update](tools-break-after-app-update.md): what to do when the next version moves a button.

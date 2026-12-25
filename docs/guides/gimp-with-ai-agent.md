@@ -101,3 +101,10 @@ nightskill install gimp-2-10
 ```
 
 That is our own open source project, [nightskill](../index.md). It has 135 tools for GIMP 2.10 now. Learning GIMP took it 2 hours 16 minutes and $2.94, once. Installing them costs nothing. They click through menus, so they are slower than Script-Fu: for 200 pictures, use way 1.
+
+## Read next
+
+- [Make a QR code in Inkscape](inkscape-qr-code.md): the same for vector graphics.
+- [Optimize an OpenRocket design with an agent](openrocket-optimization-ai.md): another job where the agent tries and looks.
+- [Automate a desktop app that has no API](automate-desktop-app-without-api.md): for apps without a batch mode.
+- [What MCP tool definitions cost](mcp-tool-definitions-cost.md): why 135 tools at once are too many for some clients.
