@@ -102,6 +102,16 @@ claude mcp add nightskill-teach -- nightskill teach --mcp
 - **Codex does not give up on the tests.** It waits 60 seconds for a tool; `save_tool` now answers after 40 at the
   latest, and the new `test_result` brings the rest.
 
+## 0.9.25: it learns what worked, on the shortest way
+
+- **Only what was done.** When Claude could not finish a job in its browser, `nightskill watch` learns nothing from it. When you write
+  "no, that was wrong" next, the command is taken back.
+- **No detours.** Wrong pages, looks at something else and things put into the cart and taken out again are left out of the command. In
+  one order 22 steps became 12.
+- **A command knows whether it worked.** One that orders, sends or saves waits for the site's own words that it is done, and otherwise
+  stops and tells what the site says, such as "Customer with this Email already exists."
+- A run still asks no model: $0. [How it learns](../jobs.md#without-a-lesson-what-your-agent-does-in-its-browser).
+
 ## 0.9.24: Claude does it once, then it is a command
 
 <video class="ns-video" src="../../videos/watch.mp4" poster="../../videos/posters/watch.jpg" controls muted loop playsinline preload="none"
