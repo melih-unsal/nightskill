@@ -23,12 +23,12 @@ command: 48 seconds, no model, and an expense that was added in between is a new
 
 ## Without a lesson: what your agent does in its browser
 
-<video class="ns-video" src="../videos/watch.mp4" poster="../videos/posters/watch.jpg" controls muted loop playsinline preload="none"
-       aria-label="Real runs, shown 3x faster: Claude Code with Haiku 5.5 orders one backpack in a demo web shop, in 22 seconds for $0.011; nightskill was watching and writes a command from it; the command places a list of 30 other orders in 23 seconds, with no model"></video>
+<video class="ns-video" src="../videos/words.mp4" poster="../videos/posters/words.jpg" controls muted loop playsinline preload="none"
+       aria-label="Real runs: Claude Code orders three products in a demo web shop once, in 23 seconds for $0.009; nightskill reads the steps in the background and turns them into a command that takes a list; the command orders the five products of input.csv in 2 seconds with no model; the same shop with a plain sentence takes nightskill 7 seconds and $0.0004, and Claude Code 24 seconds and $0.0085"></video>
 
-Real runs, shown 3x faster; the clocks show the real seconds. Claude Code (Haiku 5.5) places an order in a demo web shop: 22 seconds, $0.011. nightskill watched, and made a
-command of it in 21 seconds for $0.005. The command places a table of 30 orders with other products and names in 23 seconds, with no model. All
-30 were right.
+Real runs; the clocks show the real seconds. Claude Code (Haiku 5.5) orders three products in a demo web shop: 23 seconds, $0.009. nightskill reads the
+steps in the background and has a command 29 seconds later, for $0.006, once. The command takes a list, so it orders the five products of a file in 2
+seconds, with no model. Or you say it [in your own words](#in-your-own-words).
 
 ```bash
 nightskill watch --connect claude    # once
@@ -52,6 +52,17 @@ nightskill run add-crm-customer --from leads.csv status=Lead
 ```
 
 With `--show-browser` you see what it does.
+
+**A list of any length.** When your agent did the same steps for several things, one after the other, the command takes a list. Claude ordered three
+products once; the command orders one or twenty:
+
+```bash
+nightskill run saucedemo-place-order products="Sauce Labs Onesie" products="Sauce Labs Backpack" first_name=Ada last_name=Park zip=80202
+nightskill run saucedemo-place-order products=@input.csv:Item first_name=Ada last_name=Park zip=80202
+```
+
+`@input.csv:Item` is the column `Item` of that file, CSV or Excel. Without `:Item` it takes the column that is called like the input, or the only one.
+That is something else than `--from`, which does the whole job once for each row.
 
 **How it learns.** Claude Code keeps its sessions as files on your computer, with the code of every browser step. A small model
 reads such a session once and says what the inputs are and where on the page the answer was. That costs about a cent or less. nightskill does
@@ -113,6 +124,48 @@ memory.
 **A whole table.** The 30 orders above took 23 s in one browser window that is used again for each row; what the site kept of the row before
 is taken out first. An agent that gets a whole table is faster than one order at a time, too: given 25 leads for a CRM at once, Claude Code took 66 s and $0.029 in one
 run, and 59 s and $0.015 in another, in which it wrote a small script for most of them. The command took 12.7 s, with no model. All 25 were right each time.
+
+## In your own words
+
+```bash
+nightskill run "order what we still need from input.csv for Ada Park, zip 80202, and tell me the total"
+```
+
+```text
+> saucedemo-place-order(products=["Sauce Labs Backpack", "Sauce Labs Bike Light", "Sauce Labs Fleece Jacket", "Sauce Labs Onesie"], first_name="Ada", last_name="Park", zip="80202")
+The order for Ada Park is placed (the site says "Thank you for your order!"), and the total is $105.80.
+5.8 s, 1 model call, $0.0004.
+The same without a model, $0: nightskill run saucedemo-place-order products='Sauce Labs Backpack' ... zip=80202
+```
+
+A small model reads your sentence and the files it names, picks the job and fills in its inputs. Then the job runs as always, without a model. That is mostly
+one short call, and the last line gives you the command that does the same for $0.
+
+| The same request, in a demo web shop | Time | Model cost |
+| --- | ---: | ---: |
+| Claude Code with Haiku 5.5 and Playwright MCP | 23.7 s | $0.0085 |
+| `nightskill run "..."` with Haiku 5.5 | 6.8 s | $0.0004 |
+| `nightskill run saucedemo-place-order products=@input.csv:Item ...` (all five products) | 2.2 s | $0 |
+
+Three runs each, the one with the middle time is shown, with the start of the program and the browser in it. All nine totals were right. The first request after
+a pause can cost more when you have hundreds of learned tools, since the model has to read their names: $0.003 with 337 of them.
+
+What stands between a sentence and the inputs of a job, it does with tools of its own:
+
+- **It reads the files you name**, CSV, Excel or text. "The products in input.csv" is every row, "what is still needed" are the rows that say so.
+- **Python and a shell** for the rest: "order what is below 5 in stock.csv" filters 155 rows with a few lines of Python.
+- **Once for each row**: "add everyone in leads.csv to the CRM as a lead" becomes one `run --from`, and no model is asked for the rows.
+
+It says so when nothing was learned for a request, and it asks when something is missing. A job that may have changed something on the site is never tried a second
+time by itself.
+
+!!! note "It can run code on your computer"
+
+    You see each command before it runs, it runs in the folder you are in and with your rights, and the keys and tokens of your environment are kept from it.
+    `--no-code` leaves Python and the shell out. The sentence and the files it names go to the model you picked with `nightskill init`, or to Claude through
+    your own `claude` command when there is none.
+
+`--dry-run` shows the job and the inputs it would take, and runs none. `--budget` is the most one request may cost, $0.05 by default.
 
 ## New data, new result
 

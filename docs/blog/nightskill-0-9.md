@@ -102,6 +102,19 @@ claude mcp add nightskill-teach -- nightskill teach --mcp
 - **Codex does not give up on the tests.** It waits 60 seconds for a tool; `save_tool` now answers after 40 at the
   latest, and the new `test_result` brings the rest.
 
+## 0.9.26: say it, or give it a list
+
+<video class="ns-video" src="../../videos/words.mp4" poster="../../videos/posters/words.jpg" controls muted loop playsinline preload="none"
+       aria-label="Real runs: Claude Code orders three products in a demo web shop once, in 23 seconds for $0.009; nightskill reads the steps in the background and turns them into a command that takes a list; the command orders the five products of input.csv in 2 seconds with no model; the same shop with a plain sentence takes nightskill 7 seconds and $0.0004, and Claude Code 24 seconds and $0.0085"></video>
+
+- **In your own words.** `nightskill run "order what we still need from input.csv for Ada Park, zip 80202"`. A small model reads the sentence and the file and fills
+  in the inputs, once. The command does the clicking. In a demo shop that took 7 seconds and $0.0004; Claude Code took 24 seconds and $0.0085 for the same request.
+- **It can work for the inputs.** It reads CSV, Excel and text files, runs Python or a shell command to filter and count, and does a job for each row of a
+  table. `--no-code` leaves the code out.
+- **The command for next time.** After each request it prints the same as a command that needs no model.
+- **Lists.** Claude ordered three products once, and the command takes any number: `products=@input.csv:Item`. No model, $0.
+- [How it works, and the numbers](../jobs.md#in-your-own-words).
+
 ## 0.9.25: it learns what worked, on the shortest way
 
 - **Only what was done.** When Claude could not finish a job in its browser, `nightskill watch` learns nothing from it. When you write

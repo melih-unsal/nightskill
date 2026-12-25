@@ -37,6 +37,8 @@ nightskill run TOOL --from FILE                  once for each row of a CSV or E
 nightskill watch --connect claude                once: what Claude does in a browser becomes a command by itself (see One command, no model)
 nightskill job save NAME [--input N=VALUE]       what your agent just did, as one command (see One command, no model)
 nightskill run NAME [N=VALUE ...]                that job again, without a model; --show-browser: see it work
+nightskill run NAME products=@FILE:COLUMN        an input that is a list, from a column of a table
+nightskill run "WHAT YOU WANT DONE"              in your own words: a small model picks the job and its inputs; --no-code, --dry-run
 nightskill job list | show NAME | delete NAME    the saved jobs
 nightskill ui                                    the same in the browser, with install buttons for your agents
 nightskill install-skills APP [--agent A]        copy skills to claude, codex, cursor, gemini, copilot, openclaw or all
