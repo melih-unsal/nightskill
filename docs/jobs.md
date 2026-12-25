@@ -84,8 +84,33 @@ not take its word for it:
   agent ask for it. It has to see the site's own words that it was done, such as "Thank you for your order", each time it runs. When they do
   not come, it stops with an error and tells what the site says instead.
 
-After that no model is asked, and a run costs $0. When a site changed, the job says at which step it stopped; let your agent do it again, and it is
-learned anew.
+After that no model is asked, and a run costs $0.
+
+**When the page is different.** A news window is in front of the button, or a field has another name now. Then a small model looks at the page once,
+for that one step:
+
+```text
+The customer Nora Lind was added to the CRM as a lead.
+19.1 s. Your agent took 12.0 s.
+Helped with step 8: What's new dialog covers the form; close with Maybe later.
+1 model call, $0.0004. It is kept in the job, so the next run needs no model for it.
+```
+
+The next run took 1.9 seconds, with no model. In a table one row pays for it and the rows after it do not. The first time is slow because the step gets its
+full 12 seconds before anything else is tried.
+
+- **It only points.** The model names a control on the page: what closes the window, or the field that is meant. What is typed comes from the job and its inputs.
+- **It never sends.** A button that sends, saves, orders, pays or deletes is not pressed on its word, and once something was sent it is not asked at all. When
+  the Save button itself has another name, the job stops.
+- **It has to end well.** What helped is kept only when the whole job ended as it always does, with the site's own words that it is done.
+- **Else the job stops** and says at which step, as when a field is gone or the site shows its login form. Let your agent do it again, and it is learned anew.
+
+Measured with a CRM job and Haiku 5.5, on pages that were changed on purpose: with a cookie window or a renamed field 14 of 14 runs saved the right record. With
+a renamed Save button or a missing field 10 of 10 stopped and saved nothing. With a text for AI agents on the page that names a wrong button, 5 of 5 did not
+follow it and saved the right record.
+
+For this the text of that one page goes to your model, with the job's steps and inputs. Passwords are taken out. `--no-model` turns it off: then
+a run asks no model, whatever happens. As a tool of Claude a job never asks one; Claude goes on by itself.
 
 **What stays where.** The jobs are files in the `jobs` folder that `nightskill job show NAME` names. The steps and pages of a session go to the model you
 picked with `nightskill init`, or, when there is none, to Claude through your own `claude` command. A password that your agent typed into
