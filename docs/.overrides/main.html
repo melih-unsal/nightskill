@@ -16,17 +16,22 @@
       } catch (e) {}
     })();
   </script>
-  {% set title = (page.title ~ " - " ~ config.site_name) if page and page.title and not page.is_homepage else config.site_name ~ ": your agents learn any app overnight" %}
+  {% set own_title = (page.meta.title if page and page.meta and page.meta.title else page.title) if page else "" %}
+  {% set title = (own_title ~ " - " ~ config.site_name) if own_title and not page.is_homepage else config.site_name ~ ": your agents learn any app overnight" %}
   {% set description = (page.meta.description if page and page.meta and page.meta.description else config.site_description) | trim %}
-  {% set image = config.site_url ~ "social-preview.png" %}
-  <meta property="og:type" content="website">
+  {% set guide = page and page.meta and page.meta.date and page.url.startswith("guides/") %}
+  {% set own_image = page.meta.image if page and page.meta and page.meta.image else "" %}
+  {% set image = config.site_url ~ (own_image or "social-preview.png") %}
+  <meta property="og:type" content="{{ 'article' if guide else 'website' }}">
   <meta property="og:site_name" content="{{ config.site_name }}">
   <meta property="og:title" content="{{ title }}">
   <meta property="og:description" content="{{ description }}">
   <meta property="og:url" content="{{ page.canonical_url if page else config.site_url }}">
   <meta property="og:image" content="{{ image }}">
+  {% if not own_image %}
   <meta property="og:image:width" content="1280">
   <meta property="og:image:height" content="640">
+  {% endif %}
   <meta name="twitter:card" content="summary_large_image">
   <meta name="twitter:title" content="{{ title }}">
   <meta name="twitter:description" content="{{ description }}">
@@ -34,6 +39,22 @@
   {% if config.extra.google_site_verification %}
   <meta name="google-site-verification" content="{{ config.extra.google_site_verification }}">
   {% endif %}
+  {% if guide %}
+  <script type="application/ld+json">
+  {
+    "@context": "https://schema.org",
+    "@type": "TechArticle",
+    "headline": {{ own_title | striptags | tojson }},
+    "description": {{ description | tojson }},
+    "image": {{ image | tojson }},
+    "datePublished": "{{ page.meta.date }}",
+    "dateModified": "{{ page.meta.updated or page.meta.date }}",
+    "author": {"@type": "Person", "name": {{ config.site_author | tojson }}, "url": "https://github.com/melih-unsal"},
+    "publisher": {"@type": "Organization", "name": "nightskill", "url": "{{ config.site_url }}"},
+    "mainEntityOfPage": "{{ page.canonical_url }}"
+  }
+  </script>
+  {% else %}
   <script type="application/ld+json">
   {
     "@context": "https://schema.org",
@@ -48,4 +69,5 @@
     "offers": {"@type": "Offer", "price": "0", "priceCurrency": "USD"}
   }
   </script>
+  {% endif %}
 {% endblock %}
