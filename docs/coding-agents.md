@@ -126,3 +126,6 @@ To add an app you learned, run `nightskill hub publish APP`: it checks the folde
 sessions), then opens a pull request with your GitHub name on the tools. An app the hub already has is combined
 with yours, not replaced. See [Share what you learned](cli.md#share-what-you-learned).
 
+## Guides
+
+[What too many MCP tools cost](guides/mcp-tool-definitions-cost.md), [test an MCP server](guides/test-mcp-server.md) and [set permissions for its tools](guides/mcp-tool-permissions.md).

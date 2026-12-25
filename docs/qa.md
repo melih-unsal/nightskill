@@ -61,3 +61,7 @@ The exit code is 1 when there is a finding at `--fail-on` or worse (`high` by de
 ```
 
 QA mode tests web apps. For a desktop app, `nightskill heal APP --check-only` tests its learned tools.
+
+## Guide
+
+[Find broken links and console errors in CI](guides/find-broken-links-console-errors-ci.md) has a 35 line script for the simple cases, and what it misses.

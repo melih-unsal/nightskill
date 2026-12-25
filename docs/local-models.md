@@ -61,3 +61,7 @@ leave it running (it continues where it stopped: run the same command again). On
 tools ship, so a good split is a local model for exploring and the memory jobs and a cloud model for `codegen`
 (`NIGHTSKILL_ROLE_CODEGEN=ANTHROPIC.MEDIUM`). If you measure another machine or model, a pull request that
 adds a row is welcome.
+
+## Guide
+
+[How fast is Ollama without a GPU for an agent?](guides/local-models-for-agents.md) has the prompt sizes and step times.

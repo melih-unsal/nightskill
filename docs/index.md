@@ -44,6 +44,8 @@ uv tool install "nightskill[lite]" && nightskill learn https://your.app --lite -
   <div><b>4</b><span>desktops: Linux, Windows, macOS, web</span></div>
 </div>
 
+[32 guides](guides/index.md) on automating apps, with tested code and our own measurements: web forms from a CSV, Playwright errors, what browser agents cost, desktop apps without an API.
+
 ## See it work
 
 Every video is a real run, sped up where the agents work.

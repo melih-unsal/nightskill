@@ -305,3 +305,7 @@ checkout of nightskill, or with `NIGHTSKILL_DATA_DIR` set, it is in `jobs/` of t
 So that a job can be saved afterwards, each app keeps its calls of the last day with their results in
 `outputs/APP/mcp_server/calls.jsonl`. Only your user can read the file, it never leaves the computer and is not shared with the
 hub. `nightskill policy APP --no-audit` turns it off together with the audit log, `NIGHTSKILL_KEEP_CALLS=0` turns off only this.
+
+## Guides
+
+[Run an agent's task again without the LLM](guides/run-agent-task-without-llm.md) and [turn a Claude Code browser session into a script](guides/claude-code-browser-session-to-script.md) show the same idea by hand, with the time and cost of each way.
