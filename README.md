@@ -46,6 +46,11 @@ reads the session. [How it works, and what stays on your computer](https://melih
 
 ## Send it to others
 
+<p align="center">
+  <img src="docs/videos/share.gif" alt="Real runs: Claude Code looks up a forecast on weather.gov once, in 15 seconds for $0.009; nightskill job share makes a link of it; a second, clean install with no Claude and no API key opens the link, sees the steps, says yes and gets the forecast for another city in 5 seconds for $0, then for the 10 stops of trip.csv in 31 seconds" width="100%">
+  <br><sub>Claude does it once, then it is a link that others run for $0. Real runs on weather.gov, sped up where it says so. <a href="docs/videos/share.mp4">The 51 second video</a></sub>
+</p>
+
 ```bash
 nightskill job share city-forecast             # a link. The job is in the link itself, nothing is uploaded
 nightskill run LINK city="Austin, TX"          # on any computer: no Claude, no API key, no model
