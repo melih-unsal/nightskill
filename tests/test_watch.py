@@ -468,6 +468,35 @@ def test_a_job_that_changes_something_has_to_see_that_it_was_done(tmp_path, afte
     assert well or "nothing that is read says that it was done" in wrong[0]
 
 
+def test_a_site_that_was_only_on_the_way_is_no_part_of_an_order(tmp_path):
+    a, b = "https://a.example/", "https://b.example/"
+    seen = watch.sessions(session(tmp_path, [
+        ("navigate", f"await page.goto('{b}');", b, "- text: About us 77"), ("navigate", f"await page.goto('{a}');", a, "- text: Cart"),
+        ("click", "await page.getByRole('button', { name: 'Finish' }).click();", a, "- text: Done 32")], "Order it", "Done, 32"))[-1]
+    said = dict(inputs=[], lines=[], skip=[0], answer="Done, <<sum>>", reads=[watch.Read(step=2, pattern=r"Done (?P<sum>\d+)")])
+    job, wrong = watch.assemble(seen, reading(**said))
+    assert wrong == [] and len(job.steps) == 2
+    seen.answer = "Done, 32, and the other site says 77"
+    assert "b.example" in watch.assemble(seen, reading(**said))[1][0]
+
+
+def test_a_key_pressed_on_the_page_goes_to_the_field_it_was_typed_in(tmp_path):
+    seen, = watch.sessions(session(tmp_path, [
+        ("navigate", "await page.goto('https://a.example/');", "https://a.example/", "- text: x"),
+        ("press_key", "// Press Enter\nawait page.keyboard.press('Enter');", "https://a.example/", "- text: y")], "Look", "y"))
+    assert seen.steps[1].line == "await page.locator('*:focus').press('Enter');" and not seen.unknown
+
+
+def test_an_answer_in_the_agents_own_words_is_the_same_answer(weather):
+    seen = watch.sessions(weather)[-1]
+    job = web_job.WebJob("x", "x", "x", [], [{"step": 0, "pattern": "x"}], "<<day>>")
+    long = "Partly sunny, with a high near 54. South wind 5 to 9 mph becoming light."
+    seen.answer = "Friday: partly sunny, high near 54, south wind 5 to 9 mph."
+    assert watch._against(seen, [{"day": long}], job, [[{"day": long}]], {}, True) == []
+    seen.answer = "Friday: rain all day, high 40, no wind."
+    assert "not what the agent answered" in watch._against(seen, [{"day": long}], job, [[{"day": long}]], {}, True)[0]
+
+
 async def test_what_went_on_from_an_open_page_is_no_job(tmp_path):
     seen, = watch.sessions(session(tmp_path, [("click", "await page.getByText('Next').click();", "https://a.example/", "- text: x")], "Next", "x"))
     with pytest.raises(web_job.WebJobError, match="open already"):
@@ -549,3 +578,26 @@ async def test_a_job_that_was_refused_says_what_the_site_says(tmp_path, monkeypa
         assert web_job.row_failed(job, e.value) == "unsure"
     finally:
         await browser.close()
+
+
+SHOPPING = [("navigate", "goto('https://s.example/')", "/", "- text: Sign in"), ("type", "getByLabel('User').fill('ada')", "/", ""),
+            ("click", "getByRole('button', { name: 'Login' }).click()", "/items", "- text: Cart 0"),
+            ("click", "getByRole('button', { name: 'Add lamp' }).click()", "/items", "- text: Cart 1"),
+            ("click", "getByRole('button', { name: 'Remove lamp' }).click()", "/items", "- text: Cart 0"),
+            ("navigate", "goto('https://s.example/items')", "/items", "- text: Cart 0"),
+            ("click", "getByRole('button', { name: 'Add chair' }).click()", "/items", "- text: Cart 1"),
+            ("click", "getByRole('link', { name: 'Checkout' }).click()", "/pay", "- text: Your name"),
+            ("type", "getByLabel('Name').fill('Ada')", "/pay", ""),
+            ("click", "getByRole('button', { name: 'Finish' }).click()", "/done", "- text: Thank you")]
+
+
+@pytest.mark.parametrize("skip, needs", [
+    ([], None), ([3, 4], None), ([3, 4, 5], None),  # put in and taken out again
+    ([3], 3), ([4], 4), ([6], 6), ([8], 8), ([9], 9), ([2], 2),
+    ([0, 1, 2, 3, 4], 2),  # what comes after the login opens by its address, but only for one who is logged in
+])
+def test_a_step_that_an_order_needs_is_not_left_out(tmp_path, skip, needs):
+    seen = watch.sessions(session(tmp_path, [(tool, f"await page.{line};", "https://s.example" + url, page) for tool, line, url, page in SHOPPING],
+                                  "Order the chair", "Thank you"))[-1]
+    wrong = watch._needed(seen, watch._kept(seen, set(skip)))
+    assert not wrong if needs is None else any(f"leaves out step {needs} " in w for w in wrong), wrong

@@ -19,7 +19,9 @@ line.
   a filter: <<product|slug>> ("Blue Desk" -> "blue-desk"), <<name|first>>, <<name|rest>>, <<x|lower>>, <<x|upper>>, <<x|digits>>.
   Where a click chose a suggestion or a row that holds the input and more ("Rome, Italy (City of"), write only the input: the
   first one that shows it is taken, for example getByText('<<city>>').
-- `skip`: steps that did not help: a wrong page, a menu opened and left.
+- `skip`: every step that the result does not need. The job is to get there on the shortest way: leave out a wrong page, a menu
+  opened and left, a look at something else on the way, a thing that was put in and taken out again, a form that was filled and left. Also
+  when the request asked for such a thing on the way, as long as the answer is about the end of it.
 - `reads`: where the answer is. `pattern` is a Python regular expression over the page's text, which has one control or text per
   line, exactly as you see it (`cell "Euro"` on a line, `link "0.89"` on the next). Use \n between lines. Give what is wanted a
   named group: (?P<rate>[\d.]+). Anchor it on the words around it that stay the same for any input, never on this time's values:
