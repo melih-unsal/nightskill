@@ -63,6 +63,7 @@ extra_css:
 extra_javascript:
   - assets/pipeline.js
   - assets/hub.js
+  - assets/share.js
 
 # Builds the Hub page from outputs/hub.json (docs/hooks/hub_page.py).
 hooks:
@@ -165,6 +166,7 @@ nav:
       - Use with coding agents: coding-agents.md
       - Run a tool for a whole table: tables.md
       - "One command, no model": jobs.md
+      - "Share a job": share.md
       - Safety: safety.md
       - Export to other formats: export.md
       - Slack, WhatsApp and Telegram: chat.md

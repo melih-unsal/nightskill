@@ -299,6 +299,8 @@ nightskill job delete NAME           delete it; the tools stay
 
 `run` also prints what the job only looked up, and not what a later step used.
 
+To give a job in a website to others, [make a link of it](share.md): `nightskill job share NAME`.
+
 A job is a text file, `~/.nightskill/jobs/NAME.yaml`, that you can read, change and copy to another computer with the same tools. In a
 checkout of nightskill, or with `NIGHTSKILL_DATA_DIR` set, it is in `jobs/` of that data folder.
 
