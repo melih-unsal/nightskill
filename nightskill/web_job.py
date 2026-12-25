@@ -1,0 +1,415 @@
+"""A job in a website as data, and its run with no model: open a page, fill, click, read the answer off the page.
+
+It is what `watch.py` makes of something an agent did once with its own browser tools. The steps are the agent's own, with inputs
+in them (`<<city>>`). What the job reads are patterns over the page's text as the accessibility tree gives it, and the
+answer is a sentence with their values. A job file never holds a password: that is `<<login.password>>`, from the saved logins."""
+
+from __future__ import annotations
+
+import asyncio
+import contextlib
+import json
+import os
+import re
+import time
+from collections.abc import Callable
+from dataclasses import asdict, dataclass, field, replace
+from pathlib import Path
+from typing import Any
+from urllib.parse import quote, quote_plus, urlparse
+
+from nightskill.js_steps import Call, NotUnderstood, Regex, parse, texts
+
+HOLE = re.compile(r"<<\s*([\w.]+)\s*(?:\|\s*(\w+)\s*)?>>")
+WAIT_S = 12.0  # for a control or a text to show
+LEADS_S = 3.0  # for a control that may not be needed
+READY_S = 5.0  # for a page's own code, before the first click or key in it
+MOMENT_S = 1.2  # a slow job's pause
+FILTERS: dict[str, Callable[[str], str]] = {
+    "slug": lambda v: re.sub(r"[^a-z0-9]+", "-", v.lower()).strip("-"), "lower": str.lower, "upper": str.upper,
+    "url": lambda v: quote(v, safe=""), "plus": quote_plus, "first": lambda v: v.split(" ")[0],
+    "rest": lambda v: v.partition(" ")[2], "digits": lambda v: re.sub(r"\D", "", v)}
+ACTS = re.compile(r"\b(send|submit|post|publish|save|add|create|order|buy|pay|checkout|finish|book|confirm|delete|remove|"
+                  r"update|apply|register|sign ?up|place)\b", re.I)
+
+
+class WebJobError(ValueError):
+    """The job cannot be made or run; the text says why. `page`: the text of the page where it stopped, `at`: its step."""
+
+    page = ""
+    at = -1
+
+
+def _stopped(why: str, page: str) -> WebJobError:
+    exc = WebJobError(why)
+    exc.page = page
+    return exc
+
+
+@dataclass
+class WebJob:
+    name: str
+    description: str
+    site: str
+    steps: list[str]  # lines of Playwright code with inputs in them
+    reads: list[dict[str, Any]]  # {"step", "pattern", "many"?, "limit"?}
+    answer: str  # "1 USD is <<rate>> EUR"; with `many` reads: the line above the list
+    line: str = ""  # one line for each record of the read with `many`
+    inputs: dict[str, dict[str, Any]] = field(default_factory=dict)  # name -> {"description", "example"}
+    acts: bool = False  # it changes something on the site
+    slow: bool = False  # the site needs a moment after a page opens and between typing and Enter
+    tried: bool = False  # it gave the agent's own answer when it was run
+    was: dict[str, Any] = field(default_factory=dict)  # what the agent took: {"seconds", "usd"}
+
+    def as_dict(self) -> dict[str, Any]:
+        return {"kind": "web", **{k: v for k, v in asdict(self).items() if v not in ("", None, {}, [])}}
+
+
+def from_dict(data: dict[str, Any]) -> WebJob:
+    return WebJob(**{k: v for k, v in data.items() if k in WebJob.__dataclass_fields__})
+
+
+def fill(text: str, values: dict[str, str], change: Callable[[str], str] = lambda v: v) -> str:
+    """The text with its inputs in it."""
+    def one(m: re.Match[str]) -> str:
+        if m.group(1) not in values:
+            raise WebJobError(f"there is no input {m.group(1)}")
+        if m.group(2) and m.group(2) not in FILTERS:
+            raise WebJobError(f"there is no filter {m.group(2)}: {', '.join(FILTERS)}")
+        v = str(values[m.group(1)])
+        return change(FILTERS[m.group(2)](v) if m.group(2) else v)
+    return HOLE.sub(one, text)
+
+
+def filled(line: str, values: dict[str, str]) -> list[Call]:
+    """A step's calls with the inputs in them. An input goes into the texts of the step, so it can never become code."""
+    calls = parse(line)
+    if calls[0][0] == "goto":
+        return texts(calls, lambda t: fill(t, values, lambda v: v if "%" in v else quote(v, safe="")))
+    if calls[-1][0] == "evaluate":  # a function: the input only inside its quotes
+        return texts(calls, lambda t: fill(t, values, lambda v: json.dumps(v)[1:-1].replace("'", "\\'").replace("`", "\\`")))
+    return texts(calls, lambda t: fill(t, values))
+
+
+def plain(snapshot: str) -> str:
+    """The text of a page, a control or a text in each line: `cell "Euro"`, `link "0.89"`, `heading "Rates"`."""
+    out = []
+    for raw in snapshot.splitlines():
+        line = re.sub(r"^\s*- ", "", raw)
+        if re.match(r"""^'.*'(:.*)?$""", line):
+            line = re.sub(r"^'(.*)'(:.*)?$", lambda m: m.group(1).replace("''", "'") + (m.group(2) or ""), line)
+        line = re.sub(r" \[(?:ref=\w+|cursor=\w+|active)\]", "", line).rstrip()
+        line = re.sub(r"^(?:generic|text|paragraph|strong|emphasis)(?: \[[^\]]*\])?(:\s*|$)", "", line)
+        line = re.sub(r":$", "", line)
+        if re.match(r'^".*"$', line):
+            line = line[1:-1].replace('\\"', '"')
+        line = re.sub(r"^/url: ", "url: ", line)
+        if line.strip():
+            out.append(line.strip())
+    return "\n".join(out)
+
+
+def find(text: str, read: dict[str, Any], values: dict[str, str]) -> list[dict[str, str]]:
+    """What a read finds in a page's text: the named groups of its pattern, once or for each match."""
+    rx = re.compile(fill(read["pattern"], values, re.escape), re.M)
+    found = [{k: re.sub(r"\s+", " ", v or "").strip() for k, v in m.groupdict().items()} for m in rx.finditer(text)]
+    if not read.get("many"):
+        return found[:1]
+    limit = fill(str(read.get("limit") or ""), values)
+    return found[:int(limit)] if limit.isdigit() else found
+
+
+def say(job: WebJob, reads: list[list[dict[str, str]]], values: dict[str, str]) -> str:
+    """The answer in words."""
+    one = dict(values)
+    rows: list[dict[str, str]] = []
+    for read, found in zip(job.reads, reads, strict=True):
+        if read.get("many"):
+            rows += found
+        elif found:
+            one.update(found[0])
+    lines = [fill(job.answer, one)] if job.answer else []
+    return "\n".join([*lines, *(fill(job.line, {**one, **r, "n": str(n)}) for n, r in enumerate(rows, 1))]).strip()
+
+
+# The run ---------------------------------------------------------------------------------------------------------
+
+
+def _args(options: Any) -> dict[str, Any]:
+    names = {"hasText": "has_text", "hasNotText": "has_not_text", "includeHidden": "include_hidden", "clickCount": "click_count"}
+    keep = {"name", "exact", "hasText", "hasNotText", "level", "checked", "pressed", "selected", "expanded", "disabled", "button",
+            "clickCount", "modifiers", "includeHidden"}
+    return {names.get(k, k): _plain(v) for k, v in options.items() if k in keep} if isinstance(options, dict) else {}
+
+
+def _plain(v: Any) -> Any:
+    return re.compile(v.pattern, re.I if "i" in v.flags else 0) if isinstance(v, Regex) else v
+
+
+FINDS = {"locator": "locator", "getByRole": "get_by_role", "getByText": "get_by_text", "getByLabel": "get_by_label",
+         "getByPlaceholder": "get_by_placeholder", "getByTestId": "get_by_test_id", "getByTitle": "get_by_title",
+         "getByAltText": "get_by_alt_text", "filter": "filter", "frameLocator": "frame_locator", "nth": "nth"}
+DOES = {"click": "click", "dblclick": "dblclick", "fill": "fill", "press": "press", "pressSequentially": "press_sequentially",
+        "selectOption": "select_option", "check": "check", "uncheck": "uncheck", "setChecked": "set_checked", "hover": "hover",
+        "clear": "clear"}
+
+
+def understood(line: str) -> bool:
+    """Whether a step can be run here."""
+    try:
+        calls = parse(line)
+    except NotUnderstood:
+        return False
+    if len(calls) == 1:
+        return calls[0][0] in ("goto", "goBack", "reload", "evaluate")
+    return calls[-1][0] in DOES and all(n in FINDS or n in ("first", "last", "contentFrame") for n, _ in calls[:-1])
+
+
+async def _do(page: Any, calls: list[Call], wait: float = WAIT_S) -> Any:
+    name, args = calls[-1]
+    if len(calls) == 1:
+        if name == "goto":
+            await page.goto(args[0], wait_until="commit")
+        elif name == "evaluate":
+            until = time.monotonic() + wait
+            while True:
+                try:
+                    return await page.evaluate(args[0])
+                except Exception:  # noqa: BLE001 - what it asks for is not on the page yet
+                    if time.monotonic() > until:
+                        raise
+                    await page.wait_for_timeout(60)
+        elif name == "goBack":
+            await page.go_back(wait_until="commit")
+        else:
+            await page.reload(wait_until="commit")
+        return None
+    at = page
+    for n, a in calls[:-1]:
+        if n in ("first", "last"):
+            at = getattr(at, n)
+        elif n == "contentFrame":
+            at = at.content_frame
+        else:
+            options = _args(a[-1]) if a and isinstance(a[-1], dict) else {}
+            at = getattr(at, FINDS[n])(*[_plain(x) for x in a if not isinstance(x, dict)], **options)
+    if not any(n in ("first", "last", "nth") for n, _ in calls[:-1]):
+        # Several of that name: the one a person sees first.
+        at = at.filter(visible=True).first if hasattr(at, "filter") else at
+    options = _args(args[-1]) if args and isinstance(args[-1], dict) else {}
+    await getattr(at, DOES[name])(*[_plain(x) for x in args if not isinstance(x, dict)], timeout=wait * 1000, **options)
+    return None
+
+
+class Browser:
+    """One browser that stays open between runs: a run takes a window of its own in it."""
+
+    def __init__(self, headless: bool = True) -> None:
+        self.headless, self._pw, self._browser = headless, None, None
+
+    async def context(self, site: str = "") -> Any:
+        from playwright.async_api import async_playwright
+
+        if self._browser is None or not self._browser.is_connected():
+            self._pw = self._pw or await async_playwright().start()
+            self._browser = await self._pw.chromium.launch(headless=self.headless, args=["--blink-settings=imagesEnabled=false"]
+                                                            if self.headless else [])
+        from nightskill.sessions import lookup
+
+        return await self._browser.new_context(viewport={"width": 1280, "height": 800}, storage_state=lookup(site))
+
+    async def close(self) -> None:
+        if self._browser is not None:
+            await self._browser.close()
+        if self._pw is not None:
+            await self._pw.stop()
+        self._browser = self._pw = None
+
+
+def values_of(job: WebJob, given: dict[str, str]) -> dict[str, str]:
+    """The inputs of a run: what was given, else what the agent used."""
+    if unknown := [k for k in given if k not in job.inputs]:
+        raise WebJobError(f"{job.name} has no input {', '.join(unknown)}: {', '.join(job.inputs) or 'it takes none'}")
+    values = {k: str(given.get(k, v.get("example", ""))) for k, v in job.inputs.items()}
+    if any("<<login." in s for s in job.steps):
+        from nightskill.credentials import lookup
+
+        login = lookup(job.site)
+        if not login:
+            raise WebJobError(f"the login of {job.site} is not saved: nightskill credentials set {job.site}")
+        values |= {"login.user": login["username"], "login.password": login["password"]}
+    return values
+
+
+def branches(job: WebJob) -> list[list[int]]:
+    """The steps in groups that do not need each other, so they can run at the same time: other sites, or pages that are only
+    opened and read. A job that changes something keeps the order of its steps."""
+    groups: list[list[int]] = []
+    seen: dict[str, bool] = {}  # host -> only opened and read until now
+    host = ""
+    for n, line in enumerate(job.steps):
+        calls = parse(line)
+        if calls[0][0] == "goto":
+            to = urlparse(str(calls[0][1][0])).netloc
+            if not groups or (not job.acts and seen.get(to, True)):
+                groups.append([])
+            host = to
+        elif not groups:
+            groups.append([])
+        groups[-1].append(n)
+        seen[host] = seen.get(host, True) and calls[0][0] in ("goto", "evaluate")
+    return groups
+
+
+async def run(job: WebJob, given: dict[str, str], browser: Browser, tell: Callable[[int, str], None] = lambda n, line: None,
+              needless: set[int] | None = None) -> str:
+    """Does the job once and gives its answer. `needless` gets the steps that turned out not to be needed."""
+    values = values_of(job, given)
+    context = await browser.context(job.site)
+    reads: list[list[dict[str, str]]] = [[] for _ in job.reads]
+    at_once, now = asyncio.Semaphore(4), [-1]
+
+    async def branch(steps: list[int]) -> None:
+        async with at_once:
+            page, fresh = await context.new_page(), True
+            for n in steps:
+                tell(n, job.steps[n])
+                now[0] = max(now[0], n)
+                does = parse(job.steps[n])[-1][0]
+                if does == "goto":
+                    fresh = True
+                elif does != "evaluate":
+                    if fresh:  # typed before the page's own code is there, a search box does nothing
+                        await _ready(page)
+                    if job.slow and (fresh or does == "press"):
+                        await page.wait_for_timeout(MOMENT_S * 1000)
+                    fresh = does == "click"
+                got = await _step(page, job, n, values, needless if needless is not None else set())
+                for i, read in enumerate(job.reads):
+                    if read["step"] == n:
+                        reads[i] = await _read(page, job.steps[n], got, read, values)
+
+    try:
+        async with asyncio.TaskGroup() as tasks:
+            for steps in branches(job):
+                tasks.create_task(branch(steps))
+        return say(job, reads, values)
+    except* WebJobError as many:
+        many.exceptions[0].at = now[0]
+        raise many.exceptions[0] from None
+    finally:
+        await context.close()
+
+
+async def _ready(page: Any) -> None:
+    try:
+        await page.wait_for_load_state("load", timeout=READY_S * 1000)
+    except Exception:  # noqa: BLE001, S110 - an advertisement that never ends: go on
+        pass
+
+
+async def _step(page: Any, job: WebJob, n: int, values: dict[str, str], needless: set[int]) -> Any:
+    """One step. A click that only leads on is left out when its control does not come and what is read after it is there."""
+    line = job.steps[n]
+    calls = filled(line, values)
+    try:
+        after = [r for r in job.reads if r["step"] == n]
+        if calls[-1][0] == "click" and after and not acts(line):
+            try:
+                return await _do(page, calls, LEADS_S)
+            except Exception:  # noqa: BLE001 - not there: is it needed?
+                text = plain(await page.aria_snapshot(mode="ai"))
+                if all(find(text, r, values) for r in after):
+                    needless.add(n)
+                    return None
+                missed = next(r["pattern"] for r in after if not find(text, r, values))
+                raise _stopped(f"step {n + 1} has nothing to click ({line.strip()[:90]}), and the page does not show "
+                               f"{missed[:200]}", text) from None
+        return await _do(page, calls)
+    except WebJobError:
+        raise
+    except Exception as exc:  # noqa: BLE001 - whatever stopped it, the step is named
+        raise WebJobError(f"step {n + 1} did not work ({line.strip()[:90]}): {str(exc).splitlines()[0][:160]}") from exc
+
+
+def acts(line: str) -> bool:
+    """Whether a click's own words say that it changes something."""
+    calls = parse(line)
+    return calls[-1][0] in ("click", "dblclick") and ACTS.search(re.sub(r"[-_]", " ", json.dumps(calls[:-1], default=str))) is not None
+
+
+def without(job: WebJob, needless: set[int]) -> WebJob:
+    """The job without some of its steps."""
+    kept = [n for n in range(len(job.steps)) if n not in needless]
+    reads = [{**r, "step": max(k for k, n in enumerate(kept) if n <= r["step"])} for r in job.reads]
+    return replace(job, steps=[job.steps[n] for n in kept], reads=reads)
+
+
+async def _read(page: Any, line: str, got: Any, read: dict[str, Any], values: dict[str, str]) -> list[dict[str, str]]:
+    """Looks until what is read is there. A list is there once two looks give the same one."""
+    until, before, before_text = time.monotonic() + WAIT_S, None, ""
+    does, patience = parse(line)[-1][0], 0.25
+    again = does == "evaluate"
+    if does not in ("evaluate", "goto"):  # a look at a page that is just leaving takes a second
+        with contextlib.suppress(Exception):
+            await page.wait_for_load_state("domcontentloaded", timeout=READY_S * 1000)
+    while True:
+        try:
+            text = as_text(got) if again else plain(await page.aria_snapshot(mode="ai", timeout=patience * 1000))
+        except Exception:  # noqa: BLE001 - the page is just changing
+            text, patience = before_text, min(patience * 2, 4.0)
+        before_text = text
+        found = find(text, read, values)
+        if found and (not read.get("many") or found == before):
+            return found
+        if time.monotonic() > until:
+            raise _stopped(f"the page does not show what this job reads: {read['pattern'][:200]}", text)
+        before = found
+        await page.wait_for_timeout(60)
+        if again:
+            got = (await _do(page, filled(line, values)))
+
+
+def as_text(result: Any) -> str:
+    return result if isinstance(result, str) else json.dumps(result, indent=2, ensure_ascii=False)
+
+
+def save(job: WebJob) -> Path:
+    import yaml
+
+    from nightskill import jobs
+
+    file = jobs.path(job.name)
+    file.parent.mkdir(parents=True, exist_ok=True)
+    tmp = file.with_name(f".{file.name}.{os.getpid()}")
+    with os.fdopen(os.open(tmp, os.O_WRONLY | os.O_CREAT | os.O_TRUNC, 0o600), "w", encoding="utf-8") as f:
+        yaml.safe_dump(job.as_dict(), f, sort_keys=False, allow_unicode=True, width=130)
+    os.replace(tmp, file)
+    return file
+
+
+def load(name: str) -> WebJob | None:
+    """The job of that name when it is one in a website."""
+    import yaml
+
+    from nightskill import jobs
+
+    try:
+        data = yaml.safe_load(jobs.path(name).read_text(encoding="utf-8"))
+        return from_dict(data) if isinstance(data, dict) and data.get("kind") == "web" else None
+    except (OSError, jobs.JobError):
+        return None
+    except (yaml.YAMLError, TypeError) as exc:
+        raise WebJobError(f"{jobs.path(name)} is not a job: {str(exc).splitlines()[0]}") from None
+
+
+def names() -> list[str]:
+    from nightskill import jobs
+
+    return [n for n in jobs.names() if load(n)]
+
+
+def told(job: WebJob) -> list[str]:
+    """The job for a person: its steps as Playwright code, and what it reads."""
+    out = [f"{n}. {re.sub(r'^await page[.]', '', s).rstrip(';')}" for n, s in enumerate(job.steps, 1)]
+    return out + [f"   reads after step {r['step'] + 1}: {r['pattern']}" for r in job.reads]

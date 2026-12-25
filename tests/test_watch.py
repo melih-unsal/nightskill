@@ -1,0 +1,332 @@
+"""What an agent did in its browser becomes a job: the steps are read as data, checked, and run without a model."""
+
+from __future__ import annotations
+
+import http.server
+import json
+import threading
+import time
+from pathlib import Path
+
+import pytest
+
+from nightskill import watch, web_job
+from nightskill.js_steps import NotUnderstood, Regex, parse, statements
+
+SHOP = """<html><body><form action="/result"><label>City <input name="city" aria-label="City"></label>
+<label>Password <input type="password" name="pw" aria-label="Password"></label><button>Search</button></form></body></html>"""
+TEMPS = {"Rome": 21, "Oslo": 3}
+
+
+# Playwright code as data
+
+
+def test_a_step_is_read_without_running_it():
+    line = "await page.getByRole('textbox', { name: 'It\\'s \"here\"', exact: true }).nth(2).fill('a (b) \\u0041');"
+    assert parse(line) == [("getByRole", ["textbox", {"name": 'It\'s "here"', "exact": True}]), ("nth", [2]), ("fill", ["a (b) A"])]
+    assert parse("await page.getByText(/total: \\d+/i).click();")[0] == ("getByText", [Regex("total: \\d+", "i")])
+
+
+@pytest.mark.parametrize("line", ["await page.click(process.env.HOME);", "await other.goto('x');", "await page.goto(`${x}`);",
+                                  "await page.goto('x'); evil()", "for (;;) {}"])
+def test_what_is_more_than_a_step_is_refused(line):
+    with pytest.raises(NotUnderstood):
+        parse(line)
+
+
+def test_several_steps_in_one_block():
+    assert len(statements("await page.goto('a');\nawait page.evaluate('() => {\\n return 1 }');\nawait page.goto('b');")) == 3
+
+
+# inputs in steps
+
+
+def test_an_input_goes_into_the_text_and_never_into_the_code():
+    calls = web_job.filled("await page.getByLabel('City').fill('<<city>>');", {"city": "x'); evil('"})
+    assert calls == [("getByLabel", ["City"]), ("fill", ["x'); evil('"])]
+    assert web_job.filled("await page.goto('https://a.example/?q=<<q>>&n=1');", {"q": "a&b c"})[0][1] == ["https://a.example/?q=a%26b%20c&n=1"]
+
+
+def test_filters_and_unknown_names():
+    assert web_job.fill("<<p|slug>> <<n|first>> <<n|rest>>", {"p": "Blue Desk (Oak)", "n": "Ada B Park"}) == "blue-desk-oak Ada B Park"
+    with pytest.raises(web_job.WebJobError, match="no input x"):
+        web_job.fill("<<x>>", {})
+
+
+def test_a_click_that_changes_something_is_known_by_its_words():
+    assert web_job.acts("await page.locator('[data-test=\"add-to-cart-x\"]').click();")
+    assert web_job.acts("await page.getByRole('button', { name: 'Save' }).click();")
+    assert not web_job.acts("await page.getByText('Rome').click();")
+
+
+def test_other_sites_run_at_the_same_time_but_not_when_something_is_changed():
+    job = web_job.WebJob("j", "", "a.example", ["await page.goto('https://a.example/');", "await page.getByText('x').click();",
+                                                "await page.goto('https://a.example/2');", "await page.goto('https://b.example/');"], [], "")
+    assert web_job.branches(job) == [[0, 1, 2], [3]]
+    job.acts = True
+    assert web_job.branches(job) == [[0, 1, 2, 3]]
+
+
+def test_the_page_as_text():
+    snapshot = "- generic [ref=e1]:\n  - cell \"Euro\" [ref=e2]\n  - link \"0.89\" [ref=e3] [cursor=pointer]:\n    - /url: /graph\n  - text: Done"
+    assert web_job.plain(snapshot) == 'cell "Euro"\nlink "0.89"\nurl: /graph\nDone'
+
+
+# a session of an agent
+
+
+def session(tmp_path: Path, steps: list[tuple[str, str, str, str]], asked: str, answer: str | None) -> Path:
+    """A session file as Claude Code writes it. A step: the tool, its code, the page's address, its snapshot."""
+    at = iter(range(100))
+
+    def entry(kind: str, content: object, **more: object) -> str:
+        return json.dumps({"type": kind, "timestamp": f"2026-12-24T10:00:{next(at):02d}Z", "cwd": str(tmp_path),
+                           "message": {"content": content, **more}})
+    lines = [entry("user", asked)]
+    for n, (tool, code, url, page) in enumerate(steps):
+        lines.append(entry("assistant", [{"type": "tool_use", "id": f"t{n}", "name": f"mcp__playwright__browser_{tool}", "input": {}}],
+                           stop_reason="tool_use"))
+        result = f"### Ran Playwright code\n```js\n{code}\n```\n### Page\n- Page URL: {url}\n"
+        lines.append(entry("user", [{"type": "tool_result", "tool_use_id": f"t{n}", "content": [
+            {"type": "text", "text": result + (f"### Snapshot\n```yaml\n{page}\n```\n" if page else "")}]}]))
+    if answer is not None:
+        lines.append(entry("assistant", [{"type": "text", "text": answer}], stop_reason="end_turn"))
+    file = tmp_path / "s1.jsonl"
+    file.write_text("\n".join(lines))
+    return file
+
+
+@pytest.fixture
+def site():
+    class Site(http.server.BaseHTTPRequestHandler):
+        def do_GET(self) -> None:
+            from urllib.parse import parse_qs, urlparse
+
+            q = parse_qs(urlparse(self.path).query)
+            city = (q.get("city") or ["?"])[0]
+            body = f"<h1>Weather in {city}</h1><p>High: {TEMPS.get(city, 0)} C</p>" if self.path.startswith("/result") else SHOP
+            self.send_response(200)
+            self.send_header("Content-Type", "text/html")
+            self.end_headers()
+            self.wfile.write(body.encode())
+
+        def log_message(self, *_: object) -> None:
+            pass
+    srv = http.server.ThreadingHTTPServer(("127.0.0.1", 0), Site)
+    threading.Thread(target=srv.serve_forever, daemon=True).start()
+    yield f"http://127.0.0.1:{srv.server_port}"
+    srv.shutdown()
+
+
+@pytest.fixture
+def weather(tmp_path, site):
+    return session(tmp_path, [
+        ("navigate", f"await page.goto('{site}/');", f"{site}/", '- textbox "City"'),
+        ("type", "await page.getByLabel('City').fill('Rome');", f"{site}/", ""),
+        ("click", "await page.getByRole('button', { name: 'Search' }).click();", f"{site}/result?city=Rome",
+         '- heading "Weather in Rome" [level=1]\n- paragraph: "High: 21 C"')], "What is the high in Rome?", "The high in Rome is 21 C.")
+
+
+def reading(**more: object) -> watch.Reading:
+    base = dict(name="high-of-city", description="The high of a city.", skip=[], changes=False, answer="The high in <<city>> is <<high>> C.",
+                inputs=[watch.In(name="city", value="Rome", description="a city", other="Oslo")],
+                lines=[watch.NewLine(step=1, line="await page.getByLabel('City').fill('<<city>>');")],
+                reads=[watch.Read(step=2, pattern=r"High: (?P<high>\d+) C")])
+    return watch.Reading(**{**base, **more})
+
+
+def test_a_session_is_read(weather):
+    seen, = watch.sessions(weather)
+    assert [s.line.split("(")[0] for s in seen.steps] == ["await page.goto", "await page.getByLabel", "await page.getByRole"]
+    assert seen.done and seen.answer.endswith("21 C.") and "High: 21 C" in seen.steps[2].text
+
+
+def test_an_agent_that_still_works_is_left_alone(tmp_path):
+    seen, = watch.sessions(session(tmp_path, [("navigate", "await page.goto('https://a.example/');", "https://a.example/", "- text: x")], "Look", None))
+    assert not seen.done
+
+
+async def test_the_job_is_tried_with_other_inputs_and_then_runs_without_a_model(weather):
+    asked = []
+
+    async def ask(system: str, text: str) -> watch.Reading:
+        asked.append(text)
+        return reading()
+    browser = web_job.Browser()
+    try:
+        job = await watch.learn(watch.sessions(weather)[-1], ask, browser=browser)
+        assert job.tried and not job.acts and len(asked) == 1
+        assert await web_job.run(job, {"city": "Oslo"}, browser) == "The high in Oslo is 3 C."
+        with pytest.raises(web_job.WebJobError, match="no input town"):
+            await web_job.run(job, {"town": "Oslo"}, browser)
+    finally:
+        await browser.close()
+
+
+async def test_a_pattern_that_only_fits_this_time_is_refused(weather, monkeypatch):
+    monkeypatch.setattr(web_job, "WAIT_S", 0.5)
+    answers = [reading(reads=[watch.Read(step=2, pattern=r"High: (?P<high>21) C")]), reading()]
+    told = []
+
+    async def ask(system: str, text: str) -> watch.Reading:
+        return answers.pop(0)
+    browser = web_job.Browser()
+    try:
+        job = await watch.learn(watch.sessions(weather)[-1], ask, told.append, browser)
+    finally:
+        await browser.close()
+    assert not answers and r"\d+" in job.reads[0]["pattern"]
+    assert any("it works for this time only" in t for t in told)
+
+
+@pytest.mark.parametrize("change, why", [
+    ({"lines": [watch.NewLine(step=1, line="await page.getByLabel('Town').fill('<<city>>');")]}, "but it was"),
+    ({"reads": [watch.Read(step=2, pattern=r"Low: (?P<high>\d+)")]}, "finds nothing"),
+    ({"reads": [watch.Read(step=2, pattern=r"(?:.*\n)*?a(?:.*\n)*?b(?:.*\n)*?(?P<high>\d+)")]}, "more than two places"),
+    ({"reads": []}, "nothing is read"),
+    ({"answer": "<<other>>"}, "there is no input other"),
+    ({"reads": [watch.Read(step=2, pattern=r"Weather in (?P<high>Ro)(?P<b>me)")]}, "The agent also gave 21"),
+])
+def test_what_the_model_says_is_checked_against_the_session(weather, change, why):
+    _, wrong = watch.assemble(watch.sessions(weather)[-1], reading(**change))
+    assert any(why in w for w in wrong), wrong
+
+
+async def test_a_job_that_changes_something_is_never_tried(weather, monkeypatch):
+    async def ran(*_: object, **__: object) -> str:
+        raise AssertionError("it was run")
+    monkeypatch.setattr(web_job, "run", ran)
+
+    async def ask(system: str, text: str) -> watch.Reading:
+        return reading(changes=True)
+    job = await watch.learn(watch.sessions(weather)[-1], ask, browser=web_job.Browser())
+    assert job.acts and not job.tried
+
+
+def test_every_site_the_agent_read_has_to_be_in_the_job(tmp_path):
+    file = session(tmp_path, [("navigate", "await page.goto('https://a.example/');", "https://a.example/", "- text: A 11"),
+                              ("navigate", "await page.goto('https://b.example/');", "https://b.example/", "- text: B 22")], "Both", "11 and 22")
+    _, wrong = watch.assemble(watch.sessions(file)[-1], reading(inputs=[], lines=[], answer="<<a>>",
+                                                               reads=[watch.Read(step=0, pattern=r"A (?P<a>\d+)")]))
+    assert any("nothing is read from b.example" in w for w in wrong)
+
+
+def test_what_a_script_of_the_agent_read_belongs_to_the_page_it_ran_on(tmp_path):
+    file = session(tmp_path, [("navigate", "await page.goto('https://a.example/');", "https://a.example/", "")], "Look", "11")
+    lines = file.read_text().replace('"done"', "").splitlines()
+    result = "### Result\n\"A 11\"\n### Ran Playwright code\n```js\nawait page.evaluate('() => document.title');\n```\n"
+    lines[-1:-1] = [json.dumps({"type": "assistant", "timestamp": "", "message": {"content": [
+        {"type": "tool_use", "id": "e", "name": "mcp__playwright__browser_evaluate", "input": {}}]}}),
+        json.dumps({"type": "user", "timestamp": "", "message": {"content": [{"type": "tool_result", "tool_use_id": "e", "content": result}]}})]
+    file.write_text("\n".join(lines))
+    last = watch.sessions(file)[-1].steps[-1]
+    assert (last.url, last.text) == ("https://a.example/", "A 11")
+
+
+def test_a_page_that_is_needed_later_is_no_detour():
+    a, b, look = "await page.goto('https://a.example/');", "await page.goto('https://b.example/');", "await page.evaluate('() => 1');"
+    seen = watch.Seen("s", "", [watch.Step(a, "https://a.example/"), watch.Step(b, "https://b.example/"),
+                                watch.Step(a, "https://a.example/"), watch.Step(look, "https://a.example/")])
+    assert watch._kept(seen, {2}) == [0, 1, 2, 3]
+    assert watch._kept(seen, {1, 2}) == [0, 3]
+
+
+async def test_a_password_stays_out_of_the_model_the_job_and_the_log(tmp_path, monkeypatch):
+    from nightskill import credentials
+
+    monkeypatch.setattr(credentials, "credentials_dir", lambda: tmp_path / "credentials")
+    file = session(tmp_path, [
+        ("navigate", "await page.goto('https://a.example/');", "https://a.example/", "- text: Hello"),
+        ("fill_form", "await page.getByLabel('User').fill('ada');\nawait page.getByLabel('Password').fill('tops3cret');", "https://a.example/", ""),
+        ("click", "await page.getByRole('button', { name: 'Go' }).click();", "https://a.example/in", "- text: Balance 17 tops3cret")],
+        "Sign in as ada with tops3cret. What is my balance?", "17")
+    texts = []
+
+    async def ask(system: str, text: str) -> watch.Reading:
+        texts.append(text)
+        return reading(inputs=[], lines=[], answer="<<b>>", changes=True, reads=[watch.Read(step=3, pattern=r"Balance (?P<b>\d+)")])
+    job = await watch.learn(watch.sessions(file)[-1], ask)
+    assert "tops3cret" not in texts[0] + json.dumps(job.as_dict())
+    assert "fill('<<login.password>>')" in job.steps[2] and credentials.lookup("https://a.example/") == {"username": "ada", "password": "tops3cret"}
+
+
+async def test_a_session_is_looked_at_once(weather, tmp_path, monkeypatch):
+    from nightskill import jobs
+
+    monkeypatch.setattr(jobs, "folder", lambda: tmp_path / "jobs")
+    monkeypatch.setattr(jobs, "folders", lambda: [tmp_path / "jobs"])
+    monkeypatch.setattr(watch, "files", lambda since: [weather])
+
+    class Reader:
+        def __init__(self) -> None:
+            self.spent = type("S", (), {"usd": 0.002})()
+
+        async def __call__(self, system: str, text: str) -> watch.Reading:
+            return reading()
+    monkeypatch.setattr(watch, "Reader", Reader)
+    assert [j.name for j in await watch.look(0, 1.0)] == ["high-of-city"]
+    assert await watch.look(0, 1.0) == [] and web_job.names() == ["high-of-city"]
+    assert watch.spent_today() == pytest.approx(0.002)
+    assert "The high of a city." in watch.known(watch.sessions(weather)[-1])
+
+
+async def test_no_more_is_spent_than_the_budget_of_the_day(weather, tmp_path, monkeypatch):
+    from nightskill import jobs
+
+    monkeypatch.setattr(jobs, "folder", lambda: tmp_path / "jobs")
+    monkeypatch.setattr(watch, "files", lambda since: [weather])
+    (tmp_path / "jobs" / ".watched").mkdir(parents=True)
+    (tmp_path / "jobs" / ".watched" / "old-0.json").write_text('{"usd": 0.3}')
+    said = []
+    assert await watch.look(0, 0.25, said.append) == [] and "$0.25 was spent" in said[0]
+
+
+async def test_the_server_offers_the_jobs(tmp_path, monkeypatch, site):
+    from fastmcp import Client
+
+    from nightskill import jobs
+
+    monkeypatch.setattr(jobs, "folder", lambda: tmp_path / "jobs")
+    monkeypatch.setattr(jobs, "folders", lambda: [tmp_path / "jobs"])
+    closed = []
+    monkeypatch.setattr(watch, "learn_apart", lambda: type("P", (), {"stdin": type("I", (), {"close": lambda self: closed.append(1)})()})())
+    job = web_job.WebJob("high-of-city", "The high of a city.", "a.example", [f"await page.goto('{site}/result?city=<<city>>');"],
+                         [{"step": 0, "pattern": r"High: (?P<high>\d+) C"}], "<<high>> C", inputs={"city": {"description": "a city", "example": "Rome"}})
+    async with Client(watch.server()) as client:
+        assert await client.list_tools() == []
+        web_job.save(job)
+        until = time.time() + 10
+        while not (tools := await client.list_tools()) and time.time() < until:
+            await __import__("asyncio").sleep(0.2)
+        assert [t.name for t in tools] == ["high-of-city"]
+        said = await client.call_tool("high-of-city", {"city": "Oslo"})
+        assert said.content[0].text.startswith("3 C") and "no model" in said.content[0].text
+    assert closed
+
+
+def test_run_list_show_and_delete_know_a_job_of_a_website(tmp_path, monkeypatch, site):
+    from typer.testing import CliRunner
+
+    from nightskill import cli, jobs
+
+    monkeypatch.setattr(jobs, "folder", lambda: tmp_path / "jobs")
+    monkeypatch.setattr(jobs, "folders", lambda: [tmp_path / "jobs"])
+    file = web_job.save(web_job.WebJob("high-of-city", "The high of a city.", "a.example", [f"await page.goto('{site}/result?city=<<city>>');"],
+                                       [{"step": 0, "pattern": r"High: (?P<high>\d+) C"}], "<<high>> C",
+                                       inputs={"city": {"description": "a city", "example": "Rome"}}, was={"seconds": 9.3}))
+    assert file.stat().st_mode & 0o077 == 0
+    ns = CliRunner()
+    ran = ns.invoke(cli.app, ["run", "high-of-city", "city=Oslo"])
+    assert ran.exit_code == 0 and "3 C" in ran.output and "Your agent took 9.3 s" in ran.output
+    assert "Nothing was run" in ns.invoke(cli.app, ["run", "high-of-city", "--dry-run"]).output
+    assert "by watching" in ns.invoke(cli.app, ["job", "list"]).output
+    assert "city: a city" in ns.invoke(cli.app, ["job", "show", "high-of-city"]).output
+    assert ns.invoke(cli.app, ["job", "delete", "high-of-city"]).exit_code == 0 and not file.exists()
+
+
+def test_a_look_that_nothing_is_read_from_is_left_out():
+    goto = "await page.goto('https://a.example/{}');"
+    look = "await page.evaluate('() => 1');"
+    job = web_job.WebJob("j", "", "a.example", [goto.format(1), look, goto.format(2), look, look], [{"step": 3, "pattern": "x"}], "")
+    tidy = watch._tidy(job)
+    assert tidy.steps == [goto.format(2), look] and tidy.reads[0]["step"] == 1

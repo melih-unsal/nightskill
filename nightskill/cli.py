@@ -1972,8 +1972,15 @@ def run_cmd(
 
     from nightskill import assistant as A
     from nightskill import table_run as T
+    from nightskill import web_job as W
     from nightskill.progress import TableBar
 
+    try:
+        web = W.load(tool_name)
+    except W.WebJobError as exc:
+        _fail(Problem(str(exc), "nightskill job delete removes it", code=2))
+    if web and table is None:
+        return _run_web_job(web, _pairs(args, "NAME=VALUE"), dry_run)
     tools = A.learned_tools()
     tool = tools.get(tool_name)
     if tool is None:
@@ -2074,11 +2081,42 @@ def run_cmd(
 
 def _job(name: str) -> Any:
     from nightskill import jobs as J
+    from nightskill import web_job as W
 
     try:
-        return J.load(name)
-    except J.JobError as exc:
+        return W.load(name) or J.load(name)
+    except (J.JobError, W.WebJobError) as exc:
         _fail(Problem(str(exc), "nightskill job save makes it anew"))
+
+
+def _run_web_job(job: Any, given: dict[str, str], dry_run: bool) -> None:
+    from nightskill import web_job as W
+
+    try:
+        if dry_run:
+            W.values_of(job, given)
+            for line in W.told(job):
+                console.print(line, highlight=False, markup=False, soft_wrap=True)
+            console.print("Nothing was run.")
+            return
+        began = time.monotonic()
+        with console.status(job.site):
+            said = asyncio.run(_once(job, given))
+    except W.WebJobError as exc:
+        _fail(Problem(str(exc), f"nightskill job show {job.name}; or let your agent do it again, and it is learned anew", code=2))
+    console.print(said, highlight=False, markup=False, soft_wrap=True)
+    was = f" Your agent took {job.was['seconds']:.1f} s." if job.was.get("seconds") else ""
+    console.print(f"[dim]{time.monotonic() - began:.1f} s, no model, $0.{was}[/]", highlight=False, soft_wrap=True)
+
+
+async def _once(job: Any, given: dict[str, str]) -> str:
+    from nightskill import web_job as W
+
+    browser = W.Browser()
+    try:
+        return await W.run(job, given, browser)
+    finally:
+        await browser.close()
 
 
 def _run_job(job: Any, tools: dict, given: dict[str, str], dry_run: bool, keep_open: bool | None = None) -> None:
@@ -2183,8 +2221,9 @@ def job_save(
 
 @job_app.command("list")
 def job_list() -> None:
-    """The jobs you saved."""
+    """The jobs you saved, and those nightskill made by watching."""
     from nightskill import jobs as J
+    from nightskill import web_job as W
 
     names = J.names()
     if not names:
@@ -2193,6 +2232,10 @@ def job_list() -> None:
     table = Table("job", "steps", "apps", "inputs", "saved")
     for name in names:
         job = _job(name)
+        if isinstance(job, W.WebJob):
+            table.add_row(name, str(len(job.steps)), job.site, ", ".join(f"{n}={v.get('example', '')}" for n, v in job.inputs.items()),
+                          "by watching")
+            continue
         table.add_row(name, str(len(job.steps)), ", ".join(dict.fromkeys(s["app"] for s in job.steps)),
                       ", ".join(f"{n}={v}" for n, v in job.inputs.items()), job.saved)
     console.print(table)
@@ -2203,11 +2246,18 @@ def job_show(name: str = typer.Argument(..., help="as `nightskill job list` show
     """The steps of a job, and what each argument is made of."""
     from nightskill import assistant as A
     from nightskill import jobs as J
+    from nightskill import web_job as W
 
     job = _job(name) or _no_job(name)
-    for line in J.told(job, A.learned_tools()):
+    web = isinstance(job, W.WebJob)
+    if web:
+        console.print(f"{job.description} ({job.site})", highlight=False, markup=False, soft_wrap=True)
+    for line in W.told(job) if web else J.told(job, A.learned_tools()):
         console.print(line, highlight=False, markup=False, soft_wrap=True)
-    if job.inputs:
+    if web:
+        for n, v in job.inputs.items():
+            console.print(f"{n}: {v.get('description', '')}", highlight=False, markup=False, soft_wrap=True)
+    elif job.inputs:
         console.print("Inputs: " + ", ".join(f"{n}={v}" for n, v in job.inputs.items()), highlight=False, markup=False)
     console.print(f"You can change it in {J.path(name)}", highlight=False, markup=False, soft_wrap=True)
 
@@ -2225,6 +2275,70 @@ def job_delete(name: str = typer.Argument(..., help="as `nightskill job list` sh
 
 def _no_job(name: str) -> None:
     _fail(Problem(f"there is no saved job {name}", "nightskill job list shows them", code=2))
+
+
+@app.command("watch")
+def watch_cmd(
+    connect: Optional[str] = typer.Option(None, "--connect", metavar="claude", help="Once: from then on it goes by itself. What "
+                                          "Claude Code does in a browser is learned, and offered to it as a tool"),
+    hours: float = typer.Option(24.0, "--hours", min=0, help="How far back to look"),
+    budget: float = typer.Option(0.25, "--budget", "-b", help="The most to spend on the model in a day, in US dollars"),
+    serve: bool = typer.Option(False, "--serve", hidden=True, help="The MCP server that --connect registers"),
+    connected: bool = typer.Option(False, "--connected", hidden=True, help="What the server starts: learn while the agent works"),
+) -> None:
+    """Make commands of what your agent just did in its browser. You teach nothing.
+
+    nightskill watch --connect claude
+
+    Claude Code keeps its sessions on this computer. nightskill reads the steps of a browser job there (Playwright MCP), a small
+    model finds the inputs and the answer once, and then the job runs without a model: nightskill run NAME. A job that
+    sends, saves or buys something is never tried by itself."""
+    from nightskill import watch as V
+
+    _quiet_logs()
+    if serve:
+        V.server().run(show_banner=False)
+        return
+    if connect:
+        _watch_connect(connect)
+        return
+    def say(line: str) -> None:
+        console.print(line, highlight=False, markup=False, soft_wrap=True)
+
+    def learned(job: Any) -> None:
+        console.print(f"[green]learned[/] {job.name}  " + ("[dim]not tried: it changes something on the site[/]" if job.acts else
+                                                          "[dim]tried without a model, also with other inputs[/]"), highlight=False)
+        say("  nightskill run " + job.name + "".join(f" {n}={shlex.quote(v['example'])}" for n, v in job.inputs.items()))
+
+    try:
+        if connected:
+            asyncio.run(V.follow(budget, say, learned))
+            return
+        made = asyncio.run(V.look(time.time() - hours * 3600, budget, say))
+    except V.W.WebJobError as exc:
+        _fail(Problem(str(exc), "nightskill init sets up a model"))
+    for job in made:
+        learned(job)
+    if not made:
+        console.print("Nothing new: no finished browser job of Claude Code that was not looked at yet (--hours looks further back).")
+
+
+def _watch_connect(agent: str) -> None:
+    from nightskill import watch as V
+
+    if agent != "claude":
+        _fail(Problem(f"watching {agent} is not possible yet", "nightskill watch --connect claude", code=2))
+    V.connect_now()
+    cmd = ["claude", "mcp", "add", "-s", "user", "nightskill-watch", "-e", f"NIGHTSKILL_DATA_DIR={Path(get_settings().data_dir).resolve()}",
+           "--", sys.executable, "-m", "nightskill", "watch", "--serve"]
+    if not shutil.which("claude"):
+        _fail(Problem("there is no claude command on this computer", shlex.join(cmd)))
+    subprocess.run(["claude", "mcp", "remove", "-s", "user", "nightskill-watch"], capture_output=True, text=True, timeout=60)
+    done = subprocess.run(cmd, capture_output=True, text=True, timeout=60)
+    if done.returncode:
+        _fail(Problem(f"claude mcp add did not work: {done.stderr.strip()[:300]}", shlex.join(cmd)))
+    console.print("Connected. Use Claude Code as always. What it does in the browser from now on becomes a command: "
+                  "nightskill job list", highlight=False, soft_wrap=True)
 
 
 @app.command("audit")
