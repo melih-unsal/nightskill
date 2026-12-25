@@ -59,12 +59,19 @@ not take its word for it:
 
 - The steps, with this time's inputs in them, have to be the steps that were recorded.
 - What it reads has to be what your agent answered, from every site your agent looked at.
+- When your agent did not get it done, nothing is learned: a login that was refused, a product that the shop does not have, half of
+  what you asked for.
+- When you write next that it was wrong, in any language, the job is taken back. If there was one of that name before, that one is
+  back.
+- What was on the way only is left out: a wrong page, a look at something else, a thing put into the cart and taken out again. In a job
+  that changes something, a step is left out only when the recorded pages show that it left no trace.
 - A job that only looks something up is run without a model, and then again **with other inputs**. A job that only works for
   Denver is not kept.
 - A job that sends, saves, orders or deletes something is never tried by itself. It is marked as such, and runs when you or your
-  agent ask for it.
+  agent ask for it. It has to see the site's own words that it was done, such as "Thank you for your order", each time it runs. When they do
+  not come, it stops with an error and tells what the site says instead.
 
-After that no model is asked. When a site changed, the job says at which step it stopped; let your agent do it again, and it is
+After that no model is asked, and a run costs $0. When a site changed, the job says at which step it stopped; let your agent do it again, and it is
 learned anew.
 
 **What stays where.** The jobs are files in the `jobs` folder that `nightskill job show NAME` names. The steps and pages of a session go to the model you
@@ -92,6 +99,11 @@ database.
 
 The more steps a job has, the more it gains. A look at one page is as fast as the site is. Learning took 2 to 28 seconds and $0.001 to $0.006 for each, once.
 Through Claude the second time is not that much faster, since Claude still reads your request and writes the answer (9 s in one run); the command is.
+
+Seven more jobs could not be done: a locked account, a product that is not sold, an email that the CRM has already, a shop whose last
+button does nothing. Claude Code said so each time, and in 21 tries nothing was learned from them. Nine jobs had detours in them. All 27
+tries gave a job, 24 of them the shortest one and 3 with one harmless click more: an order of 22 steps became 12, a forecast of 17
+steps became 4. Those 27 jobs then ran with 3 new inputs each, and 81 of 81 answers were right, at $0.
 
 A brief from three sites at once is harder: it was learned in 3 of 4 tries, and its city stayed fixed, since Claude had typed the coordinates of Denver from
 memory.

@@ -36,7 +36,7 @@ nightskill run saucedemo-place-order --from orders.csv       # a whole table
 ```
 
 Claude gets the job as a tool, too, and then makes one call instead of clicking through the pages. Jobs that only look something up are
-checked with other inputs before they count. Jobs that send, save or order are never tried by themselves. It needs no API key: without one, your own `claude` command
+checked with other inputs before they count. When Claude did not get it done, or you say that it was wrong, nothing is learned. Jobs that send, save or order are never tried by themselves. It needs no API key: without one, your own `claude` command
 reads the session. [How it works, and what stays on your computer](https://melih-unsal.github.io/nightskill/jobs/#without-a-lesson-what-your-agent-does-in-its-browser).
 
 ## Any app, with tools
