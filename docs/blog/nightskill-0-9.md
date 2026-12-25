@@ -102,6 +102,16 @@ claude mcp add nightskill-teach -- nightskill teach --mcp
 - **Codex does not give up on the tests.** It waits 60 seconds for a tool; `save_tool` now answers after 40 at the
   latest, and the new `test_result` brings the rest.
 
+## 0.9.27: a step that does not work costs one look
+
+- **A page that is different.** A news window or a cookie banner is in front, or a field has another name. The command has a small model look at the page once, for
+  that one step, and goes on. In a CRM that cost $0.0004.
+- **Then it is $0 again.** What helped is kept in the command. The next run took 1.9 seconds, with no model.
+- **It never sends.** The model points at what to close or at the field that is meant. It types nothing, and a button that saves, orders or pays is not pressed on
+  its word. After something was sent it is not asked at all.
+- **In a table and in your own words, too.** One row pays for it, the others do not. `--no-model` turns it off.
+- [How it works](../jobs.md#without-a-lesson-what-your-agent-does-in-its-browser).
+
 ## 0.9.26: say it, or give it a list
 
 <video class="ns-video" src="../../videos/words.mp4" poster="../../videos/posters/words.jpg" controls muted loop playsinline preload="none"
