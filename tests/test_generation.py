@@ -1522,6 +1522,8 @@ async def test_tools_carry_mcp_hints_from_what_they_do(tmp_path, monkeypatch):
     assert S.annotate(archive_one).read_only is False
     show = tick.model_copy(update={"steps": [S.Step(op="click", role="button", name="Show details"),
                                              S.Step(op="read", source="page")]})
+    assert S.annotate(show).read_only is False  # it is still called todo_complete, and the name counts
+    show.name = "todo_show_details"
     assert S.annotate(show).read_only is True
 
     # A tool whose test saw rows disappear stays destructive when it is annotated again.

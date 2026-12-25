@@ -892,6 +892,13 @@ def _searched_for(spec: ToolSpec, click: Step) -> bool:
                for s in before)
 
 
+def leaves_its_window(spec: ToolSpec, key: Step) -> bool:
+    """Whether the key only closes the window that the tool opened to read it."""
+    from nightskill.runtime.ns_runtime import _leaves_its_window
+
+    return _leaves_its_window([s.model_dump() for s in spec.steps], next(i for i, s in enumerate(spec.steps) if s is key))
+
+
 def annotate(spec: ToolSpec, flagged: set[tuple[str, str]] | None = None) -> ToolSpec:
     """Set the MCP hints of a tool from what it does, not from a hand-kept list of names.
 
@@ -916,7 +923,7 @@ def annotate(spec: ToolSpec, flagged: set[tuple[str, str]] | None = None) -> Too
     for st in spec.steps:
         if why:
             break
-        if st.op == "key" and (st.keys or "").lower().replace(" ", "") in DANGER_KEYS:
+        if st.op == "key" and (st.keys or "").lower().replace(" ", "") in DANGER_KEYS and not leaves_its_window(spec, st):
             why = f"presses {st.keys}"
         elif st in clicks and DESTROY_RX.search(st.name or ""):
             why = f"clicks {st.role or 'control'} '{st.name}'"
@@ -941,28 +948,11 @@ def annotate(spec: ToolSpec, flagged: set[tuple[str, str]] | None = None) -> Too
     return spec
 
 
-TOGGLE_ROLES = {"check box", "checkbox", "radio button", "radio", "toggle button", "switch", "slider", "spin button"}
-BUTTON_ROLES = {"button", "push button", "toggle button", "menu item", "menuitem"}
-# Buttons that only show something: a lookup may click them and still change nothing.
-SHOWS_NAME = re.compile(r"(?<![a-z])(open|view|show|hide|next|previous|prev|back|go|details|more|less|expand|collapse|"
-                        r"close|cancel|refresh|reload|sort|page|zoom)(?![a-z])", re.I)
-
-
 def changes_state(spec: ToolSpec) -> bool:
-    """Whether a tool may change the app. Used for readOnlyHint, where a wrong yes only costs a question and a wrong
-    no lets a client run a write unasked, so anything that is not plainly a lookup counts: a write (see `writes`), a
-    toggle (a checkbox that marks a task done), a drag, or a button that is not a search or a way to show things."""
-    if writes(spec):
-        return True
-    for st in spec.steps:
-        role = (st.role or "").lower()
-        if st.op in ("drag", "draw") or (st.op in ("click", "double_click", "select") and role in TOGGLE_ROLES):
-            return True
-        label = re.sub(r"\{\w+\}", "", st.name or "").strip()  # "Archive {title}"; a bare "{title}" opens an entry
-        if st.op in ("click", "double_click") and role in BUTTON_ROLES and label \
-                and not SEARCH_NAME.search(label) and not SHOWS_NAME.search(label):
-            return True
-    return False
+    """Whether a tool may change the app: what `only_reads` of the runtime does not know as a lookup."""
+    from nightskill.runtime.ns_runtime import only_reads
+
+    return not only_reads(spec.model_dump())
 
 
 # Controls that reach other people or spend money: a test would do it for real, so a tool that presses one is
