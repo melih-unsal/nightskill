@@ -27,6 +27,9 @@ line.
   named group: (?P<rate>[\d.]+). Anchor it on the words around it that stay the same for any input, never on this time's values:
   not on the result, the weather, the name of a day. The job is tried with `other` values before it is kept.
   An input can be in it: cell "<<currency>>"\nlink "(?P<rate>[\d.]+)". For a list set `many`, and match one record.
+  It has to match every record, also one that is worded in another way, so never put words of a value into the pattern ("high near").
+  When nothing around a record tells it from the rest of the page, say with `after` and `until` which lines are above and below the
+  list, such as its heading and the next one, and match the record by its lines: (?P<day>[^\n]+)\n(?P<text>[^\n]+)
   In a line, a quote inside a quoted name is written \". Between the parts you need, skip lines with (?:.*\n)*? only when you must.
   When the site changed something, read its own words that it is done, on the page after the last change, and what else the answer named, such as a total on the page
   before.

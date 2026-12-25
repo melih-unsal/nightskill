@@ -55,7 +55,7 @@ class WebJob:
     site: str
     steps: list[str]  # lines of Playwright code with inputs in them
     reads: list[dict[str, Any]]  # {"step", "pattern", "many"?, "limit"?}
-    answer: str  # "1 USD is <<rate>> EUR"; with `many` reads: the line above the list
+    answer: str = ""  # "1 USD is <<rate>> EUR"; with `many` reads: the line above the list
     line: str = ""  # one line for each record of the read with `many`
     inputs: dict[str, dict[str, Any]] = field(default_factory=dict)  # name -> {"description", "example"}
     acts: bool = False  # it changes something on the site
@@ -111,14 +111,57 @@ def plain(snapshot: str) -> str:
     return "\n".join(out)
 
 
+def _part(text: str, read: dict[str, Any], values: dict[str, str]) -> str:
+    """The part of a page that a read looks at: after the line that has `after`, up to the one that has `until`."""
+    if after := fill(str(read.get("after") or ""), values):
+        at = text.find(after)
+        text = text[at + len(after):].partition("\n")[2] if at >= 0 else ""
+    if until := fill(str(read.get("until") or ""), values):
+        text = text[:text.rfind("\n", 0, at) + 1] if (at := text.find(until)) >= 0 else text
+    return text
+
+
 def find(text: str, read: dict[str, Any], values: dict[str, str]) -> list[dict[str, str]]:
     """What a read finds in a page's text: the named groups of its pattern, once or for each match."""
+    text = _part(text, read, values)
     rx = re.compile(fill(read["pattern"], values, re.escape), re.M)
     found = [{k: re.sub(r"\s+", " ", v or "").strip() for k, v in m.groupdict().items()} for m in rx.finditer(text)]
     if not read.get("many"):
         return found[:1]
     limit = fill(str(read.get("limit") or ""), values)
     return found[:int(limit)] if limit.isdigit() else found
+
+
+def left_out(text: str, read: dict[str, Any], values: dict[str, str]) -> list[str]:
+    """The entries of a list that its pattern goes past: they begin like the ones it finds, or there is room for them between
+    entries that come at even distances. Each as its first lines."""
+    if not read.get("many"):
+        return []
+    page, text = text, _part(text, read, values)
+    limit = fill(str(read.get("limit") or ""), values)
+    spans = [m.span() for m in re.compile(fill(read["pattern"], values, re.escape), re.M).finditer(text)]
+    spans = spans[:int(limit)] if limit.isdigit() else spans
+    if len(spans) < 2:
+        return []
+    if limit.isdigit() and len(spans) < int(limit) and read.get("until"):  # was the list cut off too early?
+        text = _part(page, {k: v for k, v in read.items() if k != "until"}, values)
+    lines, starts = text.split("\n"), []
+    for a, _ in spans:
+        a += len(text[a:]) - len(text[a:].lstrip("\n"))
+        starts.append(text.count("\n", 0, a))
+    shapes = [re.sub(r"\d+", "0", re.sub(r'"(?:[^"\\]|\\.)*"(?!:)|(?<=url: ).*', '""', line)).strip() for line in lines]
+    end, taken = text.count("\n", 0, spans[-1][1]), set(starts)
+    for size in (3, 2, 1):  # as many of the first lines as all of them have in common
+        if len({tuple(shapes[n:n + size]) for n in starts}) == 1:
+            like = shapes[starts[0]:starts[0] + size]
+            last = len(lines) if size > 1 and not (limit.isdigit() and len(spans) == int(limit)) else end
+            missed = [n for n in range(starts[0], last) if n not in taken and shapes[n:n + size] == like]
+            return [" / ".join(lines[n:n + 8])[:300] for n in missed]
+    steps = [b - a for a, b in zip(starts, starts[1:], strict=False)]
+    usual = max(set(steps), key=steps.count)
+    if steps.count(usual) * 2 <= len(steps):
+        return []
+    return [" / ".join(lines[a + k:a + k + usual])[:300] for a, d in zip(starts, steps, strict=False) if d % usual == 0 for k in range(usual, d, usual)]
 
 
 def say(job: WebJob, reads: list[list[dict[str, str]]], values: dict[str, str]) -> str:
@@ -284,11 +327,13 @@ def branches(job: WebJob) -> list[list[int]]:
 
 
 async def run(job: WebJob, given: dict[str, str], browser: Browser, tell: Callable[[int, str], None] = lambda n, line: None,
-              needless: set[int] | None = None) -> str:
-    """Does the job once and gives its answer. `needless` gets the steps that turned out not to be needed."""
+              needless: set[int] | None = None, missed: list[str] | None = None) -> str:
+    """Does the job once and gives its answer. `needless` gets the steps that turned out not to be needed, `missed` the entries
+    of a list that were not read. Without it the answer says that there are some."""
     values = values_of(job, given)
     context = await browser.context(job.site)
     reads: list[list[dict[str, str]]] = [[] for _ in job.reads]
+    gone: list[str] = []
     at_once, now, well, blank = asyncio.Semaphore(4), [-1], False, list(context.pages)
 
     async def branch(steps: list[int]) -> None:
@@ -310,7 +355,8 @@ async def run(job: WebJob, given: dict[str, str], browser: Browser, tell: Callab
                 for i, read in enumerate(job.reads):
                     if read["step"] == n:
                         try:
-                            reads[i] = await _read(page, job.steps[n], got, read, values)
+                            reads[i], left = await _read(page, job.steps[n], got, read, values)
+                            gone.extend(left)
                         except WebJobError as exc:
                             raise _undone(job, n, exc) from None
 
@@ -319,6 +365,11 @@ async def run(job: WebJob, given: dict[str, str], browser: Browser, tell: Callab
             for steps in branches(job):
                 tasks.create_task(branch(steps))
         said = say(job, reads, values)
+        if missed is not None:
+            missed += gone
+        elif gone:
+            said += (f"\nNot complete: {len(gone)} more in this list could not be read: "
+                     + "; ".join(g.replace(" / ", " ")[:80] for g in gone[:3]))
         well = True
         return said
     except* WebJobError as many:
@@ -383,8 +434,9 @@ def without(job: WebJob, needless: set[int]) -> WebJob:
     return replace(job, steps=[job.steps[n] for n in kept], reads=reads)
 
 
-async def _read(page: Any, line: str, got: Any, read: dict[str, Any], values: dict[str, str]) -> list[dict[str, str]]:
-    """Looks until what is read is there. A list is there once two looks give the same one."""
+async def _read(page: Any, line: str, got: Any, read: dict[str, Any], values: dict[str, str]) -> tuple[list[dict[str, str]], list[str]]:
+    """Looks until what is read is there, and gives what of a list was not read. A list is there once two looks give the same one."""
+    whole = time.monotonic() + READY_S  # so long an entry that is not read may still be loading
     until, before, before_text = time.monotonic() + WAIT_S, None, ""
     does, patience = parse(line)[-1][0], 0.25
     again = does == "evaluate"
@@ -399,7 +451,9 @@ async def _read(page: Any, line: str, got: Any, read: dict[str, Any], values: di
         before_text = text
         found = find(text, read, values)
         if found and (not read.get("many") or found == before):
-            return found
+            left = left_out(text, read, values)
+            if not left or time.monotonic() > whole:
+                return found, left
         if time.monotonic() > until:
             raise _stopped(f"the page does not show what this job reads: {read['pattern'][:200]}", text)
         before = found
