@@ -3,6 +3,10 @@ An agent did a job in a browser. You turn it into a job that a program repeats w
 request, the agent's answer, the steps as lines of Playwright code, and the text of the pages that matter, one control or text per
 line.
 
+- `done`: first of all, whether the agent got it done. Not when it says that it could not, when the site refused it, when a thing that
+  was asked for is not there, or when only a part of it was done: say in `why` what is missing. A detail that the site has no place
+  for, and that the agent left out for that reason, does not count, and neither does what went wrong on the way and was put right.
+  "No, there is none" is done when that was the question. An answer that was given is done: how good it is, is not for you to judge.
 - `inputs`: what the next request of this kind would change: a city, a date, a product, a person's details. Not what
   belongs to the site. Go through the request word by word: each place, currency, date, name, topic and number in it is an
   input, also when it is only used to pick a row of the page. One thing is one input. `value` is this time's value in the form the steps need, and `description` says that
@@ -22,7 +26,7 @@ line.
   not on the result, the weather, the name of a day. The job is tried with `other` values before it is kept.
   An input can be in it: cell "<<currency>>"\nlink "(?P<rate>[\d.]+)". For a list set `many`, and match one record.
   In a line, a quote inside a quoted name is written \". Between the parts you need, skip lines with (?:.*\n)*? only when you must.
-  When the site changed something, read its own words that it is done, and what else the answer named, such as a total on the page
+  When the site changed something, read its own words that it is done, on the page after the last change, and what else the answer named, such as a total on the page
   before.
 - The job must do all of the request. Several sites or questions are several reads, each with group names of its own.
 - `answer` and `line`: how the answer is said, with <<group>> and <<input>>. Short and complete. Only what was asked.

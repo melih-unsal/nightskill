@@ -32,6 +32,8 @@ FILTERS: dict[str, Callable[[str], str]] = {
 ACTS = re.compile(r"\b(send|submit|post|publish|save|add|create|order|buy|pay|checkout|finish|book|confirm|delete|remove|"
                   r"update|apply|register|sign ?up|place)\b", re.I)
 
+REFUSES = re.compile(r"\b(errors?|already|invalid|required|failed|cannot|could not|not (?:valid|available|found|allowed|possible)|sorry|try again)\b", re.I)
+
 
 class WebJobError(ValueError):
     """The job cannot be made or run; the text says why. `page`: the text of the page where it stopped, `at`: its step."""
@@ -307,7 +309,10 @@ async def run(job: WebJob, given: dict[str, str], browser: Browser, tell: Callab
                 got = await _step(page, job, n, values, needless if needless is not None else set())
                 for i, read in enumerate(job.reads):
                     if read["step"] == n:
-                        reads[i] = await _read(page, job.steps[n], got, read, values)
+                        try:
+                            reads[i] = await _read(page, job.steps[n], got, read, values)
+                        except WebJobError as exc:
+                            raise _undone(job, n, exc) from None
 
     try:
         async with asyncio.TaskGroup() as tasks:
@@ -321,6 +326,17 @@ async def run(job: WebJob, given: dict[str, str], browser: Browser, tell: Callab
         raise many.exceptions[0] from None
     finally:
         await browser.leave(context, well)
+
+
+def _undone(job: WebJob, n: int, exc: WebJobError) -> WebJobError:
+    """After the last change of a job, what it reads is the site's word that it is done. Without it: what the site says instead."""
+    if not job.acts or n < max((k for k, line in enumerate(job.steps) if acts(line)), default=0):
+        return exc
+    lines = [line for line in exc.page.splitlines() if not line.startswith(("url:", "img"))]
+    texts = [re.sub(r'^\w+ "(.*)"[^"]*$|^\w+: (?=\S)', r"\1", line).strip() for line in lines]
+    said = [x for x in texts if REFUSES.search(re.sub(r"\[.*?\]", "", x)) and not x.endswith(":")]
+    return _stopped(f"the site does not say that it was done, after step {n + 1}"
+                    + (f". It says: {' / '.join(dict.fromkeys(said[:3]))[:300]}" if said else ""), exc.page)
 
 
 async def _ready(page: Any) -> None:

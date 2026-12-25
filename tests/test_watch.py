@@ -142,7 +142,7 @@ def weather(tmp_path, site):
 
 
 def reading(**more: object) -> watch.Reading:
-    base = dict(name="high-of-city", description="The high of a city.", skip=[], changes=False, answer="The high in <<city>> is <<high>> C.",
+    base = dict(name="high-of-city", description="The high of a city.", skip=[], done=True, changes=False, answer="The high in <<city>> is <<high>> C.",
                 inputs=[watch.In(name="city", value="Rome", description="a city", other="Oslo")],
                 lines=[watch.NewLine(step=1, line="await page.getByLabel('City').fill('<<city>>');")],
                 reads=[watch.Read(step=2, pattern=r"High: (?P<high>\d+) C")])
@@ -433,3 +433,75 @@ def test_the_login_of_a_job_is_found_from_any_folder(tmp_path, monkeypatch):
     credentials.save("shop.example", "own", "one")  # the folder's own login comes first
     assert credentials.lookup("shop.example")["username"] == "own" and len(credentials.saved()) == 1
     assert credentials.delete("shop.example") and credentials.lookup("shop.example") is None
+
+
+# Whether it was done, and the shortest way
+
+
+async def test_nothing_is_learned_when_the_agent_did_not_get_it_done(weather):
+    asked, why = [], "the shop does not have it"
+
+    async def ask(system: str, text: str) -> watch.Reading:
+        asked.append(text)
+        return reading(done=False, why=why)
+    with pytest.raises(watch.NotDone, match=why):
+        await watch.learn(watch.sessions(weather)[-1], ask)
+    assert len(asked) == 1  # it is not asked again and again
+
+
+def order(tmp_path: Path, after: str) -> watch.Seen:
+    shop = "https://shop.example"
+    return watch.sessions(session(tmp_path, [
+        ("navigate", f"await page.goto('{shop}/');", f"{shop}/", '- text: "Total: 32"'),
+        ("click", "await page.getByRole('button', { name: 'Finish' }).click();", f"{shop}/", after)], "Order it", "Ordered, 32 in all"))[-1]
+
+
+@pytest.mark.parametrize("after, pattern, well", [
+    ('- text: "Total: 32"', r"Total: (?P<sum>\d+)", False),  # the button did nothing
+    ('- text: "Total: 32"\n- heading "Thank you"', r"Total: (?P<sum>\d+)", False),  # it did, and the job would not notice when not
+    ('- text: "Total: 32"\n- heading "Thank you"', r"Total: (?P<sum>\d+)\nheading \"Thank you\"", True),
+])
+def test_a_job_that_changes_something_has_to_see_that_it_was_done(tmp_path, after, pattern, well):
+    _, wrong = watch.assemble(order(tmp_path, after), reading(inputs=[], lines=[], answer="Ordered, <<sum>> in all",
+                                                             reads=[watch.Read(step=1, pattern=pattern)]))
+    assert (wrong == []) is well, wrong
+    assert well or "nothing that is read says that it was done" in wrong[0]
+
+
+async def test_what_went_on_from_an_open_page_is_no_job(tmp_path):
+    seen, = watch.sessions(session(tmp_path, [("click", "await page.getByText('Next').click();", "https://a.example/", "- text: x")], "Next", "x"))
+    with pytest.raises(web_job.WebJobError, match="open already"):
+        await watch.learn(seen, None)
+
+
+@pytest.mark.usefixtures("chromium")
+async def test_a_run_never_asks_a_model(weather, monkeypatch):
+    from nightskill.models import router
+
+    def no(*_: object, **__: object) -> None:
+        raise AssertionError("a model was asked")
+    job, wrong = watch.assemble(watch.sessions(weather)[-1], reading())
+    assert not wrong
+    monkeypatch.setattr(router, "get_router", no)
+    monkeypatch.setattr(watch, "Reader", no)
+    browser = web_job.Browser()
+    try:
+        assert await web_job.run(job, {"city": "Oslo"}, browser) == "The high in Oslo is 3 C."
+    finally:
+        await browser.close()
+
+
+@pytest.mark.usefixtures("chromium")
+async def test_a_job_that_was_refused_says_what_the_site_says(tmp_path, monkeypatch):
+    monkeypatch.setattr(web_job, "WAIT_S", 0.5)
+    page = tmp_path / "x.html"
+    page.write_text("<button onclick=\"document.getElementById('a').textContent='This email already exists.'\">Save</button><p id=a></p>")
+    job = web_job.WebJob("x", "x", "", [f"await page.goto('{page.as_uri()}');", "await page.getByRole('button', { name: 'Save' }).click();"],
+                         [{"step": 1, "pattern": "was added"}], "Added", acts=True)
+    browser = web_job.Browser()
+    try:
+        with pytest.raises(web_job.WebJobError, match=r"does not say that it was done, after step 2\. It says: This email already exists\.") as e:
+            await web_job.run(job, {}, browser)
+        assert web_job.row_failed(job, e.value) == "unsure"
+    finally:
+        await browser.close()
