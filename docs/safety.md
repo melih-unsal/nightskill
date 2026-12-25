@@ -92,6 +92,9 @@ nightskill audit APP [--limit 20]     the last calls: when, which tool, with wha
 | `allow` (default) | run | run | run | run |
 | `read-only` | run | never run | never run | never run |
 
+Which tools only read is worked out from their names and steps ([how](outputs.md#destructive-and-read-only-tools)), and
+`nightskill policy APP` lists what would run. After an update of nightskill it is worked out again for the apps you have.
+
 Rules for single tools come before the mode: `deny` first, then `allow`.
 
 ```bash
