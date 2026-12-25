@@ -191,3 +191,38 @@ async def test_no_model_no_help(monkeypatch):
     helper = Helper()
     assert await helper.look("x") is None and helper.asked == 0
     assert await Helper(reader=Model(), budget=0).look("x") is None
+
+
+@pytest.mark.usefixtures("chromium")
+async def test_a_sentence_has_the_same_help_and_tells_its_cost(crm, monkeypatch):
+    from nightskill import ask
+
+    monkeypatch.setattr(ask.A, "learned_tools", dict)
+    crm.page["home"] = POPUP
+    closes = Model(first=("Close",))
+
+    async def model(system: str, text: str, form: type) -> object:
+        if form is Look:
+            return await closes(system, text, form)
+        model.spent.usd += 0.001
+        return ask.Move(tool="add-lead", args=[{"name": "name", "value": "Nora Lind"}, {"name": "email", "value": "n@x.example"}], last=True)
+    model.spent = closes.spent
+    got = await ask.ask("add Nora Lind", lambda _: None, model=model)
+    assert (got.answer, got.model_calls, got.usd) == ("Saved Nora Lind", 2, pytest.approx(0.0014)), got
+    assert ask.summary(got, 0)[1] == "Helped with step 2: something was different."
+
+
+@pytest.mark.usefixtures("chromium")
+def test_the_command_says_what_was_helped_and_what_it_cost(crm, monkeypatch):
+    from typer.testing import CliRunner
+
+    from nightskill import cli, watch
+
+    crm.page["home"] = POPUP
+    monkeypatch.setattr(watch, "Reader", lambda *_: Model(first=("Close",)))
+    strict = CliRunner().invoke(cli.app, ["run", "add-lead", "--no-model"])
+    assert strict.exit_code == 2 and "step 2 did not work" in strict.output and "model call" not in strict.output
+    out = " ".join(CliRunner().invoke(cli.app, ["run", "add-lead"]).output.split())
+    assert "Helped with step 2: something was different. 1 model call, $0.0004. It is kept in the job" in out
+    out = CliRunner().invoke(cli.app, ["run", "add-lead"]).output
+    assert "no model, $0." in out and "Helped" not in out

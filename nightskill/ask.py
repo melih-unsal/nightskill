@@ -47,6 +47,7 @@ class Asked:
     usd: float = 0.0
     model_calls: int = 0
     commands: list[str] = field(default_factory=list)  # the same jobs as commands that need no model
+    helped: list[str] = field(default_factory=list)  # steps of a job that a model helped with
     more: bool = False  # something was done after the last job, which its command does not do
 
 
@@ -135,14 +136,14 @@ def own_tools(jobs: list[str], code: bool) -> dict[str, A.Tool]:
     return {t.name: t for t in found}
 
 
-def job_tools(browser: W.Browser) -> dict[str, A.Tool]:
-    """The saved jobs: those of websites, and those of tool calls."""
+def job_tools(browser: W.Browser, helper: Any = None) -> dict[str, A.Tool]:
+    """The saved jobs: those of websites, and those of tool calls. `helper` looks at a step that does not work."""
     from nightskill import jobs as J
 
     def web(job: W.WebJob) -> A.Tool:
         async def here(p: dict[str, Any]) -> dict[str, Any]:
             try:
-                return {"result": await W.run(job, p, browser), "command": W.command(job, p)}
+                return {"result": await W.run(job, p, browser, helper=helper), "command": W.command(job, p)}
             except W.WebJobError as exc:
                 if W.row_failed(job, exc) == "unsure":
                     return {"error": f"{exc}. The site may have it already: look there before you run it again", "stop": True}
@@ -177,15 +178,17 @@ async def ask(text: str, say: Callable[[str], None], budget: float = BUDGET_USD,
               model: Any = None) -> Asked:
     """Does what the request says. `say` gets each call before it is made. `dry_run` stops before the first job."""
     from nightskill.prompts import render
+    from nightskill.step_help import Helper
     from nightskill.watch import Reader
 
     browser, done, ran, out = W.Browser(headless=not show), [], set(), Asked()
-    jobs = job_tools(browser)
+    helper = Helper()
+    jobs = job_tools(browser, helper)
     own = own_tools(list(jobs), code)
     tools = {**A.learned_tools(), **jobs, **own}
     if len(tools) == len(own):
         return Asked("Nothing was learned on this computer yet. Connect your agent with nightskill watch, let it do this once in its browser, and then ask again.", True)
-    model = model or Reader(budget, "assistant")
+    model = helper.reader = model or Reader(budget, "assistant")
     system = render("ask", tools="\n".join(t.line(400) for t in list(tools.values())[-A.MAX_TOOLS:]))
     files = "\n\n".join(f"{name}: {_preview(name)}" for name in named_files(text)) or "(none)"
     # The browser takes a moment to start, and so does the model's answer: both at the same time.
@@ -244,6 +247,7 @@ async def ask(text: str, say: Callable[[str], None], budget: float = BUDGET_USD,
         out.answer = "I stopped before this was finished." + (f" The last step:\n{done[-1][:600]}" if done else "")
         return out
     finally:
+        out.model_calls, out.usd, out.helped = out.model_calls + helper.asked, model.spent.usd, helper.said
         if ready:
             await asyncio.wait({ready})
             ready.exception()
@@ -261,4 +265,5 @@ def summary(asked: Asked, began: float) -> list[str]:
     """What it took, and how to have the same without a model."""
     calls = f"{asked.model_calls} model call{'s' if asked.model_calls != 1 else ''}" if asked.model_calls else "no model"
     out = [f"{time.monotonic() - began:.1f} s, {calls}, ${asked.usd:.4f}." if asked.model_calls else "$0."]
+    out += [f"Helped with {h}." for h in asked.helped]
     return out + ([f"The same without a model, $0: {asked.commands[0]}"] if len(asked.commands) == 1 and not (asked.failed or asked.more) else [])

@@ -1971,9 +1971,12 @@ def run_cmd(
     fresh: bool = typer.Option(False, "--fresh", help="A job: open every desktop app anew; what is not saved there is lost"),
     show_browser: bool = typer.Option(False, "--show-browser", help="A job learned by watching: see the browser while it runs"),
     budget: float = typer.Option(0.05, min=0, help="In your own words: the most that the model may cost, in dollars"),
+    no_model: bool = typer.Option(False, "--no-model", help="A job learned by watching: stop at a step that does not work, instead of "
+                                  "having a small model look at the page"),
     no_code: bool = typer.Option(False, "--no-code", help="In your own words: the model may not run Python or shell commands"),
 ) -> None:
-    """Run a job or a learned tool, once or for each row of a table. No model is asked, unless you ask in your own words.
+    """Run a job or a learned tool, once or for each row of a table. No model is asked, unless you ask in your own words or a step
+    of a job in a website does not work (--no-model).
 
     nightskill run order-items products=@input.csv zip=80202
 
@@ -1996,7 +1999,7 @@ def run_cmd(
     except W.WebJobError as exc:
         _fail(Problem(str(exc), "nightskill job delete removes it", code=2))
     if web and table is None:
-        return _run_web_job(web, _pairs(args, "NAME=VALUE", {n for n, v in web.inputs.items() if v.get("list")}), dry_run, show_browser)
+        return _run_web_job(web, _pairs(args, "NAME=VALUE", {n for n, v in web.inputs.items() if v.get("list")}), dry_run, show_browser, not no_model)
     if re.search(r"\s", tool_name.strip()):
         if args or table:
             _fail(Problem("a request in your own words has all of it in one pair of quotes, also the name of the table",
@@ -2074,13 +2077,18 @@ def run_cmd(
         stop.set()
         console.print("Stopping after this row. Ctrl-C again stops now, and this row is then unsure.")
 
-    report = T.Report()
+    report, helped = T.Report(), {}
+
+    def ran(r: T.Row, said: dict) -> None:
+        helped.update(said.get("help") or {})
+        bar.row(r.line, said)
+
     try:
         with journal:
             signal.signal(signal.SIGINT, interrupted)
             with TableBar(console, tool_name, len(left)) as bar:
-                report = T.run_rows(tool, left, journal, lambda r, said: bar.row(r.line, said), stop, pause,
-                                    type("Rows", (T.Worker,), {"code": W.SHOWN if show_browser else W.ROWS}) if web else T.Worker)
+                report = T.run_rows(tool, left, journal, ran, stop, pause,
+                                    type("Rows", (T.Worker,), {"code": W.rows_code(show_browser, not no_model)}) if web else T.Worker)
     except T.Busy as exc:
         _fail(Problem(str(exc), "wait for it to end"))
     except KeyboardInterrupt:
@@ -2095,6 +2103,8 @@ def run_cmd(
                   f"{all_['not run']} not run. The table with each row's result: {escape(str(target))}", highlight=False)
     for r, status, detail, _ in [x for x in T.outcome(rows, journal) if x[1] in ("failed", "unsure")][:5]:
         console.print(f"  row {r.line} {status}: {detail[:200]}", highlight=False, markup=False)
+    for line in _helped(helped):
+        console.print(line, style="dim", highlight=False, markup=False, soft_wrap=True)
     if all_["unsure"]:
         console.print("An unsure row may be in the app already: look before you run it again with --retry-unsure.")
     if report.stopped:
@@ -2115,8 +2125,24 @@ def _job(name: str) -> Any:
         _fail(Problem(str(exc), "nightskill job save makes it anew"))
 
 
-def _run_web_job(job: Any, given: dict[str, str], dry_run: bool, show: bool = False) -> None:
+def _helped(help_: dict[str, Any]) -> list[str]:
+    """What a model did for steps that did not work, and what that cost."""
+    if not help_.get("asked"):
+        return []
+    calls = f"{help_['asked']} model call{'s' if help_['asked'] != 1 else ''}, ${help_['usd']:.4f}"
+    if not help_["said"]:
+        return [f"A model looked at the page and could not help ({calls})."]
+    return [*(f"Helped with {s}." for s in help_["said"]), f"{calls}." + (" It is kept in the job, so the next run needs no model for it." if help_["kept"] else "")]
+
+
+def _run_web_job(job: Any, given: dict[str, str], dry_run: bool, show: bool = False, model: bool = True) -> None:
     from nightskill import web_job as W
+    from nightskill.step_help import Helper
+
+    helper = Helper() if model else None
+
+    def looked() -> list[str]:
+        return _helped({"asked": helper.asked, "usd": helper.usd, "said": helper.said, "kept": helper.kept}) if helper else []
 
     try:
         if dry_run:
@@ -2126,14 +2152,20 @@ def _run_web_job(job: Any, given: dict[str, str], dry_run: bool, show: bool = Fa
                 console.print(line, highlight=False, markup=False, soft_wrap=True)
             console.print("Nothing was run.")
             return
+        _quiet_logs()
         began = time.monotonic()
         with console.status(job.site):
-            said = asyncio.run(_once(job, given, show))
+            said = asyncio.run(_once(job, given, show, helper))
     except W.WebJobError as exc:
+        for line in looked():
+            console.print(line, style="dim", highlight=False, markup=False, soft_wrap=True)
         _fail(Problem(str(exc), f"nightskill job show {job.name}; or let your agent do it again, and it is learned anew", code=2))
     console.print(said, highlight=False, markup=False, soft_wrap=True)
     was = f" Your agent took {job.was['seconds']:.1f} s." if job.was.get("seconds") else ""
-    console.print(f"[dim]{time.monotonic() - began:.1f} s, no model, $0.{was}[/]", highlight=False, soft_wrap=True)
+    took, lines = time.monotonic() - began, looked()
+    console.print(f"[dim]{took:.1f} s{'' if lines else ', no model, $0'}.{was}[/]", highlight=False, soft_wrap=True)
+    for line in lines:
+        console.print(line, style="dim", highlight=False, markup=False, soft_wrap=True)
 
 
 def _run_words(text: str, budget: float, code: bool, dry_run: bool, show: bool) -> None:
@@ -2161,12 +2193,12 @@ def _run_words(text: str, budget: float, code: bool, dry_run: bool, show: bool) 
         raise typer.Exit(1)
 
 
-async def _once(job: Any, given: dict[str, str], show: bool) -> str:
+async def _once(job: Any, given: dict[str, str], show: bool, helper: Any = None) -> str:
     from nightskill import web_job as W
 
     browser = W.Browser(headless=not show)
     try:
-        return await W.run(job, given, browser)
+        return await W.run(job, given, browser, helper=helper)
     finally:
         await browser.close()
 
