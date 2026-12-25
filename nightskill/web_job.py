@@ -202,10 +202,11 @@ async def _do(page: Any, calls: list[Call], wait: float = WAIT_S) -> Any:
 
 
 class Browser:
-    """One browser that stays open between runs: a run takes a window of its own in it."""
+    """One browser that stays open between runs: a run takes a window of its own in it. With `one_window`, for runs one after
+    the other, that window is used again: what the site kept in it is taken out, and its files need no second download."""
 
-    def __init__(self, headless: bool = True) -> None:
-        self.headless, self._pw, self._browser = headless, None, None
+    def __init__(self, headless: bool = True, one_window: bool = False) -> None:
+        self.headless, self.one_window, self._pw, self._browser, self._kept = headless, one_window, None, None, None
 
     async def context(self, site: str = "") -> Any:
         from playwright.async_api import async_playwright
@@ -216,7 +217,26 @@ class Browser:
                                                             if self.headless else [])
         from nightskill.sessions import lookup
 
+        kept, self._kept = self._kept, None
+        if kept is not None:
+            try:
+                used = list(kept.pages)
+                await kept.new_page()  # first, since a browser window goes with its last page
+                for page in used:
+                    await page.close()
+                await kept.set_storage_state(lookup(site) or {"cookies": [], "origins": []})
+                return kept
+            except Exception:  # noqa: BLE001 - a new one does the same, a little slower
+                with contextlib.suppress(Exception):
+                    await kept.close()
         return await self._browser.new_context(viewport={"width": 1280, "height": 800}, storage_state=lookup(site))
+
+    async def leave(self, context: Any, well: bool) -> None:
+        """A run is through with its window. One in which something went wrong is not used again."""
+        if well and self.one_window and hasattr(context, "set_storage_state"):
+            self._kept = context
+        else:
+            await context.close()
 
     async def close(self) -> None:
         if self._browser is not None:
@@ -267,11 +287,11 @@ async def run(job: WebJob, given: dict[str, str], browser: Browser, tell: Callab
     values = values_of(job, given)
     context = await browser.context(job.site)
     reads: list[list[dict[str, str]]] = [[] for _ in job.reads]
-    at_once, now = asyncio.Semaphore(4), [-1]
+    at_once, now, well, blank = asyncio.Semaphore(4), [-1], False, list(context.pages)
 
     async def branch(steps: list[int]) -> None:
         async with at_once:
-            page, fresh = await context.new_page(), True
+            page, fresh = blank.pop() if blank else await context.new_page(), True
             for n in steps:
                 tell(n, job.steps[n])
                 now[0] = max(now[0], n)
@@ -293,12 +313,14 @@ async def run(job: WebJob, given: dict[str, str], browser: Browser, tell: Callab
         async with asyncio.TaskGroup() as tasks:
             for steps in branches(job):
                 tasks.create_task(branch(steps))
-        return say(job, reads, values)
+        said = say(job, reads, values)
+        well = True
+        return said
     except* WebJobError as many:
         many.exceptions[0].at = now[0]
         raise many.exceptions[0] from None
     finally:
-        await context.close()
+        await browser.leave(context, well)
 
 
 async def _ready(page: Any) -> None:
@@ -427,7 +449,7 @@ def rows(headless: bool = True) -> None:
     import sys
 
     async def go() -> None:
-        job, browser = load(json.loads(sys.stdin.readline())["spec"]["name"]), Browser(headless)
+        job, browser = load(json.loads(sys.stdin.readline())["spec"]["name"]), Browser(headless, one_window=True)
         try:
             while line := await asyncio.to_thread(sys.stdin.readline):
                 try:
