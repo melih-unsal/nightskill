@@ -22,7 +22,6 @@ from collections import Counter
 from pathlib import Path
 from typing import Any, Optional
 
-import httpx
 import typer
 from rich.console import Console
 from rich.table import Table
@@ -56,6 +55,8 @@ def _usd(value: Any) -> str:
 
 
 def _req(method: str, path: str, **kw: Any) -> Any:
+    import httpx
+
     try:
         r = httpx.request(method, f"{_api()}{path}", timeout=kw.pop("timeout", 30), **kw)
     except (httpx.ConnectError, httpx.ConnectTimeout) as exc:
@@ -864,6 +865,8 @@ def _pick(message: str, options: list[str], yes: bool) -> int | None:
 
 
 def _api_up() -> bool:
+    import httpx
+
     try:
         return httpx.get(f"{_api()}/api/health", timeout=3).status_code < 500
     except httpx.HTTPError:
@@ -1152,6 +1155,8 @@ def find(query: str = typer.Argument(..., help="An app's name, a description (\"
         console.print(f"Start it with: nightskill learn {close[0][0]}")
         return
     if close:  # the app finder also looks at what the sandbox has installed, but these already answer without it
+        import httpx
+
         try:
             httpx.get(f"{_api()}/api/health", timeout=2)
         except httpx.HTTPError:
@@ -1696,6 +1701,8 @@ def doctor(
         checks += [(f"Slot {sl.name}", f"{sl.api_url}/health") for sl in configured_slots()]
         down = []
         for name, url in checks:
+            import httpx
+
             try:
                 ok = httpx.get(url, timeout=4).status_code < 400
             except httpx.HTTPError:
@@ -1971,10 +1978,7 @@ def run_cmd(
 
     from rich.markup import escape
 
-    from nightskill import assistant as A
-    from nightskill import table_run as T
     from nightskill import web_job as W
-    from nightskill.progress import TableBar
 
     try:
         web = W.load(tool_name)
@@ -1982,6 +1986,10 @@ def run_cmd(
         _fail(Problem(str(exc), "nightskill job delete removes it", code=2))
     if web and table is None:
         return _run_web_job(web, _pairs(args, "NAME=VALUE"), dry_run, show_browser)
+    from nightskill import assistant as A
+    from nightskill import table_run as T
+    from nightskill.progress import TableBar
+
     tools = {} if web else A.learned_tools()
     tool = W.as_tool(web) if web else tools.get(tool_name)
     if tool is None:

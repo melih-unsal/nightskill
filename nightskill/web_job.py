@@ -372,9 +372,9 @@ async def _read(page: Any, line: str, got: Any, read: dict[str, Any], values: di
     until, before, before_text = time.monotonic() + WAIT_S, None, ""
     does, patience = parse(line)[-1][0], 0.25
     again = does == "evaluate"
-    if does not in ("evaluate", "goto"):  # a look at a page that is just leaving takes a second
+    if does != "evaluate":  # a look at a page that is just leaving, or half there, takes longer
         with contextlib.suppress(Exception):
-            await page.wait_for_load_state("domcontentloaded", timeout=READY_S * 1000)
+            await page.wait_for_load_state("domcontentloaded", timeout=(1 if does == "goto" else READY_S) * 1000)
     while True:
         try:
             text = as_text(got) if again else plain(await page.aria_snapshot(mode="ai", timeout=patience * 1000))
