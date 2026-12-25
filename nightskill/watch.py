@@ -525,14 +525,15 @@ def _looked(note: Path) -> bool:
 
 
 def waiting(since: float) -> list[tuple[Seen, Path]]:
-    """What the agent finished in a browser since then and nobody has looked at, with the note to write about it."""
+    """What the agent finished in a browser since then and nobody has looked at, the newest first, with the note to write
+    about it."""
     out = []
     for file in files(since):
         for n, seen in enumerate(sessions(file)):
             note = _notes() / f"{seen.session}-{n}.json"
             if seen.done and seen.began >= since and not _looked(note):
                 out.append((seen, note))
-    return out
+    return out[::-1]
 
 
 def spent_today() -> float:
