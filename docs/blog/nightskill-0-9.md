@@ -102,6 +102,17 @@ claude mcp add nightskill-teach -- nightskill teach --mcp
 - **Codex does not give up on the tests.** It waits 60 seconds for a tool; `save_tool` now answers after 40 at the
   latest, and the new `test_result` brings the rest.
 
+## 0.9.24: Claude does it once, then it is a command
+
+<video class="ns-video" src="../../videos/watch.mp4" poster="../../videos/posters/watch.jpg" controls muted loop playsinline preload="none"
+       aria-label="Two real runs side by side, in real time: Claude Code with Haiku 5.5 places one order in a demo web shop in 22 seconds for $0.011; the command nightskill made by watching that run places 28 orders with other products and names in the same 22 seconds, with no model"></video>
+
+- **No lesson any more.** `nightskill watch --connect claude`, once. What Claude Code then does in its browser becomes a command by itself, and a
+  tool that Claude can call the next time. In seven web jobs the command was right in 42 of 42 runs on new data, and 3.5 to 11 times as fast as Claude's first
+  run ([the numbers, and how it learns](../jobs.md#without-a-lesson-what-your-agent-does-in-its-browser)).
+- **No API key needed.** Without one, your own `claude` command reads the session, once for each job.
+- **A whole table.** `nightskill run JOB --from orders.csv` does such a job for each row, with a progress bar. `--show-browser` lets you watch.
+
 ## 0.9.23: text stays as written
 
 - **Office apps keep the text of an agent as it is.** " - ", straight quotes, "1/2" and a small first letter arrive in

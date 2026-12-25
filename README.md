@@ -12,26 +12,49 @@
 
 <h3 align="center">Your AI does the job once. After that, it's one command, no model, $0.</h3>
 
-<p align="center"><sub>For the jobs you repeat, in apps nightskill has learned. $0 is the model cost of each run. Learning a new app uses a model once, and the apps in the hub are ready to install.</sub></p>
+<p align="center"><sub>For the jobs you repeat, on websites and in apps nightskill has learned. $0 is the model cost of each run. Learning uses a model once.</sub></p>
+
+<p align="center">
+  <img src="docs/videos/watch.gif" alt="Two real runs side by side, in real time: Claude Code with Haiku 5.5 places one order in a demo web shop in 22 seconds for $0.011; the command nightskill made by watching that run places 28 orders with other products and names in the same 22 seconds, with no model" width="100%">
+  <br><sub>Real time, nothing is sped up. Left: Claude Code orders in a demo shop for the first time. Right: the command nightskill made by watching it, with other products and names. <a href="docs/videos/watch.mp4">The 39 second video</a>, <a href="https://melih-unsal.github.io/nightskill/jobs/#without-a-lesson-what-your-agent-does-in-its-browser">the numbers</a></sub>
+</p>
+
+## Let Claude do it once
+
+```bash
+uv tool install "nightskill[lite]"
+nightskill watch --connect claude    # once; then use Claude Code as always
+```
+
+When Claude does something in its browser ([Playwright MCP](https://github.com/microsoft/playwright-mcp)), nightskill makes a
+command of it by itself. You record nothing and teach nothing:
+
+```bash
+nightskill job list                                          # what it has learned
+nightskill run saucedemo-place-order product="Sauce Labs Onesie" first_name=Nora last_name=Lind zip=10001
+nightskill run saucedemo-place-order --from orders.csv       # a whole table
+```
+
+Claude gets the job as a tool, too, and then makes one call instead of clicking through the pages. Jobs that only look something up are
+checked with other inputs before they count. Jobs that send, save or order are never tried by themselves. It needs no API key: without one, your own `claude` command
+reads the session. [How it works, and what stays on your computer](https://melih-unsal.github.io/nightskill/jobs/#without-a-lesson-what-your-agent-does-in-its-browser).
+
+## Any app, with tools
 
 nightskill explores a web or desktop app, even one with no API, and writes an MCP server for it: tools such as "add a
 customer" or "export the image", each tested on the real app. Claude Code, Codex, Gemini CLI, OpenClaw or any
 MCP client then makes one tool call instead of looping over screenshots.
 
-<p align="center">
-  <img src="docs/videos/one-command.gif" alt="A real run, sped up: OpenClaw with Haiku 5.5 makes a spending report from HomeBank in LibreOffice Calc once, for $0.007 in 88 seconds. nightskill job save makes one command of it. After a new expense, the command makes the report again with a new row and a new slice in the chart, in 48 seconds, with no model, for $0" width="100%">
-  <br><sub>A real run, sped up. OpenClaw made the report once for $0.007 with Claude Haiku 5.5. Then one command made it again on new data, with no model. <a href="docs/videos/one-command.mp4">The 38 second video</a>, <a href="https://melih-unsal.github.io/nightskill/examples/#done-once-then-one-command">the numbers</a></sub>
-</p>
-
-## Done once, then one command
+What an agent did with those tools becomes one command, too, across several apps. Here is a report from HomeBank with a chart in LibreOffice Calc,
+made by an agent once for $0.007, and then on new data with no model
+([the video](docs/videos/one-command.mp4)):
 
 ```bash
 nightskill job save month-report     # what your agent just did, in one app or in several
 nightskill run month-report          # the same again, with no model
 ```
 
-The tool calls of a finished job become one command. What was read is read again, so a new expense in HomeBank is a new row in
-the LibreOffice table and a new slice in its chart, for $0. [More on jobs](https://melih-unsal.github.io/nightskill/jobs/).
+[More on jobs](https://melih-unsal.github.io/nightskill/jobs/).
 
 ## What your agent gets
 
