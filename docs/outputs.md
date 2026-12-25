@@ -82,11 +82,13 @@ tool that removes data. They are set from what the tool does, not from a hand-ke
 
 - **`destructiveHint: true`** when a step clicks a control an explorer flagged as dangerous and never clicked
   (it is in `app_graph.json`), a control or key that removes or wipes data ("Delete {title}", "Clear all",
-  ctrl+w), or the tool's own name says it removes something (`crm_remove_contact`, whatever request is behind it).
+  ctrl+w, unless it only closes the window that the tool opened to read), or the tool's own name says it removes something (`crm_remove_contact`, whatever request is behind it).
 - **Rows that disappear** in a tool's own test mark it destructive too: the test of every tool that changes the app
   compares the rows on the screen before and after the call, and a tool that took rows away is marked, even when
   its buttons have harmless names.
-- **`readOnlyHint: true`** for lookups that change nothing (search, filter, open, read).
+- **`readOnlyHint: true`** for lookups that change nothing (search, filter, open, read). The tool's name has to say so, and
+  each step has to fit: one that saves, confirms, ticks a box or types into a form makes it a tool that changes the app,
+  whatever its name. When in doubt a tool counts as one that changes the app.
 
 A destructive tool says so in its docstring and its `SKILL.md`, and `report.md` lists each one with the reason.
 

@@ -102,6 +102,17 @@ claude mcp add nightskill-teach -- nightskill teach --mcp
 - **Codex does not give up on the tests.** It waits 60 seconds for a tool; `save_tool` now answers after 40 at the
   latest, and the new `test_result` brings the rest.
 
+## 0.9.28: read-only means read-only
+
+- **`nightskill policy APP --mode read-only` knows what reads.** It goes by the tool's name and by each of its steps. In
+  HomeBank all 13 lists and reports run now, and `homebank_add_transaction` does not. In the demo CRM the five searches and
+  lists run, and the four tools that change something do not.
+- **When in doubt, a tool does not run in this mode.** A button that stores something, a ticked box, a filled in field or a
+  key such as ctrl+z counts as a change, whatever the tool is called.
+- **Your agents see the same.** The marks are the `readOnlyHint` that Claude Code and other clients get.
+- **Apps that you learned before** get the new marks with the update, without learning them again
+  ([Safety](../safety.md)).
+
 ## 0.9.27: a step that does not work costs one look
 
 - **A page that is different.** A news window or a cookie banner is in front, or a field has another name. The command has a small model look at the page once, for
