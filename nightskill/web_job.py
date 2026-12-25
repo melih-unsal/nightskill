@@ -11,6 +11,7 @@ import contextlib
 import json
 import os
 import re
+import shlex
 import time
 from collections.abc import Callable
 from dataclasses import asdict, dataclass, field, replace
@@ -54,10 +55,11 @@ class WebJob:
     description: str
     site: str
     steps: list[str]  # lines of Playwright code with inputs in them
-    reads: list[dict[str, Any]]  # {"step", "pattern", "many"?, "limit"?}
+    reads: list[dict[str, Any]] = field(default_factory=list)  # {"step", "pattern", "many"?, "limit"?}
     answer: str = ""  # "1 USD is <<rate>> EUR"; with `many` reads: the line above the list
     line: str = ""  # one line for each record of the read with `many`
-    inputs: dict[str, dict[str, Any]] = field(default_factory=dict)  # name -> {"description", "example"}
+    inputs: dict[str, dict[str, Any]] = field(default_factory=dict)  # name -> {"description", "example"}, a list: {"list": True}
+    repeat: list[dict[str, Any]] = field(default_factory=list)  # {"input", "first", "last"}: steps done for each entry of a list
     acts: bool = False  # it changes something on the site
     slow: bool = False  # the site needs a moment after a page opens and between typing and Enter
     tried: bool = False  # it gave the agent's own answer when it was run
@@ -69,6 +71,63 @@ class WebJob:
 
 def from_dict(data: dict[str, Any]) -> WebJob:
     return WebJob(**{k: v for k, v in data.items() if k in WebJob.__dataclass_fields__})
+
+
+def items(value: Any, name: str = "") -> list[str]:
+    """The entries of a list input: a list, a JSON list, or a text with lines, ";" or "," between them. "@products.csv" takes them
+    from a table, "@products.csv:Item" from that column of it."""
+    if isinstance(value, str):
+        text = value.strip()
+        if text.startswith("@"):
+            return _column(text[1:], name)
+        if text.startswith("["):
+            with contextlib.suppress(ValueError):
+                return items(json.loads(text), name)
+        value = text.split(next((mark for mark in "\n;," if mark in text), "\n"))
+    out = [str(v).strip() for v in value if str(v).strip()]
+    if not out:
+        raise WebJobError(f"{name or 'the list'} is empty")
+    return out
+
+
+def _column(source: str, name: str) -> list[str]:
+    from nightskill.table_run import TableError, _key, read_table
+
+    path, column = Path(source).expanduser(), ""
+    if not path.is_file() and ":" in source:
+        file, _, column = source.rpartition(":")
+        path = Path(file).expanduser()
+    try:
+        columns, rows = read_table(path)
+    except TableError as exc:
+        raise WebJobError(str(exc)) from None
+    same = [c for c in columns if _key(c).rstrip("s") == _key(column or name).rstrip("s")]
+    if len(same) != 1 and (column or len(columns) != 1):
+        raise WebJobError(f"{path.name} has no column {column or name}. Say which one with {name}=@{path}:COLUMN. Its columns: {', '.join(columns)}")
+    return items([r[(same or columns)[0]] for r in rows], name)
+
+
+def spread(job: WebJob, given: dict[str, Any]) -> tuple[WebJob, dict[str, str]]:
+    """The job and its inputs with the steps of each list written out: `<<products>>` becomes `<<products.1>>`, `<<products.2>>`."""
+    if not any(v.get("list") for v in job.inputs.values()):
+        return job, given
+    given, inputs, steps, last = dict(given), dict(job.inputs), [], {}
+    lists = {n: items(given.get(n, v.get("example", "")), n) for n, v in job.inputs.items() if v.get("list")}
+    for name, entries in lists.items():
+        given[name] = ", ".join(entries)
+        for k, entry in enumerate(entries, 1):
+            inputs[f"{name}.{k}"], given[f"{name}.{k}"] = {}, entry
+    groups, n = {r["first"]: r for r in job.repeat}, 0
+    while n < len(job.steps):
+        if group := groups.get(n):
+            for k in range(1, len(lists[group["input"]]) + 1):
+                steps += [re.sub(rf"<<\s*{group['input']}(?=\s*[|>])", f"<<{group['input']}.{k}", s) for s in job.steps[n:group["last"] + 1]]
+            n = group["last"]
+        else:
+            steps.append(job.steps[n])
+        last[n] = len(steps) - 1
+        n += 1
+    return replace(job, steps=steps, repeat=[], inputs=inputs, reads=[{**r, "step": last[r["step"]]} for r in job.reads]), given
 
 
 def fill(text: str, values: dict[str, str], change: Callable[[str], str] = lambda v: v) -> str:
@@ -253,13 +312,16 @@ class Browser:
     def __init__(self, headless: bool = True, one_window: bool = False) -> None:
         self.headless, self.one_window, self._pw, self._browser, self._kept = headless, one_window, None, None, None
 
-    async def context(self, site: str = "") -> Any:
+    async def start(self) -> None:
         from playwright.async_api import async_playwright
 
         if self._browser is None or not self._browser.is_connected():
             self._pw = self._pw or await async_playwright().start()
             self._browser = await self._pw.chromium.launch(headless=self.headless, channel="chromium", args=[
                 "--blink-settings=imagesEnabled=false"] if self.headless else [])
+
+    async def context(self, site: str = "") -> Any:
+        await self.start()
         from nightskill.sessions import lookup
 
         kept, self._kept = self._kept, None
@@ -326,10 +388,13 @@ def branches(job: WebJob) -> list[list[int]]:
     return groups
 
 
-async def run(job: WebJob, given: dict[str, str], browser: Browser, tell: Callable[[int, str], None] = lambda n, line: None,
+async def run(job: WebJob, given: dict[str, Any], browser: Browser, tell: Callable[[int, str], None] = lambda n, line: None,
               needless: set[int] | None = None, missed: list[str] | None = None) -> str:
     """Does the job once and gives its answer. `needless` gets the steps that turned out not to be needed, `missed` the entries
     of a list that were not read. Without it the answer says that there are some."""
+    if unknown := [k for k in given if k not in job.inputs]:
+        raise WebJobError(f"{job.name} has no input {', '.join(unknown)}: {', '.join(job.inputs) or 'it takes none'}")
+    job, given = spread(job, given)
     values = values_of(job, given)
     context = await browser.context(job.site)
     reads: list[list[dict[str, str]]] = [[] for _ in job.reads]
@@ -418,7 +483,8 @@ async def _step(page: Any, job: WebJob, n: int, values: dict[str, str], needless
     except WebJobError:
         raise
     except Exception as exc:  # noqa: BLE001 - whatever stopped it, the step is named
-        raise WebJobError(f"step {n + 1} did not work ({line.strip()[:90]}): {str(exc).splitlines()[0][:160]}") from exc
+        used = ", ".join(f"{k}={values[k]}" for k in dict.fromkeys(m.group(1) for m in HOLE.finditer(line)) if not k.startswith("login."))
+        raise WebJobError(f"step {n + 1} did not work ({line.strip()[:90]}{f', with {used}' if used else ''}): {str(exc).splitlines()[0][:160]}") from exc
 
 
 def acts(line: str) -> bool:
@@ -504,7 +570,7 @@ def as_tool(job: WebJob) -> Any:
     """The job as `run --from` takes a tool."""
     from nightskill.assistant import Tool
 
-    params = [{"name": n, "type": "string", "description": v.get("description", "")} for n, v in job.inputs.items()]
+    params = [{"name": n, "type": "list" if v.get("list") else "string", "description": v.get("description", "")} for n, v in job.inputs.items()]
     return Tool({"name": job.name, "kind": "web", "url": job.site},
                 {"name": job.name, "description": job.description, "params": params, "steps": [{"op": "read"}]}, Path())
 
@@ -538,7 +604,20 @@ def names() -> list[str]:
     return [n for n in jobs.names() if load(n)]
 
 
+def command(job: WebJob, given: dict[str, Any] | None = None) -> str:
+    """The command that runs it, with the values of the first time, or those that are given."""
+    out = ["nightskill", "run", job.name]
+    for n, v in job.inputs.items():
+        value = (given or {}).get(n, v.get("example", ""))
+        entries = [value] if not v.get("list") or isinstance(value, str) and value.lstrip().startswith("@") else items(value, n)
+        out += [f"{n}={shlex.quote(str(e))}" for e in entries]
+    return " ".join(out)
+
+
 def told(job: WebJob) -> list[str]:
     """The job for a person: its steps as Playwright code, and what it reads."""
     out = [f"{n}. {re.sub(r'^await page[.]', '', s).rstrip(';')}" for n, s in enumerate(job.steps, 1)]
+    for r in job.repeat:
+        for n in range(r["first"], r["last"] + 1):
+            out[n] += f"   (for each of {r['input']})"
     return out + [f"   reads after step {r['step'] + 1}: {r['pattern']}" for r in job.reads]
