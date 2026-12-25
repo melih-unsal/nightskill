@@ -15,8 +15,8 @@
 <p align="center"><sub>For the jobs you repeat, on websites and in apps nightskill has learned. $0 is the model cost of each run. Learning uses a model once.</sub></p>
 
 <p align="center">
-  <img src="docs/videos/watch.gif" alt="Real runs, shown 3x faster: Claude Code with Haiku 5.5 orders one backpack in a demo web shop, in 22 seconds for $0.011; nightskill was watching and writes a command from it; the command places a list of 30 other orders in 23 seconds, with no model" width="100%">
-  <br><sub>Ask Claude once, nightskill writes the command, the command does the list. Real runs in a demo shop, shown 3x faster; the clocks show the real seconds. <a href="docs/videos/watch.mp4">The 40 second video</a>, <a href="https://melih-unsal.github.io/nightskill/jobs/#without-a-lesson-what-your-agent-does-in-its-browser">the numbers</a></sub>
+  <img src="docs/videos/words.gif" alt="Real runs: Claude Code orders three products in a demo web shop once, in 23 seconds for $0.009; nightskill reads the steps in the background and turns them into a command that takes a list; the command orders the five products of input.csv in 2 seconds with no model; the same shop with a plain sentence takes nightskill 7 seconds and $0.0004, and Claude Code 24 seconds and $0.0085" width="100%">
+  <br><sub>Claude does it once, nightskill learns it in the background, then it is a command for $0 or a sentence for $0.0004. Real runs in a demo shop; the clocks show the real seconds. <a href="docs/videos/words.mp4">The video</a>, <a href="https://melih-unsal.github.io/nightskill/jobs/#in-your-own-words">the numbers</a></sub>
 </p>
 
 ## Let Claude do it once
@@ -31,9 +31,14 @@ command of it by itself. You record nothing and teach nothing:
 
 ```bash
 nightskill job list                                          # what it has learned
-nightskill run saucedemo-place-order product="Sauce Labs Onesie" first_name=Nora last_name=Lind zip=10001
-nightskill run saucedemo-place-order --from orders.csv       # a whole table
+nightskill run saucedemo-place-order products=@input.csv:Item first_name=Ada last_name=Park zip=80202    # no model, $0
+nightskill run "order what we still need from input.csv for Ada Park, zip 80202"                        # a small model picks the inputs
+nightskill run add-crm-customer --from leads.csv status=Lead                                            # a whole table, $0
 ```
+
+Claude ordered three products; the command takes any number of them. With a sentence, a small model reads it and the files it names, once, and the
+command still does the clicking: $0.0004 here, where Claude Code took $0.0085 for the same request
+([the numbers](https://melih-unsal.github.io/nightskill/jobs/#in-your-own-words)).
 
 Claude gets the job as a tool, too, and then makes one call instead of clicking through the pages. Jobs that only look something up are
 checked with other inputs before they count. When Claude did not get it done, or you say that it was wrong, nothing is learned. Jobs that send, save or order are never tried by themselves. It needs no API key: without one, your own `claude` command

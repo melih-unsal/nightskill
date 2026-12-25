@@ -18,7 +18,9 @@ No model is asked for any row, so a thousand rows cost as much as one: nothing. 
 The same is on the **Tools** page of `nightskill ui`: choose the file, choose the columns, press Run.
 
 A job that nightskill [learned by watching your agent](jobs.md#without-a-lesson-what-your-agent-does-in-its-browser) takes a table the same way:
-`nightskill run add-crm-customer --from leads.csv status=Lead`.
+`nightskill run add-crm-customer --from leads.csv status=Lead`. A job with a list in it, such as an order of several products, can take that list from one
+column instead: `products=@input.csv:Item` ([more](jobs.md#without-a-lesson-what-your-agent-does-in-its-browser)). Or say it
+[in your own words](jobs.md#in-your-own-words), and the columns are matched for you.
 
 ## Which column goes where
 

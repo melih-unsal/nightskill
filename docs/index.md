@@ -68,11 +68,11 @@ Every video is a real run, sped up where the agents work.
 
 === ":material-eye: Once with Claude, then a command"
 
-    <video class="ns-video" src="videos/watch.mp4" poster="videos/posters/watch.jpg" controls muted loop playsinline preload="none"
-           aria-label="Real runs, shown 3x faster: Claude Code with Haiku 5.5 orders one backpack in a demo web shop, in 22 seconds for $0.011; nightskill was watching and writes a command from it; the command places a list of 30 other orders in 23 seconds, with no model"></video>
+    <video class="ns-video" src="videos/words.mp4" poster="videos/posters/words.jpg" controls muted loop playsinline preload="none"
+           aria-label="Real runs: Claude Code orders three products in a demo web shop once, in 23 seconds for $0.009; nightskill reads the steps in the background and turns them into a command that takes a list; the command orders the five products of input.csv in 2 seconds with no model; the same shop with a plain sentence takes nightskill 7 seconds and $0.0004, and Claude Code 24 seconds and $0.0085"></video>
 
-    Claude Code places one order in 22 seconds. nightskill watched, and its command places 30 others in 23 seconds, with
-    no model. `nightskill watch --connect claude` [How it learns :octicons-arrow-right-24:](jobs.md#without-a-lesson-what-your-agent-does-in-its-browser)
+    Claude Code orders in a web shop once. nightskill learned it in the background, and from then on it is a command for $0, or a sentence for
+    $0.0004. `nightskill watch --connect claude` [How it learns :octicons-arrow-right-24:](jobs.md#without-a-lesson-what-your-agent-does-in-its-browser)
 
 === ":material-play-circle: One command, $0"
 
