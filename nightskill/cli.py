@@ -1955,7 +1955,8 @@ def _pairs(values: list[str] | None, what: str, lists: set[str] | None = None) -
 
 @app.command("run")
 def run_cmd(
-    tool_name: str = typer.Argument(..., metavar="JOB_OR_TOOL", help="A job (nightskill job list), or a learned tool (nightskill chat try tools)"),
+    tool_name: str = typer.Argument(..., metavar="JOB_OR_TOOL_OR_REQUEST", help="A job (nightskill job list), a learned tool (nightskill chat "
+                                    "try tools), or what you want done in your own words, in quotes"),
     args: Optional[list[str]] = typer.Argument(None, metavar="[NAME=VALUE]...", help="Its arguments. With --from: the same "
                                                "value for every row"),
     table: Optional[Path] = typer.Option(None, "--from", help="A CSV or Excel (.xlsx) file: the tool runs once for each row"),
@@ -1969,12 +1970,16 @@ def run_cmd(
     keep_open: bool = typer.Option(False, "--keep-open", help="A job: go on with the desktop apps as they are open"),
     fresh: bool = typer.Option(False, "--fresh", help="A job: open every desktop app anew; what is not saved there is lost"),
     show_browser: bool = typer.Option(False, "--show-browser", help="A job learned by watching: see the browser while it runs"),
+    budget: float = typer.Option(0.05, min=0, help="In your own words: the most that the model may cost, in dollars"),
+    no_code: bool = typer.Option(False, "--no-code", help="In your own words: the model may not run Python or shell commands"),
 ) -> None:
-    """Run a job or a learned tool, once or for each row of a table. No model is asked.
+    """Run a job or a learned tool, once or for each row of a table. No model is asked, unless you ask in your own words.
 
     nightskill run order-items products=@input.csv zip=80202
 
     nightskill run add_expense --from expenses.csv account=Cash
+
+    nightskill run "order the products in input.csv for Ada Park, zip 80202"
 
     nightskill run month-report
 
@@ -1992,6 +1997,11 @@ def run_cmd(
         _fail(Problem(str(exc), "nightskill job delete removes it", code=2))
     if web and table is None:
         return _run_web_job(web, _pairs(args, "NAME=VALUE", {n for n, v in web.inputs.items() if v.get("list")}), dry_run, show_browser)
+    if re.search(r"\s", tool_name.strip()):
+        if args or table:
+            _fail(Problem("a request in your own words has all of it in one pair of quotes, also the name of the table",
+                          'nightskill run "order the products in input.csv for Ada Park"', code=2))
+        return _run_words(tool_name, budget, not no_code, dry_run, show_browser)
     from nightskill import assistant as A
     from nightskill import table_run as T
     from nightskill.progress import TableBar
@@ -2124,6 +2134,31 @@ def _run_web_job(job: Any, given: dict[str, str], dry_run: bool, show: bool = Fa
     console.print(said, highlight=False, markup=False, soft_wrap=True)
     was = f" Your agent took {job.was['seconds']:.1f} s." if job.was.get("seconds") else ""
     console.print(f"[dim]{time.monotonic() - began:.1f} s, no model, $0.{was}[/]", highlight=False, soft_wrap=True)
+
+
+def _run_words(text: str, budget: float, code: bool, dry_run: bool, show: bool) -> None:
+    from rich.markup import escape
+
+    from nightskill import ask as Q
+    from nightskill import web_job as W
+
+    _quiet_logs()
+    began, status = time.monotonic(), console.status("reading the request")
+
+    def say(call: str) -> None:
+        console.print(f"[cyan]>[/] {escape(call if len(call) <= 700 else call[:697] + '...')}", highlight=False, soft_wrap=True)
+        status.update("running")
+
+    try:
+        with status:
+            asked = asyncio.run(Q.ask(text, say, budget, code, dry_run, show))
+    except W.WebJobError as exc:
+        _fail(Problem(str(exc), "nightskill init sets up a model. A job with its inputs needs none: nightskill job list", code=2))
+    console.print(asked.answer, highlight=False, markup=False, soft_wrap=True, style="red" if asked.failed else None)
+    for line in Q.summary(asked, began):
+        console.print(line, style="dim", highlight=False, markup=False, soft_wrap=True)
+    if asked.failed:
+        raise typer.Exit(1)
 
 
 async def _once(job: Any, given: dict[str, str], show: bool) -> str:

@@ -44,17 +44,18 @@ class Tool:
     app: dict[str, Any]
     spec: dict[str, Any]
     folder: Path
+    here: Callable[[dict[str, Any]], Awaitable[dict[str, Any]]] | None = None  # what does it, when that is no app's runtime
 
     @property
     def name(self) -> str:
         return self.spec["name"]
 
-    def line(self) -> str:
+    def line(self, most: int = 160) -> str:
         """The tool as the model reads it: name(argument: type or its options, optional ones with ?): what it does."""
         args = ", ".join(f"{p['name']}{'?' if p.get('optional') else ''}: "
                          + ("|".join(map(str, p["options"][:12])) if p.get("options") else p.get("type") or "string")
                          for p in self.spec.get("params") or [])
-        return f"{self.name}({args}): {' '.join((self.spec.get('description') or '').split())[:160]}"
+        return f"{self.name}({args}): {' '.join((self.spec.get('description') or '').split())[:most]}"
 
 
 def learned_tools() -> dict[str, Tool]:
@@ -108,6 +109,8 @@ def arguments(tool: Tool, given: dict[str, Any]) -> dict[str, Any]:
 
 async def call(tool: Tool, params: dict[str, Any], env: dict[str, str] | None = None) -> dict[str, Any]:
     """{"result", "explanation"?, "warning"?} of the call, or {"error"}."""
+    if tool.here:
+        return await tool.here(params)
     proc = await asyncio.create_subprocess_exec(sys.executable, "-c", WORKER, str(tool.folder), stdin=subprocess.PIPE,
                                                 stdout=subprocess.PIPE, stderr=subprocess.DEVNULL, env=env)
     job = json.dumps({"app": tool.app, "spec": tool.spec, "params": params})
