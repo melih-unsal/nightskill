@@ -230,3 +230,21 @@
 .md-typeset figure.ns-fig { display: block; width: auto; text-align: left; }
 .ns-tested { font-size: 0.7rem; color: var(--md-default-fg-color--light); }
 .ns-guides img { display: block; width: 100%; aspect-ratio: 16 / 9; object-fit: cover; object-position: top left; border-radius: 6px; border: 1px solid var(--md-default-fg-color--lightest); }
+
+/* A shared job (share.js) */
+[data-ns-share] { border: 1px solid var(--md-default-fg-color--lightest); border-radius: 12px; padding: 1.1rem 1.4rem; margin: 0.6rem 0 1.5rem; }
+[data-ns-share][hidden], [data-ns-share-docs][hidden] { display: none; }
+[data-ns-share] h2 { margin: 0 0 0.3rem; font-weight: 700; overflow-wrap: anywhere; }
+[data-ns-share] h3 { margin: 1.2rem 0 0.2rem; }
+[data-ns-share] dl { display: grid; grid-template-columns: max-content 1fr; gap: 0.35rem 1.1rem; margin: 0.8rem 0; }
+[data-ns-share] dt { color: var(--md-default-fg-color--light); }
+[data-ns-share] dd { margin: 0; overflow-wrap: anywhere; }
+[data-ns-share] ol code { overflow-wrap: anywhere; white-space: pre-wrap; }
+.ns-share-top { margin: 0; font-size: 0.72rem; color: var(--md-default-fg-color--light); }
+.ns-share-says { margin: 0.2rem 0; font-size: 0.85rem; }
+.ns-share-small { font-size: 0.7rem; color: var(--md-default-fg-color--light); }
+.ns-share-cmd { display: flex; gap: 0.6rem; align-items: center; margin: 0.3rem 0; }
+.ns-share-cmd code { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; padding: 0.55rem 0.7rem; }
+.ns-share-cmd button { flex: none; padding: 0.35em 1em !important; font-size: 0.7rem; cursor: pointer; }
+.ns-share-open .md-content article > h1, .ns-share-open .md-content__button, .ns-share-open .md-sidebar--secondary { display: none; }
+@media (max-width: 600px) { [data-ns-share] dl { grid-template-columns: 1fr; gap: 0.1rem; } [data-ns-share] dd { margin-bottom: 0.5rem; } }
