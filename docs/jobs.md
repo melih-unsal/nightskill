@@ -65,6 +65,8 @@ not take its word for it:
   back.
 - What was on the way only is left out: a wrong page, a look at something else, a thing put into the cart and taken out again. In a job
   that changes something, a step is left out only when the recorded pages show that it left no trace.
+- A list has to be whole: as many entries as your agent gave, none skipped because it is worded in another way. When a run meets an entry
+  that it cannot read, the answer ends with "Not complete" and names it.
 - A job that only looks something up is run without a model, and then again **with other inputs**. A job that only works for
   Denver is not kept.
 - A job that sends, saves, orders or deletes something is never tried by itself. It is marked as such, and runs when you or your
@@ -101,9 +103,9 @@ The more steps a job has, the more it gains. A look at one page is as fast as th
 Through Claude the second time is not that much faster, since Claude still reads your request and writes the answer (9 s in one run); the command is.
 
 Seven more jobs could not be done: a locked account, a product that is not sold, an email that the CRM has already, a shop whose last
-button does nothing. Claude Code said so each time, and in 21 tries nothing was learned from them. Nine jobs had detours in them. All 27
-tries gave a job, 24 of them the shortest one and 3 with one harmless click more: an order of 22 steps became 12, a forecast of 17
-steps became 4. Those 27 jobs then ran with 3 new inputs each, and 81 of 81 answers were right, at $0.
+button does nothing. Claude Code said so each time, and in 21 tries nothing was learned from them. Nine jobs had detours in them. 26 of 27 tries gave a job, 23
+of them the shortest one and 3 with one harmless click more: an order of 22 steps became 12, a forecast of 17 steps became 4. Those 26
+jobs then ran with 3 new inputs each, at $0, and 78 of 78 answers were what the site or its database had.
 
 A brief from three sites at once is harder: it was learned in 3 of 4 tries, and its city stayed fixed, since Claude had typed the coordinates of Denver from
 memory.

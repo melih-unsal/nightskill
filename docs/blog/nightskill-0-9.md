@@ -110,6 +110,8 @@ claude mcp add nightskill-teach -- nightskill teach --mcp
   one order 22 steps became 12.
 - **A command knows whether it worked.** One that orders, sends or saves waits for the site's own words that it is done, and otherwise
   stops and tells what the site says, such as "Customer with this Email already exists."
+- **Whole lists.** Every row of a forecast or a list of stories is read, also one that is worded in another way. When a run cannot read one,
+  the answer says so.
 - A run still asks no model: $0. [How it learns](../jobs.md#without-a-lesson-what-your-agent-does-in-its-browser).
 
 ## 0.9.24: Claude does it once, then it is a command
