@@ -21,6 +21,7 @@ import json
 import re
 import shutil
 import subprocess
+import sys
 import tempfile
 import time
 from datetime import datetime, timezone
@@ -136,19 +137,28 @@ def entry(name: str, index: dict[str, Any] | None = None) -> dict[str, Any]:
     raise KeyError(f"{name!r} is not in the hub. Learned apps: {known}")
 
 
-TRIES = 5
+TRIES = 6
+BUSY = (429, 500, 502, 503, 504)
 
 
 def _download(c: httpx.Client, url: str) -> bytes:
-    """A file of the hub. GitHub answers 429 when many files are asked for at once: then it waits and asks again."""
+    """A file of the hub. GitHub answers 429 or 503 when it is busy: then this waits and asks again, longer each time,
+    about half a minute in all. "Try again after 0 seconds", as its CDN says, would be five more tries in one second."""
     for i in range(TRIES):
-        r = c.get(url)
-        if r.status_code not in (429, 500, 502, 503, 504) or i == TRIES - 1:
-            break
-        after = r.headers.get("retry-after", "")
-        time.sleep(min(float(after), 30) if after.isdigit() else 2**i)
-    r.raise_for_status()
-    return r.content
+        after = ""
+        try:
+            r = c.get(url)
+            if r.status_code not in BUSY or i == TRIES - 1:
+                r.raise_for_status()
+                return r.content
+            after = r.headers.get("retry-after", "")
+        except (httpx.ReadError, httpx.RemoteProtocolError):  # it broke off on the way. (No internet is said at once.)
+            if i == TRIES - 1:
+                raise
+        if i == 0:
+            print(f"{httpx.URL(url).host} is busy, trying again...", file=sys.stderr)
+        time.sleep(max(2**i, min(float(after), 30) if after.isdigit() else 0))
+    raise AssertionError("the last try returns or raises")
 
 
 def fetch(name: str, dest_root: Path | None = None) -> Path:

@@ -118,6 +118,10 @@ def explain(exc: BaseException) -> Problem:
         if isinstance(exc, httpx.TimeoutException):
             return Problem(f"A nightskill service did not answer in time ({name}).",
                            "It may be busy or stuck: `nightskill doctor` checks every service. Try again in a minute.")
+        if isinstance(exc, httpx.HTTPStatusError) and exc.response.status_code in (429, 502, 503, 504) \
+                and exc.request.url.host.endswith(("github.com", "githubusercontent.com")):
+            return Problem(f"{exc.request.url.host} is busy ({exc.response.status_code}).",
+                           "This is on GitHub's side. Run the same command again in a minute.")
     except ImportError:  # pragma: no cover - httpx is a core dependency
         pass
     if name == "NoProviderAvailable" or "no model provider" in text.lower():
