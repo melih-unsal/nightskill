@@ -44,6 +44,16 @@ Claude gets the job as a tool, too, and then makes one call instead of clicking 
 checked with other inputs before they count. When Claude did not get it done, or you say that it was wrong, nothing is learned. Jobs that send, save or order are never tried by themselves. It needs no API key: without one, your own `claude` command
 reads the session. [How it works, and what stays on your computer](https://melih-unsal.github.io/nightskill/jobs/#without-a-lesson-what-your-agent-does-in-its-browser).
 
+## Send it to others
+
+```bash
+nightskill job share city-forecast             # a link. The job is in the link itself, nothing is uploaded
+nightskill run LINK city="Austin, TX"          # on any computer: no Claude, no API key, no model
+```
+
+They see what the job does and are asked before the first run. It runs in a window where they are signed in nowhere, and your logins are never in a link.
+Try one: [the top Hacker News stories for a word](https://melih-unsal.github.io/nightskill/share/#1.fVPBUtswEP2VHR2IPQinHLiYxExvvbTDFG4YOoq9iTXIkpHWDZ6Qf-_KGEjaDr54tat97-1qdyesalHkorFn5LqzQM5rDEKKGkPldUfaWQ7fNggch2-qekQPP3AbYLoLbg3E4U4FgtZZamDtPCjYOl9LWA3QOW0p5ECaDMrpCMrWYLR9zJgsaHoVkSmzcUarrHJt9BN2QeR3Qm2VJqbYYLZx5JJZQ9SFfD4_Tplf1Yrwp7IbXEY936Ock6ce_bBcLMZ_UZwE52m5Gq5d1xvlNQ0nNHS4jPUMs_SSeQ_o8LcyPYMmsySFZQF3WZbVrupbtJSNiDdosOLcr8YkZTnLbiIOG-l9FoyuMPkizy_SrFVdEiLCDipnuVcKlhCOIT7yf43NAhVxLqeEjrv2WUqLpGCytV07CQeBVyCP1HvLEkb4HNRVpq1Ff4vPJKHxuB590ZAQ03JIPieMuAcgLy_siL7MY2cUVz8v-bPzjWQvvECMwf4S9mls9b0UHlUd33g3vrbIz6XoFBH6OHelGIWWIodSJFfXi_FY3D2U4v40LYUsLfBXiqj441acq_9cGvW-X3qdw6Is69N0Gkp--lbZQeTke5TC6FYTq1gsKtdbKgqxZ8HKhi36uBS8EG9LEEe-FO8zVgpYe9f-tRhH2xAQx7DRgeIOsGYcuWxRZLCYKi1yNielxZQr2TVWWHCatl3PwvOdGKmjcby6kSOg8lUzbaQKEOe9Bm3hILhyzxKM49IqFZCR8Vm1nYmawpOJC7qXYuzDvxyN20Js3Fs7mARs3664TYc4F2K_3_8B). [More about sharing](https://melih-unsal.github.io/nightskill/share/).
+
 ## Any app, with tools
 
 nightskill explores a web or desktop app, even one with no API, and writes an MCP server for it: tools such as "add a
