@@ -382,3 +382,38 @@ def test_a_job_runs_for_each_row_of_a_table(tmp_path, monkeypatch, site):
         assert "From before: 2 done" in CliRunner().invoke(cli.app, ["run", "high-of-city", "--from", str(table)]).output.replace("\n", " ")
     finally:
         _base_settings.cache_clear()
+
+
+@pytest.mark.usefixtures("chromium")
+async def test_one_window_for_all_rows_keeps_nothing_of_the_row_before(monkeypatch):
+    class Site(http.server.BaseHTTPRequestHandler):
+        def do_GET(self) -> None:
+            self.send_response(200)
+            self.send_header("Content-Type", "text/html")
+            self.end_headers()
+            self.wfile.write(b"""<p id=p></p><script>
+              const n = k => +(document.cookie.match(k + '=(\\d+)') || [0, 0])[1];
+              const was = [n('c'), +(localStorage.n || 0), +(sessionStorage.n || 0)];
+              document.cookie = 'c=' + (was[0] + 1); localStorage.n = was[1] + 1; sessionStorage.n = was[2] + 1;
+              document.getElementById('p').textContent = 'Seen ' + was.join(' ') + ' times';</script>""")
+
+        def log_message(self, *_: object) -> None:
+            pass
+    srv = http.server.ThreadingHTTPServer(("127.0.0.1", 0), Site)
+    threading.Thread(target=srv.serve_forever, daemon=True).start()
+    job = web_job.WebJob("seen", "", f"127.0.0.1:{srv.server_port}", [f"await page.goto('http://127.0.0.1:{srv.server_port}/');"],
+                         [{"step": 0, "pattern": r"Seen (?P<n>[\d ]+) times"}], "<<n>>")
+    browser = web_job.Browser(one_window=True)
+    try:
+        assert await web_job.run(job, {}, browser) == "0 0 0"
+        window = browser._kept
+        assert await web_job.run(job, {}, browser) == "0 0 0"
+        assert browser._kept is window and len(window.pages) == 1
+        monkeypatch.setattr(web_job, "WAIT_S", 0.2)
+        with pytest.raises(web_job.WebJobError):
+            await web_job.run(web_job.replace(job, reads=[{"step": 0, "pattern": "(?P<n>nothing)"}]), {}, browser)
+        assert browser._kept is None  # what went wrong in a window is not looked into: the next run takes a new one
+        assert await web_job.run(job, {}, browser) == "0 0 0"
+    finally:
+        await browser.close()
+        srv.shutdown()
