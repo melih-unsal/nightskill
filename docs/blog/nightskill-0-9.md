@@ -102,6 +102,12 @@ claude mcp add nightskill-teach -- nightskill teach --mcp
 - **Codex does not give up on the tests.** It waits 60 seconds for a tool; `save_tool` now answers after 40 at the
   latest, and the new `test_result` brings the rest.
 
+## 0.9.29: the demo starts, also when GitHub is busy
+
+- **A second place for the tools of the hub.** `nightskill demo` and `nightskill install` download an app from GitHub. When
+  that is busy, the files come from this site, and only when their checksums are the ones in the hub's list.
+- **It waits when it has to**, up to half a minute, and says so. No internet is still said at once.
+
 ## 0.9.28: read-only means read-only
 
 - **`nightskill policy APP --mode read-only` knows what reads.** It goes by the tool's name and by each of its steps. In
