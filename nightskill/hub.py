@@ -34,6 +34,8 @@ from nightskill.config import get_settings
 
 UPSTREAM = "melih-unsal/nightskill"
 RAW = f"https://raw.githubusercontent.com/{UPSTREAM}/main/outputs"
+# The same files on the docs site (docs/hooks/hub_page.py puts them there), for when the first address is busy.
+PAGES = "https://melih-unsal.github.io/nightskill/files"
 INDEX = "hub.json"
 # export: `nightskill export` writes it again; history: the earlier tools of this machine (`nightskill diff`);
 # recordings: what someone typed while recording (the tool made from it is shared, its raw events are not)
@@ -125,7 +127,7 @@ def load_index() -> dict[str, Any]:
     if local is not None:
         return json.loads((local / INDEX).read_text())
     with httpx.Client(timeout=30, follow_redirects=True) as c:
-        return json.loads(_download(c, f"{RAW}/{INDEX}"))
+        return json.loads(_download(c, INDEX))
 
 
 def entry(name: str, index: dict[str, Any] | None = None) -> dict[str, Any]:
@@ -141,20 +143,41 @@ TRIES = 6
 BUSY = (429, 500, 502, 503, 504)
 
 
-def _download(c: httpx.Client, url: str) -> bytes:
-    """A file of the hub. GitHub answers 429 or 503 when it is busy: then this waits and asks again, longer each time,
-    about half a minute in all. "Try again after 0 seconds", as its CDN says, would be five more tries in one second."""
+def _from_pages(c: httpx.Client, path: str, sha256: str) -> bytes | None:
+    """The file from the docs site, None when it is not there or not the one the index lists (a site built a little earlier)."""
+    try:
+        r = c.get(f"{PAGES}/{path}")
+    except httpx.HTTPError:
+        return None
+    return r.content if r.status_code == 200 and (not sha256 or hashlib.sha256(r.content).hexdigest() == sha256) else None
+
+
+def _download(c: httpx.Client, path: str, sha256: str = "") -> bytes:
+    """A file of the hub. GitHub answers 429 or 503 when it is busy, at bad times for every second file that its CDN does
+    not hold: then the docs site has it too. When that has not, this waits and asks again, longer each time, about half a
+    minute in all. ("Try again after 0 seconds", as the CDN can say, would be all tries in one second.)"""
+    url = f"{RAW}/{path}"
     for i in range(TRIES):
-        after = ""
+        after, last = "", i == TRIES - 1
         try:
             r = c.get(url)
-            if r.status_code not in BUSY or i == TRIES - 1:
+            if r.status_code not in BUSY:
                 r.raise_for_status()
+                if sha256 and hashlib.sha256(r.content).hexdigest() != sha256:
+                    if (other := _from_pages(c, path, sha256)) is not None:
+                        return other
+                    raise ValueError(f"{path} does not match the hub's checksum: the download was changed on the way. "
+                                     "Nothing of it was installed.")
                 return r.content
             after = r.headers.get("retry-after", "")
         except (httpx.ReadError, httpx.RemoteProtocolError):  # it broke off on the way. (No internet is said at once.)
-            if i == TRIES - 1:
+            r = None
+            if last:
                 raise
+        if (other := _from_pages(c, path, sha256)) is not None:
+            return other
+        if last and r is not None:
+            r.raise_for_status()
         if i == 0:
             print(f"{httpx.URL(url).host} is busy, trying again...", file=sys.stderr)
         time.sleep(max(2**i, min(float(after), 30) if after.isdigit() else 0))
@@ -174,10 +197,7 @@ def fetch(name: str, dest_root: Path | None = None) -> Path:
         for rel in e["files"]:
             if ".." in Path(rel).parts or Path(rel).is_absolute():
                 raise ValueError(f"the hub lists a file outside the app's folder: {rel}")
-            files[rel] = _download(c, f"{RAW}/{name}/{rel}")
-            if rel in sums and hashlib.sha256(files[rel]).hexdigest() != sums[rel]:
-                raise ValueError(f"{name}/{rel} does not match the hub's checksum: the download was changed on the way. "
-                                 "Nothing of it was installed.")
+            files[rel] = _download(c, f"{name}/{rel}", sums.get(rel, ""))
     # Only when all are here, and the server last: a download that breaks off leaves no half app.
     for rel in sorted(files, key=lambda f: Path(f).name == "server.py"):
         (dest / rel).parent.mkdir(parents=True, exist_ok=True)
