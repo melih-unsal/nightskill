@@ -37,10 +37,11 @@ learned add-crm-customer  not tried: it changes something on the site
 ```
 
 You teach nothing and press nothing. Claude gets the job as a tool, so the next time you ask for something like it, it makes
-one call and opens no browser. Or run it yourself:
+one call and opens no browser. Or run it yourself, for one thing or for a whole table:
 
 ```bash
 nightskill run add-crm-customer name="Nora Lind" email=nora@birch.example company="Birch Studio" status=Lead
+nightskill run add-crm-customer --from leads.csv status=Lead
 ```
 
 **How it learns.** Claude Code keeps its sessions as files on your computer, with the code of every browser step. A small model
@@ -82,6 +83,9 @@ the second time is not five times faster, since Claude still reads your request 
 
 A brief from three sites at once is harder: it was learned in 3 of 4 tries, and its city stayed fixed, since Claude had typed the coordinates of Denver from
 memory.
+
+**A whole table.** The same 25 leads from a CSV file, into the same empty list: Claude Code with the file in the request took 66 s and $0.029, and `nightskill run
+add-crm-customer --from leads.csv` took 12.7 s, with no model. Both added all 25.
 
 ## New data, new result
 

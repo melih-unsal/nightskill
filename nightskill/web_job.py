@@ -403,6 +403,42 @@ def load(name: str) -> WebJob | None:
         raise WebJobError(f"{jobs.path(name)} is not a job: {str(exc).splitlines()[0]}") from None
 
 
+# A row of a table after the other, in a process that Ctrl-C does not reach (table_run.Worker).
+ROWS = "from nightskill.web_job import rows; rows()"
+
+
+def as_tool(job: WebJob) -> Any:
+    """The job as `run --from` takes a tool."""
+    from nightskill.assistant import Tool
+
+    params = [{"name": n, "type": "string", "description": v.get("description", "")} for n, v in job.inputs.items()]
+    return Tool({"name": job.name, "kind": "web", "url": job.site},
+                {"name": job.name, "description": job.description, "params": params, "steps": [{"op": "read"}]}, Path())
+
+
+def row_failed(job: WebJob, exc: WebJobError) -> str:
+    """"failed" when nothing can have changed on the site yet, else "unsure"."""
+    first = next((n for n, line in enumerate(job.steps) if acts(line)), 0)
+    return "unsure" if job.acts and exc.at >= first else "failed"
+
+
+def rows() -> None:
+    import sys
+
+    async def go() -> None:
+        job, browser = load(json.loads(sys.stdin.readline())["spec"]["name"]), Browser()
+        try:
+            while line := await asyncio.to_thread(sys.stdin.readline):
+                try:
+                    said = {"status": "done", "result": await run(job, json.loads(line), browser)}
+                except WebJobError as exc:
+                    said = {"status": row_failed(job, exc), "detail": str(exc)}
+                print(json.dumps(said), flush=True)
+        finally:
+            await browser.close()
+    asyncio.run(go())
+
+
 def names() -> list[str]:
     from nightskill import jobs
 
