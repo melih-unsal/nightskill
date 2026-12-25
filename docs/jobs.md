@@ -24,11 +24,11 @@ command: 48 seconds, no model, and an expense that was added in between is a new
 ## Without a lesson: what your agent does in its browser
 
 <video class="ns-video" src="../videos/watch.mp4" poster="../videos/posters/watch.jpg" controls muted loop playsinline preload="none"
-       aria-label="Two real runs side by side, in real time: Claude Code with Haiku 5.5 places one order in a demo web shop in 22 seconds for $0.011; the command nightskill made by watching that run places 28 orders with other products and names in the same 22 seconds, with no model"></video>
+       aria-label="Real runs, shown 3x faster: Claude Code with Haiku 5.5 orders one backpack in a demo web shop, in 22 seconds for $0.011; nightskill was watching and writes a command from it; the command places a list of 30 other orders in 23 seconds, with no model"></video>
 
-Two real runs next to each other, in real time. Claude Code (Haiku 5.5) places an order in a demo web shop: 22 seconds, $0.011. nightskill watched, and made a
-command of it in 21 seconds for $0.005. The command places 28 orders with other products and names in the same 22 seconds, with no model. All
-30 orders of the table were right.
+Real runs, shown 3x faster; the clocks show the real seconds. Claude Code (Haiku 5.5) places an order in a demo web shop: 22 seconds, $0.011. nightskill watched, and made a
+command of it in 21 seconds for $0.005. The command places a table of 30 orders with other products and names in 23 seconds, with no model. All
+30 were right.
 
 ```bash
 nightskill watch --connect claude    # once
