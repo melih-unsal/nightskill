@@ -105,7 +105,7 @@ claude mcp add nightskill-teach -- nightskill teach --mcp
 ## 0.9.24: Claude does it once, then it is a command
 
 <video class="ns-video" src="../../videos/watch.mp4" poster="../../videos/posters/watch.jpg" controls muted loop playsinline preload="none"
-       aria-label="Two real runs side by side, in real time: Claude Code with Haiku 5.5 places one order in a demo web shop in 22 seconds for $0.011; the command nightskill made by watching that run places 28 orders with other products and names in the same 22 seconds, with no model"></video>
+       aria-label="Real runs, shown 3x faster: Claude Code with Haiku 5.5 orders one backpack in a demo web shop, in 22 seconds for $0.011; nightskill was watching and writes a command from it; the command places a list of 30 other orders in 23 seconds, with no model"></video>
 
 - **No lesson any more.** `nightskill watch --connect claude`, once. What Claude Code then does in its browser becomes a command by itself, and a
   tool that Claude can call the next time. In seven web jobs the command was right in 42 of 42 runs on new data, and 3.5 to 11 times as fast as Claude's first

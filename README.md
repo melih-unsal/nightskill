@@ -15,8 +15,8 @@
 <p align="center"><sub>For the jobs you repeat, on websites and in apps nightskill has learned. $0 is the model cost of each run. Learning uses a model once.</sub></p>
 
 <p align="center">
-  <img src="docs/videos/watch.gif" alt="Two real runs side by side, in real time: Claude Code with Haiku 5.5 places one order in a demo web shop in 22 seconds for $0.011; the command nightskill made by watching that run places 28 orders with other products and names in the same 22 seconds, with no model" width="100%">
-  <br><sub>Real time, nothing is sped up. Left: Claude Code orders in a demo shop for the first time. Right: the command nightskill made by watching it, with other products and names. <a href="docs/videos/watch.mp4">The 39 second video</a>, <a href="https://melih-unsal.github.io/nightskill/jobs/#without-a-lesson-what-your-agent-does-in-its-browser">the numbers</a></sub>
+  <img src="docs/videos/watch.gif" alt="Real runs, shown 3x faster: Claude Code with Haiku 5.5 orders one backpack in a demo web shop, in 22 seconds for $0.011; nightskill was watching and writes a command from it; the command places a list of 30 other orders in 23 seconds, with no model" width="100%">
+  <br><sub>Ask Claude once, nightskill writes the command, the command does the list. Real runs in a demo shop, shown 3x faster; the clocks show the real seconds. <a href="docs/videos/watch.mp4">The 40 second video</a>, <a href="https://melih-unsal.github.io/nightskill/jobs/#without-a-lesson-what-your-agent-does-in-its-browser">the numbers</a></sub>
 </p>
 
 ## Let Claude do it once
