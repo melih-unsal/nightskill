@@ -41,6 +41,8 @@ nightskill run NAME [N=VALUE ...]                that job again, without a model
 nightskill run NAME products=@FILE:COLUMN        an input that is a list, from a column of a table
 nightskill run "WHAT YOU WANT DONE"              in your own words: a small model picks the job and its inputs; --no-code, --dry-run
 nightskill job list | show NAME | delete NAME    the saved jobs
+nightskill job share NAME                        a link of a job in a website, for others; --out FILE.yaml, --examples, --no-examples
+nightskill run LINK [N=VALUE ...]                a job that somebody shared: shows it, asks, runs it; job add LINK keeps it only
 nightskill ui                                    the same in the browser, with install buttons for your agents
 nightskill install-skills APP [--agent A]        copy skills to claude, codex, cursor, gemini, copilot, openclaw or all
 nightskill hub | install APP [--agent A]         apps already learned, and their skills and MCP server
