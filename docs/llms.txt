@@ -1,0 +1,69 @@
+# nightskill
+
+> Open source program that learns to operate a web or desktop app from its window, also one with no API, and turns that into tested tools: an MCP server, Agent Skills, or a command that runs without a model. Apache 2.0, Python.
+
+Install: `pip install "nightskill[lite]"`. Source: https://github.com/melih-unsal/nightskill
+
+## Documentation
+
+- [Quick start](https://melih-unsal.github.io/nightskill/getting-started/): Install nightskill with docker compose, pick an app in plain words and start your first learning run.
+- [Real runs with their numbers](https://melih-unsal.github.io/nightskill/examples/): Real nightskill runs on an admin panel with no API, LibreOffice Writer and Calc, Mousepad, regex101.com, Galculator and a todo web app, with their cost, verified tools and full outputs.
+- [How it works](https://melih-unsal.github.io/nightskill/how-it-works/): How nightskill plans, explores, stays safe and picks the app: the orchestrator, the LangGraph explorers, the todo list and the app finder.
+- [One command, no model](https://melih-unsal.github.io/nightskill/jobs/): Save what your agent did with the learned tools as one command, across apps, and run it again with no model: fresh numbers, no tokens.
+- [Teach by showing](https://melih-unsal.github.io/nightskill/record/): Teach nightskill a task once: an agent does it, you do it in a browser window, or you describe it in words. It becomes a tested tool and a skill of the app.
+- [Run a tool for a whole table](https://melih-unsal.github.io/nightskill/tables/): Run a learned tool once for each row of a CSV or Excel file: no model, a progress bar, and no row entered twice.
+- [Use with coding agents](https://melih-unsal.github.io/nightskill/coding-agents/): Install the generated Agent Skills and MCP server into Claude Code, OpenAI Codex, Cursor, Gemini CLI, GitHub Copilot CLI or OpenClaw.
+- [Safety](https://melih-unsal.github.io/nightskill/safety/): What nightskill does and does not do while it learns, which tools of a learned app run or never run, and the audit log of every call.
+- [Command line](https://melih-unsal.github.io/nightskill/cli/): The nightskill command line: start and control runs, inspect cost, test generated tools and install skills.
+- [FAQ](https://melih-unsal.github.io/nightskill/faq/): Answers about nightskill, the agent that turns any desktop or web app into an MCP server and Agent Skills - cost, safety, supported systems and models.
+
+## Guides
+
+Tested code and measurements by the makers of nightskill, dated on each page. Most work without nightskill.
+
+### Web forms, tables and logins
+
+- [How to fill a web form from a CSV or Excel file](https://melih-unsal.github.io/nightskill/guides/fill-web-form-from-csv/): Four ways to fill in the same web form for every row of a CSV file, with a tested Playwright script: 20 rows in 8.3 seconds. When an extension is enough and when it is not.
+- [Bulk data entry with a script that never enters a row twice](https://melih-unsal.github.io/nightskill/guides/bulk-data-entry-without-duplicates/): A script stops at row 312 of 500. Which rows are in the app? A small journal answers it. Tested by killing the script in the middle of a row: 19 of 20 entered, none twice, one named to check.
+- [Export a web table to CSV when there is no export button](https://melih-unsal.github.io/nightskill/guides/web-table-to-csv/): Read a table that is spread over several pages into a CSV file with 30 lines of Playwright, and compare the number of rows with what the site says, so that none is missing.
+- [Save a login session in Playwright and notice when it is over](https://melih-unsal.github.io/nightskill/guides/save-login-session-playwright/): Keep a signed-in session with Playwright's storage_state, load it in the next run and sign in again only when it expired. A tested script of 40 lines, and what the file gives away.
+- [Record a browser task and replay it with other inputs](https://melih-unsal.github.io/nightskill/guides/record-browser-task-with-inputs/): Playwright codegen records your clicks with fixed values. How to turn such a recording into a function with inputs, wait for the right thing and read a result. With a map example: 3 routes in 3 to 8 seconds each.
+- [Build an MCP server for a web app that has no API](https://melih-unsal.github.io/nightskill/guides/mcp-server-for-app-without-api/): Give Claude Code or another agent an internal web app that has no API. A complete MCP server of 50 lines with FastMCP and Playwright, tested on a Django admin, and what to add before others use it.
+
+### Playwright, when it gets in your way
+
+- [Playwright: "element intercepts pointer events", four causes and fixes](https://melih-unsal.github.io/nightskill/guides/playwright-intercepts-pointer-events/): What Playwright's 'intercepts pointer events' error means and how to fix it: a dialog, a loading mask, a sticky bar, or a label over a hidden checkbox. With a page to try for each.
+- [Playwright cookie banner: four ways to handle it, tested](https://melih-unsal.github.io/nightskill/guides/playwright-cookie-banner/): How to get past a cookie consent banner in Playwright: click it, a locator handler, setting the consent cookie first, or hiding it. All four run on the same page, with times and what the site stored.
+- [Which selectors survive a redesign? Six kinds, seven changes, one table](https://melih-unsal.github.io/nightskill/guides/selectors-that-survive-a-redesign/): We changed a page in seven ways and tried XPath, CSS class, id, text, role and data-testid on each. Role and name survived 5 of 7, a test id all 7, and full XPath clicked the wrong button.
+- [Find broken links and console errors in CI with a real browser](https://melih-unsal.github.io/nightskill/guides/find-broken-links-console-errors-ci/): A 35 line Playwright script opens every page of your site and fails the build on broken links, failed requests and script errors. Tested on a shop with planted bugs, with what it misses.
+
+### What agents cost, and how to pay less
+
+- [What does a browser agent cost? Seven real jobs, measured](https://melih-unsal.github.io/nightskill/guides/browser-agent-cost/): Seven browser jobs with Claude Code and Playwright MCP cost $0.0045 to $0.0114 and took 8 to 20 seconds each. Where the tokens go, a formula for your own job, and four ways to pay less.
+- [Playwright MCP token usage, measured: 350 to 56,109 tokens for one look](https://melih-unsal.github.io/nightskill/guides/playwright-mcp-token-usage/): How many tokens Playwright MCP uses: 7,312 for its 25 tool definitions and 350 to 56,109 for one page snapshot. browser_find, depth and one table cut a long page from 54,119 to 314 tokens.
+- [Too many MCP tools: what their definitions cost, measured](https://melih-unsal.github.io/nightskill/guides/mcp-tool-definitions-cost/): 20 MCP servers with 337 tools take 63,745 tokens before you ask anything. What a tool definition costs, why Claude Code is less affected now, and how to keep it small in other clients.
+- [Computer use vs MCP tools: the same job in the same apps, measured](https://melih-unsal.github.io/nightskill/guides/computer-use-vs-mcp-tools/): One message, two desktop apps, three runs each. An agent that looks at the screen needed $0.055 and 51 calls, the same agent with tools for the apps $0.005 and 11 calls. When each is the right choice.
+- [Turn what Claude Code did in the browser into a script](https://melih-unsal.github.io/nightskill/guides/claude-code-browser-session-to-script/): Claude Code solves a browser job once. Three ways to keep the steps and run them again without tokens: ask for a script, read the session file, or let a tool watch. With times and limits of each.
+- [Run an agent's task again without the LLM, on a schedule](https://melih-unsal.github.io/nightskill/guides/run-agent-task-without-llm/): An agent made a report from two desktop apps for $0.007. The same job as a saved command: 48 seconds, no model, and with new data in it. How to split thinking from repeating, and put the rest into cron.
+- [Local models for computer agents: how fast is Ollama without a GPU?](https://melih-unsal.github.io/nightskill/guides/local-models-for-agents/): A 4B model with Ollama on 4 CPU cores needed 80 to 180 seconds for one agent step. What that means for desktop and browser agents, how large the prompts are, and which jobs a local model does well.
+
+### Make it safe and keep it working
+
+- [How to test an MCP server with pytest](https://melih-unsal.github.io/nightskill/guides/test-mcp-server/): Test an MCP server through the protocol, the way an agent uses it: in memory with FastMCP's Client and pytest. Three tests that find the common faults, run against a server for a real app.
+- [MCP permissions: how to let an agent read an app but not delete anything](https://melih-unsal.github.io/nightskill/guides/mcp-tool-permissions/): Block MCP tools that delete or send with deny rules in Claude Code, with a rule in the server itself, and with an account that has fewer rights. With settings you can copy and what readOnlyHint is worth.
+- [Prompt injection in browser agents: which hidden text reaches the model?](https://melih-unsal.github.io/nightskill/guides/prompt-injection-browser-agents/): We hid a sentence in a web page in eleven ways. The accessibility snapshot that browser agents read passed on 7 of 11, white on white text and image alt text included. What that means and what limits the damage.
+- [Automation breaks after an app update: find it early and repair less](https://melih-unsal.github.io/nightskill/guides/tools-break-after-app-update/): UI scripts and agent tools break when an app is updated. How to notice it the same night instead of in the monthly report, which failures are dangerous, and how three broken tools were repaired for $0.03.
+
+### Desktop apps
+
+- [How to automate a desktop app that has no API](https://melih-unsal.github.io/nightskill/guides/automate-desktop-app-without-api/): Five ways to automate a desktop app without an API, from its command line to its accessibility tree. With a 30 line script that prints every button of an open window, and what it found in six real apps.
+- [Run a GUI app without a screen (Xvfb) and take screenshots](https://melih-unsal.github.io/nightskill/guides/run-gui-app-without-screen/): Start any desktop app on a virtual screen with Xvfb, on a server, in CI or next to your own work. A tested script with a picture of the window and its controls as text, and six fixes for the usual problems.
+- [OpenClaw with desktop apps: computer use or tools, and what each costs](https://melih-unsal.github.io/nightskill/guides/openclaw-desktop-apps/): Let OpenClaw work in desktop apps such as LibreOffice or HomeBank. Its own computer tool needed 51 calls and $0.055 for a report, with tools for the two apps 11 calls and $0.005. Setup, limits, safety.
+- [Automate a Java Swing app: why the tree is empty and how to fix it](https://melih-unsal.github.io/nightskill/guides/automate-java-swing-app/): A Java Swing app shows no controls to automation tools until its accessibility bridge is on. One variable took Sweet Home 3D from 0 to 66 controls. The setting for each system, and a flat furnished by script.
+- [LibreOffice Calc from an AI agent or a script: four ways](https://melih-unsal.github.io/nightskill/guides/libreoffice-calc-ai-agent/): Convert, fill and chart LibreOffice Calc sheets without clicking: headless convert in 0.3 seconds, openpyxl, UNO, or tools that operate the open app. Which one an agent should get for which job.
+- [GIMP with Claude or another AI agent: batch mode, MCP or the window](https://melih-unsal.github.io/nightskill/guides/gimp-with-ai-agent/): Three ways to let an AI agent edit images in GIMP. A Script-Fu one-liner scaled a picture in 1.6 seconds, 20 tool calls made five remixes of the Mona Lisa for $0.36. When each one is right.
+- [Make a QR code in Inkscape, by hand, by script or with an AI agent](https://melih-unsal.github.io/nightskill/guides/inkscape-qr-code/): Inkscape has a QR code generator built in. Where the menu is, the command that makes a QR code as SVG and PNG in 1.2 seconds, the size it needs to be scanned, and an agent that makes a sticker from one sentence.
+- [Automate Audacity: scripting, ffmpeg or an AI agent](https://melih-unsal.github.io/nightskill/guides/audacity-with-ai-agent/): How to automate Audacity with mod-script-pipe, macros or an agent, and when ffmpeg is the better tool. Tested example: a 440 Hz tone with its peak at exactly -6 dB, made and measured both ways.
+- [Set up OBS with an AI agent or a script: scenes, titles, profiles](https://melih-unsal.github.io/nightskill/guides/obs-with-ai-agent/): Make OBS scenes, text sources and profiles without clicking: with obs-websocket and Python, by copying the scene file, or from one sentence with an AI agent. The agent took 30 seconds and $0.002.
+- [HomeBank monthly report: spending per category from the .xhb file](https://melih-unsal.github.io/nightskill/guides/homebank-monthly-report/): Read a HomeBank file with 35 lines of Python and print what you spent per category, for one month or all time. Checked against HomeBank's own report. Plus a PDF with a chart from one command.
+- [Optimize an OpenRocket design with an AI agent: 317 m to 510 m](https://melih-unsal.github.io/nightskill/guides/openrocket-optimization-ai/): Claude Code changed a model rocket in OpenRocket for 17 simulated flights and took it from 317 m to 510 m with the same motor, for $0.20. Which changes helped, what went wrong, and how to do it without AI.
