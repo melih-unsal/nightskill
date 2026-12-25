@@ -18,6 +18,12 @@ nightskill run LINK city="Austin, TX"     # on any other computer
 
 Before the first run they see what the job does and are asked. After that its name is enough: `nightskill run city-forecast city="Boise, ID"`.
 
+<video class="ns-video" src="../videos/share.mp4" poster="../videos/posters/share.jpg" controls muted loop playsinline preload="none"
+       aria-label="Real runs: Claude Code looks up a forecast on weather.gov once, in 15 seconds for $0.009; nightskill job share makes a link of it; a second, clean install with no Claude and no API key opens the link, sees the steps, says yes and gets the forecast for another city in 5 seconds for $0, then for the 10 stops of trip.csv in 31 seconds"></video>
+
+Real runs, sped up where it says so. Claude Code with Haiku 5.5 does the job once, in 15 seconds for $0.009. A second, clean install without Claude and
+without a key runs it from the link: 5 seconds for one city, 31 seconds for the 10 stops of a `trip.csv`, $0. Both installs are on the same machine.
+
 ## Try one
 
 Three jobs that Claude Code did once and that anybody can run. Click one to see what is in it:

@@ -76,6 +76,14 @@ Every video is a real run, sped up where the agents work.
     Claude Code orders in a web shop once. nightskill learned it in the background, and from then on it is a command for $0, or a sentence for
     $0.0004. `nightskill watch --connect claude` [How it learns :octicons-arrow-right-24:](jobs.md#without-a-lesson-what-your-agent-does-in-its-browser)
 
+=== ":material-share-variant: Send it as a link"
+
+    <video class="ns-video" src="videos/share.mp4" poster="videos/posters/share.jpg" controls muted loop playsinline preload="none"
+           aria-label="Real runs: Claude Code looks up a forecast on weather.gov once, in 15 seconds for $0.009; nightskill job share makes a link of it; a second, clean install with no Claude and no API key opens the link, sees the steps, says yes and gets the forecast for another city in 5 seconds for $0, then for the 10 stops of trip.csv in 31 seconds"></video>
+
+    What Claude did once, others run from a link, with no agent and no API key: 5 seconds, $0. `nightskill job share NAME`
+    [How sharing works :octicons-arrow-right-24:](share.md)
+
 === ":material-play-circle: One command, $0"
 
     <video class="ns-video" src="videos/one-command.mp4" poster="videos/posters/one-command.jpg" controls muted loop playsinline preload="none"
