@@ -110,6 +110,45 @@ nav:
       - Quick start: getting-started.md
       - Real runs: examples.md
       - FAQ: faq.md
+  - Guides:
+      - guides/index.md
+      - "Web forms, tables and logins":
+          - "Fill a web form from a CSV": guides/fill-web-form-from-csv.md
+          - "No row entered twice": guides/bulk-data-entry-without-duplicates.md
+          - "A web table to CSV": guides/web-table-to-csv.md
+          - "Save a login session": guides/save-login-session-playwright.md
+          - "Record a task, replay it": guides/record-browser-task-with-inputs.md
+          - "MCP server without an API": guides/mcp-server-for-app-without-api.md
+      - "Playwright, when it gets in your way":
+          - "Intercepts pointer events": guides/playwright-intercepts-pointer-events.md
+          - "Cookie banners": guides/playwright-cookie-banner.md
+          - "Selectors that survive": guides/selectors-that-survive-a-redesign.md
+          - "Broken links in CI": guides/find-broken-links-console-errors-ci.md
+      - "What agents cost, and how to pay less":
+          - "Cost of a browser agent": guides/browser-agent-cost.md
+          - "Playwright MCP tokens": guides/playwright-mcp-token-usage.md
+          - "Too many MCP tools": guides/mcp-tool-definitions-cost.md
+          - "Computer use or tools": guides/computer-use-vs-mcp-tools.md
+          - "Claude Code session to script": guides/claude-code-browser-session-to-script.md
+          - "Run a task without the LLM": guides/run-agent-task-without-llm.md
+          - "Local models without a GPU": guides/local-models-for-agents.md
+      - "Make it safe and keep it working":
+          - "Test an MCP server": guides/test-mcp-server.md
+          - "MCP permissions": guides/mcp-tool-permissions.md
+          - "Prompt injection": guides/prompt-injection-browser-agents.md
+          - "After an app update": guides/tools-break-after-app-update.md
+      - "Desktop apps":
+          - "A desktop app without an API": guides/automate-desktop-app-without-api.md
+          - "Without a screen (Xvfb)": guides/run-gui-app-without-screen.md
+          - "OpenClaw and desktop apps": guides/openclaw-desktop-apps.md
+          - "Java Swing apps": guides/automate-java-swing-app.md
+          - "LibreOffice Calc": guides/libreoffice-calc-ai-agent.md
+          - "GIMP": guides/gimp-with-ai-agent.md
+          - "Inkscape: QR codes": guides/inkscape-qr-code.md
+          - "Audacity": guides/audacity-with-ai-agent.md
+          - "OBS": guides/obs-with-ai-agent.md
+          - "HomeBank reports": guides/homebank-monthly-report.md
+          - "OpenRocket": guides/openrocket-optimization-ai.md
   - Learn apps:
       - How it works: how-it-works.md
       - Research before clicking: research.md
@@ -139,7 +178,7 @@ nav:
   - Project:
       - Development: development.md
       - Roadmap: roadmap.md
-  - Blog:
+  - "What's new":
       - "nightskill 0.9: do it once, then it is a tool": blog/nightskill-0-9.md
       - "nightskill 0.8: research first, then learn only what you need": blog/nightskill-0-8.md
       - "nightskill 0.7: no Docker, desktop apps, record, approvals, heal, QA": blog/nightskill-0-7.md
