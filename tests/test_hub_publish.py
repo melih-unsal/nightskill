@@ -209,6 +209,8 @@ def test_a_download_waits_when_github_is_busy_and_leaves_no_half_app(tmp_path, m
     real, asked, waited, broken = httpx.Client, [], [], []
 
     def answer(request):
+        if str(request.url).startswith(hub.PAGES):  # the docs site does not have it either
+            return httpx.Response(404)
         asked.append(request.url.path)
         if broken and request.url.path.endswith("tool_specs.json"):
             return httpx.Response(404)
