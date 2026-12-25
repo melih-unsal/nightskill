@@ -101,7 +101,7 @@ def libreoffice_impress_add_slide(title: str, text: str) -> dict[str, str]:
     return rt.call_tool(APP, SPECS["libreoffice_impress_add_slide"], {"title": title, "text": text})
 
 
-@mcp.tool(annotations={'readOnlyHint': True, 'openWorldHint': False})
+@mcp.tool(annotations={'readOnlyHint': False, 'openWorldHint': False, 'destructiveHint': False})
 def libreoffice_impress_set_layout(layout: str) -> dict[str, str]:
     r"""Changes the layout of the open slide by picking one entry in the Layouts list of the Properties sidebar. Returns the slide with that layout's placeholders for title and content.
 

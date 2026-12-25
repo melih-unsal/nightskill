@@ -30,7 +30,7 @@ mcp = FastMCP(
 )
 
 
-@mcp.tool
+@mcp.tool(annotations={'readOnlyHint': True, 'openWorldHint': False})
 def osticket_list_answered_tickets() -> str:
     r"""Use to list tickets in the Answered sub-queue of Open tickets. Returns the table rows.
 
@@ -39,7 +39,7 @@ def osticket_list_answered_tickets() -> str:
     return rt.run_tool(APP, SPECS["osticket_list_answered_tickets"], {})
 
 
-@mcp.tool
+@mcp.tool(annotations={'readOnlyHint': True, 'openWorldHint': False})
 def osticket_search_tickets(query: str) -> str:
     r"""Use to search tickets by a keyword query from the staff panel. Returns the matching ticket rows.
 
@@ -51,7 +51,7 @@ def osticket_search_tickets(query: str) -> str:
     return rt.run_tool(APP, SPECS["osticket_search_tickets"], {"query": query})
 
 
-@mcp.tool
+@mcp.tool(annotations={'readOnlyHint': True, 'openWorldHint': False})
 def osticket_list_organizations() -> str:
     r"""Use to list organizations in the staff panel. Returns the organization rows (Name, Users, Created, Last Updated).
 
@@ -60,7 +60,7 @@ def osticket_list_organizations() -> str:
     return rt.run_tool(APP, SPECS["osticket_list_organizations"], {})
 
 
-@mcp.tool
+@mcp.tool(annotations={'readOnlyHint': True, 'openWorldHint': False})
 def osticket_list_users(column: str) -> str:
     r"""Use to list all users in the User Directory sorted by a column (Name, Status, Created, Updated). Returns the user rows.
 
@@ -72,7 +72,7 @@ def osticket_list_users(column: str) -> str:
     return rt.run_tool(APP, SPECS["osticket_list_users"], {"column": column})
 
 
-@mcp.tool
+@mcp.tool(annotations={'readOnlyHint': True, 'openWorldHint': False})
 def osticket_list_open_tickets() -> str:
     r"""List tickets in the Open queue (ticket number, last updated, subject, from, priority, assigned to). Returns table rows as JSON.
 
@@ -81,7 +81,7 @@ def osticket_list_open_tickets() -> str:
     return rt.run_tool(APP, SPECS["osticket_list_open_tickets"], {})
 
 
-@mcp.tool
+@mcp.tool(annotations={'readOnlyHint': True, 'openWorldHint': False})
 def osticket_list_closed_tickets() -> str:
     r"""List tickets in the Closed queue. Returns table rows as JSON.
 

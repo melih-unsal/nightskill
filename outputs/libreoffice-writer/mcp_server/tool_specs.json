@@ -660,7 +660,7 @@
     ],
     "confidence": 0.8,
     "capability": 48,
-    "read_only": true,
+    "read_only": false,
     "destructive": false,
     "destructive_why": null
   },
@@ -830,7 +830,7 @@
     ],
     "confidence": 0.7,
     "capability": null,
-    "read_only": false,
+    "read_only": true,
     "destructive": false,
     "destructive_why": null
   },
@@ -927,7 +927,7 @@
     ],
     "confidence": 0.6,
     "capability": 23,
-    "read_only": true,
+    "read_only": false,
     "destructive": false,
     "destructive_why": null
   },
@@ -1044,7 +1044,7 @@
     "evidence": [],
     "confidence": 0.5,
     "capability": 142,
-    "read_only": true,
+    "read_only": false,
     "destructive": false,
     "destructive_why": null
   },
@@ -1213,7 +1213,7 @@
     "evidence": [],
     "confidence": 0.6,
     "capability": 9,
-    "read_only": true,
+    "read_only": false,
     "destructive": false,
     "destructive_why": null
   },
@@ -1795,7 +1795,7 @@
     "evidence": [],
     "confidence": 0.8,
     "capability": 158,
-    "read_only": false,
+    "read_only": true,
     "destructive": false,
     "destructive_why": null
   },
@@ -2429,7 +2429,7 @@
     "evidence": [],
     "confidence": 0.6,
     "capability": 118,
-    "read_only": false,
+    "read_only": true,
     "destructive": false,
     "destructive_why": null
   },
@@ -2513,7 +2513,7 @@
     ],
     "confidence": 0.55,
     "capability": null,
-    "read_only": false,
+    "read_only": true,
     "destructive": false,
     "destructive_why": null
   },
@@ -2981,7 +2981,7 @@
     "evidence": [],
     "confidence": 0.8,
     "capability": 132,
-    "read_only": false,
+    "read_only": true,
     "destructive": false,
     "destructive_why": null
   },

@@ -36,7 +36,7 @@ mcp = FastMCP(
 )
 
 
-@mcp.tool(annotations={'readOnlyHint': False, 'openWorldHint': False, 'destructiveHint': False})
+@mcp.tool(annotations={'readOnlyHint': True, 'openWorldHint': False})
 def homebank_list_payees() -> dict[str, str]:
     r"""List the payees known in HomeBank by opening the Manage Payees screen. Returns the payee names.
 
@@ -45,7 +45,7 @@ def homebank_list_payees() -> dict[str, str]:
     return rt.call_tool(APP, SPECS["homebank_list_payees"], {})
 
 
-@mcp.tool(annotations={'readOnlyHint': False, 'openWorldHint': False, 'destructiveHint': False})
+@mcp.tool(annotations={'readOnlyHint': True, 'openWorldHint': False})
 def homebank_list_categories() -> dict[str, str]:
     r"""List the categories and subcategories of HomeBank by opening the Manage Categories screen. Returns the category names.
 
@@ -63,7 +63,7 @@ def homebank_list_all_transactions() -> dict[str, str]:
     return rt.call_tool(APP, SPECS["homebank_list_all_transactions"], {})
 
 
-@mcp.tool(annotations={'readOnlyHint': False, 'openWorldHint': False, 'destructiveHint': False})
+@mcp.tool(annotations={'readOnlyHint': True, 'openWorldHint': False})
 def homebank_list_currencies() -> dict[str, str]:
     r"""List the currencies and exchange rates defined in HomeBank (Manage > Currencies). Returns the rows of the currencies table.
 
@@ -72,7 +72,7 @@ def homebank_list_currencies() -> dict[str, str]:
     return rt.call_tool(APP, SPECS["homebank_list_currencies"], {})
 
 
-@mcp.tool(annotations={'readOnlyHint': False, 'openWorldHint': False, 'destructiveHint': False})
+@mcp.tool(annotations={'readOnlyHint': True, 'openWorldHint': False})
 def homebank_list_assignments() -> dict[str, str]:
     r"""List the keyword-to-payee assignment rules (Manage > Assignments). Returns the rules table rows.
 
@@ -81,7 +81,7 @@ def homebank_list_assignments() -> dict[str, str]:
     return rt.call_tool(APP, SPECS["homebank_list_assignments"], {})
 
 
-@mcp.tool(annotations={'readOnlyHint': False, 'openWorldHint': False, 'destructiveHint': False})
+@mcp.tool(annotations={'readOnlyHint': True, 'openWorldHint': False})
 def homebank_list_scheduled_transactions() -> dict[str, str]:
     r"""List the scheduled recurring transactions (Manage > Scheduled/Template). Returns the table rows.
 
@@ -90,7 +90,7 @@ def homebank_list_scheduled_transactions() -> dict[str, str]:
     return rt.call_tool(APP, SPECS["homebank_list_scheduled_transactions"], {})
 
 
-@mcp.tool(annotations={'readOnlyHint': False, 'openWorldHint': False, 'destructiveHint': False})
+@mcp.tool(annotations={'readOnlyHint': True, 'openWorldHint': False})
 def homebank_list_tags() -> dict[str, str]:
     r"""List the tags defined in HomeBank (Manage > Tags). Returns the tag names.
 
@@ -108,7 +108,7 @@ def homebank_read_budget() -> dict[str, str]:
     return rt.call_tool(APP, SPECS["homebank_read_budget"], {})
 
 
-@mcp.tool(annotations={'readOnlyHint': False, 'openWorldHint': False, 'destructiveHint': False})
+@mcp.tool(annotations={'readOnlyHint': True, 'openWorldHint': False})
 def homebank_read_statistics_report() -> dict[str, str]:
     r"""Open the Statistics Report from the Reports menu and return its fields (date range, period, totals for expense, income and total). Closes the report afterwards.
 
@@ -117,7 +117,7 @@ def homebank_read_statistics_report() -> dict[str, str]:
     return rt.call_tool(APP, SPECS["homebank_read_statistics_report"], {})
 
 
-@mcp.tool(annotations={'readOnlyHint': False, 'openWorldHint': False, 'destructiveHint': False})
+@mcp.tool(annotations={'readOnlyHint': True, 'openWorldHint': False})
 def homebank_read_trend_time_report() -> dict[str, str]:
     r"""Open the Trend Time report from the Reports menu and return its fields (date range, interval and options). Closes it afterwards.
 
@@ -126,7 +126,7 @@ def homebank_read_trend_time_report() -> dict[str, str]:
     return rt.call_tool(APP, SPECS["homebank_read_trend_time_report"], {})
 
 
-@mcp.tool(annotations={'readOnlyHint': False, 'openWorldHint': False, 'destructiveHint': False})
+@mcp.tool(annotations={'readOnlyHint': True, 'openWorldHint': False})
 def homebank_read_budget_manage() -> dict[str, str]:
     r"""Open Manage Budget from Manage > Budget... and return the category budget rows (Expense/Income categories). Closes it afterwards.
 
@@ -135,7 +135,7 @@ def homebank_read_budget_manage() -> dict[str, str]:
     return rt.call_tool(APP, SPECS["homebank_read_budget_manage"], {})
 
 
-@mcp.tool(annotations={'readOnlyHint': False, 'openWorldHint': False, 'destructiveHint': False})
+@mcp.tool(annotations={'readOnlyHint': True, 'openWorldHint': False})
 def homebank_read_balance_report() -> dict[str, str]:
     r"""Open the Balance report and return its visible content.
 
@@ -161,7 +161,7 @@ def homebank_add_transaction(account: str, date: str, amount: str, payee: str, c
     return rt.call_tool(APP, SPECS["homebank_add_transaction"], {"account": account, "date": date, "amount": amount, "payee": payee, "category": category, "memo": memo})
 
 
-@mcp.tool(annotations={'readOnlyHint': False, 'openWorldHint': False, 'destructiveHint': True})
+@mcp.tool(annotations={'readOnlyHint': True, 'openWorldHint': False})
 def homebank_spending_per_category(range: str) -> dict[str, str]:
     r"""Shows the spending per main category over a chosen date range, one row per main category with the biggest first. Returns the expense total for that range.
 
@@ -169,8 +169,6 @@ def homebank_spending_per_category(range: str) -> dict[str, str]:
         range: the date range to show, chosen from the Range list (for example All Date)
 
     Returns: what the app shows after the last step
-
-    Destructive: presses alt+F4. Call it when the user asked for it.
     """
     return rt.call_tool(APP, SPECS["homebank_spending_per_category"], {"range": range})
 

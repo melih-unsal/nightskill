@@ -1428,7 +1428,7 @@ def gimp_2_10_adjust_brightness(brightness: int) -> str:
     return rt.run_tool(APP, SPECS["gimp_2_10_adjust_brightness"], {"brightness": brightness})
 
 
-@mcp.tool(annotations={'readOnlyHint': True, 'openWorldHint': False})
+@mcp.tool(annotations={'readOnlyHint': False, 'openWorldHint': False, 'destructiveHint': False})
 def gimp_2_10_undo() -> str:
     r"""Undoes the last change to the open image. Returns the window title after the undo.
 
@@ -1564,7 +1564,7 @@ def gimp_2_10_add_layer_group() -> str:
     return rt.run_tool(APP, SPECS["gimp_2_10_add_layer_group"], {})
 
 
-@mcp.tool(annotations={'readOnlyHint': True, 'openWorldHint': False})
+@mcp.tool(annotations={'readOnlyHint': False, 'openWorldHint': False, 'destructiveHint': False})
 def gimp_2_10_convert_grayscale() -> str:
     r"""Converts the open image to Grayscale mode. Returns the image window title, which shows the Grayscale mode.
 

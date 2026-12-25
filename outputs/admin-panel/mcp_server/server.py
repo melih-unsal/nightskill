@@ -31,7 +31,7 @@ mcp = FastMCP(
 )
 
 
-@mcp.tool
+@mcp.tool(annotations={'readOnlyHint': False, 'openWorldHint': False, 'destructiveHint': False})
 def admin_panel_change_order_status(order_id: str, new_status: str) -> str:
     r"""Change an order's status and save; returns the confirmation message.
 
@@ -44,7 +44,7 @@ def admin_panel_change_order_status(order_id: str, new_status: str) -> str:
     return rt.run_tool(APP, SPECS["admin_panel_change_order_status"], {"order_id": order_id, "new_status": new_status})
 
 
-@mcp.tool
+@mcp.tool(annotations={'readOnlyHint': False, 'openWorldHint': False, 'destructiveHint': False})
 def admin_panel_change_customer_status(name: str, status: Literal['Lead', 'Active', 'Churned']) -> str:
     r"""Change a customer's status (Lead, Active or Churned) and save; returns the confirmation.
 
@@ -57,7 +57,7 @@ def admin_panel_change_customer_status(name: str, status: Literal['Lead', 'Activ
     return rt.run_tool(APP, SPECS["admin_panel_change_customer_status"], {"name": name, "status": status})
 
 
-@mcp.tool
+@mcp.tool(annotations={'readOnlyHint': False, 'openWorldHint': False, 'destructiveHint': False})
 def admin_panel_add_customer(name: str, email: str, company: str, city: str, status: Literal['Lead', 'Active', 'Churned']) -> str:
     r"""Add a new customer with name, email, company, city and status; returns the confirmation.
 
@@ -73,7 +73,7 @@ def admin_panel_add_customer(name: str, email: str, company: str, city: str, sta
     return rt.run_tool(APP, SPECS["admin_panel_add_customer"], {"name": name, "email": email, "company": company, "city": city, "status": status})
 
 
-@mcp.tool
+@mcp.tool(annotations={'readOnlyHint': True, 'openWorldHint': False})
 def admin_panel_search_customers(name: str) -> str:
     r"""Search the Customers list by name and return the matching rows (name, email, company, city, status) as records.
 
@@ -85,7 +85,7 @@ def admin_panel_search_customers(name: str) -> str:
     return rt.run_tool(APP, SPECS["admin_panel_search_customers"], {"name": name})
 
 
-@mcp.tool
+@mcp.tool(annotations={'readOnlyHint': True, 'openWorldHint': False})
 def admin_panel_read_customer(customer_name: str) -> str:
     r"""Open a customer's change page from the Customers list and return its fields (name, email, company, city, status).
 
@@ -97,7 +97,7 @@ def admin_panel_read_customer(customer_name: str) -> str:
     return rt.run_tool(APP, SPECS["admin_panel_read_customer"], {"customer_name": customer_name})
 
 
-@mcp.tool
+@mcp.tool(annotations={'readOnlyHint': True, 'openWorldHint': False})
 def admin_panel_list_orders_by_status(status: Literal['New', 'Paid', 'Shipped', 'Cancelled']) -> str:
     r"""List the orders that have a given status (New, Paid, Shipped or Cancelled) and return the rows.
 
@@ -109,7 +109,7 @@ def admin_panel_list_orders_by_status(status: Literal['New', 'Paid', 'Shipped', 
     return rt.run_tool(APP, SPECS["admin_panel_list_orders_by_status"], {"status": status})
 
 
-@mcp.tool
+@mcp.tool(annotations={'readOnlyHint': True, 'openWorldHint': False})
 def admin_panel_read_order(order_id: str) -> str:
     r"""Open an order from the Orders list and return its details (customer, product, quantity, total, status).
 
@@ -121,7 +121,7 @@ def admin_panel_read_order(order_id: str) -> str:
     return rt.run_tool(APP, SPECS["admin_panel_read_order"], {"order_id": order_id})
 
 
-@mcp.tool
+@mcp.tool(annotations={'readOnlyHint': False, 'openWorldHint': False, 'destructiveHint': False})
 def admin_panel_update_customer_city(name: str, city: str) -> str:
     r"""Replace a customer's City on the change form and save; returns the confirmation message.
 
@@ -134,7 +134,7 @@ def admin_panel_update_customer_city(name: str, city: str) -> str:
     return rt.run_tool(APP, SPECS["admin_panel_update_customer_city"], {"name": name, "city": city})
 
 
-@mcp.tool
+@mcp.tool(annotations={'readOnlyHint': True, 'openWorldHint': False})
 def admin_panel_filter_customers_by_status(status: Literal['Lead', 'Active', 'Churned']) -> str:
     r"""List customers having a given status (Lead, Active or Churned) using the sidebar filter; returns the rows.
 

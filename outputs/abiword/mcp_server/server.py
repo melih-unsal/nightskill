@@ -30,7 +30,7 @@ mcp = FastMCP(
 )
 
 
-@mcp.tool
+@mcp.tool(annotations={'readOnlyHint': True, 'openWorldHint': False})
 def abiword_word_count() -> str:
     r"""Count the words in the current document using Tools > Word Count. Returns the dialog text with the statistics, then closes the dialog.
 
@@ -39,7 +39,7 @@ def abiword_word_count() -> str:
     return rt.run_tool(APP, SPECS["abiword_word_count"], {})
 
 
-@mcp.tool
+@mcp.tool(annotations={'readOnlyHint': False, 'openWorldHint': False, 'destructiveHint': False})
 def abiword_toggle_bold() -> str:
     r"""Toggle the Bold formatting button and return the window title, which shows the modified mark.
 
@@ -48,7 +48,7 @@ def abiword_toggle_bold() -> str:
     return rt.run_tool(APP, SPECS["abiword_toggle_bold"], {})
 
 
-@mcp.tool
+@mcp.tool(annotations={'readOnlyHint': False, 'openWorldHint': False, 'destructiveHint': False})
 def abiword_toggle_italic() -> str:
     r"""Toggle the Italic formatting button and return the window title, which shows the modified mark.
 
@@ -57,7 +57,7 @@ def abiword_toggle_italic() -> str:
     return rt.run_tool(APP, SPECS["abiword_toggle_italic"], {})
 
 
-@mcp.tool
+@mcp.tool(annotations={'readOnlyHint': False, 'openWorldHint': False, 'destructiveHint': False})
 def abiword_toggle_underline() -> str:
     r"""Toggle the Underline formatting button and return the window title, which shows the modified mark.
 
@@ -66,7 +66,7 @@ def abiword_toggle_underline() -> str:
     return rt.run_tool(APP, SPECS["abiword_toggle_underline"], {})
 
 
-@mcp.tool
+@mcp.tool(annotations={'readOnlyHint': False, 'openWorldHint': False, 'destructiveHint': False})
 def abiword_write_text(text: str) -> str:
     r"""Write text into the document body and return the word count shown by the Word Count dialog as confirmation.
 

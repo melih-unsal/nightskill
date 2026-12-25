@@ -67,7 +67,7 @@ def sweethome3d_read_modify_compass() -> dict[str, str]:
     return rt.call_tool(APP, SPECS["sweethome3d_read_modify_compass"], {})
 
 
-@mcp.tool(annotations={'readOnlyHint': True, 'openWorldHint': False})
+@mcp.tool(annotations={'readOnlyHint': False, 'openWorldHint': False, 'destructiveHint': False})
 def sweethome3d_sort_furniture_by(sort_by: Literal['Name', 'Width', 'Depth', 'Height', 'Abscissa', 'Ordinate', 'Elevation', 'Color', 'Price', 'Visible']) -> dict[str, str]:
     r"""Sorts the furniture list by a chosen column. Returns the furniture table rows in the new order.
 
@@ -97,7 +97,7 @@ def sweethome3d_zoom_plan_out() -> dict[str, str]:
     return rt.call_tool(APP, SPECS["sweethome3d_zoom_plan_out"], {})
 
 
-@mcp.tool(annotations={'readOnlyHint': True, 'openWorldHint': False})
+@mcp.tool(annotations={'readOnlyHint': False, 'openWorldHint': False, 'destructiveHint': False})
 def sweethome3d_set_view_mode(mode: Literal['Aerial view', 'Virtual visit']) -> dict[str, str]:
     r"""Switches the 3D view to aerial view or virtual visit. Returns the state of the chosen mode item.
 
@@ -180,7 +180,7 @@ def sweethome3d_list_furniture() -> dict[str, str]:
     return rt.call_tool(APP, SPECS["sweethome3d_list_furniture"], {})
 
 
-@mcp.tool(annotations={'readOnlyHint': True, 'openWorldHint': False})
+@mcp.tool(annotations={'readOnlyHint': False, 'openWorldHint': False, 'destructiveHint': False})
 def sweethome3d_sort_furniture() -> dict[str, str]:
     r"""Sorts the furniture list by name through the Furniture menu. Returns the furniture table rows in the new order.
 

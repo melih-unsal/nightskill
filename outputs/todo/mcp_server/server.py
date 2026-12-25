@@ -30,7 +30,7 @@ mcp = FastMCP(
 )
 
 
-@mcp.tool
+@mcp.tool(annotations={'readOnlyHint': False, 'openWorldHint': False, 'destructiveHint': False})
 def todo_add(title: str) -> str:
     r"""Add a new task to the list by its title. Returns the visible text of the task list after adding.
 
@@ -42,7 +42,7 @@ def todo_add(title: str) -> str:
     return rt.run_tool(APP, SPECS["todo_add"], {"title": title})
 
 
-@mcp.tool
+@mcp.tool(annotations={'readOnlyHint': False, 'openWorldHint': False, 'destructiveHint': False})
 def todo_mark_done(title: str) -> str:
     r"""Mark an existing task as done by its title. Returns the visible text showing the updated items-left counter.
 
@@ -54,7 +54,7 @@ def todo_mark_done(title: str) -> str:
     return rt.run_tool(APP, SPECS["todo_mark_done"], {"title": title})
 
 
-@mcp.tool
+@mcp.tool(annotations={'readOnlyHint': False, 'openWorldHint': False, 'destructiveHint': True})
 def todo_delete(title: str) -> str:
     r"""Delete one task by its title using its row delete button. Returns the visible text of the remaining list.
 
@@ -66,7 +66,7 @@ def todo_delete(title: str) -> str:
     return rt.run_tool(APP, SPECS["todo_delete"], {"title": title})
 
 
-@mcp.tool
+@mcp.tool(annotations={'readOnlyHint': True, 'openWorldHint': False})
 def todo_show_active() -> str:
     r"""Switch to the Active view and return the tasks that are not yet done, with the items-left counter.
 
@@ -75,7 +75,7 @@ def todo_show_active() -> str:
     return rt.run_tool(APP, SPECS["todo_show_active"], {})
 
 
-@mcp.tool
+@mcp.tool(annotations={'readOnlyHint': True, 'openWorldHint': False})
 def todo_list() -> str:
     r"""List the tasks currently shown in the todo app under the All filter. Returns the task rows as items.
 
@@ -84,7 +84,7 @@ def todo_list() -> str:
     return rt.run_tool(APP, SPECS["todo_list"], {})
 
 
-@mcp.tool
+@mcp.tool(annotations={'readOnlyHint': True, 'openWorldHint': False})
 def todo_show_completed() -> str:
     r"""Show only the completed tasks (Completed filter) and return them as items.
 

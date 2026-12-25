@@ -79,7 +79,9 @@
       754,
       740
     ],
-    "confidence": 0.75
+    "confidence": 0.75,
+    "read_only": false,
+    "destructive": false
   },
   "texteditor_find_replace_once": {
     "name": "texteditor_find_replace_once",
@@ -229,7 +231,9 @@
       763,
       771
     ],
-    "confidence": 0.7
+    "confidence": 0.7,
+    "read_only": false,
+    "destructive": false
   },
   "texteditor_save_as": {
     "name": "texteditor_save_as",
@@ -343,7 +347,9 @@
       767,
       753
     ],
-    "confidence": 0.8
+    "confidence": 0.8,
+    "read_only": false,
+    "destructive": false
   },
   "texteditor_clear_document": {
     "name": "texteditor_clear_document",
@@ -447,7 +453,9 @@
       773,
       765
     ],
-    "confidence": 0.5
+    "confidence": 0.5,
+    "read_only": false,
+    "destructive": true
   },
   "texteditor_convert_to_uppercase": {
     "name": "texteditor_convert_to_uppercase",
@@ -562,7 +570,9 @@
       750,
       747
     ],
-    "confidence": 0.6
+    "confidence": 0.6,
+    "read_only": false,
+    "destructive": false
   },
   "texteditor_convert_to_lowercase": {
     "name": "texteditor_convert_to_lowercase",
@@ -676,7 +686,9 @@
     "evidence": [
       750
     ],
-    "confidence": 0.6
+    "confidence": 0.6,
+    "read_only": false,
+    "destructive": false
   },
   "texteditor_convert_to_title_case": {
     "name": "texteditor_convert_to_title_case",
@@ -791,7 +803,9 @@
       750,
       747
     ],
-    "confidence": 0.6
+    "confidence": 0.6,
+    "read_only": false,
+    "destructive": false
   },
   "texteditor_convert_to_opposite_case": {
     "name": "texteditor_convert_to_opposite_case",
@@ -905,6 +919,8 @@
     "evidence": [
       750
     ],
-    "confidence": 0.55
+    "confidence": 0.55,
+    "read_only": false,
+    "destructive": false
   }
 }

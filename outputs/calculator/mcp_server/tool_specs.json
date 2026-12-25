@@ -123,7 +123,9 @@
       235,
       214
     ],
-    "confidence": 0.9
+    "confidence": 0.9,
+    "read_only": false,
+    "destructive": false
   },
   "calculator_subtract": {
     "name": "calculator_subtract",
@@ -248,7 +250,9 @@
       228,
       235
     ],
-    "confidence": 0.9
+    "confidence": 0.9,
+    "read_only": false,
+    "destructive": false
   },
   "calculator_multiply": {
     "name": "calculator_multiply",
@@ -373,7 +377,9 @@
       243,
       235
     ],
-    "confidence": 0.9
+    "confidence": 0.9,
+    "read_only": false,
+    "destructive": false
   },
   "calculator_divide": {
     "name": "calculator_divide",
@@ -498,7 +504,9 @@
       235,
       3074
     ],
-    "confidence": 0.8
+    "confidence": 0.8,
+    "read_only": false,
+    "destructive": false
   },
   "calculator_square_root": {
     "name": "calculator_square_root",
@@ -578,7 +586,9 @@
       213,
       235
     ],
-    "confidence": 0.7
+    "confidence": 0.7,
+    "read_only": false,
+    "destructive": false
   },
   "calculator_percent": {
     "name": "calculator_percent",
@@ -657,7 +667,9 @@
     "evidence": [
       213
     ],
-    "confidence": 0.6
+    "confidence": 0.6,
+    "read_only": false,
+    "destructive": false
   },
   "calculator_get_version": {
     "name": "calculator_get_version",
@@ -737,7 +749,9 @@
     "evidence": [
       238
     ],
-    "confidence": 0.7
+    "confidence": 0.7,
+    "read_only": true,
+    "destructive": false
   },
   "calculator_cosine": {
     "name": "calculator_cosine",
@@ -854,7 +868,9 @@
       240,
       221
     ],
-    "confidence": 0.8
+    "confidence": 0.8,
+    "read_only": false,
+    "destructive": false
   },
   "calculator_sine": {
     "name": "calculator_sine",
@@ -970,7 +986,9 @@
       240,
       221
     ],
-    "confidence": 0.75
+    "confidence": 0.75,
+    "read_only": false,
+    "destructive": false
   },
   "calculator_factorial": {
     "name": "calculator_factorial",
@@ -1086,7 +1104,9 @@
       240,
       236
     ],
-    "confidence": 0.7
+    "confidence": 0.7,
+    "read_only": false,
+    "destructive": false
   },
   "calculator_square": {
     "name": "calculator_square",
@@ -1202,7 +1222,9 @@
       236,
       215
     ],
-    "confidence": 0.7
+    "confidence": 0.7,
+    "read_only": false,
+    "destructive": false
   },
   "calculator_clear": {
     "name": "calculator_clear",
@@ -1274,6 +1296,8 @@
       214,
       234
     ],
-    "confidence": 0.8
+    "confidence": 0.8,
+    "read_only": false,
+    "destructive": true
   }
 }

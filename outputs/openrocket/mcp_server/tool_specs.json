@@ -6184,7 +6184,7 @@
     "confidence": 0.7,
     "confidence_why": "",
     "capability": null,
-    "read_only": true,
+    "read_only": false,
     "destructive": false,
     "destructive_why": null,
     "never": null,

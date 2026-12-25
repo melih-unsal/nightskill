@@ -30,7 +30,7 @@ mcp = FastMCP(
 )
 
 
-@mcp.tool
+@mcp.tool(annotations={'readOnlyHint': False, 'openWorldHint': False, 'destructiveHint': False})
 def calculator_add(a: int, b: int) -> str:
     r"""Add two non-negative integers on the calculator and return the result shown on the display.
 
@@ -43,7 +43,7 @@ def calculator_add(a: int, b: int) -> str:
     return rt.run_tool(APP, SPECS["calculator_add"], {"a": a, "b": b})
 
 
-@mcp.tool
+@mcp.tool(annotations={'readOnlyHint': False, 'openWorldHint': False, 'destructiveHint': False})
 def calculator_subtract(a: int, b: int) -> str:
     r"""Subtract the second non-negative integer from the first and return the result shown on the display.
 
@@ -56,7 +56,7 @@ def calculator_subtract(a: int, b: int) -> str:
     return rt.run_tool(APP, SPECS["calculator_subtract"], {"a": a, "b": b})
 
 
-@mcp.tool
+@mcp.tool(annotations={'readOnlyHint': False, 'openWorldHint': False, 'destructiveHint': False})
 def calculator_multiply(a: int, b: int) -> str:
     r"""Multiply two non-negative integers and return the product shown on the display.
 
@@ -69,7 +69,7 @@ def calculator_multiply(a: int, b: int) -> str:
     return rt.run_tool(APP, SPECS["calculator_multiply"], {"a": a, "b": b})
 
 
-@mcp.tool
+@mcp.tool(annotations={'readOnlyHint': False, 'openWorldHint': False, 'destructiveHint': False})
 def calculator_divide(a: int, b: int) -> str:
     r"""Divide the first non-negative integer by the second and return the quotient shown on the display.
 
@@ -82,7 +82,7 @@ def calculator_divide(a: int, b: int) -> str:
     return rt.run_tool(APP, SPECS["calculator_divide"], {"a": a, "b": b})
 
 
-@mcp.tool
+@mcp.tool(annotations={'readOnlyHint': False, 'openWorldHint': False, 'destructiveHint': False})
 def calculator_square_root(a: int) -> str:
     r"""Compute the square root of a non-negative integer and return the result shown on the display.
 
@@ -94,7 +94,7 @@ def calculator_square_root(a: int) -> str:
     return rt.run_tool(APP, SPECS["calculator_square_root"], {"a": a})
 
 
-@mcp.tool
+@mcp.tool(annotations={'readOnlyHint': False, 'openWorldHint': False, 'destructiveHint': False})
 def calculator_percent(a: int) -> str:
     r"""Compute the % function applied to a number and return the display.
 
@@ -106,7 +106,7 @@ def calculator_percent(a: int) -> str:
     return rt.run_tool(APP, SPECS["calculator_percent"], {"a": a})
 
 
-@mcp.tool
+@mcp.tool(annotations={'readOnlyHint': True, 'openWorldHint': False})
 def calculator_get_version() -> str:
     r"""Open Help > About and return the galculator version text, then close the dialog.
 
@@ -115,7 +115,7 @@ def calculator_get_version() -> str:
     return rt.run_tool(APP, SPECS["calculator_get_version"], {})
 
 
-@mcp.tool
+@mcp.tool(annotations={'readOnlyHint': False, 'openWorldHint': False, 'destructiveHint': False})
 def calculator_cosine(a: int) -> str:
     r"""Compute the cosine of a non-negative integer (angle in the current angle unit) in Scientific Mode and return the display value.
 
@@ -127,7 +127,7 @@ def calculator_cosine(a: int) -> str:
     return rt.run_tool(APP, SPECS["calculator_cosine"], {"a": a})
 
 
-@mcp.tool
+@mcp.tool(annotations={'readOnlyHint': False, 'openWorldHint': False, 'destructiveHint': False})
 def calculator_sine(a: int) -> str:
     r"""Compute the sine of a non-negative integer (angle in the current angle unit) in Scientific Mode and return the display value.
 
@@ -139,7 +139,7 @@ def calculator_sine(a: int) -> str:
     return rt.run_tool(APP, SPECS["calculator_sine"], {"a": a})
 
 
-@mcp.tool
+@mcp.tool(annotations={'readOnlyHint': False, 'openWorldHint': False, 'destructiveHint': False})
 def calculator_factorial(a: int) -> str:
     r"""Compute the factorial (n!) of a non-negative integer in Scientific Mode and return the display value.
 
@@ -151,7 +151,7 @@ def calculator_factorial(a: int) -> str:
     return rt.run_tool(APP, SPECS["calculator_factorial"], {"a": a})
 
 
-@mcp.tool
+@mcp.tool(annotations={'readOnlyHint': False, 'openWorldHint': False, 'destructiveHint': False})
 def calculator_square(a: int) -> str:
     r"""Square a non-negative integer using x^2 in Scientific Mode and return the display value.
 
@@ -163,7 +163,7 @@ def calculator_square(a: int) -> str:
     return rt.run_tool(APP, SPECS["calculator_square"], {"a": a})
 
 
-@mcp.tool
+@mcp.tool(annotations={'readOnlyHint': False, 'openWorldHint': False, 'destructiveHint': True})
 def calculator_clear() -> str:
     r"""Clear the calculator display and reset it to 0. Returns the display value after clearing.
 

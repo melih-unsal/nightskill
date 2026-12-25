@@ -30,7 +30,7 @@ mcp = FastMCP(
 )
 
 
-@mcp.tool
+@mcp.tool(annotations={'readOnlyHint': True, 'openWorldHint': False})
 def regex101_count_matches(pattern: str, test_string: str) -> str:
     r"""Use to count regex matches in a test string on the main regex101 editor. Type the pattern and the test string, then read the match count shown in the results button. Returns the match count text (e.g. '2 matches').
 
@@ -43,7 +43,7 @@ def regex101_count_matches(pattern: str, test_string: str) -> str:
     return rt.run_tool(APP, SPECS["regex101_count_matches"], {"pattern": pattern, "test_string": test_string})
 
 
-@mcp.tool
+@mcp.tool(annotations={'readOnlyHint': False, 'openWorldHint': False, 'destructiveHint': False})
 def regex101_substitute(pattern: str, test_string: str, replacement: str) -> str:
     r"""Use to replace regex matches in a text with a replacement on the Substitution tab. Type pattern, test string and replacement, then read the substitution result. Returns the resulting text.
 
@@ -57,7 +57,7 @@ def regex101_substitute(pattern: str, test_string: str, replacement: str) -> str
     return rt.run_tool(APP, SPECS["regex101_substitute"], {"pattern": pattern, "test_string": test_string, "replacement": replacement})
 
 
-@mcp.tool
+@mcp.tool(annotations={'readOnlyHint': False, 'openWorldHint': False, 'destructiveHint': False})
 def regex101_switch_flavor(flavor: str) -> str:
     r"""Use to switch the regex engine flavor (e.g. JavaScript, Python, Golang, Java, Rust, POSIX ERE) on the main editor. Returns the flavor button label confirming the choice.
 

@@ -65,7 +65,9 @@
     "evidence": [
       928
     ],
-    "confidence": 0.8
+    "confidence": 0.8,
+    "read_only": true,
+    "destructive": false
   },
   "gnumeric_read_chart_types": {
     "name": "gnumeric_read_chart_types",
@@ -134,7 +136,9 @@
       929,
       942
     ],
-    "confidence": 0.75
+    "confidence": 0.75,
+    "read_only": true,
+    "destructive": false
   },
   "gnumeric_new_workbook": {
     "name": "gnumeric_new_workbook",
@@ -190,6 +194,8 @@
     "evidence": [
       912
     ],
-    "confidence": 0.7
+    "confidence": 0.7,
+    "read_only": false,
+    "destructive": false
   }
 }

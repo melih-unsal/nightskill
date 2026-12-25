@@ -84,7 +84,7 @@ def libreoffice_writer_extend_selection_left() -> str:
     return rt.run_tool(APP, SPECS["libreoffice_writer_extend_selection_left"], {})
 
 
-@mcp.tool(annotations={'readOnlyHint': True, 'openWorldHint': False})
+@mcp.tool(annotations={'readOnlyHint': False, 'openWorldHint': False, 'destructiveHint': False})
 def libreoffice_writer_insert_page_break() -> str:
     r"""Insert a page break at the end of the document text so new content starts on a new page. Returns the status bar text showing the page count (e.g. 'Pages 1 and 2 of 2').
 
@@ -102,7 +102,7 @@ def libreoffice_writer_insert_endnote() -> str:
     return rt.run_tool(APP, SPECS["libreoffice_writer_insert_endnote"], {})
 
 
-@mcp.tool(annotations={'readOnlyHint': False, 'openWorldHint': False, 'destructiveHint': False})
+@mcp.tool(annotations={'readOnlyHint': True, 'openWorldHint': False})
 def libreoffice_writer_open_word_count_dialog() -> str:
     r"""Open Tools > Word Count and read the dialog's figures for words and characters, then close it. Returns the visible dialog text.
 
@@ -111,7 +111,7 @@ def libreoffice_writer_open_word_count_dialog() -> str:
     return rt.run_tool(APP, SPECS["libreoffice_writer_open_word_count_dialog"], {})
 
 
-@mcp.tool(annotations={'readOnlyHint': True, 'openWorldHint': False})
+@mcp.tool(annotations={'readOnlyHint': False, 'openWorldHint': False, 'destructiveHint': False})
 def libreoffice_writer_make_text_bold() -> str:
     r"""Make all text in the document bold. Returns the status bar text showing the selection size.
 
@@ -120,7 +120,7 @@ def libreoffice_writer_make_text_bold() -> str:
     return rt.run_tool(APP, SPECS["libreoffice_writer_make_text_bold"], {})
 
 
-@mcp.tool(annotations={'readOnlyHint': True, 'openWorldHint': False})
+@mcp.tool(annotations={'readOnlyHint': False, 'openWorldHint': False, 'destructiveHint': False})
 def libreoffice_writer_set_line_spacing_1_15() -> str:
     r"""Set the line spacing of all document text to 1.15 lines. Returns the status bar text of the document.
 
@@ -138,7 +138,7 @@ def libreoffice_writer_copy_selection() -> str:
     return rt.run_tool(APP, SPECS["libreoffice_writer_copy_selection"], {})
 
 
-@mcp.tool(annotations={'readOnlyHint': True, 'openWorldHint': False})
+@mcp.tool(annotations={'readOnlyHint': False, 'openWorldHint': False, 'destructiveHint': False})
 def libreoffice_writer_undo() -> str:
     r"""Revert the most recent edit of the Writer document with ctrl+z. Returns the document text after the undo.
 
@@ -190,7 +190,7 @@ def libreoffice_writer_new_text_document() -> str:
     return rt.run_tool(APP, SPECS["libreoffice_writer_new_text_document"], {})
 
 
-@mcp.tool(annotations={'readOnlyHint': False, 'openWorldHint': False, 'destructiveHint': False})
+@mcp.tool(annotations={'readOnlyHint': True, 'openWorldHint': False})
 def libreoffice_writer_open_autotext() -> str:
     r"""Open the AutoText dialog listing stored AutoText entries, return the visible entries and close the dialog.
 
@@ -250,7 +250,7 @@ def libreoffice_writer_highlight_text() -> str:
     return rt.run_tool(APP, SPECS["libreoffice_writer_highlight_text"], {})
 
 
-@mcp.tool(annotations={'readOnlyHint': False, 'openWorldHint': False, 'destructiveHint': False})
+@mcp.tool(annotations={'readOnlyHint': True, 'openWorldHint': False})
 def libreoffice_writer_open_business_cards() -> str:
     r"""Open the Business Cards dialog from File > New > Business Cards, read its visible text, then close it with Cancel.
 
@@ -259,7 +259,7 @@ def libreoffice_writer_open_business_cards() -> str:
     return rt.run_tool(APP, SPECS["libreoffice_writer_open_business_cards"], {})
 
 
-@mcp.tool(annotations={'readOnlyHint': False, 'openWorldHint': False, 'destructiveHint': False})
+@mcp.tool(annotations={'readOnlyHint': True, 'openWorldHint': False})
 def libreoffice_writer_spelling_check() -> str:
     r"""Open the Spelling dialog for the document text, read what it shows, then close it. Returns the visible text.
 
@@ -301,7 +301,7 @@ def libreoffice_writer_redo() -> str:
     return rt.run_tool(APP, SPECS["libreoffice_writer_redo"], {})
 
 
-@mcp.tool(annotations={'readOnlyHint': False, 'openWorldHint': False, 'destructiveHint': False})
+@mcp.tool(annotations={'readOnlyHint': True, 'openWorldHint': False})
 def libreoffice_writer_accessibility_check() -> str:
     r"""Run Tools > Accessibility Check and return the issues listed in the sidebar.
 

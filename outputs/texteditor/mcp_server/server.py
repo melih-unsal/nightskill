@@ -30,7 +30,7 @@ mcp = FastMCP(
 )
 
 
-@mcp.tool
+@mcp.tool(annotations={'readOnlyHint': False, 'openWorldHint': False, 'destructiveHint': False})
 def texteditor_write_text(text: str) -> str:
     r"""Type text into the Mousepad document. Text is appended at the end of existing content. Returns the document text afterwards.
 
@@ -42,7 +42,7 @@ def texteditor_write_text(text: str) -> str:
     return rt.run_tool(APP, SPECS["texteditor_write_text"], {"text": text})
 
 
-@mcp.tool
+@mcp.tool(annotations={'readOnlyHint': False, 'openWorldHint': False, 'destructiveHint': False})
 def texteditor_find_replace_once(search: str, replacement: str) -> str:
     r"""Replace the first occurrence of a search string with a replacement in the document using the Find and Replace dialog. Returns the document text afterwards.
 
@@ -55,7 +55,7 @@ def texteditor_find_replace_once(search: str, replacement: str) -> str:
     return rt.run_tool(APP, SPECS["texteditor_find_replace_once"], {"search": search, "replacement": replacement})
 
 
-@mcp.tool
+@mcp.tool(annotations={'readOnlyHint': False, 'openWorldHint': False, 'destructiveHint': False})
 def texteditor_save_as(file_path: str) -> str:
     r"""Save the current document under a file path via File > Save As. Returns the window title showing the saved path.
 
@@ -67,7 +67,7 @@ def texteditor_save_as(file_path: str) -> str:
     return rt.run_tool(APP, SPECS["texteditor_save_as"], {"file_path": file_path})
 
 
-@mcp.tool
+@mcp.tool(annotations={'readOnlyHint': False, 'openWorldHint': False, 'destructiveHint': True})
 def texteditor_clear_document() -> str:
     r"""Delete all text in the document using Edit > Select All followed by Edit > Delete Selection. Returns the document text afterwards (empty).
 
@@ -76,7 +76,7 @@ def texteditor_clear_document() -> str:
     return rt.run_tool(APP, SPECS["texteditor_clear_document"], {})
 
 
-@mcp.tool
+@mcp.tool(annotations={'readOnlyHint': False, 'openWorldHint': False, 'destructiveHint': False})
 def texteditor_convert_to_uppercase() -> str:
     r"""Convert all text in the Mousepad document to uppercase using Edit > Select All then Edit > Convert > To Uppercase. Returns the document text afterwards.
 
@@ -85,7 +85,7 @@ def texteditor_convert_to_uppercase() -> str:
     return rt.run_tool(APP, SPECS["texteditor_convert_to_uppercase"], {})
 
 
-@mcp.tool
+@mcp.tool(annotations={'readOnlyHint': False, 'openWorldHint': False, 'destructiveHint': False})
 def texteditor_convert_to_lowercase() -> str:
     r"""Convert all text in the Mousepad document to lowercase using Edit > Select All then Edit > Convert > To Lowercase. Returns the document text afterwards.
 
@@ -94,7 +94,7 @@ def texteditor_convert_to_lowercase() -> str:
     return rt.run_tool(APP, SPECS["texteditor_convert_to_lowercase"], {})
 
 
-@mcp.tool
+@mcp.tool(annotations={'readOnlyHint': False, 'openWorldHint': False, 'destructiveHint': False})
 def texteditor_convert_to_title_case() -> str:
     r"""Convert all text in the Mousepad document to Title Case. Returns the document text afterwards.
 
@@ -103,7 +103,7 @@ def texteditor_convert_to_title_case() -> str:
     return rt.run_tool(APP, SPECS["texteditor_convert_to_title_case"], {})
 
 
-@mcp.tool
+@mcp.tool(annotations={'readOnlyHint': False, 'openWorldHint': False, 'destructiveHint': False})
 def texteditor_convert_to_opposite_case() -> str:
     r"""Swap the case of every letter in the Mousepad document (upper becomes lower and the reverse). Returns the document text afterwards.
 

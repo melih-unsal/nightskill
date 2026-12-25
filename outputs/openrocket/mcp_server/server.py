@@ -365,7 +365,7 @@ def openrocket_set_mass_component(mass_type: Literal['Mass Component', 'Altimete
     return rt.call_tool(APP, SPECS["openrocket_set_mass_component"], {"mass_type": mass_type, "mass": mass, "approximate_density": approximate_density, "length": length, "diameter": diameter, "automatic": automatic, "position_relative_to": position_relative_to, "radial_distance": radial_distance, "radial_direction": radial_direction, "override_mass": override_mass, "override_center_of_gravity_cg": override_center_of_gravity_cg, "override_coefficient_of_drag_cd": override_coefficient_of_drag_cd, "use_default_color": use_default_color, "use_default": use_default, "item": item})
 
 
-@mcp.tool(annotations={'readOnlyHint': True, 'openWorldHint': False})
+@mcp.tool(annotations={'readOnlyHint': False, 'openWorldHint': False, 'destructiveHint': False})
 def openrocket_set_motor(motor: Literal['[No motors]', '[A8-3]', '[B4-4]', '[C6-3]', '[C6-5]', '[C6-7]']) -> dict[str, str]:
     r"""Sets the motor of the current flight configuration, e.g. [B4-4]. Returns the selected configuration shown in the Flight configuration combo box.
 

@@ -79,7 +79,9 @@
       733,
       760
     ],
-    "confidence": 0.9
+    "confidence": 0.9,
+    "read_only": false,
+    "destructive": false
   },
   "todo_mark_done": {
     "name": "todo_mark_done",
@@ -157,7 +159,9 @@
       734,
       758
     ],
-    "confidence": 0.85
+    "confidence": 0.85,
+    "read_only": false,
+    "destructive": false
   },
   "todo_delete": {
     "name": "todo_delete",
@@ -245,7 +249,9 @@
       735,
       761
     ],
-    "confidence": 0.9
+    "confidence": 0.9,
+    "read_only": false,
+    "destructive": true
   },
   "todo_show_active": {
     "name": "todo_show_active",
@@ -318,7 +324,9 @@
       736,
       759
     ],
-    "confidence": 0.8
+    "confidence": 0.8,
+    "read_only": true,
+    "destructive": false
   },
   "todo_list": {
     "name": "todo_list",
@@ -396,7 +404,9 @@
       759,
       756
     ],
-    "confidence": 0.8
+    "confidence": 0.8,
+    "read_only": true,
+    "destructive": false
   },
   "todo_show_completed": {
     "name": "todo_show_completed",
@@ -474,6 +484,8 @@
       759,
       758
     ],
-    "confidence": 0.8
+    "confidence": 0.8,
+    "read_only": true,
+    "destructive": false
   }
 }

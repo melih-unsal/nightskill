@@ -30,7 +30,7 @@ mcp = FastMCP(
 )
 
 
-@mcp.tool
+@mcp.tool(annotations={'readOnlyHint': False, 'openWorldHint': False, 'destructiveHint': False})
 def gedit_write_text(text: str) -> str:
     r"""Write text into the current gedit document (replaces existing content) and return the document text.
 
@@ -42,7 +42,7 @@ def gedit_write_text(text: str) -> str:
     return rt.run_tool(APP, SPECS["gedit_write_text"], {"text": text})
 
 
-@mcp.tool
+@mcp.tool(annotations={'readOnlyHint': False, 'openWorldHint': False, 'destructiveHint': False})
 def gedit_find_replace_all(find: str, replace: str) -> str:
     r"""Replace all occurrences of a search text with a replacement text in the current document and return the resulting document text.
 
@@ -55,7 +55,7 @@ def gedit_find_replace_all(find: str, replace: str) -> str:
     return rt.run_tool(APP, SPECS["gedit_find_replace_all"], {"find": find, "replace": replace})
 
 
-@mcp.tool
+@mcp.tool(annotations={'readOnlyHint': False, 'openWorldHint': False, 'destructiveHint': False})
 def gedit_find_replace_count(find: str, replace: str) -> str:
     r"""Find and replace all occurrences and return the status message showing how many were replaced (or that the text was not found).
 
