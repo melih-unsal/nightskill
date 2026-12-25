@@ -30,7 +30,7 @@ mcp = FastMCP(
 )
 
 
-@mcp.tool
+@mcp.tool(annotations={'readOnlyHint': True, 'openWorldHint': False})
 def gnumeric_read_function_list() -> str:
     r"""Open the Function Selector dialog and return the names of the available spreadsheet functions with their descriptions, then close the dialog without inserting anything.
 
@@ -39,7 +39,7 @@ def gnumeric_read_function_list() -> str:
     return rt.run_tool(APP, SPECS["gnumeric_read_function_list"], {})
 
 
-@mcp.tool
+@mcp.tool(annotations={'readOnlyHint': True, 'openWorldHint': False})
 def gnumeric_read_chart_types() -> str:
     r"""Open the chart wizard and return the list of available chart types, then cancel the wizard.
 
@@ -48,7 +48,7 @@ def gnumeric_read_chart_types() -> str:
     return rt.run_tool(APP, SPECS["gnumeric_read_chart_types"], {})
 
 
-@mcp.tool
+@mcp.tool(annotations={'readOnlyHint': False, 'openWorldHint': False, 'destructiveHint': False})
 def gnumeric_new_workbook() -> str:
     r"""Create a new workbook with the New toolbar button and return the window title of the new workbook.
 

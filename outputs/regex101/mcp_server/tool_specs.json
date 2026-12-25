@@ -112,7 +112,9 @@
       1433,
       1395
     ],
-    "confidence": 0.9
+    "confidence": 0.9,
+    "read_only": true,
+    "destructive": false
   },
   "regex101_substitute": {
     "name": "regex101_substitute",
@@ -236,7 +238,9 @@
       1366,
       1354
     ],
-    "confidence": 0.85
+    "confidence": 0.85,
+    "read_only": false,
+    "destructive": false
   },
   "regex101_switch_flavor": {
     "name": "regex101_switch_flavor",
@@ -318,6 +322,8 @@
       1398,
       1360
     ],
-    "confidence": 0.8
+    "confidence": 0.8,
+    "read_only": false,
+    "destructive": false
   }
 }

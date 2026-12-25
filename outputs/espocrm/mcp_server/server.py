@@ -30,7 +30,7 @@ mcp = FastMCP(
 )
 
 
-@mcp.tool
+@mcp.tool(annotations={'readOnlyHint': True, 'openWorldHint': False})
 def espocrm_search_account(name: str) -> str:
     r"""Search the Accounts list by name and return the matching account rows (name, type, country).
 
@@ -42,7 +42,7 @@ def espocrm_search_account(name: str) -> str:
     return rt.run_tool(APP, SPECS["espocrm_search_account"], {"name": name})
 
 
-@mcp.tool
+@mcp.tool(annotations={'readOnlyHint': True, 'openWorldHint': False})
 def espocrm_list_cases() -> str:
     r"""Open the Cases list and return the case rows (name, number, status, priority, account).
 
@@ -51,7 +51,7 @@ def espocrm_list_cases() -> str:
     return rt.run_tool(APP, SPECS["espocrm_list_cases"], {})
 
 
-@mcp.tool
+@mcp.tool(annotations={'readOnlyHint': True, 'openWorldHint': False})
 def espocrm_open_account(account_name: str) -> str:
     r"""Open the detail view of an account from a search result list that is already showing, then return its fields. Use after espocrm_search_account has filtered the Accounts list by name.
 
@@ -63,7 +63,7 @@ def espocrm_open_account(account_name: str) -> str:
     return rt.run_tool(APP, SPECS["espocrm_open_account"], {"account_name": account_name})
 
 
-@mcp.tool
+@mcp.tool(annotations={'readOnlyHint': True, 'openWorldHint': False})
 def espocrm_list_contacts() -> str:
     r"""Open the Contacts list and return its rows (name, account, email, phone).
 
@@ -72,7 +72,7 @@ def espocrm_list_contacts() -> str:
     return rt.run_tool(APP, SPECS["espocrm_list_contacts"], {})
 
 
-@mcp.tool
+@mcp.tool(annotations={'readOnlyHint': True, 'openWorldHint': False})
 def espocrm_list_leads() -> str:
     r"""Open the Leads list and return its rows (name, status, email, assigned user, created at).
 
@@ -81,7 +81,7 @@ def espocrm_list_leads() -> str:
     return rt.run_tool(APP, SPECS["espocrm_list_leads"], {})
 
 
-@mcp.tool
+@mcp.tool(annotations={'readOnlyHint': True, 'openWorldHint': False})
 def espocrm_open_case(case_name: str) -> str:
     r"""Open a case's detail view from the Cases list by its name and return its fields (status, account, priority, description).
 
@@ -93,7 +93,7 @@ def espocrm_open_case(case_name: str) -> str:
     return rt.run_tool(APP, SPECS["espocrm_open_case"], {"case_name": case_name})
 
 
-@mcp.tool
+@mcp.tool(annotations={'readOnlyHint': True, 'openWorldHint': False})
 def espocrm_list_account_cases(account_name: str) -> str:
     r"""Open an account's detail view and return the cases listed in its Support tab.
 
@@ -105,7 +105,7 @@ def espocrm_list_account_cases(account_name: str) -> str:
     return rt.run_tool(APP, SPECS["espocrm_list_account_cases"], {"account_name": account_name})
 
 
-@mcp.tool
+@mcp.tool(annotations={'readOnlyHint': True, 'openWorldHint': False})
 def espocrm_sort_opportunities_by_stage() -> str:
     r"""Open the Opportunities list in List view, sort by Stage, and return the rows in stage order.
 
@@ -114,7 +114,7 @@ def espocrm_sort_opportunities_by_stage() -> str:
     return rt.run_tool(APP, SPECS["espocrm_sort_opportunities_by_stage"], {})
 
 
-@mcp.tool
+@mcp.tool(annotations={'readOnlyHint': True, 'openWorldHint': False})
 def espocrm_list_accounts() -> str:
     r"""Open the Accounts list and return all account rows (name, website, type, country).
 
@@ -123,7 +123,7 @@ def espocrm_list_accounts() -> str:
     return rt.run_tool(APP, SPECS["espocrm_list_accounts"], {})
 
 
-@mcp.tool
+@mcp.tool(annotations={'readOnlyHint': True, 'openWorldHint': False})
 def espocrm_sort_cases_by_priority() -> str:
     r"""Open the Cases list, sort by Priority, and return the case rows in that order.
 
@@ -132,7 +132,7 @@ def espocrm_sort_cases_by_priority() -> str:
     return rt.run_tool(APP, SPECS["espocrm_sort_cases_by_priority"], {})
 
 
-@mcp.tool
+@mcp.tool(annotations={'readOnlyHint': True, 'openWorldHint': False})
 def espocrm_open_contact(contact_name: str) -> str:
     r"""Open a contact's detail view from the Contacts list by name and return its fields (account, email, phone).
 
@@ -144,7 +144,7 @@ def espocrm_open_contact(contact_name: str) -> str:
     return rt.run_tool(APP, SPECS["espocrm_open_contact"], {"contact_name": contact_name})
 
 
-@mcp.tool
+@mcp.tool(annotations={'readOnlyHint': True, 'openWorldHint': False})
 def espocrm_open_lead(lead_name: str) -> str:
     r"""Open a lead from the Leads list by name and return its detail fields.
 

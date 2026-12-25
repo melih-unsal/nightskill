@@ -68,7 +68,9 @@
       1006,
       1034
     ],
-    "confidence": 0.75
+    "confidence": 0.75,
+    "read_only": true,
+    "destructive": false
   },
   "abiword_toggle_bold": {
     "name": "abiword_toggle_bold",
@@ -112,7 +114,9 @@
     "evidence": [
       976
     ],
-    "confidence": 0.6
+    "confidence": 0.6,
+    "read_only": false,
+    "destructive": false
   },
   "abiword_toggle_italic": {
     "name": "abiword_toggle_italic",
@@ -156,7 +160,9 @@
     "evidence": [
       976
     ],
-    "confidence": 0.6
+    "confidence": 0.6,
+    "read_only": false,
+    "destructive": false
   },
   "abiword_toggle_underline": {
     "name": "abiword_toggle_underline",
@@ -200,7 +206,9 @@
     "evidence": [
       976
     ],
-    "confidence": 0.6
+    "confidence": 0.6,
+    "read_only": false,
+    "destructive": false
   },
   "abiword_write_text": {
     "name": "abiword_write_text",
@@ -317,6 +325,8 @@
       973,
       1034
     ],
-    "confidence": 0.5
+    "confidence": 0.5,
+    "read_only": false,
+    "destructive": false
   }
 }

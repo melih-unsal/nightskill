@@ -89,7 +89,9 @@
       1091,
       1102
     ],
-    "confidence": 0.7
+    "confidence": 0.7,
+    "read_only": false,
+    "destructive": false
   },
   "gedit_find_replace_all": {
     "name": "gedit_find_replace_all",
@@ -238,7 +240,9 @@
       1099,
       1101
     ],
-    "confidence": 0.6
+    "confidence": 0.6,
+    "read_only": false,
+    "destructive": false
   },
   "gedit_find_replace_count": {
     "name": "gedit_find_replace_count",
@@ -386,6 +390,8 @@
       1088,
       1099
     ],
-    "confidence": 0.6
+    "confidence": 0.6,
+    "read_only": false,
+    "destructive": false
   }
 }

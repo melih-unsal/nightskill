@@ -16,9 +16,6 @@ Call `homebank_spending_per_category` on the `nightskill-homebank` MCP server
 (`range`: the date range to show, chosen from the Range list (for example All Date)).
 It returns: what the app shows after the last step
 
-**Destructive:** presses alt+F4. The MCP server marks it with `destructiveHint`, so clients may
-ask before running it. Call it when the user asked for it.
-
 ## Plan (what the tool does in the app, in this order)
 
 1. Click menu 'Reports': open the Reports menu to reach Statistics

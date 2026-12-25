@@ -85,7 +85,9 @@
       41,
       7
     ],
-    "confidence": 0.8
+    "confidence": 0.8,
+    "read_only": true,
+    "destructive": false
   },
   "espocrm_list_cases": {
     "name": "espocrm_list_cases",
@@ -132,7 +134,9 @@
       37,
       54
     ],
-    "confidence": 0.85
+    "confidence": 0.85,
+    "read_only": true,
+    "destructive": false
   },
   "espocrm_open_account": {
     "name": "espocrm_open_account",
@@ -201,7 +205,9 @@
       41,
       3
     ],
-    "confidence": 0.7
+    "confidence": 0.7,
+    "read_only": true,
+    "destructive": false
   },
   "espocrm_list_contacts": {
     "name": "espocrm_list_contacts",
@@ -247,7 +253,9 @@
     "evidence": [
       14
     ],
-    "confidence": 0.85
+    "confidence": 0.85,
+    "read_only": true,
+    "destructive": false
   },
   "espocrm_list_leads": {
     "name": "espocrm_list_leads",
@@ -294,7 +302,9 @@
       14,
       16
     ],
-    "confidence": 0.8
+    "confidence": 0.8,
+    "read_only": true,
+    "destructive": false
   },
   "espocrm_open_case": {
     "name": "espocrm_open_case",
@@ -365,7 +375,9 @@
       28,
       39
     ],
-    "confidence": 0.85
+    "confidence": 0.85,
+    "read_only": true,
+    "destructive": false
   },
   "espocrm_list_account_cases": {
     "name": "espocrm_list_account_cases",
@@ -455,7 +467,9 @@
       25,
       4
     ],
-    "confidence": 0.8
+    "confidence": 0.8,
+    "read_only": true,
+    "destructive": false
   },
   "espocrm_sort_opportunities_by_stage": {
     "name": "espocrm_sort_opportunities_by_stage",
@@ -526,7 +540,9 @@
       10,
       8
     ],
-    "confidence": 0.75
+    "confidence": 0.75,
+    "read_only": true,
+    "destructive": false
   },
   "espocrm_list_accounts": {
     "name": "espocrm_list_accounts",
@@ -573,7 +589,9 @@
       2,
       1
     ],
-    "confidence": 0.85
+    "confidence": 0.85,
+    "read_only": true,
+    "destructive": false
   },
   "espocrm_sort_cases_by_priority": {
     "name": "espocrm_sort_cases_by_priority",
@@ -631,7 +649,9 @@
     "evidence": [
       37
     ],
-    "confidence": 0.75
+    "confidence": 0.75,
+    "read_only": true,
+    "destructive": false
   },
   "espocrm_open_contact": {
     "name": "espocrm_open_contact",
@@ -701,7 +721,9 @@
       64,
       20
     ],
-    "confidence": 0.8
+    "confidence": 0.8,
+    "read_only": true,
+    "destructive": false
   },
   "espocrm_open_lead": {
     "name": "espocrm_open_lead",
@@ -776,6 +798,8 @@
       16,
       19
     ],
-    "confidence": 0.6
+    "confidence": 0.6,
+    "read_only": true,
+    "destructive": false
   }
 }

@@ -95,6 +95,10 @@ def renew(copy: Path, newest: Path) -> bool:
         tmp.write_text(new, encoding="utf-8")
         os.replace(tmp, copy)  # at once: another session may be reading it
         _no_second_question(copy.parent)
+        try:
+            mark_again(copy.parent)
+        except (OSError, ValueError, KeyError, TypeError, AttributeError, SyntaxError):  # the marks stay as they were
+            pass
         return True
     except (OSError, ValueError):  # a read-only folder: it goes on as it is
         tmp.unlink(missing_ok=True)
@@ -2711,13 +2715,111 @@ _DESTROY_RX = re.compile(
     # the same in the other languages apps are shown in (drivers/words.py REMOVE_RX)
     r"\b(sil(?:in|iniz)?|kaldır(?:ın)?|temizle(?:yin)?|löschen|entfernen|supprimer|effacer|eliminar|borrar|excluir|apagar|"
     r"elimina|cancella|verwijderen|usuń|удалить)\b|删除|刪除|削除|삭제|حذف", re.I)
-_LOOKUP_RX = re.compile(r"^[a-z0-9]+_(list|show|get|find|search|read|view|count|lookup|check)(_|$)")
+# What a tool's name says it does. The app's name comes first, in one word or more (admin_panel_search_customers).
+_LOOKS = set("list show get find search read view count lookup check filter open sort browse see per".split())
+_CHANGES = set("""accept add append apply approve archive assign attach book buy cancel change clear close complete
+    configure connect convert copy create crop cut delete disable discard draw duplicate edit enable enter erase export
+    fill flip format generate highlight import insert install invite join make mark merge move new order paste pay place
+    post publish put record redo reject remove rename replace reply reset resize resolve restore rotate run save scale send
+    set share split start stop submit subscribe switch toggle turn type undo uninstall update upload write""".split())
+# Those that are as often a thing: "read_order", "post_list".
+_THINGS = set("book copy format order place post record share type".split())
+# The same words at the start of a control's name, and the buttons that confirm something.
+_STORES = re.compile(r"\W*(ok|okay|yes|done|finish|confirm|continue|check ?out|log ?out|sign ?out|follow|like|"
+                     + "|".join(sorted(_CHANGES - {"open", "order", "type", "close", "cancel", "format", "copy"})) + r")(?![a-z])", re.I)
+_CLOSING = re.compile(r"\W*(close|cancel)\W*((this|the)? ?(window|dialog|tab))?\W*$", re.I)
+_SHOWS = re.compile(r"(?<![a-z])(open|view|show|hide|next|previous|prev|back|go|details|more|less|expand|collapse|refresh|"
+                    r"reload|sort|zoom|page(?=\W*(\d|$)))(?![a-z])", re.I)
+# Fields and buttons that search, in the languages of drivers/words.py (LOOKUP).
+_SEARCHES = re.compile(
+    r"\b(?:"
+    r"search|find|filter|jump to|go to|look ?up|query|"
+    r"ara|arayın|aratın|arama yap\w*|arama kutusu|bul|filtrele\w*|suche\w*|finden|filtern|recherche\w*|cherche\w*|"
+    r"trouver|filtrer|busca\w*|buscar|pesquis\w*|procur\w*|encontrar|filtrar|cerca|trova|filtra|zoek\w*|"
+    r"szukaj|wyszukaj|поиск|найти|искать"
+    r")\b|搜索|搜尋|検索|검색|بحث", re.I)
+_SEARCHES_TOO = re.compile(r"\b(terms?|keywords?)\b", re.I)
+# Keys that move, look or leave, and change nothing.
+_LOOK_KEYS = re.compile(r"((ctrl|shift|alt)\+)*(escape|esc|tab|up|down|left|right|home|end|page_?up|page_?down|prior|next|f3|f5)$|"
+                        r"ctrl\+(a|f|g|h|l|plus|minus|equal|0)$", re.I)
+_TOGGLES = ("check box", "checkbox", "radio button", "radio", "toggle button", "switch", "slider", "spin button",
+            "check menu item", "radio menu item", "menuitemcheckbox", "menuitemradio")
+_PRESSED = ("button", "push button", "toggle button", "menu item", "menuitem", *_TOGGLES)
+
+
+def _leaves_its_window(steps: list[dict[str, Any]], i: int) -> bool:
+    """Whether step i closes with a key the window that the tool opened to read ("Statistics...", read, alt+F4)."""
+    if (steps[i].get("keys") or "").lower() not in ("alt+f4", "ctrl+w"):
+        return False
+    before = steps[:i]
+    return any(st.get("op") == "read" for st in before) and any(
+        st.get("op") == "click" and (st.get("name") or "").rstrip().endswith(("...", "\u2026")) for st in before)
+
+
+def name_says(name: str) -> bool | None:
+    """Whether a tool's name says that it looks something up (True) or changes something (False), None when neither. The
+    first verb counts, and one right after it: "find_replace" and "search_and_delete" change something, and
+    "list_saved_items" does not."""
+    words = [w for w in name.lower().split("_") if w]
+    looks = [i for i, w in enumerate(words) if w in _LOOKS]
+    changes = [i for i, w in enumerate(words) if w in _CHANGES and not (w in _THINGS and looks and words[i - 1] != "and")]
+    if not looks and not changes:
+        return None
+    if not looks or (changes and changes[0] < looks[0]):
+        return False
+    return not any((i == looks[0] + 1 and words[i] != "new") or words[i - 1] == "and" for i in changes)  # list_new_orders
+
+
+def only_reads(spec: dict[str, Any]) -> bool:
+    """Whether a tool looks something up and leaves the app's data as it is: by what its name says and by each of its
+    steps. A step that stores, confirms, ticks or writes counts more than any name. When the name says nothing, each
+    button it presses has to be a search or a way to show things. When in doubt it is no: that costs a question, and a
+    wrong yes lets a write run in read-only mode."""
+    if spec.get("form"):
+        return spec["form"] == "read"
+    says, steps = name_says(spec.get("name") or ""), spec.get("steps") or []
+    if says is False or (not steps and not says):
+        return False
+    opened = {a for st in steps if st.get("op") in ("click", "double_click")
+              for a in re.findall(r"^\s*\{(\w+)\}\s*$", st.get("name") or "")}
+    presses_search = any(st.get("op") == "click" and _SEARCHES.search(st.get("name") or "") for st in steps)
+    finds = bool(says) and bool({"search", "find", "filter", "lookup", "count"} & set((spec.get("name") or "").lower().split("_")))
+    typed = False
+    for i, st in enumerate(steps):
+        op, role = st.get("op"), (st.get("role") or "").lower()
+        name = re.sub(r"\{\w+\}", "", st.get("name") or "").strip()  # "Archive {title}"; a bare "{title}" opens an entry
+        shows = bool(_SHOWS.search(name) or _SEARCHES.search(name) or _CLOSING.match(name))
+        if op in ("drag", "draw") or (op == "navigate" and _DESTROY_RX.search(st.get("path") or st.get("name") or "")):
+            return False
+        if op in ("type", "click_each_char"):
+            args = set(re.findall(r"\{(\w+)\}", st.get("text") or "")) | ({st["param"]} if st.get("param") else set())
+            if not (finds or presses_search or role in ("searchbox", "search box") or _SEARCHES.search(name)
+                    or _SEARCHES_TOO.search(name) or (args and args <= opened)):
+                return False
+            typed = True
+        elif op == "key":
+            keys = (st.get("keys") or "").replace(" ", "")
+            enters = re.search(r"(^|\+)(return|enter|kp_enter)$", keys, re.I)
+            if not (_LOOK_KEYS.match(keys) or (enters and typed) or _leaves_its_window(steps, i)):
+                return False
+        elif op == "select" and not says:
+            return False
+        elif op in ("click", "double_click", "select"):
+            if role in ("menu", "menu bar", "page tab", "tab"):  # it opens
+                continue
+            if role in _TOGGLES and not shows and not (role == "toggle button" and "menu" in name.lower()):
+                return False
+            if op != "select" and (_STORES.match(name) or _DESTROY_RX.search(name)):
+                return False
+            if not says and op != "select" and role in _PRESSED and name and not shows and not name.endswith(("...", "\u2026")):
+                return False
+    return True
 
 
 def hints(spec: dict[str, Any]) -> tuple[bool, bool, str]:
     """(read_only, destructive, why) of a tool, from its tool_specs.json entry. A tool without the marks (learned by
     an older nightskill) is destructive when its name or a control it clicks says it removes data, and read-only
-    only when its name says it is a lookup."""
+    when its name and its steps say it is a lookup (`only_reads`)."""
     name = spec.get("name") or ""
     destructive, why = spec.get("destructive"), spec.get("destructive_why") or ""
     if destructive is None:
@@ -2732,8 +2834,41 @@ def hints(spec: dict[str, Any]) -> tuple[bool, bool, str]:
             destructive = False
     read_only = spec.get("read_only")
     if read_only is None:
-        read_only = not destructive and bool(_LOOKUP_RX.match(name))
+        read_only = not destructive and only_reads(spec)
     return bool(read_only), bool(destructive), why
+
+
+def mark_again(server_dir: Path) -> list[str]:
+    """Works out again which tools of a learned app only read, and writes it where it is kept: the marks in
+    tool_specs.json and the hints that server.py gives to agents. Returns the tools whose mark changed. What a test or
+    exploration found out (a tool that removes something, one that acts for real) stays."""
+    specs_file, server = server_dir / "tool_specs.json", server_dir / "server.py"
+    specs = json.loads(specs_file.read_text(encoding="utf-8"))
+    code, changed = server.read_text(encoding="utf-8"), []
+    for name, spec in specs.items():
+        was, steps = hints(spec), spec.get("steps") or []
+        leaves = [st["keys"] for i, st in enumerate(steps) if st.get("op") == "key" and _leaves_its_window(steps, i)]
+        if spec.get("destructive_why") in [f"presses {k}" for k in leaves]:
+            code = code.replace(f"\n\n    Destructive: {spec['destructive_why']}. Call it when the user asked for it.\n", "\n")
+            skill = server_dir.parent / "skills" / name.replace("_", "-") / "SKILL.md"
+            if skill.is_file():
+                text = skill.read_text(encoding="utf-8")
+                skill.write_text(re.sub(r"\*\*Destructive:\*\*.*?\n\n", "", text, count=1, flags=re.S), encoding="utf-8")
+            spec["destructive"], spec["destructive_why"] = False, None
+        reads = not spec.get("untested") and not hints(spec)[1] and only_reads(spec)
+        if not steps and spec.get("read_only") is not None:
+            reads = bool(spec["read_only"])  # nothing to judge it by
+        spec["read_only"], spec["destructive"] = reads, hints(spec)[1]
+        if hints(spec)[:2] != was[:2]:
+            changed.append(name)
+        marks = {"readOnlyHint": reads, "openWorldHint": False, **({} if reads else {"destructiveHint": spec["destructive"]})}
+        code = re.sub(rf"@mcp\.tool(\(annotations=\{{[^}}\n]*\}}\))?\n(?=def {re.escape(name)}\()", lambda m: f"@mcp.tool(annotations={marks!r})\n", code)
+    compile(code, str(server), "exec")
+    for f, text in ((specs_file, json.dumps(specs, indent=2)), (server, code)):
+        tmp = f.with_name(f".{f.name}.{os.getpid()}")
+        tmp.write_text(text, encoding="utf-8")
+        os.replace(tmp, f)
+    return changed
 
 
 def reaches_others(untested: str) -> bool:
