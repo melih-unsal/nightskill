@@ -148,7 +148,8 @@ def _step(now: Seen, tool: str, result: str, cwd: str) -> None:
     code = re.search(r"```js\n(.*?)\n```", _part(result, "Ran Playwright code"), re.S)
     url = re.search(r"Page URL: (\S+)", result)
     done = 0
-    for line in statements(code.group(1)) if code else []:
+    for line in statements(re.sub(r"(?m)^\s*//.*\n?", "", code.group(1))) if code else []:
+        line = re.sub(r"^(\s*await page)\.keyboard\.press\(", r"\1.locator('*:focus').press(", line)
         line = re.sub(r"\s*\n\s*", " ", line.strip()) if "evaluate(" not in line else line.strip()
         if W.understood(line):
             now.steps.append(Step(line, now.steps[-1].url if now.steps else ""))
@@ -319,10 +320,18 @@ def assemble(seen: Seen, r: Reading, whole: bool = True) -> tuple[W.WebJob, list
                    urlparse(seen.steps[0].url or "").netloc, [lines[n] for n in kept], reads, r.answer.replace("\\n", "\n"), r.line.replace("\\n", "\n"),
                    {i.name: {"description": i.description, "example": i.value} for i in r.inputs},
                    acts=r.changes or any(W.acts(lines[n]) for n in kept), was={"seconds": seen.seconds})
-    if gone := _looked_at(seen) - {urlparse(seen.steps[x.step].url).netloc for x in r.reads if 0 <= x.step < len(seen.steps)}:
+    on = {urlparse(seen.steps[x.step].url).netloc for x in r.reads if 0 <= x.step < len(seen.steps)}
+    gone = _looked_at(seen) - on
+    if job.acts:  # it was there for the way, unless the answer has something that only this site says
+        rest = _facts(seen.answer) - _facts(seen.asked)
+        rest = {f for f in rest if not any(f in s.text for s in seen.steps if urlparse(s.url).netloc in on)}
+        gone = {g for g in gone if any(f in s.text for s in seen.steps if urlparse(s.url).netloc == g for f in rest)}
+    if gone:
         wrong.append(f"nothing is read from {', '.join(sorted(gone))}, where the agent looked, too: the job must do all of the request")
     if not r.reads:
         wrong.append("nothing is read: say where the answer, or the site's own words that it is done, is on a page")
+    if job.acts or any(W.acts(s.line) for s in seen.steps):
+        wrong += _needed(seen, kept)
     if not wrong and job.acts:
         wrong += _proof(seen, r.reads, kept, lines, values)
     if not wrong:
@@ -343,6 +352,59 @@ def _kept(seen: Seen, skip: set[int]) -> list[int]:
                 kept.append(opened)
         kept.append(n)
     return kept
+
+
+TYPES = ("fill", "type", "pressSequentially", "selectOption", "check", "uncheck", "setInputFiles")
+
+
+def _needed(seen: Seen, kept: list[int]) -> list[str]:
+    """The steps that were left out of a job that changes something, although nothing shows that they left no trace. Such a job
+    is not tried, so the recorded pages have to say it: what was typed was typed again, or the page became again what it was."""
+    steps, there = seen.steps, set(kept)
+
+    def page(n: int) -> tuple[str, list[str]]:
+        text = next((s.text for s in steps[n::-1] if s.text and s.url == steps[n].url), "") if n >= 0 else ""
+        return (steps[n].url if n >= 0 else "", [re.sub(r"\s*\[[^\]]*\]", "", x) for x in text.splitlines()])
+
+    def needed(n: int) -> bool:
+        line = steps[n].line
+        what, does = line.rpartition(".")[0], parse(line)[-1][0]
+        later = [k for k in kept if k > n]
+        if does in ("goto", "goBack", "goForward", "reload", "evaluate", "hover") or not later:
+            return bool(not later and W.acts(line))
+        if any(steps[k].line == line or does in TYPES and steps[k].line.startswith(what + ".") for k in later):
+            return False  # it was done again
+        if "<<login." in line:
+            return any(urlparse(steps[k].url).netloc == urlparse(steps[n].url).netloc for k in later)
+        if does in TYPES:  # it counts when the page it was typed on was sent, or used, after that
+            for k in range(n + 1, len(steps)):
+                if parse(steps[k].line)[-1][0] in ("goto", "goBack", "reload"):
+                    return False
+                if parse(steps[k].line)[-1][0] not in TYPES:
+                    if k in there:
+                        return True
+                    if steps[k].url != steps[n].url:
+                        return False
+            return False
+        before, after = page(n - 1), page(n)
+        if n - 1 in there and parse(steps[n - 1].line)[-1][0] in TYPES:
+            return True  # what was typed is sent with it
+        if before == after or before[0] != after[0] and not W.acts(line) and ("link" in line or urlparse(after[0]).query):
+            return False
+        first, last = n, n  # the steps around it that were left out with it: together they may have changed nothing
+        while first - 1 not in there and first > 0:
+            first -= 1
+        while last + 1 not in there and last + 1 < len(steps):
+            last += 1
+        return not any(page(i - 1) == page(m) for i in range(max(first, 1), n + 1) for m in range(n, last + 1))
+
+    left = [n for n in range(len(steps)) if n not in there and needed(n)]
+    wrong = [f"`skip` leaves out step {n} ({steps[n].line[:120]}), and nothing shows that it was undone later: the job needs it" for n in left]
+    for a, b in zip([None, *kept], kept, strict=False):
+        on = steps[b - 1].url if b else ""
+        if not left and parse(steps[b].line)[-1][0] != "goto" and on and (a is None or steps[a].url != on):
+            wrong.append(f"step {b} was done on {on}, and without the steps that `skip` leaves out the job is not there")
+    return wrong
 
 
 def _there(step: int, seen: Seen) -> str:
@@ -396,7 +458,14 @@ def _against(seen: Seen, records: list[dict[str, str]], job: W.WebJob, found: li
     """What the job read must be what the agent answered."""
     told = _norm(seen.answer)
     got = [v for r in records for v in r.values() if v and _norm(v).strip()]
-    there = [v for v in got if _norm(v).strip() in told]
+    words = set(told.split())
+
+    def retold(value: str) -> bool:
+        """Whether a longer text was given in the agent's own words: half of its words and of its numbers are there."""
+        own = {w.strip(".") for w in _norm(value).split()}
+        numbers, rest = {w for w in own if w.isdigit()}, {w for w in own if len(w) > 3 and not w.isdigit()}
+        return len(own) > 5 and all(len(s & words) * 2 >= len(s) for s in (numbers, rest))
+    there = [v for v in got if _norm(v).strip() in told or retold(v)]
     if len(there) * 2 < len(got):
         return [f"the patterns find {got[:8]}, which is not what the agent answered"]
     try:
@@ -408,8 +477,9 @@ def _against(seen: Seen, records: list[dict[str, str]], job: W.WebJob, found: li
     pages = "\n".join(s.text for s in seen.steps)
     facts = {f for f in _facts(seen.answer) - _facts(seen.asked) if f in pages}
     missing = facts - {f for f in facts if f in said}
-    if len(missing) > len(facts) * (0.5 if whole else 0.9):
-        return [f"the answer is now {said[:300]!r}. The agent also gave {', '.join(sorted(missing)[:12])}"]
+    if len(missing) > len(facts) * (0.5 if whole else 0.9) and (whole or not job.acts):
+        return [f"the answer is now {said[:300]!r}. The agent also gave {', '.join(sorted(missing)[:12])}. Read what of it was "
+                "asked for, too, and leave out what it only said on the side"]
     return []
 
 
@@ -464,7 +534,8 @@ async def learn(seen: Seen, ask: Callable[[str, str], Any], tell: Callable[[str]
             except W.WebJobError as exc:
                 if "net::ERR_" in str(exc):
                     raise Offline(str(exc)) from None
-                wrong = [f"run again without a model: {exc}"]
+                left = ", ".join(f"{k} ({seen.steps[k].line[:80]})" for k in reading.skip if 0 <= k < len(seen.steps))
+                wrong = [f"run again without a model: {exc}" + (f". `skip` left out {left}: is one of them needed?" if left else "")]
                 now = exc.page
         if not wrong:
             _keep_login(seen, job)
