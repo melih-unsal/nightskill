@@ -37,9 +37,10 @@ REFUSES = re.compile(r"\b(errors?|already|invalid|required|failed|cannot|could n
 
 
 class WebJobError(ValueError):
-    """The job cannot be made or run; the text says why. `page`: the text of the page where it stopped, `at`: its step."""
+    """The job cannot be made or run; the text says why. `page`: the text of the page where it stopped, `at`: its step, `log`: what the
+    browser did for it."""
 
-    page = ""
+    page = log = ""
     at = -1
 
 
@@ -64,6 +65,8 @@ class WebJob:
     slow: bool = False  # the site needs a moment after a page opens and between typing and Enter
     tried: bool = False  # it gave the agent's own answer when it was run
     was: dict[str, Any] = field(default_factory=dict)  # what the agent took: {"seconds", "usd"}
+    fixes: list[dict[str, Any]] = field(default_factory=list)  # what helped a step that did not work (step_help.py):
+    # {"first": [lines]} closes what was in the way, {"step": line, "instead": line} is a control with another name now
 
     def as_dict(self) -> dict[str, Any]:
         return {"kind": "web", **{k: v for k, v in asdict(self).items() if v not in ("", None, {}, [])}}
@@ -288,6 +291,12 @@ async def _do(page: Any, calls: list[Call], wait: float = WAIT_S) -> Any:
         else:
             await page.reload(wait_until="commit")
         return None
+    await act_on(page, calls, wait)
+    return None
+
+
+def control(page: Any, calls: list[Call]) -> Any:
+    """The control that a step is about."""
     at = page
     for n, a in calls[:-1]:
         if n in ("first", "last"):
@@ -300,9 +309,18 @@ async def _do(page: Any, calls: list[Call], wait: float = WAIT_S) -> Any:
     if not any(n in ("first", "last", "nth") for n, _ in calls[:-1]):
         # Several of that name: the one a person sees first.
         at = at.filter(visible=True).first if hasattr(at, "filter") else at
+    return at
+
+
+async def act(at: Any, call: Call, wait: float = WAIT_S) -> None:
+    """Does to a control what a step says."""
+    name, args = call
     options = _args(args[-1]) if args and isinstance(args[-1], dict) else {}
     await getattr(at, DOES[name])(*[_plain(x) for x in args if not isinstance(x, dict)], timeout=wait * 1000, **options)
-    return None
+
+
+async def act_on(page: Any, calls: list[Call], wait: float = WAIT_S) -> None:
+    await act(control(page, calls), calls[-1], wait)
 
 
 class Browser:
@@ -389,13 +407,17 @@ def branches(job: WebJob) -> list[list[int]]:
 
 
 async def run(job: WebJob, given: dict[str, Any], browser: Browser, tell: Callable[[int, str], None] = lambda n, line: None,
-              needless: set[int] | None = None, missed: list[str] | None = None) -> str:
+              needless: set[int] | None = None, missed: list[str] | None = None, helper: Any = None) -> str:
     """Does the job once and gives its answer. `needless` gets the steps that turned out not to be needed, `missed` the entries
-    of a list that were not read. Without it the answer says that there are some."""
+    of a list that were not read. Without it the answer says that there are some. `helper` (step_help.Helper) asks a model about a step
+    that does not work. Without it no model is ever asked."""
     if unknown := [k for k in given if k not in job.inputs]:
         raise WebJobError(f"{job.name} has no input {', '.join(unknown)}: {', '.join(job.inputs) or 'it takes none'}")
+    whole = job
     job, given = spread(job, given)
     values = values_of(job, given)
+    if helper is not None:
+        helper.found, helper.left = [], type(helper).left
     context = await browser.context(job.site)
     reads: list[list[dict[str, str]]] = [[] for _ in job.reads]
     gone: list[str] = []
@@ -416,7 +438,7 @@ async def run(job: WebJob, given: dict[str, Any], browser: Browser, tell: Callab
                     if job.slow and (fresh or does == "press"):
                         await page.wait_for_timeout(MOMENT_S * 1000)
                     fresh = does == "click"
-                got = await _step(page, job, n, values, needless if needless is not None else set())
+                got = await _step_or_help(page, job, n, values, needless if needless is not None else set(), helper)
                 for i, read in enumerate(job.reads):
                     if read["step"] == n:
                         try:
@@ -436,6 +458,12 @@ async def run(job: WebJob, given: dict[str, Any], browser: Browser, tell: Callab
             said += (f"\nNot complete: {len(gone)} more in this list could not be read: "
                      + "; ".join(g.replace(" / ", " ")[:80] for g in gone[:3]))
         well = True
+        if helper is not None and helper.found:
+            from nightskill.step_help import keep
+
+            if keep(whole, helper.found) and (saved := load(job.name)) and keep(saved, helper.found):
+                save(saved)
+                helper.kept = True
         return said
     except* WebJobError as many:
         many.exceptions[0].at = now[0]
@@ -462,9 +490,42 @@ async def _ready(page: Any) -> None:
         pass
 
 
-async def _step(page: Any, job: WebJob, n: int, values: dict[str, str], needless: set[int]) -> Any:
+async def _step_or_help(page: Any, job: WebJob, n: int, values: dict[str, str], needless: set[int], helper: Any) -> Any:
+    """One step. When its control is not there or something is in front of it: what helped before, then a look by a model."""
+    from nightskill import step_help as H
+
+    kept = next((H.again(f["instead"], job.steps[n]) for f in job.fixes if f.get("step") == H.general(job.steps[n])), "")
+    if kept:
+        try:
+            return await _step(page, job, n, values, needless, kept, LEADS_S)
+        except WebJobError as exc:
+            if not H.allowed(job, n, exc):
+                raise
+    if any(f.get("first") for f in job.fixes) and not await H.free(page, filled(job.steps[n], values)):
+        await H.clear(page, job)
+    try:
+        return await _step(page, job, n, values, needless)
+    except WebJobError as exc:
+        if not H.allowed(job, n, exc):
+            raise
+        stopped = exc
+    if await H.clear(page, job):  # it came while the step waited
+        try:
+            return await _step(page, job, n, values, needless)
+        except WebJobError as exc:
+            if not H.allowed(job, n, exc):
+                raise
+            stopped = exc
+    if out := await H.signed_out(page, job, n, stopped):
+        raise _stopped(f"{stopped}{out}", stopped.page) from None
+    if helper is None:
+        raise stopped
+    return await helper(page, job, n, values, stopped)
+
+
+async def _step(page: Any, job: WebJob, n: int, values: dict[str, str], needless: set[int], line: str = "", wait: float = 0) -> Any:
     """One step. A click that only leads on is left out when its control does not come and what is read after it is there."""
-    line = job.steps[n]
+    line = line or job.steps[n]
     calls = filled(line, values)
     try:
         after = [r for r in job.reads if r["step"] == n]
@@ -479,12 +540,14 @@ async def _step(page: Any, job: WebJob, n: int, values: dict[str, str], needless
                 missed = next(r["pattern"] for r in after if not find(text, r, values))
                 raise _stopped(f"step {n + 1} has nothing to click ({line.strip()[:90]}), and the page does not show "
                                f"{missed[:200]}", text) from None
-        return await _do(page, calls)
+        return await _do(page, calls, wait or WAIT_S)
     except WebJobError:
         raise
     except Exception as exc:  # noqa: BLE001 - whatever stopped it, the step is named
         used = ", ".join(f"{k}={values[k]}" for k in dict.fromkeys(m.group(1) for m in HOLE.finditer(line)) if not k.startswith("login."))
-        raise WebJobError(f"step {n + 1} did not work ({line.strip()[:90]}{f', with {used}' if used else ''}): {str(exc).splitlines()[0][:160]}") from exc
+        why = WebJobError(f"step {n + 1} did not work ({line.strip()[:90]}{f', with {used}' if used else ''}): {str(exc).splitlines()[0][:160]}")
+        why.log = str(exc)
+        raise why from exc
 
 
 def acts(line: str) -> bool:
@@ -561,9 +624,9 @@ def load(name: str) -> WebJob | None:
         raise WebJobError(f"{jobs.path(name)} is not a job: {str(exc).splitlines()[0]}") from None
 
 
-# A row of a table after the other, in a process that Ctrl-C does not reach (table_run.Worker).
-ROWS = "from nightskill.web_job import rows; rows()"
-SHOWN = "from nightskill.web_job import rows; rows(headless=False)"
+def rows_code(show: bool = False, model: bool = True) -> str:
+    """What runs a row of a table after the other, in a process that Ctrl-C does not reach (table_run.Worker)."""
+    return f"from nightskill.web_job import rows; rows(headless={not show}, model={model})"
 
 
 def as_tool(job: WebJob) -> Any:
@@ -581,18 +644,25 @@ def row_failed(job: WebJob, exc: WebJobError) -> str:
     return "unsure" if job.acts and exc.at >= first else "failed"
 
 
-def rows(headless: bool = True) -> None:
+def rows(headless: bool = True, model: bool = False) -> None:
     import sys
+
+    from nightskill.step_help import TABLE_USD, Helper
+
+    out, sys.stdout = sys.stdout, sys.stderr  # only the answers go there, not a line of some library
+    helper = Helper(TABLE_USD) if model else None
 
     async def go() -> None:
         job, browser = load(json.loads(sys.stdin.readline())["spec"]["name"]), Browser(headless, one_window=True)
         try:
             while line := await asyncio.to_thread(sys.stdin.readline):
                 try:
-                    said = {"status": "done", "result": await run(job, json.loads(line), browser)}
+                    said = {"status": "done", "result": await run(job, json.loads(line), browser, helper=helper)}
                 except WebJobError as exc:
                     said = {"status": row_failed(job, exc), "detail": str(exc)}
-                print(json.dumps(said), flush=True)
+                if helper:
+                    said |= {"help": {"said": helper.said, "asked": helper.asked, "usd": helper.usd, "kept": helper.kept}}
+                print(json.dumps(said), file=out, flush=True)
         finally:
             await browser.close()
     asyncio.run(go())
@@ -616,8 +686,16 @@ def command(job: WebJob, given: dict[str, Any] | None = None) -> str:
 
 def told(job: WebJob) -> list[str]:
     """The job for a person: its steps as Playwright code, and what it reads."""
-    out = [f"{n}. {re.sub(r'^await page[.]', '', s).rstrip(';')}" for n, s in enumerate(job.steps, 1)]
+    out = [f"{n}. {_short(s)}" for n, s in enumerate(job.steps, 1)]
     for r in job.repeat:
         for n in range(r["first"], r["last"] + 1):
             out[n] += f"   (for each of {r['input']})"
-    return out + [f"   reads after step {r['step'] + 1}: {r['pattern']}" for r in job.reads]
+    out += [f"   reads after step {r['step'] + 1}: {r['pattern']}" for r in job.reads]
+    for f in job.fixes:
+        out += [f"   when something is in the way: {_short(s)}" for s in f.get("first", [])]
+        out += [f"   {_short(f['step'])} is now {_short(f['instead'])}"] if f.get("instead") else []
+    return out
+
+
+def _short(line: str) -> str:
+    return re.sub(r"^await page[.]", "", line).rstrip(";")
