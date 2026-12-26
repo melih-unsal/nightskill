@@ -1,0 +1,275 @@
+"""A job as cards that a person can read and change, and back.
+
+The steps of a web job are lines of code. Here they become facts: what is done, to which control, with which value. The app puts them in
+words, in the person's language. What the person changes is a small list of changes, and each one is made in the job itself."""
+
+from __future__ import annotations
+
+import json
+import re
+import unicodedata
+from dataclasses import replace
+from typing import Any
+from urllib.parse import urlparse
+
+from nightskill import web_job as W
+from nightskill.js_steps import Regex, parse
+
+ONE_HOLE = re.compile(r"^<<\s*([\w.]+)\s*>>$")
+
+
+class FlowError(ValueError):
+    """The change cannot be made; the text says why."""
+
+
+def slug(text: str) -> str:
+    """A title as a name for the file and for commands."""
+    plain = "".join(c for c in unicodedata.normalize("NFKD", text.lower().replace("\u0131", "i")) if not unicodedata.combining(c))
+    out = re.sub(r"[^a-z0-9]+", "-", plain).strip("-")[:48].strip("-")
+    return out or "flow"
+
+
+def free_name(title: str) -> str:
+    from nightskill.jobs import names
+
+    base, taken = slug(title), set(names())
+    return next(n for n in (base, *(f"{base}-{k}" for k in range(2, 10000))) if n not in taken)
+
+
+def input_name(label: str, taken: Any = ()) -> str:
+    out = re.sub(r"^\d+_?", "", slug(label).replace("-", "_"))[:30].strip("_") if label.strip() else ""
+    out = out or "text"
+    return next(n for n in (out, *(f"{out}_{k}" for k in range(2, 1000))) if n not in taken and n != "login")
+
+
+def control(calls: list[Any]) -> dict[str, str]:
+    """The control of a step: its role and what a person calls it."""
+    role = label = ""
+    for name, args in calls[:-1]:
+        options = args[-1] if args and isinstance(args[-1], dict) else {}
+        first = args[0] if args and not isinstance(args[0], dict) else ""
+        if name == "getByRole":
+            role, label = str(first), _text(options.get("name", "")) or label
+        elif name in ("getByText", "getByLabel", "getByPlaceholder", "getByTitle", "getByAltText"):
+            label = _text(first)
+        elif name == "getByTestId":
+            label = label or _spoken(_text(first))
+        elif name == "locator" and not label:
+            css = str(first)
+            m = re.search(r'''=\s*["']?([^"'\]]+)["']?\]\s*$''', css) or re.search(r"#([\w-]+)\s*$", css)
+            label = _spoken(m.group(1)) if m else ""
+        if options.get("hasText"):
+            label = _text(options["hasText"])
+    return {"role": role, "label": label.strip().rstrip(":*").strip()}
+
+
+def _text(value: Any) -> str:
+    return re.sub(r"\\(.)", r"\1", value.pattern).strip("^$") if isinstance(value, Regex) else str(value or "")
+
+
+def _spoken(attribute: str) -> str:
+    return re.sub(r"(?<=[a-z])(?=[A-Z])|[-_.]+", " ", attribute).strip().capitalize()
+
+
+def fact(job: W.WebJob, n: int) -> dict[str, Any]:
+    """What one step does, without words."""
+    from nightskill.step_help import sends
+
+    calls = parse(job.steps[n])
+    does, args = calls[-1]
+    value = str(args[0]) if args and not isinstance(args[0], (dict, Regex)) else ""
+    out: dict[str, Any] = {"step": n, **control(calls)}
+    if len(calls) == 1:
+        if does == "goto":
+            to = urlparse(value)
+            return out | {"kind": "open", "value": value, "host": to.netloc, "path": to.path if to.path != "/" else ""}
+        return out | {"kind": {"evaluate": "script", "goBack": "back"}.get(does, "reload")}
+    if does in ("fill", "pressSequentially"):
+        m = ONE_HOLE.match(value)
+        return out | {"kind": "type", "value": value, "input": m.group(1) if m else ""}
+    if does == "selectOption":
+        value = str(args[0].get("label") or args[0].get("value") or "") if args and isinstance(args[0], dict) else value
+        m = ONE_HOLE.match(value)
+        return out | {"kind": "choose", "value": value, "input": m.group(1) if m else ""}
+    if does in ("check", "uncheck", "setChecked"):
+        return out | {"kind": "tick", "on": does == "check" or bool(args and args[0] is True)}
+    if does == "press":
+        return out | {"kind": "press", "value": value}
+    if does == "clear":
+        return out | {"kind": "type", "value": "", "input": ""}
+    return out | {"kind": "hover" if does == "hover" else "click", "sends": W.acts(job.steps[n]) or sends(job, n)}
+
+
+def cards(job: W.WebJob) -> list[dict[str, Any]]:
+    """The steps in groups as a person would tell them: all fields of a form are one card."""
+    out: list[dict[str, Any]] = []
+    loops = {k: r["input"] for r in job.repeat for k in range(r["first"], r["last"] + 1)}
+    for n in range(len(job.steps)):
+        f = fact(job, n)
+        login = f.get("input", "").startswith("login.")
+        kind = "login" if login else "fill" if f["kind"] in ("type", "choose", "tick") else f["kind"]
+        loop, last = loops.get(n, ""), out[-1] if out else None
+        if last and last["kind"] == kind and kind in ("fill", "login") and last["loop"] == loop:
+            last["items"].append(f)
+        elif last and last["kind"] == "login" and kind in ("click", "press") and last["loop"] == loop and len(last["items"]) > 1 and "enter" not in last:
+            last["items"].append(f)
+            last["enter"] = True
+        else:
+            out.append({"kind": kind, "loop": loop, "items": [f]})
+        for r in job.reads:
+            if r["step"] == n:
+                out.append({"kind": "read" if re.search(r"\(\?P<", r["pattern"]) else "check", "loop": loop,
+                            "items": [{"step": n, "kind": "read", "read": job.reads.index(r), "many": bool(r.get("many")),
+                                       "names": list(re.compile(W.HOLE.sub("x", r["pattern"])).groupindex), "value": _readable(r["pattern"])}]})
+    for k, card in enumerate(out):
+        card["id"] = f"c{k}"
+        card["steps"] = [i["step"] for i in card["items"]] if card["kind"] not in ("read", "check") else []
+        card["sends"] = any(i.get("sends") for i in card["items"])
+        card.pop("enter", None)
+    return out
+
+
+def _readable(pattern: str) -> str:
+    """A pattern as the text it looks for."""
+    text = re.sub(r"\(\?P<(\w+)>(?:[^()\\]|\\.|\[[^\]]*\])*\)", r"[\1]", pattern)
+    text = re.sub(r"\\d\+", "0", text)
+    text = re.sub(r"\\(.)", r"\1", text)
+    return " ".join(re.sub(r"\(\?:\.\*\\?n?\s*\)(?:\{\d+\})?|\^|\$", " ", text).split())
+
+
+def shown(job: W.WebJob) -> dict[str, Any]:
+    """All the app needs to draw a flow. No password is ever in a job, and neither is one here."""
+    from nightskill import share
+
+    login = any("<<login." in s for s in job.steps)
+    return {"name": job.name, "title": job.title or job.description.split(". ")[0][:80] or job.name, "description": job.description,
+            "site": job.site, "hosts": share.hosts(job), "by": job.by, "acts": share.changes(job), "shared": job.shared, "login": login,
+            "inputs": [{"name": n, "label": v.get("label") or n.replace("_", " ").capitalize(), "description": v.get("description", ""),
+                        "example": v.get("example", ""), "list": bool(v.get("list"))} for n, v in job.inputs.items()],
+            "cards": cards(job), "seconds": job.was.get("seconds", 0)}
+
+
+def card_of(job: W.WebJob, given: dict[str, Any]) -> list[str]:
+    """The card of each step as it runs: a list input writes its steps out, once for each entry."""
+    where = {n: c["id"] for c in cards(job) for n in c["steps"]}
+    out: list[str] = []
+    counts = {n: len(W.items(given.get(n, v.get("example", "")), n)) for n, v in job.inputs.items() if v.get("list")}
+    groups, n = {r["first"]: r for r in job.repeat}, 0
+    while n < len(job.steps):
+        block = range(n, groups[n]["last"] + 1) if n in groups else range(n, n + 1)
+        for _ in range(counts.get(groups[n]["input"], 1) if n in groups else 1):
+            out += [where.get(k, "") for k in block]
+        n = block[-1] + 1
+    return out
+
+
+# What a person changes ------------------------------------------------------------------------------------------------
+
+
+def _with_value(line: str, value: str) -> str:
+    """The step with another text in its last call."""
+    calls = parse(line)
+    does = calls[-1][0]
+    at = line.rindex(f".{does}(")
+    return f"{line[:at]}.{does}({json.dumps(value, ensure_ascii=False)});"
+
+
+def _uses(job: W.WebJob, name: str) -> bool:
+    texts = [*job.steps, job.answer, job.line, *(str(r.get(k) or "") for r in job.reads for k in ("pattern", "limit", "after", "until"))]
+    return any(m.group(1) == name for t in texts for m in W.HOLE.finditer(t)) or any(r["input"] == name for r in job.repeat)
+
+
+def _tidy_inputs(job: W.WebJob) -> W.WebJob:
+    return replace(job, inputs={n: v for n, v in job.inputs.items() if _uses(job, n)})
+
+
+def change(job: W.WebJob, changes: list[dict[str, Any]]) -> W.WebJob:
+    """The job with a person's changes. Each is {"do": ..., ...}: the names below."""
+    for c in changes:
+        does = {"title": _title, "value": _value, "input": _make_input, "label": _label, "remove": _remove, "url": _url, "check": _check}.get(str(c.get("do")))
+        if does is None:
+            raise FlowError(f"unknown change {c.get('do')!r}")
+        job = does(job, c)
+    return job
+
+
+def _step_of(job: W.WebJob, c: dict[str, Any]) -> int:
+    n = c.get("step")
+    if not isinstance(n, int) or not 0 <= n < len(job.steps):
+        raise FlowError("there is no such step")
+    return n
+
+
+def _title(job: W.WebJob, c: dict[str, Any]) -> W.WebJob:
+    title = " ".join(str(c.get("title") or "").split())[:120]
+    if not title:
+        raise FlowError("a flow needs a name")
+    return replace(job, title=title, description=" ".join(str(c.get("description", job.description)).split())[:2000] or title)
+
+
+def _value(job: W.WebJob, c: dict[str, Any]) -> W.WebJob:
+    """The same text every time, for a field or a choice."""
+    n, value = _step_of(job, c), str(c.get("value") or "")
+    f = fact(job, n)
+    if f["kind"] not in ("type", "choose") or f.get("input", "").startswith("login."):
+        raise FlowError("this step has no text to change")
+    if "<<" in value:
+        raise FlowError("a text cannot have << in it")
+    return _tidy_inputs(replace(job, steps=[*job.steps[:n], _with_value(job.steps[n], value), *job.steps[n + 1:]]))
+
+
+def _make_input(job: W.WebJob, c: dict[str, Any]) -> W.WebJob:
+    """A text that is asked for every time. The one of now is its example."""
+    n = _step_of(job, c)
+    f = fact(job, n)
+    if f["kind"] not in ("type", "choose") or f.get("input"):
+        raise FlowError("this step has no text that could change")
+    name = input_name(str(c.get("label") or f["label"] or "text"), job.inputs)
+    steps = [*job.steps[:n], _with_value(job.steps[n], f"<<{name}>>"), *job.steps[n + 1:]]
+    label = " ".join(str(c.get("label") or f["label"] or name).split())[:60]
+    return replace(job, steps=steps, inputs={**job.inputs, name: {"label": label, "description": label, "example": f["value"]}})
+
+
+def _label(job: W.WebJob, c: dict[str, Any]) -> W.WebJob:
+    name, label = str(c.get("input")), " ".join(str(c.get("label") or "").split())[:60]
+    if name not in job.inputs or not label:
+        raise FlowError("there is no such field")
+    return replace(job, inputs={**job.inputs, name: {**job.inputs[name], "label": label}})
+
+
+def _remove(job: W.WebJob, c: dict[str, Any]) -> W.WebJob:
+    """Leaves out steps, or something that is read."""
+    if isinstance(c.get("read"), int):
+        if not 0 <= c["read"] < len(job.reads):
+            raise FlowError("there is no such check")
+        gone = re.compile(W.HOLE.sub("x", job.reads[c["read"]]["pattern"])).groupindex
+        reads = [r for k, r in enumerate(job.reads) if k != c["read"]]
+        answer = job.answer if not any(f"<<{g}>>" in job.answer for g in gone) else ""
+        return replace(job, reads=reads, answer=answer)
+    drop = {n for n in c.get("steps", []) if isinstance(n, int)}
+    if 0 in drop or not drop <= set(range(len(job.steps))):
+        raise FlowError("the first step opens the page: a flow cannot do without it")
+    if any(r["first"] <= n <= r["last"] for r in job.repeat for n in drop):
+        raise FlowError("this step belongs to a list and cannot be taken out alone")
+    out = W.without(job, drop)
+    moved = {n: k for k, n in enumerate(x for x in range(len(job.steps)) if x not in drop)}
+    return _tidy_inputs(replace(out, repeat=[{**r, "first": moved[r["first"]], "last": moved[r["last"]]} for r in job.repeat]))
+
+
+def _url(job: W.WebJob, c: dict[str, Any]) -> W.WebJob:
+    n, url = _step_of(job, c), str(c.get("url") or "").strip()
+    to = urlparse(url)
+    if fact(job, n)["kind"] != "open" or to.scheme not in ("http", "https") or not to.hostname:
+        raise FlowError("this is not the address of a page: it begins with https://")
+    return replace(job, steps=[*job.steps[:n], f"await page.goto({json.dumps(url, ensure_ascii=False)});", *job.steps[n + 1:]],
+                   site=to.netloc if n == 0 and not any("<<login." in s for s in job.steps) else job.site)
+
+
+def _check(job: W.WebJob, c: dict[str, Any]) -> W.WebJob:
+    """A text that has to be on the page at the end: then the run counts as done."""
+    from nightskill.studio.reading import loose
+
+    text = " ".join(str(c.get("text") or "").split())
+    if len(text) < 3:
+        raise FlowError("say a few words that the page shows when it worked")
+    return replace(job, reads=[*job.reads, {"step": len(job.steps) - 1, "pattern": loose(text)}])

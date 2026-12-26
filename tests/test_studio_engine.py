@@ -1,0 +1,222 @@
+"""Studio's engine: what the desktop app asks it over stdin, and what it does by itself."""
+
+from __future__ import annotations
+
+import asyncio
+import json
+import os
+import sys
+from datetime import datetime
+from pathlib import Path
+
+import pytest
+
+from nightskill import sessions
+from nightskill import web_job as W
+from nightskill.studio import runs, schedule
+from nightskill.studio import shown as S
+from nightskill.studio.engine import Engine
+from studio_site import Site
+from test_watch import chromium  # noqa: F401 - a fixture
+
+
+@pytest.fixture(autouse=True)
+def home(tmp_path, monkeypatch):
+    from nightskill.config import get_settings
+
+    monkeypatch.setattr(get_settings(), "data_dir", tmp_path / "data")
+    monkeypatch.setenv("NIGHTSKILL_STUDIO_HEADLESS", "1")
+    monkeypatch.setattr(W, "WAIT_S", 2.0)
+    return tmp_path
+
+
+@pytest.fixture
+def site():
+    s = Site()
+    yield s
+    s.close()
+
+
+class App:
+    """The other side of the pipe."""
+
+    def __init__(self) -> None:
+        self.said: list[dict] = []
+        self.engine = Engine(self.said.append)
+
+    async def ask(self, do: str, **more):
+        await self.engine.answer({"id": 1, "do": do, **more})
+        last = next(s for s in reversed(self.said) if "id" in s and "ok" in s)
+        if not last["ok"]:
+            raise AssertionError(f"{last['problem']}: {last['error']}")
+        return last["data"]
+
+    def events(self, name: str) -> list[dict]:
+        return [s for s in self.said if s.get("event") == name]
+
+
+@pytest.fixture
+async def app():
+    a = App()
+    yield a
+    await a.engine.close()
+
+
+def saved(site: Site) -> W.WebJob:
+    field = {"op": "type", "role": "textbox", "css": ""}
+    job, _ = S.job_from([{"op": "open", "url": f"{site.url}/add"}, {**field, "name": "Name:", "value": "Ada Park"}, {**field, "name": "Email:", "value": "ada@example.com"},
+                         {"op": "click", "role": "button", "name": "Save"}], "Add a customer", "status: Customer Ada Park was added successfully.")
+    W.save(job)
+    return job
+
+
+async def test_a_command_that_is_not_there_is_an_answer(app):
+    await app.engine.answer({"id": 7, "do": "nonsense"})
+    assert app.said[-1]["id"] == 7 and not app.said[-1]["ok"] and "nonsense" in app.said[-1]["error"]
+    await app.engine.answer({"id": 8, "do": "flow", "flow": "gone"})
+    assert "no such flow" in app.said[-1]["error"] and app.said[-1]["expected"]
+
+
+async def test_flows_are_listed_changed_copied_and_removed(app, site):
+    saved(site)
+    flow, = await app.ask("flows")
+    assert flow["name"] == "add-a-customer" and flow["title"] == "Add a customer" and flow["acts"] and flow["last"] is None
+    assert (await app.ask("change", flow="add-a-customer", changes=[{"do": "title", "title": "New lead"}]))["title"] == "New lead"
+    copy = await app.ask("copy", flow="add-a-customer")
+    assert copy["name"] == "new-lead-2" and len(await app.ask("flows")) == 2
+    await app.ask("schedule.put", flow="new-lead-2", at="08:30")
+    await app.ask("remove", flow="new-lead-2")
+    assert [f["name"] for f in await app.ask("flows")] == ["add-a-customer"] and await app.ask("schedule") == []
+
+
+@pytest.mark.usefixtures("chromium")
+async def test_a_task_is_shown_and_run(app, site):
+    await app.ask("record.start", url=site.url)
+    page = app.engine.shower.page
+    await page.wait_for_load_state("load")
+    await page.get_by_role("link", name="Add customer").click()
+    await page.get_by_label("Name:").type("Ada Park")
+    await page.get_by_role("button", name="Save").click()
+    await page.wait_for_load_state("load")
+    await page.evaluate("window.__nsEvent({ op: 'done' })")
+    await asyncio.wait_for(app.engine.shower.done.wait(), 10)
+    await asyncio.sleep(0.05)
+    assert [e["status"] for e in app.events("record")][-1] == "done"
+    made = await app.ask("record.stop", title="Add a customer")
+    assert made["checked"] and made["flow"]["by"] == "you" and [c["kind"] for c in made["flow"]["cards"]][-1] == "check"
+    ran = await app.ask("run", flow="add-a-customer", given={"name": "Bo Lee"})
+    assert ran["status"] == "done" and [c["name"] for c in site.saved] == ["Ada Park", "Bo Lee"]
+    lit = [e["card"] for e in app.events("run") if e["status"] == "running"]
+    assert lit == ["c0", "c1", "c2", "c3"]
+    assert (await app.ask("flows"))[0]["last"]["status"] == "done"
+
+
+@pytest.mark.usefixtures("chromium")
+async def test_what_goes_wrong_has_a_name(app, site):
+    saved(site)
+    ran = await app.ask("run", flow="add-a-customer", given={"name": "", "email": ""})
+    assert (ran["status"], ran["problem"]) == ("unsure", "refused") and "Name is required" in ran["detail"]
+    ran = await app.ask("run", flow="add-a-customer", given={"name": "Bo"})
+    assert (ran["status"], ran["problem"]) == ("failed", "values")  # never the e-mail address of the first time
+    job = W.load("add-a-customer")
+    job.steps[0] = 'await page.goto("http://127.0.0.1:1099/");'  # nothing listens there
+    W.save(job)
+    ran = await app.ask("run", flow="add-a-customer", given={"name": "Bo", "email": "b@example.com"})
+    assert (ran["status"], ran["problem"]) == ("failed", "offline")
+    assert site.saved == [] and len(await app.ask("history", flow="add-a-customer")) == 3
+
+
+@pytest.mark.usefixtures("chromium")
+async def test_a_table_runs_each_row_once(app, site, home):
+    saved(site)
+    table = home / "leads.csv"
+    table.write_text("Name,E-mail\nBo Lee,bo@example.com\nCy Roe,cy@example.com\nDi Fox,\n")
+    looked = await app.ask("table.look", flow="add-a-customer", path=str(table))
+    assert looked["match"] == {"name": "Name", "email": "E-mail"} and looked["count"] == 3
+    ran = await app.ask("table.run", flow="add-a-customer", path=str(table), columns=looked["match"])
+    assert ran["status"] == "partly" and ran["rows"] == {"done": 2, "not run": 1}
+    assert [c["name"] for c in site.saved] == ["Bo Lee", "Cy Roe"] and [e["at"] for e in app.events("table") if e["status"] == "done" and "at" in e and "row" in e] == [1, 2]
+    lines = Path(ran["result"]).read_text(encoding="utf-8-sig").splitlines()
+    assert lines[1].startswith("Bo Lee,bo@example.com,done") and "is empty" in lines[3]
+    assert (await app.ask("table.look", flow="add-a-customer", path=str(table)))["done"] == 2
+    ran = await app.ask("table.run", flow="add-a-customer", path=str(table), columns=looked["match"], blanks=True)
+    assert ran["now"] == 1 and [c["name"] for c in site.saved] == ["Bo Lee", "Cy Roe", "Di Fox"]
+    assert sorted(p.name for p in home.iterdir()) == ["data", "leads - add-a-customer.csv", "leads.csv"]
+
+
+@pytest.mark.usefixtures("chromium")
+async def test_a_run_is_stopped(app, site):
+    saved(site)
+    job = W.load("add-a-customer")
+    job.steps.insert(1, 'await page.getByLabel("Never there").click();')
+    W.save(job)
+    run = asyncio.ensure_future(app.ask("run", flow="add-a-customer", given={"name": "Bo", "email": "b@example.com"}, run="r1"))
+    while not [e for e in app.events("run") if e["status"] == "running"]:
+        await asyncio.sleep(0.05)
+    assert app.engine.runner.stop("r1") and (await run)["status"] == "stopped" and site.saved == []
+
+
+@pytest.mark.usefixtures("chromium")
+async def test_signing_in_keeps_the_session(app):
+    site = Site(login=True)
+    try:
+        await app.ask("record.start", url=site.url, signin=True)
+        page = app.engine.shower.page
+        await page.get_by_label("User").fill("ada")
+        await page.get_by_label("Password").fill("open sesame")
+        await page.get_by_role("button", name="Sign in").click()
+        await page.wait_for_load_state("load")
+        assert (await app.ask("record.stop"))["signed_in"] and sessions.lookup(site.url)["cookies"][0]["name"] == "in"
+        assert [(x["how"], x["user"]) for x in await app.ask("logins")] == [("session", "")]
+        assert "sesame" not in json.dumps(app.said)
+    finally:
+        site.close()
+
+
+def test_a_schedule_runs_when_it_is_time_and_when_the_computer_is_back(home):
+    monday = datetime(2026, 12, 21, 8, 0)
+    schedule.put({"flow": "x", "at": "08:30", "days": [0, 2]}, monday)
+    assert schedule.due(monday.replace(minute=29)) == [] and schedule.shown(monday)[0]["next"] == "2026-12-21T08:30"
+    assert [e["flow"] for e in schedule.due(monday.replace(minute=30))] == ["x"] and schedule.due(monday.replace(minute=31)) == []
+    assert schedule.due(datetime(2026, 12, 22, 9, 0)) == [] and schedule.shown(datetime(2026, 12, 22, 9, 0))[0]["next"] == "2026-12-23T08:30"
+    assert len(schedule.due(datetime(2026, 12, 23, 14, 0))) == 1  # it was off in the morning
+    assert schedule.due(datetime(2026, 12, 29, 9, 0)) == [] and schedule.shown()[0]["missed"] == "2026-12-28T08:30"
+    for wrong in {"at": "8:30"}, {"at": "25:00"}, {"at": "08:30", "days": []}, {"at": "08:30", "days": [7]}:
+        with pytest.raises(schedule.ScheduleError):
+            schedule.put({"flow": "x", **wrong})
+
+
+@pytest.mark.usefixtures("chromium")
+async def test_what_is_due_runs(app, site, home):
+    job = saved(site)
+    schedule.put({"flow": job.name, "at": "08:30", "given": {"name": "Bo", "email": "b@example.com"}}, datetime(2020, 1, 1))
+    entries = schedule.every()
+    entries[0]["at"] = datetime.now().strftime("%H:%M")
+    schedule._keep(entries)
+    await app.engine.tick()
+    for _ in range(100):
+        if runs.history():
+            break
+        await asyncio.sleep(0.1)
+    assert runs.history()[0]["by"] == "schedule" and [c["name"] for c in site.saved] == ["Bo"]
+
+
+async def test_a_flow_goes_out_as_a_link_and_comes_in(app, site):
+    saved(site)
+    link = await app.ask("share", flow="add-a-customer")
+    assert "ada" not in json.dumps(link).lower().replace("add-a", "") and link["code"].startswith("1.")
+    seen = await app.ask("import.look", source=link["link"])
+    assert seen["title"] == "Add a customer" and seen["acts"] and seen["private"] and len(await app.ask("flows")) == 1
+    kept = await app.ask("import.keep", source=link["link"])
+    assert kept["name"] == "add-a-customer-2" and kept["shared"] == "a link" and kept["inputs"][0]["example"] == ""
+
+
+async def test_the_real_process_speaks_json_and_nothing_else(home):
+    proc = await asyncio.create_subprocess_exec(sys.executable, "-m", "nightskill.studio", "serve", stdin=asyncio.subprocess.PIPE, stdout=asyncio.subprocess.PIPE,
+                                                stderr=asyncio.subprocess.DEVNULL, env={**os.environ, "NIGHTSKILL_DATA_DIR": str(home / "own")})
+    assert json.loads(await asyncio.wait_for(proc.stdout.readline(), 30)) == {"event": "ready"}
+    proc.stdin.write(b'not json\n{"id": 1, "do": "hello"}\n')
+    said = json.loads(await asyncio.wait_for(proc.stdout.readline(), 30))
+    assert said["ok"] and said["data"]["platform"] == sys.platform
+    proc.stdin.close()
+    assert await asyncio.wait_for(proc.wait(), 20) == 0

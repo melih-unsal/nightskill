@@ -68,6 +68,8 @@ class WebJob:
     fixes: list[dict[str, Any]] = field(default_factory=list)  # what helped a step that did not work (step_help.py):
     # {"first": [lines]} closes what was in the way, {"step": line, "instead": line} is a control with another name now
     shared: str = ""  # "a link" or "a file": somebody else made it, so it gets none of your sessions (share.py)
+    title: str = ""  # what a person calls it: "Add a customer". The name is for commands
+    by: str = ""  # who showed it: "you", or the agent's name
 
     def as_dict(self) -> dict[str, Any]:
         return {"kind": "web", **{k: v for k, v in asdict(self).items() if v not in ("", None, {}, [])}}
@@ -334,10 +336,11 @@ class Browser:
     async def start(self) -> None:
         from playwright.async_api import async_playwright
 
+        from nightskill.browsers import launch
+
         if self._browser is None or not self._browser.is_connected():
             self._pw = self._pw or await async_playwright().start()
-            self._browser = await self._pw.chromium.launch(headless=self.headless, channel="chromium", args=[
-                "--blink-settings=imagesEnabled=false"] if self.headless else [])
+            self._browser = await launch(self._pw, self.headless, ["--blink-settings=imagesEnabled=false"] if self.headless else [])
 
     async def context(self, site: str = "") -> Any:
         await self.start()
