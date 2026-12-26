@@ -1,6 +1,5 @@
 import { useEffect, useRef, useState } from 'react';
 import { Background, BackgroundVariant, Controls, Handle, Position, ReactFlow, ReactFlowProvider, useReactFlow, type Edge, type Node, type NodeChange, type NodeProps } from '@xyflow/react';
-import '@xyflow/react/dist/base.css';
 import { ArrowLeft, Check, CirclePlay, Clock, CornerDownLeft, Eye, Flag, Globe, KeyRound, MousePointerClick, PencilLine, RefreshCw, ShieldCheck, Sparkles, Table2, X, type LucideIcon } from 'lucide-react';
 import type { Card, Flow, Item } from './types';
 import { cardTitle, pieces, plain, secretItem, siteName } from './words';
@@ -74,14 +73,15 @@ function Inner({ flow, trigger, lit, chosen, choose }: Props) {
     seen.observe(box.current!);
     return () => seen.disconnect();
   }, []);
-  const small = size.w < 560, reads = flow.cards.flatMap(c => c.items.flatMap(i => i.names || []));
+  // A finger that goes over the flow scrolls the page, so on a phone or a tablet the flow stands still and is as tall as it needs.
+  const small = size.w < 560, still = small || !!window.matchMedia?.('(pointer: coarse)').matches, reads = flow.cards.flatMap(c => c.items.flatMap(i => i.names || []));
   const state = (n: number): Lit['state'] => {
     if (!lit.state || lit.state === 'done') return lit.state;
     const at = flow.cards.findIndex(c => c.id === lit.card);
     return at < 0 ? '' : n < at ? 'done' : n === at ? lit.state : '';
   };
   const cards: (Card | undefined)[] = [undefined, ...flow.cards, undefined], id = (n: number) => cards[n]?.id || (n ? 'end' : 'start');
-  const tall = cards.map((c, n) => measured[id(n)]?.height || guess(c)), { spots, across } = place(tall, size.w - 48, size.h - 48), rows = across > 1;
+  const tall = cards.map((c, n) => measured[id(n)]?.height || guess(c)), { spots, across } = place(tall, size.w - 48, still ? Infinity : size.h - 48), rows = across > 1;
   const nodes: Node<Data>[] = cards.map((card, n) => ({
     id: id(n), type: 'step', position: spots[n], width: WIDTH, measured: measured[id(n)], draggable: false, connectable: false, selectable: !!card && !!choose,
     data: { card, flow, rows, chosen: !!card && card.id === chosen, trigger: n ? undefined : trigger, end: n && !card ? reads.map(x => `<<${x}>>`).join(', ') : '',
@@ -98,11 +98,11 @@ function Inner({ flow, trigger, lit, chosen, choose }: Props) {
     if (seen.length) setMeasured(m => ({ ...m, ...Object.fromEntries(seen) }));
   };
   return (
-    <div className="canvas" ref={box} style={small ? { height: Math.max(...spots.map((s, n) => s.y + tall[n])) + 70 } : undefined}>
+    <div className={still ? 'canvas still' : 'canvas'} ref={box} style={still ? { height: Math.max(...spots.map((s, n) => s.y + tall[n])) + 70 } : undefined}>
       {size.w > 0 && <ReactFlow nodes={nodes} edges={edges} nodeTypes={kinds} onNodesChange={resized} onNodeClick={(_, n) => n.data.card && choose?.(n.id)} onPaneClick={() => choose?.('')} minZoom={.35} maxZoom={1.4} fitView fitViewOptions={FIT}
-        proOptions={{ hideAttribution: true }} nodesDraggable={false} nodesConnectable={false} zoomOnScroll={false} zoomOnDoubleClick={false} panOnDrag={!small} preventScrolling={false}>
+        proOptions={{ hideAttribution: true }} nodesDraggable={false} nodesConnectable={false} zoomOnScroll={false} zoomOnDoubleClick={false} panOnDrag={!still} zoomOnPinch={!still} preventScrolling={false}>
         <Background variant={BackgroundVariant.Dots} gap={22} size={1.6} color="var(--dot)" />
-        {!small && <Controls showInteractive={false} position="bottom-right" />}
+        {!still && <Controls showInteractive={false} position="bottom-right" />}
       </ReactFlow>}
     </div>
   );
