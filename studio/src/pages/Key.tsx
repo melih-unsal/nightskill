@@ -1,4 +1,4 @@
-import { useState } from 'react';
+import { useEffect, useState } from 'react';
 import { useStore } from '../store';
 import { useText } from '../text';
 import { Button, Field, problemText } from '../ui';
@@ -9,6 +9,7 @@ const PAGES: [string, string][] = [['Anthropic', 'https://console.anthropic.com/
 /** The key goes from here to the desktop app, which checks it and keeps it encrypted. The page forgets it at once. */
 export function Key({ saved }: { saved: (about: string) => void }) {
   const t = useText(), { bridge, tell } = useStore(), [key, setKey] = useState(''), [error, setError] = useState(''), [busy, setBusy] = useState(false);
+  useEffect(() => { count('key_seen'); }, []);
   const save = async () => {
     setBusy(true); setError('');
     try {

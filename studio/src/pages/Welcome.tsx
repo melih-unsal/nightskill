@@ -1,7 +1,7 @@
 import { useState } from 'react';
 import { X } from 'lucide-react';
 import { Mascot } from '../Mascot';
-import { Button, Switch, Tabs } from '../ui';
+import { Button, Chips, Switch, Tabs } from '../ui';
 import { useText } from '../text';
 import { change, settings, useSettings } from '../settings';
 import { count } from '../analytics';
@@ -9,10 +9,6 @@ import { useStore } from '../store';
 import { PRIVACY } from './Settings';
 
 const WHERE = ['friend', 'reddit', 'search', 'video', 'ai', 'other'];
-export function Chips({ all, now, set, label }: { all: [string, string][]; now: string; set: (k: string) => void; label: string }) {
-  return <div className="chips" role="group" aria-label={label}>{all.map(([k, text]) => <button type="button" key={k} aria-pressed={k === now} onClick={() => set(k)}>{text}</button>)}</div>;
-}
-
 /** The first start: what it is, the language, and whether it may count. Nothing is counted before the answer. */
 export function Welcome() {
   const t = useText(), s = useSettings(), [share, setShare] = useState(false), [source, setSource] = useState(s.source);

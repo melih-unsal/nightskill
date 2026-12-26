@@ -120,6 +120,7 @@ const TEXT: Record<string, [string, string]> = {
 
   'ask.first': ['Your first flow ran. How was it?', 'İlk akışın çalıştı. Nasıldı?'], 'ask.easy': ['Easy', 'Kolay'], 'ask.ok': ['Fine', 'İdare eder'], 'ask.hard': ['Hard', 'Zor'], 'ask.what': ['What is the job about?', 'İş ne ile ilgili?'], 'ask.thanks': ['Thank you!', 'Teşekkürler!'],
   'ask.crm': ['Customers', 'Müşteriler'], 'ask.shop': ['A shop', 'Mağaza'], 'ask.office': ['Office work', 'Ofis işleri'], 'ask.social': ['Social media', 'Sosyal medya'], 'ask.self': ['My own things', 'Kendi işlerim'],
+  'ask.leave': ['What was the reason? You can leave this out.', 'Sebebi neydi? Boş da bırakabilirsin.'], 'ask.leave.need': ['I do not need it', 'İhtiyacım yok'], 'ask.leave.broken': ['It did not work', 'Çalışmadı'], 'ask.leave.hard': ['Too hard', 'Çok zor'], 'ask.leave.trust': ['I do not trust it', 'Güvenmiyorum'], 'ask.leave.missing': ['Something is missing', 'Eksik bir şey var'],
   'ok.yes': ['Yes', 'Evet'], 'ok.no': ['No', 'Hayır'], 'ok.close': ['Close', 'Kapat'], 'loading': ['One moment', 'Bir saniye'],
 };
 const DAYS: Record<string, string[]> = { en: ['Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat', 'Sun'], tr: ['Pzt', 'Sal', 'Çar', 'Per', 'Cum', 'Cmt', 'Paz'] };
