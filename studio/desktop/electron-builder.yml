@@ -33,7 +33,8 @@ linux:
   # Ubuntu opens the .deb with a double click and puts the app in its menu. The AppImage is for the other ones.
   target: [deb, AppImage]
   syncDesktopName: true
-  icon: build/icon.png
+  # One file for each size: the menu of Ubuntu does not look for one of 1024 pixels.
+  icon: build/icons
   category: Office
   synopsis: Show a browser job once, and it runs by itself after that
 deb:
