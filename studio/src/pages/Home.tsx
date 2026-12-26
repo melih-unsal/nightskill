@@ -1,5 +1,5 @@
 import { useEffect, useState } from 'react';
-import { ChevronRight, Hand, MessageSquareText, Plus, Bot } from 'lucide-react';
+import { ChevronRight, MessageSquareText, Plus, Bot } from 'lucide-react';
 import { useStore } from '../store';
 import { useText } from '../text';
 import { go } from '../route';
@@ -13,28 +13,29 @@ import { Computers } from './Web';
 import { GALLERY, type Sample } from '../gallery';
 import type { Flow, Run } from '../types';
 
+/** Where a new flow begins. Showing it is the way for most people, so that is a form that is ready to be filled in, and the others are below it. */
 export function Ways() {
-  const t = useText();
+  const t = useText(), [url, setUrl] = useState('');
   return (
     <div className="ways">
-      <button type="button" className="way first" onClick={() => go('teach/show')}><Hand size={26} /><b>{t('teach.show')}</b><span>{t('teach.show.sub')}</span></button>
-      <button type="button" className="way" onClick={() => go('agents')}><Bot size={26} /><b>{t('teach.agent')}</b><span>{t('teach.agent.sub')}</span></button>
-      <button type="button" className="way" onClick={() => go('teach/say')}><MessageSquareText size={26} /><b>{t('teach.say')}</b><span>{t('teach.say.sub')}</span></button>
+      <form className="show" onSubmit={e => { e.preventDefault(); go(url.trim() ? `teach/show/${encodeURIComponent(url.trim())}` : 'teach/show'); }}><div><h2>{t('teach.show')}</h2><p>{t('teach.show.sub')}</p>
+        <label htmlFor="where">{t('home.where')}</label><div className="go"><input id="where" value={url} onChange={e => setUrl(e.target.value)} placeholder="crm.example.com" inputMode="url" autoComplete="off" spellCheck={false} /><Button type="submit" look="main">{t('hello.start')}</Button></div></div><Mascot size={170} awake /></form>
+      <h3>{t('home.other')}</h3>
+      <button type="button" className="way" onClick={() => go('agents')}><Bot size={24} /><b>{t('teach.agent')}</b><span>{t('teach.agent.sub')}</span></button>
+      <button type="button" className="way" onClick={() => go('teach/say')}><MessageSquareText size={24} /><b>{t('teach.say')}</b><span>{t('teach.say.sub')}</span></button>
     </div>
   );
 }
 
-export function FlowRow({ flow }: { flow: Flow }) {
+export function FlowCard({ flow }: { flow: Flow }) {
   const t = useText(), { going } = useStore(), now = going[flow.name], busy = now && !now.ended;
   return (
     <button type="button" className="flow" onClick={() => go(`flow/${encodeURIComponent(flow.name)}`)}>
-      <span className="name"><b>{flow.title}</b><small>{siteName(flow.site)}</small></span>
-      <Strip flow={flow} />
+      <Strip flow={flow} /><b>{flow.title}</b><small>{siteName(flow.site)}</small>
       <span className={`last ${busy ? 'running' : flow.last?.status || ''}`}>
         {busy ? (now.how === 'table' ? t('table.progress', { at: now.at, of: now.of || '...' }) : t('run.running'))
-          : flow.last ? <>{flow.last.answer && flow.last.status === 'done' ? flow.last.answer : t(`run.${flow.last.status}`)}<small>{when(flow.last.at || '', t.lang)}</small></> : null}
-      </span>
-      <ChevronRight size={18} className="go" />
+          : flow.last ? <>{flow.last.answer && flow.last.status === 'done' ? flow.last.answer : t(`run.${flow.last.status}`)}<small>{when(flow.last.at || '', t.lang)}</small></> : <small>{t('flow.never')}</small>}
+        <ChevronRight size={18} className="go" /></span>
     </button>
   );
 }
@@ -63,15 +64,15 @@ export function Home() {
     } catch { tell(t('problem.other')); } finally { setAdding(''); }
   };
   const all = saved(runs, flows || []), samples = bridge.surface === 'desktop' ? GALLERY.filter(s => !flows?.some(f => f.shared && s.hosts.includes(f.site))) : [];
+  const web = bridge.surface === 'web', some = !!flows?.length;
   return (
     <main className="home">
-      <section className={bridge.surface === 'web' ? 'hero web' : 'hero'}><div><h1>{t(bridge.surface === 'web' ? 'web.title' : 'home.title')}</h1><p>{t(bridge.surface === 'web' ? 'web.sub' : 'home.sub')}</p></div><Mascot size={190} awake={!!flows?.length} /></section>
-      {bridge.surface === 'web' ? <Computers /> : <Ways />}
-      <section hidden={bridge.surface === 'web' && !flows?.length}>
-        <div className="bar"><h2>{t('home.flows')}</h2>{all.times > 0 && <p className="saved">{t('home.runs', { n: all.times })}{all.seconds > 60 && <>, <b>{t('home.saved', { time: duration(all.seconds, t) })}</b></>}</p>}</div>
-        {!flows ? <p className="quiet">{t('loading')}</p> : flows.length ? <div className="flows">{flows.map(f => <FlowRow key={f.name} flow={f} />)}</div>
-          : <div className="empty"><b>{t('home.none')}</b><p>{t('home.none.sub')}</p><Button onClick={() => go('teach/show/practice')}>{t('home.practice')}</Button><small>{t('home.practice.sub')}</small></div>}
-      </section>
+      <header className="top"><div><h1>{t(web ? 'web.title' : some ? 'home.flows' : 'home.title')}</h1>
+        {web ? <p>{t('web.sub')}</p> : some ? all.times > 0 && <p className="saved">{t('home.runs', { n: all.times })}{all.seconds > 60 && <>, <b>{t('home.saved', { time: duration(all.seconds, t) })}</b></>}</p> : <p>{t('home.sub')}</p>}</div>{web && !some && <Mascot size={130} />}</header>
+      {web && <Computers />}
+      {!flows ? <p className="quiet">{t('loading')}</p> : some && <div className="flows">{flows.map(f => <FlowCard key={f.name} flow={f} />)}</div>}
+      {!web && flows && <section>{some && <h2>{t('home.new')}</h2>}<Ways /></section>}
+      {!web && flows && !some && <div className="empty"><div><b>{t('home.none')}</b><p>{t('home.practice.sub')}</p></div><Button onClick={() => go('teach/show/practice')}>{t('home.practice')}</Button></div>}
       {samples.length > 0 && <section><div className="bar"><h2>{t('home.gallery')}</h2><p>{t('home.gallery.sub')}</p></div>
         <div className="samples">{samples.map(s => <article key={s.id}><b>{s.title[t.lang]}</b><span>{s.about[t.lang]}</span><small>{s.hosts[0]}</small><Button disabled={!!adding} onClick={() => add(s)}><Plus size={16} />{t('home.add')}</Button></article>)}</div></section>}
     </main>

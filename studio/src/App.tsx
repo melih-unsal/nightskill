@@ -19,12 +19,12 @@ export function App() {
   useEffect(() => { document.title = page === '' ? 'nightskill' : `${t(`nav.${{ teach: 'teach', agents: 'agents', runs: 'runs', settings: 'settings' }[page] || 'home'}`)} - nightskill`; }, [page, t]);
   useEffect(() => { if (bridge.surface === 'desktop') void window.nightskill!.settings({ lang: s.lang }); }, [bridge, s.lang]);
   if (bridge.surface === 'desktop' && !s.welcomed) return <Welcome />;
-  const links: [string, string, typeof House][] = [['', t('nav.home'), House], ['teach', t('nav.teach'), Plus], ...(bridge.surface === 'web' ? [] : [['agents', t('nav.agents'), Bot]] as [string, string, typeof House][]), ['runs', t('nav.runs'), History], ['settings', t('nav.settings'), Gear]];
+  const links: [string, string, typeof House][] = [['teach', t('nav.teach'), Plus], ['', t('nav.home'), House], ...(bridge.surface === 'web' ? [] : [['agents', t('nav.agents'), Bot]] as [string, string, typeof House][]), ['runs', t('nav.runs'), History], ['settings', t('nav.settings'), Gear]];
   const shown = page === 'flow' && about ? <Flow name={about} key={about} /> : page === 'teach' ? <Teach way={about} more={more} key={about} /> : page === 'agents' ? <Agents /> : page === 'runs' ? <Runs /> : page === 'open' ? <Open code={about} key={about} /> : page === 'settings' ? <Settings /> : page === 'hello' ? <Welcome /> : <Home />;
   return (
     <div className="app">
       <nav aria-label="nightskill"><button type="button" className="brand" onClick={() => go('')}><Mascot size={36} awake /><b>nightskill</b></button>
-        {links.map(([to, label, Icon]) => <button type="button" key={to} aria-current={page === to || (!to && page === 'flow') ? 'page' : undefined} onClick={() => go(to)}><Icon size={20} /><span>{label}</span></button>)}</nav>
+        {links.map(([to, label, Icon]) => <button type="button" key={to} className={to === 'teach' ? 'new' : undefined} aria-current={page === to || (!to && page === 'flow') ? 'page' : undefined} onClick={() => go(to)}><Icon size={20} /><span>{label}</span></button>)}</nav>
       <div className="page">{bridge.surface === 'demo' && <p className="demo">{t('demo.bar')}</p>}{shown}</div>
       <div className="say" role="status">{say && <span>{say}</span>}</div><Survey />
     </div>
