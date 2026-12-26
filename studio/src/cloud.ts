@@ -14,7 +14,7 @@ import { HEARTBEAT } from './computers';
  */
 export type Computer = { id: string; name: string; version: string; open: boolean; seen: number; flows: Flow[]; runs: Run[]; schedules: Schedule[] };
 export type Cloud = { app: FirebaseApp; auth: Auth; db: Firestore };
-const LATE = 10 * 60_000, PUBLISH_AFTER = 2500;
+const LATE = 10 * 60_000, KEPT = 60_000, LONGEST = 30 * 60_000, PUBLISH_AFTER = 2500;
 
 export function connect(config: FirebaseOptions, where: 'web' | 'desktop' | 'test', name = 'nightskill'): Cloud {
   const app = initializeApp(config, name);
@@ -72,10 +72,11 @@ export function shareComputer(cloud: Cloud, bridge: Bridge, me: { id: string; na
   const beat = setInterval(() => { publish(true).catch(() => {}); }, HEARTBEAT);
   const follow = onSnapshot(orders, all => all.docs.forEach(async d => {
     const order = d.data({ serverTimestamps: 'estimate' });
-    if (order.computer !== me.id || order.status !== 'new' || taken.has(d.id)) return;
+    if (order.computer !== me.id || taken.has(d.id)) return;
+    // One that waited for a computer that was off is not done by surprise hours later, and one that nobody took back is not kept.
+    if (Date.now() - (order.at as Timestamp).toMillis() > LATE) return void deleteDoc(d.ref).catch(() => {});
+    if (order.status !== 'new') return;
     taken.add(d.id);
-    // One that waited for a computer that was off is not done by surprise hours later.
-    if (Date.now() - (order.at as Timestamp).toMillis() > LATE) return void deleteDoc(d.ref);
     try {
       await updateDoc(d.ref, { status: 'taken' });
       let result: unknown = true;
@@ -84,6 +85,8 @@ export function shareComputer(cloud: Cloud, bridge: Bridge, me: { id: string; na
       if (order.do === 'remove') await bridge.ask('remove', { flow: order.flow });
       await updateDoc(d.ref, { status: 'ended', result: JSON.stringify(result) });
     } catch (e) { await updateDoc(d.ref, { status: 'ended', result: JSON.stringify({ status: 'failed', problem: e instanceof Problem ? e.problem : 'other' }) }).catch(() => {}); }
+    // The web takes the result and deletes it. When its page was closed, nobody does.
+    setTimeout(() => { deleteDoc(d.ref).catch(() => {}); }, KEPT);
   }), () => { /* signed out, or offline: it listens again by itself */ });
   const first = publish(true);
   return {
@@ -125,7 +128,7 @@ export function webBridge(cloud: Cloud, tellComputers: (all: Computer[]) => void
       late = setTimeout(() => end(() => fail(new Problem('', 'away'))), patience);
       const unfollow = onSnapshot(placed, d => {
         const now = d.data();
-        if (now?.status === 'taken') clearTimeout(late);
+        if (now?.status === 'taken') { clearTimeout(late); late = setTimeout(() => end(() => fail(new Problem('', 'away'))), LONGEST); }
         if (now?.status === 'ended') end(() => done(JSON.parse(now.result)));
       }, () => end(() => fail(new Problem('', 'offline'))));
     });

@@ -1,0 +1,35 @@
+# Puts the web app and the rules of its database online. Only by hand: Actions, "studio web", Run workflow.
+name: studio web
+
+on:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: studio-web
+
+jobs:
+  deploy:
+    if: github.ref == 'refs/heads/main'
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with: { node-version: 22 }
+      - run: npm ci && npm test && npm run build
+        working-directory: studio
+        env:
+          VITE_POSTHOG_TOKEN: ${{ vars.POSTHOG_TOKEN || secrets.POSTHOG_TOKEN }}
+          VITE_GET_WINDOWS: ${{ vars.GET_WINDOWS }}
+          VITE_GET_MAC: ${{ vars.GET_MAC }}
+      # The rules are tried in the emulator before they go to the real database.
+      - run: npm ci && npm test
+        working-directory: studio/firebase
+      - uses: google-github-actions/auth@v2
+        with:
+          credentials_json: ${{ secrets.FIREBASE_SERVICE_ACCOUNT }}
+      - run: npm run deploy -- --non-interactive
+        working-directory: studio/firebase
