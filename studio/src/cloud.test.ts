@@ -3,13 +3,14 @@
 import { readFileSync } from 'node:fs';
 import { assertFails, assertSucceeds, initializeTestEnvironment, type RulesTestEnvironment } from '@firebase/rules-unit-testing';
 import { collection, deleteDoc, doc, getDoc, getDocs, serverTimestamp, setDoc, updateDoc, Timestamp } from 'firebase/firestore';
+import { onLog } from 'firebase/app';
 import { afterAll, afterEach, beforeAll, beforeEach, describe, expect, it } from 'vitest';
 import { bare, close, connect, removeAccount, shareComputer, webBridge, withToken, type Cloud, type Computer } from './cloud';
 import { demoBridge } from './demo';
 import { isOpen } from './computers';
 import type { Bridge } from './types';
 
-const PROJECT = 'demo-nightskill';
+const PROJECT = 'demo-nightskill', every = it;
 let env: RulesTestEnvironment;
 beforeAll(async () => { env = await initializeTestEnvironment({ projectId: PROJECT, firestore: { host: '127.0.0.1', port: 8085, rules: readFileSync(`${__dirname}/../firebase/firestore.rules`, 'utf8') } }); });
 afterAll(() => env.cleanup());
@@ -46,8 +47,21 @@ describe('the rules', () => {
 });
 
 describe('a computer and the web', () => {
+  // About one time in four the emulator breaks one of its own answers ("Received message larger than max", with any client and any
+  // Node), and the SDK then waits a minute. Only that starts a test again, and nothing else does.
+  let broken = () => {}, ada = 0;
+  onLog(({ message }) => { if (/Received message larger than max/.test(message)) broken(); }, { level: 'debug' });
+  const it = (name: string, test: () => void | Promise<void>) => every(name, async () => {
+    for (let left = 5; ; left--) {
+      let hurt = false;
+      const lost = new Promise<never>((_, no) => { broken = () => { hurt = true; no(new Error('the emulator broke an answer')); }; });
+      try { return await Promise.race([test(), lost]); } catch (e) { if (!hurt || !left) throw e; }
+      open.splice(0);
+      ada += 1; // somebody new, so that nothing of the broken try is in the way
+    }
+  }, 40_000);
   const clouds: Cloud[] = [];
-  const person = async (name: string, who = 'ada') => {
+  const person = async (name: string, who = `ada${ada}`) => {
     const cloud = connect({ apiKey: 'x', projectId: PROJECT, authDomain: 'x' }, 'test', `${name}-${clouds.length}`);
     clouds.push(cloud);
     await withToken(cloud, JSON.stringify({ sub: who, email: `${who}@example.com`, email_verified: true }));
