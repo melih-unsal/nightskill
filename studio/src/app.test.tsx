@@ -53,6 +53,7 @@ describe('the canvas', () => {
 describe('counting', () => {
   const send = vi.fn(async (..._: any[]) => new Response());
   beforeEach(() => { send.mockClear(); setAbout({ surface: 'desktop' }); });
+  it('has no token in a test, so that no test counts as a person', () => { change({ share: true }); expect(count('app_opened', {}, send as any)).toBe(false); });
   it('sends nothing before a yes, and nothing without a token', () => {
     for (const share of [null, false]) { change({ share }); expect(count('app_opened', {}, send as any, 'token')).toBe(false); }
     change({ share: true });
