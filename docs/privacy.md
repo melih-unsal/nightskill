@@ -57,7 +57,7 @@ A shared link holds the flow itself after the `#`, which a browser does not send
 ## Your rights and questions
 
 nightskill is made by Melih Unsal. You can ask what is stored about you, have it corrected or deleted, and complain to the data protection authority of
-your country. Write to us on [GitHub](https://github.com/melih-unsal/nightskill/issues), without personal details, since everybody can read it there.
+your country. Write to [melihunsal.ai@gmail.com](mailto:melihunsal.ai@gmail.com).
 
 <h2 id="turkce">Gizlilik (Türkçe)</h2>
 
@@ -78,4 +78,4 @@ sistemi ve dil gönderilir. Yazdıkların, anahtarların, şifrelerin, tablolar�
 PostHog'da durur, IP adresin kaydedilmez.
 
 **Hakların:** hakkında ne tutulduğunu sorabilir, düzeltilmesini ya da silinmesini isteyebilir, Kişisel Verileri Koruma Kurumuna şikâyette bulunabilirsin.
-nightskill'i Melih Unsal yapar. Sorular için [GitHub](https://github.com/melih-unsal/nightskill/issues); orayı herkes okur, kişisel bilgi yazma.
+nightskill'i Melih Unsal yapar. Yazmak için: [melihunsal.ai@gmail.com](mailto:melihunsal.ai@gmail.com).
