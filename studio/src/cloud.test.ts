@@ -112,9 +112,10 @@ describe('a computer and the web', () => {
     await p.shared.stop();
     await expect(p.seen.ask('run', { flow: 'euro-rate', run: 'r', given: {} })).rejects.toMatchObject({ problem: 'away' });
     const uid = p.web.auth.currentUser!.uid;
-    await env.withSecurityRulesDisabled(async c => { await setDoc(doc(c.firestore() as any, `users/${uid}/orders/old`), order({ flow: 'euro-rate', at: Timestamp.fromMillis(Date.now() - 3_600_000) })); });
+    await env.withSecurityRulesDisabled(async c => { await setDoc(doc(c.firestore() as any, `users/${uid}/orders/old`), order({ flow: 'euro-rate', at: Timestamp.fromMillis(Date.now() - 3_600_000) }));
+      await setDoc(doc(c.firestore() as any, `users/${uid}/orders/left`), order({ status: 'ended', result: '{}', at: Timestamp.fromMillis(Date.now() - 3_600_000) })); });
     const before = p.asked.filter(a => a[0] === 'run').length, again = shareComputer(p.desk, demoBridge(.01), { id: 'pc', name: 'x', version: '1' }, () => false, 30);
-    await until(async () => !(await getDoc(doc(p.web.db, `users/${uid}/orders/old`))).exists());
+    await until(async () => (await getDocs(collection(p.web.db, `users/${uid}/orders`))).empty);
     expect(p.asked.filter(a => a[0] === 'run').length).toBe(before);
     await again.stop(true);
   });

@@ -1,0 +1,42 @@
+---
+title: The nightskill app
+description: "Show a boring job in the browser once. The app keeps it as a flow you can see, and does it again without AI: once, for a whole table, or every morning."
+---
+
+# The app
+
+The app is nightskill for people who never open a terminal. You show it a job in the browser once. It keeps the job as a flow of cards, and does it
+again as often as you like, without AI.
+
+![The first page of the app with three flows](screenshots/app-home.png)
+
+The first version is on its way for Windows and Mac. Until then you can build it from [studio](https://github.com/melih-unsal/nightskill/tree/main/studio).
+
+## Three ways to teach
+
+| | What you do | What it needs |
+| --- | --- | --- |
+| **Show me** | A browser opens. You do the job once, and the app watches. | nothing |
+| **Let your assistant do it** | Claude, Codex, Cursor, OpenClaw or another assistant does it once with the app's browser. | the assistant you already have |
+| **Say it** | You write what you want in a sentence. | your own key from Anthropic, OpenAI or Google |
+
+After that no run needs an AI. A flow does the same steps every time.
+
+## What you can do with a flow
+
+![A flow while it runs: each card gets a check when it is done](screenshots/app-flow.png)
+
+- **Run it once** and type the new values.
+- **Run it for a table.** Drop a CSV or Excel file. Each row is one run, and the result file says how each row went.
+- **Run it by itself**, at the time and on the days that you choose, while the computer is on.
+- **Change it.** Click a card to change what it types, make a value one that you are asked for, or take the card out.
+- **Share it** as a link. The link has the steps and never your logins or your values. [More about links](share.md)
+
+## On the web and on your phone
+
+Sign in with Google and your flows are in the web app, too. A run that you start there happens on your computer, so that computer has to be on and the app
+open. Without an account the app does all the rest.
+
+## What stays on your computer
+
+Your passwords, your keys and your tables. [What goes where](privacy.md)

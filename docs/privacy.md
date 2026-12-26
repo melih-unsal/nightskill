@@ -1,0 +1,81 @@
+---
+title: Privacy
+description: "What the nightskill app keeps on your computer, what an account holds, what is counted when you allow it, and how to delete all of it."
+---
+
+# Privacy
+
+This page is about the nightskill app and its web app. It was last changed on December 26, 2026. [Turkish version below](#turkce)
+
+## On your computer, and nowhere else
+
+- **Passwords and saved sessions** of the sites that your flows use.
+- **Your AI key**, in the safe of your operating system. It is sent to the provider it belongs to, and to nobody else.
+- **Your tables** and the result files.
+- **What was typed the first time** when you taught a flow.
+
+The app opens the sites in your flows from your computer, just as you would. Those sites see a visit from you.
+
+## When you use an AI
+
+"Say it" sends your sentence and the text of the pages that it works on to the provider of your key: Anthropic, OpenAI or Google. Their terms apply. When an
+assistant such as Claude or Cursor teaches a flow, it sees the pages it works on in the same way. Showing a job and running a flow use no AI.
+
+## When you sign in
+
+An account is only there for the web app. It is kept at Google Firebase and holds:
+
+- your name and e-mail address from Google
+- for each computer: its name, the app's version, and when it was last there
+- your flows: the sites they open, the names of their buttons and fields, and values that you made a fixed part of them. Not the values of the first time
+- your last 60 runs: which flow, when, and whether it worked. What a flow read is in it only when you turned that on
+- the times at which flows run by themselves
+- a run that you start on the web, with what you typed for it, until it is done. It is deleted after that, and after half a minute when your computer does not answer
+
+Nobody but you can read this through the app. The people who run nightskill can reach the database, and do so only to keep it working.
+
+**Delete it:** Settings, Account, Delete account. All of it goes at once. Signing out on a computer takes away what that computer stored.
+
+## When you help to make it better
+
+The app asks at the first start, and counts nothing before you say yes. You can change your mind in Settings at any time. What is counted, with a random number
+in place of your name:
+
+- which parts of the app are used: teaching started, a flow made, a run ended, a schedule set
+- how it went: done or not, and which kind of step failed, such as "login"
+- which kind of site a flow is for, such as "CRM" or "shop". Never which site
+- your answers to the short questions of the app
+- the app's version, the operating system and the language
+
+Never: what you type, keys, passwords, tables, what a flow read, pictures of your screen, addresses of pages, your e-mail address. The app sends only what is in
+[this list](https://github.com/melih-unsal/nightskill/blob/main/studio/src/analytics.ts). The numbers are kept at PostHog in the EU, without your IP address.
+
+## Links that you share
+
+A shared link holds the flow itself after the `#`, which a browser does not send to a server. Whoever has the link can see the steps.
+
+## Your rights and questions
+
+nightskill is made by Melih Unsal. You can ask what is stored about you, have it corrected or deleted, and complain to the data protection authority of
+your country. Write to us on [GitHub](https://github.com/melih-unsal/nightskill/issues), without personal details, since everybody can read it there.
+
+<h2 id="turkce">Gizlilik (Türkçe)</h2>
+
+**Yalnızca bilgisayarında kalanlar:** sitelerin şifreleri ve oturumları, yapay zekâ anahtarın, tabloların ve sonuç dosyaların, bir akışı öğretirken ilk
+yazdıkların. Anahtarın yalnızca ait olduğu sağlayıcıya gider.
+
+**Yapay zekâ kullanırsan:** "Söyle" cümleni ve üzerinde çalıştığı sayfaların metnini anahtarının sağlayıcısına (Anthropic, OpenAI ya da Google) gönderir.
+Asistanın öğretirse o da çalıştığı sayfaları görür. Göstererek öğretmek ve akış çalıştırmak yapay zekâ kullanmaz.
+
+**Giriş yaparsan:** hesap yalnızca web uygulaması içindir ve Google Firebase'de tutulur. İçinde adın ve e-posta adresin, bilgisayarının adı, akışların
+(açtıkları siteler, düğme ve alan adları, sabit yaptığın değerler) ve son 60 çalıştırman (hangi akış, ne zaman, oldu mu) ve
+kendi kendine çalışma saatlerin bulunur. Akışın okudukları yalnızca
+sen açarsan gider. Web'den başlattığın bir çalıştırmada yazdıkların iş bitince silinir. Ayarlar, Hesap, Hesabı sil dersen hepsi hemen silinir.
+
+**Geliştirmeye yardım edersen:** uygulama ilk açılışta sorar, evet demeden hiçbir şey sayılmaz, istediğin an kapatabilirsin. Adın yerine rastgele bir numarayla
+hangi bölümlerin kullanıldığı, işin olup olmadığı, hangi tür adımın aksadığı, sitenin türü ("CRM" gibi, adı asla), kısa sorulara cevapların, sürüm, işletim
+sistemi ve dil gönderilir. Yazdıkların, anahtarların, şifrelerin, tabloların, ekran görüntün, sayfa adresleri ve e-posta adresin asla gönderilmez. Sayılar AB'deki
+PostHog'da durur, IP adresin kaydedilmez.
+
+**Hakların:** hakkında ne tutulduğunu sorabilir, düzeltilmesini ya da silinmesini isteyebilir, Kişisel Verileri Koruma Kurumuna şikâyette bulunabilirsin.
+nightskill'i Melih Unsal yapar. Sorular için [GitHub](https://github.com/melih-unsal/nightskill/issues); orayı herkes okur, kişisel bilgi yazma.
