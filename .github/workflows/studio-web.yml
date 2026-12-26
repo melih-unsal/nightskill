@@ -22,11 +22,12 @@ jobs:
       - uses: actions/checkout@v4
       - uses: actions/setup-node@v4
         with: { node-version: 22 }
-      # The download buttons are there as soon as the release of the app is.
+      # The download buttons and the links in the docs lead to the newest app that is out, not to one that is still being made.
       - env: { GH_TOKEN: "${{ github.token }}" }
         run: |
-          v=$(jq -r .version studio/desktop/package.json)
-          if gh release view "app-v$v" >/dev/null; then
+          v=$(gh release list --limit 100 --json tagName -q '[.[].tagName | select(startswith("app-v"))][0] // "" | ltrimstr("app-v")')
+          if [ -n "$v" ]; then
+            echo "NIGHTSKILL_APP=$v" >> "$GITHUB_ENV"
             echo "VITE_GET_WINDOWS=https://github.com/$GITHUB_REPOSITORY/releases/download/app-v$v/nightskill-$v-win-x64.exe" >> "$GITHUB_ENV"
             echo "VITE_GET_MAC=https://nightskill.web.app/docs/app/#get-it" >> "$GITHUB_ENV"
           fi
