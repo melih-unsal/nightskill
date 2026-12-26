@@ -1,8 +1,11 @@
-# Puts the web app and the rules of its database online. Only by hand: Actions, "studio web", Run workflow.
+# Puts the web app, the docs next to it and the rules of its database online, whenever one of them changes on main.
 name: studio web
 
 on:
   workflow_dispatch:
+  push:
+    branches: [main]
+    paths: ["studio/**", "!studio/desktop/**", "docs/**", "mkdocs.yml", "outputs/hub.json", ".github/workflows/studio-web.yml"]
 
 permissions:
   contents: read
@@ -25,12 +28,24 @@ jobs:
           v=$(jq -r .version studio/desktop/package.json)
           if gh release view "app-v$v" >/dev/null; then
             echo "VITE_GET_WINDOWS=https://github.com/$GITHUB_REPOSITORY/releases/download/app-v$v/nightskill-$v-win-x64.exe" >> "$GITHUB_ENV"
-            echo "VITE_GET_MAC=https://melih-unsal.github.io/nightskill/app/#get-it" >> "$GITHUB_ENV"
+            echo "VITE_GET_MAC=https://nightskill-agent.web.app/docs/app/#get-it" >> "$GITHUB_ENV"
           fi
       - run: npm ci && npm test && npm run build
         working-directory: studio
         env:
           VITE_POSTHOG_TOKEN: ${{ vars.POSTHOG_TOKEN || secrets.POSTHOG_TOKEN }}
+      - uses: actions/setup-python@v5
+        with: { python-version: "3.12" }
+      # The docs go to /docs/. Their videos and pictures stay on GitHub Pages, since the traffic here has a limit for each month.
+      - run: |
+          pip install "mkdocs-material==9.*"
+          mkdocs build --strict -d studio/dist/docs
+          npm pack mermaid@11.12.0 --silent && tar xzf mermaid-11.12.0.tgz package/dist/mermaid.min.js
+          mv package/dist/mermaid.min.js studio/dist/docs/assets/
+          cp docs/robots.txt docs/llms.txt studio/dist/ && cp studio/dist/docs/404.html studio/dist/
+        env:
+          NO_MKDOCS_2_WARNING: "1"
+          NIGHTSKILL_MEDIA: https://melih-unsal.github.io/nightskill/
       # The rules are tried in the emulator before they go to the real database.
       - run: npm ci && npm test
         working-directory: studio/firebase

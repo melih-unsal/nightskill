@@ -87,7 +87,7 @@ Less, since they look at the page each time. They pay for that with time and mon
 
 ## The check in our tool
 
-[nightskill](../index.md), the open source project behind this site, keeps a test with each tool that it writes. `heal` runs them all on the app as it is now and learns only the broken ones again:
+[nightskill](../developers.md), the open source project behind this site, keeps a test with each tool that it writes. `heal` runs them all on the app as it is now and learns only the broken ones again:
 
 <video class="ns-video" src="../../videos/heal.mp4" poster="../../videos/posters/heal.jpg" controls muted loop playsinline preload="none"
        aria-label="nightskill heal: after the app renamed its controls, three broken tools are relearned and ship again"></video>

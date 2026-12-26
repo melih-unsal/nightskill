@@ -87,7 +87,7 @@ Yes. Start it with `--isolated --storage-state=session.json`, and the agent is s
 
 ## In our own tool
 
-[nightskill](../index.md) keeps logins in a file that only you can read and takes a password out of everything it records: a saved job says `<<login.password>>` where it was typed. If you only need one script for one site, you do not need nightskill for that. [Accounts and logins](../accounts.md).
+[nightskill](../developers.md) keeps logins in a file that only you can read and takes a password out of everything it records: a saved job says `<<login.password>>` where it was typed. If you only need one script for one site, you do not need nightskill for that. [Accounts and logins](../accounts.md).
 
 ## Read next
 

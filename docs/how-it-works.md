@@ -74,10 +74,10 @@ start:
 
 ```mermaid
 flowchart TD
-    classDef you fill:#1a1440,stroke:#8b5cf6,color:#e5e9f5
-    classDef step fill:#0f2233,stroke:#22d3ee,color:#e5e9f5
-    classDef ask fill:#2b2210,stroke:#fbbf24,color:#e5e9f5
-    classDef ok fill:#1d2a12,stroke:#84cc16,color:#e5e9f5
+    classDef you fill:#ecebfb,stroke:#3b37c4,color:#1b1a2b
+    classDef step fill:#ffffff,stroke:#8f8bdc,color:#1b1a2b
+    classDef ask fill:#ffd36e,stroke:#c79012,color:#1b1a2b
+    classDef ok fill:#ff7a3d,stroke:#c2470f,color:#1b1a2b
 
     Q["You type: a name, a description or a link"]:::you
     Q --> L{"A link?"}:::step

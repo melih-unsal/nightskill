@@ -87,7 +87,7 @@ Then a step fails and names itself. [What to do then](tools-break-after-app-upda
 
 ## Saving a job with one command
 
-In our open source tool [nightskill](../index.md) this is `nightskill job save month-report` after the agent is done, and `nightskill run month-report` from then on. It works out by itself which text follows from which data, with no model, and tells you what it could not explain:
+In our open source tool [nightskill](../developers.md) this is `nightskill job save month-report` after the agent is done, and `nightskill run month-report` from then on. It works out by itself which text follows from which data, with no model, and tells you what it could not explain:
 
 <figure class="ns-fig" markdown>
 ![A terminal with the five steps of the saved job and the rules for the rows and the end of the table](img/one-command-steps.jpg)

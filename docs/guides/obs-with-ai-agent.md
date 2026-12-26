@@ -87,7 +87,7 @@ Our tools cannot. With the WebSocket it works: `set_scene_item_transform` takes 
 
 ## The tools in the video
 
-They are from [nightskill](../index.md), our open source project, which learned them from OBS's own menus: scene, text source, scene collection, profile, studio mode. `nightskill install obs` adds them to Claude Code or another agent. For anything live, use the WebSocket. [All learned apps](../hub.md).
+They are from [nightskill](../developers.md), our open source project, which learned them from OBS's own menus: scene, text source, scene collection, profile, studio mode. `nightskill install obs` adds them to Claude Code or another agent. For anything live, use the WebSocket. [All learned apps](../hub.md).
 
 ## Read next
 

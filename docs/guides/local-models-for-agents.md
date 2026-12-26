@@ -84,7 +84,7 @@ Ollama for one person. vLLM with an NVIDIA card when several agents ask at the s
 
 ## No model for the steps that repeat
 
-A form with the same five fields needs a model the first time, at most. Our open source tool [nightskill](../index.md) uses that: a model, local or not, learns the app once, and the result runs [as a command without one](../jobs.md). It works with Ollama and vLLM for all of it, or for the small questions only: [how to set that up](../local-models.md).
+A form with the same five fields needs a model the first time, at most. Our open source tool [nightskill](../developers.md) uses that: a model, local or not, learns the app once, and the result runs [as a command without one](../jobs.md). It works with Ollama and vLLM for all of it, or for the small questions only: [how to set that up](../local-models.md).
 
 ## Read next
 

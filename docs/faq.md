@@ -21,7 +21,7 @@ tools whose tests passed. See [Quick start](getting-started.md) and [Outputs](ou
 
 A computer use agent looks at the screen on every step of every task. nightskill explores the app once,
 overnight, and ships tested tools, so later tasks are one tool call with no screenshots and no model cost for
-the clicking. See the comparison on the [home page](index.md#why).
+the clicking. See the comparison on the [home page](developers.md#why).
 
 ## How much does a run cost?
 

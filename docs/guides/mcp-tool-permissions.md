@@ -101,7 +101,7 @@ Claude Code can deny by a parameter: `mcp__github__create_pull_request(repo:acme
 
 ## How we do it
 
-Every server that our open source tool [nightskill](../index.md) writes checks a policy file before each call and keeps a log of all calls:
+Every server that our open source tool [nightskill](../developers.md) writes checks a policy file before each call and keeps a log of all calls:
 
 ```bash
 nightskill policy crm --deny "crm_delete_*"

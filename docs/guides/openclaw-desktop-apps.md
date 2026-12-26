@@ -77,7 +77,7 @@ Yes, with a virtual screen. All runs in the table were made that way.
 
 ## Who wrote this
 
-We make [nightskill](../index.md), the open source tool that made the app tools in the table, and have nothing to do with OpenClaw. The runs, the message and the failed trials are described in [Real runs](../examples.md#one-message-two-apps-openclaw), so that you can repeat them.
+We make [nightskill](../developers.md), the open source tool that made the app tools in the table, and have nothing to do with OpenClaw. The runs, the message and the failed trials are described in [Real runs](../examples.md#one-message-two-apps-openclaw), so that you can repeat them.
 
 ## Read next
 

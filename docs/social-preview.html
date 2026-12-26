@@ -1,103 +1,52 @@
 <!DOCTYPE html>
-<!-- Source of docs/social-preview.png (1280x640, the GitHub social preview).
+<!-- Source of docs/social-preview.png (1280x640, the GitHub social preview), with the look of the web app (studio/src/pages/Web.tsx).
      Render: open at 1280x640 and take a screenshot, for example with Playwright. -->
 <html>
 <head>
 <meta charset="utf-8">
 <style>
-  * { box-sizing: border-box; margin: 0; padding: 0; }
-  html, body { width: 1280px; height: 640px; overflow: hidden; }
-  body {
-    font-family: Inter, "Segoe UI", Helvetica, Arial, sans-serif;
-    color: #e5e9f5;
-    background:
-      radial-gradient(700px 420px at 82% 8%, rgba(139, 92, 246, 0.35), transparent 70%),
-      radial-gradient(520px 360px at 8% 95%, rgba(34, 211, 238, 0.16), transparent 70%),
-      linear-gradient(135deg, #070b16 0%, #140f35 60%, #1e1250 100%);
-    position: relative;
-  }
-  .stars { position: absolute; inset: 0; }
-  .wrap { position: absolute; inset: 0; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 26px; }
-  .lockup { display: flex; align-items: center; gap: 26px; }
-  .word {
-    font-size: 116px; font-weight: 800; letter-spacing: -3px; line-height: 1.25; padding-bottom: 6px;
-    background: linear-gradient(90deg, #e9e5ff, #a5f3fc); -webkit-background-clip: text; background-clip: text; color: transparent;
-  }
-  .tagline { font-size: 34px; color: #c9c4ee; font-weight: 500; letter-spacing: -0.3px; }
-  .tagline b { color: #fde68a; font-weight: 700; }
-  .term {
-    font-family: "JetBrains Mono", "DejaVu Sans Mono", "Noto Color Emoji", monospace; font-size: 20px; line-height: 1.6;
-    background: rgba(7, 11, 22, 0.72); border: 1px solid rgba(167, 139, 250, 0.35); border-radius: 14px;
-    padding: 14px 26px; box-shadow: 0 10px 40px rgba(0, 0, 0, 0.45), 0 0 0 1px rgba(34, 211, 238, 0.06) inset;
-  }
-  .term .p { color: #8b87b8; }
-  .term .fn { color: #22d3ee; }
-  .term .s { color: #fde68a; }
-  .term .ok { color: #34d399; font-weight: 700; }
-  .term .c { color: #6b6896; }
-  .chips { display: flex; gap: 10px; }
-  .chip {
-    font-size: 17px; font-weight: 600; padding: 7px 14px; border-radius: 999px;
-    border: 1px solid rgba(167, 139, 250, 0.45); background: rgba(139, 92, 246, 0.12); color: #ddd6fe;
-  }
-  .chip.c2 { border-color: rgba(34, 211, 238, 0.45); background: rgba(34, 211, 238, 0.10); color: #a5f3fc; }
-  .chip.c3 { border-color: rgba(52, 211, 153, 0.45); background: rgba(52, 211, 153, 0.10); color: #a7f3d0; }
-  .chip.c4 { border-color: rgba(251, 191, 36, 0.45); background: rgba(251, 191, 36, 0.10); color: #fde68a; }
+  @font-face { font-family: Figtree; font-weight: 300 900; src: url(assets/fonts/figtree-latin-wght-normal.woff2) format("woff2"); }
+  * { box-sizing: border-box; margin: 0; padding: 0 }
+  body { width: 1280px; height: 640px; overflow: hidden; position: relative; background: #2b2796; color: #fff; font-family: Figtree, sans-serif }
+  .name { position: absolute; left: 72px; top: 62px; font-size: 38px; font-weight: 750 }
+  h1 { position: absolute; left: 68px; top: 168px; font-size: 84px; font-weight: 800; line-height: 1.02; letter-spacing: -3px }
+  p { position: absolute; left: 72px; top: 462px; width: 520px; font-size: 27px; line-height: 1.4 }
+  .sheet { position: absolute; left: 672px; top: 236px; width: 440px; background: #fff; color: #1b1a2b; border-radius: 16px; overflow: hidden; font-size: 18px; box-shadow: 0 18px 40px #0d0b2566 }
+  .sheet header { background: #0b7a53; color: #fff; padding: 12px 18px; font-weight: 650 }
+  .sheet div { display: grid; grid-template-columns: 44px 120px 1fr; height: 52px; align-items: center; border-top: 1px solid #e3e1ef; padding-left: 10px }
+  .sheet .now { background: #fff0cf; font-weight: 650 } .sheet i { font-style: normal; color: #5c5a72 }
+  .site { position: absolute; left: 936px; top: 206px; width: 284px; background: #fff; color: #1b1a2b; border-radius: 20px; padding: 20px; box-shadow: 0 24px 60px #0d0b25aa; font-size: 17px; font-weight: 600 }
+  .site small { font-size: 16px; color: #5c5a72; display: block; margin-bottom: 14px }
+  .site b { display: block; border: 2px solid #dedce8; border-radius: 11px; padding: 9px 13px; margin: 4px 0 13px; font-weight: 550; font-size: 18px }
+  .site .now { border-color: #3b37c4 } .site u { display: block; text-decoration: none; text-align: center; background: #3b37c4; color: #fff; border-radius: 11px; padding: 12px }
+  svg { position: absolute; left: 1014px; top: 64px }
 </style>
 </head>
 <body>
-  <svg class="stars" width="1280" height="640" viewBox="0 0 1280 640">
-    <g fill="#fde68a">
-      <circle cx="70" cy="60" r="1.8" opacity=".9"/><circle cx="210" cy="140" r="1.2" opacity=".7"/><circle cx="380" cy="48" r="1.5" opacity=".8"/>
-      <circle cx="560" cy="96" r="1.1" opacity=".6"/><circle cx="760" cy="40" r="1.6" opacity=".9"/><circle cx="930" cy="120" r="1.2" opacity=".6"/>
-      <circle cx="1110" cy="60" r="1.9" opacity=".9"/><circle cx="1220" cy="170" r="1.2" opacity=".7"/><circle cx="1180" cy="330" r="1" opacity=".6"/>
-      <circle cx="1230" cy="520" r="1.5" opacity=".8"/><circle cx="1050" cy="600" r="1.1" opacity=".6"/><circle cx="860" cy="610" r="1.4" opacity=".7"/>
-      <circle cx="420" cy="612" r="1.2" opacity=".6"/><circle cx="230" cy="590" r="1.6" opacity=".8"/><circle cx="60" cy="470" r="1.2" opacity=".7"/>
-      <circle cx="40" cy="300" r="1.4" opacity=".8"/><circle cx="130" cy="380" r="0.9" opacity=".5"/><circle cx="1140" cy="430" r="0.9" opacity=".5"/>
-    </g>
+  <div class="name">nightskill</div>
+  <h1>Show it once.<br>Never do it<br>again.</h1>
+  <p>The boring job on a website, done for your whole list. Free, and no AI bill.</p>
+  <div class="sheet"><header>customers.xlsx</header><div class=""><i>1</i><span>Ada Park</span><span>ada@example.com</span></div><div class="now"><i>2</i><span>Bo Lee</span><span>bo@example.com</span></div><div class=""><i>3</i><span>Cy Roe</span><span>cy@example.com</span></div><div class=""><i>4</i><span>Di Fox</span><span>di@example.com</span></div><div class=""><i>5</i><span>Eli Kaya</span><span>eli@example.com</span></div></div>
+  <svg width="170" height="170" viewBox="0 0 200 200">
+<path d="M70 158v18a8 8 0 0 0 8 8h8v-26zM130 158v18a8 8 0 0 1-8 8h-8v-26z" fill="#c9451a" />
+<rect x="54" y="118" width="92" height="50" rx="20" fill="#ff7a3d" />
+<path d="M54 146c30 14 62 14 92 0v2a20 20 0 0 1-20 20H74a20 20 0 0 1-20-20z" fill="#e85a22" />
+<rect x="84" y="130" width="32" height="20" rx="6" fill="#fff3e6" />
+<circle cx="93" cy="140" r="4" fill="#6f6af0" /><rect x="101" y="137" width="10" height="6" rx="3" fill="#ffb48f" />
+<path d="M52 128c-16 2-22 14-20 26" fill="none" stroke="#ff7a3d" stroke-width="13" stroke-linecap="round" />
+<path d="M148 128c16 2 22 14 20 26" fill="none" stroke="#ff7a3d" stroke-width="13" stroke-linecap="round" />
+<g>
+<rect x="42" y="54" width="116" height="74" rx="30" fill="#ff8a50" />
+<path d="M42 96c36 18 80 18 116 0v2a30 30 0 0 1-30 30H72a30 30 0 0 1-30-30z" fill="#f56a2e" />
+<rect x="56" y="70" width="88" height="42" rx="20" fill="#1d1a3a" />
+<g fill="#ffd9a8"><circle cx="80" cy="90" r="8" /><circle cx="120" cy="90" r="8" /></g>
+<path d="M44 64C48 30 84 12 118 20c30 7 52 24 60 50 2 8-8 11-12 4-6-12-14-18-24-20 6 4 10 8 12 12-34-12-76-12-110-2z" fill="#6f6af0" />
+<path d="M118 20c30 7 52 24 60 50 2 8-8 11-12 4-10-24-30-42-62-54z" fill="#5a55d6" />
+<path d="M40 66c36-14 84-14 120 2" fill="none" stroke="#f4efff" stroke-width="13" stroke-linecap="round" />
+<circle cx="172" cy="78" r="11" fill="#f4efff" />
+<path d="M92 34l3 6 6 1-5 4 2 7-6-4-6 4 2-7-5-4 6-1z" fill="#ffd36e" />
+</g>
   </svg>
-
-  <div class="wrap">
-    <div class="lockup">
-      <!-- The moon of docs/banner.svg, with two stars by its upper tip -->
-      <svg width="190" height="190" viewBox="-95 -95 190 190" style="overflow: visible">
-        <defs>
-          <linearGradient id="moon" x1="0" y1="0" x2="1" y2="1">
-            <stop offset="0" stop-color="#a78bfa"/><stop offset="1" stop-color="#22d3ee"/>
-          </linearGradient>
-          <filter id="glow" x="-40%" y="-40%" width="180%" height="180%">
-            <feGaussianBlur in="SourceGraphic" stdDeviation="10" result="blur"/>
-            <feColorMatrix in="blur" type="matrix" values="0 0 0 0 0.55  0 0 0 0 0.55  0 0 0 0 1  0 0 0 0.6 0" result="tint"/>
-            <feMerge><feMergeNode in="tint"/><feMergeNode in="SourceGraphic"/></feMerge>
-          </filter>
-          <filter id="starglow" x="-50%" y="-50%" width="200%" height="200%">
-            <feGaussianBlur in="SourceGraphic" stdDeviation="2.2" result="b"/>
-            <feMerge><feMergeNode in="b"/><feMergeNode in="SourceGraphic"/></feMerge>
-          </filter>
-        </defs>
-        <path d="M30 -78 A82 82 0 1 0 78 64 A66 66 0 0 1 30 -78 Z" fill="url(#moon)" filter="url(#glow)"/>
-        <g filter="url(#starglow)">
-          <path d="M50 -99 Q52.64 -90.64 61 -88 Q52.64 -85.36 50 -77 Q47.36 -85.36 39 -88 Q47.36 -90.64 50 -99 Z" fill="#f8fafc" opacity="1"/>
-          <path d="M70 -71 Q71.2 -67.2 75 -66 Q71.2 -64.8 70 -61 Q68.8 -64.8 65 -66 Q68.8 -67.2 70 -71 Z" fill="#e0f2fe" opacity="0.9"/>
-        </g>
-      </svg>
-      <div class="word">nightskill</div>
-    </div>
-
-    <div class="tagline">Your agents learn <b>any app</b> overnight, while you sleep.</div>
-
-    <div class="term">
-      <div><span class="p">&gt;</span> Tell my dear wife on WhatsApp I'll be home by 8.</div>
-      <div>&nbsp;&nbsp;<span class="fn">whatsapp_send_message</span>(contact=<span class="s">"My Dear Wife"</span>, message=<span class="s">"Home by 8 ❤️"</span>)</div>
-      <div>&nbsp;&nbsp;<span class="p">-&gt;</span> <span class="ok">"sent"</span>&nbsp;&nbsp;<span class="c"># learned overnight, asks before it sends</span></div>
-    </div>
-
-    <div class="chips">
-      <span class="chip">Linux · Windows · macOS · Web</span>
-      <span class="chip c2">Verified Agent Skills + MCP</span>
-      <span class="chip c3">Claude Code · Codex · Gemini · Copilot</span>
-      <span class="chip c4">Ollama · vLLM</span>
-    </div>
-  </div>
+  <div class="site"><small>crm.example.com</small>Name<b>Bo Lee</b>Email<b>bo@example.com</b>Company<b class="now">Lee Foods</b><u>Save</u></div>
 </body>
 </html>

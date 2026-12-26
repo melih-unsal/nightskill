@@ -91,7 +91,7 @@ For Wayland there is `weston --backend=headless`. Windows and macOS have no such
 
 ## For agents
 
-An agent that operates desktop apps should have a screen of its own. Else it moves your mouse, and your click lands in its dialog. [nightskill](../index.md), our open source tool, starts each learned app on such a private screen by itself, with a window manager and the bus, and stops it half an hour after the last call. [How that is set up](../platforms.md).
+An agent that operates desktop apps should have a screen of its own. Else it moves your mouse, and your click lands in its dialog. [nightskill](../developers.md), our open source tool, starts each learned app on such a private screen by itself, with a window manager and the bus, and stops it half an hour after the last call. [How that is set up](../platforms.md).
 
 ## Read next
 

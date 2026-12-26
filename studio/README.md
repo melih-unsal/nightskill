@@ -37,7 +37,7 @@ The "studio" workflow packs it on Windows, Mac and Linux, starts each package an
 
 | What | How |
 | --- | --- |
-| Web app and database rules | Actions, "studio web", Run workflow. Needs the secret `FIREBASE_SERVICE_ACCOUNT` |
+| Web app, docs and database rules | By itself, when one of them changes on main (Actions, "studio web"). Needs the secret `FIREBASE_SERVICE_ACCOUNT` |
 | Numbers | The variable `POSTHOG_TOKEN`. Without it nothing is counted |
 | The desktop app, for everybody | Actions, "studio", Run workflow on main with "release" ticked. The version is in `desktop/package.json` |
 | Download buttons on the web page | "studio web" once more, after that release |

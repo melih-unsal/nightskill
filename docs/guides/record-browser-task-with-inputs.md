@@ -101,7 +101,7 @@ For a few routes in a browser, sure. For many, use a routing service that is mad
 <video class="ns-video" src="../../videos/teach.mp4" poster="../../videos/posters/teach.jpg" controls muted loop playsinline preload="none"
        aria-label="An agent gets driving directions on OpenStreetMap once, nightskill makes a tool of it, and the tool is called for three other pairs of cities"></video>
 
-The picture at the top is from [nightskill](../index.md), our own open source tool. You describe the task in words, an agent does it once, and the result is a function that was tested with other values:
+The picture at the top is from [nightskill](../developers.md), our own open source tool. You describe the task in words, an agent does it once, and the result is a function that was tested with other values:
 
 ```bash
 nightskill teach https://www.openstreetmap.org/directions \

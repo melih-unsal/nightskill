@@ -89,7 +89,7 @@ Not by itself. It reads the same pages again.
 
 ## About the last column
 
-The commands in the table were made by [nightskill](../index.md), our open source tool. It reads the session of Claude Code once, for $0.001 to $0.006, and writes the steps down as a command with inputs. It fits jobs that are always the same. When the job needs a decision, keep the agent. [All numbers and how we checked them](../jobs.md).
+The commands in the table were made by [nightskill](../developers.md), our open source tool. It reads the session of Claude Code once, for $0.001 to $0.006, and writes the steps down as a command with inputs. It fits jobs that are always the same. When the job needs a decision, keep the agent. [All numbers and how we checked them](../jobs.md).
 
 ## Read next
 

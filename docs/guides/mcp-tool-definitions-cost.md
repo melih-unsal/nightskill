@@ -98,7 +98,7 @@ Less, since only the name and one line of each skill are loaded until it is used
 
 ## Where the servers come from
 
-The 20 servers were made by [nightskill](../index.md), our open source tool that learns an app and writes an MCP server and skills for it. The large ones are why we counted: GIMP with 135 tools is too much for a client that loads all of it. [Here is how to use them with different agents](../coding-agents.md).
+The 20 servers were made by [nightskill](../developers.md), our open source tool that learns an app and writes an MCP server and skills for it. The large ones are why we counted: GIMP with 135 tools is too much for a client that loads all of it. [Here is how to use them with different agents](../coding-agents.md).
 
 ## Read next
 

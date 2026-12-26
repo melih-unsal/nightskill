@@ -68,7 +68,7 @@ Keep them focused, include tests, and describe what you verified. Run `pytest` a
 
 ## Documentation
 
-The site at https://melih-unsal.github.io/nightskill/ is built with MkDocs Material from `docs/` and
+The site at https://nightskill-agent.web.app/docs/ is built with MkDocs Material from `docs/` and
 `mkdocs.yml`, and deployed by `.github/workflows/docs.yml` on every push to `main`. Preview it locally:
 
 ```bash

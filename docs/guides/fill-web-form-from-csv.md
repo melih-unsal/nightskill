@@ -118,7 +118,7 @@ Then the site does not want a script there. Ask its owner for an import or an AP
 <video class="ns-video" src="../../videos/crm.mp4" poster="../../videos/posters/crm.jpg" controls muted loop playsinline preload="none"
        style="max-width: 26rem" aria-label="Claude Code fills in a CRM form once, then a command fills it in for 200 rows of a CSV file with no model"></video>
 
-We make [nightskill](../index.md), an open source tool that writes such a script for you. Claude Code fills in the form once, nightskill turns the steps
+We make [nightskill](../developers.md), an open source tool that writes such a script for you. Claude Code fills in the form once, nightskill turns the steps
 into a command, and `nightskill run add-crm-lead --from leads.csv` does the table. 200 rows took 125 seconds and cost nothing. It needs Claude Code
 with Playwright MCP for that first time, and it repeats steps: it does not decide anything. [How it works](../jobs.md).
 

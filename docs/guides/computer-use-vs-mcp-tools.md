@@ -82,7 +82,7 @@ Search for an MCP server for it first. GIMP, Blender, LibreOffice and many other
 
 ## Who measured this
 
-We did, and we make one of the two sides: the tools in both tests were learned by [nightskill](../index.md), our open source project. So we publish the message, the three runs of each and what went wrong [in the list of real runs](../examples.md#one-message-two-apps-openclaw), and the GIMP test is a script in the repository (`scripts/bench/gimp.py`).
+We did, and we make one of the two sides: the tools in both tests were learned by [nightskill](../developers.md), our open source project. So we publish the message, the three runs of each and what went wrong [in the list of real runs](../examples.md#one-message-two-apps-openclaw), and the GIMP test is a script in the repository (`scripts/bench/gimp.py`).
 
 ## Read next
 

@@ -120,8 +120,8 @@ demo = [
 dev = ["pytest>=8", "pytest-asyncio>=0.23", "respx>=0.21", "fakeredis>=2.26"]
 
 [project.urls]
-Homepage = "https://melih-unsal.github.io/nightskill/"
-Documentation = "https://melih-unsal.github.io/nightskill/"
+Homepage = "https://nightskill-agent.web.app/docs/"
+Documentation = "https://nightskill-agent.web.app/docs/"
 Repository = "https://github.com/melih-unsal/nightskill"
 Issues = "https://github.com/melih-unsal/nightskill/issues"
 Changelog = "https://github.com/melih-unsal/nightskill/releases"

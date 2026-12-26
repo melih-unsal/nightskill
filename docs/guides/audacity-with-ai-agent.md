@@ -93,7 +93,7 @@ Some, mostly on top of `mod-script-pipe`. That module gives every program on you
 
 ## Our tools for Audacity
 
-There are four of them: tone, noise, normalize, export to WAV. That is little, and it is all that `nightskill install audacity` gives you today. They were learned by [nightskill](../index.md), our open source project, and `nightskill teach audacity "..."` adds one for a task that you describe. [How teaching works](../record.md).
+There are four of them: tone, noise, normalize, export to WAV. That is little, and it is all that `nightskill install audacity` gives you today. They were learned by [nightskill](../developers.md), our open source project, and `nightskill teach audacity "..."` adds one for a task that you describe. [How teaching works](../record.md).
 
 ## Read next
 

@@ -7,6 +7,6 @@ The nightskill app, for people who never open a terminal. Show it a job in the b
 | Mac with an Intel chip | `mac-x64.dmg` |
 | Linux | `linux-x86_64.AppImage` |
 
-These packages are not signed by Microsoft or Apple yet, so the computer asks once if you trust them. [How to open it, and what the app does](https://melih-unsal.github.io/nightskill/app/)
+These packages are not signed by Microsoft or Apple yet, so the computer asks once if you trust them. [How to open it, and what the app does](https://nightskill-agent.web.app/docs/app/)
 
-What stays on your computer and what does not: [privacy](https://melih-unsal.github.io/nightskill/privacy/)
+What stays on your computer and what does not: [privacy](https://nightskill-agent.web.app/docs/privacy/)

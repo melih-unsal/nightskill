@@ -1,74 +1,59 @@
-/* nightskill brand: night sky purple and moonlight cyan, the colors of the banner and the control room. */
+/* The same look as the app (studio/src/style.css): Figtree, the blue of the robot's cap for what you can press, its orange for the one
+   thing to do first. */
+@font-face { font-family: Figtree; font-weight: 300 900; font-display: swap; src: url(fonts/figtree-latin-wght-normal.woff2) format("woff2"); }
+@font-face { font-family: Figtree; font-weight: 300 900; font-display: swap; src: url(fonts/figtree-latin-ext-wght-normal.woff2) format("woff2");
+  unicode-range: U+0100-02BA, U+02BD-02C5, U+02C7-02CC, U+02CE-02D7, U+02DD-02FF, U+0304, U+0308, U+0329, U+1D00-1DBF, U+1E00-1E9F, U+1EF2-1EFF, U+2020, U+20A0-20AB, U+20AD-20C0, U+2113, U+2C60-2C7F, U+A720-A7FF; }
 :root {
-  --ns-violet: #8b5cf6;
-  --ns-violet-soft: #a78bfa;
-  --ns-cyan: #22d3ee;
-  --ns-night: #070b16;
+  --md-text-font: Figtree; --md-code-font: ui-monospace, "Cascadia Code", "SF Mono", Consolas;
+  --ns-blue: #3b37c4; --ns-deep: #2b2796; --ns-orange: #ff7a3d; --ns-yellow: #ffd36e; --ns-ink: #1b1a2b;
+  --md-primary-fg-color: var(--ns-deep); --md-primary-fg-color--light: #6f6af0; --md-primary-fg-color--dark: #1f1c70; --md-primary-bg-color: #fff; --md-primary-bg-color--light: #ffffffb3;
+  --md-accent-fg-color: var(--ns-blue); --md-accent-fg-color--transparent: #3b37c414; --md-accent-bg-color: #fff;
 }
-
+[data-md-color-scheme="default"] {
+  --ns-tint: #ecebfb; --ns-line: #dedce8; --ns-say: #3b37c4;
+  --md-default-fg-color: var(--ns-ink); --md-default-fg-color--light: #5c5a72; --md-typeset-color: var(--ns-ink); --md-typeset-a-color: var(--ns-blue); --md-code-bg-color: #f5f4fb; --md-code-fg-color: #2b2944;
+}
 [data-md-color-scheme="slate"] {
-  --md-default-bg-color: #0b1020;
-  --md-default-bg-color--light: #0f1530;
-  --md-code-bg-color: #11182e;
-  --md-primary-fg-color: #4c1d95;
-  --md-accent-fg-color: var(--ns-cyan);
-  --md-typeset-a-color: var(--ns-violet-soft);
+  --md-hue: 246; --ns-tint: #262255; --ns-line: #3b376a; --ns-say: #b9b5ff;
+  --md-default-bg-color: #14122b; --md-default-bg-color--light: #1c1940; --md-code-bg-color: #1f1c44; --md-typeset-a-color: #b9b5ff; --md-accent-fg-color: #cfccff; --md-footer-bg-color: #100e24; --md-footer-bg-color--dark: #0c0b1c;
 }
+[data-md-color-scheme="default"] .md-footer { --md-footer-bg-color: var(--ns-deep); --md-footer-bg-color--dark: #1f1c70; }
+.md-typeset { font-size: 0.82rem; line-height: 1.6; }
+.md-typeset h1, .md-typeset h2, .md-typeset h3 { font-weight: 750; letter-spacing: -0.02em; line-height: 1.15; color: var(--md-default-fg-color); text-wrap: balance; }
+.md-typeset h1 { font-size: 2rem; }
+.md-typeset h2 { font-size: 1.4rem; margin-top: 2.2em; }
+.md-typeset .md-button { border-radius: 11px; border-width: 1.5px; padding: 0.6em 1.3em; font-weight: 650; border-color: var(--ns-line); color: var(--md-default-fg-color); }
+.md-typeset .md-button:hover { background: var(--ns-tint); border-color: var(--ns-say); color: var(--md-default-fg-color); }
+.md-typeset .md-button--primary, .md-typeset .md-button--primary:hover { background: var(--ns-blue); border-color: var(--ns-blue); color: #fff; }
+.md-typeset .md-button--primary:hover { filter: brightness(1.15); }
+.md-typeset table:not([class]) { border-radius: 12px; font-size: 0.74rem; border-color: var(--ns-line); }
+.md-typeset pre > code, .md-typeset .admonition, .md-typeset details { border-radius: 12px; }
+.md-tabs__link { font-size: 0.75rem; font-weight: 600; opacity: 0.85; }
+.md-header__title { font-weight: 750; }
+.md-search__form { border-radius: 10px; }
 
-[data-md-color-scheme="slate"] .md-header,
-[data-md-color-scheme="slate"] .md-tabs {
-  background: linear-gradient(90deg, #0b0f22 0%, #160f3a 60%, #1e1250 100%);
-}
-
-/* Home page hero */
-.ns-hero {
-  text-align: center;
-  margin: 0 0 1.5rem;
-}
-.ns-hero img.ns-banner {
-  width: 100%;
-  border-radius: 18px;
-}
-.ns-hero h1 {
-  font-size: 2.3rem;
-  font-weight: 800;
-  line-height: 1.15;
-  margin: 1.4rem 0 0.6rem;
-  background: linear-gradient(90deg, #e9e5ff, #a5f3fc);
-  -webkit-background-clip: text;
-  background-clip: text;
-  color: transparent;
-}
-[data-md-color-scheme="default"] .ns-hero h1 {
-  background: linear-gradient(90deg, #5b21b6, #0e7490);
-  -webkit-background-clip: text;
-  background-clip: text;
-}
-.ns-hero p.ns-lead {
-  font-size: 1.05rem;
-  max-width: 46rem;
-  margin: 0 auto 1.2rem;
-  opacity: 0.9;
-}
-.ns-hero .headerlink {
-  display: none;
-}
-.ns-hero .md-button {
-  margin: 0.25rem 0.3rem;
-}
+/* The first page */
+.ns-hero { margin: 1rem 0 2rem; }
+.ns-hero h1 { font-size: clamp(2rem, 5vw, 3.1rem); font-weight: 800; line-height: 1.05; letter-spacing: -0.03em; margin: 0 0 0.9rem; max-width: 24ch; }
+.ns-hero p.ns-lead { font-size: 1.02rem; line-height: 1.5; max-width: 40rem; margin: 0 0 1.2rem; }
+.ns-hero .headerlink { display: none; }
+.ns-hero .md-button { margin: 0 0.5rem 0.5rem 0; font-size: 0.85rem; }
+.ns-doors { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 19rem), 1fr)); gap: 1rem; margin: 2.2rem 0; }
+.ns-doors > div { border-radius: 22px; background: var(--ns-tint); padding: 0.2rem 1.6rem 1rem; }
+.ns-doors > div:first-child { background: var(--ns-yellow); --md-typeset-a-color: #1b1a2b; --md-default-fg-color: #1b1a2b; color: #1b1a2b; }
+.ns-doors > div:first-child a { text-decoration: underline; }
+.ns-doors h2 { margin: 1.2rem 0 0.5rem; }
 
 .ns-video {
   width: 100%;
   border-radius: 14px;
-  box-shadow: 0 18px 48px rgba(10, 6, 40, 0.55);
-  border: 1px solid rgba(139, 92, 246, 0.35);
+  border: 1.5px solid var(--ns-line);
 }
 
 .ns-caption {
   display: block;
-  text-align: center;
   font-size: 0.75rem;
-  opacity: 0.75;
+  opacity: 0.8;
   margin-top: 0.4rem;
 }
 
@@ -80,19 +65,15 @@
   margin: 1.6rem 0;
 }
 .ns-stats div {
-  text-align: center;
-  padding: 0.9rem 0.5rem;
+  padding: 0.9rem 1.1rem;
   border-radius: 12px;
-  border: 1px solid rgba(139, 92, 246, 0.3);
-  background: rgba(139, 92, 246, 0.07);
+  border: 1px solid var(--ns-line);
+  background: var(--ns-tint);
 }
 .ns-stats b {
   display: block;
   font-size: 1.5rem;
-  color: var(--ns-cyan);
-}
-[data-md-color-scheme="default"] .ns-stats b {
-  color: #0e7490;
+  color: var(--ns-say);
 }
 .ns-stats span {
   font-size: 0.75rem;
@@ -100,34 +81,25 @@
 }
 
 .md-typeset .grid.cards > ul > li {
-  border-color: rgba(139, 92, 246, 0.3);
+  border-color: var(--ns-line);
 }
 .md-typeset .grid.cards > ul > li:hover {
-  border-color: var(--ns-violet);
+  border-color: var(--ns-say);
 }
 
 .md-typeset img.ns-shot {
   border-radius: 10px;
-  border: 1px solid rgba(139, 92, 246, 0.25);
+  border: 1px solid var(--ns-line);
 }
 
-[data-md-color-scheme="slate"] .md-typeset .md-button:not(.md-button--primary) {
-  color: var(--ns-violet-soft);
-  border-color: rgba(167, 139, 250, 0.6);
-}
-[data-md-color-scheme="slate"] .md-typeset .md-button:not(.md-button--primary):hover {
-  color: #fff;
-  border-color: var(--ns-violet);
-  background-color: var(--ns-violet);
-}
 
 /* The interactive pipeline (docs/pipeline.md, assets/pipeline.js) */
 .ns-pipe {
   margin: 1.2rem 0 2rem;
   padding: 1.2rem;
   border-radius: 16px;
-  background: linear-gradient(160deg, #0d1330 0%, #141036 100%);
-  border: 1px solid #2a2f55;
+  background: var(--ns-deep);
+  border: 0;
   color: #e5e9f5;
 }
 .ns-pipe-track {
@@ -145,29 +117,30 @@
   gap: 0.15rem;
   padding: 0.6rem 0.7rem;
   border-radius: 12px;
-  border: 1px solid #343b6b;
-  background: #121a3a;
+  border: 1px solid #ffffff2e;
+  background: #ffffff14;
   color: inherit;
   cursor: pointer;
   text-align: left;
   transition: transform 0.2s, border-color 0.2s, background 0.2s, box-shadow 0.2s;
 }
-.ns-pipe-stage:hover { transform: translateY(-2px); border-color: var(--ns-violet-soft); }
-.ns-pipe-stage:focus-visible { outline: 2px solid var(--ns-cyan); outline-offset: 2px; }
-.ns-pipe-stage.is-done { border-color: #3b8a9e; background: #10253a; }
+.ns-pipe-stage:hover { transform: translateY(-2px); border-color: #fff; }
+.ns-pipe-stage:focus-visible { outline: 2px solid var(--ns-yellow); outline-offset: 2px; }
+.ns-pipe-stage.is-done { border-color: #ffffff66; background: #ffffff26; }
 .ns-pipe-stage.is-active {
-  border-color: var(--ns-cyan);
-  background: linear-gradient(160deg, #1b2b5e, #2a1a63);
-  box-shadow: 0 0 0 3px rgba(34, 211, 238, 0.18), 0 8px 24px rgba(139, 92, 246, 0.25);
+  border-color: var(--ns-orange);
+  background: var(--ns-orange);
+  color: #1b1a2b;
+  box-shadow: none;
 }
 .ns-pipe-n {
   font-size: 0.65rem;
   font-weight: 700;
-  color: var(--ns-cyan);
+  color: var(--ns-yellow);
   letter-spacing: 0.08em;
 }
 .ns-pipe-t { font-size: 0.85rem; font-weight: 700; }
-.ns-pipe-s { font-size: 0.65rem; color: #a3acc6; }
+.ns-pipe-s { font-size: 0.65rem; color: #d6d4f5; }
 .ns-pipe-arrow { display: none; }
 .ns-pipe-controls { display: flex; gap: 0.5rem; margin: 0.9rem 0 0.4rem; }
 .ns-pipe-controls .md-button { margin: 0; font-size: 0.7rem; padding: 0.35em 1em; }
@@ -176,11 +149,11 @@
   padding: 0.2rem 0.3rem 0;
 }
 .ns-pipe-panel h3 { margin: 0.4rem 0 0.3rem; color: #fff; }
-.ns-pipe-panel p { margin: 0.35rem 0; font-size: 0.78rem; line-height: 1.55; color: #cfd5e8; }
+.ns-pipe-panel p { margin: 0.35rem 0; font-size: 0.78rem; line-height: 1.55; color: #e9e8fb; }
 .ns-pipe-example {
   padding: 0.5rem 0.7rem;
-  border-left: 3px solid var(--ns-cyan);
-  background: rgba(34, 211, 238, 0.07);
+  border-left: 3px solid var(--ns-yellow);
+  background: #ffffff14;
   border-radius: 0 8px 8px 0;
 }
 @media (prefers-reduced-motion: reduce) {
@@ -191,14 +164,14 @@
 /* Home: the one line install under the buttons */
 .ns-install {
   max-width: 46rem;
-  margin: 0 auto 1.4rem;
+  margin: 0 0 1.4rem;
 }
 .ns-install pre {
   margin: 0;
 }
 .ns-install pre > code {
   border-radius: 12px;
-  border: 1px solid rgba(139, 92, 246, 0.35);
+  border: 1px solid var(--ns-line);
   font-size: 0.78rem;
 }
 
@@ -248,3 +221,6 @@
 .ns-share-cmd button { flex: none; padding: 0.35em 1em !important; font-size: 0.7rem; cursor: pointer; }
 .ns-share-open .md-content article > h1, .ns-share-open .md-content__button, .ns-share-open .md-sidebar--secondary { display: none; }
 @media (max-width: 600px) { [data-ns-share] dl { grid-template-columns: 1fr; gap: 0.1rem; } [data-ns-share] dd { margin-bottom: 0.5rem; } }
+.ns-pipe-stage.is-active .ns-pipe-n, .ns-pipe-stage.is-active .ns-pipe-s { color: #1b1a2b; }
+.ns-pipe .md-button { background: #fff; border-color: #fff; color: #1b1a2b; }
+.md-header__button.md-logo img, .md-header__button.md-logo svg { height: 1.7rem; }

@@ -96,7 +96,7 @@ With UNO or with tools for the window, yes. Save first. LibreOffice does not mar
 
 ## Where these tools come from
 
-`nightskill install libreoffice-calc` gives an agent 13 tools for Calc: write and read a table, chart, sort, filter, number format, page, save, export. They were learned by [nightskill](../index.md), our open source project, from the app's window. They are slower than `openpyxl`, so use them for jobs that need the app. [All apps](../hub.md).
+`nightskill install libreoffice-calc` gives an agent 13 tools for Calc: write and read a table, chart, sort, filter, number format, page, save, export. They were learned by [nightskill](../developers.md), our open source project, from the app's window. They are slower than `openpyxl`, so use them for jobs that need the app. [All apps](../hub.md).
 
 ## Read next
 

@@ -105,7 +105,7 @@ Yes, and the first one stays in the conversation as well.
 
 ## No look at all
 
-If you do the same thing on the same site each day, the cheapest snapshot is none. We make [nightskill](../index.md), which reads what Claude Code did with Playwright MCP and writes a command from it. The command clicks without asking a model. It works for steps that repeat, and not for exploring. [How that works](../jobs.md).
+If you do the same thing on the same site each day, the cheapest snapshot is none. We make [nightskill](../developers.md), which reads what Claude Code did with Playwright MCP and writes a command from it. The command clicks without asking a model. It works for steps that repeat, and not for exploring. [How that works](../jobs.md).
 
 ## Read next
 
