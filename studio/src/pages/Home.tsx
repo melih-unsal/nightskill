@@ -56,7 +56,7 @@ export function Home() {
   const add = async (sample: Sample) => {
     setAdding(sample.id);
     try {
-      const made = await bridge.ask<Flow>('import.keep', { source: linkCode(sample.link) });
+      const made = await bridge.ask<Flow>('import.keep', { source: linkCode(sample.link[t.lang]) });
       count('flow_taken', { from: 'gallery' });
       await load();
       go(`flow/${encodeURIComponent(made.name)}`);
