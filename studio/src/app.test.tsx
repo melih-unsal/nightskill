@@ -107,9 +107,16 @@ describe('the app', () => {
     start('#/flow/add-a-customer');
     fireEvent.click(await screen.findByRole('tab', { name: 'Table' }));
     fireEvent.click(screen.getByText('Choose a CSV or Excel file'));
-    fireEvent.click(await screen.findByRole('button', { name: 'Run all 24 rows' }));
-    await waitFor(() => expect(screen.getByText('24 of 24 rows done')).toBeTruthy(), { timeout: 20_000 });
-  }, 30_000); // a busy computer needs more than the usual 5 seconds
+    // The button is ready as soon as it is there. One that is off at first and on a moment later loses a quick click.
+    const late: string[] = [], watch = new MutationObserver(all => all.forEach(m => late.push((m.target as HTMLElement).textContent || '')));
+    watch.observe(document.body, { subtree: true, attributes: true, attributeFilter: ['disabled'] });
+    await screen.findByRole('button', { name: 'Run all 24 rows' });
+    await waitFor(() => expect(screen.getByRole<HTMLButtonElement>('button', { name: 'Run all 24 rows' }).disabled).toBe(false));
+    watch.disconnect();
+    expect(late).toEqual([]);
+    fireEvent.click(screen.getByRole('button', { name: 'Run all 24 rows' }));
+    await waitFor(() => expect(screen.getByText('24 of 24 rows done')).toBeTruthy(), { timeout: 4000 });
+  });
   it('takes a link whole or only its end', () => {
     expect(linkCode('https://x.example/open/#1.eJx_-a')).toMatch(/#1\.eJx_-a$/);
     expect(linkCode('1.eJx_-a')).toMatch(/#1\.eJx_-a$/);
