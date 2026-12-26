@@ -43,7 +43,4 @@ function Web() {
   return <><Landing /><Consent /></>;
 }
 
-// The address before nightskill.web.app. Only the sign-in of the 1.0.0 app stays there, since that app takes an answer from no other address.
-const moved = location.hostname === 'nightskill-agent.web.app' && !location.hash.startsWith('#/connect/');
-if (moved) location.replace(`https://nightskill.web.app/${location.search}${location.hash}`);
-else createRoot(document.getElementById('root')!).render(<StrictMode>{window.nightskill ? <Desktop /> : DEMO_ONLY ? <Demo /> : <Web />}</StrictMode>);
+createRoot(document.getElementById('root')!).render(<StrictMode>{window.nightskill ? <Desktop /> : DEMO_ONLY ? <Demo /> : <Web />}</StrictMode>);
