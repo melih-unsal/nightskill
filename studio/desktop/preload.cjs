@@ -8,6 +8,7 @@ contextBridge.exposeInMainWorld('nightskill', {
   open: file => ipcRenderer.invoke('open', file),
   copy: text => ipcRenderer.invoke('copy', text),
   account: () => ipcRenderer.invoke('account'),
+  accountConfig: () => ipcRenderer.invoke('account-config'),
   settings: change => ipcRenderer.invoke('settings', change),
   forgetKey: () => ipcRenderer.invoke('forget-key'),
 });

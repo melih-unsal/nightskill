@@ -48,6 +48,14 @@ function start() {
 
   handle('ask', q => desk.ask(q));
   handle('account', () => signIn({ site: SITE, open: url => shell.openExternal(url) }));
+  // The public settings of the account, from the site. The last ones are kept, so that signing in is no surprise without the internet.
+  handle('account-config', async () => {
+    try {
+      const said = await net.fetch(`${SITE}/__/firebase/init.json`, { signal: AbortSignal.timeout(8000) });
+      if (said.ok) keep.save({ account: await said.json() });
+    } catch { /* offline */ }
+    return keep.now.account || null;
+  });
   handle('pick-table', async () => (await dialog.showOpenDialog(window, { properties: ['openFile'], filters: [{ name: 'CSV, Excel', extensions: ['csv', 'xlsx', 'xlsm', 'tsv'] }] })).filePaths[0] || '');
   handle('open', async file => { if (typeof file === 'string' && /\.(csv|tsv|xlsx)$/i.test(file) && fs.existsSync(file)) await shell.openPath(file); });
   handle('copy', text => clipboard.writeText(String(text)));
@@ -58,7 +66,7 @@ function start() {
       if (process.windowsStore) shell.openExternal('ms-settings:startupapps');
       else app.setLoginItemSettings({ openAtLogin: change.startAtLogin, args: ['--hidden'] });
     }
-    return { startAtLogin: app.getLoginItemSettings({ args: ['--hidden'] }).openAtLogin, key: keep.key() ? keep.now.provider || 'yes' : '', version: app.getVersion(), platform: process.platform };
+    return { startAtLogin: app.getLoginItemSettings({ args: ['--hidden'] }).openAtLogin, key: keep.key() ? keep.now.provider || 'yes' : '', version: app.getVersion(), platform: process.platform, name: os.hostname() };
   });
 
   const icon = nativeImage.createFromPath(path.join(__dirname, 'build', process.platform === 'darwin' ? 'trayTemplate.png' : 'tray.png'));

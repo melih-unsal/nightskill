@@ -6,9 +6,11 @@ files: [main.cjs, preload.cjs, engine.cjs, keep.cjs, answers.cjs, account.cjs, u
 extraResources:
   - { from: engine/nightskill-engine, to: engine }
 asar: true
+# The packer of the current Windows kit, which knows all of build/appxmanifest.xml.
+toolsets: { winCodeSign: 1.1.0 }
 artifactName: nightskill-${version}-${os}-${arch}.${ext}
 win:
-  target: [nsis, appx]
+  target: [nsis]
   icon: build/icon.png
 nsis: { oneClick: true, perMachine: false, deleteAppDataOnUninstall: false }
 appx:
@@ -20,6 +22,7 @@ appx:
   backgroundColor: "#2b2796"
   languages: [en-US, tr-TR]
   customManifestPath: build/appxmanifest.xml
+  makeappxArgs: [/v]
 mac:
   target: [dmg]
   icon: build/icon.png

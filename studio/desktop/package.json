@@ -1,7 +1,7 @@
 {
   "name": "nightskill-desktop",
   "productName": "nightskill",
-  "version": "0.1.0",
+  "version": "1.0.0",
   "private": true,
   "description": "Show a boring browser job once. It runs by itself after that.",
   "author": "Melih Unsal",
@@ -12,7 +12,8 @@
     "start": "electron .",
     "test": "node --test test/*.test.cjs",
     "e2e": "node test/e2e.cjs",
-    "build": "electron-builder --publish never"
+    "build": "electron-builder --publish never",
+    "store": "electron-builder --publish never --win appx --prepackaged out/win-unpacked"
   },
   "devDependencies": {
     "electron": "^45.8.2",

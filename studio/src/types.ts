@@ -37,7 +37,8 @@ export type Desktop = {
   open(what: string): Promise<void>;
   copy(text: string): Promise<void>;
   account(): Promise<string>;
-  settings(change?: Record<string, unknown>): Promise<{ startAtLogin: boolean; key: string; version: string; platform: string }>;
+  settings(change?: Record<string, unknown>): Promise<{ startAtLogin: boolean; key: string; version: string; platform: string; name: string }>;
+  accountConfig(): Promise<Record<string, string> | null>;
   forgetKey(): Promise<void>;
 };
 declare global { interface Window { nightskill?: Desktop } }

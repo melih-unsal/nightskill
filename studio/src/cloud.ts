@@ -1,0 +1,153 @@
+import { deleteApp, initializeApp, type FirebaseApp, type FirebaseOptions } from 'firebase/app';
+import { GoogleAuthProvider, browserLocalPersistence, connectAuthEmulator, deleteUser, getAuth, indexedDBLocalPersistence, initializeAuth, inMemoryPersistence, onAuthStateChanged, reauthenticateWithCredential, reauthenticateWithPopup,
+  signInWithCredential, signInWithPopup, signOut, type Auth, type User } from 'firebase/auth';
+import { collection, connectFirestoreEmulator, deleteDoc, doc, getDocs, getFirestore, onSnapshot, serverTimestamp, setDoc, addDoc, updateDoc, type Firestore, type Timestamp } from 'firebase/firestore';
+import type { Bridge, Event, Flow, Run, Schedule } from './types';
+import { Problem } from './types';
+import { HEARTBEAT } from './computers';
+
+/*
+ * What goes through the account, and nothing else:
+ *   users/{uid}/computers/{computer}  one document that a computer writes about itself: its flows without the values of the first time, the last runs, the times
+ *   users/{uid}/orders/{order}        what the web asks a computer to do. The web deletes it when it ended
+ * One document for each computer keeps both apps far under the free limits: opening the web app is one read, a run is one write.
+ */
+export type Computer = { id: string; name: string; version: string; open: boolean; seen: number; flows: Flow[]; runs: Run[]; schedules: Schedule[] };
+export type Cloud = { app: FirebaseApp; auth: Auth; db: Firestore };
+const LATE = 10 * 60_000, PUBLISH_AFTER = 2500;
+
+export function connect(config: FirebaseOptions, where: 'web' | 'desktop' | 'test', name = 'nightskill'): Cloud {
+  const app = initializeApp(config, name);
+  // The desktop app signs in with a token from the browser, so it needs nothing of the pop-up window.
+  const auth = where === 'web' ? getAuth(app) : initializeAuth(app, { persistence: where === 'test' ? inMemoryPersistence : [indexedDBLocalPersistence, browserLocalPersistence] }), db = getFirestore(app);
+  if (where === 'test') { connectAuthEmulator(auth, 'http://127.0.0.1:9099', { disableWarnings: true }); connectFirestoreEmulator(db, '127.0.0.1', 8085); }
+  return { app, auth, db };
+}
+export const close = (cloud: Cloud) => deleteApp(cloud.app);
+export const watchUser = (cloud: Cloud, tell: (user: User | null) => void) => onAuthStateChanged(cloud.auth, tell);
+export const withToken = (cloud: Cloud, token: string) => signInWithCredential(cloud.auth, GoogleAuthProvider.credential(token));
+/** On the web. It also gives the token that the desktop app needs to sign in as the same person. */
+export async function withPopup(cloud: Cloud): Promise<string> {
+  const provider = new GoogleAuthProvider();
+  provider.setCustomParameters({ prompt: 'select_account' });
+  return GoogleAuthProvider.credentialFromResult(await signInWithPopup(cloud.auth, provider))?.idToken || '';
+}
+export const leave = (cloud: Cloud) => signOut(cloud.auth);
+
+/** Everything of the account goes, and then the account. */
+export async function removeAccount(cloud: Cloud, token?: () => Promise<string>) {
+  const user = cloud.auth.currentUser!;
+  for (const part of ['orders', 'computers']) for (const d of (await getDocs(collection(cloud.db, 'users', user.uid, part))).docs) await deleteDoc(d.ref);
+  try { await deleteUser(user); } catch (e) {
+    if ((e as { code?: string }).code !== 'auth/requires-recent-login') throw e;
+    if (token) await reauthenticateWithCredential(user, GoogleAuthProvider.credential(await token())); else await reauthenticateWithPopup(user, new GoogleAuthProvider());
+    await deleteUser(user);
+  }
+}
+
+/** A flow as the account gets it: without the values of the first time, which are often about a person. */
+export const bare = (flow: Flow): Flow => ({ ...flow, last: null, inputs: flow.inputs.map(i => ({ ...i, example: '' })), cards: flow.cards.map(c => ({ ...c, items: c.items.map(i => (i.input ? { ...i, value: `<<${i.input}>>` } : i)) })) });
+export function bareRun(run: Run, answers: boolean): Run {
+  const { id, flow, title, at, by, status, seconds, problem, rows, card, answer } = run;
+  return JSON.parse(JSON.stringify({ id, flow, title, at, by, status, seconds, problem, rows, card, answer: answers ? answer?.slice(0, 2000) : undefined }));
+}
+
+/** On the computer: keeps its document up to date, and does what the web asks for. */
+export function shareComputer(cloud: Cloud, bridge: Bridge, me: { id: string; name: string; version: string }, answers: () => boolean, after = PUBLISH_AFTER) {
+  const uid = cloud.auth.currentUser!.uid, mine = doc(cloud.db, 'users', uid, 'computers', me.id), orders = collection(cloud.db, 'users', uid, 'orders');
+  let said = '', later: ReturnType<typeof setTimeout> | undefined, ended = false;
+  const taken = new Set<string>();
+  const publish = async (always = false, open = true) => {
+    const [flows, runs, schedules] = await Promise.all([bridge.ask<Flow[]>('flows'), bridge.ask<Run[]>('history', { limit: 60 }), bridge.ask<Schedule[]>('schedule')]);
+    const fit: Flow[] = [];
+    let size = 0;
+    for (const flow of flows.map(bare)) { size += JSON.stringify(flow).length; if (size < 600_000) fit.push(flow); }
+    const now = { flows: JSON.stringify(fit), runs: JSON.stringify(runs.map(r => bareRun(r, answers()))), schedules: JSON.stringify(schedules.map(s => ({ ...s, given: {}, table: s.table ? 'x' : '' }))) }, text = JSON.stringify(now);
+    if (!always && text === said) return;
+    said = text;
+    await setDoc(mine, { name: me.name.slice(0, 80), version: me.version, seen: serverTimestamp(), open, ...now });
+  };
+  const soon = () => { clearTimeout(later); later = setTimeout(() => { if (!ended) publish().catch(() => { said = ''; }); }, after); };
+  const listen = bridge.on(e => { if (e.event === 'flows' || ((e.event === 'run' || e.event === 'table') && e.ended)) soon(); });
+  const beat = setInterval(() => { publish(true).catch(() => {}); }, HEARTBEAT);
+  const follow = onSnapshot(orders, all => all.docs.forEach(async d => {
+    const order = d.data({ serverTimestamps: 'estimate' });
+    if (order.computer !== me.id || order.status !== 'new' || taken.has(d.id)) return;
+    taken.add(d.id);
+    // One that waited for a computer that was off is not done by surprise hours later.
+    if (Date.now() - (order.at as Timestamp).toMillis() > LATE) return void deleteDoc(d.ref);
+    try {
+      await updateDoc(d.ref, { status: 'taken' });
+      let result: unknown = true;
+      if (order.do === 'run') result = bareRun(await bridge.ask<Run>('run', { flow: order.flow, given: JSON.parse(order.given || '{}'), by: 'web' }), answers());
+      if (order.do === 'title') await bridge.ask('change', { flow: order.flow, changes: [{ do: 'title', title: order.title }] });
+      if (order.do === 'remove') await bridge.ask('remove', { flow: order.flow });
+      await updateDoc(d.ref, { status: 'ended', result: JSON.stringify(result) });
+    } catch (e) { await updateDoc(d.ref, { status: 'ended', result: JSON.stringify({ status: 'failed', problem: e instanceof Problem ? e.problem : 'other' }) }).catch(() => {}); }
+  }), () => { /* signed out, or offline: it listens again by itself */ });
+  const first = publish(true);
+  return {
+    first, publish,
+    async stop(gone = false) {
+      ended = true; clearTimeout(later); clearInterval(beat); listen(); follow();
+      if (gone) await deleteDoc(mine).catch(() => {});
+      else await updateDoc(mine, { open: false, seen: serverTimestamp() }).catch(() => {});
+    },
+  };
+}
+
+/** On the web: the flows of all the computers, and orders for them. A flow is called by its name, and by its computer when two have the same one. */
+export function webBridge(cloud: Cloud, tellComputers: (all: Computer[]) => void, patience = 25_000): Bridge & { stop: () => void } {
+  const uid = cloud.auth.currentUser!.uid, listeners = new Set<(e: Event) => void>(), tell = (e: Event) => listeners.forEach(l => l(e));
+  let computers: Computer[] = [], ready: () => void = () => {};
+  const there = new Promise<void>(done => { ready = done; });
+  const read = (text: unknown) => { try { return JSON.parse(String(text)); } catch { return []; } };
+  const stop = onSnapshot(collection(cloud.db, 'users', uid, 'computers'), all => {
+    computers = all.docs.map(d => { const c = d.data({ serverTimestamps: 'estimate' }); return { id: d.id, name: c.name, version: c.version, open: c.open, seen: (c.seen as Timestamp)?.toMillis() || 0, flows: read(c.flows), runs: read(c.runs), schedules: read(c.schedules) }; });
+    computers.sort((a, b) => b.seen - a.seen);
+    tellComputers(computers); ready(); tell({ event: 'flows' });
+  }, () => ready());
+  const listed = () => {
+    const seen = new Set<string>();
+    return computers.flatMap(c => c.flows.map(flow => {
+      const name = seen.has(flow.name) ? `${flow.name}@${c.id}` : flow.name;
+      seen.add(name);
+      return { computer: c, real: flow.name, flow: { ...flow, name, last: c.runs.find(r => r.flow === flow.name) || null } };
+    }));
+  };
+  const find = (name: unknown) => { const f = listed().find(x => x.flow.name === name); if (!f) throw new Problem('', 'gone'); return f; };
+  const order = async (name: unknown, what: Record<string, unknown>) => {
+    const f = find(name);
+    const placed = await addDoc(collection(cloud.db, 'users', uid, 'orders'), { computer: f.computer.id, flow: f.real, at: serverTimestamp(), status: 'new', ...what });
+    return new Promise<any>((done, fail) => {
+      let late: ReturnType<typeof setTimeout>;
+      const end = (then: () => void) => { clearTimeout(late); unfollow(); void deleteDoc(placed).catch(() => {}); then(); };
+      late = setTimeout(() => end(() => fail(new Problem('', 'away'))), patience);
+      const unfollow = onSnapshot(placed, d => {
+        const now = d.data();
+        if (now?.status === 'taken') clearTimeout(late);
+        if (now?.status === 'ended') end(() => done(JSON.parse(now.result)));
+      }, () => end(() => fail(new Problem('', 'offline'))));
+    });
+  };
+  const commands: Record<string, (q: any) => any> = {
+    flows: () => listed().map(f => f.flow), flow: q => find(q.flow).flow,
+    history: q => listed().length || computers.length ? computers.flatMap(c => c.runs).filter(r => !q.flow || r.flow === find(q.flow).real).sort((a, b) => b.at.localeCompare(a.at)) : [],
+    schedule: () => computers.flatMap(c => c.schedules),
+    async run(q) {
+      const flow = find(q.flow).flow;
+      tell({ event: 'run', run: q.run, flow: flow.name, card: '', status: 'started' });
+      const got = await order(q.flow, { do: 'run', given: JSON.stringify(q.given || {}) });
+      const run: Run = { id: q.run, title: flow.title, at: new Date().toISOString(), by: 'web', ...got, flow: flow.name };
+      tell({ ...run, event: 'run', run: q.run, ended: true });
+      return run;
+    },
+    async change(q) { const title = q.changes.find((c: any) => c.do === 'title')?.title; if (!title) throw new Problem('', 'other'); await order(q.flow, { do: 'title', title }); return { ...find(q.flow).flow, title }; },
+    remove: q => order(q.flow, { do: 'remove' }), 'run.stop': () => true,
+  };
+  return {
+    surface: 'web', stop,
+    async ask(command, more = {}) { await there; const does = commands[command]; if (!does) throw new Problem(command, 'other'); return does(more); },
+    on(listen) { listeners.add(listen); return () => listeners.delete(listen); },
+  };
+}
