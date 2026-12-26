@@ -1,6 +1,6 @@
 # What the Store asks for
 
-Copy each part into Partner Center. The pictures are in this folder. The package is `nightskill-store` in the last run of the "studio" workflow.
+Copy each part into Partner Center. The pictures are in this folder, and `logo-300.png` is the 1:1 app tile icon. The package is `nightskill-store` in the last run of the "studio" workflow.
 
 ## Properties
 
@@ -77,7 +77,7 @@ nightskill açık kaynaktır.
 
 ## Notes for the tester
 
-No account is needed. On the first page press "Show me", then the practice page. A browser opens with a made-up customer list. Add a customer, press "Done" in the bar, and run the flow with another name.
+No account is needed. Google Chrome or Microsoft Edge has to be on the computer. On the first page press "Practise first", then "Open the browser". A browser opens with a made-up customer list. Add a customer there, go back to nightskill and press "I am done". Then run the flow with another name.
 
 ## Age rating
 
