@@ -1,6 +1,7 @@
 import { useEffect, useState } from 'react';
 import { Trash2 } from 'lucide-react';
 import { useStore } from '../store';
+import { DOCS } from '../site';
 import { useText } from '../text';
 import { change, useSettings } from '../settings';
 import { useAccount } from '../account';
@@ -10,7 +11,7 @@ import { count } from '../analytics';
 import { siteName } from '../words';
 import type { Login } from '../types';
 
-export const PRIVACY = 'https://melih-unsal.github.io/nightskill/privacy/';
+export const PRIVACY = `${DOCS}privacy/`;
 
 export function Settings() {
   const t = useText(), s = useSettings(), me = useAccount(), { bridge, tell } = useStore(), desktop = bridge.surface === 'desktop';

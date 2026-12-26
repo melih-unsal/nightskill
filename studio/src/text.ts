@@ -2,13 +2,14 @@ import { useSettings } from './settings';
 
 // Every text of the app: English, then Turkish. {x} is filled in.
 const TEXT: Record<string, [string, string]> = {
-  'nav.home': ['Home', 'Ana sayfa'], 'nav.teach': ['Teach', 'Öğret'], 'nav.agents': ['Assistants', 'Asistanlar'], 'nav.runs': ['History', 'Geçmiş'], 'nav.settings': ['Settings', 'Ayarlar'],
+  'nav.home': ['Home', 'Ana sayfa'], 'nav.teach': ['New flow', 'Yeni akış'], 'nav.agents': ['Assistants', 'Asistanlar'], 'nav.runs': ['History', 'Geçmiş'], 'nav.settings': ['Settings', 'Ayarlar'],
   'demo.bar': ['This is a demo with sample flows. Nothing here opens a real website.', 'Bu bir demo, akışlar örnek. Burada hiçbir gerçek site açılmaz.'],
 
   'home.title': ['Which boring job should I take over?', 'Hangi sıkıcı işi devralayım?'],
   'home.sub': ['Show it once. After that it runs by itself, as often as you like, without AI and for free.', 'Bir kez göster. Sonra istediğin kadar kendi kendine çalışır, yapay zekâ kullanmadan ve ücretsiz.'],
-  'home.flows': ['Your flows', 'Akışların'], 'home.none': ['No flows yet', 'Henüz akış yok'],
+  'home.flows': ['Your flows', 'Akışların'], 'home.none': ['Not sure yet?', 'Emin değil misin?'],
   'home.none.sub': ['Teach the first one: a form that you fill in often is a good start.', 'İlkini öğret: sık doldurduğun bir form iyi bir başlangıç.'],
+  'home.new': ['Teach a new one', 'Yenisini öğret'], 'home.other': ['Other ways to teach', 'Öğretmenin başka yolları'], 'home.where': ['Which website is it on?', 'Hangi sitede?'],
   'home.gallery': ['Try one now', 'Hemen birini dene'], 'home.gallery.sub': ['They only read public pages.', 'Yalnızca herkese açık sayfaları okurlar.'], 'home.add': ['Add', 'Ekle'],
   'home.practice': ['Practise first', 'Önce alıştırma yap'], 'home.practice.sub': ['Teach a made-up customer list. Nothing can go wrong there.', 'Uydurma bir müşteri listesinde öğretmeyi dene. Orada bir şey bozulmaz.'],
   'practice.name': ['Add a customer', 'Müşteri ekle'],
@@ -52,7 +53,7 @@ const TEXT: Record<string, [string, string]> = {
   'agents.here': ['On this computer', 'Bu bilgisayarda'], 'agents.others': ['Not found here', 'Burada bulunamadı'], 'agents.connect': ['Connect', 'Bağla'], 'agents.disconnect': ['Disconnect', 'Bağlantıyı kes'], 'agents.connected': ['Connected', 'Bağlı'],
   'agents.restart': ['Close {name} fully and open it again.', '{name} uygulamasını tamamen kapatıp yeniden aç.'], 'agents.new': ['Start a new chat in {name}.', '{name} içinde yeni bir sohbet başlat.'],
   'agents.try': ['Then say, for example:', 'Sonra örneğin şunu yaz:'], 'agents.example': ['With nightskill, add Ada Park (ada@example.com) as a customer on {site} and save it as a flow.', 'nightskill ile {site} sitesinde Ada Park\'ı (ada@example.com) müşteri olarak ekle ve akış olarak kaydet.'],
-  'agents.copy': ['Copy', 'Kopyala'], 'agents.copied': ['Copied', 'Kopyalandı'], 'agents.other': ['Another assistant', 'Başka bir asistan'], 'agents.other.sub': ['Any assistant that knows MCP: paste this into its settings.', 'MCP bilen her asistan olur: bunu onun ayarlarına yapıştır.'],
+  'agents.show': ['Show the text', 'Metni göster'], 'agents.copy': ['Copy', 'Kopyala'], 'agents.copied': ['Copied', 'Kopyalandı'], 'agents.other': ['Another assistant', 'Başka bir asistan'], 'agents.other.sub': ['Any assistant that knows MCP: paste this into its settings.', 'MCP bilen her asistan olur: bunu onun ayarlarına yapıştır.'],
   'agents.live': ['{agent} is working', '{agent} çalışıyor'], 'agents.live.saved': ['{agent} taught a new flow', '{agent} yeni bir akış öğretti'], 'agents.failed': ['It could not be connected by itself: {why}', 'Kendiliğinden bağlanamadı: {why}'],
 
   'flow.run': ['Run', 'Çalıştır'], 'flow.table': ['Table', 'Tablo'], 'flow.once': ['Once', 'Bir kez'], 'flow.schedule': ['Schedule', 'Zamanla'], 'flow.share': ['Share', 'Paylaş'], 'flow.history': ['History', 'Geçmiş'],
@@ -60,7 +61,7 @@ const TEXT: Record<string, [string, string]> = {
   'flow.acts': ['Changes something on the site', 'Sitede bir şeyi değiştirir'], 'flow.reads': ['Only reads', 'Yalnızca okur'], 'flow.empty': ['This flow needs nothing from you.', 'Bu akış senden bir bilgi istemiyor.'],
   'flow.example': ['last time: {value}', 'geçen sefer: {value}'], 'flow.list': ['one on each line', 'her satıra bir tane'], 'flow.copy': ['Copy', 'Kopyasını al'], 'flow.remove': ['Delete', 'Sil'], 'flow.remove.sure': ['Delete "{title}"? Its history stays.', '"{title}" silinsin mi? Geçmişi kalır.'],
   'flow.rename': ['Rename', 'Adını değiştir'], 'flow.gone': ['This flow is not there any more.', 'Bu akış artık yok.'], 'flow.start.run': ['When you press Run', 'Çalıştır dediğinde'], 'flow.start.time': ['{days} at {time}', '{days} saat {time}'],
-  'flow.start.table': ['For each row of {name}', '{name} dosyasının her satırı için'], 'flow.end': ['Done', 'Bitti'], 'flow.end.answer': ['Tells you', 'Sana söyler'], 'flow.each': ['for each of: {name}', 'her biri için: {name}'],
+  'flow.start.table': ['For each row of {name}', '{name} dosyasının her satırı için'], 'flow.never': ['Not run yet', 'Henüz çalışmadı'], 'flow.end': ['Done', 'Bitti'], 'flow.end.answer': ['Tells you', 'Sana söyler'], 'flow.each': ['for each of: {name}', 'her biri için: {name}'],
 
   'card.open': ['Open {site}', '{site} sitesini aç'], 'card.fill': ['Fill in the form', 'Formu doldur'], 'card.type': ['Write {label}', '{label} alanını yaz'], 'card.choose': ['Choose {label}', '{label} seç'], 'card.tick': ['Tick {label}', '{label} kutusu'],
   'card.login': ['Sign in', 'Giriş yap'], 'card.click': ['Click "{label}"', '"{label}" düğmesine tıkla'], 'card.press': ['Press {key}', '{key} tuşuna bas'], 'card.read': ['Read: {names}', 'Oku: {names}'], 'card.check': ['Make sure it worked', 'Olduğundan emin ol'],
@@ -112,6 +113,16 @@ const TEXT: Record<string, [string, string]> = {
   'hello.p2': ['You see every step and can change it.', 'Her adımı görür ve değiştirebilirsin.'], 'hello.p3': ['It runs without AI, so it does the same thing every time.', 'Yapay zekâ olmadan çalışır, yani her seferinde aynısını yapar.'],
 
   'web.title': ['Your flows, from anywhere', 'Akışların, her yerden'], 'web.sub': ['Teach a job once in the app on your computer. Then start it here, from any browser or phone.', 'İşi bir kez bilgisayarındaki uygulamada öğret. Sonra buradan, herhangi bir tarayıcı ya da telefondan başlat.'],
+  'web.picture': ['A list of customers goes from a spreadsheet into a web form, row by row, by itself.', 'Tablodaki müşteri listesi satır satır, kendi kendine web formuna giriyor.'], 'web.sample': ['Sample data', 'Örnek veri'],
+  'web.lead': ['For everyone who types the same things into the same websites. nightskill watches you do it once, then does the rest of the list.', 'Aynı bilgileri aynı sitelere yazıp duran herkes için. nightskill bir kez nasıl yaptığını izler, listenin kalanını kendisi yapar.'],
+  'web.free': ['Free. No code. No AI bill.', 'Ücretsiz. Kod yok. Yapay zekâ faturası yok.'],
+  'web.jobs': ['Hand over the job you like least', 'En sevmediğin işi devret'],
+  'web.job1': ['Type a customer list into the CRM', 'Müşteri listesini CRM\'e gir'], 'web.job1.sub': ['Drop the Excel file. Each row is typed in once, and the file tells you how each one went.', 'Excel dosyasını bırak. Her satır bir kez girilir ve dosya her birinin nasıl gittiğini söyler.'],
+  'web.job2': ['Look something up every morning', 'Her sabah bir şeye bak'], 'web.job2.sub': ['A rate, a price, a stock level. Pick the time, and the number is there when you sit down.', 'Bir kur, bir fiyat, bir stok sayısı. Saatini seç, masana oturduğunda sayı orada olsun.'],
+  'web.job3': ['Fill in the form that never changes', 'Hiç değişmeyen formu doldur'], 'web.job3.sub': ['Leave, expenses, orders. Type only what is new today, and it does the clicking.', 'İzin, masraf, sipariş. Yalnızca bugün yeni olanı yaz, tıklamayı o yapsın.'],
+  'web.steps': ['You see every step before it runs', 'Çalışmadan önce her adımı görürsün'], 'web.steps.sub': ['What you showed becomes a row of cards. Click one to change it. Then run it once, for a whole table or at a set time.', 'Gösterdiğin iş bir dizi karta dönüşür. Değiştirmek için karta tıkla. Sonra bir kez, bütün tablo için ya da belli bir saatte çalıştır.'],
+  'web.ready': ['Hand over the first one today', 'İlkini bugün devret'], 'web.help': ['Help', 'Yardım'], 'web.dev': ['For developers', 'Geliştiriciler için'],
+  'web.agents': ['Do you use Claude, Codex or Cursor?', 'Claude, Codex ya da Cursor kullanıyor musun?'], 'web.agents.sub': ['Connect it, and it can teach nightskill for you. After that the job runs without it.', 'Bağla, nightskill\'e işi senin yerine o öğretsin. Sonrasında iş onsuz çalışır.'],
   'web.promise': ['Your passwords, keys and tables stay on your computer.', 'Şifrelerin, anahtarların ve tabloların kendi bilgisayarında kalır.'],
   'web.demo': ['Try the demo', 'Demoyu dene'], 'web.windows': ['Download for Windows', 'Windows için indir'], 'web.mac': ['Download for Mac', 'Mac için indir'], 'web.first': ['Your computer asks once if you trust it. How to open it', 'Bilgisayarın bir kez güvenip güvenmediğini sorar. Nasıl açılır'], 'web.soon': ['The first version is on its way.', 'İlk sürüm yolda.'], 'web.how': ['How it works', 'Nasıl çalışır'],
   'web.on': ['{name} is ready', '{name} hazır'], 'web.off': ['{name} was last there {when}', '{name} en son {when} açıktı'], 'web.none': ['Open the app on your computer and sign in there with the same account.', 'Bilgisayarındaki uygulamayı aç ve orada aynı hesapla giriş yap.'],

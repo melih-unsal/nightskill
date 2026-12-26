@@ -1,27 +1,32 @@
 import { useState } from 'react';
-import { Download, Laptop } from 'lucide-react';
+import { AlarmClock, ClipboardList, Download, Laptop, Table2 } from 'lucide-react';
 import { useText } from '../text';
 import { change, useSettings } from '../settings';
 import { signInForApp, useAccount } from '../account';
 import { go } from '../route';
 import { Canvas } from '../Canvas';
 import { Mascot } from '../Mascot';
+import { Picture } from '../Picture';
 import { Button, Tabs, problemText } from '../ui';
 import { count, setAbout } from '../analytics';
 import { sampleFlow } from '../demo';
 import { when } from '../words';
 import { isOpen } from '../computers';
+import { DOCS } from '../site';
 import { PRIVACY } from './Settings';
 
 // Set when a version is out: where the app can be had.
 const GET: { windows?: string; mac?: string } = { windows: import.meta.env.VITE_GET_WINDOWS, mac: import.meta.env.VITE_GET_MAC };
-const OPEN = 'https://melih-unsal.github.io/nightskill/app/#get-it';
+const OPEN = `${DOCS}app/#get-it`, HELP = `${DOCS}app/`, DEVELOPERS = `${DOCS}developers/`;
+
+const onMac = /mac/i.test(navigator.platform || '');
 
 export function Get() {
   const t = useText();
   if (!GET.windows && !GET.mac) return <p className="note">{t('web.soon')}</p>;
-  return <><div className="buttons">{GET.windows && <a className="button main" href={GET.windows} onClick={() => count('download_clicked', { system: 'windows' })}><Download size={18} />{t('web.windows')}</a>}
-    {GET.mac && <a className="button" href={GET.mac} onClick={() => count('download_clicked', { system: 'mac' })}><Download size={18} />{t('web.mac')}</a>}</div><p className="open"><a href={OPEN}>{t('web.first')}</a></p></>;
+  const all = ([['windows', GET.windows, t('web.windows')], ['mac', GET.mac, t('web.mac')]] as const).filter(x => x[1]);
+  return <><div className="buttons">{(onMac ? [...all].reverse() : all).map(([system, href, label], n) => <a key={system} className={`button large ${n ? '' : 'main'}`} href={href} onClick={() => count('download_clicked', { system })}><Download size={19} />{label}</a>)}</div>
+    <p className="open"><a href={OPEN}>{t('web.first')}</a></p></>;
 }
 
 export function Language() {
@@ -32,14 +37,18 @@ export function Language() {
 /** The first page of the web app, for whoever is not signed in. */
 export function Landing() {
   const t = useText(), me = useAccount(), [error, setError] = useState('');
+  const jobs: [typeof Table2, string][] = [[Table2, 'web.job1'], [AlarmClock, 'web.job2'], [ClipboardList, 'web.job3']];
   return (
-    <main className="landing"><header><button type="button" className="brand"><Mascot size={40} awake /><b>nightskill</b></button><Language /></header>
-      <section className="first"><div><h1>{t('hello.title')}</h1><p className="lead">{t('hello.sub')}</p><Get />
-        <div className="buttons"><Button look={GET.windows ? undefined : 'main'} onClick={() => go('demo')}>{t('web.demo')}</Button>{me.state !== 'off' && <Button disabled={me.state !== 'out'} onClick={() => me.signIn().catch(e => setError(problemText(e, t)))}>{t('set.signin')}</Button>}</div>
-        {error && <p className="wrong" role="alert">{error}</p>}</div><Mascot size={300} /></section>
-      <section className="picture"><Canvas flow={sampleFlow()} trigger={{ kind: 'run', text: t('flow.start.run') }} lit={{ card: '', state: '' }} chosen="" /></section>
-      <section className="three"><div><b>{t('teach.show')}</b><p>{t('teach.show.sub')}</p></div><div><b>{t('teach.agent')}</b><p>{t('teach.agent.sub')}</p></div><div><b>{t('teach.say')}</b><p>{t('teach.say.sub')}</p></div></section>
-      <section className="promise"><h2>{t('web.promise')}</h2><p>{t('hello.p3')} {t('hello.p2')}</p><p><a href={PRIVACY}>{t('set.privacy.page')}</a> <a href="https://github.com/melih-unsal/nightskill">GitHub</a></p></section></main>
+    <main className="landing"><header><button type="button" className="brand" onClick={() => scrollTo(0, 0)}><Mascot size={40} awake /><b>nightskill</b></button>
+        <a href={HELP}>{t('web.help')}</a><a href={DEVELOPERS}>{t('web.dev')}</a><Language />{me.state !== 'off' && <Button disabled={me.state !== 'out'} onClick={() => me.signIn().catch(e => setError(problemText(e, t)))}>{t('set.signin')}</Button>}</header>
+      {error && <p className="wrong" role="alert">{error}</p>}
+      <section className="first"><div><h1>{t('hello.title')}</h1><p className="lead">{t('web.lead')}</p><Get /><div className="buttons"><Button onClick={() => go('demo')}>{t('web.demo')}</Button><span>{t('web.free')}</span></div></div><Picture /></section>
+      <section className="jobs"><h2>{t('web.jobs')}</h2><div>{jobs.map(([Icon, k]) => <article key={k}><Icon size={30} strokeWidth={1.8} /><h3>{t(k)}</h3><p>{t(`${k}.sub`)}</p></article>)}</div></section>
+      <section className="picture"><h2>{t('web.steps')}</h2><p>{t('web.steps.sub')}</p><Canvas flow={sampleFlow()} trigger={{ kind: 'run', text: t('flow.start.run') }} lit={{ card: '', state: '' }} chosen="" /></section>
+      <section className="two"><div className="promise"><h2>{t('web.promise')}</h2><p>{t('hello.p3')} {t('hello.p2')} <a href={PRIVACY}>{t('set.privacy.page')}</a></p></div>
+        <div className="agent-too"><h2>{t('web.agents')}</h2><p>{t('web.agents.sub')} <a href={DEVELOPERS}>{t('web.dev')}</a></p></div></section>
+      <section className="last-word"><h2>{t('web.ready')}</h2><Get /></section>
+      <footer><a href={HELP}>{t('web.help')}</a><a href={DEVELOPERS}>{t('web.dev')}</a><a href={PRIVACY}>{t('set.privacy')}</a><a href="https://github.com/melih-unsal/nightskill">GitHub</a></footer></main>
   );
 }
 

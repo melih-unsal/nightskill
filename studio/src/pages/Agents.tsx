@@ -32,8 +32,8 @@ export function Agents() {
       {failed && <p className="wrong" role="alert">{failed}</p>}
       {!all && <p className="quiet">{t('loading')}</p>}
       {here.length > 0 && <section><h2>{t('agents.here')}</h2><div className="agents">{here.map(row)}</div></section>}
-      {away.length > 0 && <section><h2>{t('agents.others')}</h2><div className="agents away">{away.map(row)}</div></section>}
-      <section><h2>{t('agents.other')}</h2><p>{t('agents.other.sub')}</p>{other ? <><pre>{other}</pre><Button onClick={() => { void copy(other); tell(t('agents.copied')); }}><Copy size={15} />{t('agents.copy')}</Button></> : <Button onClick={async () => setOther(await bridge.ask<string>('agent.text'))}>{t('edit.value')}</Button>}</section>
+      {away.length > 0 && <details className="more" open={!here.length}><summary>{t('agents.others')} ({away.length})</summary><div className="agents away">{away.map(row)}</div></details>}
+      <section><h2>{t('agents.other')}</h2><p>{t('agents.other.sub')}</p>{other ? <><pre>{other}</pre><Button onClick={() => { void copy(other); tell(t('agents.copied')); }}><Copy size={15} />{t('agents.copy')}</Button></> : <Button onClick={async () => setOther(await bridge.ask<string>('agent.text'))}>{t('agents.show')}</Button>}</section>
     </main>
   );
 }

@@ -20,16 +20,16 @@ export function Steps({ seen }: { seen: Seen[] }) {
 export function Teach({ way, more }: { way?: string; more?: string }) {
   const t = useText(), { bridge } = useStore();
   if (bridge.surface === 'web') return <main className="narrow"><h1>{t('teach.title')}</h1><p>{t('teach.no.web')}</p><Mascot size={170} /></main>;
-  if (way === 'show') return <Show practice={more === 'practice'} />;
+  if (way === 'show') return <Show practice={more === 'practice'} site={more === 'practice' ? '' : more} />;
   if (way === 'say') return <Say />;
-  return <main className="narrow"><h1>{t('teach.title')}</h1><Ways /></main>;
+  return <main className="narrow"><h1>{t('home.title')}</h1><Ways /></main>;
 }
 
 const address = (text: string) => { const said = text.trim(); return !said ? '' : /^https?:\/\//i.test(said) ? said : `https://${said}`; };
 const right = (text: string) => { try { return /^(localhost|[\w-]+(\.[\w-]+)+|\d+(\.\d+){3})$/.test(new URL(address(text)).hostname); } catch { return false; } };
 
-function Show({ practice }: { practice: boolean }) {
-  const t = useText(), { bridge, load, tell } = useStore(), [title, setTitle] = useState(practice ? t('practice.name') : ''), [url, setUrl] = useState('');
+function Show({ practice, site = '' }: { practice: boolean; site?: string }) {
+  const t = useText(), { bridge, load, tell } = useStore(), [title, setTitle] = useState(practice ? t('practice.name') : ''), [url, setUrl] = useState(site);
   const [phase, setPhase] = useState<'ask' | 'watch' | 'learn' | 'done'>('ask'), [seen, setSeen] = useState<Seen[]>([]), [error, setError] = useState(''), [made, setMade] = useState<{ flow: Flow; login: string; notes: string[]; checked: boolean } | null>(null);
   const stopping = useRef(false), names = useRef({ title, url });
   names.current = { title, url };
