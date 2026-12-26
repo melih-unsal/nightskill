@@ -1,0 +1,75 @@
+# The desktop app and the web app of nightskill (studio/): tests, and packages for Windows, Mac and Linux that are started once before anybody gets them.
+name: studio
+
+on:
+  push:
+    paths: ["studio/**", "nightskill/**", "pyproject.toml", ".github/workflows/studio.yml"]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: studio-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  page:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with: { node-version: 22, cache: npm, cache-dependency-path: studio/package-lock.json }
+      - run: npm ci
+        working-directory: studio
+      - run: npm test
+        working-directory: studio
+      - run: npm run desktop
+        working-directory: studio
+        env:
+          VITE_POSTHOG_TOKEN: ${{ vars.POSTHOG_TOKEN || secrets.POSTHOG_TOKEN }}
+      - uses: actions/upload-artifact@v4
+        with: { name: page, path: studio/desktop/ui, retention-days: 3 }
+
+  app:
+    needs: page
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - { on: windows-latest, name: windows, program: "out/win-unpacked/nightskill.exe" }
+          - { on: macos-latest, name: mac-arm64, program: "out/mac-arm64/nightskill.app/Contents/MacOS/nightskill" }
+          - { on: macos-15-intel, name: mac-intel, program: "out/mac/nightskill.app/Contents/MacOS/nightskill" }
+          - { on: ubuntu-latest, name: linux, program: "out/linux-unpacked/nightskill-desktop" }
+    runs-on: ${{ matrix.on }}
+    timeout-minutes: 30
+    defaults:
+      run: { working-directory: studio/desktop, shell: bash }
+    env:
+      CSC_IDENTITY_AUTO_DISCOVERY: "false"
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with: { python-version: "3.12", cache: pip, cache-dependency-path: pyproject.toml }
+      - uses: actions/setup-node@v4
+        with: { node-version: 22, cache: npm, cache-dependency-path: studio/desktop/package-lock.json }
+      - uses: actions/download-artifact@v4
+        with: { name: page, path: studio/desktop/ui }
+      - run: pip install -q "../..[studio]" pyinstaller
+      - run: python engine.py
+      - run: npm ci
+      - run: npm test
+        env: { NIGHTSKILL_TEST_CHANNEL: chrome }
+      - run: npm run build -- --${{ runner.os == 'Windows' && 'win' || runner.os == 'macOS' && 'mac' || 'linux' }}
+      - name: Start it and walk through it
+        run: ${{ runner.os == 'Linux' && 'xvfb-run -a' || '' }} node test/e2e.cjs "${{ matrix.program }}" shots
+      - name: The Store package
+        if: runner.os == 'Windows'
+        shell: pwsh
+        run: ./test/store.ps1 (Get-ChildItem out/*.appx)[0].FullName
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with: { name: "nightskill-${{ matrix.name }}", retention-days: 14, path: "studio/desktop/out/nightskill-*.*" }
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with: { name: "shots-${{ matrix.name }}", path: studio/desktop/shots, retention-days: 14 }

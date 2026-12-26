@@ -1,0 +1,22 @@
+{
+  "name": "nightskill-desktop",
+  "productName": "nightskill",
+  "version": "0.1.0",
+  "private": true,
+  "description": "Show a boring browser job once. It runs by itself after that.",
+  "author": "Melih Unsal",
+  "homepage": "https://github.com/melih-unsal/nightskill",
+  "license": "Apache-2.0",
+  "main": "main.cjs",
+  "scripts": {
+    "start": "electron .",
+    "test": "node --test test/*.test.cjs",
+    "e2e": "node test/e2e.cjs",
+    "build": "electron-builder --publish never"
+  },
+  "devDependencies": {
+    "electron": "^45.8.2",
+    "electron-builder": "^26.18.0",
+    "playwright": "^1.63.0"
+  }
+}

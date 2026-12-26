@@ -92,6 +92,13 @@ macos = [
   "pyobjc-framework-Quartz>=10; sys_platform == 'darwin'",
   "pyobjc-framework-Cocoa>=10; sys_platform == 'darwin'",
 ]
+# The engine of the desktop app (nightskill/studio), which studio/desktop puts into the app.
+studio = [
+  "playwright>=1.49",
+  "cryptography>=41",
+  "anthropic>=0.60",
+  "openai>=1.60",
+]
 # `nightskill learn URL --lite`: web apps without Docker, in one process (nightskill/lite.py).
 # Embedded Postgres with pgvector, an in-memory Redis, the local Playwright browser, and pytest for
 # verifying the generated tools.

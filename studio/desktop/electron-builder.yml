@@ -1,0 +1,32 @@
+appId: dev.nightskill.studio
+productName: nightskill
+copyright: Melih Unsal
+directories: { output: out, buildResources: build }
+files: [main.cjs, preload.cjs, engine.cjs, keep.cjs, answers.cjs, account.cjs, ui/**, build/icon.png, build/tray*.png, package.json]
+extraResources:
+  - { from: engine/nightskill-engine, to: engine }
+asar: true
+artifactName: nightskill-${version}-${os}-${arch}.${ext}
+win:
+  target: [nsis, appx]
+  icon: build/icon.png
+nsis: { oneClick: true, perMachine: false, deleteAppDataOnUninstall: false }
+appx:
+  # The real three values come from the Store and are given by the release build; these make a package for tests.
+  identityName: nightskill.studio
+  publisher: CN=nightskill-test
+  publisherDisplayName: Melih Unsal
+  applicationId: nightskill
+  backgroundColor: "#2b2796"
+  languages: [en-US, tr-TR]
+  customManifestPath: build/appxmanifest.xml
+mac:
+  target: [dmg]
+  icon: build/icon.png
+  category: public.app-category.productivity
+  identity: "-"
+  hardenedRuntime: false
+linux:
+  target: [AppImage]
+  icon: build/icon.png
+  category: Office

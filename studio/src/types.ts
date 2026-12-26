@@ -36,7 +36,7 @@ export type Desktop = {
   pathOf(file: File): string;
   open(what: string): Promise<void>;
   copy(text: string): Promise<void>;
-  signIn(site: string): Promise<string>;
+  account(): Promise<string>;
   settings(change?: Record<string, unknown>): Promise<{ startAtLogin: boolean; key: string; version: string; platform: string }>;
   forgetKey(): Promise<void>;
 };

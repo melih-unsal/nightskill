@@ -1,0 +1,86 @@
+const { app, BrowserWindow, Menu, Tray, clipboard, dialog, ipcMain, nativeImage, net, protocol, safeStorage, session, shell } = require('electron');
+const fs = require('node:fs');
+const os = require('node:os');
+const path = require('node:path');
+const { pathToFileURL } = require('node:url');
+const { Engine, command } = require('./engine.cjs');
+const { Keep } = require('./keep.cjs');
+const { answers } = require('./answers.cjs');
+const { signIn } = require('./account.cjs');
+
+const HOME = 'app://nightskill/', SITE = 'https://nightskill-agent.web.app';
+const UI = path.join(__dirname, 'ui');
+const folder = path.join(process.env.NIGHTSKILL_DATA_DIR || path.join(os.homedir(), '.nightskill'), 'studio');
+let window = null, tray = null, engine = null, quitting = false;
+const log = text => { try { const file = path.join(folder, 'app.log'); fs.mkdirSync(folder, { recursive: true }); if (fs.existsSync(file) && fs.statSync(file).size > 1e6) fs.renameSync(file, `${file}.1`); fs.appendFileSync(file, `${new Date().toISOString()} ${text}\n`); } catch { /* no log */ } };
+
+if (process.env.NIGHTSKILL_DATA_DIR) app.setPath('userData', path.join(process.env.NIGHTSKILL_DATA_DIR, 'window'));
+protocol.registerSchemesAsPrivileged([{ scheme: 'app', privileges: { standard: true, secure: true, supportFetchAPI: true } }]);
+if (!app.requestSingleInstanceLock()) app.quit();
+else app.whenReady().then(start);
+app.on('second-instance', show);
+app.on('activate', show);
+app.on('window-all-closed', () => { /* it stays in the tray for what runs by itself */ });
+app.on('before-quit', async e => { if (quitting) return; e.preventDefault(); quitting = true; await engine?.end(); app.quit(); });
+
+// What an agent starts. A Store app moves with each version, so there it is the name that Windows keeps for it (see appxmanifest.xml).
+const forAgents = () => process.windowsStore ? ['nightskill-engine.exe', 'mcp'] : [...command(process.resourcesPath), 'mcp'];
+
+const POLICY = "default-src 'self'; style-src 'self' 'unsafe-inline'; font-src 'self' data:; img-src 'self' data: https://*.googleusercontent.com; " +
+  "connect-src 'self' https://*.googleapis.com https://eu.i.posthog.com https://nightskill-agent.web.app; object-src 'none'; base-uri 'none'; frame-src 'none'; form-action 'none'";
+
+function start() {
+  protocol.handle('app', async request => {
+    const asked = decodeURIComponent(new URL(request.url).pathname), file = path.join(UI, asked === '/' ? 'index.html' : asked);
+    if (!file.startsWith(UI + path.sep)) return new Response('', { status: 404 });
+    const found = await net.fetch(pathToFileURL(file).href).catch(() => new Response('', { status: 404 }));
+    const headers = new Headers(found.headers);
+    headers.set('content-security-policy', POLICY);
+    return new Response(found.body, { status: found.status, headers });
+  });
+  session.defaultSession.setPermissionRequestHandler((_, what, answer) => answer(what === 'clipboard-sanitized-write'));
+
+  const keep = new Keep(folder, safeStorage);
+  engine = new Engine(command(process.resourcesPath), { env: { NIGHTSKILL_STUDIO_COMMAND: JSON.stringify(forAgents()) }, log, tell: event => { desk.heard(event); window?.webContents.send('event', event); } });
+  const desk = answers({ engine, keep });
+  const from = handler => (event, ...args) => { if (new URL(event.senderFrame.url).origin !== new URL(HOME).origin) throw new Error('not from the app'); return handler(...args); };
+  const handle = (name, handler) => ipcMain.handle(name, from(handler));
+
+  handle('ask', q => desk.ask(q));
+  handle('account', () => signIn({ site: SITE, open: url => shell.openExternal(url) }));
+  handle('pick-table', async () => (await dialog.showOpenDialog(window, { properties: ['openFile'], filters: [{ name: 'CSV, Excel', extensions: ['csv', 'xlsx', 'xlsm', 'tsv'] }] })).filePaths[0] || '');
+  handle('open', async file => { if (typeof file === 'string' && /\.(csv|tsv|xlsx)$/i.test(file) && fs.existsSync(file)) await shell.openPath(file); });
+  handle('copy', text => clipboard.writeText(String(text)));
+  handle('forget-key', () => keep.forgetKey());
+  handle('settings', (change = {}) => {
+    if (typeof change.lang === 'string') { keep.save({ lang: change.lang }); menu(change.lang); }
+    if (typeof change.startAtLogin === 'boolean') {
+      if (process.windowsStore) shell.openExternal('ms-settings:startupapps');
+      else app.setLoginItemSettings({ openAtLogin: change.startAtLogin, args: ['--hidden'] });
+    }
+    return { startAtLogin: app.getLoginItemSettings({ args: ['--hidden'] }).openAtLogin, key: keep.key() ? keep.now.provider || 'yes' : '', version: app.getVersion(), platform: process.platform };
+  });
+
+  const icon = nativeImage.createFromPath(path.join(__dirname, 'build', process.platform === 'darwin' ? 'trayTemplate.png' : 'tray.png'));
+  try { tray = new Tray(icon); tray.setToolTip('nightskill'); tray.on('click', show); menu(keep.now.lang); } catch (e) { log(`no tray: ${e}`); }
+  if (process.platform !== 'darwin') Menu.setApplicationMenu(null);
+  if (!process.argv.includes('--hidden')) show();
+}
+
+function menu(lang) {
+  const [open, quit] = lang === 'tr' ? ['nightskill\'i a\u00e7', '\u00c7\u0131k'] : ['Open nightskill', 'Quit'];
+  tray?.setContextMenu(Menu.buildFromTemplate([{ label: open, click: show }, { type: 'separator' }, { label: quit, click: () => app.quit() }]));
+}
+
+function show() {
+  if (window) { if (window.isMinimized()) window.restore(); window.show(); return window.focus(); }
+  if (!app.isReady() || quitting) return;
+  window = new BrowserWindow({ width: 1280, height: 840, minWidth: 380, minHeight: 520, backgroundColor: '#2b2796', title: 'nightskill', icon: path.join(__dirname, 'build', 'icon.png'),
+    webPreferences: { preload: path.join(__dirname, 'preload.cjs'), contextIsolation: true, sandbox: true, nodeIntegration: false } });
+  window.webContents.setWindowOpenHandler(({ url }) => { if (/^https:\/\//.test(url)) shell.openExternal(url); return { action: 'deny' }; });
+  window.webContents.on('will-navigate', (event, url) => { if (!url.startsWith(HOME)) event.preventDefault(); });
+  // The window goes, the app stays in the tray, if there is one.
+  window.on('close', event => { if (!quitting && tray) { event.preventDefault(); window.hide(); } });
+  window.on('closed', () => { window = null; if (!tray) app.quit(); });
+  window.loadURL(HOME);
+}

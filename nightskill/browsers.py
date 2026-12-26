@@ -21,10 +21,11 @@ def order() -> list[str]:
 
 
 async def launch(playwright: Any, headless: bool, args: list[str] | None = None) -> Any:
-    """Starts the first one that is there, and remembers which one that was."""
+    """Starts the first one that is there, and remembers which one that was. NIGHTSKILL_BROWSER names one: "msedge", or the path of a program."""
     for channel in order():
         try:
-            browser = await playwright.chromium.launch(headless=headless, channel=channel, args=args or [])
+            which = {"executable_path": channel} if "/" in channel or "\\" in channel else {"channel": channel}
+            browser = await playwright.chromium.launch(headless=headless, args=args or [], **which)
         except Exception as exc:  # noqa: BLE001 - only "it is not there" leads on to the next one
             if not any(sign in str(exc) for sign in ("Executable doesn't exist", "is not found at", "Unsupported chromium channel")):
                 raise
