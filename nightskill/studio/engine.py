@@ -27,7 +27,7 @@ class Engine:
     def __init__(self, send: Any) -> None:
         self.send, self.runner = send, runs.Runner(send)
         self.shower: shown.Shower | None = None
-        self.shown_since, self._live = 0.0, None
+        self.shown_since, self.said = 0.0, None
 
     async def answer(self, question: dict[str, Any]) -> None:
         ident = question.get("id")
@@ -39,7 +39,7 @@ class Engine:
             self.send({"id": ident, "ok": True, "data": await data if asyncio.iscoroutine(data) else data})
         except Exception as exc:  # noqa: BLE001 - one question never ends the engine
             said = f"{exc.args[0]!r} is missing" if isinstance(exc, KeyError) and exc.args else str(exc) or type(exc).__name__
-            self.send({"id": ident, "ok": False, "error": said[:1000], "problem": runs.kind_of(exc), "expected": isinstance(exc, EXPECTED)})
+            self.send({"id": ident, "ok": False, "error": said[:1000], "problem": getattr(exc, "problem", "") or runs.kind_of(exc), "expected": isinstance(exc, EXPECTED)})
 
     # Flows
 
@@ -139,6 +139,37 @@ class Engine:
             await shower.stop()
         return shower is not None
 
+    # Saying it, with the person's own key
+
+    async def do_key_check(self, q: dict[str, Any]) -> dict[str, str]:
+        from nightskill.studio import ask
+
+        return await ask.check(str(q["key"]), str(q.get("provider") or ""))
+
+    async def do_say(self, q: dict[str, Any]) -> dict[str, Any]:
+        from nightskill.studio import ask
+
+        if self.said is not None:
+            raise ValueError("another task is being done")
+        said = ask.Said(self.send, str(q["key"]), str(q.get("provider") or ""), str(q.get("model") or ""))
+        task = asyncio.ensure_future(said.run(str(q["words"])[:8000]))
+        self.said = (said, task)
+        try:
+            out = await task
+        except asyncio.CancelledError:
+            if not task.cancelled():
+                raise
+            return {"flow": "", "text": "", "stopped": True}
+        finally:
+            self.said = None
+        return {**out, "flow": F.shown(W.load(out["flow"])) if out["flow"] else None}
+
+    def do_say_reply(self, q: dict[str, Any]) -> bool:
+        return self.said is not None and self.said[0].reply(str(q["text"])[:4000])
+
+    def do_say_stop(self, q: dict[str, Any]) -> bool:
+        return self.said is not None and self.said[1].cancel()
+
     # Running it
 
     async def do_run(self, q: dict[str, Any]) -> dict[str, Any]:
@@ -230,6 +261,28 @@ class Engine:
 
         return F.shown(share.keep(share.get(str(q["source"]).strip())))
 
+    # Agents
+
+    def do_agents(self, q: dict[str, Any]) -> list[dict[str, Any]]:
+        from nightskill.studio import connect
+
+        return connect.found()
+
+    async def do_agent_connect(self, q: dict[str, Any]) -> dict[str, Any]:
+        from nightskill.studio import connect
+
+        return await asyncio.to_thread(connect.connect, str(q["agent"]))
+
+    async def do_agent_disconnect(self, q: dict[str, Any]) -> dict[str, Any]:
+        from nightskill.studio import connect
+
+        return await asyncio.to_thread(connect.disconnect, str(q["agent"]))
+
+    def do_agent_text(self, q: dict[str, Any]) -> str:
+        from nightskill.studio import connect
+
+        return connect.snippet(str(q.get("agent") or ""))
+
     async def close(self) -> None:
         await self.do_record_cancel({})
         await self.runner.close()
@@ -249,38 +302,64 @@ def _state() -> list[tuple[str, float]]:
     return out
 
 
-async def serve() -> None:
-    out = os.fdopen(os.dup(1), "w", encoding="utf-8")
-    os.dup2(2, 1)  # a line that some library prints must not be taken for an answer
-    lock, loop, inbox = threading.Lock(), asyncio.get_running_loop(), asyncio.Queue()
+def pipe() -> Any:
+    """What writes one JSON object a line to the other side. A line that some library prints must not be taken for one."""
+    out, lock = os.fdopen(os.dup(1), "w", encoding="utf-8", newline="\n"), threading.Lock()
+    os.dup2(2, 1)
+    sys.stdout = sys.stderr
 
     def send(what: dict[str, Any]) -> None:
         with lock, contextlib.suppress(OSError):
             out.write(json.dumps(what, ensure_ascii=False, default=str) + "\n")
             out.flush()
+    return send
+
+
+async def lines_of(stream: Any) -> Any:
+    """The lines of the other side, until it goes away."""
+    loop, inbox = asyncio.get_running_loop(), asyncio.Queue()
 
     def listen() -> None:
-        for raw in sys.stdin.buffer:
-            loop.call_soon_threadsafe(inbox.put_nowait, raw)
-        loop.call_soon_threadsafe(inbox.put_nowait, None)
+        with contextlib.suppress(RuntimeError):  # the loop is closed already
+            for raw in stream:
+                loop.call_soon_threadsafe(inbox.put_nowait, raw)
+            loop.call_soon_threadsafe(inbox.put_nowait, None)
     threading.Thread(target=listen, daemon=True).start()
+    while (raw := await inbox.get()) is not None:
+        yield raw
+
+
+async def serve() -> None:
+    from nightskill.studio.agent import live_file
+
+    send = pipe()
     engine = Engine(send)
 
     async def look_around() -> None:
-        """Flows that an agent or a command made, and what is due."""
-        flows, n = await asyncio.to_thread(_state), 0
+        """Flows that an agent or a command made, what an agent does right now, and what is due."""
+        flows, n, at = await asyncio.to_thread(_state), 0, live_file().stat().st_size if live_file().exists() else 0
         while True:
-            await asyncio.sleep(2)
+            await asyncio.sleep(0.5)
             n += 1
-            if (now := await asyncio.to_thread(_state)) != flows:
+            with contextlib.suppress(OSError, ValueError):
+                size = live_file().stat().st_size
+                if size != at:
+                    with live_file().open("rb") as f:
+                        f.seek(at if size > at else 0)
+                        new = f.read()
+                    whole = new[:new.rfind(b"\n") + 1]
+                    at = (at if size > at else 0) + len(whole)
+                    for line in whole.splitlines():
+                        send({"event": "live", **json.loads(line)})
+            if n % 4 == 0 and (now := await asyncio.to_thread(_state)) != flows:
                 flows = now
                 send({"event": "flows"})
-            if n % 10 == 0:
+            if n % 40 == 0:
                 with contextlib.suppress(Exception):
                     await engine.tick()
     around, work = asyncio.ensure_future(look_around()), set()
     send({"event": "ready"})
-    while (raw := await inbox.get()) is not None:
+    async for raw in lines_of(sys.stdin.buffer):
         try:
             question = json.loads(raw)
         except ValueError:
