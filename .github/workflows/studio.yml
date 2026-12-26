@@ -45,7 +45,7 @@ jobs:
           - { on: windows-latest, name: windows, program: "out/win-unpacked/nightskill.exe" }
           - { on: macos-latest, name: mac-arm64, program: "out/mac-arm64/nightskill.app/Contents/MacOS/nightskill" }
           - { on: macos-15-intel, name: mac-intel, program: "out/mac/nightskill.app/Contents/MacOS/nightskill" }
-          - { on: ubuntu-latest, name: linux, program: "out/linux-unpacked/nightskill-desktop" }
+          - { on: ubuntu-latest, name: linux, program: "/opt/nightskill/nightskill-desktop" }
     runs-on: ${{ matrix.on }}
     timeout-minutes: 30
     defaults:
@@ -66,6 +66,11 @@ jobs:
       - run: npm test
         env: { NIGHTSKILL_TEST_CHANNEL: chrome }
       - run: npm run build -- --${{ runner.os == 'Windows' && 'win' || runner.os == 'macOS' && 'mac' || 'linux' }}
+      # Installed the way a person does it, so the package itself is tried, and the sandbox of the browser inside it, too.
+      - if: runner.os == 'Linux'
+        run: |
+          sudo apt-get install -y ./out/*.deb
+          xvfb-run -a bash -c '/opt/nightskill/nightskill-desktop & sleep 10; p=$(pgrep -f "^/opt/nightskill/[n]ightskill-desktop --type=renderer" | head -1); grep "Seccomp:.2" "/proc/$p/status"; ok=$?; kill %1; wait; exit $ok'
       - name: Start it and walk through it
         run: ${{ runner.os == 'Linux' && 'xvfb-run -a' || '' }} node test/e2e.cjs "${{ matrix.program }}" shots
       - name: The Store package
@@ -103,6 +108,6 @@ jobs:
         run: |
           tag=app-v$(jq -r .version studio/desktop/package.json)
           cd packages && rm -f *.appx *.blockmap && ls -l
-          sha256sum *.exe *.dmg *.AppImage > SHA256SUMS.txt
-          gh release create "$tag" *.exe *.dmg *.AppImage SHA256SUMS.txt --repo "$GITHUB_REPOSITORY" --target "$GITHUB_SHA" --latest=false \
+          sha256sum *.exe *.dmg *.deb *.AppImage > SHA256SUMS.txt
+          gh release create "$tag" *.exe *.dmg *.deb *.AppImage SHA256SUMS.txt --repo "$GITHUB_REPOSITORY" --target "$GITHUB_SHA" --latest=false \
             --title "nightskill app ${tag#app-v}" --notes-file ../studio/desktop/release.md

@@ -5,7 +5,8 @@ The nightskill app, for people who never open a terminal. Show it a job in the b
 | Windows | the one that ends in `win-x64.exe` |
 | Mac with an Apple chip | `mac-arm64.dmg` |
 | Mac with an Intel chip | `mac-x64.dmg` |
-| Linux | `linux-x86_64.AppImage` |
+| Ubuntu | `linux-amd64.deb` |
+| Another Linux | `linux-x86_64.AppImage` |
 
 These packages are not signed by Microsoft or Apple yet, so the computer asks once if you trust them. [How to open it, and what the app does](https://nightskill.web.app/docs/app/)
 

@@ -30,6 +30,11 @@ mac:
   identity: "-"
   hardenedRuntime: false
 linux:
-  target: [AppImage]
+  # Ubuntu opens the .deb with a double click and puts the app in its menu. The AppImage is for the other ones.
+  target: [deb, AppImage]
+  syncDesktopName: true
   icon: build/icon.png
   category: Office
+  synopsis: Show a browser job once, and it runs by itself after that
+deb:
+  maintainer: Melih Unsal <melih-unsal@users.noreply.github.com>
