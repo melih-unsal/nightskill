@@ -13,6 +13,7 @@ from pathlib import Path
 from typing import Any
 
 MEDIA = os.environ.get("NIGHTSKILL_MEDIA", "")
+APP = os.environ.get("NIGHTSKILL_APP", "")  # the newest app that people can get, e.g. 1.0.1
 KINDS = r"\.(?:mp4|gif|png|jpe?g|webm|webp)"
 LINK = re.compile(r"((?:src|href|poster|content)=\"|\"image\": \")([^\"#?]+" + KINDS + r")(?=[\"#?])")
 SCRIPT = re.compile(r"<script>(.*?)</script>", re.S)
@@ -47,6 +48,10 @@ def outside(html: str, base: str) -> str:
         scripts[name] = m[1]
         return f'<script src="{base}/assets/own/{name}"></script>'
     return SCRIPT.sub(named, html)
+
+
+def on_page_markdown(markdown: str, **_: Any) -> str:
+    return re.sub(r"(/app-v|/nightskill-)\d+\.\d+\.\d+", rf"\g<1>{APP}", markdown) if APP else markdown
 
 
 def on_post_page(output: str, page: Any, config: Any) -> str:
