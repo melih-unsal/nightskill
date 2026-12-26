@@ -8,7 +8,9 @@ export const NAME = 'nightskill';
 
 const event = (name, { math = 'dau', ...where } = {}) => ({ kind: 'EventsNode', event: name, name, math,
   properties: Object.entries(where).map(([key, value]) => ({ key, value: Array.isArray(value) ? value : [value], operator: 'exact', type: 'event' })) });
-const view = source => ({ kind: 'InsightVizNode', source: { filterTestAccounts: false, ...source } });
+// Only what a published app or the web app sent. Tests have no version.
+const REAL = '^(web|[1-9])';
+const view = source => ({ kind: 'InsightVizNode', source: { filterTestAccounts: false, properties: [{ key: 'version', value: REAL, operator: 'regex', type: 'event' }], ...source } });
 const trend = (series, more = {}) => view({ kind: 'TrendsQuery', series, interval: 'week', dateRange: { date_from: '-90d' }, ...more });
 const split = (series, by, days = '-30d') => view({ kind: 'TrendsQuery', series, interval: 'day', dateRange: { date_from: days }, breakdownFilter: { breakdown: by, breakdown_type: 'event' }, trendsFilter: { display: 'ActionsBarValue' } });
 const funnel = (series, days = 14) => view({ kind: 'FunnelsQuery', series, dateRange: { date_from: '-30d' }, funnelsFilter: { funnelWindowInterval: days, funnelWindowIntervalUnit: 'day', funnelVizType: 'steps' } });
@@ -59,10 +61,10 @@ const COUNTS = `select if(timestamp >= now() - interval 7 day, 'now', 'before') 
   uniqIf(person_id, event = 'welcome_done') as fresh, uniqIf(person_id, event = 'app_opened' and properties.surface = 'desktop') as open,
   uniqIf(person_id, event = 'flow_made') as taught, uniqIf(person_id, event = 'run_ended' and properties.result in ('done', 'partly')) as ran,
   countIf(event = 'run_ended') as runs, countIf(event = 'run_ended' and properties.result in ('failed', 'unsure')) as bad, uniqIf(person_id, event = 'download_clicked') as downloads
-  from events where timestamp >= now() - interval 14 day group by week`;
+  from events where match(properties.version, '${REAL}') and timestamp >= now() - interval 14 day group by week`;
 const WORST = `select properties.step_kind as step, properties.problem as problem, count() as times from events
-  where event = 'run_ended' and properties.result in ('failed', 'unsure') and timestamp >= now() - interval 7 day group by step, problem order by times desc limit 3`;
-const HEARD = `select properties.how_heard as source, uniq(person_id) as people from events where event = 'welcome_done' and timestamp >= now() - interval 7 day group by source order by people desc limit 5`;
+  where match(properties.version, '${REAL}') and event = 'run_ended' and properties.result in ('failed', 'unsure') and timestamp >= now() - interval 7 day group by step, problem order by times desc limit 3`;
+const HEARD = `select properties.how_heard as source, uniq(person_id) as people from events where match(properties.version, '${REAL}') and event = 'welcome_done' and timestamp >= now() - interval 7 day group by source order by people desc limit 5`;
 
 export async function week(ask) {
   const rows = async query => { const said = await ask('POST', '/query/', { query: { kind: 'HogQLQuery', query } }); return said.results.map(r => Object.fromEntries(r.map((v, n) => [said.columns[n], v]))); };
