@@ -27,7 +27,8 @@
     <rescap:Capability Name="unvirtualizedResources" />
   </Capabilities>
   <Applications>
-    <Application Id="${applicationId}" Executable="${executable}" EntryPoint="Windows.FullTrustApplication">
+    <Application Id="${applicationId}" Executable="${executable}" EntryPoint="Windows.FullTrustApplication" desktop4:SupportsMultipleInstances="true">
+      <!-- Several, since each assistant has an engine of its own. The window itself is only there once: main.cjs sees to that. -->
       <uap:VisualElements BackgroundColor="${backgroundColor}" DisplayName="${displayName}" Square150x150Logo="${square150x150Logo}" Square44x44Logo="${square44x44Logo}" Description="${description}">
         ${defaultTile}
       </uap:VisualElements>
