@@ -1,0 +1,64 @@
+"""A small site for the Studio tests: a sign-in, a customer form with a list, a rate page, and a link that opens a window."""
+
+from __future__ import annotations
+
+import html
+import threading
+from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
+from urllib.parse import parse_qs, urlparse
+
+FORM = """<h1>Add customer</h1><form method=post action=/save><label for=n>Name:</label><input id=n name=name>
+<label>Email: <input name=email type=email></label><input name=city placeholder="City">
+<label for=s>Status:</label><select id=s name=status><option>New</option><option>Lead</option></select>
+<label><input type=checkbox name=vip> VIP</label> <button>Save</button></form>"""
+
+
+class Site:
+    def __init__(self, login: bool = False) -> None:
+        self.saved: list[dict[str, str]] = []
+        self.rate, self.login = "0.89", login
+        site = self
+
+        class Handler(BaseHTTPRequestHandler):
+            def log_message(self, *_: object) -> None:
+                pass
+
+            def page(self, body: str, status: int = 200, **headers: str) -> None:
+                raw = f"<!doctype html><meta charset=utf-8><title>Test</title><body>{body}".encode()
+                self.send_response(status)
+                self.send_header("content-type", "text/html; charset=utf-8")
+                self.send_header("content-length", str(len(raw)))
+                for k, v in headers.items():
+                    self.send_header(k.replace("_", "-"), v)
+                self.end_headers()
+                self.wfile.write(raw)
+
+            def do_GET(self) -> None:
+                path = urlparse(self.path).path
+                if site.login and "in=1" not in self.headers.get("cookie", "") and path != "/login":
+                    return self.page("", 302, location="/login")
+                pages = {
+                    "/login": "<form method=post action=/login><label>User <input name=u></label><label>Password <input type=password name=p></label><button>Sign in</button></form>",
+                    "/": "<a href=/add>Add customer</a> <a href=/rates target=_blank>Rates</a> <a href=/list>List</a>",
+                    "/add": FORM,
+                    "/rates": f"<h1>Rates</h1><table><tr><th>Currency<th>Rate<tr><td>Euro<td>{site.rate}<tr><td>Pound<td>0.77</table>",
+                    "/list": "<h1>Customers</h1><ul>" + "".join(f"<li>{html.escape(c['name'])} <button aria-label='Delete {html.escape(c['name'])}'>x</button></li>" for c in site.saved) + "</ul>",
+                }
+                self.page(pages.get(path, "nothing here"), 200 if path in pages else 404)
+
+            def do_POST(self) -> None:
+                data = {k: v[0] for k, v in parse_qs(self.rfile.read(int(self.headers["content-length"])).decode()).items()}
+                if self.path == "/login":
+                    good = data.get("u") == "ada" and data.get("p") == "open sesame"
+                    return self.page("", 302, location="/", set_cookie="in=1; Path=/") if good else self.page("Wrong password", 200)
+                if not data.get("name"):
+                    return self.page("<p>Name is required</p>" + FORM)
+                site.saved.append(data)
+                self.page(f"<div role=status>Customer {html.escape(data['name'])} was added successfully.</div>{FORM}")
+
+        self.server = ThreadingHTTPServer(("127.0.0.1", 0), Handler)
+        self.url = f"http://127.0.0.1:{self.server.server_port}"
+        threading.Thread(target=self.server.serve_forever, daemon=True).start()
+
+    def close(self) -> None:
+        self.server.shutdown()

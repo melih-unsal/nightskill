@@ -51,7 +51,7 @@ def ready(job: W.WebJob, examples: bool | None = None) -> tuple[W.WebJob, list[s
     something, since they are often about a person. `examples` decides it otherwise."""
     notes = []
     keep = not changes(job) if examples is None else examples
-    out = replace(job, was={}, tried=False, shared="")
+    out = replace(job, was={}, tried=False, shared="", by="")
     if not keep:
         out = _without_examples(out)
         if job.inputs:
@@ -193,14 +193,14 @@ def check(data: Any) -> W.WebJob:
     _need(data.get("kind", "web") == "web", "only jobs in websites can be shared")
     _texts(data)
     job = W.from_dict(data) if {"name", "description", "site"} <= data.keys() else None
-    _need(job and all(isinstance(getattr(job, k), str) for k in ("name", "description", "site", "answer", "line")), "name, description or site is missing")
+    _need(job and all(isinstance(getattr(job, k), str) for k in ("name", "description", "site", "answer", "line", "title", "by")), "name, description or site is missing")
     _need(re.fullmatch(r"[A-Za-z0-9][A-Za-z0-9_-]{0,63}", job.name), "its name")
     _need(re.fullmatch(r"[\w.-]+(:\d+)?", job.site), "its site")
     _need(0 < len(job.steps) <= MAX_STEPS and all(isinstance(s, str) for s in job.steps), "its steps")
     _need(all(isinstance(getattr(job, k), bool) for k in ("acts", "slow")), "acts or slow")
     _inputs(job)
     # In one line each: a text with several could look like more lines of what is shown before the first run.
-    job = replace(job, description=" ".join(job.description.split()), inputs={
+    job = replace(job, description=" ".join(job.description.split()), title=" ".join(job.title.split())[:120], inputs={
         n: {**v, **({"description": " ".join(v["description"].split())} if "description" in v else {})} for n, v in job.inputs.items()})
     for n, line in enumerate(job.steps, 1):
         _step(job, line, f"step {n}")
@@ -241,8 +241,8 @@ def _texts(value: Any, depth: int = 0) -> None:
 def _inputs(job: W.WebJob) -> None:
     _need(isinstance(job.inputs, dict) and len(job.inputs) <= MAX_INPUTS, "its inputs")
     for name, v in job.inputs.items():
-        _need(re.fullmatch(r"[A-Za-z]\w{0,63}", name) and isinstance(v, dict) and v.keys() <= {"description", "example", "list"}, "its inputs")
-        _need(isinstance(v.get("description", ""), str) and isinstance(v.get("list", False), bool), f"its input {name}")
+        _need(re.fullmatch(r"[A-Za-z]\w{0,63}", name) and isinstance(v, dict) and v.keys() <= {"description", "example", "list", "label"}, "its inputs")
+        _need(isinstance(v.get("description", ""), str) and isinstance(v.get("label", ""), str) and isinstance(v.get("list", False), bool), f"its input {name}")
         example = v.get("example", "")
         _need(all(isinstance(e, str) for e in example) if v.get("list") and isinstance(example, list) else isinstance(example, str), f"its input {name}")
 
@@ -342,7 +342,7 @@ def steps(job: W.WebJob) -> list[str]:
 
 def same(a: W.WebJob, b: W.WebJob) -> bool:
     """Whether they do the same: what helped a run here, and where it came from, does not count."""
-    return replace(a, fixes=[], shared="", tried=False, was={}) == replace(b, fixes=[], shared="", tried=False, was={})
+    return replace(a, fixes=[], shared="", tried=False, was={}, by="") == replace(b, fixes=[], shared="", tried=False, was={}, by="")
 
 
 def keep(job: W.WebJob) -> W.WebJob:
