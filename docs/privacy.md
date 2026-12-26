@@ -34,11 +34,17 @@ An account is only there for the web app. It is kept at Google Firebase and hold
 
 Nobody but you can read this through the app. The people who run nightskill can reach the database, and do so only to keep it working.
 
-**Delete it:** Settings, Account, Delete account. All of it goes at once. Signing out on a computer takes away what that computer stored.
+The people who run nightskill also see how many accounts there are and when each was last used.
+
+Google handles the sign-in in the United States. It keeps the IP address of a sign-in for a few weeks.
+
+**Delete it:** Settings, Account, Delete account. All of it leaves the app at once, and the backups of Google within 180 days. Signing out on a computer
+takes away what that computer stored.
 
 ## When you help to make it better
 
-The app asks at the first start, and counts nothing before you say yes. You can change your mind in Settings at any time. What is counted, with a random number
+The app asks at the first start. If you leave it off, it asks once more after your first run that worked, and never again. The web app asks once. Nothing is
+counted before you say yes, and you can change your mind in Settings at any time. nightskill works the same either way. What is counted, with a random number
 in place of your name:
 
 - which parts of the app are used: teaching started, a flow made, a run ended, a schedule set
@@ -48,13 +54,18 @@ in place of your name:
 - the app's version, the operating system and the language
 
 Never: what you type, keys, passwords, tables, what a flow read, pictures of your screen, addresses of pages, your e-mail address. The app sends only what is in
-[this list](https://github.com/melih-unsal/nightskill/blob/main/studio/src/analytics.ts). The numbers are kept at PostHog in the EU, without your IP address.
+[this list](https://github.com/melih-unsal/nightskill/blob/main/studio/src/analytics.ts). The numbers are kept at PostHog in the EU for one year, without your IP address. They are there
+to see what to repair and how many people use nightskill. They are not sold, and not used for ads.
+
+Settings shows your random number. Send it to the address below and what was counted under it is deleted. Without it nobody can tell which counts are yours.
 
 ## Links that you share
 
 A shared link holds the flow itself after the `#`, which a browser does not send to a server. Whoever has the link can see the steps.
 
 ## Your rights and questions
+
+What is in your account is used because you asked for the account. What is counted is used because you said yes, and only as long as you do.
 
 nightskill is made by Melih Unsal. You can ask what is stored about you, have it corrected or deleted, and complain to the data protection authority of
 your country. Write to [melihunsal.ai@gmail.com](mailto:melihunsal.ai@gmail.com).
@@ -70,12 +81,18 @@ Asistanın öğretirse o da çalıştığı sayfaları görür. Göstererek öğ
 **Giriş yaparsan:** hesap yalnızca web uygulaması içindir ve Google Firebase'de tutulur. İçinde adın ve e-posta adresin, bilgisayarının adı, akışların
 (açtıkları siteler, düğme ve alan adları, sabit yaptığın değerler) ve son 60 çalıştırman (hangi akış, ne zaman, oldu mu) ve
 kendi kendine çalışma saatlerin bulunur. Akışın okudukları yalnızca
-sen açarsan gider. Web'den başlattığın bir çalıştırmada yazdıkların iş bitince silinir. Ayarlar, Hesap, Hesabı sil dersen hepsi hemen silinir.
+sen açarsan gider. Web'den başlattığın bir çalıştırmada yazdıkların iş bitince silinir. nightskill'i yapanlar
+kaç hesap olduğunu ve her birinin en son ne zaman kullanıldığını da görür. Girişi Google Amerika Birleşik Devletleri'nde işler ve giriş yapılan IP adresini
+birkaç hafta tutar. Ayarlar, Hesap, Hesabı sil dersen hepsi uygulamadan hemen, Google'ın yedeklerinden 180 gün içinde silinir.
 
-**Geliştirmeye yardım edersen:** uygulama ilk açılışta sorar, evet demeden hiçbir şey sayılmaz, istediğin an kapatabilirsin. Adın yerine rastgele bir numarayla
+**Geliştirmeye yardım edersen:** uygulama ilk açılışta sorar. Kapalı bırakırsan ilk başarılı çalıştırmandan sonra bir kez daha sorar, sonra bir daha sormaz.
+Web uygulaması bir kez sorar. Evet demeden hiçbir şey sayılmaz, istediğin an kapatabilirsin; nightskill iki durumda da aynı çalışır. Adın yerine rastgele bir numarayla
 hangi bölümlerin kullanıldığı, işin olup olmadığı, hangi tür adımın aksadığı, sitenin türü ("CRM" gibi, adı asla), kısa sorulara cevapların, sürüm, işletim
 sistemi ve dil gönderilir. Yazdıkların, anahtarların, şifrelerin, tabloların, ekran görüntün, sayfa adresleri ve e-posta adresin asla gönderilmez. Sayılar AB'deki
-PostHog'da durur, IP adresin kaydedilmez.
+PostHog'da bir yıl durur, IP adresin kaydedilmez. Neyin düzeltileceğini ve nightskill'i kaç kişinin kullandığını görmek içindir; satılmaz, reklamda
+kullanılmaz. Rastgele numaran Ayarlar'da yazar: aşağıdaki adrese gönderirsen o numarayla sayılanlar silinir.
+
+**Neden işlenir:** hesabındakiler hesabı istediğin için, sayımlar evet dediğin için ve yalnızca evet dediğin sürece işlenir.
 
 **Hakların:** hakkında ne tutulduğunu sorabilir, düzeltilmesini ya da silinmesini isteyebilir, Kişisel Verileri Koruma Kurumuna şikâyette bulunabilirsin.
 nightskill'i Melih Unsal yapar. Yazmak için: [melihunsal.ai@gmail.com](mailto:melihunsal.ai@gmail.com).
