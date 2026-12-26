@@ -16,16 +16,18 @@ import { DOCS } from '../site';
 import { PRIVACY } from './Settings';
 
 // Set when a version is out: where the app can be had.
-const GET: { windows?: string; mac?: string } = { windows: import.meta.env.VITE_GET_WINDOWS, mac: import.meta.env.VITE_GET_MAC };
+const GET = { windows: import.meta.env.VITE_GET_WINDOWS, mac: import.meta.env.VITE_GET_MAC, ubuntu: import.meta.env.VITE_GET_UBUNTU } as { windows?: string; mac?: string; ubuntu?: string };
 const OPEN = `${DOCS}app/#get-it`, HELP = `${DOCS}app/`, DEVELOPERS = `${DOCS}developers/`;
 
-const onMac = /mac/i.test(navigator.platform || '');
+const here = /mac/i.test(navigator.platform || '') ? 'mac' : /linux/i.test(navigator.platform || '') && !/android/i.test(navigator.userAgent) ? 'ubuntu' : 'windows';
 
 export function Get() {
   const t = useText();
-  if (!GET.windows && !GET.mac) return <p className="note">{t('web.soon')}</p>;
-  const all = ([['windows', GET.windows, t('web.windows')], ['mac', GET.mac, t('web.mac')]] as const).filter(x => x[1]);
-  return <><div className="buttons">{(onMac ? [...all].reverse() : all).map(([system, href, label], n) => <a key={system} className={`button large ${n ? '' : 'main'}`} href={href} onClick={() => count('download_clicked', { system })}><Download size={19} />{label}</a>)}</div>
+  if (!GET.windows && !GET.mac && !GET.ubuntu) return <p className="note">{t('web.soon')}</p>;
+  const all = ([['windows', GET.windows, t('web.windows')], ['mac', GET.mac, t('web.mac')], ['ubuntu', GET.ubuntu, t('web.ubuntu')]] as const).filter(x => x[1]);
+  // The one for this computer comes first.
+  all.sort((a, b) => Number(b[0] === here) - Number(a[0] === here));
+  return <><div className="buttons">{all.map(([system, href, label], n) => <a key={system} className={`button large ${n ? '' : 'main'}`} href={href} onClick={() => count('download_clicked', { system })}><Download size={19} />{label}</a>)}</div>
     <p className="open"><a href={OPEN}>{t('web.first')}</a></p></>;
 }
 
