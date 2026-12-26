@@ -1,7 +1,8 @@
 {
   "name": "nightskill-desktop",
   "productName": "nightskill",
-  "version": "1.0.1",
+  "desktopName": "nightskill-desktop.desktop",
+  "version": "1.0.2",
   "private": true,
   "description": "Show a boring browser job once. It runs by itself after that.",
   "author": "Melih Unsal",

@@ -10,7 +10,7 @@ const { walk } = require('./walk.cjs');
 const [program, shots = ''] = process.argv.slice(2);
 const data = fs.mkdtempSync(path.join(os.tmpdir(), 'nightskill-'));
 const env = { ...process.env, NIGHTSKILL_DATA_DIR: data };
-const args = process.platform === 'linux' ? ['--no-sandbox'] : [];
+const args = process.platform === 'linux' && !program.startsWith('/opt/') ? ['--no-sandbox'] : []; // the installed package brings its sandbox
 
 /** The engine in the app speaks to an agent, too. */
 function tools(engine) {
