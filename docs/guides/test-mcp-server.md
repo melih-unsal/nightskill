@@ -100,7 +100,7 @@ Against a copy of the app that you throw away. If there is none, test up to the 
 
 ## Tests that nobody has to write
 
-[nightskill](../index.md), our open source project, writes MCP servers for apps, and a tool is only shipped when its test passed twice on a fresh copy of the app. Tools that send something for real are the exception: they ship untested and say so. [What such a server looks like](../outputs.md).
+[nightskill](../developers.md), our open source project, writes MCP servers for apps, and a tool is only shipped when its test passed twice on a fresh copy of the app. Tools that send something for real are the exception: they ship untested and say so. [What such a server looks like](../outputs.md).
 
 ## Read next
 

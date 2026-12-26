@@ -17,7 +17,7 @@
     })();
   </script>
   {% set own_title = (page.meta.title if page and page.meta and page.meta.title else page.title) if page else "" %}
-  {% set title = (own_title ~ " - " ~ config.site_name) if own_title and not page.is_homepage else config.site_name ~ ": your agents learn any app overnight" %}
+  {% set title = (own_title ~ " - " ~ config.site_name) if own_title and not page.is_homepage else config.site_name ~ " help and docs" %}
   {% set description = (page.meta.description if page and page.meta and page.meta.description else config.site_description) | trim %}
   {% set guide = page and page.meta and page.meta.date and page.url.startswith("guides/") %}
   {% set own_image = page.meta.image if page and page.meta and page.meta.image else "" %}
@@ -60,7 +60,7 @@
     "@context": "https://schema.org",
     "@type": "SoftwareApplication",
     "name": "nightskill",
-    "applicationCategory": "DeveloperApplication",
+    "applicationCategory": "BusinessApplication",
     "operatingSystem": "Linux, Windows, macOS",
     "description": {{ config.site_description | trim | tojson }},
     "url": "{{ config.site_url }}",

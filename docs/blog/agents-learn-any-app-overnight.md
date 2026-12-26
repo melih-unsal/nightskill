@@ -124,5 +124,5 @@ Computer use is a great fallback, but it is the wrong default. Paying a model to
 nightskill is open source under Apache 2.0. If you have an app that has no API and you wish it had one, I would love to hear how it goes, and pull requests that add new apps to the hub are very welcome.
 
 GitHub: https://github.com/melih-unsal/nightskill
-Docs: https://melih-unsal.github.io/nightskill/
+Docs: https://nightskill-agent.web.app/docs/
 PyPI: https://pypi.org/project/nightskill/

@@ -78,7 +78,7 @@ For the run. The tools for OpenRocket were learned before that, for $1.68 in 129
 
 ## The setup
 
-Claude had 31 functions for OpenRocket, such as changing a fin set, running the simulations and reading the apogee. They were made by [nightskill](../index.md), our open source tool that learns apps from their windows. OpenRocket is a Java app, and [that has its own traps](automate-java-swing-app.md).
+Claude had 31 functions for OpenRocket, such as changing a fin set, running the simulations and reading the apogee. They were made by [nightskill](../developers.md), our open source tool that learns apps from their windows. OpenRocket is a Java app, and [that has its own traps](automate-java-swing-app.md).
 
 ```bash
 pip install "nightskill[lite]"

@@ -99,7 +99,7 @@ Not this script. GnuCash can save as XML or SQLite too, with other names in it, 
 
 ## The command from the video
 
-It is made with [nightskill](../index.md), our open source tool, and the tools for HomeBank and Calc from its [hub](../hub.md):
+It is made with [nightskill](../developers.md), our open source tool, and the tools for HomeBank and Calc from its [hub](../hub.md):
 
 ```bash
 nightskill install homebank

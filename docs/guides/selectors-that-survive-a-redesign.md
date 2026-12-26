@@ -75,7 +75,7 @@ It can. The risk is case 3 from above: a guess that is wrong is worse than a sto
 
 ## How our own tool chooses
 
-[nightskill](../index.md) records what an agent does in an app and makes tools of it. For websites it takes a test id, a hand written id or the field's name when there is one, and role plus name after that. Numbered ids such as `react-select-123` are ignored. When a field was
+[nightskill](../developers.md) records what an agent does in an app and makes tools of it. For websites it takes a test id, a hand written id or the field's name when there is one, and role plus name after that. Numbered ids such as `react-select-123` are ignored. When a field was
 renamed, a small model may point to the new one, once. When the Save button was renamed, the job stops: 10 of 10 runs in our test with a renamed Save button or a missing field saved nothing. [Details](../jobs.md).
 
 ## Read next

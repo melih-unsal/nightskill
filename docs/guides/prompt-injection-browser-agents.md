@@ -98,7 +98,7 @@ It asks before a tool runs, unless you allowed it, and you can deny tools for go
 
 ## Who we are
 
-This page is from the makers of [nightskill](../index.md), an open source tool that turns what an agent did in an app into commands without a model. The example above is from there. [What it does and does not do](../safety.md).
+This page is from the makers of [nightskill](../developers.md), an open source tool that turns what an agent did in an app into commands without a model. The example above is from there. [What it does and does not do](../safety.md).
 
 ## Read next
 

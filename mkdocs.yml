@@ -1,9 +1,8 @@
 site_name: nightskill
-site_url: https://melih-unsal.github.io/nightskill/
+site_url: https://nightskill-agent.web.app/docs/
 site_description: >-
-  nightskill is an open source agent that learns any desktop or web app overnight in a sandbox and turns
-  what it learned into verified Agent Skills and an MCP server for Claude Code, Codex, Gemini CLI,
-  Copilot CLI, OpenClaw or any MCP client.
+  Show a boring job on a website once, and nightskill does it again without AI: once, for a whole table, or every morning. For
+  developers: any app, learned once, becomes tested tools for Claude Code, Codex, Cursor or any MCP client.
 site_author: Melih Ünsal
 repo_url: https://github.com/melih-unsal/nightskill
 repo_name: melih-unsal/nightskill
@@ -24,24 +23,22 @@ theme:
   custom_dir: docs/.overrides
   logo: assets/logo.svg
   favicon: assets/logo.svg
-  font:
-    text: Inter
-    code: JetBrains Mono
+  font: false  # Figtree comes from assets/fonts
   palette:
-    - media: "(prefers-color-scheme: dark)"
-      scheme: slate
-      primary: deep purple
-      accent: cyan
-      toggle:
-        icon: material/weather-sunny
-        name: Switch to light mode
     - media: "(prefers-color-scheme: light)"
       scheme: default
-      primary: deep purple
-      accent: cyan
+      primary: custom
+      accent: custom
       toggle:
         icon: material/weather-night
         name: Switch to dark mode
+    - media: "(prefers-color-scheme: dark)"
+      scheme: slate
+      primary: custom
+      accent: custom
+      toggle:
+        icon: material/weather-sunny
+        name: Switch to light mode
   features:
     - navigation.tabs
     - navigation.sections
@@ -68,6 +65,7 @@ extra_javascript:
 # Builds the Hub page from outputs/hub.json (docs/hooks/hub_page.py).
 hooks:
   - docs/hooks/hub_page.py
+  - docs/hooks/web_app.py  # fits the pages next to the web app
 
 extra:
   social:
@@ -107,8 +105,11 @@ plugins:
 
 nav:
   - Home: index.md
-  - The app: app.md
-  - Getting started:
+  - The app:
+      - app.md
+      - Privacy: privacy.md
+  - For developers:
+      - developers.md
       - Quick start: getting-started.md
       - Real runs: examples.md
       - FAQ: faq.md
@@ -181,7 +182,6 @@ nav:
   - Project:
       - Development: development.md
       - Roadmap: roadmap.md
-      - Privacy: privacy.md
   - "What's new":
       - "nightskill 0.9: do it once, then it is a tool": blog/nightskill-0-9.md
       - "nightskill 0.8: research first, then learn only what you need": blog/nightskill-0-8.md

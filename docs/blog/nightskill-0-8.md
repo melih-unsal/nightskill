@@ -127,7 +127,7 @@ nightskill init        # finds TAVILY_API_KEY or BRAVE_API_KEY, or offers DuckDu
 - **Names.** Long app names are cut at a word, not in the middle of one; names already in use do not change.
 - **Tested as you install it.** CI installs the wheel in clean environments with `[demo]` and `[lite]`, calls tools
   over MCP with no API key, and installs on Windows and macOS.
-- **A shorter README.** The details moved to the [documentation](../index.md).
+- **A shorter README.** The details moved to the [documentation](../developers.md).
 
 ## 0.8.3: WhatsApp with your account
 

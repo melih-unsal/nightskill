@@ -25,7 +25,7 @@ from urllib.parse import urlparse
 from nightskill import web_job as W
 from nightskill.js_steps import NotUnderstood, parse
 
-PAGE = "https://melih-unsal.github.io/nightskill/share/"
+PAGE = "https://nightskill-agent.web.app/docs/share/"
 VERSION = "1"
 MAX_BYTES = 200_000  # of a job, unpacked
 MAX_STEPS, MAX_INPUTS, MAX_TEXT = 200, 40, 20_000

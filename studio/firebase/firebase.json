@@ -5,7 +5,7 @@
     "ignore": ["firebase.json", "**/.*"],
     "headers": [
       { "source": "**", "headers": [
-        { "key": "Content-Security-Policy", "value": "default-src 'self'; script-src 'self' https://apis.google.com; style-src 'self' 'unsafe-inline'; font-src 'self' data:; img-src 'self' data: https://*.googleusercontent.com; connect-src 'self' https://*.googleapis.com https://eu.i.posthog.com; frame-src https://nightskill-agent.firebaseapp.com https://nightskill-agent.web.app; form-action 'self' http://127.0.0.1:*; object-src 'none'; base-uri 'none'; frame-ancestors 'none'" },
+        { "key": "Content-Security-Policy", "value": "default-src 'self'; script-src 'self' https://apis.google.com; style-src 'self' 'unsafe-inline'; font-src 'self' data:; img-src 'self' data: https://*.googleusercontent.com https://melih-unsal.github.io https://raw.githubusercontent.com; media-src 'self' https://melih-unsal.github.io; worker-src 'self' blob:; connect-src 'self' https://*.googleapis.com https://eu.i.posthog.com https://api.github.com; frame-src https://nightskill-agent.firebaseapp.com https://nightskill-agent.web.app; form-action 'self' http://127.0.0.1:*; object-src 'none'; base-uri 'none'; frame-ancestors 'none'" },
         { "key": "X-Content-Type-Options", "value": "nosniff" },
         { "key": "Referrer-Policy", "value": "strict-origin-when-cross-origin" }
       ] },

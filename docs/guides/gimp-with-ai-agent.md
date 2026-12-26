@@ -100,7 +100,7 @@ pip install "nightskill[lite]"
 nightskill install gimp-2-10
 ```
 
-That is our own open source project, [nightskill](../index.md). It has 135 tools for GIMP 2.10 now. Learning GIMP took it 2 hours 16 minutes and $2.94, once. Installing them costs nothing. They click through menus, so they are slower than Script-Fu: for 200 pictures, use way 1.
+That is our own open source project, [nightskill](../developers.md). It has 135 tools for GIMP 2.10 now. Learning GIMP took it 2 hours 16 minutes and $2.94, once. Installing them costs nothing. They click through menus, so they are slower than Script-Fu: for 200 pictures, use way 1.
 
 ## Read next
 

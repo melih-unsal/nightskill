@@ -57,7 +57,7 @@ That is JavaScript, and a good start for a script. Take care with that file: eve
 
 ## Way 3: let something watch
 
-This is the one we built, so read it with that in mind. [nightskill](../index.md) reads the sessions of Claude Code while you work and makes commands of what it did in a browser:
+This is the one we built, so read it with that in mind. [nightskill](../developers.md) reads the sessions of Claude Code while you work and makes commands of what it did in a browser:
 
 ```bash
 pip install "nightskill[lite]"

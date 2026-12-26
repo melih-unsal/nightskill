@@ -6,10 +6,10 @@ description: "nightskill's layered memory: raw L3 logs, L2 notes and the app's m
 
 ```mermaid
 flowchart TB
-    classDef l3 fill:#1f2937,stroke:#9ca3af,color:#f3f4f6
-    classDef l2 fill:#0f2233,stroke:#22d3ee,color:#e5e9f5
-    classDef l1 fill:#1a1440,stroke:#8b5cf6,color:#e5e9f5
-    classDef l0 fill:#2b2210,stroke:#fbbf24,color:#fef3c7
+    classDef l3 fill:#dedce8,stroke:#5c5a72,color:#1b1a2b
+    classDef l2 fill:#ffffff,stroke:#8f8bdc,color:#1b1a2b
+    classDef l1 fill:#ecebfb,stroke:#3b37c4,color:#1b1a2b
+    classDef l0 fill:#ffd36e,stroke:#c79012,color:#1b1a2b
 
     L3["L3 raw<br/>every action, effect, screen, screenshot<br/>Postgres + runs/&lt;id&gt;/l3.jsonl"]:::l3
     L2["L2 inferences<br/>facts, procedures, warnings, UI patterns<br/>pgvector + markdown mirror, each with L3 references"]:::l2

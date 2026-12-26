@@ -104,7 +104,7 @@ It needs a switch: [automate a Java Swing app](automate-java-swing-app.md).
 
 ## A tool that learns the window
 
-[nightskill](../index.md) is our open source program that does this work by itself. It opens the app on a private screen, reads the tree, tries menus and forms, and writes functions such as `homebank_add_transaction(...)` that a coding agent can call. Each is tested on a fresh copy of the app. Learning costs model money once, for
+[nightskill](../developers.md) is our open source program that does this work by itself. It opens the app on a private screen, reads the tree, tries menus and forms, and writes functions such as `homebank_add_transaction(...)` that a coding agent can call. Each is tested on a fresh copy of the app. Learning costs model money once, for
 example $0.23 for HomeBank. Several apps are [learned already](../hub.md). For one button in one app, use the script above.
 
 ## Read next

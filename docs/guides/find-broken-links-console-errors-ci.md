@@ -95,7 +95,7 @@ The five pages of the shop took 2.5 seconds, with the start of the browser. A re
 <video class="ns-video" src="../../videos/qa.mp4" poster="../../videos/posters/qa.jpg" controls muted loop playsinline preload="none"
        aria-label="nightskill qa on a small shop with planted bugs: a table of high, medium and low findings"></video>
 
-[nightskill](../index.md), our open source tool, is made for agents that use apps, and has the same explorer for finding bugs. `nightskill qa` also clicks each button that is safe to click and looks for texts such as "NaN" or a stack trace. On this shop it found all five in 4.2 seconds, and four small accessibility faults. It uses no model and costs nothing:
+[nightskill](../developers.md), our open source tool, is made for agents that use apps, and has the same explorer for finding bugs. `nightskill qa` also clicks each button that is safe to click and looks for texts such as "NaN" or a stack trace. On this shop it found all five in 4.2 seconds, and four small accessibility faults. It uses no model and costs nothing:
 
 ```yaml
 - run: pip install "nightskill[lite]" && python -m playwright install chromium

@@ -84,7 +84,7 @@ SVG or PDF.
 
 ## The tools in the video
 
-`nightskill install inkscape` gives them to your agent. They come from [nightskill](../index.md), the open source project behind this page, which learned them from Inkscape's menus and dialogs: QR code, calendar, size, position, rotate, opacity, page size, save, export. [More apps](../hub.md).
+`nightskill install inkscape` gives them to your agent. They come from [nightskill](../developers.md), the open source project behind this page, which learned them from Inkscape's menus and dialogs: QR code, calendar, size, position, rotate, opacity, page size, save, export. [More apps](../hub.md).
 
 ## Read next
 

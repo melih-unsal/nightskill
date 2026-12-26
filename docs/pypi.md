@@ -10,9 +10,9 @@ Point nightskill at a desktop app on **Linux, Windows or macOS**, or at a web ap
 it in a sandbox desktop, remembers what works, and turns that knowledge into **verified Agent Skills** and a
 ready to use **MCP server** for Claude Code, Codex, Cursor, Gemini CLI, Copilot CLI, OpenClaw or any MCP client.
 
-- **Documentation:** https://melih-unsal.github.io/nightskill/
+- **Documentation:** https://nightskill-agent.web.app/docs/
 - **Source and demo videos:** https://github.com/melih-unsal/nightskill
-- **Real runs with their outputs:** https://melih-unsal.github.io/nightskill/examples/
+- **Real runs with their outputs:** https://nightskill-agent.web.app/docs/examples/
 
 ## Why
 
@@ -95,8 +95,8 @@ cp .env.example .env        # add one key, for example ANTHROPIC_API_KEY=...
 docker compose up           # then open http://localhost:5173
 ```
 
-See the [quick start](https://melih-unsal.github.io/nightskill/getting-started/) and the
-[command line](https://melih-unsal.github.io/nightskill/cli/) for the details.
+See the [quick start](https://nightskill-agent.web.app/docs/getting-started/) and the
+[command line](https://nightskill-agent.web.app/docs/cli/) for the details.
 
 ## License
 

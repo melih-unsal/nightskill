@@ -83,7 +83,7 @@ The same idea with another library in the functions: [automate a desktop app wit
 <video class="ns-video" src="../../demo-crm.mp4" poster="../../videos/posters/demo-crm.jpg" controls muted loop playsinline preload="none"
        aria-label="nightskill explores the Acme CRM admin panel and writes tools for it"></video>
 
-[nightskill](../index.md), our open source project, writes such servers. It opens the app, explores its forms and lists, writes the functions, and ships the ones whose test passed twice. For this CRM it made nine tools. The run on the video cost $0.46, other apps were between $0.06 and $2.69, see [the list](../examples.md). `nightskill demo` starts the CRM with its tools on your
+[nightskill](../developers.md), our open source project, writes such servers. It opens the app, explores its forms and lists, writes the functions, and ships the ones whose test passed twice. For this CRM it made nine tools. The run on the video cost $0.46, other apps were between $0.06 and $2.69, see [the list](../examples.md). `nightskill demo` starts the CRM with its tools on your
 computer, with no key, so that you can look at the result first.
 
 ## Read next
