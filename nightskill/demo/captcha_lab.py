@@ -27,7 +27,7 @@ STYLE = """body{font-family:system-ui,sans-serif;background:#0f172a;color:#e2e8f
 .card{background:#1e293b;border-radius:14px;padding:28px 34px;width:420px;box-shadow:0 10px 30px rgba(0,0,0,.4)}
 h1{font-size:22px;margin:0 0 6px}p{color:#94a3b8;margin:0 0 18px}img{border-radius:8px;display:block;margin-bottom:12px}
 input{width:100%;box-sizing:border-box;padding:10px;border-radius:8px;border:1px solid #475569;background:#0f172a;color:#e2e8f0;font-size:16px;margin-bottom:12px}
-button{background:#8b5cf6;color:#fff;border:0;border-radius:8px;padding:10px 18px;font-size:15px;cursor:pointer}
+button{background:#3b37c4;color:#fff;border:0;border-radius:8px;padding:10px 18px;font-size:15px;cursor:pointer}
 .err{color:#f87171}.ok{color:#34d399;font-size:20px}label{display:block;font-size:13px;color:#94a3b8;margin-bottom:4px}"""
 
 

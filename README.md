@@ -1,25 +1,50 @@
 <p align="center">
-  <img src="docs/banner.svg" alt="nightskill: your agents learn any app overnight, while you sleep" width="100%">
+  <img src="docs/banner.svg" alt="nightskill: show it once, never do it again" width="100%">
 </p>
 
 <p align="center">
   <a href="https://github.com/melih-unsal/nightskill/actions/workflows/ci.yml"><img alt="CI" src="https://github.com/melih-unsal/nightskill/actions/workflows/ci.yml/badge.svg?branch=main"></a>
-  <a href="https://pypi.org/project/nightskill/"><img alt="PyPI" src="https://img.shields.io/pypi/v/nightskill?label=PyPI&color=8b5cf6&cacheSeconds=3600"></a>
-  <a href="https://pepy.tech/projects/nightskill"><img alt="PyPI Downloads" src="https://static.pepy.tech/personalized-badge/nightskill?period=total&units=INTERNATIONAL_SYSTEM&left_color=BLACK&right_color=GREEN&left_text=downloads"></a>
-  <a href="https://melih-unsal.github.io/nightskill/"><img alt="Documentation" src="https://img.shields.io/badge/docs-melih--unsal.github.io%2Fnightskill-22d3ee"></a>
-  <a href="LICENSE"><img alt="License: Apache 2.0" src="https://img.shields.io/badge/license-Apache%202.0-8b5cf6"></a>
+  <a href="https://pypi.org/project/nightskill/"><img alt="PyPI" src="https://img.shields.io/pypi/v/nightskill?label=PyPI&color=3b37c4&cacheSeconds=3600"></a>
+  <a href="https://pepy.tech/projects/nightskill"><img alt="PyPI Downloads" src="https://static.pepy.tech/personalized-badge/nightskill?period=total&units=INTERNATIONAL_SYSTEM&left_color=BLACK&right_color=ORANGE&left_text=downloads"></a>
+  <a href="https://nightskill-agent.web.app/docs/"><img alt="Documentation" src="https://img.shields.io/badge/docs-nightskill--agent.web.app-ff7a3d"></a>
+  <a href="LICENSE"><img alt="License: Apache 2.0" src="https://img.shields.io/badge/license-Apache%202.0-3b37c4"></a>
 </p>
 
-<h3 align="center">Your AI does the job once. After that, it's one command, no model, $0.</h3>
+<h3 align="center">For everyone who types the same things into the same websites.</h3>
 
-<p align="center"><sub>For the jobs you repeat, on websites and in apps nightskill has learned. $0 is the model cost of each run. Learning uses a model once.</sub></p>
+<p align="center">You do it once and nightskill watches. After that it does the whole list by itself: no code, no AI bill.</p>
+
+<p align="center">
+  <a href="https://nightskill-agent.web.app/docs/app/#get-it"><b>Get the app</b></a> &nbsp;&middot;&nbsp;
+  <a href="https://nightskill-agent.web.app/#demo"><b>Try the demo in your browser</b></a> &nbsp;&middot;&nbsp;
+  <a href="#for-developers"><b>For developers</b></a>
+</p>
+
+<p align="center">
+  <img src="docs/screenshots/app-home.png" alt="The nightskill app with three flows: add a customer, today's euro rate and a leave request, and a field for the website of the next job" width="100%">
+</p>
+
+## The app
+
+- **Show it.** Type the address of the website and do the job once in the window that opens.
+- **See it.** What you did becomes a row of cards. Click one to change it.
+- **Let it run.** Once, for every row of an Excel file, or each morning at eight.
+
+Your passwords and tables stay on your computer. It is for Windows, Mac and Linux, in English and Turkish.
+[Get it](https://nightskill-agent.web.app/docs/app/#get-it), or [read how it works](https://nightskill-agent.web.app/docs/app/).
+
+## For developers
+
+**Your AI does the job once. After that, it's one command, no model, $0.** This is the command line tool that the app is built on.
+
+<sub>For the jobs you repeat, on websites and in apps nightskill has learned. $0 is the model cost of each run. Learning uses a model once.</sub>
 
 <p align="center">
   <img src="docs/videos/words.gif" alt="Real runs: Claude Code orders three products in a demo web shop once, in 23 seconds for $0.009; nightskill reads the steps in the background and turns them into a command that takes a list; the command orders the five products of input.csv in 2 seconds with no model; the same shop with a plain sentence takes nightskill 7 seconds and $0.0004, and Claude Code 24 seconds and $0.0085" width="100%">
-  <br><sub>Claude does it once, nightskill learns it in the background, then it is a command for $0 or a sentence for $0.0004. Real runs in a demo shop; the clocks show the real seconds. <a href="docs/videos/words.mp4">The video</a>, <a href="https://melih-unsal.github.io/nightskill/jobs/#in-your-own-words">the numbers</a></sub>
+  <br><sub>Claude does it once, nightskill learns it in the background, then it is a command for $0 or a sentence for $0.0004. Real runs in a demo shop; the clocks show the real seconds. <a href="docs/videos/words.mp4">The video</a>, <a href="https://nightskill-agent.web.app/docs/jobs/#in-your-own-words">the numbers</a></sub>
 </p>
 
-## Let Claude do it once
+### Let Claude do it once
 
 ```bash
 uv tool install "nightskill[lite]"
@@ -38,11 +63,11 @@ nightskill run add-crm-customer --from leads.csv status=Lead                    
 
 Claude ordered three products; the command takes any number of them. With a sentence, a small model reads it and the files it names, once, and the
 command still does the clicking: $0.0004 here, where Claude Code took $0.0085 for the same request
-([the numbers](https://melih-unsal.github.io/nightskill/jobs/#in-your-own-words)).
+([the numbers](https://nightskill-agent.web.app/docs/jobs/#in-your-own-words)).
 
 Claude gets the job as a tool, too, and then makes one call instead of clicking through the pages. Jobs that only look something up are
 checked with other inputs before they count. When Claude did not get it done, or you say that it was wrong, nothing is learned. Jobs that send, save or order are never tried by themselves. It needs no API key: without one, your own `claude` command
-reads the session. [How it works, and what stays on your computer](https://melih-unsal.github.io/nightskill/jobs/#without-a-lesson-what-your-agent-does-in-its-browser).
+reads the session. [How it works, and what stays on your computer](https://nightskill-agent.web.app/docs/jobs/#without-a-lesson-what-your-agent-does-in-its-browser).
 
 ## Send it to others
 
@@ -57,7 +82,7 @@ nightskill run LINK city="Austin, TX"          # on any computer: no Claude, no 
 ```
 
 They see what the job does and are asked before the first run. It runs in a window where they are signed in nowhere, and your logins are never in a link.
-Try one: [the top Hacker News stories for a word](https://melih-unsal.github.io/nightskill/share/#1.fVPBUtswEP2VHR2IPQinHLiYxExvvbTDFG4YOoq9iTXIkpHWDZ6Qf-_KGEjaDr54tat97-1qdyesalHkorFn5LqzQM5rDEKKGkPldUfaWQ7fNggch2-qekQPP3AbYLoLbg3E4U4FgtZZamDtPCjYOl9LWA3QOW0p5ECaDMrpCMrWYLR9zJgsaHoVkSmzcUarrHJt9BN2QeR3Qm2VJqbYYLZx5JJZQ9SFfD4_Tplf1Yrwp7IbXEY936Ock6ce_bBcLMZ_UZwE52m5Gq5d1xvlNQ0nNHS4jPUMs_SSeQ_o8LcyPYMmsySFZQF3WZbVrupbtJSNiDdosOLcr8YkZTnLbiIOG-l9FoyuMPkizy_SrFVdEiLCDipnuVcKlhCOIT7yf43NAhVxLqeEjrv2WUqLpGCytV07CQeBVyCP1HvLEkb4HNRVpq1Ff4vPJKHxuB590ZAQ03JIPieMuAcgLy_siL7MY2cUVz8v-bPzjWQvvECMwf4S9mls9b0UHlUd33g3vrbIz6XoFBH6OHelGIWWIodSJFfXi_FY3D2U4v40LYUsLfBXiqj441acq_9cGvW-X3qdw6Is69N0Gkp--lbZQeTke5TC6FYTq1gsKtdbKgqxZ8HKhi36uBS8EG9LEEe-FO8zVgpYe9f-tRhH2xAQx7DRgeIOsGYcuWxRZLCYKi1yNielxZQr2TVWWHCatl3PwvOdGKmjcby6kSOg8lUzbaQKEOe9Bm3hILhyzxKM49IqFZCR8Vm1nYmawpOJC7qXYuzDvxyN20Js3Fs7mARs3664TYc4F2K_3_8B). [More about sharing](https://melih-unsal.github.io/nightskill/share/).
+Try one: [the top Hacker News stories for a word](https://nightskill-agent.web.app/docs/share/#1.fVPBUtswEP2VHR2IPQinHLiYxExvvbTDFG4YOoq9iTXIkpHWDZ6Qf-_KGEjaDr54tat97-1qdyesalHkorFn5LqzQM5rDEKKGkPldUfaWQ7fNggch2-qekQPP3AbYLoLbg3E4U4FgtZZamDtPCjYOl9LWA3QOW0p5ECaDMrpCMrWYLR9zJgsaHoVkSmzcUarrHJt9BN2QeR3Qm2VJqbYYLZx5JJZQ9SFfD4_Tplf1Yrwp7IbXEY936Ock6ce_bBcLMZ_UZwE52m5Gq5d1xvlNQ0nNHS4jPUMs_SSeQ_o8LcyPYMmsySFZQF3WZbVrupbtJSNiDdosOLcr8YkZTnLbiIOG-l9FoyuMPkizy_SrFVdEiLCDipnuVcKlhCOIT7yf43NAhVxLqeEjrv2WUqLpGCytV07CQeBVyCP1HvLEkb4HNRVpq1Ff4vPJKHxuB590ZAQ03JIPieMuAcgLy_siL7MY2cUVz8v-bPzjWQvvECMwf4S9mls9b0UHlUd33g3vrbIz6XoFBH6OHelGIWWIodSJFfXi_FY3D2U4v40LYUsLfBXiqj441acq_9cGvW-X3qdw6Is69N0Gkp--lbZQeTke5TC6FYTq1gsKtdbKgqxZ8HKhi36uBS8EG9LEEe-FO8zVgpYe9f-tRhH2xAQx7DRgeIOsGYcuWxRZLCYKi1yNielxZQr2TVWWHCatl3PwvOdGKmjcby6kSOg8lUzbaQKEOe9Bm3hILhyzxKM49IqFZCR8Vm1nYmawpOJC7qXYuzDvxyN20Js3Fs7mARs3664TYc4F2K_3_8B). [More about sharing](https://nightskill-agent.web.app/docs/share/).
 
 ## Any app, with tools
 
@@ -74,7 +99,7 @@ nightskill job save month-report     # what your agent just did, in one app or i
 nightskill run month-report          # the same again, with no model
 ```
 
-[More on jobs](https://melih-unsal.github.io/nightskill/jobs/).
+[More on jobs](https://nightskill-agent.web.app/docs/jobs/).
 
 ## What your agent gets
 
@@ -155,7 +180,7 @@ after half an hour without use. Not sure yet? `-t "export the image as png"` lea
 While it learns a website, nightskill never presses the button that sends, posts, buys or deletes, and adds nothing just to
 delete it. Afterwards the tools do what you ask your agent for, without a second question, and answer the app's own "Delete
 this task?" themselves. `nightskill policy APP` sets what may run.
-[More on how it works](https://melih-unsal.github.io/nightskill/how-it-works/) and on [safety](https://melih-unsal.github.io/nightskill/safety/).
+[More on how it works](https://nightskill-agent.web.app/docs/how-it-works/) and on [safety](https://nightskill-agent.web.app/docs/safety/).
 
 ## A whole table, without a model
 
@@ -166,7 +191,7 @@ nightskill run homebank_add_transaction --from bank.csv account="Cheque account"
 
 A learned tool runs once for each row of a CSV or Excel file. No model is asked, so it costs nothing however long the table is.
 A row that was entered is never entered again, also after Ctrl-C or a crash. `nightskill ui` does the same in the browser.
-[More on tables](https://melih-unsal.github.io/nightskill/tables/).
+[More on tables](https://nightskill-agent.web.app/docs/tables/).
 
 ## Compared with screenshots and clicks
 
@@ -196,7 +221,7 @@ for something you do once. nightskill is for the apps your agent uses again and 
 | Right PDF | 3 of 3 | 3 of 3 |
 
 Both get it done. Alone, OpenClaw looks at a picture of the screen before every click; with nightskill it calls tools that were learned
-from the app once. [How it was measured](https://melih-unsal.github.io/nightskill/examples/#one-message-two-apps-openclaw)
+from the app once. [How it was measured](https://nightskill-agent.web.app/docs/examples/#one-message-two-apps-openclaw)
 
 ```bash
 nightskill install homebank --agent openclaw
@@ -244,7 +269,7 @@ nightskill install-skills www-openstreetmap-org        # or --agent codex
 ```
 
 A lesson takes one to three minutes, most of it testing, and costs less than a cent with nightskill's own agent on Claude Haiku 5.5. It works for desktop apps too:
-`nightskill teach gimp "Create a new image 400 pixels wide and 300 pixels high"`. [More on teaching](https://melih-unsal.github.io/nightskill/record/).
+`nightskill teach gimp "Create a new image 400 pixels wide and 300 pixels high"`. [More on teaching](https://nightskill-agent.web.app/docs/record/).
 
 ## What to know first
 
@@ -254,23 +279,24 @@ A lesson takes one to three minutes, most of it testing, and costs less than a c
   a good API or MCP server, use that.
 - **Drawing on a canvas is hard.** Menus, forms and tables work best. Painting The Starry Night in GIMP scored 5 of 10.
 - **Desktop apps on Windows and macOS** are learned on your own screen or in a VM:
-  [how to set it up](https://melih-unsal.github.io/nightskill/platforms/).
+  [how to set it up](https://nightskill-agent.web.app/docs/platforms/).
 - **Your data.** While it learns, the text of the app's screens goes to the model provider you pick, or stays with you on a
-  [local model](https://melih-unsal.github.io/nightskill/local-models/). nightskill has no telemetry.
+  [local model](https://nightskill-agent.web.app/docs/local-models/). The command line tool has no telemetry, and the app
+  [asks you first](https://nightskill-agent.web.app/docs/privacy/).
 
 ## More demos
 
 <p align="center">
   <img src="docs/videos/flat.gif" alt="A real run, sped up: Claude Code with Haiku 5.5 furnishes an empty 45 square meter flat in Sweet Home 3D with the tools nightskill learned. 18 pieces for 2,992 of 3,000 euro, 20 tool calls, 6.5 minutes, $0.02" width="100%">
-  <br><sub>A real run, sped up. nightskill learned an interior design app from its window, then Claude furnished a flat with its tools, for $0.02. <a href="docs/videos/flat.mp4">The one minute video</a>, <a href="https://melih-unsal.github.io/nightskill/examples/#furnish-a-flat-sweet-home-3d">the numbers</a></sub>
+  <br><sub>A real run, sped up. nightskill learned an interior design app from its window, then Claude furnished a flat with its tools, for $0.02. <a href="docs/videos/flat.mp4">The one minute video</a>, <a href="https://nightskill-agent.web.app/docs/examples/#furnish-a-flat-sweet-home-3d">the numbers</a></sub>
 </p>
 
 - **GIMP**, learned by itself in 2 h 16 min for $2.94: 108 tools. Claude then made five remixes of the Mona Lisa.
-  [Video](docs/videos/gimp-short.mp4), [numbers](https://melih-unsal.github.io/nightskill/examples/#remix-the-mona-lisa-gimp)
+  [Video](docs/videos/gimp-short.mp4), [numbers](https://nightskill-agent.web.app/docs/examples/#remix-the-mona-lisa-gimp)
 - **OpenRocket**, a rocket simulator: Claude made a model rocket fly 61% higher, in simulation.
-  [Video](docs/videos/rocket.mp4), [numbers](https://melih-unsal.github.io/nightskill/examples/#tune-a-rocket-openrocket)
+  [Video](docs/videos/rocket.mp4), [numbers](https://nightskill-agent.web.app/docs/examples/#tune-a-rocket-openrocket)
 - **The Starry Night**, painted from scratch in GIMP: tools against screenshots and clicks.
-  [Video](docs/videos/starry-night-race.mp4), [numbers](https://melih-unsal.github.io/nightskill/examples/#paint-the-starry-night-gimp)
+  [Video](docs/videos/starry-night-race.mp4), [numbers](https://nightskill-agent.web.app/docs/examples/#paint-the-starry-night-gimp)
 
 ## More commands
 
@@ -318,12 +344,12 @@ learning them again.
 
 | | |
 | --- | --- |
-| [Quick start](https://melih-unsal.github.io/nightskill/getting-started/) | targets, web research, Docker and desktop apps |
-| [Why nightskill?](https://melih-unsal.github.io/nightskill/#why) | compared with computer use, browser agents and Playwright MCP |
-| [Real runs](https://melih-unsal.github.io/nightskill/examples/) | apps from the hub, their tools and what each run cost |
-| [Safety](https://melih-unsal.github.io/nightskill/safety/) | what may run, your own account, tools that act for real |
-| [Command line](https://melih-unsal.github.io/nightskill/cli/) | learn, record, heal, policy, qa, hub and the rest |
-| [How it works](https://melih-unsal.github.io/nightskill/how-it-works/) | the pipeline, memory and the control room |
+| [Quick start](https://nightskill-agent.web.app/docs/getting-started/) | targets, web research, Docker and desktop apps |
+| [Why nightskill?](https://nightskill-agent.web.app/docs/developers/#why) | compared with computer use, browser agents and Playwright MCP |
+| [Real runs](https://nightskill-agent.web.app/docs/examples/) | apps from the hub, their tools and what each run cost |
+| [Safety](https://nightskill-agent.web.app/docs/safety/) | what may run, your own account, tools that act for real |
+| [Command line](https://nightskill-agent.web.app/docs/cli/) | learn, record, heal, policy, qa, hub and the rest |
+| [How it works](https://nightskill-agent.web.app/docs/how-it-works/) | the pipeline, memory and the control room |
 
 ## Citation
 
