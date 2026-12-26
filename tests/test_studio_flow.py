@@ -19,9 +19,9 @@ PAGE = 'heading "Weather in Rome" [level=1]\nHigh: 21 C\ncell "Euro"\ncell "0.89
 
 @pytest.fixture(autouse=True)
 def home(tmp_path, monkeypatch):
-    from nightskill.config import get_settings
+    from nightskill.config import _base_settings
 
-    monkeypatch.setattr(get_settings(), "data_dir", tmp_path / "data")
+    monkeypatch.setattr(_base_settings(), "data_dir", tmp_path / "data")
     return tmp_path
 
 
