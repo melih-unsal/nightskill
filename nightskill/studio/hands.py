@@ -260,7 +260,8 @@ class Hands:
             if name != r.get("name"):
                 answer = answer.replace(f"<<{r.get('name')}>>", f"<<{name}>>").replace(f"{{{r.get('name')}}}", f"<<{name}>>")
         names = [m for r in reads for m in re.findall(r"\?P<(\w+)>", r["pattern"])]
-        answer = re.sub(r"\{(\w+)\}", lambda m: f"<<{m.group(1)}>>" if m.group(1) in [*names, *values] else m.group(), answer)
+        called = {n.lower(): n for n in [*names, *values]} | {v["label"].lower(): n for n, v in about.items()}
+        answer = re.sub(r"\{([^{}]+)\}", lambda m: f"<<{called[m.group(1).strip().lower()]}>>" if m.group(1).strip().lower() in called else m.group(), answer)
         if wrong := [m.group(1) for m in W.HOLE.finditer(answer) if m.group(1) not in [*names, *values]]:
             raise HandsError(f"the answer has {', '.join(wrong)}, which is neither an input nor something that is read")
         title = " ".join(title.split())[:120]
