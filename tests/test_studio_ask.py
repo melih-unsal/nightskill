@@ -1,0 +1,131 @@
+"""A person says it, a model does it once. The model here is a small server with the answers of a real one's shape."""
+
+from __future__ import annotations
+
+import asyncio
+import json
+import re
+import threading
+from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
+
+import pytest
+
+from nightskill import web_job as W
+from nightskill.studio import agent as A
+from nightskill.studio import ask
+from studio_site import Site
+from test_watch import chromium  # noqa: F401 - a fixture
+
+KEYS = {"anthropic": "sk-ant-test-0123456789", "openai": "sk-test-0123456789"}
+
+
+@pytest.fixture(autouse=True)
+def home(tmp_path, monkeypatch):
+    from nightskill.config import get_settings
+
+    monkeypatch.setattr(get_settings(), "data_dir", tmp_path / "data")
+    monkeypatch.setenv("NIGHTSKILL_STUDIO_HEADLESS", "1")
+    return tmp_path
+
+
+@pytest.fixture
+def site():
+    s = Site()
+    yield s
+    s.close()
+
+
+@pytest.fixture
+def provider():
+    """A provider that answers with `plan`: functions that get what the last tool said and give (tool, arguments), or a text."""
+    class Server(BaseHTTPRequestHandler):
+        plan: list = []
+        asked: list = []
+        status = 200
+
+        def log_message(self, *_: object) -> None:
+            pass
+
+        def give(self, data: object, status: int = 200) -> None:
+            raw = json.dumps(data).encode()
+            self.send_response(status)
+            self.send_header("content-type", "application/json")
+            self.send_header("content-length", str(len(raw)))
+            self.end_headers()
+            self.wfile.write(raw)
+
+        def do_GET(self) -> None:
+            if Server.status != 200:
+                key = self.headers.get("x-api-key") or self.headers.get("authorization", "").removeprefix("Bearer ")
+                return self.give({"type": "error", "error": {"type": "authentication_error", "message": f"Incorrect API key provided: {key}"}}, Server.status)
+            ids = ["claude-haiku-5-5", "claude-opus-5-5"] if "anthropic-version" in self.headers else ["gpt-5-mini", "gpt-5.4-mini", "gpt-5.4", "whisper-1"]
+            self.give({"object": "list", "data": [{"id": i, "object": "model", "type": "model", "display_name": i, "created": 1, "created_at": "2026-01-01T00:00:00Z", "owned_by": "x"} for i in ids],
+                       "has_more": False, "first_id": ids[0], "last_id": ids[-1]})
+
+        def do_POST(self) -> None:
+            body = json.loads(self.rfile.read(int(self.headers["content-length"])))
+            Server.asked.append(body)
+            last = body["messages"][-1]["content"]
+            said = last if isinstance(last, str) else last[0]["content"]
+            now = Server.plan.pop(0)
+            now = now(said) if callable(now) else now
+            if "anthropic-version" in self.headers:
+                block = {"type": "text", "text": now} if isinstance(now, str) else {"type": "tool_use", "id": f"t{len(Server.asked)}", "name": now[0], "input": now[1]}
+                return self.give({"id": "m", "type": "message", "role": "assistant", "model": body["model"], "content": [block], "stop_reason": "end_turn" if isinstance(now, str) else "tool_use",
+                                  "stop_sequence": None, "usage": {"input_tokens": 1000, "output_tokens": 100}})
+            message = {"role": "assistant", "content": now} if isinstance(now, str) else {"role": "assistant", "content": None, "tool_calls": [
+                {"id": f"t{len(Server.asked)}", "type": "function", "function": {"name": now[0], "arguments": json.dumps(now[1])}}]}
+            self.give({"id": "m", "object": "chat.completion", "created": 1, "model": body["model"], "choices": [{"index": 0, "message": message, "finish_reason": "stop"}]})
+    Server.plan, Server.asked = [], []
+    srv = ThreadingHTTPServer(("127.0.0.1", 0), Server)
+    threading.Thread(target=srv.serve_forever, daemon=True).start()
+    Server.url = f"http://127.0.0.1:{srv.server_port}"
+    yield Server
+    srv.shutdown()
+
+
+def ref(page: str, control: str) -> str:
+    return re.search(r"\[ref=(\w+)\]", next(x for x in page.splitlines() if control in x)).group(1)
+
+
+@pytest.mark.usefixtures("chromium")
+@pytest.mark.parametrize("kind", ["anthropic", "openai"])
+async def test_said_once_and_then_it_is_a_flow(kind, site, provider):
+    provider.plan = [("ask_person", {"question": "Which e-mail address?"}),
+                     lambda said: ("browser_open", {"url": f"{site.url}/add", "said": said}),
+                     lambda page: ("browser_fill", {"fields": [{"ref": ref(page, 'textbox "Name:"'), "value": "Ada Park"}, {"ref": ref(page, 'textbox "Email:"'), "value": "ada@example.com"}]}),
+                     lambda page: ("browser_click", {"ref": ref(page, 'button "Save"')}),
+                     ("save_flow", {"title": "Add a customer", "inputs": [{"label": "Name", "value": "Ada Park"}, {"label": "Email", "value": "ada@example.com"}]}),
+                     "Done. Next time it only needs the name and the address."]
+    told: list[dict] = []
+    task = ask.Said(told.append, KEYS[kind], url=provider.url + ("/v1" if kind == "openai" else ""))
+    work = asyncio.ensure_future(task.run("Add Ada Park as a customer"))
+    while not told:
+        await asyncio.sleep(0.02)
+        assert not work.done(), work.exception()
+    assert told[0] == {"event": "said", "status": "question", "text": "Which e-mail address?"} and task.reply("ada@example.com") and not task.reply("again")
+    out = await work
+    assert out["flow"] == "add-a-customer" and out["text"].startswith("Done.") and [c["email"] for c in site.saved] == ["ada@example.com"]
+    assert out["usd"] == (0.0009 if kind == "anthropic" else None) and out["model"] == ("claude-haiku-5-5" if kind == "anthropic" else "gpt-5.4-mini")
+    assert W.load("add-a-customer").by == "nightskill" and "ada@example.com" in json.dumps(provider.asked[1])
+    assert KEYS[kind] not in A.live_file().read_text() + json.dumps(told) + json.dumps(provider.asked)
+
+
+async def test_a_key_is_looked_at_and_never_repeated(provider):
+    assert await ask.check(KEYS["anthropic"], url=provider.url) == {"provider": "anthropic", "model": "claude-haiku-5-5"}
+    assert (await ask.check(KEYS["openai"], url=provider.url))["model"] == "gpt-5.4-mini"
+    provider.status = 401
+    for kind in KEYS:
+        with pytest.raises(ask.KeyProblem) as wrong:
+            await ask.check(KEYS[kind], url=provider.url)
+        assert wrong.value.problem == "wrong_key" and KEYS[kind] not in str(wrong.value)
+    with pytest.raises(ask.KeyProblem, match="begins with"):
+        await ask.check("hello")
+
+
+def test_the_newest_small_model_is_taken():
+    assert ask.pick("gemini", ["models/gemini-2.5-flash", "models/gemini-3-flash", "models/gemini-3-pro"]) == "gemini-3-flash"
+    assert ask.pick("gemini", ["models/gemini-flash-latest", "models/gemini-3-flash"]) == "gemini-flash-latest"
+    assert ask.pick("openai", ["gpt-5", "gpt-6"]) == "gpt-6"
+    with pytest.raises(ask.KeyProblem):
+        ask.pick("openai", ["whisper-1"])
