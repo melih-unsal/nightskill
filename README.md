@@ -12,7 +12,7 @@
 
 <h3 align="center">For everyone who types the same things into the same websites.</h3>
 
-<p align="center">You do it once and nightskill watches. After that it does the whole list by itself: no code, no AI bill.</p>
+<p align="center">Do it once yourself, let Claude, Codex or Cursor do it, or just say it. After that nightskill does the whole list by itself: no code, no AI bill.</p>
 
 <p align="center">
   <a href="https://nightskill.web.app/docs/app/#get-it"><b>Get the app</b></a> &nbsp;&middot;&nbsp;
@@ -26,8 +26,8 @@
 
 ## The app
 
-- **Show it.** Type the address of the website and do the job once in the window that opens.
-- **See it.** What you did becomes a row of cards. Click one to change it.
+- **Teach it.** Do the job once in the window that opens, let your AI assistant do it, or say it in a sentence.
+- **See it.** The job becomes a row of cards. Click one to change it.
 - **Let it run.** Once, for every row of an Excel file, or each morning at eight.
 
 Your passwords and tables stay on your computer. It is for Windows, Mac and Linux, in English and Turkish.
