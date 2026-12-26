@@ -7,5 +7,6 @@ export default defineConfig(({ mode }) => ({
   base: mode === 'demo' ? './' : '/',
   plugins: [react(), ...(mode === 'demo' ? [viteSingleFile()] : [])],
   build: { outDir: mode === 'demo' ? 'dist-demo' : mode === 'desktop' ? 'desktop/ui' : 'dist', emptyOutDir: true, chunkSizeWarningLimit: 900 },
-  test: { environment: 'jsdom', include: ['src/**/*.test.ts', 'src/**/*.test.tsx'] },
+  test: { environment: 'jsdom', env: { VITE_POSTHOG_TOKEN: '' }, // a build machine knows the token, and a test must never count as a person
+    include: ['src/**/*.test.ts', 'src/**/*.test.tsx'] },
 }));
