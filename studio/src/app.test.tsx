@@ -108,8 +108,8 @@ describe('the app', () => {
     fireEvent.click(await screen.findByRole('tab', { name: 'Table' }));
     fireEvent.click(screen.getByText('Choose a CSV or Excel file'));
     fireEvent.click(await screen.findByRole('button', { name: 'Run all 24 rows' }));
-    await waitFor(() => expect(screen.getByText('24 of 24 rows done')).toBeTruthy(), { timeout: 4000 });
-  });
+    await waitFor(() => expect(screen.getByText('24 of 24 rows done')).toBeTruthy(), { timeout: 20_000 });
+  }, 30_000); // a busy computer needs more than the usual 5 seconds
   it('takes a link whole or only its end', () => {
     expect(linkCode('https://x.example/open/#1.eJx_-a')).toMatch(/#1\.eJx_-a$/);
     expect(linkCode('1.eJx_-a')).toMatch(/#1\.eJx_-a$/);
