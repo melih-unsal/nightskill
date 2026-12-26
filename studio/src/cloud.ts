@@ -16,11 +16,12 @@ export type Computer = { id: string; name: string; version: string; open: boolea
 export type Cloud = { app: FirebaseApp; auth: Auth; db: Firestore };
 const LATE = 10 * 60_000, KEPT = 60_000, LONGEST = 30 * 60_000, PUBLISH_AFTER = 2500;
 
-export function connect(config: FirebaseOptions, where: 'web' | 'desktop' | 'test', name = 'nightskill'): Cloud {
+/** `emulator` is only in the settings that a test hands out. */
+export function connect(config: FirebaseOptions & { emulator?: boolean }, where: 'web' | 'desktop' | 'test', name = 'nightskill'): Cloud {
   const app = initializeApp(config, name);
   // The desktop app signs in with a token from the browser, so it needs nothing of the pop-up window.
   const auth = where === 'web' ? getAuth(app) : initializeAuth(app, { persistence: where === 'test' ? inMemoryPersistence : [indexedDBLocalPersistence, browserLocalPersistence] }), db = getFirestore(app);
-  if (where === 'test') { connectAuthEmulator(auth, 'http://127.0.0.1:9099', { disableWarnings: true }); connectFirestoreEmulator(db, '127.0.0.1', 8085); }
+  if (where === 'test' || config.emulator) { connectAuthEmulator(auth, 'http://127.0.0.1:9099', { disableWarnings: true }); connectFirestoreEmulator(db, '127.0.0.1', 8085); }
   return { app, auth, db };
 }
 export const close = (cloud: Cloud) => deleteApp(cloud.app);

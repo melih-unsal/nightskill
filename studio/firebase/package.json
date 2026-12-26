@@ -4,9 +4,11 @@
   "type": "module",
   "scripts": {
     "test": "firebase emulators:exec --only firestore,auth --project demo-nightskill \"npm --prefix .. run test:cloud\"",
+    "test:web": "firebase emulators:exec --only firestore,auth --project demo-nightskill \"node web.cjs\"",
     "deploy": "firebase deploy --only hosting,firestore:rules --project nightskill-agent"
   },
   "devDependencies": {
-    "firebase-tools": "^14.27.0"
+    "firebase-tools": "^14.27.0",
+    "playwright": "^1.63.0"
   }
 }
