@@ -157,7 +157,7 @@ class Runner:
         return entry
 
     async def table(self, job: W.WebJob, path: Path, columns: dict[str, str], fixed: dict[str, str], blanks: bool = False, again: bool = False,
-                    unsure: bool = False, by: str = "you", show: bool = False, run: str = "") -> dict[str, Any]:
+                    unsure: bool = False, by: str = "you", show: bool = False, run: str = "", limit: int = 0) -> dict[str, Any]:
         """Once for each row. `columns`: {input: column}. A row that is done stays done when the table runs again, unless `again`."""
         run = run or uuid.uuid4().hex[:12]
         names, rows, ready, journal = plan(job, path, columns, fixed, blanks)
@@ -169,7 +169,7 @@ class Runner:
         entry: dict[str, Any] = {"id": run, "flow": job.name, "title": F.shown(job)["title"], "at": datetime.now().isoformat(timespec="seconds"), "by": by,
                                  "table": str(path), "status": "done"}
         browser = W.Browser(headless=not show, one_window=True)
-        left = T.todo(ready, journal, unsure)
+        left = T.todo(ready, journal, unsure, limit)
 
         class InHere:
             """A row runs in the engine's own browser, so the app needs no Python next to it."""
