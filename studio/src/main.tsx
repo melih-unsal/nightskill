@@ -1,6 +1,7 @@
 import { StrictMode, useEffect, useMemo } from 'react';
 import { createRoot } from 'react-dom/client';
 import '@fontsource-variable/figtree';
+import '@xyflow/react/dist/base.css';
 import './style.css';
 import { App } from './App';
 import { StoreProvider } from './store';
