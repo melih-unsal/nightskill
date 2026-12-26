@@ -9,6 +9,7 @@ import { Button } from '../ui';
 import { duration, siteName, when } from '../words';
 import { count } from '../analytics';
 import { linkCode } from './Open';
+import { Computers } from './Web';
 import { GALLERY, type Sample } from '../gallery';
 import type { Flow, Run } from '../types';
 
@@ -64,9 +65,9 @@ export function Home() {
   const all = saved(runs, flows || []), samples = bridge.surface === 'desktop' ? GALLERY.filter(s => !flows?.some(f => f.shared && s.hosts.includes(f.site))) : [];
   return (
     <main className="home">
-      <section className="hero"><div><h1>{t('home.title')}</h1><p>{t('home.sub')}</p></div><Mascot size={190} awake={!!flows?.length} /></section>
-      <Ways />
-      <section>
+      <section className={bridge.surface === 'web' ? 'hero web' : 'hero'}><div><h1>{t(bridge.surface === 'web' ? 'web.title' : 'home.title')}</h1><p>{t(bridge.surface === 'web' ? 'web.sub' : 'home.sub')}</p></div><Mascot size={190} awake={!!flows?.length} /></section>
+      {bridge.surface === 'web' ? <Computers /> : <Ways />}
+      <section hidden={bridge.surface === 'web' && !flows?.length}>
         <div className="bar"><h2>{t('home.flows')}</h2>{all.times > 0 && <p className="saved">{t('home.runs', { n: all.times })}{all.seconds > 60 && <>, <b>{t('home.saved', { time: duration(all.seconds, t) })}</b></>}</p>}</div>
         {!flows ? <p className="quiet">{t('loading')}</p> : flows.length ? <div className="flows">{flows.map(f => <FlowRow key={f.name} flow={f} />)}</div>
           : <div className="empty"><b>{t('home.none')}</b><p>{t('home.none.sub')}</p><Button onClick={() => go('teach/show/practice')}>{t('home.practice')}</Button><small>{t('home.practice.sub')}</small></div>}

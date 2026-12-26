@@ -13,7 +13,7 @@ export const PRIVACY = 'https://melih-unsal.github.io/nightskill/privacy/';
 
 export function Settings() {
   const t = useText(), s = useSettings(), me = useAccount(), { bridge, tell } = useStore(), desktop = bridge.surface === 'desktop';
-  const [app, setApp] = useState({ startAtLogin: false, key: '', version: '', platform: '' }), [logins, setLogins] = useState<Login[]>([]), [site, setSite] = useState(''), [waiting, setWaiting] = useState(false), [sure, setSure] = useState(false);
+  const [app, setApp] = useState({ startAtLogin: false, key: '', version: '', platform: '', name: '' }), [logins, setLogins] = useState<Login[]>([]), [site, setSite] = useState(''), [waiting, setWaiting] = useState(false), [sure, setSure] = useState(false);
   const loadLogins = () => bridge.ask<Login[]>('logins').then(setLogins, () => {});
   useEffect(() => { if (desktop) void window.nightskill!.settings().then(setApp); if (bridge.surface !== 'web') void loadLogins(); }, [bridge]); // eslint-disable-line
   return (

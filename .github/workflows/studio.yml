@@ -28,6 +28,8 @@ jobs:
         working-directory: studio
         env:
           VITE_POSTHOG_TOKEN: ${{ vars.POSTHOG_TOKEN || secrets.POSTHOG_TOKEN }}
+      - run: npm ci && npm test
+        working-directory: studio/firebase
       - uses: actions/upload-artifact@v4
         with: { name: page, path: studio/desktop/ui, retention-days: 3 }
 
@@ -66,7 +68,10 @@ jobs:
       - name: The Store package
         if: runner.os == 'Windows'
         shell: pwsh
-        run: ./test/store.ps1 (Get-ChildItem out/*.appx)[0].FullName
+        run: |
+          npm run store
+          if ($LASTEXITCODE) { exit 1 }
+          ./test/store.ps1 (Get-ChildItem out/*.appx)[0].FullName
       - uses: actions/upload-artifact@v4
         if: always()
         with: { name: "nightskill-${{ matrix.name }}", retention-days: 14, path: "studio/desktop/out/nightskill-*.*" }

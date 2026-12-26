@@ -1,0 +1,12 @@
+{
+  "name": "nightskill-firebase",
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "test": "firebase emulators:exec --only firestore,auth --project demo-nightskill \"npm --prefix .. run test:cloud\"",
+    "deploy": "firebase deploy --only hosting,firestore:rules --project nightskill-agent"
+  },
+  "devDependencies": {
+    "firebase-tools": "^14.27.0"
+  }
+}

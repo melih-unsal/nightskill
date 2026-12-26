@@ -5,3 +5,5 @@ desktop/out/
 desktop/ui/
 desktop/engine/
 .firebase/
+firebase/*.log
+firebase/node_modules/

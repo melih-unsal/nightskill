@@ -55,17 +55,17 @@ test('signing in takes a token only from the site, and only with the right secre
   const token = signIn({ site, open: url => { address = url; }, wait: 10_000 });
   while (!address) await new Promise(done => setTimeout(done, 5));
   const [, port, state] = address.match(/#\/connect\/(\d+)\/([\w-]+)$/);
+  const form = fields => String(new URLSearchParams(fields));
   const post = (body, headers = {}, method = 'POST') => new Promise((done, fail) => {
-    const request = http.request({ host: '127.0.0.1', port, path: '/signed-in', method, headers: { origin: site, 'content-type': 'application/json', ...headers } }, r => { r.resume(); r.on('end', () => done(r)); });
+    const request = http.request({ host: '127.0.0.1', port, path: '/signed-in', method, headers: { origin: site, 'content-type': 'application/x-www-form-urlencoded', ...headers } }, r => { r.resume(); r.on('end', () => done(r)); });
     request.on('error', fail); request.end(body);
   });
-  assert.equal((await post(JSON.stringify({ state, token: 't' }), { origin: 'https://evil.example' })).statusCode, 403);
-  assert.equal((await post(JSON.stringify({ state, token: 't' }), { host: 'evil.example' })).statusCode, 403);
-  assert.equal((await post(JSON.stringify({ state: 'x', token: 't' }))).statusCode, 403);
-  assert.equal((await post('no json')).statusCode, 400);
-  const before = await post('', {}, 'OPTIONS');
-  assert.equal(before.headers['access-control-allow-origin'], site);
-  assert.equal((await post(JSON.stringify({ state, token: 'the token' }))).statusCode, 200);
+  assert.equal((await post(form({ state, token: 't' }), { origin: 'https://evil.example' })).statusCode, 403);
+  assert.equal((await post(form({ state, token: 't' }), { host: 'evil.example' })).statusCode, 403);
+  assert.equal((await post(form({ state: 'x', token: 't' }))).statusCode, 403);
+  assert.equal((await post('')).statusCode, 403);
+  assert.equal((await post('', {}, 'GET')).statusCode, 404);
+  assert.equal((await post(form({ state, token: 'the token', lang: 'tr' }))).statusCode, 200);
   assert.equal(await token, 'the token');
   await assert.rejects(signIn({ site, open: () => {}, wait: 50 }));
 });
@@ -90,7 +90,7 @@ test('the page of the app with the real engine', { timeout: 110_000 }, async t =
   await page.addInitScript(file => {
     const listen = new Set();
     window.hear = e => listen.forEach(l => l(e));
-    window.nightskill = { ask: q => window.askDesk(q), on: l => { listen.add(l); return () => listen.delete(l); }, pickTable: async () => file, pathOf: () => '', open: async () => {}, copy: async () => {}, account: async () => '', settings: async () => ({ startAtLogin: false, key: '', version: '0', platform: 'test' }), forgetKey: async () => {} };
+    window.nightskill = { ask: q => window.askDesk(q), on: l => { listen.add(l); return () => listen.delete(l); }, pickTable: async () => file, pathOf: () => '', open: async () => {}, copy: async () => {}, account: async () => '', accountConfig: async () => null, settings: async () => ({ startAtLogin: false, key: '', version: '0', platform: 'test', name: 'PC' }), forgetKey: async () => {} };
   }, table);
   await page.goto(`http://127.0.0.1:${server.address().port}/`);
   await walk(page, { shots: process.env.NIGHTSKILL_TEST_SHOTS || '', table });

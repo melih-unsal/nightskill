@@ -1,0 +1,33 @@
+rules_version = '2';
+// A person sees and changes only what is theirs. A computer writes one document about itself, the web writes orders for it.
+service cloud.firestore {
+  match /databases/{database}/documents {
+    match /users/{uid} {
+      function mine() { return request.auth != null && request.auth.uid == uid; }
+
+      match /computers/{computer} {
+        allow read, delete: if mine();
+        allow create, update: if mine() && computer.size() <= 64
+          && request.resource.data.keys().hasOnly(['name', 'version', 'seen', 'open', 'flows', 'runs', 'schedules'])
+          && request.resource.data.name is string && request.resource.data.name.size() <= 80
+          && request.resource.data.version is string && request.resource.data.version.size() <= 40
+          && request.resource.data.seen == request.time && request.resource.data.open is bool
+          && request.resource.data.flows is string && request.resource.data.runs is string && request.resource.data.schedules is string
+          && request.resource.data.flows.size() + request.resource.data.runs.size() + request.resource.data.schedules.size() < 900000;
+      }
+      match /orders/{order} {
+        allow read, delete: if mine();
+        allow create: if mine()
+          && request.resource.data.keys().hasOnly(['computer', 'do', 'flow', 'given', 'title', 'at', 'status'])
+          && request.resource.data.do in ['run', 'title', 'remove'] && request.resource.data.status == 'new' && request.resource.data.at == request.time
+          && request.resource.data.computer is string && request.resource.data.computer.size() <= 64
+          && request.resource.data.flow is string && request.resource.data.flow.size() <= 200
+          && request.resource.data.get('given', '') is string && request.resource.data.get('given', '').size() < 20000
+          && request.resource.data.get('title', '') is string && request.resource.data.get('title', '').size() <= 200;
+        // Only how it went is added later.
+        allow update: if mine() && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['status', 'result'])
+          && request.resource.data.status in ['taken', 'ended'] && request.resource.data.get('result', '') is string && request.resource.data.get('result', '').size() < 20000;
+      }
+    }
+  }
+}

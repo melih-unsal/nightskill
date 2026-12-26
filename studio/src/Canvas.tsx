@@ -107,7 +107,7 @@ function Inner({ flow, trigger, lit, chosen, choose }: Props) {
     </div>
   );
 }
-const FIT = { padding: .05, maxZoom: 1, minZoom: .4 };
+const FIT = { padding: .07, maxZoom: 1, minZoom: .4 };
 type Props = { flow: Flow; trigger: Trigger; lit: Lit; chosen: string; choose?: (id: string) => void };
 export const Canvas = (props: Props) => <ReactFlowProvider><Inner {...props} /></ReactFlowProvider>;
 

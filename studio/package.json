@@ -8,7 +8,8 @@
     "build": "tsc --noEmit && vite build",
     "demo": "vite build --mode demo",
     "desktop": "tsc --noEmit && vite build --mode desktop",
-    "test": "vitest run"
+    "test": "vitest run --exclude src/cloud.test.ts",
+    "test:cloud": "vitest run src/cloud.test.ts"
   },
   "dependencies": {
     "@fontsource-variable/figtree": "^6.0.0",
@@ -19,6 +20,7 @@
     "react-dom": "^19.3.1"
   },
   "devDependencies": {
+    "@firebase/rules-unit-testing": "^5.0.2",
     "@testing-library/react": "^16.3.3",
     "@types/node": "^22.20.8",
     "@types/react": "^19.3.4",
@@ -29,5 +31,10 @@
     "vite": "^6.4.6",
     "vite-plugin-singlefile": "^2.3.4",
     "vitest": "^3.2.7"
+  },
+  "overrides": {
+    "@firebase/rules-unit-testing": {
+      "firebase": "$firebase"
+    }
   }
 }

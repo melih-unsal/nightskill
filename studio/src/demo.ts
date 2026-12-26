@@ -9,6 +9,7 @@ const item = (step: number, kind: string, more: object = {}) => ({ step, kind, l
 const card = (id: string, kind: string, items: any[], sends = false): Card => ({ id, kind, loop: '', items, sends, steps: ['read', 'check'].includes(kind) ? [] : items.map(i => i.step) });
 const input = (name: string, label: string, example: string) => ({ name, label, description: label, example, list: false });
 
+export const sampleFlow = () => customer();
 function customer(): Flow {
   const l = tr() ? ['Ad soyad', 'E-posta', 'Şirket', 'Durum', 'Yeni müşteri', 'Kaydet', 'Müşteri ekle'] : ['Name', 'Email', 'Company', 'Status', 'New customer', 'Save', 'Add a customer'];
   return {
@@ -84,7 +85,7 @@ export function demoBridge(speed = 1): Bridge {
         await wait((c.kind === 'open' ? 700 : 450) * speed);
         if (stopped.has(q.run)) break;
       }
-      const run: Run = { id: q.run, flow: f.name, title: f.title, at: new Date().toISOString(), by: 'you', status: stopped.has(q.run) ? 'stopped' : 'done', answer: f.name === 'euro-rate' ? '1.17' : '', seconds: (Date.now() - began) / 1000 };
+      const run: Run = { id: q.run, flow: f.name, title: f.title, at: new Date().toISOString(), by: q.by || 'you', status: stopped.has(q.run) ? 'stopped' : 'done', answer: f.name === 'euro-rate' ? '1.17' : '', seconds: (Date.now() - began) / 1000 };
       runs.unshift(run);
       tell({ ...run, event: 'run', run: q.run, ended: true });
       return run;

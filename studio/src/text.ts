@@ -112,6 +112,7 @@ const TEXT: Record<string, [string, string]> = {
   'hello.p2': ['You see every step and can change it.', 'Her adımı görür ve değiştirebilirsin.'], 'hello.p3': ['It runs without AI, so it does the same thing every time.', 'Yapay zekâ olmadan çalışır, yani her seferinde aynısını yapar.'],
 
   'web.title': ['Your flows, from anywhere', 'Akışların, her yerden'], 'web.sub': ['Teach a job once in the app on your computer. Then start it here, from any browser or phone.', 'İşi bir kez bilgisayarındaki uygulamada öğret. Sonra buradan, herhangi bir tarayıcı ya da telefondan başlat.'],
+  'web.promise': ['Your passwords, keys and tables stay on your computer.', 'Şifrelerin, anahtarların ve tabloların kendi bilgisayarında kalır.'],
   'web.demo': ['Try the demo', 'Demoyu dene'], 'web.windows': ['Download for Windows', 'Windows için indir'], 'web.mac': ['Download for Mac', 'Mac için indir'], 'web.soon': ['The first version is on its way.', 'İlk sürüm yolda.'], 'web.how': ['How it works', 'Nasıl çalışır'],
   'web.on': ['{name} is ready', '{name} hazır'], 'web.off': ['{name} was last there {when}', '{name} en son {when} açıktı'], 'web.none': ['Open the app on your computer and sign in there with the same account.', 'Bilgisayarındaki uygulamayı aç ve orada aynı hesapla giriş yap.'],
   'web.sent': ['Sent to your computer', 'Bilgisayarına gönderildi'], 'web.table': ['Tables stay on your computer, so start them there.', 'Tablolar bilgisayarında kalır, o yüzden orada başlat.'],
