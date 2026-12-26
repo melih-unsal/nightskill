@@ -22,9 +22,9 @@ from test_watch import chromium  # noqa: F401 - a fixture
 
 @pytest.fixture(autouse=True)
 def home(tmp_path, monkeypatch):
-    from nightskill.config import get_settings
+    from nightskill.config import _base_settings
 
-    monkeypatch.setattr(get_settings(), "data_dir", tmp_path / "data")
+    monkeypatch.setattr(_base_settings(), "data_dir", tmp_path / "data")
     monkeypatch.setenv("NIGHTSKILL_STUDIO_HEADLESS", "1")
     monkeypatch.setattr(W, "WAIT_S", 2.0)
     return tmp_path
