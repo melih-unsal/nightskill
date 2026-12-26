@@ -120,3 +120,15 @@ describe('the app', () => {
     expect(saved([{ flow: 'a', status: 'done' }, { flow: 'a', status: 'failed' }, { flow: 'a', status: 'partly', rows: { done: 9, failed: 3 } }] as any, flows)).toEqual({ seconds: 600, times: 10 });
   });
 });
+
+it('starts in English on every computer, and keeps the language that was chosen', async () => {
+  const kept = localStorage.getItem('ns.settings');
+  vi.stubGlobal('navigator', { ...navigator, language: 'tr-TR' });
+  localStorage.removeItem('ns.settings'); vi.resetModules();
+  const first = await import('./settings');
+  expect(first.settings().lang).toBe('en');
+  first.change({ lang: 'tr' }); vi.resetModules();
+  expect((await import('./settings')).settings().lang).toBe('tr');
+  vi.unstubAllGlobals();
+  if (kept) localStorage.setItem('ns.settings', kept); else localStorage.removeItem('ns.settings');
+});
