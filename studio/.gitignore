@@ -7,3 +7,4 @@ desktop/engine/
 .firebase/
 firebase/*.log
 firebase/node_modules/
+firebase/site/

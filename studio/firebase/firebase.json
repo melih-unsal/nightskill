@@ -1,7 +1,7 @@
 {
   "firestore": { "rules": "firestore.rules" },
   "hosting": {
-    "public": "../dist",
+    "public": "site",
     "ignore": ["firebase.json", "**/.*"],
     "headers": [
       { "source": "**", "headers": [
