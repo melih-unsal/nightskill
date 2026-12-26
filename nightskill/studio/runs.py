@@ -157,8 +157,9 @@ class Runner:
         return entry
 
     async def table(self, job: W.WebJob, path: Path, columns: dict[str, str], fixed: dict[str, str], blanks: bool = False, again: bool = False,
-                    unsure: bool = False, by: str = "you", show: bool = False, run: str = "", limit: int = 0) -> dict[str, Any]:
-        """Once for each row. `columns`: {input: column}. A row that is done stays done when the table runs again, unless `again`."""
+                    unsure: bool = False, by: str = "you", show: bool = False, run: str = "", limit: int = 0, skip: int = 0) -> dict[str, Any]:
+        """Once for each row. `columns`: {input: column}. A row that is done stays done when the table runs again, unless `again`.
+        `skip`: so many rows at the top were done before in another way."""
         run = run or uuid.uuid4().hex[:12]
         names, rows, ready, journal = plan(job, path, columns, fixed, blanks)
         if again:
@@ -169,6 +170,10 @@ class Runner:
         entry: dict[str, Any] = {"id": run, "flow": job.name, "title": F.shown(job)["title"], "at": datetime.now().isoformat(timespec="seconds"), "by": by,
                                  "table": str(path), "status": "done"}
         browser = W.Browser(headless=not show, one_window=True)
+        if early := [r for r in ready[:skip] if not r.problem and journal.status(r) != "done"]:
+            with journal:
+                for r in early:
+                    journal.note(r, "done", "it was there already")
         left = T.todo(ready, journal, unsure, limit)
 
         class InHere:

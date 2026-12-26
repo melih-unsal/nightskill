@@ -70,8 +70,9 @@ async def test_what_an_agent_does_once_runs_without_it(ask, site):
     assert not wrong
     page, _ = await ask("browser_click", ref=ref(page, 'button "Save"'))
     assert "was added successfully" in page
-    said, wrong = await ask("save_flow", title="Add a customer", inputs=[{"label": "Name", "value": "Ada Park"}, {"label": "Email", "value": "ada@example.com"}])
-    assert not wrong and "not tried again" in said and len(site.saved) == 1
+    said, wrong = await ask("save_flow", title="Add a customer", inputs=[{"label": "Name", "value": "Ada Park"}, {"label": "Email", "value": "ada@example.com"}],
+                            answer="{Name} is in the list")
+    assert not wrong and W.load("add-a-customer").answer == "<<name>> is in the list" and "not tried again" in said and len(site.saved) == 1
     job = W.load("add-a-customer")
     assert job.by == "Claude Code" and [c["kind"] for c in F.cards(job)] == ["open", "click", "fill", "click", "check"]
     assert [(i["label"], i.get("value", i.get("on"))) for i in F.cards(job)[2]["items"]] == [("Name", "<<name>>"), ("Email", "<<email>>"), ("Status", "Lead"), ("VIP", True)]
@@ -137,11 +138,11 @@ async def test_a_table_is_for_the_flow_and_not_for_the_agent(ask, site, home):
     await ask("browser_click", ref=ref(page, 'button "Save"'))
     await ask("save_flow", title="Add", inputs=[{"label": "Name", "value": "Ada Park"}])
     table = home / "t.csv"
-    table.write_text("Name\nBo\nCy\nDi\n")
-    said, wrong = await ask("run_flow_table", name="add", file=str(table), rows=1)
-    assert not wrong and "1 done, 2 not run" in said
+    table.write_text("Name\nAda Park\nBo\nCy\nDi\n")
+    said, wrong = await ask("run_flow_table", name="add", file=str(table), rows=1, skip=1)
+    assert not wrong and "2 done, 2 not run" in said
     said, wrong = await ask("run_flow_table", name="add", file=str(table))
-    assert not wrong and "3 done" in said and [c["name"] for c in site.saved] == ["Ada Park", "Bo", "Cy", "Di"]
+    assert not wrong and "4 done" in said and [c["name"] for c in site.saved] == ["Ada Park", "Bo", "Cy", "Di"]
 
 
 async def test_a_stranger_s_flow_is_not_for_a_model(ask):

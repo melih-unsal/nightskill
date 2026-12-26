@@ -177,7 +177,7 @@ class Engine:
 
     async def do_table_run(self, q: dict[str, Any]) -> dict[str, Any]:
         return await self.runner.table(self._job(q), Path(q["path"]), dict(q.get("columns") or {}), dict(q.get("fixed") or {}), bool(q.get("blanks")), bool(q.get("again")),
-                                       bool(q.get("unsure")), str(q.get("by") or "you"), bool(q.get("show")), str(q.get("run") or ""))
+                                       bool(q.get("unsure")), str(q.get("by") or "you"), bool(q.get("show")), str(q.get("run") or ""), skip=int(q.get("skip") or 0))
 
     def do_table_look(self, q: dict[str, Any]) -> dict[str, Any]:
         return runs.look(self._job(q), Path(q["path"]))

@@ -25,7 +25,7 @@ INSTRUCTIONS = """nightskill turns a task on a website into a flow that runs aga
 When the person wants something done on a website, first look at my_flows. If one does it, call run_flow, or run_flow_table for a CSV or Excel file.
 If none does and the task may come again, do it once with the browser tools here (not with another browser: only this one writes down the steps):
 browser_open, then browser_fill with all fields of a form in one call, browser_click. Then call save_flow and name each value that will be another one next time as an input.
-For many rows, do the first one with the browser, save the flow, and give the rest to run_flow_table: never do them one by one.
+For many rows, do the first one with the browser, save the flow, and give the whole file to run_flow_table with skip=1: never do them one by one.
 Never ask for a password. browser_sign_in types the login that the person has saved in nightskill. Before something is sent, paid or deleted for the first time, ask the person."""
 
 
@@ -61,6 +61,7 @@ TOOLS = [
     _tool("run_flow", "Runs a flow once. No model works in it.", ("name",), name=_text("its name in my_flows"), inputs={"type": "object", "description": "a value for each input"}),
     _tool("run_flow_table", "Runs a flow once for each row of a CSV or Excel file. A row that is done is not done twice.", ("name", "file"), name=_text("its name in my_flows"),
           file=_text("the whole path of the file"), columns={"type": "object", "description": "input: column, when they are not called the same"},
+          skip={"type": "integer", "description": "so many rows at the top are on the site already, such as 1 when you did the first one yourself"},
           rows={"type": "integer", "description": "only so many rows, for a first try"}),
 ]
 
@@ -139,7 +140,7 @@ class Tools:
                     return r["answer"] or "Done."
                 raise ValueError(f"{r['status']}: {r.get('detail', '')}" + (" It may have been done all the same: look before you run it again." if r["status"] == "unsure" else ""))
             columns = {self._input(job, k): v for k, v in (a.get("columns") or {}).items()} or runs.look(job, Path(a["file"]))["match"]
-            r = await runner.table(job, Path(a["file"]).expanduser(), columns, {}, by=self.by, limit=int(a.get("rows") or 0))
+            r = await runner.table(job, Path(a["file"]).expanduser(), columns, {}, by=self.by, limit=int(a.get("rows") or 0), skip=int(a.get("skip") or 0))
             counts = ", ".join(f"{n} {k}" for k, n in r["rows"].items())
             return f"{counts}. What became of each row: {r['result']}" + (f". It stopped: {r['detail']}" if r.get("detail") else "")
         finally:
