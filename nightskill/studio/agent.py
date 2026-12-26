@@ -15,7 +15,7 @@ import time
 from pathlib import Path
 from typing import Any
 
-from nightskill.studio import home
+from nightskill.studio import home, practice
 
 VERSIONS = ("2025-11-25", "2025-06-18", "2025-03-26", "2024-11-05")
 NAMES = {"claude-code": "Claude Code", "claude-ai": "Claude", "claude-desktop": "Claude", "codex": "Codex", "cursor": "Cursor", "gemini": "Gemini CLI", "copilot": "Copilot",
@@ -106,6 +106,7 @@ class Tools:
         if name.startswith("browser_") or name == "save_flow":
             async with h.turn:
                 if name == "browser_open":
+                    practice.wanted(str(a.get("url") or ""))
                     return await h.open(str(a["url"]), bool(a.get("new")))
                 if name == "browser_look":
                     return await h.look(str(a.get("find") or ""))

@@ -1,0 +1,122 @@
+import { readFileSync, readdirSync } from 'node:fs';
+import { cleanup, fireEvent, render, screen, waitFor } from '@testing-library/react';
+import { afterEach, beforeAll, beforeEach, describe, expect, it, vi } from 'vitest';
+import { ALL, texts } from './text';
+import { place } from './Canvas';
+import { clean, count, setAbout, siteKind, EVENTS } from './analytics';
+import { change, settings } from './settings';
+import { cardTitle, pieces } from './words';
+import { demoBridge } from './demo';
+import { StoreProvider } from './store';
+import { App } from './App';
+import { linkCode } from './pages/Open';
+import { saved } from './pages/Home';
+
+const files = readdirSync(__dirname, { recursive: true, encoding: 'utf8' }).filter(f => /\.tsx?$/.test(f) && !f.includes('.test.'));
+const source = files.map(f => readFileSync(`${__dirname}/${f}`, 'utf8')).join('\n');
+
+describe('words', () => {
+  it('has every text that the app asks for, in both languages', () => {
+    const asked = [...source.matchAll(/\bt\('([a-z][\w.]*)'/g)].map(m => m[1]);
+    expect(asked.length).toBeGreaterThan(100);
+    expect(asked.filter(k => !(k in ALL))).toEqual([]);
+    for (const [key, both] of Object.entries(ALL)) {
+      expect(both.length, key).toBe(2);
+      const holes = (s: string) => [...s.matchAll(/\{\w+\}/g)].map(m => m[0]).sort().join();
+      expect(holes(both[0]), key).toBe(holes(both[1]));
+      expect(both.join(''), key).not.toMatch(/[\u2013\u2014]/);
+    }
+  });
+  it('has a sentence for each problem of the engine', () => {
+    for (const kind of ['browser', 'offline', 'login', 'password', 'refused', 'values', 'missing', 'other']) expect(ALL).toHaveProperty([`problem.${kind}`]);
+    for (const kind of ['wrong_key', 'no_credit', 'too_fast', 'no_model', 'offline', 'not_a_key', 'provider']) expect(ALL).toHaveProperty([`key.${kind}`]);
+    for (const status of ['done', 'failed', 'unsure', 'stopped', 'partly', 'running']) expect(ALL).toHaveProperty([`run.${status}`]);
+  });
+  it('names a card and shows its inputs', async () => {
+    const flow = await demoBridge(0).ask('flow', { flow: 'add-a-customer' });
+    expect(flow.cards.map((c: any) => cardTitle(c, texts('en')))).toEqual(['Open crm.example.com', 'Sign in', 'Click "New customer"', 'Fill in the form', 'Click "Save"', 'Make sure it worked']);
+    expect(pieces('<<name>> was added', flow)).toEqual([{ text: 'Name', input: true }, { text: ' was added', input: false }]);
+  });
+});
+
+describe('the canvas', () => {
+  it('goes to the right in a wide box and down in a narrow one', () => {
+    const wide = place([60, 80, 80, 160, 80, 60], 1500, 500), narrow = place([60, 80, 80, 160, 80, 60], 330, 500);
+    expect(wide.across).toBeGreaterThan(2);
+    expect(wide.spots[1].x).toBeGreaterThan(0);
+    expect(narrow.across).toBe(1);
+    expect(new Set(narrow.spots.map(s => s.x)).size).toBe(1);
+    for (const { spots } of [wide, narrow]) for (let n = 1; n < spots.length; n++) expect(spots[n].y > spots[n - 1].y || spots[n].x > spots[n - 1].x).toBe(true);
+  });
+});
+
+describe('counting', () => {
+  const send = vi.fn(async (..._: any[]) => new Response());
+  beforeEach(() => { send.mockClear(); setAbout({ surface: 'desktop' }); });
+  it('sends nothing before a yes, and nothing without a token', () => {
+    for (const share of [null, false]) { change({ share }); expect(count('app_opened', {}, send as any, 'token')).toBe(false); }
+    change({ share: true });
+    expect(count('app_opened', {}, send as any, '')).toBe(false);
+    expect(send).not.toHaveBeenCalled();
+    expect(count('app_opened', { first: true }, send as any, 'token')).toBe(true);
+    expect(JSON.parse(send.mock.calls[0][1].body).distinct_id).toBe(settings().id);
+  });
+  it('drops what is not in the list, and what could be a value of a person', () => {
+    expect(clean('typed_text', { a: 1 })).toBeNull();
+    expect(clean('run_ended', { result: 'done', answer: 'secret', site: 'crm.example.com', problem: 'ada@example.com', step_kind: 'https://crm.example.com/x' })).toEqual({ result: 'done' });
+    for (const keys of Object.values(EVENTS)) for (const key of keys) expect(key).not.toMatch(/^(key|password|value|site|url|title|text|answer_text|detail|table)$/);
+  });
+  it('knows a site only as a kind', () => {
+    expect(['app.hubspot.com', 'www.trendyol.com', 'intranet.local', 'something.example.org'].map(siteKind)).toEqual(['crm', 'shop', 'own network', 'other']);
+  });
+});
+
+describe('the app', () => {
+  beforeAll(() => {
+    globalThis.ResizeObserver = class { constructor(private f: any) {} observe(target: Element) { this.f([{ target, contentRect: { width: 900, height: 500 } }]); } unobserve() {} disconnect() {} } as any;
+    globalThis.DOMMatrixReadOnly = class { m22 = 1; } as any;
+    globalThis.scrollTo = (() => {}) as any;
+    HTMLDialogElement.prototype.showModal = function () { this.open = true; };
+    change({ lang: 'en', welcomed: true });
+  });
+  afterEach(() => { cleanup(); location.hash = ''; });
+  const start = (hash: string) => { location.hash = hash; render(<StoreProvider bridge={demoBridge(.01)}><App /></StoreProvider>); };
+
+  it('runs a flow only when each field is filled, and shows the end', async () => {
+    start('#/flow/euro-rate');
+    fireEvent.click(await screen.findByRole('button', { name: 'Run' }));
+    await screen.findByText('1.17', { selector: '.answer' });
+    cleanup();
+    start('#/flow/add-a-customer');
+    const run = await screen.findByRole('button', { name: 'Run' }) as HTMLButtonElement;
+    expect(run.disabled).toBe(true);
+    for (const [label, value] of [['Name', 'Bo'], ['Email', 'bo@example.com'], ['Company', 'Bo Inc']]) fireEvent.change(screen.getByLabelText(label), { target: { value } });
+    expect(run.disabled).toBe(false);
+  });
+  it('teaches by showing, and opens what was learned', async () => {
+    start('#/teach/show');
+    fireEvent.change(await screen.findByLabelText('What is the job called?'), { target: { value: 'New lead' } });
+    const open = screen.getByRole('button', { name: 'Open the browser' }) as HTMLButtonElement;
+    expect(open.disabled).toBe(true);
+    fireEvent.change(screen.getByLabelText('On which website do you do it?'), { target: { value: 'crm.example.com' } });
+    fireEvent.click(open);
+    fireEvent.click(await screen.findByRole('button', { name: 'New lead' }));
+    await screen.findByRole('heading', { name: /New lead/ });
+  });
+  it('runs a table', async () => {
+    start('#/flow/add-a-customer');
+    fireEvent.click(await screen.findByRole('tab', { name: 'Table' }));
+    fireEvent.click(screen.getByText('Choose a CSV or Excel file'));
+    fireEvent.click(await screen.findByRole('button', { name: 'Run all 24 rows' }));
+    await waitFor(() => expect(screen.getByText('24 of 24 rows done')).toBeTruthy(), { timeout: 4000 });
+  });
+  it('takes a link whole or only its end', () => {
+    expect(linkCode('https://x.example/open/#1.eJx_-a')).toMatch(/#1\.eJx_-a$/);
+    expect(linkCode('1.eJx_-a')).toMatch(/#1\.eJx_-a$/);
+    expect(linkCode('https://x.example/')).toBe('');
+  });
+  it('counts saved time from what really ran', () => {
+    const flows = [{ name: 'a', seconds: 60 }] as any;
+    expect(saved([{ flow: 'a', status: 'done' }, { flow: 'a', status: 'failed' }, { flow: 'a', status: 'partly', rows: { done: 9, failed: 3 } }] as any, flows)).toEqual({ seconds: 600, times: 10 });
+  });
+});

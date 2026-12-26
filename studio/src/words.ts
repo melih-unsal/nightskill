@@ -1,0 +1,46 @@
+import type { Card, Flow, Item } from './types';
+import type { T } from './text';
+
+/** A card in a person's words: a short title, and the thing it is about. */
+export function cardTitle(card: Card, t: T): string {
+  const first = card.items[0], label = first.label || '';
+  switch (card.kind) {
+    case 'open': return t('card.open', { site: siteName(first.host || '') });
+    case 'fill': return card.items.length > 1 ? t('card.fill') : t(first.kind === 'choose' ? 'card.choose' : first.kind === 'tick' ? 'card.tick' : 'card.type', { label });
+    case 'login': return t('card.login');
+    case 'click': return t('card.click', { label: label || '...' });
+    case 'press': return t('card.press', { key: first.value || '' });
+    case 'read': return t('card.read', { names: (first.names || []).map(plain).join(', ') });
+    case 'check': return t('card.check');
+    case 'hover': return t('card.hover', { label });
+    default: return t(`card.${card.kind}`);
+  }
+}
+
+export const plain = (name: string) => name.replace(/_/g, ' ');
+export const siteName = (host: string) => host.replace(/^www\./, '').replace(/:\d+$/, '');
+
+/** A text with inputs in it, in pieces: what is always the same, and what is asked for. */
+export function pieces(text: string, flow: Flow): { text: string; input: boolean }[] {
+  return text.split(/(<<\s*[\w.]+\s*(?:\|\s*\w+\s*)?>>)/).filter(Boolean).map(part => {
+    const m = part.match(/^<<\s*([\w.]+)/);
+    return m ? { text: flow.inputs.find(i => i.name === m[1])?.label || plain(m[1]), input: true } : { text: part, input: false };
+  });
+}
+
+export const secretItem = (item: Item) => (item.input || '').startsWith('login.');
+
+/** "3 minutes" and the like, in the language of the app. */
+export function duration(seconds: number, t: T): string {
+  if (seconds < 90) return t('time.seconds', { n: Math.max(1, Math.round(seconds)) });
+  if (seconds < 5400) return t('time.minutes', { n: Math.round(seconds / 60) });
+  return t('time.hours', { n: Math.round(seconds / 360) / 10 });
+}
+
+export function when(iso: string, lang: string): string {
+  const at = new Date(iso), now = new Date();
+  if (isNaN(+at)) return '';
+  const time = at.toLocaleTimeString(lang, { hour: '2-digit', minute: '2-digit' });
+  if (at.toDateString() === now.toDateString()) return time;
+  return `${at.toLocaleDateString(lang, { day: 'numeric', month: 'short' })} ${time}`;
+}

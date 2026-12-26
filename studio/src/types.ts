@@ -1,0 +1,47 @@
+// What the engine gives (nightskill/studio/flow.py and runs.py).
+export type Item = {
+  step: number; kind: string; role?: string; label?: string; value?: string; input?: string; on?: boolean; host?: string; path?: string; sends?: boolean;
+  read?: number; names?: string[]; many?: boolean;
+};
+export type Card = { id: string; kind: string; loop: string; items: Item[]; steps: number[]; sends: boolean };
+export type Input = { name: string; label: string; description: string; example: string | string[]; list: boolean };
+export type Last = { at?: string; status?: string; answer?: string; rows?: Record<string, number>; problem?: string } | null;
+export type Flow = {
+  name: string; title: string; description: string; site: string; hosts: string[]; by: string; acts: boolean; shared: string; login: boolean;
+  inputs: Input[]; cards: Card[]; seconds: number; last?: Last; changed?: number;
+};
+export type Run = {
+  id: string; flow: string; title: string; at: string; by: string; status: string; answer?: string; problem?: string; detail?: string; card?: string; seconds?: number;
+  rows?: Record<string, number>; result?: string; table?: string; given?: Record<string, unknown>;
+};
+export type Agent = { id: string; label: string; there: boolean; connected: boolean; seen: number; restart: boolean };
+export type Schedule = { id: string; flow: string; at: string; days: number[]; on: boolean; given: Record<string, string>; table: string; next: string; missed?: string };
+export type Table = { path: string; name: string; columns: string[]; rows: Record<string, string>[]; count: number; match: Record<string, string>; done: number };
+export type Login = { site: string; how: 'password' | 'session'; user: string; at: number };
+export type Event = { event: string } & Record<string, any>;
+
+// Where the app runs: `desktop` has the engine, `web` sees the flows of a computer through the account, `demo` has sample flows and does nothing.
+export type Surface = 'desktop' | 'web' | 'demo';
+export interface Bridge {
+  surface: Surface;
+  ask<T = any>(command: string, more?: Record<string, unknown>): Promise<T>;
+  on(listen: (event: Event) => void): () => void;
+}
+
+// What the desktop app adds to the window (studio/desktop/preload.cjs).
+export type Desktop = {
+  ask(question: Record<string, unknown>): Promise<{ ok: boolean; data?: any; error?: string; problem?: string }>;
+  on(listen: (event: Event) => void): () => void;
+  pickTable(): Promise<string>;
+  pathOf(file: File): string;
+  open(what: string): Promise<void>;
+  copy(text: string): Promise<void>;
+  signIn(site: string): Promise<string>;
+  settings(change?: Record<string, unknown>): Promise<{ startAtLogin: boolean; key: string; version: string; platform: string }>;
+  forgetKey(): Promise<void>;
+};
+declare global { interface Window { nightskill?: Desktop } }
+
+export class Problem extends Error {
+  constructor(message: string, public problem = 'other') { super(message); }
+}

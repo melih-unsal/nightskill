@@ -1,0 +1,28 @@
+import { useEffect, useRef, type ButtonHTMLAttributes, type ReactNode } from 'react';
+import { X } from 'lucide-react';
+import { has, useText, type T } from './text';
+import { Problem } from './types';
+
+export function Button({ look = '', className = '', ...more }: ButtonHTMLAttributes<HTMLButtonElement> & { look?: '' | 'main' | 'quiet' | 'danger' }) {
+  return <button type="button" className={`button ${look} ${className}`} {...more} />;
+}
+export function Field({ label, hint, children }: { label: string; hint?: string; children: ReactNode }) {
+  return <label className="field"><span>{label}</span>{children}{hint && <small>{hint}</small>}</label>;
+}
+export function Switch({ on, set, label, hint, id }: { on: boolean; set: (on: boolean) => void; label: string; hint?: string; id: string }) {
+  return <label className="switch" htmlFor={id}><span>{label}{hint && <small>{hint}</small>}</span><input id={id} type="checkbox" role="switch" checked={on} onChange={e => set(e.target.checked)} /></label>;
+}
+export function Tabs<K extends string>({ all, now, set, label }: { all: [K, string][]; now: K; set: (k: K) => void; label: string }) {
+  return <div className="tabs" role="tablist" aria-label={label}>{all.map(([k, text]) => <button key={k} type="button" role="tab" aria-selected={k === now} onClick={() => set(k)}>{text}</button>)}</div>;
+}
+export function Dialog({ close, title, children }: { close: () => void; title: string; children: ReactNode }) {
+  const box = useRef<HTMLDialogElement>(null), t = useText();
+  useEffect(() => { const d = box.current!; if (!d.open) d.showModal?.(); }, []);
+  return <dialog ref={box} onClose={close} onClick={e => { if (e.target === box.current) close(); }} aria-label={title}><div className="dialog">
+    <header><h2>{title}</h2><button type="button" className="icon" aria-label={t('ok.close')} onClick={close}><X size={18} /></button></header>{children}</div></dialog>;
+}
+/** What went wrong, in the language of the person. */
+export const problemText = (e: unknown, t: T) => {
+  const kind = e instanceof Problem ? e.problem : typeof e === 'string' ? e : 'other';
+  return has(`problem.${kind}`) ? t(`problem.${kind}`) : has(`key.${kind}`) ? t(`key.${kind}`) : t('problem.other');
+};
