@@ -125,13 +125,12 @@ function Once({ flow, now, busy }: { flow: FlowType; now?: Going; busy: boolean 
 }
 
 function Rows({ flow, now, busy, table, setTable }: { flow: FlowType; now?: Going; busy: boolean; table: Table | null; setTable: (t: Table | null) => void }) {
-  const t = useText(), { bridge, table: run, stop, clear } = useStore(), [error, setError] = useState(''), [columns, setColumns] = useState<Record<string, string>>({}), [fixed, setFixed] = useState<Record<string, string>>({});
+  const t = useText(), { bridge, table: run, stop, clear } = useStore(), [error, setError] = useState(''), [columns, setColumns] = useState<Record<string, string>>(table?.match || {}), [fixed, setFixed] = useState<Record<string, string>>({});
   const [again, setAgain] = useState(false), [blanks, setBlanks] = useState(false), [over, setOver] = useState(false);
-  useEffect(() => { if (table) setColumns(table.match); }, [table]);
   const look = async (path: string) => {
     if (!path) return;
     setError('');
-    try { setTable(await bridge.ask<Table>('table.look', { flow: flow.name, path })); clear(flow.name); } catch (e) { setError(e instanceof Error && e.message ? e.message : problemText(e, t)); }
+    try { const seen = await bridge.ask<Table>('table.look', { flow: flow.name, path }); setColumns(seen.match); setTable(seen); clear(flow.name); } catch (e) { setError(e instanceof Error && e.message ? e.message : problemText(e, t)); }
   };
   const pick = async () => look(bridge.surface === 'desktop' ? await window.nightskill!.pickTable() : 'leads.csv');
   if (!table) return (
