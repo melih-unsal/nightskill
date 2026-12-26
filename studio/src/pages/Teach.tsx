@@ -76,7 +76,7 @@ function Show({ practice }: { practice: boolean }) {
 function Say() {
   const t: T = useText(), { bridge, load, live, clearLive } = useStore(), [words, setWords] = useState(''), [phase, setPhase] = useState<'ask' | 'work' | 'done'>('ask'), [key, setKey] = useState(bridge.surface === 'demo' ? 'demo' : '');
   const [question, setQuestion] = useState(''), [error, setError] = useState(''), [end, setEnd] = useState<{ flow: Flow | null; text: string; usd: number } | null>(null), here = useRef(true);
-  useEffect(() => { here.current = true; if (bridge.surface === 'desktop') void window.nightskill!.settings().then(s => setKey(s.key)); return () => { here.current = false; void bridge.ask('say.stop').catch(() => {}); }; }, [bridge]);
+  useEffect(() => { here.current = true; if (bridge.surface === 'desktop') void window.nightskill!.settings().then(s => { setKey(s.key); if (!s.key) count('key_seen'); }); return () => { here.current = false; void bridge.ask('say.stop').catch(() => {}); }; }, [bridge]);
   useEffect(() => bridge.on(e => { if (e.event === 'said' && e.status === 'question') setQuestion(e.text); }), [bridge]);
   const start = async () => {
     setPhase('work'); setError(''); setEnd(null); setQuestion(''); clearLive(); count('teach_started', { way: 'say' });
