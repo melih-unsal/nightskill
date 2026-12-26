@@ -1,5 +1,5 @@
 import { useState } from 'react';
-import { AlarmClock, ClipboardList, Download, Laptop, Table2 } from 'lucide-react';
+import { AlarmClock, Bot, ClipboardList, Download, Laptop, MessageSquareText, MousePointerClick, Table2 } from 'lucide-react';
 import { useText } from '../text';
 import { change, useSettings } from '../settings';
 import { signInForApp, useAccount } from '../account';
@@ -40,15 +40,17 @@ export function Language() {
 export function Landing() {
   const t = useText(), me = useAccount(), [error, setError] = useState('');
   const jobs: [typeof Table2, string][] = [[Table2, 'web.job1'], [AlarmClock, 'web.job2'], [ClipboardList, 'web.job3']];
+  const ways: [typeof Table2, string][] = [[MousePointerClick, 'web.way1'], [Bot, 'web.way2'], [MessageSquareText, 'web.way3']];
+  const three = (all: typeof jobs) => <div>{all.map(([Icon, k]) => <article key={k}><Icon size={30} strokeWidth={1.8} /><h3>{t(k)}</h3><p>{t(`${k}.sub`)}</p></article>)}</div>;
   return (
     <main className="landing"><header><button type="button" className="brand" onClick={() => scrollTo(0, 0)}><Mascot size={40} awake /><b>nightskill</b></button>
         <a href={HELP}>{t('web.help')}</a><a href={DEVELOPERS}>{t('web.dev')}</a><Language />{me.state !== 'off' && <Button disabled={me.state !== 'out'} onClick={() => me.signIn().catch(e => setError(problemText(e, t)))}>{t('set.signin')}</Button>}</header>
       {error && <p className="wrong" role="alert">{error}</p>}
       <section className="first"><div><h1>{t('hello.title')}</h1><p className="lead">{t('web.lead')}</p><Get /><div className="buttons"><Button onClick={() => go('demo')}>{t('web.demo')}</Button><span>{t('web.free')}</span></div></div><Picture /></section>
-      <section className="jobs"><h2>{t('web.jobs')}</h2><div>{jobs.map(([Icon, k]) => <article key={k}><Icon size={30} strokeWidth={1.8} /><h3>{t(k)}</h3><p>{t(`${k}.sub`)}</p></article>)}</div></section>
+      <section className="jobs teach"><h2>{t('web.ways')}</h2><p>{t('web.ways.sub')}</p>{three(ways)}</section>
+      <section className="jobs"><h2>{t('web.jobs')}</h2>{three(jobs)}</section>
       <section className="picture"><h2>{t('web.steps')}</h2><p>{t('web.steps.sub')}</p><Canvas flow={sampleFlow()} trigger={{ kind: 'run', text: t('flow.start.run') }} lit={{ card: '', state: '' }} chosen="" /></section>
-      <section className="two"><div className="promise"><h2>{t('web.promise')}</h2><p>{t('hello.p3')} {t('hello.p2')} <a href={PRIVACY}>{t('set.privacy.page')}</a></p></div>
-        <div className="agent-too"><h2>{t('web.agents')}</h2><p>{t('web.agents.sub')} <a href={DEVELOPERS}>{t('web.dev')}</a></p></div></section>
+      <section className="promise"><h2>{t('web.promise')}</h2><p>{t('hello.p3')} {t('hello.p2')} <a href={PRIVACY}>{t('set.privacy.page')}</a></p></section>
       <section className="last-word"><h2>{t('web.ready')}</h2><Get /></section>
       <footer><a href={HELP}>{t('web.help')}</a><a href={DEVELOPERS}>{t('web.dev')}</a><a href={PRIVACY}>{t('set.privacy')}</a><a href="https://github.com/melih-unsal/nightskill">GitHub</a></footer></main>
   );
