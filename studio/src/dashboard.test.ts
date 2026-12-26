@@ -35,6 +35,7 @@ const ask = () => client({ project: '7', key: 'phx_test', send: (url: string, mo
 it('only asks for events and properties that the app sends', () => {
   const always = ['surface', 'version', 'system', 'lang'];
   for (const [name, , { source }] of TILES) {
+    expect(source.properties, name).toEqual([expect.objectContaining({ key: 'version' })]);
     const series = source.series || [source.retentionFilter.targetEntity, source.retentionFilter.returningEntity];
     for (const s of series) {
       const event = s.event || s.id;
