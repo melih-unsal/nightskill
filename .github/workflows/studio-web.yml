@@ -28,7 +28,7 @@ jobs:
           v=$(jq -r .version studio/desktop/package.json)
           if gh release view "app-v$v" >/dev/null; then
             echo "VITE_GET_WINDOWS=https://github.com/$GITHUB_REPOSITORY/releases/download/app-v$v/nightskill-$v-win-x64.exe" >> "$GITHUB_ENV"
-            echo "VITE_GET_MAC=https://nightskill-agent.web.app/docs/app/#get-it" >> "$GITHUB_ENV"
+            echo "VITE_GET_MAC=https://nightskill.web.app/docs/app/#get-it" >> "$GITHUB_ENV"
           fi
       - run: npm ci && npm test && npm run build
         working-directory: studio
@@ -53,4 +53,11 @@ jobs:
         with:
           credentials_json: ${{ secrets.FIREBASE_SERVICE_ACCOUNT }}
       - run: npm run deploy -- --non-interactive
+        working-directory: studio/firebase
+      # The address before this one sends people here, once the docs and the sign-in answer.
+      - run: |
+          curl -fsS -o /dev/null https://nightskill.web.app/docs/getting-started/
+          key=$(curl -fsS https://nightskill.web.app/__/firebase/init.json | jq -er .apiKey)
+          curl -fsS "https://identitytoolkit.googleapis.com/v1/projects?key=$key" | jq -e '.authorizedDomains | index("nightskill.web.app") != null'
+          npm run deploy:old -- --non-interactive
         working-directory: studio/firebase

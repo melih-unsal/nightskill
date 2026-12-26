@@ -8,7 +8,7 @@ const { Keep } = require('./keep.cjs');
 const { answers } = require('./answers.cjs');
 const { signIn } = require('./account.cjs');
 
-const HOME = 'app://nightskill/', SITE = 'https://nightskill-agent.web.app';
+const HOME = 'app://nightskill/', SITE = 'https://nightskill.web.app';
 const UI = path.join(__dirname, 'ui');
 const folder = path.join(process.env.NIGHTSKILL_DATA_DIR || path.join(os.homedir(), '.nightskill'), 'studio');
 let window = null, tray = null, engine = null, quitting = false;
@@ -27,7 +27,7 @@ app.on('before-quit', async e => { if (quitting) return; e.preventDefault(); qui
 const forAgents = () => process.windowsStore ? ['nightskill-engine.exe', 'mcp'] : [...command(process.resourcesPath), 'mcp'];
 
 const POLICY = "default-src 'self'; style-src 'self' 'unsafe-inline'; font-src 'self' data:; img-src 'self' data: https://*.googleusercontent.com; " +
-  "connect-src 'self' https://*.googleapis.com https://eu.i.posthog.com https://nightskill-agent.web.app; object-src 'none'; base-uri 'none'; frame-src 'none'; form-action 'none'";
+  "connect-src 'self' https://*.googleapis.com https://eu.i.posthog.com https://nightskill.web.app; object-src 'none'; base-uri 'none'; frame-src 'none'; form-action 'none'";
 
 function start() {
   protocol.handle('app', async request => {

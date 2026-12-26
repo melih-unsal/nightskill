@@ -61,7 +61,7 @@ def build() -> str:
         f'  <rect width="{WIDTH}" height="{HEIGHT}" rx="20" fill="url(#pbg)"/>',
         f'  <text x="{LEFT}" y="46" fill="#ffffff" font-size="22" font-weight="800">The nightskill pipeline</text>',
         f'  <text x="{LEFT}" y="70" fill="#cfccff" font-size="13">From an app with no API to tested MCP tools. '
-        "Open the interactive version in the docs: nightskill-agent.web.app/docs/pipeline</text>",
+        "Open the interactive version in the docs: nightskill.web.app/docs/pipeline</text>",
         f'  <text class="h" x="{LEFT}" y="98">FIRST UNDERSTAND THE APP</text>',
         f'  <text class="n" x="{LEFT + 2 * (BOX + gap)}" y="98">THEN LEARN IT</text>',
         "",

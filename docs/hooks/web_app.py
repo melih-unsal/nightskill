@@ -1,4 +1,4 @@
-"""Fits the docs next to the web app, at https://nightskill-agent.web.app/docs/.
+"""Fits the docs next to the web app, at https://nightskill.web.app/docs/.
 
 That place allows no script inside a page, and it has a limit of traffic for each month. So the scripts of the theme become files,
 and with NIGHTSKILL_MEDIA set, videos and pictures are loaded from that address, where the old docs site keeps serving them.

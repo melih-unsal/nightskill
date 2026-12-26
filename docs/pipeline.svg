@@ -27,7 +27,7 @@
   </defs>
   <rect width="1320" height="300" rx="20" fill="url(#pbg)"/>
   <text x="30" y="46" fill="#ffffff" font-size="22" font-weight="800">The nightskill pipeline</text>
-  <text x="30" y="70" fill="#cfccff" font-size="13">From an app with no API to tested MCP tools. Open the interactive version in the docs: nightskill-agent.web.app/docs/pipeline</text>
+  <text x="30" y="70" fill="#cfccff" font-size="13">From an app with no API to tested MCP tools. Open the interactive version in the docs: nightskill.web.app/docs/pipeline</text>
   <text class="h" x="30" y="98">FIRST UNDERSTAND THE APP</text>
   <text class="n" x="313.0" y="98">THEN LEARN IT</text>
 

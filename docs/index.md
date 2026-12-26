@@ -16,7 +16,7 @@ hide:
 rest of the list.</p>
 
 [Get the app](app.md#get-it){ .md-button .md-button--primary }
-[Try the demo](https://nightskill-agent.web.app/#demo){ .md-button }
+[Try the demo](https://nightskill.web.app/#demo){ .md-button }
 
 </div>
 
