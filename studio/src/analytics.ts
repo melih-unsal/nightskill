@@ -19,6 +19,7 @@ export const EVENTS: Record<string, string[]> = {
   signed_in: [],
   download_clicked: ['system'],
   survey_answered: ['question', 'answer'],
+  help_agreed: ['when'],
 };
 const HOST = 'https://eu.i.posthog.com/capture/';
 const TOKEN: string = import.meta.env.VITE_POSTHOG_TOKEN || '';

@@ -77,5 +77,5 @@ export function Consent() {
   const t = useText(), s = useSettings();
   if (s.share !== null) return null;
   const answer = (share: boolean) => { change({ share }); setAbout({ surface: 'web' }); if (share) count('app_opened', { first: true, how_heard: s.source }); };
-  return <div className="survey" role="region" aria-label={t('set.help')}><b>{t('set.help')}</b><p><small>{t('set.help.sub')}</small> <a href={PRIVACY}>{t('set.privacy')}</a></p><div className="buttons"><Button look="main" onClick={() => answer(true)}>{t('ok.yes')}</Button><Button onClick={() => answer(false)}>{t('ok.no')}</Button></div></div>;
+  return <div className="survey" role="region" aria-label={t('set.help')}><b>{t('set.help')}</b><p><small>{t('set.help.sub')}</small> <a href={PRIVACY}>{t('set.privacy')}</a></p><div className="buttons"><Button onClick={() => answer(true)}>{t('ok.yes')}</Button><Button onClick={() => answer(false)}>{t('ok.no')}</Button></div></div>;
 }

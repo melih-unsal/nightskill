@@ -27,6 +27,12 @@ async function walk(page, { shots = '', table = '' } = {}) {
   await page.locator('.ended').waitFor({ timeout: 60_000 });
   await shot('3-ran');
   assert.match(await page.locator('.ended').innerText(), /^Done/, await page.locator('.ended').innerText());
+  // Who left the counting off is asked once more now. The answer is no: nothing of this walk is ever sent.
+  const ask = page.getByRole('region', { name: 'It worked. May nightskill count how it goes?' });
+  await ask.waitFor();
+  await shot('3-asked');
+  await ask.getByRole('button', { name: 'No', exact: true }).click();
+  await ask.waitFor({ state: 'detached' });
   if (table) {
     await page.getByRole('tab', { name: 'Table' }).click();
     await page.evaluate(file => { window.pickedForTest = file; }, table);
@@ -35,9 +41,7 @@ async function walk(page, { shots = '', table = '' } = {}) {
     await page.getByText('3 of 3 rows done').waitFor({ timeout: 60_000 });
     await shot('4-table');
   }
-  await page.getByText('How was it?').waitFor();
-  await page.getByRole('button', { name: 'Easy' }).click();
-  await page.getByRole('button', { name: 'Customers' }).click();
+  assert.equal(await page.locator('.survey').count(), 0, 'nothing else is asked after a no');
   await page.getByRole('button', { name: 'Assistants' }).click();
   await page.getByText('Claude Code', { exact: true }).waitFor();
   await page.getByRole('button', { name: 'History' }).click();
