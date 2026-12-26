@@ -8,7 +8,7 @@ import { count } from '../analytics';
 import type { Flow } from '../types';
 
 /** The flow in a link is behind the #: "1.eJx...". A whole link, and only that part, are both fine. */
-export const linkCode = (link: string) => { const m = link.trim().match(/(?:^|#)(\d+\.[A-Za-z0-9_-]+)$/); return m ? `https://melih-unsal.github.io/nightskill/share/#${m[1]}` : ''; };
+export const linkCode = (link: string) => { const m = link.trim().match(/(?:^|#)(\d+\.[A-Za-z0-9_-]+)$/); return m ? `https://nightskill-agent.web.app/docs/share/#${m[1]}` : ''; };
 
 export function Open({ code }: { code?: string }) {
   const t = useText(), { bridge, load } = useStore(), [link, setLink] = useState(''), [flow, setFlow] = useState<Flow | null>(null), [error, setError] = useState(''), source = linkCode(code || link);
