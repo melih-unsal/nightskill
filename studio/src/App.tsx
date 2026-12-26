@@ -17,6 +17,7 @@ import { Mascot } from './Mascot';
 export function App() {
   const [page = '', about, more] = useRoute(), t = useText(), s = useSettings(), { bridge, say } = useStore();
   useEffect(() => { document.title = page === '' ? 'nightskill' : `${t(`nav.${{ teach: 'teach', agents: 'agents', runs: 'runs', settings: 'settings' }[page] || 'home'}`)} - nightskill`; }, [page, t]);
+  useEffect(() => { if (bridge.surface === 'desktop') void window.nightskill!.settings({ lang: s.lang }); }, [bridge, s.lang]);
   if (bridge.surface === 'desktop' && !s.welcomed) return <Welcome />;
   const links: [string, string, typeof House][] = [['', t('nav.home'), House], ['teach', t('nav.teach'), Plus], ...(bridge.surface === 'web' ? [] : [['agents', t('nav.agents'), Bot]] as [string, string, typeof House][]), ['runs', t('nav.runs'), History], ['settings', t('nav.settings'), Gear]];
   const shown = page === 'flow' && about ? <Flow name={about} key={about} /> : page === 'teach' ? <Teach way={about} more={more} key={about} /> : page === 'agents' ? <Agents /> : page === 'runs' ? <Runs /> : page === 'open' ? <Open code={about} key={about} /> : page === 'settings' ? <Settings /> : page === 'hello' ? <Welcome /> : <Home />;

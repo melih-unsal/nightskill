@@ -97,7 +97,7 @@ export function Ended({ run, flow, clear }: { run: Run; flow: FlowType; clear?: 
         <p>{problemText(kind, t)}</p>{run.status === 'unsure' && <p>{t('run.look')}</p>}
         {['login', 'password'].includes(kind) && bridge.surface === 'desktop' && <Button look="main" disabled={waiting} onClick={async () => {
           setWaiting(true);
-          try { await window.nightskill!.signIn(flow.site); await load(); clear?.(); } catch (e) { tell(problemText(e, t)); } finally { setWaiting(false); }
+          try { await bridge.ask('site.signin', { site: flow.site }); await load(); clear?.(); } catch (e) { tell(problemText(e, t)); } finally { setWaiting(false); }
         }}>{waiting ? t('show.now') : t('problem.signin')}</Button>}
         {kind === 'missing' && bridge.surface === 'desktop' && <Button onClick={() => go('teach/show')}>{t('teach.show')}</Button>}
         {run.detail && <details><summary>{t('run.more')}</summary><pre>{run.detail}</pre></details>}</>}

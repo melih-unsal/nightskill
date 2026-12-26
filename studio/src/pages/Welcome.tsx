@@ -1,6 +1,7 @@
 import { useState } from 'react';
+import { X } from 'lucide-react';
 import { Mascot } from '../Mascot';
-import { Button, Dialog, Switch, Tabs } from '../ui';
+import { Button, Switch, Tabs } from '../ui';
 import { useText } from '../text';
 import { change, settings, useSettings } from '../settings';
 import { count } from '../analytics';
@@ -29,12 +30,12 @@ export function Welcome() {
   );
 }
 
-/** Two short questions after the first run that worked. */
+/** Two short questions after the first run that worked, in the corner: whoever has something to do goes on. */
 export function Survey() {
   const t = useText(), { survey, askSurvey, tell } = useStore(), [how, setHow] = useState('');
   if (survey !== 'first') return null;
   const end = () => { askSurvey(''); change({ asked: [...settings().asked, 'first'] }); };
-  return <Dialog title={how ? t('ask.what') : t('ask.first')} close={end}>
+  return <div className="survey" role="region" aria-label={t('ask.first')}><header><b>{how ? t('ask.what') : t('ask.first')}</b><button type="button" className="icon" aria-label={t('ok.close')} onClick={end}><X size={16} /></button></header>
     {how ? <Chips label={t('ask.what')} now="" all={['crm', 'shop', 'office', 'social', 'self'].map(k => [k, t(`ask.${k}`)])} set={k => { count('survey_answered', { question: 'what', answer: k }); end(); tell(t('ask.thanks')); }} />
-      : <Chips label={t('ask.first')} now="" all={['easy', 'ok', 'hard'].map(k => [k, t(`ask.${k}`)])} set={k => { count('survey_answered', { question: 'first', answer: k }); setHow(k); }} />}</Dialog>;
+      : <Chips label={t('ask.first')} now="" all={['easy', 'ok', 'hard'].map(k => [k, t(`ask.${k}`)])} set={k => { count('survey_answered', { question: 'first', answer: k }); setHow(k); }} />}</div>;
 }

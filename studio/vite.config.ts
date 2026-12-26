@@ -6,6 +6,6 @@ import { viteSingleFile } from 'vite-plugin-singlefile';
 export default defineConfig(({ mode }) => ({
   base: mode === 'demo' ? './' : '/',
   plugins: [react(), ...(mode === 'demo' ? [viteSingleFile()] : [])],
-  build: { outDir: mode === 'demo' ? 'dist-demo' : 'dist', chunkSizeWarningLimit: 900 },
+  build: { outDir: mode === 'demo' ? 'dist-demo' : mode === 'desktop' ? 'desktop/ui' : 'dist', emptyOutDir: true, chunkSizeWarningLimit: 900 },
   test: { environment: 'jsdom', include: ['src/**/*.test.ts', 'src/**/*.test.tsx'] },
 }));
