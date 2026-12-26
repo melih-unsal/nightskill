@@ -5,7 +5,8 @@ description: "Show a boring job in the browser once. The app keeps it as a flow 
 
 # The app
 
-The app is nightskill for people who never open a terminal. You show it a job in the browser once. It keeps the job as a flow of cards, and does it
+The app is nightskill for people who never open a terminal. It learns a job in the browser from one time: you do it, your
+assistant does it, or you say it. It keeps the job as a flow of cards, and does it
 again as often as you like, without AI.
 
 ![The first page of the app with three flows](screenshots/app-home.png)

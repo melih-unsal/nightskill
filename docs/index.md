@@ -12,8 +12,8 @@ hide:
 
 # Show it once. Never do it again.
 
-<p class="ns-lead">For everyone who types the same things into the same websites. nightskill watches you do it once, then does the
-rest of the list.</p>
+<p class="ns-lead">For everyone who types the same things into the same websites. Do it once yourself, let Claude, Codex or Cursor do
+it, or just say it. nightskill then does the rest of the list.</p>
 
 [Get the app](app.md#get-it){ .md-button .md-button--primary }
 [Try the demo](https://nightskill.web.app/#demo){ .md-button }
