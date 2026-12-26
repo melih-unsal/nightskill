@@ -77,7 +77,7 @@ nightskill açık kaynaktır.
 
 ## Notes for the tester
 
-No account is needed. Google Chrome or Microsoft Edge has to be on the computer. On the first page press "Practise first", then "Open the browser". A browser opens with a made-up customer list. Add a customer there, go back to nightskill and press "I am done". Then run the flow with another name.
+No account is needed. Google Chrome or Microsoft Edge has to be on the computer. Press "Start", then "Practise first", then "Use the practice page". A browser opens with a made-up customer list. Add a customer there, go back to nightskill and press "I am done". Then run the flow with another name.
 
 ## Age rating
 
