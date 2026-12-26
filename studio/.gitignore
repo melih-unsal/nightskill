@@ -7,4 +7,3 @@ desktop/engine/
 .firebase/
 firebase/*.log
 firebase/node_modules/
-desktop/store/

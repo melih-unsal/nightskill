@@ -14,9 +14,9 @@ win:
   icon: build/icon.png
 nsis: { oneClick: true, perMachine: false, deleteAppDataOnUninstall: false }
 appx:
-  # The real three values come from the Store and are given by the release build; these make a package for tests.
-  identityName: nightskill.studio
-  publisher: CN=nightskill-test
+  # As the Store gave them, in Partner Center under Product identity. The Store signs the package itself.
+  identityName: MelihUnsal.nightskill
+  publisher: CN=10B3150B-527A-4EE6-BEB7-6D896CB5F125
   publisherDisplayName: Melih Unsal
   applicationId: nightskill
   backgroundColor: "#2b2796"
