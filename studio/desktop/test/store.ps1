@@ -9,7 +9,7 @@ Copy-Item $Package "$folder.zip"
 Expand-Archive "$folder.zip" $folder
 Remove-Item "$folder\AppxBlockMap.xml", "$folder\[[]Content_Types[]].xml", "$folder\AppxSignature.p7x" -ErrorAction SilentlyContinue
 Add-AppxPackage -Register "$folder\AppxManifest.xml"
-Get-AppxPackage -Name nightskill.studio | Format-List Name, Version, PackageFamilyName, InstallLocation
+Get-AppxPackage -Name MelihUnsal.nightskill | Format-List Name, Version, PackageFamilyName, InstallLocation
 $alias = Join-Path $env:LOCALAPPDATA "Microsoft\WindowsApps\nightskill-engine.exe"
 if (-not (Test-Path $alias)) { throw "the name nightskill-engine.exe is not there" }
 $said = '{"id":1,"do":"hello"}' | & $alias serve
