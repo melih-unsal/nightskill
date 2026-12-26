@@ -13,14 +13,15 @@ import { when } from '../words';
 import { isOpen } from '../computers';
 import { PRIVACY } from './Settings';
 
-// Set when the first version is out: the pages where the app can be had.
+// Set when a version is out: where the app can be had.
 const GET: { windows?: string; mac?: string } = { windows: import.meta.env.VITE_GET_WINDOWS, mac: import.meta.env.VITE_GET_MAC };
+const OPEN = 'https://melih-unsal.github.io/nightskill/app/#get-it';
 
 export function Get() {
   const t = useText();
   if (!GET.windows && !GET.mac) return <p className="note">{t('web.soon')}</p>;
-  return <div className="buttons">{GET.windows && <a className="button main" href={GET.windows} onClick={() => count('download_clicked', { system: 'windows' })}><Download size={18} />{t('web.windows')}</a>}
-    {GET.mac && <a className="button" href={GET.mac} onClick={() => count('download_clicked', { system: 'mac' })}><Download size={18} />{t('web.mac')}</a>}</div>;
+  return <><div className="buttons">{GET.windows && <a className="button main" href={GET.windows} onClick={() => count('download_clicked', { system: 'windows' })}><Download size={18} />{t('web.windows')}</a>}
+    {GET.mac && <a className="button" href={GET.mac} onClick={() => count('download_clicked', { system: 'mac' })}><Download size={18} />{t('web.mac')}</a>}</div><p className="open"><a href={OPEN}>{t('web.first')}</a></p></>;
 }
 
 export function Language() {
@@ -34,7 +35,7 @@ export function Landing() {
   return (
     <main className="landing"><header><button type="button" className="brand"><Mascot size={40} awake /><b>nightskill</b></button><Language /></header>
       <section className="first"><div><h1>{t('hello.title')}</h1><p className="lead">{t('hello.sub')}</p><Get />
-        <div className="buttons"><Button look="main" onClick={() => go('demo')}>{t('web.demo')}</Button>{me.state !== 'off' && <Button disabled={me.state !== 'out'} onClick={() => me.signIn().catch(e => setError(problemText(e, t)))}>{t('set.signin')}</Button>}</div>
+        <div className="buttons"><Button look={GET.windows ? undefined : 'main'} onClick={() => go('demo')}>{t('web.demo')}</Button>{me.state !== 'off' && <Button disabled={me.state !== 'out'} onClick={() => me.signIn().catch(e => setError(problemText(e, t)))}>{t('set.signin')}</Button>}</div>
         {error && <p className="wrong" role="alert">{error}</p>}</div><Mascot size={300} /></section>
       <section className="picture"><Canvas flow={sampleFlow()} trigger={{ kind: 'run', text: t('flow.start.run') }} lit={{ card: '', state: '' }} chosen="" /></section>
       <section className="three"><div><b>{t('teach.show')}</b><p>{t('teach.show.sub')}</p></div><div><b>{t('teach.agent')}</b><p>{t('teach.agent.sub')}</p></div><div><b>{t('teach.say')}</b><p>{t('teach.say.sub')}</p></div></section>

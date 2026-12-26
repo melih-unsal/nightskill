@@ -19,12 +19,18 @@ jobs:
       - uses: actions/checkout@v4
       - uses: actions/setup-node@v4
         with: { node-version: 22 }
+      # The download buttons are there as soon as the release of the app is.
+      - env: { GH_TOKEN: "${{ github.token }}" }
+        run: |
+          v=$(jq -r .version studio/desktop/package.json)
+          if gh release view "app-v$v" >/dev/null; then
+            echo "VITE_GET_WINDOWS=https://github.com/$GITHUB_REPOSITORY/releases/download/app-v$v/nightskill-$v-win-x64.exe" >> "$GITHUB_ENV"
+            echo "VITE_GET_MAC=https://melih-unsal.github.io/nightskill/app/#get-it" >> "$GITHUB_ENV"
+          fi
       - run: npm ci && npm test && npm run build
         working-directory: studio
         env:
           VITE_POSTHOG_TOKEN: ${{ vars.POSTHOG_TOKEN || secrets.POSTHOG_TOKEN }}
-          VITE_GET_WINDOWS: ${{ vars.GET_WINDOWS }}
-          VITE_GET_MAC: ${{ vars.GET_MAC }}
       # The rules are tried in the emulator before they go to the real database.
       - run: npm ci && npm test
         working-directory: studio/firebase
