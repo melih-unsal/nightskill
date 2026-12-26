@@ -27,9 +27,14 @@ jobs:
         run: |
           v=$(gh release list --limit 100 --json tagName -q '[.[].tagName | select(startswith("app-v"))][0] // "" | ltrimstr("app-v")')
           if [ -n "$v" ]; then
+            files=$(gh release view "app-v$v" --json assets -q '[.assets[].name] | join(" ")')
             echo "NIGHTSKILL_APP=$v" >> "$GITHUB_ENV"
+            echo "NIGHTSKILL_APP_FILES=$files" >> "$GITHUB_ENV"
             echo "VITE_GET_WINDOWS=https://github.com/$GITHUB_REPOSITORY/releases/download/app-v$v/nightskill-$v-win-x64.exe" >> "$GITHUB_ENV"
             echo "VITE_GET_MAC=https://nightskill.web.app/docs/app/#get-it" >> "$GITHUB_ENV"
+            if [[ " $files " == *" nightskill-$v-linux-amd64.deb "* ]]; then
+              echo "VITE_GET_UBUNTU=https://github.com/$GITHUB_REPOSITORY/releases/download/app-v$v/nightskill-$v-linux-amd64.deb" >> "$GITHUB_ENV"
+            fi
           fi
       - run: npm ci && npm test && npm run build
         working-directory: studio

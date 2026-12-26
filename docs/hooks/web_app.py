@@ -14,6 +14,7 @@ from typing import Any
 
 MEDIA = os.environ.get("NIGHTSKILL_MEDIA", "")
 APP = os.environ.get("NIGHTSKILL_APP", "")  # the newest app that people can get, e.g. 1.0.1
+FILES = os.environ.get("NIGHTSKILL_APP_FILES", "").split()  # and what there is of it
 KINDS = r"\.(?:mp4|gif|png|jpe?g|webm|webp)"
 LINK = re.compile(r"((?:src|href|poster|content)=\"|\"image\": \")([^\"#?]+" + KINDS + r")(?=[\"#?])")
 SCRIPT = re.compile(r"<script>(.*?)</script>", re.S)
@@ -51,7 +52,12 @@ def outside(html: str, base: str) -> str:
 
 
 def on_page_markdown(markdown: str, **_: Any) -> str:
-    return re.sub(r"(/app-v|/nightskill-)\d+\.\d+\.\d+", rf"\g<1>{APP}", markdown) if APP else markdown
+    if not APP:
+        return markdown
+    markdown = re.sub(r"(/app-v|/nightskill-)\d+\.\d+\.\d+", rf"\g<1>{APP}", markdown)
+    # A kind of package that comes with the next app has no file yet, so its link leads to the page with all files.
+    return re.sub(r"/releases/download/(app-v[\d.]+)/([^)\s]+)",
+                  lambda m: m[0] if m[2] in FILES else f"/releases/tag/{m[1]}", markdown)
 
 
 def on_post_page(output: str, page: Any, config: Any) -> str:
