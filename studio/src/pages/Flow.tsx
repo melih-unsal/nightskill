@@ -1,0 +1,239 @@
+import { useEffect, useMemo, useRef, useState } from 'react';
+import { ArrowLeft, Check, Copy, FileSpreadsheet, Pencil, Play, Square, Trash2, TriangleAlert, X } from 'lucide-react';
+import { useStore, type Going } from '../store';
+import { useText, type T } from '../text';
+import { go } from '../route';
+import { Canvas, type Lit, type Trigger } from '../Canvas';
+import { Button, Dialog, Field, Switch, Tabs, problemText } from '../ui';
+import { cardTitle, duration, plain, secretItem, when } from '../words';
+import { count } from '../analytics';
+import type { Card, Flow as FlowType, Item, Run, Schedule, Table } from '../types';
+
+type Change = Record<string, unknown>;
+type Panel = 'once' | 'table' | 'schedule' | 'share' | 'history';
+const text = (value: string | string[]) => Array.isArray(value) ? value.join('\n') : value || '';
+
+export function Flow({ name }: { name: string }) {
+  const t = useText(), { bridge, flows, load, going, tell, live } = useStore();
+  const [flow, setFlow] = useState<FlowType | null | undefined>(undefined), [panel, setPanel] = useState<Panel>('once'), [chosen, choose] = useState('');
+  const [schedules, setSchedules] = useState<Schedule[]>([]), [table, setTable] = useState<Table | null>(null), [naming, setNaming] = useState(false), [removing, setRemoving] = useState(false);
+  const listed = flows?.find(f => f.name === name);
+  useEffect(() => { choose(''); setTable(null); setPanel('once'); }, [name]);
+  useEffect(() => {
+    let here = true;
+    bridge.ask<FlowType>('flow', { flow: name }).then(f => here && setFlow(f), () => here && setFlow(null));
+    bridge.ask<Schedule[]>('schedule').then(all => here && setSchedules(all.filter(s => s.flow === name)), () => {});
+    return () => { here = false; };
+  }, [bridge, name, listed?.changed, listed?.title, t.lang]);
+
+  const now: Going | undefined = going[name], mine = bridge.surface !== 'web';
+  const lit: Lit = !now ? { card: '', state: '' } : now.ended
+    ? now.ended.status === 'done' || now.ended.status === 'partly' ? { card: '', state: 'done' } : { card: now.ended.card || now.card, state: ['failed', 'unsure'].includes(now.ended.status) && (now.ended.card || now.card) ? 'failed' : '' }
+    : { card: now.card, state: 'running' };
+  const next = schedules.find(s => s.on);
+  const trigger: Trigger = panel === 'table' && table ? { kind: 'table', text: t('flow.start.table', { name: table.name }) }
+    : next && panel === 'schedule' ? { kind: 'time', text: t('flow.start.time', { days: days(next.days, t), time: next.at }) } : { kind: 'run', text: t('flow.start.run') };
+
+  if (flow === undefined) return <main><p className="quiet">{t('loading')}</p></main>;
+  if (flow === null) return <main><p>{t('flow.gone')}</p><Button onClick={() => go('')}>{t('nav.home')}</Button></main>;
+
+  const change = async (changes: Change[]) => {
+    try { setFlow(await bridge.ask<FlowType>('change', { flow: name, changes })); void load(); return true; } catch (e) { tell(problemText(e, t)); return false; }
+  };
+  const card = flow.cards.find(c => c.id === chosen);
+  const by = flow.shared ? t('flow.by.link') : flow.by === 'you' || !flow.by ? t('flow.by.you') : t('flow.by', { who: flow.by });
+  const panels: [Panel, string][] = [['once', t('flow.once')], ...(mine ? [['table', t('flow.table')], ['schedule', t('flow.schedule')], ['share', t('flow.share')]] as [Panel, string][] : []), ['history', t('flow.history')]];
+  return (
+    <main className="page-flow">
+      <header className="title">
+        <button type="button" className="icon" aria-label={t('nav.home')} onClick={() => go('')}><ArrowLeft size={20} /></button>
+        <div>{naming ? <form onSubmit={async e => { e.preventDefault(); const title = new FormData(e.currentTarget).get('title'); if (await change([{ do: 'title', title }])) setNaming(false); }}>
+          <input name="title" aria-label={t('flow.rename')} defaultValue={flow.title} autoFocus maxLength={120} /><Button type="submit" look="main">{t('edit.save')}</Button></form>
+          : <h1>{flow.title}<button type="button" className="icon" aria-label={t('flow.rename')} title={t('flow.rename')} onClick={() => setNaming(true)}><Pencil size={16} /></button></h1>}
+          <p><span>{by}</span><span className={flow.acts ? 'acts' : ''}>{t(flow.acts ? 'flow.acts' : 'flow.reads')}</span></p></div>
+        <span className="tools">{mine && <button type="button" className="icon" title={t('flow.copy')} aria-label={t('flow.copy')} onClick={async () => { const made = await bridge.ask<FlowType>('copy', { flow: name, title: `${flow.title} 2` }); await load(); go(`flow/${made.name}`); }}><Copy size={18} /></button>}
+          <button type="button" className="icon" title={t('flow.remove')} aria-label={t('flow.remove')} onClick={() => setRemoving(true)}><Trash2 size={18} /></button></span>
+      </header>
+      <div className="work">
+        <Canvas flow={flow} trigger={trigger} lit={lit} chosen={chosen} choose={mine ? choose : undefined} />
+        <aside>
+          {card ? <Edit key={card.id + flow.changed} card={card} flow={flow} change={change} close={() => choose('')} /> : <>
+            <Tabs all={panels} now={panel} set={setPanel} label={flow.title} />
+            {panel === 'once' && <Once flow={flow} now={now?.how === 'once' ? now : undefined} busy={!!now && !now.ended} />}
+            {panel === 'table' && <Rows flow={flow} now={now?.how === 'table' ? now : undefined} busy={!!now && !now.ended} table={table} setTable={setTable} />}
+            {panel === 'schedule' && <Times flow={flow} all={schedules} set={setSchedules} />}
+            {panel === 'share' && <Share flow={flow} />}
+            {panel === 'history' && <Past flow={flow} key={live.length + (now?.ended?.at || '')} />}
+          </>}
+        </aside>
+      </div>
+      {removing && <Dialog title={t('flow.remove')} close={() => setRemoving(false)}><p>{t('flow.remove.sure', { title: flow.title })}</p>
+        <div className="buttons"><Button look="danger" onClick={async () => { await bridge.ask('remove', { flow: name }); await load(); go(''); }}>{t('flow.remove')}</Button><Button onClick={() => setRemoving(false)}>{t('ok.no')}</Button></div></Dialog>}
+    </main>
+  );
+}
+
+export function days(these: number[], t: T) {
+  if (these.length === 7 || !these.length) return t('schedule.every');
+  if (these.length === 5 && these.every(d => d < 5)) return t('schedule.week');
+  return these.map(d => t.days[d]).join(', ');
+}
+
+/** The end of a run in a sentence, and what to do next. */
+export function Ended({ run, flow, clear }: { run: Run; flow: FlowType; clear?: () => void }) {
+  const t = useText(), { bridge, tell, load } = useStore(), good = run.status === 'done' || run.status === 'partly', rows = run.rows;
+  const kind = run.problem || 'other', [waiting, setWaiting] = useState(false);
+  const all = rows ? Object.values(rows).reduce((a, b) => a + b, 0) : 0, unsure = rows?.unsure || 0;
+  return (
+    <div className={`ended ${run.status}`} role="status">
+      <header>{good ? <Check size={20} /> : <TriangleAlert size={20} />}<b>{t(`run.${run.status}`)}</b>{!!run.seconds && <small>{t('run.took', { time: duration(run.seconds, t) })}</small>}
+        {clear && <button type="button" className="icon" aria-label={t('ok.close')} onClick={clear}><X size={16} /></button>}</header>
+      {run.answer && good && <p className="answer">{run.answer}</p>}
+      {rows && <p>{t('run.rows', { done: rows.done || 0, all })}</p>}
+      {unsure > 0 && <p>{t('table.unsure', { n: unsure })}</p>}
+      {run.result && bridge.surface === 'desktop' && <Button onClick={() => window.nightskill!.open(run.result!)}><FileSpreadsheet size={16} />{t('table.result')}</Button>}
+      {run.result && bridge.surface === 'demo' && <p className="file"><FileSpreadsheet size={16} />{run.result}</p>}
+      {!good && run.status !== 'stopped' && <>
+        <p>{problemText(kind, t)}</p>{run.status === 'unsure' && <p>{t('run.look')}</p>}
+        {['login', 'password'].includes(kind) && bridge.surface === 'desktop' && <Button look="main" disabled={waiting} onClick={async () => {
+          setWaiting(true);
+          try { await window.nightskill!.signIn(flow.site); await load(); clear?.(); } catch (e) { tell(problemText(e, t)); } finally { setWaiting(false); }
+        }}>{waiting ? t('show.now') : t('problem.signin')}</Button>}
+        {kind === 'missing' && bridge.surface === 'desktop' && <Button onClick={() => go('teach/show')}>{t('teach.show')}</Button>}
+        {run.detail && <details><summary>{t('run.more')}</summary><pre>{run.detail}</pre></details>}</>}
+    </div>
+  );
+}
+
+function Once({ flow, now, busy }: { flow: FlowType; now?: Going; busy: boolean }) {
+  const t = useText(), { run, stop, clear, bridge } = useStore();
+  const [given, setGiven] = useState<Record<string, string>>(() => Object.fromEntries(flow.inputs.map(i => [i.name, flow.acts ? '' : text(i.example)]))), [show, setShow] = useState(false);
+  const missing = flow.inputs.find(i => !given[i.name]?.trim());
+  return (
+    <form className="panel" onSubmit={e => { e.preventDefault(); if (!busy && !missing) void run(flow, given, show); }}>
+      {now?.ended ? <Ended run={now.ended} flow={flow} clear={() => clear(flow.name)} /> : null}
+      {flow.inputs.map(i => <Field key={i.name} label={i.label || plain(i.name)} hint={i.list ? t('flow.list') : undefined}>
+        {i.list ? <textarea id={`in-${i.name}`} rows={3} value={given[i.name] || ''} placeholder={text(i.example)} onChange={e => setGiven({ ...given, [i.name]: e.target.value })} />
+          : <input id={`in-${i.name}`} value={given[i.name] || ''} placeholder={i.example ? t('flow.example', { value: text(i.example) }) : ''} onChange={e => setGiven({ ...given, [i.name]: e.target.value })} autoComplete="off" />}</Field>)}
+      {!flow.inputs.length && <p className="quiet">{t('flow.empty')}</p>}
+      {bridge.surface === 'desktop' && <Switch id="show" on={show} set={setShow} label={t('flow.watch')} />}
+      {busy ? <Button look="main" className="wide" onClick={() => now && stop(now.run)}><Square size={16} />{t('flow.stop')}</Button>
+        : <Button type="submit" look="main" className="wide" disabled={!!missing}><Play size={17} />{t('flow.run')}</Button>}
+      {bridge.surface === 'web' && <p className="quiet">{t('web.table')}</p>}
+    </form>
+  );
+}
+
+function Rows({ flow, now, busy, table, setTable }: { flow: FlowType; now?: Going; busy: boolean; table: Table | null; setTable: (t: Table | null) => void }) {
+  const t = useText(), { bridge, table: run, stop, clear } = useStore(), [error, setError] = useState(''), [columns, setColumns] = useState<Record<string, string>>({}), [fixed, setFixed] = useState<Record<string, string>>({});
+  const [again, setAgain] = useState(false), [blanks, setBlanks] = useState(false), [over, setOver] = useState(false);
+  useEffect(() => { if (table) setColumns(table.match); }, [table]);
+  const look = async (path: string) => {
+    if (!path) return;
+    setError('');
+    try { setTable(await bridge.ask<Table>('table.look', { flow: flow.name, path })); clear(flow.name); } catch (e) { setError(e instanceof Error && e.message ? e.message : problemText(e, t)); }
+  };
+  const pick = async () => look(bridge.surface === 'desktop' ? await window.nightskill!.pickTable() : 'leads.csv');
+  if (!table) return (
+    <div className="panel">
+      <button type="button" className={`drop ${over ? 'over' : ''}`} onClick={pick} onDragOver={e => { e.preventDefault(); setOver(true); }} onDragLeave={() => setOver(false)}
+        onDrop={e => { e.preventDefault(); setOver(false); const file = e.dataTransfer.files[0]; if (file) void look(window.nightskill ? window.nightskill.pathOf(file) : 'leads.csv'); }}>
+        <FileSpreadsheet size={30} /><b>{t('table.pick')}</b><span>{t('table.drop')}</span></button>
+      {error && <p className="wrong" role="alert">{error}</p>}
+      {now?.ended && <Ended run={now.ended} flow={flow} clear={() => clear(flow.name)} />}
+    </div>);
+  const missing = flow.inputs.some(i => !columns[i.name] && !fixed[i.name]), left = again ? table.count : table.count - table.done;
+  const start = (limit = 0) => run(flow, { path: table.path, columns: Object.fromEntries(Object.entries(columns).filter(([, c]) => c)), fixed: Object.fromEntries(Object.entries(fixed).filter(([k, v]) => !columns[k] && v)), blanks, again, limit });
+  const ran = now && !now.ended && now.at > 2 ? (Date.now() - now.began) / now.at * (now.of - now.at) / 1000 : 0;
+  return (
+    <div className="panel">
+      <div className="file"><FileSpreadsheet size={18} /><b>{table.name}</b><span>{t('table.count', { n: table.count })}</span><button type="button" className="link" disabled={busy} onClick={() => setTable(null)}>{t('table.other')}</button></div>
+      {now?.ended && <Ended run={now.ended} flow={flow} clear={() => clear(flow.name)} />}
+      {now && !now.ended && <div className="progress" role="status"><b>{t('table.progress', { at: now.at, of: now.of || '...' })}</b>{ran > 5 && <span>{t('table.left', { time: duration(ran, t) })}</span>}
+        <i><u style={{ width: `${now.of ? now.at / now.of * 100 : 0}%` }} /></i>{now.failed.slice(-3).map(f => <small key={f.row}>{f.row}: {f.detail}</small>)}</div>}
+      <h3>{t('table.match')}</h3>
+      {flow.inputs.map(i => <Field key={i.name} label={i.label || plain(i.name)}>
+        <select id={`col-${i.name}`} value={columns[i.name] || ''} onChange={e => setColumns({ ...columns, [i.name]: e.target.value })}>
+          <option value="">{t('table.fixed')}</option>{table.columns.map(c => <option key={c}>{c}</option>)}</select>
+        {!columns[i.name] && <input aria-label={`${i.label} ${t('table.fixed')}`} value={fixed[i.name] || ''} placeholder={text(i.example)} onChange={e => setFixed({ ...fixed, [i.name]: e.target.value })} />}</Field>)}
+      <div className="scroll"><table><thead><tr>{table.columns.map(c => <th key={c}>{c}</th>)}</tr></thead><tbody>{table.rows.slice(0, 3).map((r, n) => <tr key={n}>{table.columns.map(c => <td key={c}>{r[c]}</td>)}</tr>)}</tbody></table></div>
+      {table.done > 0 && <><p className="quiet">{t('table.done', { n: table.done })}</p><Switch id="again" on={again} set={setAgain} label={t('table.again')} /></>}
+      <Switch id="blanks" on={blanks} set={setBlanks} label={t('table.blanks')} />
+      {busy ? <Button look="main" className="wide" onClick={() => now && stop(now.run)}><Square size={16} />{t('flow.stop')}</Button> : <div className="buttons">
+        <Button look="main" disabled={missing || !left} onClick={() => start()}><Play size={17} />{t('table.run', { n: left })}</Button>
+        <Button disabled={missing || !left} onClick={() => start(1)}>{t('table.first')}</Button></div>}
+    </div>
+  );
+}
+
+function Times({ flow, all, set }: { flow: FlowType; all: Schedule[]; set: (s: Schedule[]) => void }) {
+  const t = useText(), { bridge, tell } = useStore(), [at, setAt] = useState('08:30'), [on, setOn] = useState<number[]>([0, 1, 2, 3, 4]);
+  const [given, setGiven] = useState<Record<string, string>>(() => Object.fromEntries(flow.inputs.map(i => [i.name, text(i.example)])));
+  const send = async (command: string, more: object) => {
+    try { set((await bridge.ask<Schedule[]>(command, { flow: flow.name, ...more })).filter(s => s.flow === flow.name)); return true; } catch (e) { tell(problemText(e, t)); return false; }
+  };
+  return (
+    <div className="panel">
+      {all.map(s => <div className="time" key={s.id}><b>{s.at}</b><span>{days(s.days, t)}<small>{s.on ? t('schedule.next', { when: when(s.next, t.lang) }) : t('schedule.off')}</small>{s.missed && <small>{t('schedule.missed', { when: when(s.missed, t.lang) })}</small>}</span>
+        <input type="checkbox" role="switch" aria-label={`${s.at} ${days(s.days, t)}`} checked={s.on} onChange={e => send('schedule.put', { ...s, on: e.target.checked })} />
+        <button type="button" className="icon" aria-label={t('schedule.remove')} onClick={() => send('schedule.remove', { schedule: s.id })}><Trash2 size={16} /></button></div>)}
+      <h3>{t('schedule.add')}</h3>
+      <Field label={t('schedule.at')}><input id="time" type="time" value={at} onChange={e => setAt(e.target.value)} /></Field>
+      <div className="days">{t.days.map((d, n) => <button key={d} type="button" aria-pressed={on.includes(n)} onClick={() => setOn(on.includes(n) ? on.filter(x => x !== n) : [...on, n].sort())}>{d}</button>)}</div>
+      {flow.inputs.length > 0 && <h3>{t('schedule.values')}</h3>}
+      {flow.inputs.map(i => <Field key={i.name} label={i.label || plain(i.name)}><input id={`at-${i.name}`} value={given[i.name]} onChange={e => setGiven({ ...given, [i.name]: e.target.value })} /></Field>)}
+      <Button look="main" className="wide" disabled={!at || !on.length || flow.inputs.some(i => !given[i.name]?.trim())} onClick={async () => { if (await send('schedule.put', { at, days: on, given })) count('schedule_set', { days: on.length }); }}>{t('schedule.add')}</Button>
+      <p className="quiet">{t('schedule.note')}</p>
+    </div>
+  );
+}
+
+function Share({ flow }: { flow: FlowType }) {
+  const t = useText(), { bridge, tell } = useStore(), [link, setLink] = useState(''), box = useRef<HTMLTextAreaElement>(null);
+  return (
+    <div className="panel"><p>{t('share.sub')}</p>
+      {link ? <><textarea id="link" ref={box} readOnly rows={4} value={link} onFocus={e => e.target.select()} aria-label={t('flow.share')} />
+        <Button look="main" className="wide" onClick={async () => { await copy(link); tell(t('share.copied')); }}><Copy size={16} />{t('share.copy')}</Button></>
+        : <Button look="main" className="wide" onClick={async () => { try { setLink((await bridge.ask('share', { flow: flow.name })).link); count('flow_shared'); } catch (e) { tell(e instanceof Error && e.message ? e.message : problemText(e, t)); } }}>{t('share.make')}</Button>}
+    </div>
+  );
+}
+export const copy = (what: string) => window.nightskill ? window.nightskill.copy(what) : navigator.clipboard?.writeText(what).catch(() => {});
+
+function Past({ flow }: { flow: FlowType }) {
+  const t = useText(), { bridge } = useStore(), [runs, setRuns] = useState<Run[] | null>(null);
+  useEffect(() => { bridge.ask<Run[]>('history', { flow: flow.name, limit: 30 }).then(setRuns, () => setRuns([])); }, [bridge, flow.name]);
+  if (runs && !runs.length) return <div className="panel"><p className="quiet">{t('runs.none')}</p></div>;
+  return <div className="panel past">{runs?.map(r => <Ended key={r.id + r.at} run={{ ...r, seconds: 0 }} flow={flow} />).map((e, n) => <div key={n}><small>{when(runs[n].at, t.lang)}, {by(runs[n].by, t)}</small>{e}</div>)}</div>;
+}
+export const by = (who: string, t: T) => ['you', 'schedule', 'web'].includes(who) ? t(`run.by.${who}`) : who;
+
+function Edit({ card, flow, change, close }: { card: Card; flow: FlowType; change: (c: Change[]) => Promise<boolean>; close: () => void }) {
+  const t = useText(), sent = flow.cards.find(c => c.sends) || flow.cards[flow.cards.length - 1], [proof, setProof] = useState(''), checked = useMemo(() => flow.cards.some(c => c.kind === 'check'), [flow]);
+  return (
+    <div className="panel edit">
+      <button type="button" className="link" onClick={close}><ArrowLeft size={15} />{t('edit.back')}</button>
+      <h2>{cardTitle(card, t)}</h2>
+      {card.items.map(i => <EditItem key={`${i.step}-${i.read ?? ''}`} card={card} item={i} flow={flow} change={change} />)}
+      {card === sent && !checked && !flow.cards.some(c => c.kind === 'read') && <form onSubmit={e => { e.preventDefault(); void change([{ do: 'check', step: card.steps[card.steps.length - 1], text: proof }]); }}>
+        <Field label={t('edit.check')}><input id="proof" value={proof} placeholder={t('edit.check.hint')} onChange={e => setProof(e.target.value)} /></Field><Button type="submit" disabled={!proof.trim()}>{t('edit.check.add')}</Button></form>}
+      {card.steps.length > 0 && card.kind !== 'fill' && <Button look="danger" onClick={async () => { if (await change(card.steps.slice().reverse().map(step => ({ do: 'remove', step })))) close(); }}><Trash2 size={16} />{t('edit.remove')}</Button>}
+    </div>
+  );
+}
+
+function EditItem({ card, item, flow, change }: { card: Card; item: Item; flow: FlowType; change: (c: Change[]) => Promise<boolean> }) {
+  const t = useText(), input = flow.inputs.find(i => i.name === item.input), [value, setValue] = useState(text(input ? input.example : item.value || '')), [label, setLabel] = useState(input?.label || item.label || '');
+  if (secretItem(item) || item.kind === 'read' || ['click', 'press', 'tick'].includes(item.kind)) return null;
+  if (item.kind === 'open') return <form onSubmit={e => { e.preventDefault(); void change([{ do: 'url', step: item.step, value }]); }}><Field label={t('edit.url')}><input id={`u${item.step}`} value={value} onChange={e => setValue(e.target.value)} /></Field><Button type="submit">{t('edit.save')}</Button></form>;
+  return (
+    <form className="item" onSubmit={e => { e.preventDefault(); void change([input ? { do: 'label', input: input.name, label } : { do: 'value', step: item.step, value }]); }}>
+      <b>{item.label || plain(item.input || '')}</b>
+      <Tabs label={item.label || ''} all={[['ask', t('edit.ask')], ['same', t('edit.same')]]} now={input ? 'ask' : 'same'}
+        set={k => { if (k === 'ask' && !input) void change([{ do: 'input', step: item.step, label: label || item.label }]); if (k === 'same' && input) void change([{ do: 'value', step: item.step, value: text(input.example) }]); }} />
+      {input ? <Field label={t('edit.label')}><input id={`l${item.step}`} value={label} onChange={e => setLabel(e.target.value)} /></Field> : <Field label={t('edit.value')}><input id={`v${item.step}`} value={value} onChange={e => setValue(e.target.value)} /></Field>}
+      <div className="buttons"><Button type="submit" disabled={input ? label === input.label : value === item.value}>{t('edit.save')}</Button>
+        {card.items.length > 1 && <Button look="danger" onClick={() => change([{ do: 'remove', step: item.step }])}><Trash2 size={15} />{t('edit.remove')}</Button>}</div>
+    </form>
+  );
+}

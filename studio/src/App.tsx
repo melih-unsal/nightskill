@@ -1,0 +1,31 @@
+import { useEffect } from 'react';
+import { Bot, History, House, Settings as Gear, Plus } from 'lucide-react';
+import { useRoute, go } from './route';
+import { useText } from './text';
+import { useSettings } from './settings';
+import { useStore } from './store';
+import { Home } from './pages/Home';
+import { Flow } from './pages/Flow';
+import { Teach } from './pages/Teach';
+import { Agents } from './pages/Agents';
+import { Runs } from './pages/Runs';
+import { Open } from './pages/Open';
+import { Settings } from './pages/Settings';
+import { Survey, Welcome } from './pages/Welcome';
+import { Mascot } from './Mascot';
+
+export function App() {
+  const [page = '', about, more] = useRoute(), t = useText(), s = useSettings(), { bridge, say } = useStore();
+  useEffect(() => { document.title = page === '' ? 'nightskill' : `${t(`nav.${{ teach: 'teach', agents: 'agents', runs: 'runs', settings: 'settings' }[page] || 'home'}`)} - nightskill`; }, [page, t]);
+  if (bridge.surface === 'desktop' && !s.welcomed) return <Welcome />;
+  const links: [string, string, typeof House][] = [['', t('nav.home'), House], ['teach', t('nav.teach'), Plus], ...(bridge.surface === 'web' ? [] : [['agents', t('nav.agents'), Bot]] as [string, string, typeof House][]), ['runs', t('nav.runs'), History], ['settings', t('nav.settings'), Gear]];
+  const shown = page === 'flow' && about ? <Flow name={about} key={about} /> : page === 'teach' ? <Teach way={about} more={more} key={about} /> : page === 'agents' ? <Agents /> : page === 'runs' ? <Runs /> : page === 'open' ? <Open code={about} key={about} /> : page === 'settings' ? <Settings /> : page === 'hello' ? <Welcome /> : <Home />;
+  return (
+    <div className="app">
+      <nav aria-label="nightskill"><button type="button" className="brand" onClick={() => go('')}><Mascot size={36} awake /><b>nightskill</b></button>
+        {links.map(([to, label, Icon]) => <button type="button" key={to} aria-current={page === to || (!to && page === 'flow') ? 'page' : undefined} onClick={() => go(to)}><Icon size={20} /><span>{label}</span></button>)}</nav>
+      <div className="page">{bridge.surface === 'demo' && <p className="demo">{t('demo.bar')}</p>}{shown}</div>
+      <div className="say" role="status">{say && <span>{say}</span>}</div><Survey />
+    </div>
+  );
+}

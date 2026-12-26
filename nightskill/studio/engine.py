@@ -18,7 +18,7 @@ from typing import Any
 
 from nightskill import web_job as W
 from nightskill.studio import flow as F
-from nightskill.studio import home, runs, schedule, shown
+from nightskill.studio import home, practice, runs, schedule, shown
 
 EXPECTED = (ValueError, KeyError, OSError)  # what a person can do something about
 
@@ -101,6 +101,9 @@ class Engine:
         """Opens the window. `signin`: only to sign in at a site, whose session is kept."""
         await self.do_record_cancel(q)
         url = str(q["url"]).strip()
+        if url == "practice":
+            url = practice.address(q.get("language", "en"))
+        practice.wanted(url)
         url = url if "://" in url else f"https://{url}"
         signin = bool(q.get("signin"))
         self.shower = shown.Shower(url, q.get("language", "en"), headless=bool(os.environ.get("NIGHTSKILL_STUDIO_HEADLESS")), signin=signin,

@@ -220,3 +220,40 @@ async def test_the_real_process_speaks_json_and_nothing_else(home):
     assert said["ok"] and said["data"]["platform"] == sys.platform
     proc.stdin.close()
     assert await asyncio.wait_for(proc.wait(), 20) == 0
+
+
+async def test_practice_page_is_shown_and_run(app, monkeypatch):  # noqa: F811
+    from nightskill.studio import practice
+
+    got = await app.ask("record.start", url="practice", language="tr")
+    assert got["url"] == f"{practice.URL}tr/customers"
+    page = app.engine.shower.page
+    await page.click("a.b")
+    await page.fill("[name=name]", "Cem <b>")
+    await page.fill("[name=email]", "cem@example.com")
+    await page.click("button")
+    await page.wait_for_selector(".ok")
+    assert "<b>" in await page.inner_text(".ok")  # what is typed there is text, never markup
+    made = await app.ask("record.stop", title="M\u00fc\u015fteri ekle")
+    assert made["checked"] and [c["kind"] for c in made["flow"]["cards"]] == ["open", "click", "fill", "click", "check"]
+    run = await app.ask("run", flow=made["flow"]["name"], given={"ad_soyad": "Deniz Ak", "e_posta": "deniz@example.com"})
+    assert run["status"] == "done" and ["Deniz Ak", "deniz@example.com"] == practice._server.people[-1][:2]
+
+
+def test_the_practice_page_only_answers_its_own_name():
+    import urllib.error
+    import urllib.request
+
+    from nightskill.studio import practice
+
+    assert practice.ensure()
+
+    def ask(host: str, origin: str = "", data: bytes | None = None) -> int:
+        request = urllib.request.Request(f"http://127.0.0.1:{practice.PORT}/en/customers", data=data, headers={"Host": host, **({"Origin": origin} if origin else {})})
+        try:
+            return urllib.request.build_opener(urllib.request.ProxyHandler({})).open(request, timeout=5).status
+        except urllib.error.HTTPError as exc:
+            return exc.code
+    assert ask(practice.HOST) == 200 and ask("evil.example.com") == 404
+    before = len(practice._server.people)
+    assert ask(practice.HOST, "https://evil.example.com", b"name=x") == 403 and len(practice._server.people) == before

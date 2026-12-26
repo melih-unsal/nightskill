@@ -17,7 +17,7 @@ from nightskill import table_run as T
 from nightskill import web_job as W
 from nightskill.browsers import NoBrowser
 from nightskill.studio import flow as F
-from nightskill.studio import home
+from nightskill.studio import home, practice
 
 KEEP = 2000  # runs in the history
 IDLE_S = 60  # so long the hidden browser stays for the next run
@@ -124,6 +124,8 @@ class Runner:
                 last[0] = card
                 self.tell({"event": "run", "run": run, "flow": job.name, "card": card, "status": "running"})
 
+        practice.wanted(job.steps[0] if job.steps else "")
+
         async def go() -> str:
             given_now = inputs_of(job, given)
             where[:] = F.card_of(job, given_now)
@@ -169,6 +171,7 @@ class Runner:
         loop, stop, began = asyncio.get_running_loop(), threading.Event(), time.monotonic()
         entry: dict[str, Any] = {"id": run, "flow": job.name, "title": F.shown(job)["title"], "at": datetime.now().isoformat(timespec="seconds"), "by": by,
                                  "table": str(path), "status": "done"}
+        practice.wanted(job.steps[0] if job.steps else "")
         browser = W.Browser(headless=not show, one_window=True)
         if early := [r for r in ready[:skip] if not r.problem and journal.status(r) != "done"]:
             with journal:
