@@ -39,6 +39,7 @@ The "studio" workflow packs it on Windows, Mac and Linux, starts each package an
 | --- | --- |
 | Web app and database rules | Actions, "studio web", Run workflow. Needs the secret `FIREBASE_SERVICE_ACCOUNT` |
 | Numbers | The variable `POSTHOG_TOKEN`. Without it nothing is counted |
-| Download buttons on the web page | The variables `GET_WINDOWS` and `GET_MAC` with the links |
+| The desktop app, for everybody | Actions, "studio", Run workflow on main with "release" ticked. The version is in `desktop/package.json` |
+| Download buttons on the web page | "studio web" once more, after that release |
 | Store package | `nightskill-store` in the last run of "studio". Its name in the Store is in `desktop/electron-builder.yml` |
 | Dashboard | `POSTHOG_PROJECT=... POSTHOG_KEY=... node analytics/dashboard.mjs make`, and `week` for how the week went |

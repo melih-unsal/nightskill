@@ -5,6 +5,8 @@ on:
   push:
     paths: ["studio/**", "nightskill/**", "pyproject.toml", ".github/workflows/studio.yml"]
   workflow_dispatch:
+    inputs:
+      release: { type: boolean, default: false, description: "Give these packages to everybody, as the release app-v<version of studio/desktop/package.json>" }
 
 permissions:
   contents: read
@@ -86,3 +88,21 @@ jobs:
       - uses: actions/upload-artifact@v4
         if: always()
         with: { name: "shots-${{ matrix.name }}", path: studio/desktop/shots, retention-days: 14 }
+
+  # The packages that were just started and walked through, as a release of their own. The Python package keeps "latest".
+  release:
+    needs: app
+    if: inputs.release && github.ref == 'refs/heads/main'
+    runs-on: ubuntu-latest
+    permissions: { contents: write }
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/download-artifact@v4
+        with: { pattern: "nightskill-*", path: packages, merge-multiple: true }
+      - env: { GH_TOKEN: "${{ github.token }}" }
+        run: |
+          tag=app-v$(jq -r .version studio/desktop/package.json)
+          cd packages && rm -f *.appx *.blockmap && ls -l
+          sha256sum *.exe *.dmg *.AppImage > SHA256SUMS.txt
+          gh release create "$tag" *.exe *.dmg *.AppImage SHA256SUMS.txt --repo "$GITHUB_REPOSITORY" --target "$GITHUB_SHA" --latest=false \
+            --title "nightskill app ${tag#app-v}" --notes-file ../studio/desktop/release.md
