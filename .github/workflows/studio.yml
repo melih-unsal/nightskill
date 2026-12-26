@@ -70,6 +70,7 @@ jobs:
       - if: runner.os == 'Linux'
         run: |
           sudo apt-get install -y ./out/*.deb
+          for n in 16 24 32 48 64 128 256 512; do test -f /usr/share/icons/hicolor/${n}x$n/apps/nightskill-desktop.png; done
           xvfb-run -a bash -c '/opt/nightskill/nightskill-desktop & sleep 10; p=$(pgrep -f "^/opt/nightskill/[n]ightskill-desktop --type=renderer" | head -1); grep "Seccomp:.2" "/proc/$p/status"; ok=$?; kill %1; wait; exit $ok'
       - name: Start it and walk through it
         run: ${{ runner.os == 'Linux' && 'xvfb-run -a' || '' }} node test/e2e.cjs "${{ matrix.program }}" shots
