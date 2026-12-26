@@ -11,7 +11,7 @@ import re
 import sys
 from pathlib import Path
 
-NEW = "https://nightskill-agent.web.app/docs/"
+NEW = "https://nightskill.web.app/docs/"
 PAGE = """<!doctype html>
 <html lang="en">
 <head>

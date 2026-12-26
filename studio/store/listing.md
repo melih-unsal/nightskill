@@ -7,8 +7,8 @@ Copy each part into Partner Center. The pictures are in this folder, and `logo-3
 | Field | Value |
 | --- | --- |
 | Category | Productivity |
-| Privacy policy | https://nightskill-agent.web.app/docs/privacy/ |
-| Website | https://nightskill-agent.web.app/docs/app/ |
+| Privacy policy | https://nightskill.web.app/docs/privacy/ |
+| Website | https://nightskill.web.app/docs/app/ |
 | Support | https://github.com/melih-unsal/nightskill/issues |
 | Price | Free |
 | Accounts | Optional. Everything but the web app works without one |

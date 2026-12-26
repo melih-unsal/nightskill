@@ -6,7 +6,8 @@
     "test": "firebase emulators:exec --only firestore,auth --project demo-nightskill \"npm --prefix .. run test:cloud\"",
     "test:web": "firebase emulators:exec --only firestore,auth --project demo-nightskill \"node web.cjs\"",
     "site": "node -e \"fs.rmSync('site', { recursive: true, force: true }); fs.cpSync('../dist', 'site', { recursive: true })\"",
-    "deploy": "npm run site && firebase deploy --only hosting,firestore:rules --project nightskill-agent"
+    "deploy": "npm run site && firebase deploy --only hosting:nightskill,firestore:rules --project nightskill-agent",
+    "deploy:old": "firebase deploy --only hosting:nightskill-agent --project nightskill-agent"
   },
   "devDependencies": {
     "firebase-tools": "^14.27.0",

@@ -1,4 +1,4 @@
-# The docs are at https://nightskill-agent.web.app/docs/ (studio-web.yml). Here every pull request tries them, and the old address,
+# The docs are at https://nightskill.web.app/docs/ (studio-web.yml). Here every pull request tries them, and the old address,
 # GitHub Pages, keeps the videos, the pictures and the files of the hub, and sends each old page to its new place.
 name: Docs
 
@@ -40,7 +40,7 @@ jobs:
           NO_MKDOCS_2_WARNING: "1"
       # Nobody is sent away before the new place is there.
       - if: github.event_name != 'pull_request'
-        run: curl -fsS -o /dev/null https://nightskill-agent.web.app/docs/getting-started/
+        run: curl -fsS -o /dev/null https://nightskill.web.app/docs/getting-started/
       - run: python scripts/moved_docs.py site
       - uses: actions/upload-pages-artifact@v3
         if: github.event_name != 'pull_request'
