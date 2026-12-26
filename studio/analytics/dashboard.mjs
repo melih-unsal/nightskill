@@ -19,6 +19,7 @@ export const TILES = [
   ['People who ran something, each week', 'The number that counts: somebody got work done with it.', trend([event('run_ended', { result: ['done', 'partly'] })])],
   ['Do they come back', 'Of those whose first job ran in a week, how many ran something in the weeks after.', view({ kind: 'RetentionQuery', dateRange: { date_from: '-8w' }, retentionFilter: { period: 'Week', totalIntervals: 8, retentionType: 'retention_first_time', targetEntity: entity('run_ended'), returningEntity: entity('run_ended') } })],
   ['Where new people heard of it', 'Their own answer at the first start.', split([event('welcome_done')], 'how_heard')],
+  ['When people agreed to be counted', 'At the first start, after the first run that worked, or in the settings. Who says no is in no number here.', split([event('help_agreed')], 'when', '-90d')],
   ['From the web page to the download', '', funnel([event('app_opened', { surface: 'web' }), event('download_clicked')], 1)],
   ['How flows are taught', 'By showing, by an assistant, or by saying it.', split([event('flow_made')], 'way')],
   ['Teaching that ended with nothing', 'Learned, nothing, or cancelled, for each way.', split([event('teach_ended', { math: 'total' })], 'result')],

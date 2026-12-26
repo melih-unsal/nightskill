@@ -128,6 +128,28 @@ describe('the app', () => {
   });
 });
 
+describe('asking to count, once more', () => {
+  const later = async () => { const { Survey } = await import('./pages/Welcome'), { useStore } = await import('./store'); function Ask() { const { askSurvey } = useStore(); return <button onClick={() => askSurvey('first')}>worked</button>; }
+    render(<StoreProvider bridge={demoBridge(0)}><Ask /><Survey /></StoreProvider>); fireEvent.click(screen.getByText('worked')); };
+  beforeEach(() => change({ lang: 'en', share: false, asked: [] }));
+  afterEach(() => { cleanup(); change({ share: null, asked: [] }); });
+  it('takes a no as the last word', async () => {
+    await later();
+    const yes = screen.getByRole('button', { name: 'Yes' }), no = screen.getByRole('button', { name: 'No' });
+    expect(yes.className).toBe(no.className);
+    fireEvent.click(no);
+    expect([settings().share, settings().asked]).toEqual([false, ['help']]);
+    fireEvent.click(screen.getByText('worked'));
+    expect(screen.queryByRole('button', { name: 'Yes' })).toBeNull();
+  });
+  it('takes closing it as a no', async () => { await later(); fireEvent.click(screen.getByRole('button', { name: 'Close' })); expect([settings().share, settings().asked]).toEqual([false, ['help']]); });
+  it('goes on with the two questions after a yes', async () => { await later(); fireEvent.click(screen.getByRole('button', { name: 'Yes' })); expect(settings().share).toBe(true); expect(screen.getByRole('button', { name: 'Easy' })).toBeTruthy(); });
+  it('does not ask who shares already, nor who turned it off in the settings', async () => {
+    change({ share: true }); await later(); expect(screen.queryByRole('button', { name: 'Yes' })).toBeNull(); cleanup();
+    change({ share: false, asked: ['help'] }); await later(); expect(screen.queryByRole('button', { name: 'Yes' })).toBeNull();
+  });
+});
+
 it('starts in English on every computer, and keeps the language that was chosen', async () => {
   const kept = localStorage.getItem('ns.settings');
   vi.stubGlobal('navigator', { ...navigator, language: 'tr-TR' });
