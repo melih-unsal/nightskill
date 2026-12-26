@@ -10,6 +10,7 @@ export const EVENTS: Record<string, string[]> = {
   teach_ended: ['way', 'result', 'steps', 'site_kind', 'checked'],
   flow_made: ['way', 'agent', 'steps', 'site_kind', 'first'],
   run_ended: ['how', 'by', 'result', 'problem', 'step_kind', 'rows', 'seconds', 'first', 'site_kind'],
+  key_seen: [],
   key_checked: ['provider', 'result'],
   agent_connected: ['agent', 'result'],
   schedule_set: ['days'],

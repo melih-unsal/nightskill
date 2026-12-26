@@ -4,8 +4,9 @@ import { useStore } from '../store';
 import { useText } from '../text';
 import { change, useSettings } from '../settings';
 import { useAccount } from '../account';
-import { Button, Dialog, Field, Switch, Tabs, problemText } from '../ui';
+import { Button, Chips, Dialog, Field, Switch, Tabs, problemText } from '../ui';
 import { Key } from './Key';
+import { count } from '../analytics';
 import { siteName } from '../words';
 import type { Login } from '../types';
 
@@ -13,7 +14,7 @@ export const PRIVACY = 'https://melih-unsal.github.io/nightskill/privacy/';
 
 export function Settings() {
   const t = useText(), s = useSettings(), me = useAccount(), { bridge, tell } = useStore(), desktop = bridge.surface === 'desktop';
-  const [app, setApp] = useState({ startAtLogin: false, key: '', version: '', platform: '', name: '' }), [logins, setLogins] = useState<Login[]>([]), [site, setSite] = useState(''), [waiting, setWaiting] = useState(false), [sure, setSure] = useState(false);
+  const [app, setApp] = useState({ startAtLogin: false, key: '', version: '', platform: '', name: '' }), [logins, setLogins] = useState<Login[]>([]), [site, setSite] = useState(''), [waiting, setWaiting] = useState(false), [sure, setSure] = useState(false), [why, setWhy] = useState('');
   const loadLogins = () => bridge.ask<Login[]>('logins').then(setLogins, () => {});
   useEffect(() => { if (desktop) void window.nightskill!.settings().then(setApp); if (bridge.surface !== 'web') void loadLogins(); }, [bridge]); // eslint-disable-line
   return (
@@ -34,7 +35,7 @@ export function Settings() {
       <section><h2>{t('set.privacy')}</h2><Switch id="help" on={s.share === true} set={share => change({ share })} label={t('set.help')} hint={t('set.help.sub')} />
         <p><a href={PRIVACY} target="_blank" rel="noreferrer">{t('set.privacy.page')}</a></p></section>
       {app.version && <p className="quiet">nightskill, {t('set.about', { v: app.version })}</p>}
-      {sure && <Dialog title={t('set.delete')} close={() => setSure(false)}><p>{t('set.delete.sure')}</p><div className="buttons"><Button look="danger" onClick={() => { setSure(false); me.remove().catch(e => tell(problemText(e, t))); }}>{t('ok.yes')}</Button><Button onClick={() => setSure(false)}>{t('ok.no')}</Button></div></Dialog>}
+      {sure && <Dialog title={t('set.delete')} close={() => setSure(false)}><p>{t('set.delete.sure')}</p><p>{t('ask.leave')}</p><Chips label={t('ask.leave')} now={why} set={setWhy} all={['need', 'broken', 'hard', 'trust', 'missing'].map(k => [k, t(`ask.leave.${k}`)])} /><div className="buttons"><Button look="danger" onClick={() => { setSure(false); if (why) count('survey_answered', { question: 'leaving', answer: why }); me.remove().catch(e => tell(problemText(e, t))); }}>{t('ok.yes')}</Button><Button onClick={() => setSure(false)}>{t('ok.no')}</Button></div></Dialog>}
     </main>
   );
 }

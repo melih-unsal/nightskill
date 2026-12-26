@@ -26,3 +26,6 @@ export const problemText = (e: unknown, t: T) => {
   const kind = e instanceof Problem ? e.problem : typeof e === 'string' ? e : 'other';
   return has(`problem.${kind}`) ? t(`problem.${kind}`) : has(`key.${kind}`) ? t(`key.${kind}`) : t('problem.other');
 };
+export function Chips({ all, now, set, label }: { all: [string, string][]; now: string; set: (k: string) => void; label: string }) {
+  return <div className="chips" role="group" aria-label={label}>{all.map(([k, text]) => <button type="button" key={k} aria-pressed={k === now} onClick={() => set(k)}>{text}</button>)}</div>;
+}
