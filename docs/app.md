@@ -14,17 +14,17 @@ again as often as you like, without AI.
 
 | Your computer | Download |
 | --- | --- |
-| Windows | [nightskill for Windows](https://github.com/melih-unsal/nightskill/releases/download/app-v1.0.0/nightskill-1.0.0-win-x64.exe) |
-| Mac with an Apple chip (M1 or newer) | [nightskill for Apple chips](https://github.com/melih-unsal/nightskill/releases/download/app-v1.0.0/nightskill-1.0.0-mac-arm64.dmg) |
-| Mac with an Intel chip | [nightskill for Intel](https://github.com/melih-unsal/nightskill/releases/download/app-v1.0.0/nightskill-1.0.0-mac-x64.dmg) |
-| Linux | [nightskill for Linux](https://github.com/melih-unsal/nightskill/releases/download/app-v1.0.0/nightskill-1.0.0-linux-x86_64.AppImage) |
+| Windows | [nightskill for Windows](https://github.com/melih-unsal/nightskill/releases/download/app-v1.0.1/nightskill-1.0.1-win-x64.exe) |
+| Mac with an Apple chip (M1 or newer) | [nightskill for Apple chips](https://github.com/melih-unsal/nightskill/releases/download/app-v1.0.1/nightskill-1.0.1-mac-arm64.dmg) |
+| Mac with an Intel chip | [nightskill for Intel](https://github.com/melih-unsal/nightskill/releases/download/app-v1.0.1/nightskill-1.0.1-mac-x64.dmg) |
+| Linux | [nightskill for Linux](https://github.com/melih-unsal/nightskill/releases/download/app-v1.0.1/nightskill-1.0.1-linux-x86_64.AppImage) |
 
 It needs Chrome or Edge, which most computers have. This first version is not signed by Microsoft or Apple yet, so the computer asks once if you trust it:
 
 - **Windows:** choose "More info", then "Run anyway".
 - **Mac:** open it once and close the message. Then go to System Settings, Privacy & Security, scroll down and choose "Open Anyway".
 
-[All files and their checksums](https://github.com/melih-unsal/nightskill/releases/tag/app-v1.0.0)
+[All files and their checksums](https://github.com/melih-unsal/nightskill/releases/tag/app-v1.0.1)
 
 ## Three ways to teach
 
