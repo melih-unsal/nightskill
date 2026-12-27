@@ -40,7 +40,7 @@ function tools(engine) {
   const table = path.join(data, 'people.csv');
   fs.writeFileSync(table, 'Name,Email\nCy Roe,cy@example.com\nDi Fox,di@example.com\nEd Ray,ed@example.com\n');
   await app.evaluate(({ dialog }, file) => { dialog.showOpenDialog = async () => ({ canceled: false, filePaths: [file] }); }, table);
-  await walk(page, { shots, table });
+  await walk(page, { shots, table, data });
   note('walked through');
   assert.equal(await page.evaluate(() => typeof require), 'undefined');
   const resources = await app.evaluate(() => process.resourcesPath);

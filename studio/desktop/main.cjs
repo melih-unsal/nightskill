@@ -1,4 +1,4 @@
-const { app, BrowserWindow, Menu, Tray, clipboard, dialog, ipcMain, nativeImage, net, protocol, safeStorage, session, shell } = require('electron');
+const { app, BrowserWindow, Menu, Notification, Tray, clipboard, dialog, ipcMain, nativeImage, net, protocol, safeStorage, session, shell } = require('electron');
 const fs = require('node:fs');
 const os = require('node:os');
 const path = require('node:path');
@@ -7,6 +7,7 @@ const { Engine, command } = require('./engine.cjs');
 const { Keep } = require('./keep.cjs');
 const { answers } = require('./answers.cjs');
 const { signIn } = require('./account.cjs');
+const { notice } = require('./notice.cjs');
 
 const HOME = 'app://nightskill/', SITE = 'https://nightskill.web.app';
 const UI = path.join(__dirname, 'ui');
@@ -41,7 +42,7 @@ function start() {
   session.defaultSession.setPermissionRequestHandler((_, what, answer) => answer(what === 'clipboard-sanitized-write'));
 
   const keep = new Keep(folder, safeStorage);
-  engine = new Engine(command(process.resourcesPath), { env: { NIGHTSKILL_STUDIO_COMMAND: JSON.stringify(forAgents()) }, log, tell: event => { desk.heard(event); window?.webContents.send('event', event); } });
+  engine = new Engine(command(process.resourcesPath), { env: { NIGHTSKILL_STUDIO_COMMAND: JSON.stringify(forAgents()) }, log, tell: event => { desk.heard(event); window?.webContents.send('event', event); ask(notice(event, keep.now.lang)); } });
   const desk = answers({ engine, keep });
   const from = handler => (event, ...args) => { if (new URL(event.senderFrame.url).origin !== new URL(HOME).origin) throw new Error('not from the app'); return handler(...args); };
   const handle = (name, handler) => ipcMain.handle(name, from(handler));
@@ -73,6 +74,14 @@ function start() {
   try { tray = new Tray(icon); tray.setToolTip('nightskill'); tray.on('click', show); menu(keep.now.lang); } catch (e) { log(`no tray: ${e}`); }
   if (process.platform !== 'darwin') Menu.setApplicationMenu(null);
   if (!process.argv.includes('--hidden')) show();
+}
+
+let asking = null; // kept, or a click on it may be lost
+function ask(what) {
+  if (!what || window?.isFocused() || !Notification.isSupported()) return;
+  asking = new Notification({ title: what.title, body: what.body, icon: path.join(__dirname, 'build', 'icon.png') });
+  asking.on('click', () => { show(); window?.loadURL(HOME + what.at); });
+  asking.show();
 }
 
 function menu(lang) {
