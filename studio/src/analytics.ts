@@ -19,6 +19,7 @@ export const EVENTS: Record<string, string[]> = {
   flow_taken: ['from'],
   signed_in: [],
   download_clicked: ['system'],
+  app_updated: ['result'],
   survey_answered: ['question', 'answer'],
   help_agreed: ['when'],
 };

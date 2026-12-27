@@ -1,5 +1,5 @@
 import { readFileSync, readdirSync } from 'node:fs';
-import { cleanup, fireEvent, render, screen, waitFor, within } from '@testing-library/react';
+import { act, cleanup, fireEvent, render, screen, waitFor, within } from '@testing-library/react';
 import { afterEach, beforeAll, beforeEach, describe, expect, it, vi } from 'vitest';
 import { ALL, texts } from './text';
 import { place } from './Canvas';
@@ -151,6 +151,39 @@ describe('the app', () => {
     await screen.findByText('Repaired by itself: "Send" is "Send request" now.');
     fireEvent.click(screen.getByRole('button', { name: 'That was wrong, take it back' }));
     await waitFor(async () => expect(JSON.stringify((await bridge.ask('flow', { flow: 'request-leave' })).cards)).not.toContain('Send request'));
+  });
+  it('offers a new version of the desktop app on every page, and gets it after a click', async () => {
+    const asked: unknown[] = [], heard = new Set<(e: any) => void>(), tell = (e: object) => act(() => heard.forEach(l => l({ event: 'update', ...e })));
+    const demo = demoBridge(0), bridge = { ...demo, surface: 'desktop' as const, on: (l: (e: any) => void) => { heard.add(l); return () => heard.delete(l); } };
+    const update = async (what?: string) => { asked.push(what); return { state: 'none', version: '', fresh: '' }; };
+    vi.stubGlobal('nightskill', { settings: async () => ({ startAtLogin: false, key: '', version: '1.0.6', platform: 'linux', name: 'PC' }), update });
+    change({ welcomed: true });
+    location.hash = '#/settings';
+    render(<StoreProvider bridge={bridge}><App /></StoreProvider>);
+    fireEvent.click(await screen.findByRole('button', { name: 'Look for a new version' }));
+    await screen.findByText('You have the newest one.');
+    expect(screen.queryByRole('button', { name: 'Update' })).toBeNull();
+    tell({ state: 'there', version: '1.0.7' });
+    fireEvent.click(screen.getByRole('button', { name: 'Later' }));
+    expect(screen.queryByText('nightskill 1.0.7 is here.')).toBeNull();
+    tell({ state: 'there', version: '1.0.8' });
+    fireEvent.click(screen.getByRole('button', { name: 'Update' }));
+    expect(asked.at(-1)).toBe('start');
+    tell({ state: 'getting', version: '1.0.8', part: 43 });
+    expect((screen.getByRole('progressbar') as HTMLProgressElement).value).toBe(43);
+    expect(screen.queryByRole('button', { name: 'Update' })).toBeNull();
+    tell({ state: 'failed', version: '1.0.8' });
+    expect(screen.getByRole('button', { name: 'Try again' })).toBeTruthy();
+    expect(screen.getByRole('link', { name: 'Get it from the page' }).getAttribute('href')).toMatch(/docs\/app\/#get-it$/);
+    vi.unstubAllGlobals();
+  });
+  it('says on the web which computer has an old version', async () => {
+    const { Computers } = await import('./pages/Web'), account = await import('./account'), of = (name: string, version: string) => ({ id: name, name, version, open: true, seen: Date.now(), flows: [], runs: [], schedules: [] });
+    const me = vi.spyOn(account, 'useAccount').mockReturnValue({ state: 'in', computers: [of('Office', '1.0.4'), of('Home', '1.0.6'), of('Test', 'demo')] } as any);
+    render(<Computers newest="1.0.6" />);
+    expect(screen.getAllByRole('link', { name: 'Download' })).toHaveLength(1);
+    expect(screen.getByText(/^Office has nightskill 1\.0\.4\. 1\.0\.6 is out/)).toBeTruthy();
+    me.mockRestore();
   });
   it('takes a link whole or only its end', () => {
     expect(linkCode('https://x.example/open/#1.eJx_-a')).toMatch(/#1\.eJx_-a$/);

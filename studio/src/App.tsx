@@ -13,6 +13,7 @@ import { Open } from './pages/Open';
 import { Settings } from './pages/Settings';
 import { Survey, Welcome } from './pages/Welcome';
 import { Repairs } from './pages/Repair';
+import { Update } from './pages/Update';
 import { Mascot } from './Mascot';
 
 export function App() {
@@ -26,7 +27,7 @@ export function App() {
     <div className="app">
       <nav aria-label="nightskill"><button type="button" className="brand" onClick={() => go('')}><Mascot size={36} awake /><b>nightskill</b></button>
         {links.map(([to, label, Icon]) => <button type="button" key={to} className={to === 'teach' ? 'new' : undefined} aria-current={page === to || (!to && page === 'flow') ? 'page' : undefined} onClick={() => go(to)}><Icon size={20} /><span>{label}</span></button>)}</nav>
-      <div className="page">{bridge.surface === 'demo' && <p className="demo">{t('demo.bar')}</p>}{shown}</div>
+      <div className="page">{bridge.surface === 'demo' && <p className="demo">{t('demo.bar')}</p>}<Update />{shown}</div>
       <div className="say" role="status">{say && <span>{say}</span>}</div><Survey />
       {['', 'flow'].includes(page) && <Repairs only={page === 'flow' ? about : ''} />}
     </div>

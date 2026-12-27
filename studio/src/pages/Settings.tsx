@@ -7,6 +7,7 @@ import { change, useSettings } from '../settings';
 import { useAccount } from '../account';
 import { Button, Chips, Dialog, Field, Switch, Tabs, problemText } from '../ui';
 import { Key } from './Key';
+import { LookNow } from './Update';
 import { count } from '../analytics';
 import { siteName } from '../words';
 import type { Login } from '../types';
@@ -42,7 +43,7 @@ export function Settings() {
       <section><h2>{t('set.privacy')}</h2><Switch id="help" on={s.share === true} set={share => { change({ share, asked: [...new Set([...s.asked, 'help'])] }); if (share) count('help_agreed', { when: 'settings' }); }} label={t('set.help')} hint={t('set.help.sub')} />
         {s.id && <p className="quiet">{t('set.number', { id: s.id })}</p>}
         <p><a href={PRIVACY} target="_blank" rel="noreferrer">{t('set.privacy.page')}</a></p></section>
-      {app.version && <p className="quiet">nightskill, {t('set.about', { v: app.version })}</p>}
+      {app.version && <section><p className="quiet">nightskill, {t('set.about', { v: app.version })}</p><LookNow /></section>}
       {sure && <Dialog title={t('set.delete')} close={() => setSure(false)}><p>{t('set.delete.sure')}</p><p>{t('ask.leave')}</p><Chips label={t('ask.leave')} now={why} set={setWhy} all={['need', 'broken', 'hard', 'trust', 'missing'].map(k => [k, t(`ask.leave.${k}`)])} /><div className="buttons"><Button look="danger" onClick={() => { setSure(false); if (why) count('survey_answered', { question: 'leaving', answer: why }); me.remove().catch(e => tell(problemText(e, t))); }}>{t('ok.yes')}</Button><Button onClick={() => setSure(false)}>{t('ok.no')}</Button></div></Dialog>}
     </main>
   );

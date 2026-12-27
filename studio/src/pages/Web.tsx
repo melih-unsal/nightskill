@@ -11,13 +11,15 @@ import { Button, Tabs, problemText } from '../ui';
 import { count, setAbout } from '../analytics';
 import { sampleFlow } from '../demo';
 import { when } from '../words';
-import { isOpen } from '../computers';
+import { isOpen, newer } from '../computers';
 import { DOCS } from '../site';
 import { PRIVACY } from './Settings';
+import { GET_IT } from './Update';
 
 // Set when a version is out: where the app can be had.
 const GET = { windows: import.meta.env.VITE_GET_WINDOWS, mac: import.meta.env.VITE_GET_MAC, ubuntu: import.meta.env.VITE_GET_UBUNTU } as { windows?: string; mac?: string; ubuntu?: string };
-const OPEN = `${DOCS}app/#get-it`, HELP = `${DOCS}app/`, DEVELOPERS = `${DOCS}developers/`;
+const NEWEST: string = import.meta.env.VITE_APP_VERSION || '';
+const HELP = `${DOCS}app/`, DEVELOPERS = `${DOCS}developers/`;
 
 const here = /mac/i.test(navigator.platform || '') ? 'mac' : /linux/i.test(navigator.platform || '') && !/android/i.test(navigator.userAgent) ? 'ubuntu' : 'windows';
 
@@ -28,7 +30,7 @@ export function Get() {
   // The one for this computer comes first.
   all.sort((a, b) => Number(b[0] === here) - Number(a[0] === here));
   return <><div className="buttons">{all.map(([system, href, label], n) => <a key={system} className={`button large ${n ? '' : 'main'}`} href={href} onClick={() => count('download_clicked', { system })}><Download size={19} />{label}</a>)}</div>
-    <p className="open"><a href={OPEN}>{t('web.first')}</a></p></>;
+    <p className="open"><a href={GET_IT}>{t('web.first')}</a></p></>;
 }
 
 export function Language() {
@@ -57,10 +59,12 @@ export function Landing() {
 }
 
 /** Which computers are there, above the flows. */
-export function Computers() {
+export function Computers({ newest = NEWEST }) {
   const t = useText(), me = useAccount();
   if (!me.computers.length) return <div className="empty"><b>{t('web.title')}</b><p>{t('web.none')}</p><Get /></div>;
-  return <p className="computers">{me.computers.map(c => <span key={c.id} className={isOpen(c) ? 'on' : ''}><Laptop size={16} />{isOpen(c) ? t('web.on', { name: c.name }) : t('web.off', { name: c.name, when: when(new Date(c.seen).toISOString(), t.lang) })}</span>)}</p>;
+  const old = me.computers.filter(c => newer(newest, c.version));
+  return <><p className="computers">{me.computers.map(c => <span key={c.id} className={isOpen(c) ? 'on' : ''}><Laptop size={16} />{isOpen(c) ? t('web.on', { name: c.name }) : t('web.off', { name: c.name, when: when(new Date(c.seen).toISOString(), t.lang) })}</span>)}</p>
+    {old.map(c => <p key={c.id} className="note">{t('up.old', { name: c.name, v: c.version, n: newest })} <a href={GET_IT}>{t('up.get')}</a></p>)}</>;
 }
 
 /** Signing in for the desktop app, in the browser of the person. */

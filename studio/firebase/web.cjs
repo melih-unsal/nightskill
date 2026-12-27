@@ -68,7 +68,7 @@ const TYPES = { '.html': 'text/html', '.js': 'text/javascript', '.css': 'text/cs
         change: q => { title = q.changes[0].title; setTimeout(() => listeners.forEach(l => l({ event: 'flows' })), 0); return flow(); } };
       localStorage.setItem('ns.settings', JSON.stringify({ welcomed: true, share: false, lang: 'en' }));
       window.nightskill = new Proxy({ ask: async q => { window.asked.push(q); return { ok: true, data: does[q.do] ? does[q.do](q) : null }; }, on: l => { listeners.push(l); return () => {}; },
-        settings: async () => ({ key: '', version: '1.0.0', platform: 'linux', name: 'Office PC' }), accountConfig: async () => config, account: () => window.signInHere() }, { get: (t, k) => t[k] || (async () => null) });
+        settings: async () => ({ key: '', version: '1.0.0', platform: 'linux', name: 'Office PC' }), accountConfig: async () => config, update: async () => ({ state: 'none', version: '' }), account: () => window.signInHere() }, { get: (t, k) => t[k] || (async () => null) });
     }, { config: CONFIG });
     await desk.goto(`${site}/#/settings`);
     await shot(desk, 'desk');
