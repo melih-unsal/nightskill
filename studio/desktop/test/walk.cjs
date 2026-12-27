@@ -4,7 +4,15 @@ const fs = require('node:fs');
 const path = require('node:path');
 const LINK = fs.readFileSync(path.join(__dirname, 'practice-link.txt'), 'utf8').trim();
 
-async function walk(page, { shots = '', table = '' } = {}) {
+/** The flow as it was learned when the button had another name: for the flow the site has changed. */
+function rename(data, from, to) {
+  const called = new RegExp(`name: (''|"|')${from}\\1`), read = f => fs.readFileSync(f, 'utf8');
+  const all = fs.readdirSync(data, { recursive: true }).map(f => path.join(data, String(f))).filter(f => /\.yaml$/.test(f) && called.test(read(f)));
+  assert.equal(all.length, 1, `one flow with ${from}`);
+  fs.writeFileSync(all[0], read(all[0]).replace(called, (_, mark) => `name: ${mark}${to}${mark}`));
+}
+
+async function walk(page, { shots = '', table = '', data = '' } = {}) {
   const shot = async name => { if (shots) await page.screenshot({ path: path.join(shots, `${name}.png`) }); };
   page.setDefaultTimeout(20_000);
   try { await steps(); } catch (e) { await shot('failed'); throw new Error(`${e.message}\nThe page says: ${(await page.locator('body').innerText().catch(() => '')).slice(0, 1500)}`); }
@@ -42,6 +50,32 @@ async function walk(page, { shots = '', table = '' } = {}) {
     await shot('4-table');
   }
   assert.equal(await page.locator('.survey').count(), 0, 'nothing else is asked after a no');
+  if (data) {
+    // The button is not there any more: the app sees it, asks, and goes on after a yes.
+    const run = async () => {
+      await page.getByRole('tab', { name: 'Once' }).click();
+      await page.getByLabel('Name', { exact: true }).fill('Gus Fry');
+      await page.getByLabel('Email', { exact: true }).fill('gus@example.com');
+      await page.getByRole('button', { name: 'Run', exact: true }).click();
+    };
+    rename(data, 'Save', 'Save it');
+    await run();
+    const ask = page.getByRole('dialog', { name: 'Shall I repair this step?' });
+    await ask.getByText('It looks like it is called "Save" now').waitFor({ timeout: 60_000 });
+    await ask.getByRole('img').waitFor();
+    await ask.getByRole('switch', { name: /Repair by itself/ }).check();
+    await shot('5-repair');
+    await ask.getByRole('button', { name: 'Yes, repair it and go on' }).click();
+    await page.locator('.ended.done').waitFor({ timeout: 60_000 });
+    assert.equal(await ask.count(), 0);
+    // From now on it does not ask.
+    rename(data, 'Save', 'Save it');
+    await run();
+    await page.getByText('Repaired by itself: "Save it" is "Save" now.').waitFor({ timeout: 60_000 });
+    await shot('6-by-itself');
+    await page.getByRole('button', { name: 'Settings' }).click();
+    assert.equal(await page.getByRole('switch', { name: /Repair by itself/ }).isChecked(), true);
+  }
   await page.getByRole('button', { name: 'Assistants' }).click();
   await page.getByText('Claude Code', { exact: true }).waitFor();
   await page.getByRole('button', { name: 'History' }).click();

@@ -9,6 +9,7 @@ const { Engine, command } = require('../engine.cjs');
 const { Keep } = require('../keep.cjs');
 const { answers } = require('../answers.cjs');
 const { signIn } = require('../account.cjs');
+const { notice } = require('../notice.cjs');
 const { walk } = require('./walk.cjs');
 
 const fresh = () => fs.mkdtempSync(path.join(os.tmpdir(), 'nightskill-'));
@@ -35,6 +36,13 @@ test('the key is only written when it can be locked, and never goes to the windo
   assert.ok(!fs.readFileSync(open.file, 'utf8').includes('sk-secret-2'));
   open.forgetKey();
   assert.equal(open.key(), '');
+});
+
+test('the system only says something about a flow that ran by itself and can be repaired', () => {
+  const ended = { event: 'run', ended: true, by: 'schedule', flow: 'a b', title: 'Rate $& now', repair: true, status: 'failed' };
+  assert.deepEqual(notice(ended, 'xx'), { title: 'Rate $& now stopped', body: 'The site changed a button. Shall I repair the step?', at: '#/flow/a%20b' });
+  assert.match(notice(ended, 'tr').title, /durdu$/);
+  for (const other of [{ by: 'you' }, { repair: false }, { ended: undefined }, { event: 'flows' }]) assert.equal(notice({ ...ended, ...other }, 'en'), null);
 });
 
 test('an engine that ends is started again, and nobody waits for it', async () => {
@@ -93,6 +101,6 @@ test('the page of the app with the real engine', { timeout: 110_000 }, async t =
     window.nightskill = { ask: q => window.askDesk(q), on: l => { listen.add(l); return () => listen.delete(l); }, pickTable: async () => file, pathOf: () => '', open: async () => {}, copy: async () => {}, account: async () => '', accountConfig: async () => null, settings: async () => ({ startAtLogin: false, key: '', version: '0', platform: 'test', name: 'PC' }), forgetKey: async () => {} };
   }, table);
   await page.goto(`http://127.0.0.1:${server.address().port}/`);
-  await walk(page, { shots: process.env.NIGHTSKILL_TEST_SHOTS || '', table });
+  await walk(page, { shots: process.env.NIGHTSKILL_TEST_SHOTS || '', table, data });
   assert.deepEqual(errors, []);
 });
