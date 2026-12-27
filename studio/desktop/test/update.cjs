@@ -1,6 +1,7 @@
 // Starts the installed app, clicks Update, and waits until the new one is in its place and open: node test/update.cjs <the program> <the package> [a folder for pictures].
 // The package is offered as version 99.0.0. That it was really put there is seen from the files, which are other ones afterwards.
 const assert = require('node:assert/strict');
+const { execFileSync } = require('node:child_process');
 const fs = require('node:fs');
 const os = require('node:os');
 const path = require('node:path');
@@ -8,7 +9,10 @@ const { _electron } = require('playwright');
 const { fileFor } = require('../update.cjs');
 const { site } = require('./versions.cjs');
 
-const [program, file, shots = ''] = process.argv.slice(2), data = fs.mkdtempSync(path.join(os.tmpdir(), 'nightskill-'));
+const [program, file, shots = ''] = process.argv.slice(2), windows = process.platform === 'win32';
+// The installer of Windows opens the app like a click in the menu does, without the settings of this test. So there the app has its usual folder, which has to be empty.
+const data = windows ? path.join(os.homedir(), '.nightskill') : fs.mkdtempSync(path.join(os.tmpdir(), 'nightskill-'));
+if (windows && fs.existsSync(path.join(data, 'studio'))) throw new Error(`${data} is in use, and this test would change it`);
 const appimage = program.endsWith('.AppImage') ? program : '';
 const resources = process.platform === 'darwin' ? path.join(program, '../../Resources') : path.join(path.dirname(program), 'resources');
 const inside = appimage || path.join(resources, 'app.asar'), which = () => { const s = fs.statSync(inside, { bigint: true }); return `${s.ino} ${s.birthtimeNs}`; };
@@ -18,7 +22,7 @@ const until = async (what, is, seconds) => { for (const end = Date.now() + secon
 
 (async () => {
   const system = { platform: process.platform, arch: process.arch, appimage }, there = await site(fs.readFileSync(file), { version: '99.0.0', name: fileFor('99.0.0', system) });
-  const env = { ...process.env, NIGHTSKILL_DATA_DIR: data, NIGHTSKILL_TEST_UPDATES: there.at }, before = which();
+  const env = { ...process.env, ...(!windows && { NIGHTSKILL_DATA_DIR: data }), NIGHTSKILL_TEST_UPDATES: there.at }, before = which();
   const app = await _electron.launch({ executablePath: program, env, args: process.env.ELECTRON_DISABLE_SANDBOX ? ['--no-sandbox'] : [] }), page = await app.firstWindow();
   page.setDefaultTimeout(20_000);
   await page.getByRole('button', { name: 'Start', exact: true }).click();
@@ -40,4 +44,8 @@ const until = async (what, is, seconds) => { for (const end = Date.now() + secon
   await there.close();
   console.log(`the new one is open after ${((Date.now() - began) / 1000).toFixed(1)} s`);
   process.exit(0);
-})().catch(e => { console.error(e); console.error(log()); process.exit(1); });
+})().catch(e => {
+  console.error(e); console.error(log());
+  if (windows) console.error(execFileSync('tasklist', { encoding: 'utf8' }).split('\n').filter(l => /nightskill|powershell|explorer/i.test(l)).join('\n'));
+  process.exit(1);
+});
