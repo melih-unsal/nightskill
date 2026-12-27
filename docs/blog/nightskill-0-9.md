@@ -102,6 +102,11 @@ claude mcp add nightskill-teach -- nightskill teach --mcp
 - **Codex does not give up on the tests.** It waits 60 seconds for a tool; `save_tool` now answers after 40 at the
   latest, and the new `test_result` brings the rest.
 
+## 0.9.32: watch with verbose on
+
+- **`nightskill watch` works with every setting of Claude Code.** With `verbose` turned on in Claude Code, the answer comes as a list of messages. It is read
+  now, for learning a job and for helping with a step that changed.
+
 ## 0.9.31: see a job travel as a link
 
 <video class="ns-video" src="../../videos/share.mp4" poster="../../videos/posters/share.jpg" controls muted loop playsinline preload="none"
