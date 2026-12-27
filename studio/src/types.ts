@@ -32,6 +32,9 @@ export interface Bridge {
   on(listen: (event: Event) => void): () => void;
 }
 
+// A new version of the desktop app (studio/desktop/update.cjs). `fresh`: this one was just put in place. `off`: somebody else brings new versions.
+export type Newest = { state: 'off' | 'none' | 'there' | 'getting' | 'waiting' | 'putting' | 'hand' | 'failed'; version: string; part?: number; fresh?: string };
+
 // What the desktop app adds to the window (studio/desktop/preload.cjs).
 export type Desktop = {
   ask(question: Record<string, unknown>): Promise<{ ok: boolean; data?: any; error?: string; problem?: string }>;
@@ -44,6 +47,7 @@ export type Desktop = {
   settings(change?: Record<string, unknown>): Promise<{ startAtLogin: boolean; key: string; version: string; platform: string; name: string }>;
   accountConfig(): Promise<Record<string, string> | null>;
   forgetKey(): Promise<void>;
+  update(what?: 'look' | 'start'): Promise<Newest>;
 };
 declare global { interface Window { nightskill?: Desktop } }
 
