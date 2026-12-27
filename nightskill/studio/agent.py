@@ -57,6 +57,7 @@ TOOLS = [
               "name": _text("a short name, such as rate"), "value": _text("the value as the page says it now, exactly")}, "required": ["name", "value"]}},
           answer=_text("a sentence with the names in braces, such as: One euro is {rate} pounds"),
           done_text=_text("the words with which the page says that it worked"),
+          changes={"type": "boolean", "description": "true when it changed something on the site: ordered, sent, booked, cancelled, saved or deleted. Then it is not tried again. false when it only looked something up"},
           leave_out={"type": "array", "items": {"type": "integer"}, "description": "numbers of steps that were a mistake or not needed"}),
     _tool("my_flows", "The flows that are there, with their inputs."),
     _tool("run_flow", "Runs a flow once. No model works in it.", ("name",), name=_text("its name in my_flows"), inputs={"type": "object", "description": "a value for each input"}),
@@ -119,7 +120,7 @@ class Tools:
                     return await h.press(str(a["key"]), str(a["ref"]))
                 if name == "browser_sign_in":
                     return await h.sign_in(str(a["user_ref"]), str(a["password_ref"]))
-                known = {k: a[k] for k in ("title", "description", "inputs", "read", "answer", "done_text", "leave_out") if a.get(k) is not None}
+                known = {k: a[k] for k in ("title", "description", "inputs", "read", "answer", "done_text", "leave_out", "changes") if a.get(k) is not None}
                 job, said = await h.save(**known)
                 return said + f"\nRun it with run_flow name={job.name}" + (f" and inputs {', '.join(job.inputs)}" if job.inputs else "")
         if name == "my_flows":
