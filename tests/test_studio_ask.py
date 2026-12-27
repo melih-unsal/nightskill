@@ -129,3 +129,14 @@ def test_the_newest_small_model_is_taken():
     assert ask.pick("openai", ["gpt-5", "gpt-6"]) == "gpt-6"
     with pytest.raises(ask.KeyProblem):
         ask.pick("openai", ["whisper-1"])
+
+
+@pytest.mark.usefixtures("chromium")
+@pytest.mark.parametrize("kind", ["anthropic", "openai"])
+async def test_an_answer_without_a_flow_is_asked_for_the_flow_once(kind, site, provider):
+    provider.plan = [("browser_open", {"url": f"{site.url}/add"}), "It is a form.", "It cannot be a flow: nothing was asked for."]
+    out = await ask.Said(lambda e: None, KEYS[kind], url=provider.url + ("/v1" if kind == "openai" else "")).run("What is there?")
+    assert (out["flow"], out["text"], len(provider.asked)) == ("", "It cannot be a flow: nothing was asked for.", 3)
+    assert "There is no flow yet" in json.dumps(provider.asked[2]["messages"][-1])
+    provider.plan = ["Hello."]
+    assert (await ask.Said(lambda e: None, KEYS[kind], url=provider.url + ("/v1" if kind == "openai" else "")).run("Hi"))["text"] == "Hello."
