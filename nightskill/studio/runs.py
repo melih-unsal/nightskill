@@ -273,11 +273,22 @@ def plan(job: W.WebJob, path: Path, columns: dict[str, str], fixed: dict[str, st
     return names, rows, ready, T.Journal(folder / path.name, job.name)
 
 
+def _plain(name: str) -> str:
+    """The name of a column or an input without what is in brackets behind it, such as a unit or a format."""
+    return T._key(re.sub(r"\([^()]*\)", " ", name)) or T._key(name)
+
+
 def look(job: W.WebJob, path: Path) -> dict[str, Any]:
     """A table for the app: its columns, a few rows, which input takes which column, and how many rows are done already."""
     names, rows = T.read_table(path)
     keys = {T._key(c): c for c in names}
     match = {n: c for n, v in job.inputs.items() if (c := keys.get(T._key(n)) or keys.get(T._key(v.get("label") or n)))}
+    plain: dict[str, list[str]] = {}  # `Amount (USD)` is `Amount`, when nothing else is
+    for c in names:
+        if c not in match.values():
+            plain.setdefault(_plain(c), []).append(c)
+    wants = {n: _plain(v.get("label") or n) for n, v in job.inputs.items() if n not in match}
+    match |= {n: plain[k][0] for n, k in wants.items() if len(plain.get(k, [])) == 1 and list(wants.values()).count(k) == 1}
     done = 0
     try:
         _, _, ready, journal = plan(job, path, match, {})
