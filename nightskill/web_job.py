@@ -602,14 +602,19 @@ async def _step(page: Any, job: WebJob, n: int, values: dict[str, str], needless
     try:
         after = [r for r in job.reads if r["step"] == n]
         if calls[-1][0] == "click" and after and not acts(line):
+            there = False
             try:
-                return await _do(page, calls, LEADS_S)
+                await control(page, calls).wait_for(state="visible", timeout=LEADS_S * 1000)
+                there = True
+                return await _do(page, calls, wait or WAIT_S)
             except Exception as exc:  # noqa: BLE001 - not there: is it needed?
                 log = str(exc)
                 text = plain(await page.aria_snapshot(mode="ai"))
                 if all(find(text, r, values) for r in after):
                     needless.add(n)
                     return None
+                if there:  # it is there, but it could not be clicked: covered, or never still
+                    raise
                 missed = next(r["pattern"] for r in after if not find(text, r, values))
                 why = _stopped(f"step {n + 1} has nothing to click ({line.strip()[:90]}), and the page does not show {missed[:200]}", text)
                 why.log = log

@@ -101,6 +101,18 @@ async def test_clicks_that_set_a_value_become_a_step_that_knows_the_value(site) 
         await browser.close()
 
 
+async def test_a_button_that_runs_from_the_mouse_is_clicked_in_the_end(site) -> None:
+    url, got = site
+    runs = """() => { let n = 0; const b = document.getElementById('ok'); b.style.position = 'fixed'; b.onpointerenter = () => { if (n++ < 12) b.style.left = (n % 2) * 300 + 'px'; }; }"""
+    job = W.WebJob(name="t", site="127.0.0.1", description="", inputs={}, answer="<<n>> in <<month>>", reads=[{"step": 2, "pattern": r"Reserved for (?P<n>\d) in (?P<month>\w+ \d+)"}],
+                   steps=[f'await page.goto("{url}");', f"await page.evaluate({json.dumps(runs)});", 'await page.getByRole("button", { name: "Reserve", exact: true }).click();'])
+    browser = W.Browser()
+    try:
+        assert await W.run(job, {}, browser) == "1 in January 2026" and len(got) == 1
+    finally:
+        await browser.close()
+
+
 async def test_clicks_that_no_input_explains_stay_as_they_were(site) -> None:
     url, _ = site
     h = await _reserve(url)
