@@ -30,10 +30,18 @@
 - **See it.** The job becomes a row of cards. Click one to change it.
 - **Let it run.** Once, for every row of an Excel file, or each morning at eight.
 
-<p align="center">
-  <img src="docs/videos/receipts.gif" alt="A real run of the app: Claude submits one expense receipt, asks before it sends it, and the app keeps the steps as a flow of cards; then the app submits the other 40 receipts of a table in 12 seconds without AI" width="480">
-  <br><sub>Claude submits one receipt for $0.0013, the app does the other 40 for $0. A real run on a demo expense page, sped up where it says so, waiting cut out. <a href="docs/videos/receipts.mp4">The 40 second video</a></sub>
-</p>
+<table>
+<tr>
+<td width="50%"><img src="docs/videos/gym.gif" alt="A real run: Claude cancels a gym membership on the worst page for it, with a +1 year button, phone keys that move, a trick question and a button that runs away, in 218 clicks; then the app does the same for five other people in 25 seconds without AI"></td>
+<td width="50%"><img src="docs/videos/receipts.gif" alt="A real run of the app: Claude submits one expense receipt, asks before it sends it, and the app keeps the steps as a flow of cards; then the app submits the other 40 receipts of a table in 12 seconds without AI"></td>
+</tr>
+<tr>
+<td><sub>The worst page to cancel a gym membership: 218 clicks for Claude, then five more people in 25 seconds without AI. <a href="docs/videos/gym.mp4">The 36 second video</a></sub></td>
+<td><sub>Claude submits one receipt for $0.0013, the app does the other 40 for $0. <a href="docs/videos/receipts.mp4">The 40 second video</a></sub></td>
+</tr>
+</table>
+
+<sub>Real runs on demo pages with made-up people, sped up where it says so.</sub>
 
 Your passwords and tables stay on your computer. It is for Windows, Mac and Linux, in English and Turkish.
 [Get it](https://nightskill.web.app/docs/app/#get-it), or [read how it works](https://nightskill.web.app/docs/app/).
