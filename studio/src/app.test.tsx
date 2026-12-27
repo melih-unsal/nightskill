@@ -11,6 +11,7 @@ import { StoreProvider } from './store';
 import { App } from './App';
 import { linkCode } from './pages/Open';
 import { saved } from './pages/Home';
+import type { Flow } from './types';
 
 const files = readdirSync(__dirname, { recursive: true, encoding: 'utf8' }).filter(f => /\.tsx?$/.test(f) && !f.includes('.test.'));
 const source = files.map(f => readFileSync(`${__dirname}/${f}`, 'utf8')).join('\n');
@@ -175,6 +176,32 @@ describe('the app', () => {
     tell({ state: 'failed', version: '1.0.8' });
     expect(screen.getByRole('button', { name: 'Try again' })).toBeTruthy();
     expect(screen.getByRole('link', { name: 'Get it from the page' }).getAttribute('href')).toMatch(/docs\/app\/#get-it$/);
+    vi.unstubAllGlobals();
+  });
+  it('keeps a ready-made flow where it was after it is taken, and leads to it from there', async () => {
+    const demo = demoBridge(0), all = await demo.ask<Flow[]>('flows'), asked: string[] = [];
+    let taken: Flow[] = [{ ...all[0], name: 'top-stories', title: 'Top stories', site: 'news.ycombinator.com', shared: 'a link' }];
+    const ask = async (what: string, more?: any) => {
+      asked.push(what);
+      if (what === 'flows') return taken;
+      if (what === 'import.keep') { const made = { ...all[0], name: 'weather', title: 'Weather now', site: 'wttr.in', shared: 'a link' }; taken = [made, ...taken]; return made; }
+      return what === 'flow' ? taken.find(f => f.name === more.flow) : demo.ask(what, more);
+    };
+    vi.stubGlobal('nightskill', { settings: async () => ({}), update: async () => ({ state: 'none', version: '', fresh: '' }) });
+    change({ welcomed: true });
+    location.hash = '#/';
+    render(<StoreProvider bridge={{ ...demo, surface: 'desktop', ask: ask as any }}><App /></StoreProvider>);
+    const card = async () => within((await screen.findByText('The weather in a city, from wttr.in.')).closest('article')!);
+    fireEvent.click((await card()).getByRole('button', { name: 'Add' }));
+    await screen.findByRole('heading', { name: 'Weather now' });
+    act(() => { location.hash = '#/'; });
+    expect((await card()).getByText('In your flows')).toBeTruthy();
+    expect(document.querySelectorAll('.samples article')).toHaveLength(4);
+    expect(screen.getAllByText('In your flows')).toHaveLength(1);  // another flow of the same site is not this one
+    expect([...document.querySelectorAll('.flows .flow b')].map(b => b.textContent)).toContain('Weather now');
+    fireEvent.click((await card()).getByRole('button', { name: 'Open' }));
+    await screen.findByRole('heading', { name: 'Weather now' });
+    expect(asked.filter(a => a === 'import.keep')).toHaveLength(1);
     vi.unstubAllGlobals();
   });
   it('says on the web which computer has an old version', async () => {

@@ -1,5 +1,5 @@
 import { useEffect, useState } from 'react';
-import { ChevronRight, MessageSquareText, Plus, Bot, Wrench } from 'lucide-react';
+import { Check, ChevronRight, MessageSquareText, Plus, Bot, Wrench } from 'lucide-react';
 import { useStore } from '../store';
 import { useText } from '../text';
 import { go } from '../route';
@@ -63,7 +63,8 @@ export function Home() {
       go(`flow/${encodeURIComponent(made.name)}`);
     } catch { tell(t('problem.other')); } finally { setAdding(''); }
   };
-  const all = saved(runs, flows || []), samples = bridge.surface === 'desktop' ? GALLERY.filter(s => !flows?.some(f => f.shared && s.hosts.includes(f.site))) : [];
+  const all = saved(runs, flows || []), samples = bridge.surface === 'desktop' ? GALLERY : [];
+  const taken = (s: Sample) => flows?.find(f => f.shared && f.name.replace(/-\d+$/, '') === s.id && s.hosts.includes(f.site));  // it stays here after that, and leads to the flow
   const web = bridge.surface === 'web', some = !!flows?.length;
   return (
     <main className="home">
@@ -74,7 +75,9 @@ export function Home() {
       {!web && flows && <section>{some && <h2>{t('home.new')}</h2>}<Ways /></section>}
       {!web && flows && !some && <div className="empty"><div><b>{t('home.none')}</b><p>{t('home.practice.sub')}</p></div><Button onClick={() => go('teach/show/practice')}>{t('home.practice')}</Button></div>}
       {samples.length > 0 && <section><div className="bar"><h2>{t('home.gallery')}</h2><p>{t('home.gallery.sub')}</p></div>
-        <div className="samples">{samples.map(s => <article key={s.id}><b>{s.title[t.lang]}</b><span>{s.about[t.lang]}</span><small>{s.hosts[0]}</small><Button disabled={!!adding} onClick={() => add(s)}><Plus size={16} />{t('home.add')}</Button></article>)}</div></section>}
+        <div className="samples">{samples.map(s => { const has = taken(s); return <article key={s.id}><b>{s.title[t.lang]}</b><span>{s.about[t.lang]}</span><small>{s.hosts[0]}</small>
+          {has ? <div className="has"><Button onClick={() => go(`flow/${encodeURIComponent(has.name)}`)}>{t('home.open')}</Button><span><Check size={15} />{t('home.has')}</span></div>
+            : <Button disabled={!!adding || !flows} onClick={() => add(s)}><Plus size={16} />{t('home.add')}</Button>}</article>; })}</div></section>}
     </main>
   );
 }
