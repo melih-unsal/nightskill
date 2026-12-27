@@ -15,20 +15,20 @@ again as often as you like, without AI.
 
 | Your computer | Download |
 | --- | --- |
-| Windows | [nightskill for Windows](https://github.com/melih-unsal/nightskill/releases/download/app-v1.0.4/nightskill-1.0.4-win-x64.exe) |
-| Mac with an Apple chip (M1 or newer) | [nightskill for Apple chips](https://github.com/melih-unsal/nightskill/releases/download/app-v1.0.4/nightskill-1.0.4-mac-arm64.dmg) |
-| Mac with an Intel chip | [nightskill for Intel](https://github.com/melih-unsal/nightskill/releases/download/app-v1.0.4/nightskill-1.0.4-mac-x64.dmg) |
-| Ubuntu | [nightskill for Ubuntu](https://github.com/melih-unsal/nightskill/releases/download/app-v1.0.4/nightskill-1.0.4-linux-amd64.deb) |
-| Another Linux | [nightskill as an AppImage](https://github.com/melih-unsal/nightskill/releases/download/app-v1.0.4/nightskill-1.0.4-linux-x86_64.AppImage) |
+| Windows | [nightskill for Windows](https://github.com/melih-unsal/nightskill/releases/download/app-v1.0.5/nightskill-1.0.5-win-x64.exe) |
+| Mac with an Apple chip (M1 or newer) | [nightskill for Apple chips](https://github.com/melih-unsal/nightskill/releases/download/app-v1.0.5/nightskill-1.0.5-mac-arm64.dmg) |
+| Mac with an Intel chip | [nightskill for Intel](https://github.com/melih-unsal/nightskill/releases/download/app-v1.0.5/nightskill-1.0.5-mac-x64.dmg) |
+| Ubuntu | [nightskill for Ubuntu](https://github.com/melih-unsal/nightskill/releases/download/app-v1.0.5/nightskill-1.0.5-linux-amd64.deb) |
+| Another Linux | [nightskill as an AppImage](https://github.com/melih-unsal/nightskill/releases/download/app-v1.0.5/nightskill-1.0.5-linux-x86_64.AppImage) |
 
 It needs Chrome or Edge, which most computers have. This first version is not signed by Microsoft or Apple yet, so the computer asks once if you trust it:
 
 - **Windows:** choose "More info", then "Run anyway".
 - **Mac:** open it once and close the message. Then go to System Settings, Privacy & Security, scroll down and choose "Open Anyway".
 - **Ubuntu:** open the file and choose "Install". If nothing opens, type this in a terminal:
-  `cp ~/Downloads/nightskill-1.0.4-linux-amd64.deb /tmp && sudo apt install /tmp/nightskill-1.0.4-linux-amd64.deb`
+  `cp ~/Downloads/nightskill-1.0.5-linux-amd64.deb /tmp && sudo apt install /tmp/nightskill-1.0.5-linux-amd64.deb`
 
-[All files and their checksums](https://github.com/melih-unsal/nightskill/releases/tag/app-v1.0.4)
+[All files and their checksums](https://github.com/melih-unsal/nightskill/releases/tag/app-v1.0.5)
 
 ## Three ways to teach
 
@@ -48,7 +48,25 @@ After that no run needs an AI. A flow does the same steps every time.
 - **Run it for a table.** Drop a CSV or Excel file. Each row is one run, and the result file says how each row went.
 - **Run it by itself**, at the time and on the days that you choose, while the computer is on.
 - **Change it.** Click a card to change what it types, make a value one that you are asked for, or take the card out.
+- **Let it repair itself.** See below.
 - **Share it** as a link. The link has the steps and never your logins or your values. [More about links](share.md)
+
+## When a site changes
+
+Sites give their buttons other names. nightskill sees that by itself: it says what is not there any more and what it seems to be called now, and asks whether
+to repair the step. Say yes and it goes on where it stopped. If it is another button, click on that one in the picture of the page.
+
+![The question: Send is not on the page any more, it looks like it is called Send request now](screenshots/app-repair.png)
+
+Turn on **Repair by itself, without asking me**, in the question or in Settings, and it does not ask any more. It then tells you afterwards what it repaired,
+and you can take it back. It still asks when it is not sure:
+
+- two buttons could be meant, or none is alike
+- the new name says something else, such as "Save and pay" instead of "Save"
+- the step sends something, and the flow has no check that it worked
+
+A step is only repaired before anything was sent, a password only goes into a password field, and none of it needs an AI. The web app asks the same question
+and has the same switch. The picture of the page stays on your computer.
 
 ## On the web and on your phone
 
