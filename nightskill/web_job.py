@@ -38,9 +38,9 @@ REFUSES = re.compile(r"\b(errors?|already|invalid|required|failed|cannot|could n
 
 class WebJobError(ValueError):
     """The job cannot be made or run; the text says why. `page`: the text of the page where it stopped, `at`: its step, `log`: what the
-    browser did for it."""
+    browser did for it, `other`: what the site names in the place of an input."""
 
-    page = log = ""
+    page = log = other = ""
     at = -1
     unreached = False  # the control was not there or something was in front of it: this step did nothing, and nothing was sent before
 
@@ -187,10 +187,21 @@ def _part(text: str, read: dict[str, Any], values: dict[str, str]) -> str:
     return text
 
 
+def _pattern(pattern: str, values: dict[str, str]) -> str:
+    """The pattern with its inputs in it. A group that is an input takes it the way a site says it again."""
+    from nightskill.confirm import OWN, told
+
+    out, at = "", 0
+    for m in OWN.finditer(pattern):
+        out += fill(pattern[at:m.start()], values, re.escape) + f"(?P<{m.group(1)}>{told(fill(f'<<{m.group(2)}>>', values))})"
+        at = m.end()
+    return out + fill(pattern[at:], values, re.escape)
+
+
 def find(text: str, read: dict[str, Any], values: dict[str, str]) -> list[dict[str, str]]:
     """What a read finds in a page's text: the named groups of its pattern, once or for each match."""
     text = _part(text, read, values)
-    rx = re.compile(fill(read["pattern"], values, re.escape), re.M)
+    rx = re.compile(_pattern(read["pattern"], values), re.M)
     found = [{k: re.sub(r"\s+", " ", v or "").strip() for k, v in m.groupdict().items()} for m in rx.finditer(text)]
     if not read.get("many"):
         return found[:1]
@@ -465,12 +476,8 @@ async def run(job: WebJob, given: dict[str, Any], browser: Browser, tell: Callab
             said += (f"\nNot complete: {len(gone)} more in this list could not be read: "
                      + "; ".join(g.replace(" / ", " ")[:80] for g in gone[:3]))
         well = True
-        if helper is not None and helper.found:
-            from nightskill.step_help import keep
-
-            if keep(whole, helper.found) and (saved := load(job.name)) and keep(saved, helper.found):
-                save(saved)
-                helper.kept = True
+        if _learned(whole, helper.found if helper is not None else [], reads, values) and helper is not None and helper.found:
+            helper.kept = True
         return said
     except* WebJobError as many:
         many.exceptions[0].at = now[0]
@@ -479,10 +486,29 @@ async def run(job: WebJob, given: dict[str, Any], browser: Browser, tell: Callab
         await browser.leave(context, well)
 
 
+def _learned(job: WebJob, fixes: list[dict[str, Any]], reads: list[list[dict[str, str]]], values: dict[str, str]) -> bool:
+    """After a run that was right: the job keeps what helped a step, and that the site says the input of a run again at its end."""
+    from nightskill.confirm import tie
+    from nightskill.step_help import keep
+
+    def change(to: WebJob) -> bool:
+        # A value of this run in the site's words, where it was another one when the job was learned: that is no accident.
+        fresh = {k: v for k, v in values.items() if k in to.inputs and not to.inputs[k].get("list") and v != str(to.inputs[k].get("example", ""))}
+        found = [r[0] if r else None for r in reads]
+        tied = not to.shared and len(found) == len(to.reads) and tie(to, found, fresh)
+        return keep(to, fixes) or tied
+    if change(job) and (saved := load(job.name)) and change(saved):
+        save(saved)
+        return True
+    return False
+
+
 def _undone(job: WebJob, n: int, exc: WebJobError) -> WebJobError:
     """After the last change of a job, what it reads is the site's word that it is done. Without it: what the site says instead."""
     if not job.acts or n < max((k for k, line in enumerate(job.steps) if acts(line)), default=0):
         return exc
+    if exc.other:
+        return _stopped(f"after step {n + 1} the site says that it was done for {exc.other}: look there before you run it again", exc.page)
     lines = [line for line in exc.page.splitlines() if not line.startswith(("url:", "img"))]
     texts = [re.sub(r'^\w+ "(.*)"[^"]*$|^\w+: (?=\S)', r"\1", line).strip() for line in lines]
     said = [x for x in texts if REFUSES.search(re.sub(r"\[.*?\]", "", x)) and not x.endswith(":")]
@@ -593,6 +619,8 @@ def without(job: WebJob, needless: set[int]) -> WebJob:
 
 async def _read(page: Any, line: str, got: Any, read: dict[str, Any], values: dict[str, str]) -> tuple[list[dict[str, str]], list[str]]:
     """Looks until what is read is there, and gives what of a list was not read. A list is there once two looks give the same one."""
+    from nightskill.confirm import other
+
     whole = time.monotonic() + READY_S  # so long an entry that is not read may still be loading
     until, before, before_text = time.monotonic() + WAIT_S, None, ""
     does, patience = parse(line)[-1][0], 0.25
@@ -612,7 +640,9 @@ async def _read(page: Any, line: str, got: Any, read: dict[str, Any], values: di
             if not left or time.monotonic() > whole:
                 return found, left
         if time.monotonic() > until:
-            raise _stopped(f"the page does not show what this job reads: {read['pattern'][:200]}", text)
+            exc = _stopped(f"the page does not show what this job reads: {read['pattern'][:200]}", text)
+            exc.other = other(text, read, values)
+            raise exc
         before = found
         await page.wait_for_timeout(60)
         if again:

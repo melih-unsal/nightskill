@@ -82,7 +82,7 @@ const TEXT: Record<string, [string, string]> = {
   'run.by.you': ['you', 'sen'], 'run.by.schedule': ['by itself', 'kendi kendine'], 'run.by.web': ['from the web', 'web\'den'], 'run.more': ['What exactly happened', 'Tam olarak ne oldu'],
 
   'problem.offline': ['The site could not be reached. Is the internet there?', 'Siteye ulaşılamadı. İnternet var mı?'], 'problem.login': ['The site wants you to sign in again.', 'Site yeniden giriş yapmanı istiyor.'], 'problem.signin': ['Sign in', 'Giriş yap'],
-  'problem.password': ['The step would type your login at another place, so it was stopped.', 'Bu adım girişini başka bir yere yazacaktı, bu yüzden durduruldu.'], 'problem.refused': ['The site did not say that it worked.', 'Site "oldu" demedi.'],
+  'problem.password': ['The step would type your login at another place, so it was stopped.', 'Bu adım girişini başka bir yere yazacaktı, bu yüzden durduruldu.'], 'problem.refused': ['The site did not say that it worked.', 'Site "oldu" demedi.'], 'problem.another': ['The site named something else than what you typed.', 'Site, yazdığından başka bir kaydı söyledi.'],
   'problem.values': ['A field is empty.', 'Bir alan boş.'], 'problem.missing': ['Something on the page is not where it was. Show it once more, or change the step.', 'Sayfada bir şey eski yerinde değil. Bir kez daha göster ya da adımı değiştir.'],
   'repair.title': ['Shall I repair this step?', 'Bu adımı onarayım mı?'], 'repair.set': ['Repairing steps', 'Adımları onarma'],
   'repair.guess': ['"{was}" is not on the page any more. It looks like it is called "{now}" now.', 'Sayfada artık "{was}" yok. Şimdi adı "{now}" gibi görünüyor.'],

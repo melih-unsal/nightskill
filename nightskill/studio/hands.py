@@ -19,6 +19,7 @@ from urllib.parse import quote, quote_plus, urlparse
 
 from nightskill import step_help as H
 from nightskill import web_job as W
+from nightskill.confirm import tie
 from nightskill.js_steps import parse
 from nightskill.studio import flow as F
 from nightskill.studio import reading as R
@@ -282,6 +283,7 @@ class Hands:
                 job.reads.append({"step": len(steps) - 1, "pattern": said})
             else:
                 notes.append("nothing on the last page says that it worked, so a run cannot tell. If there is such a text, save again with done_text")
+        tie(job, [next(iter(W.find(pages[r["step"]], r, values)), None) for r in job.reads], values)
         same = [f["value"] for n in range(len(steps)) if (f := F.fact(job, n))["kind"] == "type" and not f["input"] and f["value"]]
         if same:
             notes.append(f"the same every time: {', '.join(repr(s) for s in same)[:300]}. Save again with inputs when one of these should change")
