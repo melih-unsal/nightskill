@@ -53,12 +53,17 @@ const TYPES = { '.html': 'text/html', '.js': 'text/javascript', '.css': 'text/cs
     } }));
     await desk.addInitScript(({ config }) => {
       const card = (id, kind, item) => ({ id, kind, loop: '', steps: [0], sends: false, items: [{ step: 0, kind, ...item }] });
-      let title = 'Add a customer';
-      const flow = () => ({ name: 'add-a-customer', title, description: '', site: 'crm.example.com', hosts: ['crm.example.com'], acts: true, by: 'you', shared: '', login: false, seconds: 40,
+      let title = 'Add a customer', auto = false, repair = null;
+      const names = [{ pick: 0, name: 'Save customer' }, { pick: 1, name: 'SECRET VALUE' }];
+      const flow = () => ({ name: 'add-a-customer', title, description: '', site: 'crm.example.com', hosts: ['crm.example.com'], acts: true, by: 'you', shared: '', login: false, seconds: 40, repair,
         inputs: [{ name: 'name', label: 'Name', description: '', example: 'SECRET VALUE', list: false }],
         cards: [card('c0', 'open', { host: 'crm.example.com', path: '/' }), card('c1', 'fill', { label: 'Name', input: 'name', value: 'SECRET VALUE' })] });
       let listeners = []; const runs = []; window.asked = [];
       const does = { flows: () => [flow()], history: () => runs, schedule: () => [], logins: () => [], agents: () => [], hello: () => ({}),
+        settings: q => { if (q.change) auto = q.change.auto_repair; return { auto_repair: auto }; },
+        'repair.look': () => ({ ...repair, picture: 'SECRET VALUE', given: { name: 'SECRET VALUE' }, controls: [], names: names.slice(0, 1) }),
+        'repair.put': () => { repair = null; return flow(); },
+        break: () => { repair = { id: 'x1', step: 0, label: 'Save', kind: 'click', front: false, guess: 'Save customer', pick: 0, names }; listeners.forEach(l => l({ event: 'flows' })); },
         run: q => { const run = { id: 'r1', flow: q.flow, title, at: new Date().toISOString(), by: q.by, status: 'done', seconds: 1, answer: 'SECRET ANSWER', given: q.given }; runs.unshift(run); setTimeout(() => listeners.forEach(l => l({ event: 'run', ended: true, ...run })), 0); return run; },
         change: q => { title = q.changes[0].title; setTimeout(() => listeners.forEach(l => l({ event: 'flows' })), 0); return flow(); } };
       localStorage.setItem('ns.settings', JSON.stringify({ welcomed: true, share: false, lang: 'en' }));
@@ -85,7 +90,24 @@ const TYPES = { '.html': 'text/html', '.js': 'text/javascript', '.css': 'text/cs
     await shot(page, 'web-ran');
     console.log('started on the web, done on the computer');
 
+    // The button has another name now. The web asks, too, and the computer does it.
+    await desk.evaluate(() => window.nightskill.ask({ do: 'break' }));
+    const ask = page.getByRole('dialog', { name: 'Shall I repair this step?' });
+    await ask.getByText('It looks like it is called "Save customer" now').waitFor();
+    await ask.getByRole('switch').check();
+    await shot(page, 'web-repair');
+    for (const secret of ['SECRET VALUE', 'SECRET ANSWER']) assert(!(await page.content()).includes(secret), secret);
+    await ask.getByRole('button', { name: 'Yes, repair it', exact: true }).click();
+    await ask.waitFor({ state: 'detached' });
+    await page.waitForFunction(() => !document.querySelector('dialog'));
+    const asked = await desk.evaluate(() => window.asked), put = asked.find(q => q.do === 'repair.put');
+    assert.deepEqual([put.look, put.pick], ['x1', 0]);
+    assert.ok(asked.some(q => q.do === 'settings' && q.change?.auto_repair === true));
+    assert.equal(asked.filter(q => q.do === 'run').length, 1, 'what was done is not done once more');
+    console.log('repaired from the web, on the computer');
+
     await page.goto(`${site}/#/settings`);
+    assert.equal(await page.getByRole('switch', { name: /Repair by itself/ }).isChecked(), true);
     await page.getByRole('button', { name: /^Delete my account/ }).click();
     await page.locator('dialog').waitFor();
     await shot(page, 'web-delete');

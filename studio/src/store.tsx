@@ -10,7 +10,7 @@ type Store = {
   bridge: Bridge; flows: Flow[] | null; load: () => Promise<void>; going: Record<string, Going>; live: Live; clearLive: () => void;
   run: (flow: Flow, given: Record<string, string>, show: boolean) => Promise<Run | null>;
   table: (flow: Flow, how: Record<string, unknown>) => Promise<Run | null>;
-  again: (flow: Flow, given: Record<string, unknown> | null) => boolean;
+  again: (flow: Flow, given: Record<string, unknown> | null, really?: boolean) => boolean;
   clear: (flow: string) => void; stop: (run: string) => void; say: string; tell: (text: string) => void; survey: string; askSurvey: (what: string) => void;
 };
 const Context = createContext<Store>(null!);
@@ -70,10 +70,11 @@ export function StoreProvider({ bridge, children }: { bridge: Bridge; children: 
   const store = useMemo<Store>(() => ({
     bridge, flows, load, going, live, say, tell, survey, askSurvey, clearLive: () => setLive([]),
     run: (flow, given, show) => start('run', flow, { given, show }), table: (flow, how) => start('table.run', flow, how),
-    // What stopped goes on: the same rows or the same values as before. Not when something may have been saved already.
-    again: (flow, given) => {
-      const last = goingNow.current[flow.name], how = last?.again;
+    // What stopped goes on: the same rows or the same values as before. Not when something may have been saved already, and never a run that was done.
+    again: (flow, given, really = true) => {
+      const last = goingNow.current[flow.name], how = ['failed', 'partly'].includes(last?.ended?.status || '') ? last.again : undefined;
       if ((last?.ended?.status || flow.last?.status) === 'unsure') return false;
+      if (!really) return !!(how || given);
       if (how) void start(how.command, flow, { ...how.more, again: false }); else if (given) void start('run', flow, { given }); else return false;
       return true;
     },
