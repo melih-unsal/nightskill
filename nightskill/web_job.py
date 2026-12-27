@@ -429,6 +429,8 @@ async def run(job: WebJob, given: dict[str, Any], browser: Browser, tell: Callab
     """Does the job once and gives its answer. `needless` gets the steps that turned out not to be needed, `missed` the entries
     of a list that were not read. Without it the answer says that there are some. `helper` (step_help.Helper) asks a model about a step
     that does not work. Without it no model is ever asked."""
+    from nightskill.by_keys import noticed
+
     if unknown := [k for k in given if k not in job.inputs]:
         raise WebJobError(f"{job.name} has no input {', '.join(unknown)}: {', '.join(job.inputs) or 'it takes none'}")
     whole = job
@@ -439,6 +441,7 @@ async def run(job: WebJob, given: dict[str, Any], browser: Browser, tell: Callab
     context = await browser.context("" if job.shared else job.site)
     reads: list[list[dict[str, str]]] = [[] for _ in job.reads]
     gone: list[str] = []
+    typed: list[dict[str, str]] = []
     at_once, now, well, blank = asyncio.Semaphore(4), [-1], False, list(context.pages)
 
     async def branch(steps: list[int]) -> None:
@@ -456,6 +459,7 @@ async def run(job: WebJob, given: dict[str, Any], browser: Browser, tell: Callab
                     if job.slow and (fresh or does == "press"):
                         await page.wait_for_timeout(MOMENT_S * 1000)
                     fresh = does == "click"
+                typed.extend(await noticed(page, job, n, values))
                 got = await _step_or_help(page, job, n, values, needless if needless is not None else set(), helper)
                 for i, read in enumerate(job.reads):
                     if read["step"] == n:
@@ -476,7 +480,7 @@ async def run(job: WebJob, given: dict[str, Any], browser: Browser, tell: Callab
             said += (f"\nNot complete: {len(gone)} more in this list could not be read: "
                      + "; ".join(g.replace(" / ", " ")[:80] for g in gone[:3]))
         well = True
-        if _learned(whole, helper.found if helper is not None else [], reads, values) and helper is not None and helper.found:
+        if _learned(whole, [*(helper.found if helper is not None else []), *typed], reads, values) and helper is not None and helper.found:
             helper.kept = True
         return said
     except* WebJobError as many:
@@ -594,6 +598,10 @@ async def _step(page: Any, job: WebJob, n: int, values: dict[str, str], needless
                 why = _stopped(f"step {n + 1} has nothing to click ({line.strip()[:90]}), and the page does not show {missed[:200]}", text)
                 why.log = log
                 raise why from None
+        if calls[-1][0] == "pressSequentially" and parse(job.steps[n])[-1][0] == "fill":
+            from nightskill.by_keys import type_in
+
+            return await type_in(page, calls)
         return await _do(page, calls, wait or WAIT_S)
     except WebJobError:
         raise

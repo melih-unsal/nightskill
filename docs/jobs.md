@@ -89,6 +89,9 @@ not take its word for it:
 
 After that no model is asked, and a run costs $0.
 
+**When a field does not take the text.** Some editors do not notice a text that is put into them at once: the field is empty again, or the button stays
+grey. Then the text is typed key by key, a new line with Shift and Enter, and the job remembers it. No model is asked for this.
+
 **When the page is different.** A news window is in front of the button, or a field has another name now. Then a small model looks at the page once,
 for that one step:
 
