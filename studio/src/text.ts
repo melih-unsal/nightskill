@@ -2,7 +2,7 @@ import { useSettings } from './settings';
 
 // Every text of the app: English, then Turkish. {x} is filled in.
 const TEXT: Record<string, [string, string]> = {
-  'nav.home': ['Home', 'Ana sayfa'], 'nav.teach': ['New flow', 'Yeni akış'], 'nav.agents': ['Assistants', 'Asistanlar'], 'nav.runs': ['History', 'Geçmiş'], 'nav.settings': ['Settings', 'Ayarlar'],
+  'nav.home': ['Home', 'Ana sayfa'], 'nav.teach': ['New flow', 'Yeni akış'], 'nav.back': ['Back', 'Geri'], 'nav.agents': ['Assistants', 'Asistanlar'], 'nav.runs': ['History', 'Geçmiş'], 'nav.settings': ['Settings', 'Ayarlar'],
   'demo.bar': ['This is a demo with sample flows. Nothing here opens a real website.', 'Bu bir demo, akışlar örnek. Burada hiçbir gerçek site açılmaz.'],
 
   'home.title': ['Which boring job should I take over?', 'Hangi sıkıcı işi devralayım?'],

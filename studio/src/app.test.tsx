@@ -29,7 +29,7 @@ describe('words', () => {
     }
   });
   it('has a sentence for each problem of the engine', () => {
-    for (const kind of ['browser', 'offline', 'login', 'password', 'refused', 'values', 'missing', 'other']) expect(ALL).toHaveProperty([`problem.${kind}`]);
+    for (const kind of ['browser', 'offline', 'login', 'password', 'refused', 'another', 'values', 'missing', 'other']) expect(ALL).toHaveProperty([`problem.${kind}`]);
     for (const kind of ['wrong_key', 'no_credit', 'too_fast', 'no_model', 'offline', 'not_a_key', 'provider']) expect(ALL).toHaveProperty([`key.${kind}`]);
     for (const status of ['done', 'failed', 'unsure', 'stopped', 'partly', 'running']) expect(ALL).toHaveProperty([`run.${status}`]);
   });
@@ -104,6 +104,15 @@ describe('the app', () => {
     fireEvent.click(open);
     fireEvent.click(await screen.findByRole('button', { name: 'New lead' }));
     await screen.findByRole('heading', { name: /New lead/ });
+  });
+  it('goes back from each way to teach', async () => {
+    start('#/teach');
+    for (const [way, title] of [[/^Say it/, 'What should I do?'], [/^Let your assistant do it/, 'Teach with the assistant that you already use'], ['Start', 'Show me']] as const) {
+      fireEvent.click(await screen.findByRole('button', { name: way }));
+      await screen.findByRole('heading', { name: title, level: 1 });
+      fireEvent.click(screen.getByRole('button', { name: 'Back' }));
+      await screen.findByRole('heading', { name: 'Which boring job should I take over?' });
+    }
   });
   it('runs a table', async () => {
     start('#/flow/add-a-customer');
