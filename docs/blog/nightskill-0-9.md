@@ -102,6 +102,13 @@ claude mcp add nightskill-teach -- nightskill teach --mcp
 - **Codex does not give up on the tests.** It waits 60 seconds for a tool; `save_tool` now answers after 40 at the
   latest, and the new `test_result` brings the rest.
 
+## 0.9.35: a flow is tried without sending anything twice
+
+- **What the page sends decides.** A new flow is run again before it is kept, to see that it works. Whether it changes something was told by the words of its button, so
+  "Return gift" looked like reading. Now nightskill looks at what the page sends: the moment a flow would send something, that request is held back, nothing reaches the site,
+  and the flow is marked as one that changes something.
+- **The same in the app, in "Say it" and for your assistant.** A form that you teach once is sent once.
+
 ## 0.9.34: a flow that looks something up works for the next value, too
 
 - **Tried with a second value.** When your assistant or "Say it" saves a flow that reads something, it is run with another value as well, such as another city. When the
