@@ -61,7 +61,12 @@ nightskill run "order what we still need from input.csv for Ada Park, zip 80202"
 nightskill run add-crm-customer --from leads.csv status=Lead                                            # a whole table, $0
 ```
 
-Claude ordered three products; the command takes any number of them. With a sentence, a small model reads it and the files it names, once, and the
+<p align="center">
+  <img src="docs/videos/jit.gif" alt="Real runs: ten sessions of Claude Code each add one customer to a demo CRM, all ten right, together 2,133,242 tokens, seven of them with exactly the same 8 tool calls; nightskill watch reads a finished session and writes 7 lines of Playwright from it; the same ten customers with 0 tokens in 8.9 seconds; after a field on the page got another name the model looks at the page once, and the next run needs no model again" width="640">
+  <br><sub>The same small job in 10 Claude Code sessions: 2,133,242 tokens. As a command: 0 tokens, 8.9 seconds. Real runs in a demo CRM. <a href="docs/videos/jit.mp4">The 44 second video</a>, <a href="https://nightskill.web.app/docs/examples/#the-same-job-ten-times">the numbers</a></sub>
+</p>
+
+In the shop above, Claude ordered three products; the command takes any number of them. With a sentence, a small model reads it and the files it names, once, and the
 command still does the clicking: $0.0004 here, where Claude Code took $0.0085 for the same request
 ([the numbers](https://nightskill.web.app/docs/jobs/#in-your-own-words)).
 

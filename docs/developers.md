@@ -74,6 +74,15 @@ Every video is a real run, sped up where the agents work.
     Claude Code orders in a web shop once. nightskill learned it in the background, and from then on it is a command for $0, or a sentence for
     $0.0004. `nightskill watch --connect claude` [How it learns :octicons-arrow-right-24:](jobs.md#without-a-lesson-what-your-agent-does-in-its-browser)
 
+=== ":material-repeat: The same job, 10 times"
+
+    <video class="ns-video" src="../videos/jit.mp4" poster="../videos/posters/jit.jpg" controls muted loop playsinline preload="none"
+           aria-label="Real runs: ten sessions of Claude Code each add one customer to a demo CRM, all ten right, together 2,133,242 tokens, seven of them with exactly the same 8 tool calls; nightskill watch reads a finished session and writes 7 lines of Playwright from it; the same ten customers with 0 tokens in 8.9 seconds; after a field on the page got another name the model looks at the page once, and the next run needs no model again"></video>
+
+    Ten sessions of Claude Code did the same small job in a demo CRM, seven of them with exactly the same 8 tool calls: 2,133,242 tokens. nightskill
+    made 7 lines of Playwright from one of them, and the same ten customers took 0 tokens.
+    [The numbers :octicons-arrow-right-24:](examples.md#the-same-job-ten-times)
+
 === ":material-share-variant: Send it as a link"
 
     <video class="ns-video" src="../videos/share.mp4" poster="../videos/posters/share.jpg" controls muted loop playsinline preload="none"
