@@ -31,7 +31,7 @@ def kind_of(exc: BaseException) -> str:
         return "browser"
     for kind, sign in (("offline", r"net::ERR_(INTERNET|NAME|ADDRESS|CONNECTION|NETWORK|TIMED|EMPTY)"), ("login", r"login form|login of \S+ is not saved"),
                        ("password", r"would type your (login|password)"), ("refused", r"the site does not say that it was done"), ("another", r"the site says that it was done for "),
-                       ("values", r"needs [^=]+=|has no input| is empty\s*$"), ("missing", r"nothing to click|did not work|does not show what this job reads")):
+                       ("values", r"needs [^=]+=|has no input| is empty\s*$"), ("answer", r"does not show what this job reads"), ("missing", r"nothing to click|did not work")):
         if re.search(sign, said):
             return kind
     return "other"
