@@ -2,7 +2,6 @@
 
 from __future__ import annotations
 
-import contextlib
 import json
 import threading
 from collections.abc import Iterator
@@ -101,6 +100,23 @@ async def test_clicks_that_set_a_value_become_a_step_that_knows_the_value(site) 
         await browser.close()
 
 
+def _pad(key: str) -> str:
+    return f'await page.getByRole("button", {{ name: "{key}", exact: true }}).click();'
+
+
+def test_clicks_that_are_mixed_are_taken_apart() -> None:
+    plus, ok, values = _pad("+1 year"), _pad("Reserve"), {"year": "1903", "phone": "55-01"}
+    steps = [_pad("5"), plus, plus, _pad("5"), _pad("0"), plus, _pad("1"), ok]
+    near = [[""], ["1901"], ["1902"], [""], [""], ["1903"], [""], [""]]
+    made, pages = C.together(steps, list("abcdefgh"), near, values)
+    assert made == [plus.replace("click()", 'click({ until: "1903", within: 1 })'), _pad("<<phone|each>>"), ok] and pages == ["f", "g", "h"]
+    # Something else in between may have changed what the clicks after it do: nothing is moved over it
+    made, _ = C.together([_pad("5"), _pad("5"), ok, _pad("0"), _pad("1")], list("abcde"), [[""]] * 5, values)
+    assert len(made) == 5
+    made, _ = C.together([plus, ok, plus, plus], list("abcd"), [["1901"], [""], ["1902"], ["1903"]], values)
+    assert made[:2] == [plus, ok] and len(made) == 3 and "until" in made[2]
+
+
 async def test_a_button_that_runs_from_the_mouse_is_clicked_in_the_end(site) -> None:
     url, got = site
     runs = """() => { let n = 0; const b = document.getElementById('ok'); b.style.position = 'fixed'; b.onpointerenter = () => { if (n++ < 12) b.style.left = (n % 2) * 300 + 'px'; }; }"""
@@ -119,9 +135,10 @@ async def test_clicks_that_no_input_explains_stay_as_they_were(site) -> None:
     try:
         job, _ = h.job("Reserve")
         assert len(job.steps) == 12 and not any("until" in s or "each" in s for s in job.steps)
-        with contextlib.suppress(HandsError):
+        with pytest.raises(HandsError, match=r"numbers for leave_out: 1\. goto.* 2 to 4\. .*Next month.* 5 to 7\. .* 12\. .*Reserve"):
             h.job("Reserve", inputs=[{"label": "Code", "value": "99"}])
-            pytest.fail("no step uses it")
+        with pytest.raises(HandsError, match=r"leave_out: 1\. goto.* 4\. .*Next month.* 5 to 7\. "):
+            h.job("Reserve", inputs=[{"label": "Code", "value": "99"}], leave_out=[2, 3])
     finally:
         await h.close()
 

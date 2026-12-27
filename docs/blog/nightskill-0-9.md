@@ -102,6 +102,13 @@ claude mcp add nightskill-teach -- nightskill teach --mcp
 - **Codex does not give up on the tests.** It waits 60 seconds for a tool; `save_tool` now answers after 40 at the
   latest, and the new `test_result` brings the rest.
 
+## 0.9.37: clicks in any order
+
+- **Mixed clicks are taken apart.** An assistant does not always finish one field before the next. It may press a digit, click "+1 year" ten times, and press the next digit. The flow still
+  gets one step for the year and one for the number. If anything else was clicked in between, the order stays as it was.
+- **A short list of steps.** When a flow cannot be saved yet, the assistant gets the steps with their numbers, and the same click many times is one line. It can leave out what went
+  wrong on the way without guessing.
+
 ## 0.9.36: values that a page takes with clicks
 
 - **Click until it is there.** A calendar arrow or a plus button is clicked as often as the value needs, not as often as the first time. An assistant that clicked "Next month"

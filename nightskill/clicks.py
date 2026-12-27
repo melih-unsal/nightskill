@@ -71,46 +71,80 @@ def _click(line: str) -> bool:
 
 
 def together(steps: list[str], pages: list[str], near: list[list[str]], values: dict[str, str]) -> tuple[list[str], list[str]]:
-    """The steps, with clicks that belong together as one. `near`: what was said around the control after each step. `values`: the inputs
-    by their names. Clicks that none of them explains stay as they are."""
-    out: list[tuple[str, str]] = []
-    n = 0
+    """The steps, with clicks that belong together as one, where the last of them was. `near`: what was said around the control after each
+    step. `values`: the inputs by their names. Clicks that none of them explains stay as they are."""
+    lines, gone, n = list(steps), set(), 0
     while n < len(steps):
-        end, line = n, ""
-        if _click(steps[n]):
-            line, end = _spelled(steps, n, values) or _counted(steps, near, n, values) or ("", n)
-        out.append((line or steps[n], pages[end]))
-        n = end + 1
-    return [s for s, _ in out], [p for _, p in out]
+        end = n
+        while end < len(steps) and _click(steps[end]):
+            end += 1
+        for line, group in _groups(steps, near, range(n, end), values):
+            lines[group[-1]] = line
+            gone |= set(group[:-1])
+        n = max(end, n + 1)
+    return [s for k, s in enumerate(lines) if k not in gone], [p for k, p in enumerate(pages) if k not in gone]
 
 
-def _spelled(steps: list[str], n: int, values: dict[str, str]) -> tuple[str, int] | None:
+Group = tuple[str, list[int]]
+
+
+def _groups(steps: list[str], near: list[list[str]], block: range, values: dict[str, str]) -> list[Group]:
+    """The clicks of one block that make one step each. Two of them may be mixed, such as a digit, some years, a digit: they are taken
+    apart when nothing else was clicked in between."""
+    found = _spelled(steps, block, values)
+    spelled = {k for _, group in found for k in group}
+    same: dict[str, list[int]] = {}
+    for k in block:
+        if k not in spelled:
+            same.setdefault(steps[k], []).append(k)
+    found += [g for group in same.values() if (g := _counted(steps, near, group, values))]
+    while mixed := next((g for g in found if set(range(g[1][0], g[1][-1])) - {k for _, group in found for k in group}), None):
+        found.remove(mixed)
+    held = {k for _, group in found for k in group}
+    run: list[int] = []
+    for k in [*block, -1]:  # what is left: the same click again and again, with nothing in between
+        if run and (k < 0 or k in held or k != run[-1] + 1 or steps[k] != steps[run[0]]):
+            if g := _counted(steps, near, run, values):
+                found.append(g)
+            run = []
+        if k >= 0 and k not in held:
+            run.append(k)
+    return found
+
+
+def _key(line: str) -> tuple[str, str]:
+    """The letter or digit that a step clicks on, and the step without it."""
+    found = _KEY.findall(line)
+    return (found[0], _KEY.sub('""', line)) if len(found) == 1 else ("", "")
+
+
+def _spelled(steps: list[str], block: range, values: dict[str, str]) -> list[Group]:
     """Clicks on keys of the page, one for each letter or digit of an input."""
     from nightskill.web_job import keys
 
-    def key(line: str) -> tuple[str, str]:
-        found = _KEY.findall(line) if _click(line) else []
-        return (found[0], _KEY.sub('""', line)) if len(found) == 1 else ("", "")
+    pads: dict[str, list[int]] = {}
+    for k in block:
+        if _key(steps[k])[0]:
+            pads.setdefault(_key(steps[k])[1], []).append(k)
+    found: list[Group] = []
+    for pad in pads.values():
+        said = "".join(_key(steps[k])[0] for k in pad)
+        for name, value in sorted(values.items(), key=lambda kv: -len(keys(kv[1]))):
+            at = said.find(keys(value)) if len(keys(value)) >= 2 else -1
+            if at >= 0:
+                found.append((_KEY.sub(lambda _, name=name: f'"<<{name}|each>>"', steps[pad[at]]), pad[at:at + len(keys(value))]))
+                said = said[:at] + " " * len(keys(value)) + said[at + len(keys(value)):]
+    return found
 
-    for name, value in sorted(values.items(), key=lambda kv: -len(keys(kv[1]))):
-        wanted, run = keys(value), steps[n:n + len(keys(value))]
-        got = [key(s) for s in run]
-        if len(wanted) >= 2 and "".join(k for k, _ in got) == wanted and len({rest for _, rest in got}) == 1:
-            return _KEY.sub(lambda _, name=name: f'"<<{name}|each>>"', steps[n]), n + len(run) - 1
-    return None
 
-
-def _counted(steps: list[str], near: list[list[str]], n: int, values: dict[str, str]) -> tuple[str, int] | None:
+def _counted(steps: list[str], near: list[list[str]], group: list[int], values: dict[str, str]) -> Group | None:
     """The same click again and again, until an input was what the text around it said."""
-    end = n
-    while end + 1 < len(steps) and steps[end + 1] == steps[n]:
-        end += 1
-    if end == n:
+    if len(group) < 2:
         return None
     for level in range(LEVELS):
-        now, before = ([*near[k], *[""] * LEVELS][level] for k in (end, end - 1))
+        now, before = ([*near[k], *[""] * LEVELS][level] for k in (group[-1], group[-2]))
         for value in sorted(values.values(), key=len, reverse=True):
             if says(now, value) and not says(before, value):
-                at = steps[n].rindex(".click(")
-                return f"{steps[n][:at]}.click({{ until: {json.dumps(value, ensure_ascii=False)}, within: {level + 1} }});", end
+                at = steps[group[0]].rindex(".click(")
+                return f"{steps[group[0]][:at]}.click({{ until: {json.dumps(value, ensure_ascii=False)}, within: {level + 1} }});", group
     return None

@@ -263,7 +263,7 @@ class Hands:
         steps, pages = _without_detours(*clicks.together(steps, pages, near, values))
         steps = [holed(s, values) for s in steps]
         if unused := [n for n in values if not any(f"<<{n}" in s for s in steps)]:
-            raise HandsError(f"no step uses the value of {', '.join(unused)}. The steps: " + " ".join(f"{n}. {W._short(s)}" for n, s in enumerate(steps, 1)))
+            raise HandsError(f"no step uses the value of {', '.join(unused)}. The steps, with the numbers for leave_out: {_told(self.steps, drop)}")
         if bad := [s for s in steps if not W.understood(s)]:
             raise HandsError(f"this step cannot be kept: {bad[0][:200]}")
         reads: list[dict[str, Any]] = []
@@ -373,6 +373,20 @@ class Hands:
         out = [f"Saved as {job.name}: {len(job.steps)} steps. It runs without a model from now on."]
         out += [f"Tried once more by itself, it said: {said[:500]}{more}"] if not job.acts else ["It was not tried again, since it changes something on the site."]
         return job, "\n".join(out + [f"Note: {n}." for n in notes])
+
+
+def _told(steps: list[str], drop: set[int]) -> str:
+    """The steps that are not left out, by their own numbers. The same click many times is said once."""
+    out: list[str] = []
+    n = 0
+    while n < len(steps):
+        end = n
+        while end + 1 < len(steps) and steps[end + 1] == steps[n] and (end + 1 in drop) == (n in drop):
+            end += 1
+        if n not in drop:
+            out.append(f"{n + 1}. {W._short(steps[n])}" if end == n else f"{n + 1} to {end + 1}. {W._short(steps[n])}")
+        n = end + 1
+    return " ".join(out)
 
 
 def holed(step: str, values: dict[str, str]) -> str:
