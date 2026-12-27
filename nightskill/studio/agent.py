@@ -51,7 +51,8 @@ TOOLS = [
     _tool("save_flow", "Saves what you just did as a flow that runs without a model. One that only reads is tried again at once.", ("title",),
           title=_text("short, as the person would call it, in their language"), description=_text("one sentence: what it does"),
           inputs={"type": "array", "description": "each value that will be another one next time", "items": {"type": "object", "properties": {
-              "label": _text("what a person calls it, such as Email"), "value": _text("the value that you used now, exactly")}, "required": ["label", "value"]}},
+              "label": _text("what a person calls it, such as Email"), "value": _text("the value that you used now, exactly"),
+              "other": _text("when the task only looks something up: another real value of the same kind, such as another city. The flow is tried with it, too")}, "required": ["label", "value"]}},
           read={"type": "array", "description": "each value of the last pages that is the answer", "items": {"type": "object", "properties": {
               "name": _text("a short name, such as rate"), "value": _text("the value as the page says it now, exactly")}, "required": ["name", "value"]}},
           answer=_text("a sentence with the names in braces, such as: One euro is {rate} pounds"),

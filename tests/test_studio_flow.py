@@ -75,6 +75,14 @@ def test_what_is_not_there_or_has_no_label_is_said():
         R.pattern_for("12\n13", "13", "x")
 
 
+def test_a_number_is_found_by_the_word_after_it_and_not_by_a_marked_word():
+    page = 'Why\nPython\nlink\nlink "2214 points"\nMore\nlink "10 points"'
+    way = R.pattern_for(page, "2214 points", "points", {"word": "Python"})
+    other = 'Go to\nRust\nnow\nlink\nlink "1,582 points"\nRust\nlink\nlink "1323 points"'
+    assert W.find(page, {"pattern": way}, {"word": "Python"}) == [{"points": "2214 points"}]
+    assert W.find(other, {"pattern": way}, {"word": "Rust"}) == [{"points": "1,582 points"}]
+
+
 def test_the_site_says_that_it_is_done():
     pattern = R.proof(PAGE, {"name": "Ada Park"})
     assert W.find("status: Customer Bo Lee was added successfully.", {"pattern": pattern}, {"name": "Bo Lee"})

@@ -98,6 +98,20 @@ async def test_a_flow_that_reads_is_tried_at_once(ask, site):
 
 
 @pytest.mark.usefixtures("chromium")
+async def test_a_flow_that_reads_has_to_work_with_another_value(ask, site, monkeypatch):
+    monkeypatch.setattr(W, "WAIT_S", 1)
+    await ask("browser_open", url=f"{site.url}/town/Rome")
+    town = {"label": "Town", "value": "Rome"}
+    said, wrong = await ask("save_flow", title="River", inputs=[{**town, "other": "Oslo"}], read=[{"name": "river", "value": "Tevere"}])
+    assert wrong and "not with Oslo" in said and W.load("river") is None
+    said, wrong = await ask("save_flow", title="River", inputs=[town], read=[{"name": "river", "value": "Tevere"}])
+    assert wrong and "not with Oslo" in said, "the other value is not forgotten when it is left out"
+    said, wrong = await ask("save_flow", title="People", inputs=[town], read=[{"name": "people", "value": "2800000 people"}])
+    assert not wrong and "With Oslo it said: 700000 people" in said, said
+    assert await ask("run_flow", name="people", inputs={"Town": "Oslo"}) == ("700000 people", False)
+
+
+@pytest.mark.usefixtures("chromium")
 async def test_a_password_never_goes_through_the_agent(ask):
     site = Site(login=True)
     try:
