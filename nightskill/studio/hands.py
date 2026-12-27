@@ -45,6 +45,7 @@ class Hands:
         self.steps: list[str] = []
         self.pages: list[str] = []  # the text of the page after each step
         self.near: list[list[str]] = []  # what was said around the control of a click after it
+        self.posts: list[tuple[int, str]] = []  # (step, address): what the code of a page sent while the step was done
         self.site, self.began, self._snap = "", 0.0, ""
         self.others = {}
         self.turn = asyncio.Lock()
@@ -56,7 +57,7 @@ class Hands:
                 await browser.close()
 
     def forget(self) -> None:
-        self.steps, self.pages, self.near, self.site, self.began = [], [], [], "", 0.0
+        self.steps, self.pages, self.near, self.posts, self.site, self.began = [], [], [], [], "", 0.0
         self.others: dict[str, str] = {}  # a value that was used, and another one to try the flow with
 
     async def _page(self) -> Any:
@@ -76,6 +77,7 @@ class Hands:
         if self.page is None or self.page.is_closed() or not self.browser._browser.is_connected():
             self.context = await self.browser.context(urlparse(url).netloc)
             self.context.on("page", self._opened)
+            self.context.on("request", self._sent)
             self.page = await self.context.new_page()
         self.site, self.began = self.site or urlparse(url).netloc, self.began or time.monotonic()
         return await self._did(f"await page.goto({json.dumps(url, ensure_ascii=False)});", self.page.goto(url, wait_until="domcontentloaded", timeout=45_000), "open", urlparse(url).netloc)
@@ -83,6 +85,11 @@ class Hands:
     def _opened(self, page: Any) -> None:
         if self.page is not None and page is not self.page:
             self._new = page
+
+    def _sent(self, request: Any) -> None:
+        with contextlib.suppress(Exception):  # it may be gone already
+            if sent.sends(request, False):
+                self.posts.append((len(self.steps), request.url))
 
     async def _leave(self) -> None:
         context, self.context, self.page = self.context, None, None
@@ -327,8 +334,13 @@ class Hands:
 
     async def save(self, **how: Any) -> tuple[W.WebJob, str]:
         """Saves it. A flow that only reads is tried at once without the agent, one that changes something is not done twice."""
-        replaces = str(how.pop("replaces", "") or "")
-        job, notes = self.job(**how)
+        replaces, changed = str(how.pop("replaces", "") or ""), how.pop("changes", None)
+        job, notes = self.job(**how, acts=changed is True)
+        if changed is None and not job.acts and sent.values_read(job):
+            drop = set(how.get("leave_out") or [])
+            if to := next((url for n, url in self.posts if n + 1 not in drop), ""):
+                raise HandsError(f"not saved yet. While you worked, the page sent something to {urlparse(to).path[:80]}. A flow is tried once more now, and what changes the site must "
+                                 "not be done twice. Save it again with changes=true if this ordered, sent, booked, cancelled, saved or deleted anything, or with changes=false if it only looked something up")
         if replaces and (old := W.load(replaces)) and old.by == self.by:
             job = replace(job, name=replaces)
         said = more = ""
