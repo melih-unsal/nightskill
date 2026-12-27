@@ -174,7 +174,7 @@ function Times({ flow, all, set }: { flow: FlowType; all: Schedule[]; set: (s: S
   return (
     <div className="panel">
       {all.map(s => <div className="time" key={s.id}><b>{s.at}</b><span>{days(s.days, t)}<small>{s.on ? t('schedule.next', { when: when(s.next, t.lang) }) : t('schedule.off')}</small>{s.missed && <small>{t('schedule.missed', { when: when(s.missed, t.lang) })}</small>}</span>
-        <input type="checkbox" role="switch" aria-label={`${s.at} ${days(s.days, t)}`} checked={s.on} onChange={e => send('schedule.put', { ...s, on: e.target.checked })} />
+        <input type="checkbox" role="switch" aria-label={`${s.at} ${days(s.days, t)}`} checked={s.on} onChange={e => send('schedule.put', { ...s, schedule: s.id, on: e.target.checked })} />
         <button type="button" className="icon" aria-label={t('schedule.remove')} onClick={() => send('schedule.remove', { schedule: s.id })}><Trash2 size={16} /></button></div>)}
       <h3>{t('schedule.add')}</h3>
       <Field label={t('schedule.at')}><input id="time" type="time" value={at} onChange={e => setAt(e.target.value)} /></Field>

@@ -85,6 +85,8 @@ async def test_flows_are_listed_changed_copied_and_removed(app, site):
     copy = await app.ask("copy", flow="add-a-customer")
     assert copy["name"] == "new-lead-2" and len(await app.ask("flows")) == 2
     await app.ask("schedule.put", flow="new-lead-2", at="08:30")
+    first, = await app.ask("schedule.put", flow="new-lead-2", at="08:30", schedule=(await app.ask("schedule"))[0]["id"], on=False)
+    assert first["on"] is False and len(await app.ask("schedule.put", flow="new-lead-2", at="09:30")) == 2  # turned off, not added once more
     await app.ask("remove", flow="new-lead-2")
     assert [f["name"] for f in await app.ask("flows")] == ["add-a-customer"] and await app.ask("schedule") == []
 

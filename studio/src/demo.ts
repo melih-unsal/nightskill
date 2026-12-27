@@ -68,7 +68,7 @@ export function demoBridge(speed = 1): Bridge {
     history: q => runs.filter(r => !q.flow || r.flow === q.flow),
     'history.clear': () => { runs.length = 0; return true; },
     schedule: () => schedules,
-    'schedule.put': q => (schedules = [...schedules.filter(s => s.id !== q.id), { given: {}, table: '', ...q, id: q.id || `s${Date.now()}`, on: q.on !== false, next: new Date(Date.now() + day / 2).toISOString() }]),
+    'schedule.put': q => (schedules = [...schedules.filter(s => s.id !== q.schedule), { given: {}, table: '', ...q, id: q.schedule || `s${Date.now()}`, on: q.on !== false, next: new Date(Date.now() + day / 2).toISOString() }]),
     'schedule.remove': q => (schedules = schedules.filter(s => s.id !== q.schedule)),
     logins: () => [{ site: 'crm.example.com', how: 'password', user: 'melis@example.com', at: 0 }],
     agents: () => agents,
