@@ -29,7 +29,8 @@ MOMENT_S = 1.2  # a slow job's pause
 FILTERS: dict[str, Callable[[str], str]] = {
     "slug": lambda v: re.sub(r"[^a-z0-9]+", "-", v.lower()).strip("-"), "lower": str.lower, "upper": str.upper,
     "url": lambda v: quote(v, safe=""), "plus": quote_plus, "first": lambda v: v.split(" ")[0],
-    "rest": lambda v: v.partition(" ")[2], "digits": lambda v: re.sub(r"\D", "", v)}
+    "rest": lambda v: v.partition(" ")[2], "digits": lambda v: re.sub(r"\D", "", v),
+    "each": lambda v: keys(v)[:1]}  # a step with it is done for one letter or digit after the other (clicks.py)
 ACTS = re.compile(r"\b(send|submit|post|publish|save|add|create|order|buy|pay|checkout|finish|book|confirm|delete|remove|"
                   r"update|apply|register|sign ?up|place)\b", re.I)
 
@@ -135,6 +136,11 @@ def spread(job: WebJob, given: dict[str, Any]) -> tuple[WebJob, dict[str, str]]:
         last[n] = len(steps) - 1
         n += 1
     return replace(job, steps=steps, repeat=[], inputs=inputs, reads=[{**r, "step": last[r["step"]]} for r in job.reads]), given
+
+
+def keys(value: str) -> str:
+    """The letters and digits of a value: what is typed on keys that a page shows."""
+    return "".join(c for c in value if c.isalnum())
 
 
 def fill(text: str, values: dict[str, str], change: Callable[[str], str] = lambda v: v) -> str:
@@ -331,6 +337,10 @@ async def act(at: Any, call: Call, wait: float = WAIT_S) -> None:
     """Does to a control what a step says."""
     name, args = call
     options = _args(args[-1]) if args and isinstance(args[-1], dict) else {}
+    if name == "click" and args and isinstance(args[-1], dict) and args[-1].get("until"):
+        from nightskill.clicks import until
+
+        return await until(at, str(args[-1]["until"]), int(args[-1].get("within") or 1), wait)
     await getattr(at, DOES[name])(*[_plain(x) for x in args if not isinstance(x, dict)], timeout=wait * 1000, **options)
 
 
@@ -582,6 +592,10 @@ async def _own_login(page: Any, job: WebJob, n: int, line: str, calls: list[Call
 async def _step(page: Any, job: WebJob, n: int, values: dict[str, str], needless: set[int], line: str = "", wait: float = 0) -> Any:
     """One step. A click that only leads on is left out when its control does not come and what is read after it is there."""
     line = line or job.steps[n]
+    if one := re.search(r"<<\s*([\w.]+)\s*\|\s*each\s*>>", line):
+        for key in keys(str(values.get(one.group(1), ""))):
+            await _step(page, job, n, values, needless, line.replace(one.group(), key), wait)
+        return None
     calls = filled(line, values)
     if job.shared and "<<login." in line:
         await _own_login(page, job, n, line, calls, wait or WAIT_S)

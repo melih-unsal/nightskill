@@ -60,6 +60,9 @@ into the text input, choose Two in the dropdown and submit the form. I do this e
 
 When your assistant or "Say it" teaches a job that looks something up, it is tried with a second value, such as another city, before it is kept. If the answer has no fixed place on the page, the app says so and keeps nothing.
 
+Some pages take a value with clicks: a calendar arrow, a plus button, or a number pad on the page. When your assistant or "Say it" teaches such a job, the flow knows what
+the clicks were for. The next time it clicks until the new value is there, and presses the keys of the new number.
+
 After that no run needs an AI. A flow does the same steps every time.
 
 ## What you can do with a flow

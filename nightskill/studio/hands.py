@@ -18,7 +18,7 @@ from typing import Any
 from urllib.parse import quote, quote_plus, urlparse
 
 from nightskill import step_help as H
-from nightskill import sent
+from nightskill import clicks, sent
 from nightskill import web_job as W
 from nightskill.confirm import tie
 from nightskill.js_steps import parse
@@ -44,6 +44,7 @@ class Hands:
         self.context = self.page = None
         self.steps: list[str] = []
         self.pages: list[str] = []  # the text of the page after each step
+        self.near: list[list[str]] = []  # what was said around the control of a click after it
         self.site, self.began, self._snap = "", 0.0, ""
         self.others = {}
         self.turn = asyncio.Lock()
@@ -55,7 +56,7 @@ class Hands:
                 await browser.close()
 
     def forget(self) -> None:
-        self.steps, self.pages, self.site, self.began = [], [], "", 0.0
+        self.steps, self.pages, self.near, self.site, self.began = [], [], [], "", 0.0
         self.others: dict[str, str] = {}  # a value that was used, and another one to try the flow with
 
     async def _page(self) -> Any:
@@ -108,6 +109,7 @@ class Hands:
                 self.steps[-1] = f"await page.goto({json.dumps(self._new.url, ensure_ascii=False)});"
         snap = await self._look()
         self.pages.append(W.plain(snap))
+        self.near.append([])
         self.tell({"op": op, "label": label[:80], "step": len(self.steps), "site": self.site})
         return f"Step {len(self.steps)} done.\n{self._shown(snap)}"
 
@@ -175,7 +177,10 @@ class Hands:
     async def click(self, ref: str) -> str:
         at, about, named = await self._control(ref)
         line = await self._line(at, about, named, ".click();")
-        return await self._did(line, at.click(timeout=10_000), "click", named[1] or about["words"].split(" | ")[0])
+        said = await self._did(line, at.click(timeout=10_000), "click", named[1] or about["words"].split(" | ")[0])
+        with contextlib.suppress(Exception):  # it may be gone with its page
+            self.near[-1] = await clicks.around(at, timeout=300)
+        return said
 
     async def fill(self, fields: list[dict[str, Any]]) -> str:
         """Several at once: a form is one call. A text, an option of a list, or true and false for a box."""
@@ -233,10 +238,9 @@ class Hands:
             raise HandsError("nothing was done yet: do the task once with the browser tools, then save it")
         drop = {n - 1 for n in leave_out or []}
         steps = [s for n, s in enumerate(self.steps) if n not in drop]
-        pages = [p for n, p in enumerate(self.pages) if n not in drop]
+        pages, near = ([x for n, x in enumerate(those) if n not in drop] for those in (self.pages, self.near))
         if not steps or parse(steps[0])[0][0] != "goto":
             raise HandsError("the first step has to open a page: do not leave it out")
-        steps, pages = _without_detours(steps, pages)
         values, about = {}, {}
         self.read_from: list[tuple[str, str, str]] = []
         for i in inputs or []:
@@ -249,6 +253,7 @@ class Hands:
                 self.others[value] = other
             label = str(i.get("label") or name.replace("_", " ").capitalize())[:60]
             about[name] = {"label": label, "description": str(i.get("description") or label)[:300], "example": value}
+        steps, pages = _without_detours(*clicks.together(steps, pages, near, values))
         steps = [holed(s, values) for s in steps]
         if unused := [n for n in values if not any(f"<<{n}" in s for s in steps)]:
             raise HandsError(f"no step uses the value of {', '.join(unused)}. The steps: " + " ".join(f"{n}. {W._short(s)}" for n, s in enumerate(steps, 1)))
