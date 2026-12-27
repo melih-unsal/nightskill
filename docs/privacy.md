@@ -17,6 +17,11 @@ This page is about the nightskill app and its web app. It was last changed on De
 
 The app opens the sites in your flows from your computer, just as you would. Those sites see a visit from you.
 
+## Looking for a new version
+
+Every few hours the app reads a small file on nightskill.web.app that names the newest version. It sends nothing about you or your flows, and no number that stands
+for you. The new version itself comes from GitHub, after you clicked Update. Both see the address of your internet connection, as every site does.
+
 ## When you use an AI
 
 "Say it" sends your sentence and the text of the pages that it works on to the provider of your key: Anthropic, OpenAI or Google. Their terms apply. When an
@@ -76,6 +81,9 @@ your country. Write to [melihunsal.ai@gmail.com](mailto:melihunsal.ai@gmail.com)
 
 **Yalnızca bilgisayarında kalanlar:** sitelerin şifreleri ve oturumları, yapay zekâ anahtarın, tabloların ve sonuç dosyaların, bir akışı öğretirken ilk
 yazdıkların ve bir adımın düğmesini bulamadığı sayfanın resmi (adım onarılınca ya da akış yeniden çalışınca silinir). Anahtarın yalnızca ait olduğu sağlayıcıya gider.
+
+**Yeni sürüme bakarken:** uygulama birkaç saatte bir nightskill.web.app'teki, en yeni sürümü yazan küçük bir dosyayı okur. Seninle ya da akışlarınla ilgili hiçbir şey
+ve seni gösteren bir numara göndermez. Yeni sürümün kendisi sen Güncelle'ye basınca GitHub'dan gelir. İkisi de her site gibi internet bağlantının adresini görür.
 
 **Yapay zekâ kullanırsan:** "Söyle" cümleni ve üzerinde çalıştığı sayfaların metnini anahtarının sağlayıcısına (Anthropic, OpenAI ya da Google) gönderir.
 Asistanın öğretirse o da çalıştığı sayfaları görür. Göstererek öğretmek ve akış çalıştırmak yapay zekâ kullanmaz.
