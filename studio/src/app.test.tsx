@@ -204,6 +204,24 @@ describe('the app', () => {
     expect(asked.filter(a => a === 'import.keep')).toHaveLength(1);
     vi.unstubAllGlobals();
   });
+  it('says next to the button in Settings that there is a new version, also after a Later', async () => {
+    const asked: unknown[] = [], heard = new Set<(e: any) => void>(), there = { state: 'there', version: '1.0.7' };
+    const bridge = { ...demoBridge(0), surface: 'desktop' as const, on: (l: (e: any) => void) => { heard.add(l); return () => heard.delete(l); } };
+    vi.stubGlobal('nightskill', { settings: async () => ({ startAtLogin: false, key: '', version: '1.0.6', platform: 'linux', name: 'PC' }), update: async (what?: string) => { asked.push(what); return there; } });
+    change({ welcomed: true });
+    location.hash = '#/settings';
+    render(<StoreProvider bridge={bridge}><App /></StoreProvider>);
+    fireEvent.click(await screen.findByRole('button', { name: 'Later' }));
+    const look = await screen.findByRole('button', { name: 'Look for a new version' }), at = look.closest('section')!;
+    expect(within(at).queryByRole('button', { name: 'Update' })).toBeNull();
+    fireEvent.click(look);
+    await within(at).findByText('nightskill 1.0.7 is here.');
+    fireEvent.click(within(at).getByRole('button', { name: 'Update' }));
+    expect(asked.at(-1)).toBe('start');
+    act(() => heard.forEach(l => l({ event: 'update', state: 'getting', version: '1.0.7', part: 5 })));
+    expect(screen.getByRole('progressbar')).toBeTruthy();
+    vi.unstubAllGlobals();
+  });
   it('says on the web which computer has an old version', async () => {
     const { Computers } = await import('./pages/Web'), account = await import('./account'), of = (name: string, version: string) => ({ id: name, name, version, open: true, seen: Date.now(), flows: [], runs: [], schedules: [] });
     const me = vi.spyOn(account, 'useAccount').mockReturnValue({ state: 'in', computers: [of('Office', '1.0.4'), of('Home', '1.0.6'), of('Test', 'demo')] } as any);
