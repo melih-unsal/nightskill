@@ -13,6 +13,10 @@ FORM = """<h1>Add customer</h1><form method=post action=/save><label for=n>Name:
 <label><input type=checkbox name=vip> VIP</label> <button>Save</button></form>"""
 
 
+TOWNS = {"/town/Rome": "<p>by the Tiber</p><p>2800000 people</p><p>Its river</p><p>Tevere</p>",
+         "/town/Oslo": "<p>by a fjord</p><p>700000 people</p><p>The water</p><p>Oslofjord</p>"}
+
+
 class Site:
     def __init__(self, login: bool = False) -> None:
         self.saved: list[dict[str, str]] = []
@@ -45,6 +49,8 @@ class Site:
                     "/rates": f"<h1>Rates</h1><table><tr><th>Currency<th>Rate<tr><td>Euro<td>{site.rate}<tr><td>Pound<td>0.77</table>",
                     "/list": "<h1>Customers</h1><ul>" + "".join(f"<li>{html.escape(c['name'])} <button aria-label='Delete {html.escape(c['name'])}'>x</button></li>" for c in site.saved) + "</ul>",
                 }
+                if path in TOWNS:
+                    return self.page(TOWNS[path])
                 self.page(pages.get(path, "nothing here"), 200 if path in pages else 404)
 
             def do_POST(self) -> None:

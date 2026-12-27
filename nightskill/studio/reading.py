@@ -6,6 +6,7 @@ line, or by the nearest line above that is a label."""
 from __future__ import annotations
 
 import re
+from collections.abc import Iterator
 
 SAYS_DONE = re.compile(
     r"\b(success\w*|(?:has|have|was|were|been|is|are) (?:\w+ )?(?:added|saved|created|sent|updated|submitted|received|placed|booked|deleted|removed|registered|published)|"
@@ -13,6 +14,8 @@ SAYS_DONE = re.compile(
     r"ba\u015far\u0131\w*|eklendi|kaydedildi|olu\u015fturuldu|g\u00f6nderildi|g\u00fcncellendi|al\u0131nd\u0131|tamamland\u0131|silindi|te\u015fekk\u00fcr\w*|"
     r"erfolgreich|gespeichert|hinzugef\u00fcgt|gesendet|enregistr\u00e9\w*|envoy\u00e9\w*|merci|guardado|enviado|gracias|salvato|inviato|grazie)", re.I)
 CONTROL = re.compile(r"^(button|link|option|menuitem|textbox|combobox|searchbox|checkbox|radio|tab|url:|img|columnheader|spinbutton|navigation|banner)\b")
+
+NUMBER = r"\d[\d.,]*"
 
 
 class NotFound(ValueError):
@@ -41,17 +44,24 @@ def holes(pattern_or_text: str, values: dict[str, str], escaped: bool = False) -
 
 def pattern_for(text: str, value: str, name: str, values: dict[str, str] | None = None) -> str:
     """A pattern that finds `value` on this page, and what is in its place on the next one."""
+    return next(patterns(text, value, name, values))
+
+
+def patterns(text: str, value: str, name: str, values: dict[str, str] | None = None) -> Iterator[str]:
+    """All of them, the best one first. A second page can tell which one was only right for the first."""
     value, lines, values = " ".join(value.split()), text.splitlines(), values or {}
     if not value:
         raise NotFound("there is no text to look for")
     places = sorted((n for n, line in enumerate(lines) if value in line), key=lambda n: (words(lines[n]) != value, len(lines[n])))
     if not places:
         raise NotFound(f"the page does not say {value[:80]!r}")
+    some = False
     for n in places:
         before, _, after = lines[n].partition(value)
         inside = r'[^"\n]+?' if '"' in after else r".+?"
         end = loose(after) + "$" if len(after) <= 40 else loose(after[:12])
         own = f"^{holes(loose(before), values, True)}(?P<{name}>{inside}){end}"
+        marked: list[str] = []  # by a searched word that is marked in a text: it can be in any of the results
         ways = [own] if re.search(r"[^\W\d_]{2}", words(before + value).replace(value, "")) else []
         for back in range(1, 7):  # the label is in a line above it
             if n - back < 0:
@@ -59,11 +69,16 @@ def pattern_for(text: str, value: str, name: str, values: dict[str, str] | None 
             label = lines[n - back]
             if re.search(r"[^\W\d_]{2}", words(label)) and not re.search(r"\d", words(label)) and not label.startswith("url:"):
                 between = r"(?:.*\n)" + (f"{{{back - 1}}}" if back > 2 else "") if back > 1 else ""
-                ways.append(f"^{holes(loose(label), values, True)}\n{between}{own[1:]}")
-        for way in ways:
+                (marked if label in values.values() else ways).append(f"^{holes(loose(label), values, True)}\n{between}{own[1:]}")
+        if re.search(r"\d", value) and re.search(r"[^\W\d_]{3}", words(value + after)):  # "2214 points": what comes after the number says what it is
+            ways.append(f"^{holes(loose(before), values, True)}(?P<{name}>{re.sub(r'(?:[.,]?[0-9]+)+', lambda _: NUMBER, re.escape(value).replace(chr(92) + '.', '.'))}){loose(after)}$")
+        for way in ways + marked:
             m = re.search(_filled(way, values), text, re.M)
             if m and m.group(name).strip() == value:
-                return way
+                some = True
+                yield way
+    if some:
+        return
     raise NotFound(f"{value[:80]!r} is on the page, but no label near it says what it is")
 
 

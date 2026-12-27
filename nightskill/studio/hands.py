@@ -44,6 +44,7 @@ class Hands:
         self.steps: list[str] = []
         self.pages: list[str] = []  # the text of the page after each step
         self.site, self.began, self._snap = "", 0.0, ""
+        self.others = {}
         self.turn = asyncio.Lock()
 
     async def close(self) -> None:
@@ -54,6 +55,7 @@ class Hands:
 
     def forget(self) -> None:
         self.steps, self.pages, self.site, self.began = [], [], "", 0.0
+        self.others: dict[str, str] = {}  # a value that was used, and another one to try the flow with
 
     async def _page(self) -> Any:
         if self.page is None or self.page.is_closed():
@@ -235,12 +237,15 @@ class Hands:
             raise HandsError("the first step has to open a page: do not leave it out")
         steps, pages = _without_detours(steps, pages)
         values, about = {}, {}
+        self.read_from: list[tuple[str, str, str]] = []
         for i in inputs or []:
             value = str(i.get("value") or "")
             name = F.input_name(str(i.get("name") or i.get("label") or ""), about)
             if not value:
                 raise HandsError(f"the input {name} has no value: give the one that you used this time")
             values[name] = value
+            if (other := str(i.get("other") or "").strip()) and other != value:
+                self.others[value] = other
             label = str(i.get("label") or name.replace("_", " ").capitalize())[:60]
             about[name] = {"label": label, "description": str(i.get("description") or label)[:300], "example": value}
         steps = [holed(s, values) for s in steps]
@@ -256,6 +261,7 @@ class Hands:
                 raise HandsError(f"no page said {value[:80]!r}: give the value as it is on the page")
             try:
                 reads.append({"step": at, "pattern": R.pattern_for(pages[at], value, name, values)})
+                self.read_from.append((pages[at], value, name))
             except R.NotFound as exc:
                 raise HandsError(f"{exc}. Read something next to a label") from None
             if name != r.get("name"):
@@ -290,19 +296,44 @@ class Hands:
         grouped = _lists(job)
         return (grouped if grouped.repeat else job), notes
 
+    async def _again(self, job: W.WebJob, browser: W.Browser) -> tuple[W.WebJob, str]:
+        """Tries it with other values, and reads by words that are on both pages. Gives the flow and what it said."""
+        given = {n: self.others.get(v["example"], v["example"]) for n, v in job.inputs.items()}
+        others = [v for n, v in given.items() if v != job.inputs[n]["example"]]
+        if not others:
+            return job, ""
+        values = {n: v["example"] for n, v in job.inputs.items()}
+        while True:
+            try:
+                said = await W.run(job, dict(given), browser)
+                return job, f"\nWith {', '.join(others)} it said: {said[:500]}\nIf that is not the right answer, save it again and read something else"
+            except W.WebJobError as exc:
+                stuck = next((n for n, r in enumerate(job.reads) if r["pattern"][:200] in str(exc)), len(self.read_from)) if exc.page else len(self.read_from)
+                way = None
+                if stuck < len(self.read_from) and "does not show what this job reads" in str(exc):
+                    page, value, name = self.read_from[stuck]
+                    with contextlib.suppress(R.NotFound):
+                        way = next((w for w in R.patterns(page, value, name, values) if w != job.reads[stuck]["pattern"] and W.find(exc.page, {"pattern": w}, given)), None)
+                if way is None:
+                    raise HandsError(f"not saved: it works with what you used, but not with {', '.join(others)}. {exc}. What is read has to stand next to words that are on the page "
+                                     "whatever is looked for, such as a label in a table: read that. If there is none, tell the person that this cannot be a flow") from None
+                job = replace(job, reads=[{**r, "pattern": way} if n == stuck else r for n, r in enumerate(job.reads)])
+
     async def save(self, **how: Any) -> tuple[W.WebJob, str]:
         """Saves it. A flow that only reads is tried at once without the agent, one that changes something is not done twice."""
         replaces = str(how.pop("replaces", "") or "")
         job, notes = self.job(**how)
         if replaces and (old := W.load(replaces)) and old.by == self.by:
             job = replace(job, name=replaces)
-        said = ""
+        said = more = ""
         if not job.acts:
             from nightskill.studio.runs import inputs_of
 
             trial = W.Browser()
             try:
                 said = await W.run(job, inputs_of(job, {n: v["example"] for n, v in job.inputs.items()}), trial)
+                if not job.repeat:
+                    job, more = await self._again(job, trial)
                 job.tried = True
             except W.WebJobError as exc:
                 raise HandsError(f"not saved: tried without you, it did not work. {exc}. The steps: " + " ".join(f"{n}. {W._short(s)}" for n, s in enumerate(job.steps, 1))) from None
@@ -311,7 +342,7 @@ class Hands:
         W.save(job)
         self.tell({"op": "saved", "label": job.title, "flow": job.name, "step": len(job.steps), "site": self.site})
         out = [f"Saved as {job.name}: {len(job.steps)} steps. It runs without a model from now on."]
-        out += [f"Tried once more by itself, it said: {said[:500]}"] if not job.acts else ["It was not tried again, since it changes something on the site."]
+        out += [f"Tried once more by itself, it said: {said[:500]}{more}"] if not job.acts else ["It was not tried again, since it changes something on the site."]
         return job, "\n".join(out + [f"Note: {n}." for n in notes])
 
 
