@@ -110,6 +110,27 @@ nightskill install libreoffice-calc --agent openclaw
 
 Each total was checked against the price list. [More jobs, and how it learns](jobs.md#without-a-lesson-what-your-agent-does-in-its-browser).
 
+## The same job, ten times
+
+<video class="ns-video" src="../videos/jit.mp4" poster="../videos/posters/jit.jpg" controls muted loop playsinline preload="none"
+       aria-label="Real runs: ten sessions of Claude Code each add one customer to a demo CRM, all ten right, together 2,133,242 tokens, seven of them with exactly the same 8 tool calls; nightskill watch reads a finished session and writes 7 lines of Playwright from it; the same ten customers with 0 tokens in 8.9 seconds; after a field on the page got another name the model looks at the page once, and the next run needs no model again"></video>
+
+Ten new sessions of Claude Code were each asked to add one customer to a demo CRM. All ten were right, and seven of them made exactly the same 8
+tool calls. nightskill read one finished session and kept the 7 lines that matter.
+
+| Haiku 5.5 with Playwright MCP, a demo CRM on the same computer | Time | Tokens | Customers |
+| --- | ---: | ---: | ---: |
+| Claude Code, 10 sessions | 97 s together, 9 to 12 s each | 2,133,242 (88% cache reads) | 10 |
+| `nightskill watch` makes a command of one session | 21 s | one small request, $0.0034 | |
+| `nightskill run crm-add-lead --from customers.csv` | 8.9 s | 0 | the same 10 |
+| The same command with a longer list | 119 s | 0 | 200, none twice |
+
+One take each, checked in the database of the CRM. Two sessions were started again because they stopped to ask for a permission. One session that gets all ten customers at once is a lot cheaper than ten sessions: this is for the
+job that comes back every day.
+
+Then the field Company was called Organisation on the page. The step did not fit, the model looked at the page once ($0.0011) and the command kept what it
+found: the next run took 0.9 seconds, with no model. [How it learns](jobs.md#without-a-lesson-what-your-agent-does-in-its-browser).
+
 ## Done once, then one command
 
 <video class="ns-video" src="../videos/one-command.mp4" poster="../videos/posters/one-command.jpg" controls muted loop playsinline preload="none"
