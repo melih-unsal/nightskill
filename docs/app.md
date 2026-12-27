@@ -11,6 +11,15 @@ again as often as you like, without AI.
 
 ![The first page of the app with three flows](screenshots/app-home.png)
 
+## See it work
+
+41 expense receipts: Claude submits the first one for $0.0013 and asks before it sends it. The app keeps the steps and submits the other 40 from a table in 12 seconds, without AI.
+
+<video class="ns-video" src="../videos/receipts.mp4" poster="../videos/posters/receipts.jpg" controls muted loop playsinline preload="none"
+       aria-label="A real run of the app: Claude submits one expense receipt, asks before it sends it, and the app keeps the steps as a flow of cards; then the app submits the other 40 receipts of a table in 12 seconds without AI"></video>
+
+A real run on a demo expense page with made-up receipts. The waiting is cut out, and some parts are sped up, as the badge says.
+
 ## Get it
 
 | Your computer | Download |
