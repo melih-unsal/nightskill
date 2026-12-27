@@ -29,6 +29,7 @@ from urllib.parse import unquote_plus, urlparse
 
 from pydantic import BaseModel, Field
 
+from nightskill import sent
 from nightskill import web_job as W
 from nightskill.confirm import tie
 from nightskill.js_steps import NotUnderstood, parse, statements
@@ -598,6 +599,7 @@ async def learn(seen: Seen, ask: Callable[[str, str], Any], tell: Callable[[str]
         raise W.WebJobError("it went on from a page that was open already")
     system, text, wrong = render("watch"), shown_to_model(seen) + known(seen), []
     last = now = ""  # the last try, and the page where it stopped
+    changes = False  # what a try showed, whatever the model says
     nearly = None  # a job that is right, and says itself which entry of a list it could not read
     for n in range(TRIES):
         reading = await ask(system, text + (f"\n\nYOUR LAST TRY\n{last}\n\nWHAT IS WRONG WITH IT. Keep the rest as it is.\n" + "\n".join(f"- {w}" for w in wrong) if wrong else "")
@@ -608,6 +610,7 @@ async def learn(seen: Seen, ask: Callable[[str, str], Any], tell: Callable[[str]
         if not reading.done:
             raise NotDone(f"your agent did not get it done: {reading.why.strip() or 'it says so itself'}")
         last, now = reading.model_dump_json(exclude_defaults=True), ""
+        reading.changes |= changes
         job, wrong = assemble(seen, reading, whole=n == 0)
         if not wrong and not job.acts and browser is not None:
             try:
@@ -620,7 +623,7 @@ async def learn(seen: Seen, ask: Callable[[str, str], Any], tell: Callable[[str]
                     given = ", ".join(f"{k}={v}" for k, v in others.items())
                     left: list[str] = []
                     try:
-                        if await W.run(job, others, browser, missed=left) == said:
+                        if await sent.trial(job, others, browser, missed=left) == said:
                             wrong = [f"with {given} it gives the same answer: the inputs change nothing"]
                         elif left:
                             wrong = [f"with {given} {_past(left)}"]
@@ -630,6 +633,10 @@ async def learn(seen: Seen, ask: Callable[[str, str], Any], tell: Callable[[str]
                         wrong = [f"it works for this time only. With {given}: {exc}. Leave out of the patterns what is only of "
                                  f"this time: names of days, numbers, words that describe the result"]
                 job.tried = not wrong
+            except sent.Sends:
+                tell("it sends something to the site: not done again")
+                changes = reading.changes = True
+                job, wrong = assemble(seen, reading, whole=n == 0)
             except W.WebJobError as exc:
                 if "net::ERR_" in str(exc):
                     raise Offline(str(exc)) from None
@@ -651,15 +658,15 @@ async def _try(job: W.WebJob, browser: W.Browser) -> tuple[W.WebJob, str]:
     """Runs a job that changes nothing, and once more with pauses when the site is not as fast as we are."""
     needless: set[int] = set()
     try:
-        said = await W.run(job, {}, browser, needless=needless, missed=[])
+        said = await sent.trial(job, {}, browser, needless=needless, missed=[])
     except W.WebJobError:
         if len(job.steps) == 1:
             raise
         job, needless = replace(job, slow=True), set()
-        said = await W.run(job, {}, browser, needless=needless, missed=[])
+        said = await sent.trial(job, {}, browser, needless=needless, missed=[])
     if needless:  # it came there sooner than the agent did
         job = W.without(job, needless)
-        said = await W.run(job, {}, browser, missed=[])
+        said = await sent.trial(job, {}, browser, missed=[])
     return job, said
 
 

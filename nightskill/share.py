@@ -314,7 +314,7 @@ def private(host: str) -> bool:
 def about(job: W.WebJob) -> list[tuple[str, str]]:
     """(what, said) of a job from a link. Only the first is the sender's word, the others are read from its steps."""
     near = [h for h in hosts(job) if private(h)]
-    acting = [str(n) for n, s in enumerate(job.steps, 1) if W.acts(s)]
+    acting = [str(n + 1) for n in W.sending(job)]
     script = any(parse(s)[-1][0] == "evaluate" for s in job.steps)
     out = [("it says", job.description),
            ("opens", ", ".join(hosts(job)) + (f" ({', '.join(near)}: on your computer or in your network)" if near else "")),

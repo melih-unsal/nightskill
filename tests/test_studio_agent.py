@@ -85,6 +85,31 @@ async def test_what_an_agent_does_once_runs_without_it(ask, site):
 
 
 @pytest.mark.usefixtures("chromium")
+@pytest.mark.parametrize("button", ["Return gift", "Go"])
+async def test_a_form_is_sent_once_whatever_its_button_is_called(ask, site, button):
+    site.form = site.form.replace("Save", button)
+    page, _ = await ask("browser_open", url=f"{site.url}/add")
+    page, _ = await ask("browser_fill", fields=[{"ref": ref(page, 'textbox "Name:"'), "value": "Ada Park"}, {"ref": ref(page, 'combobox "Status:"'), "value": "Lead"}])
+    await ask("browser_click", ref=ref(page, f'button "{button}"'))
+    said, wrong = await ask("save_flow", title="Add a customer", inputs=[{"label": "Name", "value": "Ada Park", "other": "Bo Lee"}])
+    job = W.load("add-a-customer")
+    assert not wrong and "not tried again" in said and "the same every time: 'Lead'" in said, said
+    assert job.acts and len(site.saved) == 1 and [c["sends"] for c in F.cards(job)] == [False, False, True, False]
+    assert (await ask("run_flow", name="add-a-customer", inputs={"Name": "Bo Lee"}))[1] is False
+    assert [c["name"] for c in site.saved] == ["Ada Park", "Bo Lee"]
+
+
+@pytest.mark.usefixtures("chromium")
+async def test_a_search_that_is_posted_only_reads(ask, site):
+    site.form = "<form method=post action=/search><label>Town <input name=town></label><button>Look</button></form>"
+    page, _ = await ask("browser_open", url=f"{site.url}/add")
+    page, _ = await ask("browser_fill", fields=[{"ref": ref(page, 'textbox "Town"'), "value": "Rome"}])
+    await ask("browser_click", ref=ref(page, 'button "Look"'))
+    said, wrong = await ask("save_flow", title="People", inputs=[{"label": "Town", "value": "Rome", "other": "Oslo"}], read=[{"name": "people", "value": "2800000 people"}])
+    assert not wrong and "With Oslo it said: 700000 people" in said and not W.load("people").acts, said
+
+
+@pytest.mark.usefixtures("chromium")
 async def test_a_flow_that_reads_is_tried_at_once(ask, site):
     await ask("browser_open", url=site.url)
     await ask("browser_open", url=f"{site.url}/rates")

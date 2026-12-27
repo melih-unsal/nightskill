@@ -425,10 +425,10 @@ def branches(job: WebJob) -> list[list[int]]:
 
 
 async def run(job: WebJob, given: dict[str, Any], browser: Browser, tell: Callable[[int, str], None] = lambda n, line: None,
-              needless: set[int] | None = None, missed: list[str] | None = None, helper: Any = None) -> str:
+              needless: set[int] | None = None, missed: list[str] | None = None, helper: Any = None, guard: Any = None) -> str:
     """Does the job once and gives its answer. `needless` gets the steps that turned out not to be needed, `missed` the entries
     of a list that were not read. Without it the answer says that there are some. `helper` (step_help.Helper) asks a model about a step
-    that does not work. Without it no model is ever asked."""
+    that does not work. Without it no model is ever asked. `guard` sees each request of the pages before it goes out (sent.py)."""
     from nightskill.by_keys import noticed
 
     if unknown := [k for k in given if k not in job.inputs]:
@@ -439,6 +439,8 @@ async def run(job: WebJob, given: dict[str, Any], browser: Browser, tell: Callab
     if helper is not None:
         helper.found, helper.left = [], type(helper).left
     context = await browser.context("" if job.shared else job.site)
+    if guard is not None:
+        await context.route("**/*", guard)
     reads: list[list[dict[str, str]]] = [[] for _ in job.reads]
     gone: list[str] = []
     typed: list[dict[str, str]] = []
@@ -509,7 +511,7 @@ def _learned(job: WebJob, fixes: list[dict[str, Any]], reads: list[list[dict[str
 
 def _undone(job: WebJob, n: int, exc: WebJobError) -> WebJobError:
     """After the last change of a job, what it reads is the site's word that it is done. Without it: what the site says instead."""
-    if not job.acts or n < max((k for k, line in enumerate(job.steps) if acts(line)), default=0):
+    if not job.acts or n < max(sending(job), default=0):
         return exc
     if exc.other:
         return _stopped(f"after step {n + 1} the site says that it was done for {exc.other}: look there before you run it again", exc.page)
@@ -618,6 +620,14 @@ def acts(line: str) -> bool:
     return calls[-1][0] in ("click", "dblclick") and ACTS.search(re.sub(r"[-_]", " ", json.dumps(calls[:-1], default=str))) is not None
 
 
+def sending(job: WebJob) -> list[int]:
+    """The steps that change something on the site. When no words say which one it is, it is the last click or key."""
+    said = [n for n, line in enumerate(job.steps) if acts(line)]
+    if said or not job.acts:
+        return said
+    return [n for n, line in enumerate(job.steps) if parse(line)[-1][0] in ("click", "dblclick", "press")][-1:]
+
+
 def without(job: WebJob, needless: set[int]) -> WebJob:
     """The job without some of its steps."""
     kept = [n for n in range(len(job.steps)) if n not in needless]
@@ -706,9 +716,9 @@ def as_tool(job: WebJob) -> Any:
 
 def row_failed(job: WebJob, exc: WebJobError) -> str:
     """"failed" when nothing can have changed on the site yet, else "unsure"."""
-    if exc.unreached and not any(acts(line) for line in job.steps[:exc.at]):
+    if exc.unreached and not any(n < exc.at for n in sending(job)):
         return "failed"
-    first = next((n for n, line in enumerate(job.steps) if acts(line)), 0)
+    first = min(sending(job), default=0)
     return "unsure" if job.acts and exc.at >= first else "failed"
 
 
