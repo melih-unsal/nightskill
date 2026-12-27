@@ -23,7 +23,7 @@ export function Repairs({ only = '' }: { only?: string }) {
 }
 
 function Ask({ flow }: { flow: Flow }) {
-  const t = useText(), { bridge, load, tell, again, going } = useStore(), it = flow.repair!;
+  const t = useText(), { bridge, load, tell, again } = useStore(), it = flow.repair!;
   const [look, setLook] = useState<Look | null>(null), [pick, setPick] = useState(it.pick), [auto, setAuto] = useState(false), [on, setOn] = useState<boolean | null>(null), [busy, setBusy] = useState(false), here = useRef<HTMLButtonElement>(null);
   useEffect(() => {
     let there = true;
@@ -34,7 +34,7 @@ function Ask({ flow }: { flow: Flow }) {
   // Only the picture moves to the button, not the question around it.
   useEffect(() => { const at = here.current, box = at?.closest('.shot'); if (at && box) box.scrollTo?.(at.offsetLeft - (box.clientWidth - at.offsetWidth) / 2, at.offsetTop - (box.clientHeight - at.offsetHeight) / 2); }, [look]);
   const was = plainLabel(it.label, flow, t), names = look?.names || it.names, now = look?.controls[pick]?.name || names.find(n => n.pick === pick)?.name || (pick === it.pick ? it.guess : '');
-  const goesOn = (going[flow.name]?.ended?.status || flow.last?.status) !== 'unsure' && !!(going[flow.name]?.again || look?.given), dismiss = () => set([...later, it.id]);
+  const goesOn = again(flow, look?.given || null, false), dismiss = () => set([...later, it.id]);
   const yes = async () => {
     setBusy(true);
     try {

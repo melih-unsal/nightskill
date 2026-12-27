@@ -163,6 +163,7 @@ export function webBridge(cloud: Cloud, tellComputers: (all: Computer[]) => void
       if (!q.change) return { auto_repair: able.length ? able.every(c => c.auto) : null };
       const done = await Promise.allSettled(able.map(c => place(c.id, '', { do: 'settings', given: JSON.stringify(q.change) })));
       if (!done.some(d => d.status === 'fulfilled')) throw new Problem('', 'away');
+      able.forEach((c, n) => { if (done[n].status === 'fulfilled') c.auto = q.change.auto_repair; }); // the computer writes it down a moment later
       return { auto_repair: q.change.auto_repair };
     },
   };
