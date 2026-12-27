@@ -30,6 +30,9 @@ jobs:
             files=$(gh release view "app-v$v" --json assets -q '[.assets[].name] | join(" ")')
             echo "NIGHTSKILL_APP=$v" >> "$GITHUB_ENV"
             echo "NIGHTSKILL_APP_FILES=$files" >> "$GITHUB_ENV"
+            echo "VITE_APP_VERSION=$v" >> "$GITHUB_ENV"
+            # What the desktop app reads to see that there is a new version, and what its files must be.
+            gh api "repos/$GITHUB_REPOSITORY/releases/tags/app-v$v" | jq -e --arg v "$v" '{version: $v, files: ([.assets[] | select(.name | startswith("nightskill-")) | {key: .name, value: {size, sha256: (.digest | ltrimstr("sha256:"))}}] | from_entries)} | select(.files | length >= 5)' > "$RUNNER_TEMP/app.json"
             echo "VITE_GET_WINDOWS=https://github.com/$GITHUB_REPOSITORY/releases/download/app-v$v/nightskill-$v-win-x64.exe" >> "$GITHUB_ENV"
             echo "VITE_GET_MAC=https://nightskill.web.app/docs/app/#get-it" >> "$GITHUB_ENV"
             if [[ " $files " == *" nightskill-$v-linux-amd64.deb "* ]]; then
@@ -48,6 +51,7 @@ jobs:
           mkdocs build --strict -d studio/dist/docs
           npm pack mermaid@11.12.0 --silent && tar xzf mermaid-11.12.0.tgz package/dist/mermaid.min.js
           mv package/dist/mermaid.min.js studio/dist/docs/assets/
+          if [ -f "$RUNNER_TEMP/app.json" ]; then cp "$RUNNER_TEMP/app.json" studio/dist/app.json; fi
           cp docs/robots.txt docs/llms.txt studio/dist/ && cp studio/dist/docs/404.html studio/dist/
         env:
           NO_MKDOCS_2_WARNING: "1"

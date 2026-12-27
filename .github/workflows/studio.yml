@@ -74,6 +74,29 @@ jobs:
           xvfb-run -a bash -c '/opt/nightskill/nightskill-desktop & sleep 10; p=$(pgrep -f "^/opt/nightskill/[n]ightskill-desktop --type=renderer" | head -1); grep "Seccomp:.2" "/proc/$p/status"; ok=$?; kill %1; wait; exit $ok'
       - name: Start it and walk through it
         run: ${{ runner.os == 'Linux' && 'xvfb-run -a' || '' }} node test/e2e.cjs "${{ matrix.program }}" shots
+      # Each computer really updates itself once: the installed app gets this package as a new version, closes, and opens again.
+      - name: Update it with a click (Windows)
+        if: runner.os == 'Windows'
+        shell: pwsh
+        run: |
+          $file = (Get-ChildItem out/nightskill-*-win-x64.exe)[0].FullName
+          Start-Process $file -ArgumentList '/S' -Wait
+          $app = (Get-ChildItem "$env:LOCALAPPDATA/Programs/*/nightskill.exe")[0].FullName
+          node test/update.cjs $app $file shots
+          exit $LASTEXITCODE
+      - name: Update it with a click (Mac)
+        if: runner.os == 'macOS'
+        run: |
+          ditto "$(dirname "$(dirname "$(dirname "${{ matrix.program }}")")")" /Applications/nightskill.app
+          node test/update.cjs /Applications/nightskill.app/Contents/MacOS/nightskill out/nightskill-*.dmg shots
+      # Nobody is there to type the password, so sudo stands in for the window that asks for it.
+      - name: Update it with a click (Ubuntu)
+        if: runner.os == 'Linux'
+        run: |
+          mkdir "$RUNNER_TEMP/bin" && printf '#!/bin/sh\nexec sudo -n "$@"\n' > "$RUNNER_TEMP/bin/pkexec" && chmod +x "$RUNNER_TEMP/bin/pkexec"
+          PATH="$RUNNER_TEMP/bin:$PATH" xvfb-run -a node test/update.cjs /opt/nightskill/nightskill-desktop out/nightskill-*.deb shots
+          cp out/nightskill-*.AppImage "$RUNNER_TEMP/nightskill.AppImage"
+          APPIMAGE_EXTRACT_AND_RUN=1 ELECTRON_DISABLE_SANDBOX=1 xvfb-run -a node test/update.cjs "$RUNNER_TEMP/nightskill.AppImage" out/nightskill-*.AppImage
       - name: The Store package
         if: runner.os == 'Windows'
         shell: pwsh
@@ -100,7 +123,7 @@ jobs:
     needs: app
     if: inputs.release && github.ref == 'refs/heads/main'
     runs-on: ubuntu-latest
-    permissions: { contents: write }
+    permissions: { contents: write, actions: write }
     steps:
       - uses: actions/checkout@v4
       - uses: actions/download-artifact@v4
@@ -112,3 +135,5 @@ jobs:
           sha256sum *.exe *.dmg *.deb *.AppImage > SHA256SUMS.txt
           gh release create "$tag" *.exe *.dmg *.deb *.AppImage SHA256SUMS.txt --repo "$GITHUB_REPOSITORY" --target "$GITHUB_SHA" --latest=false \
             --title "nightskill app ${tag#app-v}" --notes-file ../studio/desktop/release.md
+          # The download buttons and the Update button of the app follow the site.
+          gh workflow run studio-web.yml --repo "$GITHUB_REPOSITORY" --ref main
