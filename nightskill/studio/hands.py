@@ -281,7 +281,14 @@ class Hands:
                 answer = answer.replace(f"<<{r.get('name')}>>", f"<<{name}>>").replace(f"{{{r.get('name')}}}", f"<<{name}>>")
         names = [m for r in reads for m in re.findall(r"\?P<(\w+)>", r["pattern"])]
         called = {n.lower(): n for n in [*names, *values]} | {v["label"].lower(): n for n, v in about.items()}
-        answer = re.sub(r"\{([^{}]+)\}", lambda m: f"<<{called[m.group(1).strip().lower()]}>>" if m.group(1).strip().lower() in called else m.group(), answer)
+
+        def meant(m: re.Match[str]) -> str:
+            said = m.group(1).strip().lower()
+            near = {said} if said in called else {k for k in called if said and set(re.findall(r"\w+", said)) <= set(re.findall(r"[^\W_]+", k))}
+            if len({called[k] for k in near}) != 1:
+                raise HandsError(f"the answer has {m.group()}, which is neither an input nor something that is read. There are: {', '.join([*names, *values]) or 'none'}")
+            return f"<<{called[near.pop()]}>>"
+        answer = re.sub(r"\{([^{}]+)\}", meant, answer)
         if wrong := [m.group(1) for m in W.HOLE.finditer(answer) if m.group(1) not in [*names, *values]]:
             raise HandsError(f"the answer has {', '.join(wrong)}, which is neither an input nor something that is read")
         title = " ".join(title.split())[:120]
