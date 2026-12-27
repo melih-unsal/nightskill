@@ -1,4 +1,4 @@
-import type { Agent, Bridge, Card, Event, Flow, Run, Schedule } from './types';
+import type { Agent, Bridge, Card, Event, Flow, Look, Repair, Run, Schedule } from './types';
 import { Problem } from './types';
 import { settings } from './settings';
 
@@ -30,14 +30,24 @@ function rate(): Flow {
     cards: [card('c0', 'open', [item(0, 'open', { host: 'rates.example.com', path: '/daily', value: 'https://rates.example.com/daily' })]), card('c1', 'read', [item(0, 'read', { read: 0, names: ['rate'], value: 'Euro [rate]' })])],
   };
 }
-function leave(): Flow {
-  const l = tr() ? ['Başlangıç', 'Bitiş', 'Tür', 'İzin iste', 'Gönder', 'Yıllık'] : ['First day', 'Last day', 'Kind', 'Request leave', 'Send', 'Annual'];
+// The site of this one gave its button another name, so that its first run stops there and is repaired.
+const leaveWords = () => tr() ? ['Başlangıç', 'Bitiş', 'Tür', 'İzin iste', 'Gönder', 'Yıllık', 'Talebi gönder', 'İptal'] : ['First day', 'Last day', 'Kind', 'Request leave', 'Send', 'Annual', 'Send request', 'Cancel'];
+const sampleLook = (given: Record<string, string>): Look => {
+  const l = leaveWords(), text = (x: number, y: number, s: string, more = '') => `<text x="${x}" y="${y}" font-family="sans-serif" font-size="17" ${more}>${s}</text>`, safe = (s = '') => s.replace(/[<&]/g, '');
+  const field = (y: number, name: string, value: string) => text(60, y, name, 'font-weight="600"') + `<rect x="60" y="${y + 9}" width="420" height="40" rx="8" fill="#fff" stroke="#cfcde0"/>` + text(74, y + 35, value);
+  const svg = `<svg xmlns="http://www.w3.org/2000/svg" width="800" height="440"><rect width="800" height="440" fill="#f4f3f9"/>${text(60, 52, l[3], 'style="font-size:26px;font-weight:700"')}${field(92, l[0], safe(given.from))}${field(172, l[1], safe(given.to))}${field(252, l[2], l[5])}` +
+    `<rect x="60" y="330" width="190" height="46" rx="10" fill="#3b37c4"/>${text(155, 359, l[6], 'fill="#fff" text-anchor="middle" font-weight="600"')}<rect x="264" y="330" width="110" height="46" rx="10" fill="#dedce8"/>${text(319, 359, l[7], 'text-anchor="middle" font-weight="600"')}</svg>`;
+  return { ...sampleRepair(), host: 'hr.example.com', width: 800, height: 440, picture: `data:image/svg+xml,${encodeURIComponent(svg)}`, given, controls: [{ name: l[6], css: '', x: 60, y: 330, w: 190, h: 46 }, { name: l[7], css: '', x: 264, y: 330, w: 110, h: 46 }] };
+};
+const sampleRepair = (): Repair => { const l = leaveWords(); return { id: 'sample', step: 5, label: l[4], kind: 'click', front: false, guess: l[6], pick: 0, names: [{ pick: 0, name: l[6] }, { pick: 1, name: l[7] }] }; };
+function leave(called = ''): Flow {
+  const l = leaveWords();
   return {
     name: 'request-leave', title: tr() ? 'İzin formu' : 'Leave request', description: '', site: 'hr.example.com', hosts: ['hr.example.com'], by: 'nightskill', acts: true, shared: '', login: false, seconds: 52, changed: 1,
     inputs: [input('from', l[0], '2027-01-04'), input('to', l[1], '2027-01-08')],
     cards: [card('c0', 'open', [item(0, 'open', { host: 'hr.example.com', path: '/leave', value: 'https://hr.example.com/leave' })]), card('c1', 'click', [item(1, 'click', { role: 'link', label: l[3] })]),
       card('c2', 'fill', [item(2, 'type', { label: l[0], value: '<<from>>', input: 'from' }), item(3, 'type', { label: l[1], value: '<<to>>', input: 'to' }), item(4, 'choose', { label: l[2], value: l[5], input: '' })]),
-      card('c3', 'click', [item(5, 'click', { role: 'button', label: l[4], sends: true })], true), card('c4', 'check', [item(5, 'read', { read: 0, names: [], value: tr() ? 'talebin alındı' : 'request received' })])],
+      card('c3', 'click', [item(5, 'click', { role: 'button', label: called || l[4], sends: true })], true), card('c4', 'check', [item(5, 'read', { read: 0, names: [], value: tr() ? 'talebin alındı' : 'request received' })])],
   };
 }
 
@@ -45,7 +55,8 @@ export function demoBridge(speed = 1): Bridge {
   const listeners = new Set<(e: Event) => void>();
   const tell = (e: Event) => listeners.forEach(l => l(e));
   const extra = new Map<string, Flow>(), gone = new Set<string>(), titles = new Map<string, string>();
-  const flows = () => [customer(), rate(), leave(), ...extra.values()].filter(f => !gone.has(f.name)).map(f => ({ ...f, title: titles.get(f.name) || f.title, last: runs.find(r => r.flow === f.name) || null }));
+  let auto = false, broken: Record<string, string> | null = null, called = '';
+  const flows = () => [customer(), rate(), { ...leave(called), repair: broken ? sampleRepair() : null }, ...extra.values()].filter(f => !gone.has(f.name)).map(f => ({ ...f, title: titles.get(f.name) || f.title, last: runs.find(r => r.flow === f.name) || null }));
   const day = 86_400_000, at = (ago: number) => new Date(Date.now() - ago).toISOString();
   const runs: Run[] = [
     { id: 'r3', flow: 'euro-rate', title: rate().title, at: at(day * .2), by: 'schedule', status: 'done', answer: '1.17', seconds: 1.8 },
@@ -77,15 +88,27 @@ export function demoBridge(speed = 1): Bridge {
     'agent.text': () => JSON.stringify({ mcpServers: { nightskill: { command: 'nightskill', args: ['mcp'] } } }, null, 2),
     share: () => ({ link: 'https://example.com/open#demo', code: 'demo', notes: [] }),
     'run.stop': q => stopped.add(q.run),
+    settings: q => { if (q.change) auto = !!q.change.auto_repair; return { auto_repair: auto }; },
+    'repair.look': () => sampleLook(broken || {}),
+    'repair.put': q => { called = sampleRepair().names[q.pick].name; broken = null; return find(q.flow); },
+    'repair.undo': () => { called = ''; return true; },
     async run(q) {
-      const f = find(q.flow), began = Date.now();
+      const f = find(q.flow), began = Date.now(), stops = f.name === 'request-leave' && !called;
       tell({ event: 'run', run: q.run, flow: f.name, card: '', status: 'started' });
       for (const c of f.cards) {
         tell({ event: 'run', run: q.run, flow: f.name, card: c.id, status: 'running' });
         await wait((c.kind === 'open' ? 700 : 450) * speed);
         if (stopped.has(q.run)) break;
+        if (stops && c.sends) {
+          if (auto) { called = leaveWords()[6]; continue; }
+          broken = q.given || {};
+          const run: Run = { id: q.run, flow: f.name, title: f.title, at: new Date().toISOString(), by: q.by || 'you', status: 'failed', problem: 'missing', card: c.id, seconds: (Date.now() - began) / 1000 };
+          runs.unshift(run);
+          tell({ ...run, event: 'run', run: q.run, ended: true });
+          return run;
+        }
       }
-      const run: Run = { id: q.run, flow: f.name, title: f.title, at: new Date().toISOString(), by: q.by || 'you', status: stopped.has(q.run) ? 'stopped' : 'done', answer: f.name === 'euro-rate' ? '1.17' : '', seconds: (Date.now() - began) / 1000 };
+      const run: Run = { id: q.run, flow: f.name, title: f.title, at: new Date().toISOString(), by: q.by || 'you', status: stopped.has(q.run) ? 'stopped' : 'done', answer: f.name === 'euro-rate' ? '1.17' : '', ...(stops && called ? { repaired: [{ was: leaveWords()[4], now: called, front: false }] } : {}), seconds: (Date.now() - began) / 1000 };
       runs.unshift(run);
       tell({ ...run, event: 'run', run: q.run, ended: true });
       return run;

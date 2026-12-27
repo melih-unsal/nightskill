@@ -1,5 +1,5 @@
 import { useEffect, useState } from 'react';
-import { ChevronRight, MessageSquareText, Plus, Bot } from 'lucide-react';
+import { ChevronRight, MessageSquareText, Plus, Bot, Wrench } from 'lucide-react';
 import { useStore } from '../store';
 import { useText } from '../text';
 import { go } from '../route';
@@ -34,7 +34,7 @@ export function FlowCard({ flow }: { flow: Flow }) {
       <Strip flow={flow} /><b>{flow.title}</b><small>{siteName(flow.site)}</small>
       <span className={`last ${busy ? 'running' : flow.last?.status || ''}`}>
         {busy ? (now.how === 'table' ? t('table.progress', { at: now.at, of: now.of || '...' }) : t('run.running'))
-          : flow.last ? <>{flow.last.answer && flow.last.status === 'done' ? flow.last.answer : t(`run.${flow.last.status}`)}<small>{when(flow.last.at || '', t.lang)}</small></> : <small>{t('flow.never')}</small>}
+          : flow.repair ? <b className="look"><Wrench size={15} />{t('repair.card')}</b> : flow.last ? <>{flow.last.answer && flow.last.status === 'done' ? flow.last.answer : t(`run.${flow.last.status}`)}<small>{when(flow.last.at || '', t.lang)}</small></> : <small>{t('flow.never')}</small>}
         <ChevronRight size={18} className="go" /></span>
     </button>
   );

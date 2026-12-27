@@ -8,10 +8,11 @@ service cloud.firestore {
       match /computers/{computer} {
         allow read, delete: if mine();
         allow create, update: if mine() && computer.size() <= 64
-          && request.resource.data.keys().hasOnly(['name', 'version', 'seen', 'open', 'flows', 'runs', 'schedules'])
+          && request.resource.data.keys().hasOnly(['name', 'version', 'seen', 'open', 'flows', 'runs', 'schedules', 'auto'])
           && request.resource.data.name is string && request.resource.data.name.size() <= 80
           && request.resource.data.version is string && request.resource.data.version.size() <= 40
           && request.resource.data.seen == request.time && request.resource.data.open is bool
+          && request.resource.data.get('auto', false) is bool
           && request.resource.data.flows is string && request.resource.data.runs is string && request.resource.data.schedules is string
           && request.resource.data.flows.size() + request.resource.data.runs.size() + request.resource.data.schedules.size() < 900000;
       }
@@ -19,7 +20,7 @@ service cloud.firestore {
         allow read, delete: if mine();
         allow create: if mine()
           && request.resource.data.keys().hasOnly(['computer', 'do', 'flow', 'given', 'title', 'at', 'status'])
-          && request.resource.data.do in ['run', 'title', 'remove'] && request.resource.data.status == 'new' && request.resource.data.at == request.time
+          && request.resource.data.do in ['run', 'title', 'remove', 'repair.look', 'repair.put', 'repair.undo', 'settings'] && request.resource.data.status == 'new' && request.resource.data.at == request.time
           && request.resource.data.computer is string && request.resource.data.computer.size() <= 64
           && request.resource.data.flow is string && request.resource.data.flow.size() <= 200
           && request.resource.data.get('given', '') is string && request.resource.data.get('given', '').size() < 20000

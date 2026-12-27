@@ -15,10 +15,10 @@ export function Switch({ on, set, label, hint, id }: { on: boolean; set: (on: bo
 export function Tabs<K extends string>({ all, now, set, label }: { all: [K, string][]; now: K; set: (k: K) => void; label: string }) {
   return <div className="tabs" role="tablist" aria-label={label}>{all.map(([k, text]) => <button key={k} type="button" role="tab" aria-selected={k === now} onClick={() => set(k)}>{text}</button>)}</div>;
 }
-export function Dialog({ close, title, children }: { close: () => void; title: string; children: ReactNode }) {
+export function Dialog({ close, title, className, children }: { close: () => void; title: string; className?: string; children: ReactNode }) {
   const box = useRef<HTMLDialogElement>(null), t = useText();
   useEffect(() => { const d = box.current!; if (!d.open) d.showModal?.(); }, []);
-  return <dialog ref={box} onClose={close} onClick={e => { if (e.target === box.current) close(); }} aria-label={title}><div className="dialog">
+  return <dialog ref={box} className={className} onClose={close} onClick={e => { if (e.target === box.current) close(); }} aria-label={title}><div className="dialog">
     <header><h2>{title}</h2><button type="button" className="icon" aria-label={t('ok.close')} onClick={close}><X size={18} /></button></header>{children}</div></dialog>;
 }
 /** What went wrong, in the language of the person. */

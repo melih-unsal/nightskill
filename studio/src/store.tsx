@@ -4,12 +4,13 @@ import { Problem } from './types';
 import { count, siteKind, size } from './analytics';
 import { change, settings } from './settings';
 
-export type Going = { run: string; flow: string; how: 'once' | 'table'; card: string; at: number; of: number; began: number; ended?: Run; failed: { row: number; detail: string }[] };
+export type Going = { run: string; flow: string; how: 'once' | 'table'; card: string; at: number; of: number; began: number; ended?: Run; again?: { command: string; more: Record<string, unknown> }; failed: { row: number; detail: string }[] };
 export type Live = { agent: string; op: string; label: string; flow?: string; at: number }[];
 type Store = {
   bridge: Bridge; flows: Flow[] | null; load: () => Promise<void>; going: Record<string, Going>; live: Live; clearLive: () => void;
   run: (flow: Flow, given: Record<string, string>, show: boolean) => Promise<Run | null>;
   table: (flow: Flow, how: Record<string, unknown>) => Promise<Run | null>;
+  again: (flow: Flow, given: Record<string, unknown> | null) => boolean;
   clear: (flow: string) => void; stop: (run: string) => void; say: string; tell: (text: string) => void; survey: string; askSurvey: (what: string) => void;
 };
 const Context = createContext<Store>(null!);
@@ -48,6 +49,7 @@ export function StoreProvider({ bridge, children }: { bridge: Bridge; children: 
       const flow = flowsNow.current.find(f => f.name === e.flow), first = !settings().firstRun && ['done', 'partly'].includes(e.status);
       count('run_ended', { how: e.event === 'table' ? 'table' : 'once', by: ['you', 'schedule', 'web'].includes(e.by) ? e.by : 'agent', result: e.status, problem: e.problem || '', step_kind: flow?.cards.find(c => c.id === e.card)?.kind || '',
         rows: e.rows ? size(Object.values(e.rows as Record<string, number>).reduce((a, b) => a + b, 0)) : '', seconds: size(Math.round(e.seconds || 0)), first, site_kind: siteKind(flow?.site || '') });
+      if (e.repaired?.length) count('step_repaired', { how: 'by_itself' });
       if (first) { change({ firstRun: true }); if (bridge.surface === 'desktop' && !settings().asked.includes('first')) setTimeout(() => askSurvey('first'), 1500); }
       void load();
     }
@@ -55,7 +57,7 @@ export function StoreProvider({ bridge, children }: { bridge: Bridge; children: 
 
   const start = useCallback(async (command: string, flow: Flow, more: Record<string, unknown>): Promise<Run | null> => {
     const run = Math.random().toString(36).slice(2, 12);
-    setGoing(all => ({ ...all, [flow.name]: { run, flow: flow.name, how: command === 'run' ? 'once' : 'table', card: '', at: 0, of: 0, began: Date.now(), failed: [] } }));
+    setGoing(all => ({ ...all, [flow.name]: { run, flow: flow.name, how: command === 'run' ? 'once' : 'table', card: '', at: 0, of: 0, began: Date.now(), failed: [], again: { command, more } } }));
     try { return await bridge.ask<Run>(command, { flow: flow.name, run, ...more }); } catch (e) {
       const p = e instanceof Problem ? e : new Problem(String(e));
       const ended: Run = { id: run, flow: flow.name, title: flow.title, at: new Date().toISOString(), by: 'you', status: 'failed', problem: p.problem, detail: p.message };
@@ -63,9 +65,18 @@ export function StoreProvider({ bridge, children }: { bridge: Bridge; children: 
       return ended;
     }
   }, [bridge]);
+  const goingNow = useRef(going);
+  goingNow.current = going;
   const store = useMemo<Store>(() => ({
     bridge, flows, load, going, live, say, tell, survey, askSurvey, clearLive: () => setLive([]),
     run: (flow, given, show) => start('run', flow, { given, show }), table: (flow, how) => start('table.run', flow, how),
+    // What stopped goes on: the same rows or the same values as before. Not when something may have been saved already.
+    again: (flow, given) => {
+      const last = goingNow.current[flow.name], how = last?.again;
+      if ((last?.ended?.status || flow.last?.status) === 'unsure') return false;
+      if (how) void start(how.command, flow, { ...how.more, again: false }); else if (given) void start('run', flow, { given }); else return false;
+      return true;
+    },
     clear: flow => setGoing(all => { const { [flow]: _, ...rest } = all; return rest; }), stop: run => { void bridge.ask('run.stop', { run }).catch(() => {}); },
   }), [bridge, flows, load, going, live, say, tell, survey, start]);
   return <Context.Provider value={store}>{children}</Context.Provider>;

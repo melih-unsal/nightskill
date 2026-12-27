@@ -16,6 +16,8 @@ export const PRIVACY = `${DOCS}privacy/`;
 export function Settings() {
   const t = useText(), s = useSettings(), me = useAccount(), { bridge, tell } = useStore(), desktop = bridge.surface === 'desktop';
   const [app, setApp] = useState({ startAtLogin: false, key: '', version: '', platform: '', name: '' }), [logins, setLogins] = useState<Login[]>([]), [site, setSite] = useState(''), [waiting, setWaiting] = useState(false), [sure, setSure] = useState(false), [why, setWhy] = useState('');
+  const [auto, setAuto] = useState<boolean | null>(null);
+  useEffect(() => { bridge.ask<{ auto_repair: boolean | null }>('settings').then(x => setAuto(x.auto_repair), () => {}); }, [bridge, me.computers]);
   const loadLogins = () => bridge.ask<Login[]>('logins').then(setLogins, () => {});
   useEffect(() => { if (desktop) void window.nightskill!.settings().then(setApp); if (bridge.surface !== 'web') void loadLogins(); }, [bridge]); // eslint-disable-line
   return (
@@ -23,6 +25,10 @@ export function Settings() {
       <section><h2>{t('set.language')}</h2><Tabs label={t('set.language')} all={[['en', 'English'], ['tr', 'T\u00fcrk\u00e7e']]} now={s.lang} set={lang => change({ lang })} />
         <h2>{t('set.theme')}</h2><Tabs label={t('set.theme')} all={[['auto', t('set.theme.auto')], ['light', t('set.theme.light')], ['dark', t('set.theme.dark')]]} now={s.theme} set={theme => change({ theme })} />
         {desktop && <Switch id="atlogin" on={app.startAtLogin} set={async on => setApp(await window.nightskill!.settings({ startAtLogin: on }))} label={t('set.login')} hint={t('set.login.sub')} />}</section>
+      {auto !== null && <section><h2>{t('repair.set')}</h2><Switch id="autorepair" on={auto} label={t('repair.auto')} hint={t('repair.auto.sub')} set={async on => {
+        setAuto(on);
+        try { setAuto((await bridge.ask('settings', { change: { auto_repair: on } })).auto_repair); } catch (e) { setAuto(!on); tell(problemText(e, t)); }
+      }} /></section>}
       <section><h2>{t('set.account')}</h2>
         {me.state === 'off' ? <p className="quiet">{t('set.away')}</p> : me.state === 'in' ? <><p><b>{me.name}</b></p>
           {desktop && <Switch id="answers" on={s.answers} set={answers => change({ answers })} label={t('set.answers')} hint={t('set.answers.sub')} />}
