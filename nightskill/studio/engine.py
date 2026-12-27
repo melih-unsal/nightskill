@@ -58,6 +58,10 @@ class Engine:
             number = ""
         return {"version": number, "platform": sys.platform, "folder": str(home.folder().parent)}
 
+    def do_busy(self, q: dict[str, Any]) -> bool:
+        """Whether something would be cut off if the app closed now."""
+        return bool(self.runner.now or self.shower or self.said)
+
     def do_flows(self, q: dict[str, Any]) -> list[dict[str, Any]]:
         out, last = [], {}
         for r in runs.history(runs.KEEP):

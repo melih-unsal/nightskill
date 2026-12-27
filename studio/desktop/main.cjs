@@ -1,4 +1,5 @@
 const { app, BrowserWindow, Menu, Notification, Tray, clipboard, dialog, ipcMain, nativeImage, net, protocol, safeStorage, session, shell } = require('electron');
+const { spawn } = require('node:child_process');
 const fs = require('node:fs');
 const os = require('node:os');
 const path = require('node:path');
@@ -8,6 +9,7 @@ const { Keep } = require('./keep.cjs');
 const { answers } = require('./answers.cjs');
 const { signIn } = require('./account.cjs');
 const { notice } = require('./notice.cjs');
+const { Update, newer } = require('./update.cjs');
 
 const HOME = 'app://nightskill/', SITE = 'https://nightskill.web.app';
 const UI = path.join(__dirname, 'ui');
@@ -30,7 +32,34 @@ const forAgents = () => process.windowsStore ? ['nightskill-engine.exe', 'mcp'] 
 const POLICY = "default-src 'self'; style-src 'self' 'unsafe-inline'; font-src 'self' data:; img-src 'self' data: https://*.googleusercontent.com; " +
   "connect-src 'self' https://*.googleapis.com https://eu.i.posthog.com https://nightskill.web.app; object-src 'none'; base-uri 'none'; frame-src 'none'; form-action 'none'";
 
+// A test brings its own versions, from this computer only.
+const tried = /^http:\/\/127\.0\.0\.1:\d+$/.exec(process.env.NIGHTSKILL_TEST_UPDATES || '')?.[0];
+const LOOK = 6 * 3600_000;
+
+/** The Store brings new versions itself, and a copy that runs from the code has none. */
+function updates(keep, tell) {
+  if (process.windowsStore || !(app.isPackaged || tried)) return null;
+  const update = new Update({
+    version: app.getVersion(), feed: `${tried || SITE}/app.json`, ...(tried && { files: tried }), folder: path.join(folder, 'update'), log, tell, fetch: (...a) => net.fetch(...a),
+    system: { platform: process.platform, arch: process.arch, program: process.execPath, appimage: process.env.APPIMAGE || '' },
+    busy: async () => !!(await engine.ask({ do: 'busy' })).data,
+    open: async file => { const wrong = await shell.openPath(file); if (wrong) throw new Error(wrong); },
+    leave: program => {
+      // An AppImage is gone with the app, so something else has to wait for its end.
+      if (program && program === process.env.APPIMAGE) spawn('/bin/sh', ['-c', 'while kill -0 "$0" 2>/dev/null; do sleep 0.2; done; exec "$1"', String(process.pid), program], { detached: true, stdio: 'ignore' }).unref();
+      else if (program) app.relaunch({ execPath: program, args: [] });
+      app.quit();
+    },
+  });
+  const look = () => update.look().catch(e => log(`update: ${e.message}`));
+  setTimeout(look, 4000);
+  setInterval(look, LOOK);
+  update.fresh = newer(app.getVersion(), keep.now.version || '') ? app.getVersion() : '';
+  return update;
+}
+
 function start() {
+  log(`started ${app.getVersion()}, process ${process.pid}`);
   protocol.handle('app', async request => {
     const asked = decodeURIComponent(new URL(request.url).pathname), file = path.join(UI, asked === '/' ? 'index.html' : asked);
     if (!file.startsWith(UI + path.sep)) return new Response('', { status: 404 });
@@ -43,7 +72,8 @@ function start() {
 
   const keep = new Keep(folder, safeStorage);
   engine = new Engine(command(process.resourcesPath), { env: { NIGHTSKILL_STUDIO_COMMAND: JSON.stringify(forAgents()) }, log, tell: event => { desk.heard(event); window?.webContents.send('event', event); ask(notice(event, keep.now.lang)); } });
-  const desk = answers({ engine, keep });
+  const desk = answers({ engine, keep }), update = updates(keep, event => window?.webContents.send('event', event));
+  if (keep.now.version !== app.getVersion()) keep.save({ version: app.getVersion() });
   const from = handler => (event, ...args) => { if (new URL(event.senderFrame.url).origin !== new URL(HOME).origin) throw new Error('not from the app'); return handler(...args); };
   const handle = (name, handler) => ipcMain.handle(name, from(handler));
 
@@ -60,6 +90,14 @@ function start() {
   handle('pick-table', async () => (await dialog.showOpenDialog(window, { properties: ['openFile'], filters: [{ name: 'CSV, Excel', extensions: ['csv', 'xlsx', 'xlsm', 'tsv'] }] })).filePaths[0] || '');
   handle('open', async file => { if (typeof file === 'string' && /\.(csv|tsv|xlsx)$/i.test(file) && fs.existsSync(file)) await shell.openPath(file); });
   handle('copy', text => clipboard.writeText(String(text)));
+  handle('update', async what => {
+    if (!update) return { state: 'off', version: '' };
+    if (what === 'look') await update.look();
+    if (what === 'start') void update.start();
+    const { fresh } = update;
+    update.fresh = '';
+    return { ...update.now, fresh };
+  });
   handle('forget-key', () => keep.forgetKey());
   handle('settings', (change = {}) => {
     if (typeof change.lang === 'string') { keep.save({ lang: change.lang }); menu(change.lang); }

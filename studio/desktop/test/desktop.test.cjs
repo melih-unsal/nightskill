@@ -10,6 +10,8 @@ const { Keep } = require('../keep.cjs');
 const { answers } = require('../answers.cjs');
 const { signIn } = require('../account.cjs');
 const { notice } = require('../notice.cjs');
+const { Update, newer, fileFor } = require('../update.cjs');
+const { site } = require('./versions.cjs');
 const { walk } = require('./walk.cjs');
 
 const fresh = () => fs.mkdtempSync(path.join(os.tmpdir(), 'nightskill-'));
@@ -57,6 +59,74 @@ test('an engine that ends is started again, and nobody waits for it', async () =
   assert.equal((await engine.ask({ do: 'who' })).ok, false);
 });
 
+test('a version is newer by its numbers, and each computer gets its own file', () => {
+  for (const [a, b, is] of [['1.0.10', '1.0.9', true], ['1.0.9', '1.0.10', false], ['1.0.6', '1.0.6', false], ['2.0.0', '1.9.9', true], ['1.0.6/../x', '1.0.5', false], [undefined, '1.0.5', false]]) assert.equal(newer(a, b), is, `${a} ${b}`);
+  assert.equal(fileFor('1.2.3', { platform: 'win32', arch: 'x64' }), 'nightskill-1.2.3-win-x64.exe');
+  assert.equal(fileFor('1.2.3', { platform: 'darwin', arch: 'arm64' }), 'nightskill-1.2.3-mac-arm64.dmg');
+  assert.equal(fileFor('1.2.3', { platform: 'linux', arch: 'x64', appimage: '/x' }), 'nightskill-1.2.3-linux-x86_64.AppImage');
+  assert.equal(fileFor('1.2.3', { platform: 'linux', arch: 'x64' }), 'nightskill-1.2.3-linux-amd64.deb');
+});
+
+const system = { platform: 'linux', arch: 'x64', program: '/opt/nightskill/nightskill-desktop', appimage: '' };
+async function updating(t, more = {}, content = Buffer.alloc(300_000, 'n')) {
+  const there = await site(content, { version: '9.0.0', name: fileFor('9.0.0', more.system || system) }), told = [], put = [], left = [], opened = [];
+  t.after(there.close);
+  const update = new Update({ version: '1.0.6', feed: `${there.at}/app.json`, files: there.at, folder: path.join(fresh(), 'update'), fetch, tell: e => told.push(e), busy: async () => false, leave: p => left.push(p), open: async f => opened.push(f), system,
+    put: { linux: async q => { put.push(fs.readFileSync(q.file)); return q.program; } }, pause: 5, ...more });
+  return { there, told, put, left, opened, update };
+}
+
+test('a new version comes after a click, when no flow runs, and only the file that the site promised', async t => {
+  let runs = 3;
+  const u = await updating(t, { busy: async () => runs-- > 0 });
+  await u.update.start();
+  assert.deepEqual(u.there.asked, [], 'nothing is fetched before there is something');
+  assert.deepEqual(await u.update.look(), { state: 'there', version: '9.0.0' });
+  await u.update.look();
+  assert.equal(u.told.length, 1, 'it is said once');
+  assert.deepEqual(u.there.asked, ['/app.json', '/app.json'], 'looking fetches nothing else');
+  await Promise.all([u.update.start(), u.update.start()]);
+  assert.equal(u.there.asked.length, 3, 'two clicks are one');
+  assert.deepEqual([...new Set(u.told.map(e => e.state))], ['there', 'getting', 'waiting', 'putting']);
+  assert.equal(u.told.filter(e => e.state === 'getting').at(-1).part, 100);
+  assert.deepEqual([u.put[0].length, u.left], [300_000, [system.program]]);
+
+  for (const wrong of [{ sha256: 'a'.repeat(64) }, { size: 1000 }]) {
+    const w = await updating(t);
+    Object.assign(w.there.promise, wrong);
+    await w.update.look(); await w.update.start();
+    assert.deepEqual([w.update.now.state, w.put, w.left, w.opened], ['failed', [], [], []], JSON.stringify(wrong));
+  }
+  for (const bad of [{ version: '1.0.6' }, { version: '1.0.5' }, { version: '../9' }, { files: {} }]) {
+    const b = await updating(t);
+    b.there.feed = { ...b.there.feed, ...bad };
+    assert.equal((await b.update.look()).state, 'none', JSON.stringify(bad));
+  }
+});
+
+test('an update that the computer refuses changes nothing, and is not fetched twice', async t => {
+  const no = Object.assign(new Error('dismissed'), { code: 126 });
+  let how = no;
+  const u = await updating(t, { put: { linux: async () => { if (how) throw how; return 'x'; } } });
+  await u.update.look(); await u.update.start();
+  assert.deepEqual([u.update.now.state, u.left], ['there', []]);
+  how = null;
+  await u.update.start();
+  assert.deepEqual([u.left, u.there.asked.length], [['x'], 2]);
+  const other = await updating(t, { put: { linux: async () => { throw new Error('no pkexec'); } } });
+  await other.update.look(); await other.update.start();
+  assert.deepEqual([other.update.now.state, other.opened.length, other.left], ['hand', 1, []]);
+});
+
+test('an AppImage is put in the place of the old one', async t => {
+  const appimage = path.join(fresh(), 'nightskill.AppImage');
+  fs.writeFileSync(appimage, 'old');
+  const mine = { ...system, appimage }, u = await updating(t, { system: mine, put: undefined }, Buffer.from('new'));
+  await u.update.look(); await u.update.start();
+  assert.deepEqual([fs.readFileSync(appimage, 'utf8'), u.left], ['new', [appimage]]);
+  if (process.platform !== 'win32') assert.equal(fs.statSync(appimage).mode & 0o777, 0o755);
+});
+
 test('signing in takes a token only from the site, and only with the right secret', async () => {
   const site = 'https://app.example.com';
   let address;
@@ -98,7 +168,7 @@ test('the page of the app with the real engine', { timeout: 110_000 }, async t =
   await page.addInitScript(file => {
     const listen = new Set();
     window.hear = e => listen.forEach(l => l(e));
-    window.nightskill = { ask: q => window.askDesk(q), on: l => { listen.add(l); return () => listen.delete(l); }, pickTable: async () => file, pathOf: () => '', open: async () => {}, copy: async () => {}, account: async () => '', accountConfig: async () => null, settings: async () => ({ startAtLogin: false, key: '', version: '0', platform: 'test', name: 'PC' }), forgetKey: async () => {} };
+    window.nightskill = { ask: q => window.askDesk(q), on: l => { listen.add(l); return () => listen.delete(l); }, pickTable: async () => file, pathOf: () => '', open: async () => {}, copy: async () => {}, account: async () => '', accountConfig: async () => null, settings: async () => ({ startAtLogin: false, key: '', version: '0', platform: 'test', name: 'PC' }), forgetKey: async () => {}, update: async () => ({ state: 'off', version: '' }) };
   }, table);
   await page.goto(`http://127.0.0.1:${server.address().port}/`);
   await walk(page, { shots: process.env.NIGHTSKILL_TEST_SHOTS || '', table, data });
