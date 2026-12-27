@@ -108,6 +108,8 @@ claude mcp add nightskill-teach -- nightskill teach --mcp
   three times to get to April saves one step: click until the page says the month that you give. If the page never says it, the run stops and tells you what it says instead.
 - **Keys on the page.** A number that is put in on a number pad of the page is an input like any other, also when the keys change their places after every press. Spaces and
   dashes in the number are left out.
+- **A button that does not hold still.** The last button of a flow gets as much time as any other step, as long as it is on the page. Until now a flow gave up on it after three
+  seconds and said that there was nothing to click.
 - **It asks before it tries again.** When a job reads something and the page also sent something, your assistant is asked whether that changed anything on the site. An order
   with an order number is not sent a second time.
 - **Names in an answer.** `{name}` in the answer finds the input "Full name". A name that could mean two things, or nothing, is told before the flow is saved.
