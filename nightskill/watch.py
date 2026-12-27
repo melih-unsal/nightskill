@@ -30,6 +30,7 @@ from urllib.parse import unquote_plus, urlparse
 from pydantic import BaseModel, Field
 
 from nightskill import web_job as W
+from nightskill.confirm import tie
 from nightskill.js_steps import NotUnderstood, parse, statements
 
 PASSWORD = re.compile(r"passw|passwort|parola|sifre|contrase|mot de passe|\bpwd\b", re.I)
@@ -357,6 +358,9 @@ def assemble(seen: Seen, r: Reading, whole: bool = True) -> tuple[W.WebJob, list
         wrong.append(f"the agent's list has {_entries(seen.answer)} entries, and the patterns find {sum(lists)}" + _rest(seen, n, str(found)))
     if not wrong:
         wrong += _against(seen, [f for rows in found for f in rows], job, found, values, whole)
+    if not wrong:
+        one = _lists(job).inputs  # an input that becomes a part of a list is not the one that the site says again
+        tie(job, [rows[0] for rows in found], {k: v for k, v in values.items() if k in one})
     return job, wrong
 
 

@@ -83,6 +83,9 @@ not take its word for it:
 - A job that sends, saves, orders or deletes something is never tried by itself. It is marked as such, and runs when you or your
   agent ask for it. It has to see the site's own words that it was done, such as "Thank you for your order", each time it runs. When they do
   not come, it stops with an error and tells what the site says instead.
+- When those words name what was typed, such as "The customer Owen Weber was added", they have to name it **in every run**. A site that says another name
+  gets no second try: the run ends as "unsure", with both names, so you can look. Capitals and spaces do not count. A job that you have already learns this
+  in its next run. A site that only says "Saved" has nothing to compare.
 
 After that no model is asked, and a run costs $0.
 

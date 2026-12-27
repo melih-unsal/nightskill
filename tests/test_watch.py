@@ -209,6 +209,19 @@ def test_what_the_model_says_is_checked_against_the_session(weather, change, why
     assert any(why in w for w in wrong), wrong
 
 
+def test_a_job_that_saves_wants_its_own_input_in_the_words_of_the_site(tmp_path):
+    save = "await page.getByRole('button', { name: 'Save' }).click();"
+    file = session(tmp_path, [("navigate", "await page.goto('https://a.example/new');", "https://a.example/new", "- textbox"),
+                              ("type", "await page.getByLabel('Name').fill('Owen Weber');", "https://a.example/new", "- textbox: Owen Weber"),
+                              ("click", save, "https://a.example/", "- text: The lead Owen Weber was saved as number 4711")], "Add Owen Weber", "Owen Weber is saved.")
+    job, wrong = watch.assemble(watch.sessions(file)[-1], reading(
+        inputs=[watch.In(name="name", description="a name", value="Owen Weber", other="Ada Park")], changes=True, answer="<<saved>> is saved.",
+        lines=[watch.NewLine(step=1, line="await page.getByLabel('Name').fill('<<name>>');")],
+        reads=[watch.Read(step=2, pattern=r"The lead (?P<saved>.+) was saved as number (?P<number>\d+)")]))
+    assert not wrong and job.acts
+    assert job.reads[0]["pattern"] == r"The lead (?P<saved><<name>>) was saved as number (?P<number>\d+)"
+
+
 async def test_a_job_that_changes_something_is_never_tried(weather, monkeypatch):
     async def ran(*_: object, **__: object) -> str:
         raise AssertionError("it was run")
