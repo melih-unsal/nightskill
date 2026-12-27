@@ -1,10 +1,16 @@
 import { useEffect, useRef, type ButtonHTMLAttributes, type ReactNode } from 'react';
-import { X } from 'lucide-react';
+import { ArrowLeft, X } from 'lucide-react';
 import { has, useText, type T } from './text';
+import { go } from './route';
 import { Problem } from './types';
 
 export function Button({ look = '', className = '', ...more }: ButtonHTMLAttributes<HTMLButtonElement> & { look?: '' | 'main' | 'quiet' | 'danger' }) {
   return <button type="button" className={`button ${look} ${className}`} {...more} />;
+}
+/** One page up: from a way to teach to all of them. */
+export function Back({ to }: { to: string }) {
+  const t = useText();
+  return <button type="button" className="link up" onClick={() => go(to)}><ArrowLeft size={17} />{t('nav.back')}</button>;
 }
 export function Field({ label, hint, children }: { label: string; hint?: string; children: ReactNode }) {
   return <label className="field"><span>{label}</span>{children}{hint && <small>{hint}</small>}</label>;

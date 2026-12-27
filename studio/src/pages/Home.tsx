@@ -21,7 +21,7 @@ export function Ways() {
       <form className="show" onSubmit={e => { e.preventDefault(); go(url.trim() ? `teach/show/${encodeURIComponent(url.trim())}` : 'teach/show'); }}><div><h2>{t('teach.show')}</h2><p>{t('teach.show.sub')}</p>
         <label htmlFor="where">{t('home.where')}</label><div className="go"><input id="where" value={url} onChange={e => setUrl(e.target.value)} placeholder="crm.example.com" inputMode="url" autoComplete="off" spellCheck={false} /><Button type="submit" look="main">{t('hello.start')}</Button></div></div><Mascot size={170} awake /></form>
       <h3>{t('home.other')}</h3>
-      <button type="button" className="way" onClick={() => go('agents')}><Bot size={24} /><b>{t('teach.agent')}</b><span>{t('teach.agent.sub')}</span></button>
+      <button type="button" className="way" onClick={() => go('teach/agent')}><Bot size={24} /><b>{t('teach.agent')}</b><span>{t('teach.agent.sub')}</span></button>
       <button type="button" className="way" onClick={() => go('teach/say')}><MessageSquareText size={24} /><b>{t('teach.say')}</b><span>{t('teach.say.sub')}</span></button>
     </div>
   );

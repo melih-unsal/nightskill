@@ -3,7 +3,8 @@ import { CornerDownLeft, Globe, MousePointerClick, PencilLine, SquareCheck, Squa
 import { useStore } from '../store';
 import { useText, type T } from '../text';
 import { go } from '../route';
-import { Button, Field, problemText } from '../ui';
+import { Back, Button, Field, problemText } from '../ui';
+import { Agents } from './Agents';
 import { Mascot } from '../Mascot';
 import { Ways } from './Home';
 import { Key } from './Key';
@@ -22,6 +23,7 @@ export function Teach({ way, more }: { way?: string; more?: string }) {
   if (bridge.surface === 'web') return <main className="narrow"><h1>{t('teach.title')}</h1><p>{t('teach.no.web')}</p><Mascot size={170} /></main>;
   if (way === 'show') return <Show practice={more === 'practice'} site={more === 'practice' ? '' : more} />;
   if (way === 'say') return <Say />;
+  if (way === 'agent') return <Agents back />;
   return <main className="narrow"><h1>{t('home.title')}</h1><Ways /></main>;
 }
 
@@ -63,7 +65,7 @@ function Show({ practice, site = '' }: { practice: boolean; site?: string }) {
       <div className="buttons"><Button look="main" disabled={phase === 'learn'} onClick={end}>{t('show.done')}</Button>
         <Button disabled={phase === 'learn'} onClick={async () => { stopping.current = true; await bridge.ask('record.cancel').catch(() => {}); count('teach_ended', { way: 'show', result: 'cancelled' }); setPhase('ask'); tell(t('run.stopped')); }}>{t('show.cancel')}</Button></div></main>);
   return (
-    <main className="narrow"><h1>{t('teach.show')}</h1><p>{t('teach.show.sub')}</p>
+    <main className="narrow"><Back to="teach" /><h1>{t('teach.show')}</h1><p>{t('teach.show.sub')}</p>
       <form className="big" onSubmit={e => { e.preventDefault(); if (right(url)) void start(address(url)); }}>
         <Field label={t('show.name')}><input id="title" value={title} placeholder={t('show.name.hint')} onChange={e => setTitle(e.target.value)} maxLength={120} autoFocus={!practice} /></Field>
         <Field label={t('show.where')}><input id="url" value={url} placeholder="crm.example.com" onChange={e => setUrl(e.target.value)} inputMode="url" autoComplete="off" spellCheck={false} /></Field>
@@ -90,7 +92,7 @@ function Say() {
   };
   const seen = live.filter(l => l.op !== 'connected' && l.op !== 'saved');
   return (
-    <main className="narrow"><div className="with"><div><h1>{t('say.title')}</h1><p>{t('teach.say.sub')}</p></div>{phase === 'work' && <Mascot size={120} awake />}</div>
+    <main className="narrow">{phase !== 'work' && <Back to="teach" />}<div className="with"><div><h1>{t('say.title')}</h1><p>{t('teach.say.sub')}</p></div>{phase === 'work' && <Mascot size={120} awake />}</div>
       {!key ? <Key saved={setKey} /> : <>
         <textarea id="words" className="words" rows={4} value={words} disabled={phase === 'work'} placeholder={t('say.hint')} aria-label={t('say.title')} onChange={e => setWords(e.target.value)} />
         <p className="quiet">{t('say.real')}</p>{error && <p className="wrong" role="alert">{error}</p>}
