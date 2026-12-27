@@ -108,6 +108,7 @@ claude mcp add nightskill-teach -- nightskill teach --mcp
   "Return gift" looked like reading. Now nightskill looks at what the page sends: the moment a flow would send something, that request is held back, nothing reaches the site,
   and the flow is marked as one that changes something.
 - **The same in the app, in "Say it" and for your assistant.** A form that you teach once is sent once.
+- **A table finds its columns.** The column "Amount" now goes to the field "Amount (USD)" by itself. When two could be meant, you choose.
 
 ## 0.9.34: a flow that looks something up works for the next value, too
 
