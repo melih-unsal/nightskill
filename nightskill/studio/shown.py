@@ -118,7 +118,7 @@ class Shower:
         self._acted = time.monotonic()
         event = {**event, "url": page.url, "frame": ""}
         if frame != page.main_frame:
-            event["frame"] = f"iframe[name={json.dumps(frame.name)}]" if frame.name else f'iframe[src*={json.dumps(urlparse(frame.url).path or frame.url)}]'
+            event["frame"] = frame_css(frame)
         self._add(event)
         if op == "read":
             self._start(self._look(event, page))
@@ -201,6 +201,10 @@ def split_login(events: list[dict[str, Any]]) -> tuple[list[dict[str, Any]], dic
         start = {"op": "open", "url": began["url"] if began else events[0]["url"]}
         return [start, *(rest if not rest or rest[0]["op"] != "open" else rest[1:])], {"how": "session", "site": home}
     return events, {"how": "password", "site": home, "user": user, "secret": secret, "username": events[user]["value"], "password": events[secret]["value"]}
+
+
+def frame_css(frame: Any) -> str:
+    return f"iframe[name={json.dumps(frame.name)}]" if frame.name else f'iframe[src*={json.dumps(urlparse(frame.url).path or frame.url)}]'
 
 
 def quoted(text: str) -> str:

@@ -150,15 +150,20 @@ def shown(job: W.WebJob) -> dict[str, Any]:
 
 
 def card_of(job: W.WebJob, given: dict[str, Any]) -> list[str]:
-    """The card of each step as it runs: a list input writes its steps out, once for each entry."""
+    """The card of each step as it runs."""
     where = {n: c["id"] for c in cards(job) for n in c["steps"]}
-    out: list[str] = []
+    return [where.get(n, "") for n in origin(job, given)]
+
+
+def origin(job: W.WebJob, given: dict[str, Any]) -> list[int]:
+    """For each step as it runs, which one of the job it is: a list input writes its steps out, once for each entry."""
+    out: list[int] = []
     counts = {n: len(W.items(given.get(n, v.get("example", "")), n)) for n, v in job.inputs.items() if v.get("list")}
     groups, n = {r["first"]: r for r in job.repeat}, 0
     while n < len(job.steps):
         block = range(n, groups[n]["last"] + 1) if n in groups else range(n, n + 1)
         for _ in range(counts.get(groups[n]["input"], 1) if n in groups else 1):
-            out += [where.get(k, "") for k in block]
+            out += block
         n = block[-1] + 1
     return out
 

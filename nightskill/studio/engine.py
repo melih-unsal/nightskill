@@ -18,7 +18,7 @@ from typing import Any
 
 from nightskill import web_job as W
 from nightskill.studio import flow as F
-from nightskill.studio import home, practice, runs, schedule, shown
+from nightskill.studio import home, practice, repair, runs, schedule, shown
 
 EXPECTED = (ValueError, KeyError, OSError)  # what a person can do something about
 
@@ -67,16 +67,45 @@ class Engine:
                 job, f = W.load(name), None
                 f = F.shown(job)
                 r = last.get(name)
-                out.append({**f, "last": {k: r.get(k) for k in ("at", "status", "answer", "rows", "problem") if r.get(k)} if r else None, "changed": _changed(name)})
+                out.append({**f, "repair": repair.told(job), "last": {k: r.get(k) for k in ("at", "status", "answer", "rows", "problem") if r.get(k)} if r else None, "changed": _changed(name)})
         return sorted(out, key=lambda f: -f["changed"])
 
     def do_flow(self, q: dict[str, Any]) -> dict[str, Any]:
-        return F.shown(self._job(q))
+        job = self._job(q)
+        return {**F.shown(job), "repair": repair.told(job)}
 
     def do_change(self, q: dict[str, Any]) -> dict[str, Any]:
         job = F.change(self._job(q), q["changes"])
         W.save(job)
-        return F.shown(job)
+        return {**F.shown(job), "repair": repair.told(job)}
+
+    # A step that did not find its button
+
+    def do_repair_look(self, q: dict[str, Any]) -> dict[str, Any]:
+        """The picture of the page, and the controls on it."""
+        seen = repair.waiting(self._job(q))
+        if seen is None:
+            raise repair.RepairError("nothing is waiting to be repaired")
+        return {**(repair.told(self._job(q)) or {}), **{k: seen[k] for k in ("host", "width", "height", "picture", "given")},
+                "controls": [{k: c[k] for k in ("name", "css", "x", "y", "w", "h")} for c in seen["controls"]]}
+
+    def do_repair_put(self, q: dict[str, Any]) -> dict[str, Any]:
+        """The person chose the control. `look`: the id of the picture that they saw."""
+        job = self._job(q)
+        seen = repair.waiting(job)
+        if seen is None or seen["id"] != q["look"]:
+            raise repair.RepairError("the page was looked at again since then")
+        new = repair.repaired(job, seen, int(q["pick"]))
+        repair.put(job, new, {**seen, "guess": int(q["pick"])})
+        return {**F.shown(new), "repair": None}
+
+    def do_repair_undo(self, q: dict[str, Any]) -> dict[str, Any]:
+        job = repair.undo(self._job(q))
+        return {**F.shown(job), "repair": repair.told(job)}
+
+    def do_settings(self, q: dict[str, Any]) -> dict[str, bool]:
+        """`change`: {"auto_repair": true}"""
+        return repair.settings(**dict(q.get("change") or {}))
 
     def do_copy(self, q: dict[str, Any]) -> dict[str, Any]:
         from dataclasses import replace
@@ -93,6 +122,7 @@ class Engine:
         self._job(q)
         jobs.path(q["flow"]).unlink()
         schedule.delete(flow=q["flow"])
+        repair.gone(q["flow"])
         return True
 
     # Showing it
