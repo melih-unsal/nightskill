@@ -1,5 +1,5 @@
 import { useEffect, useMemo, useRef, useState } from 'react';
-import { ArrowLeft, Check, Copy, FileSpreadsheet, Pencil, Play, Square, Trash2, TriangleAlert, X } from 'lucide-react';
+import { ArrowLeft, Check, Copy, FileSpreadsheet, Pencil, Play, Square, Trash2, TriangleAlert, Wrench, X } from 'lucide-react';
 import { useStore, type Going } from '../store';
 import { useText, type T } from '../text';
 import { go } from '../route';
@@ -7,6 +7,7 @@ import { Canvas, type Lit, type Trigger } from '../Canvas';
 import { Button, Dialog, Field, Switch, Tabs, problemText } from '../ui';
 import { cardTitle, duration, plain, secretItem, when } from '../words';
 import { count } from '../analytics';
+import { show as showRepair, plainLabel } from './Repair';
 import type { Card, Flow as FlowType, Item, Run, Schedule, Table } from '../types';
 
 type Change = Record<string, unknown>;
@@ -24,7 +25,7 @@ export function Flow({ name }: { name: string }) {
     bridge.ask<FlowType>('flow', { flow: name }).then(f => here && setFlow(f), () => here && setFlow(null));
     bridge.ask<Schedule[]>('schedule').then(all => here && setSchedules(all.filter(s => s.flow === name)), () => {});
     return () => { here = false; };
-  }, [bridge, name, listed?.changed, listed?.title, t.lang]);
+  }, [bridge, name, listed?.changed, listed?.title, listed?.repair?.id, t.lang]);
 
   const now: Going | undefined = going[name], mine = bridge.surface !== 'web';
   const lit: Lit = !now ? { card: '', state: '' } : now.ended
@@ -89,17 +90,20 @@ export function Ended({ run, flow, clear }: { run: Run; flow: FlowType; clear?: 
       <header>{good ? <Check size={20} /> : <TriangleAlert size={20} />}<b>{t(`run.${run.status}`)}</b>{!!run.seconds && <small>{t('run.took', { time: duration(run.seconds, t) })}</small>}
         {clear && <button type="button" className="icon" aria-label={t('ok.close')} onClick={clear}><X size={16} /></button>}</header>
       {run.answer && good && <p className="answer">{run.answer}</p>}
+      {run.repaired?.map((m, n) => <p key={n}>{t(m.front ? 'repair.did.front' : 'repair.did', { was: plainLabel(m.was, flow, t), now: m.now })}</p>)}
+      {!!run.repaired?.length && clear && <button type="button" className="link" onClick={async () => { try { await bridge.ask('repair.undo', { flow: flow.name }); count('step_repaired', { how: 'taken_back' }); clear(); await load(); } catch (e) { tell(problemText(e, t)); } }}>{t('repair.undo')}</button>}
       {rows && <p>{t('run.rows', { done: rows.done || 0, all })}</p>}
       {unsure > 0 && <p>{t('table.unsure', { n: unsure })}</p>}
       {run.result && bridge.surface === 'desktop' && <Button onClick={() => window.nightskill!.open(run.result!)}><FileSpreadsheet size={16} />{t('table.result')}</Button>}
       {run.result && bridge.surface === 'demo' && <p className="file"><FileSpreadsheet size={16} />{run.result}</p>}
       {!good && run.status !== 'stopped' && <>
-        <p>{problemText(kind, t)}</p>{run.status === 'unsure' && <p>{t('run.look')}</p>}
+        <p>{clear && flow.repair ? t('repair.why') : problemText(kind, t)}</p>{run.status === 'unsure' && <p>{t('run.look')}</p>}
         {['login', 'password'].includes(kind) && bridge.surface === 'desktop' && <Button look="main" disabled={waiting} onClick={async () => {
           setWaiting(true);
           try { await bridge.ask('site.signin', { site: flow.site }); await load(); clear?.(); } catch (e) { tell(problemText(e, t)); } finally { setWaiting(false); }
         }}>{waiting ? t('show.now') : t('problem.signin')}</Button>}
-        {kind === 'missing' && bridge.surface === 'desktop' && <Button onClick={() => go('teach/show')}>{t('teach.show')}</Button>}
+        {clear && flow.repair && <Button look="main" onClick={() => showRepair(flow.repair!.id)}><Wrench size={16} />{t('repair.button')}</Button>}
+        {kind === 'missing' && !flow.repair && bridge.surface === 'desktop' && <Button onClick={() => go('teach/show')}>{t('teach.show')}</Button>}
         {run.detail && <details><summary>{t('run.more')}</summary><pre>{run.detail}</pre></details>}</>}
     </div>
   );

@@ -1,5 +1,5 @@
 import { readFileSync, readdirSync } from 'node:fs';
-import { cleanup, fireEvent, render, screen, waitFor } from '@testing-library/react';
+import { cleanup, fireEvent, render, screen, waitFor, within } from '@testing-library/react';
 import { afterEach, beforeAll, beforeEach, describe, expect, it, vi } from 'vitest';
 import { ALL, texts } from './text';
 import { place } from './Canvas';
@@ -117,6 +117,40 @@ describe('the app', () => {
     expect(late).toEqual([]);
     fireEvent.click(screen.getByRole('button', { name: 'Run all 24 rows' }));
     await waitFor(() => expect(screen.getByText('24 of 24 rows done')).toBeTruthy(), { timeout: 4000 });
+  });
+  it('sees that a button has another name, asks, and does not ask again when that was wanted', async () => {
+    const run = async () => {
+      fireEvent.change(await screen.findByLabelText('First day'), { target: { value: '2027-01-04' } });
+      fireEvent.change(screen.getByLabelText('Last day'), { target: { value: '2027-01-08' } });
+      fireEvent.click(screen.getByRole('button', { name: 'Run' }));
+    };
+    start('#/flow/request-leave');
+    await run();
+    const ask = within(await screen.findByRole('dialog', { name: 'Shall I repair this step?' }));
+    expect(ask.getByText(/"Send" is not on the page any more. It looks like it is called "Send request" now/)).toBeTruthy();
+    const right = await ask.findByRole('button', { name: 'Send request' });
+    expect([right.getAttribute('aria-pressed'), (ask.getByRole('switch') as HTMLInputElement).checked]).toEqual(['true', false]);
+    fireEvent.click(ask.getByRole('button', { name: 'Not now' }));
+    expect(screen.queryByRole('dialog')).toBeNull();
+    fireEvent.click(screen.getByRole('button', { name: 'Repair this step' }));
+    const again = within(await screen.findByRole('dialog'));
+    fireEvent.click(await again.findByRole('switch'));
+    fireEvent.click(again.getByRole('button', { name: 'Yes, repair it and go on' }));
+    await screen.findByText('Done', { selector: '.ended b' });
+    expect(screen.queryByRole('dialog')).toBeNull();
+    location.hash = '#/settings';
+    await waitFor(() => expect((screen.getByRole('switch', { name: /Repair by itself/ }) as HTMLInputElement).checked).toBe(true));
+  });
+  it('repairs by itself when that is on, says so, and takes it back', async () => {
+    const bridge = demoBridge(.01);
+    await bridge.ask('settings', { change: { auto_repair: true } });
+    location.hash = '#/flow/request-leave';
+    render(<StoreProvider bridge={bridge}><App /></StoreProvider>);
+    for (const label of ['First day', 'Last day']) fireEvent.change(await screen.findByLabelText(label), { target: { value: '2027-01-04' } });
+    fireEvent.click(screen.getByRole('button', { name: 'Run' }));
+    await screen.findByText('Repaired by itself: "Send" is "Send request" now.');
+    fireEvent.click(screen.getByRole('button', { name: 'That was wrong, take it back' }));
+    await waitFor(async () => expect(JSON.stringify((await bridge.ask('flow', { flow: 'request-leave' })).cards)).not.toContain('Send request'));
   });
   it('takes a link whole or only its end', () => {
     expect(linkCode('https://x.example/open/#1.eJx_-a')).toMatch(/#1\.eJx_-a$/);

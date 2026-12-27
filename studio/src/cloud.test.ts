@@ -36,7 +36,7 @@ describe('the rules', () => {
   });
   it('take only what belongs in a document', async () => {
     const ada = env.authenticatedContext('ada').firestore() as any, at = (path: string) => doc(ada, `users/ada/${path}`);
-    for (const wrong of [{ extra: 1 }, { seen: Timestamp.fromMillis(0) }, { flows: 'x'.repeat(900_001) }, { name: 5 }, { name: 'x'.repeat(81) }]) await assertFails(setDoc(at('computers/pc'), computer(wrong)));
+    for (const wrong of [{ extra: 1 }, { seen: Timestamp.fromMillis(0) }, { flows: 'x'.repeat(900_001) }, { name: 5 }, { name: 'x'.repeat(81) }, { auto: 'yes' }]) await assertFails(setDoc(at('computers/pc'), computer(wrong)));
     for (const wrong of [{ do: 'record.start' }, { status: 'ended' }, { at: Timestamp.fromMillis(0) }, { given: 'x'.repeat(20_000) }, { by: 'you' }]) await assertFails(setDoc(at('orders/o'), order(wrong)));
     await setDoc(at('orders/o'), order());
     await assertFails(updateDoc(at('orders/o'), { flow: 'b' }));
@@ -119,6 +119,22 @@ describe('a computer and the web', () => {
     await p.seen.ask('remove', { flow: 'request-leave' });
     expect(p.asked.some(a => a[0] === 'remove')).toBe(true);
     for (const no of ['record.start', 'say', 'logins', 'key.check', 'table.run']) await expect(p.seen.ask(no)).rejects.toThrow();
+  });
+
+  it('repairs a step on the computer, and gets no picture and no value of the page', async () => {
+    const p = await pair(), given = { from: '2027-01-04', to: '2027-01-08' };
+    expect((await p.seen.ask('run', { flow: 'request-leave', run: 'r', given })).status).toBe('failed');
+    await until(async () => (await p.seen.ask('flow', { flow: 'request-leave' })).repair);
+    const { repair } = await p.seen.ask('flow', { flow: 'request-leave' }), look = await p.seen.ask('repair.look', { flow: 'request-leave' });
+    expect([repair.label, repair.guess, repair.names, look.picture, look.given]).toEqual(['Send', 'Send request', [], '', null]);
+    expect(look.names.map((n: any) => n.name)).toEqual(['Send request', 'Cancel']);
+    expect(await p.seen.ask('settings')).toEqual({ auto_repair: false });
+    expect(await p.seen.ask('settings', { change: { auto_repair: true } })).toEqual({ auto_repair: true });
+    await until(() => p.computers()[0].auto);
+    await p.seen.ask('repair.put', { flow: 'request-leave', look: repair.id, pick: repair.pick });
+    expect(p.asked.find(a => a[0] === 'repair.put')[1]).toEqual({ flow: 'request-leave', look: 'sample', pick: 0 });
+    await until(async () => !(await p.seen.ask('flow', { flow: 'request-leave' })).repair);
+    expect((await p.seen.ask('run', { flow: 'request-leave', run: 'r2', given })).status).toBe('done');
   });
 
   it('says so when the computer is off, and an old order is never done', async () => {

@@ -8,11 +8,15 @@ export type Input = { name: string; label: string; description: string; example:
 export type Last = { at?: string; status?: string; answer?: string; rows?: Record<string, number>; problem?: string } | null;
 export type Flow = {
   name: string; title: string; description: string; site: string; hosts: string[]; by: string; acts: boolean; shared: string; login: boolean;
-  inputs: Input[]; cards: Card[]; seconds: number; last?: Last; changed?: number;
+  inputs: Input[]; cards: Card[]; seconds: number; last?: Last; changed?: number; repair?: Repair | null;
 };
+// A step whose button is not there any more (nightskill/studio/repair.py). `guess`: what it is called now, as far as nightskill can tell. `front`: something is in front of it.
+export type Repair = { id: string; step: number; label: string; kind: string; front: boolean; guess: string; pick: number; names: { pick: number; name: string }[] };
+export type Look = Repair & { host: string; width: number; height: number; picture: string; given: Record<string, string | string[]> | null; controls: { name: string; css: string; x: number; y: number; w: number; h: number }[] };
+export type Mended = { was: string; now: string; front: boolean };
 export type Run = {
   id: string; flow: string; title: string; at: string; by: string; status: string; answer?: string; problem?: string; detail?: string; card?: string; seconds?: number;
-  rows?: Record<string, number>; result?: string; table?: string; given?: Record<string, unknown>;
+  rows?: Record<string, number>; result?: string; table?: string; given?: Record<string, unknown>; repaired?: Mended[];
 };
 export type Agent = { id: string; label: string; there: boolean; connected: boolean; seen: number; restart: boolean };
 export type Schedule = { id: string; flow: string; at: string; days: number[]; on: boolean; given: Record<string, string>; table: string; next: string; missed?: string };
