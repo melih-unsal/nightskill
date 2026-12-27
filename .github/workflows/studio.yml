@@ -43,7 +43,7 @@ jobs:
       matrix:
         include:
           - { on: windows-latest, name: windows, program: "out/win-unpacked/nightskill.exe" }
-          - { on: macos-latest, name: mac-arm64, program: "out/mac-arm64/nightskill.app/Contents/MacOS/nightskill" }
+          - { on: macos-15, name: mac-arm64, program: "out/mac-arm64/nightskill.app/Contents/MacOS/nightskill" }
           - { on: macos-15-intel, name: mac-intel, program: "out/mac/nightskill.app/Contents/MacOS/nightskill" }
           - { on: ubuntu-latest, name: linux, program: "/opt/nightskill/nightskill-desktop" }
     runs-on: ${{ matrix.on }}
