@@ -30,6 +30,7 @@ export const TILES = [
   ['Assistants that were connected', '', split([event('agent_connected', { result: 'connected' })], 'agent')],
   ['How runs end', '', split([event('run_ended', { math: 'total' })], 'result')],
   ['Which step fails', 'The kind of card on which a run stopped.', split([event('run_ended', { math: 'total', result: ['failed', 'unsure'] })], 'step_kind')],
+  ['Repairing a changed step', 'asked: a yes to the question. by_itself: without a question. taken_back: it was wrong.', split([event('step_repaired', { math: 'total' })], 'how')],
   ['Why it fails', '', split([event('run_ended', { math: 'total', result: ['failed', 'unsure'] })], 'problem')],
   ['What kind of sites', 'Only the kind. The site itself is never sent.', split([event('flow_made')], 'site_kind', '-90d')],
   ['How the first flow was', 'Easy, fine, hard; and what the job is about.', split([event('survey_answered', { math: 'total' })], 'answer', '-90d')],
