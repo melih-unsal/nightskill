@@ -102,6 +102,13 @@ claude mcp add nightskill-teach -- nightskill teach --mcp
 - **Codex does not give up on the tests.** It waits 60 seconds for a tool; `save_tool` now answers after 40 at the
   latest, and the new `test_result` brings the rest.
 
+## 0.9.34: a flow that looks something up works for the next value, too
+
+- **Tried with a second value.** When your assistant or "Say it" saves a flow that reads something, it is run with another value as well, such as another city. When the
+  answer is not found there, nightskill looks for words that are on both pages. If there are none, nothing is kept, and it says why.
+- **"Say it" ends with a flow.** When the answer was found but no flow was saved, it is asked for once more.
+- **A clear word when the browser part is missing.** `nightskill run JOB --from FILE` says what to install before the first row begins.
+
 ## 0.9.33: the record that was saved is the one you typed
 
 - **The site has to name what was typed.** A job that saves something ends with the site's own words, such as "The customer Owen Weber was added". In every run they
