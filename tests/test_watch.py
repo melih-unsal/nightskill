@@ -4,6 +4,7 @@ from __future__ import annotations
 
 import http.server
 import json
+import os
 import threading
 import time
 from concurrent.futures import ThreadPoolExecutor
@@ -778,3 +779,18 @@ async def test_a_list_job_runs_with_more_and_with_fewer_entries(site):
             await web_job.run(job, {"city": "x"}, browser)
     finally:
         await browser.close()
+
+
+@pytest.mark.skipif(os.name == "nt", reason="the stand-in for claude is a shell script")
+@pytest.mark.parametrize("verbose", [False, True])
+async def test_claude_reads_a_session_also_with_verbose_on(tmp_path, monkeypatch, verbose):
+    said = {"type": "result", "total_cost_usd": 0.002, "structured_output": {"wrong": True}}
+    (tmp_path / "answer.json").write_text(json.dumps([{"type": "system"}, said] if verbose else said))
+    program = tmp_path / "claude"
+    program.write_text(f"#!/bin/sh\ncat > /dev/null\ncat {tmp_path}/answer.json\n")
+    program.chmod(0o755)
+    monkeypatch.setenv("PATH", f"{tmp_path}:/usr/bin:/bin")
+    reader = watch.Reader()
+    reader.own = False
+    assert (await reader("system", "text", watch.Verdict)).wrong
+    assert reader.spent.usd == 0.002
