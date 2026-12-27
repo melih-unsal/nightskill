@@ -10,10 +10,10 @@ const TEXT: Record<string, [string, string]> = {
   'home.flows': ['Your flows', 'Akışların'], 'home.none': ['Not sure yet?', 'Emin değil misin?'],
   'home.none.sub': ['Teach the first one: a form that you fill in often is a good start.', 'İlkini öğret: sık doldurduğun bir form iyi bir başlangıç.'],
   'home.new': ['Teach a new one', 'Yenisini öğret'], 'home.other': ['Other ways to teach', 'Öğretmenin başka yolları'], 'home.where': ['Which website is it on?', 'Hangi sitede?'],
-  'home.gallery': ['Try one now', 'Hemen birini dene'], 'home.gallery.sub': ['They only read public pages.', 'Yalnızca herkese açık sayfaları okurlar.'], 'home.add': ['Add', 'Ekle'],
+  'home.gallery': ['Try one now', 'Hemen birini dene'], 'home.gallery.sub': ['They only read public pages.', 'Yalnızca herkese açık sayfaları okurlar.'], 'home.add': ['Add', 'Ekle'], 'home.open': ['Open', 'Aç'], 'home.has': ['In your flows', 'Akışlarında'],
   'home.practice': ['Practise first', 'Önce alıştırma yap'], 'home.practice.sub': ['Teach a made-up customer list. Nothing can go wrong there.', 'Uydurma bir müşteri listesinde öğretmeyi dene. Orada bir şey bozulmaz.'],
   'practice.name': ['Add a customer', 'Müşteri ekle'],
-  'home.saved': ['about {time} of clicking saved', 'yaklaşık {time} tıklamadan kurtuldun'], 'home.runs': ['{n} runs', '{n} çalıştırma'],
+  'home.saved': ['about {time} of clicking saved', 'yaklaşık {time} tıklamadan kurtuldun'], 'home.runs': ['Runs: {n}', '{n} çalıştırma'],
 
   'teach.title': ['How do you want to teach it?', 'Nasıl öğretmek istersin?'],
   'teach.show': ['Show me', 'Göster'], 'teach.show.sub': ['A browser opens. You do the job once and I watch. No AI, no account.', 'Bir tarayıcı açılır. İşi bir kez yaparsın, ben izlerim. Yapay zekâ ve hesap gerekmez.'],
