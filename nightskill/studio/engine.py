@@ -221,7 +221,7 @@ class Engine:
 
     def do_schedule_put(self, q: dict[str, Any]) -> list[dict[str, Any]]:
         self._job(q)
-        schedule.put(q)
+        schedule.put({**q, "id": q.get("schedule")})  # `id` is the one of the question
         return schedule.shown()
 
     def do_schedule_remove(self, q: dict[str, Any]) -> list[dict[str, Any]]:
