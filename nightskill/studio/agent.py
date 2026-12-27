@@ -15,7 +15,7 @@ import time
 from pathlib import Path
 from typing import Any
 
-from nightskill.studio import home, practice
+from nightskill.studio import home, practice, repair
 
 VERSIONS = ("2025-11-25", "2025-06-18", "2025-03-26", "2024-11-05")
 NAMES = {"claude-code": "Claude Code", "claude-ai": "Claude", "claude-desktop": "Claude", "codex": "Codex", "cursor": "Cursor", "gemini": "Gemini CLI", "copilot": "Copilot",
@@ -138,7 +138,10 @@ class Tools:
                 given = {self._input(job, k): v for k, v in (a.get("inputs") or {}).items()}
                 r = await runner.once(job, given, self.by)
                 if r["status"] == "done":
-                    return r["answer"] or "Done."
+                    mended = "; ".join(f"{m['was']} is {m['now']} now" for m in r.get("repaired", []) if not m["front"])
+                    return (r["answer"] or "Done.") + (f"\nThe page had changed and the flow was repaired: {mended}" if mended else "")
+                if repair.waiting(job):
+                    raise ValueError(f"{r['status']}: {r['detail']} Tell the person: nightskill can repair this step with one click, in its app at this flow.")
                 raise ValueError(f"{r['status']}: {r.get('detail', '')}" + (" It may have been done all the same: look before you run it again." if r["status"] == "unsure" else ""))
             columns = {self._input(job, k): v for k, v in (a.get("columns") or {}).items()} or runs.look(job, Path(a["file"]))["match"]
             r = await runner.table(job, Path(a["file"]).expanduser(), columns, {}, by=self.by, limit=int(a.get("rows") or 0), skip=int(a.get("skip") or 0))

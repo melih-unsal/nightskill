@@ -42,6 +42,7 @@ class WebJobError(ValueError):
 
     page = log = ""
     at = -1
+    unreached = False  # the control was not there or something was in front of it: this step did nothing, and nothing was sent before
 
 
 def _stopped(why: str, page: str) -> WebJobError:
@@ -524,6 +525,7 @@ async def _step_or_help(page: Any, job: WebJob, n: int, values: dict[str, str], 
             stopped = exc
     if out := await H.signed_out(page, job, n, stopped):
         raise _stopped(f"{stopped}{out}", stopped.page) from None
+    stopped.unreached = parse(job.steps[n])[-1][0] != "press"
     if helper is None or job.shared and "<<login." in job.steps[n]:
         raise stopped
     return await helper(page, job, n, values, stopped)
@@ -556,14 +558,16 @@ async def _step(page: Any, job: WebJob, n: int, values: dict[str, str], needless
         if calls[-1][0] == "click" and after and not acts(line):
             try:
                 return await _do(page, calls, LEADS_S)
-            except Exception:  # noqa: BLE001 - not there: is it needed?
+            except Exception as exc:  # noqa: BLE001 - not there: is it needed?
+                log = str(exc)
                 text = plain(await page.aria_snapshot(mode="ai"))
                 if all(find(text, r, values) for r in after):
                     needless.add(n)
                     return None
                 missed = next(r["pattern"] for r in after if not find(text, r, values))
-                raise _stopped(f"step {n + 1} has nothing to click ({line.strip()[:90]}), and the page does not show "
-                               f"{missed[:200]}", text) from None
+                why = _stopped(f"step {n + 1} has nothing to click ({line.strip()[:90]}), and the page does not show {missed[:200]}", text)
+                why.log = log
+                raise why from None
         return await _do(page, calls, wait or WAIT_S)
     except WebJobError:
         raise
@@ -664,6 +668,8 @@ def as_tool(job: WebJob) -> Any:
 
 def row_failed(job: WebJob, exc: WebJobError) -> str:
     """"failed" when nothing can have changed on the site yet, else "unsure"."""
+    if exc.unreached and not any(acts(line) for line in job.steps[:exc.at]):
+        return "failed"
     first = next((n for n, line in enumerate(job.steps) if acts(line)), 0)
     return "unsure" if job.acts and exc.at >= first else "failed"
 

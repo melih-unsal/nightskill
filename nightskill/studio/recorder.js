@@ -1,8 +1,9 @@
 // Runs in every page while a person shows a task. Reports what was clicked, typed and chosen, by the names a screen reader would say.
+// With WORDS.list it only says what can be used on the page and where that is, for a step that did not find its button (repair.py).
 (() => {
-  if (window.__nsShown) return;
-  window.__nsShown = true;
   const WORDS = __WORDS__;
+  if (window.__nsShown) return;
+  window.__nsShown = !WORDS.list;
   const FIELDS = ['text', 'email', 'search', 'password', 'number', 'tel', 'url', 'date', 'time', 'month', 'week', 'datetime-local', ''];
   const top = window === window.top;
   const send = event => { try { window.__nsEvent(event); } catch { /* the page is leaving */ } };
@@ -74,6 +75,30 @@
     return out;
   }
 
+  const CONTROLS = 'a, button, input, select, textarea, summary, [role=button], [role=link], [role=tab], [role=menuitem], [role=menuitemcheckbox], ' +
+    '[role=menuitemradio], [role=checkbox], [role=radio], [role=option], [role=switch], [role=treeitem], [contenteditable=true]';
+  const pointed = el => getComputedStyle(el).cursor === 'pointer';
+
+  function list() {
+    const out = [], add = (el, more) => {
+      const r = el.getBoundingClientRect(), x = r.left + r.width / 2, y = r.top + r.height / 2;
+      if (!visible(el) || r.width < 4 || r.height < 4 || (!more.name && !more.css)) return;
+      if (x > 0 && y > 0 && x < innerWidth && y < innerHeight) {  // behind something else nobody could click on it
+        const top = document.elementFromPoint(x, y);
+        if (top && !el.contains(top) && !top.contains(el)) return;
+      }
+      out.push({ ...more, field: isField(el), submit: !!el.form && ['submit', 'image'].includes(el.type), select: el.tagName === 'SELECT', x: r.left + scrollX, y: r.top + scrollY, w: r.width, h: r.height });
+    };
+    for (const el of document.querySelectorAll(CONTROLS)) if (kind(el) !== 'hidden' && !el.disabled) add(el, about(el));
+    for (const el of document.body.querySelectorAll('div, span, li, td, p, img, svg, label')) {
+      if (!pointed(el) || el.closest(CONTROLS) || (el.parentElement && pointed(el.parentElement)) || (el.tagName === 'LABEL' && el.control && visible(el.control))) continue;
+      const words = text(el);
+      if (words && words.length <= 80) add(el, { role: '', name: words, css: attribute(el), nth: 0, secret: false, type: '' });
+    }
+    return out;
+  }
+  if (WORDS.list) return list();
+
   const said = new WeakMap();
   let enter = 0, last = null, reading = false;
   function typed(el) {
@@ -87,8 +112,7 @@
   document.addEventListener('click', e => {
     const hit = e.composedPath()[0];
     if (reading || !e.isTrusted || !(hit instanceof Element) || hit.closest('#__ns_bar')) return;
-    const el = hit.closest('a, button, input, select, textarea, label, summary, option, [role=button], [role=link], [role=tab], [role=menuitem], ' +
-      '[role=menuitemcheckbox], [role=menuitemradio], [role=checkbox], [role=radio], [role=option], [role=switch], [role=treeitem], [contenteditable=true]');
+    const el = hit.closest(`${CONTROLS}, label, option`);
     const active = document.activeElement;
     if (active && active !== el) typed(active);
     if (!el) {  // no control by its name, but it looks like one

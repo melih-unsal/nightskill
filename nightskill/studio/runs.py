@@ -17,7 +17,7 @@ from nightskill import table_run as T
 from nightskill import web_job as W
 from nightskill.browsers import NoBrowser
 from nightskill.studio import flow as F
-from nightskill.studio import home, practice
+from nightskill.studio import home, practice, repair
 
 KEEP = 2000  # runs in the history
 IDLE_S = 60  # so long the hidden browser stays for the next run
@@ -125,14 +125,15 @@ class Runner:
                 self.tell({"event": "run", "run": run, "flow": job.name, "card": card, "status": "running"})
 
         practice.wanted(job.steps[0] if job.steps else "")
+        eye = repair.Eye(job, {})
 
         async def go() -> str:
-            given_now = inputs_of(job, given)
+            given_now = eye.given = inputs_of(job, given)
             where[:] = F.card_of(job, given_now)
             browser = W.Browser(headless=False) if show else await self._hidden()
             self._users += not show
             try:
-                return await W.run(job, given_now, browser, step)
+                return await W.run(repair.copy(job), given_now, browser, step, helper=eye)
             finally:
                 self._users -= not show
                 if show:
@@ -143,8 +144,13 @@ class Runner:
         task = self.now[run] = asyncio.ensure_future(go())
         try:
             entry["answer"] = (await task)[:20000]
+            repair.forget(job.name)
+            if done := eye.end():
+                entry["repaired"] = done
         except W.WebJobError as exc:
             entry |= {"status": W.row_failed(job, exc) if hasattr(exc, "at") else "failed", "problem": kind_of(exc), "detail": str(exc)[:1000], "card": last[0]}
+            if eye.seen:
+                repair.keep(job.name, eye.seen, eye.given)
         except asyncio.CancelledError:
             if not task.cancelled():
                 raise
@@ -155,7 +161,7 @@ class Runner:
             self.now.pop(run, None)
         entry["seconds"] = round(time.monotonic() - began, 1)
         note({**entry, "given": {k: v for k, v in given.items() if k in job.inputs}})
-        self.tell({"event": "run", **entry, "run": run, "status": entry["status"], "ended": True})
+        self.tell({"event": "run", **entry, "run": run, "status": entry["status"], "ended": True, "repair": bool(eye.seen)})
         return entry
 
     async def table(self, job: W.WebJob, path: Path, columns: dict[str, str], fixed: dict[str, str], blanks: bool = False, again: bool = False,
@@ -178,6 +184,7 @@ class Runner:
                 for r in early:
                     journal.note(r, "done", "it was there already")
         left = T.todo(ready, journal, unsure, limit)
+        broken, now, mended = [None], [job], []  # the page of a step that did not work, the flow as repaired by now, and what was repaired
 
         class InHere:
             """A row runs in the engine's own browser, so the app needs no Python next to it."""
@@ -188,10 +195,17 @@ class Runner:
 
             def run(self, params: dict[str, Any]) -> dict[str, str]:
                 values = {n: params.get(n, "") for n in job.inputs}
+                eye = repair.Eye(now[0], {})
                 try:
-                    done = asyncio.run_coroutine_threadsafe(W.run(job, inputs_of(job, values), browser), loop)
-                    return {"status": "done", "result": done.result(T.ROW_S)}
+                    eye.given = inputs_of(job, values)
+                    done = asyncio.run_coroutine_threadsafe(W.run(repair.copy(now[0]), eye.given, browser, helper=eye), loop)
+                    result = done.result(T.ROW_S)
+                    broken[0] = None
+                    mended.extend(eye.end())
+                    now[0] = eye.job
+                    return {"status": "done", "result": result}
                 except W.WebJobError as exc:
+                    broken[0] = eye.seen or broken[0]
                     return {"status": W.row_failed(job, exc) if hasattr(exc, "at") else "failed", "detail": str(exc)}
                 except TimeoutError:
                     done.cancel()
@@ -210,6 +224,12 @@ class Runner:
         try:
             with journal:
                 report = await asyncio.to_thread(T.run_rows, T_tool(job, blanks), left, journal, said, stop, 0.0, InHere)
+            if broken[0]:
+                repair.keep(job.name, broken[0], None)
+            elif report.now["done"]:
+                repair.forget(job.name)
+            if mended:
+                entry["repaired"] = mended
             result = _result(path, job)
             T.write_result(result, names, rows, ready, journal, bool(job.reads and job.answer))
             counts: dict[str, int] = {}
@@ -227,7 +247,7 @@ class Runner:
             await browser.close()
         entry["seconds"] = round(time.monotonic() - began, 1)
         note(entry)
-        self.tell({"event": "table", **entry, "run": run, "status": entry["status"], "ended": True})
+        self.tell({"event": "table", **entry, "run": run, "status": entry["status"], "ended": True, "repair": bool(broken[0])})
         return entry
 
 

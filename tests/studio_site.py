@@ -17,6 +17,7 @@ class Site:
     def __init__(self, login: bool = False) -> None:
         self.saved: list[dict[str, str]] = []
         self.rate, self.login = "0.89", login
+        self.form = FORM  # a test may change it, as a site does
         site = self
 
         class Handler(BaseHTTPRequestHandler):
@@ -40,7 +41,7 @@ class Site:
                 pages = {
                     "/login": "<form method=post action=/login><label>User <input name=u></label><label>Password <input type=password name=p></label><button>Sign in</button></form>",
                     "/": "<a href=/add>Add customer</a> <a href=/rates target=_blank>Rates</a> <a href=/list>List</a>",
-                    "/add": FORM,
+                    "/add": site.form,
                     "/rates": f"<h1>Rates</h1><table><tr><th>Currency<th>Rate<tr><td>Euro<td>{site.rate}<tr><td>Pound<td>0.77</table>",
                     "/list": "<h1>Customers</h1><ul>" + "".join(f"<li>{html.escape(c['name'])} <button aria-label='Delete {html.escape(c['name'])}'>x</button></li>" for c in site.saved) + "</ul>",
                 }
@@ -52,9 +53,9 @@ class Site:
                     good = data.get("u") == "ada" and data.get("p") == "open sesame"
                     return self.page("", 302, location="/", set_cookie="in=1; Path=/") if good else self.page("Wrong password", 200)
                 if not data.get("name"):
-                    return self.page("<p>Name is required</p>" + FORM)
+                    return self.page("<p>Name is required</p>" + site.form)
                 site.saved.append(data)
-                self.page(f"<div role=status>Customer {html.escape(data['name'])} was added successfully.</div>{FORM}")
+                self.page(f"<div role=status>Customer {html.escape(data['name'])} was added successfully.</div>{site.form}")
 
         self.server = ThreadingHTTPServer(("127.0.0.1", 0), Handler)
         self.url = f"http://127.0.0.1:{self.server.server_port}"
