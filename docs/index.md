@@ -30,7 +30,7 @@ it, or just say it. nightskill then does the rest of the list.</p>
 
 No terminal and no code.
 
-- [See it work: 41 receipts](app.md#see-it-work)
+- [See it work: two real runs](app.md#see-it-work)
 - [Teach the first job](app.md#three-ways-to-teach)
 - [Run it for a whole table](app.md#what-you-can-do-with-a-flow)
 - [Use it on the web and on your phone](app.md#on-the-web-and-on-your-phone)
