@@ -155,7 +155,9 @@ async def test_a_run_is_stopped(app, site):
     run = asyncio.ensure_future(app.ask("run", flow="add-a-customer", given={"name": "Bo", "email": "b@example.com"}, run="r1"))
     while not [e for e in app.events("run") if e["status"] == "running"]:
         await asyncio.sleep(0.05)
+    assert await app.ask("busy")
     assert app.engine.runner.stop("r1") and (await run)["status"] == "stopped" and site.saved == []
+    assert not await app.ask("busy")
 
 
 @pytest.mark.usefixtures("chromium")

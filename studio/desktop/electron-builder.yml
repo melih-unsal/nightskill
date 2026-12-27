@@ -2,7 +2,7 @@ appId: dev.nightskill.studio
 productName: nightskill
 copyright: Melih Unsal
 directories: { output: out, buildResources: build }
-files: [main.cjs, preload.cjs, engine.cjs, keep.cjs, answers.cjs, account.cjs, notice.cjs, ui/**, build/icon.png, build/tray*.png, package.json]
+files: [main.cjs, preload.cjs, engine.cjs, keep.cjs, answers.cjs, account.cjs, notice.cjs, update.cjs, ui/**, build/icon.png, build/tray*.png, package.json]
 extraResources:
   - { from: engine/nightskill-engine, to: engine }
 asar: true
