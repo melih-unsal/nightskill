@@ -131,8 +131,8 @@ class Helper:
             self.found.append({"step": general(line), "instead": way["instead"]})
 
 
-def sends(job: W.WebJob, n: int) -> bool:
-    """Whether a step sends, saves, orders or pays, as its own words say. `Add` does when something was typed before it, but what is
+def _says(job: W.WebJob, n: int) -> bool:
+    """Whether the words of a step say that it sends, saves, orders or pays. `Add` does when something was typed before it, but what is
     put into a cart is not sent yet."""
     calls = parse(job.steps[n])
     if calls[-1][0] not in ("click", "dblclick", "press"):
@@ -140,6 +140,13 @@ def sends(job: W.WebJob, n: int) -> bool:
     words = _spaced(json.dumps(calls[:-1], default=str))
     typed = n > 0 and parse(job.steps[n - 1])[-1][0] in TYPES
     return bool(SENDS.search(words)) or (typed and bool(re.search(r"\badd\b", words, re.I)) and not re.search(r"\b(cart|basket|bag)\b", words, re.I))
+
+
+def sends(job: W.WebJob, n: int) -> bool:
+    """Whether a step sends. In a job that changes something and whose words do not say where, it is the last click or key."""
+    if _says(job, n):
+        return True
+    return n in W.sending(job) and not W.acts(job.steps[n]) and not any(_says(job, k) for k in range(len(job.steps)))
 
 
 def allowed(job: W.WebJob, n: int, exc: W.WebJobError) -> bool:

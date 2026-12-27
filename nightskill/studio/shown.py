@@ -16,6 +16,7 @@ from typing import Any
 from urllib.parse import urlparse
 
 from nightskill import web_job as W
+from nightskill.sent import sends
 from nightskill.studio import flow as F
 from nightskill.studio import reading as R
 
@@ -40,7 +41,7 @@ class Shower:
         self.url, self.language, self.headless, self.tell, self.signin = url, language, headless, tell, signin
         self.events: list[dict[str, Any]] = []
         self.done, self.closed = asyncio.Event(), False
-        self.last_text, self.state, self._acted = "", None, 0.0
+        self.last_text, self.state, self._acted, self.sent = "", None, 0.0, False
         self._pw = self._browser = self.context = self.page = None
         self._fresh: Any = None
         self._work: set[asyncio.Task[Any]] = set()
@@ -88,6 +89,9 @@ class Shower:
             self.page = left[-1]
 
     def _goes(self, page: Any, request: Any) -> None:
+        with contextlib.suppress(Exception):
+            signs_in = any(e.get("secret") for e in self.events[-3:])
+            self.sent |= not signs_in and sends(request, any(e["op"] == "read" for e in self.events))
         with contextlib.suppress(Exception):  # the first request of a new window has no frame yet
             if request.is_navigation_request() and request.frame == page.main_frame and request.url.startswith("http") and not request.redirected_from:
                 self._start(self._went(page, request, time.monotonic() - self._acted))
@@ -223,8 +227,8 @@ def locator(e: dict[str, Any], values: dict[str, str]) -> str:
     return f"{frame}getByText({quoted(name)}, {{ exact: true }}){nth}"
 
 
-def job_from(events: list[dict[str, Any]], title: str, last_text: str = "") -> tuple[W.WebJob, dict[str, Any]]:
-    """(the job, what to know about its login)."""
+def job_from(events: list[dict[str, Any]], title: str, last_text: str = "", sent: bool = False) -> tuple[W.WebJob, dict[str, Any]]:
+    """(the job, what to know about its login). `sent`: the page sent something while it was shown."""
     events, login = split_login(tidy(events))
     steps: list[str] = []
     inputs: dict[str, dict[str, Any]] = {}
@@ -275,7 +279,7 @@ def job_from(events: list[dict[str, Any]], title: str, last_text: str = "") -> t
                    reads=reads, answer=", ".join(answers), inputs=inputs, by="you")
     from nightskill.share import changes
 
-    job.acts = changes(job)
+    job.acts = changes(job) or sent
     if job.acts and last_text and (said := R.proof(last_text, values)):
         job.reads.append({"step": len(steps) - 1, "pattern": said})
     return job, {**login, "notes": sorted(set(notes))}

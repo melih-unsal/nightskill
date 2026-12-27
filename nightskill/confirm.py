@@ -68,9 +68,9 @@ def tied(pattern: str, found: dict[str, str], values: dict[str, str]) -> str:
 
 def _last(job: WebJob) -> int:
     """The step from which on the site can say that it is done."""
-    from nightskill.web_job import acts
+    from nightskill.web_job import sending
 
-    return max((n for n, line in enumerate(job.steps) if acts(line)), default=max((r["step"] for r in job.reads), default=0))
+    return max(sending(job), default=max((r["step"] for r in job.reads), default=0))
 
 
 def tie(job: WebJob, found: list[dict[str, str] | None], values: dict[str, str]) -> bool:

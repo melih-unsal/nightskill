@@ -51,7 +51,7 @@ async def show():
 async def ended(window: S.Shower, title: str = "Add a customer") -> tuple[W.WebJob, dict]:
     await window.page.wait_for_timeout(250)
     await window.stop()
-    return S.job_from(window.events, title, window.last_text)
+    return S.job_from(window.events, title, window.last_text, window.sent)
 
 
 def kinds(job: W.WebJob) -> list[str]:
@@ -121,6 +121,16 @@ async def test_a_form_that_was_filled_in_once_is_filled_in_again(site, show):
     finally:
         await browser.close()
     assert len(site.saved) == 2
+
+
+@pytest.mark.usefixtures("chromium")
+async def test_a_button_that_does_not_say_so_sends_too(site, show):
+    site.form = site.form.replace("Save", "Return gift")
+    window = await show(f"{site.url}/add")
+    await window.page.get_by_label("Name:").type("Ada Park")
+    await window.page.get_by_role("button", name="Return gift").click()
+    job, _ = await ended(window)
+    assert job.acts and kinds(job) == ["open", "fill", "click", "check"] and F.cards(job)[2]["sends"]
 
 
 @pytest.mark.usefixtures("chromium")

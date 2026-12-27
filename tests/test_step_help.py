@@ -169,6 +169,8 @@ def test_nothing_is_helped_with_after_something_was_sent():
     job = order("Add customer", "=Name", "Add customer", "=Item", "Add order")
     assert [step_help.allowed(job, n, never) for n in range(1, 6)] == [True, True, True, False, False]
     assert step_help.allowed(order("Next", acts=False), 1, never)
+    unsaid = order("=Gift", "Return gift", "Close")  # no word says which one sends: it is the last click
+    assert [step_help.sends(unsaid, n) for n in range(4)] == [False, False, False, True]
     clicked = web_job.WebJobError("x")
     clicked.log = "- performing click action"
     assert not step_help.allowed(job, 1, clicked)

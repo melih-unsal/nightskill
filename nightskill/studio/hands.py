@@ -18,6 +18,7 @@ from typing import Any
 from urllib.parse import quote, quote_plus, urlparse
 
 from nightskill import step_help as H
+from nightskill import sent
 from nightskill import web_job as W
 from nightskill.confirm import tie
 from nightskill.js_steps import parse
@@ -226,7 +227,7 @@ class Hands:
     # From what was done to a flow
 
     def job(self, title: str, description: str = "", inputs: list[dict[str, Any]] | None = None, read: list[dict[str, Any]] | None = None, answer: str = "",
-            done_text: str = "", leave_out: list[int] | None = None) -> tuple[W.WebJob, list[str]]:
+            done_text: str = "", leave_out: list[int] | None = None, acts: bool = False) -> tuple[W.WebJob, list[str]]:
         """(the flow, what to know about it). `inputs`: [{name, label, value}] with the value that was used this time."""
         if not self.steps:
             raise HandsError("nothing was done yet: do the task once with the browser tools, then save it")
@@ -279,7 +280,7 @@ class Hands:
         from nightskill.share import changes
         from nightskill.watch import _lists
 
-        job.acts, notes = changes(job), []
+        job.acts, notes = changes(job) or acts, []
         if done_text:
             if done_text.strip() not in " ".join(pages[-1].split()) and done_text.strip() not in pages[-1]:
                 raise HandsError(f"the page does not say {done_text[:80]!r}: give the words with which it says that it is done")
@@ -290,7 +291,7 @@ class Hands:
             else:
                 notes.append("nothing on the last page says that it worked, so a run cannot tell. If there is such a text, save again with done_text")
         tie(job, [next(iter(W.find(pages[r["step"]], r, values)), None) for r in job.reads], values)
-        same = [f["value"] for n in range(len(steps)) if (f := F.fact(job, n))["kind"] == "type" and not f["input"] and f["value"]]
+        same = [f["value"] for n in range(len(steps)) if (f := F.fact(job, n))["kind"] in ("type", "choose") and not f["input"] and f["value"]]
         if same:
             notes.append(f"the same every time: {', '.join(repr(s) for s in same)[:300]}. Save again with inputs when one of these should change")
         grouped = _lists(job)
@@ -305,7 +306,7 @@ class Hands:
         values = {n: v["example"] for n, v in job.inputs.items()}
         while True:
             try:
-                said = await W.run(job, dict(given), browser)
+                said = await sent.trial(job, dict(given), browser)
                 return job, f"\nWith {', '.join(others)} it said: {said[:500]}\nIf that is not the right answer, save it again and read something else"
             except W.WebJobError as exc:
                 stuck = next((n for n, r in enumerate(job.reads) if r["pattern"][:200] in str(exc)), len(self.read_from)) if exc.page else len(self.read_from)
@@ -331,10 +332,14 @@ class Hands:
 
             trial = W.Browser()
             try:
-                said = await W.run(job, inputs_of(job, {n: v["example"] for n, v in job.inputs.items()}), trial)
+                said = await sent.trial(job, inputs_of(job, {n: v["example"] for n, v in job.inputs.items()}), trial)
                 if not job.repeat:
                     job, more = await self._again(job, trial)
                 job.tried = True
+            except sent.Sends:
+                name = job.name
+                job, notes = self.job(**how, acts=True)
+                job = replace(job, name=name)
             except W.WebJobError as exc:
                 raise HandsError(f"not saved: tried without you, it did not work. {exc}. The steps: " + " ".join(f"{n}. {W._short(s)}" for n, s in enumerate(job.steps, 1))) from None
             finally:

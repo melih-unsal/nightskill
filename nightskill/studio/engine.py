@@ -164,7 +164,7 @@ class Engine:
         await shower.stop()
         if shower.signin:
             return {"signed_in": shown.keep_session(shower.url, shower.state)}
-        job, login = shown.job_from(shower.events, str(q.get("title") or ""), shower.last_text)
+        job, login = shown.job_from(shower.events, str(q.get("title") or ""), shower.last_text, shower.sent)
         job.was = {"seconds": round(time.monotonic() - self.shown_since)}
         shown.keep(job, login, shower.state)
         return {"flow": F.shown(job), "login": login.get("how", ""), "notes": login["notes"], "checked": any("(?P<" not in r["pattern"] for r in job.reads)}

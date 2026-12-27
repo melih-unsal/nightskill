@@ -21,6 +21,7 @@ class Site:
     def __init__(self, login: bool = False) -> None:
         self.saved: list[dict[str, str]] = []
         self.rate, self.login = "0.89", login
+        self.posts = 0
         self.form = FORM  # a test may change it, as a site does
         site = self
 
@@ -55,9 +56,12 @@ class Site:
 
             def do_POST(self) -> None:
                 data = {k: v[0] for k, v in parse_qs(self.rfile.read(int(self.headers["content-length"])).decode()).items()}
+                site.posts += 1
                 if self.path == "/login":
                     good = data.get("u") == "ada" and data.get("p") == "open sesame"
                     return self.page("", 302, location="/", set_cookie="in=1; Path=/") if good else self.page("Wrong password", 200)
+                if self.path == "/search":
+                    return self.page(TOWNS.get(f"/town/{data.get('town')}", "nothing"))
                 if not data.get("name"):
                     return self.page("<p>Name is required</p>" + site.form)
                 site.saved.append(data)
