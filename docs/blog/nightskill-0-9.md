@@ -102,6 +102,16 @@ claude mcp add nightskill-teach -- nightskill teach --mcp
 - **Codex does not give up on the tests.** It waits 60 seconds for a tool; `save_tool` now answers after 40 at the
   latest, and the new `test_result` brings the rest.
 
+## 0.9.36: values that a page takes with clicks
+
+- **Click until it is there.** A calendar arrow or a plus button is clicked as often as the value needs, not as often as the first time. An assistant that clicked "Next month"
+  three times to get to April saves one step: click until the page says the month that you give. If the page never says it, the run stops and tells you what it says instead.
+- **Keys on the page.** A number that is put in on a number pad of the page is an input like any other, also when the keys change their places after every press. Spaces and
+  dashes in the number are left out.
+- **It asks before it tries again.** When a job reads something and the page also sent something, your assistant is asked whether that changed anything on the site. An order
+  with an order number is not sent a second time.
+- **Names in an answer.** `{name}` in the answer finds the input "Full name". A name that could mean two things, or nothing, is told before the flow is saved.
+
 ## 0.9.35: a flow is tried without sending anything twice
 
 - **What the page sends decides.** A new flow is run again before it is kept, to see that it works. Whether it changes something was told by the words of its button, so
