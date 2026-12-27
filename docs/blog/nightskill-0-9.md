@@ -102,6 +102,14 @@ claude mcp add nightskill-teach -- nightskill teach --mcp
 - **Codex does not give up on the tests.** It waits 60 seconds for a tool; `save_tool` now answers after 40 at the
   latest, and the new `test_result` brings the rest.
 
+## 0.9.33: the record that was saved is the one you typed
+
+- **The site has to name what was typed.** A job that saves something ends with the site's own words, such as "The customer Owen Weber was added". In every run they
+  have to name the input of that run. When the site names something else, the run ends as "unsure", with both names, and is not done again. No model is
+  asked. Jobs that you have already learn it in their next run with a new value. [How it works](../jobs.md#without-a-lesson-what-your-agent-does-in-its-browser)
+- **A field that does not notice its text gets it key by key.** When an editor stays empty, or its button stays grey, the text is typed like a person does it, and
+  the job remembers that.
+
 ## 0.9.32: watch with verbose on
 
 - **`nightskill watch` works with every setting of Claude Code.** With `verbose` turned on in Claude Code, the answer comes as a list of messages. It is read
