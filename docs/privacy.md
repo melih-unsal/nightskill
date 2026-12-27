@@ -5,7 +5,7 @@ description: "What the nightskill app keeps on your computer, what an account ho
 
 # Privacy
 
-This page is about the nightskill app and its web app. It was last changed on December 26, 2026. [Turkish version below](#turkce)
+This page is about the nightskill app and its web app. It was last changed on December 27, 2026. [Turkish version below](#turkce)
 
 ## On your computer, and nowhere else
 
@@ -13,6 +13,7 @@ This page is about the nightskill app and its web app. It was last changed on De
 - **Your AI key**, in the safe of your operating system. It is sent to the provider it belongs to, and to nobody else.
 - **Your tables** and the result files.
 - **What was typed the first time** when you taught a flow.
+- **The picture of a page** on which a step did not find its button. It is deleted when the step is repaired or the flow works again.
 
 The app opens the sites in your flows from your computer, just as you would. Those sites see a visit from you.
 
@@ -31,6 +32,7 @@ An account is only there for the web app. It is kept at Google Firebase and hold
 - your last 60 runs: which flow, when, and whether it worked. What a flow read is in it only when you turned that on
 - the times at which flows run by themselves
 - a run that you start on the web, with what you typed for it, until it is done. It is deleted after that, and after half a minute when your computer does not answer
+- when you repair a step on the web: the names of the buttons on that page, until you chose one. The picture of the page is not sent
 
 Nobody but you can read this through the app. The people who run nightskill can reach the database, and do so only to keep it working.
 
@@ -48,7 +50,7 @@ counted before you say yes, and you can change your mind in Settings at any time
 in place of your name:
 
 - which parts of the app are used: teaching started, a flow made, a run ended, a schedule set
-- how it went: done or not, and which kind of step failed, such as "login"
+- how it went: done or not, and which kind of step failed, such as "login", and whether a step was repaired
 - which kind of site a flow is for, such as "CRM" or "shop". Never which site
 - your answers to the short questions of the app
 - the app's version, the operating system and the language
@@ -73,7 +75,7 @@ your country. Write to [melihunsal.ai@gmail.com](mailto:melihunsal.ai@gmail.com)
 <h2 id="turkce">Gizlilik (Türkçe)</h2>
 
 **Yalnızca bilgisayarında kalanlar:** sitelerin şifreleri ve oturumları, yapay zekâ anahtarın, tabloların ve sonuç dosyaların, bir akışı öğretirken ilk
-yazdıkların. Anahtarın yalnızca ait olduğu sağlayıcıya gider.
+yazdıkların ve bir adımın düğmesini bulamadığı sayfanın resmi (adım onarılınca ya da akış yeniden çalışınca silinir). Anahtarın yalnızca ait olduğu sağlayıcıya gider.
 
 **Yapay zekâ kullanırsan:** "Söyle" cümleni ve üzerinde çalıştığı sayfaların metnini anahtarının sağlayıcısına (Anthropic, OpenAI ya da Google) gönderir.
 Asistanın öğretirse o da çalıştığı sayfaları görür. Göstererek öğretmek ve akış çalıştırmak yapay zekâ kullanmaz.
@@ -81,13 +83,13 @@ Asistanın öğretirse o da çalıştığı sayfaları görür. Göstererek öğ
 **Giriş yaparsan:** hesap yalnızca web uygulaması içindir ve Google Firebase'de tutulur. İçinde adın ve e-posta adresin, bilgisayarının adı, akışların
 (açtıkları siteler, düğme ve alan adları, sabit yaptığın değerler) ve son 60 çalıştırman (hangi akış, ne zaman, oldu mu) ve
 kendi kendine çalışma saatlerin bulunur. Akışın okudukları yalnızca
-sen açarsan gider. Web'den başlattığın bir çalıştırmada yazdıkların iş bitince silinir. nightskill'i yapanlar
+sen açarsan gider. Web'den başlattığın bir çalıştırmada yazdıkların iş bitince silinir. Web'de bir adımı onarırken o sayfadaki düğmelerin adları sen seçene kadar hesabından geçer, sayfanın resmi gönderilmez. nightskill'i yapanlar
 kaç hesap olduğunu ve her birinin en son ne zaman kullanıldığını da görür. Girişi Google Amerika Birleşik Devletleri'nde işler ve giriş yapılan IP adresini
 birkaç hafta tutar. Ayarlar, Hesap, Hesabı sil dersen hepsi uygulamadan hemen, Google'ın yedeklerinden 180 gün içinde silinir.
 
 **Geliştirmeye yardım edersen:** uygulama ilk açılışta sorar. Kapalı bırakırsan ilk başarılı çalıştırmandan sonra bir kez daha sorar, sonra bir daha sormaz.
 Web uygulaması bir kez sorar. Evet demeden hiçbir şey sayılmaz, istediğin an kapatabilirsin; nightskill iki durumda da aynı çalışır. Adın yerine rastgele bir numarayla
-hangi bölümlerin kullanıldığı, işin olup olmadığı, hangi tür adımın aksadığı, sitenin türü ("CRM" gibi, adı asla), kısa sorulara cevapların, sürüm, işletim
+hangi bölümlerin kullanıldığı, işin olup olmadığı, hangi tür adımın aksadığı ve onarılıp onarılmadığı, sitenin türü ("CRM" gibi, adı asla), kısa sorulara cevapların, sürüm, işletim
 sistemi ve dil gönderilir. Yazdıkların, anahtarların, şifrelerin, tabloların, ekran görüntün, sayfa adresleri ve e-posta adresin asla gönderilmez. Sayılar AB'deki
 PostHog'da bir yıl durur, IP adresin kaydedilmez. Neyin düzeltileceğini ve nightskill'i kaç kişinin kullandığını görmek içindir; satılmaz, reklamda
 kullanılmaz. Rastgele numaran Ayarlar'da yazar: aşağıdaki adrese gönderirsen o numarayla sayılanlar silinir.
