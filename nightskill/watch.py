@@ -800,9 +800,11 @@ class Reader:
         out, err = await run.communicate(text.encode())
         try:
             said = json.loads(out)
+            if isinstance(said, list):  # "verbose" is on in Claude Code: every message, the result last
+                said = said[-1]
             self.spent.usd += float(said.get("total_cost_usd") or 0)
             return form.model_validate(said["structured_output"])
-        except (ValueError, KeyError, TypeError):
+        except (ValueError, KeyError, TypeError, IndexError):
             if run.returncode:
                 raise W.WebJobError(f"claude -p did not work: {(err or out).decode(errors='replace').strip()[:200]}") from None
             return None

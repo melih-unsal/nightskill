@@ -183,6 +183,8 @@ async def claude_e2e(app_name: str, server_dir: Path, sandbox_url: str, task: st
     text = out.decode(errors="ignore")
     try:
         data = json.loads(text)
+        if isinstance(data, list):  # "verbose" is on in Claude Code: every message, the result last
+            data = data[-1] if data else {}
         answer = str(data.get("result", ""))
         cost = data.get("total_cost_usd")
     except json.JSONDecodeError:
