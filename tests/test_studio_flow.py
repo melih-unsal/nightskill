@@ -203,7 +203,7 @@ def test_a_person_changes_a_flow():
 
 
 @pytest.mark.parametrize("wrong, why", [
-    ({"do": "remove", "steps": [0]}, "first step"), ({"do": "url", "step": 0, "url": "javascript:alert(1)"}, "https://"), ({"do": "title", "title": " "}, "needs a name"),
+    ({"do": "remove", "steps": [0]}, "first step"), ({"do": "remove", "step": 0}, "first step"), ({"do": "remove"}, "no such step"), ({"do": "url", "step": 0, "url": "javascript:alert(1)"}, "https://"), ({"do": "title", "title": " "}, "needs a name"),
     ({"do": "value", "step": 3, "value": "x"}, "no text"), ({"do": "value", "step": 1, "value": "<<login.password>>"}, "<<"), ({"do": "nonsense"}, "unknown"),
     ({"do": "value", "step": 99, "value": "x"}, "no such step")])
 def test_a_change_that_cannot_be_is_refused(wrong, why):

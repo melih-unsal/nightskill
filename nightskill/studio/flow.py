@@ -246,7 +246,9 @@ def _remove(job: W.WebJob, c: dict[str, Any]) -> W.WebJob:
         reads = [r for k, r in enumerate(job.reads) if k != c["read"]]
         answer = job.answer if not any(f"<<{g}>>" in job.answer for g in gone) else ""
         return replace(job, reads=reads, answer=answer)
-    drop = {n for n in c.get("steps", []) if isinstance(n, int)}
+    drop = {n for n in c.get("steps", [c.get("step")]) if isinstance(n, int)}
+    if not drop:
+        raise FlowError("there is no such step")
     if 0 in drop or not drop <= set(range(len(job.steps))):
         raise FlowError("the first step opens the page: a flow cannot do without it")
     if any(r["first"] <= n <= r["last"] for r in job.repeat for n in drop):
