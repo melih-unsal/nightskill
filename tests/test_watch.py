@@ -390,6 +390,10 @@ def test_a_job_runs_for_each_row_of_a_table(tmp_path, monkeypatch, site):
                                     inputs={"city": {"description": "a city", "example": "Rome"}}))
         table = tmp_path / "cities.csv"
         table.write_text("City,Note\nRome,a\nOslo,b\n")
+        with monkeypatch.context() as m:
+            m.setattr(cli.importlib.util, "find_spec", lambda name: None)
+            ran = CliRunner().invoke(cli.app, ["run", "high-of-city", "--from", str(table)])
+        assert ran.exit_code and "needs playwright" in ran.output and not list(tmp_path.glob("*high-of-city*")), "said before a row begins, and nothing is kept"
         ran = CliRunner().invoke(cli.app, ["run", "high-of-city", "--from", str(table)])
         assert ran.exit_code == 0 and "2 done" in ran.output, ran.output
         assert "3 C" in (tmp_path / "cities.high-of-city.csv").read_text()

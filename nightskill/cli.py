@@ -10,6 +10,7 @@ from __future__ import annotations
 import asyncio
 import contextlib
 import dataclasses
+import importlib.util
 import json
 import os
 import re
@@ -29,7 +30,7 @@ from rich.table import Table
 
 from nightskill import __version__
 from nightskill.config import get_settings
-from nightskill.errors import Problem, api_unreachable, explain, http_problem, run_cli, show
+from nightskill.errors import Problem, api_unreachable, explain, http_problem, missing_module, run_cli, show
 from nightskill.sessions import with_session
 
 # Never print local variables in tracebacks: they can hold API keys.
@@ -2073,6 +2074,8 @@ def run_cmd(
         console.print(f"{len(left)} rows would run. Nothing was run.", highlight=False)
         return
 
+    if web and importlib.util.find_spec("playwright") is None:  # said once, before a row begins
+        _fail(missing_module("playwright"))
     stop, before = threading.Event(), signal.getsignal(signal.SIGINT)
 
     def interrupted(*_: object) -> None:
