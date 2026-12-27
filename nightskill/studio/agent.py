@@ -50,7 +50,7 @@ TOOLS = [
           user_ref=_text("the field for the name or e-mail address"), password_ref=_text("the password field")),
     _tool("save_flow", "Saves what you just did as a flow that runs without a model. One that only reads is tried again at once.", ("title",),
           title=_text("short, as the person would call it, in their language"), description=_text("one sentence: what it does"),
-          inputs={"type": "array", "description": "each value that will be another one next time", "items": {"type": "object", "properties": {
+          inputs={"type": "array", "description": "each value that will be another one next time, also one that was set with clicks: on an arrow or a plus until it was there, or on keys of the page", "items": {"type": "object", "properties": {
               "label": _text("what a person calls it, such as Email"), "value": _text("the value that you used now, exactly"),
               "other": _text("when the task only looks something up: another real value of the same kind, such as another city. The flow is tried with it, too")}, "required": ["label", "value"]}},
           read={"type": "array", "description": "each value of the last pages that is the answer", "items": {"type": "object", "properties": {

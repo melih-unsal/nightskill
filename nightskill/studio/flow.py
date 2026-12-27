@@ -97,6 +97,12 @@ def fact(job: W.WebJob, n: int) -> dict[str, Any]:
         return out | {"kind": "press", "value": value}
     if does == "clear":
         return out | {"kind": "type", "value": "", "input": ""}
+    if out["label"] and (m := re.fullmatch(r"<<\s*(\w+)\s*\|\s*each\s*>>", out["label"])):  # keys of the page that spell an input
+        return out | {"kind": "type", "how": "keys", "label": str(job.inputs.get(m.group(1), {}).get("label") or m.group(1)), "value": f"<<{m.group(1)}>>", "input": m.group(1)}
+    if does == "click" and args and isinstance(args[-1], dict) and args[-1].get("until"):
+        value = str(args[-1]["until"])
+        name = m.group(1) if (m := ONE_HOLE.match(value)) else ""
+        return out | {"kind": "type", "how": "until", "label": str(job.inputs.get(name, {}).get("label") or out["label"]), "value": value, "input": name}
     return out | {"kind": "hover" if does == "hover" else "click", "sends": W.acts(job.steps[n]) or sends(job, n)}
 
 
@@ -175,6 +181,9 @@ def _with_value(line: str, value: str) -> str:
     """The step with another text in its last call."""
     calls = parse(line)
     does = calls[-1][0]
+    if does == "click":  # until it says so
+        head, mark, rest = line.rpartition("until: ")
+        return f"{head}{mark}{json.dumps(value, ensure_ascii=False)}{rest[rest.rindex(', within: '):]}"
     at = line.rindex(f".{does}(")
     return f"{line[:at]}.{does}({json.dumps(value, ensure_ascii=False)});"
 
@@ -216,7 +225,7 @@ def _value(job: W.WebJob, c: dict[str, Any]) -> W.WebJob:
     """The same text every time, for a field or a choice."""
     n, value = _step_of(job, c), str(c.get("value") or "")
     f = fact(job, n)
-    if f["kind"] not in ("type", "choose") or f.get("input", "").startswith("login."):
+    if f["kind"] not in ("type", "choose") or f.get("input", "").startswith("login.") or f.get("how") == "keys":
         raise FlowError("this step has no text to change")
     if "<<" in value:
         raise FlowError("a text cannot have << in it")
