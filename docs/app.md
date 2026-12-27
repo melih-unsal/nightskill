@@ -15,20 +15,20 @@ again as often as you like, without AI.
 
 | Your computer | Download |
 | --- | --- |
-| Windows | [nightskill for Windows](https://github.com/melih-unsal/nightskill/releases/download/app-v1.0.8/nightskill-1.0.8-win-x64.exe) |
-| Mac with an Apple chip (M1 or newer) | [nightskill for Apple chips](https://github.com/melih-unsal/nightskill/releases/download/app-v1.0.8/nightskill-1.0.8-mac-arm64.dmg) |
-| Mac with an Intel chip | [nightskill for Intel](https://github.com/melih-unsal/nightskill/releases/download/app-v1.0.8/nightskill-1.0.8-mac-x64.dmg) |
-| Ubuntu | [nightskill for Ubuntu](https://github.com/melih-unsal/nightskill/releases/download/app-v1.0.8/nightskill-1.0.8-linux-amd64.deb) |
-| Another Linux | [nightskill as an AppImage](https://github.com/melih-unsal/nightskill/releases/download/app-v1.0.8/nightskill-1.0.8-linux-x86_64.AppImage) |
+| Windows | [nightskill for Windows](https://github.com/melih-unsal/nightskill/releases/download/app-v1.0.9/nightskill-1.0.9-win-x64.exe) |
+| Mac with an Apple chip (M1 or newer) | [nightskill for Apple chips](https://github.com/melih-unsal/nightskill/releases/download/app-v1.0.9/nightskill-1.0.9-mac-arm64.dmg) |
+| Mac with an Intel chip | [nightskill for Intel](https://github.com/melih-unsal/nightskill/releases/download/app-v1.0.9/nightskill-1.0.9-mac-x64.dmg) |
+| Ubuntu | [nightskill for Ubuntu](https://github.com/melih-unsal/nightskill/releases/download/app-v1.0.9/nightskill-1.0.9-linux-amd64.deb) |
+| Another Linux | [nightskill as an AppImage](https://github.com/melih-unsal/nightskill/releases/download/app-v1.0.9/nightskill-1.0.9-linux-x86_64.AppImage) |
 
 It needs Chrome or Edge, which most computers have. This first version is not signed by Microsoft or Apple yet, so the computer asks once if you trust it:
 
 - **Windows:** choose "More info", then "Run anyway".
 - **Mac:** open it once and close the message. Then go to System Settings, Privacy & Security, scroll down and choose "Open Anyway".
 - **Ubuntu:** open the file and choose "Install". If nothing opens, type this in a terminal:
-  `cp ~/Downloads/nightskill-1.0.8-linux-amd64.deb /tmp && sudo apt install /tmp/nightskill-1.0.8-linux-amd64.deb`
+  `cp ~/Downloads/nightskill-1.0.9-linux-amd64.deb /tmp && sudo apt install /tmp/nightskill-1.0.9-linux-amd64.deb`
 
-[All files and their checksums](https://github.com/melih-unsal/nightskill/releases/tag/app-v1.0.8)
+[All files and their checksums](https://github.com/melih-unsal/nightskill/releases/tag/app-v1.0.9)
 
 ## New versions
 
@@ -45,6 +45,11 @@ from the Store.
 | **Show me** | A browser opens. You do the job once, and the app watches. | nothing |
 | **Let your assistant do it** | Claude, Codex, Cursor, OpenClaw or another assistant does it once with the app's browser. | the assistant you already have |
 | **Say it** | You write what you want in a sentence. | your own key from Anthropic, OpenAI or Google |
+
+For "Say it", write one job on one website, with real values, and what will be different next time. For example: *On www.selenium.dev/selenium/web/web-form.html write Ada Park
+into the text input, choose Two in the dropdown and submit the form. I do this every day with other names.* That page is a public form for trying things out.
+
+When your assistant or "Say it" teaches a job that looks something up, it is tried with a second value, such as another city, before it is kept. If the answer has no fixed place on the page, the app says so and keeps nothing.
 
 After that no run needs an AI. A flow does the same steps every time.
 
