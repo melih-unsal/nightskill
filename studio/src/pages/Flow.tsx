@@ -103,7 +103,7 @@ export function Ended({ run, flow, clear }: { run: Run; flow: FlowType; clear?: 
           try { await bridge.ask('site.signin', { site: flow.site }); await load(); clear?.(); } catch (e) { tell(problemText(e, t)); } finally { setWaiting(false); }
         }}>{waiting ? t('show.now') : t('problem.signin')}</Button>}
         {clear && flow.repair && <Button look="main" onClick={() => showRepair(flow.repair!.id)}><Wrench size={16} />{t('repair.button')}</Button>}
-        {kind === 'missing' && !flow.repair && bridge.surface === 'desktop' && <Button onClick={() => go('teach/show')}>{t('teach.show')}</Button>}
+        {['missing', 'answer'].includes(kind) && !flow.repair && bridge.surface === 'desktop' && <Button onClick={() => go(kind === 'answer' ? 'teach' : 'teach/show')}>{t(kind === 'answer' ? 'nav.teach' : 'teach.show')}</Button>}
         {run.detail && <details><summary>{t('run.more')}</summary><pre>{run.detail}</pre></details>}</>}
     </div>
   );
