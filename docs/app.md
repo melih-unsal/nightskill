@@ -98,6 +98,21 @@ Each value that you typed while you showed the job is a field of the flow, named
 A guess is marked, so that you can look at it before anything runs. When two columns could be meant, the app leaves the choice to you. For a field you can also type
 one value that is the same for all rows. **Try the first row** does just one, to see that it is right.
 
+## Is it really saved?
+
+A site can say "Saved" and lose a field. So after a flow saved something, nightskill opens the record again in a new tab, fresh from the site, and compares each value
+with what was typed. A date, a number or a phone number may be written in another way. No AI is asked.
+
+![Saved, but not as you typed it: the summary is not on the site](screenshots/app-reopened.png)
+
+- **As typed:** the run says which fields were compared.
+- **Something else:** the run ends as "not sure" and says what the site has. In a table that row is marked, the result file says why, and it is not sent a second time.
+- **Not found again:** some sites have no page for what was sent, such as a contact form. The app says that nothing was compared, and after two runs it stops looking.
+
+Some differences only show after two good runs of the flow, when nightskill knows where each value is on the page. If the same text was on that page
+before, for example in an older note, it counts as there. Does the site always change a value on purpose? Press
+**That is fine, do not compare it**. The check takes about as long as opening one page. The switch **Open it again after saving and compare** turns it off for a flow.
+
 ## When a site changes
 
 Sites give their buttons other names. nightskill sees that by itself: it says what is not there any more and what it seems to be called now, and asks whether

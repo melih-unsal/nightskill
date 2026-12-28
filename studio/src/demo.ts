@@ -66,14 +66,14 @@ export function demoBridge(speed = 1): Bridge {
   let schedules: Schedule[] = [{ id: 's1', flow: 'euro-rate', at: '08:31', days: [0, 1, 2, 3, 4], on: true, given: {}, table: '', next: new Date(Date.now() + day * .6).toISOString() }];
   const agents: Agent[] = [['claude-desktop', 'Claude', true, false], ['claude', 'Claude Code', true, true], ['cursor', 'Cursor', true, false], ['codex', 'Codex', false, false], ['openclaw', 'OpenClaw', false, false], ['gemini', 'Gemini CLI', false, false],
     ['copilot', 'GitHub Copilot CLI', false, false], ['vscode', 'VS Code', false, false], ['windsurf', 'Windsurf', false, false]].map(([id, label, there, connected]) => ({ id, label, there, connected, seen: 0, restart: id === 'claude-desktop' }) as Agent);
-  const stopped = new Set<string>();
-  const find = (name: unknown) => { const f = flows().find(x => x.name === name); if (!f) throw new Problem('gone'); return f; };
+  const stopped = new Set<string>(), trusts = new Set<string>();
+  const find = (name: unknown) => { const f = flows().find(x => x.name === name); if (!f) throw new Problem('gone'); return { ...f, reopens: !trusts.has(f.name) }; };
   let recording: ReturnType<typeof setTimeout>[] = [];
 
   const commands: Record<string, (q: any) => any> = {
     hello: () => ({ version: 'demo', platform: 'demo' }),
     flows, flow: q => find(q.flow),
-    change: q => { for (const c of q.changes) if (c.do === 'title') titles.set(q.flow, c.title); return find(q.flow); },
+    change: q => { for (const c of q.changes) { if (c.do === 'title') titles.set(q.flow, c.title); if (c.do === 'reopen') trusts[c.on ? 'delete' : 'add'](q.flow); } return find(q.flow); },
     copy: q => { const f = find(q.flow); const made = { ...f, name: `${f.name}-${extra.size + 2}`, title: `${f.title} 2` }; extra.set(made.name, made); return made; },
     remove: q => { gone.add(q.flow); extra.delete(q.flow); return true; },
     history: q => runs.filter(r => !q.flow || r.flow === q.flow),
@@ -108,7 +108,7 @@ export function demoBridge(speed = 1): Bridge {
           return run;
         }
       }
-      const run: Run = { id: q.run, flow: f.name, title: f.title, at: new Date().toISOString(), by: q.by || 'you', status: stopped.has(q.run) ? 'stopped' : 'done', answer: f.name === 'euro-rate' ? '1.17' : '', ...(stops && called ? { repaired: [{ was: leaveWords()[4], now: called, front: false }] } : {}), seconds: (Date.now() - began) / 1000 };
+      const run: Run = { id: q.run, flow: f.name, title: f.title, at: new Date().toISOString(), by: q.by || 'you', status: stopped.has(q.run) ? 'stopped' : 'done', answer: f.name === 'euro-rate' ? '1.17' : '', ...(f.acts && f.reopens && !stopped.has(q.run) ? { reopened: { same: f.inputs.map(i => i.label), wrong: [], unseen: [] } } : {}), ...(stops && called ? { repaired: [{ was: leaveWords()[4], now: called, front: false }] } : {}), seconds: (Date.now() - began) / 1000 };
       runs.unshift(run);
       tell({ ...run, event: 'run', run: q.run, ended: true });
       return run;
@@ -123,7 +123,7 @@ export function demoBridge(speed = 1): Bridge {
         await wait(220 * speed);
         tell({ event: 'table', run: q.run, flow: f.name, row: done + 1, at: done + 1, of, status: 'done' });
       }
-      const run: Run = { id: q.run, flow: f.name, title: f.title, at: new Date().toISOString(), by: 'you', status: done < of ? 'stopped' : of < 24 ? 'partly' : 'done', rows: { done, ...(done < 24 ? { 'not run': 24 - done } : {}) }, result: 'leads - done.csv', table: 'leads.csv', seconds: (Date.now() - began) / 1000 };
+      const run: Run = { id: q.run, flow: f.name, title: f.title, at: new Date().toISOString(), by: 'you', status: done < of ? 'stopped' : of < 24 ? 'partly' : 'done', rows: { done, ...(done < 24 ? { 'not run': 24 - done } : {}) }, ...(f.acts && f.reopens && done ? { reopened: { same: done, unseen: 0, wrong: 0, fields: {} } } : {}), result: 'leads - done.csv', table: 'leads.csv', seconds: (Date.now() - began) / 1000 };
       runs.unshift(run);
       tell({ ...run, event: 'table', run: q.run, ended: true });
       return run;

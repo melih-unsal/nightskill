@@ -51,7 +51,7 @@ def ready(job: W.WebJob, examples: bool | None = None) -> tuple[W.WebJob, list[s
     something, since they are often about a person. `examples` decides it otherwise."""
     notes = []
     keep = not changes(job) if examples is None else examples
-    out = replace(job, was={}, tried=False, shared="", by="")
+    out = replace(job, was={}, tried=False, shared="", by="", reopen={})
     if not keep:
         out = _without_examples(out)
         if job.inputs:
@@ -114,7 +114,7 @@ def get(source: str) -> W.WebJob:
                 data = _read(f.read(MAX_BYTES + 1))
         except OSError as exc:
             raise ShareError(f"{source} cannot be read: {exc.strerror}") from None
-    return replace(check(data), shared="a link" if source.startswith("http") else "a file")
+    return replace(check(data), reopen={}, shared="a link" if source.startswith("http") else "a file")
 
 
 def _unpacked(text: str) -> Any:
@@ -342,7 +342,7 @@ def steps(job: W.WebJob) -> list[str]:
 
 def same(a: W.WebJob, b: W.WebJob) -> bool:
     """Whether they do the same: what helped a run here, and where it came from, does not count."""
-    return replace(a, fixes=[], shared="", tried=False, was={}, by="") == replace(b, fixes=[], shared="", tried=False, was={}, by="")
+    return replace(a, fixes=[], shared="", tried=False, was={}, by="", reopen={}) == replace(b, fixes=[], shared="", tried=False, was={}, by="", reopen={})
 
 
 def keep(job: W.WebJob) -> W.WebJob:

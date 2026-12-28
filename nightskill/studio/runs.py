@@ -9,10 +9,12 @@ import threading
 import time
 import uuid
 from collections.abc import Callable
+from dataclasses import replace
 from datetime import datetime
 from pathlib import Path
 from typing import Any
 
+from nightskill import reopen
 from nightskill import table_run as T
 from nightskill import web_job as W
 from nightskill.browsers import NoBrowser
@@ -31,7 +33,7 @@ def kind_of(exc: BaseException) -> str:
     if isinstance(exc, NoBrowser):
         return "browser"
     for kind, sign in (("offline", r"net::ERR_(INTERNET|NAME|ADDRESS|CONNECTION|NETWORK|TIMED|EMPTY)"), ("login", r"login form|login of \S+ is not saved"),
-                       ("password", r"would type your (login|password)"), ("refused", r"the site does not say that it was done"), ("another", r"the site says that it was done for "),
+                       ("password", r"would type your (login|password)"), ("differs", r"opened again the (site has something else|record is not there)"), ("refused", r"the site does not say that it was done"), ("another", r"the site says that it was done for "),
                        ("values", r"needs [^=]+=|has no input| is empty\s*$"), ("answer", r"does not show what this job reads"), ("missing", r"nothing to click|did not work")):
         if re.search(sign, said):
             return kind
@@ -126,7 +128,7 @@ class Runner:
                 self.tell({"event": "run", "run": run, "flow": job.name, "card": card, "status": "running"})
 
         practice.wanted(job.steps[0] if job.steps else "")
-        eye = repair.Eye(job, {})
+        eye, seen = repair.Eye(job, {}), {}
 
         async def go() -> str:
             given_now = eye.given = inputs_of(job, given)
@@ -134,7 +136,7 @@ class Runner:
             browser = W.Browser(headless=False) if show else await self._hidden()
             self._users += not show
             try:
-                return await W.run(repair.copy(job), given_now, browser, step, helper=eye)
+                return await W.run(repair.copy(job), given_now, browser, step, helper=eye, reopened=seen)
             finally:
                 self._users -= not show
                 if show:
@@ -160,6 +162,8 @@ class Runner:
             entry |= {"status": "failed", "problem": kind_of(exc), "detail": str(exc).splitlines()[0][:1000], "card": last[0]}
         finally:
             self.now.pop(run, None)
+        if seen:
+            entry["reopened"] = {k: seen[k] for k in ("same", "wrong", "unseen")}
         entry["seconds"] = round(time.monotonic() - began, 1)
         note({**entry, "given": {k: v for k, v in given.items() if k in job.inputs}})
         self.tell({"event": "run", **entry, "run": run, "status": entry["status"], "ended": True, "repair": bool(eye.seen)})
@@ -187,7 +191,7 @@ class Runner:
                 for r in early:
                     journal.note(r, "done", "it was there already")
         left = T.todo(ready, journal, unsure, limit)
-        broken, now, mended = [None], [job], []  # the page of a step that did not work, the flow as repaired by now, and what was repaired
+        broken, now, mended, compared = [None], [job], [], {"same": 0, "unseen": 0, "wrong": 0, "fields": {}}  # the page of a step that did not work, the flow as repaired by now, and what was repaired
 
         class InHere:
             """A row runs in the engine's own browser, so the app needs no Python next to it."""
@@ -198,15 +202,15 @@ class Runner:
 
             def run(self, params: dict[str, Any]) -> dict[str, str]:
                 values = {n: params.get(n, "") for n in job.inputs}
-                eye = repair.Eye(now[0], {})
+                eye, mine, seen = repair.Eye(now[0], {}), repair.copy(now[0]), {}
                 try:
                     eye.given = inputs_of(job, values)
-                    done = asyncio.run_coroutine_threadsafe(W.run(repair.copy(now[0]), eye.given, browser, helper=eye), loop)
+                    done = asyncio.run_coroutine_threadsafe(W.run(mine, eye.given, browser, helper=eye, reopened=seen), loop)
                     result = done.result(T.ROW_S)
                     broken[0] = None
                     mended.extend(eye.end())
                     now[0] = eye.job
-                    return {"status": "done", "result": result}
+                    return {"status": "done", "result": result, "detail": reopen.line(seen)}
                 except W.WebJobError as exc:
                     broken[0] = eye.seen or broken[0]
                     return {"status": W.row_failed(job, exc) if hasattr(exc, "at") else "failed", "detail": str(exc)}
@@ -215,6 +219,11 @@ class Runner:
                     return {"status": "unsure", "detail": f"it took longer than {T.ROW_S:.0f} seconds and was stopped"}
                 except Exception as exc:  # noqa: BLE001 - no browser: the next rows would end the same way
                     return {"status": "stop", "detail": str(exc).splitlines()[0]}
+                finally:
+                    now[0] = replace(now[0], reopen=mine.reopen)
+                    if seen:
+                        compared["wrong" if seen["wrong"] else "same" if seen["same"] else "unseen"] += 1
+                        compared["fields"] |= {w["key"]: w["label"] for w in seen["wrong"]}
 
             def close(self) -> None:
                 pass
@@ -239,6 +248,8 @@ class Runner:
             for _, status, _, _ in T.outcome(ready, journal):
                 counts[status] = counts.get(status, 0) + 1
             entry |= {"rows": counts, "now": report.ran, "result": str(result)}
+            if any(compared.values()):
+                entry["reopened"] = compared
             if report.stopped:
                 entry |= {"status": "stopped", "detail": "" if report.stopped == "stopped by you" else report.stopped}
                 if entry["detail"]:

@@ -10,6 +10,7 @@ import { demoBridge } from './demo';
 import { StoreProvider } from './store';
 import { App } from './App';
 import { linkCode } from './pages/Open';
+import { Ended } from './pages/Flow';
 import { saved } from './pages/Home';
 import type { Flow } from './types';
 
@@ -29,7 +30,7 @@ describe('words', () => {
     }
   });
   it('has a sentence for each problem of the engine', () => {
-    for (const kind of ['browser', 'offline', 'login', 'password', 'refused', 'another', 'answer', 'values', 'missing', 'other']) expect(ALL).toHaveProperty([`problem.${kind}`]);
+    for (const kind of ['browser', 'offline', 'login', 'password', 'refused', 'another', 'differs', 'answer', 'values', 'missing', 'other']) expect(ALL).toHaveProperty([`problem.${kind}`]);
     for (const kind of ['wrong_key', 'no_credit', 'too_fast', 'no_model', 'offline', 'not_a_key', 'provider']) expect(ALL).toHaveProperty([`key.${kind}`]);
     for (const status of ['done', 'failed', 'unsure', 'stopped', 'partly', 'running']) expect(ALL).toHaveProperty([`run.${status}`]);
   });
@@ -131,6 +132,28 @@ describe('the app', () => {
     expect(late).toEqual([]);
     fireEvent.click(screen.getByRole('button', { name: 'Run all 24 rows' }));
     await waitFor(() => expect(screen.getByText('24 of 24 rows done')).toBeTruthy(), { timeout: 4000 });
+  });
+  it('says what the site kept, and does not compare what the person calls right', async () => {
+    const demo = demoBridge(.01), asked: any[] = [];
+    const bridge = { ...demo, ask: async (what: string, q: any) => { if (what === 'change') asked.push(q.changes); return demo.ask(what, q); } } as ReturnType<typeof demoBridge>;
+    location.hash = '#/flow/add-a-customer'; render(<StoreProvider bridge={bridge}><App /></StoreProvider>);
+    for (const label of ['Name', 'Email', 'Company']) fireEvent.change(await screen.findByLabelText(label), { target: { value: 'x' } });
+    fireEvent.click(screen.getByRole('button', { name: 'Run' }));
+    await screen.findByText('I opened it again on the site and compared it. As typed: Name, Email, Company.');
+    fireEvent.click(screen.getByRole('switch', { name: /^Open it again after saving/ }));
+    await waitFor(() => expect(asked).toEqual([[{ do: 'reopen', on: false }]]));
+    cleanup();
+    const flow = await demo.ask('flow', { flow: 'add-a-customer' }), clear = () => { asked.push('cleared'); };
+    const run = { id: '1', flow: flow.name, title: '', at: '', by: 'you', status: 'unsure', problem: 'differs', detail: 'x', reopened: { same: ['Name'], unseen: ['Company'], wrong: [{ key: 'email', label: 'Email', typed: 'bo@example.com', is: '' }] } };
+    render(<StoreProvider bridge={bridge}><Ended run={run} flow={flow} clear={clear} /></StoreProvider>);
+    expect(screen.getByText('Saved, but not as you typed it')).toBeTruthy();
+    expect(screen.getByText('Email is empty on the site. You typed "bo@example.com".')).toBeTruthy();
+    fireEvent.click(screen.getByRole('button', { name: 'That is fine, do not compare it' }));
+    await waitFor(() => expect(asked.slice(1)).toEqual([[{ do: 'fine', fields: ['email'] }], 'cleared']));
+    cleanup();
+    render(<StoreProvider bridge={bridge}><Ended run={{ ...run, status: 'partly', problem: '', rows: { done: 27, unsure: 2 }, reopened: { same: 25, unseen: 2, wrong: 1, fields: { email: 'Email' } } }} flow={flow} /></StoreProvider>);
+    expect(screen.getByText('1 rows are not as typed: Email. The result file says what the site has.')).toBeTruthy();
+    expect(screen.getByText(/^1 rows may or may not be on the site/)).toBeTruthy();
   });
   it('shows which columns are a guess, and asks for the rest with a key', async () => {
     const demo = demoBridge(.01), asked: any[] = [], [name, email, company] = ['name', 'email', 'company'];

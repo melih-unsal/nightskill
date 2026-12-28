@@ -8,7 +8,7 @@ import { Button, Dialog, Field, Switch, Tabs, problemText } from '../ui';
 import { cardTitle, duration, plain, secretItem, when } from '../words';
 import { count } from '../analytics';
 import { show as showRepair, plainLabel } from './Repair';
-import type { Card, Flow as FlowType, Item, Run, Schedule, Table } from '../types';
+import type { Card, Flow as FlowType, Item, Reopened, ReopenedRows, Run, Schedule, Table } from '../types';
 
 type Change = Record<string, unknown>;
 type Panel = 'once' | 'table' | 'schedule' | 'share' | 'history';
@@ -84,20 +84,22 @@ export function days(these: number[], t: T) {
 export function Ended({ run, flow, clear }: { run: Run; flow: FlowType; clear?: () => void }) {
   const t = useText(), { bridge, tell, load } = useStore(), good = run.status === 'done' || run.status === 'partly', rows = run.rows;
   const kind = run.problem || 'other', [waiting, setWaiting] = useState(false);
-  const all = rows ? Object.values(rows).reduce((a, b) => a + b, 0) : 0, unsure = rows?.unsure || 0;
+  const again = run.reopened, wrong = again && typeof again.wrong === 'number' ? again.wrong : 0, differs = kind === 'differs' && run.status === 'unsure';
+  const all = rows ? Object.values(rows).reduce((a, b) => a + b, 0) : 0, unsure = Math.max(0, (rows?.unsure || 0) - wrong);
   return (
     <div className={`ended ${run.status}`} role="status">
-      <header>{good ? <Check size={20} /> : <TriangleAlert size={20} />}<b>{t(`run.${run.status}`)}</b>{!!run.seconds && <small>{t('run.took', { time: duration(run.seconds, t) })}</small>}
+      <header>{good ? <Check size={20} /> : <TriangleAlert size={20} />}<b>{t(differs ? 'reopen.title' : `run.${run.status}`)}</b>{!!run.seconds && <small>{t('run.took', { time: duration(run.seconds, t) })}</small>}
         {clear && <button type="button" className="icon" aria-label={t('ok.close')} onClick={clear}><X size={16} /></button>}</header>
       {run.answer && good && <p className="answer">{run.answer}</p>}
       {run.repaired?.map((m, n) => <p key={n}>{t(m.front ? 'repair.did.front' : 'repair.did', { was: plainLabel(m.was, flow, t), now: m.now })}</p>)}
       {!!run.repaired?.length && clear && <button type="button" className="link" onClick={async () => { try { await bridge.ask('repair.undo', { flow: flow.name }); count('step_repaired', { how: 'taken_back' }); clear(); await load(); } catch (e) { tell(problemText(e, t)); } }}>{t('repair.undo')}</button>}
       {rows && <p>{t('run.rows', { done: rows.done || 0, all })}</p>}
+      {again && <Compared of={again} flow={flow} clear={clear} />}
       {unsure > 0 && <p>{t('table.unsure', { n: unsure })}</p>}
       {run.result && bridge.surface === 'desktop' && <Button onClick={() => window.nightskill!.open(run.result!)}><FileSpreadsheet size={16} />{t('table.result')}</Button>}
       {run.result && bridge.surface === 'demo' && <p className="file"><FileSpreadsheet size={16} />{run.result}</p>}
       {!good && run.status !== 'stopped' && <>
-        <p>{clear && flow.repair ? t('repair.why') : problemText(kind, t)}</p>{run.status === 'unsure' && <p>{t('run.look')}</p>}
+        {!(differs && again) && <p>{clear && flow.repair ? t('repair.why') : problemText(kind, t)}</p>}{run.status === 'unsure' && !differs && <p>{t('run.look')}</p>}
         {['login', 'password'].includes(kind) && bridge.surface === 'desktop' && <Button look="main" disabled={waiting} onClick={async () => {
           setWaiting(true);
           try { await bridge.ask('site.signin', { site: flow.site }); await load(); clear?.(); } catch (e) { tell(problemText(e, t)); } finally { setWaiting(false); }
@@ -107,6 +109,32 @@ export function Ended({ run, flow, clear }: { run: Run; flow: FlowType; clear?: 
         {run.detail && <details><summary>{t('run.more')}</summary><pre>{run.detail}</pre></details>}</>}
     </div>
   );
+}
+
+/** What a record looked like when it was opened again after saving. */
+function Compared({ of, flow, clear }: { of: Reopened | ReopenedRows; flow: FlowType; clear?: () => void }) {
+  const t = useText(), { bridge, tell, load } = useStore();
+  const rows = typeof of.same === 'number' ? of as ReopenedRows : null, one = rows ? null : of as Reopened;
+  const fields = rows ? Object.keys(rows.fields) : one!.wrong.map(w => w.key), wrong = rows ? rows.wrong > 0 : one!.wrong.length > 0;
+  const fine = async () => { try { await bridge.ask('change', { flow: flow.name, changes: [{ do: 'fine', fields }] }); clear?.(); await load(); } catch (e) { tell(problemText(e, t)); } };
+  return <>
+    {rows && <>{rows.same > 0 && <p>{t('reopen.rows', { n: rows.same })}</p>}{rows.unseen > 0 && <p>{t('reopen.rows.lost', { n: rows.unseen })}</p>}
+      {wrong && <p>{t('reopen.rows.wrong', { n: rows.wrong, fields: Object.values(rows.fields).map(f => f || t('reopen.record')).join(', ') })}</p>}</>}
+    {one && <>{one.wrong.map(w => <p key={w.key}>{t(!w.label ? 'reopen.nowhere' : w.is === '' ? 'reopen.empty' : w.is === null ? 'reopen.gone' : 'reopen.other', { field: w.label, is: w.is || '' })} {w.typed && t('reopen.typed', { typed: w.typed })}</p>)}
+      {one.same.length > 0 && <p>{t('reopen.same', { fields: one.same.join(', ') })}</p>}
+      {!wrong && one.unseen.length > 0 && <p className="quiet">{one.same.length ? t('reopen.unseen', { fields: one.unseen.join(', ') }) : t('reopen.lost')}</p>}</>}
+    {wrong && clear && bridge.surface !== 'web' && <button type="button" className="link" onClick={fine}>{t('reopen.fine')}</button>}
+  </>;
+}
+
+/** Whether a saved record is opened again. Only for a flow that saves something. */
+function Again({ flow }: { flow: FlowType }) {
+  const t = useText(), { bridge, tell, load } = useStore(), [on, set] = useState(flow.reopens !== false);
+  if (!flow.acts || !flow.inputs.length || flow.reopens === undefined || bridge.surface === 'web') return null;
+  return <Switch id="reopen" on={on} label={t('reopen.on')} hint={t('reopen.on.sub')} set={async is => {
+    set(is);
+    try { await bridge.ask('change', { flow: flow.name, changes: [{ do: 'reopen', on: is }] }); await load(); } catch (e) { set(!is); tell(problemText(e, t)); }
+  }} />;
 }
 
 function Once({ flow, now, busy }: { flow: FlowType; now?: Going; busy: boolean }) {
@@ -120,6 +148,7 @@ function Once({ flow, now, busy }: { flow: FlowType; now?: Going; busy: boolean 
         {i.list ? <textarea id={`in-${i.name}`} rows={3} value={given[i.name] || ''} placeholder={text(i.example)} onChange={e => setGiven({ ...given, [i.name]: e.target.value })} />
           : <input id={`in-${i.name}`} value={given[i.name] || ''} placeholder={i.example ? t('flow.example', { value: text(i.example) }) : ''} onChange={e => setGiven({ ...given, [i.name]: e.target.value })} autoComplete="off" />}</Field>)}
       {!flow.inputs.length && <p className="quiet">{t('flow.empty')}</p>}
+      <Again flow={flow} />
       {bridge.surface === 'desktop' && <Switch id="show" on={show} set={setShow} label={t('flow.watch')} />}
       {busy ? <Button look="main" className="wide" onClick={() => now && stop(now.run)}><Square size={16} />{t('flow.stop')}</Button>
         : <Button type="submit" look="main" className="wide" disabled={!!missing}><Play size={17} />{t('flow.run')}</Button>}
@@ -173,6 +202,7 @@ function Rows({ flow, now, busy, table, setTable }: { flow: FlowType; now?: Goin
       {thinking && <p className="quiet" role="status">{t('table.thinking')}</p>}
       <div className="scroll"><table><thead><tr>{table.columns.map(c => <th key={c}>{c}</th>)}</tr></thead><tbody>{table.rows.slice(0, 3).map((r, n) => <tr key={n}>{table.columns.map(c => <td key={c}>{r[c]}</td>)}</tr>)}</tbody></table></div>
       {table.done > 0 && <><p className="quiet">{t('table.done', { n: table.done })}</p><Switch id="again" on={again} set={setAgain} label={t('table.again')} /></>}
+      <Again flow={flow} />
       <Switch id="blanks" on={blanks} set={setBlanks} label={t('table.blanks')} />
       {!busy && !now?.ended && flow.inputs.some(i => isGuess(i.name)) && <p className="note">{t('table.check')}</p>}
       {busy ? <Button look="main" className="wide" onClick={() => now && stop(now.run)}><Square size={16} />{t('flow.stop')}</Button> : <div className="buttons">
