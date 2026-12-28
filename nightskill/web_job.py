@@ -72,6 +72,7 @@ class WebJob:
     shared: str = ""  # "a link" or "a file": somebody else made it, so it gets none of your sessions (share.py)
     title: str = ""  # what a person calls it: "Add a customer". The name is for commands
     by: str = ""  # who showed it: "you", or the agent's name
+    reopen: dict[str, Any] = field(default_factory=dict)  # where a saved record is found again, and what of it can be compared (reopen.py)
 
     def as_dict(self) -> dict[str, Any]:
         return {"kind": "web", **{k: v for k, v in asdict(self).items() if v not in ("", None, {}, [])}}
@@ -435,10 +436,13 @@ def branches(job: WebJob) -> list[list[int]]:
 
 
 async def run(job: WebJob, given: dict[str, Any], browser: Browser, tell: Callable[[int, str], None] = lambda n, line: None,
-              needless: set[int] | None = None, missed: list[str] | None = None, helper: Any = None, guard: Any = None) -> str:
+              needless: set[int] | None = None, missed: list[str] | None = None, helper: Any = None, guard: Any = None,
+              reopened: dict[str, Any] | None = None) -> str:
     """Does the job once and gives its answer. `needless` gets the steps that turned out not to be needed, `missed` the entries
     of a list that were not read. Without it the answer says that there are some. `helper` (step_help.Helper) asks a model about a step
-    that does not work. Without it no model is ever asked. `guard` sees each request of the pages before it goes out (sent.py)."""
+    that does not work. Without it no model is ever asked. `guard` sees each request of the pages before it goes out (sent.py). With
+    `reopened` a record that was saved is opened again and compared, and what came of it is put there (reopen.py)."""
+    from nightskill import reopen
     from nightskill.by_keys import noticed
 
     if unknown := [k for k in given if k not in job.inputs]:
@@ -455,13 +459,15 @@ async def run(job: WebJob, given: dict[str, Any], browser: Browser, tell: Callab
     gone: list[str] = []
     typed: list[dict[str, str]] = []
     at_once, now, well, blank = asyncio.Semaphore(4), [-1], False, list(context.pages)
+    sent, at = reopen.Sent(context) if reopened is not None and job.acts else None, [None]
 
     async def branch(steps: list[int]) -> None:
         async with at_once:
             page, fresh = blank.pop() if blank else await context.new_page(), True
             for n in steps:
                 tell(n, job.steps[n])
-                now[0] = max(now[0], n)
+                if n >= now[0]:
+                    now[0], at[0] = n, page
                 does = parse(job.steps[n])[-1][0]
                 if does == "goto":
                     fresh = True
@@ -491,6 +497,11 @@ async def run(job: WebJob, given: dict[str, Any], browser: Browser, tell: Callab
         elif gone:
             said += (f"\nNot complete: {len(gone)} more in this list could not be read: "
                      + "; ".join(g.replace(" / ", " ")[:80] for g in gone[:3]))
+        if sent and (seen := await reopen.check(at[0], job, values, sent, _first(job, values))):
+            reopened.update(seen)
+            _found(whole, seen)
+            if seen["wrong"]:
+                raise _stopped(reopen.told(seen["wrong"]), "")
         well = True
         if _learned(whole, [*(helper.found if helper is not None else []), *typed], reads, values) and helper is not None and helper.found:
             helper.kept = True
@@ -499,7 +510,24 @@ async def run(job: WebJob, given: dict[str, Any], browser: Browser, tell: Callab
         many.exceptions[0].at = now[0]
         raise many.exceptions[0] from None
     finally:
+        if sent:
+            sent.end()
         await browser.leave(context, well)
+
+
+def _first(job: WebJob, values: dict[str, str]) -> str:
+    """The page that a job opens first: often the list that the new record is in."""
+    calls = filled(job.steps[0], values)
+    return str(calls[0][1][0]) if calls[0][0] == "goto" else ""
+
+
+def _found(job: WebJob, seen: dict[str, Any]) -> None:
+    """The job keeps where its record was found again."""
+    from nightskill.reopen import learn
+
+    if learn(job, seen) and (saved := load(job.name)) and saved.steps == job.steps:
+        saved.reopen = job.reopen
+        save(saved)
 
 
 def _learned(job: WebJob, fixes: list[dict[str, Any]], reads: list[list[dict[str, str]]], values: dict[str, str]) -> bool:
@@ -719,9 +747,9 @@ def load(name: str) -> WebJob | None:
         raise WebJobError(f"{jobs.path(name)} is not a job: {str(exc).splitlines()[0]}") from None
 
 
-def rows_code(show: bool = False, model: bool = True) -> str:
+def rows_code(show: bool = False, model: bool = True, compare: bool = True) -> str:
     """What runs a row of a table after the other, in a process that Ctrl-C does not reach (table_run.Worker)."""
-    return f"from nightskill.web_job import rows; rows(headless={not show}, model={model})"
+    return f"from nightskill.web_job import rows; rows(headless={not show}, model={model}, compare={compare})"
 
 
 def as_tool(job: WebJob) -> Any:
@@ -741,9 +769,10 @@ def row_failed(job: WebJob, exc: WebJobError) -> str:
     return "unsure" if job.acts and exc.at >= first else "failed"
 
 
-def rows(headless: bool = True, model: bool = False) -> None:
+def rows(headless: bool = True, model: bool = False, compare: bool = False) -> None:
     import sys
 
+    from nightskill.reopen import line as compared
     from nightskill.step_help import TABLE_USD, Helper
 
     out, sys.stdout = sys.stdout, sys.stderr  # only the answers go there, not a line of some library
@@ -754,7 +783,8 @@ def rows(headless: bool = True, model: bool = False) -> None:
         try:
             while line := await asyncio.to_thread(sys.stdin.readline):
                 try:
-                    said = {"status": "done", "result": await run(job, json.loads(line), browser, helper=helper)}
+                    seen: dict[str, Any] | None = {} if compare else None
+                    said = {"status": "done", "result": await run(job, json.loads(line), browser, helper=helper, reopened=seen), "detail": compared(seen)}
                 except WebJobError as exc:
                     said = {"status": row_failed(job, exc), "detail": str(exc)}
                 if helper:

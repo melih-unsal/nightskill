@@ -243,7 +243,7 @@ async def test_no_model_gets_a_job_from_a_link(home):
 def typed(home, monkeypatch):
     ran = []
 
-    async def once(j, given, show, helper=None):
+    async def once(j, given, show, helper=None, reopened=None):
         ran.append((j.name, web_job.values_of(j, given)))
         return "12 degrees"
 

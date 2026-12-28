@@ -2,7 +2,7 @@ import { deleteApp, initializeApp, type FirebaseApp, type FirebaseOptions } from
 import { GoogleAuthProvider, browserLocalPersistence, connectAuthEmulator, deleteUser, getAuth, indexedDBLocalPersistence, initializeAuth, inMemoryPersistence, onAuthStateChanged, reauthenticateWithCredential, reauthenticateWithPopup,
   signInWithCredential, signInWithPopup, signOut, type Auth, type User } from 'firebase/auth';
 import { collection, connectFirestoreEmulator, deleteDoc, doc, getDocs, getFirestore, onSnapshot, serverTimestamp, setDoc, addDoc, updateDoc, type Firestore, type Timestamp } from 'firebase/firestore';
-import type { Bridge, Event, Flow, Look, Run, Schedule } from './types';
+import type { Bridge, Event, Flow, Look, Reopened, Run, Schedule } from './types';
 import { Problem } from './types';
 import { HEARTBEAT } from './computers';
 
@@ -49,8 +49,10 @@ export async function removeAccount(cloud: Cloud, token?: () => Promise<string>)
 /** A flow as the account gets it: without the values of the first time, which are often about a person. */
 export const bare = (flow: Flow): Flow => ({ ...flow, last: null, inputs: flow.inputs.map(i => ({ ...i, example: '' })), repair: flow.repair ? { ...flow.repair, names: [] } : null, cards: flow.cards.map(c => ({ ...c, items: c.items.map(i => (i.input ? { ...i, value: `<<${i.input}>>` } : i)) })) });
 export function bareRun(run: Run, answers: boolean): Run {
-  const { id, flow, title, at, by, status, seconds, problem, rows, card, answer, repaired } = run;
-  return JSON.parse(JSON.stringify({ id, flow, title, at, by, status, seconds, problem, rows, card, repaired, answer: answers ? answer?.slice(0, 2000) : undefined }));
+  const { id, flow, title, at, by, status, seconds, problem, rows, card, answer, repaired, reopened: r } = run;
+  // What was typed stays on the computer: only the names of the fields go along.
+  const reopened = !r ? undefined : typeof r.same === 'number' ? r : { ...r, wrong: (r as Reopened).wrong.map(w => ({ key: w.key, label: w.label, typed: '', is: w.is ? '...' : w.is })) };
+  return JSON.parse(JSON.stringify({ id, flow, title, at, by, status, seconds, problem, rows, card, repaired, reopened, answer: answers ? answer?.slice(0, 2000) : undefined }));
 }
 
 /** On the computer: keeps its document up to date, and does what the web asks for. */

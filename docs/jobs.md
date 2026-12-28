@@ -118,6 +118,16 @@ follow it and saved the right record.
 For this the text of that one page goes to your model, with the job's steps and inputs. Passwords are taken out. `--no-model` turns it off: then
 a run asks no model, whatever happens. As a tool of Claude a job never asks one; Claude goes on by itself.
 
+**Is it really saved?** A site can say "Saved" and lose a field. After a job saved something, the record is opened again in a new page and each value is compared
+with what was typed, without a model:
+
+```text
+Opened again on the site, as typed: Name, Email, Stage. Not compared: Due Date.
+```
+
+When the site has something else, the run says what, and in a table the row is "unsure", so it is not sent twice. Nothing is sent for this: it only opens the page of the record,
+or the list that it is in. When there is no such page, it stops looking after two runs. `--no-compare` turns it off.
+
 **What stays where.** The jobs are files in the `jobs` folder that `nightskill job show NAME` names. The steps and pages of a session go to the model you
 picked with `nightskill init`, or, when there is none, to Claude through your own `claude` command. A password that your agent typed into
 a login form is taken out before that. It is kept with your other [logins](accounts.md), readable by you alone, and the job file only says

@@ -959,6 +959,8 @@ def server() -> Any:
     from fastmcp.tools import Tool
     from fastmcp.tools import ToolResult
 
+    from nightskill.reopen import line
+
     browser, clients, shown, used = W.Browser(), set(), {}, [time.monotonic()]
 
     class JobTool(Tool):
@@ -966,13 +968,13 @@ def server() -> Any:
             job, began = W.load(self.name), time.monotonic()
             if job is None or job.shared:
                 raise ToolError(f"there is no job {self.name} any more")
-            used[0] = began
+            used[0], seen = began, {}
             try:
-                said = await W.run(job, {k: v if isinstance(v, list) else str(v) for k, v in arguments.items()}, browser)
+                said = await W.run(job, {k: v if isinstance(v, list) else str(v) for k, v in arguments.items()}, browser, reopened=seen)
             except W.WebJobError as exc:
                 raise ToolError(f"{exc}. " + ("Some of its steps were done: look at the site before you do it again."
                                               if job.acts else "Do it with your browser tools.")) from None
-            return ToolResult(content=f"{said}\n\n({time.monotonic() - began:.1f} s, no model)")
+            return ToolResult(content=f"{said}{chr(10) * 2 + about if (about := line(seen)) else ''}\n\n({time.monotonic() - began:.1f} s, no model)")
 
     class Clients(Middleware):
         async def on_list_tools(self, context: Any, call_next: Any) -> Any:

@@ -140,11 +140,14 @@ def job_tools(browser: W.Browser, helper: Any = None) -> dict[str, A.Tool]:
     """The saved jobs: those of websites, and those of tool calls. `helper` looks at a step that does not work. Jobs from a link are
     left out: a model that can run commands here does not read a stranger's words."""
     from nightskill import jobs as J
+    from nightskill.reopen import line
 
     def web(job: W.WebJob) -> A.Tool:
         async def here(p: dict[str, Any]) -> dict[str, Any]:
             try:
-                return {"result": await W.run(job, p, browser, helper=helper), "command": W.command(job, p)}
+                seen: dict[str, Any] = {}
+                said = await W.run(job, p, browser, helper=helper, reopened=seen)
+                return {"result": said, **({"compared": line(seen)} if line(seen) else {}), "command": W.command(job, p)}
             except W.WebJobError as exc:
                 if W.row_failed(job, exc) == "unsure":
                     return {"error": f"{exc}. The site may have it already: look there before you run it again", "stop": True}

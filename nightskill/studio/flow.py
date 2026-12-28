@@ -154,7 +154,7 @@ def shown(job: W.WebJob) -> dict[str, Any]:
             "site": job.site, "hosts": share.hosts(job), "by": job.by, "acts": share.changes(job), "shared": job.shared, "login": login,
             "inputs": [{"name": n, "label": v.get("label") or n.replace("_", " ").capitalize(), "description": v.get("description", ""),
                         "example": v.get("example", ""), "list": bool(v.get("list"))} for n, v in job.inputs.items()],
-            "cards": cards(job), "seconds": job.was.get("seconds", 0)}
+            "reopens": not job.reopen.get("off"), "cards": cards(job), "seconds": job.was.get("seconds", 0)}
 
 
 def card_of(job: W.WebJob, given: dict[str, Any]) -> list[str]:
@@ -201,12 +201,14 @@ def _tidy_inputs(job: W.WebJob) -> W.WebJob:
 
 def change(job: W.WebJob, changes: list[dict[str, Any]]) -> W.WebJob:
     """The job with a person's changes. Each is {"do": ..., ...}: the names below."""
+    steps = job.steps
     for c in changes:
-        does = {"title": _title, "value": _value, "input": _make_input, "label": _label, "remove": _remove, "url": _url, "check": _check}.get(str(c.get("do")))
+        does = {"title": _title, "value": _value, "input": _make_input, "label": _label, "remove": _remove, "url": _url, "check": _check, "reopen": _reopen, "fine": _fine}.get(str(c.get("do")))
         if does is None:
             raise FlowError(f"unknown change {c.get('do')!r}")
         job = does(job, c)
-    return job
+    # With other steps the record may be somewhere else. What the person said about it stays.
+    return job if job.steps == steps else replace(job, reopen={k: v for k, v in job.reopen.items() if k in ("off", "fine")})
 
 
 def _step_of(job: W.WebJob, c: dict[str, Any]) -> int:
@@ -281,6 +283,19 @@ def _url(job: W.WebJob, c: dict[str, Any]) -> W.WebJob:
         raise FlowError("this is not the address of a page: it begins with https://")
     return replace(job, steps=[*job.steps[:n], f"await page.goto({json.dumps(url, ensure_ascii=False)});", *job.steps[n + 1:]],
                    site=to.netloc if n == 0 and not any("<<login." in s for s in job.steps) else job.site)
+
+
+def _reopen(job: W.WebJob, c: dict[str, Any]) -> W.WebJob:
+    """Whether a saved record is opened again and compared. Switched on, it looks for the place anew."""
+    return replace(job, reopen={**({} if c.get("on") else {"off": True}), **({"fine": f} if (f := job.reopen.get("fine")) else {})})
+
+
+def _fine(job: W.WebJob, c: dict[str, Any]) -> W.WebJob:
+    """The site is right about these fields: they are not compared any more. Without a field: the record cannot be found again, and that is fine."""
+    names = [str(n) for n in c.get("fields") or [] if n]
+    if not names:
+        return _reopen(job, {"on": False})
+    return replace(job, reopen={**job.reopen, "fine": sorted({*job.reopen.get("fine", []), *names})})
 
 
 def _check(job: W.WebJob, c: dict[str, Any]) -> W.WebJob:
