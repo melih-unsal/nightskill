@@ -140,3 +140,24 @@ async def test_an_answer_without_a_flow_is_asked_for_the_flow_once(kind, site, p
     assert "There is no flow yet" in json.dumps(provider.asked[2]["messages"][-1])
     provider.plan = ["Hello."]
     assert (await ask.Said(lambda e: None, KEYS[kind], url=provider.url + ("/v1" if kind == "openai" else "")).run("Hi"))["text"] == "Hello."
+
+
+@pytest.mark.parametrize("kind", ["anthropic", "openai"])
+async def test_the_columns_that_are_left_are_asked_by_name_and_no_value_goes_out(kind, provider):
+    job = W.WebJob(name="t", title="Hand over a deal", site="a.test", steps=[], reads=[], answer="", description="",
+                   inputs={"search": {"label": "Search", "example": "Blue Mesa"}, "who": {"label": "Salesperson", "example": "Priya Nair"}, "day": {"label": "Due Date", "example": "2027-01-05"}})
+    names, holds = ["F\u0131rsat", "Temsilci", "Not", "Tarih"], {"F\u0131rsat": "text", "Temsilci": "text", "Not": "text", "Tarih": "date"}
+
+    async def which(answer: str, names: list[str] = names, used: dict[str, str] | None = None) -> dict[str, str]:
+        provider.plan = [answer]
+        return await ask.columns(job, names, holds, {"day": "Tarih"} if used is None else used, KEYS[kind], url=provider.url + ("/v1" if kind == "openai" else ""))
+    assert await which('```json\n{"1": 1, "2": 2}\n```') == {"search": "F\u0131rsat", "who": "Temsilci"}
+    sent = json.dumps(provider.asked, ensure_ascii=False)
+    assert "Salesperson (text)" in sent and "Temsilci (text)" in sent and "Hand over a deal" in sent
+    assert not any(x in sent for x in ("Blue Mesa", "Priya", "2027", "Tarih", KEYS[kind]))
+    for wrong in ("I cannot tell.", '{"1": 9, "7": 1}', '{"1": 2, "2": 2}', '{"1": null}', "{}"):
+        assert await which(wrong) == {}
+    asked = len(provider.asked)
+    assert await which("", names=["Ada Park", "ada@example.com"]) == {}  # no head: the first row is about somebody
+    assert await which("", used={"search": "F\u0131rsat", "who": "Temsilci", "day": "Tarih"}) == {}
+    assert len(provider.asked) == asked

@@ -129,12 +129,22 @@ function Once({ flow, now, busy }: { flow: FlowType; now?: Going; busy: boolean 
 }
 
 function Rows({ flow, now, busy, table, setTable }: { flow: FlowType; now?: Going; busy: boolean; table: Table | null; setTable: (t: Table | null) => void }) {
-  const t = useText(), { bridge, table: run, stop, clear } = useStore(), [error, setError] = useState(''), [columns, setColumns] = useState<Record<string, string>>(table?.match || {}), [fixed, setFixed] = useState<Record<string, string>>({});
+  const t = useText(), { bridge, table: run, stop, clear } = useStore(), [error, setError] = useState(''), [columns, setColumns] = useState<Record<string, string>>({ ...table?.guess, ...table?.match }), [fixed, setFixed] = useState<Record<string, string>>({});
+  const [guessed, setGuessed] = useState<Record<string, string>>(table?.guess || {}), [thinking, setThinking] = useState(false), asked = useRef(0);
   const [again, setAgain] = useState(false), [blanks, setBlanks] = useState(false), [over, setOver] = useState(false);
+  /** What the names and the values leave open is asked of a small model, when there is a key. A choice that the person made in the meantime stays. */
+  const think = async (seen: Table) => {
+    const mine = ++asked.current, have = { ...seen.guess, ...seen.match };
+    if (bridge.surface !== 'desktop' || flow.inputs.every(i => have[i.name])) return;
+    setThinking(true);
+    const more = await bridge.ask<Record<string, string>>('table.guess', { flow: flow.name, path: seen.path, columns: have }).catch(() => ({}));
+    if (mine !== asked.current) return;
+    setThinking(false); setGuessed(g => ({ ...more, ...g })); setColumns(c => ({ ...more, ...c })); setTable({ ...seen, guess: { ...more, ...seen.guess } });
+  };
   const look = async (path: string) => {
     if (!path) return;
     setError('');
-    try { const seen = await bridge.ask<Table>('table.look', { flow: flow.name, path }); setColumns(seen.match); setTable(seen); clear(flow.name); } catch (e) { setError(e instanceof Error && e.message ? e.message : problemText(e, t)); }
+    try { const seen = await bridge.ask<Table>('table.look', { flow: flow.name, path }); setColumns({ ...seen.guess, ...seen.match }); setGuessed(seen.guess || {}); setTable(seen); clear(flow.name); void think(seen); } catch (e) { setError(e instanceof Error && e.message ? e.message : problemText(e, t)); }
   };
   const pick = async () => look(bridge.surface === 'desktop' ? await window.nightskill!.pickTable() : 'leads.csv');
   if (!table) return (
@@ -145,6 +155,7 @@ function Rows({ flow, now, busy, table, setTable }: { flow: FlowType; now?: Goin
       {error && <p className="wrong" role="alert">{error}</p>}
       {now?.ended && <Ended run={now.ended} flow={flow} clear={() => clear(flow.name)} />}
     </div>);
+  const isGuess = (name: string) => !!columns[name] && guessed[name] === columns[name] && !table.match[name];
   const missing = flow.inputs.some(i => !columns[i.name] && !fixed[i.name]), left = again ? table.count : table.count - table.done;
   const start = (limit = 0) => run(flow, { path: table.path, columns: Object.fromEntries(Object.entries(columns).filter(([, c]) => c)), fixed: Object.fromEntries(Object.entries(fixed).filter(([k, v]) => !columns[k] && v)), blanks, again, limit });
   const ran = now && !now.ended && now.at > 2 ? (Date.now() - now.began) / now.at * (now.of - now.at) / 1000 : 0;
@@ -156,12 +167,14 @@ function Rows({ flow, now, busy, table, setTable }: { flow: FlowType; now?: Goin
         <i><u style={{ width: `${now.of ? now.at / now.of * 100 : 0}%` }} /></i>{now.failed.slice(-3).map(f => <small key={f.row}>{f.row}: {f.detail}</small>)}</div>}
       <h3>{t('table.match')}</h3>
       {flow.inputs.map(i => <Field key={i.name} label={i.label || plain(i.name)}>
-        <select id={`col-${i.name}`} value={columns[i.name] || ''} onChange={e => setColumns({ ...columns, [i.name]: e.target.value })}>
+        <select id={`col-${i.name}`} className={isGuess(i.name) ? 'guessed' : ''} value={columns[i.name] || ''} onChange={e => setColumns({ ...columns, [i.name]: e.target.value })}>
           <option value="">{t('table.fixed')}</option>{table.columns.map(c => <option key={c}>{c}</option>)}</select>
-        {!columns[i.name] && <input aria-label={`${i.label} ${t('table.fixed')}`} value={fixed[i.name] || ''} placeholder={text(i.example)} onChange={e => setFixed({ ...fixed, [i.name]: e.target.value })} />}</Field>)}
+        {!columns[i.name] && <input aria-label={`${i.label} ${t('table.fixed')}`} value={fixed[i.name] || ''} placeholder={text(i.example)} onChange={e => setFixed({ ...fixed, [i.name]: e.target.value })} />}{isGuess(i.name) && <small>{t('table.guessed')}</small>}</Field>)}
+      {thinking && <p className="quiet" role="status">{t('table.thinking')}</p>}
       <div className="scroll"><table><thead><tr>{table.columns.map(c => <th key={c}>{c}</th>)}</tr></thead><tbody>{table.rows.slice(0, 3).map((r, n) => <tr key={n}>{table.columns.map(c => <td key={c}>{r[c]}</td>)}</tr>)}</tbody></table></div>
       {table.done > 0 && <><p className="quiet">{t('table.done', { n: table.done })}</p><Switch id="again" on={again} set={setAgain} label={t('table.again')} /></>}
       <Switch id="blanks" on={blanks} set={setBlanks} label={t('table.blanks')} />
+      {!busy && !now?.ended && flow.inputs.some(i => isGuess(i.name)) && <p className="note">{t('table.check')}</p>}
       {busy ? <Button look="main" className="wide" onClick={() => now && stop(now.run)}><Square size={16} />{t('flow.stop')}</Button> : <div className="buttons">
         <Button look="main" disabled={missing || !left} onClick={() => start()}><Play size={17} />{t('table.run', { n: left })}</Button>
         <Button disabled={missing || !left} onClick={() => start(1)}>{t('table.first')}</Button></div>}

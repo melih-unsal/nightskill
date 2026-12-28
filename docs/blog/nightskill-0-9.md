@@ -102,6 +102,13 @@ claude mcp add nightskill-teach -- nightskill teach --mcp
 - **Codex does not give up on the tests.** It waits 60 seconds for a tool; `save_tool` now answers after 40 at the
   latest, and the new `test_result` brings the rest.
 
+## 0.9.39: which column goes where
+
+- **Your choice is kept.** Say once that "Deal" goes into "Search", and the next table of that flow gets the same. A table that runs by itself does, too.
+- **It looks at the values.** You typed "Priya Nair" when you showed the job, and one column has that name in it: that column is suggested. A date goes to the only column of dates.
+- **With your key, it asks for the rest.** "Temsilci" is "Salesperson". A small model gets the names of the fields and columns, [never a row of the table](../privacy.md#when-you-use-an-ai).
+- **A guess is marked as one**, and you look at it before anything runs. When two columns could be meant, you choose.
+
 ## 0.9.38: cards, and fields that suggest names
 
 - **A card can be clicked on.** CRMs and boards show a customer or a deal as a card. Shown once in the window ("Show me"), such a click is now a step, wherever on the

@@ -79,10 +79,24 @@ After that no run needs an AI. A flow does the same steps every time.
 
 - **Run it once** and type the new values.
 - **Run it for a table.** Drop a CSV or Excel file. Each row is one run, and the result file says how each row went.
+  [How it knows which column is which](#which-column-goes-where)
 - **Run it by itself**, at the time and on the days that you choose, while the computer is on.
 - **Change it.** Click a card to change what it types, make a value one that you are asked for, or take the card out.
 - **Let it repair itself.** See below.
 - **Share it** as a link. The link has the steps and never your logins or your values. [More about links](share.md)
+
+## Which column goes where
+
+Each value that you typed while you showed the job is a field of the flow, named as the site names it. For a table the app looks for the column of each field:
+
+1. **The same name.** "due date" is "Due Date", and "Amount (USD)" is "Amount".
+2. **What you chose the last time.** Ran a table with "Deal" for "Search"? The next table of this flow gets the same.
+3. **A guess from the values.** You typed "Priya Nair", and one column has that name in it. Or you typed a date, and there is one column of dates.
+4. **A guess from the names, with your AI key.** Only when you saved a key in the app and a field is still open. A small model gets the names of the fields and columns and
+   what kind of value is in them, never a row of your table. It costs a small part of a cent.
+
+A guess is marked, so that you can look at it before anything runs. When two columns could be meant, the app leaves the choice to you. For a field you can also type
+one value that is the same for all rows. **Try the first row** does just one, to see that it is right.
 
 ## When a site changes
 

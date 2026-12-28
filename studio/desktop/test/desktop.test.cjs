@@ -30,6 +30,8 @@ test('the key is only written when it can be locked, and never goes to the windo
   assert.ok(!fs.readFileSync(path.join(folder, 'app.json'), 'utf8').includes('sk-secret-1'));
   await new Keep(folder, lock) && await answers({ engine, keep: new Keep(folder, lock) }).ask({ do: 'say', words: 'x' });
   assert.deepEqual([asked.at(-1).key, asked.at(-1).provider], ['sk-secret-1', 'anthropic']);
+  await desk.ask({ do: 'table.guess', flow: 'f' });
+  assert.equal(asked.at(-1).key, 'sk-secret-1');
   await desk.ask({ do: 'flows', key: 'x' });
   assert.equal(asked.at(-1).key, undefined);
   const open = new Keep(fresh(), { isEncryptionAvailable: () => false });
@@ -38,6 +40,9 @@ test('the key is only written when it can be locked, and never goes to the windo
   assert.ok(!fs.readFileSync(open.file, 'utf8').includes('sk-secret-2'));
   open.forgetKey();
   assert.equal(open.key(), '');
+  const before = asked.length;
+  assert.deepEqual(await answers({ engine, keep: open }).ask({ do: 'table.guess', flow: 'f' }), { ok: true, data: {} });
+  assert.equal(asked.length, before);
 });
 
 test('the system only says something about a flow that ran by itself and can be repaired', () => {

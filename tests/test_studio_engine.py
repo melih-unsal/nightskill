@@ -147,6 +147,31 @@ async def test_a_table_runs_each_row_once(app, site, home):
 
 
 @pytest.mark.usefixtures("chromium")
+async def test_the_columns_of_the_last_table_are_the_ones_of_the_next(app, site, home, monkeypatch):
+    saved(site)
+    first, second = home / "a.csv", home / "b.csv"
+    first.write_text("Kunde,Kontakt,Ort\nBo Lee,bo@example.com,Rome\n")
+    second.write_text("Kunde,Kontakt,Ort\nCy Roe,cy@example.com,Oslo\n")
+    looked = await app.ask("table.look", flow="add-a-customer", path=str(first))
+    assert looked["match"] == {} and looked["guess"] == {"email": "Kontakt"}
+    from nightskill.studio import ask
+
+    async def columns(job, names, holds, used, key, provider, model):
+        return {"name": "Kunde", "with": [names, holds["Kontakt"], used, key, provider]}
+    monkeypatch.setattr(ask, "columns", columns)
+    said = await app.ask("table.guess", flow="add-a-customer", path=str(first), columns=looked["guess"], key="k", provider="openai")
+    assert said == {"name": "Kunde", "with": [["Kunde", "Kontakt", "Ort"], "email", {"email": "Kontakt"}, "k", "openai"]}
+    await app.ask("table.run", flow="add-a-customer", path=str(first), columns={"name": "Kunde", "email": "Kontakt"})
+    looked = await app.ask("table.look", flow="add-a-customer", path=str(second))
+    assert looked["match"] == {"name": "Kunde", "email": "Kontakt"} and looked["guess"] == {}
+    ran = await app.engine.runner.table(W.load("add-a-customer"), second, {}, {}, by="schedule")
+    assert ran["status"] == "done" and [c["name"] for c in site.saved] == ["Bo Lee", "Cy Roe"]
+    await app.ask("remove", flow="add-a-customer")
+    saved(site)
+    assert (await app.ask("table.look", flow="add-a-customer", path=str(second)))["match"] == {}
+
+
+@pytest.mark.usefixtures("chromium")
 async def test_a_run_is_stopped(app, site):
     saved(site)
     job = W.load("add-a-customer")
