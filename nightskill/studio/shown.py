@@ -182,6 +182,24 @@ def tidy(events: list[dict[str, Any]]) -> list[dict[str, Any]]:
         if e["op"] == "open" and out and out[-1]["op"] == "open":
             out.pop()
         out.append(e)
+    return picked(out)
+
+
+def picked(events: list[dict[str, Any]]) -> list[dict[str, Any]]:
+    """A field that suggests something: "Pri" was typed and "Priya Nair" was picked. What was meant is the name that was picked, and
+    the site writing it into the field is not typing."""
+    out: list[dict[str, Any]] = []
+    fields: list[tuple[dict[str, Any], str]] = []
+    for e in events:
+        before = out[-1] if out else {}
+        name = str(e.get("name") or "")
+        if e["op"] == "click" and e.get("role") == "option" and before.get("op") == "type" and not before.get("secret") and name \
+                and str(before["value"]).strip().lower() in name.lower():
+            out[-1] = {**before, "value": name}
+            fields.append((before, name))
+        elif e["op"] == "type" and any(_same_field(e, f) and str(e["value"]).strip() == name for f, name in fields):
+            continue
+        out.append(e)
     return out
 
 
@@ -220,6 +238,9 @@ def locator(e: dict[str, Any], values: dict[str, str]) -> str:
     name = R.holes(e.get("name") or "", {k: v for k, v in values.items() if len(v) >= 3}) if e["op"] != "type" else e.get("name") or ""
     nth = f".nth({e['nth']})" if e.get("nth") and name == (e.get("name") or "") else ""
     frame = f"frameLocator({quoted(e['frame'])})." if e.get("frame") else ""
+    if e.get("texts"):  # a card or a line of a table: by what was typed before, when it says that, else by the text that was clicked on
+        said = next((R.holes(t, {k: v}) for k, v in values.items() for t in e["texts"] if len(v) >= 3 and t == v), name)
+        return f"{frame}{f'locator({quoted(e["box"])}).' if e.get('box') else ''}getByText({quoted(said)}, {{ exact: true }})"
     if e.get("role") and name:
         return f"{frame}getByRole({quoted(e['role'])}, {{ name: {quoted(name)}, exact: true }}){nth}"
     if e.get("css"):
@@ -249,9 +270,9 @@ def job_from(events: list[dict[str, Any]], title: str, last_text: str = "", sent
                 value = e["value"]  # the same choice every time, until the person says otherwise
             else:
                 again = next((k for k, v in values.items() if v == e["value"]), "")
-                name = again or F.input_name(e.get("name") or F.control([("locator", [e.get("css") or ""]), ("fill", [])])["label"], inputs)
+                name = again or F.input_name(e.get("label") or e.get("name") or F.control([("locator", [e.get("css") or ""]), ("fill", [])])["label"], inputs)
                 values[name] = e["value"]
-                label = (e.get("name") or name.replace("_", " ").capitalize()).rstrip(":* ")[:60]
+                label = (e.get("label") or e.get("name") or name.replace("_", " ").capitalize()).rstrip(":* .\u2026")[:60]
                 inputs.setdefault(name, {"label": label, "description": label, "example": e["value"]})
                 value = f"<<{name}>>"
             steps.append(f"await page.{locator(e, {})}.{does}({quoted(value)});")
