@@ -15,7 +15,7 @@ export type Repair = { id: string; step: number; label: string; kind: string; fr
 export type Look = Repair & { host: string; width: number; height: number; picture: string; given: Record<string, string | string[]> | null; controls: { name: string; css: string; x: number; y: number; w: number; h: number }[] };
 // What a saved record looked like when it was opened again (nightskill/reopen.py): of one run, and of the rows of a table. `is` is null when the text is not there at all.
 export type Reopened = { same: string[]; unseen: string[]; wrong: { key: string; label: string; typed: string; is: string | null }[] };
-export type ReopenedRows = { same: number; unseen: number; wrong: number; fields: Record<string, string> };
+export type ReopenedRows = { same: number; unseen: number; wrong: number; fields: Record<string, string>; rows?: { row: number; name: string; wrong: Reopened['wrong'] }[] };
 export type Mended = { was: string; now: string; front: boolean };
 export type Run = {
   id: string; flow: string; title: string; at: string; by: string; status: string; answer?: string; problem?: string; detail?: string; card?: string; seconds?: number;
