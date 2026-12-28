@@ -1,5 +1,5 @@
 import { useState } from 'react';
-import { AlarmClock, Bot, ClipboardList, Download, Laptop, MessageSquareText, MousePointerClick, Table2 } from 'lucide-react';
+import { AlarmClock, Bot, ClipboardList, Download, Laptop, MessageSquareText, MousePointerClick, Send, Table2 } from 'lucide-react';
 import { useText } from '../text';
 import { change, useSettings } from '../settings';
 import { signInForApp, useAccount } from '../account';
@@ -12,7 +12,7 @@ import { count, setAbout } from '../analytics';
 import { sampleFlow } from '../demo';
 import { when } from '../words';
 import { isOpen, newer } from '../computers';
-import { DOCS } from '../site';
+import { DOCS, SITE } from '../site';
 import { PRIVACY } from './Settings';
 import { GET_IT } from './Update';
 
@@ -23,8 +23,28 @@ const HELP = `${DOCS}app/`, DEVELOPERS = `${DOCS}developers/`;
 
 const here = /mac/i.test(navigator.platform || '') ? 'mac' : /linux/i.test(navigator.platform || '') && !/android/i.test(navigator.userAgent) ? 'ubuntu' : 'windows';
 
+// An iPad says that it is a Mac, but no Mac has a touch screen.
+export const onPhone = () => /android|iphone|ipad|ipod/i.test(navigator.userAgent) || (/mac/i.test(navigator.platform || '') && navigator.maxTouchPoints > 1);
+
+/** On a phone: the link goes to the computer of the person, by whatever they send things with. */
+function SendLink() {
+  const t = useText(), [said, setSaid] = useState('');
+  const send = async () => {
+    if (navigator.share) {
+      try { await navigator.share({ title: 'nightskill', url: SITE }); count('link_sent', { how: 'share' }); return; }
+      catch (e) { if ((e as Error)?.name === 'AbortError') return; }
+    }
+    // The browser inside another app often cannot share.
+    try { await navigator.clipboard.writeText(SITE); setSaid('web.send.copied'); count('link_sent', { how: 'copy' }); }
+    catch { setSaid('web.send.type'); }
+  };
+  return <><div className="buttons"><Button look="main" className="large" onClick={send}><Send size={19} />{t('web.send')}</Button></div>
+    <p className="open" role="status">{t(said || 'web.send.sub')}</p></>;
+}
+
 export function Get() {
   const t = useText();
+  if (onPhone()) return <SendLink />;
   if (!GET.windows && !GET.mac && !GET.ubuntu) return <p className="note">{t('web.soon')}</p>;
   const all = ([['windows', GET.windows, t('web.windows')], ['mac', GET.mac, t('web.mac')], ['ubuntu', GET.ubuntu, t('web.ubuntu')]] as const).filter(x => x[1]);
   // The one for this computer comes first.

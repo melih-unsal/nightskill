@@ -23,6 +23,7 @@ export const TILES = [
   ['Where new people heard of it', 'Their own answer at the first start.', split([event('welcome_done')], 'how_heard')],
   ['When people agreed to be counted', 'At the first start, after the first run that worked, or in the settings. Who says no is in no number here.', split([event('help_agreed')], 'when', '-90d')],
   ['From the web page to the download', '', funnel([event('app_opened', { surface: 'web' }), event('download_clicked')], 1)],
+  ['Links sent from a phone to a computer', 'Most people come by phone, and the app needs a computer.', split([event('link_sent')], 'how')],
   ['How flows are taught', 'By showing, by an assistant, or by saying it.', split([event('flow_made')], 'way')],
   ['Teaching that ended with nothing', 'Learned, nothing, or cancelled, for each way.', split([event('teach_ended', { math: 'total' })], 'result')],
   ['Say it: from the key to a flow', 'Whether asking for an own key is too much.', funnel([event('key_seen'), event('key_checked', { result: 'works' }), event('teach_ended', { way: 'say', result: 'learned' })])],
