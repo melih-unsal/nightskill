@@ -36,9 +36,9 @@
   <meta name="twitter:title" content="{{ title }}">
   <meta name="twitter:description" content="{{ description }}">
   <meta name="twitter:image" content="{{ image }}">
-  {% if config.extra.google_site_verification %}
-  <meta name="google-site-verification" content="{{ config.extra.google_site_verification }}">
-  {% endif %}
+  {% for code in config.extra.google_site_verification or [] %}
+  <meta name="google-site-verification" content="{{ code }}">
+  {% endfor %}
   {% if guide %}
   <script type="application/ld+json">
   {

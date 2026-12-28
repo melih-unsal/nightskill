@@ -73,8 +73,11 @@ extra:
       link: https://github.com/melih-unsal/nightskill
     - icon: fontawesome/brands/python
       link: https://pypi.org/project/nightskill/
-  # Paste the content value of Google Search Console's HTML tag here to verify the site.
-  google_site_verification: "FpqtxovtRRFOIKG0fgpTH1rqJ91AKjlbcnkWSkZXFvs"
+  # The content values of the HTML tags of Google Search Console. The first page of the site has them in studio/index.html.
+  google_site_verification:
+    - "FpqtxovtRRFOIKG0fgpTH1rqJ91AKjlbcnkWSkZXFvs"
+    - "ny-kW1X3j2Z0GsctPEMoCONvjgNAM7-4oRGUVX9FHVo"
+    - "lsQh9bXn9KddZLV3Eo7J_rzl00L7Q3pBN6lfi5OXONg"
 
 markdown_extensions:
   - abbr
