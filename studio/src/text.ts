@@ -41,7 +41,7 @@ const TEXT: Record<string, [string, string]> = {
   'say.cost': ['Teaching it cost {usd} with your key. Running it costs nothing.', 'Öğretmek senin anahtarınla {usd} tuttu. Çalıştırmak ücretsiz.'], 'say.noflow': ['It ended without a flow.', 'Bir akış oluşmadan bitti.'],
   'say.real': ['It really does the job once on the site. Give data that may be saved there.', 'İşi sitede gerçekten bir kez yapar. Orada kaydedilebilecek bilgiler ver.'],
 
-  'key.title': ['Your AI key', 'Yapay zekâ anahtarın'], 'key.sub': ['Only for "Say it". It is kept in the safe of your operating system and goes nowhere but to the provider.', 'Yalnızca "Söyle" için. İşletim sisteminin kasasında saklanır, sağlayıcısından başka yere gitmez.'],
+  'key.title': ['Your AI key', 'Yapay zekâ anahtarın'], 'key.sub': ['For "Say it", and to find which column of a table goes where. It is kept in the safe of your operating system and goes nowhere but to the provider.', '"Söyle" için ve tablodaki hangi sütunun nereye gideceğini bulmak için. İşletim sisteminin kasasında saklanır, sağlayıcısından başka yere gitmez.'],
   'key.paste': ['Paste a key from Anthropic, OpenAI or Google', 'Anthropic, OpenAI ya da Google anahtarını yapıştır'], 'key.save': ['Check and save', 'Kontrol et ve kaydet'], 'key.works': ['It works: {provider}, {model}', 'Çalışıyor: {provider}, {model}'],
   'key.forget': ['Remove the key', 'Anahtarı sil'], 'key.get': ['Get a key', 'Anahtar al'],
   'key.wrong_key': ['This key is not accepted. Copy it again, all of it.', 'Bu anahtar kabul edilmedi. Tamamını yeniden kopyala.'], 'key.no_credit': ['The key is right, but there is no credit on that account.', 'Anahtar doğru ama o hesapta bakiye yok.'],
