@@ -102,6 +102,15 @@ claude mcp add nightskill-teach -- nightskill teach --mcp
 - **Codex does not give up on the tests.** It waits 60 seconds for a tool; `save_tool` now answers after 40 at the
   latest, and the new `test_result` brings the rest.
 
+## 0.9.40: is it really saved?
+
+- **It opens the record again.** A site can say "Saved" and lose a field. After a job saved something, nightskill opens the record in a new tab and
+  [compares each value with what was typed](../app.md#is-it-really-saved). No model is asked, and nothing is sent.
+- **Written in another way is the same.** "2027-01-20" is "Jan 20, 2027", and "1200" is "$1,200.00".
+- **It says what it could not compare**, and when it did not find the record. Tried with a CRM that was made to lose the summary, and then to keep the old salesperson: both were
+  found in each row.
+- **You decide.** "That is fine" leaves a field out from then on. A switch, or `--no-compare`, turns it off.
+
 ## 0.9.39: which column goes where
 
 - **Your choice is kept.** Say once that "Deal" goes into "Search", and the next table of that flow gets the same. A table that runs by itself does, too.
