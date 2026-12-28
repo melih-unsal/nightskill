@@ -120,7 +120,7 @@ function Compared({ of, flow, clear }: { of: Reopened | ReopenedRows; flow: Flow
   return <>
     {rows && <>{rows.same > 0 && <p>{t('reopen.rows', { n: rows.same })}</p>}{rows.unseen > 0 && <p>{t('reopen.rows.lost', { n: rows.unseen })}</p>}
       {wrong && <p>{t('reopen.rows.wrong', { n: rows.wrong, fields: Object.values(rows.fields).map(f => f || t('reopen.record')).join(', ') })}</p>}</>}
-    {one && <>{one.wrong.map(w => <p key={w.key}>{t(!w.label ? 'reopen.nowhere' : w.is === '' ? 'reopen.empty' : w.is === null ? 'reopen.gone' : 'reopen.other', { field: w.label, is: w.is || '' })} {w.typed && t('reopen.typed', { typed: w.typed })}</p>)}
+    {one && <>{one.wrong.map(w => <p key={w.key}>{t(!w.label ? 'reopen.nowhere' : w.is === '' ? 'reopen.empty' : w.is === null ? 'reopen.gone' : bridge.surface === 'web' ? 'reopen.another' : 'reopen.other', { field: w.label, is: w.is || '' })} {w.typed && t('reopen.typed', { typed: w.typed })}</p>)}
       {one.same.length > 0 && <p>{t('reopen.same', { fields: one.same.join(', ') })}</p>}
       {!wrong && one.unseen.length > 0 && <p className="quiet">{one.same.length ? t('reopen.unseen', { fields: one.unseen.join(', ') }) : t('reopen.lost')}</p>}</>}
     {wrong && clear && bridge.surface !== 'web' && <button type="button" className="link" onClick={fine}>{t('reopen.fine')}</button>}

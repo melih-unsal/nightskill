@@ -37,7 +37,8 @@ An account is only there for the web app. It is kept at Google Firebase and hold
 - your name and e-mail address from Google
 - for each computer: its name, the app's version, and when it was last there
 - your flows: the sites they open, the names of their buttons and fields, and values that you made a fixed part of them. Not the values of the first time
-- your last 60 runs: which flow, when, and whether it worked. What a flow read is in it only when you turned that on
+- your last 60 runs: which flow, when, and whether it worked. After a record was opened again, also the names of the fields that were compared, not their
+  values. What a flow read is in it only when you turned that on
 - the times at which flows run by themselves
 - a run that you start on the web, with what you typed for it, until it is done. It is deleted after that, and after half a minute when your computer does not answer
 - when you repair a step on the web: the names of the buttons on that page, until you chose one. The picture of the page is not sent
@@ -94,7 +95,7 @@ alana ait olduğunu anlayamazsa ve kayıtlı bir anahtarın varsa o sağlayıcı
 ("tarih" gibi) gönderir. Tablonun hiçbir satırı gönderilmez. Anahtar yoksa hiçbir şey sorulmaz.
 
 **Giriş yaparsan:** hesap yalnızca web uygulaması içindir ve Google Firebase'de tutulur. İçinde adın ve e-posta adresin, bilgisayarının adı, akışların
-(açtıkları siteler, düğme ve alan adları, sabit yaptığın değerler) ve son 60 çalıştırman (hangi akış, ne zaman, oldu mu) ve
+(açtıkları siteler, düğme ve alan adları, sabit yaptığın değerler) ve son 60 çalıştırman (hangi akış, ne zaman, oldu mu; kayıt yeniden açıldıysa karşılaştırılan alanların adları, değerleri değil) ve
 kendi kendine çalışma saatlerin bulunur. Akışın okudukları yalnızca
 sen açarsan gider. Web'den başlattığın bir çalıştırmada yazdıkların iş bitince silinir. Web'de bir adımı onarırken o sayfadaki düğmelerin adları sen seçene kadar hesabından geçer, sayfanın resmi gönderilmez. nightskill'i yapanlar
 kaç hesap olduğunu ve her birinin en son ne zaman kullanıldığını da görür. Girişi Google Amerika Birleşik Devletleri'nde işler ve giriş yapılan IP adresini
