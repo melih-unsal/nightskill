@@ -216,7 +216,7 @@ function Edit({ card, flow, change, close }: { card: Card; flow: FlowType; chang
   return (
     <div className="panel edit">
       <button type="button" className="link" onClick={close}><ArrowLeft size={15} />{t('edit.back')}</button>
-      <h2>{cardTitle(card, t)}</h2>
+      <h2>{cardTitle(card, t, flow)}</h2>
       {card.items.map(i => <EditItem key={`${i.step}-${i.read ?? ''}`} card={card} item={i} flow={flow} change={change} />)}
       {card === sent && !checked && !flow.cards.some(c => c.kind === 'read') && <form onSubmit={e => { e.preventDefault(); void change([{ do: 'check', step: card.steps[card.steps.length - 1], text: proof }]); }}>
         <Field label={t('edit.check')}><input id="proof" value={proof} placeholder={t('edit.check.hint')} onChange={e => setProof(e.target.value)} /></Field><Button type="submit" disabled={!proof.trim()}>{t('edit.check.add')}</Button></form>}

@@ -61,10 +61,11 @@ async def test_a_card_and_a_picked_name_follow_the_inputs(show, deals, where):  
     assert [v["label"] for v in job.inputs.values()] == ["Search", "Owner", "Due date"]
     assert 'locator("article").getByText("<<search>>", { exact: true }).click()' in job.steps[3]
     assert sum(".fill(" in s for s in job.steps) == 3 and sum('"option"' in s for s in job.steps) == 1
-    assert "<<search>>" in [i["label"] for c in F.cards(job) for i in c["items"]]
+    assert "<<search>>" in [i.get("label") for c in F.cards(job) for i in c["items"]]
+    assert "Due date" in [i.get("label") for c in F.cards(job) for i in c["items"]]
     browser = W.Browser()
     try:
-        job.reads, job.answer = [{"step": len(job.steps) - 1, "pattern": r"^status: (?P<said>.+)$"}], "<<said>>"
+        job.reads, job.answer = [{"step": len(job.steps) - 1, "pattern": r'^status: "?(?P<said>[^"\n]+)'}], "<<said>>"
         given = {"search": "Alder Clinics: Cabinets", "owner": "Marcus Webb", "due_date": "01/07/2027"}
         assert await W.run(job, given, browser) == "Alder Clinics: Cabinets was saved for Marcus Webb, 01/07/2027, Call"
     finally:

@@ -2,19 +2,25 @@ import type { Card, Flow, Item } from './types';
 import type { T } from './text';
 
 /** A card in a person's words: a short title, and the thing it is about. */
-export function cardTitle(card: Card, t: T): string {
-  const first = card.items[0], label = first.label || '';
+export function cardTitle(card: Card, t: T, flow: Flow): string {
+  const first = card.items[0], label = pieces(first.label || '', flow).map(p => p.text).join('');
   switch (card.kind) {
     case 'open': return t('card.open', { site: siteName(first.host || '') });
     case 'fill': return card.items.length > 1 ? t('card.fill') : t(first.kind === 'choose' ? 'card.choose' : first.kind === 'tick' ? 'card.tick' : 'card.type', { label });
     case 'login': return t('card.login');
-    case 'click': return t('card.click', { label: label || '...' });
+    case 'click': return named(card, flow) ? t('card.click.input') : t('card.click', { label: label || '...' });
     case 'press': return t('card.press', { key: first.value || '' });
     case 'read': return t('card.read', { names: (first.names || []).map(plain).join(', ') });
     case 'check': return t('card.check');
     case 'hover': return t('card.hover', { label });
     default: return t(`card.${card.kind}`);
   }
+}
+
+/** The input whose value is the whole name of what is clicked on. */
+export function named(card: Card, flow: Flow): string {
+  const all = card.kind === 'click' ? pieces(card.items[0].label || '', flow) : [];
+  return all.length === 1 && all[0].input ? all[0].text : '';
 }
 
 export const plain = (name: string) => name.replace(/_/g, ' ');

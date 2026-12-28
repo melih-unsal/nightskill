@@ -86,7 +86,9 @@ def fact(job: W.WebJob, n: int) -> dict[str, Any]:
         return out | {"kind": {"evaluate": "script", "goBack": "back"}.get(does, "reload")}
     if does in ("fill", "pressSequentially"):
         m = ONE_HOLE.match(value)
-        return out | {"kind": "type", "value": value, "input": m.group(1) if m else ""}
+        name = m.group(1) if m else ""
+        nearest = str(job.inputs.get(name, {}).get("label") or "")  # of a field with two labels
+        return out | {"kind": "type", "value": value, "input": name} | ({"label": nearest} if nearest and out["label"].endswith(" " + nearest) else {})
     if does == "selectOption":
         value = str(args[0].get("label") or args[0].get("value") or "") if args and isinstance(args[0], dict) else value
         m = ONE_HOLE.match(value)

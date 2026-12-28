@@ -64,7 +64,7 @@ const TEXT: Record<string, [string, string]> = {
   'flow.start.table': ['For each row of {name}', '{name} dosyasının her satırı için'], 'flow.never': ['Not run yet', 'Henüz çalışmadı'], 'flow.end': ['Done', 'Bitti'], 'flow.end.answer': ['Tells you', 'Sana söyler'], 'flow.each': ['for each of: {name}', 'her biri için: {name}'],
 
   'card.open': ['Open {site}', '{site} sitesini aç'], 'card.fill': ['Fill in the form', 'Formu doldur'], 'card.type': ['Write {label}', '{label} alanını yaz'], 'card.choose': ['Choose {label}', '{label} seç'], 'card.tick': ['Tick {label}', '{label} kutusu'],
-  'card.login': ['Sign in', 'Giriş yap'], 'card.click': ['Click "{label}"', '"{label}" düğmesine tıkla'], 'card.press': ['Press {key}', '{key} tuşuna bas'], 'card.read': ['Read: {names}', 'Oku: {names}'], 'card.check': ['Make sure it worked', 'Olduğundan emin ol'],
+  'card.login': ['Sign in', 'Giriş yap'], 'card.click': ['Click "{label}"', '"{label}" düğmesine tıkla'], 'card.click.input': ['Click the one named', 'Adı bu olana tıkla'], 'card.press': ['Press {key}', '{key} tuşuna bas'], 'card.read': ['Read: {names}', 'Oku: {names}'], 'card.check': ['Make sure it worked', 'Olduğundan emin ol'],
   'card.hover': ['Point at {label}', '{label} üstüne gel'], 'card.script': ['Look something up in the page', 'Sayfada bir şeye bak'], 'card.back': ['Go back', 'Geri dön'], 'card.reload': ['Load the page again', 'Sayfayı yenile'],
   'card.sends': ['this changes the site', 'siteyi değiştirir'], 'card.yes': ['yes', 'evet'], 'card.no': ['no', 'hayır'], 'card.saved.login': ['your saved login', 'kayıtlı girişin'],
 
