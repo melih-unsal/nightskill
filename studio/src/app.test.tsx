@@ -13,6 +13,7 @@ import { linkCode } from './pages/Open';
 import { bareRun } from './cloud';
 import { Ended } from './pages/Flow';
 import { saved } from './pages/Home';
+import { Get, onPhone } from './pages/Web';
 import type { Flow } from './types';
 
 const files = readdirSync(__dirname, { recursive: true, encoding: 'utf8' }).filter(f => /\.tsx?$/.test(f) && !f.includes('.test.'));
@@ -349,4 +350,39 @@ it('starts in English on every computer, and keeps the language that was chosen'
   expect((await import('./settings')).settings().lang).toBe('tr');
   vi.unstubAllGlobals();
   if (kept) localStorage.setItem('ns.settings', kept); else localStorage.removeItem('ns.settings');
+});
+
+describe('the web page on a phone', () => {
+  const as = (more: object) => vi.stubGlobal('navigator', { ...navigator, language: 'en', platform: '', userAgent: '', maxTouchPoints: 0, ...more });
+  const iphone = { userAgent: 'Mozilla/5.0 (iPhone; CPU iPhone OS 18_0 like Mac OS X)', platform: 'iPhone', maxTouchPoints: 5 };
+  const press = async () => { await act(async () => { fireEvent.click(screen.getByRole('button', { name: 'Send it to my computer' })); }); };
+  const show = () => render(<Get />);
+  beforeEach(() => change({ lang: 'en' }));
+  afterEach(() => { cleanup(); vi.unstubAllGlobals(); });
+
+  it('knows a phone and a tablet from a computer', () => {
+    for (const [more, is] of [[iphone, true], [{ userAgent: 'Mozilla/5.0 (Linux; Android 15; Pixel 9)', platform: 'Linux armv8l', maxTouchPoints: 5 }, true], [{ userAgent: 'Macintosh', platform: 'MacIntel', maxTouchPoints: 5 }, true],
+      [{ userAgent: 'Macintosh', platform: 'MacIntel' }, false], [{ userAgent: 'Windows NT 10.0', platform: 'Win32', maxTouchPoints: 10 }, false], [{ userAgent: 'X11; Linux x86_64', platform: 'Linux x86_64' }, false]] as const) {
+      as(more); expect(onPhone(), JSON.stringify(more)).toBe(is);
+    }
+  });
+  it('sends the link by the share menu, and offers no file that a phone cannot open', async () => {
+    const share = vi.fn(async (_: object) => {}); as({ ...iphone, share }); show();
+    expect(screen.queryByText(/^Download/)).toBeNull();
+    await press();
+    expect(share).toHaveBeenCalledWith({ title: 'nightskill', url: 'https://nightskill.web.app/' });
+  });
+  it('copies nothing when the person closes the share menu', async () => {
+    const writeText = vi.fn(); as({ ...iphone, share: async () => { throw new DOMException('', 'AbortError'); }, clipboard: { writeText } }); show();
+    await press();
+    expect(writeText).not.toHaveBeenCalled();
+  });
+  it('copies the link where there is no share menu, and else says the address', async () => {
+    const writeText = vi.fn(async (_: string) => {}); as({ ...iphone, share: undefined, clipboard: { writeText } }); show();
+    await press();
+    expect(writeText).toHaveBeenCalledWith('https://nightskill.web.app/'); expect(screen.getByRole('status').textContent).toMatch(/^Copied/);
+    cleanup(); as({ ...iphone, share: undefined, clipboard: undefined }); show(); await press();
+    expect(screen.getByRole('status').textContent).toContain('nightskill.web.app');
+  });
+  it('is not there on a computer', () => { as({ userAgent: 'Windows NT 10.0', platform: 'Win32' }); show(); expect(screen.queryByRole('button', { name: 'Send it to my computer' })).toBeNull(); });
 });
