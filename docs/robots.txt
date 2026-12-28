@@ -1,4 +1,4 @@
 User-agent: *
 Allow: /
 
-Sitemap: https://nightskill.web.app/docs/sitemap.xml
+Sitemap: https://nightskill.web.app/sitemap.xml

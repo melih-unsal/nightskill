@@ -53,6 +53,11 @@ jobs:
           mv package/dist/mermaid.min.js studio/dist/docs/assets/
           if [ -f "$RUNNER_TEMP/app.json" ]; then cp "$RUNNER_TEMP/app.json" studio/dist/app.json; fi
           cp docs/robots.txt docs/llms.txt studio/dist/ && cp studio/dist/docs/404.html studio/dist/
+          # One list of all pages for search engines: the first page of the site and the docs.
+          python3 -c "
+          s = open('studio/dist/docs/sitemap.xml').read()
+          assert s.count('<url>') > 1
+          open('studio/dist/sitemap.xml', 'w').write(s.replace('<url>', '<url><loc>https://nightskill.web.app/</loc></url>\n    <url>', 1))"
         env:
           NO_MKDOCS_2_WARNING: "1"
           NIGHTSKILL_MEDIA: https://melih-unsal.github.io/nightskill/
