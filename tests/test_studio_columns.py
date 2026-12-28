@@ -2,7 +2,10 @@
 
 from __future__ import annotations
 
+import pytest
+
 from nightskill import web_job as W
+from nightskill.studio import columns as C
 from nightskill.studio import runs as R
 
 
@@ -25,3 +28,51 @@ def test_two_that_could_be_meant_are_left_to_the_person(tmp_path, monkeypatch) -
     assert _match(tmp_path, monkeypatch, "Price (EUR),Price (USD)", "Price") == {}
     assert _match(tmp_path, monkeypatch, "Price", "Price (EUR)", "Price (USD)") == {}
     assert _match(tmp_path, monkeypatch, "Price,Price (USD)", "Price", "Price (USD)") == {"Price": "Price", "Price (USD)": "Price (USD)"}
+
+
+HANDOVER = {"search": ("Search", "Blue Mesa Foods: Cold storage shelving"), "who": ("Salesperson", "Priya Nair"), "day": ("Due Date", "01/05/2027"), "what": ("Summary", "Go through the open questions")}
+
+
+def _job(inputs: dict[str, tuple[str, str]]) -> W.WebJob:
+    return W.WebJob(name="t", site="a.test", steps=['await page.goto("http://a.test");'], inputs={n: {"label": a, "example": e} for n, (a, e) in inputs.items()}, reads=[], answer="", description="")
+
+
+@pytest.fixture
+def look(tmp_path, monkeypatch):
+    monkeypatch.setenv("NIGHTSKILL_DATA_DIR", str(tmp_path / "data"))
+
+    def look(text: str, inputs: dict[str, tuple[str, str]] = HANDOVER) -> tuple[dict[str, str], dict[str, str]]:
+        table = tmp_path / "t.csv"
+        table.write_text(text, encoding="utf-8")
+        seen = R.look(_job(inputs), table)
+        return seen["match"], seen["guess"]
+    return look
+
+
+def test_a_guess_comes_from_the_values_that_were_typed(look) -> None:
+    rows = "Harbor Logistics,Marcus Webb,08.01.2027,Send the price list\nAlder Clinics,Priya Nair,21.01.2027,Call again\n"
+    assert look("Kunde,Zust\u00e4ndig,F\u00e4llig,Aufgabe\n" + rows) == ({}, {"who": "Zust\u00e4ndig", "day": "F\u00e4llig"})  # two texts are left, so nobody can tell
+    assert look("Deal,Salesperson,Due date,Summary\n" + rows) == ({"who": "Salesperson", "day": "Due date", "what": "Summary"}, {"search": "Deal"})
+
+
+def test_a_guess_is_not_made_when_two_could_be_meant(look) -> None:
+    assert look("Start,End\n2027-01-04,2027-01-05\n", {"day": ("Due", "2027-01-08")}) == ({}, {})
+    assert look("Owner,Helper\nPriya Nair,Priya Nair\n", {"who": ("Salesperson", "Priya Nair")}) == ({}, {})
+    assert look("Amount\n12\n", {"who": ("Salesperson", "Priya Nair")}) == ({}, {})  # the last one left, but it holds something else
+    assert look("Nr\n12\n", {"n": ("Amount", "12"), "m": ("Pieces", "3")}) == ({}, {})
+
+
+def test_what_you_chose_is_kept_for_the_next_table_until_the_flow_is_gone(look) -> None:
+    text = "Deal,Old deal,Salesperson,Due date,Summary\nA,B,C,2027-01-04,D\n"
+    assert "search" not in look(text)[0] and "search" not in look(text)[1]
+    C.remember(_job(HANDOVER), {"search": "Deal", "who": "Old deal", "gone": "Summary"})
+    assert look(text)[0] == {"search": "Deal", "who": "Old deal", "day": "Due date", "what": "Summary"}
+    assert look(text.replace("Deal,Old deal", "Name,Old name"))[0]["who"] == "Salesperson"  # a table without that column
+    C.gone("t")
+    assert "search" not in look(text)[0]
+
+
+@pytest.mark.parametrize("text, what", [("ada@example.com", "email"), ("https://a.test/x", "link"), ("2027-01-05", "date"), ("5.1.27", "date"), ("5 Jan 2027", "date"), ("Jan 5, 2027", "date"),
+                                        ("+90 532 000 00 00", "phone"), ("$ 41,200.00", "number"), ("12", "number"), ("12 %", "number"), ("40 units", "text"), ("Ada", "text"), (" ", "")])
+def test_what_a_value_is(text, what) -> None:
+    assert C.kind(text) == what
