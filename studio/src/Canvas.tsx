@@ -51,6 +51,8 @@ const guess = (card?: Card) => !card ? 60 : card.kind === 'fill' ? 64 + Math.min
 
 /** Where the cards go: from left to right, and on in the next row, in as many columns as show them largest in this box. */
 export function place(heights: number[], width: number, height: number): { spots: { x: number; y: number }[]; across: number } {
+  // A box can have no height yet, or almost none. The cards still get their places.
+  width = Math.max(width, 120); height = Math.max(height, 120);
   let best = { spots: [] as { x: number; y: number }[], across: 1 }, largest = 0;
   for (let across = 1; across <= Math.min(5, heights.length); across++) {
     const spots: { x: number; y: number }[] = [];
