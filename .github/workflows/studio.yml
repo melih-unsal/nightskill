@@ -7,6 +7,7 @@ on:
   workflow_dispatch:
     inputs:
       release: { type: boolean, default: false, description: "Give these packages to everybody, as the release app-v<version of studio/desktop/package.json>" }
+      packages: { type: string, default: "", description: "With release: the number of a finished run of this workflow on the same code. Its packages are given, and nothing is built again" }
 
 permissions:
   contents: read
@@ -17,6 +18,7 @@ concurrency:
 
 jobs:
   page:
+    if: ${{ !inputs.packages }}
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
@@ -121,17 +123,22 @@ jobs:
   # The packages that were just started and walked through, as a release of their own. The Python package keeps "latest".
   release:
     needs: app
-    if: inputs.release && github.ref == 'refs/heads/main'
+    if: ${{ !cancelled() && inputs.release && github.ref == 'refs/heads/main' && (needs.app.result == 'success' || (inputs.packages && needs.app.result == 'skipped')) }}
     runs-on: ubuntu-latest
     permissions: { contents: write, actions: write }
     steps:
       - uses: actions/checkout@v4
+      # Packages of an earlier run: all its tests passed, and what the packages are made of is the same as here.
+      - if: inputs.packages
+        env: { GH_TOKEN: "${{ github.token }}", RUN: "${{ inputs.packages }}" }
+        run: bash .github/same_code.sh "$RUN"
       - uses: actions/download-artifact@v4
-        with: { pattern: "nightskill-*", path: packages, merge-multiple: true }
+        with: { pattern: "nightskill-*", path: packages, merge-multiple: true, run-id: "${{ inputs.packages || github.run_id }}", github-token: "${{ github.token }}" }
       - env: { GH_TOKEN: "${{ github.token }}" }
         run: |
           tag=app-v$(jq -r .version studio/desktop/package.json)
           cd packages && rm -f *.appx *.blockmap && ls -l
+          for f in win-x64.exe mac-arm64.dmg mac-x64.dmg linux-amd64.deb linux-x86_64.AppImage; do test -f "nightskill-${tag#app-v}-$f"; done
           sha256sum *.exe *.dmg *.deb *.AppImage > SHA256SUMS.txt
           gh release create "$tag" *.exe *.dmg *.deb *.AppImage SHA256SUMS.txt --repo "$GITHUB_REPOSITORY" --target "$GITHUB_SHA" --latest=false \
             --title "nightskill app ${tag#app-v}" --notes-file ../studio/desktop/release.md
