@@ -21,8 +21,8 @@
 </p>
 
 <p align="center">
-  <img src="docs/videos/gym.gif" alt="A real run: Claude cancels a gym membership on the worst page for it, with a +1 year button, phone keys that move, a trick question and a button that runs away, in 218 clicks; then the app does the same for five other people in 25 seconds without AI" width="440">
-  <br><sub>The worst page to cancel a gym membership: 218 clicks for Claude, then five more people in 25 seconds without AI.<br>A real run on a demo page with made-up people, sped up where it says so. <a href="docs/videos/gym.mp4">The 36 second video</a></sub>
+  <img src="docs/videos/deals.gif" alt="A real run of the app in Odoo, a CRM: one deal is handed over by hand, with a new salesperson, a date and a next step, and the app keeps the steps as a flow of cards; then the app does the same for the other 29 deals of a sheet in 73 seconds without AI" width="440">
+  <br><sub>A salesperson leaves, and 30 deals need a new owner, a date and a next step. One by hand, then the other 29 in 73 seconds without AI.<br>A real run in a CRM (Odoo Community) with made-up deals, sped up where it says so. <a href="docs/videos/deals.mp4">The 50 second video</a></sub>
 </p>
 
 ## The app

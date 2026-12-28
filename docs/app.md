@@ -13,13 +13,13 @@ again as often as you like, without AI.
 
 ## See it work
 
-The worst page to cancel a gym membership: the year of birth goes up one click at a time, the phone keys move after every press, and the last button runs away. Claude gets
-out after 218 clicks. The app keeps what it learned and does the same for five other people in 25 seconds, without AI.
+A salesperson leaves the team, and 30 open deals need a new owner, a date and a next step. One deal is done by hand, 11 clicks and 5 fields, while the app looks on.
+Then it does the other 29 from a sheet in 73 seconds, without AI. All 30 were right in the CRM's own database afterwards.
 
-<video class="ns-video" src="../videos/gym.mp4" poster="../videos/posters/gym.jpg" controls muted loop playsinline preload="none"
-       aria-label="A real run: Claude cancels a gym membership on the worst page for it, with a +1 year button, phone keys that move, a trick question and a button that runs away, in 218 clicks; then the app does the same for five other people in 25 seconds without AI"></video>
+<video class="ns-video" src="../videos/deals.mp4" poster="../videos/posters/deals.jpg" controls muted loop playsinline preload="none"
+       aria-label="A real run of the app in Odoo, a CRM: one deal is handed over by hand, with a new salesperson, a date and a next step, and the app keeps the steps as a flow of cards; then the app does the same for the other 29 deals of a sheet in 73 seconds without AI"></video>
 
-A real run on a demo page with made-up people, sped up where the badge says so.
+A real run in a CRM (Odoo Community) with made-up deals, sped up where it says so.
 
 41 expense receipts: Claude submits the first one for $0.0013 and asks before it sends it. The app keeps the steps and submits the other 40 from a table in 12 seconds, without AI.
 
