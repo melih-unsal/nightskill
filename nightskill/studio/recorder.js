@@ -56,6 +56,13 @@
     return text(el) || tidy(el.getAttribute('title'));
   }
 
+  // Two labels for one field, one of them behind a window: the nearest is the one a person reads.
+  function label(el) {
+    if (!el.labels || el.labels.length < 2) return '';
+    const at = el.getBoundingClientRect(), far = x => { const r = x.getBoundingClientRect(); return Math.hypot(r.left - at.left, r.top - at.top); };
+    return tidy([...el.labels].filter(visible).sort((a, b) => far(a) - far(b)).map(x => x.textContent)[0]).slice(0, 60);
+  }
+
   function attribute(el) {
     for (const key of ['data-testid', 'data-test', 'data-test-id', 'data-cy']) if (el.getAttribute(key)) return `[${key}=${JSON.stringify(el.getAttribute(key))}]`;
     const id = el.id;
@@ -99,6 +106,9 @@
   }
   if (WORDS.list) return list();
 
+  // The elements in a box that hold a short text themselves.
+  const pieces = box => [...box.querySelectorAll('*')].filter(x => visible(x) && [...x.childNodes].some(n => n.nodeType === 3 && n.data.trim()) && text(x) && text(x).length <= 160);
+
   const said = new WeakMap();
   let enter = 0, last = null, reading = false;
   function typed(el) {
@@ -106,7 +116,7 @@
     const value = el.isContentEditable ? el.innerText : el.value;
     if ((said.get(el) || '') === value) return;
     said.set(el, value);
-    send({ op: 'type', value, ...about(el) });
+    send({ op: 'type', value, label: label(el), ...about(el) });
   }
 
   document.addEventListener('click', e => {
@@ -118,8 +128,12 @@
     if (!el) {  // no control by its name, but it looks like one
       let at = hit;
       while (at && at !== document.body && getComputedStyle(at).cursor === 'pointer' && at.parentElement && getComputedStyle(at.parentElement).cursor === 'pointer') at = at.parentElement;
-      const words = at && at !== document.body && getComputedStyle(at).cursor === 'pointer' ? text(at) : '';
-      if (words && words.length <= 80) send({ op: 'click', role: '', name: words, css: attribute(at), nth: 0 });
+      if (!at || at === document.body || getComputedStyle(at).cursor !== 'pointer') return;
+      const words = text(at), all = pieces(at);
+      if (all.length < 2) return void (words && words.length <= 80 && send({ op: 'click', role: '', name: words, css: attribute(at), nth: 0 }));
+      const on = all.find(x => x === hit) || at.querySelector('h1, h2, h3, h4, h5, h6, [role=heading], strong, b') || all[0];  // a card or a line of a table: by one of its texts
+      send({ op: 'click', role: '', name: text(on), css: '', nth: 0, box: ['ARTICLE', 'LI', 'TR'].includes(at.tagName) ? at.tagName.toLowerCase() : '',
+             texts: all.map(text).slice(0, 40) });
       return;
     }
     if (isField(el) || ['SELECT', 'OPTION'].includes(el.tagName)) return;
@@ -135,7 +149,9 @@
     }
     send({ op: 'click', href: el.tagName === 'A' && el.target === '_blank' ? el.href : '', submit: !!el.form && kind(el) !== 'button', ...about(el) });
   }, true);
-  document.addEventListener('focusin', e => { const now = e.composedPath()[0]; if (last && last !== now) typed(last); last = now; }, true);
+  document.addEventListener('focusin', e => { const now = e.composedPath()[0]; if (last && last !== now) typed(last); last = now;
+    if (isField(now) && kind(now) !== 'password' && !said.has(now)) said.set(now, now.isContentEditable ? now.innerText : now.value);  // what the site put there was not typed
+  }, true);
   document.addEventListener('change', e => {
     const el = e.composedPath()[0];
     if (el.tagName !== 'SELECT') return typed(el);

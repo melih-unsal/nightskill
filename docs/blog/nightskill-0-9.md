@@ -102,6 +102,13 @@ claude mcp add nightskill-teach -- nightskill teach --mcp
 - **Codex does not give up on the tests.** It waits 60 seconds for a tool; `save_tool` now answers after 40 at the
   latest, and the new `test_result` brings the rest.
 
+## 0.9.38: cards, and fields that suggest names
+
+- **A card can be clicked on.** CRMs and boards show a customer or a deal as a card. Shown once in the window ("Show me"), such a click is now a step, wherever on the
+  card it was. If the card says what you searched for, the next run clicks on the card of the next one.
+- **Fields that suggest names.** You type "Pri" and pick "Priya Nair". The flow now asks for one value, the whole name, and picks it from the list again.
+- **What the site filled in is not yours.** A field that had a value already and was only passed is not part of the flow any more.
+
 ## 0.9.37: clicks in any order
 
 - **Mixed clicks are taken apart.** An assistant does not always finish one field before the next. It may press a digit, click "+1 year" ten times, and press the next digit. The flow still
