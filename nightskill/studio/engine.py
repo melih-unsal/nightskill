@@ -18,7 +18,7 @@ from typing import Any
 
 from nightskill import web_job as W
 from nightskill.studio import flow as F
-from nightskill.studio import home, practice, repair, runs, schedule, shown
+from nightskill.studio import columns, home, practice, repair, runs, schedule, shown
 
 EXPECTED = (ValueError, KeyError, OSError)  # what a person can do something about
 
@@ -127,6 +127,7 @@ class Engine:
         jobs.path(q["flow"]).unlink()
         schedule.delete(flow=q["flow"])
         repair.gone(q["flow"])
+        columns.gone(q["flow"])
         return True
 
     # Showing it
@@ -218,6 +219,14 @@ class Engine:
 
     def do_table_look(self, q: dict[str, Any]) -> dict[str, Any]:
         return runs.look(self._job(q), Path(q["path"]))
+
+    async def do_table_guess(self, q: dict[str, Any]) -> dict[str, str]:
+        """The inputs without a column yet, asked of a small model with the person's own key. It sees names, and no row of the table."""
+        from nightskill.studio import ask
+
+        job, (names, rows) = self._job(q), runs.T.read_table(Path(q["path"]))
+        used = dict(q.get("columns") or {})
+        return await ask.columns(job, names, columns.kinds(names, rows), used, str(q["key"]), str(q.get("provider") or ""), str(q.get("model") or ""))
 
     def do_run_stop(self, q: dict[str, Any]) -> bool:
         return self.runner.stop(str(q["run"]))
