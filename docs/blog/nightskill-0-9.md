@@ -102,6 +102,10 @@ claude mcp add nightskill-teach -- nightskill teach --mcp
 - **Codex does not give up on the tests.** It waits 60 seconds for a tool; `save_tool` now answers after 40 at the
   latest, and the new `test_result` brings the rest.
 
+## 0.9.41: which rows
+
+- **After a table the app lists the rows that are not as typed**: the first value of the row, its number and the field. The first five are in the app, the result file has all.
+
 ## 0.9.40: is it really saved?
 
 - **It opens the record again.** A site can say "Saved" and lose a field. After a job saved something, nightskill opens the record in a new tab and
