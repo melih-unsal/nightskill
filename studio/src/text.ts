@@ -88,6 +88,7 @@ const TEXT: Record<string, [string, string]> = {
   'reopen.title': ['Saved, but not as you typed it', 'Kaydedildi ama yazdığın gibi değil'],
   'reopen.empty': ['{field} is empty on the site.', '{field} sitede boş.'],
   'reopen.other': ['{field} is "{is}" on the site.', '{field} sitede "{is}".'],
+  'reopen.another': ['{field} is something else on the site. Your computer says what.', '{field} sitede başka. Ne olduğu bilgisayarında yazıyor.'],
   'reopen.gone': ['I do not see {field} on the site.', '{field} sitede görünmüyor.'],
   'reopen.nowhere': ['The site said that it was saved, but the record is not there.', 'Site kaydettiğini söyledi ama kayıt orada yok.'],
   'reopen.typed': ['You typed "{typed}".', 'Sen "{typed}" yazdın.'],

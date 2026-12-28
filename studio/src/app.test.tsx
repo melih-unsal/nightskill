@@ -10,6 +10,7 @@ import { demoBridge } from './demo';
 import { StoreProvider } from './store';
 import { App } from './App';
 import { linkCode } from './pages/Open';
+import { bareRun } from './cloud';
 import { Ended } from './pages/Flow';
 import { saved } from './pages/Home';
 import type { Flow } from './types';
@@ -154,6 +155,16 @@ describe('the app', () => {
     render(<StoreProvider bridge={bridge}><Ended run={{ ...run, status: 'partly', problem: '', rows: { done: 27, unsure: 2 }, reopened: { same: 25, unseen: 2, wrong: 1, fields: { email: 'Email' } } }} flow={flow} /></StoreProvider>);
     expect(screen.getByText('1 rows are not as typed: Email. The result file says what the site has.')).toBeTruthy();
     expect(screen.getByText(/^1 rows may or may not be on the site/)).toBeTruthy();
+  });
+  it('sends the web no value that was typed or read back', async () => {
+    const reopened = { same: ['Name'], unseen: [], wrong: [{ key: 'email', label: 'Email', typed: 'bo@example.com', is: 'office@example.com' }, { key: 'note', label: 'Note', typed: 'Call Bo', is: '' }] };
+    const run = bareRun({ id: '1', flow: 'add-a-customer', title: '', at: '', by: 'you', status: 'unsure', problem: 'differs', detail: "Email is 'office@example.com', not 'bo@example.com'", given: { email: 'bo@example.com' }, reopened }, true);
+    expect(JSON.stringify(run)).not.toMatch(/example\.com|Call Bo/);
+    const demo = demoBridge(.01), flow = await demo.ask('flow', { flow: 'add-a-customer' });
+    render(<StoreProvider bridge={{ ...demo, surface: 'web' }}><Ended run={run} flow={flow} clear={() => {}} /></StoreProvider>);
+    expect(screen.getByText('Email is something else on the site. Your computer says what.')).toBeTruthy();
+    expect(screen.getByText('Note is empty on the site.')).toBeTruthy();
+    expect(screen.queryByRole('button', { name: /^That is fine/ })).toBeNull();
   });
   it('shows which columns are a guess, and asks for the rest with a key', async () => {
     const demo = demoBridge(.01), asked: any[] = [], [name, email, company] = ['name', 'email', 'company'];
