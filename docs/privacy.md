@@ -5,7 +5,7 @@ description: "What the nightskill app keeps on your computer, what an account ho
 
 # Privacy
 
-This page is about the nightskill app and its web app. It was last changed on December 27, 2026. [Turkish version below](#turkce)
+This page is about the nightskill app and its web app. It was last changed on December 28, 2026. [Turkish version below](#turkce)
 
 ## On your computer, and nowhere else
 
@@ -26,6 +26,9 @@ for you. The new version itself comes from GitHub, after you clicked Update. Bot
 
 "Say it" sends your sentence and the text of the pages that it works on to the provider of your key: Anthropic, OpenAI or Google. Their terms apply. When an
 assistant such as Claude or Cursor teaches a flow, it sees the pages it works on in the same way. Showing a job and running a flow use no AI.
+
+When you choose a table and the app cannot tell which column belongs to a field, it asks that provider, if you saved a key. It sends the name of the flow, the names
+of the open fields and of the columns that are left, and what kind of value they hold, such as "date". No row of the table is sent. Without a key nothing is asked.
 
 ## When you sign in
 
@@ -86,7 +89,9 @@ yazdıkların ve bir adımın düğmesini bulamadığı sayfanın resmi (adım o
 ve seni gösteren bir numara göndermez. Yeni sürümün kendisi sen Güncelle'ye basınca GitHub'dan gelir. İkisi de her site gibi internet bağlantının adresini görür.
 
 **Yapay zekâ kullanırsan:** "Söyle" cümleni ve üzerinde çalıştığı sayfaların metnini anahtarının sağlayıcısına (Anthropic, OpenAI ya da Google) gönderir.
-Asistanın öğretirse o da çalıştığı sayfaları görür. Göstererek öğretmek ve akış çalıştırmak yapay zekâ kullanmaz.
+Asistanın öğretirse o da çalıştığı sayfaları görür. Göstererek öğretmek ve akış çalıştırmak yapay zekâ kullanmaz. Bir tablo seçtiğinde uygulama hangi sütunun hangi
+alana ait olduğunu anlayamazsa ve kayıtlı bir anahtarın varsa o sağlayıcıya sorar: akışın adını, açık kalan alanların ve sütunların adlarını ve içlerindeki değerin türünü
+("tarih" gibi) gönderir. Tablonun hiçbir satırı gönderilmez. Anahtar yoksa hiçbir şey sorulmaz.
 
 **Giriş yaparsan:** hesap yalnızca web uygulaması içindir ve Google Firebase'de tutulur. İçinde adın ve e-posta adresin, bilgisayarının adı, akışların
 (açtıkları siteler, düğme ve alan adları, sabit yaptığın değerler) ve son 60 çalıştırman (hangi akış, ne zaman, oldu mu) ve

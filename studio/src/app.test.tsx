@@ -132,6 +132,27 @@ describe('the app', () => {
     fireEvent.click(screen.getByRole('button', { name: 'Run all 24 rows' }));
     await waitFor(() => expect(screen.getByText('24 of 24 rows done')).toBeTruthy(), { timeout: 4000 });
   });
+  it('shows which columns are a guess, and asks for the rest with a key', async () => {
+    const demo = demoBridge(.01), asked: any[] = [], [name, email, company] = ['name', 'email', 'company'];
+    (window as any).nightskill = { pickTable: async () => '/x/leads.csv', update: async () => ({ state: 'off', version: '' }), settings: async () => ({ key: 'openai', version: '1', platform: 'linux', name: 'x', startAtLogin: false }) };
+    const bridge = { ...demo, surface: 'desktop' as const, ask: async (what: string, q: any) => {
+      if (what === 'table.look') return { path: q.path, name: 'leads.csv', columns: ['Kunde', 'Email', 'Firma'], rows: [], count: 3, done: 0, match: { [email]: 'Email' }, guess: { [name]: 'Kunde' } };
+      if (what === 'table.guess') { asked.push(q); return { [company]: 'Firma' }; }
+      return demo.ask(what, q);
+    } } as ReturnType<typeof demoBridge>;
+    location.hash = '#/flow/add-a-customer'; render(<StoreProvider bridge={bridge}><App /></StoreProvider>);
+    fireEvent.click(await screen.findByRole('tab', { name: 'Table' }));
+    fireEvent.click(screen.getByText('Choose a CSV or Excel file'));
+    await waitFor(() => expect(screen.getAllByText('My guess. Is it right?').length).toBe(2));
+    expect(asked).toEqual([{ flow: 'add-a-customer', path: '/x/leads.csv', columns: { [name]: 'Kunde', [email]: 'Email' } }]);
+    const pick = (label: RegExp) => screen.getByLabelText(label, { selector: 'select' }) as HTMLSelectElement;
+    expect([pick(/^Name/).value, pick(/^Email/).value, pick(/^Company/).value]).toEqual(['Kunde', 'Email', 'Firma']);
+    expect((screen.getByRole('button', { name: 'Run all 3 rows' }) as HTMLButtonElement).disabled).toBe(false);
+    fireEvent.change(pick(/^Name/), { target: { value: 'Firma' } });
+    expect(screen.getAllByText('My guess. Is it right?').length).toBe(1);
+    expect(screen.getByText(/^Look at the columns that I guessed/)).toBeTruthy();
+    delete (window as any).nightskill;
+  });
   it('sees that a button has another name, asks, and does not ask again when that was wanted', async () => {
     const run = async () => {
       fireEvent.change(await screen.findByLabelText('First day'), { target: { value: '2027-01-04' } });

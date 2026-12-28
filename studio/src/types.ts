@@ -20,7 +20,7 @@ export type Run = {
 };
 export type Agent = { id: string; label: string; there: boolean; connected: boolean; seen: number; restart: boolean };
 export type Schedule = { id: string; flow: string; at: string; days: number[]; on: boolean; given: Record<string, string>; table: string; next: string; missed?: string };
-export type Table = { path: string; name: string; columns: string[]; rows: Record<string, string>[]; count: number; match: Record<string, string>; done: number };
+export type Table = { path: string; name: string; columns: string[]; rows: Record<string, string>[]; count: number; match: Record<string, string>; guess?: Record<string, string>; done: number };
 export type Login = { site: string; how: 'password' | 'session'; user: string; at: number };
 export type Event = { event: string } & Record<string, any>;
 

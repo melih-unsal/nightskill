@@ -17,6 +17,11 @@ function answers({ engine, keep }) {
         if (!mine) return fail('wrong_key');
         return engine.ask({ ...asked, key: mine, provider: keep.now.provider, model: keep.now.model });
       }
+      // A guess that needs a key: without one there is none, and that is no problem.
+      if (asked.do === 'table.guess') {
+        const mine = keep.key();
+        return mine ? engine.ask({ ...asked, key: mine, provider: keep.now.provider, model: keep.now.model }) : { ok: true, data: {} };
+      }
       if (asked.do === 'site.signin') return this.signIn(String(asked.site || ''));
       return engine.ask(asked);
     },
