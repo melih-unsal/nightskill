@@ -55,6 +55,9 @@ describe('the canvas', () => {
     expect(new Set(narrow.spots.map(s => s.x)).size).toBe(1);
     for (const { spots } of [wide, narrow]) for (let n = 1; n < spots.length; n++) expect(spots[n].y > spots[n - 1].y || spots[n].x > spots[n - 1].x).toBe(true);
   });
+  it('has a place for each card in a box of any size', () => {
+    for (const w of [-48, 0, 40, 300, 700]) for (const h of [-48, 0, 12, 300]) expect(place([60, 80, 80, 160, 80, 60], w, h).spots.length).toBe(6);
+  });
 });
 
 describe('counting', () => {
