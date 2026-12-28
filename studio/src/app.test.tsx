@@ -152,14 +152,19 @@ describe('the app', () => {
     fireEvent.click(screen.getByRole('button', { name: 'That is fine, do not compare it' }));
     await waitFor(() => expect(asked.slice(1)).toEqual([[{ do: 'fine', fields: ['email'] }], 'cleared']));
     cleanup();
-    render(<StoreProvider bridge={bridge}><Ended run={{ ...run, status: 'partly', problem: '', rows: { done: 27, unsure: 2 }, reopened: { same: 25, unseen: 2, wrong: 1, fields: { email: 'Email' } } }} flow={flow} /></StoreProvider>);
-    expect(screen.getByText('1 rows are not as typed: Email. The result file says what the site has.')).toBeTruthy();
+    render(<StoreProvider bridge={bridge}><Ended run={{ ...run, status: 'partly', problem: '', rows: { done: 27, unsure: 2 }, reopened: { same: 25, unseen: 2, wrong: 1, fields: { email: 'Email' }, rows: [{ row: 7, name: 'Di Fox', wrong: run.reopened.wrong }] } }} flow={flow} /></StoreProvider>);
+    expect(screen.getByText('1 of 29 rows are not as typed')).toBeTruthy();
+    expect(screen.getByText('Di Fox').closest('li')!.textContent).toBe('Di FoxRow 7. Email is empty on the site.');
+    expect(screen.getByRole('status').className).toBe('ended unsure');
     expect(screen.getByText(/^1 rows may or may not be on the site/)).toBeTruthy();
   });
   it('sends the web no value that was typed or read back', async () => {
     const reopened = { same: ['Name'], unseen: [], wrong: [{ key: 'email', label: 'Email', typed: 'bo@example.com', is: 'office@example.com' }, { key: 'note', label: 'Note', typed: 'Call Bo', is: '' }] };
     const run = bareRun({ id: '1', flow: 'add-a-customer', title: '', at: '', by: 'you', status: 'unsure', problem: 'differs', detail: "Email is 'office@example.com', not 'bo@example.com'", given: { email: 'bo@example.com' }, reopened }, true);
     expect(JSON.stringify(run)).not.toMatch(/example\.com|Call Bo/);
+    const table = bareRun({ ...run, reopened: { same: 1, unseen: 0, wrong: 1, fields: { email: 'Email' }, rows: [{ row: 7, name: 'Di Fox', wrong: reopened.wrong }] } }, true);
+    expect(JSON.stringify(table)).not.toMatch(/example\.com|Call Bo|Di Fox/);
+    expect(JSON.stringify(table)).toContain('"row":7');
     const demo = demoBridge(.01), flow = await demo.ask('flow', { flow: 'add-a-customer' });
     render(<StoreProvider bridge={{ ...demo, surface: 'web' }}><Ended run={run} flow={flow} clear={() => {}} /></StoreProvider>);
     expect(screen.getByText('Email is something else on the site. Your computer says what.')).toBeTruthy();

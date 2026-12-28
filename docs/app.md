@@ -32,20 +32,20 @@ A real run on a demo expense page with made-up receipts. The waiting is cut out,
 
 | Your computer | Download |
 | --- | --- |
-| Windows | [nightskill for Windows](https://github.com/melih-unsal/nightskill/releases/download/app-v1.0.15/nightskill-1.0.15-win-x64.exe) |
-| Mac with an Apple chip (M1 or newer) | [nightskill for Apple chips](https://github.com/melih-unsal/nightskill/releases/download/app-v1.0.15/nightskill-1.0.15-mac-arm64.dmg) |
-| Mac with an Intel chip | [nightskill for Intel](https://github.com/melih-unsal/nightskill/releases/download/app-v1.0.15/nightskill-1.0.15-mac-x64.dmg) |
-| Ubuntu | [nightskill for Ubuntu](https://github.com/melih-unsal/nightskill/releases/download/app-v1.0.15/nightskill-1.0.15-linux-amd64.deb) |
-| Another Linux | [nightskill as an AppImage](https://github.com/melih-unsal/nightskill/releases/download/app-v1.0.15/nightskill-1.0.15-linux-x86_64.AppImage) |
+| Windows | [nightskill for Windows](https://github.com/melih-unsal/nightskill/releases/download/app-v1.0.16/nightskill-1.0.16-win-x64.exe) |
+| Mac with an Apple chip (M1 or newer) | [nightskill for Apple chips](https://github.com/melih-unsal/nightskill/releases/download/app-v1.0.16/nightskill-1.0.16-mac-arm64.dmg) |
+| Mac with an Intel chip | [nightskill for Intel](https://github.com/melih-unsal/nightskill/releases/download/app-v1.0.16/nightskill-1.0.16-mac-x64.dmg) |
+| Ubuntu | [nightskill for Ubuntu](https://github.com/melih-unsal/nightskill/releases/download/app-v1.0.16/nightskill-1.0.16-linux-amd64.deb) |
+| Another Linux | [nightskill as an AppImage](https://github.com/melih-unsal/nightskill/releases/download/app-v1.0.16/nightskill-1.0.16-linux-x86_64.AppImage) |
 
 It needs Chrome or Edge, which most computers have. This first version is not signed by Microsoft or Apple yet, so the computer asks once if you trust it:
 
 - **Windows:** choose "More info", then "Run anyway".
 - **Mac:** open it once and close the message. Then go to System Settings, Privacy & Security, scroll down and choose "Open Anyway".
 - **Ubuntu:** open the file and choose "Install". If nothing opens, type this in a terminal:
-  `cp ~/Downloads/nightskill-1.0.15-linux-amd64.deb /tmp && sudo apt install /tmp/nightskill-1.0.15-linux-amd64.deb`
+  `cp ~/Downloads/nightskill-1.0.16-linux-amd64.deb /tmp && sudo apt install /tmp/nightskill-1.0.16-linux-amd64.deb`
 
-[All files and their checksums](https://github.com/melih-unsal/nightskill/releases/tag/app-v1.0.15)
+[All files and their checksums](https://github.com/melih-unsal/nightskill/releases/tag/app-v1.0.16)
 
 ## New versions
 
@@ -106,7 +106,7 @@ with what was typed. A date, a number or a phone number may be written in anothe
 ![Saved, but not as you typed it: the summary is not on the site](screenshots/app-reopened.png)
 
 - **As typed:** the run says which fields were compared.
-- **Something else:** the run ends as "not sure" and says what the site has. In a table that row is marked, the result file says why, and it is not sent a second time.
+- **Something else:** the run ends as "not sure" and says what the site has. In a table the app lists those rows, the result file says why for each, and none is sent a second time.
 - **Not found again:** some sites have no page for what was sent, such as a contact form. The app says that nothing was compared, and after two runs it stops looking.
 
 Some differences only show after two good runs of the flow, when nightskill knows where each value is on the page. If the same text was on that page

@@ -2,7 +2,7 @@ import { deleteApp, initializeApp, type FirebaseApp, type FirebaseOptions } from
 import { GoogleAuthProvider, browserLocalPersistence, connectAuthEmulator, deleteUser, getAuth, indexedDBLocalPersistence, initializeAuth, inMemoryPersistence, onAuthStateChanged, reauthenticateWithCredential, reauthenticateWithPopup,
   signInWithCredential, signInWithPopup, signOut, type Auth, type User } from 'firebase/auth';
 import { collection, connectFirestoreEmulator, deleteDoc, doc, getDocs, getFirestore, onSnapshot, serverTimestamp, setDoc, addDoc, updateDoc, type Firestore, type Timestamp } from 'firebase/firestore';
-import type { Bridge, Event, Flow, Look, Reopened, Run, Schedule } from './types';
+import type { Bridge, Event, Flow, Look, Reopened, ReopenedRows, Run, Schedule } from './types';
 import { Problem } from './types';
 import { HEARTBEAT } from './computers';
 
@@ -51,7 +51,8 @@ export const bare = (flow: Flow): Flow => ({ ...flow, last: null, inputs: flow.i
 export function bareRun(run: Run, answers: boolean): Run {
   const { id, flow, title, at, by, status, seconds, problem, rows, card, answer, repaired, reopened: r } = run;
   // What was typed stays on the computer: only the names of the fields go along.
-  const reopened = !r ? undefined : typeof r.same === 'number' ? r : { ...r, wrong: (r as Reopened).wrong.map(w => ({ key: w.key, label: w.label, typed: '', is: w.is ? '...' : w.is })) };
+  const bareWrong = (all: Reopened['wrong']) => all.map(w => ({ key: w.key, label: w.label, typed: '', is: w.is ? '...' : w.is }));
+  const reopened = !r ? undefined : typeof r.same === 'number' ? { ...r, rows: (r as ReopenedRows).rows?.map(x => ({ row: x.row, name: '', wrong: bareWrong(x.wrong) })) } : { ...r, wrong: bareWrong((r as Reopened).wrong) };
   return JSON.parse(JSON.stringify({ id, flow, title, at, by, status, seconds, problem, rows, card, repaired, reopened, answer: answers ? answer?.slice(0, 2000) : undefined }));
 }
 

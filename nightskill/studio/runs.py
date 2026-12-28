@@ -81,6 +81,8 @@ def clear() -> None:
 
 # Running ---------------------------------------------------------------------------------------------------------------
 
+SHOWN = 20  # so many rows that differ are told one by one
+
 
 class Runner:
     """One hidden browser for the runs one after the other. A run that is watched has a window of its own."""
@@ -191,7 +193,7 @@ class Runner:
                 for r in early:
                     journal.note(r, "done", "it was there already")
         left = T.todo(ready, journal, unsure, limit)
-        broken, now, mended, compared = [None], [job], [], {"same": 0, "unseen": 0, "wrong": 0, "fields": {}}  # the page of a step that did not work, the flow as repaired by now, and what was repaired
+        broken, now, mended, compared = [None], [job], [], {"same": 0, "unseen": 0, "wrong": 0, "fields": {}, "rows": []}  # the page of a step that did not work, the flow as repaired by now, and what was repaired
 
         class InHere:
             """A row runs in the engine's own browser, so the app needs no Python next to it."""
@@ -224,11 +226,15 @@ class Runner:
                     if seen:
                         compared["wrong" if seen["wrong"] else "same" if seen["same"] else "unseen"] += 1
                         compared["fields"] |= {w["key"]: w["label"] for w in seen["wrong"]}
+                        if seen["wrong"] and len(compared["rows"]) < SHOWN:
+                            compared["rows"].append({"row": 0, "name": next((v for v in values.values() if v), "")[:120], "wrong": seen["wrong"]})
 
             def close(self) -> None:
                 pass
 
         def said(row: T.Row, what: dict[str, str]) -> None:
+            if compared["rows"] and not compared["rows"][-1]["row"]:
+                compared["rows"][-1]["row"] = row.line
             loop.call_soon_threadsafe(self.tell, {"event": "table", "run": run, "flow": job.name, "row": row.line, "status": what["status"], "detail": what.get("detail", "")[:300],
                                                   "answer": what.get("result", "")[:300], "at": left.index(row) + 1, "of": len(left)})
         self.now[run] = stop
@@ -248,7 +254,7 @@ class Runner:
             for _, status, _, _ in T.outcome(ready, journal):
                 counts[status] = counts.get(status, 0) + 1
             entry |= {"rows": counts, "now": report.ran, "result": str(result)}
-            if any(compared.values()):
+            if any(compared.values()):  # rows that differ are in the result file, the first of them also here
                 entry["reopened"] = compared
             if report.stopped:
                 entry |= {"status": "stopped", "detail": "" if report.stopped == "stopped by you" else report.stopped}

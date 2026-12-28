@@ -82,18 +82,18 @@ export function days(these: number[], t: T) {
 
 /** The end of a run in a sentence, and what to do next. */
 export function Ended({ run, flow, clear }: { run: Run; flow: FlowType; clear?: () => void }) {
-  const t = useText(), { bridge, tell, load } = useStore(), good = run.status === 'done' || run.status === 'partly', rows = run.rows;
+  const t = useText(), { bridge, tell, load } = useStore(), rows = run.rows;
   const kind = run.problem || 'other', [waiting, setWaiting] = useState(false);
-  const again = run.reopened, wrong = again && typeof again.wrong === 'number' ? again.wrong : 0, differs = kind === 'differs' && run.status === 'unsure';
+  const again = run.reopened, wrong = again && typeof again.wrong === 'number' ? again.wrong : 0, good = run.status === 'done' || run.status === 'partly', differs = kind === 'differs' && run.status === 'unsure';
   const all = rows ? Object.values(rows).reduce((a, b) => a + b, 0) : 0, unsure = Math.max(0, (rows?.unsure || 0) - wrong);
   return (
-    <div className={`ended ${run.status}`} role="status">
-      <header>{good ? <Check size={20} /> : <TriangleAlert size={20} />}<b>{t(differs ? 'reopen.title' : `run.${run.status}`)}</b>{!!run.seconds && <small>{t('run.took', { time: duration(run.seconds, t) })}</small>}
+    <div className={`ended ${wrong ? 'unsure' : run.status}`} role="status">
+      <header>{good && !wrong ? <Check size={20} /> : <TriangleAlert size={20} />}<b>{t(wrong && good ? 'reopen.rows.title' : differs ? 'reopen.title' : `run.${run.status}`, { n: wrong, all })}</b>{!!run.seconds && <small>{t('run.took', { time: duration(run.seconds, t) })}</small>}
         {clear && <button type="button" className="icon" aria-label={t('ok.close')} onClick={clear}><X size={16} /></button>}</header>
       {run.answer && good && <p className="answer">{run.answer}</p>}
       {run.repaired?.map((m, n) => <p key={n}>{t(m.front ? 'repair.did.front' : 'repair.did', { was: plainLabel(m.was, flow, t), now: m.now })}</p>)}
       {!!run.repaired?.length && clear && <button type="button" className="link" onClick={async () => { try { await bridge.ask('repair.undo', { flow: flow.name }); count('step_repaired', { how: 'taken_back' }); clear(); await load(); } catch (e) { tell(problemText(e, t)); } }}>{t('repair.undo')}</button>}
-      {rows && <p>{t('run.rows', { done: rows.done || 0, all })}</p>}
+      {rows && (!wrong || (rows.done || 0) + wrong !== all) && <p>{t('run.rows', { done: rows.done || 0, all })}</p>}
       {again && <Compared of={again} flow={flow} clear={clear} />}
       {unsure > 0 && <p>{t('table.unsure', { n: unsure })}</p>}
       {run.result && bridge.surface === 'desktop' && <Button onClick={() => window.nightskill!.open(run.result!)}><FileSpreadsheet size={16} />{t('table.result')}</Button>}
@@ -116,11 +116,13 @@ function Compared({ of, flow, clear }: { of: Reopened | ReopenedRows; flow: Flow
   const t = useText(), { bridge, tell, load } = useStore();
   const rows = typeof of.same === 'number' ? of as ReopenedRows : null, one = rows ? null : of as Reopened;
   const fields = rows ? Object.keys(rows.fields) : one!.wrong.map(w => w.key), wrong = rows ? rows.wrong > 0 : one!.wrong.length > 0;
+  const shown = rows?.rows?.slice(0, 5) || [], has = (w: Reopened['wrong'][number]) => t(!w.label ? 'reopen.nowhere' : w.is === '' ? 'reopen.empty' : w.is === null ? 'reopen.gone' : bridge.surface === 'web' ? 'reopen.another' : 'reopen.other', { field: w.label, is: w.is || '' });
   const fine = async () => { try { await bridge.ask('change', { flow: flow.name, changes: [{ do: 'fine', fields }] }); clear?.(); await load(); } catch (e) { tell(problemText(e, t)); } };
   return <>
     {rows && <>{rows.same > 0 && <p>{t('reopen.rows', { n: rows.same })}</p>}{rows.unseen > 0 && <p>{t('reopen.rows.lost', { n: rows.unseen })}</p>}
-      {wrong && <p>{t('reopen.rows.wrong', { n: rows.wrong, fields: Object.values(rows.fields).map(f => f || t('reopen.record')).join(', ') })}</p>}</>}
-    {one && <>{one.wrong.map(w => <p key={w.key}>{t(!w.label ? 'reopen.nowhere' : w.is === '' ? 'reopen.empty' : w.is === null ? 'reopen.gone' : bridge.surface === 'web' ? 'reopen.another' : 'reopen.other', { field: w.label, is: w.is || '' })} {w.typed && t('reopen.typed', { typed: w.typed })}</p>)}
+      {shown.length > 0 && <ul>{shown.map(r => <li key={r.row}><b>{r.name || t('reopen.row', { row: r.row })}</b><span>{r.name && `${t('reopen.row', { row: r.row })}. `}{r.wrong.map(has).join(' ')}</span></li>)}</ul>}
+      {rows.wrong > shown.length && shown.length > 0 && <p>{t('reopen.rows.more', { n: rows.wrong - shown.length })}</p>}</>}
+    {one && <>{one.wrong.map(w => <p key={w.key}>{has(w)} {w.typed && t('reopen.typed', { typed: w.typed })}</p>)}
       {one.same.length > 0 && <p>{t('reopen.same', { fields: one.same.join(', ') })}</p>}
       {!wrong && one.unseen.length > 0 && <p className="quiet">{one.same.length ? t('reopen.unseen', { fields: one.unseen.join(', ') }) : t('reopen.lost')}</p>}</>}
     {wrong && clear && bridge.surface !== 'web' && <button type="button" className="link" onClick={fine}>{t('reopen.fine')}</button>}

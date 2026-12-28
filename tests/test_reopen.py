@@ -272,7 +272,8 @@ async def test_the_app_tells_what_the_site_kept(crm, tmp_path):
         table = tmp_path / "t.csv"
         table.write_text("Name,Email,Due,Budget,Note\n" + "".join(",".join(person(n)[k] for k in INPUTS) + "\n" for n in (1, 2, 3)))
         ran = await runner.table(W.load("add"), table, {}, {})
-        assert ran["rows"] == {"done": 2, "unsure": 1} and ran["reopened"] == {"same": 2, "unseen": 0, "wrong": 1, "fields": {"email": "Email"}}
+        assert ran["rows"] == {"done": 2, "unsure": 1} and ran["reopened"] == {"same": 2, "unseen": 0, "wrong": 1, "fields": {"email": "Email"},
+                                                                             "rows": [{"row": 2, "name": "Di Fox", "wrong": [{"key": "email", "label": "Email", "typed": "di@example.com", "is": ""}]}]}
         lines = Path(ran["result"]).read_text(encoding="utf-8-sig").splitlines()
         assert "done,\"Opened again on the site, as typed: Name, Email" in lines[1] and "unsure,\"it was saved, but opened again the site has something else: Email is empty, not 'di@example.com'\"" in lines[2]
         assert len(crm.records) == 4
