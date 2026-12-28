@@ -21,8 +21,8 @@
 </p>
 
 <p align="center">
-  <img src="docs/videos/deals.gif" alt="A real run of the app in Odoo, a CRM: one deal is handed over by hand, with a new salesperson, a date and a next step, and the app keeps the steps as a flow of cards; then the app does the same for the other 29 deals of a sheet in 73 seconds without AI" width="440">
-  <br><sub>A salesperson leaves, and 30 deals need a new owner, a date and a next step. One by hand, then the other 29 in 73 seconds without AI.<br>A real run in a CRM (Odoo Community) with made-up deals, sped up where it says so. <a href="docs/videos/deals.mp4">The 50 second video</a></sub>
+  <img src="docs/videos/nightskill-app.gif" alt="A real run of the app from the start: get the app, say which website, hand over one deal in a CRM by hand while the app looks on; the steps become a flow of cards; a sheet is dropped in, and the app does the other 28 deals in about 2 minutes without AI and opens each one again to compare it with the sheet" width="440">
+  <br><sub>From the download to a finished list: do one deal by hand, drop in the sheet, and the app does the other 28 in about 2 minutes, without AI. Then it opens each one again to check it.<br>A real run in a CRM (Odoo Community) with made-up deals, sped up where it says so. <a href="docs/videos/nightskill-app.mp4">The 41 second video</a>, <a href="docs/videos/deals.mp4">another run</a></sub>
 </p>
 
 ## The app
