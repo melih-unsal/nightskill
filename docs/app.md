@@ -13,7 +13,15 @@ again as often as you like, without AI.
 
 ## See it work
 
-A salesperson leaves the team, and 30 open deals need a new owner, a date and a next step. One deal is done by hand, 11 clicks and 5 fields, while the app looks on.
+From the download to a finished list, in a video of 41 seconds: say which website, do one deal by hand, drop in the sheet. The app does the other 28 in about 2 minutes, without AI,
+and opens each one again to compare it with the sheet.
+
+<video class="ns-video" src="../videos/nightskill-app.mp4" poster="../videos/posters/nightskill-app.jpg" controls muted loop playsinline preload="none"
+       aria-label="A real run of the app from the start: get the app, say which website, hand over one deal in a CRM by hand while the app looks on; the steps become a flow of cards; a sheet is dropped in, and the app does the other 28 deals in about 2 minutes without AI and opens each one again to compare it with the sheet"></video>
+
+A real run in a CRM (Odoo Community) with made-up deals, sped up where it says so.
+
+The same job with a clock on it. A salesperson leaves the team, and 30 open deals need a new owner, a date and a next step. One deal is done by hand, 11 clicks and 5 fields, while the app looks on.
 Then it does the other 29 from a sheet in 73 seconds, without AI. All 30 were right in the CRM's own database afterwards.
 
 <video class="ns-video" src="../videos/deals.mp4" poster="../videos/posters/deals.jpg" controls muted loop playsinline preload="none"
