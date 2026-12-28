@@ -5,7 +5,7 @@ import { ALL, texts } from './text';
 import { place } from './Canvas';
 import { clean, count, setAbout, siteKind, EVENTS } from './analytics';
 import { change, settings } from './settings';
-import { cardTitle, pieces } from './words';
+import { cardTitle, named, pieces } from './words';
 import { demoBridge } from './demo';
 import { StoreProvider } from './store';
 import { App } from './App';
@@ -35,7 +35,11 @@ describe('words', () => {
   });
   it('names a card and shows its inputs', async () => {
     const flow = await demoBridge(0).ask('flow', { flow: 'add-a-customer' });
-    expect(flow.cards.map((c: any) => cardTitle(c, texts('en')))).toEqual(['Open crm.example.com', 'Sign in', 'Click "New customer"', 'Fill in the form', 'Click "Save"', 'Make sure it worked']);
+    expect(flow.cards.map((c: any) => cardTitle(c, texts('en'), flow))).toEqual(['Open crm.example.com', 'Sign in', 'Click "New customer"', 'Fill in the form', 'Click "Save"', 'Make sure it worked']);
+    const click = (label: string): any => ({ id: 'c', kind: 'click', steps: [0], items: [{ step: 0, kind: 'click', label }] });
+    expect(cardTitle(click('<<name>>'), texts('en'), flow)).toBe('Click the one named');
+    expect([named(click('<<name>>'), flow), named(click('Delete <<name>>'), flow), named(click('Save'), flow)]).toEqual(['Name', '', '']);
+    expect(cardTitle(click('Delete <<name>>'), texts('en'), flow)).toBe('Click "Delete Name"');
     expect(pieces('<<name>> was added', flow)).toEqual([{ text: 'Name', input: true }, { text: ' was added', input: false }]);
   });
 });

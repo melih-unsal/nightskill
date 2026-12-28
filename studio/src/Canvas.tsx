@@ -2,7 +2,7 @@ import { useEffect, useRef, useState } from 'react';
 import { Background, BackgroundVariant, Controls, Handle, Position, ReactFlow, ReactFlowProvider, useReactFlow, type Edge, type Node, type NodeChange, type NodeProps } from '@xyflow/react';
 import { ArrowLeft, Check, CirclePlay, Clock, CornerDownLeft, Eye, Flag, Globe, KeyRound, MousePointerClick, PencilLine, RefreshCw, ShieldCheck, Sparkles, Table2, X, type LucideIcon } from 'lucide-react';
 import type { Card, Flow, Item } from './types';
-import { cardTitle, pieces, plain, secretItem, siteName } from './words';
+import { cardTitle, named, pieces, plain, secretItem, siteName } from './words';
 import { useText, type T } from './text';
 
 export const ICONS: Record<string, LucideIcon> = { open: Globe, login: KeyRound, fill: PencilLine, click: MousePointerClick, press: CornerDownLeft, read: Eye, check: ShieldCheck, script: Sparkles, hover: MousePointerClick, back: ArrowLeft, reload: RefreshCw };
@@ -25,6 +25,7 @@ function Body({ card, flow, t }: { card: Card; flow: Flow; t: T }) {
     <dl>{card.items.slice(0, 6).map(i => <div key={i.step}><dt>{i.label || plain(i.input || '')}</dt><dd><Value item={i} flow={flow} t={t} /></dd></div>)}
       {card.items.length > 6 && <div><dt>+{card.items.length - 6}</dt></div>}</dl>);
   if (card.kind === 'check') return <p>{pieces(first.value || '', flow).map((p, n) => p.input ? <b key={n}>{p.text}</b> : p.text)}</p>;
+  if (named(card, flow)) return <p><b>{named(card, flow)}</b></p>;
   if (card.sends) return <p className="sends">{t('card.sends')}</p>;
   return null;
 }
@@ -36,7 +37,7 @@ function Step({ data }: NodeProps<Node<Data>>) {
   return (
     <div className={`node ${card?.kind || (trigger ? 'trigger' : 'end')} ${data.lit} ${data.chosen ? 'chosen' : ''}`}>
       <Handle type="target" position={data.rows ? Position.Left : Position.Top} />
-      <header><i><Icon size={17} strokeWidth={2.2} /></i><h3>{card ? cardTitle(card, t) : trigger ? trigger.text : t(end ? 'flow.end.answer' : 'flow.end')}</h3>
+      <header><i><Icon size={17} strokeWidth={2.2} /></i><h3>{card ? cardTitle(card, t, flow) : trigger ? trigger.text : t(end ? 'flow.end.answer' : 'flow.end')}</h3>
         {data.lit === 'done' && <Check className="mark" size={18} />}{data.lit === 'failed' && <X className="mark" size={18} />}</header>
       {card ? <Body card={card} flow={flow} t={t} /> : end ? <p>{pieces(end, flow).map((p, n) => p.input ? <b key={n}>{p.text}</b> : p.text)}</p> : null}
       {card?.loop && <footer>{t('flow.each', { name: flow.inputs.find(i => i.name === card.loop)?.label || plain(card.loop) })}</footer>}
@@ -114,5 +115,5 @@ export const Canvas = (props: Props) => <ReactFlowProvider><Inner {...props} /><
 /** The same flow as a row of small signs. */
 export function Strip({ flow }: { flow: Flow }) {
   const t = useText();
-  return <span className="strip" aria-hidden="true">{flow.cards.slice(0, 7).map(c => { const Icon = ICONS[c.kind] || Sparkles; return <i key={c.id} className={c.kind} title={cardTitle(c, t)}><Icon size={13} strokeWidth={2.4} /></i>; })}</span>;
+  return <span className="strip" aria-hidden="true">{flow.cards.slice(0, 7).map(c => { const Icon = ICONS[c.kind] || Sparkles; return <i key={c.id} className={c.kind} title={cardTitle(c, t, flow)}><Icon size={13} strokeWidth={2.4} /></i>; })}</span>;
 }
