@@ -103,6 +103,11 @@ one value that is the same for all rows. **Try the first row** does just one, to
 A site can say "Saved" and lose a field. So after a flow saved something, nightskill opens the record again in a new tab, fresh from the site, and compares each value
 with what was typed. A date, a number or a phone number may be written in another way. No AI is asked.
 
+<video class="ns-video" src="../videos/saved.mp4" poster="../videos/posters/saved.jpg" controls muted loop playsinline preload="none"
+       aria-label="A real run of the app in Odoo, a CRM that was made to lose one field: nightskill fills in a deal, opens it again in a new tab, compares it with what was typed and says that the summary is not there; then it does a sheet of 27 deals and lists the 3 that are not as typed"></video>
+
+A real run in a CRM (Odoo Community) with made-up deals. For this test the CRM was made to lose the summary of some of them.
+
 ![Saved, but not as you typed it: the summary is not on the site](screenshots/app-reopened.png)
 
 - **As typed:** the run says which fields were compared.

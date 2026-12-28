@@ -105,6 +105,7 @@ claude mcp add nightskill-teach -- nightskill teach --mcp
 ## 0.9.41: which rows
 
 - **After a table the app lists the rows that are not as typed**: the first value of the row, its number and the field. The first five are in the app, the result file has all.
+- [A video of it](../app.md#is-it-really-saved): 27 deals in a CRM that loses a field now and then, and the 3 that it lost.
 
 ## 0.9.40: is it really saved?
 
