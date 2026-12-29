@@ -8,12 +8,14 @@ from __future__ import annotations
 import json
 import re
 import unicodedata
+from collections.abc import Callable
 from dataclasses import replace
 from typing import Any
-from urllib.parse import urlparse
+from urllib.parse import quote, urlparse
 
 from nightskill import web_job as W
 from nightskill.js_steps import Regex, parse
+from nightskill.studio import reading as R
 
 ONE_HOLE = re.compile(r"^<<\s*([\w.]+)\s*>>$")
 
@@ -249,12 +251,28 @@ def _value(job: W.WebJob, c: dict[str, Any]) -> W.WebJob:
     f = fact(job, n)
     if f["kind"] == "tick":
         line = job.steps[n][:job.steps[n].rindex(".")]
-        return _tidy_inputs(replace(job, steps=[*job.steps[:n], f"{line}.{'check' if W.ticked(value) else 'uncheck'}();", *job.steps[n + 1:]]))
+        return _settled(replace(job, steps=[*job.steps[:n], f"{line}.{'check' if W.ticked(value) else 'uncheck'}();", *job.steps[n + 1:]]), f.get("input", ""), value)
     if f["kind"] not in ("type", "choose") or f.get("input", "").startswith("login.") or f.get("how") == "keys":
         raise FlowError("this step has no text to change")
     if "<<" in value:
         raise FlowError("a text cannot have << in it")
-    return _tidy_inputs(replace(job, steps=[*job.steps[:n], _with_value(job.steps[n], value), *job.steps[n + 1:]]))
+    return _settled(replace(job, steps=[*job.steps[:n], _with_value(job.steps[n], value), *job.steps[n + 1:]]), f.get("input", ""), value)
+
+
+def _settled(job: W.WebJob, name: str, value: str) -> W.WebJob:
+    """An input that no field takes any more has one value: it is written wherever the job still has the name of it."""
+    if not name or any(fact(job, n).get("input") == name for n in range(len(job.steps))):
+        return _tidy_inputs(job)
+
+    def put(text: str, change: Callable[[str], str]) -> str:
+        return W.HOLE.sub(lambda m: change(W.FILTERS[m.group(2)](value) if m.group(2) else value) if m.group(1) == name else m.group(), text)
+
+    def in_step(line: str) -> str:
+        address = parse(line)[0][0] == "goto"
+        return put(line, lambda v: json.dumps(quote(v, safe="%") if address else v, ensure_ascii=False)[1:-1])
+    reads = [{**r, "pattern": put(r["pattern"], R.loose), **({"else": [put(p, R.loose) for p in r["else"]]} if r.get("else") else {}),
+              **{k: put(str(r[k]), str) for k in ("limit", "after", "until") if r.get(k)}} for r in job.reads]
+    return _tidy_inputs(replace(job, steps=[in_step(s) for s in job.steps], reads=reads, answer=put(job.answer, str), line=put(job.line, str)))
 
 
 def _make_input(job: W.WebJob, c: dict[str, Any]) -> W.WebJob:
@@ -270,7 +288,11 @@ def _make_input(job: W.WebJob, c: dict[str, Any]) -> W.WebJob:
         line = _with_value(job.steps[n], f"<<{name}>>")
     steps = [*job.steps[:n], line, *job.steps[n + 1:]]
     label = " ".join(str(c.get("label") or f["label"] or name).split())[:60]
-    return replace(job, steps=steps, inputs={**job.inputs, name: {"label": label, "description": label, "example": f["value"], **({"options": o} if (o := job.choices.get(f["label"])) else {})}})
+    first = {m.group(1): k for k in reversed(range(len(steps))) for m in W.HOLE.finditer(steps[k])}  # asked for in the order of the form
+    made = {**job.inputs, name: {"label": label, "description": label, "example": f["value"], **({"options": o} if (o := job.choices.get(f["label"])) else {})}}
+    # What the page has to say can have it in it: "Ada Park was added".
+    reads = [r if "(?P<" in r["pattern"] or f["kind"] == "tick" else {**r, "pattern": R.holes(r["pattern"], {name: f["value"]}, True)} for r in job.reads]
+    return replace(job, steps=steps, reads=reads, inputs=dict(sorted(made.items(), key=lambda kv: first.get(kv[0], len(steps)))))
 
 
 def _label(job: W.WebJob, c: dict[str, Any]) -> W.WebJob:

@@ -239,3 +239,14 @@ def test_the_steps_of_a_list_belong_to_the_same_card():
 
 def test_titles_become_names():
     assert F.slug("M\u00fc\u015fteri ekle: \u0130stanbul!") == "musteri-ekle-istanbul" and F.slug("???") == "flow"
+
+
+def test_a_field_that_stays_the_same_is_not_asked_for_anywhere():
+    job = W.WebJob(name="t", title="T", description="", site="x.test", acts=True, answer="<<who>> is in", inputs={"who": {"label": "Name", "example": "Ada Park"}, "mail": {"label": "Mail", "example": "a@x.test"}},
+                   steps=['await page.goto("https://x.test/new?of=<<who>>");', 'await page.getByLabel("Name").fill("<<who>>");', 'await page.getByLabel("Mail").fill("<<mail>>");'],
+                   reads=[{"step": 2, "pattern": "Customer <<who>> was added"}])
+    same = F.change(job, [{"do": "value", "step": 1, "value": "Ada Park"}])
+    assert list(same.inputs) == ["mail"] and same.answer == "Ada Park is in" and "of=Ada%20Park" in same.steps[0]
+    assert W.find('text\nCustomer Ada Park was added', same.reads[0], {}) != []
+    back = F.change(same, [{"do": "input", "step": 1, "label": "Name"}])
+    assert list(back.inputs) == ["name", "mail"] and W.find("Customer Bo Lind was added", back.reads[0], {"name": "Bo Lind"}) != []
