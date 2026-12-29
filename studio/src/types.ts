@@ -24,7 +24,7 @@ export type Run = {
 };
 export type Agent = { id: string; label: string; there: boolean; connected: boolean; seen: number; restart: boolean };
 export type Schedule = { id: string; flow: string; at: string; days: number[]; on: boolean; given: Record<string, string>; table: string; columns?: Record<string, string>; next: string; missed?: string };
-export type Table = { path: string; name: string; columns: string[]; rows: Record<string, string>[]; count: number; match: Record<string, string>; guess?: Record<string, string>; done: number; empty?: Record<string, number>; fixed?: Record<string, string>; blanks?: boolean };
+export type Table = { path: string; name: string; columns: string[]; joined?: string[]; rows: Record<string, string>[]; count: number; match: Record<string, string>; guess?: Record<string, string>; done: number; empty?: Record<string, number>; fixed?: Record<string, string>; blanks?: boolean };
 export type Login = { site: string; how: 'password' | 'session'; user: string; at: number };
 export type Event = { event: string } & Record<string, any>;
 

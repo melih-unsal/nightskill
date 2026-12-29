@@ -138,7 +138,7 @@ async def columns(job: Any, names: list[str], holds: dict[str, str], used: dict[
     """{input: column} for the inputs that have none yet. The model gets the names of the inputs and the columns and what kind of value they hold, never a value."""
     key, provider = key.strip(), provider or provider_of(key.strip())
     inputs = [n for n, v in job.inputs.items() if n not in used and not v.get("list")]
-    free = [c for c in names if c in holds and c not in used.values()]
+    free = [c for c in names if c in holds and not any(c in C.parts(u, names) for u in used.values())]
     if not inputs or not free or any(C.kind(c) != "text" for c in names):  # a first row that is no head has somebody's data in it
         return {}
     said = {"job": job.title or job.name, "fields": {n + 1: f"{job.inputs[i].get('label') or i} ({C.kind(str(job.inputs[i].get('example') or '')) or 'text'})" for n, i in enumerate(inputs)},
