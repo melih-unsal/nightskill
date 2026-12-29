@@ -119,9 +119,12 @@ def read_table(path: Path, encoding: str | None = None, guess: bool = False) -> 
         else:
             raise TableError(f"{path.name} is not in {encoding or 'UTF-8'}: name its encoding, for example --encoding cp1254 "
                              "(Turkish Excel) or --encoding cp1252 (Western Excel)")
-        first = "\n".join(text.lstrip().split("\n")[:5 if guess else 1])
+        first = "\n".join(text.lstrip().splitlines()[:5 if guess else 1])
         mark = max(",;\t|", key=first.count)
-        lines = [[c.strip() for c in row] for row in csv.reader(io.StringIO(text), delimiter=mark)]
+        try:
+            lines = [[c.strip() for c in row] for row in csv.reader(io.StringIO(text, newline=""), delimiter=mark)]
+        except csv.Error as exc:
+            raise TableError(f"{path.name} could not be read as a table: {exc}", "notable") from None
     lines = [row for row in lines if any(row)]
     if not lines:
         raise TableError(f"{path.name} is empty", "emptytable")
