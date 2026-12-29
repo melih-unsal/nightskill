@@ -292,6 +292,9 @@ class Hands:
         answer = re.sub(r"\{([^{}]+)\}", meant, answer)
         if wrong := [m.group(1) for m in W.HOLE.finditer(answer) if m.group(1) not in [*names, *values]]:
             raise HandsError(f"the answer has {', '.join(wrong)}, which is neither an input nor something that is read")
+        fixed = " ".join(steps)
+        if once := [x for x in re.findall(r"\d[\d.,]*\d", re.sub(r"<<[^<>]*>>", " ", answer)) if x not in fixed]:
+            raise HandsError(f"the answer says {', '.join(once)}, which is only true for this page: read it as a value of its own, or leave it out")
         title = " ".join(title.split())[:120]
         if not title:
             raise HandsError("give the flow a short title, as a person would call it")
@@ -332,22 +335,22 @@ class Hands:
                 if "did not give this page" in str(exc):
                     return job, f"\nIt could not be tried with {', '.join(others)}: {exc}"[:400]
                 stuck = next((n for n, r in enumerate(job.reads) if r["pattern"][:200] in str(exc)), len(self.read_from)) if exc.page else len(self.read_from)
-                way = None
+                way, both = None, None
                 if stuck < len(self.read_from) and "does not show what this job reads" in str(exc):
                     page, value, name = self.read_from[stuck]
                     with contextlib.suppress(R.NotFound):
                         way = next((w for w in R.patterns(page, value, name, values) if w != job.reads[stuck]["pattern"] and W.find(exc.page, {"pattern": w}, given)), None)
-                        have, seen = job.reads[stuck].get("else", []), "" if way else R.likely(exc.page, [name.replace("_", " "), *re.findall(r"[^\W\d_]{4,}", job.title)])
-                        if seen and (also := R.pattern_for(exc.page, seen, name, given, general=True)) not in have:  # laid out in another way: both places are kept
-                            job = replace(job, reads=[{**r, "else": [*have, also]} if n == stuck else r for n, r in enumerate(job.reads)])
-                            continue
+                    if way is None:  # another value of the first page may be on both, under the same heading
+                        both = R.on_both(page, exc.page, [name.replace("_", " "), *re.findall(r"[^\W\d_]{4,}", job.title)], value)
                 again, self.refused = self.refused == job.steps, job.steps
                 if way is None and again:  # the second time, and nothing better was found
                     return job, (f"\nWith {', '.join(others)} the answer was not at that place. It is saved all the same: on such a page the app shows the person the page and asks once "
                                  "where the answer is, and remembers it. Tell them that in one sentence")
                 if way is None:
-                    raise HandsError(f"not saved: it works with what you used, but not with {', '.join(others)}. {exc}. What is read has to stand next to words that are on the page "
-                                     "whatever is looked for, such as a label in a table: read that. If there is none, call save_flow once more in the same way: then it is saved, and the app asks the person where the answer is") from None
+                    instead = (f"The first value under {both[0]!r} is on both pages: {both[1]!r} here and {both[2]!r} there. When that is what the person asked for, save it again and read {both[1]!r}. "
+                               if both else "What is read has to stand next to words that are on the page whatever is looked for, such as a label in a table: when there is one, read that. ")
+                    instead += "Otherwise call save_flow once more in the same way: then it is saved, and on such a page the app asks the person where the answer is. Do not stop without a flow"
+                    raise HandsError(f"not saved: it works with what you used, but not with {', '.join(others)}. {str(exc)[:300]}. {instead}") from None
                 job = replace(job, reads=[{**r, "pattern": way} if n == stuck else r for n, r in enumerate(job.reads)])
 
     async def save(self, **how: Any) -> tuple[W.WebJob, str]:
@@ -365,6 +368,7 @@ class Hands:
         if not job.acts:
             from nightskill.studio.runs import inputs_of
 
+            self.tell({"op": "try", "label": "", "step": len(job.steps), "site": self.site})
             trial = W.Browser()
             try:
                 said = await sent.trial(job, inputs_of(job, {n: v["example"] for n, v in job.inputs.items()}), trial)

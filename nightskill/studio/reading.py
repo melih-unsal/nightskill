@@ -89,6 +89,16 @@ def likely(text: str, names: list[str]) -> str:
     return ""
 
 
+def on_both(one: str, other: str, names: list[str], known: str) -> tuple[str, str, str] | None:
+    """(heading, value here, value there) for a heading with a value under it on both pages, when the one here is not `known`."""
+    for name in names:
+        for shape in (WHOLE, r'[^"\n]+?') if re.findall(r"[^\W_]+", name) else ():
+            here, there = (re.search(under(name, "it", shape), text, re.M) for text in (one, other))
+            if here and there and here.group("it").strip() != known:
+                return name, here.group("it").strip(), there.group("it").strip()
+    return None
+
+
 def pattern_for(text: str, value: str, name: str, values: dict[str, str] | None = None, general: bool = False) -> str:
     """A pattern that finds `value` on this page, and what is in its place on the next one. `general`: by the heading over it before the
     words next to it, for a page where those words were others than the first time."""
