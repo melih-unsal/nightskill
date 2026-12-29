@@ -138,3 +138,14 @@ def test_empty_cells_are_counted_before_anything_runs(tmp_path, monkeypatch) -> 
     monkeypatch.setenv("NIGHTSKILL_DATA_DIR", str(tmp_path / "data"))
     (tmp_path / "t.csv").write_text("Name,Note,Mail\nAda,,a@x.test\nBo,,\n")
     assert R.look(_job({"name": ("Name", "Cy")}), tmp_path / "t.csv")["empty"] == {"Note": 2, "Mail": 1}
+
+
+@pytest.mark.parametrize("end", ["\r\n", "\n", "\r", "\r \n"])
+def test_a_csv_with_any_line_ends(tmp_path, end) -> None:
+    path = tmp_path / "people.csv"
+    path.write_bytes(end.join(["Name;Note", 'Ada;"two\nlines"', "Bo;x"]).encode())
+    assert R.T.read_table(path, guess=True) == (["Name", "Note"], [{"Name": "Ada", "Note": "two\nlines"}, {"Name": "Bo", "Note": "x"}])
+    path.write_bytes(b"Name;Note\r\n" + b"a" * 200_000 + b";x\r\n")
+    with pytest.raises(R.T.TableError) as refused:
+        R.T.read_table(path, guess=True)
+    assert refused.value.problem == "notable"
