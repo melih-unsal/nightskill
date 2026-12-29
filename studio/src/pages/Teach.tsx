@@ -7,7 +7,7 @@ import { Back, Button, Field, Switch, problemText } from '../ui';
 import { secretItem } from '../words';
 import { Agents } from './Agents';
 import { Mascot } from '../Mascot';
-import { Ways } from './Home';
+import { Practice, Ways } from './Home';
 import { Key } from './Key';
 import { count, siteKind, size } from '../analytics';
 import type { Flow, Item } from '../types';
@@ -25,7 +25,7 @@ export function Teach({ way, more }: { way?: string; more?: string }) {
   if (way === 'show') return <Show practice={more === 'practice'} site={more === 'practice' ? '' : more} />;
   if (way === 'say') return <Say />;
   if (way === 'agent') return <Agents back />;
-  return <main className="narrow"><h1>{t('home.title')}</h1><Ways /></main>;
+  return <main className="narrow"><h1>{t('teach.title')}</h1><Ways /><Practice /></main>;
 }
 
 const address = (text: string) => { const said = text.trim(); return !said ? '' : /^https?:\/\//i.test(said) ? said : `https://${said}`; };
@@ -81,12 +81,12 @@ function Show({ practice, site = '' }: { practice: boolean; site?: string }) {
       <div className="buttons"><Button look="main" disabled={phase === 'learn'} onClick={end}>{t('show.done')}</Button>
         <Button disabled={phase === 'learn'} onClick={async () => { stopping.current = true; await bridge.ask('record.cancel').catch(() => {}); count('teach_ended', { way: 'show', result: 'cancelled' }); setPhase('ask'); tell(t('run.stopped')); }}>{t('show.cancel')}</Button></div></main>);
   return (
-    <main className="narrow"><Back to="teach" /><h1>{t('teach.show')}</h1><p>{t('teach.show.sub')}</p>
-      <form className="big" onSubmit={e => { e.preventDefault(); if (right(url)) void start(address(url)); }}>
+    <main className="narrow"><Back to="teach" /><h1>{t(practice ? 'home.practice' : 'teach.show')}</h1><p>{t(practice ? 'home.practice.sub' : 'teach.show.sub')}</p>
+      <form className="big" onSubmit={e => { e.preventDefault(); if (practice) void start('practice'); else if (right(url)) void start(address(url)); }}>
         <Field label={t('show.name')}><input id="title" value={title} placeholder={t('show.name.hint')} onChange={e => setTitle(e.target.value)} maxLength={120} autoFocus={!practice} /></Field>
-        <Field label={t('show.where')}><input id="url" value={url} placeholder="crm.example.com" onChange={e => setUrl(e.target.value)} inputMode="url" autoComplete="off" spellCheck={false} /></Field>
+        {!practice && <Field label={t('show.where')}><input id="url" value={url} placeholder="crm.example.com" onChange={e => setUrl(e.target.value)} inputMode="url" autoComplete="off" spellCheck={false} /></Field>}
         {error && <p className="wrong" role="alert">{error}</p>}
-        <div className="buttons"><Button type="submit" look={practice ? '' : 'main'} disabled={!right(url)}>{t('show.start')}</Button><Button look={practice ? 'main' : 'quiet'} onClick={() => start('practice')}>{t('show.practice')}</Button></div>
+        <div className="buttons">{practice ? <Button type="submit" look="main">{t('show.practice')}</Button> : <><Button type="submit" look="main" disabled={!right(url)}>{t('show.start')}</Button><Button look="quiet" onClick={() => start('practice')}>{t('show.practice')}</Button></>}</div>
       </form></main>
   );
 }

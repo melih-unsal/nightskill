@@ -254,6 +254,8 @@ def _guess(job: W.WebJob, n: int, was: dict[str, str], controls: list[dict[str, 
     forms = [k for k in free if controls[k]["submit"]]
     if n and len(forms) == 1 and parse(job.steps[n - 1])[-1][0] in H.TYPES and parse(job.steps[n])[-1][0] == "click":
         return forms[0], False  # the one button that sends what was just typed: likely, but it says something else now
+    if len(free) == 1 and controls[free[0]]["name"] and not _risky(controls[free[0]]["name"]) - _risky(was["label"]):
+        return free[0], False  # there is nothing else on the page that it could be
     return -1, False
 
 

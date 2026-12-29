@@ -298,7 +298,7 @@ class Hands:
         title = " ".join(title.split())[:120]
         if not title:
             raise HandsError("give the flow a short title, as a person would call it")
-        job = W.WebJob(name=F.free_name(title), title=title, description=" ".join((description or title).split())[:2000], site=self.site, steps=steps, reads=reads,
+        job = W.WebJob(name=F.free_name(title), title=F.free_title(title), description=" ".join((description or title).split())[:2000], site=self.site, steps=steps, reads=reads,
                        answer=answer or ", ".join(f"<<{n}>>" for n in names), inputs=about, by=self.by, was={"seconds": round(time.monotonic() - self.began)} if self.began else {})
         from nightskill.share import changes
         from nightskill.watch import _lists

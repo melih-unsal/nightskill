@@ -129,3 +129,12 @@ def test_a_password_only_goes_into_a_password_field():
     field = {"field": True, "select": False, "type": "text", "secret": False}
     assert not repair._fits(field, "fill", line) and repair._fits({**field, "secret": True}, "fill", line)
     assert not repair._fits({**field, "secret": True}, "fill", line.replace("login.password", "name"))
+
+
+def test_the_only_control_on_a_page_is_proposed_but_never_taken_without_a_yes():
+    job = W.WebJob(name="x", description="x", site="crm.test", steps=['await page.goto("https://crm.test/");', 'await page.getByRole("link", { name: "Add a client" }).click();'])
+    control = {"role": "link", "name": "New customer", "submit": False}
+    was = {"role": "link", "label": "Add a client"}
+    assert repair._guess(job, 1, was, [control], False) == (0, False)
+    assert repair._guess(job, 1, was, [control, {**control, "name": "Help"}], False) == (-1, False)
+    assert repair._guess(job, 1, was, [{**control, "name": "Delete everything"}], False) == (-1, False)

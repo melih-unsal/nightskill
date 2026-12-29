@@ -166,7 +166,7 @@ describe('the app', () => {
       fireEvent.click(await screen.findByRole('button', { name: way }));
       await screen.findByRole('heading', { name: title, level: 1 });
       fireEvent.click(screen.getByRole('button', { name: 'Back' }));
-      await screen.findByRole('heading', { name: 'Which boring job should I take over?' });
+      await screen.findByRole('heading', { name: 'How do you want to teach it?' });
     }
   });
   it('runs a table', async () => {

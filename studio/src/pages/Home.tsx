@@ -28,6 +28,11 @@ export function Ways() {
   );
 }
 
+export function Practice() {
+  const t = useText();
+  return <div className="empty"><div><b>{t('home.none')}</b><p>{t('home.practice.sub')}</p></div><Button onClick={() => go('teach/show/practice')}>{t('home.practice')}</Button></div>;
+}
+
 export function FlowCard({ flow }: { flow: Flow }) {
   const t = useText(), { going } = useStore(), now = going[flow.name], busy = now && !now.ended;
   return (
@@ -74,7 +79,7 @@ export function Home() {
       {web && <Computers />}
       {!flows ? <p className="quiet">{t('loading')}</p> : some && <div className="flows">{flows.map(f => <FlowCard key={f.name} flow={f} />)}</div>}
       {!web && flows && <section>{some && <h2>{t('home.new')}</h2>}<Ways /></section>}
-      {!web && flows && !some && <div className="empty"><div><b>{t('home.none')}</b><p>{t('home.practice.sub')}</p></div><Button onClick={() => go('teach/show/practice')}>{t('home.practice')}</Button></div>}
+      {!web && flows && !some && <Practice />}
       {samples.length > 0 && <section><div className="bar"><h2>{t('home.gallery')}</h2><p>{t('home.gallery.sub')}</p></div>
         <div className="samples">{samples.map(s => { const has = taken(s); return <article key={s.id}><b>{s.title[t.lang]}</b><span>{s.about[t.lang]}</span><small>{s.hosts[0]}</small>
           {has ? <div className="has"><Button onClick={() => go(`flow/${encodeURIComponent(has.name)}`)}>{t('home.open')}</Button><span><Check size={15} />{t('home.has')}</span></div>

@@ -9,6 +9,7 @@ import asyncio
 import contextlib
 import json
 import os
+import re
 import sys
 import threading
 import time
@@ -129,7 +130,7 @@ class Engine:
         from dataclasses import replace
 
         job = self._job(q)
-        title = str(q.get("title") or f"{job.title or job.name} 2")
+        title = F.free_title(str(q.get("title") or re.sub(r" \d+$", "", job.title or job.name)))
         job = replace(job, name=F.free_name(title), title=title)
         W.save(job)
         return F.shown(job)
@@ -180,7 +181,7 @@ class Engine:
         if shower.signin:
             return {"signed_in": shown.keep_session(shower.url, shower.state)}
         job, login = shown.job_from(shower.events, str(q.get("title") or ""), shower.last_text, shower.sent)
-        job.was = {"seconds": round(time.monotonic() - self.shown_since)}
+        job.was, job.title = {"seconds": round(time.monotonic() - self.shown_since)}, F.free_title(job.title)
         shown.keep(job, login, shower.state)
         return {"flow": F.shown(job), "login": login.get("how", ""), "notes": login["notes"], "checked": any("(?P<" not in r["pattern"] for r in job.reads)}
 
@@ -323,7 +324,11 @@ class Engine:
     def do_import_keep(self, q: dict[str, Any]) -> dict[str, Any]:
         from nightskill import share
 
-        return F.shown(share.keep(share.get(str(q["source"]).strip())))
+        job = share.keep(share.get(str(q["source"]).strip()))
+        if (title := F.free_title(job.title or job.description, job.name)) != (job.title or job.description):
+            job.title = title
+            W.save(job)
+        return F.shown(job)
 
     # Agents
 

@@ -3,6 +3,7 @@ import { Check, Sparkles, Wrench } from 'lucide-react';
 import { useStore } from '../store';
 import { useText, type T } from '../text';
 import { Button, Dialog, Field, Switch, problemText } from '../ui';
+import { go } from '../route';
 import { pieces } from '../words';
 import { count } from '../analytics';
 import type { Flow, Look } from '../types';
@@ -19,10 +20,10 @@ export const plainLabel = (label: string, flow: Flow, t: T) => pieces(label, flo
 export function Repairs({ only = '' }: { only?: string }) {
   const { flows, going } = useStore(), hidden = useSyncExternalStore(tell => { listeners.add(tell); return () => listeners.delete(tell); }, () => later);
   const flow = flows?.find(f => f.repair && !hidden.includes(f.repair.id) && (!only || f.name === only) && !(going[f.name] && !going[f.name].ended));
-  return flow ? <Ask key={flow.repair!.id} flow={flow} /> : null;
+  return flow ? <Ask key={flow.repair!.id} flow={flow} stays={!!only} /> : null;
 }
 
-function Ask({ flow }: { flow: Flow }) {
+function Ask({ flow, stays }: { flow: Flow; stays: boolean }) {
   const t = useText(), { bridge, load, tell, again } = useStore(), it = flow.repair!, answer = it.kind === 'answer';
   const [look, setLook] = useState<Look | null>(null), [pick, setPick] = useState(it.pick), [auto, setAuto] = useState(false), [on, setOn] = useState<boolean | null>(null), [busy, setBusy] = useState(false), [finding, setFinding] = useState(false), here = useRef<HTMLButtonElement>(null);
   const open = useRef(true), chosen = useRef(false);
@@ -60,6 +61,7 @@ function Ask({ flow }: { flow: Flow }) {
       count('step_repaired', { how: auto ? 'asked_last_time' : 'asked', step_kind: it.kind, choice: pick === (look?.pick ?? it.pick) ? 'guess' : 'other' });
       dismiss();
       if (!again(flow, look?.given || null) || answer) tell(t(answer ? 'answer.done' : 'repair.done'));
+      else if (!stays) go(`flow/${encodeURIComponent(flow.name)}`);  // the rest of the run is to be seen there
       await load();
     } catch (e) { tell(problemText(e, t)); setBusy(false); void load(); }
   };
@@ -68,7 +70,7 @@ function Ask({ flow }: { flow: Flow }) {
       <p><b>{flow.title}</b><br />{answer ? t(now ? 'answer.guess' : 'answer.ask', { was }) : it.front ? t(now ? 'repair.front' : 'repair.front.ask', { now }) : t(now ? 'repair.guess' : 'repair.ask', { was, now })}</p>
       {answer && now && <p className="answer">{now}</p>}
       {answer && !now && bridge.surface === 'desktop' && (finding ? <p className="quiet" role="status">{t('answer.finding')}</p> : look && <Button onClick={() => void find(true)}><Sparkles size={16} />{t('answer.find')}</Button>)}
-      {look?.picture && <>{(!answer || now) && <p className="quiet">{t(answer ? 'answer.wrong' : 'repair.point')}</p>}<div className="shot"><div><img src={look.picture} alt={t('repair.picture')} />
+      {look?.picture && <>{(!answer || now) && <p className="quiet">{t(answer ? 'answer.wrong' : now ? 'repair.point' : 'repair.click')}</p>}<div className={now ? 'shot' : 'shot open'}><div><img src={look.picture} alt={t('repair.picture')} />
         {look.controls.map((c, n) => <button key={n} ref={n === pick ? here : undefined} type="button" aria-label={c.name || c.css} title={c.name || c.css} aria-pressed={n === pick} onClick={() => choose(n)}
           style={{ left: `${c.x / look.width * 100}%`, top: `${c.y / look.height * 100}%`, width: `${c.w / look.width * 100}%`, height: `${c.h / look.height * 100}%` }} />)}</div></div></>}
       {names.length > 0 && !(answer && look?.picture) && <Field label={t(answer ? 'answer.which' : 'repair.which')}><select id="which" value={pick} onChange={e => choose(Number(e.target.value))}>
