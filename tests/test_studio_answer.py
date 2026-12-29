@@ -1,0 +1,119 @@
+"""Studio: the answer is somewhere else on this page. nightskill shows the page, asks whether it is this one, and remembers the place."""
+
+from __future__ import annotations
+
+import pytest
+
+from nightskill import share
+from nightskill import web_job as W
+from nightskill.studio import ask
+from nightskill.studio import reading as R
+from nightskill.studio import repair
+from studio_site import Site
+from test_studio_engine import app, home, site  # noqa: F401 - fixtures
+from test_watch import chromium  # noqa: F401 - a fixture
+
+FLOW = "population-of-a-town"
+OLD = r'^link\ "Province"\n(?:.*\n){0,2}?cell\ "(?P<population>[^"\n]+?)"$'
+
+
+def facts(site: Site, **more) -> W.WebJob:  # noqa: F811
+    """As it was learned at a town whose page says Province."""
+    job = W.WebJob(name=FLOW, title="Population of a town", description="Looks it up", site=site.url.split("//")[1],
+                   steps=[f'await page.goto("{site.url}/facts");', 'await page.getByLabel("Town").fill("<<town>>");', 'await page.getByLabel("Town").press("Enter");'],
+                   reads=[{"step": 2, "pattern": OLD}], answer="<<population>> people", inputs={"town": {"label": "Town", "example": "Bursa"}}, by="nightskill", **more)
+    W.save(job)
+    return job
+
+
+@pytest.mark.usefixtures("chromium")
+async def test_an_answer_at_another_place_is_shown_and_remembered(app, site):  # noqa: F811
+    facts(site)
+    assert (await app.ask("run", flow=FLOW, given={"town": "Bursa"}))["answer"] == "3,238,618 people"
+    run = await app.ask("run", flow=FLOW, given={"town": "Berlin"})
+    cards = {c["id"]: c["kind"] for c in (await app.ask("flow", flow=FLOW))["cards"]}
+    assert (run["status"], run["problem"], cards[run["card"]]) == ("failed", "answer", "read")  # pressing Enter did what it should
+    look = await app.ask("repair.look", flow=FLOW)
+    there = look["controls"][look["pick"]]
+    assert (look["kind"], look["label"], look["guess"], look["given"]) == ("answer", "population", "3,596,999", {"town": "Berlin"})
+    assert there["name"] == "3,596,999" and there["w"] > 20 and 0 < there["y"] < look["height"] and look["picture"].startswith("data:image/jpeg")
+    after = await app.ask("repair.put", flow=FLOW, look=look["id"], pick=look["pick"])
+    assert after["placed"] and after["repair"] is None
+    for town, people in ("Berlin", "3,596,999"), ("Paris", "2,047,602"), ("Bursa", "3,238,618"):
+        assert (await app.ask("run", flow=FLOW, given={"town": town}))["answer"] == f"{people} people"
+    share.check(W.load(FLOW).as_dict())
+
+
+@pytest.mark.usefixtures("chromium")
+async def test_a_wrong_answer_is_taken_back_and_not_guessed_again(app, site):  # noqa: F811
+    facts(site)
+    await app.ask("settings", change={"auto_repair": True})
+    assert (await app.ask("run", flow=FLOW, given={"town": "Berlin"}))["status"] == "failed"  # a number is never taken without asking
+    look = await app.ask("repair.look", flow=FLOW)
+    await app.ask("repair.put", flow=FLOW, look=look["id"], pick=look["pick"])
+    back = await app.ask("repair.undo", flow=FLOW)
+    assert (back["placed"], back["repair"]["guess"], back["repair"]["pick"]) == (False, "", -1) and "else" not in W.load(FLOW).reads[0]
+    look = await app.ask("repair.look", flow=FLOW)
+    rank = next(k for k, c in enumerate(look["controls"]) if c["name"] == "1")
+    await app.ask("repair.put", flow=FLOW, look=look["id"], pick=rank)
+    assert (await app.ask("run", flow=FLOW, given={"town": "Berlin"}))["answer"] == "1 people"  # what the person says counts
+
+
+@pytest.mark.usefixtures("chromium")
+async def test_a_page_without_the_word_is_looked_at_by_a_model(app, site, monkeypatch):  # noqa: F811
+    facts(site)
+    asked = []
+
+    async def once(system, said, key, *_):
+        asked.append((said, key))
+        return '{"value": "137,000"}'
+    monkeypatch.setattr(ask, "_once", once)
+    await app.ask("run", flow=FLOW, given={"town": "Bern"})
+    look = await app.ask("repair.look", flow=FLOW)
+    assert look["pick"] == -1 and not asked  # not without being told
+    look = await app.ask("repair.find", flow=FLOW, key="sk-ant-x")
+    assert look["guess"] == "137,000" and "People there" in asked[0][0] and "Bern" in asked[0][0] and "sk-ant" not in asked[0][0]
+    await app.ask("repair.put", flow=FLOW, look=look["id"], pick=look["pick"])
+    assert (await app.ask("run", flow=FLOW, given={"town": "Bern"}))["answer"] == "137,000 people"
+
+
+@pytest.mark.usefixtures("chromium")
+async def test_what_a_model_makes_up_is_not_taken(app, site, monkeypatch):  # noqa: F811
+    facts(site)
+
+    async def once(*_):
+        return '{"value": "140,000"}'
+    monkeypatch.setattr(ask, "_once", once)
+    await app.ask("run", flow=FLOW, given={"town": "Bern"})
+    assert (await app.ask("repair.find", flow=FLOW, key="sk-ant-x"))["pick"] == -1
+
+
+@pytest.mark.usefixtures("chromium")
+async def test_what_a_site_says_after_saving_is_never_asked_about(app, site):  # noqa: F811
+    facts(site, acts=True)
+    run = await app.ask("run", flow=FLOW, given={"town": "Berlin"})
+    assert run["status"] != "done" and (await app.ask("flow", flow=FLOW))["repair"] is None
+
+
+def test_the_place_under_a_heading_is_not_one_in_a_table_of_columns():
+    text = 'row\ncolumnheader "Currency"\ncolumnheader "Rate"\nrow\ncell "Euro"\ncell "0.89"'
+    assert R.likely(text, ["rate"]) == "" and not any(w.startswith("^row") for w in R.patterns(text, "0.89", "rate"))
+    one = 'row\ncolumnheader "Population (2022)[2]"\nrow\nrowheader "City"\ncell\nimg "up"\n724,290\nrow\nrowheader "Rank"\ncell "1"'
+    assert R.likely(one, ["population"]) == "724,290"
+    assert W.find(one, {"pattern": R.pattern_for(one, "724,290", "value", general=True)}, {}) == [{"value": "724,290"}]
+
+
+def test_a_line_that_only_has_a_role_is_no_label():
+    assert "superscript" not in R.pattern_for('Total\nsuperscript\nlink "[b]"\ncell "9,122"', "9,122", "people")
+
+
+def test_a_place_that_was_shared_reads_the_same_names(home):  # noqa: F811
+    job = W.WebJob(name="a", description="b", site="x.example", steps=['await page.goto("https://x.example/");'], reads=[{"step": 0, "pattern": "(?P<a>x)", "else": ["(?P<b>y)"]}], answer="<<a>>")
+    with pytest.raises(share.ShareError):
+        share.check(job.as_dict())
+
+
+def test_a_kept_question_goes_when_the_flow_reads_something_else(home):  # noqa: F811
+    job = W.WebJob(name="a", description="b", site="x.example", steps=["s"], reads=[{"step": 0, "pattern": "(?P<a>x)"}])
+    repair.keep("a", {"id": "1", "step": 0, "line": "s", "kind": "answer", "read": 0, "label": "b", "front": False, "guess": -1, "controls": []}, None)
+    assert repair.waiting(job) is None

@@ -191,7 +191,7 @@ def _with_value(line: str, value: str) -> str:
 
 
 def _uses(job: W.WebJob, name: str) -> bool:
-    texts = [*job.steps, job.answer, job.line, *(str(r.get(k) or "") for r in job.reads for k in ("pattern", "limit", "after", "until"))]
+    texts = [*job.steps, job.answer, job.line, *(str(r.get(k) or "") for r in job.reads for k in ("pattern", "limit", "after", "until")), *(p for r in job.reads for p in r.get("else", []))]
     return any(m.group(1) == name for t in texts for m in W.HOLE.finditer(t)) or any(r["input"] == name for r in job.repeat)
 
 

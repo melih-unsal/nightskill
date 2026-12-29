@@ -18,7 +18,7 @@ function answers({ engine, keep }) {
         return engine.ask({ ...asked, key: mine, provider: keep.now.provider, model: keep.now.model });
       }
       // A guess that needs a key: without one there is none, and that is no problem.
-      if (asked.do === 'table.guess') {
+      if (['table.guess', 'repair.find'].includes(asked.do)) {
         const mine = keep.key();
         return mine ? engine.ask({ ...asked, key: mine, provider: keep.now.provider, model: keep.now.model }) : { ok: true, data: {} };
       }

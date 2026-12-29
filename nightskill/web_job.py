@@ -39,10 +39,11 @@ REFUSES = re.compile(r"\b(errors?|already|invalid|required|failed|cannot|could n
 
 class WebJobError(ValueError):
     """The job cannot be made or run; the text says why. `page`: the text of the page where it stopped, `at`: its step, `log`: what the
-    browser did for it, `other`: what the site names in the place of an input."""
+    browser did for it, `other`: what the site names in the place of an input, `read`: which of its reads found
+    nothing."""
 
     page = log = other = ""
-    at = -1
+    at = read = -1
     unreached = False  # the control was not there or something was in front of it: this step did nothing, and nothing was sent before
 
 
@@ -58,7 +59,7 @@ class WebJob:
     description: str
     site: str
     steps: list[str]  # lines of Playwright code with inputs in them
-    reads: list[dict[str, Any]] = field(default_factory=list)  # {"step", "pattern", "many"?, "limit"?}
+    reads: list[dict[str, Any]] = field(default_factory=list)  # {"step", "pattern", "many"?, "limit"?, "else"?: more patterns}
     answer: str = ""  # "1 USD is <<rate>> EUR"; with `many` reads: the line above the list
     line: str = ""  # one line for each record of the read with `many`
     inputs: dict[str, dict[str, Any]] = field(default_factory=dict)  # name -> {"description", "example"}, a list: {"list": True}
@@ -207,6 +208,8 @@ def _pattern(pattern: str, values: dict[str, str]) -> str:
 
 def find(text: str, read: dict[str, Any], values: dict[str, str]) -> list[dict[str, str]]:
     """What a read finds in a page's text: the named groups of its pattern, once or for each match."""
+    if others := read.get("else"):  # the same answer at another place, on pages that are laid out in another way
+        return next((got for p in (read["pattern"], *others) if (got := find(text, {**read, "pattern": p, "else": []}, values))), [])
     text = _part(text, read, values)
     rx = re.compile(_pattern(read["pattern"], values), re.M)
     found = [{k: re.sub(r"\s+", " ", v or "").strip() for k, v in m.groupdict().items()} for m in rx.finditer(text)]
@@ -485,6 +488,9 @@ async def run(job: WebJob, given: dict[str, Any], browser: Browser, tell: Callab
                             reads[i], left = await _read(page, job.steps[n], got, read, values)
                             gone.extend(left)
                         except WebJobError as exc:
+                            exc.read = i
+                            if see := getattr(helper, "unread", None):
+                                await see(page, job, i, values, exc)
                             raise _undone(job, n, exc) from None
 
     try:
@@ -698,8 +704,8 @@ async def _read(page: Any, line: str, got: Any, read: dict[str, Any], values: di
             text = as_text(got) if again else plain(await page.aria_snapshot(mode="ai", timeout=patience * 1000))
         except Exception:  # noqa: BLE001 - the page is just changing
             text, patience = before_text, min(patience * 2, 4.0)
-        before_text = text
-        found = find(text, read, values)
+        settled, before_text = text == before_text, text
+        found = find(text, read if settled else {**read, "else": []}, values)  # another place only counts once the page stands still
         if found and (not read.get("many") or found == before):
             left = left_out(text, read, values)
             if not left or time.monotonic() > whole:

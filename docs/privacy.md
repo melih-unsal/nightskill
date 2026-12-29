@@ -5,7 +5,7 @@ description: "What the nightskill app keeps on your computer, what an account ho
 
 # Privacy
 
-This page is about the nightskill app and its web app. It was last changed on December 28, 2026. [Turkish version below](#turkce)
+This page is about the nightskill app and its web app. It was last changed on December 29, 2026. [Turkish version below](#turkce)
 
 ## On your computer, and nowhere else
 
@@ -13,7 +13,8 @@ This page is about the nightskill app and its web app. It was last changed on De
 - **Your AI key**, in the safe of your operating system. It is sent to the provider it belongs to, and to nobody else.
 - **Your tables** and the result files.
 - **What was typed the first time** when you taught a flow.
-- **The picture of a page** on which a step did not find its button. It is deleted when the step is repaired or the flow works again.
+- **The picture of a page** on which a step did not find its button or the answer was somewhere else, and its text. They are deleted when that is repaired or the flow works
+  again. The answers that you pointed at can be taken back, so the last such page is kept until the flow is changed or removed.
 
 The app opens the sites in your flows from your computer, just as you would. Those sites see a visit from you.
 
@@ -25,10 +26,13 @@ for you. The new version itself comes from GitHub, after you clicked Update. Bot
 ## When you use an AI
 
 "Say it" sends your sentence and the text of the pages that it works on to the provider of your key: Anthropic, OpenAI or Google. Their terms apply. When an
-assistant such as Claude or Cursor teaches a flow, it sees the pages it works on in the same way. Showing a job and running a flow use no AI.
+assistant such as Claude or Cursor teaches a flow, it sees the pages it works on in the same way. Showing a job and the steps of a flow use no AI.
 
 When you choose a table and the app cannot tell which column belongs to a field, it asks that provider, if you saved a key. It sends the name of the flow, the names
 of the open fields and of the columns that are left, and what kind of value they hold, such as "date". No row of the table is sent. Without a key nothing is asked.
+
+When a flow does not find its answer on a page and cannot tell where it is, the app can ask that provider, if you saved a key. It sends what the flow does, what
+you typed for that run and the text of that page. It does so by itself only for a flow that you made with "Say it". For all others it asks when you press the button.
 
 ## When you sign in
 
@@ -41,7 +45,7 @@ An account is only there for the web app. It is kept at Google Firebase and hold
   values. What a flow read is in it only when you turned that on
 - the times at which flows run by themselves
 - a run that you start on the web, with what you typed for it, until it is done. It is deleted after that, and after half a minute when your computer does not answer
-- when you repair a step on the web: the names of the buttons on that page, until you chose one. The picture of the page is not sent
+- when you repair a step on the web: the names of the buttons on that page, or its short texts when you are asked where an answer is, until you chose one. The picture of the page is not sent
 
 Nobody but you can read this through the app. The people who run nightskill can reach the database, and do so only to keep it working.
 
@@ -84,7 +88,7 @@ your country. Write to [melihunsal.ai@gmail.com](mailto:melihunsal.ai@gmail.com)
 <h2 id="turkce">Gizlilik (Türkçe)</h2>
 
 **Yalnızca bilgisayarında kalanlar:** sitelerin şifreleri ve oturumları, yapay zekâ anahtarın, tabloların ve sonuç dosyaların, bir akışı öğretirken ilk
-yazdıkların ve bir adımın düğmesini bulamadığı sayfanın resmi (adım onarılınca ya da akış yeniden çalışınca silinir). Anahtarın yalnızca ait olduğu sağlayıcıya gider.
+yazdıkların ve bir adımın düğmesini ya da cevabı bulamadığı sayfanın resmi ve yazısı (bu onarılınca ya da akış yeniden çalışınca silinir). Anahtarın yalnızca ait olduğu sağlayıcıya gider.
 
 **Yeni sürüme bakarken:** uygulama birkaç saatte bir nightskill.web.app'teki, en yeni sürümü yazan küçük bir dosyayı okur. Seninle ya da akışlarınla ilgili hiçbir şey
 ve seni gösteren bir numara göndermez. Yeni sürümün kendisi sen Güncelle'ye basınca GitHub'dan gelir. İkisi de her site gibi internet bağlantının adresini görür.
@@ -92,12 +96,13 @@ ve seni gösteren bir numara göndermez. Yeni sürümün kendisi sen Güncelle'y
 **Yapay zekâ kullanırsan:** "Söyle" cümleni ve üzerinde çalıştığı sayfaların metnini anahtarının sağlayıcısına (Anthropic, OpenAI ya da Google) gönderir.
 Asistanın öğretirse o da çalıştığı sayfaları görür. Göstererek öğretmek ve akış çalıştırmak yapay zekâ kullanmaz. Bir tablo seçtiğinde uygulama hangi sütunun hangi
 alana ait olduğunu anlayamazsa ve kayıtlı bir anahtarın varsa o sağlayıcıya sorar: akışın adını, açık kalan alanların ve sütunların adlarını ve içlerindeki değerin türünü
-("tarih" gibi) gönderir. Tablonun hiçbir satırı gönderilmez. Anahtar yoksa hiçbir şey sorulmaz.
+("tarih" gibi) gönderir. Tablonun hiçbir satırı gönderilmez. Bir akış cevabı sayfada bulamazsa ve kayıtlı bir anahtarın varsa akışın ne yaptığını, o çalıştırmada yazdıklarını
+ve o sayfanın yazısını aynı sağlayıcıya sorabilir. Bunu yalnızca söyleyerek yaptırdığın akışlarda kendisi yapar, diğerlerinde düğmeye basman gerekir. Anahtar yoksa hiçbir şey sorulmaz.
 
 **Giriş yaparsan:** hesap yalnızca web uygulaması içindir ve Google Firebase'de tutulur. İçinde adın ve e-posta adresin, bilgisayarının adı, akışların
 (açtıkları siteler, düğme ve alan adları, sabit yaptığın değerler) ve son 60 çalıştırman (hangi akış, ne zaman, oldu mu; kayıt yeniden açıldıysa karşılaştırılan alanların adları, değerleri değil) ve
 kendi kendine çalışma saatlerin bulunur. Akışın okudukları yalnızca
-sen açarsan gider. Web'den başlattığın bir çalıştırmada yazdıkların iş bitince silinir. Web'de bir adımı onarırken o sayfadaki düğmelerin adları sen seçene kadar hesabından geçer, sayfanın resmi gönderilmez. nightskill'i yapanlar
+sen açarsan gider. Web'den başlattığın bir çalıştırmada yazdıkların iş bitince silinir. Web'de bir adımı onarırken o sayfadaki düğmelerin adları (cevabın yeri soruluyorsa kısa yazıları) sen seçene kadar hesabından geçer, sayfanın resmi gönderilmez. nightskill'i yapanlar
 kaç hesap olduğunu ve her birinin en son ne zaman kullanıldığını da görür. Girişi Google Amerika Birleşik Devletleri'nde işler ve giriş yapılan IP adresini
 birkaç hafta tutar. Ayarlar, Hesap, Hesabı sil dersen hepsi uygulamadan hemen, Google'ın yedeklerinden 180 gün içinde silinir.
 
