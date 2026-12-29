@@ -115,7 +115,7 @@ function Say() {
         {phase === 'work' ? <Button onClick={() => bridge.ask('say.stop')}><Square size={15} />{t('say.stop')}</Button> : <Button look="main" disabled={words.trim().length < 10} onClick={start}>{t('say.start')}</Button>}
         {(phase === 'work' || seen.length > 0) && phase !== 'ask' && <><h3>{phase === 'work' ? t('say.works') : t('show.seen')}</h3><Steps seen={seen} /></>}
         {question && <form className="question" onSubmit={e => { e.preventDefault(); void bridge.ask('say.reply', { text: String(new FormData(e.currentTarget).get('reply')) }); setQuestion(''); }}><p>{question}</p><input name="reply" aria-label={t('say.answer')} autoFocus /><Button type="submit" look="main">{t('say.send')}</Button></form>}
-        {end && <div className="result">{end.flow ? <><h3><Check size={18} /> {t(end.had ? 'say.had' : 'say.learned', { title: end.flow.title })}</h3>{end.text && <p>{end.text}</p>}<Button look="main" onClick={() => go(`flow/${end.flow!.name}`)}>{t('say.open')}</Button>{end.usd != null && <p className="quiet">{t('say.cost', { usd: `$${end.usd.toFixed(end.usd < .01 ? 4 : 2)}` })}</p>}</> : <><p>{t('say.noflow')}</p><p>{end.text}</p></>}</div>}</>}
+        {end && <div className="result">{end.flow ? <><h3><Check size={18} /> {t(end.had ? 'say.had' : 'say.learned', { title: end.flow.title })}</h3>{end.text && <p>{end.text}</p>}<Button look="main" onClick={() => go(`flow/${end.flow!.name}`)}>{t('say.open')}</Button></> : <><p>{t('say.noflow')}</p><p>{end.text}</p></>}{end.usd != null && <p className="quiet">{t(end.flow && !end.had ? 'say.cost' : 'say.asked', { usd: `$${end.usd.toFixed(end.usd < .01 ? 4 : 2)}` })}</p>}</div>}</>}
     </main>
   );
 }
