@@ -45,11 +45,13 @@ test('the key is only written when it can be locked, and never goes to the windo
   assert.equal(asked.length, before);
 });
 
-test('the system only says something about a flow that ran by itself and can be repaired', () => {
+test('the system only says something about a flow that ran by itself and did not work', () => {
   const ended = { event: 'run', ended: true, by: 'schedule', flow: 'a b', title: 'Rate $& now', repair: true, status: 'failed' };
   assert.deepEqual(notice(ended, 'xx'), { title: 'Rate $& now stopped', body: 'The site changed a button. Shall I repair the step?', at: '#/flow/a%20b' });
   assert.match(notice(ended, 'tr').title, /durdu$/);
-  for (const other of [{ by: 'you' }, { repair: false }, { ended: undefined }, { event: 'flows' }]) assert.equal(notice({ ...ended, ...other }, 'en'), null);
+  for (const bad of [{ status: 'failed' }, { status: 'unsure' }, { status: 'partly', missed: [{ row: 2, detail: 'x' }] }]) assert.match(notice({ ...ended, repair: false, ...bad }, 'en').body, /did not work/);
+  for (const fine of [{ status: 'done' }, { status: 'partly', missed: [{ row: 2, detail: 'x', empty: 'Note' }] }]) assert.equal(notice({ ...ended, repair: false, ...fine }, 'en'), null);
+  for (const other of [{ by: 'you' }, { repair: false, status: 'done' }, { ended: undefined }, { event: 'flows' }]) assert.equal(notice({ ...ended, ...other }, 'en'), null);
 });
 
 test('an engine that ends is started again, and nobody waits for it', async () => {

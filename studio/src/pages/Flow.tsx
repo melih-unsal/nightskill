@@ -5,7 +5,7 @@ import { useText, type T } from '../text';
 import { go } from '../route';
 import { Canvas, type Lit, type Trigger } from '../Canvas';
 import { Answer, Button, Dialog, Field, Switch, Tabs, problemText } from '../ui';
-import { cardTitle, duration, plain, secretItem, when } from '../words';
+import { about, cardTitle, duration, plain, secretItem, when } from '../words';
 import { count } from '../analytics';
 import { show as showRepair, plainLabel } from './Repair';
 import { Problem, type Card, type Flow as FlowType, type Item, type Reopened, type ReopenedRows, type Run, type Schedule, type Table } from '../types';
@@ -62,7 +62,7 @@ export function Flow({ name }: { name: string }) {
             <Tabs all={panels} now={panel} set={setPanel} label={flow.title} />
             {panel === 'once' && <Once flow={flow} now={now?.how === 'once' ? now : undefined} busy={!!now && !now.ended} />}
             {panel === 'table' && <Rows flow={flow} now={now?.how === 'table' ? now : undefined} busy={!!now && !now.ended} table={table} setTable={setTable} />}
-            {panel === 'schedule' && <Times flow={flow} all={schedules} set={setSchedules} />}
+            {panel === 'schedule' && <Times flow={flow} all={schedules} set={setSchedules} table={table} />}
             {panel === 'share' && <Share flow={flow} />}
             {panel === 'history' && <Past flow={flow} key={live.length + (now?.ended?.at || '')} />}
           </>}
@@ -168,9 +168,9 @@ function Once({ flow, now, busy }: { flow: FlowType; now?: Going; busy: boolean 
 }
 
 function Rows({ flow, now, busy, table, setTable }: { flow: FlowType; now?: Going; busy: boolean; table: Table | null; setTable: (t: Table | null) => void }) {
-  const t = useText(), { bridge, table: run, stop, clear } = useStore(), [error, setError] = useState(''), [columns, setColumns] = useState<Record<string, string>>({ ...table?.guess, ...table?.match }), [fixed, setFixed] = useState<Record<string, string>>({});
+  const t = useText(), { bridge, table: run, stop, clear } = useStore(), [error, setError] = useState(''), [columns, setColumns] = useState<Record<string, string>>({ ...table?.guess, ...table?.match }), [fixed, setFixed] = useState<Record<string, string>>(table?.fixed || {});
   const [guessed, setGuessed] = useState<Record<string, string>>(table?.guess || {}), [thinking, setThinking] = useState(false), asked = useRef(0);
-  const [again, setAgain] = useState(false), [blanks, setBlanks] = useState(false), [over, setOver] = useState(false);
+  const [again, setAgain] = useState(false), [blanks, setBlanks] = useState(!!table?.blanks), [over, setOver] = useState(false);
   /** What the names and the values leave open is asked of a small model, when there is a key. A choice that the person made in the meantime stays. */
   const think = async (seen: Table) => {
     const mine = ++asked.current, have = { ...seen.guess, ...seen.match };
@@ -185,6 +185,12 @@ function Rows({ flow, now, busy, table, setTable }: { flow: FlowType; now?: Goin
     setError('');
     try { const seen = await bridge.ask<Table>('table.look', { flow: flow.name, path }); setColumns({ ...seen.guess, ...seen.match }); setGuessed(seen.guess || {}); setTable(seen); clear(flow.name); void think(seen); } catch (e) { setError(e instanceof Error && e.message && !(e instanceof Problem && e.problem !== 'other') ? e.message : problemText(e, t)); }
   };
+  // What was run is done now: the next button says how many are left.
+  useEffect(() => {
+    if (!table || !now?.ended?.rows) return;
+    setAgain(false);
+    bridge.ask<Table>('table.look', { flow: flow.name, path: table.path }).then(seen => setTable({ ...table, done: seen.done }), () => {});
+  }, [now?.ended?.id]);
   const pick = async () => look(bridge.surface === 'desktop' ? await window.nightskill!.pickTable() : 'leads.csv');
   if (!table) return (
     <div className="panel">
@@ -207,23 +213,24 @@ function Rows({ flow, now, busy, table, setTable }: { flow: FlowType; now?: Goin
         <i><u style={{ width: `${now.of ? now.at / now.of * 100 : 0}%` }} /></i>{now.failed.slice(-3).map(f => <small key={f.row}>{f.row}: {f.detail}</small>)}</div>}
       <h3>{t('table.match')}</h3>
       {flow.inputs.map(i => <Field key={i.name} label={i.label || plain(i.name)}>
-        <select id={`col-${i.name}`} className={isGuess(i.name) ? 'guessed' : ''} value={columns[i.name] || ''} onChange={e => setColumns({ ...columns, [i.name]: e.target.value })}>
+        <select id={`col-${i.name}`} className={isGuess(i.name) ? 'guessed' : ''} value={columns[i.name] || ''} onChange={e => { setColumns({ ...columns, [i.name]: e.target.value }); setTable({ ...table, match: { ...table.match, [i.name]: e.target.value } }); }}>
           <option value="">{t('table.fixed')}</option>{table.columns.map(c => <option key={c}>{c}</option>)}</select>
-        {!columns[i.name] && <Answer id={`fx-${i.name}`} label={`${i.label} ${t('table.fixed')}`} value={fixed[i.name] || ''} options={i.options} hint={said(i, t)} set={v => setFixed({ ...fixed, [i.name]: v })} />}{isGuess(i.name) && <small>{t('table.guessed')}</small>}</Field>)}
+        {!columns[i.name] && <Answer id={`fx-${i.name}`} label={`${i.label} ${t('table.fixed')}`} value={fixed[i.name] || ''} options={i.options} hint={said(i, t)} set={v => { setFixed({ ...fixed, [i.name]: v }); setTable({ ...table, fixed: { ...fixed, [i.name]: v } }); }} />}{isGuess(i.name) && <small>{t('table.guessed')}</small>}</Field>)}
       {thinking && <p className="quiet" role="status">{t('table.thinking')}</p>}
       <div className="scroll"><table><thead><tr>{table.columns.map(c => <th key={c}>{c}</th>)}</tr></thead><tbody>{table.rows.slice(0, 3).map((r, n) => <tr key={n}>{table.columns.map(c => <td key={c}>{r[c]}</td>)}</tr>)}</tbody></table></div>
       {table.done > 0 && <><p className="quiet">{t('table.done', { n: table.done })}</p><Switch id="again" on={again} set={setAgain} label={t('table.again')} /></>}
       <Again flow={flow} />
-      {empty.length > 0 && <Switch id="blanks" on={blanks} set={setBlanks} label={t('table.blanks')} hint={t(blanks ? 'table.blanks.on' : 'table.blanks.off', { columns: empty.map(c => `${c} (${table.empty![c]})`).join(', ') })} />}
+      {empty.length > 0 && <Switch id="blanks" on={blanks} set={is => { setBlanks(is); setTable({ ...table, blanks: is }); }} label={t('table.blanks')} hint={t(blanks ? 'table.blanks.on' : 'table.blanks.off', { columns: empty.map(c => `${c} (${table.empty![c]})`).join(', ') })} />}
       {!busy && !now?.ended && flow.inputs.some(i => isGuess(i.name)) && <p className="note">{t('table.check')}</p>}
       {busy ? <Button look="main" className="wide" onClick={() => now && stop(now.run)}><Square size={16} />{t('flow.stop')}</Button> : <div className="buttons go">
-        <Button look="main" disabled={missing || !left} onClick={() => start()}><Play size={17} />{t('table.run', { n: left })}</Button>
+        <Button look="main" disabled={missing || !left} onClick={() => start()}><Play size={17} />{left ? t('table.run', { n: left }) : t('table.all')}</Button>
         <Button disabled={missing || !left} onClick={() => start(1)}>{t('table.first')}</Button></div>}
     </div>
   );
 }
 
-function Times({ flow, all, set }: { flow: FlowType; all: Schedule[]; set: (s: Schedule[]) => void }) {
+function Times({ flow, all, set, table }: { flow: FlowType; all: Schedule[]; set: (s: Schedule[]) => void; table: Table | null }) {
+  const [rows, setRows] = useState(!!table), matched = table ? { ...table.guess, ...table.match } : {}, ready = table && flow.inputs.every(i => matched[i.name] || table.fixed?.[i.name]);
   const t = useText(), { bridge, tell } = useStore(), [at, setAt] = useState('08:30'), [on, setOn] = useState<number[]>([0, 1, 2, 3, 4]);
   const [given, setGiven] = useState<Record<string, string>>(() => Object.fromEntries(flow.inputs.map(i => [i.name, text(i.example)])));
   const send = async (command: string, more: object) => {
@@ -231,15 +238,17 @@ function Times({ flow, all, set }: { flow: FlowType; all: Schedule[]; set: (s: S
   };
   return (
     <div className="panel">
-      {all.map(s => <div className="time" key={s.id}><b>{s.at}</b><span>{days(s.days, t)}<small>{s.on ? t('schedule.next', { when: when(s.next, t.lang) }) : t('schedule.off')}</small>{s.missed && <small>{t('schedule.missed', { when: when(s.missed, t.lang) })}</small>}</span>
+      {all.map(s => <div className="time" key={s.id}><b>{s.at}</b><span>{days(s.days, t)}{about(s) && <small>{s.table ? t('schedule.table', { name: about(s) }) : about(s)}</small>}<small>{s.on ? t('schedule.next', { when: when(s.next, t.lang) }) : t('schedule.off')}</small>{s.missed && <small>{t('schedule.missed', { when: when(s.missed, t.lang) })}</small>}</span>
         <input type="checkbox" role="switch" aria-label={`${s.at} ${days(s.days, t)}`} checked={s.on} onChange={e => send('schedule.put', { ...s, schedule: s.id, on: e.target.checked })} />
         <button type="button" className="icon" aria-label={t('schedule.remove')} onClick={() => send('schedule.remove', { schedule: s.id })}><Trash2 size={16} /></button></div>)}
       <h3>{t('schedule.add')}</h3>
       <Field label={t('schedule.at')}><input id="time" type="time" value={at} onChange={e => setAt(e.target.value)} /></Field>
       <div className="days">{t.days.map((d, n) => <button key={d} type="button" aria-pressed={on.includes(n)} onClick={() => setOn(on.includes(n) ? on.filter(x => x !== n) : [...on, n].sort())}>{d}</button>)}</div>
       {flow.inputs.length > 0 && <h3>{t('schedule.values')}</h3>}
-      {flow.inputs.map(i => <Field key={i.name} label={i.label || plain(i.name)}><Answer id={`at-${i.name}`} value={given[i.name] || ''} options={i.options} hint="" set={v => setGiven({ ...given, [i.name]: v })} /></Field>)}
-      <Button look="main" className="wide" disabled={!at || !on.length || flow.inputs.some(i => !given[i.name]?.trim())} onClick={async () => { if (await send('schedule.put', { at, days: on, given })) count('schedule_set', { days: on.length }); }}>{t('schedule.add')}</Button>
+      {table && <Tabs label={t('schedule.values')} all={[['rows', t('schedule.table', { name: table.name })], ['same', t('schedule.same')]]} now={rows ? 'rows' : 'same'} set={k => setRows(k === 'rows')} />}
+      {flow.inputs.length > 0 && <p className="quiet">{t(!table ? 'schedule.pick' : !rows ? 'schedule.same' : ready ? 'schedule.table.sub' : 'problem.columns')}</p>}
+      {!rows && flow.inputs.map(i => <Field key={i.name} label={i.label || plain(i.name)}><Answer id={`at-${i.name}`} value={given[i.name] || ''} options={i.options} hint="" set={v => setGiven({ ...given, [i.name]: v })} /></Field>)}
+      <Button look="main" className="wide" disabled={!at || !on.length || (rows ? !ready : flow.inputs.some(i => !given[i.name]?.trim()))} onClick={async () => { if (await send('schedule.put', { at, days: on, ...(rows ? { table: table!.path, columns: Object.fromEntries(Object.entries(matched).filter(([, c]) => c)), given: table!.fixed || {}, blanks: !!table!.blanks } : { given }) })) count('schedule_set', { days: on.length }); }}>{t('schedule.add')}</Button>
       <p className="quiet">{t('schedule.note')}</p>
     </div>
   );
@@ -261,7 +270,7 @@ function Past({ flow }: { flow: FlowType }) {
   const t = useText(), { bridge } = useStore(), [runs, setRuns] = useState<Run[] | null>(null);
   useEffect(() => { bridge.ask<Run[]>('history', { flow: flow.name, limit: 30 }).then(setRuns, () => setRuns([])); }, [bridge, flow.name]);
   if (runs && !runs.length) return <div className="panel"><p className="quiet">{t('runs.none')}</p></div>;
-  return <div className="panel past">{runs?.map(r => <Ended key={r.id + r.at} run={{ ...r, seconds: 0 }} flow={flow} />).map((e, n) => <div key={n}><small>{when(runs[n].at, t.lang)}, {by(runs[n].by, t)}</small>{e}</div>)}</div>;
+  return <div className="panel past">{runs?.map(r => <Ended key={r.id + r.at} run={{ ...r, seconds: 0 }} flow={flow} />).map((e, n) => <div key={n}><small>{about(runs[n]) && <b>{about(runs[n])}. </b>}{when(runs[n].at, t.lang)}, {by(runs[n].by, t)}</small>{e}</div>)}</div>;
 }
 export const by = (who: string, t: T) => ['you', 'schedule', 'web'].includes(who) ? t(`run.by.${who}`) : who;
 

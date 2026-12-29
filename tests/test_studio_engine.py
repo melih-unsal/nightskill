@@ -287,3 +287,29 @@ def test_the_practice_page_only_answers_its_own_name():
     assert ask(practice.HOST) == 200 and ask("evil.example.com") == 404
     before = len(practice._server.people)
     assert ask(practice.HOST, "https://evil.example.com", b"name=x") == 403 and len(practice._server.people) == before
+
+
+@pytest.mark.usefixtures("chromium")
+async def test_a_table_that_runs_by_itself_takes_the_new_rows_and_says_when_it_could_not(app, site, home):
+    job, table = saved(site), home / "leads.csv"
+    table.write_text("Kunde,Post\nBo Lee,bo@example.com\n")
+
+    async def comes() -> dict:
+        before = len(runs.history())
+        schedule._keep([{**e, "at": datetime.now().strftime("%H:%M"), "last": "2020-01-01T00:00:00"} for e in schedule.every()])
+        await app.engine.tick()
+        for _ in range(100):
+            if len(runs.history()) > before:
+                break
+            await asyncio.sleep(0.1)
+        return runs.history()[0]
+    await app.ask("schedule.put", flow=job.name, at="08:30", table=str(table), columns={"name": "Kunde", "email": "Post"})
+    assert (await comes())["rows"] == {"done": 1}
+    table.write_text("Kunde,Post\nBo Lee,bo@example.com\nCy Roe,cy@example.com\n")
+    assert (await comes())["now"] == 1 and [c["name"] for c in site.saved] == ["Bo Lee", "Cy Roe"]
+    table.write_text("Name\nBo Lee\n")
+    assert (await comes())["problem"] == "columns"
+    table.unlink()
+    ran = await comes()
+    assert (ran["status"], ran["problem"], ran["by"]) == ("failed", "nofile", "schedule")
+    assert app.events("table")[-1]["ended"] and app.events("table")[-1]["status"] == "failed", "the app hears of it"

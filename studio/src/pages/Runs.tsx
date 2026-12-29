@@ -3,7 +3,7 @@ import { useStore } from '../store';
 import { useText } from '../text';
 import { go } from '../route';
 import { Button } from '../ui';
-import { when } from '../words';
+import { about, when } from '../words';
 import { by } from './Flow';
 import type { Run } from '../types';
 
@@ -16,7 +16,7 @@ export function Runs() {
       <div className="runs">{runs?.map(r => {
         const there = flows?.some(f => f.name === r.flow), all = r.rows ? Object.values(r.rows).reduce((a, b) => a + b, 0) : 0;
         return <button type="button" key={r.id + r.at} disabled={!there} onClick={() => go(`flow/${r.flow}`)}>
-          <i className={`dot ${r.status}`} /><b>{r.title}</b><span>{r.rows ? t('run.rows', { done: r.rows.done || 0, all }) : r.status === 'done' && r.answer ? r.answer : t(`run.${r.status}`)}</span><small>{by(r.by, t)}, {when(r.at, t.lang)}</small></button>;
+          <i className={`dot ${r.status}`} /><b>{r.title}{about(r) && <em>{about(r)}</em>}</b><span>{r.rows ? t('run.rows', { done: r.rows.done || 0, all }) : r.status === 'done' && r.answer ? r.answer : t(`run.${r.status}`)}</span><small>{by(r.by, t)}, {when(r.at, t.lang)}</small></button>;
       })}</div>
     </main>
   );
