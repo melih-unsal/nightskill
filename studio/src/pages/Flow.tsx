@@ -8,7 +8,7 @@ import { Answer, Button, Dialog, Field, Switch, Tabs, problemText } from '../ui'
 import { cardTitle, duration, plain, secretItem, when } from '../words';
 import { count } from '../analytics';
 import { show as showRepair, plainLabel } from './Repair';
-import type { Card, Flow as FlowType, Item, Reopened, ReopenedRows, Run, Schedule, Table } from '../types';
+import { Problem, type Card, type Flow as FlowType, type Item, type Reopened, type ReopenedRows, type Run, type Schedule, type Table } from '../types';
 
 type Change = Record<string, unknown>;
 type Panel = 'once' | 'table' | 'schedule' | 'share' | 'history';
@@ -179,7 +179,7 @@ function Rows({ flow, now, busy, table, setTable }: { flow: FlowType; now?: Goin
   const look = async (path: string) => {
     if (!path) return;
     setError('');
-    try { const seen = await bridge.ask<Table>('table.look', { flow: flow.name, path }); setColumns({ ...seen.guess, ...seen.match }); setGuessed(seen.guess || {}); setTable(seen); clear(flow.name); void think(seen); } catch (e) { setError(e instanceof Error && e.message ? e.message : problemText(e, t)); }
+    try { const seen = await bridge.ask<Table>('table.look', { flow: flow.name, path }); setColumns({ ...seen.guess, ...seen.match }); setGuessed(seen.guess || {}); setTable(seen); clear(flow.name); void think(seen); } catch (e) { setError(e instanceof Error && e.message && !(e instanceof Problem && e.problem !== 'other') ? e.message : problemText(e, t)); }
   };
   const pick = async () => look(bridge.surface === 'desktop' ? await window.nightskill!.pickTable() : 'leads.csv');
   if (!table) return (

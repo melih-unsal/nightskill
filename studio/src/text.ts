@@ -127,6 +127,9 @@ const TEXT: Record<string, [string, string]> = {
   'repair.yes': ['Yes, repair it and go on', 'Evet, onar ve devam et'], 'repair.only': ['Yes, repair it', 'Evet, onar'], 'repair.no': ['Not now', 'Şimdi değil'], 'repair.button': ['Repair this step', 'Bu adımı onar'], 'repair.card': ['A step needs a repair', 'Bir adım onarılmalı'],
   'repair.auto': ['Repair by itself, without asking me', 'Bana sormadan kendisi onarsın'], 'repair.auto.sub': ['When a site gives a button another name. It still asks when it is not sure. You can change this in Settings.', 'Bir site bir düğmenin adını değiştirdiğinde. Emin olmadığında yine sorar. Bunu Ayarlar\'dan değiştirebilirsin.'],
   'repair.done': ['Repaired', 'Onarıldı'], 'repair.did': ['Repaired by itself: "{was}" is "{now}" now.', 'Kendisi onardı: "{was}" artık "{now}".'], 'repair.did.front': ['Repaired by itself: "{now}" closes what was in front.', 'Kendisi onardı: öndeki şeyi "{now}" kapatıyor.'], 'repair.undo': ['That was wrong, take it back', 'Yanlış oldu, geri al'],
+  'problem.oldexcel': ['This is the old Excel format. Open it in Excel and save it as .xlsx, then choose that one.', 'Bu eski Excel biçimi. Excel ile aç, .xlsx olarak kaydet, sonra onu seç.'],
+  'problem.unreadable': ['I could not open this Excel file. Does it have a password? Save it again without one.', 'Bu Excel dosyasını açamadım. Şifresi mi var? Şifresiz olarak yeniden kaydet.'],
+  'problem.emptytable': ['There is nothing in this table.', 'Bu tabloda bir şey yok.'], 'problem.nofile': ['The file is not there any more.', 'Dosya artık orada değil.'],
   'problem.browser': ['I need Google Chrome or Microsoft Edge on this computer.', 'Bu bilgisayarda Google Chrome ya da Microsoft Edge gerekiyor.'], 'problem.other': ['Something went wrong.', 'Bir şey ters gitti.'],
   'problem.away': ['Your computer is not reachable. The app has to be open there.', 'Bilgisayarına ulaşılamıyor. Uygulama orada açık olmalı.'],
 

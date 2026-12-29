@@ -76,3 +76,47 @@ def test_what_you_chose_is_kept_for_the_next_table_until_the_flow_is_gone(look) 
                                         ("+90 532 000 00 00", "phone"), ("$ 41,200.00", "number"), ("12", "number"), ("12 %", "number"), ("40 units", "text"), ("Ada", "text"), (" ", "")])
 def test_what_a_value_is(text, what) -> None:
     assert C.kind(text) == what
+
+
+ORDERS = [["Müşteri Adı", "Telefon", "Boyut", "Mantar", "Saat", "Not", "Not"], ["Şükrü Öz", "0532 000 00 01", "large", "evet", "18:30", "Kapıyı çalma; bekle", ""],
+          ["Işıl Çağ", "0532 000 00 02", "Small", "", "19:00", "", ""]]
+
+
+@pytest.mark.parametrize("encoding", ["cp1254", "utf-8", "utf-8-sig", "utf-16"])
+def test_a_csv_from_excel_is_read_without_asking_how_it_was_saved(tmp_path, encoding) -> None:
+    import csv
+    import io
+
+    text = io.StringIO()
+    csv.writer(text, delimiter=";", lineterminator="\r\n").writerows([["Haftanın siparişleri"], [], *ORDERS])
+    (table := tmp_path / "t.csv").write_bytes(text.getvalue().encode(encoding))
+    names, rows = R.T.read_table(table, guess=True)
+    assert names == [*ORDERS[0][:-1], "Not (2)"] and [list(r.values()) for r in rows] == ORDERS[1:]
+
+
+def test_an_excel_file_with_a_title_over_the_table(tmp_path) -> None:
+    import datetime
+
+    import openpyxl
+
+    book = openpyxl.Workbook()
+    for row in (["Orders of this week"], [], ["Name", "Box", "Time"], ["Bo", True, datetime.time(18, 45)], ["Cy", False, datetime.time(9, 5, 10)]):
+        book.active.append(row)
+    book.save(tmp_path / "t.xlsx")
+    assert R.T.read_table(tmp_path / "t.xlsx", guess=True) == (["Name", "Box", "Time"], [{"Name": "Bo", "Box": "True", "Time": "18:45"}, {"Name": "Cy", "Box": "False", "Time": "09:05:10"}])
+    (tmp_path / "old.xls").write_bytes(b"x")
+    (tmp_path / "bad.xlsx").write_bytes(b"x")
+    for name, problem in (("old.xls", "oldexcel"), ("bad.xlsx", "unreadable"), ("gone.csv", "nofile")):
+        with pytest.raises(R.T.TableError) as said:
+            R.T.read_table(tmp_path / name, guess=True)
+        assert said.value.problem == problem
+
+
+def test_choices_boxes_and_times_find_their_column_in_another_language() -> None:
+    job = _job({"who": ("Customer name", "Ada Park"), "size": ("Pizza Size", "Medium"), "onion": ("Onion", "yes"), "at": ("Preferred delivery time", "12:30")})
+    job.inputs["size"]["options"] = ["Small", "Medium", "Large"]
+    rows = [dict(zip(ORDERS[0], r)) for r in ORDERS[1:]]
+    assert C.guess(job, ORDERS[0], rows, {}) == {"size": "Boyut", "onion": "Mantar", "at": "Saat"}
+    job.steps.append('await page.getByRole("checkbox", { name: "Onion" }).setChecked("<<onion>>");')
+    ready = R.T.prepare(R.T_tool(job, False), rows, {"who": "Müşteri Adı", "size": "Boyut", "onion": "Mantar", "at": "Saat"}, {})
+    assert [r.problem for r in ready] == ["", ""], "an empty cell is a box without a tick"

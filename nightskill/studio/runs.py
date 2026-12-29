@@ -277,15 +277,15 @@ class Runner:
 
 
 def T_tool(job: W.WebJob, blanks: bool) -> Any:
-    tool = W.as_tool(job)
+    tool, boxes = W.as_tool(job), F.boxes(job)
     for p in tool.spec["params"]:
-        p["optional"] = blanks
+        p["optional"] = blanks or p["name"] in boxes  # an empty cell is a box without a tick
     return tool
 
 
 def plan(job: W.WebJob, path: Path, columns: dict[str, str], fixed: dict[str, str], blanks: bool = False) -> tuple[list[str], list[dict[str, str]], list[T.Row], T.Journal]:
     """What a table would do: (its columns, its rows, the runs they make, what is done of them already)."""
-    names, rows = T.read_table(path)
+    names, rows = T.read_table(path, guess=True)
     tool = T_tool(job, blanks)
     used = dict(columns) or {n: c for n, c in C.known(job, names).items() if n not in fixed}
     if wrong := [c for n, c in used.items() if c not in names or n not in job.inputs]:
@@ -300,7 +300,7 @@ def plan(job: W.WebJob, path: Path, columns: dict[str, str], fixed: dict[str, st
 
 def look(job: W.WebJob, path: Path) -> dict[str, Any]:
     """A table for the app: its columns, a few rows, which input takes which column (`guess`: to be looked at by a person), and how many rows are done already."""
-    names, rows = T.read_table(path)
+    names, rows = T.read_table(path, guess=True)
     match = C.known(job, names)
     guess = C.guess(job, names, rows, match)
     done = 0
