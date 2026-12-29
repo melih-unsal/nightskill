@@ -32,7 +32,7 @@ def _plain(name: str) -> str:
 
 # Words for the same thing in the languages of the app and of its users. What they find is a guess that a person looks at.
 SAME = {word: said.split()[0] for said in (
-    "name ad adi isim ismi nom nombre", "customer client musteri kunde cliente contact kisi", "surname lastname soyad soyadi", "phone telephone telefon tel mobile gsm cep telefono",
+    "name ad adi isim ismi nom nombre vorname prenom forename", "customer client musteri kunde cliente contact kisi", "surname lastname soyad soyadi nachname apellido apellidos cognome", "phone telephone telefon tel mobile gsm cep telefono",
     "email mail", "address adres adresi adresse direccion", "city sehir il stadt ville ciudad", "district ilce", "country ulke land pays pais", "postcode zip postal posta plz",
     "company firma sirket organization organisation unvan empresa", "date tarih tarihi datum fecha", "time saat saati zeit uhrzeit hora", "amount tutar tutari sum total toplam betrag",
     "price fiyat fiyati preis prix precio", "quantity qty miktar miktari adet menge", "note not notes comment comments remark remarks instruction instructions message aciklama yorum mesaj notiz",
@@ -44,6 +44,7 @@ FILLS = frozenset("the a of for your please no number numarasi numara preferred 
 def about(name: str) -> frozenset[str]:
     """What a name says, whatever the language: "Telefon No" and "Telephone" are both the phone."""
     said = re.sub(r"\be[- ]?(?:mail|posta)(?:si|n)?\b", "email", T.fold(re.sub(r"\([^()]*\)", " ", name)))
+    said = re.sub(r"\b(?:last|family|second) ?name\b", "surname", re.sub(r"\b(?:first|given) ?name\b", "name", said))
     return frozenset(SAME.get(w, w) for w in re.findall(r"[^\W_]+", said) if w not in FILLS)
 
 
