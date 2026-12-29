@@ -28,13 +28,13 @@ IDLE_S = 60  # so long the hidden browser stays for the next run
 Tell = Callable[[dict[str, Any]], None]
 
 
-ABSENT = re.compile(r'the page does not show ("(?:[^"\\]|\\.)*") anywhere')
+WHAT = re.compile(r'the (?:page does not show|site says) ("(?:[^"\\]|\\.)*")(?: anywhere, so it|, so the page) does not show what')
 
 
-def absent_of(said: str) -> dict[str, str]:
-    """The value that is nowhere on the page, for the sentence about it."""
-    found = ABSENT.search(said)
-    return {"absent": json.loads(found[1])[:120]} if found else {}
+def what_of(said: str) -> dict[str, str]:
+    """The value that is nowhere on the page, or what the site says instead, for the sentence about it."""
+    found = WHAT.search(said)
+    return {"what": json.loads(found[1])[:200]} if found else {}
 
 
 def kind_of(exc: BaseException) -> str:
@@ -44,10 +44,10 @@ def kind_of(exc: BaseException) -> str:
     said = f"{exc} {getattr(exc, 'log', '')}"
     if isinstance(exc, NoBrowser):
         return "browser"
-    for kind, sign in (("busy", r"did not give this page: (429|5\d\d)"), ("blocked", r"did not give this page: 403"), ("offline", r"net::ERR_(INTERNET|NAME|ADDRESS|CONNECTION|NETWORK|TIMED|EMPTY)"), ("nologin", r"login of \S+ is not saved"),
+    for kind, sign in (("busy", r"did not give this page: (429|50[234])"), ("broken", r"did not give this page: 5\d\d"), ("blocked", r"did not give this page: 403"), ("offline", r"net::ERR_(INTERNET|NAME|ADDRESS|CONNECTION|NETWORK|TIMED|EMPTY)"), ("nologin", r"login of \S+ is not saved"),
                        ("wronglogin", r"login form: the login may have changed"), ("login", r"login form"),
                        ("password", r"would type your (login|password)"), ("differs", r"opened again the (site has something else|record is not there)"), ("refused", r"the site does not say that it was done"), ("another", r"the site says that it was done for "),
-                       ("values", r"needs [^=]+=|has no input| is empty\s*$"), ("absent", ABSENT.pattern), ("answer", r"does not show what this job reads"), ("missing", r"nothing to click|did not work")):
+                       ("values", r"needs [^=]+=|has no input| is empty\s*$"), ("nothing", r'the site says ".*, so the page does not show what'), ("absent", r'does not show ".*" anywhere, so it does not show what'), ("answer", r"does not show what this job reads"), ("missing", r"nothing to click|did not work")):
         if re.search(sign, said):
             return kind
     return "other"
@@ -174,7 +174,7 @@ class Runner:
             if done := eye.end():
                 entry["repaired"] = done
         except W.WebJobError as exc:
-            entry |= {"status": W.row_failed(job, exc) if hasattr(exc, "at") else "failed", "problem": kind_of(exc), "detail": str(exc)[:1000], "card": _card(job, exc) or last[0], **absent_of(str(exc))}
+            entry |= {"status": W.row_failed(job, exc) if hasattr(exc, "at") else "failed", "problem": kind_of(exc), "detail": str(exc)[:1000], "card": _card(job, exc) or last[0], **what_of(str(exc))}
             if eye.seen:
                 repair.keep(job.name, eye.seen, eye.given)
         except asyncio.CancelledError:
@@ -275,7 +275,7 @@ class Runner:
                 counts[status] = counts.get(status, 0) + 1
                 if status != "done" and detail and len(missed) < SHOWN:
                     missed.append({"row": r.line, "name": next((v for v in rows[r.line - 1].values() if v), "")[:120], "detail": detail[:300],
-                                   **({"empty": r.problem.removesuffix(" is empty")} if r.problem.endswith(" is empty") else {"problem": kind_of(W.WebJobError(detail)), **absent_of(detail)})})
+                                   **({"empty": r.problem.removesuffix(" is empty")} if r.problem.endswith(" is empty") else {"problem": kind_of(W.WebJobError(detail)), **what_of(detail)})})
             entry |= {"rows": counts, "now": report.ran, "result": str(result)}
             if missed:
                 entry["missed"] = missed

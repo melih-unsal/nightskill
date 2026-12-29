@@ -70,7 +70,7 @@ function Ask({ flow, stays }: { flow: Flow; stays: boolean }) {
       <p><b>{flow.title}</b><br />{answer ? t(now ? 'answer.guess' : 'answer.ask', { was }) : it.front ? t(now ? 'repair.front' : 'repair.front.ask', { now }) : t(now ? 'repair.guess' : 'repair.ask', { was, now })}</p>
       {answer && now && <p className="answer">{now}</p>}
       {answer && !now && bridge.surface === 'desktop' && (finding ? <p className="quiet" role="status">{t('answer.finding')}</p> : look && <Button onClick={() => void find(true)}><Sparkles size={16} />{t('answer.find')}</Button>)}
-      {look?.picture && <>{(!answer || now) && <p className="quiet">{t(answer ? 'answer.wrong' : now ? 'repair.point' : 'repair.click')}</p>}<div className={now ? 'shot' : 'shot open'}><div><img src={look.picture} alt={t('repair.picture')} />
+      {look?.picture && <>{(!answer || now) && <p className="quiet">{t(answer ? 'answer.wrong' : now ? 'repair.point' : 'repair.click')}</p>}<div className={now || answer ? 'shot' : 'shot open'}><div><img src={look.picture} alt={t('repair.picture')} />
         {look.controls.map((c, n) => <button key={n} ref={n === pick ? here : undefined} type="button" aria-label={c.name || c.css} title={c.name || c.css} aria-pressed={n === pick} onClick={() => choose(n)}
           style={{ left: `${c.x / look.width * 100}%`, top: `${c.y / look.height * 100}%`, width: `${c.w / look.width * 100}%`, height: `${c.h / look.height * 100}%` }} />)}</div></div></>}
       {names.length > 0 && !(answer && look?.picture) && <Field label={t(answer ? 'answer.which' : 'repair.which')}><select id="which" value={pick} onChange={e => choose(Number(e.target.value))}>
