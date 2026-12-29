@@ -29,7 +29,7 @@ export function Teach({ way, more }: { way?: string; more?: string }) {
 }
 
 const address = (text: string) => { const said = text.trim(); return !said ? '' : /^https?:\/\//i.test(said) ? said : `https://${said}`; };
-const right = (text: string) => { try { return /^(localhost|[\w-]+(\.[\w-]+)+|\d+(\.\d+){3})$/.test(new URL(address(text)).hostname); } catch { return false; } };
+const right = (text: string) => { try { return /^[\w-]+(\.[\w-]+)*$/.test(new URL(address(text)).hostname); } catch { return false; } };
 
 /** After the first time: which of the values are other ones next time, and what the site says when it worked. */
 function Next({ flow, set, proof }: { flow: Flow; set: (f: Flow) => void; proof: boolean }) {
@@ -82,7 +82,7 @@ function Show({ practice, site = '' }: { practice: boolean; site?: string }) {
         <Button disabled={phase === 'learn'} onClick={async () => { stopping.current = true; await bridge.ask('record.cancel').catch(() => {}); count('teach_ended', { way: 'show', result: 'cancelled' }); setPhase('ask'); tell(t('run.stopped')); }}>{t('show.cancel')}</Button></div></main>);
   return (
     <main className="narrow"><Back to="teach" /><h1>{t(practice ? 'home.practice' : 'teach.show')}</h1><p>{t(practice ? 'home.practice.sub' : 'teach.show.sub')}</p>
-      <form className="big" onSubmit={e => { e.preventDefault(); if (practice) void start('practice'); else if (right(url)) void start(address(url)); }}>
+      <form className="big" onSubmit={e => { e.preventDefault(); if (practice) void start('practice'); else if (right(url)) void start(url.trim()); }}>
         <Field label={t('show.name')}><input id="title" value={title} placeholder={t('show.name.hint')} onChange={e => setTitle(e.target.value)} maxLength={120} autoFocus={!practice} /></Field>
         {!practice && <Field label={t('show.where')}><input id="url" value={url} placeholder="crm.example.com" onChange={e => setUrl(e.target.value)} inputMode="url" autoComplete="off" spellCheck={false} /></Field>}
         {error && <p className="wrong" role="alert">{error}</p>}

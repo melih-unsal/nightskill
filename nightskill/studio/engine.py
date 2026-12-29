@@ -154,7 +154,6 @@ class Engine:
         if url == "practice":
             url = practice.address(q.get("language", "en"))
         practice.wanted(url)
-        url = url if "://" in url else f"https://{url}"
         signin = bool(q.get("signin"))
         self.shower = shown.Shower(url, q.get("language", "en"), headless=bool(os.environ.get("NIGHTSKILL_STUDIO_HEADLESS")), signin=signin,
                                    tell=lambda e: self.send({"event": "record", "status": "event", **e}))
