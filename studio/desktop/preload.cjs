@@ -12,4 +12,5 @@ contextBridge.exposeInMainWorld('nightskill', {
   settings: change => ipcRenderer.invoke('settings', change),
   update: what => ipcRenderer.invoke('update', what),
   forgetKey: () => ipcRenderer.invoke('forget-key'),
+  kept: () => ipcRenderer.invoke('kept'),
 });
