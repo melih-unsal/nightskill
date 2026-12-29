@@ -82,6 +82,17 @@
     return out;
   }
 
+  // What a choice is about ("Pizza Size"), and what else could be chosen.
+  function choices(el) {
+    if (el.tagName === 'SELECT') return { options: [...el.options].filter(o => !o.disabled && tidy(o.text)).map(o => tidy(o.text).slice(0, 120)).slice(0, 200) };
+    if (kind(el) !== 'radio') return {};
+    const box = el.closest('fieldset, [role=radiogroup], [role=group]');
+    const legend = box && box.tagName === 'FIELDSET' && [...box.children].find(x => x.tagName === 'LEGEND');
+    const group = !box ? '' : box.hasAttribute('aria-labelledby') || box.hasAttribute('aria-label') ? name(box) : legend ? text(legend) : '';
+    const all = el.name ? [...document.querySelectorAll('input[type=radio]')].filter(x => x.name === el.name && x.form === el.form) : [el];
+    return { group: group.slice(0, 120), box: group && (box.getAttribute('role') || 'group'), about: el.name, options: all.filter(x => !x.disabled).map(name).filter(Boolean).slice(0, 60) };
+  }
+
   const CONTROLS = 'a, button, input, select, textarea, summary, [role=button], [role=link], [role=tab], [role=menuitem], [role=menuitemcheckbox], ' +
     '[role=menuitemradio], [role=checkbox], [role=radio], [role=option], [role=switch], [role=treeitem], [contenteditable=true]';
   const pointed = el => getComputedStyle(el).cursor === 'pointer';
@@ -145,7 +156,7 @@
     if (e.detail === 0 && Date.now() - enter < 300) return;  // Enter in a form clicks its button: the Enter is there already
     if (['checkbox', 'radio'].includes(kind(el)) && el.tagName === 'INPUT') {
       if (!visible(el)) return el.labels && el.labels.length ? undefined : send({ op: 'click', ...about(el) });
-      return send({ op: kind(el) === 'radio' || el.checked ? 'check' : 'uncheck', ...about(el) });
+      return send({ op: kind(el) === 'radio' || el.checked ? 'check' : 'uncheck', ...choices(el), ...about(el) });
     }
     send({ op: 'click', href: el.tagName === 'A' && el.target === '_blank' ? el.href : '', submit: !!el.form && kind(el) !== 'button', ...about(el) });
   }, true);
@@ -157,7 +168,7 @@
     if (el.tagName !== 'SELECT') return typed(el);
     const active = document.activeElement;
     if (active && active !== el) typed(active);
-    send({ op: 'choose', value: tidy((el.selectedOptions[0] || {}).text), ...about(el) });
+    send({ op: 'choose', value: tidy((el.selectedOptions[0] || {}).text), ...choices(el), ...about(el) });
   }, true);
   document.addEventListener('keydown', e => {
     if (e.key !== 'Enter' || !e.isTrusted || e.shiftKey) return;

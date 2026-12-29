@@ -125,10 +125,14 @@ def typed(job: WebJob, values: dict[str, str]) -> list[dict[str, Any]]:
     out: dict[str, dict[str, Any]] = {}
     for n, line in enumerate(job.steps):
         f = fact(job, n)
+        name = f.get("input", "")
+        if f.get("how") == "radio":  # the one that was chosen is ticked
+            f = {**f, "kind": "tick", "on": True, "how": "", "label": str(W.fill(f["value"], values))}
+        elif f["kind"] == "tick" and name:
+            f = {**f, "on": W.ticked(values.get(name, ""))}
         if f["kind"] not in ("type", "choose", "tick") or "<<login." in line:
             continue
         calls = W.filled(line, values) if f.get("how") != "keys" else []
-        name = f.get("input", "")
         label = str(job.inputs.get(name, {}).get("label") or f["label"] or name.partition(".")[0].replace("_", " ")).strip(" :*")
         key = name or f"{f['kind']} {label}"
         want = values.get(name, "") if name else str(W.fill(f.get("value", ""), values))

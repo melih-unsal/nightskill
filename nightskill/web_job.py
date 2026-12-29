@@ -76,6 +76,8 @@ class WebJob:
     by: str = ""  # who showed it: "you", or the agent's name
     reopen: dict[str, Any] = field(default_factory=dict)  # where a saved record is found again, and what of it can be compared (reopen.py)
 
+    choices: dict[str, list[str]] = field(default_factory=dict)  # "Pizza Size" -> what the site offers there; it stays on this computer
+
     def as_dict(self) -> dict[str, Any]:
         return {"kind": "web", **{k: v for k, v in asdict(self).items() if v not in ("", None, {}, [])}}
 
@@ -338,9 +340,33 @@ def control(page: Any, calls: list[Call]) -> Any:
     return at
 
 
+def ticked(value: Any) -> bool:
+    """Whether a box is to be ticked, as a person writes it in a field or a table."""
+    said = " ".join(str(value).split()).casefold()
+    if said in ("yes", "y", "true", "1", "1.0", "x", "on", "ok", "\u2713", "\u2714", "evet", "e", "var"):
+        return True
+    if said in ("", "no", "n", "false", "0", "0.0", "off", "-", "hay\u0131r", "hayir", "h", "yok"):
+        return False
+    raise WebJobError(f"a box is ticked with yes and left empty with no, and here it says {str(value)[:60]!r}")
+
+
+def meant(job: WebJob, values: dict[str, str]) -> dict[str, str]:
+    """A choice as the site writes it, when only the letters or the spaces are other ones: "medium" is "Medium"."""
+    def key(text: str) -> str:
+        return " ".join(text.split()).casefold()
+    out = dict(values)
+    for name, v in job.inputs.items():
+        like = [o for o in v.get("options", []) if key(o) == key(values.get(name, ""))]
+        if len(like) == 1:
+            out[name] = like[0]
+    return out
+
+
 async def act(at: Any, call: Call, wait: float = WAIT_S) -> None:
     """Does to a control what a step says."""
     name, args = call
+    if name == "setChecked" and args and isinstance(args[0], str):
+        args = [ticked(args[0]), *args[1:]]
     options = _args(args[-1]) if args and isinstance(args[-1], dict) else {}
     if name == "click" and args and isinstance(args[-1], dict) and args[-1].get("until"):
         from nightskill.clicks import until
@@ -408,7 +434,7 @@ def values_of(job: WebJob, given: dict[str, str]) -> dict[str, str]:
         raise WebJobError(f"{job.name} has no input {', '.join(unknown)}: {', '.join(job.inputs) or 'it takes none'}")
     if missing := [k for k, v in job.inputs.items() if k not in given and "example" not in v]:
         raise WebJobError(f"{job.name} needs " + ", ".join(f"{k}=..." for k in missing))
-    values = {k: str(given.get(k, v.get("example", ""))) for k, v in job.inputs.items()}
+    values = meant(job, {k: str(given.get(k, v.get("example", ""))) for k, v in job.inputs.items()})
     if any("<<login." in s for s in job.steps):
         from nightskill.credentials import lookup
 

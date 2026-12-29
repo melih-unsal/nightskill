@@ -1,10 +1,10 @@
 // What the engine gives (nightskill/studio/flow.py and runs.py).
 export type Item = {
-  step: number; kind: string; role?: string; label?: string; value?: string; input?: string; on?: boolean; host?: string; path?: string; sends?: boolean;
+  step: number; kind: string; role?: string; label?: string; value?: string; input?: string; on?: boolean; host?: string; path?: string; sends?: boolean; options?: string[];
   read?: number; names?: string[]; many?: boolean;
 };
 export type Card = { id: string; kind: string; loop: string; items: Item[]; steps: number[]; sends: boolean };
-export type Input = { name: string; label: string; description: string; example: string | string[]; list: boolean };
+export type Input = { name: string; label: string; description: string; example: string | string[]; list: boolean; options?: string[] };
 export type Last = { at?: string; status?: string; answer?: string; rows?: Record<string, number>; problem?: string } | null;
 export type Flow = {
   name: string; title: string; description: string; site: string; hosts: string[]; by: string; acts: boolean; shared: string; login: boolean;

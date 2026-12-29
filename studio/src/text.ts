@@ -34,10 +34,12 @@ const TEXT: Record<string, [string, string]> = {
   'show.login.session': ['You stay signed in for this flow. When the site signs you out, I will ask you to sign in again.', 'Bu akış için oturumun açık kalır. Site oturumu kapatırsa yeniden giriş yapmanı isterim.'],
   'show.note.upload': ['You chose a file: flows cannot do that yet, so this step is missing.', 'Bir dosya seçtin: akışlar bunu henüz yapamıyor, o adım eksik.'],
   'show.note.read': ['One value could not be kept, because nothing next to it says what it is.', 'Bir değer alınamadı, çünkü yanında ne olduğunu söyleyen bir yazı yok.'],
-  'show.unchecked': ['I did not see the site say that it worked. Add such a text on the right, so that a run can tell.', 'Sitenin "oldu" dediğini görmedim. Sağdan öyle bir yazı ekle ki çalıştırma bunu anlayabilsin.'],
 
   'say.title': ['What should I do?', 'Ne yapayım?'], 'say.hint': ['On crm.example.com add a new customer: Ada Park, ada@example.com. I do this every day with other customers.', 'crm.example.com sitesinde yeni müşteri ekle: Ada Park, ada@example.com. Bunu her gün başka müşterilerle yapıyorum.'],
   'say.start': ['Do it once', 'Bir kez yap'], 'say.stop': ['Stop', 'Durdur'], 'say.answer': ['Your answer', 'Cevabın'], 'say.send': ['Send', 'Gönder'], 'say.works': ['Working on it', 'Yapıyorum'],
+  'answer.choose': ['choose', 'seç'], 'answer.other': ['Something else', 'Başka bir şey'],
+  'next.title': ['What will be different next time?', 'Bir dahaki sefere ne değişecek?'], 'next.sub': ['I ask you for what is switched on. The rest stays as you did it now.', 'Açık olanları sana sorarım. Kalanlar şimdi yaptığın gibi kalır.'],
+  'proof.title': ['How do I know that it worked?', 'Olduğunu nereden anlayayım?'], 'proof.sub': ['Write a few words that the site shows when it is done. You can also leave this out.', 'Site iş bitince ne yazıyorsa ondan birkaç kelime yaz. Boş da bırakabilirsin.'], 'proof.added': ['I will look for "{text}" each time.', 'Her seferinde "{text}" yazısını arayacağım.'],
   'say.learned': ['I learned "{title}"', '"{title}" işini öğrendim'], 'say.had': ['You already have "{title}"', 'Bu iş zaten var: "{title}"'], 'say.open': ['Open it and run it', 'Aç ve çalıştır'], 'say.try': ['Trying it once more by itself', 'Bir kez de kendi kendine deniyorum'],
   'say.cost': ['Teaching it cost {usd} with your key. Running it costs nothing.', 'Öğretmek senin anahtarınla {usd} tuttu. Çalıştırmak ücretsiz.'], 'say.noflow': ['It ended without a flow.', 'Bir akış oluşmadan bitti.'],
   'say.real': ['It really does the job once on the site. Give data that may be saved there.', 'İşi sitede gerçekten bir kez yapar. Orada kaydedilebilecek bilgiler ver.'],
@@ -70,7 +72,7 @@ const TEXT: Record<string, [string, string]> = {
   'card.sends': ['this changes the site', 'siteyi değiştirir'], 'card.yes': ['yes', 'evet'], 'card.no': ['no', 'hayır'], 'card.saved.login': ['your saved login', 'kayıtlı girişin'],
 
   'edit.title': ['This step', 'Bu adım'], 'edit.hint': ['Click a step to change it.', 'Değiştirmek için bir adıma tıkla.'], 'edit.ask': ['Ask me each time', 'Her seferinde bana sor'], 'edit.same': ['Always the same', 'Hep aynı'], 'edit.label': ['What is it called?', 'Adı ne olsun?'],
-  'edit.value': ['Text', 'Metin'], 'edit.remove': ['Take this step out', 'Bu adımı çıkar'], 'edit.check': ['The page has to say', 'Sayfada şu yazmalı'], 'edit.check.add': ['Add a check', 'Kontrol ekle'], 'edit.check.hint': ['For example: was saved', 'Örneğin: kaydedildi'],
+  'edit.value': ['Text', 'Metin'], 'edit.choice': ['Choice', 'Seçim'], 'edit.remove': ['Take this step out', 'Bu adımı çıkar'], 'edit.check': ['The page has to say', 'Sayfada şu yazmalı'], 'edit.check.add': ['Add a check', 'Kontrol ekle'], 'edit.check.hint': ['For example: was saved', 'Örneğin: kaydedildi'],
   'edit.url': ['Address', 'Adres'], 'edit.save': ['Save', 'Kaydet'], 'edit.back': ['Back to Run', 'Çalıştırmaya dön'],
 
   'table.pick': ['Choose a CSV or Excel file', 'CSV ya da Excel dosyası seç'], 'table.drop': ['or drop it here', 'ya da buraya bırak'], 'table.count': ['{n} rows', '{n} satır'], 'table.match': ['Which column goes where?', 'Hangi sütun nereye?'], 'table.fixed': ['the same for all', 'hepsi için aynı'],

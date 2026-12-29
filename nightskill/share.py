@@ -51,7 +51,7 @@ def ready(job: W.WebJob, examples: bool | None = None) -> tuple[W.WebJob, list[s
     something, since they are often about a person. `examples` decides it otherwise."""
     notes = []
     keep = not changes(job) if examples is None else examples
-    out = replace(job, was={}, tried=False, shared="", by="", reopen={})
+    out = _without_choices(replace(job, was={}, tried=False, shared="", by="", reopen={}))
     if not keep:
         out = _without_examples(out)
         if job.inputs:
@@ -70,6 +70,11 @@ def ready(job: W.WebJob, examples: bool | None = None) -> tuple[W.WebJob, list[s
         if lookup(job.site):
             notes.append(f"your saved session of {job.site} is not in it, so it works for others only when the pages need no login")
     return check(out.as_dict()), notes
+
+
+def _without_choices(job: W.WebJob) -> W.WebJob:
+    """What a site offers in its lists can be the names of people there."""
+    return replace(job, choices={}, inputs={n: {k: x for k, x in v.items() if k != "options"} for n, v in job.inputs.items()})
 
 
 def _without_examples(job: W.WebJob) -> W.WebJob:
@@ -114,7 +119,7 @@ def get(source: str) -> W.WebJob:
                 data = _read(f.read(MAX_BYTES + 1))
         except OSError as exc:
             raise ShareError(f"{source} cannot be read: {exc.strerror}") from None
-    return replace(check(data), reopen={}, shared="a link" if source.startswith("http") else "a file")
+    return replace(check(data), reopen={}, choices={}, shared="a link" if source.startswith("http") else "a file")
 
 
 def _unpacked(text: str) -> Any:
@@ -347,7 +352,8 @@ def steps(job: W.WebJob) -> list[str]:
 
 def same(a: W.WebJob, b: W.WebJob) -> bool:
     """Whether they do the same: what helped a run here, and where it came from, does not count."""
-    return replace(a, fixes=[], shared="", tried=False, was={}, by="", reopen={}) == replace(b, fixes=[], shared="", tried=False, was={}, by="", reopen={})
+    a, b = (_without_choices(replace(x, fixes=[], shared="", tried=False, was={}, by="", reopen={})) for x in (a, b))
+    return a == b
 
 
 def keep(job: W.WebJob) -> W.WebJob:

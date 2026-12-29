@@ -53,11 +53,11 @@ def control(calls: list[Any]) -> dict[str, str]:
         elif name in ("getByText", "getByLabel", "getByPlaceholder", "getByTitle", "getByAltText"):
             label = _text(first)
         elif name == "getByTestId":
-            label = label or _spoken(_text(first))
+            label = label or spoken(_text(first))
         elif name == "locator" and not label:
             css = str(first)
             m = re.search(r'''=\s*["']?([^"'\]]+)["']?\]\s*$''', css) or re.search(r"#([\w-]+)\s*$", css)
-            label = _spoken(m.group(1)) if m else ""
+            label = spoken(m.group(1)) if m else ""
         if options.get("hasText"):
             label = _text(options["hasText"])
     return {"role": role, "label": label.strip().rstrip(":*").strip()}
@@ -67,7 +67,7 @@ def _text(value: Any) -> str:
     return re.sub(r"\\(.)", r"\1", value.pattern).strip("^$") if isinstance(value, Regex) else str(value or "")
 
 
-def _spoken(attribute: str) -> str:
+def spoken(attribute: str) -> str:
     return re.sub(r"(?<=[a-z])(?=[A-Z])|[-_.]+", " ", attribute).strip().capitalize()
 
 
@@ -93,6 +93,14 @@ def fact(job: W.WebJob, n: int) -> dict[str, Any]:
         value = str(args[0].get("label") or args[0].get("value") or "") if args and isinstance(args[0], dict) else value
         m = ONE_HOLE.match(value)
         return out | {"kind": "choose", "value": value, "input": m.group(1) if m else ""}
+    if does == "check" and out["role"] == "radio" and calls[-2][0] == "getByRole":  # the name of the control is what is chosen
+        value, group = out["label"], control(calls[:-2] + [calls[-1]])
+        name = m.group(1) if (m := ONE_HOLE.match(value)) else ""
+        known = next((k for k, v in job.choices.items() if (job.inputs[name].get("example") if name in job.inputs else value) in v), "")
+        return out | {"kind": "choose", "how": "radio", "label": group["label"] or known or (str(job.inputs.get(name, {}).get("label") or "") if name else value), "value": value, "input": name}
+    if does == "setChecked" and value:
+        m = ONE_HOLE.match(value)
+        return out | {"kind": "tick", "value": value, "input": m.group(1) if m else "", "on": not m and W.ticked(value)}
     if does in ("check", "uncheck", "setChecked"):
         return out | {"kind": "tick", "on": does == "check" or bool(args and args[0] is True)}
     if does == "press":
@@ -150,11 +158,15 @@ def shown(job: W.WebJob) -> dict[str, Any]:
     from nightskill import share
 
     login = any("<<login." in s for s in job.steps)
+    boxes = {f["input"] for n in range(len(job.steps)) if (f := fact(job, n))["kind"] == "tick" and f.get("input")}
+    drawn = cards(job)
+    for item in (i for c in drawn for i in c["items"] if i["kind"] == "choose" and job.choices.get(i.get("label", ""))):
+        item["options"] = job.choices[item["label"]]
     return {"name": job.name, "title": job.title or job.description.split(". ")[0][:80] or job.name, "description": job.description,
             "site": job.site, "hosts": share.hosts(job), "by": job.by, "acts": share.changes(job), "shared": job.shared, "login": login,
             "inputs": [{"name": n, "label": v.get("label") or n.replace("_", " ").capitalize(), "description": v.get("description", ""),
-                        "example": v.get("example", ""), "list": bool(v.get("list"))} for n, v in job.inputs.items()],
-            "reopens": not job.reopen.get("off"), "cards": cards(job), "seconds": job.was.get("seconds", 0)}
+                        "example": v.get("example", ""), "list": bool(v.get("list")), "options": ["yes", "no"] if n in boxes else v.get("options", [])} for n, v in job.inputs.items()],
+            "reopens": not job.reopen.get("off"), "cards": drawn, "seconds": job.was.get("seconds", 0)}
 
 
 def card_of(job: W.WebJob, given: dict[str, Any]) -> list[str]:
@@ -183,6 +195,12 @@ def _with_value(line: str, value: str) -> str:
     """The step with another text in its last call."""
     calls = parse(line)
     does = calls[-1][0]
+    if does == "check":  # one of several: its name is what is chosen
+        head, mark, rest = line.rpartition('getByRole("radio", { name: ')
+        if not mark:
+            raise FlowError("this step has no text that could change")
+        _, end = json.JSONDecoder().raw_decode(rest)
+        return f"{head}{mark}{json.dumps(value, ensure_ascii=False)}{rest[end:rest.index('}', end)]}}}).check();"
     if does == "click":  # until it says so
         head, mark, rest = line.rpartition("until: ")
         return f"{head}{mark}{json.dumps(value, ensure_ascii=False)}{rest[rest.rindex(', within: '):]}"
@@ -229,6 +247,9 @@ def _value(job: W.WebJob, c: dict[str, Any]) -> W.WebJob:
     """The same text every time, for a field or a choice."""
     n, value = _step_of(job, c), str(c.get("value") or "")
     f = fact(job, n)
+    if f["kind"] == "tick":
+        line = job.steps[n][:job.steps[n].rindex(".")]
+        return _tidy_inputs(replace(job, steps=[*job.steps[:n], f"{line}.{'check' if W.ticked(value) else 'uncheck'}();", *job.steps[n + 1:]]))
     if f["kind"] not in ("type", "choose") or f.get("input", "").startswith("login.") or f.get("how") == "keys":
         raise FlowError("this step has no text to change")
     if "<<" in value:
@@ -240,12 +261,16 @@ def _make_input(job: W.WebJob, c: dict[str, Any]) -> W.WebJob:
     """A text that is asked for every time. The one of now is its example."""
     n = _step_of(job, c)
     f = fact(job, n)
-    if f["kind"] not in ("type", "choose") or f.get("input"):
+    if f["kind"] not in ("type", "choose", "tick") or f.get("input"):
         raise FlowError("this step has no text that could change")
     name = input_name(str(c.get("label") or f["label"] or "text"), job.inputs)
-    steps = [*job.steps[:n], _with_value(job.steps[n], f"<<{name}>>"), *job.steps[n + 1:]]
+    if f["kind"] == "tick":
+        line, f = f'{job.steps[n][:job.steps[n].rindex(".")]}.setChecked("<<{name}>>");', {**f, "value": "yes" if f["on"] else "no"}
+    else:
+        line = _with_value(job.steps[n], f"<<{name}>>")
+    steps = [*job.steps[:n], line, *job.steps[n + 1:]]
     label = " ".join(str(c.get("label") or f["label"] or name).split())[:60]
-    return replace(job, steps=steps, inputs={**job.inputs, name: {"label": label, "description": label, "example": f["value"]}})
+    return replace(job, steps=steps, inputs={**job.inputs, name: {"label": label, "description": label, "example": f["value"], **({"options": o} if (o := job.choices.get(f["label"])) else {})}})
 
 
 def _label(job: W.WebJob, c: dict[str, Any]) -> W.WebJob:
