@@ -313,3 +313,25 @@ async def test_a_table_that_runs_by_itself_takes_the_new_rows_and_says_when_it_c
     ran = await comes()
     assert (ran["status"], ran["problem"], ran["by"]) == ("failed", "nofile", "schedule")
     assert app.events("table")[-1]["ended"] and app.events("table")[-1]["status"] == "failed", "the app hears of it"
+
+
+@pytest.mark.usefixtures("chromium")
+async def test_the_result_file_can_be_filled_in_and_given_again(app, site, home, monkeypatch):
+    saved(site)
+    table = home / "leads.csv"
+    table.write_text("Name,E-mail\nBo Lee,bo@example.com\nDi Fox,\n")
+    result = Path((await app.ask("table.run", flow="add-a-customer", path=str(table), columns={"name": "Name", "email": "E-mail"}))["result"])
+    text = result.read_text(encoding="utf-8-sig")
+    result.write_text(text.replace("Di Fox,,", "Di Fox,di@example.com,"), encoding="utf-8-sig")
+    looked = await app.ask("table.look", flow="add-a-customer", path=str(result))
+    assert looked["columns"] == ["Name", "E-mail"] and (looked["count"], looked["done"]) == (2, 1)
+    write = runs.T.write_result
+
+    def held(path, *more):
+        if path == result:
+            raise PermissionError("open in Excel")
+        write(path, *more)
+    monkeypatch.setattr(runs.T, "write_result", held)
+    ran = await app.ask("table.run", flow="add-a-customer", path=str(result), columns=looked["match"])
+    assert ran["now"] == 1 and [c["name"] for c in site.saved] == ["Bo Lee", "Di Fox"], "nobody is entered twice"
+    assert Path(ran["result"]).name == "leads - add-a-customer (2).csv" and Path(ran["result"]).read_text(encoding="utf-8-sig").count(",done,") == 2
