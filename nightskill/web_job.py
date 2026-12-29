@@ -222,6 +222,19 @@ def find(text: str, read: dict[str, Any], values: dict[str, str]) -> list[dict[s
     return found[:int(limit)] if limit.isdigit() else found
 
 
+def absent(text: str, read: dict[str, Any], values: dict[str, str]) -> str:
+    """An input that a read goes by and that the page has nowhere: then the input is to be looked at, not the page."""
+    from nightskill.confirm import OWN
+
+    said, out = " ".join(text.split()).casefold(), ""
+    for pattern in (read["pattern"], *read.get("else", [])):
+        names = [fill(m.group(0), values) for m in HOLE.finditer(OWN.sub("", pattern))]
+        out = next((v for v in names if v.strip() and " ".join(v.split()).casefold() not in said), "")
+        if not out:
+            return ""
+    return out
+
+
 def left_out(text: str, read: dict[str, Any], values: dict[str, str]) -> list[str]:
     """The entries of a list that its pattern goes past: they begin like the ones it finds, or there is room for them between
     entries that come at even distances. Each as its first lines."""
@@ -765,7 +778,9 @@ async def _read(page: Any, line: str, got: Any, read: dict[str, Any], values: di
             if not left or time.monotonic() > whole:
                 return found, left
         if time.monotonic() > until:
-            exc = _stopped(f"the page does not show what this job reads: {read['pattern'][:200]}", text)
+            gone = absent(text, read, values)
+            exc = _stopped((f"the page does not show {json.dumps(gone, ensure_ascii=False)} anywhere, so it " if gone else "the page ")
+                           + f"does not show what this job reads: {read['pattern'][:200]}", text)
             exc.other = other(text, read, values)
             raise exc
         before = found

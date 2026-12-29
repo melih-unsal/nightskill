@@ -211,3 +211,24 @@ async def test_a_page_that_gives_no_picture_is_asked_about_all_the_same(app, sit
     asked = (await app.ask("flow", flow=FLOW))["repair"]
     look = await app.ask("repair.look", flow=FLOW, id=asked["id"])
     assert (look["picture"], look["controls"][look["pick"]]["name"]) == ("", "3,596,999")
+
+
+@pytest.mark.usefixtures("chromium")
+async def test_a_value_that_the_page_does_not_have_is_named_and_nothing_is_asked(app, site, tmp_path):  # noqa: F811
+    job = facts(site)
+    W.save(replace(job, steps=job.steps[:1], reads=[{"step": 0, "pattern": r'<<town>>(?P<population>.*)'}]))
+    run = await app.ask("run", flow=FLOW, given={"town": 'Atlan"tis'})
+    assert (run["status"], run["problem"], run["absent"]) == ("failed", "absent", 'Atlan"tis')
+    assert (await app.ask("flow", flow=FLOW))["repair"] is None
+    file = tmp_path / "towns.csv"
+    file.write_text("Town\nAtlantis\n")
+    row, = (await app.ask("table.run", flow=FLOW, path=str(file), columns={"town": "Town"}))["missed"]
+    assert (row["problem"], row["absent"]) == ("absent", "Atlantis")
+
+
+def test_what_is_absent_is_told_apart_from_what_is_elsewhere():
+    values = {"code": "try", "town": "Bern"}
+    assert W.absent('cell "TRY"\ncell "55"', {"pattern": r'"<<code|upper>>"\n(?P<rate>x)'}, values) == ""
+    assert W.absent('cell "USD"', {"pattern": r'"<<code|upper>>"\n(?P<rate>x)'}, values) == "TRY"
+    assert W.absent('cell "USD"', {"pattern": r'"<<code>>"\n(?P<rate>x)', "else": [r'Rate (?P<rate>\d+)']}, values) == ""
+    assert W.absent('cell "Berne"', {"pattern": r'(?P<town><<town>>)'}, values) == ""

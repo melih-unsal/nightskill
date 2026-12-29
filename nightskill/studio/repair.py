@@ -105,7 +105,7 @@ class Eye:
     async def unread(self, page: Any, job: W.WebJob, i: int, values: dict[str, str], exc: W.WebJobError) -> None:
         """What the job reads is not where it was. Never where that is the site's word that something was saved: that is not done twice."""
         with contextlib.suppress(Exception):  # without a picture the run ends as it did before
-            if self.job.acts or self.job.repeat or job.reads[i].get("many") or not (name := _named(self.job.reads[i])):
+            if self.job.acts or self.job.repeat or job.reads[i].get("many") or not (name := _named(self.job.reads[i])) or W.absent(exc.page, job.reads[i], values):
                 return
             if parse(job.steps[job.reads[i]["step"]])[-1][0] != "evaluate" and not await page.locator("input[type=password]:visible").count():
                 async with _tall(page):

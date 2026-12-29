@@ -4,6 +4,7 @@ from __future__ import annotations
 
 import asyncio
 import hashlib
+import json
 import re
 import threading
 import time
@@ -27,6 +28,15 @@ IDLE_S = 60  # so long the hidden browser stays for the next run
 Tell = Callable[[dict[str, Any]], None]
 
 
+ABSENT = re.compile(r'the page does not show ("(?:[^"\\]|\\.)*") anywhere')
+
+
+def absent_of(said: str) -> dict[str, str]:
+    """The value that is nowhere on the page, for the sentence about it."""
+    found = ABSENT.search(said)
+    return {"absent": json.loads(found[1])[:120]} if found else {}
+
+
 def kind_of(exc: BaseException) -> str:
     """What went wrong, as one word that the app has a sentence and a way out for."""
     if known := getattr(exc, "problem", ""):
@@ -37,7 +47,7 @@ def kind_of(exc: BaseException) -> str:
     for kind, sign in (("busy", r"did not give this page: (429|5\d\d)"), ("blocked", r"did not give this page: 403"), ("offline", r"net::ERR_(INTERNET|NAME|ADDRESS|CONNECTION|NETWORK|TIMED|EMPTY)"), ("nologin", r"login of \S+ is not saved"),
                        ("wronglogin", r"login form: the login may have changed"), ("login", r"login form"),
                        ("password", r"would type your (login|password)"), ("differs", r"opened again the (site has something else|record is not there)"), ("refused", r"the site does not say that it was done"), ("another", r"the site says that it was done for "),
-                       ("values", r"needs [^=]+=|has no input| is empty\s*$"), ("answer", r"does not show what this job reads"), ("missing", r"nothing to click|did not work")):
+                       ("values", r"needs [^=]+=|has no input| is empty\s*$"), ("absent", ABSENT.pattern), ("answer", r"does not show what this job reads"), ("missing", r"nothing to click|did not work")):
         if re.search(sign, said):
             return kind
     return "other"
@@ -164,7 +174,7 @@ class Runner:
             if done := eye.end():
                 entry["repaired"] = done
         except W.WebJobError as exc:
-            entry |= {"status": W.row_failed(job, exc) if hasattr(exc, "at") else "failed", "problem": kind_of(exc), "detail": str(exc)[:1000], "card": _card(job, exc) or last[0]}
+            entry |= {"status": W.row_failed(job, exc) if hasattr(exc, "at") else "failed", "problem": kind_of(exc), "detail": str(exc)[:1000], "card": _card(job, exc) or last[0], **absent_of(str(exc))}
             if eye.seen:
                 repair.keep(job.name, eye.seen, eye.given)
         except asyncio.CancelledError:
@@ -265,7 +275,7 @@ class Runner:
                 counts[status] = counts.get(status, 0) + 1
                 if status != "done" and detail and len(missed) < SHOWN:
                     missed.append({"row": r.line, "name": next((v for v in rows[r.line - 1].values() if v), "")[:120], "detail": detail[:300],
-                                   **({"empty": r.problem.removesuffix(" is empty")} if r.problem.endswith(" is empty") else {})})
+                                   **({"empty": r.problem.removesuffix(" is empty")} if r.problem.endswith(" is empty") else {"problem": kind_of(W.WebJobError(detail)), **absent_of(detail)})})
             entry |= {"rows": counts, "now": report.ran, "result": str(result)}
             if missed:
                 entry["missed"] = missed
