@@ -536,21 +536,22 @@ async def run(job: WebJob, given: dict[str, Any], browser: Browser, tell: Callab
 
     async def branch(steps: list[int]) -> None:
         async with at_once:
-            page, fresh = blank.pop() if blank else await context.new_page(), True
+            page, fresh, opened = blank.pop() if blank else await context.new_page(), True, False
             for n in steps:
                 tell(n, job.steps[n])
                 if n >= now[0]:
                     now[0], at[0] = n, page
                 does = parse(job.steps[n])[-1][0]
                 if does == "goto":
-                    fresh = True
+                    fresh = opened = True
                 elif does != "evaluate":
                     if fresh:  # typed before the page's own code is there, a search box does nothing
                         await _ready(page)
-                        await loaded(page)
+                        if opened:
+                            await loaded(page)
                     if job.slow and (fresh or does == "press"):
                         await page.wait_for_timeout(MOMENT_S * 1000)
-                    fresh = does == "click"
+                    fresh, opened = does == "click", False
                 typed.extend(await noticed(page, job, n, values))
                 was = await _there(page, [r for r in job.reads if r["step"] == n], values) if does not in ("goto", "goBack", "reload", "evaluate") else None
                 try:

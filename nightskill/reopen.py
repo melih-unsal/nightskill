@@ -222,6 +222,11 @@ def _fits(item: dict[str, Any], value: str | bool | None) -> bool:
     return value is not None and (value == item["on"] if "on" in item else within(item["want"], str(value)))
 
 
+def _tells(want: str) -> bool:
+    """Whether it says something that a page has this text. A short word or a number can stand there for something else."""
+    return _names_one(want) or kind(want) in ("date", "phone")
+
+
 def _heads(cells: list[list[str]] | None) -> dict[str, str]:
     """What a row has under each heading of its table."""
     return {_plain(head).strip(" :*"): cell for head, cell in cells or []}
@@ -281,7 +286,7 @@ async def _view(page: Any, items: list[dict[str, Any]], known: dict[str, str]) -
             else:
                 out["empty"].append(key)
         under = "on" not in i and _plain(heads.get(_plain(i["label"]).strip(" :*"), "")) == _plain(i["want"]) != ""  # a short word, such as VIP, says enough there
-        if under or "on" not in i and (_names_one(i["want"]) or kind(i["want"]) in ("date", "phone")) and within(i["want"], text):
+        if under or "on" not in i and _tells(i["want"]) and within(i["want"], text):
             out["by"][key] = "row" if rows else "text"
     return out
 
@@ -370,7 +375,7 @@ def _judge(items: list[dict[str, Any]], view: dict[str, Any], mine: dict[str, An
             now = ""
         elif key in view["other"] and field:
             now = view["other"][key]
-        elif not (view["record"] and sure and known.get(base) in ("row", "text") and "on" not in i and kind(i["want"]) != "date"):
+        elif not (view["record"] and sure and known.get(base) in ("row", "text") and "on" not in i and _tells(i["want"]) and kind(i["want"]) != "date"):
             out["unseen"].append(i["label"])
             continue
         out["wrong"].append({"key": base, "label": i["label"], "typed": i["want"] if "on" not in i else "on" if i["on"] else "off", "is": now})

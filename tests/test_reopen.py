@@ -213,6 +213,8 @@ async def test_a_page_of_text_and_a_row_without_a_link(crm):
     job(crm)
     for n in range(2):
         assert set((await go(person(n)))["same"]) >= {"Name", "Email", "Due", "Note"}
+    short = await go(person(3, note="Ask"))  # too short to look for in a text, and so nothing is said about it
+    assert not short["wrong"] and "Note" in short["unseen"]
     crm.keeps = lambda r: {**r, "note": "-"}
     assert [(w["label"], w["is"]) for w in (await go(person(2)))["wrong"]] == [("Note", None)]
     crm.records, crm.after, crm.keeps = [], "list", lambda r: r
