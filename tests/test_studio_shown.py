@@ -4,6 +4,7 @@ from __future__ import annotations
 
 import pytest
 
+from nightskill import share
 from nightskill import web_job as W
 from nightskill.studio import flow as F
 from nightskill.studio import shown as S
@@ -78,3 +79,44 @@ def test_what_was_typed_and_not_picked_stays_as_it_is():
     assert S.picked(events) == events
     events = [{**field, "value": "ro"}, {"op": "click", "role": "option", "name": "Rome"}, {**field, "value": "Rome"}, {"op": "click", "role": "button", "name": "Go"}]
     assert S.picked(events) == [{**field, "value": "Rome"}, events[1], events[3]]
+
+
+ORDER = """<form method=post action=/add><label>Name <input name=name></label>
+<fieldset><legend>Pizza Size</legend>""" + "".join(f"<label><input type=radio name=size value={v}> {v.title()}</label>" for v in ("small", "medium", "large")) + """</fieldset>
+<p>Paid already?</p><label><input type=radio name=paid value=y> Yes</label><label><input type=radio name=paid value=n> No</label>
+<label><input type=checkbox name=onion value=on> Onion</label>
+<label>Branch <select name=branch><option disabled>Pick one</option><option>North</option><option>South</option></select></label><button>Order</button></form>"""
+
+
+@pytest.mark.usefixtures("chromium", "home")
+async def test_what_was_chosen_can_be_another_one_next_time(show, deals):  # noqa: F811
+    deals.form = ORDER
+    window = await show(f"{deals.url}/add")
+    page = window.page
+    await page.get_by_label("Name").click()
+    await page.keyboard.type("Ada Park")
+    for name in ("Medium", "Yes"):
+        await page.get_by_role("radio", name=name).click()
+    await page.get_by_role("checkbox", name="Onion").click()
+    await page.get_by_label("Branch").select_option("South")
+    await page.get_by_role("button", name="Order").click()
+    job, _ = await ended(window, "Order")
+    offered = {"Pizza Size": ["Small", "Medium", "Large"], "Paid": ["Yes", "No"], "Branch": ["North", "South"]}
+    assert job.choices == offered and list(job.inputs) == ["name"], "a choice stays the same until the person says otherwise"
+    items = [i for c in F.shown(job)["cards"] if c["kind"] == "fill" for i in c["items"]]
+    assert [(i["label"], i.get("options")) for i in items if i["kind"] == "choose"] == list(offered.items())
+    job = F.change(job, [{"do": "input", "step": i["step"]} for i in items[1:]])
+    assert [(v["label"], v["options"]) for v in F.shown(job)["inputs"][1:]] == [("Pizza Size", offered["Pizza Size"]), ("Paid", ["Yes", "No"]), ("Onion", ["yes", "no"]), ("Branch", ["North", "South"])]
+    browser = W.Browser()
+    try:
+        for given in ({"name": "Bo", "pizza_size": " large", "paid": "No", "onion": "", "branch": "north"}, {"name": "Cy", "pizza_size": "Small", "paid": "Yes", "onion": "x", "branch": "South"}):
+            await W.run(job, given, browser)
+        with pytest.raises(W.WebJobError, match="a box is ticked with yes"):
+            await W.run(job, {"name": "Di", "pizza_size": "Small", "paid": "Yes", "onion": "maybe", "branch": "South"}, browser)
+    finally:
+        await browser.close()
+    assert deals.saved[1:] == [{"name": "Bo", "size": "large", "paid": "n", "branch": "North"}, {"name": "Cy", "size": "small", "paid": "y", "onion": "on", "branch": "South"}]
+    back = F.change(job, [{"do": "value", "step": items[1]["step"], "value": "Small"}, {"do": "value", "step": items[3]["step"], "value": "no"}])
+    assert "uncheck()" in back.steps[items[3]["step"]] and '"Small"' in back.steps[items[1]["step"]] and "pizza_size" not in back.inputs
+    out, _ = share.ready(job)
+    assert not out.choices and "Large" not in str(out.as_dict()) and "North" not in str(out.as_dict()), "what a site offers can be names of people"

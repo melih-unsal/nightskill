@@ -241,6 +241,8 @@ def locator(e: dict[str, Any], values: dict[str, str]) -> str:
     if e.get("texts"):  # a card or a line of a table: by what was typed before, when it says that, else by the text that was clicked on
         said = next((R.holes(t, {k: v}) for k, v in values.items() for t in e["texts"] if len(v) >= 3 and t == v), name)
         return f"{frame}{f'locator({quoted(e["box"])}).' if e.get('box') else ''}getByText({quoted(said)}, {{ exact: true }})"
+    if e.get("group") and e.get("box") and e.get("options", []).count(e.get("name")) == 1:
+        return f"{frame}getByRole({quoted(e['box'])}, {{ name: {quoted(e['group'])}, exact: true }}).getByRole({quoted(e['role'])}, {{ name: {quoted(e['name'])}, exact: true }})"
     if e.get("role") and name:
         return f"{frame}getByRole({quoted(e['role'])}, {{ name: {quoted(name)}, exact: true }}){nth}"
     if e.get("css"):
@@ -255,9 +257,12 @@ def job_from(events: list[dict[str, Any]], title: str, last_text: str = "", sent
     inputs: dict[str, dict[str, Any]] = {}
     values: dict[str, str] = {}
     reads: list[dict[str, Any]] = []
+    choices: dict[str, list[str]] = {}
     notes, answers = [], []
     for n, e in enumerate(events):
         op = e["op"]
+        if len(e.get("options") or []) > 1:
+            choices[(str(e.get("group") or "") or (F.spoken(str(e.get("about") or "")) if op == "check" else F.control(W.parse(f"page.{locator(e, {})}.click();"))["label"])).strip(" :*")] = e["options"]
         if op == "open":
             steps.append(f"await page.goto({quoted(e['url'])});")
         elif op in ("type", "choose"):
@@ -297,7 +302,7 @@ def job_from(events: list[dict[str, Any]], title: str, last_text: str = "", sent
         raise ShownError("a step could not be written down")
     title = " ".join(title.split())[:120] or urlparse(events[0]["url"]).netloc
     job = W.WebJob(name=F.free_name(title), title=title, description=title, site=login.get("site") or urlparse(events[0]["url"]).netloc, steps=steps,
-                   reads=reads, answer=", ".join(answers), inputs=inputs, by="you")
+                   reads=reads, answer=", ".join(answers), inputs=inputs, by="you", choices={k: v for k, v in choices.items() if k})
     from nightskill.share import changes
 
     job.acts = changes(job) or sent

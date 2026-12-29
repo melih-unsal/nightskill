@@ -13,7 +13,7 @@ const WIDTH = 248, GAP_X = 56, GAP_Y = 60;
 
 function Value({ item, flow, t }: { item: Item; flow: Flow; t: T }) {
   if (secretItem(item)) return <em>{t('card.saved.login')}</em>;
-  if (item.kind === 'tick') return <em>{t(item.on ? 'card.yes' : 'card.no')}</em>;
+  if (item.kind === 'tick' && !item.input) return <em>{t(item.on ? 'card.yes' : 'card.no')}</em>;
   return <>{pieces(item.value || '', flow).map((p, n) => p.input ? <b key={n}>{p.text}</b> : <em key={n}>{p.text}</em>)}</>;
 }
 

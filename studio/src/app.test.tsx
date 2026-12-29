@@ -112,8 +112,15 @@ describe('the app', () => {
     expect(open.disabled).toBe(true);
     fireEvent.change(screen.getByLabelText('On which website do you do it?'), { target: { value: 'crm.example.com' } });
     fireEvent.click(open);
-    fireEvent.click(await screen.findByRole('button', { name: 'New lead' }));
+    fireEvent.click(await screen.findByRole('button', { name: 'Open it and run it' }));
     await screen.findByRole('heading', { name: /New lead/ });
+  });
+  it('asks after the first time what changes next time', async () => {
+    start('#/teach/show');
+    fireEvent.change(await screen.findByLabelText('On which website do you do it?'), { target: { value: 'crm.example.com' } });
+    fireEvent.click(screen.getByRole('button', { name: 'Open the browser' }));
+    await screen.findByRole('heading', { name: 'What will be different next time?' });
+    expect((screen.getAllByRole('switch') as HTMLInputElement[]).some(s => s.checked)).toBe(true);
   });
   it('goes back from each way to teach', async () => {
     start('#/teach');

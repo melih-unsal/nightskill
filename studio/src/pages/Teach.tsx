@@ -3,13 +3,14 @@ import { Check, CornerDownLeft, FlaskConical, Globe, MousePointerClick, PencilLi
 import { useStore } from '../store';
 import { useText, type T } from '../text';
 import { go } from '../route';
-import { Back, Button, Field, problemText } from '../ui';
+import { Back, Button, Field, Switch, problemText } from '../ui';
+import { secretItem } from '../words';
 import { Agents } from './Agents';
 import { Mascot } from '../Mascot';
 import { Ways } from './Home';
 import { Key } from './Key';
 import { count, siteKind, size } from '../analytics';
-import type { Flow } from '../types';
+import type { Flow, Item } from '../types';
 
 type Seen = { op: string; label: string };
 const SIGNS: Record<string, typeof Globe> = { open: Globe, click: MousePointerClick, type: PencilLine, fill: PencilLine, choose: SquareCheck, tick: SquareCheck, press: CornerDownLeft, try: FlaskConical };
@@ -29,6 +30,20 @@ export function Teach({ way, more }: { way?: string; more?: string }) {
 
 const address = (text: string) => { const said = text.trim(); return !said ? '' : /^https?:\/\//i.test(said) ? said : `https://${said}`; };
 const right = (text: string) => { try { return /^(localhost|[\w-]+(\.[\w-]+)+|\d+(\.\d+){3})$/.test(new URL(address(text)).hostname); } catch { return false; } };
+
+/** After the first time: which of the values are other ones next time, and what the site says when it worked. */
+function Next({ flow, set, proof }: { flow: Flow; set: (f: Flow) => void; proof: boolean }) {
+  const t = useText(), { bridge, load, tell } = useStore(), [words, setWords] = useState(''), [added, setAdded] = useState('');
+  const change = async (changes: object[]) => { try { set(await bridge.ask('change', { flow: flow.name, changes })); void load(); return true; } catch (e) { tell(problemText(e, t)); return false; } };
+  const items = flow.cards.flatMap(c => c.kind === 'fill' ? c.items.filter(i => !secretItem(i)) : []), last = flow.cards.filter(c => c.steps.length).at(-1);
+  const now = (i: Item) => { const input = flow.inputs.find(x => x.name === i.input), v = input ? String(input.example) : i.kind === 'tick' ? (i.on ? 'yes' : 'no') : i.value || ''; return { v, said: i.kind === 'tick' ? t(v === 'yes' ? 'card.yes' : 'card.no') : v }; };
+  return <>
+    {items.length > 0 && <section className="next"><h2>{t('next.title')}</h2><p>{t('next.sub')}</p>
+      {items.map(i => <Switch key={i.step} id={`n${i.step}`} label={flow.inputs.find(x => x.name === i.input)?.label || i.label || ''} hint={now(i).said} on={!!i.input}
+        set={on => void change([on ? { do: 'input', step: i.step, label: i.label } : { do: 'value', step: i.step, value: now(i).v }])} />)}</section>}
+    {proof && last && (added ? <p className="note">{t('proof.added', { text: added })}</p> : <form className="next" onSubmit={async e => { e.preventDefault(); if (words.trim() && await change([{ do: 'check', step: last.steps[last.steps.length - 1], text: words }])) setAdded(words.trim()); }}>
+      <h2>{t('proof.title')}</h2><p>{t('proof.sub')}</p><div className="buttons"><input id="proof" value={words} placeholder={t('edit.check.hint')} aria-label={t('proof.title')} onChange={e => setWords(e.target.value)} /><Button type="submit" disabled={!words.trim()}>{t('edit.check.add')}</Button></div></form>)}</>;
+}
 
 function Show({ practice, site = '' }: { practice: boolean; site?: string }) {
   const t = useText(), { bridge, load, tell } = useStore(), [title, setTitle] = useState(practice ? t('practice.name') : ''), [url, setUrl] = useState(site);
@@ -57,8 +72,9 @@ function Show({ practice, site = '' }: { practice: boolean; site?: string }) {
   };
   if (phase === 'done' && made) return (
     <main className="narrow learned"><Mascot size={150} awake /><h1>{t('show.made')}</h1>
-      {made.login && <p>{t(`show.login.${made.login}`)}</p>}{made.notes.map(n => <p key={n} className="note">{t(`show.note.${n}`)}</p>)}{!made.checked && made.flow.acts && <p className="note">{t('show.unchecked')}</p>}
-      <Button look="main" onClick={() => go(`flow/${made.flow.name}`)}>{made.flow.title}</Button></main>);
+      {made.login && <p>{t(`show.login.${made.login}`)}</p>}{made.notes.map(n => <p key={n} className="note">{t(`show.note.${n}`)}</p>)}
+      <Next flow={made.flow} set={flow => setMade({ ...made, flow })} proof={!made.checked && made.flow.acts} />
+      <Button look="main" onClick={() => go(`flow/${made.flow.name}`)}>{t('say.open')}</Button></main>);
   if (phase !== 'ask') return (
     <main className="narrow watch"><div className="with"><div><h1>{phase === 'learn' ? t('loading') : t('show.now')}</h1><ol className="how"><li>{t('show.how1')}</li><li>{t('show.how2')}</li><li>{t('show.how3')}</li></ol></div><Mascot size={150} awake /></div>
       <h3>{t('show.seen')}</h3>{seen.length ? <Steps seen={seen} /> : <p className="quiet">{t('show.wait')}</p>}

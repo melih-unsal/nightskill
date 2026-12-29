@@ -4,7 +4,7 @@ import { useStore, type Going } from '../store';
 import { useText, type T } from '../text';
 import { go } from '../route';
 import { Canvas, type Lit, type Trigger } from '../Canvas';
-import { Button, Dialog, Field, Switch, Tabs, problemText } from '../ui';
+import { Answer, Button, Dialog, Field, Switch, Tabs, problemText } from '../ui';
 import { cardTitle, duration, plain, secretItem, when } from '../words';
 import { count } from '../analytics';
 import { show as showRepair, plainLabel } from './Repair';
@@ -140,6 +140,9 @@ function Again({ flow }: { flow: FlowType }) {
   }} />;
 }
 
+/** The value of the last time as a person says it. */
+const said = (i: FlowType['inputs'][number], t: T) => i.options?.join() === 'yes,no' && i.example ? t(i.example === 'yes' ? 'card.yes' : 'card.no') : text(i.example);
+
 function Once({ flow, now, busy }: { flow: FlowType; now?: Going; busy: boolean }) {
   const t = useText(), { run, stop, clear, bridge } = useStore();
   const [given, setGiven] = useState<Record<string, string>>(() => Object.fromEntries(flow.inputs.map(i => [i.name, flow.acts ? '' : text(i.example)]))), [show, setShow] = useState(false);
@@ -149,7 +152,7 @@ function Once({ flow, now, busy }: { flow: FlowType; now?: Going; busy: boolean 
       {now?.ended ? <Ended run={now.ended} flow={flow} clear={() => clear(flow.name)} /> : null}
       {flow.inputs.map(i => <Field key={i.name} label={i.label || plain(i.name)} hint={i.list ? t('flow.list') : undefined}>
         {i.list ? <textarea id={`in-${i.name}`} rows={3} value={given[i.name] || ''} placeholder={text(i.example)} onChange={e => setGiven({ ...given, [i.name]: e.target.value })} />
-          : <input id={`in-${i.name}`} value={given[i.name] || ''} placeholder={i.example ? t('flow.example', { value: text(i.example) }) : ''} onChange={e => setGiven({ ...given, [i.name]: e.target.value })} autoComplete="off" />}</Field>)}
+          : <Answer id={`in-${i.name}`} value={given[i.name] || ''} options={i.options} hint={i.example ? t('flow.example', { value: said(i, t) }) : ''} set={v => setGiven({ ...given, [i.name]: v })} />}</Field>)}
       {!flow.inputs.length && <p className="quiet">{t('flow.empty')}</p>}
       <Again flow={flow} />
       {bridge.surface === 'desktop' && <Switch id="show" on={show} set={setShow} label={t('flow.watch')} />}
@@ -201,7 +204,7 @@ function Rows({ flow, now, busy, table, setTable }: { flow: FlowType; now?: Goin
       {flow.inputs.map(i => <Field key={i.name} label={i.label || plain(i.name)}>
         <select id={`col-${i.name}`} className={isGuess(i.name) ? 'guessed' : ''} value={columns[i.name] || ''} onChange={e => setColumns({ ...columns, [i.name]: e.target.value })}>
           <option value="">{t('table.fixed')}</option>{table.columns.map(c => <option key={c}>{c}</option>)}</select>
-        {!columns[i.name] && <input aria-label={`${i.label} ${t('table.fixed')}`} value={fixed[i.name] || ''} placeholder={text(i.example)} onChange={e => setFixed({ ...fixed, [i.name]: e.target.value })} />}{isGuess(i.name) && <small>{t('table.guessed')}</small>}</Field>)}
+        {!columns[i.name] && <Answer id={`fx-${i.name}`} label={`${i.label} ${t('table.fixed')}`} value={fixed[i.name] || ''} options={i.options} hint={said(i, t)} set={v => setFixed({ ...fixed, [i.name]: v })} />}{isGuess(i.name) && <small>{t('table.guessed')}</small>}</Field>)}
       {thinking && <p className="quiet" role="status">{t('table.thinking')}</p>}
       <div className="scroll"><table><thead><tr>{table.columns.map(c => <th key={c}>{c}</th>)}</tr></thead><tbody>{table.rows.slice(0, 3).map((r, n) => <tr key={n}>{table.columns.map(c => <td key={c}>{r[c]}</td>)}</tr>)}</tbody></table></div>
       {table.done > 0 && <><p className="quiet">{t('table.done', { n: table.done })}</p><Switch id="again" on={again} set={setAgain} label={t('table.again')} /></>}
@@ -230,7 +233,7 @@ function Times({ flow, all, set }: { flow: FlowType; all: Schedule[]; set: (s: S
       <Field label={t('schedule.at')}><input id="time" type="time" value={at} onChange={e => setAt(e.target.value)} /></Field>
       <div className="days">{t.days.map((d, n) => <button key={d} type="button" aria-pressed={on.includes(n)} onClick={() => setOn(on.includes(n) ? on.filter(x => x !== n) : [...on, n].sort())}>{d}</button>)}</div>
       {flow.inputs.length > 0 && <h3>{t('schedule.values')}</h3>}
-      {flow.inputs.map(i => <Field key={i.name} label={i.label || plain(i.name)}><input id={`at-${i.name}`} value={given[i.name]} onChange={e => setGiven({ ...given, [i.name]: e.target.value })} /></Field>)}
+      {flow.inputs.map(i => <Field key={i.name} label={i.label || plain(i.name)}><Answer id={`at-${i.name}`} value={given[i.name] || ''} options={i.options} hint="" set={v => setGiven({ ...given, [i.name]: v })} /></Field>)}
       <Button look="main" className="wide" disabled={!at || !on.length || flow.inputs.some(i => !given[i.name]?.trim())} onClick={async () => { if (await send('schedule.put', { at, days: on, given })) count('schedule_set', { days: on.length }); }}>{t('schedule.add')}</Button>
       <p className="quiet">{t('schedule.note')}</p>
     </div>
@@ -272,16 +275,16 @@ function Edit({ card, flow, change, close }: { card: Card; flow: FlowType; chang
 }
 
 function EditItem({ card, item, flow, change }: { card: Card; item: Item; flow: FlowType; change: (c: Change[]) => Promise<boolean> }) {
-  const t = useText(), input = flow.inputs.find(i => i.name === item.input), [value, setValue] = useState(text(input ? input.example : item.value || '')), [label, setLabel] = useState(input?.label || item.label || '');
-  if (secretItem(item) || item.kind === 'read' || ['click', 'press', 'tick'].includes(item.kind)) return null;
+  const t = useText(), input = flow.inputs.find(i => i.name === item.input), [value, setValue] = useState(text(input ? input.example : item.kind === 'tick' ? (item.on ? 'yes' : 'no') : item.value || '')), [label, setLabel] = useState(input?.label || item.label || '');
+  if (secretItem(item) || item.kind === 'read' || ['click', 'press'].includes(item.kind)) return null;
   if (item.kind === 'open') return <form onSubmit={e => { e.preventDefault(); void change([{ do: 'url', step: item.step, value }]); }}><Field label={t('edit.url')}><input id={`u${item.step}`} value={value} onChange={e => setValue(e.target.value)} /></Field><Button type="submit">{t('edit.save')}</Button></form>;
   return (
     <form className="item" onSubmit={e => { e.preventDefault(); void change([input ? { do: 'label', input: input.name, label } : { do: 'value', step: item.step, value }]); }}>
       <b>{item.label || plain(item.input || '')}</b>
       <Tabs label={item.label || ''} all={[['ask', t('edit.ask')], ['same', t('edit.same')]]} now={input ? 'ask' : 'same'}
         set={k => { if (k === 'ask' && !input) void change([{ do: 'input', step: item.step, label: label || item.label }]); if (k === 'same' && input) void change([{ do: 'value', step: item.step, value: text(input.example) }]); }} />
-      {input ? <Field label={t('edit.label')}><input id={`l${item.step}`} value={label} onChange={e => setLabel(e.target.value)} /></Field> : <Field label={t('edit.value')}><input id={`v${item.step}`} value={value} onChange={e => setValue(e.target.value)} /></Field>}
-      <div className="buttons"><Button type="submit" disabled={input ? label === input.label : value === item.value}>{t('edit.save')}</Button>
+      {input ? <Field label={t('edit.label')}><input id={`l${item.step}`} value={label} onChange={e => setLabel(e.target.value)} /></Field> : <Field label={t(item.kind === 'type' ? 'edit.value' : 'edit.choice')}><Answer id={`v${item.step}`} value={value} options={item.kind === 'tick' ? ['yes', 'no'] : item.options} hint="" set={setValue} /></Field>}
+      <div className="buttons"><Button type="submit" disabled={input ? label === input.label : value === (item.kind === 'tick' ? (item.on ? 'yes' : 'no') : item.value)}>{t('edit.save')}</Button>
         {card.items.length > 1 && <Button look="danger" onClick={() => change([{ do: 'remove', step: item.step }])}><Trash2 size={15} />{t('edit.remove')}</Button>}</div>
     </form>
   );

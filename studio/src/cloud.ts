@@ -47,7 +47,7 @@ export async function removeAccount(cloud: Cloud, token?: () => Promise<string>)
 }
 
 /** A flow as the account gets it: without the values of the first time, which are often about a person. */
-export const bare = (flow: Flow): Flow => ({ ...flow, last: null, inputs: flow.inputs.map(i => ({ ...i, example: '' })), repair: flow.repair ? { ...flow.repair, names: [], ...(flow.repair.kind === 'answer' && { guess: '' }) } : null, cards: flow.cards.map(c => ({ ...c, items: c.items.map(i => (i.input ? { ...i, value: `<<${i.input}>>` } : i)) })) });
+export const bare = (flow: Flow): Flow => ({ ...flow, last: null, inputs: flow.inputs.map(i => ({ ...i, example: '', options: i.options?.join() === 'yes,no' ? i.options : [] })), repair: flow.repair ? { ...flow.repair, names: [], ...(flow.repair.kind === 'answer' && { guess: '' }) } : null, cards: flow.cards.map(c => ({ ...c, items: c.items.map(({ options: _, ...i }) => (i.input ? { ...i, value: `<<${i.input}>>` } : i)) })) });
 export function bareRun(run: Run, answers: boolean): Run {
   const { id, flow, title, at, by, status, seconds, problem, rows, card, answer, repaired, reopened: r } = run;
   // What was typed stays on the computer: only the names of the fields go along.
