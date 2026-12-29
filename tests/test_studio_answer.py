@@ -2,6 +2,8 @@
 
 from __future__ import annotations
 
+from dataclasses import replace
+
 import pytest
 
 from nightskill import share
@@ -165,3 +167,22 @@ async def test_an_answer_says_nothing_that_was_only_true_once(home, site):  # no
             hands.job("Population of a town", inputs=[{"label": "Town", "value": "Bursa"}], read=[{"name": "population", "value": "3,238,618"}], answer="{population} people in 2024")
     finally:
         await hands.close()
+
+
+@pytest.mark.usefixtures("chromium")
+async def test_words_beside_the_answer_do_not_stop_a_flow_that_only_looks_something_up(home, site):  # noqa: F811
+    from nightskill.studio.hands import Hands
+
+    hands = Hands()
+    try:
+        await hands.open(f"{site.url}/facts?q=Bursa", True)
+        job, _ = hands.job("Population of a town", inputs=[{"label": "Town", "value": "Bursa"}], read=[{"name": "population", "value": "3,238,618"}], done_text="Province")
+    finally:
+        await hands.close()
+    assert len(job.reads) == 1
+    old = replace(job, reads=[*job.reads, {"step": 0, "pattern": "words of the first page"}])  # as it was saved before
+    browser = W.Browser()
+    try:
+        assert (await W.run(old, {"town": "Bursa"}, browser)).startswith("3,238,618")
+    finally:
+        await browser.close()

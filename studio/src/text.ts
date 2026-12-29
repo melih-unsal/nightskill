@@ -38,7 +38,7 @@ const TEXT: Record<string, [string, string]> = {
 
   'say.title': ['What should I do?', 'Ne yapayım?'], 'say.hint': ['On crm.example.com add a new customer: Ada Park, ada@example.com. I do this every day with other customers.', 'crm.example.com sitesinde yeni müşteri ekle: Ada Park, ada@example.com. Bunu her gün başka müşterilerle yapıyorum.'],
   'say.start': ['Do it once', 'Bir kez yap'], 'say.stop': ['Stop', 'Durdur'], 'say.answer': ['Your answer', 'Cevabın'], 'say.send': ['Send', 'Gönder'], 'say.works': ['Working on it', 'Yapıyorum'],
-  'say.learned': ['I learned "{title}"', '"{title}" işini öğrendim'], 'say.open': ['Open it and run it', 'Aç ve çalıştır'], 'say.try': ['Trying it once more by itself', 'Bir kez de kendi kendine deniyorum'],
+  'say.learned': ['I learned "{title}"', '"{title}" işini öğrendim'], 'say.had': ['You already have "{title}"', 'Bu iş zaten var: "{title}"'], 'say.open': ['Open it and run it', 'Aç ve çalıştır'], 'say.try': ['Trying it once more by itself', 'Bir kez de kendi kendine deniyorum'],
   'say.cost': ['Teaching it cost {usd} with your key. Running it costs nothing.', 'Öğretmek senin anahtarınla {usd} tuttu. Çalıştırmak ücretsiz.'], 'say.noflow': ['It ended without a flow.', 'Bir akış oluşmadan bitti.'],
   'say.real': ['It really does the job once on the site. Give data that may be saved there.', 'İşi sitede gerçekten bir kez yapar. Orada kaydedilebilecek bilgiler ver.'],
 
