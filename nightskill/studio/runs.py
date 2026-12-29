@@ -88,6 +88,7 @@ def clear() -> None:
 
 # Running ---------------------------------------------------------------------------------------------------------------
 
+OURS = ("nightskill_status", "nightskill_detail", "nightskill_result")  # what a result file has more than its table
 SHOWN = 20  # so many rows that differ are told one by one
 
 
@@ -195,10 +196,7 @@ class Runner:
                                  "table": str(path), "status": "done"}
         practice.wanted(job.steps[0] if job.steps else "")
         browser = W.Browser(headless=not show, one_window=True)
-        if early := [r for r in ready[:skip] if not r.problem and journal.status(r) != "done"]:
-            with journal:
-                for r in early:
-                    journal.note(r, "done", "it was there already")
+        _before(ready, [n < skip or was and not again for n, was in enumerate(table_of(path)[2])], journal)
         left = T.todo(ready, journal, unsure, limit)
         broken, now, mended, compared = [None], [job], [], {"same": 0, "unseen": 0, "wrong": 0, "fields": {}, "rows": []}  # the page of a step that did not work, the flow as repaired by now, and what was repaired
 
@@ -255,8 +253,7 @@ class Runner:
                 repair.forget(job.name)
             if mended:
                 entry["repaired"] = mended
-            result = _result(path, job)
-            T.write_result(result, names, rows, ready, journal, bool(job.reads and job.answer))
+            result = _write(_result(path, job), names, rows, ready, journal, bool(job.reads and job.answer))
             counts: dict[str, int] = {}
             missed: list[dict[str, Any]] = []
             for r, status, detail, _ in T.outcome(ready, journal):
@@ -291,9 +288,24 @@ def T_tool(job: W.WebJob, blanks: bool) -> Any:
     return tool
 
 
+def table_of(path: Path) -> tuple[list[str], list[dict[str, str]], list[bool]]:
+    """(its columns, its rows, which of them are done). A result file can be given again, with what was missing filled in: what we wrote into it is no column,
+    and what it calls done is not done twice."""
+    names, rows = T.read_table(path, guess=True)
+    return [c for c in names if c not in OURS], rows, [r.get("nightskill_status") == "done" for r in rows]
+
+
+def _before(ready: list[T.Row], early: list[bool], journal: T.Journal) -> None:
+    """Notes the rows that were done before in another way, so that they are not run again."""
+    if mine := [r for r, is_done in zip(ready, early) if is_done and not r.problem and journal.status(r) != "done"]:
+        with journal:
+            for r in mine:
+                journal.note(r, "done", "it was there already")
+
+
 def plan(job: W.WebJob, path: Path, columns: dict[str, str], fixed: dict[str, str], blanks: bool = False) -> tuple[list[str], list[dict[str, str]], list[T.Row], T.Journal]:
     """What a table would do: (its columns, its rows, the runs they make, what is done of them already)."""
-    names, rows = T.read_table(path, guess=True)
+    names, rows, _ = table_of(path)
     tool = T_tool(job, blanks)
     used = dict(columns) or {n: c for n, c in C.known(job, names).items() if n not in fixed}
     if wrong := [c for n, c in used.items() if c not in names or n not in job.inputs]:
@@ -308,24 +320,37 @@ def plan(job: W.WebJob, path: Path, columns: dict[str, str], fixed: dict[str, st
 
 def look(job: W.WebJob, path: Path) -> dict[str, Any]:
     """A table for the app: its columns, a few rows, which input takes which column (`guess`: to be looked at by a person), and how many rows are done already."""
-    names, rows = T.read_table(path, guess=True)
+    names, rows, early = table_of(path)
     match = C.known(job, names)
     guess = C.guess(job, names, rows, match)
     done = 0
     try:
         _, _, ready, journal = plan(job, path, {**guess, **match}, {})
-        done = sum(journal.status(r) == "done" for r in ready)
+        done = sum(journal.status(r) == "done" or was for r, was in zip(ready, early))
     except T.TableError:
         pass
     return {"path": str(path), "name": path.name, "columns": names, "rows": rows[:5], "count": len(rows), "match": match, "guess": guess, "done": done,
             "empty": {c: n for c in names if (n := sum(not r[c] for r in rows))}}
 
 
+def _write(result: Path, *what: Any) -> Path:
+    """Where it was written: Excel holds a file that is open there, and what became of the rows must not be lost for that."""
+    for n in range(2, 12):
+        try:
+            T.write_result(result, *what)
+            return result
+        except PermissionError:
+            result = result.with_name(f"{re.sub(r' \(\d+\)$', '', result.stem)} ({n}).csv")
+    T.write_result(result, *what)
+    return result
+
+
 def _result(path: Path, job: W.WebJob) -> Path:
     """Next to the table, else in the folder of Studio: the table may be on a stick that is read-only."""
     import os
 
-    name = f"{path.stem} - {F.slug(job.title or job.name)}.csv"
+    end = f" - {F.slug(job.title or job.name)}"
+    name = f"{path.stem.removesuffix(end)}{end}.csv"
     if os.access(path.parent, os.W_OK):
         return path.with_name(name)
     folder = home.folder() / "results"

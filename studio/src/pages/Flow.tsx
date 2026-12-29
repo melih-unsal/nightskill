@@ -90,7 +90,7 @@ export function Ended({ run, flow, clear }: { run: Run; flow: FlowType; clear?: 
   useEffect(() => { if (clear) box.current?.scrollIntoView?.({ block: 'nearest', behavior: 'smooth' }); }, [run.id]);  // the button that started it can be far below
   return (
     <div ref={box} className={`ended ${wrong ? 'unsure' : run.status}`} role="status">
-      <header>{good && !wrong ? <Check size={20} /> : <TriangleAlert size={20} />}<b>{t(wrong && good ? 'reopen.rows.title' : differs ? 'reopen.title' : `run.${run.status}`, { n: wrong, all })}</b>{!!run.seconds && <small>{t('run.took', { time: duration(run.seconds, t) })}</small>}
+      <header>{run.status === 'done' && !wrong ? <Check size={20} /> : <TriangleAlert size={20} />}<b>{t(wrong && good ? 'reopen.rows.title' : differs ? 'reopen.title' : `run.${run.status}`, { n: wrong, all })}</b>{!!run.seconds && <small>{t('run.took', { time: duration(run.seconds, t) })}</small>}
         {clear && <button type="button" className="icon" aria-label={t('ok.close')} onClick={clear}><X size={16} /></button>}</header>
       {run.answer && good && <p className="answer">{run.answer}</p>}
       {run.answer && good && clear && flow.placed && <button type="button" className="link" onClick={async () => { try { await bridge.ask('repair.undo', { flow: flow.name }); count('step_repaired', { how: 'taken_back' }); clear(); await load(); } catch (e) { tell(problemText(e, t)); } }}>{t('answer.undo')}</button>}
