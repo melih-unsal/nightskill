@@ -138,3 +138,5 @@ def test_the_only_control_on_a_page_is_proposed_but_never_taken_without_a_yes():
     assert repair._guess(job, 1, was, [control], False) == (0, False)
     assert repair._guess(job, 1, was, [control, {**control, "name": "Help"}], False) == (-1, False)
     assert repair._guess(job, 1, was, [{**control, "name": "Delete everything"}], False) == (-1, False)
+    assert repair._alike({**was, "label": "Add customer"}, {**control, "name": "New customer"}) >= repair.SURE > repair._alike({**was, "label": "Add customer"}, {**control, "name": "New invoice"})
+    assert repair._alike({**was, "label": "Add"}, {**control, "name": "New"}) < repair.ALIKE, "one word alone says too little"
