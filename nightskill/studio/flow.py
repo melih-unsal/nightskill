@@ -5,6 +5,7 @@ words, in the person's language. What the person changes is a small list of chan
 
 from __future__ import annotations
 
+import contextlib
 import json
 import re
 import unicodedata
@@ -36,6 +37,15 @@ def free_name(title: str) -> str:
 
     base, taken = slug(title), set(names())
     return next(n for n in (base, *(f"{base}-{k}" for k in range(2, 10000))) if n not in taken)
+
+
+def free_title(title: str, name: str = "") -> str:
+    """Two flows with the same title cannot be told apart. `name`: the flow that is to have it."""
+    taken = set()
+    for other in W.names():
+        with contextlib.suppress(Exception):
+            taken |= {W.load(other).title.casefold()} if other != name else set()
+    return next(t for t in (title, *(f"{title} {k}" for k in range(2, 10000))) if t.casefold() not in taken)
 
 
 def input_name(label: str, taken: Any = ()) -> str:

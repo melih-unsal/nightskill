@@ -83,7 +83,7 @@ async def test_flows_are_listed_changed_copied_and_removed(app, site):
     assert flow["name"] == "add-a-customer" and flow["title"] == "Add a customer" and flow["acts"] and flow["last"] is None
     assert (await app.ask("change", flow="add-a-customer", changes=[{"do": "title", "title": "New lead"}]))["title"] == "New lead"
     copy = await app.ask("copy", flow="add-a-customer")
-    assert copy["name"] == "new-lead-2" and len(await app.ask("flows")) == 2
+    assert copy["name"] == "new-lead-2" and copy["title"] == "New lead 2" and len(await app.ask("flows")) == 2
     await app.ask("schedule.put", flow="new-lead-2", at="08:30")
     first, = await app.ask("schedule.put", flow="new-lead-2", at="08:30", schedule=(await app.ask("schedule"))[0]["id"], on=False)
     assert first["on"] is False and len(await app.ask("schedule.put", flow="new-lead-2", at="09:30")) == 2  # turned off, not added once more
@@ -264,7 +264,7 @@ async def test_a_flow_goes_out_as_a_link_and_comes_in(app, site):
     seen = await app.ask("import.look", source=link["link"])
     assert seen["title"] == "Add a customer" and seen["acts"] and seen["private"] and len(await app.ask("flows")) == 1
     kept = await app.ask("import.keep", source=link["link"])
-    assert kept["name"] == "add-a-customer-2" and kept["shared"] == "a link" and kept["inputs"][0]["example"] == ""
+    assert kept["name"] == "add-a-customer-2" and kept["title"] == "Add a customer 2" and kept["shared"] == "a link" and kept["inputs"][0]["example"] == ""
 
 
 async def test_the_real_process_speaks_json_and_nothing_else(home):
