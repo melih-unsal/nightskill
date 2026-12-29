@@ -216,7 +216,7 @@ function Rows({ flow, now, busy, table, setTable }: { flow: FlowType; now?: Goin
   useEffect(() => {
     if (!table || !now?.ended?.rows) return;
     setAgain(false);
-    bridge.ask<Table>('table.look', { flow: flow.name, path: table.path }).then(seen => setTable({ ...table, done: seen.done }), () => {});
+    bridge.ask<Table>('table.look', { flow: flow.name, path: table.path }).then(seen => setTable({ ...table, done: seen.done, ...(now.ended!.status === 'done' ? { match: { ...table.guess, ...table.match } } : {}) }), () => {});  // a guess that all rows went well with is none any more
   }, [now?.ended?.id]);
   const pick = async () => look(bridge.surface === 'desktop' ? await window.nightskill!.pickTable() : 'leads.csv');
   if (!table) return (
