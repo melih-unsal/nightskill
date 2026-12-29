@@ -197,3 +197,4 @@ async def test_a_field_is_called_what_stands_before_it_and_a_refused_form_is_no_
     labels = [i["label"] for i in job.inputs.values()]
     assert (labels[0], labels[2:]) == ("First name", ["E-mail", "Phone"]) and "Department" not in labels
     assert sum("Submit" in s for s in job.steps) == 1 and "Submit" in job.steps[-1] and job.reads
+    assert [i["label"] for i in F.cards(job)[1]["items"]][0] == "First name"
