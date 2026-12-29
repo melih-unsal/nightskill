@@ -17,6 +17,7 @@ import csv
 import hashlib
 import io
 import json
+import locale
 import os
 import queue
 import re
@@ -28,6 +29,7 @@ from collections import Counter
 from collections.abc import Callable, Iterator
 from dataclasses import dataclass, field
 from datetime import date, datetime
+from datetime import time as time_of_day
 from pathlib import Path
 from typing import Any
 
@@ -56,7 +58,11 @@ for line in sys.stdin:
 
 
 class TableError(ValueError):
-    """The table or its columns do not fit; the text says what to do."""
+    """The table or its columns do not fit; the text says what to do. `problem`: the word that the app has a sentence for."""
+
+    def __init__(self, said: str, problem: str = "") -> None:
+        super().__init__(said)
+        self.problem = problem
 
 
 # the table -------------------------------------------------------------------------------------------------------
@@ -69,28 +75,42 @@ def _cell(value: Any) -> str:
         return value.date().isoformat() if value.time() == datetime.min.time() else value.isoformat(sep=" ")
     if isinstance(value, date):
         return value.isoformat()
+    if isinstance(value, time_of_day):
+        return value.isoformat("seconds" if value.second else "minutes")
     if isinstance(value, float) and value.is_integer():
         return str(int(value))
     return str(value).strip()
 
 
-def read_table(path: Path, encoding: str | None = None) -> tuple[list[str], list[dict[str, str]]]:
-    """(columns, rows) of a CSV or .xlsx file: its first sheet, whose first row names the columns."""
+def _own() -> list[str]:
+    """The encodings that Excel on this computer can have saved a CSV in. The Turkish one reads what is Western too."""
+    own = locale.getencoding().lower()
+    return [*([own] if re.fullmatch(r"cp\d+", own) else []), "cp1254", "cp1250", "latin-1"]
+
+
+def _start(lines: list[list[str]]) -> int:
+    """The row that names the columns: a title over the table is a cell for itself."""
+    return next((n for n, row in enumerate(lines[:10]) if sum(map(bool, row)) > 1), 0)
+
+
+def read_table(path: Path, encoding: str | None = None, guess: bool = False) -> tuple[list[str], list[dict[str, str]]]:
+    """(columns, rows) of a CSV or .xlsx file: its first sheet, whose first row names the columns. `guess`: a person sees
+    what was read before anything runs, so the encoding is found, a title over the table is passed and two columns of one name get a number."""
     if not path.is_file():
-        raise TableError(f"there is no file {path}")
+        raise TableError(f"there is no file {path}", "nofile")
     if path.suffix.lower() in (".xlsx", ".xlsm"):
         import openpyxl
 
         try:
             sheet = openpyxl.load_workbook(path, read_only=True, data_only=True).worksheets[0]
         except Exception as exc:  # noqa: BLE001 - not a workbook, a password
-            raise TableError(f"{path.name} could not be read as an Excel file: {exc}") from None
+            raise TableError(f"{path.name} could not be read as an Excel file: {exc}", "unreadable") from None
         lines = [[_cell(c) for c in row] for row in sheet.iter_rows(values_only=True)]
     elif path.suffix.lower() == ".xls":
-        raise TableError(f"{path.name} is in the old Excel format: save it as .xlsx or .csv")
+        raise TableError(f"{path.name} is in the old Excel format: save it as .xlsx or .csv", "oldexcel")
     else:
         raw = path.read_bytes()
-        for enc in [encoding] if encoding else ["utf-8-sig", "utf-16"] if raw[:2] in (b"\xff\xfe", b"\xfe\xff") else ["utf-8-sig"]:
+        for enc in [encoding] if encoding else ["utf-8-sig", *(["utf-16"] if raw[:2] in (b"\xff\xfe", b"\xfe\xff") else []), *(_own() if guess else [])]:
             try:
                 text = raw.decode(enc)
                 break
@@ -99,13 +119,17 @@ def read_table(path: Path, encoding: str | None = None) -> tuple[list[str], list
         else:
             raise TableError(f"{path.name} is not in {encoding or 'UTF-8'}: name its encoding, for example --encoding cp1254 "
                              "(Turkish Excel) or --encoding cp1252 (Western Excel)")
-        first = text.lstrip().split("\n", 1)[0]
+        first = "\n".join(text.lstrip().split("\n")[:5 if guess else 1])
         mark = max(",;\t|", key=first.count)
         lines = [[c.strip() for c in row] for row in csv.reader(io.StringIO(text), delimiter=mark)]
     lines = [row for row in lines if any(row)]
     if not lines:
-        raise TableError(f"{path.name} is empty")
+        raise TableError(f"{path.name} is empty", "emptytable")
+    if guess:
+        lines = lines[_start(lines):]
     columns = [c or f"column {i + 1}" for i, c in enumerate(lines[0])]
+    if guess:
+        columns = [c if (n := columns[:i].count(c)) == 0 else f"{c} ({n + 1})" for i, c in enumerate(columns)]
     if twice := [c for c, n in Counter(columns).items() if n > 1]:
         raise TableError(f"{path.name} has more than one column called {', '.join(twice)}")
     return columns, [dict(zip(columns, [*row, *[""] * (len(columns) - len(row))])) for row in lines[1:]]

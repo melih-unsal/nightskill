@@ -13,7 +13,7 @@ from nightskill import web_job as W
 from nightskill.studio import home
 
 MONEY = "[$\u20ac\u00a3\u20ba\u00a5]"
-KINDS = (("email", r"[^@\s]+@[^@\s]+\.[^@\s]+"), ("link", r"https?://\S+|www\.\S+"),
+KINDS = (("yes or no", "(?i:yes|no|true|false|evet|hay[\u0131i]r)"), ("time", r"\d{1,2}:\d{2}(?::\d{2})?(?: ?[AaPp][Mm])?"), ("email", r"[^@\s]+@[^@\s]+\.[^@\s]+"), ("link", r"https?://\S+|www\.\S+"),
          ("date", r"\d{4}[-./]\d{1,2}[-./]\d{1,2}|\d{1,2}[-./]\d{1,2}[-./](?:\d{4}|\d{2})|\d{1,2}\.? [^\W\d]{3,}\.? \d{4}|[^\W\d]{3,}\.? \d{1,2},? \d{4}"),
          ("phone", r"(?:\+|0|\()[\d\s()./-]{7,}\d"), ("number", rf"[-+]?{MONEY}?\s?\d[\d.,\s]*(?:%|{MONEY}|[A-Z]{{3}})?"))
 LOOK = 500  # rows are enough to see what a column holds
@@ -88,6 +88,8 @@ def guess(job: W.WebJob, names: list[str], rows: list[dict[str, str]], match: di
                 del wants[n], holds[c]
 
     said = {c: {T.fold(r[c].strip()) for r in rows[:LOOK]} for c in holds}
+    choices = {n: {T.fold(o.strip()) for o in job.inputs[n].get("options", [])} for n in wants}
+    take([(n, c) for n in list(wants) for c in list(holds) if choices[n] and said[c] - {""} <= choices[n]])  # only what the site offers there
     take([(n, c) for n, e in wants.items() if len(e) >= 3 and kind(e) not in ("number", "date") for c in holds if T.fold(e.strip()) in said[c]])
     take([(n, c) for n, e in wants.items() for c, k in holds.items() if kind(e) == k != "text"])
     if len(wants) == len(holds) == 1:

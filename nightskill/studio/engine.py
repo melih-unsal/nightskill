@@ -237,7 +237,7 @@ class Engine:
         """The inputs without a column yet, asked of a small model with the person's own key. It sees names, and no row of the table."""
         from nightskill.studio import ask
 
-        job, (names, rows) = self._job(q), runs.T.read_table(Path(q["path"]))
+        job, (names, rows) = self._job(q), runs.T.read_table(Path(q["path"]), guess=True)
         used = dict(q.get("columns") or {})
         return await ask.columns(job, names, columns.kinds(names, rows), used, str(q["key"]), str(q.get("provider") or ""), str(q.get("model") or ""))
 

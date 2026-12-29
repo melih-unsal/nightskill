@@ -155,19 +155,24 @@ def _readable(pattern: str) -> str:
     return " ".join(re.sub(r"\(\?:\.\*\\?n?\s*\)(?:\{\d+\})?|\^|\$", " ", text).split())
 
 
+def boxes(job: W.WebJob) -> set[str]:
+    """The inputs that say whether a box is ticked."""
+    return {f["input"] for n in range(len(job.steps)) if (f := fact(job, n))["kind"] == "tick" and f.get("input")}
+
+
 def shown(job: W.WebJob) -> dict[str, Any]:
     """All the app needs to draw a flow. No password is ever in a job, and neither is one here."""
     from nightskill import share
 
     login = any("<<login." in s for s in job.steps)
-    boxes = {f["input"] for n in range(len(job.steps)) if (f := fact(job, n))["kind"] == "tick" and f.get("input")}
+    ticks = boxes(job)
     drawn = cards(job)
     for item in (i for c in drawn for i in c["items"] if i["kind"] == "choose" and job.choices.get(i.get("label", ""))):
         item["options"] = job.choices[item["label"]]
     return {"name": job.name, "title": job.title or job.description.split(". ")[0][:80] or job.name, "description": job.description,
             "site": job.site, "hosts": share.hosts(job), "by": job.by, "acts": share.changes(job), "shared": job.shared, "login": login,
             "inputs": [{"name": n, "label": v.get("label") or n.replace("_", " ").capitalize(), "description": v.get("description", ""),
-                        "example": v.get("example", ""), "list": bool(v.get("list")), "options": ["yes", "no"] if n in boxes else v.get("options", [])} for n, v in job.inputs.items()],
+                        "example": v.get("example", ""), "list": bool(v.get("list")), "options": ["yes", "no"] if n in ticks else v.get("options", [])} for n, v in job.inputs.items()],
             "reopens": not job.reopen.get("off"), "cards": drawn, "seconds": job.was.get("seconds", 0)}
 
 
