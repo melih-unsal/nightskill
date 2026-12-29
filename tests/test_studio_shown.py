@@ -121,3 +121,55 @@ async def test_what_was_chosen_can_be_another_one_next_time(show, deals):  # noq
     assert "uncheck()" in back.steps[items[3]["step"]] and '"Small"' in back.steps[items[1]["step"]] and "pizza_size" not in back.inputs
     out, _ = share.ready(job)
     assert not out.choices and "Large" not in str(out.as_dict()) and "North" not in str(out.as_dict()), "what a site offers can be names of people"
+
+
+def _signed_in(*after: dict) -> list[dict]:
+    """A sign-in with a name and a password, and what was done then."""
+    at = {"url": "https://shop.test/", "frame": ""}
+    return [{"op": "open", "url": "https://shop.test/"}, {**at, "op": "type", "role": "textbox", "name": "User", "value": "ada"},
+            {**at, "op": "type", "role": "textbox", "name": "Password", "value": "x", "secret": True}, {**at, "op": "click", "role": "button", "name": "Login"},
+            *({**at, "role": "textbox" if e["op"] == "type" else "button", **e} for e in after)]
+
+
+@pytest.mark.parametrize("name", ["Zip/Postal Code", "Product code", "Müşteri kodu", "Ürün Kodu", "Discount code", "Code"])
+def test_a_field_with_code_in_its_name_is_not_the_code_of_a_sign_in(name):
+    typed = {"op": "type", "name": name, "value": "KITAP" if name == "Code" else "34000"}
+    for after in ([typed], [{"op": "click", "name": "New"}, typed], [{"op": "type", "name": "Name", "value": "Bo"}, typed]):
+        job, login = S.job_from(_signed_in(*after, {"op": "click", "name": "Save"}), "Add")
+        assert login["how"] == "password" and "<<login.password>>" in str(job.steps) and typed["value"] in [v["example"] for v in job.inputs.values()], "nothing of the job is left out"
+
+
+@pytest.mark.parametrize("name", ["Code", "Verification code", "Enter the 6-digit code", "Doğrulama kodu", "SMS Kodu", "One-time password", "PIN"])
+def test_the_code_of_a_sign_in_is_not_part_of_the_flow(name):
+    job, login = S.job_from(_signed_in({"op": "type", "name": name, "value": "482913"}, {"op": "click", "name": "Continue"}, {"op": "type", "name": "Name", "value": "Bo"}, {"op": "click", "name": "Save"}), "Add")
+    assert login["how"] == "session" and "482913" not in str(job.as_dict()) and len(job.steps) == 3
+
+
+@pytest.mark.usefixtures("chromium", "home")
+@pytest.mark.parametrize("by", ["click", "enter"])
+async def test_what_was_typed_and_cancelled_is_not_asked_for(show, deals, by):  # noqa: F811
+    deals.form = """<div id=all><p><b>Lamp</b> <button id=add-lamp>Add</button></p><p><b>Light</b> <button id=add-light>Add</button></p></div>
+<form id=f hidden onsubmit="return false"><label>First <input id=a></label><label>Last <input id=b></label><button id=no>Cancel</button><button id=ok type=button>Save</button></form><p id=said role=status></p>
+<script>const $ = s => document.querySelector(s); let what; for (const b of document.querySelectorAll('#all button')) b.onclick = () => { what = b.id; $('#all').hidden = true; $('#f').hidden = false; $('#a').value = $('#b').value = ''; };
+$('#no').onclick = () => { $('#all').hidden = false; $('#f').hidden = true; }; $('#ok').onclick = () => { $('#said').textContent = `${what} for ${$('#a').value} ${$('#b').value}`; };</script>"""
+    window = await show(f"{deals.url}/add")
+    page = window.page
+    light = page.get_by_role("button", name="Add").nth(1)
+    await light.click()
+    await page.get_by_label("First").click()
+    await page.keyboard.type("Park")
+    await (page.keyboard.press("Enter") if by == "enter" else page.get_by_role("button", name="Cancel").click())
+    await light.click()
+    await page.get_by_label("First").click()
+    await page.keyboard.type("Ada")
+    await page.get_by_label("Last").click()
+    await page.keyboard.type("Park")
+    await page.get_by_role("button", name="Save").click()
+    job, _ = await ended(window, "Order")
+    assert {k: v["example"] for k, v in job.inputs.items()} == {"first": "Ada", "last": "Park"} and sum("add-light" in s for s in job.steps) == 2, "one of two buttons with the same name goes by its own mark"
+    job.reads, job.answer = [{"step": len(job.steps) - 1, "pattern": r'^status: "?(?P<said>[^"\n]+)'}], "<<said>>"
+    browser = W.Browser()
+    try:
+        assert await W.run(job, {"first": "Bo", "last": "Lee"}, browser) == "add-light for Bo Lee"
+    finally:
+        await browser.close()

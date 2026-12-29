@@ -73,11 +73,12 @@
   }
 
   function about(el) {
-    const out = { role: role(el), name: name(el).slice(0, 160), css: attribute(el), nth: 0, secret: kind(el) === 'password', type: kind(el) };
+    const out = { role: role(el), name: name(el).slice(0, 160), css: attribute(el), nth: 0, alike: 1, secret: kind(el) === 'password', type: kind(el) };
     if (out.role && out.name) {
       const like = [...document.querySelectorAll('a, button, input, select, textarea, summary, [role], [contenteditable]')]
         .filter(x => x === el || (role(x) === out.role && visible(x) && name(x) === out.name));
       out.nth = Math.max(like.indexOf(el), 0);
+      out.alike = like.length;
     }
     return out;
   }
@@ -153,7 +154,7 @@
       return send({ op: 'click', role: '', name: name(el) || text(el), css: '', nth: 0 });
     }
     if (kind(el) === 'file') return send({ op: 'file', ...about(el) });
-    if (e.detail === 0 && Date.now() - enter < 300) return;  // Enter in a form clicks its button: the Enter is there already
+    if (e.detail === 0 && Date.now() - enter < 300) return send({ op: 'by_enter', ...about(el) });  // Enter in a form clicks its button: the Enter is there already
     if (['checkbox', 'radio'].includes(kind(el)) && el.tagName === 'INPUT') {
       if (!visible(el)) return el.labels && el.labels.length ? undefined : send({ op: 'click', ...about(el) });
       return send({ op: kind(el) === 'radio' || el.checked ? 'check' : 'uncheck', ...choices(el), ...about(el) });

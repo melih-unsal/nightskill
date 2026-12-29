@@ -16,6 +16,7 @@ from typing import Any
 from urllib.parse import urlparse
 
 from nightskill import web_job as W
+from nightskill.drivers.words import fold
 from nightskill.sent import sends
 from nightskill.studio import flow as F
 from nightskill.studio import reading as R
@@ -24,7 +25,11 @@ WORDS = {"en": {"recording": "nightskill is watching", "read": "Read a value", "
                 "signin": "Sign in, then press Done"},
          "tr": {"recording": "nightskill izliyor", "read": "Bir de\u011fer oku", "done": "Bitti", "pick": "Okunacak yere t\u0131kla", "taken": "Okuyaca\u011f\u0131m:",
                 "signin": "Giri\u015f yap, sonra Bitti'ye bas"}}
-CODE = re.compile(r"\b(code|otp|2fa|verification|authenticator|kod|kodu|do\u011frulama|token|pin)\b", re.I)
+# A field that asks for the code of a sign-in. "Code" alone can be that, but "Postal Code" and "Product code" are the work itself.
+CODE_FOR = {"otp", "2fa", "mfa", "totp", "verification", "authenticator", "authentication", "dogrulama", "onetime", "passcode"}
+CODE = {"code", "kod", "kodu", "pin", "token"}
+CODE_WITH = CODE | set("enter the your a six digit digits 6 4 security guvenlik giris access sms login sign in input field tek kullanimlik".split())
+CANCEL = re.compile(r"\W*(cancel|discard|go back|back|\u0130?i?ptal( et)?|vazge\u00e7|geri( d\u00f6n)?)\W*", re.I)  # what was typed before it was for nothing
 SCRIPT = Path(__file__).with_name("recorder.js")
 SETTLE_S = 1.5  # a page that opens so soon after a click was opened by it, where the browser does not say it
 
@@ -167,9 +172,18 @@ def _same_field(a: dict[str, Any], b: dict[str, Any]) -> bool:
 
 
 def tidy(events: list[dict[str, Any]]) -> list[dict[str, Any]]:
-    """Only the last text of a field that was typed into again, and no click that only put the cursor somewhere."""
+    """Only the last text of a field that was typed into again, no click that only put the cursor somewhere, and nothing that was typed and then cancelled."""
     out: list[dict[str, Any]] = []
     for e in events:
+        cancels = e["op"] in ("click", "by_enter") and CANCEL.fullmatch(str(e.get("name") or ""))
+        if e["op"] == "by_enter":  # the button that Enter clicked: only of interest when it is that of going back
+            if not cancels:
+                continue
+            e = {**e, "op": "click"}
+            if out and out[-1]["op"] == "enter":
+                out.pop()
+        while cancels and out and out[-1]["op"] in ("type", "choose", "check", "uncheck") and not out[-1].get("secret"):
+            out.pop()
         if e["op"] == "type":
             earlier = next((k for k in range(len(out) - 1, -1, -1) if out[k]["op"] in ("type", "click", "enter", "open") and not (
                 out[k]["op"] == "type" and not _same_field(out[k], e))), None)
@@ -203,6 +217,15 @@ def picked(events: list[dict[str, Any]]) -> list[dict[str, Any]]:
     return out
 
 
+def _asks_code(e: dict[str, Any]) -> bool:
+    said = " ".join(F.spoken(str(e.get(k) or "")) for k in ("name", "label", "css"))
+    words = set(re.findall(r"[a-z0-9]+", fold(re.sub(r"one[- ]?time", "onetime", said, flags=re.I))))
+    if words & CODE_FOR:
+        return True
+    named = set(re.findall(r"[a-z0-9]+", fold(str(e.get("name") or e.get("label") or said))))
+    return bool(named & CODE) and named <= CODE_WITH and bool(re.fullmatch(r"(?=.*\d)[\dA-Za-z -]{4,10}", str(e.get("value") or "").strip()))
+
+
 def split_login(events: list[dict[str, Any]]) -> tuple[list[dict[str, Any]], dict[str, Any]]:
     """(the events without a sign-in that cannot be typed again, what to know about the login).
 
@@ -213,7 +236,9 @@ def split_login(events: list[dict[str, Any]]) -> tuple[list[dict[str, Any]], dic
         return events, {}
     home = urlparse(events[0]["url"]).netloc
     end = next((n for n in range(secret + 1, len(events)) if events[n]["op"] in ("click", "enter")), secret)
-    code = next((n for n in range(end + 1, len(events)) if events[n]["op"] == "type" and CODE.search(f"{events[n].get('name')} {events[n].get('css')}")), None)
+    # A code is what is typed first after the password. What comes later is the work.
+    code = next((n for n in range(end + 1, min(end + 4, len(events))) if events[n]["op"] == "type"), None)
+    code = code if code is not None and _asks_code(events[code]) else None
     user = next((n for n in range(secret - 1, -1, -1) if events[n]["op"] == "type"), None)
     if code is not None or user is None or urlparse(events[secret]["url"]).netloc != home:
         last = code if code is not None else end
@@ -243,6 +268,8 @@ def locator(e: dict[str, Any], values: dict[str, str]) -> str:
         return f"{frame}{f'locator({quoted(e["box"])}).' if e.get('box') else ''}getByText({quoted(said)}, {{ exact: true }})"
     if e.get("group") and e.get("box") and e.get("options", []).count(e.get("name")) == 1:
         return f"{frame}getByRole({quoted(e['box'])}, {{ name: {quoted(e['group'])}, exact: true }}).getByRole({quoted(e['role'])}, {{ name: {quoted(e['name'])}, exact: true }})"
+    if e.get("alike", 1) > 1 and e.get("css") and e["op"] in ("click", "check", "uncheck") and name == (e.get("name") or ""):
+        return f"{frame}locator({quoted(e['css'])})"  # one of several that are called the same: its own mark says which, its place can change
     if e.get("role") and name:
         return f"{frame}getByRole({quoted(e['role'])}, {{ name: {quoted(name)}, exact: true }}){nth}"
     if e.get("css"):
