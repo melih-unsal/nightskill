@@ -101,7 +101,7 @@ export function Ended({ run, flow, clear }: { run: Run; flow: FlowType; clear?: 
       {run.result && bridge.surface === 'demo' && <p className="file"><FileSpreadsheet size={16} />{run.result}</p>}
       {!good && run.status !== 'stopped' && <>
         {!(differs && again) && <p>{clear && flow.repair ? t(flow.repair.kind === 'answer' ? 'answer.why' : 'repair.why') : problemText(kind, t)}</p>}{run.status === 'unsure' && !differs && <p>{t('run.look')}</p>}
-        {['login', 'password'].includes(kind) && bridge.surface === 'desktop' && <Button look="main" disabled={waiting} onClick={async () => {
+        {['login', 'password', 'blocked'].includes(kind) && bridge.surface === 'desktop' && <Button look="main" disabled={waiting} onClick={async () => {
           setWaiting(true);
           try { await bridge.ask('site.signin', { site: flow.site }); await load(); clear?.(); } catch (e) { tell(problemText(e, t)); } finally { setWaiting(false); }
         }}>{waiting ? t('show.now') : t('problem.signin')}</Button>}

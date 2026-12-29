@@ -32,7 +32,7 @@ def kind_of(exc: BaseException) -> str:
     said = f"{exc} {getattr(exc, 'log', '')}"
     if isinstance(exc, NoBrowser):
         return "browser"
-    for kind, sign in (("offline", r"net::ERR_(INTERNET|NAME|ADDRESS|CONNECTION|NETWORK|TIMED|EMPTY)"), ("login", r"login form|login of \S+ is not saved"),
+    for kind, sign in (("busy", r"did not give this page: (429|5\d\d)"), ("blocked", r"did not give this page: 403"), ("offline", r"net::ERR_(INTERNET|NAME|ADDRESS|CONNECTION|NETWORK|TIMED|EMPTY)"), ("login", r"login form|login of \S+ is not saved"),
                        ("password", r"would type your (login|password)"), ("differs", r"opened again the (site has something else|record is not there)"), ("refused", r"the site does not say that it was done"), ("another", r"the site says that it was done for "),
                        ("values", r"needs [^=]+=|has no input| is empty\s*$"), ("answer", r"does not show what this job reads"), ("missing", r"nothing to click|did not work")):
         if re.search(sign, said):

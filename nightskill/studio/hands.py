@@ -48,6 +48,7 @@ class Hands:
         self.posts: list[tuple[int, str]] = []  # (step, address): what the code of a page sent while the step was done
         self.site, self.began, self._snap = "", 0.0, ""
         self.others = {}
+        self.refused: list[str] = []  # the steps of a flow that did not work with another value
         self.turn = asyncio.Lock()
 
     async def close(self) -> None:
@@ -328,15 +329,25 @@ class Hands:
                 said = await sent.trial(job, dict(given), browser)
                 return job, f"\nWith {', '.join(others)} it said: {said[:500]}\nIf that is not the right answer, save it again and read something else"
             except W.WebJobError as exc:
+                if "did not give this page" in str(exc):
+                    return job, f"\nIt could not be tried with {', '.join(others)}: {exc}"[:400]
                 stuck = next((n for n, r in enumerate(job.reads) if r["pattern"][:200] in str(exc)), len(self.read_from)) if exc.page else len(self.read_from)
                 way = None
                 if stuck < len(self.read_from) and "does not show what this job reads" in str(exc):
                     page, value, name = self.read_from[stuck]
                     with contextlib.suppress(R.NotFound):
                         way = next((w for w in R.patterns(page, value, name, values) if w != job.reads[stuck]["pattern"] and W.find(exc.page, {"pattern": w}, given)), None)
+                        have, seen = job.reads[stuck].get("else", []), "" if way else R.likely(exc.page, [name.replace("_", " "), *re.findall(r"[^\W\d_]{4,}", job.title)])
+                        if seen and (also := R.pattern_for(exc.page, seen, name, given, general=True)) not in have:  # laid out in another way: both places are kept
+                            job = replace(job, reads=[{**r, "else": [*have, also]} if n == stuck else r for n, r in enumerate(job.reads)])
+                            continue
+                again, self.refused = self.refused == job.steps, job.steps
+                if way is None and again:  # the second time, and nothing better was found
+                    return job, (f"\nWith {', '.join(others)} the answer was not at that place. It is saved all the same: on such a page the app shows the person the page and asks once "
+                                 "where the answer is, and remembers it. Tell them that in one sentence")
                 if way is None:
                     raise HandsError(f"not saved: it works with what you used, but not with {', '.join(others)}. {exc}. What is read has to stand next to words that are on the page "
-                                     "whatever is looked for, such as a label in a table: read that. If there is none, tell the person that this cannot be a flow") from None
+                                     "whatever is looked for, such as a label in a table: read that. If there is none, call save_flow once more in the same way: then it is saved, and the app asks the person where the answer is") from None
                 job = replace(job, reads=[{**r, "pattern": way} if n == stuck else r for n, r in enumerate(job.reads)])
 
     async def save(self, **how: Any) -> tuple[W.WebJob, str]:

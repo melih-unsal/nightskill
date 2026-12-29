@@ -130,7 +130,7 @@ async def test_a_flow_that_reads_has_to_work_with_another_value(ask, site, monke
     said, wrong = await ask("save_flow", title="River", inputs=[{**town, "other": "Oslo"}], read=[{"name": "river", "value": "Tevere"}])
     assert wrong and "not with Oslo" in said and W.load("river") is None
     said, wrong = await ask("save_flow", title="River", inputs=[town], read=[{"name": "river", "value": "Tevere"}])
-    assert wrong and "not with Oslo" in said, "the other value is not forgotten when it is left out"
+    assert not wrong and "With Oslo the answer was not at that place" in said, "the other value is not forgotten when it is left out, and the person hears it"
     said, wrong = await ask("save_flow", title="People", inputs=[town], read=[{"name": "people", "value": "2800000 people"}])
     assert not wrong and "With Oslo it said: 700000 people" in said, said
     assert await ask("run_flow", name="people", inputs={"Town": "Oslo"}) == ("700000 people", False)
