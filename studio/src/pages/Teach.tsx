@@ -71,7 +71,7 @@ function Show({ practice, site = '' }: { practice: boolean; site?: string }) {
     try { await bridge.ask('record.start', { url: where, language: t.lang }); } catch (e) { setPhase('ask'); setError(problemText(e, t)); }
   };
   if (phase === 'done' && made) return (
-    <main className="narrow learned"><Mascot size={150} awake /><h1>{t('show.made')}</h1>
+    <main className="narrow learned"><div className="with"><h1>{t('show.made')}</h1><Mascot size={110} awake /></div>
       {made.login && <p>{t(`show.login.${made.login}`)}</p>}{made.notes.map(n => <p key={n} className="note">{t(`show.note.${n}`)}</p>)}
       <Next flow={made.flow} set={flow => setMade({ ...made, flow })} proof={!made.checked && made.flow.acts} />
       <Button look="main" onClick={() => go(`flow/${made.flow.name}`)}>{t('say.open')}</Button></main>);
