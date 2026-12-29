@@ -323,11 +323,11 @@ def plan(job: W.WebJob, path: Path, columns: dict[str, str], fixed: dict[str, st
     names, rows, _ = table_of(path)
     tool = T_tool(job, blanks)
     used = dict(columns) or {n: c for n, c in C.known(job, names).items() if n not in fixed}
-    if wrong := [c for n, c in used.items() if c not in names or n not in job.inputs]:
+    if wrong := [c for n, c in used.items() if not C.parts(c, names) or n not in job.inputs]:
         raise T.TableError(f"the table has no column {', '.join(wrong)}", "columns")
     if missing := [v.get("label") or n for n, v in job.inputs.items() if n not in used and n not in fixed and not blanks]:
         raise T.TableError(f"no column for {', '.join(missing)}", "columns")
-    ready = T.prepare(tool, rows, used, {n: v for n, v in fixed.items() if n in job.inputs and n not in used})
+    ready = T.prepare(tool, C.joined(rows, used.values(), names), used, {n: v for n, v in fixed.items() if n in job.inputs and n not in used})
     folder = home.folder() / "tables" / hashlib.sha256(str(path.resolve()).encode()).hexdigest()[:16]
     folder.mkdir(parents=True, exist_ok=True)
     return names, rows, ready, T.Journal(folder / path.name, job.name)
@@ -336,15 +336,16 @@ def plan(job: W.WebJob, path: Path, columns: dict[str, str], fixed: dict[str, st
 def look(job: W.WebJob, path: Path) -> dict[str, Any]:
     """A table for the app: its columns, a few rows, which input takes which column (`guess`: to be looked at by a person), and how many rows are done already."""
     names, rows, early = table_of(path)
-    match = C.known(job, names)
-    guess = C.guess(job, names, rows, match)
+    whole = C.whole_names(job, names)
+    match = {n: c for n, c in C.known(job, names).items() if n not in whole}
+    guess = {**C.guess(job, [c for c in names if not any(c in C.parts(w, names) for w in whole.values())], rows, {**match, **whole}), **whole}
     done = 0
     try:
         _, _, ready, journal = plan(job, path, {**guess, **match}, {})
         done = sum(journal.status(r) == "done" or was for r, was in zip(ready, early))
     except T.TableError:
         pass
-    return {"path": str(path), "name": path.name, "columns": names, "rows": rows[:5], "count": len(rows), "match": match, "guess": guess, "done": done,
+    return {"path": str(path), "name": path.name, "columns": names, "joined": C.pairs(names), "rows": rows[:5], "count": len(rows), "match": match, "guess": guess, "done": done,
             "empty": {c: n for c in names if (n := sum(not r[c] for r in rows))}}
 
 

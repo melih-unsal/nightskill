@@ -149,3 +149,20 @@ def test_a_csv_with_any_line_ends(tmp_path, end) -> None:
     with pytest.raises(R.T.TableError) as refused:
         R.T.read_table(path, guess=True)
     assert refused.value.problem == "notable"
+
+
+def test_a_name_in_two_columns_goes_into_one_field(look, tmp_path) -> None:
+    """A table from Excel has a column for each, and the site one field for both."""
+    rows = "Ay\u015fe,Y\u0131lmaz,ayse@example.com\nCan,,can@example.com\n"
+    person = {"name": ("Ad soyad", "Zeynep Kaya"), "mail": ("E-posta", "zeynep@example.com")}
+    assert look("Ad,Soyad,E-posta\n" + rows, person) == ({"mail": "E-posta"}, {"name": "Ad + Soyad"})
+    assert R.look(_job(person), tmp_path / "t.csv")["joined"] == ["Ad + Soyad"]
+    assert [r.params["name"] for r in R.plan(_job(person), tmp_path / "t.csv", {"name": "Ad + Soyad", "mail": "E-posta"}, {})[2]] == ["Ay\u015fe Y\u0131lmaz", "Can"]
+    english = {"name": ("Name", "Ada Park"), "mail": ("Email", "ada@example.com")}
+    assert look("Name,Surname,Email\n" + rows, english) == ({"mail": "Email"}, {"name": "Name + Surname"}), "the first name alone would be wrong"
+    C.remember(_job(english), {"name": "Name", "mail": "Email"})
+    assert look("Name,Surname,Email\n" + rows, english) == ({"name": "Name", "mail": "Email"}, {}), "what you chose is kept"
+    C.remember(_job(english), {"name": "Name + Surname", "mail": "Email"})
+    assert look("Name,Surname,Email\n" + rows, english) == ({"name": "Name + Surname", "mail": "Email"}, {})
+    C.gone("t")
+    assert look("Name,Surname,Email\n" + rows, {"name": ("Name", "Ada"), "last": ("Surname", "Park")}) == ({"name": "Name", "last": "Surname"}, {}), "two fields take two columns"

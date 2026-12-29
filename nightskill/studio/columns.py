@@ -16,6 +16,7 @@ MONEY = "[$\u20ac\u00a3\u20ba\u00a5]"
 KINDS = (("yes or no", "(?i:yes|no|true|false|evet|hay[\u0131i]r)"), ("time", r"\d{1,2}:\d{2}(?::\d{2})?(?: ?[AaPp][Mm])?"), ("email", r"[^@\s]+@[^@\s]+\.[^@\s]+"), ("link", r"https?://\S+|www\.\S+"),
          ("date", r"\d{4}[-./]\d{1,2}[-./]\d{1,2}|\d{1,2}[-./]\d{1,2}[-./](?:\d{4}|\d{2})|\d{1,2}\.? [^\W\d]{3,}\.? \d{4}|[^\W\d]{3,}\.? \d{1,2},? \d{4}"),
          ("phone", r"(?:\+|0|\()[\d\s()./-]{7,}\d"), ("number", rf"[-+]?{MONEY}?\s?\d[\d.,\s]*(?:%|{MONEY}|[A-Z]{{3}})?"))
+PLUS = " + "
 LOOK = 500  # rows are enough to see what a column holds
 
 
@@ -48,6 +49,32 @@ def about(name: str) -> frozenset[str]:
     return frozenset(SAME.get(w, w) for w in re.findall(r"[^\W_]+", said) if w not in FILLS)
 
 
+def pairs(names: list[str]) -> list[str]:
+    """Two columns that a site has one field for, as one: "First Name + Last Name"."""
+    first, last = [c for c in names if about(c) - {"customer"} == {"name"}], [c for c in names if about(c) - {"customer"} == {"surname"}]
+    return [f"{first[0]}{PLUS}{last[0]}"] if len(first) == len(last) == 1 else []
+
+
+def parts(column: str, names: list[str]) -> list[str]:
+    """The columns of the table that a choice stands for. None when it is not there."""
+    return [column] if column in names else both if len(both := column.split(PLUS)) > 1 and all(c in names for c in both) else []
+
+
+def joined(rows: list[dict[str, str]], used: Any, names: list[str]) -> list[dict[str, str]]:
+    """The rows, also with what stands in two columns as one text."""
+    more = {c: of for c in used if len(of := parts(c, names)) > 1}
+    return [{**r, **{c: " ".join(r[p] for p in of if r[p]) for c, of in more.items()}} for r in rows] if more else rows
+
+
+def whole_names(job: W.WebJob, names: list[str]) -> dict[str, str]:
+    """{input: two columns} for a field that takes a name and a surname, when the table has one column for each. What a person chose before is left alone."""
+    says, chosen = {n: about(_label(job, n)) - {"customer"} for n in job.inputs}, home.read_json(_file(), {}).get(job.name, {})
+    if not (both := pairs(names)) or {"surname"} in says.values():
+        return {}
+    wants = [n for n, s in says.items() if s == {"name", "surname"} or s == {"name"} and " " in (str(job.inputs[n].get("example") or " ").strip() or " ")]
+    return {wants[0]: both[0]} if len(wants) == 1 and not parts(chosen.get(wants[0], ""), names) else {}
+
+
 def _label(job: W.WebJob, name: str) -> str:
     return str(job.inputs[name].get("label") or name)
 
@@ -69,7 +96,7 @@ def gone(flow: str) -> None:
 
 def known(job: W.WebJob, names: list[str]) -> dict[str, str]:
     """{input: column} that is sure: chosen by you before, or of the same name."""
-    match = {n: c for n, c in home.read_json(_file(), {}).get(job.name, {}).items() if n in job.inputs and c in names}
+    match = {n: c for n, c in home.read_json(_file(), {}).get(job.name, {}).items() if n in job.inputs and parts(c, names)}
     keys = {T._key(c): c for c in names}
     match |= {n: c for n in job.inputs if n not in match and (c := keys.get(T._key(n)) or keys.get(T._key(_label(job, n))))}
     plain: dict[str, list[str]] = {}  # `Amount (USD)` is `Amount`, when nothing else is

@@ -244,7 +244,7 @@ function Rows({ flow, now, busy, table, setTable }: { flow: FlowType; now?: Goin
           const is = e.target.value === '=' ? '' : e.target.value;
           setSame(all => [...all.filter(n => n !== i.name), ...(e.target.value === '=' ? [i.name] : [])]); setColumns({ ...columns, [i.name]: is }); setTable({ ...table, match: { ...table.match, [i.name]: is } });
         }}>
-          <option value="" disabled>{t('table.choose')}</option>{table.columns.map(c => <option key={c}>{c}</option>)}<option value="=">{t('table.one')}</option></select>
+          <option value="" disabled>{t('table.choose')}</option>{[...table.columns, ...table.joined || []].map(c => <option key={c}>{c}</option>)}<option value="=">{t('table.one')}</option></select>
         {!columns[i.name] && same.includes(i.name) && <Answer id={`fx-${i.name}`} label={`${i.label} ${t('table.fixed')}`} value={fixed[i.name] || ''} options={i.options} hint={said(i, t)} set={v => { setFixed({ ...fixed, [i.name]: v }); setTable({ ...table, fixed: { ...fixed, [i.name]: v } }); }} />}{isGuess(i.name) && <small>{t('table.guessed')}</small>}</Field>)}
       {thinking && <p className="quiet" role="status">{t('table.thinking')}</p>}
       <div className="scroll"><table><thead><tr>{table.columns.map(c => <th key={c}>{c}</th>)}</tr></thead><tbody>{table.rows.slice(0, 3).map((r, n) => <tr key={n}>{table.columns.map(c => <td key={c}>{r[c]}</td>)}</tr>)}</tbody></table></div>
