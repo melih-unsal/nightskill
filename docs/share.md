@@ -16,6 +16,8 @@ nightskill job share city-forecast        # prints a link
 nightskill run LINK city="Austin, TX"     # on any other computer
 ```
 
+In the [app](app.md) it needs no command: **Share** on a flow makes the link, and **New flow**, **Open a link** takes it.
+
 Before the first run they see what the job does and are asked. After that its name is enough: `nightskill run city-forecast city="Boise, ID"`.
 
 <video class="ns-video" src="../videos/share.mp4" poster="../videos/posters/share.jpg" controls muted loop playsinline preload="none"

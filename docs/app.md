@@ -71,6 +71,10 @@ from the Store.
 | **Let your assistant do it** | Claude, Codex, Cursor, OpenClaw or another assistant does it once with the app's browser. | the assistant you already have |
 | **Say it** | You write what you want in a sentence. | your own key from Anthropic, OpenAI or Google |
 
+After "Show me", the app asks **What will be different next time?** Everything that you typed is on the list. Leave on what changes, such as the name, and switch off what
+stays the same. **New flow** also has a practice page with a made-up customer list, for a first try where nothing can go wrong. Has somebody sent you the link of a flow?
+Choose **Open a link**, paste it, look at the steps and keep it.
+
 For "Say it", write one job on one website, with real values, and what will be different next time. For example: *On www.selenium.dev/selenium/web/web-form.html write Ada Park
 into the text input, choose Two in the dropdown and submit the form. I do this every day with other names.* That page is a public form for trying things out.
 
@@ -85,13 +89,19 @@ After that no run needs an AI. A flow does the same steps every time.
 
 ![A flow while it runs: each card gets a check when it is done](screenshots/app-flow.png)
 
-- **Run it once** and type the new values.
+- **Run it once** and type the new values. **Fill in the rest as last time** saves typing what stays the same. An answer can be copied with one click.
 - **Run it for a table.** Drop a CSV or Excel file. Each row is one run, and the result file says how each row went.
   [How it knows which column is which](#which-column-goes-where)
-- **Run it by itself**, at the time and on the days that you choose, while the computer is on.
+- **Run it by itself**, at the time and on the days that you choose, while the computer is on. With a table it does only the rows that are new, so add rows to the file and save
+  it under the same name. The first page says when each flow runs next.
 - **Change it.** Click a card to change what it types, make a value one that you are asked for, or take the card out.
 - **Let it repair itself.** See below.
 - **Share it** as a link. The link has the steps and never your logins or your values. [More about links](share.md)
+
+## When the site can do it itself
+
+Some sites import a file, or change many rows at once: a CRM often gives 30 deals a new owner in two clicks. Where you have that, use it, it is quicker. The app is for what is
+left: sites without an import, a user account that is not allowed to import, or a job that goes over several pages for each row.
 
 ## Which column goes where
 
@@ -103,8 +113,13 @@ Each value that you typed while you showed the job is a field of the flow, named
 4. **A guess from the names, with your AI key.** Only when you saved a key in the app and a field is still open. A small model gets the names of the fields and columns and
    what kind of value is in them, never a row of your table. It costs a small part of a cent.
 
-A guess is marked, so that you can look at it before anything runs. When two columns could be meant, the app leaves the choice to you. For a field you can also type
-one value that is the same for all rows. **Try the first row** does just one, to see that it is right.
+A guess is marked, so that you can look at it before anything runs. When two columns could be meant, the app leaves the choice to you. For a field you can also choose
+**The same text for all rows** and type it once. **Try the first row** does just one, to see that it is right.
+
+- **A name in two columns.** Your table has "First Name" and "Last Name", and the site one field for both? The app offers "First Name + Last Name".
+- **Any table.** A CSV may come from any Excel, with commas or semicolons, and a title above the table is passed over.
+- **Empty cells.** The app says before the run which columns have some, and you choose whether these rows are run with the field left empty.
+- **Rows that did not work.** The result file says why. Correct them there and drop the result file in: the rows that are done are not done again.
 
 ## Is it really saved?
 
@@ -145,7 +160,11 @@ it worked" and does not do it again, so you can look.
 
 Sometimes every step works, but the page looks different and the answer is somewhere else on it, as with two towns in an encyclopedia. Then nightskill shows
 the page with what it takes for the answer. Say yes, or click on the right text in the picture, and it remembers that place as well. If it has no guess, it
-can look with your AI key. It always asks here: a wrong number looks like a right one.
+can look with your AI key. It always asks here: a wrong number looks like a right one. When the site itself
+says that it found nothing, or what you asked for is not on the page, the app tells you that and changes nothing in the flow.
+
+Nothing fits? **Do it again and let me watch** opens the browser, and you show the job once more. And when a run stops half way, it says whether something was
+already changed on the site.
 
 A step is only repaired before anything was sent, a password only goes into a password field, and none of these repairs needs an AI. The web app asks the same question
 and has the same switch. The picture of the page stays on your computer.

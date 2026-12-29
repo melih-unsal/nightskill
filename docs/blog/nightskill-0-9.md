@@ -102,6 +102,18 @@ claude mcp add nightskill-teach -- nightskill teach --mcp
 - **Codex does not give up on the tests.** It waits 60 seconds for a tool; `save_tool` now answers after 40 at the
   latest, and the new `test_result` brings the rest.
 
+## 0.9.42: twenty rounds as a person who types data every day
+
+We used the app like somebody who enters data for a living, on shops, forms, an encyclopedia and a CRM, and changed what got in the way. The app has it from version 1.0.17.
+
+- **The answer belongs to what you asked.** When a list is searched, the app waits for the new list. What stood there before is not the answer.
+- **An answer that moved is found, on long pages too.** The app shows its picture and asks, and remembers the place.
+- **Tables from real life.** Any CSV that Excel writes, a title above the table, a name in two columns for one field, column names in another language than the site, empty cells, and the
+  result file dropped in again to finish the rest. A schedule can do just the new rows of a file.
+- **What will be different next time?** After "Show me" you say what changes and what stays the same.
+- **Plain words.** A run that stops says whether something was changed on the site already, and what to do now. "Do it again and let me watch" shows it once more.
+- **Quicker.** A page that came to rest is not waited for: 29 deals in a CRM took 83 seconds, with each one opened again and compared.
+
 ## 0.9.41: which rows
 
 - **After a table the app lists the rows that are not as typed**: the first value of the row, its number and the field. The first five are in the app, the result file has all.
