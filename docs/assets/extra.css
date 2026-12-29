@@ -217,6 +217,7 @@
 .ns-share-says { margin: 0.2rem 0; font-size: 0.85rem; }
 .ns-share-small { font-size: 0.7rem; color: var(--md-default-fg-color--light); }
 .ns-share-cmd { display: flex; gap: 0.6rem; align-items: center; margin: 0.3rem 0; }
+.ns-share-copy button { margin: 0.2rem 0; padding: 0.4em 1em !important; font-size: 0.75rem; cursor: pointer; }
 .ns-share-cmd code { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; padding: 0.55rem 0.7rem; }
 .ns-share-cmd button { flex: none; padding: 0.35em 1em !important; font-size: 0.7rem; cursor: pointer; }
 .ns-share-open .md-content article > h1, .ns-share-open .md-content__button, .ns-share-open .md-sidebar--secondary { display: none; }

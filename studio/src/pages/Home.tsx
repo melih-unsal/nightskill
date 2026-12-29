@@ -1,5 +1,5 @@
 import { useEffect, useState } from 'react';
-import { Check, ChevronRight, MessageSquareText, Plus, Bot, Wrench } from 'lucide-react';
+import { Check, ChevronRight, Link as LinkIcon, MessageSquareText, Plus, Bot, Wrench } from 'lucide-react';
 import { useStore } from '../store';
 import { useText } from '../text';
 import { go } from '../route';
@@ -23,6 +23,7 @@ export function Ways() {
       <h3>{t('home.other')}</h3>
       <button type="button" className="way" onClick={() => go('teach/agent')}><Bot size={24} /><b>{t('teach.agent')}</b><span>{t('teach.agent.sub')}</span></button>
       <button type="button" className="way" onClick={() => go('teach/say')}><MessageSquareText size={24} /><b>{t('teach.say')}</b><span>{t('teach.say.sub')}</span></button>
+      <button type="button" className="way" onClick={() => go('open')}><LinkIcon size={24} /><b>{t('teach.link')}</b><span>{t('teach.link.sub')}</span></button>
     </div>
   );
 }
