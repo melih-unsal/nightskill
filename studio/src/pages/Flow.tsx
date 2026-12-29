@@ -99,18 +99,18 @@ export function Ended({ run, flow, clear }: { run: Run; flow: FlowType; clear?: 
       {rows && (!wrong || (rows.done || 0) + wrong !== all) && <p>{t('run.rows', { done: rows.done || 0, all })}</p>}
       {again && <Compared of={again} flow={flow} clear={clear} />}
       {unsure > 0 && <p>{t('table.unsure', { n: unsure })}</p>}
-      {!!run.missed?.length && <ul>{run.missed.slice(0, 5).map(m => <li key={m.row}><b>{m.name || t('reopen.row', { row: m.row })}</b><span>{m.name && `${t('reopen.row', { row: m.row })}. `}{m.empty ? t('table.missed.empty', { field: m.empty }) : m.detail}</span></li>)}</ul>}
+      {!!run.missed?.length && <ul>{run.missed.slice(0, 5).map(m => <li key={m.row}><b>{m.name || t('reopen.row', { row: m.row })}</b><span>{m.name && `${t('reopen.row', { row: m.row })}. `}{m.empty ? t('table.missed.empty', { field: m.empty }) : m.absent ? t('problem.absent', { what: m.absent }) : ['missing', 'answer', 'offline', 'busy', 'blocked'].includes(m.problem || '') ? problemText(m.problem, t) : m.detail}</span></li>)}</ul>}
       {!!run.missed && all - (rows?.done || 0) > Math.min(5, run.missed.length) && <p>{t('reopen.rows.more', { n: all - (rows?.done || 0) - Math.min(5, run.missed.length) })}</p>}
       {run.result && bridge.surface === 'desktop' && <Button onClick={() => window.nightskill!.open(run.result!)}><FileSpreadsheet size={16} />{t('table.result')}</Button>}
       {run.result && bridge.surface === 'demo' && <p className="file"><FileSpreadsheet size={16} />{run.result}</p>}
       {!good && run.status !== 'stopped' && <>
-        {!(differs && again) && <p>{clear && flow.repair ? t(flow.repair.kind === 'answer' ? 'answer.why' : 'repair.why') : problemText(kind, t)}</p>}{run.status === 'unsure' && !differs && <p>{t('run.look')}</p>}
+        {!(differs && again) && <p>{run.absent ? t('problem.absent', { what: run.absent }) : clear && flow.repair ? t(flow.repair.kind === 'answer' ? 'answer.why' : 'repair.why') : problemText(kind, t)}</p>}{run.status === 'unsure' && !differs && <p>{t('run.look')}</p>}
         {clear && ['nologin', 'wronglogin'].includes(kind) && bridge.surface !== 'web' && <LoginForm site={flow.site} clear={clear} />}
         {['login', 'password', 'blocked'].includes(kind) && bridge.surface === 'desktop' && <Button look="main" disabled={waiting} onClick={async () => {
           setWaiting(true);
           try { await bridge.ask('site.signin', { site: flow.site }); await load(); clear?.(); } catch (e) { tell(problemText(e, t)); } finally { setWaiting(false); }
         }}>{waiting ? t('show.now') : t('problem.signin')}</Button>}
-        {clear && flow.repair && <Button look="main" onClick={() => showRepair(flow.repair!.id)}><Wrench size={16} />{t(flow.repair.kind === 'answer' ? 'answer.button' : 'repair.button')}</Button>}
+        {clear && flow.repair && !run.absent && <Button look="main" onClick={() => showRepair(flow.repair!.id)}><Wrench size={16} />{t(flow.repair.kind === 'answer' ? 'answer.button' : 'repair.button')}</Button>}
         {['missing', 'answer'].includes(kind) && !flow.repair && bridge.surface === 'desktop' && <Button onClick={() => go(kind === 'answer' ? 'teach' : 'teach/show')}>{t(kind === 'answer' ? 'nav.teach' : 'teach.show')}</Button>}
         {run.detail && <details><summary>{t('run.more')}</summary><pre>{run.detail}</pre></details>}</>}
     </div>
