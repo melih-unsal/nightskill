@@ -39,6 +39,9 @@ AHEAD = 0.1  # and so much more alike than the next one
 CLOSES = re.compile(r"(close|dismiss|x|\u00d7|no,? thanks|not now|maybe later|later|skip|got it|reject(?: all)?|decline|only necessary|"
                     r"kapat|hay\u0131r,? te\u015fekk\u00fcrler|\u015fimdi de\u011fil|daha sonra|sonra|atla|anlad\u0131m|reddet|t\u00fcm\u00fcn\u00fc reddet)", re.I)
 
+MEANS = {w: said.split()[0] for said in ("add new create ekle yeni olu\u015ftur neu hinzuf\u00fcgen anlegen", "edit change modify d\u00fczenle de\u011fi\u015ftir bearbeiten", "delete remove sil kald\u0131r l\u00f6schen entfernen",
+                                         "search find ara bul suchen", "save store kaydet speichern") for w in said.split()}  # one word for another, when all the others are the same
+
 
 # Each text that is seen on the page, with its place. Long ones are no answer.
 TEXT = """([most, tallest]) => {
@@ -274,6 +277,8 @@ def _alike(was: dict[str, str], c: dict[str, Any]) -> float:
         return 0
     words, ratio = (set(re.findall(r"\w+", a)), set(re.findall(r"\w+", b))), SequenceMatcher(None, a, b).ratio()
     shared = 0.8 * len(words[0] & words[1]) / max(1, min(map(len, words)))
+    if words[0] & words[1] and {MEANS.get(w, w) for w in words[0]} == {MEANS.get(w, w) for w in words[1]}:
+        shared = 0.95  # "Add customer" and "New customer"
     same = 0.05 if was["role"] == c["role"] else 0
     stem = len(os.path.commonprefix([a, b]))
     return max(ratio if ratio >= 0.8 else 0, shared, 0.65 if stem >= 4 and stem >= 0.6 * min(len(a), len(b)) else 0) + same

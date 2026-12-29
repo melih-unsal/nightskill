@@ -338,3 +338,11 @@ def test_a_link_does_not_say_where_your_records_are(crm):
     assert "reopen" not in share.ready(made)[0].as_dict()
     changed = F.change(made, [{"do": "remove", "steps": [5]}])
     assert changed.reopen == {"fine": ["note"]}  # other steps, so the place is looked for anew
+
+
+async def test_a_short_word_counts_under_its_own_heading(crm):
+    """"Won" can stand anywhere on a page, but not under "Stage" of the row."""
+    crm.after = "list"
+    crm.row = lambda n, r: ("<thead><tr><th>Name<th>Email<th>Stage</thead>" if not n else "") + "".join(f"<td>{html.escape(r[k])}" for k in ("name", "email", "stage"))
+    job(crm)
+    assert "Stage" in (await go(person(0)))["same"]

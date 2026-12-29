@@ -21,6 +21,7 @@ from typing import Any
 from urllib.parse import quote, quote_plus, urlparse
 
 from nightskill.js_steps import Call, NotUnderstood, Regex, parse, texts
+from nightskill.still import QUIET_S, Still, patience, watch
 
 HOLE = re.compile(r"<<\s*([\w.]+)\s*(?:\|\s*(\w+)\s*)?>>")
 WAIT_S = 12.0  # for a control or a text to show
@@ -406,7 +407,8 @@ async def act(at: Any, call: Call, wait: float = WAIT_S) -> None:
 
 
 async def act_on(page: Any, calls: list[Call], wait: float = WAIT_S) -> None:
-    await act(control(page, calls), calls[-1], wait)
+    at = control(page, calls)
+    await act(at, calls[-1], await patience(page, at, wait) if wait > QUIET_S else wait)
 
 
 class Browser:
@@ -530,6 +532,7 @@ async def run(job: WebJob, given: dict[str, Any], browser: Browser, tell: Callab
             if response.request.is_navigation_request() and response.frame.parent_frame is None:
                 said_no[response.frame.page] = response.status
     context.on("response", came)
+    watch(context)
 
     async def branch(steps: list[int]) -> None:
         async with at_once:
@@ -778,23 +781,23 @@ async def _read(page: Any, line: str, got: Any, read: dict[str, Any], values: di
 
     whole = time.monotonic() + READY_S  # so long an entry that is not read may still be loading
     until, before, before_text = time.monotonic() + WAIT_S, None, ""
-    does, patience = parse(line)[-1][0], 0.25
+    does, takes, still = parse(line)[-1][0], 0.25, Still(page)
     again = does == "evaluate"
     if does != "evaluate":  # a look at a page that is just leaving, or half there, takes longer
         with contextlib.suppress(Exception):
             await page.wait_for_load_state("domcontentloaded", timeout=(1 if does == "goto" else READY_S) * 1000)
     while True:
         try:
-            text = as_text(got) if again else plain(await page.aria_snapshot(mode="ai", timeout=patience * 1000))
+            text = as_text(got) if again else plain(await page.aria_snapshot(mode="ai", timeout=takes * 1000))
         except Exception:  # noqa: BLE001 - the page is just changing
-            text, patience = before_text, min(patience * 2, 4.0)
+            text, takes = before_text, min(takes * 2, 4.0)
         settled, before_text = text == before_text, text
         found = find(text, read if settled else {**read, "else": []}, values)  # another place only counts once the page stands still
         if found and (not read.get("many") or found == before):
             left = left_out(text, read, values)
             if not left or time.monotonic() > whole:
                 return found, left
-        if time.monotonic() > (until - WAIT_S + SAID_S if settled and nothing(text) else until):
+        if time.monotonic() > (until - WAIT_S + SAID_S if settled and nothing(text) else until) or await still.enough() and settled:
             gone, none = absent(text, read, values), nothing(text)
             exc = _stopped((f"the site says {json.dumps(none, ensure_ascii=False)}, so the page " if none else
                             f"the page does not show {json.dumps(gone, ensure_ascii=False)} anywhere, so it " if gone else "the page ")

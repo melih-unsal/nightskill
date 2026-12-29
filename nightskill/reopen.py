@@ -220,11 +220,16 @@ def _fits(item: dict[str, Any], value: str | bool | None) -> bool:
     return value is not None and (value == item["on"] if "on" in item else within(item["want"], str(value)))
 
 
+def _heads(cells: list[list[str]] | None) -> dict[str, str]:
+    """What a row has under each heading of its table."""
+    return {_plain(head).strip(" :*"): cell for head, cell in cells or []}
+
+
 def _is_it(items: list[dict[str, Any]], sure: list[dict[str, Any]], text: str, cells: list[list[str]] | None = None) -> bool:
     """Whether a text is about the record that was typed, and not about another one that has a department or a city in common with it."""
     asked = [i for i in items if "on" not in i]
     hits = [i for i in asked if within(i["want"], text)]
-    heads = {_plain(head).strip(" :*"): cell for head, cell in cells or []}
+    heads = _heads(cells)
     against = sum(1 for i in asked if (cell := heads.get(_plain(i["label"]), "")).strip() and not within(i["want"], cell))
     if not hits or against > len(hits):
         return False
@@ -261,6 +266,7 @@ async def _view(page: Any, items: list[dict[str, Any]], known: dict[str, str]) -
     out["record"] = bool(form or rows or any(within(i["want"], text) for i in sure) and _is_it(items, sure, text))
     if not out["record"]:
         return out
+    heads = _heads(rows[0].get("cells")) if rows else {}
     for i in items:
         key, mine = i["key"], own[i["key"]]
         if page_of_it and fits[key]:
@@ -272,7 +278,8 @@ async def _view(page: Any, items: list[dict[str, Any]], known: dict[str, str]) -
                 out["other"][key] = shown
             else:
                 out["empty"].append(key)
-        if "on" not in i and (_names_one(i["want"]) or kind(i["want"]) in ("date", "phone")) and within(i["want"], text):
+        under = "on" not in i and _plain(heads.get(_plain(i["label"]).strip(" :*"), "")) == _plain(i["want"]) != ""  # a short word, such as VIP, says enough there
+        if under or "on" not in i and (_names_one(i["want"]) or kind(i["want"]) in ("date", "phone")) and within(i["want"], text):
             out["by"][key] = "row" if rows else "text"
     return out
 
