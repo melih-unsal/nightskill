@@ -175,10 +175,22 @@ def _is_cancel(e: dict[str, Any]) -> bool:
     return e["op"] in ("click", "by_enter") and bool(CANCEL.fullmatch(str(e.get("name") or "")))
 
 
+def _sent_again(e: dict[str, Any], later: list[dict[str, Any]]) -> bool:
+    """Whether a form that was not taken, as something in it was missing or wrong, was sent once more from the same page."""
+    for x in later:
+        if x["op"] == "open":
+            return False
+        if x["op"] in ("click", "enter") and not x.get("refused") and (_same_field(x, e) or x["op"] != e["op"] and x.get("submit", True)):
+            return True
+    return False
+
+
 def tidy(events: list[dict[str, Any]]) -> list[dict[str, Any]]:
     """Only the last text of a field that was typed into again, no click that only put the cursor somewhere, and nothing that was typed and then cancelled."""
     out: list[dict[str, Any]] = []
-    for e in events:
+    for n, e in enumerate(events):
+        if e.get("refused") and _sent_again(e, events[n + 1:]):
+            continue
         cancels = _is_cancel(e)
         if e["op"] == "by_enter":  # the button that Enter clicked: only of interest when it is that of going back
             if not cancels:

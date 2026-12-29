@@ -225,6 +225,23 @@ async def test_a_page_of_text_and_a_row_without_a_link(crm):
     assert [w["label"] for w in (await go(person(2)))["wrong"]] == ["Email"]
 
 
+@pytest.mark.parametrize("head", ["", "<thead><tr><th>Name<th>Email<th>Stage</thead>"])
+async def test_a_record_that_is_not_kept_is_not_taken_for_one_with_the_same_stage(crm, head):
+    crm.after, crm.keeps = "list", lambda r: None
+    crm.records = [{"name": "Ed Moss", "email": "ed@example.com", "stage": "Won"}]
+    crm.row = lambda n, r: (head if not n else "") + "".join(f"<td>{html.escape(r[k])}" for k in ("name", "email", "stage"))
+    job(crm)
+    said = await go(person(0))
+    assert (said["same"], said["wrong"]) == ([], []) and "not found again" in O.line(said)
+
+
+def test_whose_row_it_is():
+    items = [{"key": k, "label": k, "want": v} for k, v in {"First": "Omar", "Mail": "omar@example.com", "Town": "Rome", "Group": "Legal"}.items()]
+    assert O._is_it(items, items, "Omar Legal") and O._is_it(items, items, "omar@example.com") and O._is_it(items, items, "Omar")
+    assert not O._is_it(items, items, "Kierra kierra@example.com Oslo Legal")
+    assert not O._is_it(items, items, "Omar Roe", [["First", "Omar"], ["Mail", "roe@example.com"], ["Group:", "Sales"]])
+
+
 async def test_two_records_of_one_name_are_left_alone(crm):
     crm.after = "list"
     crm.row = lambda n, r: f"<td>{html.escape(r['name'])}"

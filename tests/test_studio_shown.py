@@ -173,3 +173,27 @@ $('#no').onclick = () => { $('#all').hidden = false; $('#f').hidden = true; }; $
         assert await W.run(job, {"first": "Bo", "last": "Lee"}, browser) == "add-light for Bo Lee"
     finally:
         await browser.close()
+
+
+LOOSE = """<table><tr><th>First name *</th><td><input placeholder="name@example.com" id=a></td></tr>
+<tr><td>Department</td><td><select id=d><option>-<option>Sales</select><input id=b></td></tr></table>
+<form novalidate onsubmit="event.preventDefault(); if (this.checkValidity()) document.querySelector('p').textContent = 'The person was added'">
+<div class=row><div><span>E-mail</span></div><div><input id=c1 required></div></div><div><label>Phone</label><div><input id=e placeholder="+1 555" required></div></div><button>Submit</button></form><p></p>"""
+
+
+@pytest.mark.usefixtures("chromium", "home")
+async def test_a_field_is_called_what_stands_before_it_and_a_refused_form_is_no_step(show, deals):  # noqa: F811
+    deals.form = LOOSE
+    window = await show(f"{deals.url}/add")
+    page, keys = window.page, window.page.keyboard
+    for at, text in ("#a", "Nina"), ("#b", "x"), ("#c1", "nina@example.com"):
+        await page.locator(at).click()
+        await keys.type(text)
+    await page.get_by_role("button", name="Submit").click()
+    await page.locator("#e").click()
+    await keys.type("555 01 02")
+    await page.get_by_role("button", name="Submit").click()
+    job, _ = await ended(window, "Add a person")
+    labels = [i["label"] for i in job.inputs.values()]
+    assert (labels[0], labels[2:]) == ("First name", ["E-mail", "Phone"]) and "Department" not in labels
+    assert sum("Submit" in s for s in job.steps) == 1 and "Submit" in job.steps[-1] and job.reads

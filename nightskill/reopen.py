@@ -40,7 +40,9 @@ ROWS = """text => {
   const all = [...document.querySelectorAll('tr, [role=row], li, [role=listitem], article, [role=article]')].filter(e => e.getClientRects().length && plain(e.innerText).includes(want));
   for (const e of all.filter(e => !all.some(o => o !== e && e.contains(o))).slice(0, 40)) {
     const links = [...e.querySelectorAll('a[href]')], link = links.find(a => plain(a.innerText).includes(want)) || links[0] || e.closest('a[href]');
-    out.push({ text: e.innerText + ' ' + [...e.querySelectorAll('input:not([type=hidden]):not([type=password]), textarea')].map(i => i.value).join(' '), href: link ? link.href : '' });
+    const heads = e.tagName === 'TR' && e.closest('table') ? [...e.closest('table').querySelectorAll('thead tr:last-child > *')] : [];
+    const cells = heads.length === e.children.length ? heads.map((h, i) => [h.innerText, e.children[i].innerText]) : [];
+    out.push({ cells, text: e.innerText + ' ' + [...e.querySelectorAll('input:not([type=hidden]):not([type=password]), textarea')].map(i => i.value).join(' '), href: link ? link.href : '' });
   }
   if (!out.length) { const a = [...document.querySelectorAll('a[href]')].filter(a => a.getClientRects().length && plain(a.innerText).includes(want)); if (a.length === 1) out.push({ text: a[0].innerText, href: a[0].href }); }
   return out;
@@ -218,6 +220,17 @@ def _fits(item: dict[str, Any], value: str | bool | None) -> bool:
     return value is not None and (value == item["on"] if "on" in item else within(item["want"], str(value)))
 
 
+def _is_it(items: list[dict[str, Any]], sure: list[dict[str, Any]], text: str, cells: list[list[str]] | None = None) -> bool:
+    """Whether a text is about the record that was typed, and not about another one that has a department or a city in common with it."""
+    asked = [i for i in items if "on" not in i]
+    hits = [i for i in asked if within(i["want"], text)]
+    heads = {_plain(head).strip(" :*"): cell for head, cell in cells or []}
+    against = sum(1 for i in asked if (cell := heads.get(_plain(i["label"]), "")).strip() and not within(i["want"], cell))
+    if not hits or against > len(hits):
+        return False
+    return len(hits) > 1 or len(asked) < 3 or hits[0] in (sure[0], max(sure, key=lambda i: len(i["want"])))
+
+
 async def _view(page: Any, items: list[dict[str, Any]], known: dict[str, str]) -> dict[str, Any]:
     """{"by": {key: how it was seen}, "empty": [...], "other": {key: text}, "link": of the row, "record": whether this is about the record at all,
     None when there are two that could be it}. `known`: how this page showed the fields before."""
@@ -233,7 +246,7 @@ async def _view(page: Any, items: list[dict[str, Any]], known: dict[str, str]) -
     text, rows = "", []
     if not page_of_it:
         for i in sorted(sure, key=lambda i: -len(i["want"])):
-            found = await page.evaluate(ROWS, i["want"])
+            found = [r for r in await page.evaluate(ROWS, i["want"]) if _is_it(items, sure, r["text"], r.get("cells"))]
             score = [sum(within(o["want"], r["text"]) for o in items if "on" not in o) for r in found]
             if found and score.count(max(score)) == 1:  # two that look the same: nobody can say which one it is
                 rows = [found[score.index(max(score))]]
@@ -245,7 +258,7 @@ async def _view(page: Any, items: list[dict[str, Any]], known: dict[str, str]) -
     else:
         lines = plain(await page.aria_snapshot(mode="ai", timeout=3000)).splitlines()
         text = "\n".join(x for x in lines if not x.startswith(("option ", "url:")))
-    out["record"] = bool(form or rows or any(within(i["want"], text) for i in sure))
+    out["record"] = bool(form or rows or any(within(i["want"], text) for i in sure) and _is_it(items, sure, text))
     if not out["record"]:
         return out
     for i in items:
