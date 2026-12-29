@@ -22,7 +22,7 @@ export function Mascot({ awake = false, size = 160 }: { awake?: boolean; size?: 
         <circle cx="172" cy="78" r="11" fill="#f4efff" />
         <path d="M92 34l3 6 6 1-5 4 2 7-6-4-6 4 2-7-5-4 6-1z" fill="#ffd36e" />
       </g>
-      <g className="zzz" fill="var(--ink)" fontWeight="800"><text x="158" y="40" fontSize="18">z</text><text x="172" y="24" fontSize="13">z</text></g>
+      <g className="zzz" aria-hidden="true" fill="var(--ink)" fontWeight="800"><text x="158" y="40" fontSize="18">z</text><text x="172" y="24" fontSize="13">z</text></g>
     </svg>
   );
 }
