@@ -19,7 +19,8 @@ BARE = re.compile(r"^(superscript|subscript|row|rowgroup|cell|table|list|listite
                   r"region|form|search|menu|heading|complementary|contentinfo|definition|term|note|blockquote|caption|insertion|deletion|mark)(?: \[[^\]]*\])*:?$")  # a role that says nothing
 
 NUMBER = r"\d[\d.,]*"
-NOTES = r"(?: ?\[[^\]\"\n]*\])*"  # the [3] of a footnote
+WHOLE = r"(?:\d{1,3}(?:[ \u00a0\u202f]\d{3})+|\d(?:[\d.,]*\d)?)"  # also with spaces for the thousands
+NOTES = r"(?: ?\[[^\]\"\n]*\]| ?\([^()\"\n]*\))*"  # the [3] of a footnote, or (province)
 
 
 class NotFound(ValueError):
@@ -73,7 +74,7 @@ def likely(text: str, names: list[str]) -> str:
     for name in names:
         if not (found := re.findall(r"[^\W_]+", name)):
             continue
-        for shape in (NUMBER, r'[^"\n]+?'):
+        for shape in (WHOLE, r'[^"\n]+?'):
             if m := re.search(under(name, "it", shape), text, re.M):
                 return m.group("it").strip()
         said = r"\s+".join(map(re.escape, found))
@@ -127,7 +128,7 @@ def patterns(text: str, value: str, name: str, values: dict[str, str] | None = N
                 yield way
     for n in places:  # last: under its heading, whatever its row is called
         for heading in [name, *headings(lines, n)]:
-            way = under(heading, name, NUMBER if re.fullmatch(NUMBER, value) else r'[^"\n]+?')
+            way = under(heading, name, WHOLE if re.fullmatch(WHOLE, value) else r'[^"\n]+?')
             if (m := re.search(way, text, re.M)) and m.group(name).strip() == value:
                 some = True
                 yield way

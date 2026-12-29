@@ -15,6 +15,7 @@ import shlex
 import time
 from collections.abc import Callable
 from dataclasses import asdict, dataclass, field, replace
+from http import HTTPStatus
 from pathlib import Path
 from typing import Any
 from urllib.parse import quote, quote_plus, urlparse
@@ -464,6 +465,15 @@ async def run(job: WebJob, given: dict[str, Any], browser: Browser, tell: Callab
     at_once, now, well, blank = asyncio.Semaphore(4), [-1], False, list(context.pages)
     sent, at = reopen.Sent(context) if reopened is not None and job.acts else None, [None]
 
+    said_no: dict[Any, int] = {}
+
+    def came(response: Any) -> None:
+        """What a site answers instead of its page when it has too much to do, or does not want this visit."""
+        with contextlib.suppress(Exception):
+            if response.request.is_navigation_request() and response.frame.parent_frame is None:
+                said_no[response.frame.page] = response.status
+    context.on("response", came)
+
     async def branch(steps: list[int]) -> None:
         async with at_once:
             page, fresh = blank.pop() if blank else await context.new_page(), True
@@ -481,7 +491,10 @@ async def run(job: WebJob, given: dict[str, Any], browser: Browser, tell: Callab
                         await page.wait_for_timeout(MOMENT_S * 1000)
                     fresh = does == "click"
                 typed.extend(await noticed(page, job, n, values))
-                got = await _step_or_help(page, job, n, values, needless if needless is not None else set(), helper)
+                try:
+                    got = await _step_or_help(page, job, n, values, needless if needless is not None else set(), helper)
+                except WebJobError as exc:
+                    raise _turned_away(exc, said_no.get(page, 0)) from None
                 for i, read in enumerate(job.reads):
                     if read["step"] == n:
                         try:
@@ -489,6 +502,8 @@ async def run(job: WebJob, given: dict[str, Any], browser: Browser, tell: Callab
                             gone.extend(left)
                         except WebJobError as exc:
                             exc.read = i
+                            if (away := _turned_away(exc, said_no.get(page, 0))) is not exc and not job.acts:
+                                raise away from None
                             if see := getattr(helper, "unread", None):
                                 await see(page, job, i, values, exc)
                             raise _undone(job, n, exc) from None
@@ -516,9 +531,19 @@ async def run(job: WebJob, given: dict[str, Any], browser: Browser, tell: Callab
         many.exceptions[0].at = now[0]
         raise many.exceptions[0] from None
     finally:
+        context.remove_listener("response", came)
         if sent:
             sent.end()
         await browser.leave(context, well)
+
+
+def _turned_away(exc: WebJobError, status: int) -> WebJobError:
+    """The same end of a run, with the reason when it was no page of the site at all."""
+    if status != 429 and status != 403 and status < 500:
+        return exc
+    out = _stopped(f"the site did not give this page: {status} {HTTPStatus(status).phrase if status in list(HTTPStatus) else ''}".strip() + f". {exc}", exc.page)
+    out.log, out.unreached = exc.log, exc.unreached
+    return out
 
 
 def _first(job: WebJob, values: dict[str, str]) -> str:

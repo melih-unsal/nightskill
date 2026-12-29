@@ -117,3 +117,31 @@ def test_a_kept_question_goes_when_the_flow_reads_something_else(home):  # noqa:
     job = W.WebJob(name="a", description="b", site="x.example", steps=["s"], reads=[{"step": 0, "pattern": "(?P<a>x)"}])
     repair.keep("a", {"id": "1", "step": 0, "line": "s", "kind": "answer", "read": 0, "label": "b", "front": False, "guess": -1, "controls": []}, None)
     assert repair.waiting(job) is None
+
+
+@pytest.mark.usefixtures("chromium")
+@pytest.mark.parametrize(("status", "problem"), [(429, "busy"), (503, "busy"), (403, "blocked"), (404, "missing")])
+async def test_a_site_that_turns_the_visit_away_is_no_changed_page(app, site, monkeypatch, status, problem):  # noqa: F811
+    monkeypatch.setattr(W, "WAIT_S", 1)
+    facts(site)
+    site.busy = status
+    run = await app.ask("run", flow=FLOW, given={"town": "Berlin"})
+    assert (run["status"], run["problem"]) == ("failed", problem) and (await app.ask("flow", flow=FLOW))["repair"] is None
+
+
+def test_numbers_with_spaces_and_a_note_behind_them():
+    text = 'row\ncolumnheader "Population (2024)[1]"\nrow\nrowheader "City"\ncell "1 954 279 (province)"'
+    assert R.likely(text, ["population"]) == "1 954 279"
+
+
+@pytest.mark.usefixtures("chromium")
+async def test_two_layouts_seen_while_teaching_are_both_kept(home, site):  # noqa: F811
+    from nightskill.studio.hands import Hands
+
+    hands = Hands()
+    try:
+        await hands.open(f"{site.url}/facts?q=Bursa", True)
+        job, said = await hands.save(title="Population of a town", inputs=[{"label": "Town", "value": "Bursa", "other": "Paris"}], read=[{"name": "population", "value": "3,238,618"}])
+    finally:
+        await hands.close()
+    assert "2,047,602" in said and job.name == FLOW
