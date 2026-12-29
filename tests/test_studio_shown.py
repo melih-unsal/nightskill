@@ -208,3 +208,8 @@ async def test_an_address_without_https_is_tried_with_http_too(show, deals):  # 
     with pytest.raises(Exception, match="ERR_") as refused:
         await show("https://" + deals.url.removeprefix("http://"))  # what was typed whole is not changed
     assert runs.kind_of(refused.value) == "certificate"
+
+
+@pytest.mark.parametrize("said", ["step 1 did not work (await page.goto(\"https://shop.example\");): Page.goto: Timeout 30000ms exceeded.", "Page.goto: net::ERR_CONNECTION_TIMED_OUT at https://shop.example/"])
+def test_a_site_that_does_not_answer_is_slow_and_not_changed(said):
+    assert runs.kind_of(ValueError(said)) == "slow"

@@ -108,6 +108,7 @@ const TEXT: Record<string, [string, string]> = {
   'reopen.on': ['Open it again after saving and compare', 'Kaydettikten sonra yeniden aç ve karşılaştır'],
   'reopen.on.sub': ['A site can say "Saved" and lose a field. It takes a moment more, and no AI.', 'Bir site "Kaydedildi" deyip bir alanı kaybedebilir. Biraz daha uzun sürer, yapay zekâ kullanmaz.'],
   'problem.differs': ['The site has something else than what you typed.', 'Sitede yazdığından başka bir şey var.'],
+  'problem.slow': ['The site did not answer in time. Try again in a moment.', 'Site zamanında cevap vermedi. Biraz sonra yeniden dene.'],
   'problem.offline': ['The site could not be reached. Is its address right, and is the internet there?', 'Siteye ulaşılamadı. Adresi doğru mu, internet var mı?'],
   'problem.certificate': ['The site cannot prove that it is this site: its certificate is not valid. Does it open in your own browser without a warning?', 'Site, bu site olduğunu kanıtlayamıyor: sertifikası geçerli değil. Kendi tarayıcında uyarısız açılıyor mu?'], 'problem.login': ['The site wants you to sign in again.', 'Site yeniden giriş yapmanı istiyor.'], 'problem.signin': ['Sign in', 'Giriş yap'],
   'problem.wronglogin': ['The site did not take the saved name and password.', 'Site kayıtlı adı ve şifreyi kabul etmedi.'], 'problem.nologin': ['This flow signs in at the site, and no login is saved for it on this computer yet.', 'Bu akış siteye giriş yapıyor ama bu bilgisayarda onun için kayıtlı bir giriş yok.'],

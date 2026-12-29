@@ -213,7 +213,7 @@
       button { all:unset; cursor:pointer; padding:9px 14px; border-radius:10px; font:600 14px system-ui, sans-serif; background:#34324d; color:#fff }
       button:hover { background:#454267 } button.done { background:#ff7a2f; color:#1b1a2b } button[hidden] { display:none } button.done:hover { background:#ff9150 } button:focus-visible { outline:2px solid #fff }
     </style><div><i></i><span></span><button class="read"></button><button class="done"></button></div>`;
-    root.querySelector('span').textContent = WORDS.recording;
+    root.querySelector('span').textContent = location.href === 'about:blank' && WORDS.opening || WORDS.recording;
     root.querySelector('.read').textContent = WORDS.read;
     root.querySelector('.read').hidden = !WORDS.read;
     root.querySelector('.done').textContent = WORDS.done;

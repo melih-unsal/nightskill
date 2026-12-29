@@ -22,9 +22,9 @@ from nightskill.studio import flow as F
 from nightskill.studio import reading as R
 
 WORDS = {"en": {"recording": "nightskill is watching", "read": "Read a value", "done": "Done", "pick": "Click what to read", "taken": "Will read:",
-                "signin": "Sign in, then press Done"},
+                "signin": "Sign in, then press Done", "opening": "The site is opening"},
          "tr": {"recording": "nightskill izliyor", "read": "Bir de\u011fer oku", "done": "Bitti", "pick": "Okunacak yere t\u0131kla", "taken": "Okuyaca\u011f\u0131m:",
-                "signin": "Giri\u015f yap, sonra Bitti'ye bas"}}
+                "signin": "Giri\u015f yap, sonra Bitti'ye bas", "opening": "Site a\u00e7\u0131l\u0131yor"}}
 # A field that asks for the code of a sign-in. "Code" alone can be that, but "Postal Code" and "Product code" are the work itself.
 CODE_FOR = {"otp", "2fa", "mfa", "totp", "verification", "authenticator", "authentication", "dogrulama", "onetime", "passcode"}
 CODE = {"code", "kod", "kodu", "pin", "token"}
@@ -38,6 +38,7 @@ class ShownError(ValueError):
     """Nothing usable was shown; the text says why."""
 
 
+OPENS_S = 60  # a person waits longer for a slow site than a run does
 PLAIN_ONLY = re.compile(r"net::ERR_(CONNECTION_(REFUSED|RESET|CLOSED)|SSL_PROTOCOL_ERROR|EMPTY_RESPONSE)")
 
 
@@ -80,13 +81,13 @@ class Shower:
         self.url = self.url if whole else f"https://{self.url}"
         self.events.append({"op": "open", "url": self.url})
         try:
-            await self.page.goto(self.url, wait_until="commit")
+            await self.page.goto(self.url, wait_until="commit", timeout=OPENS_S * 1000)
         except Exception as exc:
             if whole or not PLAIN_ONLY.search(str(exc)):
                 raise
             await self.page.wait_for_timeout(300)  # the browser shows its own page about the error first
             self.url = self.events[0]["url"] = self.url.replace("https://", "http://", 1)
-            await self.page.goto(self.url, wait_until="commit")
+            await self.page.goto(self.url, wait_until="commit", timeout=OPENS_S * 1000)
 
     def _end(self) -> None:
         self.closed = True
