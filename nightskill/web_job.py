@@ -21,7 +21,7 @@ from typing import Any
 from urllib.parse import quote, quote_plus, urlparse
 
 from nightskill.js_steps import Call, NotUnderstood, Regex, parse, texts
-from nightskill.still import QUIET_S, Still, patience, watch
+from nightskill.still import QUIET_S, Still, loaded, patience, watch
 
 HOLE = re.compile(r"<<\s*([\w.]+)\s*(?:\|\s*(\w+)\s*)?>>")
 WAIT_S = 12.0  # for a control or a text to show
@@ -547,10 +547,12 @@ async def run(job: WebJob, given: dict[str, Any], browser: Browser, tell: Callab
                 elif does != "evaluate":
                     if fresh:  # typed before the page's own code is there, a search box does nothing
                         await _ready(page)
+                        await loaded(page)
                     if job.slow and (fresh or does == "press"):
                         await page.wait_for_timeout(MOMENT_S * 1000)
                     fresh = does == "click"
                 typed.extend(await noticed(page, job, n, values))
+                was = await _there(page, [r for r in job.reads if r["step"] == n], values) if does not in ("goto", "goBack", "reload", "evaluate") else None
                 try:
                     got = await _step_or_help(page, job, n, values, needless if needless is not None else set(), helper)
                 except WebJobError as exc:
@@ -558,7 +560,7 @@ async def run(job: WebJob, given: dict[str, Any], browser: Browser, tell: Callab
                 for i, read in enumerate(job.reads):
                     if read["step"] == n and not (tells and "(?P<" not in read["pattern"]):
                         try:
-                            reads[i], left = await _read(page, job.steps[n], got, read, values)
+                            reads[i], left = await _read(page, job.steps[n], got, read, values, was)
                             gone.extend(left)
                         except WebJobError as exc:
                             exc.read = i
@@ -775,7 +777,19 @@ def without(job: WebJob, needless: set[int]) -> WebJob:
     return replace(job, steps=[job.steps[n] for n in kept], reads=reads)
 
 
-async def _read(page: Any, line: str, got: Any, read: dict[str, Any], values: dict[str, str]) -> tuple[list[dict[str, str]], list[str]]:
+async def _there(page: Any, reads: list[dict[str, Any]], values: dict[str, str]) -> tuple[str, float | None] | None:
+    """What the page had before a step: its text, when what is read after the step can be found there already, and which document it was.
+    A list that is searched shows the old one until the new one comes."""
+    if not reads:
+        return None
+    text, document = "", None
+    with contextlib.suppress(Exception):
+        document = await page.evaluate("performance.timeOrigin")
+        text = plain(await page.aria_snapshot(mode="ai", timeout=2000))
+    return text if any(find(text, r, values) for r in reads) else "", document
+
+
+async def _read(page: Any, line: str, got: Any, read: dict[str, Any], values: dict[str, str], was: tuple[str, float | None] | None = None) -> tuple[list[dict[str, str]], list[str]]:
     """Looks until what is read is there, and gives what of a list was not read. A list is there once two looks give the same one."""
     from nightskill.confirm import other
 
@@ -793,7 +807,10 @@ async def _read(page: Any, line: str, got: Any, read: dict[str, Any], values: di
             text, takes = before_text, min(takes * 2, 4.0)
         settled, before_text = text == before_text, text
         found = find(text, read if settled else {**read, "else": []}, values)  # another place only counts once the page stands still
-        if found and (not read.get("many") or found == before):
+        # A value is taken when the page stands still. Words such as "Saved" can be gone by then: they count at once, unless they were there before.
+        doubt = bool(was and found) and ("(?P<" in read["pattern"] or found == find(was[0], read, values))
+        old = doubt and time.monotonic() < whole and not await still.settled(was[1])
+        if found and not old and (not read.get("many") or found == before):
             left = left_out(text, read, values)
             if not left or time.monotonic() > whole:
                 return found, left

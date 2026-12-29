@@ -14,6 +14,8 @@ from nightskill import web_job as W
 LOOKS_UP = re.compile(r"(?<![a-z])(search|find|query|lookup|filter|suggest|autocomplete)", re.I)
 SIGNS_IN = re.compile(r"(?<![a-z])(log-?in|sign-?in|signon|session|auth|oauth|token)", re.I)
 
+MEASURES = re.compile(r"(?<![a-z])(cdn-cgi|rum|beacon|telemetry|analytics|metrics|sentry)(?![a-z])", re.I)  # what a page tells about the visit
+
 
 class Sends(Exception):
     """A job that was thought to only read was about to send something."""
@@ -26,10 +28,10 @@ def _home(url: str) -> str:
 
 def sends(request: Any, reads: bool) -> bool:
     """Whether a request changes something on the site it comes from. `reads`: the job reads a value, so a POST of the page's own code may only ask for it."""
-    if request.method in ("GET", "HEAD", "OPTIONS") or request.resource_type not in ("document", "xhr", "fetch"):
+    if request.method in ("GET", "HEAD", "OPTIONS", "QUERY") or request.resource_type not in ("document", "xhr", "fetch"):
         return False
     path = urlparse(request.url).path
-    if LOOKS_UP.search(path) or SIGNS_IN.search(path):
+    if LOOKS_UP.search(path) or SIGNS_IN.search(path) or MEASURES.search(path):
         return False
     if request.resource_type == "document" or request.method in ("PUT", "PATCH", "DELETE"):
         return True

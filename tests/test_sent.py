@@ -25,7 +25,9 @@ def request(method: str, kind: str, url: str, page: str = "https://www.shop.exam
     (("POST", "fetch", "https://api.shop.example/items"), False, True),
     (("POST", "fetch", "https://api.shop.example/items"), True, False),
     (("POST", "fetch", "https://counter.example/hit"), False, False),
-    (("POST", "ping", "https://www.shop.example/hit"), False, False)])
+    (("POST", "ping", "https://www.shop.example/hit"), False, False),
+    (("QUERY", "fetch", "https://api.shop.example/products"), False, False),
+    (("POST", "fetch", "https://www.shop.example/cdn-cgi/rum?"), False, False)])
 def test_what_changes_something(asked, reads, said):
     assert sends(request(*asked), reads) is said
 
