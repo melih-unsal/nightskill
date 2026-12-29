@@ -158,13 +158,13 @@ class Said:
         self.tools = A.Tools()
         self.tools.by = "nightskill"
         self.answer: asyncio.Future[str] | None = None
-        self.usd, self.flow, self.turns = 0.0, "", 0
-        self.asked = False
+        self.usd, self.flow, self.had, self.turns = 0.0, "", "", 0
+        self.asked, self.refused = 0, False
 
     def _unsaved(self) -> bool:
-        """Whether it did something and stopped before there was a flow. It is asked for the flow once."""
-        ask = not self.flow and not self.asked and bool(self.tools.hands.steps)
-        self.asked = self.asked or ask
+        """Whether it did something and stopped before there was a flow. It is asked for the flow once, and once more when it tried and was refused."""
+        ask = not self.flow and bool(self.tools.hands.steps) and self.asked < 1 + self.refused
+        self.asked += ask
         return ask
 
     def reply(self, text: str) -> bool:
@@ -181,7 +181,10 @@ class Said:
                 return await self.answer, False
             if name not in {t["name"] for t in TOOLS}:
                 raise ValueError(f"there is no tool {name}")
+            self.refused = self.refused or name == "save_flow"
             text = await self.tools.call(name, args)
+            if name == "run_flow":
+                self.had = str(args.get("name") or "")
             if name == "save_flow":
                 self.flow = re.search(r"^Saved as ([\w-]+)", text).group(1)
             return text, False
@@ -201,7 +204,7 @@ class Said:
         finally:
             await client.close()
             await self.tools.close()
-        return {"flow": self.flow, "text": last, "usd": round(self.usd, 4) if self.model in USD else None, "turns": self.turns, "model": self.model}
+        return {"flow": self.flow or self.had, "had": bool(self.had and not self.flow), "text": re.sub(r"\*\*|`|^#+ ", "", last, flags=re.M), "usd": round(self.usd, 4) if self.model in USD else None, "turns": self.turns, "model": self.model}
 
     async def _claude(self, client: Any, words: str) -> str:
         tools = [{"name": t["name"], "description": t["description"], "input_schema": t["inputSchema"]} for t in TOOLS]

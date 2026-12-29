@@ -138,6 +138,9 @@ async def test_an_answer_without_a_flow_is_asked_for_the_flow_once(kind, site, p
     out = await ask.Said(lambda e: None, KEYS[kind], url=provider.url + ("/v1" if kind == "openai" else "")).run("What is there?")
     assert (out["flow"], out["text"], len(provider.asked)) == ("", "It cannot be a flow: nothing was asked for.", 3)
     assert "There is no flow yet" in json.dumps(provider.asked[2]["messages"][-1])
+    provider.plan = [("browser_open", {"url": f"{site.url}/add"}), ("save_flow", {"title": "Add", "inputs": [{"label": "Name", "value": "nobody typed this"}]}), "No.", "Still no.", "No, really."]
+    out = await ask.Said(lambda e: None, KEYS[kind], url=provider.url + ("/v1" if kind == "openai" else "")).run("What is there?")
+    assert (out["flow"], out["text"], provider.plan) == ("", "No, really.", []), "after a save that was refused it is asked twice"
     provider.plan = ["Hello."]
     assert (await ask.Said(lambda e: None, KEYS[kind], url=provider.url + ("/v1" if kind == "openai" else "")).run("Hi"))["text"] == "Hello."
 
@@ -161,3 +164,12 @@ async def test_the_columns_that_are_left_are_asked_by_name_and_no_value_goes_out
     assert await which("", names=["Ada Park", "ada@example.com"]) == {}  # no head: the first row is about somebody
     assert await which("", used={"search": "F\u0131rsat", "who": "Temsilci", "day": "Tarih"}) == {}
     assert len(provider.asked) == asked
+
+
+@pytest.mark.usefixtures("chromium")
+async def test_a_job_that_is_there_already_is_shown_and_not_called_nothing(site, provider):
+    W.save(W.WebJob(name="look-up", title="Look up a town", site=site.url.split("//")[1], steps=[f'await page.goto("{site.url}/town/<<town|url>>");'], answer="", description="A town.", acts=False,
+                    reads=[{"step": 0, "pattern": '(?P<river>Tevere)'}], inputs={"town": {"label": "Town", "example": "Rome"}}))
+    provider.plan = [("run_flow", {"name": "look-up", "inputs": {"Town": "Rome"}}), "It is **Rome**."]
+    out = await ask.Said(lambda e: None, KEYS["anthropic"], url=provider.url).run("Look up a town, for example Rome")
+    assert (out["flow"], out["had"], out["text"]) == ("look-up", True, "It is Rome.")

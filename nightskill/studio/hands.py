@@ -307,7 +307,8 @@ class Hands:
         if done_text:
             if done_text.strip() not in " ".join(pages[-1].split()) and done_text.strip() not in pages[-1]:
                 raise HandsError(f"the page does not say {done_text[:80]!r}: give the words with which it says that it is done")
-            job.reads.append({"step": len(steps) - 1, "pattern": R.holes(R.loose(" ".join(done_text.split())), values, True)})
+            if job.acts or not names:  # an answer that was read says enough: other words of the page may be on this one only
+                job.reads.append({"step": len(steps) - 1, "pattern": R.holes(R.loose(" ".join(done_text.split())), values, True)})
         elif job.acts and not names:
             if said := R.proof(pages[-1], values, pages[-2] if len(pages) > 1 else ""):
                 job.reads.append({"step": len(steps) - 1, "pattern": said})

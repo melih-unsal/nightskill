@@ -466,6 +466,7 @@ async def run(job: WebJob, given: dict[str, Any], browser: Browser, tell: Callab
     sent, at = reopen.Sent(context) if reopened is not None and job.acts else None, [None]
 
     said_no: dict[Any, int] = {}
+    tells = not job.acts and any("(?P<" in r["pattern"] for r in job.reads)  # then the answer is the proof, and no other words of the page are needed
 
     def came(response: Any) -> None:
         """What a site answers instead of its page when it has too much to do, or does not want this visit."""
@@ -496,7 +497,7 @@ async def run(job: WebJob, given: dict[str, Any], browser: Browser, tell: Callab
                 except WebJobError as exc:
                     raise _turned_away(exc, said_no.get(page, 0)) from None
                 for i, read in enumerate(job.reads):
-                    if read["step"] == n:
+                    if read["step"] == n and not (tells and "(?P<" not in read["pattern"]):
                         try:
                             reads[i], left = await _read(page, job.steps[n], got, read, values)
                             gone.extend(left)

@@ -77,7 +77,7 @@ function Show({ practice, site = '' }: { practice: boolean; site?: string }) {
 
 function Say() {
   const t: T = useText(), { bridge, load, live, clearLive } = useStore(), [words, setWords] = useState(''), [phase, setPhase] = useState<'ask' | 'work' | 'done'>('ask'), [key, setKey] = useState(bridge.surface === 'demo' ? 'demo' : '');
-  const [question, setQuestion] = useState(''), [error, setError] = useState(''), [end, setEnd] = useState<{ flow: Flow | null; text: string; usd: number } | null>(null), here = useRef(true);
+  const [question, setQuestion] = useState(''), [error, setError] = useState(''), [end, setEnd] = useState<{ flow: Flow | null; had?: boolean; text: string; usd: number } | null>(null), here = useRef(true);
   useEffect(() => { here.current = true; if (bridge.surface === 'desktop') void window.nightskill!.settings().then(s => { setKey(s.key); if (!s.key) count('key_seen'); }); return () => { here.current = false; void bridge.ask('say.stop').catch(() => {}); }; }, [bridge]);
   useEffect(() => bridge.on(e => { if (e.event === 'said' && e.status === 'question') setQuestion(e.text); }), [bridge]);
   const start = async () => {
@@ -86,7 +86,7 @@ function Say() {
       const got = await bridge.ask('say', { words });
       if (!here.current) return;
       if (got.stopped) return setPhase('ask');
-      count('teach_ended', { way: 'say', result: got.flow ? 'learned' : 'nothing' });
+      count('teach_ended', { way: 'say', result: got.flow && !got.had ? 'learned' : 'nothing' });
       setEnd(got); setPhase('done'); void load();
     } catch (e) { if (here.current) { setError(problemText(e, t)); setPhase('ask'); } }
   };
@@ -99,7 +99,7 @@ function Say() {
         {phase === 'work' ? <Button onClick={() => bridge.ask('say.stop')}><Square size={15} />{t('say.stop')}</Button> : <Button look="main" disabled={words.trim().length < 10} onClick={start}>{t('say.start')}</Button>}
         {(phase === 'work' || seen.length > 0) && phase !== 'ask' && <><h3>{phase === 'work' ? t('say.works') : t('show.seen')}</h3><Steps seen={seen} /></>}
         {question && <form className="question" onSubmit={e => { e.preventDefault(); void bridge.ask('say.reply', { text: String(new FormData(e.currentTarget).get('reply')) }); setQuestion(''); }}><p>{question}</p><input name="reply" aria-label={t('say.answer')} autoFocus /><Button type="submit" look="main">{t('say.send')}</Button></form>}
-        {end && <div className="result">{end.flow ? <><h3><Check size={18} /> {t('say.learned', { title: end.flow.title })}</h3>{end.text && <p>{end.text}</p>}<Button look="main" onClick={() => go(`flow/${end.flow!.name}`)}>{t('say.open')}</Button>{end.usd != null && <p className="quiet">{t('say.cost', { usd: `$${end.usd.toFixed(end.usd < .01 ? 4 : 2)}` })}</p>}</> : <><p>{t('say.noflow')}</p><p>{end.text}</p></>}</div>}</>}
+        {end && <div className="result">{end.flow ? <><h3><Check size={18} /> {t(end.had ? 'say.had' : 'say.learned', { title: end.flow.title })}</h3>{end.text && <p>{end.text}</p>}<Button look="main" onClick={() => go(`flow/${end.flow!.name}`)}>{t('say.open')}</Button>{end.usd != null && <p className="quiet">{t('say.cost', { usd: `$${end.usd.toFixed(end.usd < .01 ? 4 : 2)}` })}</p>}</> : <><p>{t('say.noflow')}</p><p>{end.text}</p></>}</div>}</>}
     </main>
   );
 }
