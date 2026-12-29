@@ -34,7 +34,8 @@ def kind_of(exc: BaseException) -> str:
     said = f"{exc} {getattr(exc, 'log', '')}"
     if isinstance(exc, NoBrowser):
         return "browser"
-    for kind, sign in (("busy", r"did not give this page: (429|5\d\d)"), ("blocked", r"did not give this page: 403"), ("offline", r"net::ERR_(INTERNET|NAME|ADDRESS|CONNECTION|NETWORK|TIMED|EMPTY)"), ("login", r"login form|login of \S+ is not saved"),
+    for kind, sign in (("busy", r"did not give this page: (429|5\d\d)"), ("blocked", r"did not give this page: 403"), ("offline", r"net::ERR_(INTERNET|NAME|ADDRESS|CONNECTION|NETWORK|TIMED|EMPTY)"), ("nologin", r"login of \S+ is not saved"),
+                       ("wronglogin", r"login form: the login may have changed"), ("login", r"login form"),
                        ("password", r"would type your (login|password)"), ("differs", r"opened again the (site has something else|record is not there)"), ("refused", r"the site does not say that it was done"), ("another", r"the site says that it was done for "),
                        ("values", r"needs [^=]+=|has no input| is empty\s*$"), ("answer", r"does not show what this job reads"), ("missing", r"nothing to click|did not work")):
         if re.search(sign, said):
@@ -43,7 +44,9 @@ def kind_of(exc: BaseException) -> str:
 
 
 def _card(job: W.WebJob, exc: W.WebJobError) -> str:
-    """The card of what could not be read. The step before it did what it should."""
+    """The card of what could not be read, or of a login that was not taken. The step after it is not to blame."""
+    if kind_of(exc) in ("nologin", "wronglogin"):
+        return next((c["id"] for c in F.cards(job) if c["kind"] == "login"), "")
     return next((c["id"] for c in F.cards(job) if c["kind"] in ("read", "check") and c["items"][0]["read"] == exc.read), "") if exc.read >= 0 else ""
 
 
@@ -220,6 +223,8 @@ class Runner:
                     return {"status": "done", "result": result, "detail": reopen.line(seen)}
                 except W.WebJobError as exc:
                     broken[0] = eye.seen or broken[0]
+                    if kind_of(exc) in ("nologin", "wronglogin", "login"):  # the next rows would end the same way, and a site locks an account after a few tries
+                        return {"status": "stop", "detail": str(exc)}
                     return {"status": W.row_failed(job, exc) if hasattr(exc, "at") else "failed", "detail": str(exc)}
                 except TimeoutError:
                     done.cancel()

@@ -652,7 +652,9 @@ async def _step_or_help(page: Any, job: WebJob, n: int, values: dict[str, str], 
                 raise
             stopped = exc
     if out := await H.signed_out(page, job, n, stopped):
-        raise _stopped(f"{stopped}{out}", stopped.page) from None
+        said = _stopped(f"{stopped}{out}", stopped.page)
+        said.unreached = True  # the login form is there in the place of the control
+        raise said from None
     stopped.unreached = parse(job.steps[n])[-1][0] != "press"
     if helper is None or job.shared and "<<login." in job.steps[n]:
         raise stopped

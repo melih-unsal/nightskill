@@ -171,11 +171,15 @@ def _same_field(a: dict[str, Any], b: dict[str, Any]) -> bool:
     return all(a.get(k) == b.get(k) for k in ("role", "name", "css", "nth", "frame"))
 
 
+def _is_cancel(e: dict[str, Any]) -> bool:
+    return e["op"] in ("click", "by_enter") and bool(CANCEL.fullmatch(str(e.get("name") or "")))
+
+
 def tidy(events: list[dict[str, Any]]) -> list[dict[str, Any]]:
     """Only the last text of a field that was typed into again, no click that only put the cursor somewhere, and nothing that was typed and then cancelled."""
     out: list[dict[str, Any]] = []
     for e in events:
-        cancels = e["op"] in ("click", "by_enter") and CANCEL.fullmatch(str(e.get("name") or ""))
+        cancels = _is_cancel(e)
         if e["op"] == "by_enter":  # the button that Enter clicked: only of interest when it is that of going back
             if not cancels:
                 continue
@@ -195,6 +199,8 @@ def tidy(events: list[dict[str, Any]]) -> list[dict[str, Any]]:
             continue
         if e["op"] == "open" and out and out[-1]["op"] == "open":
             out.pop()
+        if e["op"] == "click" and len(out) > 1 and _is_cancel(out[-1]) and out[-2]["op"] == "click" and _same_field(out[-2], e):
+            del out[-2:]  # in, out and in again is the same as in
         out.append(e)
     return picked(out)
 
@@ -317,7 +323,8 @@ def job_from(events: list[dict[str, Any]], title: str, last_text: str = "", sent
         elif op == "file":
             notes.append("upload")
         elif op == "read" and e.get("text") and steps:
-            name = F.input_name(f"value {len(answers) + 1}" if answers else "value", inputs)
+            called = re.match(r"([^\W\d][^\W\d ]*(?: [^\W\d]+){0,3}):\s+\S", str(e["value"]))  # "Total: $10.79" says itself what it is
+            name = F.input_name(called.group(1) if called else f"value {len(answers) + 1}" if answers else "value", {**inputs, **{a[2:-2]: {} for a in answers}})
             try:
                 reads.append({"step": len(steps) - 1, "pattern": R.pattern_for(e["text"], e["value"], name, values)})
                 answers.append(f"<<{name}>>")

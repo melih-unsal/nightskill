@@ -32,7 +32,7 @@ describe('words', () => {
     }
   });
   it('has a sentence for each problem of the engine', () => {
-    for (const kind of ['browser', 'offline', 'login', 'password', 'refused', 'another', 'differs', 'answer', 'values', 'missing', 'other']) expect(ALL).toHaveProperty([`problem.${kind}`]);
+    for (const kind of ['browser', 'offline', 'login', 'nologin', 'wronglogin', 'password', 'refused', 'another', 'differs', 'answer', 'values', 'missing', 'other']) expect(ALL).toHaveProperty([`problem.${kind}`]);
     for (const kind of ['wrong_key', 'no_credit', 'too_fast', 'no_model', 'offline', 'not_a_key', 'provider']) expect(ALL).toHaveProperty([`key.${kind}`]);
     for (const status of ['done', 'failed', 'unsure', 'stopped', 'partly', 'running']) expect(ALL).toHaveProperty([`run.${status}`]);
   });

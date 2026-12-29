@@ -7,6 +7,7 @@ import threading
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from urllib.parse import parse_qs, urlparse
 
+LOGIN = "<form method=post action=/login><label>User <input name=u></label><label>Password <input type=password name=p></label><button>Sign in</button></form>"
 FORM = """<h1>Add customer</h1><form method=post action=/save><label for=n>Name:</label><input id=n name=name>
 <label>Email: <input name=email type=email></label><input name=city placeholder="City">
 <label for=s>Status:</label><select id=s name=status><option>New</option><option>Lead</option></select>
@@ -27,7 +28,7 @@ class Site:
     def __init__(self, login: bool = False) -> None:
         self.saved: list[dict[str, str]] = []
         self.rate, self.login = "0.89", login
-        self.posts = 0
+        self.posts = self.tries = 0
         self.more = ""  # what comes below the facts
         self.busy = 0  # the status with which it turns a visit away
         self.form = FORM  # a test may change it, as a site does
@@ -52,7 +53,7 @@ class Site:
                 if site.login and "in=1" not in self.headers.get("cookie", "") and path != "/login":
                     return self.page("", 302, location="/login")
                 pages = {
-                    "/login": "<form method=post action=/login><label>User <input name=u></label><label>Password <input type=password name=p></label><button>Sign in</button></form>",
+                    "/login": LOGIN,
                     "/": "<a href=/add>Add customer</a> <a href=/rates target=_blank>Rates</a> <a href=/list>List</a>",
                     "/add": site.form,
                     "/rates": f"<h1>Rates</h1><table><tr><th>Currency<th>Rate<tr><td>Euro<td>{site.rate}<tr><td>Pound<td>0.77</table>",
@@ -70,9 +71,10 @@ class Site:
             def do_POST(self) -> None:
                 data = {k: v[0] for k, v in parse_qs(self.rfile.read(int(self.headers["content-length"])).decode()).items()}
                 site.posts += 1
+                site.tries += self.path == "/login"
                 if self.path == "/login":
                     good = data.get("u") == "ada" and data.get("p") == "open sesame"
-                    return self.page("", 302, location="/", set_cookie="in=1; Path=/") if good else self.page("Wrong password", 200)
+                    return self.page("", 302, location="/", set_cookie="in=1; Path=/") if good else self.page(f"Wrong password{LOGIN}", 200)
                 if self.path == "/search":
                     return self.page(TOWNS.get(f"/town/{data.get('town')}", "nothing"))
                 if not data.get("name"):

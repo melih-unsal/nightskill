@@ -203,6 +203,32 @@ async def test_signing_in_keeps_the_session(app):
         site.close()
 
 
+@pytest.mark.usefixtures("chromium")
+async def test_a_login_that_is_not_taken_can_be_typed_again_and_is_tried_once(app, home):
+    site = Site(login=True)
+    try:
+        at = site.url.split("//")[1]
+        W.save(W.WebJob(name="add", description="Add", site=at, steps=[f'await page.goto("{site.url}/login");', 'await page.getByLabel("User").fill("<<login.user>>");', 'await page.getByLabel("Password").fill("<<login.password>>");',
+                        'await page.getByRole("button", { name: "Sign in" }).click();', 'await page.getByRole("link", { name: "Add customer" }).click();', 'await page.getByLabel("Name").fill("<<name>>");',
+                        'await page.getByRole("button", { name: "Save" }).click();'], inputs={"name": {"label": "Name"}}, acts=True))
+        ran = await app.ask("run", flow="add", given={"name": "Bo"})
+        assert (ran["status"], ran["problem"], ran["card"]) == ("failed", "nologin", "c1") and site.tries == 0
+        await app.ask("login.save", site=at, user="ada", password="old")
+        ran = await app.ask("run", flow="add", given={"name": "Bo"})
+        assert (ran["status"], ran["problem"], ran["card"]) == ("failed", "wronglogin", "c1"), "nothing was sent, and the sign-in is what did not work"
+        table = home / "people.csv"
+        table.write_text("Name\nBo\nCy\nDi\n")
+        site.tries = 0
+        ran = await app.ask("table.run", flow="add", path=str(table), columns={"name": "Name"})
+        assert (ran["status"], ran["problem"], ran["rows"]) == ("failed", "wronglogin", {"failed": 1, "not run": 2}) and site.tries == 1, "a site locks an account after a few tries"
+        await app.ask("login.save", site=at, user="ada", password="open sesame")
+        ran = await app.ask("table.run", flow="add", path=str(table), columns={"name": "Name"})
+        assert ran["status"] == "done" and [c["name"] for c in site.saved] == ["Bo", "Cy", "Di"]
+        assert "sesame" not in json.dumps(app.said)
+    finally:
+        site.close()
+
+
 def test_a_schedule_runs_when_it_is_time_and_when_the_computer_is_back(home):
     monday = datetime(2026, 12, 21, 8, 0)
     schedule.put({"flow": "x", "at": "08:30", "days": [0, 2]}, monday)
