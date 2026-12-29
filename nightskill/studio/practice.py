@@ -38,7 +38,7 @@ class _Page(BaseHTTPRequestHandler):
             body = (f'<h1>{w["new"]}</h1>{problem}<form method="post" action="/{lang}/customers"><label>{w["name"]}<input name="name"></label><label>{w["email"]}<input name="email"></label>'
                     f'<label>{w["city"]}<input name="city"></label><label>{w["kind"]}<select name="kind">{kinds}</select></label><p><button>{w["save"]}</button></p></form>')
         else:
-            rows = "".join("<tr>" + "".join(f"<td>{e(c)}</td>" for c in r) + "</tr>" for r in reversed(self.server.people[-50:]))  # type: ignore[attr-defined]
+            rows = "".join("<tr>" + "".join(f"<td>{e(w['kinds'][c] if isinstance(c, int) else c)}</td>" for c in r) + "</tr>" for r in reversed(self.server.people[-50:]))  # type: ignore[attr-defined]
             added = f'<p class="ok" role="status">{e(ask["added"][0])} {w["added"]}</p>' if ask.get("added") else ""
             body = (f'<h1>{w["title"]}</h1><p>{w["about"]}</p>{added}<a class="b" href="/{lang}/customers/new">{w["new"]}</a>'
                     f'<table><tr><th>{w["name"]}</th><th>{w["email"]}</th><th>{w["city"]}</th><th>{w["kind"]}</th></tr>{rows}</table>')
@@ -83,7 +83,7 @@ def ensure() -> bool:
         except OSError:
             return False
         _server.daemon_threads = True
-        _server.people = [["Ada Park", "ada@example.com", "Izmir", "VIP"], ["Bo Lee", "bo@example.com", "Oslo", "New"]]  # type: ignore[attr-defined]
+        _server.people = [["Ada Park", "ada@example.com", "Izmir", 2], ["Bo Lee", "bo@example.com", "Oslo", 0]]  # type: ignore[attr-defined]
         threading.Thread(target=_server.serve_forever, daemon=True).start()
         return True
 
