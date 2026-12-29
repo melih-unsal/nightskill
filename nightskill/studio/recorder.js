@@ -56,9 +56,21 @@
     return text(el) || tidy(el.getAttribute('title'));
   }
 
+  // The words before a field that no label belongs to, as long as no other field is in between.
+  function beside(el) {
+    const fields = 'input:not([type=hidden]), select, textarea, [contenteditable=true]';
+    for (let box = el.parentElement, n = 0; box && box !== document.body && n < 5; box = box.parentElement, n++) {
+      if (box.querySelectorAll(fields).length > 1) return '';
+      const before = [...box.querySelectorAll('*')].filter(x => (x.compareDocumentPosition(el) & 4) && !x.contains(el) && visible(x) && !x.children.length && !x.closest('button, a') && /\p{L}{2}/u.test(text(x)) && text(x).length <= 60);
+      const own = before.filter(x => x.closest('label, th, td, dt, legend')).pop() || (name(el) ? null : before.pop());
+      if (own) return text(own);
+    }
+    return '';
+  }
+
   // Two labels for one field, one of them behind a window: the nearest is the one a person reads.
   function label(el) {
-    if (!el.labels || el.labels.length < 2) return '';
+    if (!el.labels || el.labels.length < 2) return el.labels && el.labels.length || el.getAttribute('aria-label') || el.getAttribute('aria-labelledby') ? '' : beside(el);
     const at = el.getBoundingClientRect(), far = x => { const r = x.getBoundingClientRect(); return Math.hypot(r.left - at.left, r.top - at.top); };
     return tidy([...el.labels].filter(visible).sort((a, b) => far(a) - far(b)).map(x => x.textContent)[0]).slice(0, 60);
   }
@@ -82,6 +94,9 @@
     }
     return out;
   }
+
+  // A form that says which fields are still to be filled in has not been sent.
+  const refused = el => !!el.form && el.form.matches(':invalid');
 
   // What a choice is about ("Pizza Size"), and what else could be chosen.
   function choices(el) {
@@ -159,7 +174,7 @@
       if (!visible(el)) return el.labels && el.labels.length ? undefined : send({ op: 'click', ...about(el) });
       return send({ op: kind(el) === 'radio' || el.checked ? 'check' : 'uncheck', ...choices(el), ...about(el) });
     }
-    send({ op: 'click', href: el.tagName === 'A' && el.target === '_blank' ? el.href : '', submit: !!el.form && kind(el) !== 'button', ...about(el) });
+    send({ op: 'click', href: el.tagName === 'A' && el.target === '_blank' ? el.href : '', submit: !!el.form && kind(el) !== 'button', refused: refused(el) && ['submit', 'image'].includes(el.type), ...about(el) });
   }, true);
   document.addEventListener('focusin', e => { const now = e.composedPath()[0]; if (last && last !== now) typed(last); last = now;
     if (isField(now) && kind(now) !== 'password' && !said.has(now)) said.set(now, now.isContentEditable ? now.innerText : now.value);  // what the site put there was not typed
@@ -178,7 +193,7 @@
     if (!isField(el)) return;
     typed(el);
     enter = Date.now();
-    send({ op: 'enter', ...about(el) });
+    send({ op: 'enter', refused: refused(el), ...about(el) });
   }, true);
   window.__nsTyped = () => typed(document.activeElement);
 
