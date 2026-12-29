@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState } from 'react';
-import { CornerDownLeft, Globe, MousePointerClick, PencilLine, SquareCheck, Square } from 'lucide-react';
+import { Check, CornerDownLeft, FlaskConical, Globe, MousePointerClick, PencilLine, SquareCheck, Square } from 'lucide-react';
 import { useStore } from '../store';
 import { useText, type T } from '../text';
 import { go } from '../route';
@@ -12,10 +12,10 @@ import { count, siteKind, size } from '../analytics';
 import type { Flow } from '../types';
 
 type Seen = { op: string; label: string };
-const SIGNS: Record<string, typeof Globe> = { open: Globe, click: MousePointerClick, type: PencilLine, fill: PencilLine, choose: SquareCheck, tick: SquareCheck, press: CornerDownLeft };
+const SIGNS: Record<string, typeof Globe> = { open: Globe, click: MousePointerClick, type: PencilLine, fill: PencilLine, choose: SquareCheck, tick: SquareCheck, press: CornerDownLeft, try: FlaskConical };
 export function Steps({ seen }: { seen: Seen[] }) {
   const t = useText();
-  return <ol className="seen">{seen.map((s, n) => { const Icon = SIGNS[s.op] || MousePointerClick; return <li key={n}><Icon size={16} />{s.op === 'secret' ? t('show.secret') : s.label || s.op}</li>; })}</ol>;
+  return <ol className="seen">{seen.map((s, n) => { const Icon = SIGNS[s.op] || MousePointerClick; return <li key={n}><Icon size={16} />{s.op === 'secret' ? t('show.secret') : s.op === 'try' ? t('say.try') : s.label || s.op}</li>; })}</ol>;
 }
 
 export function Teach({ way, more }: { way?: string; more?: string }) {
@@ -99,7 +99,7 @@ function Say() {
         {phase === 'work' ? <Button onClick={() => bridge.ask('say.stop')}><Square size={15} />{t('say.stop')}</Button> : <Button look="main" disabled={words.trim().length < 10} onClick={start}>{t('say.start')}</Button>}
         {(phase === 'work' || seen.length > 0) && phase !== 'ask' && <><h3>{phase === 'work' ? t('say.works') : t('show.seen')}</h3><Steps seen={seen} /></>}
         {question && <form className="question" onSubmit={e => { e.preventDefault(); void bridge.ask('say.reply', { text: String(new FormData(e.currentTarget).get('reply')) }); setQuestion(''); }}><p>{question}</p><input name="reply" aria-label={t('say.answer')} autoFocus /><Button type="submit" look="main">{t('say.send')}</Button></form>}
-        {end && <div className="result">{end.flow ? <><p>{t('say.cost', { usd: `$${end.usd.toFixed(end.usd < .01 ? 4 : 2)}` })}</p><Button look="main" onClick={() => go(`flow/${end.flow!.name}`)}>{end.flow.title}</Button></> : <><p>{t('say.noflow')}</p><p>{end.text}</p></>}</div>}</>}
+        {end && <div className="result">{end.flow ? <><h3><Check size={18} /> {t('say.learned', { title: end.flow.title })}</h3>{end.text && <p>{end.text}</p>}<Button look="main" onClick={() => go(`flow/${end.flow!.name}`)}>{t('say.open')}</Button>{end.usd != null && <p className="quiet">{t('say.cost', { usd: `$${end.usd.toFixed(end.usd < .01 ? 4 : 2)}` })}</p>}</> : <><p>{t('say.noflow')}</p><p>{end.text}</p></>}</div>}</>}
     </main>
   );
 }

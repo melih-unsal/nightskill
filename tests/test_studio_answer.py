@@ -145,3 +145,23 @@ async def test_two_layouts_seen_while_teaching_are_both_kept(home, site):  # noq
     finally:
         await hands.close()
     assert "2,047,602" in said and job.name == FLOW
+
+
+def test_a_value_that_two_pages_have_under_one_heading():
+    row = 'row\ncolumnheader "Population ({})"\nrow\nrowheader "{}"\ncell "{}"\nrow\nrowheader "Metro"\ncell "{}"'
+    one, two = row.format("end of 2024", "City", "2,280,484 (province)", "1,816,750"), row.format("2022 census", "City/State", "3,596,999", "6,144,600").replace("Metro", "Urban")
+    assert R.on_both(one, two, ["metro population", "Population"], "1,816,750") == ("Population", "2,280,484", "3,596,999")
+    assert R.on_both(one, two, ["Population"], "2,280,484") is None
+
+
+@pytest.mark.usefixtures("chromium")
+async def test_an_answer_says_nothing_that_was_only_true_once(home, site):  # noqa: F811
+    from nightskill.studio.hands import Hands, HandsError
+
+    hands = Hands()
+    try:
+        await hands.open(f"{site.url}/facts?q=Bursa", True)
+        with pytest.raises(HandsError, match="the answer says 2024"):
+            hands.job("Population of a town", inputs=[{"label": "Town", "value": "Bursa"}], read=[{"name": "population", "value": "3,238,618"}], answer="{population} people in 2024")
+    finally:
+        await hands.close()

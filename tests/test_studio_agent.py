@@ -242,3 +242,13 @@ def test_only_agents_that_are_there_are_offered(home):
     assert not any(a["there"] or a["connected"] for a in C.found())
     (home / "me" / ".cursor").mkdir()
     assert [a["label"] for a in C.found() if a["there"]] == ["Cursor"]
+
+
+@pytest.mark.usefixtures("chromium")
+async def test_a_second_value_is_asked_for_once(ask, site):
+    await ask("browser_open", url=f"{site.url}/facts?q=Paris")
+    how = {"title": "People", "read": [{"name": "population", "value": "2,047,602"}]}
+    said, wrong = await ask("save_flow", inputs=[{"label": "Town", "value": "Paris"}], **how)
+    assert wrong and "a second real value" in said and W.load("people") is None
+    said, wrong = await ask("save_flow", inputs=[{"label": "Town", "value": "Paris"}], **how)
+    assert not wrong and W.load("people")

@@ -55,7 +55,7 @@ TOOLS = [
               "other": _text("when the task only looks something up: another real value of the same kind, as unlike the first as there is, such as a city in another country. The flow is tried with it, too")}, "required": ["label", "value"]}},
           read={"type": "array", "description": "each value of the last pages that is the answer", "items": {"type": "object", "properties": {
               "name": _text("a short name, such as rate"), "value": _text("the value as the page says it now, exactly")}, "required": ["name", "value"]}},
-          answer=_text("a sentence with the names in braces, such as: One euro is {rate} pounds"),
+          answer=_text("a sentence with the names in braces, such as: One euro is {rate} pounds. It is said for every other value, too: nothing in it that is only true for this page, such as a year"),
           done_text=_text("the words with which the page says that it worked"),
           changes={"type": "boolean", "description": "true when it changed something on the site: ordered, sent, booked, cancelled, saved or deleted. Then it is not tried again. false when it only looked something up"},
           leave_out={"type": "array", "items": {"type": "integer"}, "description": "numbers of steps that were a mistake or not needed"}),
@@ -74,7 +74,7 @@ def live_file() -> Path:
 
 class Tools:
     def __init__(self) -> None:
-        self.by, self._hands = "agent", None
+        self.by, self._hands, self.asked_other = "agent", None, False
         self.id = f"{os.getpid()}-{int(time.time())}"
 
     @property
@@ -109,6 +109,7 @@ class Tools:
             async with h.turn:
                 if name == "browser_open":
                     practice.wanted(str(a.get("url") or ""))
+                    self.asked_other = self.asked_other and not a.get("new")
                     return await h.open(str(a["url"]), bool(a.get("new")))
                 if name == "browser_look":
                     return await h.look(str(a.get("find") or ""))
@@ -120,6 +121,11 @@ class Tools:
                     return await h.press(str(a["key"]), str(a["ref"]))
                 if name == "browser_sign_in":
                     return await h.sign_in(str(a["user_ref"]), str(a["password_ref"]))
+                missing = a.get("read") and a.get("inputs") and not a.get("changes") and not any(i.get("other") for i in a["inputs"] if isinstance(i, dict))
+                asked, self.asked_other = self.asked_other, True
+                if missing and not asked:  # once: there may be no other one
+                    raise ValueError("not saved yet: give at least one input a second real value as `other`, as unlike the first as there is. The flow is tried with it, so that it does not only work "
+                                     "for what you used now. If there is no second value, call save_flow again as it is")
                 known = {k: a[k] for k in ("title", "description", "inputs", "read", "answer", "done_text", "leave_out", "changes") if a.get(k) is not None}
                 job, said = await h.save(**known)
                 return said + f"\nRun it with run_flow name={job.name}" + (f" and inputs {', '.join(job.inputs)}" if job.inputs else "")
