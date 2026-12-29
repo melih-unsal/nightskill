@@ -20,11 +20,11 @@ export type ReopenedRows = { same: number; unseen: number; wrong: number; fields
 export type Mended = { was: string; now: string; front: boolean };
 export type Run = {
   id: string; flow: string; title: string; at: string; by: string; status: string; answer?: string; problem?: string; detail?: string; card?: string; seconds?: number;
-  rows?: Record<string, number>; result?: string; table?: string; given?: Record<string, unknown>; repaired?: Mended[]; reopened?: Reopened | ReopenedRows;
+  rows?: Record<string, number>; result?: string; table?: string; given?: Record<string, unknown>; missed?: { row: number; name: string; detail: string; empty?: string }[]; repaired?: Mended[]; reopened?: Reopened | ReopenedRows;
 };
 export type Agent = { id: string; label: string; there: boolean; connected: boolean; seen: number; restart: boolean };
 export type Schedule = { id: string; flow: string; at: string; days: number[]; on: boolean; given: Record<string, string>; table: string; next: string; missed?: string };
-export type Table = { path: string; name: string; columns: string[]; rows: Record<string, string>[]; count: number; match: Record<string, string>; guess?: Record<string, string>; done: number };
+export type Table = { path: string; name: string; columns: string[]; rows: Record<string, string>[]; count: number; match: Record<string, string>; guess?: Record<string, string>; done: number; empty?: Record<string, number> };
 export type Login = { site: string; how: 'password' | 'session'; user: string; at: number };
 export type Event = { event: string } & Record<string, any>;
 
@@ -48,7 +48,7 @@ export type Desktop = {
   open(what: string): Promise<void>;
   copy(text: string): Promise<void>;
   account(): Promise<string>;
-  settings(change?: Record<string, unknown>): Promise<{ startAtLogin: boolean; key: string; version: string; platform: string; name: string }>;
+  settings(change?: Record<string, unknown>): Promise<{ startAtLogin: boolean; key: string; keeps?: boolean; version: string; platform: string; name: string }>;
   accountConfig(): Promise<Record<string, string> | null>;
   forgetKey(): Promise<void>;
   update(what?: 'look' | 'start'): Promise<Newest>;

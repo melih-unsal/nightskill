@@ -256,9 +256,15 @@ class Runner:
             result = _result(path, job)
             T.write_result(result, names, rows, ready, journal, bool(job.reads and job.answer))
             counts: dict[str, int] = {}
-            for _, status, _, _ in T.outcome(ready, journal):
+            missed: list[dict[str, Any]] = []
+            for r, status, detail, _ in T.outcome(ready, journal):
                 counts[status] = counts.get(status, 0) + 1
+                if status != "done" and detail and len(missed) < SHOWN:
+                    missed.append({"row": r.line, "name": next((v for v in rows[r.line - 1].values() if v), "")[:120], "detail": detail[:300],
+                                   **({"empty": r.problem.removesuffix(" is empty")} if r.problem.endswith(" is empty") else {})})
             entry |= {"rows": counts, "now": report.ran, "result": str(result)}
+            if missed:
+                entry["missed"] = missed
             if any(compared.values()):  # rows that differ are in the result file, the first of them also here
                 entry["reopened"] = compared
             if report.stopped:
@@ -309,7 +315,8 @@ def look(job: W.WebJob, path: Path) -> dict[str, Any]:
         done = sum(journal.status(r) == "done" for r in ready)
     except T.TableError:
         pass
-    return {"path": str(path), "name": path.name, "columns": names, "rows": rows[:5], "count": len(rows), "match": match, "guess": guess, "done": done}
+    return {"path": str(path), "name": path.name, "columns": names, "rows": rows[:5], "count": len(rows), "match": match, "guess": guess, "done": done,
+            "empty": {c: n for c in names if (n := sum(not r[c] for r in rows))}}
 
 
 def _result(path: Path, job: W.WebJob) -> Path:

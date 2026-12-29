@@ -16,7 +16,7 @@ export const PRIVACY = `${DOCS}privacy/`;
 
 export function Settings() {
   const t = useText(), s = useSettings(), me = useAccount(), { bridge, tell } = useStore(), desktop = bridge.surface === 'desktop';
-  const [app, setApp] = useState({ startAtLogin: false, key: '', version: '', platform: '', name: '' }), [logins, setLogins] = useState<Login[]>([]), [site, setSite] = useState(''), [waiting, setWaiting] = useState(false), [sure, setSure] = useState(false), [why, setWhy] = useState('');
+  const [app, setApp] = useState<Awaited<ReturnType<NonNullable<Window['nightskill']>['settings']>>>({ startAtLogin: false, key: '', version: '', platform: '', name: '' }), [logins, setLogins] = useState<Login[]>([]), [site, setSite] = useState(''), [waiting, setWaiting] = useState(false), [sure, setSure] = useState(false), [why, setWhy] = useState('');
   const [auto, setAuto] = useState<boolean | null>(null);
   useEffect(() => { bridge.ask<{ auto_repair: boolean | null }>('settings').then(x => setAuto(x.auto_repair), () => {}); }, [bridge, me.computers]);
   const loadLogins = () => bridge.ask<Login[]>('logins').then(setLogins, () => {});
@@ -35,7 +35,7 @@ export function Settings() {
           {desktop && <Switch id="answers" on={s.answers} set={answers => change({ answers })} label={t('set.answers')} hint={t('set.answers.sub')} />}
           <div className="buttons"><Button onClick={me.signOut}>{t('set.signout')}</Button><Button look="danger" onClick={() => setSure(true)}>{t('set.delete')}</Button></div></>
           : <><p>{t('set.account.sub')}</p><Button look="main" disabled={me.state !== 'out'} onClick={() => me.signIn().catch(e => tell(problemText(e, t)))}>{me.state === 'waiting' ? t('set.signin.wait') : t('set.signin')}</Button></>}</section>
-      {bridge.surface !== 'web' && <section>{app.key ? <><h2>{t('key.title')}</h2><p>{t('key.works', { provider: app.key, model: '' }).replace(/, $/, '')}</p><Button look="danger" onClick={async () => { await window.nightskill!.forgetKey(); setApp({ ...app, key: '' }); }}>{t('key.forget')}</Button></> : desktop ? <Key saved={key => setApp({ ...app, key })} /> : <><h2>{t('key.title')}</h2><p>{t('key.sub')}</p></>}</section>}
+      {bridge.surface !== 'web' && <section>{app.key ? <><h2>{t('key.title')}</h2><p>{t('key.works', { provider: app.key, model: '' }).replace(/, $/, '')}</p>{app.keeps === false && <p className="note">{t('key.unsafe')}</p>}<Button look="danger" onClick={async () => { await window.nightskill!.forgetKey(); setApp({ ...app, key: '' }); }}>{t('key.forget')}</Button></> : desktop ? <Key saved={key => setApp({ ...app, key })} /> : <><h2>{t('key.title')}</h2><p>{t('key.sub')}</p></>}</section>}
       {bridge.surface !== 'web' && <section><h2>{t('set.logins')}</h2><p>{t('set.logins.sub')}</p>
         {logins.length ? <div className="logins">{logins.map(l => <div key={l.site + l.how}><b>{siteName(l.site)}</b><span>{l.how === 'session' ? t('set.logins.session') : l.user}</span><button type="button" className="icon" aria-label={t('schedule.remove')} onClick={async () => { await bridge.ask('login.remove', { site: l.site, how: l.how }); void loadLogins(); }}><Trash2 size={16} /></button></div>)}</div> : <p className="quiet">{t('set.logins.none')}</p>}
         {desktop && <form className="inline" onSubmit={async e => { e.preventDefault(); setWaiting(true); try { await bridge.ask('site.signin', { site: site.trim() }); setSite(''); void loadLogins(); } catch (x) { tell(problemText(x, t)); } finally { setWaiting(false); } }}>

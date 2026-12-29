@@ -116,7 +116,21 @@ def test_choices_boxes_and_times_find_their_column_in_another_language() -> None
     job = _job({"who": ("Customer name", "Ada Park"), "size": ("Pizza Size", "Medium"), "onion": ("Onion", "yes"), "at": ("Preferred delivery time", "12:30")})
     job.inputs["size"]["options"] = ["Small", "Medium", "Large"]
     rows = [dict(zip(ORDERS[0], r)) for r in ORDERS[1:]]
-    assert C.guess(job, ORDERS[0], rows, {}) == {"size": "Boyut", "onion": "Mantar", "at": "Saat"}
+    assert C.guess(job, ORDERS[0], rows, {}) == {"who": "Müşteri Adı", "size": "Boyut", "onion": "Mantar", "at": "Saat"}
     job.steps.append('await page.getByRole("checkbox", { name: "Onion" }).setChecked("<<onion>>");')
     ready = R.T.prepare(R.T_tool(job, False), rows, {"who": "Müşteri Adı", "size": "Boyut", "onion": "Mantar", "at": "Saat"}, {})
     assert [r.problem for r in ready] == ["", ""], "an empty cell is a box without a tick"
+
+
+def test_a_column_is_found_by_what_its_name_says_in_two_languages() -> None:
+    job = _job({"who": ("Customer name", "Ada Park"), "phone": ("Telephone", "555 0101"), "mail": ("E-mail address", "ada@example.com"), "note": ("Delivery instructions", "Ring twice")})
+    names = ["Not", "E-posta", "Telefon No", "Müşteri Adı"]
+    assert C.guess(job, names, [{"Not": "", "E-posta": "", "Telefon No": "0532 000 00 01", "Müşteri Adı": "Şükrü Öz"}], {}) == {"who": "Müşteri Adı", "phone": "Telefon No", "mail": "E-posta", "note": "Not"}
+    two = _job({"phone": ("Telephone", "555 0101")})
+    assert C.guess(two, ["Home phone", "Work phone"], [{"Home phone": "555 0102", "Work phone": "555 0103"}], {}) == {}, "two that could be meant"
+
+
+def test_empty_cells_are_counted_before_anything_runs(tmp_path, monkeypatch) -> None:
+    monkeypatch.setenv("NIGHTSKILL_DATA_DIR", str(tmp_path / "data"))
+    (tmp_path / "t.csv").write_text("Name,Note,Mail\nAda,,a@x.test\nBo,,\n")
+    assert R.look(_job({"name": ("Name", "Cy")}), tmp_path / "t.csv")["empty"] == {"Note": 2, "Mail": 1}

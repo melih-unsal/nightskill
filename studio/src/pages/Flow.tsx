@@ -86,8 +86,10 @@ export function Ended({ run, flow, clear }: { run: Run; flow: FlowType; clear?: 
   const kind = run.problem || 'other', [waiting, setWaiting] = useState(false);
   const again = run.reopened, wrong = again && typeof again.wrong === 'number' ? again.wrong : 0, good = run.status === 'done' || run.status === 'partly', differs = kind === 'differs' && run.status === 'unsure';
   const all = rows ? Object.values(rows).reduce((a, b) => a + b, 0) : 0, unsure = Math.max(0, (rows?.unsure || 0) - wrong);
+  const box = useRef<HTMLDivElement>(null);
+  useEffect(() => { if (clear) box.current?.scrollIntoView?.({ block: 'nearest', behavior: 'smooth' }); }, [run.id]);  // the button that started it can be far below
   return (
-    <div className={`ended ${wrong ? 'unsure' : run.status}`} role="status">
+    <div ref={box} className={`ended ${wrong ? 'unsure' : run.status}`} role="status">
       <header>{good && !wrong ? <Check size={20} /> : <TriangleAlert size={20} />}<b>{t(wrong && good ? 'reopen.rows.title' : differs ? 'reopen.title' : `run.${run.status}`, { n: wrong, all })}</b>{!!run.seconds && <small>{t('run.took', { time: duration(run.seconds, t) })}</small>}
         {clear && <button type="button" className="icon" aria-label={t('ok.close')} onClick={clear}><X size={16} /></button>}</header>
       {run.answer && good && <p className="answer">{run.answer}</p>}
@@ -97,6 +99,8 @@ export function Ended({ run, flow, clear }: { run: Run; flow: FlowType; clear?: 
       {rows && (!wrong || (rows.done || 0) + wrong !== all) && <p>{t('run.rows', { done: rows.done || 0, all })}</p>}
       {again && <Compared of={again} flow={flow} clear={clear} />}
       {unsure > 0 && <p>{t('table.unsure', { n: unsure })}</p>}
+      {!!run.missed?.length && <ul>{run.missed.slice(0, 5).map(m => <li key={m.row}><b>{m.name || t('reopen.row', { row: m.row })}</b><span>{m.name && `${t('reopen.row', { row: m.row })}. `}{m.empty ? t('table.missed.empty', { field: m.empty }) : m.detail}</span></li>)}</ul>}
+      {!!run.missed && all - (rows?.done || 0) > Math.min(5, run.missed.length) && <p>{t('reopen.rows.more', { n: all - (rows?.done || 0) - Math.min(5, run.missed.length) })}</p>}
       {run.result && bridge.surface === 'desktop' && <Button onClick={() => window.nightskill!.open(run.result!)}><FileSpreadsheet size={16} />{t('table.result')}</Button>}
       {run.result && bridge.surface === 'demo' && <p className="file"><FileSpreadsheet size={16} />{run.result}</p>}
       {!good && run.status !== 'stopped' && <>
@@ -191,6 +195,7 @@ function Rows({ flow, now, busy, table, setTable }: { flow: FlowType; now?: Goin
       {now?.ended && <Ended run={now.ended} flow={flow} clear={() => clear(flow.name)} />}
     </div>);
   const isGuess = (name: string) => !!columns[name] && guessed[name] === columns[name] && !table.match[name];
+  const empty = [...new Set(flow.inputs.filter(i => !(i.options?.length === 2 && i.options[0] === 'yes')).map(i => columns[i.name]))].filter(c => c && table.empty?.[c]);
   const missing = flow.inputs.some(i => !columns[i.name] && !fixed[i.name]), left = again ? table.count : table.count - table.done;
   const start = (limit = 0) => run(flow, { path: table.path, columns: Object.fromEntries(Object.entries(columns).filter(([, c]) => c)), fixed: Object.fromEntries(Object.entries(fixed).filter(([k, v]) => !columns[k] && v)), blanks, again, limit });
   const ran = now && !now.ended && now.at > 2 ? (Date.now() - now.began) / now.at * (now.of - now.at) / 1000 : 0;
@@ -209,9 +214,9 @@ function Rows({ flow, now, busy, table, setTable }: { flow: FlowType; now?: Goin
       <div className="scroll"><table><thead><tr>{table.columns.map(c => <th key={c}>{c}</th>)}</tr></thead><tbody>{table.rows.slice(0, 3).map((r, n) => <tr key={n}>{table.columns.map(c => <td key={c}>{r[c]}</td>)}</tr>)}</tbody></table></div>
       {table.done > 0 && <><p className="quiet">{t('table.done', { n: table.done })}</p><Switch id="again" on={again} set={setAgain} label={t('table.again')} /></>}
       <Again flow={flow} />
-      <Switch id="blanks" on={blanks} set={setBlanks} label={t('table.blanks')} />
+      {empty.length > 0 && <Switch id="blanks" on={blanks} set={setBlanks} label={t('table.blanks')} hint={t(blanks ? 'table.blanks.on' : 'table.blanks.off', { columns: empty.map(c => `${c} (${table.empty![c]})`).join(', ') })} />}
       {!busy && !now?.ended && flow.inputs.some(i => isGuess(i.name)) && <p className="note">{t('table.check')}</p>}
-      {busy ? <Button look="main" className="wide" onClick={() => now && stop(now.run)}><Square size={16} />{t('flow.stop')}</Button> : <div className="buttons">
+      {busy ? <Button look="main" className="wide" onClick={() => now && stop(now.run)}><Square size={16} />{t('flow.stop')}</Button> : <div className="buttons go">
         <Button look="main" disabled={missing || !left} onClick={() => start()}><Play size={17} />{t('table.run', { n: left })}</Button>
         <Button disabled={missing || !left} onClick={() => start(1)}>{t('table.first')}</Button></div>}
     </div>
