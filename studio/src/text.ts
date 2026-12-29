@@ -45,6 +45,7 @@ const TEXT: Record<string, [string, string]> = {
   'say.real': ['It really does the job once on the site. Give data that may be saved there.', 'İşi sitede gerçekten bir kez yapar. Orada kaydedilebilecek bilgiler ver.'],
 
   'key.title': ['Your AI key', 'Yapay zekâ anahtarın'], 'key.sub': ['For "Say it", to find which column of a table goes where, and to find an answer that is somewhere else on a page. It is kept in the safe of your operating system and goes nowhere but to the provider.', '"Söyle" için ve tablodaki hangi sütunun nereye gideceğini ya da bir sayfada yeri değişen cevabı bulmak için. İşletim sisteminin kasasında saklanır, sağlayıcısından başka yere gitmez.'],
+  'key.unsafe': ['This computer has no safe for keys that is open, so I forget the key when the app is closed.', 'Bu bilgisayarda açık bir anahtar kasası yok, bu yüzden uygulama kapanınca anahtarı unuturum.'],
   'key.paste': ['Paste a key from Anthropic, OpenAI or Google', 'Anthropic, OpenAI ya da Google anahtarını yapıştır'], 'key.save': ['Check and save', 'Kontrol et ve kaydet'], 'key.works': ['It works: {provider}, {model}', 'Çalışıyor: {provider}, {model}'],
   'key.forget': ['Remove the key', 'Anahtarı sil'], 'key.get': ['Get a key', 'Anahtar al'],
   'key.wrong_key': ['This key is not accepted. Copy it again, all of it.', 'Bu anahtar kabul edilmedi. Tamamını yeniden kopyala.'], 'key.no_credit': ['The key is right, but there is no credit on that account.', 'Anahtar doğru ama o hesapta bakiye yok.'],
@@ -77,7 +78,8 @@ const TEXT: Record<string, [string, string]> = {
 
   'table.pick': ['Choose a CSV or Excel file', 'CSV ya da Excel dosyası seç'], 'table.drop': ['or drop it here', 'ya da buraya bırak'], 'table.count': ['{n} rows', '{n} satır'], 'table.match': ['Which column goes where?', 'Hangi sütun nereye?'], 'table.fixed': ['the same for all', 'hepsi için aynı'],
   'table.guessed': ['My guess. Is it right?', 'Benim tahminim. Doğru mu?'], 'table.check': ['Look at the columns that I guessed before you run them all, or try the first row.', 'Hepsini çalıştırmadan önce tahmin ettiğim sütunlara bak ya da ilk satırı dene.'], 'table.thinking': ['Looking which column fits the rest', 'Kalanlara hangi sütun uyuyor, bakıyorum'],
-  'table.none': ['choose a column', 'sütun seç'], 'table.done': ['{n} of them are done already and will be skipped.', '{n} tanesi zaten yapılmış, atlanacak.'], 'table.again': ['Do all of them again', 'Hepsini yeniden yap'], 'table.blanks': ['Empty cells are fine', 'Boş hücreler sorun değil'],
+  'table.none': ['choose a column', 'sütun seç'], 'table.done': ['{n} of them are done already and will be skipped.', '{n} tanesi zaten yapılmış, atlanacak.'], 'table.again': ['Do all of them again', 'Hepsini yeniden yap'], 'table.blanks': ['Leave empty fields empty', 'Boş hücreleri boş bırakarak yap'], 'table.blanks.off': ['Rows with an empty cell are not run. Empty cells: {columns}', 'Boş hücresi olan satırlar yapılmaz. Boş hücreler: {columns}'],
+  'table.blanks.on': ['All rows are run, and these fields stay empty where the table is empty: {columns}', 'Bütün satırlar yapılır, tabloda boş olan alanlar boş kalır: {columns}'], 'table.missed.empty': ['Not run: "{field}" is empty.', 'Yapılmadı: "{field}" boş.'],
   'table.first': ['Try the first row', 'İlk satırı dene'], 'table.run': ['Run all {n} rows', '{n} satırın hepsini çalıştır'], 'table.progress': ['{at} of {of}', '{of} satırdan {at}'], 'table.result': ['Open the result', 'Sonucu aç'], 'table.other': ['Another file', 'Başka dosya'],
   'table.left': ['about {time} left', 'yaklaşık {time} kaldı'], 'table.unsure': ['{n} rows may or may not be on the site. Look there before you run them again.', '{n} satır siteye girmiş de olabilir, girmemiş de. Yeniden çalıştırmadan önce oradan bak.'],
 
@@ -96,8 +98,8 @@ const TEXT: Record<string, [string, string]> = {
   'reopen.nowhere': ['The site said that it was saved, but the record is not there.', 'Site kaydettiğini söyledi ama kayıt orada yok.'],
   'reopen.typed': ['You typed "{typed}".', 'Sen "{typed}" yazdın.'],
   'reopen.fine': ['That is fine, do not compare it', 'Sorun değil, bunu karşılaştırma'],
-  'reopen.rows': ['{n} rows were opened again on the site and are as typed.', '{n} satır sitede yeniden açıldı, yazıldığı gibi.'],
-  'reopen.rows.lost': ['{n} rows could not be found again, so they were not compared.', '{n} satır yeniden bulunamadı, bu yüzden karşılaştırılmadı.'],
+  'reopen.rows': ['{n} rows were opened again on the site: all as typed.', '{n} satır sitede yeniden açıldı, yazıldığı gibi.'],
+  'reopen.rows.lost': ['{n} rows could not be found again on the site, so nothing was compared there.', '{n} satır yeniden bulunamadı, bu yüzden karşılaştırılmadı.'],
   'reopen.rows.title': ['{n} of {all} rows are not as typed', '{all} satırdan {n} tanesi yazıldığı gibi değil'],
   'reopen.rows.more': ['And {n} more. The result file has all of them.', 'Ve {n} tane daha. Hepsi sonuç dosyasında.'],
   'reopen.row': ['Row {row}', 'Satır {row}'],
@@ -125,7 +127,7 @@ const TEXT: Record<string, [string, string]> = {
   'repair.why': ['The site changed, and a step does not find its button.', 'Site değişmiş, bir adım düğmesini bulamıyor.'],
   'repair.point': ['Is it another one? Click on it in the picture.', 'Başkası mı? Resimde üstüne tıkla.'], 'repair.which': ['What it is now', 'Şimdiki hali'], 'repair.choose': ['Choose one', 'Birini seç'], 'repair.picture': ['The page when it stopped', 'Durduğu andaki sayfa'],
   'repair.yes': ['Yes, repair it and go on', 'Evet, onar ve devam et'], 'repair.only': ['Yes, repair it', 'Evet, onar'], 'repair.no': ['Not now', 'Şimdi değil'], 'repair.button': ['Repair this step', 'Bu adımı onar'], 'repair.card': ['A step needs a repair', 'Bir adım onarılmalı'],
-  'repair.auto': ['Repair by itself, without asking me', 'Bana sormadan kendisi onarsın'], 'repair.auto.sub': ['When a site gives a button another name. It still asks when it is not sure. You can change this in Settings.', 'Bir site bir düğmenin adını değiştirdiğinde. Emin olmadığında yine sorar. Bunu Ayarlar\'dan değiştirebilirsin.'],
+  'repair.auto': ['Repair by itself, without asking me', 'Bana sormadan kendisi onarsın'], 'repair.auto.sub': ['When a site gives a button another name. It still asks when it is not sure.', 'Bir site bir düğmenin adını değiştirdiğinde. Emin olmadığında yine sorar.'], 'repair.auto.later': ['You can change this in Settings.', 'Bunu Ayarlar\'dan değiştirebilirsin.'],
   'repair.done': ['Repaired', 'Onarıldı'], 'repair.did': ['Repaired by itself: "{was}" is "{now}" now.', 'Kendisi onardı: "{was}" artık "{now}".'], 'repair.did.front': ['Repaired by itself: "{now}" closes what was in front.', 'Kendisi onardı: öndeki şeyi "{now}" kapatıyor.'], 'repair.undo': ['That was wrong, take it back', 'Yanlış oldu, geri al'],
   'problem.oldexcel': ['This is the old Excel format. Open it in Excel and save it as .xlsx, then choose that one.', 'Bu eski Excel biçimi. Excel ile aç, .xlsx olarak kaydet, sonra onu seç.'],
   'problem.unreadable': ['I could not open this Excel file. Does it have a password? Save it again without one.', 'Bu Excel dosyasını açamadım. Şifresi mi var? Şifresiz olarak yeniden kaydet.'],
@@ -200,7 +202,7 @@ export function texts(lang: 'en' | 'tr'): T {
   const t = (key: string, more: Record<string, string | number> = {}) => {
     const found = TEXT[key];
     if (!found) return key;
-    return found[lang === 'tr' ? 1 : 0].replace(/\{(\w+)\}/g, (_, name) => String(more[name] ?? ''));
+    return found[lang === 'tr' ? 1 : 0].replace(/\{(\w+)\}/g, (_, name) => String(more[name] ?? '')).replace(/\b(?:all )?1 rows( were)?\b/g, (_, were) => were ? '1 row was' : '1 row');
   };
   return Object.assign(t, { lang, days: DAYS[lang] });
 }

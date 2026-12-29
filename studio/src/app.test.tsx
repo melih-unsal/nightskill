@@ -167,7 +167,7 @@ describe('the app', () => {
     expect(screen.getByText('1 of 29 rows are not as typed')).toBeTruthy();
     expect(screen.getByText('Di Fox').closest('li')!.textContent).toBe('Di FoxRow 7. Email is empty on the site.');
     expect(screen.getByRole('status').className).toBe('ended unsure');
-    expect(screen.getByText(/^1 rows may or may not be on the site/)).toBeTruthy();
+    expect(screen.getByText(/^1 row may or may not be on the site/)).toBeTruthy();
   });
   it('sends the web no value that was typed or read back', async () => {
     const reopened = { same: ['Name'], unseen: [], wrong: [{ key: 'email', label: 'Email', typed: 'bo@example.com', is: 'office@example.com' }, { key: 'note', label: 'Note', typed: 'Call Bo', is: '' }] };

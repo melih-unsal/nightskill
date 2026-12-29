@@ -73,7 +73,7 @@ function Ask({ flow }: { flow: Flow }) {
           style={{ left: `${c.x / look.width * 100}%`, top: `${c.y / look.height * 100}%`, width: `${c.w / look.width * 100}%`, height: `${c.h / look.height * 100}%` }} />)}</div></div></>}
       {names.length > 0 && !(answer && look?.picture) && <Field label={t(answer ? 'answer.which' : 'repair.which')}><select id="which" value={pick} onChange={e => choose(Number(e.target.value))}>
         {pick < 0 && <option value={-1}>{t('repair.choose')}</option>}{!names.some(n => n.pick === pick) && pick >= 0 && <option value={pick}>{now}</option>}{names.map(n => <option key={n.pick} value={n.pick}>{n.name}</option>)}</select></Field>}
-      {on === false && !answer && <Switch id="auto" on={auto} set={setAuto} label={t('repair.auto')} hint={t('repair.auto.sub')} />}
+      {on === false && !answer && <Switch id="auto" on={auto} set={setAuto} label={t('repair.auto')} hint={`${t('repair.auto.sub')} ${t('repair.auto.later')}`} />}
       <div className="buttons"><Button look="main" disabled={busy || pick < 0} onClick={yes}>{answer ? <Check size={16} /> : <Wrench size={16} />}{t(answer ? 'answer.yes' : goesOn ? 'repair.yes' : 'repair.only')}</Button><Button onClick={() => { count('step_repaired', { how: 'not_now', step_kind: it.kind }); dismiss(); }}>{t('repair.no')}</Button></div>
     </Dialog>
   );

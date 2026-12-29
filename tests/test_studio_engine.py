@@ -137,6 +137,7 @@ async def test_a_table_runs_each_row_once(app, site, home):
     assert looked["match"] == {"name": "Name", "email": "E-mail"} and looked["count"] == 3
     ran = await app.ask("table.run", flow="add-a-customer", path=str(table), columns=looked["match"])
     assert ran["status"] == "partly" and ran["rows"] == {"done": 2, "not run": 1}
+    assert ran["missed"] == [{"row": 3, "name": "Di Fox", "detail": "E-mail is empty", "empty": "E-mail"}]
     assert [c["name"] for c in site.saved] == ["Bo Lee", "Cy Roe"] and [e["at"] for e in app.events("table") if e["status"] == "done" and "at" in e and "row" in e] == [1, 2]
     lines = Path(ran["result"]).read_text(encoding="utf-8-sig").splitlines()
     assert lines[1].startswith("Bo Lee,bo@example.com,done") and "is empty" in lines[3]

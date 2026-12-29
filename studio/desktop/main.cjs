@@ -105,7 +105,7 @@ function start() {
       if (process.windowsStore) shell.openExternal('ms-settings:startupapps');
       else app.setLoginItemSettings({ openAtLogin: change.startAtLogin, args: ['--hidden'] });
     }
-    return { startAtLogin: app.getLoginItemSettings({ args: ['--hidden'] }).openAtLogin, key: keep.key() ? keep.now.provider || 'yes' : '', version: app.getVersion(), platform: process.platform, name: os.hostname() };
+    return { startAtLogin: app.getLoginItemSettings({ args: ['--hidden'] }).openAtLogin, key: keep.key() ? keep.now.provider || 'yes' : '', keeps: safeStorage.isEncryptionAvailable(), version: app.getVersion(), platform: process.platform, name: os.hostname() };
   });
 
   const icon = nativeImage.createFromPath(path.join(__dirname, 'build', process.platform === 'darwin' ? 'trayTemplate.png' : 'tray.png'));

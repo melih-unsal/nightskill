@@ -30,6 +30,23 @@ def _plain(name: str) -> str:
     return T._key(re.sub(r"\([^()]*\)", " ", name)) or T._key(name)
 
 
+# Words for the same thing in the languages of the app and of its users. What they find is a guess that a person looks at.
+SAME = {word: said.split()[0] for said in (
+    "name ad adi isim ismi nom nombre", "customer client musteri kunde cliente contact kisi", "surname lastname soyad soyadi", "phone telephone telefon tel mobile gsm cep telefono",
+    "email mail", "address adres adresi adresse direccion", "city sehir il stadt ville ciudad", "district ilce", "country ulke land pays pais", "postcode zip postal posta plz",
+    "company firma sirket organization organisation unvan empresa", "date tarih tarihi datum fecha", "time saat saati zeit uhrzeit hora", "amount tutar tutari sum total toplam betrag",
+    "price fiyat fiyati preis prix precio", "quantity qty miktar miktari adet menge", "note not notes comment comments remark remarks instruction instructions message aciklama yorum mesaj notiz",
+    "description summary ozet beschreibung", "size boyut beden grosse", "color colour renk", "product item urun artikel producto", "code kod kodu sku", "invoice fatura rechnung factura",
+    "category kategori", "status durum durumu", "title baslik konu subject", "tax vergi", "delivery teslimat teslim shipping kargo", "stock stok") for word in said.split()}
+FILLS = frozenset("the a of for your please no number numarasi numara preferred full in and ve".split())
+
+
+def about(name: str) -> frozenset[str]:
+    """What a name says, whatever the language: "Telefon No" and "Telephone" are both the phone."""
+    said = re.sub(r"\be[- ]?(?:mail|posta)(?:si|n)?\b", "email", T.fold(re.sub(r"\([^()]*\)", " ", name)))
+    return frozenset(SAME.get(w, w) for w in re.findall(r"[^\W_]+", said) if w not in FILLS)
+
+
 def _label(job: W.WebJob, name: str) -> str:
     return str(job.inputs[name].get("label") or name)
 
@@ -92,6 +109,11 @@ def guess(job: W.WebJob, names: list[str], rows: list[dict[str, str]], match: di
     take([(n, c) for n in list(wants) for c in list(holds) if choices[n] and said[c] - {""} <= choices[n]])  # only what the site offers there
     take([(n, c) for n, e in wants.items() if len(e) >= 3 and kind(e) not in ("number", "date") for c in holds if T.fold(e.strip()) in said[c]])
     take([(n, c) for n, e in wants.items() for c, k in holds.items() if kind(e) == k != "text"])
+    says, heads = {n: about(_label(job, n)) for n in wants}, {c: about(c) for c in names if c in holds or not any(r[c] for r in rows[:LOOK])}
+    holds |= {c: "" for c in heads if c not in holds and c not in match.values() and c not in out.values()}  # a column of notes can be empty
+    take([(n, c) for n in list(wants) for c in list(holds) if says[n] and says[n] == heads[c]])
+    take([(n, c) for n in list(wants) for c in list(holds) if says[n] and heads[c] and (says[n] < heads[c] or heads[c] < says[n])])
+    holds = {c: k for c, k in holds.items() if k}
     if len(wants) == len(holds) == 1:
         (n, e), (c, k) = *wants.items(), *holds.items()
         if kind(e) in ("", k):
