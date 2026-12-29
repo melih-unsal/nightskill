@@ -164,7 +164,7 @@ class Said:
 
     def _unsaved(self) -> bool:
         """Whether it did something and stopped before there was a flow. It is asked for the flow once, and once more when it tried and was refused."""
-        ask = not self.flow and bool(self.tools.hands.steps) and self.asked < 1 + self.refused
+        ask = not (self.flow or self.had) and bool(self.tools.hands.steps) and self.asked < 1 + self.refused
         self.asked += ask
         return ask
 
