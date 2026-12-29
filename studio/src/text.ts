@@ -116,6 +116,8 @@ const TEXT: Record<string, [string, string]> = {
   'problem.values': ['A field is empty.', 'Bir alan boş.'], 'problem.answer': ['The steps worked, but the answer is not on the page where I looked for it. Is what you typed right? If it is, watch what happens, or teach me this job once more.', 'Adımlar çalıştı ama cevap sayfada baktığım yerde değil. Yazdığın doğru mu? Doğruysa neler olduğunu izle ya da bu işi bana bir kez daha öğret.'], 'problem.absent': ['"{what}" is nowhere on the page. Is it written the way the site writes it?', 'Sayfada "{what}" hiç geçmiyor. Sitenin yazdığı gibi mi yazılmış?'],
   'problem.nothing': ['The site has nothing for this. It says: {what}', 'Site bunun için bir şey bulamadı. Diyor ki: {what}'],
   'problem.broken': ['The site gave an error instead of the page. Is what you typed right? If it is, try again in a few minutes.', 'Site sayfa yerine bir hata verdi. Yazdığın doğru mu? Doğruysa birkaç dakika sonra yeniden dene.'],
+  'run.before': ['Nothing was changed on the site.', 'Sitede bir şey değişmedi.'],
+  'run.halfway': ['A part of it may be done. Look at the site before you run it again.', 'Bir kısmı yapılmış olabilir. Yeniden çalıştırmadan önce siteye bak.'],
   'run.watch': ['Do it again and let me watch', 'Bir daha yap, izleyeyim'],
   'problem.missing': ['Something on the page is not where it was. Show it once more, or change the step.', 'Sayfada bir şey eski yerinde değil. Bir kez daha göster ya da adımı değiştir.'],
   'repair.title': ['Shall I repair this step?', 'Bu adımı onarayım mı?'], 'repair.set': ['Repairing steps', 'Adımları onarma'],

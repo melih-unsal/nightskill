@@ -103,6 +103,7 @@ export function Ended({ run, flow, clear }: { run: Run; flow: FlowType; clear?: 
       {!!run.missed && all - (rows?.done || 0) > Math.min(5, run.missed.length) && <p>{t('reopen.rows.more', { n: all - (rows?.done || 0) - Math.min(5, run.missed.length) })}</p>}
       {run.result && bridge.surface === 'desktop' && <Button onClick={() => window.nightskill!.open(run.result!)}><FileSpreadsheet size={16} />{t('table.result')}</Button>}
       {run.result && bridge.surface === 'demo' && <p className="file"><FileSpreadsheet size={16} />{run.result}</p>}
+      {clear && run.status === 'stopped' && flow.acts && !rows && <p>{t(flow.cards.slice(0, flow.cards.findIndex(c => c.id === run.card) + 1).some(c => c.sends) ? 'run.halfway' : 'run.before')}</p>}
       {!good && run.status !== 'stopped' && <>
         {!(differs && again) && <p>{run.what ? t(`problem.${kind}`, { what: run.what }) : clear && flow.repair ? t(flow.repair.kind === 'answer' ? 'answer.why' : 'repair.why') : problemText(kind, t)}</p>}{run.status === 'unsure' && !differs && <p>{t('run.look')}</p>}
         {clear && ['nologin', 'wronglogin'].includes(kind) && bridge.surface !== 'web' && <LoginForm site={flow.site} clear={clear} />}
