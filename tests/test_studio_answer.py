@@ -218,12 +218,12 @@ async def test_a_value_that_the_page_does_not_have_is_named_and_nothing_is_asked
     job = facts(site)
     W.save(replace(job, steps=job.steps[:1], reads=[{"step": 0, "pattern": r'<<town>>(?P<population>.*)'}]))
     run = await app.ask("run", flow=FLOW, given={"town": 'Atlan"tis'})
-    assert (run["status"], run["problem"], run["absent"]) == ("failed", "absent", 'Atlan"tis')
+    assert (run["status"], run["problem"], run["what"]) == ("failed", "absent", 'Atlan"tis')
     assert (await app.ask("flow", flow=FLOW))["repair"] is None
     file = tmp_path / "towns.csv"
     file.write_text("Town\nAtlantis\n")
     row, = (await app.ask("table.run", flow=FLOW, path=str(file), columns={"town": "Town"}))["missed"]
-    assert (row["problem"], row["absent"]) == ("absent", "Atlantis")
+    assert (row["problem"], row["what"]) == ("absent", "Atlantis")
 
 
 def test_what_is_absent_is_told_apart_from_what_is_elsewhere():
@@ -232,3 +232,14 @@ def test_what_is_absent_is_told_apart_from_what_is_elsewhere():
     assert W.absent('cell "USD"', {"pattern": r'"<<code|upper>>"\n(?P<rate>x)'}, values) == "TRY"
     assert W.absent('cell "USD"', {"pattern": r'"<<code>>"\n(?P<rate>x)', "else": [r'Rate (?P<rate>\d+)']}, values) == ""
     assert W.absent('cell "Berne"', {"pattern": r'(?P<town><<town>>)'}, values) == ""
+
+
+def test_a_site_that_has_nothing_is_quoted():
+    for said in 'No matching books or authors', 'text: No results found for "zzqqxx".', 'heading "0 results"', "There were no results matching the query.", 'text: Your search - x - did not match any documents.', "Sonu\u00e7 bulunamad\u0131":
+        assert W.nothing(f'heading "Search"\n{said}\nlink "Home"'), said
+    for said in 'link "No. 10 results of 2026"', 'text: No books without covers in 1984', 'cell "120 results"', 'text: Not only results count', 'link "Terms"':
+        assert W.nothing(said) == "", said
+
+
+def test_capitals_of_an_input_do_not_count():
+    assert W.find('link "Berlin"\ncell "3"', {"pattern": r'"<<town>>"\ncell "(?P<n>\d)"'}, {"town": "berlin"}) == [{"n": "3"}]

@@ -19,8 +19,8 @@ export type Reopened = { same: string[]; unseen: string[]; wrong: { key: string;
 export type ReopenedRows = { same: number; unseen: number; wrong: number; fields: Record<string, string>; rows?: { row: number; name: string; wrong: Reopened['wrong'] }[] };
 export type Mended = { was: string; now: string; front: boolean };
 export type Run = {
-  id: string; flow: string; title: string; at: string; by: string; status: string; answer?: string; problem?: string; detail?: string; absent?: string; card?: string; seconds?: number;
-  rows?: Record<string, number>; result?: string; table?: string; given?: Record<string, unknown>; missed?: { row: number; name: string; detail: string; empty?: string; problem?: string; absent?: string }[]; repaired?: Mended[]; reopened?: Reopened | ReopenedRows;
+  id: string; flow: string; title: string; at: string; by: string; status: string; answer?: string; problem?: string; detail?: string; what?: string; card?: string; seconds?: number;
+  rows?: Record<string, number>; result?: string; table?: string; given?: Record<string, unknown>; missed?: { row: number; name: string; detail: string; empty?: string; problem?: string; what?: string }[]; repaired?: Mended[]; reopened?: Reopened | ReopenedRows;
 };
 export type Agent = { id: string; label: string; there: boolean; connected: boolean; seen: number; restart: boolean };
 export type Schedule = { id: string; flow: string; at: string; days: number[]; on: boolean; given: Record<string, string>; table: string; columns?: Record<string, string>; next: string; missed?: string };

@@ -36,6 +36,9 @@ ACTS = re.compile(r"\b(send|submit|post|publish|save|add|create|order|buy|pay|ch
                   r"update|apply|register|sign ?up|place)\b", re.I)
 
 REFUSES = re.compile(r"\b(errors?|already|invalid|required|failed|cannot|could not|not (?:valid|available|found|allowed|possible)|sorry|try again)\b", re.I)
+NOTHING = re.compile(r"^(sorry\W+)?(there (are|were|is) )?(no|0|zero) ([\w-]+ ){0,3}(results?|match(es|ing)?|items?|records?|entries|products?|hits|articles?|books?|pages?)\b(?!.*\d)|"
+                     r"^nothing (was )?(found|matche)|(did not|didn't) match any|(no|not) (results? |matches )?(were |was |be )?found\b|"
+                     r"^(keine (ergebnisse|treffer)|aucun r\u00e9sultat|(no hay|sin) resultados|nessun risultato)|(sonu\u00e7|kay\u0131t|\u00fcr\u00fcn) (bulunamad\u0131|yok)", re.I)
 
 
 class WebJobError(ValueError):
@@ -199,14 +202,18 @@ def _part(text: str, read: dict[str, Any], values: dict[str, str]) -> str:
 
 
 def _pattern(pattern: str, values: dict[str, str]) -> str:
-    """The pattern with its inputs in it. A group that is an input takes it the way a site says it again."""
+    """The pattern with its inputs in it, whose capitals do not count. A group that is an input takes it the way a site says it again."""
     from nightskill.confirm import OWN, told
 
     out, at = "", 0
     for m in OWN.finditer(pattern):
-        out += fill(pattern[at:m.start()], values, re.escape) + f"(?P<{m.group(1)}>{told(fill(f'<<{m.group(2)}>>', values))})"
+        out += fill(pattern[at:m.start()], values, _any_case) + f"(?P<{m.group(1)}>{told(fill(f'<<{m.group(2)}>>', values))})"
         at = m.end()
-    return out + fill(pattern[at:], values, re.escape)
+    return out + fill(pattern[at:], values, _any_case)
+
+
+def _any_case(value: str) -> str:
+    return f"(?i:{re.escape(value)})" if value.upper() != value.lower() else re.escape(value)
 
 
 def find(text: str, read: dict[str, Any], values: dict[str, str]) -> list[dict[str, str]]:
@@ -233,6 +240,15 @@ def absent(text: str, read: dict[str, Any], values: dict[str, str]) -> str:
         if not out:
             return ""
     return out
+
+
+def nothing(text: str) -> str:
+    """What a site says when it has nothing for what was typed."""
+    for line in text.splitlines():
+        said = re.sub(r'^\w+ "(.*)"[^"]*$|^\w+: (?=\S)', r"\1", line).strip()
+        if len(said) < 200 and NOTHING.search(said):
+            return said
+    return ""
 
 
 def left_out(text: str, read: dict[str, Any], values: dict[str, str]) -> list[str]:
@@ -778,8 +794,9 @@ async def _read(page: Any, line: str, got: Any, read: dict[str, Any], values: di
             if not left or time.monotonic() > whole:
                 return found, left
         if time.monotonic() > until:
-            gone = absent(text, read, values)
-            exc = _stopped((f"the page does not show {json.dumps(gone, ensure_ascii=False)} anywhere, so it " if gone else "the page ")
+            gone, none = absent(text, read, values), nothing(text)
+            exc = _stopped((f"the site says {json.dumps(none, ensure_ascii=False)}, so the page " if none else
+                            f"the page does not show {json.dumps(gone, ensure_ascii=False)} anywhere, so it " if gone else "the page ")
                            + f"does not show what this job reads: {read['pattern'][:200]}", text)
             exc.other = other(text, read, values)
             raise exc

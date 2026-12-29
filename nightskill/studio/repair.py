@@ -105,7 +105,7 @@ class Eye:
     async def unread(self, page: Any, job: W.WebJob, i: int, values: dict[str, str], exc: W.WebJobError) -> None:
         """What the job reads is not where it was. Never where that is the site's word that something was saved: that is not done twice."""
         with contextlib.suppress(Exception):  # without a picture the run ends as it did before
-            if self.job.acts or self.job.repeat or job.reads[i].get("many") or not (name := _named(self.job.reads[i])) or W.absent(exc.page, job.reads[i], values):
+            if self.job.acts or self.job.repeat or job.reads[i].get("many") or not (name := _named(self.job.reads[i])) or W.absent(exc.page, job.reads[i], values) or W.nothing(exc.page):
                 return
             if parse(job.steps[job.reads[i]["step"]])[-1][0] != "evaluate" and not await page.locator("input[type=password]:visible").count():
                 async with _tall(page):
@@ -219,7 +219,7 @@ async def _picture(page: Any) -> dict[str, Any]:
     height = min(height, TALLEST)
     how: dict[str, Any] = {"full_page": True} if height > view else {}
     try:
-        picture = await page.screenshot(type="jpeg", quality=60, clip={"x": 0, "y": 0, "width": width, "height": height}, timeout=5000, **how)
+        picture = await page.screenshot(type="jpeg", quality=60, clip={"x": 0, "y": 0, "width": width, "height": height}, timeout=5000, style="img { color: transparent }", **how)
     except PlaywrightError:
         return {"width": width, "height": height, "picture": ""}
     return {"width": width, "height": height, "picture": "data:image/jpeg;base64," + base64.b64encode(picture).decode()}
