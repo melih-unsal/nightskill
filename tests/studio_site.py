@@ -28,6 +28,7 @@ class Site:
         self.saved: list[dict[str, str]] = []
         self.rate, self.login = "0.89", login
         self.posts = 0
+        self.more = ""  # what comes below the facts
         self.busy = 0  # the status with which it turns a visit away
         self.form = FORM  # a test may change it, as a site does
         site = self
@@ -61,7 +62,7 @@ class Site:
                     if site.busy:
                         return self.page("<h1>Error</h1><p>Too many requests</p>", site.busy)
                     name = parse_qs(urlparse(self.path).query).get("q", [""])[0]
-                    return self.page(f"<form><label>Town <input name=q></label></form><h1>{html.escape(name)}</h1><table><tr><th scope=row>Elevation</th><td>34 m</td></tr>{FACTS.get(name, '')}</table>")
+                    return self.page(f"<form><label>Town <input name=q></label></form><h1>{html.escape(name)}</h1><table><tr><th scope=row>Elevation</th><td>34 m</td></tr>{FACTS.get(name, '')}</table>{site.more}")
                 if path in TOWNS:
                     return self.page(TOWNS[path])
                 self.page(pages.get(path, "nothing here"), 200 if path in pages else 404)
