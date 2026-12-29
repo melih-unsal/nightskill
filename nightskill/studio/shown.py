@@ -113,7 +113,8 @@ class Shower:
     def _goes(self, page: Any, request: Any) -> None:
         with contextlib.suppress(Exception):
             signs_in = any(e.get("secret") for e in self.events[-3:])
-            self.sent |= not signs_in and sends(request, any(e["op"] == "read" for e in self.events))
+            did = any(e["op"] not in ("open", "read") for e in self.events)  # what a page sends before that is its own
+            self.sent |= did and not signs_in and sends(request, any(e["op"] == "read" for e in self.events))
         with contextlib.suppress(Exception):  # the first request of a new window has no frame yet
             if request.is_navigation_request() and request.frame == page.main_frame and request.url.startswith("http") and not request.redirected_from:
                 self._start(self._went(page, request, time.monotonic() - self._acted))
