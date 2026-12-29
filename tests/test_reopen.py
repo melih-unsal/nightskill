@@ -340,9 +340,10 @@ def test_a_link_does_not_say_where_your_records_are(crm):
     assert changed.reopen == {"fine": ["note"]}  # other steps, so the place is looked for anew
 
 
-async def test_a_short_word_counts_under_its_own_heading(crm):
+@pytest.mark.parametrize("head", ["<thead><tr><th>Name<th>Email<th>Stage</thead>", "<th>Name<th>Email<th>Stage<tr>"])
+async def test_a_short_word_counts_under_its_own_heading(crm, head):
     """"Won" can stand anywhere on a page, but not under "Stage" of the row."""
     crm.after = "list"
-    crm.row = lambda n, r: ("<thead><tr><th>Name<th>Email<th>Stage</thead>" if not n else "") + "".join(f"<td>{html.escape(r[k])}" for k in ("name", "email", "stage"))
+    crm.row = lambda n, r: (head if not n else "") + "".join(f"<td>{html.escape(r[k])}" for k in ("name", "email", "stage"))
     job(crm)
     assert "Stage" in (await go(person(0)))["same"]

@@ -40,7 +40,9 @@ ROWS = """text => {
   const all = [...document.querySelectorAll('tr, [role=row], li, [role=listitem], article, [role=article]')].filter(e => e.getClientRects().length && plain(e.innerText).includes(want));
   for (const e of all.filter(e => !all.some(o => o !== e && e.contains(o))).slice(0, 40)) {
     const links = [...e.querySelectorAll('a[href]')], link = links.find(a => plain(a.innerText).includes(want)) || links[0] || e.closest('a[href]');
-    const heads = e.tagName === 'TR' && e.closest('table') ? [...e.closest('table').querySelectorAll('thead tr:last-child > *')] : [];
+    const table = e.tagName === 'TR' && e.closest('table'), first = table && table.rows[0];
+    let heads = table ? [...table.querySelectorAll('thead tr:last-child > *')] : [];
+    if (!heads.length && first && first !== e && [...first.children].every(c => c.tagName === 'TH')) heads = [...first.children];
     const cells = heads.length === e.children.length ? heads.map((h, i) => [h.innerText, e.children[i].innerText]) : [];
     out.push({ cells, text: e.innerText + ' ' + [...e.querySelectorAll('input:not([type=hidden]):not([type=password]), textarea')].map(i => i.value).join(' '), href: link ? link.href : '' });
   }
