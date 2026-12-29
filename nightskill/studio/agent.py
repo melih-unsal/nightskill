@@ -147,7 +147,7 @@ class Tools:
                 r = await runner.once(job, given, self.by)
                 if r["status"] == "done":
                     mended = "; ".join(f"{m['was']} is {m['now']} now" for m in r.get("repaired", []) if not m["front"])
-                    return (r["answer"] or "Done.") + (f"\nThe page had changed and the flow was repaired: {mended}" if mended else "")
+                    return (r["answer"] or ("Done: it is on the site now." if job.acts else "Done.")) + (f"\nThe page had changed and the flow was repaired: {mended}" if mended else "")
                 if repair.waiting(job):
                     raise ValueError(f"{r['status']}: {r['detail']} Tell the person: the page looks different now. In the nightskill app, at this flow, one click settles it.")
                 raise ValueError(f"{r['status']}: {r.get('detail', '')}" + (" It may have been done all the same: look before you run it again." if r["status"] == "unsure" else ""))

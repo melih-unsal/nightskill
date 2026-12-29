@@ -11,6 +11,7 @@ import re
 from collections.abc import Callable
 from typing import Any
 
+from nightskill import web_job as W
 from nightskill.studio import agent as A
 from nightskill.studio import columns as C
 
@@ -161,6 +162,7 @@ class Said:
         self.answer: asyncio.Future[str] | None = None
         self.usd, self.flow, self.had, self.turns = 0.0, "", "", 0
         self.asked, self.refused = 0, False
+        self.saved: list[list[str]] = []  # the values with which something was changed on a site
 
     def _unsaved(self) -> bool:
         """Whether it did something and stopped before there was a flow. It is asked for the flow once, and once more when it tried and was refused."""
@@ -183,9 +185,14 @@ class Said:
             if name not in {t["name"] for t in TOOLS}:
                 raise ValueError(f"there is no tool {name}")
             self.refused = self.refused or name == "save_flow"
+            what = sorted(" ".join(str(v).split()).casefold() for v in (args.get("inputs") or {}).values() if str(v).strip()) if name == "run_flow" else []
+            if what and what in self.saved:
+                raise ValueError("this is on the site already: a flow was run with these values a moment ago. Doing it again would save it twice. Say what came of it")
             text = await self.tools.call(name, args)
             if name == "run_flow":
                 self.had = str(args.get("name") or "")
+                if (job := W.load(self.had)) and job.acts:
+                    self.saved.append(what)
             if name == "save_flow":
                 self.flow = re.search(r"^Saved as ([\w-]+)", text).group(1)
             return text, False

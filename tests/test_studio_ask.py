@@ -173,3 +173,31 @@ async def test_a_job_that_is_there_already_is_shown_and_not_called_nothing(site,
     provider.plan = [("run_flow", {"name": "look-up", "inputs": {"Town": "Rome"}}), "It is **Rome**."]
     out = await ask.Said(lambda e: None, KEYS["anthropic"], url=provider.url).run("Look up a town, for example Rome")
     assert (out["flow"], out["had"], out["text"]) == ("look-up", True, "It is Rome.")
+
+
+@pytest.mark.usefixtures("chromium")
+async def test_nothing_is_saved_twice_by_two_flows_that_do_the_same(site, provider):
+    seen: list[dict[str, str]] = []
+
+    class Once:
+        def __init__(self, *_: object) -> None: ...
+
+        async def once(self, job: W.WebJob, given: dict[str, str], by: str) -> dict[str, str]:
+            seen.append(given)
+            return {"status": "done", "answer": ""}
+
+        async def close(self) -> None: ...
+
+    from nightskill.studio import runs
+
+    kept, runs.Runner = runs.Runner, Once
+    try:
+        for name in "add-a-person", "add-a-colleague":
+            W.save(W.WebJob(name=name, title=name, site=site.url.split("//")[1], steps=[f'await page.goto("{site.url}/");', 'await page.getByLabel("Name").fill("<<who>>");'], answer="",
+                            description="Adds one.", acts=True, inputs={"who": {"label": "Name", "example": "Ada"}}))
+        provider.plan = [("run_flow", {"name": "add-a-person", "inputs": {"Name": "Lena"}}), ("run_flow", {"name": "add-a-colleague", "inputs": {"Name": "lena "}}),
+                         ("run_flow", {"name": "add-a-person", "inputs": {"Name": "Omar"}}), "Both are there."]
+        out = await ask.Said(lambda e: None, KEYS["anthropic"], url=provider.url).run("Add Lena and Omar")
+    finally:
+        runs.Runner = kept
+    assert [g["who"] for g in seen] == ["Lena", "Omar"] and out["had"]
