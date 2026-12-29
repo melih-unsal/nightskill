@@ -114,7 +114,7 @@ def patterns(text: str, value: str, name: str, values: dict[str, str] | None = N
     places = sorted((n for n, line in enumerate(lines) if value in line), key=lambda n: (words(lines[n]) != value, len(lines[n])))
     if not places:
         raise NotFound(f"the page does not say {value[:80]!r}")
-    some = False
+    some, said = False, []
     for n in places:
         before, _, after = lines[n].partition(value)
         inside = r'[^"\n]+?' if '"' in after else r".+?"
@@ -135,6 +135,7 @@ def patterns(text: str, value: str, name: str, values: dict[str, str] | None = N
             m = re.search(_filled(way, values), text, re.M)
             if m and m.group(name).strip() == value:
                 some = True
+                said.append(way)
                 yield way
     for n in places:  # last: under its heading, whatever its row is called
         for heading in [name, *headings(lines, n)]:
@@ -143,8 +144,20 @@ def patterns(text: str, value: str, name: str, values: dict[str, str] | None = N
                 some = True
                 yield way
     if some:
+        for way in said:  # what is next to it is an entry of a list itself, such as the title of a book: the first one of its kind
+            if (first := same_kind(way, value, name)) and (m := re.search(first, text, re.M)) and m.group(name).strip() == value:
+                yield first
         return
     raise NotFound(f"{value[:80]!r} is on the page, but no label near it says what it is")
+
+
+def same_kind(pattern: str, value: str, name: str) -> str:
+    """The pattern with any link, picture or heading as the line above, and a value that looks like this one. Empty when the line above is something else."""
+    m = re.match(r'\^(link|img|heading)\\ "[^"\n]*"([^"\n]*\n)', pattern)
+    if not m or "<<" in m.group() or not re.search(r"\d", value):
+        return ""
+    shape = re.sub(r"\d(?:[\d.,]*\d)?", lambda _: WHOLE, re.escape(value).replace("\\.", ".").replace("\\,", ","))
+    return re.sub(rf"\(\?P<{name}>.*?\)(?=[^)]*$)", lambda _: f"(?P<{name}>{shape})", f'^{m.group(1)} "[^"\n]*"{m.group(2)}{pattern[m.end():]}')
 
 
 def _filled(pattern: str, values: dict[str, str]) -> str:
