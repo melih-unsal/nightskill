@@ -7,6 +7,7 @@ import pytest
 from nightskill import share
 from nightskill import web_job as W
 from nightskill.studio import flow as F
+from nightskill.studio import runs
 from nightskill.studio import shown as S
 from studio_site import Site
 from test_studio_flow import ended, home, show  # noqa: F401 - fixtures
@@ -198,3 +199,12 @@ async def test_a_field_is_called_what_stands_before_it_and_a_refused_form_is_no_
     assert (labels[0], labels[2:]) == ("First name", ["E-mail", "Phone"]) and "Department" not in labels
     assert sum("Submit" in s for s in job.steps) == 1 and "Submit" in job.steps[-1] and job.reads
     assert [i["label"] for i in F.cards(job)[1]["items"]][0] == "First name"
+
+
+@pytest.mark.usefixtures("chromium", "home")
+async def test_an_address_without_https_is_tried_with_http_too(show, deals):  # noqa: F811
+    window = await show(deals.url.removeprefix("http://") + "/add")
+    assert window.url == f"{deals.url}/add" and window.events[0] == {"op": "open", "url": f"{deals.url}/add"}
+    with pytest.raises(Exception, match="ERR_") as refused:
+        await show("https://" + deals.url.removeprefix("http://"))  # what was typed whole is not changed
+    assert runs.kind_of(refused.value) == "certificate"

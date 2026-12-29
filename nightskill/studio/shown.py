@@ -38,6 +38,9 @@ class ShownError(ValueError):
     """Nothing usable was shown; the text says why."""
 
 
+PLAIN_ONLY = re.compile(r"net::ERR_(CONNECTION_(REFUSED|RESET|CLOSED)|SSL_PROTOCOL_ERROR|EMPTY_RESPONSE)")
+
+
 class Shower:
     """The window in which the task is done. `page` is the first one."""
 
@@ -68,9 +71,22 @@ class Shower:
         self.context.on("page", self._opened)
         self._browser.on("disconnected", lambda *_: self._end())
         self.page = await self.context.new_page()
-        self.events.append({"op": "open", "url": self.url})
         self._acted = time.monotonic()
-        await self.page.goto(self.url, wait_until="commit")
+        await self._first()
+
+    async def _first(self) -> None:
+        """Opens the page. An address without https:// can be that of an old program in the office that only has http://."""
+        whole = "://" in self.url
+        self.url = self.url if whole else f"https://{self.url}"
+        self.events.append({"op": "open", "url": self.url})
+        try:
+            await self.page.goto(self.url, wait_until="commit")
+        except Exception as exc:
+            if whole or not PLAIN_ONLY.search(str(exc)):
+                raise
+            await self.page.wait_for_timeout(300)  # the browser shows its own page about the error first
+            self.url = self.events[0]["url"] = self.url.replace("https://", "http://", 1)
+            await self.page.goto(self.url, wait_until="commit")
 
     def _end(self) -> None:
         self.closed = True
