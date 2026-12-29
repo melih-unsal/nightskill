@@ -128,12 +128,17 @@ def fact(job: W.WebJob, n: int) -> dict[str, Any]:
     return out | {"kind": "hover" if does == "hover" else "click", "sends": W.acts(job.steps[n]) or sends(job, n)}
 
 
+EXAMPLE = re.compile(r"@|\d{2}|\.\.\.|\u2026")  # what stands in an empty field as an example is not its name
+
+
 def cards(job: W.WebJob) -> list[dict[str, Any]]:
     """The steps in groups as a person would tell them: all fields of a form are one card."""
     out: list[dict[str, Any]] = []
     loops = {k: r["input"] for r in job.repeat for k in range(r["first"], r["last"] + 1)}
     for n in range(len(job.steps)):
         f = fact(job, n)
+        if EXAMPLE.search(f.get("label") or "") and (called := job.inputs.get(f.get("input", ""), {}).get("label")):
+            f["label"] = called
         login = f.get("input", "").startswith("login.")
         kind = "login" if login else "fill" if f["kind"] in ("type", "choose", "tick") else f["kind"]
         loop, last = loops.get(n, ""), out[-1] if out else None
