@@ -194,7 +194,7 @@ function Once({ flow, now, busy }: { flow: FlowType; now?: Going; busy: boolean 
 function Rows({ flow, now, busy, table, setTable }: { flow: FlowType; now?: Going; busy: boolean; table: Table | null; setTable: (t: Table | null) => void }) {
   const t = useText(), { bridge, table: run, stop, clear } = useStore(), [error, setError] = useState(''), [columns, setColumns] = useState<Record<string, string>>({ ...table?.guess, ...table?.match }), [fixed, setFixed] = useState<Record<string, string>>(table?.fixed || {});
   const [guessed, setGuessed] = useState<Record<string, string>>(table?.guess || {}), [thinking, setThinking] = useState(false), asked = useRef(0);
-  const [again, setAgain] = useState(false), [blanks, setBlanks] = useState(!!table?.blanks), [over, setOver] = useState(false);
+  const [again, setAgain] = useState(false), [blanks, setBlanks] = useState(!!table?.blanks), [same, setSame] = useState<string[]>(Object.keys(table?.fixed || {})), [over, setOver] = useState(false);
   /** What the names and the values leave open is asked of a small model, when there is a key. A choice that the person made in the meantime stays. */
   const think = async (seen: Table) => {
     const mine = ++asked.current, have = { ...seen.guess, ...seen.match };
@@ -226,8 +226,8 @@ function Rows({ flow, now, busy, table, setTable }: { flow: FlowType; now?: Goin
     </div>);
   const isGuess = (name: string) => !!columns[name] && guessed[name] === columns[name] && !table.match[name];
   const empty = [...new Set(flow.inputs.filter(i => !(i.options?.length === 2 && i.options[0] === 'yes')).map(i => columns[i.name]))].filter(c => c && table.empty?.[c]);
-  const missing = flow.inputs.some(i => !columns[i.name] && !fixed[i.name]), left = again ? table.count : table.count - table.done;
-  const start = (limit = 0) => run(flow, { path: table.path, columns: Object.fromEntries(Object.entries(columns).filter(([, c]) => c)), fixed: Object.fromEntries(Object.entries(fixed).filter(([k, v]) => !columns[k] && v)), blanks, again, limit });
+  const open = flow.inputs.filter(i => !columns[i.name] && !(same.includes(i.name) && fixed[i.name])), missing = open.length > 0, left = again ? table.count : table.count - table.done;
+  const start = (limit = 0) => run(flow, { path: table.path, columns: Object.fromEntries(Object.entries(columns).filter(([, c]) => c)), fixed: Object.fromEntries(Object.entries(fixed).filter(([k, v]) => !columns[k] && same.includes(k) && v)), blanks, again, limit });
   const ran = now && !now.ended && now.at > 2 ? (Date.now() - now.began) / now.at * (now.of - now.at) / 1000 : 0;
   return (
     <div className="panel">
@@ -237,15 +237,19 @@ function Rows({ flow, now, busy, table, setTable }: { flow: FlowType; now?: Goin
         <i><u style={{ width: `${now.of ? now.at / now.of * 100 : 0}%` }} /></i>{now.failed.slice(-3).map(f => <small key={f.row}>{f.row}: {f.detail}</small>)}</div>}
       <h3>{t('table.match')}</h3>
       {flow.inputs.map(i => <Field key={i.name} label={i.label || plain(i.name)}>
-        <select id={`col-${i.name}`} className={isGuess(i.name) ? 'guessed' : ''} value={columns[i.name] || ''} onChange={e => { setColumns({ ...columns, [i.name]: e.target.value }); setTable({ ...table, match: { ...table.match, [i.name]: e.target.value } }); }}>
-          <option value="">{t('table.fixed')}</option>{table.columns.map(c => <option key={c}>{c}</option>)}</select>
-        {!columns[i.name] && <Answer id={`fx-${i.name}`} label={`${i.label} ${t('table.fixed')}`} value={fixed[i.name] || ''} options={i.options} hint={said(i, t)} set={v => { setFixed({ ...fixed, [i.name]: v }); setTable({ ...table, fixed: { ...fixed, [i.name]: v } }); }} />}{isGuess(i.name) && <small>{t('table.guessed')}</small>}</Field>)}
+        <select id={`col-${i.name}`} className={isGuess(i.name) ? 'guessed' : ''} value={columns[i.name] || (same.includes(i.name) ? '=' : '')} onChange={e => {
+          const is = e.target.value === '=' ? '' : e.target.value;
+          setSame(all => [...all.filter(n => n !== i.name), ...(e.target.value === '=' ? [i.name] : [])]); setColumns({ ...columns, [i.name]: is }); setTable({ ...table, match: { ...table.match, [i.name]: is } });
+        }}>
+          <option value="" disabled>{t('table.choose')}</option>{table.columns.map(c => <option key={c}>{c}</option>)}<option value="=">{t('table.one')}</option></select>
+        {!columns[i.name] && same.includes(i.name) && <Answer id={`fx-${i.name}`} label={`${i.label} ${t('table.fixed')}`} value={fixed[i.name] || ''} options={i.options} hint={said(i, t)} set={v => { setFixed({ ...fixed, [i.name]: v }); setTable({ ...table, fixed: { ...fixed, [i.name]: v } }); }} />}{isGuess(i.name) && <small>{t('table.guessed')}</small>}</Field>)}
       {thinking && <p className="quiet" role="status">{t('table.thinking')}</p>}
       <div className="scroll"><table><thead><tr>{table.columns.map(c => <th key={c}>{c}</th>)}</tr></thead><tbody>{table.rows.slice(0, 3).map((r, n) => <tr key={n}>{table.columns.map(c => <td key={c}>{r[c]}</td>)}</tr>)}</tbody></table></div>
       {table.done > 0 && <><p className="quiet">{t('table.done', { n: table.done })}</p><Switch id="again" on={again} set={setAgain} label={t('table.again')} /></>}
       <Again flow={flow} />
       {empty.length > 0 && <Switch id="blanks" on={blanks} set={is => { setBlanks(is); setTable({ ...table, blanks: is }); }} label={t('table.blanks')} hint={t(blanks ? 'table.blanks.on' : 'table.blanks.off', { columns: empty.map(c => `${c} (${table.empty![c]})`).join(', ') })} />}
       {!busy && !now?.ended && flow.inputs.some(i => isGuess(i.name)) && <p className="note">{t('table.check')}</p>}
+      {!busy && missing && !thinking && <p className="note">{t('table.open', { fields: open.map(i => i.label || plain(i.name)).join(', ') })}</p>}
       {busy ? <Button look="main" className="wide" onClick={() => now && stop(now.run)}><Square size={16} />{t('flow.stop')}</Button> : <div className="buttons go">
         <Button look="main" disabled={missing || !left} onClick={() => start()}><Play size={17} />{left ? t('table.run', { n: left }) : t('table.all')}</Button>
         <Button disabled={missing || !left} onClick={() => start(1)}>{t('table.first')}</Button></div>}

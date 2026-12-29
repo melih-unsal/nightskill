@@ -126,6 +126,10 @@ def test_a_column_is_found_by_what_its_name_says_in_two_languages() -> None:
     job = _job({"who": ("Customer name", "Ada Park"), "phone": ("Telephone", "555 0101"), "mail": ("E-mail address", "ada@example.com"), "note": ("Delivery instructions", "Ring twice")})
     names = ["Not", "E-posta", "Telefon No", "Müşteri Adı"]
     assert C.guess(job, names, [{"Not": "", "E-posta": "", "Telefon No": "0532 000 00 01", "Müşteri Adı": "Şükrü Öz"}], {}) == {"who": "Müşteri Adı", "phone": "Telefon No", "mail": "E-posta", "note": "Not"}
+    person = _job({"first": ("First Name", "Nina"), "last": ("Last Name", "Berg"), "zip": ("Zip/Postal Code", "10115")})
+    assert C.guess(person, ["Ad", "Soyad", "Posta Kodu"], [{"Ad": "Ay\u015fe", "Soyad": "\u00c7a\u011f", "Posta Kodu": "34710"}], {}) == {"first": "Ad", "last": "Soyad", "zip": "Posta Kodu"}
+    assert C.guess(person, ["Nachname", "Vorname"], [{"Nachname": "Muster", "Vorname": "Max"}], {}) == {"first": "Vorname", "last": "Nachname"}
+    assert C.guess(person, ["Ad Soyad"], [{"Ad Soyad": "Ay\u015fe \u00c7a\u011f"}], {}) == {}, "one column with both"
     two = _job({"phone": ("Telephone", "555 0101")})
     assert C.guess(two, ["Home phone", "Work phone"], [{"Home phone": "555 0102", "Work phone": "555 0103"}], {}) == {}, "two that could be meant"
 
