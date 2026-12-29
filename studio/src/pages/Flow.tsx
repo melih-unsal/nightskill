@@ -8,7 +8,7 @@ import { Answer, Button, Dialog, Field, Switch, Tabs, problemText } from '../ui'
 import { about, cardTitle, duration, plain, secretItem, when } from '../words';
 import { count } from '../analytics';
 import { show as showRepair, plainLabel } from './Repair';
-import { Problem, type Card, type Flow as FlowType, type Item, type Reopened, type ReopenedRows, type Run, type Schedule, type Table } from '../types';
+import { Problem, type Card, type Flow as FlowType, type Item, type Login, type Reopened, type ReopenedRows, type Run, type Schedule, type Table } from '../types';
 
 type Change = Record<string, unknown>;
 type Panel = 'once' | 'table' | 'schedule' | 'share' | 'history';
@@ -105,6 +105,7 @@ export function Ended({ run, flow, clear }: { run: Run; flow: FlowType; clear?: 
       {run.result && bridge.surface === 'demo' && <p className="file"><FileSpreadsheet size={16} />{run.result}</p>}
       {!good && run.status !== 'stopped' && <>
         {!(differs && again) && <p>{clear && flow.repair ? t(flow.repair.kind === 'answer' ? 'answer.why' : 'repair.why') : problemText(kind, t)}</p>}{run.status === 'unsure' && !differs && <p>{t('run.look')}</p>}
+        {clear && ['nologin', 'wronglogin'].includes(kind) && bridge.surface !== 'web' && <LoginForm site={flow.site} clear={clear} />}
         {['login', 'password', 'blocked'].includes(kind) && bridge.surface === 'desktop' && <Button look="main" disabled={waiting} onClick={async () => {
           setWaiting(true);
           try { await bridge.ask('site.signin', { site: flow.site }); await load(); clear?.(); } catch (e) { tell(problemText(e, t)); } finally { setWaiting(false); }
@@ -114,6 +115,16 @@ export function Ended({ run, flow, clear }: { run: Run; flow: FlowType; clear?: 
         {run.detail && <details><summary>{t('run.more')}</summary><pre>{run.detail}</pre></details>}</>}
     </div>
   );
+}
+
+/** The name and the password for a site that signs in with them. They go to the logins of this computer. */
+function LoginForm({ site, clear }: { site: string; clear: () => void }) {
+  const t = useText(), { bridge, tell } = useStore(), [user, setUser] = useState(''), [password, setPassword] = useState('');
+  useEffect(() => { bridge.ask<Login[]>('logins').then(all => setUser(was => was || all.find(l => l.site === site && l.how === 'password')?.user || ''), () => {}); }, [bridge, site]);
+  return <form className="login" onSubmit={async e => { e.preventDefault(); try { await bridge.ask('login.save', { site, user, password }); tell(t('login.saved')); clear(); } catch (x) { tell(problemText(x, t)); } }}>
+    <Field label={t('login.user')}><input id="login-user" value={user} autoComplete="off" spellCheck={false} onChange={e => setUser(e.target.value)} /></Field>
+    <Field label={t('login.password')} hint={t('login.kept')}><input id="login-password" type="password" value={password} autoComplete="off" onChange={e => setPassword(e.target.value)} /></Field>
+    <Button look="main" type="submit" disabled={!user.trim() || !password}>{t('login.save')}</Button></form>;
 }
 
 /** What a record looked like when it was opened again after saving. */

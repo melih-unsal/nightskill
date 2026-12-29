@@ -166,7 +166,7 @@ $('#no').onclick = () => { $('#all').hidden = false; $('#f').hidden = true; }; $
     await page.keyboard.type("Park")
     await page.get_by_role("button", name="Save").click()
     job, _ = await ended(window, "Order")
-    assert {k: v["example"] for k, v in job.inputs.items()} == {"first": "Ada", "last": "Park"} and sum("add-light" in s for s in job.steps) == 2, "one of two buttons with the same name goes by its own mark"
+    assert {k: v["example"] for k, v in job.inputs.items()} == {"first": "Ada", "last": "Park"} and sum("add-light" in s for s in job.steps) == 1 and "Cancel" not in str(job.steps), "one of two buttons with the same name goes by its own mark"
     job.reads, job.answer = [{"step": len(job.steps) - 1, "pattern": r'^status: "?(?P<said>[^"\n]+)'}], "<<said>>"
     browser = W.Browser()
     try:
