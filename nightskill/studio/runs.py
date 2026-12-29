@@ -29,6 +29,8 @@ Tell = Callable[[dict[str, Any]], None]
 
 def kind_of(exc: BaseException) -> str:
     """What went wrong, as one word that the app has a sentence and a way out for."""
+    if known := getattr(exc, "problem", ""):
+        return str(known)
     said = f"{exc} {getattr(exc, 'log', '')}"
     if isinstance(exc, NoBrowser):
         return "browser"
@@ -295,9 +297,9 @@ def plan(job: W.WebJob, path: Path, columns: dict[str, str], fixed: dict[str, st
     tool = T_tool(job, blanks)
     used = dict(columns) or {n: c for n, c in C.known(job, names).items() if n not in fixed}
     if wrong := [c for n, c in used.items() if c not in names or n not in job.inputs]:
-        raise T.TableError(f"the table has no column {', '.join(wrong)}")
+        raise T.TableError(f"the table has no column {', '.join(wrong)}", "columns")
     if missing := [v.get("label") or n for n, v in job.inputs.items() if n not in used and n not in fixed and not blanks]:
-        raise T.TableError(f"no column for {', '.join(missing)}")
+        raise T.TableError(f"no column for {', '.join(missing)}", "columns")
     ready = T.prepare(tool, rows, used, {n: v for n, v in fixed.items() if n in job.inputs and n not in used})
     folder = home.folder() / "tables" / hashlib.sha256(str(path.resolve()).encode()).hexdigest()[:16]
     folder.mkdir(parents=True, exist_ok=True)

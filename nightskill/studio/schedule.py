@@ -41,7 +41,7 @@ def put(entry: dict[str, Any], now: datetime | None = None) -> dict[str, Any]:
     if not isinstance(days, list) or not days or not all(isinstance(d, int) and 0 <= d <= 6 for d in days):
         raise ScheduleError("choose at least one day")
     out = {"id": str(entry.get("id") or uuid.uuid4().hex[:12]), "flow": str(entry["flow"]), "at": at, "days": sorted(set(days)), "on": entry.get("on", True) is not False,
-           "given": dict(entry.get("given") or {}), "table": str(entry.get("table") or ""), "last": (now or datetime.now()).isoformat(timespec="seconds")}
+           "given": dict(entry.get("given") or {}), "table": str(entry.get("table") or ""), "columns": dict(entry.get("columns") or {}), "blanks": bool(entry.get("blanks")), "last": (now or datetime.now()).isoformat(timespec="seconds")}
     _keep([*(e for e in every() if e["id"] != out["id"]), out])
     return out
 

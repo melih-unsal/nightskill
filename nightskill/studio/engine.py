@@ -12,6 +12,7 @@ import os
 import sys
 import threading
 import time
+import uuid
 from datetime import datetime
 from pathlib import Path
 from typing import Any
@@ -290,15 +291,19 @@ class Engine:
             if job is None:
                 schedule.delete(e["id"])
             elif e.get("table"):
-                asyncio.ensure_future(self._quietly(self.runner.table(job, Path(e["table"]), {}, e["given"], by="schedule")))
+                asyncio.ensure_future(self._by_itself(job, e, self.runner.table(job, Path(e["table"]), dict(e.get("columns") or {}), e["given"], bool(e.get("blanks")), by="schedule")))
             else:
-                asyncio.ensure_future(self._quietly(self.runner.once(job, e["given"], "schedule")))
+                asyncio.ensure_future(self._by_itself(job, e, self.runner.once(job, e["given"], "schedule")))
 
-    async def _quietly(self, work: Any) -> None:
+    async def _by_itself(self, job: W.WebJob, e: dict[str, Any], work: Any) -> None:
+        """Nobody looks when it runs. What stops it before the first step is in the history too, and the app tells it."""
         try:
             await work
         except EXPECTED as exc:
-            self.send({"event": "problem", "problem": runs.kind_of(exc), "detail": str(exc)[:300]})
+            entry = {"id": uuid.uuid4().hex[:12], "flow": job.name, "title": F.shown(job)["title"], "at": datetime.now().isoformat(timespec="seconds"), "by": "schedule",
+                     "status": "failed", "problem": runs.kind_of(exc), "detail": str(exc)[:1000], **({"table": e["table"]} if e.get("table") else {})}
+            runs.note(entry)
+            self.send({"event": "table" if e.get("table") else "run", **entry, "run": entry["id"], "ended": True})
 
     # Giving and getting
 

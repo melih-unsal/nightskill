@@ -50,3 +50,6 @@ export function when(iso: string, lang: string): string {
   if (at.toDateString() === now.toDateString()) return time;
   return `${at.toLocaleDateString(lang, { day: 'numeric', month: 'short' })} ${time}`;
 }
+/** What a run was about: the file of a table, or the first thing that was typed. */
+export const about = (r: { table?: string; given?: Record<string, unknown> }) => r.table ? fileName(r.table) : String(Object.values(r.given || {}).find(v => typeof v === 'string' && v.trim()) || '').slice(0, 60);
+export const fileName = (path: string) => path.split(/[\\/]/).pop() || path;
