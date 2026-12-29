@@ -51,6 +51,8 @@ export type Desktop = {
   settings(change?: Record<string, unknown>): Promise<{ startAtLogin: boolean; key: string; keeps?: boolean; version: string; platform: string; name: string }>;
   accountConfig(): Promise<Record<string, string> | null>;
   forgetKey(): Promise<void>;
+  /** What the window keeps goes to the disk at once. */
+  kept?(): Promise<void>;
   update(what?: 'look' | 'start'): Promise<Newest>;
 };
 declare global { interface Window { nightskill?: Desktop } }

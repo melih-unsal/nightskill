@@ -99,6 +99,8 @@ function start() {
     return { ...update.now, fresh };
   });
   handle('forget-key', () => keep.forgetKey());
+  // What the window keeps goes to the disk at once: the browser waits for a while, and a computer that is switched off does not.
+  handle('kept', () => { window?.webContents.session.flushStorageData(); });
   handle('settings', (change = {}) => {
     if (typeof change.lang === 'string') { keep.save({ lang: change.lang }); menu(change.lang); }
     if (typeof change.startAtLogin === 'boolean') {

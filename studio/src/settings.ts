@@ -14,7 +14,7 @@ const listeners = new Set<() => void>();
 export const settings = () => now;
 export function change(more: Partial<Settings>) {
   now = { ...now, ...more };
-  try { localStorage.setItem('ns.settings', JSON.stringify(now)); } catch { /* it stays for this visit */ }
+  try { localStorage.setItem('ns.settings', JSON.stringify(now)); void window.nightskill?.kept?.(); } catch { /* it stays for this visit */ }
   if (now.theme === 'auto') delete document.documentElement.dataset.theme; else document.documentElement.dataset.theme = now.theme;
   document.documentElement.lang = now.lang;
   listeners.forEach(tell => tell());
