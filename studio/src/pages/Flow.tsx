@@ -89,8 +89,8 @@ export function Ended({ run, flow, clear }: { run: Run; flow: FlowType; clear?: 
   const box = useRef<HTMLDivElement>(null);
   useEffect(() => { if (clear) box.current?.scrollIntoView?.({ block: 'nearest', behavior: 'smooth' }); }, [run.id]);  // the button that started it can be far below
   return (
-    <div ref={box} className={`ended ${wrong ? 'unsure' : run.status}`} role="status">
-      <header>{run.status === 'done' && !wrong ? <Check size={20} /> : <TriangleAlert size={20} />}<b>{t(wrong && good ? 'reopen.rows.title' : differs ? 'reopen.title' : `run.${run.status}`, { n: wrong, all })}</b>{!!run.seconds && <small>{t('run.took', { time: duration(run.seconds, t) })}</small>}
+    <div ref={box} className={`ended ${wrong ? 'unsure' : kind === 'nologin' ? 'partly' : run.status}`} role="status">
+      <header>{run.status === 'done' && !wrong ? <Check size={20} /> : <TriangleAlert size={20} />}<b>{t(wrong && good ? 'reopen.rows.title' : differs ? 'reopen.title' : kind === 'nologin' && clear ? 'login.first' : `run.${run.status}`, { n: wrong, all })}</b>{!!run.seconds && <small>{t('run.took', { time: duration(run.seconds, t) })}</small>}
         {clear && <button type="button" className="icon" aria-label={t('ok.close')} onClick={clear}><X size={16} /></button>}</header>
       {run.answer && good && <p className="answer">{run.answer}</p>}
       {run.answer && good && clear && flow.placed && <button type="button" className="link" onClick={async () => { try { await bridge.ask('repair.undo', { flow: flow.name }); count('step_repaired', { how: 'taken_back' }); clear(); await load(); } catch (e) { tell(problemText(e, t)); } }}>{t('answer.undo')}</button>}
@@ -121,10 +121,12 @@ export function Ended({ run, flow, clear }: { run: Run; flow: FlowType; clear?: 
 function LoginForm({ site, clear }: { site: string; clear: () => void }) {
   const t = useText(), { bridge, tell } = useStore(), [user, setUser] = useState(''), [password, setPassword] = useState('');
   useEffect(() => { bridge.ask<Login[]>('logins').then(all => setUser(was => was || all.find(l => l.site === site && l.how === 'password')?.user || ''), () => {}); }, [bridge, site]);
-  return <form className="login" onSubmit={async e => { e.preventDefault(); try { await bridge.ask('login.save', { site, user, password }); tell(t('login.saved')); clear(); } catch (x) { tell(problemText(x, t)); } }}>
+  const ready = !!user.trim() && !!password, save = async () => { try { await bridge.ask('login.save', { site, user: user.trim(), password }); tell(t('login.saved')); clear(); } catch (x) { tell(problemText(x, t)); } };
+  // No <form>: it stands inside the one of the run.
+  return <div className="login" role="group" onKeyDown={e => { if (e.key === 'Enter') { e.preventDefault(); if (ready) void save(); } }}>
     <Field label={t('login.user')}><input id="login-user" value={user} autoComplete="off" spellCheck={false} onChange={e => setUser(e.target.value)} /></Field>
     <Field label={t('login.password')} hint={t('login.kept')}><input id="login-password" type="password" value={password} autoComplete="off" onChange={e => setPassword(e.target.value)} /></Field>
-    <Button look="main" type="submit" disabled={!user.trim() || !password}>{t('login.save')}</Button></form>;
+    <Button look="main" disabled={!ready} onClick={save}>{t('login.save')}</Button></div>;
 }
 
 /** What a record looked like when it was opened again after saving. */

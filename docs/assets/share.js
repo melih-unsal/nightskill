@@ -27,16 +27,20 @@
     return el;
   }
 
-  function command(to, text) {
-    const row = add(to, "div", "", "ns-share-cmd");
-    add(row, "code", text);
-    const button = add(row, "button", "Copy", "md-button md-button--primary");
+  function copies(to, text, label) {
+    const button = add(to, "button", label, "md-button md-button--primary");
     button.type = "button";
     button.addEventListener("click", async () => {
       await navigator.clipboard.writeText(text);
       button.textContent = "Copied";
-      setTimeout(() => { button.textContent = "Copy"; }, 1500);
+      setTimeout(() => { button.textContent = label; }, 1500);
     });
+  }
+
+  function command(to, text) {
+    const row = add(to, "div", "", "ns-share-cmd");
+    add(row, "code", text);
+    copies(row, text, "Copy");
   }
 
   function hosts(steps) {
@@ -47,9 +51,10 @@
   function show(box, job) {
     const steps = job.steps.map(String);
     const inputs = Object.entries(job.inputs || {});
-    add(box, "p", "Somebody shared a job with you", "ns-share-top");
-    add(box, "h2", job.name);
-    add(box, "p", job.description, "ns-share-says");
+    const link = location.origin + location.pathname + location.hash;
+    add(box, "p", "Somebody shared this with you", "ns-share-top");
+    add(box, "h2", job.title || job.description || job.name);
+    if (job.title && job.description && job.description !== job.title) add(box, "p", job.description, "ns-share-says");
     const facts = add(box, "dl");
     const fact = (what, said) => { add(facts, "dt", what); add(facts, "dd", said); };
     fact("Opens", hosts(steps).join(", ") || "nothing");
@@ -60,15 +65,21 @@
       const list = add(facts, "dd");
       for (const [name, v] of inputs) {
         const line = add(list, "div");
-        add(line, "code", name);
+        add(line, "b", v.label || name.replace(/_/g, " "));
         const example = Array.isArray(v.example) ? v.example.join(", ") : v.example;
-        add(line, "span", ` ${v.description || ""}${example && !String(v.description).includes(example) ? ` (${example})` : ""}`);
+        const about = v.description && v.description !== v.label ? v.description : "";
+        add(line, "span", ` ${about}${example && !String(v.description).includes(example) ? ` (${example})` : ""}`);
       }
     }
-    add(box, "h3", "Run it");
+    add(box, "h3", "In the nightskill app");
+    const how = add(box, "ol");
+    const get = add(how, "li", "Get the app, if you do not have it yet: ");
+    add(get, "a", "nightskill.web.app").href = "https://nightskill.web.app/";
+    copies(add(how, "li", "", "ns-share-copy"), link, "Copy the link");
+    add(how, "li", "In the app, press New flow, then Open a link, and paste it. You see what it does before you keep it.");
+    add(box, "h3", "Or in a terminal");
     // Somebody will paste this into a shell, and a stranger wrote the values: only plain ones get in, and of the address only the job.
     const quote = (s) => (/^[\w@+:,./-]+$/.test(s) ? s : /^[\w@+:,./ -]+$/.test(s) ? `"${s}"` : "...");
-    const link = location.origin + location.pathname + location.hash;
     const given = inputs.flatMap(([n, v]) => (Array.isArray(v.example) ? v.example : [v.example || "..."]).map((e) => `${n}=${quote(String(e))}`));
     add(box, "p", "Once, to install nightskill:");
     command(box, 'uv tool install "nightskill[lite]"');

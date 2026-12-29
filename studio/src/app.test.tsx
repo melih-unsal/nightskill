@@ -15,6 +15,7 @@ import { Ended } from './pages/Flow';
 import { saved } from './pages/Home';
 import { Get, onPhone } from './pages/Web';
 import type { Flow } from './types';
+import { Problem } from './types';
 
 const files = readdirSync(__dirname, { recursive: true, encoding: 'utf8' }).filter(f => /\.tsx?$/.test(f) && !f.includes('.test.'));
 const source = files.map(f => readFileSync(`${__dirname}/${f}`, 'utf8')).join('\n');
@@ -92,8 +93,32 @@ describe('the app', () => {
     change({ lang: 'en', welcomed: true });
   });
   afterEach(() => { cleanup(); location.hash = ''; });
-  const start = (hash: string) => { location.hash = hash; render(<StoreProvider bridge={demoBridge(.01)}><App /></StoreProvider>); };
+  const start = (hash: string, wrap = (b: ReturnType<typeof demoBridge>) => b) => { location.hash = hash; render(<StoreProvider bridge={wrap(demoBridge(.01))}><App /></StoreProvider>); };
 
+  it('takes the new password where the flow stopped, inside the form of the run', async () => {
+    const asked: [string, any][] = [], error = vi.spyOn(console, 'error');
+    start('#/flow/add-a-customer', bridge => ({ ...bridge, ask: async (what: string, more?: any) => {
+      if (what === 'login.save') asked.push([what, more]);
+      if (what !== 'run') return bridge.ask(what as any, more);
+      throw new Problem('', 'wronglogin');
+    } }) as any);
+    for (const [label, value] of [['Name', 'Bo'], ['Email', 'bo@example.com'], ['Company', 'Blue Mesa']]) fireEvent.change(await screen.findByLabelText(label), { target: { value } });
+    fireEvent.click(screen.getByRole('button', { name: 'Run' }));
+    const save = await screen.findByRole('button', { name: 'Save the login' });
+    fireEvent.change(screen.getByLabelText('Name or email for this site'), { target: { value: 'ada' } });
+    fireEvent.change(screen.getByLabelText(/^Password/), { target: { value: 'new one' } });
+    fireEvent.click(save);
+    await waitFor(() => expect(screen.queryByRole('button', { name: 'Save the login' })).toBeNull());
+    expect(asked).toEqual([['login.save', { site: 'crm.example.com', user: 'ada', password: 'new one' }]]);
+    expect(error.mock.calls.filter(c => String(c[0]).includes('cannot'))).toEqual([]);
+  });
+  it('leads from a new flow to the place where a link is pasted', async () => {
+    start('#/teach');
+    fireEvent.click(await screen.findByRole('button', { name: /^Open a link/ }));
+    fireEvent.change(await screen.findByLabelText('Have a link? Paste it here'), { target: { value: 'https://x.example/' } });
+    fireEvent.click(screen.getByRole('button', { name: 'Look at it' }));
+    await screen.findByText(/^This link is not whole/);
+  });
   it('runs a flow only when each field is filled, and shows the end', async () => {
     start('#/flow/euro-rate');
     fireEvent.click(await screen.findByRole('button', { name: 'Run' }));
