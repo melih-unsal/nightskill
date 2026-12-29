@@ -16,6 +16,7 @@ import json
 import os
 import re
 import uuid
+from collections.abc import AsyncIterator
 from dataclasses import replace
 from difflib import SequenceMatcher
 from pathlib import Path
@@ -30,6 +31,7 @@ from nightskill.studio import home, shown
 from nightskill.studio import reading as R
 
 TALLEST = 3000  # so much of a long page is in the picture
+LONG = 2 * TALLEST
 MOST = 250  # controls
 TEXTS = 700  # texts of a page
 ALIKE, SURE = 0.6, 0.75  # from here on a name is pointed at, and repaired without asking
@@ -77,7 +79,8 @@ class Eye:
     async def __call__(self, page: Any, job: W.WebJob, n: int, values: dict[str, str], exc: W.WebJobError) -> Any:
         self.seen = None
         try:
-            seen = self.seen = await look(page, self.job, F.origin(self.job, self.given)[n], job.steps[n], values, exc)
+            async with _tall(page):
+                seen = self.seen = await look(page, self.job, F.origin(self.job, self.given)[n], job.steps[n], values, exc)
             if seen is None or not seen["sure"] or not settings()["auto_repair"]:
                 raise exc
             new = repaired(self.job, seen, seen["guess"])
@@ -105,7 +108,8 @@ class Eye:
             if self.job.acts or self.job.repeat or job.reads[i].get("many") or not (name := _named(self.job.reads[i])):
                 return
             if parse(job.steps[job.reads[i]["step"]])[-1][0] != "evaluate" and not await page.locator("input[type=password]:visible").count():
-                self.seen = await look_for_text(page, self.job, i, name, values, exc.page)
+                async with _tall(page):
+                    self.seen = await look_for_text(page, self.job, i, name, values, exc.page)
 
     def end(self) -> list[dict[str, Any]]:
         """The run ended well: what was repaired in it stays, unless the flow was changed meanwhile. Gives what was repaired."""
@@ -194,10 +198,30 @@ def _word(seen: dict[str, Any]) -> str:
     return seen["label"].replace(" ", "_")
 
 
+@contextlib.asynccontextmanager
+async def _tall(page: Any) -> AsyncIterator[None]:
+    """A window as high as the picture, for a long page: a picture that goes beyond the window takes 16 seconds on one of 50,000 pixels, this one 0.1."""
+    was, long = page.viewport_size, await page.evaluate("() => document.documentElement.scrollHeight") > LONG
+    if was and long:
+        await page.set_viewport_size({"width": was["width"], "height": TALLEST})
+    try:
+        yield
+    finally:
+        if was and long:
+            await page.set_viewport_size(was)
+
+
 async def _picture(page: Any) -> dict[str, Any]:
-    size = await page.evaluate("() => [document.documentElement.clientWidth, Math.max(document.documentElement.scrollHeight, window.innerHeight)]")
-    width, height = size[0], min(size[1], TALLEST)
-    picture = await page.screenshot(type="jpeg", quality=60, full_page=True, clip={"x": 0, "y": 0, "width": width, "height": height}, timeout=5000)
+    """The page from its top on. A page that gives no picture in time is asked about without one."""
+    from playwright.async_api import Error as PlaywrightError
+
+    width, height, view = await page.evaluate("() => [document.documentElement.clientWidth, Math.max(document.documentElement.scrollHeight, window.innerHeight), window.innerHeight]")
+    height = min(height, TALLEST)
+    how: dict[str, Any] = {"full_page": True} if height > view else {}
+    try:
+        picture = await page.screenshot(type="jpeg", quality=60, clip={"x": 0, "y": 0, "width": width, "height": height}, timeout=5000, **how)
+    except PlaywrightError:
+        return {"width": width, "height": height, "picture": ""}
     return {"width": width, "height": height, "picture": "data:image/jpeg;base64," + base64.b64encode(picture).decode()}
 
 

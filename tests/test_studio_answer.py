@@ -186,3 +186,28 @@ async def test_words_beside_the_answer_do_not_stop_a_flow_that_only_looks_someth
         assert (await W.run(old, {"town": "Bursa"}, browser)).startswith("3,238,618")
     finally:
         await browser.close()
+
+
+@pytest.mark.usefixtures("chromium")
+async def test_a_very_long_page_is_asked_about_at_once(app, site):  # noqa: F811
+    facts(site)
+    site.more = "<p style='height:60000px'>And much more</p>"
+    assert (await app.ask("run", flow=FLOW, given={"town": "Berlin"}))["status"] == "failed"
+    asked = (await app.ask("flow", flow=FLOW))["repair"]
+    look = await app.ask("repair.look", flow=FLOW, id=asked["id"])
+    assert (look["height"], look["controls"][look["pick"]]["name"]) == (3000, "3,596,999") and look["picture"].startswith("data:image/jpeg")
+
+
+@pytest.mark.usefixtures("chromium")
+async def test_a_page_that_gives_no_picture_is_asked_about_all_the_same(app, site, monkeypatch):  # noqa: F811
+    from playwright.async_api import Error, Page
+
+    async def never(self, **how):
+        raise Error("Timeout 5000ms exceeded.")
+
+    monkeypatch.setattr(Page, "screenshot", never)
+    facts(site)
+    await app.ask("run", flow=FLOW, given={"town": "Berlin"})
+    asked = (await app.ask("flow", flow=FLOW))["repair"]
+    look = await app.ask("repair.look", flow=FLOW, id=asked["id"])
+    assert (look["picture"], look["controls"][look["pick"]]["name"]) == ("", "3,596,999")
