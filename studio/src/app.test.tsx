@@ -100,10 +100,23 @@ describe('the app', () => {
     await screen.findByText('1.17', { selector: '.answer' });
     cleanup();
     start('#/flow/add-a-customer');
-    const run = await screen.findByRole('button', { name: 'Run' }) as HTMLButtonElement;
-    expect(run.disabled).toBe(true);
-    for (const [label, value] of [['Name', 'Bo'], ['Email', 'bo@example.com'], ['Company', 'Bo Inc']]) fireEvent.change(screen.getByLabelText(label), { target: { value } });
-    expect(run.disabled).toBe(false);
+    const run = await screen.findByRole('button', { name: 'Run' }), type = (label: string, value: string) => fireEvent.change(screen.getByLabelText(label), { target: { value } });
+    for (const _ of [1, 2]) fireEvent.click(run);
+    screen.getByText('Still empty: Name, Email, Company');
+    expect(document.activeElement).toBe(screen.getByLabelText('Name'));
+    type('Name', 'Bo'); type('Email', 'bo@example.com');
+    fireEvent.click(run);
+    screen.getByText(/^Still empty: Company. Fill it in, or press Run once more/);
+    expect(screen.queryByRole('button', { name: 'Stop' })).toBeNull();
+    fireEvent.click(run);
+    await screen.findByRole('button', { name: 'Stop' });
+  });
+  it('fills in the rest as last time, and keeps what was typed', async () => {
+    start('#/flow/add-a-customer');
+    fireEvent.change(await screen.findByLabelText('Name'), { target: { value: 'Bo' } });
+    fireEvent.click(screen.getByRole('button', { name: 'Fill in the rest as last time' }));
+    expect((screen.getByLabelText('Name') as HTMLInputElement).value).toBe('Bo');
+    expect((screen.getByLabelText('Email') as HTMLInputElement).value).toContain('@');
   });
   it('teaches by showing, and opens what was learned', async () => {
     start('#/teach/show');
