@@ -23,6 +23,7 @@ LOGIN = """<html><body><form><label>User <input name="u" aria-label="User"></lab
 @pytest.fixture
 def home(tmp_path, monkeypatch):
     monkeypatch.setattr(jobs, "home", lambda: tmp_path)
+    monkeypatch.setattr(jobs, "folders", lambda: [tmp_path / "jobs"])  # and not what the tests before this one saved
     monkeypatch.setattr(credentials, "credentials_dir", lambda: tmp_path / "credentials")
     monkeypatch.setattr(sessions, "sessions_dir", lambda: tmp_path / "sessions")
     return tmp_path
