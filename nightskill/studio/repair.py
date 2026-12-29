@@ -386,8 +386,12 @@ def repaired(job: W.WebJob, seen: dict[str, Any], pick: int) -> W.WebJob:
             pattern = R.pattern_for(seen["text"], c["name"], name, seen["values"], general=True)
         except R.NotFound:
             raise RepairError(f"nothing next to {c['name'][:80]!r} says what it is", "unlabelled") from None
-        read = job.reads[i]
-        return replace(job, reads=[*job.reads[:i], {**read, "else": [*read.get("else", []), pattern]}, *job.reads[i + 1:]])
+        read, more = job.reads[i], [pattern]
+        # Both times it stood in the same way under another entry of a list: then the first one is meant on the next page, too.
+        if (first := R.same_kind(pattern, c["name"], name)) and first in [R.same_kind(p, c["name"], name) for p in (read["pattern"], *read.get("else", []))]:
+            m = re.search(first, seen["text"], re.M)
+            more += [first] if m and m.group(name).strip() == c["name"].strip() else []
+        return replace(job, reads=[*job.reads[:i], {**read, "else": [*read.get("else", []), *more]}, *job.reads[i + 1:]])
     if seen["front"]:  # the control is there, but something is in front of it: that is closed first, whenever it is there
         out = replace(job, fixes=list(job.fixes))
         H.keep(out, [{"first": [f"await page.{shown.locator({**c, 'op': 'click'}, {})}.click();"]}])

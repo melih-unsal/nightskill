@@ -243,3 +243,40 @@ def test_a_site_that_has_nothing_is_quoted():
 
 def test_capitals_of_an_input_do_not_count():
     assert W.find('link "Berlin"\ncell "3"', {"pattern": r'"<<town>>"\ncell "(?P<n>\d)"'}, {"town": "berlin"}) == [{"n": "3"}]
+
+
+SHELF = """list
+listitem
+link "{0}"
+url: ../one.html
+img "{0}"
+heading "{0}" [level=3]
+link "{0}"
+url: ../one.html
+\u00a3{1}
+In stock
+listitem
+heading "Another one" [level=3]
+\u00a349.43
+In stock"""
+
+
+def _shelves() -> tuple[str, str, str]:
+    return SHELF.format("Only the Mountains", "45.17"), SHELF.format("A Light in the Attic", "51.77"), SHELF.format("Sharp Things", "1,047.82")
+
+
+def test_the_title_of_the_first_entry_of_a_list_is_no_label():
+    """The price of the first book: another shelf has another book there. What was read there with another value shows which way holds."""
+    one, two, three = _shelves()
+    ways = [w for w in R.patterns(one, "\u00a345.17", "price") if W.find(two, {"pattern": w}, {})]
+    assert ways and W.find(two, {"pattern": ways[0]}, {}) == [{"price": "\u00a351.77"}] and W.find(three, {"pattern": ways[0]}, {}) == [{"price": "\u00a31,047.82"}]
+    assert "Mountains" in R.pattern_for(one, "\u00a345.17", "price"), "from one page alone it is not known"
+    assert not R.same_kind('^Total\n(?P<a>.+?)$', "5", "a") and not R.same_kind('^link\\ "Name"\n(?P<a>.+?)$', "Ada", "a"), "a label stays one, and a text looks like any other"
+
+
+def test_an_answer_shown_twice_under_another_title_is_not_asked_about_a_third_time():
+    one, two, three = _shelves()
+    job = W.WebJob(name="a", description="b", site="x.example", steps=["s"], reads=[{"step": 0, "pattern": R.pattern_for(one, "\u00a345.17", "price")}], answer="<<price>>")
+    seen = {"step": 0, "line": "s", "kind": "answer", "read": 0, "label": "price", "text": two, "values": {}, "controls": [{"name": "\u00a351.77"}]}
+    after = repair.repaired(job, seen, 0)
+    assert [W.find(page, after.reads[0], {})[0]["price"] for page in (one, two, three)] == ["\u00a345.17", "\u00a351.77", "\u00a31,047.82"]
