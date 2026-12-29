@@ -8,9 +8,10 @@ export type Input = { name: string; label: string; description: string; example:
 export type Last = { at?: string; status?: string; answer?: string; rows?: Record<string, number>; problem?: string } | null;
 export type Flow = {
   name: string; title: string; description: string; site: string; hosts: string[]; by: string; acts: boolean; shared: string; login: boolean;
-  inputs: Input[]; cards: Card[]; seconds: number; last?: Last; changed?: number; repair?: Repair | null; reopens?: boolean;
+  inputs: Input[]; cards: Card[]; seconds: number; last?: Last; changed?: number; repair?: Repair | null; placed?: boolean; reopens?: boolean;
 };
 // A step whose button is not there any more (nightskill/studio/repair.py). `guess`: what it is called now, as far as nightskill can tell. `front`: something is in front of it.
+// The `kind` answer is no step: what the flow reads is somewhere else on the page, and `label` is what it reads. `placed` in a flow: the person said where an answer is.
 export type Repair = { id: string; step: number; label: string; kind: string; front: boolean; guess: string; pick: number; names: { pick: number; name: string }[] };
 export type Look = Repair & { host: string; width: number; height: number; picture: string; given: Record<string, string | string[]> | null; controls: { name: string; css: string; x: number; y: number; w: number; h: number }[] };
 // What a saved record looked like when it was opened again (nightskill/reopen.py): of one run, and of the rows of a table. `is` is null when the text is not there at all.

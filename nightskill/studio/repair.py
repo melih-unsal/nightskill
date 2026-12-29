@@ -3,7 +3,10 @@
 When a run stops at a control that is not there, the page is still open. A picture of it is kept on this computer, with the place and the
 name of each control on it, and one that is alike is pointed at. The person says yes, or clicks on the right one in the picture. With
 `auto_repair` on, the run repairs it by itself and goes on, but only where there is no doubt (`sure`). No model is asked, and nothing is
-repaired once something was sent: then the site has to be looked at first (step_help.allowed)."""
+repaired once something was sent: then the site has to be looked at first (step_help.allowed).
+
+An answer that is somewhere else on the page is asked about in the same way, with the texts of the page in the place of its controls. It is
+never repaired without asking: a wrong number looks like a right one. The old place is kept, since other pages still have it there."""
 
 from __future__ import annotations
 
@@ -24,17 +27,39 @@ from nightskill import web_job as W
 from nightskill.js_steps import parse
 from nightskill.studio import flow as F
 from nightskill.studio import home, shown
+from nightskill.studio import reading as R
 
 TALLEST = 3000  # so much of a long page is in the picture
 MOST = 250  # controls
+TEXTS = 700  # texts of a page
 ALIKE, SURE = 0.6, 0.75  # from here on a name is pointed at, and repaired without asking
 AHEAD = 0.1  # and so much more alike than the next one
 CLOSES = re.compile(r"(close|dismiss|x|\u00d7|no,? thanks|not now|maybe later|later|skip|got it|reject(?: all)?|decline|only necessary|"
                     r"kapat|hay\u0131r,? te\u015fekk\u00fcrler|\u015fimdi de\u011fil|daha sonra|sonra|atla|anlad\u0131m|reddet|t\u00fcm\u00fcn\u00fc reddet)", re.I)
 
 
+# Each text that is seen on the page, with its place. Long ones are no answer.
+TEXT = """([most, tallest]) => {
+  const out = [], walk = document.createTreeWalker(document.body, NodeFilter.SHOW_TEXT);
+  while (out.length < most && walk.nextNode()) {
+    const node = walk.currentNode, name = node.data.replace(/\\s+/g, ' ').trim(), at = node.parentElement;
+    if (!name || name.length > 120 || !/[\\p{L}\\p{N}]/u.test(name) || !at.checkVisibility({ checkOpacity: true, checkVisibilityCSS: true })) continue;
+    const range = document.createRange();
+    range.selectNodeContents(node);
+    const r = range.getBoundingClientRect(), y = r.y + window.scrollY, x = r.x + window.scrollX;
+    if (r.width < 3 || r.height < 6 || y < 0 || x < 0 || y > tallest || x > document.documentElement.clientWidth) continue;
+    out.push({ name, css: '', x, y, w: r.width, h: r.height });
+  }
+  return out;
+}"""
+
+
 class RepairError(ValueError):
-    """It cannot be repaired this way; the text says why."""
+    """It cannot be repaired this way; the text says why. `problem`: the same in one word, for the app."""
+
+    def __init__(self, said: str, problem: str = "") -> None:
+        super().__init__(said)
+        self.problem = problem
 
 
 class Eye:
@@ -74,6 +99,14 @@ class Eye:
         self.job, self.seen, self.at = new, None, {**seen, "not": [*seen.get("not", []), *(d["now"] for d in self.did)]}
         return got
 
+    async def unread(self, page: Any, job: W.WebJob, i: int, values: dict[str, str], exc: W.WebJobError) -> None:
+        """What the job reads is not where it was. Never where that is the site's word that something was saved: that is not done twice."""
+        with contextlib.suppress(Exception):  # without a picture the run ends as it did before
+            if self.job.acts or self.job.repeat or job.reads[i].get("many") or not (name := _named(self.job.reads[i])):
+                return
+            if parse(job.steps[job.reads[i]["step"]])[-1][0] != "evaluate" and not await page.locator("input[type=password]:visible").count():
+                self.seen = await look_for_text(page, self.job, i, name, values, exc.page)
+
     def end(self) -> list[dict[str, Any]]:
         """The run ended well: what was repaired in it stays, unless the flow was changed meanwhile. Gives what was repaired."""
         now = W.load(self.job.name)
@@ -107,17 +140,65 @@ async def look(page: Any, whole: W.WebJob, n: int, line: str, values: dict[str, 
     controls = [c for c in controls if _fits(c, does, line) and c["y"] < TALLEST][:MOST]
     if not controls:
         return None
-    size = await page.evaluate("() => [document.documentElement.clientWidth, Math.max(document.documentElement.scrollHeight, window.innerHeight)]")
-    width, height = size[0], min(size[1], TALLEST)
-    picture = await page.screenshot(type="jpeg", quality=60, full_page=True, clip={"x": 0, "y": 0, "width": width, "height": height}, timeout=5000)
+    picture = await _picture(page)
     guess, sure = _guess(whole, n, F.control(W.filled(line, values)), controls, front)
     if guess >= 0 and controls[guess]["name"] in (home.read_json(_file(whole.name), None) or {}).get("not", []):
         guess, sure = -1, False
     names = {k: v for k, v in values.items() if not k.startswith("login.") and k in whole.inputs}
     names |= {k.partition(".")[0]: v for k, v in values.items() if re.search(rf"<<\s*{re.escape(k)}\s*[|>]", line) and re.fullmatch(r"\w+\.\d+", k)}
     return {"id": uuid.uuid4().hex[:12], "step": n, "line": whole.steps[n], "label": F.fact(whole, n)["label"], "kind": F.fact(whole, n)["kind"], "front": front,
-            "host": urlparse(page.url).netloc, "values": names, "width": width, "height": height, "guess": guess, "sure": sure,
-            "picture": "data:image/jpeg;base64," + base64.b64encode(picture).decode(), "controls": controls}
+            "host": urlparse(page.url).netloc, "values": names, **picture, "guess": guess, "sure": sure, "controls": controls}
+
+
+def _named(read: dict[str, Any]) -> str:
+    """The one thing that a read is about. Nothing for one that only checks what the page says, or reads several."""
+    names = list(re.compile(W.HOLE.sub("x", read["pattern"])).groupindex)
+    return names[0] if len(names) == 1 else ""
+
+
+async def look_for_text(page: Any, whole: W.WebJob, i: int, name: str, values: dict[str, str], text: str) -> dict[str, Any] | None:
+    """The page on which an answer was not found: its picture, its texts, and the one that it could be."""
+    await page.evaluate("() => window.scrollTo(0, 0)")
+    said = " ".join(text.split())
+    texts = [c for c in await page.evaluate(TEXT, [TEXTS, TALLEST]) if c["name"] in said]
+    if not texts:
+        return None
+    n = whole.reads[i]["step"]
+    values = {k: v for k, v in values.items() if k in whole.inputs}
+    seen = {"id": uuid.uuid4().hex[:12], "step": n, "line": whole.steps[n], "read": i, "label": name.replace("_", " "), "kind": "answer", "front": False,
+            "host": urlparse(page.url).netloc, "values": values, "guess": -1, "sure": False, **await _picture(page), "controls": texts, "text": text}
+    words = [w for w in re.findall(r"[^\W\d_]{4,}", whole.title) if w.casefold() not in {v.casefold() for v in values.values()}]
+    guess = R.likely(text, [name, *words])
+    if guess and guess not in (home.read_json(_file(whole.name), None) or {}).get("not", []):
+        point(seen, guess)
+    return seen
+
+
+def point(seen: dict[str, Any], value: str) -> bool:
+    """Points at a value on the page of an answer that was not found, when it can be found there again."""
+    value = " ".join(value.split())
+    try:
+        R.pattern_for(seen["text"], value, _word(seen), seen["values"], general=True)
+    except R.NotFound:
+        return False
+    at = next((k for k, c in enumerate(seen["controls"]) if c["name"] == value), next((k for k, c in enumerate(seen["controls"]) if value in c["name"]), -1))
+    if at < 0 or seen["controls"][at]["name"] != value:  # a part of a text, or one further down than the picture
+        place = seen["controls"][at] if at >= 0 else {"x": 0, "y": 0, "w": 0, "h": 0}
+        seen["controls"].append({"css": "", **place, "name": value})
+        at = len(seen["controls"]) - 1
+    seen["guess"] = at
+    return True
+
+
+def _word(seen: dict[str, Any]) -> str:
+    return seen["label"].replace(" ", "_")
+
+
+async def _picture(page: Any) -> dict[str, Any]:
+    size = await page.evaluate("() => [document.documentElement.clientWidth, Math.max(document.documentElement.scrollHeight, window.innerHeight)]")
+    width, height = size[0], min(size[1], TALLEST)
+    picture = await page.screenshot(type="jpeg", quality=60, full_page=True, clip={"x": 0, "y": 0, "width": width, "height": height}, timeout=5000)
+    return {"width": width, "height": height, "picture": "data:image/jpeg;base64," + base64.b64encode(picture).decode()}
 
 
 def _fits(c: dict[str, Any], does: str, line: str) -> bool:
@@ -211,21 +292,28 @@ def _before(flow: str) -> Path:
 def put(old: W.WebJob, new: W.WebJob, seen: dict[str, Any]) -> None:
     """Saves the repaired flow, and what it was, so that it can be taken back."""
     W.save(new)
-    home.write(_before(new.name), json.dumps({"old": old.as_dict(), "new": new.steps, "seen": seen}, ensure_ascii=False))
+    home.write(_before(new.name), json.dumps({"old": old.as_dict(), "new": new.steps, "reads": new.reads, "seen": seen}, ensure_ascii=False))
     forget(new.name)
 
 
 def undo(job: W.WebJob) -> W.WebJob:
     """The flow as it was before the last repair. What was chosen then is not chosen by itself again."""
     was = home.read_json(_before(job.name), None)
-    if not was or was["new"] != job.steps:
+    if not was or was["new"] != job.steps or was["seen"]["kind"] == "answer" and was["reads"] != job.reads:
         raise RepairError("there is nothing to take back")
-    old, seen = replace(job, steps=was["old"]["steps"], fixes=was["old"].get("fixes") or []), was["seen"]
+    seen = was["seen"]
+    old = replace(job, reads=was["old"]["reads"]) if seen["kind"] == "answer" else replace(job, steps=was["old"]["steps"], fixes=was["old"].get("fixes") or [])
     W.save(old)
     home.write(_file(job.name), json.dumps({**seen, "guess": -1, "sure": False, "not": [*seen.get("not", []), *([seen["controls"][seen["guess"]]["name"]] if seen["guess"] >= 0 else [])]},
                                            ensure_ascii=False))
     _before(job.name).unlink(missing_ok=True)
     return old
+
+
+def placed(job: W.WebJob) -> bool:
+    """Whether the last repair said where an answer is, so that it can be taken back when that was wrong."""
+    was = home.read_json(_before(job.name), None)
+    return bool(was and was["seen"]["kind"] == "answer" and was["new"] == job.steps and was["reads"] == job.reads)
 
 
 def gone(flow: str) -> None:
@@ -239,6 +327,8 @@ def waiting(job: W.WebJob) -> dict[str, Any] | None:
     if not (file := _file(job.name)).exists():
         return None
     seen = home.read_json(file, None)
+    if seen and seen["kind"] == "answer" and (seen["read"] >= len(job.reads) or _named(job.reads[seen["read"]]) != _word(seen)):
+        return None
     return seen if seen and seen["step"] < len(job.steps) and job.steps[seen["step"]] == seen["line"] else None
 
 
@@ -247,6 +337,9 @@ def told(job: W.WebJob) -> dict[str, Any] | None:
     if (seen := waiting(job)) is None:
         return None
     order = sorted(range(len(seen["controls"])), key=lambda k: k != seen["guess"])
+    if seen["kind"] == "answer":  # what stands behind a word of the question comes first
+        near = [k for k, c in enumerate(seen["controls"]) if seen["label"].casefold() in c["name"].casefold()]
+        order.sort(key=lambda k: (k != seen["guess"], min((k - n for n in near if k >= n), default=len(seen["controls"]))))
     names: dict[str, int] = {}
     for k in order:
         names.setdefault(seen["controls"][k]["name"][:80] or seen["controls"][k]["css"], k)
@@ -259,6 +352,16 @@ def repaired(job: W.WebJob, seen: dict[str, Any], pick: int) -> W.WebJob:
     if not 0 <= pick < len(seen["controls"]):
         raise RepairError("there is no such control")
     c, n, line = seen["controls"][pick], seen["step"], seen["line"]
+    if seen["kind"] == "answer":
+        i, name = seen["read"], _word(seen)
+        if i >= len(job.reads) or _named(job.reads[i]) != name:
+            raise RepairError("this flow reads something else now")
+        try:
+            pattern = R.pattern_for(seen["text"], c["name"], name, seen["values"], general=True)
+        except R.NotFound:
+            raise RepairError(f"nothing next to {c['name'][:80]!r} says what it is", "unlabelled") from None
+        read = job.reads[i]
+        return replace(job, reads=[*job.reads[:i], {**read, "else": [*read.get("else", []), pattern]}, *job.reads[i + 1:]])
     if seen["front"]:  # the control is there, but something is in front of it: that is closed first, whenever it is there
         out = replace(job, fixes=list(job.fixes))
         H.keep(out, [{"first": [f"await page.{shown.locator({**c, 'op': 'click'}, {})}.click();"]}])

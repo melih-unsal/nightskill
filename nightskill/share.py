@@ -31,7 +31,7 @@ MAX_BYTES = 200_000  # of a job, unpacked
 MAX_STEPS, MAX_INPUTS, MAX_TEXT = 200, 40, 20_000
 PAYLOAD = re.compile(r"#(\d+)\.([A-Za-z0-9_-]+)$")
 TYPES = ("fill", "pressSequentially")
-READS = {"step": int, "pattern": str, "many": bool, "limit": (str, int), "after": str, "until": str}
+READS = {"step": int, "pattern": str, "many": bool, "limit": (str, int), "after": str, "until": str, "else": list}
 # What a control character or a change of the writing direction could hide in a terminal.
 HIDDEN = re.compile("[\x00-\x08\x0b-\x1f\x7f-\x9f\u200b-\u200f\u202a-\u202e\u2060-\u206f\ufeff]")
 SECRET = re.compile(r"\b(?:sk-|gh[pousr]_|github_pat_|xox[abprs]-|AKIA|eyJ)[\w-]{12,}|"
@@ -280,8 +280,13 @@ def _reads(job: W.WebJob) -> None:
         _need(_number(r["step"]) and 0 <= r["step"] < len(job.steps), "what it reads")
         for k in ("pattern", "limit", "after", "until"):
             _holes(job, str(r.get(k, "")), "what it reads")
+        _need(len(r.get("else", [])) <= 50 and all(isinstance(p, str) for p in r.get("else", [])), "what it reads")
+        for p in r.get("else", []):
+            _holes(job, p, "what it reads")
         try:
-            found |= set(re.compile(W.HOLE.sub("x", r["pattern"]), re.M).groupindex)
+            first, *others = [set(re.compile(W.HOLE.sub("x", p), re.M).groupindex) for p in (r["pattern"], *r.get("else", []))]
+            _need(all(o == first for o in others), "what it reads")
+            found |= first
         except (re.error, RecursionError, OverflowError):
             _need(False, "a pattern of it")
     for text in (job.answer, job.line):

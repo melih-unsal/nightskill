@@ -40,6 +40,11 @@ def kind_of(exc: BaseException) -> str:
     return "other"
 
 
+def _card(job: W.WebJob, exc: W.WebJobError) -> str:
+    """The card of what could not be read. The step before it did what it should."""
+    return next((c["id"] for c in F.cards(job) if c["kind"] in ("read", "check") and c["items"][0]["read"] == exc.read), "") if exc.read >= 0 else ""
+
+
 def inputs_of(job: W.WebJob, given: dict[str, Any]) -> dict[str, Any]:
     """The values of a run. Nothing falls back on what was typed when the flow was shown: that was about somebody else."""
     if missing := [v.get("label") or n for n, v in job.inputs.items() if n not in given]:
@@ -153,7 +158,7 @@ class Runner:
             if done := eye.end():
                 entry["repaired"] = done
         except W.WebJobError as exc:
-            entry |= {"status": W.row_failed(job, exc) if hasattr(exc, "at") else "failed", "problem": kind_of(exc), "detail": str(exc)[:1000], "card": last[0]}
+            entry |= {"status": W.row_failed(job, exc) if hasattr(exc, "at") else "failed", "problem": kind_of(exc), "detail": str(exc)[:1000], "card": _card(job, exc) or last[0]}
             if eye.seen:
                 repair.keep(job.name, eye.seen, eye.given)
         except asyncio.CancelledError:

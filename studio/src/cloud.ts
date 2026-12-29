@@ -47,7 +47,7 @@ export async function removeAccount(cloud: Cloud, token?: () => Promise<string>)
 }
 
 /** A flow as the account gets it: without the values of the first time, which are often about a person. */
-export const bare = (flow: Flow): Flow => ({ ...flow, last: null, inputs: flow.inputs.map(i => ({ ...i, example: '' })), repair: flow.repair ? { ...flow.repair, names: [] } : null, cards: flow.cards.map(c => ({ ...c, items: c.items.map(i => (i.input ? { ...i, value: `<<${i.input}>>` } : i)) })) });
+export const bare = (flow: Flow): Flow => ({ ...flow, last: null, inputs: flow.inputs.map(i => ({ ...i, example: '' })), repair: flow.repair ? { ...flow.repair, names: [], ...(flow.repair.kind === 'answer' && { guess: '' }) } : null, cards: flow.cards.map(c => ({ ...c, items: c.items.map(i => (i.input ? { ...i, value: `<<${i.input}>>` } : i)) })) });
 export function bareRun(run: Run, answers: boolean): Run {
   const { id, flow, title, at, by, status, seconds, problem, rows, card, answer, repaired, reopened: r } = run;
   // What was typed stays on the computer: only the names of the fields go along.
@@ -88,7 +88,11 @@ export function shareComputer(cloud: Cloud, bridge: Bridge, me: { id: string; na
       if (order.do === 'title') await bridge.ask('change', { flow: order.flow, changes: [{ do: 'title', title: order.title }] });
       if (order.do === 'remove') await bridge.ask('remove', { flow: order.flow });
       // The names on the page go to the web only when it asks for them, and the picture and the values stay here.
-      if (order.do === 'repair.look') result = { names: (await bridge.ask<Look>('repair.look', { flow: order.flow })).names.slice(0, 60) };
+      if (order.do === 'repair.look') {
+        let seen = await bridge.ask<Look>('repair.look', { flow: order.flow });
+        if (seen.kind === 'answer' && seen.pick < 0) seen = { ...seen, ...await bridge.ask<Partial<Look>>('repair.find', { flow: order.flow }).catch(() => ({})) };
+        result = { names: seen.names.slice(0, 60), pick: seen.pick };
+      }
       if (order.do === 'repair.put') await bridge.ask('repair.put', { flow: order.flow, ...JSON.parse(order.given) });
       if (order.do === 'repair.undo') await bridge.ask('repair.undo', { flow: order.flow });
       if (order.do === 'settings') result = await bridge.ask('settings', { change: { auto_repair: JSON.parse(order.given).auto_repair === true } });
@@ -157,7 +161,7 @@ export function webBridge(cloud: Cloud, tellComputers: (all: Computer[]) => void
     },
     async change(q) { const title = q.changes.find((c: any) => c.do === 'title')?.title; if (!title) throw new Problem('', 'other'); await order(q.flow, { do: 'title', title }); return { ...find(q.flow).flow, title }; },
     remove: q => order(q.flow, { do: 'remove' }), 'run.stop': () => true,
-    async 'repair.look'(q) { const { repair } = find(q.flow).flow; if (!repair) throw new Problem('', 'other'); return { ...repair, host: '', width: 0, height: 0, picture: '', given: null, controls: [], names: (await order(q.flow, { do: 'repair.look' })).names }; },
+    async 'repair.look'(q) { const { repair } = find(q.flow).flow; if (!repair) throw new Problem('', 'other'); return { ...repair, host: '', width: 0, height: 0, picture: '', given: null, controls: [], pick: repair.pick, ...await order(q.flow, { do: 'repair.look' }) }; },
     async 'repair.put'(q) { await order(q.flow, { do: 'repair.put', given: JSON.stringify({ look: q.look, pick: q.pick }) }); return { ...find(q.flow).flow, repair: null }; },
     'repair.undo': q => order(q.flow, { do: 'repair.undo' }),
     // One switch for all the computers that know it. An older version of the app does not.

@@ -143,7 +143,11 @@ and you can take it back. It still asks when it is not sure:
 When a flow saves something and the site names what was saved, that has to be what you typed. If the site names something else, the app says "Not sure whether
 it worked" and does not do it again, so you can look.
 
-A step is only repaired before anything was sent, a password only goes into a password field, and none of it needs an AI. The web app asks the same question
+Sometimes every step works, but the page looks different and the answer is somewhere else on it, as with two towns in an encyclopedia. Then nightskill shows
+the page with what it takes for the answer. Say yes, or click on the right text in the picture, and it remembers that place as well. If it has no guess, it
+can look with your AI key. It always asks here: a wrong number looks like a right one.
+
+A step is only repaired before anything was sent, a password only goes into a password field, and none of these repairs needs an AI. The web app asks the same question
 and has the same switch. The picture of the page stays on your computer.
 
 ## On the web and on your phone

@@ -71,17 +71,17 @@ class Engine:
                 job, f = W.load(name), None
                 f = F.shown(job)
                 r = last.get(name)
-                out.append({**f, "repair": repair.told(job), "last": {k: r.get(k) for k in ("at", "status", "answer", "rows", "problem") if r.get(k)} if r else None, "changed": _changed(name)})
+                out.append({**f, "repair": repair.told(job), "placed": repair.placed(job), "last": {k: r.get(k) for k in ("at", "status", "answer", "rows", "problem") if r.get(k)} if r else None, "changed": _changed(name)})
         return sorted(out, key=lambda f: -f["changed"])
 
     def do_flow(self, q: dict[str, Any]) -> dict[str, Any]:
         job = self._job(q)
-        return {**F.shown(job), "repair": repair.told(job)}
+        return {**F.shown(job), "repair": repair.told(job), "placed": repair.placed(job)}
 
     def do_change(self, q: dict[str, Any]) -> dict[str, Any]:
         job = F.change(self._job(q), q["changes"])
         W.save(job)
-        return {**F.shown(job), "repair": repair.told(job)}
+        return {**F.shown(job), "repair": repair.told(job), "placed": repair.placed(job)}
 
     # A step that did not find its button
 
@@ -93,6 +93,19 @@ class Engine:
         return {**(repair.told(self._job(q)) or {}), **{k: seen[k] for k in ("host", "width", "height", "picture", "given")},
                 "controls": [{k: c[k] for k in ("name", "css", "x", "y", "w", "h")} for c in seen["controls"]]}
 
+    async def do_repair_find(self, q: dict[str, Any]) -> dict[str, Any]:
+        """An answer that is not where it was, looked for on the kept page by a small model with the person's own key. They say whether it is right."""
+        from nightskill.studio import ask
+
+        job = self._job(q)
+        seen = repair.waiting(job)
+        if seen is None or seen["kind"] != "answer":
+            raise repair.RepairError("no answer is looked for")
+        value = await ask.answer(job, seen, str(q["key"]), str(q.get("provider") or ""), str(q.get("model") or ""))
+        if value and value not in seen.get("not", []) and repair.point(seen, value):
+            repair.keep(job.name, seen, seen.get("given"))
+        return self.do_repair_look(q)
+
     def do_repair_put(self, q: dict[str, Any]) -> dict[str, Any]:
         """The person chose the control. `look`: the id of the picture that they saw."""
         job = self._job(q)
@@ -101,11 +114,11 @@ class Engine:
             raise repair.RepairError("the page was looked at again since then")
         new = repair.repaired(job, seen, int(q["pick"]))
         repair.put(job, new, {**seen, "guess": int(q["pick"])})
-        return {**F.shown(new), "repair": None}
+        return {**F.shown(new), "repair": None, "placed": repair.placed(new)}
 
     def do_repair_undo(self, q: dict[str, Any]) -> dict[str, Any]:
         job = repair.undo(self._job(q))
-        return {**F.shown(job), "repair": repair.told(job)}
+        return {**F.shown(job), "repair": repair.told(job), "placed": repair.placed(job)}
 
     def do_settings(self, q: dict[str, Any]) -> dict[str, bool]:
         """`change`: {"auto_repair": true}"""

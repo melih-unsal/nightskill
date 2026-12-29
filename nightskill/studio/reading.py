@@ -15,7 +15,11 @@ SAYS_DONE = re.compile(
     r"erfolgreich|gespeichert|hinzugef\u00fcgt|gesendet|enregistr\u00e9\w*|envoy\u00e9\w*|merci|guardado|enviado|gracias|salvato|inviato|grazie)", re.I)
 CONTROL = re.compile(r"^(button|link|option|menuitem|textbox|combobox|searchbox|checkbox|radio|tab|url:|img|columnheader|spinbutton|navigation|banner)\b")
 
+BARE = re.compile(r"^(superscript|subscript|row|rowgroup|cell|table|list|listitem|link|group|figure|text|paragraph|generic|strong|emphasis|time|code|separator|status|alert|dialog|main|article|"
+                  r"region|form|search|menu|heading|complementary|contentinfo|definition|term|note|blockquote|caption|insertion|deletion|mark)(?: \[[^\]]*\])*:?$")  # a role that says nothing
+
 NUMBER = r"\d[\d.,]*"
+NOTES = r"(?: ?\[[^\]\"\n]*\])*"  # the [3] of a footnote
 
 
 class NotFound(ValueError):
@@ -42,9 +46,53 @@ def holes(pattern_or_text: str, values: dict[str, str], escaped: bool = False) -
     return pattern_or_text
 
 
-def pattern_for(text: str, value: str, name: str, values: dict[str, str] | None = None) -> str:
-    """A pattern that finds `value` on this page, and what is in its place on the next one."""
-    return next(patterns(text, value, name, values))
+def under(heading: str, name: str, shape: str) -> str:
+    """The first cell under a heading, when it has this shape. The heading has a row of a table for itself or begins one. What the
+    rows in between are called does not matter. The head of a table with several columns is none: there the first number can be of another one."""
+    said = r"\s+".join(re.escape(w) for w in re.findall(r"[^\W_]+", heading))
+    head = rf'(?:column|row)header "[^\w"\n]*(?i:{said})[:*]?(?: ?[(\[][^"\n]*)?"'
+    return rf'^row\b.*\n{head}\n(?:(?!columnheader|cell).*\n){{0,40}}?cell(?: "|\n(?:(?!row|cell).*\n){{0,4}}?(?:link ")?)(?!url:|img )(?P<{name}>{shape}){NOTES}"?$'
+
+
+def headings(lines: list[str], n: int) -> list[str]:
+    """The heading over line n, and the head of its row: without a year or a note in brackets."""
+    out = []
+    for k in range(n - 1, max(0, n - 40), -1):
+        if (m := re.match(r'(column|row)header "(.*)"$', lines[k])) and lines[k - 1].startswith("row"):
+            said = re.sub(r"\s*[(\[].*", "", m.group(2)).strip(" :*\u2022")
+            if re.search(r"[^\W\d_]{2}", said) and not re.search(r"\d", said):
+                out.append(said)
+        if lines[k].startswith("columnheader"):
+            break
+    return out[-1:] + out[:-1]
+
+
+def likely(text: str, names: list[str]) -> str:
+    """What stands on a page where a person would look for one of these names: under its heading in a table, or next to its label."""
+    lines = [line for line in text.splitlines() if not line.startswith(("url:", "img"))]
+    for name in names:
+        if not (found := re.findall(r"[^\W_]+", name)):
+            continue
+        for shape in (NUMBER, r'[^"\n]+?'):
+            if m := re.search(under(name, "it", shape), text, re.M):
+                return m.group("it").strip()
+        said = r"\s+".join(map(re.escape, found))
+        for n, line in enumerate(lines):
+            if CONTROL.match(line) or not (m := re.fullmatch(rf"(?i:{said})(?: ?\([^()]*\))?\s*(:?)\s*(.*)", words(line))):
+                continue
+            after = m.group(2) if m.group(1) else "" if m.group(2) else None
+            if after is None or m.group(1) and not after:
+                after = words(lines[n + 1]) if n + 1 < len(lines) and not CONTROL.match(lines[n + 1]) else ""
+            if 0 < len(after) <= 120 and not BARE.match(after) and not re.fullmatch(r"[(\[].*[)\]]?", after):
+                return after
+    return ""
+
+
+def pattern_for(text: str, value: str, name: str, values: dict[str, str] | None = None, general: bool = False) -> str:
+    """A pattern that finds `value` on this page, and what is in its place on the next one. `general`: by the heading over it before the
+    words next to it, for a page where those words were others than the first time."""
+    ways = list(patterns(text, value, name, values))
+    return next((w for w in ways if general and w.startswith(r"^row\b")), ways[0])
 
 
 def patterns(text: str, value: str, name: str, values: dict[str, str] | None = None) -> Iterator[str]:
@@ -67,7 +115,7 @@ def patterns(text: str, value: str, name: str, values: dict[str, str] | None = N
             if n - back < 0:
                 break
             label = lines[n - back]
-            if re.search(r"[^\W\d_]{2}", words(label)) and not re.search(r"\d", words(label)) and not label.startswith("url:"):
+            if not BARE.match(label) and re.search(r"[^\W\d_]{2}", words(label)) and not re.search(r"\d", words(label)) and not label.startswith(("url:", "img")):
                 between = r"(?:.*\n)" + (f"{{{back - 1}}}" if back > 2 else "") if back > 1 else ""
                 (marked if label in values.values() else ways).append(f"^{holes(loose(label), values, True)}\n{between}{own[1:]}")
         if re.search(r"\d", value) and re.search(r"[^\W\d_]{3}", words(value + after)):  # "2214 points": what comes after the number says what it is
@@ -75,6 +123,12 @@ def patterns(text: str, value: str, name: str, values: dict[str, str] | None = N
         for way in ways + marked:
             m = re.search(_filled(way, values), text, re.M)
             if m and m.group(name).strip() == value:
+                some = True
+                yield way
+    for n in places:  # last: under its heading, whatever its row is called
+        for heading in [name, *headings(lines, n)]:
+            way = under(heading, name, NUMBER if re.fullmatch(NUMBER, value) else r'[^"\n]+?')
+            if (m := re.search(way, text, re.M)) and m.group(name).strip() == value:
                 some = True
                 yield way
     if some:

@@ -16,6 +16,12 @@ FORM = """<h1>Add customer</h1><form method=post action=/save><label for=n>Name:
 TOWNS = {"/town/Rome": "<p>by the Tiber</p><p>2800000 people</p><p>Its river</p><p>Tevere</p>",
          "/town/Oslo": "<p>by a fjord</p><p>700000 people</p><p>The water</p><p>Oslofjord</p>"}
 
+# The same fact on pages that are laid out in another way, as the towns of an encyclopedia are.
+FACTS = {"Bursa": '<tr><th colspan=2>Population (2024)<sup>[5]</sup></th></tr><tr><th scope=row>&bull; <a href=/p>Province</a></th><td>3,238,618</td></tr>',
+         "Berlin": '<tr><th colspan=2>Population (2022 census)</th></tr><tr><th scope=row>&bull; City/State</th><td>3,596,999</td></tr><tr><th scope=row>&bull; Rank</th><td>1</td></tr>',
+         "Paris": '<tr><th scope=row>Population (Jan 2026)</th><td>2,047,602</td></tr>',
+         "Bern": '<tr><th scope=row>People there</th><td>137,000</td></tr>'}
+
 
 class Site:
     def __init__(self, login: bool = False) -> None:
@@ -50,6 +56,9 @@ class Site:
                     "/rates": f"<h1>Rates</h1><table><tr><th>Currency<th>Rate<tr><td>Euro<td>{site.rate}<tr><td>Pound<td>0.77</table>",
                     "/list": "<h1>Customers</h1><ul>" + "".join(f"<li>{html.escape(c['name'])} <button aria-label='Delete {html.escape(c['name'])}'>x</button></li>" for c in site.saved) + "</ul>",
                 }
+                if path == "/facts":
+                    name = parse_qs(urlparse(self.path).query).get("q", [""])[0]
+                    return self.page(f"<form><label>Town <input name=q></label></form><h1>{html.escape(name)}</h1><table><tr><th scope=row>Elevation</th><td>34 m</td></tr>{FACTS.get(name, '')}</table>")
                 if path in TOWNS:
                     return self.page(TOWNS[path])
                 self.page(pages.get(path, "nothing here"), 200 if path in pages else 404)
