@@ -19,7 +19,7 @@ export function Field({ label, hint, children }: { label: string; hint?: string;
 export function Answer({ id, value, set, options = [], hint, label }: { id: string; value: string; set: (value: string) => void; options?: string[]; hint: string; label?: string }) {
   const t = useText(), box = options.join() === 'yes,no', [own, setOwn] = useState(!!value && !options.includes(value));
   if (options.length < 2 || own) return <input id={id} value={value} placeholder={hint} onChange={e => set(e.target.value)} autoComplete="off" aria-label={label} autoFocus={own && !value} />;
-  return <select id={id} value={value} aria-label={label} className={value ? '' : 'empty'} onChange={e => { if (e.target.value === '\n') { set(''); setOwn(true); } else set(e.target.value); }}>
+  return <select id={id} value={value} aria-label={label} className={value ? '' : 'unset'} onChange={e => { if (e.target.value === '\n') { set(''); setOwn(true); } else set(e.target.value); }}>
     <option value="" disabled>{hint || t('answer.choose')}</option>{options.map((o, n) => <option key={n} value={o}>{box ? t(o === 'yes' ? 'card.yes' : 'card.no') : o}</option>)}{!box && <option value={'\n'}>{t('answer.other')}</option>}</select>;
 }
 export function Switch({ on, set, label, hint, id }: { on: boolean; set: (on: boolean) => void; label: string; hint?: string; id: string }) {

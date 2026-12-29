@@ -150,18 +150,27 @@ const said = (i: FlowType['inputs'][number], t: T) => i.options?.join() === 'yes
 function Once({ flow, now, busy }: { flow: FlowType; now?: Going; busy: boolean }) {
   const t = useText(), { run, stop, clear, bridge } = useStore();
   const [given, setGiven] = useState<Record<string, string>>(() => Object.fromEntries(flow.inputs.map(i => [i.name, flow.acts ? '' : text(i.example)]))), [show, setShow] = useState(false);
-  const missing = flow.inputs.find(i => !given[i.name]?.trim());
+  // An empty field is asked about once. It may stay empty when the person says so with a second press, but not a choice or a list, and not all of them.
+  const [sure, setSure] = useState(false), empty = flow.inputs.filter(i => !given[i.name]?.trim()), must = empty.some(i => i.list || i.options?.length) || empty.length === flow.inputs.length && !!empty.length;
+  const start = () => {
+    if (busy) return;
+    if (empty.length && (must || !sure)) { setSure(!must); document.getElementById(`in-${empty[0].name}`)?.focus(); setAsked(true); return; }
+    setAsked(false); setSure(false); void run(flow, given, show);
+  };
+  const [asked, setAsked] = useState(false), last = flow.acts && empty.length > 0 && flow.inputs.every(i => text(i.example));
   return (
-    <form className="panel" onSubmit={e => { e.preventDefault(); if (!busy && !missing) void run(flow, given, show); }}>
+    <form className="panel" onSubmit={e => { e.preventDefault(); start(); }}>
       {now?.ended ? <Ended run={now.ended} flow={flow} clear={() => clear(flow.name)} /> : null}
       {flow.inputs.map(i => <Field key={i.name} label={i.label || plain(i.name)} hint={i.list ? t('flow.list') : undefined}>
         {i.list ? <textarea id={`in-${i.name}`} rows={3} value={given[i.name] || ''} placeholder={text(i.example)} onChange={e => setGiven({ ...given, [i.name]: e.target.value })} />
           : <Answer id={`in-${i.name}`} value={given[i.name] || ''} options={i.options} hint={i.example ? t('flow.example', { value: said(i, t) }) : ''} set={v => setGiven({ ...given, [i.name]: v })} />}</Field>)}
+      {last && <button type="button" className="link" onClick={() => setGiven(Object.fromEntries(flow.inputs.map(i => [i.name, given[i.name]?.trim() ? given[i.name] : text(i.example)])))}>{t('flow.last')}</button>}
       {!flow.inputs.length && <p className="quiet">{t('flow.empty')}</p>}
       <Again flow={flow} />
       {bridge.surface === 'desktop' && <Switch id="show" on={show} set={setShow} label={t('flow.watch')} />}
       {busy ? <Button look="main" className="wide" onClick={() => now && stop(now.run)}><Square size={16} />{t('flow.stop')}</Button>
-        : <Button type="submit" look="main" className="wide" disabled={!!missing}><Play size={17} />{t('flow.run')}</Button>}
+        : <div className="wide">{asked && empty.length > 0 && <p className="note" role="alert">{t(must ? 'flow.fill' : 'flow.fill.or', { fields: empty.map(i => i.label || plain(i.name)).join(', ') })}</p>}
+          <Button type="submit" look="main" className="wide"><Play size={17} />{t('flow.run')}</Button></div>}
       {bridge.surface === 'web' && <p className="quiet">{t('web.table')}</p>}
     </form>
   );
