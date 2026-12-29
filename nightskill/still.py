@@ -22,7 +22,7 @@ def watch(context: Any) -> None:
     if context in _open:
         return
     asked = _open[context] = set()
-    context.on("request", lambda r: asked.add(r) if r.resource_type not in ("image", "media", "font", "eventsource", "websocket", "ping") else None)
+    context.on("request", lambda r: asked.add(r) if r.resource_type in ("document", "xhr", "fetch") else None)  # the script of a worker never ends
     context.on("requestfinished", asked.discard)
     context.on("requestfailed", asked.discard)
 
