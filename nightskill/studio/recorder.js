@@ -246,5 +246,7 @@
       }, true);
     }
   }
-  if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', bar); else bar();
+  // The browser offers to translate a page in another language. The buttons would then have names that the site itself does not know.
+  const asItIs = () => { const meta = document.createElement('meta'); meta.name = 'google'; meta.content = 'notranslate'; document.head?.append(meta); };
+  if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', () => { asItIs(); bar(); }); else { asItIs(); bar(); }
 })();
