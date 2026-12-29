@@ -25,6 +25,7 @@ from nightskill.js_steps import Call, NotUnderstood, Regex, parse, texts
 HOLE = re.compile(r"<<\s*([\w.]+)\s*(?:\|\s*(\w+)\s*)?>>")
 WAIT_S = 12.0  # for a control or a text to show
 LEADS_S = 3.0  # for a control that may not be needed
+SAID_S = 4.0  # for a list to come after all, when the site says that it has nothing
 READY_S = 5.0  # for a page's own code, before the first click or key in it
 MOMENT_S = 1.2  # a slow job's pause
 FILTERS: dict[str, Callable[[str], str]] = {
@@ -793,7 +794,7 @@ async def _read(page: Any, line: str, got: Any, read: dict[str, Any], values: di
             left = left_out(text, read, values)
             if not left or time.monotonic() > whole:
                 return found, left
-        if time.monotonic() > until:
+        if time.monotonic() > (until - WAIT_S + SAID_S if settled and nothing(text) else until):
             gone, none = absent(text, read, values), nothing(text)
             exc = _stopped((f"the site says {json.dumps(none, ensure_ascii=False)}, so the page " if none else
                             f"the page does not show {json.dumps(gone, ensure_ascii=False)} anywhere, so it " if gone else "the page ")

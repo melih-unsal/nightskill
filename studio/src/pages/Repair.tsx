@@ -8,9 +8,10 @@ import { pieces } from '../words';
 import { count } from '../analytics';
 import type { Flow, Look } from '../types';
 
-// Which questions were answered with "Not now". They are asked again when the app starts, or with the button in the flow.
-let later: string[] = [];
-const listeners = new Set<() => void>(), set = (all: string[]) => { later = all; listeners.forEach(tell => tell()); };
+// Which questions were answered with "Not now". The button in the flow asks them again.
+const KEPT = 'ns.later', kept = () => { try { return JSON.parse(localStorage.getItem(KEPT) || '[]') as string[]; } catch { return []; } };
+let later: string[] = kept();
+const listeners = new Set<() => void>(), set = (all: string[]) => { later = all.slice(-50); try { localStorage.setItem(KEPT, JSON.stringify(later)); } catch { /* asked again at the next start */ } listeners.forEach(tell => tell()); };
 export const show = (id: string) => set(later.filter(x => x !== id));
 
 /** What a step was called, with the name of a field where a value goes. */
