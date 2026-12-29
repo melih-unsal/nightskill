@@ -184,12 +184,15 @@ function Once({ flow, now, busy }: { flow: FlowType; now?: Going; busy: boolean 
       <Again flow={flow} />
       {bridge.surface === 'desktop' && <Switch id="show" on={show} set={setShow} label={t('flow.watch')} />}
       {busy ? <Button look="main" className="wide" onClick={() => now && stop(now.run)}><Square size={16} />{t('flow.stop')}</Button>
-        : <div className="wide">{asked && empty.length > 0 && <p className="note" role="alert">{t(must ? 'flow.fill' : 'flow.fill.or', { fields: empty.map(i => i.label || plain(i.name)).join(', ') })}</p>}
+        : <div className="wide">{asked && empty.length > 0 && <p className="note" role="alert">{t(must ? 'flow.fill' : 'flow.fill.or', { fields: names(empty) })}</p>}
           <Button type="submit" look="main" className="wide"><Play size={17} />{t('flow.run')}</Button></div>}
       {bridge.surface === 'web' && <p className="quiet">{t('web.table')}</p>}
     </form>
   );
 }
+
+/** What is still to fill in, by name. Of many only the first ones. */
+const names = (of: FlowType['inputs']) => of.slice(0, 4).map(i => i.label || plain(i.name)).join(', ') + (of.length > 4 ? ` +${of.length - 4}` : '');
 
 function Rows({ flow, now, busy, table, setTable }: { flow: FlowType; now?: Going; busy: boolean; table: Table | null; setTable: (t: Table | null) => void }) {
   const t = useText(), { bridge, table: run, stop, clear } = useStore(), [error, setError] = useState(''), [columns, setColumns] = useState<Record<string, string>>({ ...table?.guess, ...table?.match }), [fixed, setFixed] = useState<Record<string, string>>(table?.fixed || {});
@@ -249,10 +252,10 @@ function Rows({ flow, now, busy, table, setTable }: { flow: FlowType; now?: Goin
       <Again flow={flow} />
       {empty.length > 0 && <Switch id="blanks" on={blanks} set={is => { setBlanks(is); setTable({ ...table, blanks: is }); }} label={t('table.blanks')} hint={t(blanks ? 'table.blanks.on' : 'table.blanks.off', { columns: empty.map(c => `${c} (${table.empty![c]})`).join(', ') })} />}
       {!busy && !now?.ended && flow.inputs.some(i => isGuess(i.name)) && <p className="note">{t('table.check')}</p>}
-      {!busy && missing && !thinking && <p className="note">{t('table.open', { fields: open.map(i => i.label || plain(i.name)).join(', ') })}</p>}
-      {busy ? <Button look="main" className="wide" onClick={() => now && stop(now.run)}><Square size={16} />{t('flow.stop')}</Button> : <div className="buttons go">
+      {busy ? <Button look="main" className="wide" onClick={() => now && stop(now.run)}><Square size={16} />{t('flow.stop')}</Button> : <div className="wide">
+        {missing && !thinking && <p className="note">{t('table.open', { fields: names(open) })}</p>}<div className="buttons go">
         <Button look="main" disabled={missing || !left} onClick={() => start()}><Play size={17} />{left ? t('table.run', { n: left }) : t('table.all')}</Button>
-        <Button disabled={missing || !left} onClick={() => start(1)}>{t('table.first')}</Button></div>}
+        {left > 1 && <Button disabled={missing} onClick={() => start(1)}>{t('table.first')}</Button>}</div></div>}
     </div>
   );
 }
@@ -276,7 +279,7 @@ function Times({ flow, all, set, table }: { flow: FlowType; all: Schedule[]; set
       {table && <Tabs label={t('schedule.values')} all={[['rows', t('schedule.table', { name: table.name })], ['same', t('schedule.same')]]} now={rows ? 'rows' : 'same'} set={k => setRows(k === 'rows')} />}
       {flow.inputs.length > 0 && <p className="quiet">{t(!table ? 'schedule.pick' : !rows ? 'schedule.same' : ready ? 'schedule.table.sub' : 'problem.columns')}</p>}
       {!rows && flow.inputs.map(i => <Field key={i.name} label={i.label || plain(i.name)}><Answer id={`at-${i.name}`} value={given[i.name] || ''} options={i.options} hint="" set={v => setGiven({ ...given, [i.name]: v })} /></Field>)}
-      {(!on.length || (!rows && open.length > 0)) && <p className="note">{!on.length ? t('schedule.days') : t('flow.fill', { fields: open.map(i => i.label || plain(i.name)).join(', ') })}</p>}
+      {(!on.length || (!rows && open.length > 0)) && <p className="note">{!on.length ? t('schedule.days') : t('flow.fill', { fields: names(open) })}</p>}
       <Button look="main" className="wide" disabled={!at || !on.length || (rows ? !ready : open.length > 0)} onClick={async () => { if (await send('schedule.put', { at, days: on, ...(rows ? { table: table!.path, columns: Object.fromEntries(Object.entries(matched).filter(([, c]) => c)), given: table!.fixed || {}, blanks: !!table!.blanks } : { given }) })) count('schedule_set', { days: on.length }); }}>{t('schedule.add')}</Button>
       <p className="quiet">{t('schedule.note')}</p>
     </div>
