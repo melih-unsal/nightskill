@@ -130,12 +130,18 @@ orders, hours and people, payments and invoices. Teach the app once how to enter
 - **What you want to enter:** the list with the new values.
 - **Where it belongs:** the list that you exported from your program or your site.
 
-![Rows that a person looks at: each has the products that it can be for as buttons](screenshots/app-match.png)
+![Rows that a person looks at, in groups: which product it is, and whether a new price is right. Each button says what becomes of the price](screenshots/app-match.png)
 
 The app finds the columns that both lists share, by their names and by what is in them. You can change them under **Columns that say the same**. Then it goes through the rows:
 
 - **Sure:** a number, an email, a phone number or a whole name is the same, only one row has it, and nothing else speaks against it. `CHOAK001` is also `CH-OAK-001`, and "Park, Ada" is also "Ada Park". You can open the list and take some out.
 - **Please look at these:** the number is of one row and the name of another, two rows fit, or a name is almost the same. You see what fits and click on the right one, or leave the row out.
+
+The rows that wait are in groups, because each needs something else from you: **Which one is it?**, **Is the new value right?**, **Is it in already?** and **Not in the second list**.
+When both lists have a price, each choice says what becomes of it, such as "New price: 297.00 becomes 3086.20 (+939.1%)".
+
+**A big change.** A row can be the right one and its price wrong: a comma in the wrong place, or the price of a whole pack. From 40% more or less, the app asks you first. You can
+change the number, or switch it off, under **Ask me about a big change of**. Prices and amounts are looked at by themselves. A stock or the hours go up and down, so there you switch it on.
 
 It makes a normal table of it. You see it, try the first row, and run the rest. What was there before, such as the old price, is in the table under the name of
 its file, and the app never chooses it for a field by itself. A row that this flow entered is left out when next week's list has it too, unless you switch on **Enter them once more**. One that
@@ -150,11 +156,12 @@ Match the lists once and make the table. Then open **Schedule** and choose the t
 that are new and sure, and leaves the others to you:
 
 - **Rows that wait for you** stands on the flow, and the computer shows a message when there are new ones. **Look at them** opens the two lists where a person has to choose. **Leave them out** and the app does not ask about these rows again.
+- When nobody looks for two days, the computer says it again, and then every two days. The flow shows since when the first row waits.
 - Save the new lists under the same names in the same folder. A file that is not there, or that has lost a column, is told as a run that did not work.
 - What went in before does not go in again, also when a column that the flow does not use, such as a status, has changed. A price that changed goes in. Rows that you took out stay out.
 - What this app did not enter itself, it does not know. If you also enter some rows by hand, take them out of the list.
 
-![Three rows of a price list wait for a person after the app entered the others by itself](screenshots/app-waiting.png)
+![Four rows of a price list wait for a person after the app entered the others by itself](screenshots/app-waiting.png)
 
 In this run the first list had 12 prices. It grew to 42 lines, and at 08:14 the app entered 27 new prices by itself in 110 seconds and asked about 3. One of these had the number of another
 desk and took one click, and two are not in the shop. All 40 prices were compared with the database, and all are right. It is real, in Odoo Community with a made-up company, cut, and sped up
