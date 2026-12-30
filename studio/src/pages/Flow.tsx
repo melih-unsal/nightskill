@@ -86,7 +86,7 @@ export function Ended({ run, flow, clear }: { run: Run; flow: FlowType; clear?: 
   const kind = run.problem || 'other', [waiting, setWaiting] = useState(false);
   const again = run.reopened, wrong = again && typeof again.wrong === 'number' ? again.wrong : 0, good = run.status === 'done' || run.status === 'partly', differs = kind === 'differs' && run.status === 'unsure';
   const all = rows ? Object.values(rows).reduce((a, b) => a + b, 0) : 0, unsure = Math.max(0, (rows?.unsure || 0) - wrong);
-  const box = useRef<HTMLDivElement>(null);
+  const asked = clear && unsure > 0 && last?.command === 'table.run', box = useRef<HTMLDivElement>(null);
   useEffect(() => { if (clear) box.current?.scrollIntoView?.({ block: 'nearest', behavior: 'smooth' }); }, [run.id]);  // the button that started it can be far below
   return (
     <div ref={box} className={`ended ${wrong ? 'unsure' : kind === 'nologin' ? 'partly' : run.status}`} role="status">
@@ -99,11 +99,12 @@ export function Ended({ run, flow, clear }: { run: Run; flow: FlowType; clear?: 
       {rows && (!wrong || (rows.done || 0) + wrong !== all) && <p>{t('run.rows', { done: rows.done || 0, all })}</p>}
       {again && <Compared of={again} flow={flow} clear={clear} />}
       {unsure > 0 && <p>{t('table.unsure', { n: unsure })}</p>}
-      {!!run.missed?.length && <ul>{run.missed.slice(0, 5).map(m => <li key={m.row}><b>{m.name || t('reopen.row', { row: m.row })}</b><span>{m.name && `${t('reopen.row', { row: m.row })}. `}{m.empty ? t('table.missed.empty', { field: m.empty }) : m.what ? t(`problem.${m.problem}`, { what: m.what }) : ['missing', 'answer', 'offline', 'busy', 'broken', 'blocked'].includes(m.problem || '') ? problemText(m.problem, t) : m.detail}</span></li>)}</ul>}
+      {asked && <Unsure run={run} flow={flow} how={last.more} />}
+      {!!run.missed?.length && <ul>{run.missed.filter(m => !(asked && m.unsure && m.problem !== 'differs')).slice(0, 5).map(m => <li key={m.row}><b>{m.name || t('reopen.row', { row: m.row })}</b><span>{m.name && `${t('reopen.row', { row: m.row })}. `}{m.empty ? t('table.missed.empty', { field: m.empty }) : m.what ? t(`problem.${m.problem}`, { what: m.what }) : ['missing', 'answer', 'offline', 'busy', 'broken', 'blocked'].includes(m.problem || '') ? problemText(m.problem, t) : m.detail}</span></li>)}</ul>}
       {!!run.missed && all - (rows?.done || 0) > Math.min(5, run.missed.length) && <p>{t('reopen.rows.more', { n: all - (rows?.done || 0) - Math.min(5, run.missed.length) })}</p>}
       {run.result && bridge.surface === 'desktop' && <Button onClick={() => window.nightskill!.open(run.result!)}><FileSpreadsheet size={16} />{t('table.result')}</Button>}
       {run.result && bridge.surface === 'demo' && <p className="file"><FileSpreadsheet size={16} />{run.result}</p>}
-      {clear && run.status === 'stopped' && flow.acts && !rows && <p>{t(flow.cards.slice(0, flow.cards.findIndex(c => c.id === run.card) + 1).some(c => c.sends) ? 'run.halfway' : 'run.before')}</p>}
+      {clear && run.status === 'stopped' && flow.acts && !rows && <p>{t(run.sent || flow.cards.slice(0, flow.cards.findIndex(c => c.id === run.card) + 1).some(c => c.sends) ? 'run.halfway' : 'run.before')}</p>}
       {!good && run.status !== 'stopped' && <>
         {!(differs && again) && <p>{run.what ? t(`problem.${kind}`, { what: run.what }) : clear && flow.repair ? t(flow.repair.kind === 'answer' ? 'answer.why' : 'repair.why') : problemText(kind, t)}</p>}{run.status === 'unsure' && !differs && <p>{t('run.look')}</p>}
         {clear && ['nologin', 'wronglogin'].includes(kind) && bridge.surface !== 'web' && <LoginForm site={flow.site} clear={clear} />}
@@ -129,6 +130,17 @@ function LoginForm({ site, clear }: { site: string; clear: () => void }) {
     <Field label={t('login.user')}><input id="login-user" value={user} autoComplete="off" spellCheck={false} onChange={e => setUser(e.target.value)} /></Field>
     <Field label={t('login.password')} hint={t('login.kept')}><input id="login-password" type="password" value={password} autoComplete="off" onChange={e => setPassword(e.target.value)} /></Field>
     <Button look="main" disabled={!ready} onClick={save}>{t('login.save')}</Button></div>;
+}
+
+/** Rows that may be on the site already. Only a person can look: they tick those that are not there, and no other row runs. */
+function Unsure({ run, flow, how }: { run: Run; flow: FlowType; how: Record<string, unknown> }) {
+  const t = useText(), { table } = useStore(), rows = (run.missed || []).filter(m => m.unsure && m.problem !== 'differs'), [gone, setGone] = useState<number[]>([]);
+  if (!rows.length) return null;
+  return (
+    <fieldset className="unsure"><legend>{t('unsure.which')}</legend>
+      {rows.map(m => <label key={m.row}><input type="checkbox" checked={gone.includes(m.row)} onChange={e => setGone(e.target.checked ? [...gone, m.row] : gone.filter(r => r !== m.row))} /><span>{m.name && <b>{m.name}</b>} {t('reopen.row', { row: m.row })}</span></label>)}
+      <Button onClick={() => void table(flow, { ...how, again: false, limit: 0, only: gone, there: rows.map(m => m.row).filter(r => !gone.includes(r)) })}>{gone.length ? t(gone.length < rows.length ? 'unsure.some' : 'unsure.run', { n: gone.length }) : t('unsure.there')}</Button>
+    </fieldset>);
 }
 
 /** What a record looked like when it was opened again after saving. */

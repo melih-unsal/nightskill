@@ -373,3 +373,21 @@ async def test_the_result_file_can_be_filled_in_and_given_again(app, site, home,
     ran = await app.ask("table.run", flow="add-a-customer", path=str(result), columns=looked["match"])
     assert ran["now"] == 1 and [c["name"] for c in site.saved] == ["Bo Lee", "Di Fox"], "nobody is entered twice"
     assert Path(ran["result"]).name == "leads - add-a-customer (2).csv" and Path(ran["result"]).read_text(encoding="utf-8-sig").count(",done,") == 2
+
+
+@pytest.mark.usefixtures("chromium")
+async def test_of_the_rows_nobody_was_sure_about_only_those_that_a_person_missed_run_again(app, site, home):
+    saved(site)
+    table = home / "leads.csv"
+    table.write_text("Name,E-mail\nBo Lee,bo@example.com\nCy Roe,cy@example.com\nDi Fox,di@example.com\nEd Poe,ed@example.com\n")
+    how = {"flow": "add-a-customer", "path": str(table), "columns": {"name": "Name", "email": "E-mail"}}
+    _, _, ready, journal = runs.plan(W.load("add-a-customer"), table, how["columns"], {})
+    with journal:
+        for row in ready[:3]:
+            journal.note(row, "unsure", "it broke off")
+    ran = await app.ask("table.run", **how)
+    assert [c["name"] for c in site.saved] == ["Ed Poe"] and ran["rows"] == {"unsure": 3, "done": 1} and [m["row"] for m in ran["missed"] if m["unsure"]] == [1, 2, 3]
+    ran = await app.ask("table.run", **how, only=[2], there=[1])
+    assert [c["name"] for c in site.saved] == ["Ed Poe", "Cy Roe"] and ran["rows"] == {"done": 3, "unsure": 1}
+    ran = await app.ask("table.run", **how, only=[], there=[3])
+    assert len(site.saved) == 2 and ran["rows"] == {"done": 4} and ran["status"] == "done"

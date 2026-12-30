@@ -180,9 +180,9 @@ class Runner:
         except asyncio.CancelledError:
             if not task.cancelled():
                 raise
-            entry |= {"status": "stopped", "card": last[0]}
+            entry |= {"status": "stopped", "card": last[0], **({"sent": True} if eye.went else {})}
         except Exception as exc:  # noqa: BLE001 - no browser, or it was closed: the person hears it, the engine goes on
-            entry |= {"status": "failed", "problem": kind_of(exc), "detail": str(exc).splitlines()[0][:1000], "card": last[0]}
+            entry |= {"status": "unsure" if eye.went else "failed", "problem": kind_of(exc), "detail": str(exc).splitlines()[0][:1000], "card": last[0]}
         finally:
             self.now.pop(run, None)
         if seen:
@@ -193,9 +193,11 @@ class Runner:
         return entry
 
     async def table(self, job: W.WebJob, path: Path, columns: dict[str, str], fixed: dict[str, str], blanks: bool = False, again: bool = False,
-                    unsure: bool = False, by: str = "you", show: bool = False, run: str = "", limit: int = 0, skip: int = 0) -> dict[str, Any]:
+                    unsure: bool = False, by: str = "you", show: bool = False, run: str = "", limit: int = 0, skip: int = 0,
+                    only: list[int] | None = None, there: list[int] | None = None) -> dict[str, Any]:
         """Once for each row. `columns`: {input: column}. A row that is done stays done when the table runs again, unless `again`.
-        `skip`: so many rows at the top were done before in another way."""
+        `skip`: so many rows at the top were done before in another way. For the rows that nobody was sure about, after a person looked at
+        the site: those of `there` are done, and of the table only those of `only` run."""
         run = run or uuid.uuid4().hex[:12]
         names, rows, ready, journal = plan(job, path, columns, fixed, blanks)
         if by == "you" and columns:
@@ -210,7 +212,12 @@ class Runner:
         practice.wanted(job.steps[0] if job.steps else "")
         browser = W.Browser(headless=not show, one_window=True)
         _before(ready, [n < skip or was and not again for n, was in enumerate(table_of(path)[2])], journal)
-        left = T.todo(ready, journal, unsure, limit)
+        if there:
+            with journal:
+                for r in ready:
+                    if r.line in there and journal.status(r) == "unsure":
+                        journal.note(r, "done", "it was on the site")
+        left = T.todo(ready, journal, unsure, limit) if only is None else [r for r in T.todo(ready, journal, True) if r.line in only]
         broken, now, mended, compared = [None], [job], [], {"same": 0, "unseen": 0, "wrong": 0, "fields": {}, "rows": []}  # the page of a step that did not work, the flow as repaired by now, and what was repaired
 
         class InHere:
@@ -233,14 +240,14 @@ class Runner:
                     return {"status": "done", "result": result, "detail": reopen.line(seen)}
                 except W.WebJobError as exc:
                     broken[0] = eye.seen or broken[0]
-                    if kind_of(exc) in ("nologin", "wronglogin", "login"):  # the next rows would end the same way, and a site locks an account after a few tries
+                    if kind_of(exc) in ("nologin", "wronglogin", "login") and not exc.sent:  # the next rows would end the same way, and a site locks an account after a few tries
                         return {"status": "stop", "detail": str(exc)}
                     return {"status": W.row_failed(job, exc) if hasattr(exc, "at") else "failed", "detail": str(exc)}
                 except TimeoutError:
                     done.cancel()
                     return {"status": "unsure", "detail": f"it took longer than {T.ROW_S:.0f} seconds and was stopped"}
                 except Exception as exc:  # noqa: BLE001 - no browser: the next rows would end the same way
-                    return {"status": "stop", "detail": str(exc).splitlines()[0]}
+                    return {"status": "unsure" if eye.went else "stop", "detail": str(exc).splitlines()[0]}
                 finally:
                     now[0] = replace(now[0], reopen=mine.reopen)
                     if seen:
@@ -274,7 +281,7 @@ class Runner:
             for r, status, detail, _ in T.outcome(ready, journal):
                 counts[status] = counts.get(status, 0) + 1
                 if status != "done" and detail and len(missed) < SHOWN:
-                    missed.append({"row": r.line, "name": next((v for v in rows[r.line - 1].values() if v), "")[:120], "detail": detail[:300],
+                    missed.append({"row": r.line, "name": next((v for v in rows[r.line - 1].values() if v), "")[:120], "detail": detail[:300], **({"unsure": True} if status == "unsure" else {}),
                                    **({"empty": r.problem.removesuffix(" is empty")} if r.problem.endswith(" is empty") else {"problem": kind_of(W.WebJobError(detail)), **what_of(detail)})})
             entry |= {"rows": counts, "now": report.ran, "result": str(result)}
             if missed:
