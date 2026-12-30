@@ -44,10 +44,28 @@ def _matches(domain: str, host: str) -> bool:
     return bool(d) and (host == d or host.endswith("." + d) or d.endswith("." + host))
 
 
+# Names under which other people have their sites: foo.co.uk and bar.co.uk are two sites, as are two pages of github.io.
+SHARED = {"co", "com", "org", "net", "edu", "gov", "gob", "gouv", "govt", "ac", "or", "ne", "go", "gen", "mil", "nom", "ltd", "plc", "sch",
+          "k12", "info", "biz", "web", "bel", "pol", "av", "dr", "name", "asso", "firm", "ind", "nic", "id", "me", "nhs", "police"}
+HOSTING = {"github.io", "gitlab.io", "vercel.app", "netlify.app", "web.app", "firebaseapp.com", "pages.dev", "workers.dev",
+           "herokuapp.com", "onrender.com", "fly.dev", "azurewebsites.net", "cloudfront.net", "amazonaws.com", "blogspot.com",
+           "appspot.com", "run.app", "ngrok.io", "ngrok-free.app", "ngrok.app", "trycloudflare.com", "odoo.com", "zendesk.com",
+           "myshopify.com", "sharepoint.com", "atlassian.net"}
+
+
+def site_of(host: str) -> str:
+    """The part of a host that belongs to one owner: bank.example of online.bank.example, shop.co.uk of www.shop.co.uk."""
+    parts = host.split(".")
+    if len(parts) < 3 or host.replace(".", "").isdigit() or ":" in host:
+        return host
+    shared = (len(parts[-1]) == 2 and parts[-2] in SHARED) or ".".join(parts[-2:]) in HOSTING
+    return ".".join(parts[-3 if shared else -2:])
+
+
 def for_site(state: dict[str, Any], url_or_host: str) -> dict[str, Any]:
     """Only what belongs to one site (and its parent and child domains) out of a whole browser's state."""
     host = host_of(url_or_host)
-    site = ".".join(host.split(".")[-2:]) if host.count(".") >= 1 else host  # bank.example of online.bank.example
+    site = site_of(host)
     cookies = [c for c in state.get("cookies", []) if _matches(c.get("domain", ""), host) or _matches(c.get("domain", ""), site)]
     origins = [o for o in state.get("origins", []) if _matches(host_of(o.get("origin", "")), site)]
     return {"cookies": cookies, "origins": origins}

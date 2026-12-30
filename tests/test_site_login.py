@@ -740,6 +740,29 @@ def test_a_password_is_not_typed_on_another_site_that_the_link_leads_to(store: P
     assert not _one_site("shop.co.uk", "other.co.uk") and not _one_site("10.0.0.1", "10.1.0.1")
 
 
+def test_a_password_stays_here_when_the_first_page_sends_you_to_another_site(store: Path) -> None:
+    credentials.save("https://shop.example", "ada", "s3cret")
+    there = {"stage": "login", "url": "https://shop-login.example.net/in"}
+    page = _Pages()
+    res = asyncio.run(login(page, "https://shop.example/", None, found=there))
+    assert not res["ok"] and page.fills == 0 and "shop-login.example.net asks to log in" in res["note"]
+
+    asked = []
+
+    async def ask(kind: str, payload: dict[str, Any]) -> dict[str, Any]:
+        asked.append(payload)
+        return {"username": "ada", "password": "other"}
+
+    async def solve() -> None:
+        return None
+
+    page = _Pages({"stage": "none"})
+    assert asyncio.run(login(page, "https://shop.example/", ask, found=there, solve=solve))["ok"] and page.fills == 1
+    assert asked[0]["host"] == "shop-login.example.net" and "another site" in asked[0]["reason"]
+    assert credentials.lookup("https://shop.example")["password"] == "s3cret"
+    assert credentials.lookup("https://shop-login.example.net")["password"] == "other"
+
+
 def test_a_generated_tool_logs_in_again_with_the_saved_login(store: Path, monkeypatch) -> None:
     from nightskill.agents import login as L
     from nightskill.runtime import ns_runtime as rt
@@ -772,3 +795,50 @@ def test_credentials_set_asks_for_what_is_missing(store: Path, monkeypatch) -> N
     out = CliRunner().invoke(cli.app, ["credentials", "set", "shop.example", "--user", "ada"])
     assert out.exit_code == 0 and "s3cret" not in out.output
     assert credentials.lookup("https://www.shop.example/") == {"username": "ada", "password": "s3cret"}
+
+
+def test_in_the_browser_a_password_does_not_follow_the_app_to_another_site(store: Path, chromium: None) -> None:
+    """The app's own first page sends the browser on, as an open redirect does. What the other site is sent is written down."""
+    import http.server
+    import threading
+
+    sent: list[str] = []
+
+    class Site(http.server.BaseHTTPRequestHandler):
+        def do_GET(self) -> None:  # noqa: N802
+            here = self.headers["Host"]
+            if here.startswith("shop.localhost"):
+                self.send_response(302)
+                self.send_header("Location", f"http://other.localhost:{here.rpartition(':')[2]}/login")
+                self.end_headers()
+                return
+            self.send_response(200)
+            self.send_header("content-type", "text/html")
+            self.end_headers()
+            self.wfile.write(b"<title>Sign in</title><form method=post><label>User name <input name=u></label>"
+                             b"<label>Password <input type=password name=p></label><button>Log in</button></form>")
+
+        def do_POST(self) -> None:  # noqa: N802
+            sent.append(self.rfile.read(int(self.headers["content-length"])).decode())
+            self.do_GET()
+
+        def log_message(self, *a: Any) -> None:
+            return None
+
+    srv = http.server.ThreadingHTTPServer(("127.0.0.1", 0), Site)
+    threading.Thread(target=srv.serve_forever, daemon=True).start()
+    url = f"http://shop.localhost:{srv.server_address[1]}/"
+    credentials.save(url, "ada", "s3cret")
+
+    async def go() -> dict[str, Any]:
+        drv = await _driver(url)
+        try:
+            return await login(drv, url, None)
+        finally:
+            await drv.close()
+
+    try:
+        res = asyncio.run(go())
+    finally:
+        srv.shutdown()
+    assert sent == [] and not res["ok"] and "other.localhost asks to log in" in res["note"]

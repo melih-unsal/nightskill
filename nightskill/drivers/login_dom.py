@@ -185,7 +185,7 @@ async def state(drv: Any) -> tuple[dict[str, Any], Any]:
         except Exception:  # noqa: BLE001 - a frame that is navigating
             continue
         if found and found.get("stage") != "none":
-            return found, frame
+            return {**found, "url": frame.url}, frame  # where the form is: a password goes only to the site it was saved for
         if found and found.get("door") and door is None:
             door = (found, frame)
     return door or ({"stage": "none"}, None)

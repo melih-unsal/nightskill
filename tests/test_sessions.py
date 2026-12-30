@@ -40,6 +40,20 @@ def test_only_the_sites_own_cookies_and_storage_are_kept() -> None:
     assert [o["origin"] for o in state["origins"]] == ["https://online.bank.example"]
 
 
+@pytest.mark.parametrize("host,site", [
+    ("online.bank.example", "bank.example"), ("www.shop.co.uk", "shop.co.uk"), ("shop.com.tr", "shop.com.tr"),
+    ("a.b.github.io", "b.github.io"), ("app.hey.io", "hey.io"), ("192.168.1.5", "192.168.1.5"), ("localhost", "localhost")])
+def test_the_part_of_a_name_that_one_owner_has(host: str, site: str) -> None:
+    assert sessions.site_of(host) == site
+
+
+def test_a_shop_in_the_uk_does_not_take_every_cookie_of_the_uk() -> None:
+    state = {"cookies": [{"name": n, "domain": d} for n, d in (("mine", ".shop.co.uk"), ("login", "id.shop.co.uk"), ("bank", ".bank.co.uk"))],
+             "origins": [{"origin": "https://bank.co.uk"}, {"origin": "https://id.shop.co.uk"}]}
+    kept = sessions.for_site(state, "https://www.shop.co.uk")
+    assert [c["name"] for c in kept["cookies"]] == ["mine", "login"] and kept["origins"] == [{"origin": "https://id.shop.co.uk"}]
+
+
 def test_a_session_file_is_readable_by_you_alone(store: Path) -> None:
     path = sessions.save("https://online.bank.example/x", {"cookies": [], "origins": []})
     assert path == store / "online.bank.example.json"
