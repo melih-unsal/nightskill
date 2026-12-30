@@ -20,6 +20,12 @@ import ns_runtime as rt  # noqa: E402
 import server  # noqa: E402
 
 
+def said(answer: object) -> object:
+    """What the tool returned, without the explanation of what it did."""
+    data = answer.data if answer.data is not None else (answer.content[0].text if answer.content else "")
+    return data["result"] if isinstance(data, dict) and "result" in data else data
+
+
 def records(output: object) -> list[dict]:
     """The records of an answer that is a list of them (a filtered table read as rows), else []."""
     data = output
@@ -63,14 +69,24 @@ async def test_espocrm_search_account_1():
     async with Client(server.mcp) as client:
         before = rt.read_before(server.APP, server.SPECS["espocrm_search_account"], {'name': 'Woodgrove'})
         result = await client.call_tool("espocrm_search_account", {'name': 'Woodgrove'})
-    output = result.data if result.data is not None else (result.content[0].text if result.content else "")
-    assert check(str(output), 'Woodgrove Bank', None), f"got {output!r}"
+    output = said(result)
+    assert check(str(output), 'Woodgrove Bank', None), f"got {output!r}" + (
+        ", the same as before it acted: what it clicked changed nothing there, so that control may do something "
+        "else (a toolbar 'Clear' that clears formatting); try another route, such as a key or a menu command"
+        if before is not None and str(before).strip() == str(output).strip() else "")
     assert before is None or str(before).strip() != str(output).strip(), (
         f"inconclusive: the tool read {output!r}, the same as before it acted, so the test cannot tell whether "
         "it did anything. Use args or a setup that make its effect show (the square root of 9, not of 0)")
-    async with Client(server.mcp) as client:
-        again = await client.call_tool("espocrm_search_account", {'name': 'Woodgrove'})
-    output = again.data if again.data is not None else (again.content[0].text if again.content else "")
+    try:
+        async with Client(server.mcp) as client:
+            again = await client.call_tool("espocrm_search_account", {'name': 'Woodgrove'})
+    except Exception as exc:  # noqa: BLE001
+        if rt.REFUSED in str(exc):
+            return  # it got as far as the first time, and the app says no to the same thing twice ("already exists")
+        raise
+    first, output = output, said(again)
+    if output != first and rt.refused_twice(output, {'name': 'Woodgrove'}):
+        return  # a web form that says so on the page ("Customer with this Email already exists.")
     assert check(str(output), 'Woodgrove Bank', None), (
         f"not repeatable: called again right after the first call it returned {output!r}. A tool must reach the "
         "state it needs with its own steps (close a dialog, clear an entry), not rely on a fresh app")
@@ -78,7 +94,7 @@ async def test_espocrm_search_account_1():
     try:
         async with Client(server.mcp) as client:
             other = await client.call_tool("espocrm_search_account", other_args)
-        other = other.data if other.data is not None else (other.content[0].text if other.content else "")
+        other = said(other)
     except Exception as exc:  # noqa: BLE001 - nothing found for the other input is a different answer
         other = f"error: {exc}"
     assert str(other).strip() != str(output).strip(), (
@@ -89,11 +105,18 @@ async def test_espocrm_list_cases_1():
     rt.reset_app(server.APP)
     async with Client(server.mcp) as client:
         result = await client.call_tool("espocrm_list_cases", {})
-    output = result.data if result.data is not None else (result.content[0].text if result.content else "")
+    output = said(result)
     assert check(str(output), 'Slow dashboard', None), f"got {output!r}"
-    async with Client(server.mcp) as client:
-        again = await client.call_tool("espocrm_list_cases", {})
-    output = again.data if again.data is not None else (again.content[0].text if again.content else "")
+    try:
+        async with Client(server.mcp) as client:
+            again = await client.call_tool("espocrm_list_cases", {})
+    except Exception as exc:  # noqa: BLE001
+        if rt.REFUSED in str(exc):
+            return  # it got as far as the first time, and the app says no to the same thing twice ("already exists")
+        raise
+    first, output = output, said(again)
+    if output != first and rt.refused_twice(output, {}):
+        return  # a web form that says so on the page ("Customer with this Email already exists.")
     assert check(str(output), 'Slow dashboard', None), (
         f"not repeatable: called again right after the first call it returned {output!r}. A tool must reach the "
         "state it needs with its own steps (close a dialog, clear an entry), not rely on a fresh app")
@@ -104,8 +127,11 @@ async def test_espocrm_open_account_1():
         await client.call_tool("espocrm_search_account", {'name': 'Woodgrove'})  # setup
         before = rt.read_before(server.APP, server.SPECS["espocrm_open_account"], {'account_name': 'Woodgrove Bank'})
         result = await client.call_tool("espocrm_open_account", {'account_name': 'Woodgrove Bank'})
-    output = result.data if result.data is not None else (result.content[0].text if result.content else "")
-    assert check(str(output), 'Woodgrove Bank', None), f"got {output!r}"
+    output = said(result)
+    assert check(str(output), 'Woodgrove Bank', None), f"got {output!r}" + (
+        ", the same as before it acted: what it clicked changed nothing there, so that control may do something "
+        "else (a toolbar 'Clear' that clears formatting); try another route, such as a key or a menu command"
+        if before is not None and str(before).strip() == str(output).strip() else "")
     assert before is None or str(before).strip() != str(output).strip(), (
         f"inconclusive: the tool read {output!r}, the same as before it acted, so the test cannot tell whether "
         "it did anything. Use args or a setup that make its effect show (the square root of 9, not of 0)")
@@ -114,11 +140,18 @@ async def test_espocrm_list_contacts_1():
     rt.reset_app(server.APP)
     async with Client(server.mcp) as client:
         result = await client.call_tool("espocrm_list_contacts", {})
-    output = result.data if result.data is not None else (result.content[0].text if result.content else "")
+    output = said(result)
     assert check(str(output), 'Lucas Silva', None), f"got {output!r}"
-    async with Client(server.mcp) as client:
-        again = await client.call_tool("espocrm_list_contacts", {})
-    output = again.data if again.data is not None else (again.content[0].text if again.content else "")
+    try:
+        async with Client(server.mcp) as client:
+            again = await client.call_tool("espocrm_list_contacts", {})
+    except Exception as exc:  # noqa: BLE001
+        if rt.REFUSED in str(exc):
+            return  # it got as far as the first time, and the app says no to the same thing twice ("already exists")
+        raise
+    first, output = output, said(again)
+    if output != first and rt.refused_twice(output, {}):
+        return  # a web form that says so on the page ("Customer with this Email already exists.")
     assert check(str(output), 'Lucas Silva', None), (
         f"not repeatable: called again right after the first call it returned {output!r}. A tool must reach the "
         "state it needs with its own steps (close a dialog, clear an entry), not rely on a fresh app")
@@ -127,11 +160,18 @@ async def test_espocrm_list_leads_1():
     rt.reset_app(server.APP)
     async with Client(server.mcp) as client:
         result = await client.call_tool("espocrm_list_leads", {})
-    output = result.data if result.data is not None else (result.content[0].text if result.content else "")
+    output = said(result)
     assert check(str(output), 'Test Lead', None), f"got {output!r}"
-    async with Client(server.mcp) as client:
-        again = await client.call_tool("espocrm_list_leads", {})
-    output = again.data if again.data is not None else (again.content[0].text if again.content else "")
+    try:
+        async with Client(server.mcp) as client:
+            again = await client.call_tool("espocrm_list_leads", {})
+    except Exception as exc:  # noqa: BLE001
+        if rt.REFUSED in str(exc):
+            return  # it got as far as the first time, and the app says no to the same thing twice ("already exists")
+        raise
+    first, output = output, said(again)
+    if output != first and rt.refused_twice(output, {}):
+        return  # a web form that says so on the page ("Customer with this Email already exists.")
     assert check(str(output), 'Test Lead', None), (
         f"not repeatable: called again right after the first call it returned {output!r}. A tool must reach the "
         "state it needs with its own steps (close a dialog, clear an entry), not rely on a fresh app")
@@ -141,14 +181,24 @@ async def test_espocrm_open_case_1():
     async with Client(server.mcp) as client:
         before = rt.read_before(server.APP, server.SPECS["espocrm_open_case"], {'case_name': 'Slow dashboard'})
         result = await client.call_tool("espocrm_open_case", {'case_name': 'Slow dashboard'})
-    output = result.data if result.data is not None else (result.content[0].text if result.content else "")
-    assert check(str(output), 'Woodgrove Bank', None), f"got {output!r}"
+    output = said(result)
+    assert check(str(output), 'Woodgrove Bank', None), f"got {output!r}" + (
+        ", the same as before it acted: what it clicked changed nothing there, so that control may do something "
+        "else (a toolbar 'Clear' that clears formatting); try another route, such as a key or a menu command"
+        if before is not None and str(before).strip() == str(output).strip() else "")
     assert before is None or str(before).strip() != str(output).strip(), (
         f"inconclusive: the tool read {output!r}, the same as before it acted, so the test cannot tell whether "
         "it did anything. Use args or a setup that make its effect show (the square root of 9, not of 0)")
-    async with Client(server.mcp) as client:
-        again = await client.call_tool("espocrm_open_case", {'case_name': 'Slow dashboard'})
-    output = again.data if again.data is not None else (again.content[0].text if again.content else "")
+    try:
+        async with Client(server.mcp) as client:
+            again = await client.call_tool("espocrm_open_case", {'case_name': 'Slow dashboard'})
+    except Exception as exc:  # noqa: BLE001
+        if rt.REFUSED in str(exc):
+            return  # it got as far as the first time, and the app says no to the same thing twice ("already exists")
+        raise
+    first, output = output, said(again)
+    if output != first and rt.refused_twice(output, {'case_name': 'Slow dashboard'}):
+        return  # a web form that says so on the page ("Customer with this Email already exists.")
     assert check(str(output), 'Woodgrove Bank', None), (
         f"not repeatable: called again right after the first call it returned {output!r}. A tool must reach the "
         "state it needs with its own steps (close a dialog, clear an entry), not rely on a fresh app")
@@ -158,14 +208,24 @@ async def test_espocrm_list_account_cases_1():
     async with Client(server.mcp) as client:
         before = rt.read_before(server.APP, server.SPECS["espocrm_list_account_cases"], {'account_name': 'Woodgrove Bank'})
         result = await client.call_tool("espocrm_list_account_cases", {'account_name': 'Woodgrove Bank'})
-    output = result.data if result.data is not None else (result.content[0].text if result.content else "")
-    assert check(str(output), 'Slow dashboard', None), f"got {output!r}"
+    output = said(result)
+    assert check(str(output), 'Slow dashboard', None), f"got {output!r}" + (
+        ", the same as before it acted: what it clicked changed nothing there, so that control may do something "
+        "else (a toolbar 'Clear' that clears formatting); try another route, such as a key or a menu command"
+        if before is not None and str(before).strip() == str(output).strip() else "")
     assert before is None or str(before).strip() != str(output).strip(), (
         f"inconclusive: the tool read {output!r}, the same as before it acted, so the test cannot tell whether "
         "it did anything. Use args or a setup that make its effect show (the square root of 9, not of 0)")
-    async with Client(server.mcp) as client:
-        again = await client.call_tool("espocrm_list_account_cases", {'account_name': 'Woodgrove Bank'})
-    output = again.data if again.data is not None else (again.content[0].text if again.content else "")
+    try:
+        async with Client(server.mcp) as client:
+            again = await client.call_tool("espocrm_list_account_cases", {'account_name': 'Woodgrove Bank'})
+    except Exception as exc:  # noqa: BLE001
+        if rt.REFUSED in str(exc):
+            return  # it got as far as the first time, and the app says no to the same thing twice ("already exists")
+        raise
+    first, output = output, said(again)
+    if output != first and rt.refused_twice(output, {'account_name': 'Woodgrove Bank'}):
+        return  # a web form that says so on the page ("Customer with this Email already exists.")
     assert check(str(output), 'Slow dashboard', None), (
         f"not repeatable: called again right after the first call it returned {output!r}. A tool must reach the "
         "state it needs with its own steps (close a dialog, clear an entry), not rely on a fresh app")
@@ -173,7 +233,7 @@ async def test_espocrm_list_account_cases_1():
     try:
         async with Client(server.mcp) as client:
             other = await client.call_tool("espocrm_list_account_cases", other_args)
-        other = other.data if other.data is not None else (other.content[0].text if other.content else "")
+        other = said(other)
     except Exception as exc:  # noqa: BLE001 - nothing found for the other input is a different answer
         other = f"error: {exc}"
     assert str(other).strip() != str(output).strip(), (
@@ -182,7 +242,7 @@ async def test_espocrm_list_account_cases_1():
     mine, theirs = 'Woodgrove Bank', 'Proseware Media'
     async with Client(server.mcp) as client:  # back to the first option, right after the other one
         back = await client.call_tool("espocrm_list_account_cases", args)
-    back = back.data if back.data is not None else (back.content[0].text if back.content else "")
+    back = said(back)
     for answer in (output, back):
         wrong = leaked(answer, mine, theirs)
         assert not wrong, (
@@ -195,14 +255,24 @@ async def test_espocrm_sort_opportunities_by_stage_1():
     async with Client(server.mcp) as client:
         before = rt.read_before(server.APP, server.SPECS["espocrm_sort_opportunities_by_stage"], {})
         result = await client.call_tool("espocrm_sort_opportunities_by_stage", {})
-    output = result.data if result.data is not None else (result.content[0].text if result.content else "")
-    assert check(str(output), 'Northwind renewal 2027', None), f"got {output!r}"
+    output = said(result)
+    assert check(str(output), 'Northwind renewal 2027', None), f"got {output!r}" + (
+        ", the same as before it acted: what it clicked changed nothing there, so that control may do something "
+        "else (a toolbar 'Clear' that clears formatting); try another route, such as a key or a menu command"
+        if before is not None and str(before).strip() == str(output).strip() else "")
     assert before is None or str(before).strip() != str(output).strip(), (
         f"inconclusive: the tool read {output!r}, the same as before it acted, so the test cannot tell whether "
         "it did anything. Use args or a setup that make its effect show (the square root of 9, not of 0)")
-    async with Client(server.mcp) as client:
-        again = await client.call_tool("espocrm_sort_opportunities_by_stage", {})
-    output = again.data if again.data is not None else (again.content[0].text if again.content else "")
+    try:
+        async with Client(server.mcp) as client:
+            again = await client.call_tool("espocrm_sort_opportunities_by_stage", {})
+    except Exception as exc:  # noqa: BLE001
+        if rt.REFUSED in str(exc):
+            return  # it got as far as the first time, and the app says no to the same thing twice ("already exists")
+        raise
+    first, output = output, said(again)
+    if output != first and rt.refused_twice(output, {}):
+        return  # a web form that says so on the page ("Customer with this Email already exists.")
     assert check(str(output), 'Northwind renewal 2027', None), (
         f"not repeatable: called again right after the first call it returned {output!r}. A tool must reach the "
         "state it needs with its own steps (close a dialog, clear an entry), not rely on a fresh app")
@@ -211,11 +281,18 @@ async def test_espocrm_list_accounts_1():
     rt.reset_app(server.APP)
     async with Client(server.mcp) as client:
         result = await client.call_tool("espocrm_list_accounts", {})
-    output = result.data if result.data is not None else (result.content[0].text if result.content else "")
+    output = said(result)
     assert check(str(output), 'Woodgrove Bank', None), f"got {output!r}"
-    async with Client(server.mcp) as client:
-        again = await client.call_tool("espocrm_list_accounts", {})
-    output = again.data if again.data is not None else (again.content[0].text if again.content else "")
+    try:
+        async with Client(server.mcp) as client:
+            again = await client.call_tool("espocrm_list_accounts", {})
+    except Exception as exc:  # noqa: BLE001
+        if rt.REFUSED in str(exc):
+            return  # it got as far as the first time, and the app says no to the same thing twice ("already exists")
+        raise
+    first, output = output, said(again)
+    if output != first and rt.refused_twice(output, {}):
+        return  # a web form that says so on the page ("Customer with this Email already exists.")
     assert check(str(output), 'Woodgrove Bank', None), (
         f"not repeatable: called again right after the first call it returned {output!r}. A tool must reach the "
         "state it needs with its own steps (close a dialog, clear an entry), not rely on a fresh app")
@@ -225,14 +302,24 @@ async def test_espocrm_sort_cases_by_priority_1():
     async with Client(server.mcp) as client:
         before = rt.read_before(server.APP, server.SPECS["espocrm_sort_cases_by_priority"], {})
         result = await client.call_tool("espocrm_sort_cases_by_priority", {})
-    output = result.data if result.data is not None else (result.content[0].text if result.content else "")
-    assert check(str(output), 'Slow dashboard', None), f"got {output!r}"
+    output = said(result)
+    assert check(str(output), 'Slow dashboard', None), f"got {output!r}" + (
+        ", the same as before it acted: what it clicked changed nothing there, so that control may do something "
+        "else (a toolbar 'Clear' that clears formatting); try another route, such as a key or a menu command"
+        if before is not None and str(before).strip() == str(output).strip() else "")
     assert before is None or str(before).strip() != str(output).strip(), (
         f"inconclusive: the tool read {output!r}, the same as before it acted, so the test cannot tell whether "
         "it did anything. Use args or a setup that make its effect show (the square root of 9, not of 0)")
-    async with Client(server.mcp) as client:
-        again = await client.call_tool("espocrm_sort_cases_by_priority", {})
-    output = again.data if again.data is not None else (again.content[0].text if again.content else "")
+    try:
+        async with Client(server.mcp) as client:
+            again = await client.call_tool("espocrm_sort_cases_by_priority", {})
+    except Exception as exc:  # noqa: BLE001
+        if rt.REFUSED in str(exc):
+            return  # it got as far as the first time, and the app says no to the same thing twice ("already exists")
+        raise
+    first, output = output, said(again)
+    if output != first and rt.refused_twice(output, {}):
+        return  # a web form that says so on the page ("Customer with this Email already exists.")
     assert check(str(output), 'Slow dashboard', None), (
         f"not repeatable: called again right after the first call it returned {output!r}. A tool must reach the "
         "state it needs with its own steps (close a dialog, clear an entry), not rely on a fresh app")
@@ -242,14 +329,24 @@ async def test_espocrm_open_contact_1():
     async with Client(server.mcp) as client:
         before = rt.read_before(server.APP, server.SPECS["espocrm_open_contact"], {'contact_name': 'Emma Novak'})
         result = await client.call_tool("espocrm_open_contact", {'contact_name': 'Emma Novak'})
-    output = result.data if result.data is not None else (result.content[0].text if result.content else "")
-    assert check(str(output), 'Proseware Media', None), f"got {output!r}"
+    output = said(result)
+    assert check(str(output), 'Proseware Media', None), f"got {output!r}" + (
+        ", the same as before it acted: what it clicked changed nothing there, so that control may do something "
+        "else (a toolbar 'Clear' that clears formatting); try another route, such as a key or a menu command"
+        if before is not None and str(before).strip() == str(output).strip() else "")
     assert before is None or str(before).strip() != str(output).strip(), (
         f"inconclusive: the tool read {output!r}, the same as before it acted, so the test cannot tell whether "
         "it did anything. Use args or a setup that make its effect show (the square root of 9, not of 0)")
-    async with Client(server.mcp) as client:
-        again = await client.call_tool("espocrm_open_contact", {'contact_name': 'Emma Novak'})
-    output = again.data if again.data is not None else (again.content[0].text if again.content else "")
+    try:
+        async with Client(server.mcp) as client:
+            again = await client.call_tool("espocrm_open_contact", {'contact_name': 'Emma Novak'})
+    except Exception as exc:  # noqa: BLE001
+        if rt.REFUSED in str(exc):
+            return  # it got as far as the first time, and the app says no to the same thing twice ("already exists")
+        raise
+    first, output = output, said(again)
+    if output != first and rt.refused_twice(output, {'contact_name': 'Emma Novak'}):
+        return  # a web form that says so on the page ("Customer with this Email already exists.")
     assert check(str(output), 'Proseware Media', None), (
         f"not repeatable: called again right after the first call it returned {output!r}. A tool must reach the "
         "state it needs with its own steps (close a dialog, clear an entry), not rely on a fresh app")
@@ -260,8 +357,11 @@ async def test_espocrm_open_lead_1():
         await client.call_tool("espocrm_list_leads", {})  # setup
         before = rt.read_before(server.APP, server.SPECS["espocrm_open_lead"], {'lead_name': 'Test Lead'})
         result = await client.call_tool("espocrm_open_lead", {'lead_name': 'Test Lead'})
-    output = result.data if result.data is not None else (result.content[0].text if result.content else "")
-    assert check(str(output), 'test@example.com', None), f"got {output!r}"
+    output = said(result)
+    assert check(str(output), 'test@example.com', None), f"got {output!r}" + (
+        ", the same as before it acted: what it clicked changed nothing there, so that control may do something "
+        "else (a toolbar 'Clear' that clears formatting); try another route, such as a key or a menu command"
+        if before is not None and str(before).strip() == str(output).strip() else "")
     assert before is None or str(before).strip() != str(output).strip(), (
         f"inconclusive: the tool read {output!r}, the same as before it acted, so the test cannot tell whether "
         "it did anything. Use args or a setup that make its effect show (the square root of 9, not of 0)")

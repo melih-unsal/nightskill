@@ -6,7 +6,7 @@ none is running on this computer. Run it with:
 
     python server.py
 
-Generated from run homebank-12142221-fa80+homebank-12142221-fa80 on 2026-12-24. Do not edit by hand: re-run
+Generated from run homebank-12142221-fa80 on 2026-12-24. Do not edit by hand: re-run
 `nightskill generate homebank` instead.
 """
 

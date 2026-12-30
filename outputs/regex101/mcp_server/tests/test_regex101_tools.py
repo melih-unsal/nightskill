@@ -8,6 +8,7 @@ FastMCP client and checks the result read back from the app.
 
 from __future__ import annotations
 
+import json
 import sys
 from pathlib import Path
 
@@ -17,6 +18,36 @@ from fastmcp import Client
 sys.path.insert(0, str(Path(__file__).resolve().parent.parent))
 import ns_runtime as rt  # noqa: E402
 import server  # noqa: E402
+
+
+def said(answer: object) -> object:
+    """What the tool returned, without the explanation of what it did."""
+    data = answer.data if answer.data is not None else (answer.content[0].text if answer.content else "")
+    return data["result"] if isinstance(data, dict) and "result" in data else data
+
+
+def records(output: object) -> list[dict]:
+    """The records of an answer that is a list of them (a filtered table read as rows), else []."""
+    data = output
+    if isinstance(output, str):
+        try:
+            data = json.loads(output)
+        except ValueError:
+            return []
+    if isinstance(data, dict) and len(data) == 1:
+        data = next(iter(data.values()))
+    return [r for r in data if isinstance(r, dict)] if isinstance(data, list) else []
+
+
+def leaked(output: object, mine: str, other: str) -> list[dict]:
+    """Records that show the other option and not the asked one. Only when some record shows the asked one:
+    otherwise the records do not say which option they belong to, and nothing is claimed."""
+    def values(r: dict) -> set[str]:
+        return {str(v).strip().lower() for v in r.values()}
+    rows = records(output)
+    if not any(mine.strip().lower() in values(r) for r in rows):
+        return []
+    return [r for r in rows if other.strip().lower() in values(r) and mine.strip().lower() not in values(r)]
 
 
 def check(output: str, contains: str | None, equals: str | None) -> bool:
@@ -36,20 +67,84 @@ def check(output: str, contains: str | None, equals: str | None) -> bool:
 async def test_regex101_count_matches_1():
     rt.reset_app(server.APP)
     async with Client(server.mcp) as client:
+        before = rt.read_before(server.APP, server.SPECS["regex101_count_matches"], {'pattern': '\\d+', 'test_string': 'abc 123 def 45'})
         result = await client.call_tool("regex101_count_matches", {'pattern': '\\d+', 'test_string': 'abc 123 def 45'})
-    output = result.data if result.data is not None else (result.content[0].text if result.content else "")
-    assert check(str(output), '2 matches', None), f"got {output!r}"
+    output = said(result)
+    assert check(str(output), '2 matches', None), f"got {output!r}" + (
+        ", the same as before it acted: what it clicked changed nothing there, so that control may do something "
+        "else (a toolbar 'Clear' that clears formatting); try another route, such as a key or a menu command"
+        if before is not None and str(before).strip() == str(output).strip() else "")
+    assert before is None or str(before).strip() != str(output).strip(), (
+        f"inconclusive: the tool read {output!r}, the same as before it acted, so the test cannot tell whether "
+        "it did anything. Use args or a setup that make its effect show (the square root of 9, not of 0)")
+    try:
+        async with Client(server.mcp) as client:
+            again = await client.call_tool("regex101_count_matches", {'pattern': '\\d+', 'test_string': 'abc 123 def 45'})
+    except Exception as exc:  # noqa: BLE001
+        if rt.REFUSED in str(exc):
+            return  # it got as far as the first time, and the app says no to the same thing twice ("already exists")
+        raise
+    first, output = output, said(again)
+    if output != first and rt.refused_twice(output, {'pattern': '\\d+', 'test_string': 'abc 123 def 45'}):
+        return  # a web form that says so on the page ("Customer with this Email already exists.")
+    assert check(str(output), '2 matches', None), (
+        f"not repeatable: called again right after the first call it returned {output!r}. A tool must reach the "
+        "state it needs with its own steps (close a dialog, clear an entry), not rely on a fresh app")
 
 async def test_regex101_substitute_1():
     rt.reset_app(server.APP)
     async with Client(server.mcp) as client:
+        before = rt.read_before(server.APP, server.SPECS["regex101_substitute"], {'pattern': '\\d+', 'test_string': 'abc 123 def 45', 'replacement': 'N'})
+        shown = rt.rows_now()
         result = await client.call_tool("regex101_substitute", {'pattern': '\\d+', 'test_string': 'abc 123 def 45', 'replacement': 'N'})
-    output = result.data if result.data is not None else (result.content[0].text if result.content else "")
-    assert check(str(output), None, 'abc N def N'), f"got {output!r}"
+        rt.note_removed("regex101_substitute", shown, rt.rows_now())
+    output = said(result)
+    assert check(str(output), None, 'abc N def N'), f"got {output!r}" + (
+        ", the same as before it acted: what it clicked changed nothing there, so that control may do something "
+        "else (a toolbar 'Clear' that clears formatting); try another route, such as a key or a menu command"
+        if before is not None and str(before).strip() == str(output).strip() else "")
+    assert before is None or str(before).strip() != str(output).strip(), (
+        f"inconclusive: the tool read {output!r}, the same as before it acted, so the test cannot tell whether "
+        "it did anything. Use args or a setup that make its effect show (the square root of 9, not of 0)")
+    try:
+        async with Client(server.mcp) as client:
+            again = await client.call_tool("regex101_substitute", {'pattern': '\\d+', 'test_string': 'abc 123 def 45', 'replacement': 'N'})
+    except Exception as exc:  # noqa: BLE001
+        if rt.REFUSED in str(exc):
+            return  # it got as far as the first time, and the app says no to the same thing twice ("already exists")
+        raise
+    first, output = output, said(again)
+    if output != first and rt.refused_twice(output, {'pattern': '\\d+', 'test_string': 'abc 123 def 45', 'replacement': 'N'}):
+        return  # a web form that says so on the page ("Customer with this Email already exists.")
+    assert check(str(output), None, 'abc N def N'), (
+        f"not repeatable: called again right after the first call it returned {output!r}. A tool must reach the "
+        "state it needs with its own steps (close a dialog, clear an entry), not rely on a fresh app")
 
 async def test_regex101_switch_flavor_1():
     rt.reset_app(server.APP)
     async with Client(server.mcp) as client:
+        before = rt.read_before(server.APP, server.SPECS["regex101_switch_flavor"], {'flavor': 'JavaScript'})
+        shown = rt.rows_now()
         result = await client.call_tool("regex101_switch_flavor", {'flavor': 'JavaScript'})
-    output = result.data if result.data is not None else (result.content[0].text if result.content else "")
-    assert check(str(output), 'JavaScript', None), f"got {output!r}"
+        rt.note_removed("regex101_switch_flavor", shown, rt.rows_now())
+    output = said(result)
+    assert check(str(output), 'JavaScript', None), f"got {output!r}" + (
+        ", the same as before it acted: what it clicked changed nothing there, so that control may do something "
+        "else (a toolbar 'Clear' that clears formatting); try another route, such as a key or a menu command"
+        if before is not None and str(before).strip() == str(output).strip() else "")
+    assert before is None or str(before).strip() != str(output).strip(), (
+        f"inconclusive: the tool read {output!r}, the same as before it acted, so the test cannot tell whether "
+        "it did anything. Use args or a setup that make its effect show (the square root of 9, not of 0)")
+    try:
+        async with Client(server.mcp) as client:
+            again = await client.call_tool("regex101_switch_flavor", {'flavor': 'JavaScript'})
+    except Exception as exc:  # noqa: BLE001
+        if rt.REFUSED in str(exc):
+            return  # it got as far as the first time, and the app says no to the same thing twice ("already exists")
+        raise
+    first, output = output, said(again)
+    if output != first and rt.refused_twice(output, {'flavor': 'JavaScript'}):
+        return  # a web form that says so on the page ("Customer with this Email already exists.")
+    assert check(str(output), 'JavaScript', None), (
+        f"not repeatable: called again right after the first call it returned {output!r}. A tool must reach the "
+        "state it needs with its own steps (close a dialog, clear an entry), not rely on a fresh app")

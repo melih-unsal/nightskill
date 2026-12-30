@@ -6,7 +6,7 @@ none is running on this computer. Run it with:
 
     python server.py
 
-Generated from run taught on 2026-12-24. Do not edit by hand: re-run
+Generated from run obs on 2026-12-24. Do not edit by hand: re-run
 `nightskill generate obs` instead.
 """
 

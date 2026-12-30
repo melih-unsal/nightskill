@@ -8,6 +8,7 @@ FastMCP client and checks the result read back from the app.
 
 from __future__ import annotations
 
+import json
 import sys
 from pathlib import Path
 
@@ -17,6 +18,36 @@ from fastmcp import Client
 sys.path.insert(0, str(Path(__file__).resolve().parent.parent))
 import ns_runtime as rt  # noqa: E402
 import server  # noqa: E402
+
+
+def said(answer: object) -> object:
+    """What the tool returned, without the explanation of what it did."""
+    data = answer.data if answer.data is not None else (answer.content[0].text if answer.content else "")
+    return data["result"] if isinstance(data, dict) and "result" in data else data
+
+
+def records(output: object) -> list[dict]:
+    """The records of an answer that is a list of them (a filtered table read as rows), else []."""
+    data = output
+    if isinstance(output, str):
+        try:
+            data = json.loads(output)
+        except ValueError:
+            return []
+    if isinstance(data, dict) and len(data) == 1:
+        data = next(iter(data.values()))
+    return [r for r in data if isinstance(r, dict)] if isinstance(data, list) else []
+
+
+def leaked(output: object, mine: str, other: str) -> list[dict]:
+    """Records that show the other option and not the asked one. Only when some record shows the asked one:
+    otherwise the records do not say which option they belong to, and nothing is claimed."""
+    def values(r: dict) -> set[str]:
+        return {str(v).strip().lower() for v in r.values()}
+    rows = records(output)
+    if not any(mine.strip().lower() in values(r) for r in rows):
+        return []
+    return [r for r in rows if other.strip().lower() in values(r) and mine.strip().lower() not in values(r)]
 
 
 def check(output: str, contains: str | None, equals: str | None) -> bool:
@@ -37,15 +68,27 @@ async def test_calculator_add_1():
     rt.reset_app(server.APP)
     async with Client(server.mcp) as client:
         before = rt.read_before(server.APP, server.SPECS["calculator_add"], {'a': 7, 'b': 5})
+        shown = rt.rows_now()
         result = await client.call_tool("calculator_add", {'a': 7, 'b': 5})
-    output = result.data if result.data is not None else (result.content[0].text if result.content else "")
-    assert check(str(output), '12', None), f"got {output!r}"
+        rt.note_removed("calculator_add", shown, rt.rows_now())
+    output = said(result)
+    assert check(str(output), '12', None), f"got {output!r}" + (
+        ", the same as before it acted: what it clicked changed nothing there, so that control may do something "
+        "else (a toolbar 'Clear' that clears formatting); try another route, such as a key or a menu command"
+        if before is not None and str(before).strip() == str(output).strip() else "")
     assert before is None or str(before).strip() != str(output).strip(), (
         f"inconclusive: the tool read {output!r}, the same as before it acted, so the test cannot tell whether "
         "it did anything. Use args or a setup that make its effect show (the square root of 9, not of 0)")
-    async with Client(server.mcp) as client:
-        again = await client.call_tool("calculator_add", {'a': 7, 'b': 5})
-    output = again.data if again.data is not None else (again.content[0].text if again.content else "")
+    try:
+        async with Client(server.mcp) as client:
+            again = await client.call_tool("calculator_add", {'a': 7, 'b': 5})
+    except Exception as exc:  # noqa: BLE001
+        if rt.REFUSED in str(exc):
+            return  # it got as far as the first time, and the app says no to the same thing twice ("already exists")
+        raise
+    first, output = output, said(again)
+    if output != first and rt.refused_twice(output, {'a': 7, 'b': 5}):
+        return  # a web form that says so on the page ("Customer with this Email already exists.")
     assert check(str(output), '12', None), (
         f"not repeatable: called again right after the first call it returned {output!r}. A tool must reach the "
         "state it needs with its own steps (close a dialog, clear an entry), not rely on a fresh app")
@@ -54,15 +97,27 @@ async def test_calculator_subtract_1():
     rt.reset_app(server.APP)
     async with Client(server.mcp) as client:
         before = rt.read_before(server.APP, server.SPECS["calculator_subtract"], {'a': 9, 'b': 4})
+        shown = rt.rows_now()
         result = await client.call_tool("calculator_subtract", {'a': 9, 'b': 4})
-    output = result.data if result.data is not None else (result.content[0].text if result.content else "")
-    assert check(str(output), '5', None), f"got {output!r}"
+        rt.note_removed("calculator_subtract", shown, rt.rows_now())
+    output = said(result)
+    assert check(str(output), '5', None), f"got {output!r}" + (
+        ", the same as before it acted: what it clicked changed nothing there, so that control may do something "
+        "else (a toolbar 'Clear' that clears formatting); try another route, such as a key or a menu command"
+        if before is not None and str(before).strip() == str(output).strip() else "")
     assert before is None or str(before).strip() != str(output).strip(), (
         f"inconclusive: the tool read {output!r}, the same as before it acted, so the test cannot tell whether "
         "it did anything. Use args or a setup that make its effect show (the square root of 9, not of 0)")
-    async with Client(server.mcp) as client:
-        again = await client.call_tool("calculator_subtract", {'a': 9, 'b': 4})
-    output = again.data if again.data is not None else (again.content[0].text if again.content else "")
+    try:
+        async with Client(server.mcp) as client:
+            again = await client.call_tool("calculator_subtract", {'a': 9, 'b': 4})
+    except Exception as exc:  # noqa: BLE001
+        if rt.REFUSED in str(exc):
+            return  # it got as far as the first time, and the app says no to the same thing twice ("already exists")
+        raise
+    first, output = output, said(again)
+    if output != first and rt.refused_twice(output, {'a': 9, 'b': 4}):
+        return  # a web form that says so on the page ("Customer with this Email already exists.")
     assert check(str(output), '5', None), (
         f"not repeatable: called again right after the first call it returned {output!r}. A tool must reach the "
         "state it needs with its own steps (close a dialog, clear an entry), not rely on a fresh app")
@@ -71,15 +126,27 @@ async def test_calculator_multiply_1():
     rt.reset_app(server.APP)
     async with Client(server.mcp) as client:
         before = rt.read_before(server.APP, server.SPECS["calculator_multiply"], {'a': 6, 'b': 3})
+        shown = rt.rows_now()
         result = await client.call_tool("calculator_multiply", {'a': 6, 'b': 3})
-    output = result.data if result.data is not None else (result.content[0].text if result.content else "")
-    assert check(str(output), '18', None), f"got {output!r}"
+        rt.note_removed("calculator_multiply", shown, rt.rows_now())
+    output = said(result)
+    assert check(str(output), '18', None), f"got {output!r}" + (
+        ", the same as before it acted: what it clicked changed nothing there, so that control may do something "
+        "else (a toolbar 'Clear' that clears formatting); try another route, such as a key or a menu command"
+        if before is not None and str(before).strip() == str(output).strip() else "")
     assert before is None or str(before).strip() != str(output).strip(), (
         f"inconclusive: the tool read {output!r}, the same as before it acted, so the test cannot tell whether "
         "it did anything. Use args or a setup that make its effect show (the square root of 9, not of 0)")
-    async with Client(server.mcp) as client:
-        again = await client.call_tool("calculator_multiply", {'a': 6, 'b': 3})
-    output = again.data if again.data is not None else (again.content[0].text if again.content else "")
+    try:
+        async with Client(server.mcp) as client:
+            again = await client.call_tool("calculator_multiply", {'a': 6, 'b': 3})
+    except Exception as exc:  # noqa: BLE001
+        if rt.REFUSED in str(exc):
+            return  # it got as far as the first time, and the app says no to the same thing twice ("already exists")
+        raise
+    first, output = output, said(again)
+    if output != first and rt.refused_twice(output, {'a': 6, 'b': 3}):
+        return  # a web form that says so on the page ("Customer with this Email already exists.")
     assert check(str(output), '18', None), (
         f"not repeatable: called again right after the first call it returned {output!r}. A tool must reach the "
         "state it needs with its own steps (close a dialog, clear an entry), not rely on a fresh app")
@@ -88,15 +155,27 @@ async def test_calculator_divide_1():
     rt.reset_app(server.APP)
     async with Client(server.mcp) as client:
         before = rt.read_before(server.APP, server.SPECS["calculator_divide"], {'a': 8, 'b': 2})
+        shown = rt.rows_now()
         result = await client.call_tool("calculator_divide", {'a': 8, 'b': 2})
-    output = result.data if result.data is not None else (result.content[0].text if result.content else "")
-    assert check(str(output), '4', None), f"got {output!r}"
+        rt.note_removed("calculator_divide", shown, rt.rows_now())
+    output = said(result)
+    assert check(str(output), '4', None), f"got {output!r}" + (
+        ", the same as before it acted: what it clicked changed nothing there, so that control may do something "
+        "else (a toolbar 'Clear' that clears formatting); try another route, such as a key or a menu command"
+        if before is not None and str(before).strip() == str(output).strip() else "")
     assert before is None or str(before).strip() != str(output).strip(), (
         f"inconclusive: the tool read {output!r}, the same as before it acted, so the test cannot tell whether "
         "it did anything. Use args or a setup that make its effect show (the square root of 9, not of 0)")
-    async with Client(server.mcp) as client:
-        again = await client.call_tool("calculator_divide", {'a': 8, 'b': 2})
-    output = again.data if again.data is not None else (again.content[0].text if again.content else "")
+    try:
+        async with Client(server.mcp) as client:
+            again = await client.call_tool("calculator_divide", {'a': 8, 'b': 2})
+    except Exception as exc:  # noqa: BLE001
+        if rt.REFUSED in str(exc):
+            return  # it got as far as the first time, and the app says no to the same thing twice ("already exists")
+        raise
+    first, output = output, said(again)
+    if output != first and rt.refused_twice(output, {'a': 8, 'b': 2}):
+        return  # a web form that says so on the page ("Customer with this Email already exists.")
     assert check(str(output), '4', None), (
         f"not repeatable: called again right after the first call it returned {output!r}. A tool must reach the "
         "state it needs with its own steps (close a dialog, clear an entry), not rely on a fresh app")
@@ -105,15 +184,27 @@ async def test_calculator_square_root_1():
     rt.reset_app(server.APP)
     async with Client(server.mcp) as client:
         before = rt.read_before(server.APP, server.SPECS["calculator_square_root"], {'a': 9})
+        shown = rt.rows_now()
         result = await client.call_tool("calculator_square_root", {'a': 9})
-    output = result.data if result.data is not None else (result.content[0].text if result.content else "")
-    assert check(str(output), '3', None), f"got {output!r}"
+        rt.note_removed("calculator_square_root", shown, rt.rows_now())
+    output = said(result)
+    assert check(str(output), '3', None), f"got {output!r}" + (
+        ", the same as before it acted: what it clicked changed nothing there, so that control may do something "
+        "else (a toolbar 'Clear' that clears formatting); try another route, such as a key or a menu command"
+        if before is not None and str(before).strip() == str(output).strip() else "")
     assert before is None or str(before).strip() != str(output).strip(), (
         f"inconclusive: the tool read {output!r}, the same as before it acted, so the test cannot tell whether "
         "it did anything. Use args or a setup that make its effect show (the square root of 9, not of 0)")
-    async with Client(server.mcp) as client:
-        again = await client.call_tool("calculator_square_root", {'a': 9})
-    output = again.data if again.data is not None else (again.content[0].text if again.content else "")
+    try:
+        async with Client(server.mcp) as client:
+            again = await client.call_tool("calculator_square_root", {'a': 9})
+    except Exception as exc:  # noqa: BLE001
+        if rt.REFUSED in str(exc):
+            return  # it got as far as the first time, and the app says no to the same thing twice ("already exists")
+        raise
+    first, output = output, said(again)
+    if output != first and rt.refused_twice(output, {'a': 9}):
+        return  # a web form that says so on the page ("Customer with this Email already exists.")
     assert check(str(output), '3', None), (
         f"not repeatable: called again right after the first call it returned {output!r}. A tool must reach the "
         "state it needs with its own steps (close a dialog, clear an entry), not rely on a fresh app")
@@ -122,15 +213,27 @@ async def test_calculator_percent_1():
     rt.reset_app(server.APP)
     async with Client(server.mcp) as client:
         before = rt.read_before(server.APP, server.SPECS["calculator_percent"], {'a': 5})
+        shown = rt.rows_now()
         result = await client.call_tool("calculator_percent", {'a': 5})
-    output = result.data if result.data is not None else (result.content[0].text if result.content else "")
-    assert check(str(output), '-5', None), f"got {output!r}"
+        rt.note_removed("calculator_percent", shown, rt.rows_now())
+    output = said(result)
+    assert check(str(output), '-5', None), f"got {output!r}" + (
+        ", the same as before it acted: what it clicked changed nothing there, so that control may do something "
+        "else (a toolbar 'Clear' that clears formatting); try another route, such as a key or a menu command"
+        if before is not None and str(before).strip() == str(output).strip() else "")
     assert before is None or str(before).strip() != str(output).strip(), (
         f"inconclusive: the tool read {output!r}, the same as before it acted, so the test cannot tell whether "
         "it did anything. Use args or a setup that make its effect show (the square root of 9, not of 0)")
-    async with Client(server.mcp) as client:
-        again = await client.call_tool("calculator_percent", {'a': 5})
-    output = again.data if again.data is not None else (again.content[0].text if again.content else "")
+    try:
+        async with Client(server.mcp) as client:
+            again = await client.call_tool("calculator_percent", {'a': 5})
+    except Exception as exc:  # noqa: BLE001
+        if rt.REFUSED in str(exc):
+            return  # it got as far as the first time, and the app says no to the same thing twice ("already exists")
+        raise
+    first, output = output, said(again)
+    if output != first and rt.refused_twice(output, {'a': 5}):
+        return  # a web form that says so on the page ("Customer with this Email already exists.")
     assert check(str(output), '-5', None), (
         f"not repeatable: called again right after the first call it returned {output!r}. A tool must reach the "
         "state it needs with its own steps (close a dialog, clear an entry), not rely on a fresh app")
@@ -140,14 +243,24 @@ async def test_calculator_get_version_1():
     async with Client(server.mcp) as client:
         before = rt.read_before(server.APP, server.SPECS["calculator_get_version"], {})
         result = await client.call_tool("calculator_get_version", {})
-    output = result.data if result.data is not None else (result.content[0].text if result.content else "")
-    assert check(str(output), '2.1.4', None), f"got {output!r}"
+    output = said(result)
+    assert check(str(output), '2.1.4', None), f"got {output!r}" + (
+        ", the same as before it acted: what it clicked changed nothing there, so that control may do something "
+        "else (a toolbar 'Clear' that clears formatting); try another route, such as a key or a menu command"
+        if before is not None and str(before).strip() == str(output).strip() else "")
     assert before is None or str(before).strip() != str(output).strip(), (
         f"inconclusive: the tool read {output!r}, the same as before it acted, so the test cannot tell whether "
         "it did anything. Use args or a setup that make its effect show (the square root of 9, not of 0)")
-    async with Client(server.mcp) as client:
-        again = await client.call_tool("calculator_get_version", {})
-    output = again.data if again.data is not None else (again.content[0].text if again.content else "")
+    try:
+        async with Client(server.mcp) as client:
+            again = await client.call_tool("calculator_get_version", {})
+    except Exception as exc:  # noqa: BLE001
+        if rt.REFUSED in str(exc):
+            return  # it got as far as the first time, and the app says no to the same thing twice ("already exists")
+        raise
+    first, output = output, said(again)
+    if output != first and rt.refused_twice(output, {}):
+        return  # a web form that says so on the page ("Customer with this Email already exists.")
     assert check(str(output), '2.1.4', None), (
         f"not repeatable: called again right after the first call it returned {output!r}. A tool must reach the "
         "state it needs with its own steps (close a dialog, clear an entry), not rely on a fresh app")
@@ -156,15 +269,27 @@ async def test_calculator_cosine_1():
     rt.reset_app(server.APP)
     async with Client(server.mcp) as client:
         before = rt.read_before(server.APP, server.SPECS["calculator_cosine"], {'a': 1})
+        shown = rt.rows_now()
         result = await client.call_tool("calculator_cosine", {'a': 1})
-    output = result.data if result.data is not None else (result.content[0].text if result.content else "")
-    assert check(str(output), '0.540302305868', None), f"got {output!r}"
+        rt.note_removed("calculator_cosine", shown, rt.rows_now())
+    output = said(result)
+    assert check(str(output), '0.540302305868', None), f"got {output!r}" + (
+        ", the same as before it acted: what it clicked changed nothing there, so that control may do something "
+        "else (a toolbar 'Clear' that clears formatting); try another route, such as a key or a menu command"
+        if before is not None and str(before).strip() == str(output).strip() else "")
     assert before is None or str(before).strip() != str(output).strip(), (
         f"inconclusive: the tool read {output!r}, the same as before it acted, so the test cannot tell whether "
         "it did anything. Use args or a setup that make its effect show (the square root of 9, not of 0)")
-    async with Client(server.mcp) as client:
-        again = await client.call_tool("calculator_cosine", {'a': 1})
-    output = again.data if again.data is not None else (again.content[0].text if again.content else "")
+    try:
+        async with Client(server.mcp) as client:
+            again = await client.call_tool("calculator_cosine", {'a': 1})
+    except Exception as exc:  # noqa: BLE001
+        if rt.REFUSED in str(exc):
+            return  # it got as far as the first time, and the app says no to the same thing twice ("already exists")
+        raise
+    first, output = output, said(again)
+    if output != first and rt.refused_twice(output, {'a': 1}):
+        return  # a web form that says so on the page ("Customer with this Email already exists.")
     assert check(str(output), '0.540302305868', None), (
         f"not repeatable: called again right after the first call it returned {output!r}. A tool must reach the "
         "state it needs with its own steps (close a dialog, clear an entry), not rely on a fresh app")
@@ -173,15 +298,27 @@ async def test_calculator_sine_1():
     rt.reset_app(server.APP)
     async with Client(server.mcp) as client:
         before = rt.read_before(server.APP, server.SPECS["calculator_sine"], {'a': 1})
+        shown = rt.rows_now()
         result = await client.call_tool("calculator_sine", {'a': 1})
-    output = result.data if result.data is not None else (result.content[0].text if result.content else "")
-    assert check(str(output), '0.841470984808', None), f"got {output!r}"
+        rt.note_removed("calculator_sine", shown, rt.rows_now())
+    output = said(result)
+    assert check(str(output), '0.841470984808', None), f"got {output!r}" + (
+        ", the same as before it acted: what it clicked changed nothing there, so that control may do something "
+        "else (a toolbar 'Clear' that clears formatting); try another route, such as a key or a menu command"
+        if before is not None and str(before).strip() == str(output).strip() else "")
     assert before is None or str(before).strip() != str(output).strip(), (
         f"inconclusive: the tool read {output!r}, the same as before it acted, so the test cannot tell whether "
         "it did anything. Use args or a setup that make its effect show (the square root of 9, not of 0)")
-    async with Client(server.mcp) as client:
-        again = await client.call_tool("calculator_sine", {'a': 1})
-    output = again.data if again.data is not None else (again.content[0].text if again.content else "")
+    try:
+        async with Client(server.mcp) as client:
+            again = await client.call_tool("calculator_sine", {'a': 1})
+    except Exception as exc:  # noqa: BLE001
+        if rt.REFUSED in str(exc):
+            return  # it got as far as the first time, and the app says no to the same thing twice ("already exists")
+        raise
+    first, output = output, said(again)
+    if output != first and rt.refused_twice(output, {'a': 1}):
+        return  # a web form that says so on the page ("Customer with this Email already exists.")
     assert check(str(output), '0.841470984808', None), (
         f"not repeatable: called again right after the first call it returned {output!r}. A tool must reach the "
         "state it needs with its own steps (close a dialog, clear an entry), not rely on a fresh app")
@@ -190,15 +327,27 @@ async def test_calculator_factorial_1():
     rt.reset_app(server.APP)
     async with Client(server.mcp) as client:
         before = rt.read_before(server.APP, server.SPECS["calculator_factorial"], {'a': 3})
+        shown = rt.rows_now()
         result = await client.call_tool("calculator_factorial", {'a': 3})
-    output = result.data if result.data is not None else (result.content[0].text if result.content else "")
-    assert check(str(output), '6', None), f"got {output!r}"
+        rt.note_removed("calculator_factorial", shown, rt.rows_now())
+    output = said(result)
+    assert check(str(output), '6', None), f"got {output!r}" + (
+        ", the same as before it acted: what it clicked changed nothing there, so that control may do something "
+        "else (a toolbar 'Clear' that clears formatting); try another route, such as a key or a menu command"
+        if before is not None and str(before).strip() == str(output).strip() else "")
     assert before is None or str(before).strip() != str(output).strip(), (
         f"inconclusive: the tool read {output!r}, the same as before it acted, so the test cannot tell whether "
         "it did anything. Use args or a setup that make its effect show (the square root of 9, not of 0)")
-    async with Client(server.mcp) as client:
-        again = await client.call_tool("calculator_factorial", {'a': 3})
-    output = again.data if again.data is not None else (again.content[0].text if again.content else "")
+    try:
+        async with Client(server.mcp) as client:
+            again = await client.call_tool("calculator_factorial", {'a': 3})
+    except Exception as exc:  # noqa: BLE001
+        if rt.REFUSED in str(exc):
+            return  # it got as far as the first time, and the app says no to the same thing twice ("already exists")
+        raise
+    first, output = output, said(again)
+    if output != first and rt.refused_twice(output, {'a': 3}):
+        return  # a web form that says so on the page ("Customer with this Email already exists.")
     assert check(str(output), '6', None), (
         f"not repeatable: called again right after the first call it returned {output!r}. A tool must reach the "
         "state it needs with its own steps (close a dialog, clear an entry), not rely on a fresh app")
@@ -207,15 +356,27 @@ async def test_calculator_square_1():
     rt.reset_app(server.APP)
     async with Client(server.mcp) as client:
         before = rt.read_before(server.APP, server.SPECS["calculator_square"], {'a': 3})
+        shown = rt.rows_now()
         result = await client.call_tool("calculator_square", {'a': 3})
-    output = result.data if result.data is not None else (result.content[0].text if result.content else "")
-    assert check(str(output), '9', None), f"got {output!r}"
+        rt.note_removed("calculator_square", shown, rt.rows_now())
+    output = said(result)
+    assert check(str(output), '9', None), f"got {output!r}" + (
+        ", the same as before it acted: what it clicked changed nothing there, so that control may do something "
+        "else (a toolbar 'Clear' that clears formatting); try another route, such as a key or a menu command"
+        if before is not None and str(before).strip() == str(output).strip() else "")
     assert before is None or str(before).strip() != str(output).strip(), (
         f"inconclusive: the tool read {output!r}, the same as before it acted, so the test cannot tell whether "
         "it did anything. Use args or a setup that make its effect show (the square root of 9, not of 0)")
-    async with Client(server.mcp) as client:
-        again = await client.call_tool("calculator_square", {'a': 3})
-    output = again.data if again.data is not None else (again.content[0].text if again.content else "")
+    try:
+        async with Client(server.mcp) as client:
+            again = await client.call_tool("calculator_square", {'a': 3})
+    except Exception as exc:  # noqa: BLE001
+        if rt.REFUSED in str(exc):
+            return  # it got as far as the first time, and the app says no to the same thing twice ("already exists")
+        raise
+    first, output = output, said(again)
+    if output != first and rt.refused_twice(output, {'a': 3}):
+        return  # a web form that says so on the page ("Customer with this Email already exists.")
     assert check(str(output), '9', None), (
         f"not repeatable: called again right after the first call it returned {output!r}. A tool must reach the "
         "state it needs with its own steps (close a dialog, clear an entry), not rely on a fresh app")
@@ -226,8 +387,11 @@ async def test_calculator_clear_1():
         await client.call_tool("calculator_add", {'a': 7, 'b': 5})  # setup
         before = rt.read_before(server.APP, server.SPECS["calculator_clear"], {})
         result = await client.call_tool("calculator_clear", {})
-    output = result.data if result.data is not None else (result.content[0].text if result.content else "")
-    assert check(str(output), '0', None), f"got {output!r}"
+    output = said(result)
+    assert check(str(output), '0', None), f"got {output!r}" + (
+        ", the same as before it acted: what it clicked changed nothing there, so that control may do something "
+        "else (a toolbar 'Clear' that clears formatting); try another route, such as a key or a menu command"
+        if before is not None and str(before).strip() == str(output).strip() else "")
     assert before is None or str(before).strip() != str(output).strip(), (
         f"inconclusive: the tool read {output!r}, the same as before it acted, so the test cannot tell whether "
         "it did anything. Use args or a setup that make its effect show (the square root of 9, not of 0)")

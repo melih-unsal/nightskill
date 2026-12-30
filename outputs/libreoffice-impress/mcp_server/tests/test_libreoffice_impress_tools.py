@@ -286,7 +286,9 @@ async def test_libreoffice_impress_set_layout_1():
     rt.reset_app(server.APP)
     async with Client(server.mcp) as client:
         before = rt.read_before(server.APP, server.SPECS["libreoffice_impress_set_layout"], {'layout': 'Title and 2 Content'})
+        shown = rt.rows_now()
         result = await client.call_tool("libreoffice_impress_set_layout", {'layout': 'Title and 2 Content'})
+        rt.note_removed("libreoffice_impress_set_layout", shown, rt.rows_now())
     output = said(result)
     assert check(str(output), None, None), f"got {output!r}" + (
         ", the same as before it acted: what it clicked changed nothing there, so that control may do something "
@@ -323,7 +325,9 @@ async def test_libreoffice_impress_set_layout_2():
     rt.reset_app(server.APP)
     async with Client(server.mcp) as client:
         before = rt.read_before(server.APP, server.SPECS["libreoffice_impress_set_layout"], {'layout': 'Title Only'})
+        shown = rt.rows_now()
         result = await client.call_tool("libreoffice_impress_set_layout", {'layout': 'Title Only'})
+        rt.note_removed("libreoffice_impress_set_layout", shown, rt.rows_now())
     output = said(result)
     assert check(str(output), None, None), f"got {output!r}" + (
         ", the same as before it acted: what it clicked changed nothing there, so that control may do something "

@@ -1,0 +1,4 @@
+# Written by scripts/build_hub.py from the data of each app
+outputs/*/mcp_server/ns_runtime.py linguist-generated
+outputs/*/mcp_server/server.py linguist-generated
+outputs/*/mcp_server/tests/*.py linguist-generated

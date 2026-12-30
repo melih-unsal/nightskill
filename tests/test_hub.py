@@ -265,3 +265,11 @@ def test_the_docs_site_gets_every_file_of_the_hub_as_the_index_lists_it(tmp_path
     for e in json.loads((tmp_path / "files" / hub.INDEX).read_text())["apps"]:
         for f in e["files"]:
             assert hub.sha256(tmp_path / "files" / e["name"] / f) == e["sha256"][f], f
+
+
+def test_the_programs_of_every_hub_app_are_what_this_version_writes() -> None:
+    """After a change of the runtime or of a template: python scripts/build_hub.py. An app with an older runtime runs in no
+    checkout, and Python that nobody can trace back to the app's data has no place in the hub."""
+    for d in sorted((ROOT / "outputs").iterdir()):
+        if (d / "mcp_server").is_dir():
+            assert hub.not_rebuilt(d) == [], d.name

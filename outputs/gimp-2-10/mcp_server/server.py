@@ -6,7 +6,7 @@ none is running on this computer. Run it with:
 
     python server.py
 
-Generated from run gimp-2-10-12210053-4c10+gimp-2-10-12211545-24ab on 2026-12-21. Do not edit by hand: re-run
+Generated from run gimp-2-10-12210053-4c10 on 2026-12-21. Do not edit by hand: re-run
 `nightskill generate gimp-2-10` instead.
 """
 
@@ -32,12 +32,13 @@ mcp = FastMCP(
     "tools. They open the app in a window of their own by themselves: never ask the user to open or start it first. "
     "They operate a live app instance, so call them one at a time. A request often takes several in a row: find or "
     "open what the user means first (how a person is saved, a file at a path, what is open and its size), then act, "
-    "then read what changed. Never guess a name the user did not give exactly: look it up with these tools.",
+    "then read what changed. The result of a tool that acts comes with an explanation: what it set, with the value "
+    "before, and what changed on the app's screen. Never guess a name the user did not give exactly: look it up with these tools.",
 )
 
 
 @mcp.tool(annotations={'readOnlyHint': False, 'openWorldHint': False, 'destructiveHint': False})
-def gimp_2_10_scale_image(width: int, height: int) -> str:
+def gimp_2_10_scale_image(width: int, height: int) -> dict[str, str]:
     r"""Scales the entire open image to a given width and height. Returns the window title with the new size.
 
     Args:
@@ -46,29 +47,29 @@ def gimp_2_10_scale_image(width: int, height: int) -> str:
 
     Returns: window title showing the new size
     """
-    return rt.run_tool(APP, SPECS["gimp_2_10_scale_image"], {"width": width, "height": height})
+    return rt.call_tool(APP, SPECS["gimp_2_10_scale_image"], {"width": width, "height": height})
 
 
 @mcp.tool(annotations={'readOnlyHint': False, 'openWorldHint': False, 'destructiveHint': False})
-def gimp_2_10_duplicate_layer() -> str:
+def gimp_2_10_duplicate_layer() -> dict[str, str]:
     r"""Duplicates the active layer of the open image. Returns the window title showing the layer count.
 
     Returns: window title with 2 layers
     """
-    return rt.run_tool(APP, SPECS["gimp_2_10_duplicate_layer"], {})
+    return rt.call_tool(APP, SPECS["gimp_2_10_duplicate_layer"], {})
 
 
 @mcp.tool(annotations={'readOnlyHint': False, 'openWorldHint': False, 'destructiveHint': False})
-def gimp_2_10_merge_down() -> str:
+def gimp_2_10_merge_down() -> dict[str, str]:
     r"""Merges the active layer down into the layer below. Returns the window title with the layer count.
 
     Returns: window title with 1 layer
     """
-    return rt.run_tool(APP, SPECS["gimp_2_10_merge_down"], {})
+    return rt.call_tool(APP, SPECS["gimp_2_10_merge_down"], {})
 
 
 @mcp.tool(annotations={'readOnlyHint': False, 'openWorldHint': False, 'destructiveHint': False})
-def gimp_2_10_open_image(path: str) -> str:
+def gimp_2_10_open_image(path: str) -> dict[str, str]:
     r"""Opens an image file in GIMP from its full path. Returns the window title showing the image size and layer count.
 
     Args:
@@ -76,20 +77,20 @@ def gimp_2_10_open_image(path: str) -> str:
 
     Returns: Window title of the opened image
     """
-    return rt.run_tool(APP, SPECS["gimp_2_10_open_image"], {"path": path})
+    return rt.call_tool(APP, SPECS["gimp_2_10_open_image"], {"path": path})
 
 
 @mcp.tool(annotations={'readOnlyHint': False, 'openWorldHint': False, 'destructiveHint': False})
-def gimp_2_10_crop_to_content() -> str:
+def gimp_2_10_crop_to_content() -> dict[str, str]:
     r"""Crops the open image to its content. Returns the window title with the new image size.
 
     Returns: Window title with the new size
     """
-    return rt.run_tool(APP, SPECS["gimp_2_10_crop_to_content"], {})
+    return rt.call_tool(APP, SPECS["gimp_2_10_crop_to_content"], {})
 
 
 @mcp.tool(annotations={'readOnlyHint': False, 'openWorldHint': False, 'destructiveHint': False})
-def gimp_2_10_new_image(width: int, height: int) -> str:
+def gimp_2_10_new_image(width: int, height: int) -> dict[str, str]:
     r"""Creates a blank image of the given width and height in pixels. Returns the visible text after the image is created.
 
     Args:
@@ -98,11 +99,11 @@ def gimp_2_10_new_image(width: int, height: int) -> str:
 
     Returns: Window title of the new image, showing its size.
     """
-    return rt.run_tool(APP, SPECS["gimp_2_10_new_image"], {"width": width, "height": height})
+    return rt.call_tool(APP, SPECS["gimp_2_10_new_image"], {"width": width, "height": height})
 
 
 @mcp.tool(annotations={'readOnlyHint': False, 'openWorldHint': False, 'destructiveHint': False})
-def gimp_2_10_open_as_layers(path: str) -> str:
+def gimp_2_10_open_as_layers(path: str) -> dict[str, str]:
     r"""Opens an image file as a new layer in the current image, from its full path. Returns the window title with the layer count.
 
     Args:
@@ -110,11 +111,11 @@ def gimp_2_10_open_as_layers(path: str) -> str:
 
     Returns: Window title showing the layer count.
     """
-    return rt.run_tool(APP, SPECS["gimp_2_10_open_as_layers"], {"path": path})
+    return rt.call_tool(APP, SPECS["gimp_2_10_open_as_layers"], {"path": path})
 
 
 @mcp.tool(annotations={'readOnlyHint': False, 'openWorldHint': False, 'destructiveHint': False})
-def gimp_2_10_add_layer(layer_name: str) -> str:
+def gimp_2_10_add_layer(layer_name: str) -> dict[str, str]:
     r"""Adds a new empty layer with the given name on top of the open image. Returns the window title, which shows the new layer count.
 
     Args:
@@ -122,11 +123,11 @@ def gimp_2_10_add_layer(layer_name: str) -> str:
 
     Returns: window title with the layer count
     """
-    return rt.run_tool(APP, SPECS["gimp_2_10_add_layer"], {"layer_name": layer_name})
+    return rt.call_tool(APP, SPECS["gimp_2_10_add_layer"], {"layer_name": layer_name})
 
 
 @mcp.tool(annotations={'readOnlyHint': False, 'openWorldHint': False, 'destructiveHint': False})
-def gimp_2_10_save_image(name: str) -> str:
+def gimp_2_10_save_image(name: str) -> dict[str, str]:
     r"""Saves the open image as an XCF file with the given name in the current folder. Returns the window title after saving.
 
     Args:
@@ -134,11 +135,11 @@ def gimp_2_10_save_image(name: str) -> str:
 
     Returns: Window title after saving
     """
-    return rt.run_tool(APP, SPECS["gimp_2_10_save_image"], {"name": name})
+    return rt.call_tool(APP, SPECS["gimp_2_10_save_image"], {"name": name})
 
 
 @mcp.tool(annotations={'readOnlyHint': False, 'openWorldHint': False, 'destructiveHint': False})
-def gimp_2_10_save_as(name: str) -> str:
+def gimp_2_10_save_as(name: str) -> dict[str, str]:
     r"""Saves the open image under a new file name. Returns the window title after saving.
 
     Args:
@@ -146,11 +147,11 @@ def gimp_2_10_save_as(name: str) -> str:
 
     Returns: Window title after saving
     """
-    return rt.run_tool(APP, SPECS["gimp_2_10_save_as"], {"name": name})
+    return rt.call_tool(APP, SPECS["gimp_2_10_save_as"], {"name": name})
 
 
 @mcp.tool(annotations={'readOnlyHint': False, 'openWorldHint': False, 'destructiveHint': False})
-def gimp_2_10_scale_image_interp(width: int, height: int, interpolation: Literal['None', 'Linear', 'Cubic', 'NoHalo', 'LoHalo']) -> str:
+def gimp_2_10_scale_image_interp(width: int, height: int, interpolation: Literal['None', 'Linear', 'Cubic', 'NoHalo', 'LoHalo']) -> dict[str, str]:
     r"""Scales the whole image to new pixel dimensions with a chosen interpolation. Returns the window title with the new size.
 
     Args:
@@ -160,11 +161,11 @@ def gimp_2_10_scale_image_interp(width: int, height: int, interpolation: Literal
 
     Returns: Window title with the new size
     """
-    return rt.run_tool(APP, SPECS["gimp_2_10_scale_image_interp"], {"width": width, "height": height, "interpolation": interpolation})
+    return rt.call_tool(APP, SPECS["gimp_2_10_scale_image_interp"], {"width": width, "height": height, "interpolation": interpolation})
 
 
 @mcp.tool(annotations={'readOnlyHint': False, 'openWorldHint': False, 'destructiveHint': False})
-def gimp_2_10_color_to_alpha(transparency_threshold: float, opacity_threshold: float) -> str:
+def gimp_2_10_color_to_alpha(transparency_threshold: float, opacity_threshold: float) -> dict[str, str]:
     r"""Turns a color of the active layer into transparency using transparency and opacity thresholds. Returns the visible text after applying.
 
     Args:
@@ -173,11 +174,11 @@ def gimp_2_10_color_to_alpha(transparency_threshold: float, opacity_threshold: f
 
     Returns: visible text after applying
     """
-    return rt.run_tool(APP, SPECS["gimp_2_10_color_to_alpha"], {"transparency_threshold": transparency_threshold, "opacity_threshold": opacity_threshold})
+    return rt.call_tool(APP, SPECS["gimp_2_10_color_to_alpha"], {"transparency_threshold": transparency_threshold, "opacity_threshold": opacity_threshold})
 
 
 @mcp.tool(annotations={'readOnlyHint': False, 'openWorldHint': False, 'destructiveHint': False})
-def gimp_2_10_adjust_hue_chroma(hue: float, chroma: float, lightness: float) -> str:
+def gimp_2_10_adjust_hue_chroma(hue: float, chroma: float, lightness: float) -> dict[str, str]:
     r"""Shifts the hue, chroma and lightness of the active layer of the open image. Returns the visible text after the change is applied.
 
     Args:
@@ -187,11 +188,11 @@ def gimp_2_10_adjust_hue_chroma(hue: float, chroma: float, lightness: float) -> 
 
     Returns: Visible text after applying the adjustment.
     """
-    return rt.run_tool(APP, SPECS["gimp_2_10_adjust_hue_chroma"], {"hue": hue, "chroma": chroma, "lightness": lightness})
+    return rt.call_tool(APP, SPECS["gimp_2_10_adjust_hue_chroma"], {"hue": hue, "chroma": chroma, "lightness": lightness})
 
 
 @mcp.tool(annotations={'readOnlyHint': False, 'openWorldHint': False, 'destructiveHint': False})
-def gimp_2_10_adjust_hue_saturation(color_range: Literal['Master', 'R', 'Y', 'G', 'C', 'B', 'M'], hue: float, saturation: float, lightness: float) -> str:
+def gimp_2_10_adjust_hue_saturation(color_range: Literal['Master', 'R', 'Y', 'G', 'C', 'B', 'M'], hue: float, saturation: float, lightness: float) -> dict[str, str]:
     r"""Changes hue, lightness and saturation of the active layer, for the whole image or one color range. Returns the visible text after applying.
 
     Args:
@@ -202,11 +203,11 @@ def gimp_2_10_adjust_hue_saturation(color_range: Literal['Master', 'R', 'Y', 'G'
 
     Returns: Visible text after applying the adjustment.
     """
-    return rt.run_tool(APP, SPECS["gimp_2_10_adjust_hue_saturation"], {"color_range": color_range, "hue": hue, "saturation": saturation, "lightness": lightness})
+    return rt.call_tool(APP, SPECS["gimp_2_10_adjust_hue_saturation"], {"color_range": color_range, "hue": hue, "saturation": saturation, "lightness": lightness})
 
 
 @mcp.tool(annotations={'readOnlyHint': False, 'openWorldHint': False, 'destructiveHint': False})
-def gimp_2_10_change_saturation(scale: float) -> str:
+def gimp_2_10_change_saturation(scale: float) -> dict[str, str]:
     r"""Makes the colors of the active layer more or less vivid. Returns the visible text after applying.
 
     Args:
@@ -214,11 +215,11 @@ def gimp_2_10_change_saturation(scale: float) -> str:
 
     Returns: Visible text after applying the change.
     """
-    return rt.run_tool(APP, SPECS["gimp_2_10_change_saturation"], {"scale": scale})
+    return rt.call_tool(APP, SPECS["gimp_2_10_change_saturation"], {"scale": scale})
 
 
 @mcp.tool(annotations={'readOnlyHint': False, 'openWorldHint': False, 'destructiveHint': False})
-def gimp_2_10_adjust_exposure(black_level: float, exposure: float) -> str:
+def gimp_2_10_adjust_exposure(black_level: float, exposure: float) -> dict[str, str]:
     r"""Brightens or darkens the active layer by stops and sets the black level. Returns the visible text after applying.
 
     Args:
@@ -227,11 +228,11 @@ def gimp_2_10_adjust_exposure(black_level: float, exposure: float) -> str:
 
     Returns: Visible text after applying the change.
     """
-    return rt.run_tool(APP, SPECS["gimp_2_10_adjust_exposure"], {"black_level": black_level, "exposure": exposure})
+    return rt.call_tool(APP, SPECS["gimp_2_10_adjust_exposure"], {"black_level": black_level, "exposure": exposure})
 
 
 @mcp.tool(annotations={'readOnlyHint': False, 'openWorldHint': False, 'destructiveHint': False})
-def gimp_2_10_shadows_highlights(shadows_exposure: float, shadows_saturation: float, highlights_exposure: float, highlights_saturation: float) -> str:
+def gimp_2_10_shadows_highlights(shadows_exposure: float, shadows_saturation: float, highlights_exposure: float, highlights_saturation: float) -> dict[str, str]:
     r"""Recovers shadows and highlights of the active layer. Returns the visible text after applying.
 
     Args:
@@ -242,11 +243,11 @@ def gimp_2_10_shadows_highlights(shadows_exposure: float, shadows_saturation: fl
 
     Returns: Visible text after applying the change.
     """
-    return rt.run_tool(APP, SPECS["gimp_2_10_shadows_highlights"], {"shadows_exposure": shadows_exposure, "shadows_saturation": shadows_saturation, "highlights_exposure": highlights_exposure, "highlights_saturation": highlights_saturation})
+    return rt.call_tool(APP, SPECS["gimp_2_10_shadows_highlights"], {"shadows_exposure": shadows_exposure, "shadows_saturation": shadows_saturation, "highlights_exposure": highlights_exposure, "highlights_saturation": highlights_saturation})
 
 
 @mcp.tool(annotations={'readOnlyHint': False, 'openWorldHint': False, 'destructiveHint': False})
-def gimp_2_10_adjust_brightness_contrast(brightness: float, contrast: float) -> str:
+def gimp_2_10_adjust_brightness_contrast(brightness: float, contrast: float) -> dict[str, str]:
     r"""Changes brightness and contrast of the active layer. Returns the visible text after applying.
 
     Args:
@@ -255,11 +256,11 @@ def gimp_2_10_adjust_brightness_contrast(brightness: float, contrast: float) -> 
 
     Returns: Visible text after applying the change.
     """
-    return rt.run_tool(APP, SPECS["gimp_2_10_adjust_brightness_contrast"], {"brightness": brightness, "contrast": contrast})
+    return rt.call_tool(APP, SPECS["gimp_2_10_adjust_brightness_contrast"], {"brightness": brightness, "contrast": contrast})
 
 
 @mcp.tool(annotations={'readOnlyHint': False, 'openWorldHint': False, 'destructiveHint': False})
-def gimp_2_10_adjust_levels(channel: Literal['Value', 'Red', 'Green', 'Blue', 'Alpha'], low_input: float, gamma: float, high_input: float, low_output: float, high_output: float) -> str:
+def gimp_2_10_adjust_levels(channel: Literal['Value', 'Red', 'Green', 'Blue', 'Alpha'], low_input: float, gamma: float, high_input: float, low_output: float, high_output: float) -> dict[str, str]:
     r"""Adjusts the levels (black point, gamma, white point, output range) of one channel of the open image. Returns the visible text after applying.
 
     Args:
@@ -272,11 +273,11 @@ def gimp_2_10_adjust_levels(channel: Literal['Value', 'Red', 'Green', 'Blue', 'A
 
     Returns: visible text after the levels are applied
     """
-    return rt.run_tool(APP, SPECS["gimp_2_10_adjust_levels"], {"channel": channel, "low_input": low_input, "gamma": gamma, "high_input": high_input, "low_output": low_output, "high_output": high_output})
+    return rt.call_tool(APP, SPECS["gimp_2_10_adjust_levels"], {"channel": channel, "low_input": low_input, "gamma": gamma, "high_input": high_input, "low_output": low_output, "high_output": high_output})
 
 
 @mcp.tool(annotations={'readOnlyHint': False, 'openWorldHint': False, 'destructiveHint': False})
-def gimp_2_10_colorize(hue: float, saturation: float, lightness: float) -> str:
+def gimp_2_10_colorize(hue: float, saturation: float, lightness: float) -> dict[str, str]:
     r"""Tints the open image with a hue, saturation and lightness. Returns the visible text afterwards.
 
     Args:
@@ -286,11 +287,11 @@ def gimp_2_10_colorize(hue: float, saturation: float, lightness: float) -> str:
 
     Returns: visible text after colorize applied
     """
-    return rt.run_tool(APP, SPECS["gimp_2_10_colorize"], {"hue": hue, "saturation": saturation, "lightness": lightness})
+    return rt.call_tool(APP, SPECS["gimp_2_10_colorize"], {"hue": hue, "saturation": saturation, "lightness": lightness})
 
 
 @mcp.tool(annotations={'readOnlyHint': False, 'openWorldHint': False, 'destructiveHint': False})
-def gimp_2_10_posterize(levels: int) -> str:
+def gimp_2_10_posterize(levels: int) -> dict[str, str]:
     r"""Reduces the open image to a number of tonal levels. Returns the visible text afterwards.
 
     Args:
@@ -298,11 +299,11 @@ def gimp_2_10_posterize(levels: int) -> str:
 
     Returns: visible text after posterize applied
     """
-    return rt.run_tool(APP, SPECS["gimp_2_10_posterize"], {"levels": levels})
+    return rt.call_tool(APP, SPECS["gimp_2_10_posterize"], {"levels": levels})
 
 
 @mcp.tool(annotations={'readOnlyHint': False, 'openWorldHint': False, 'destructiveHint': False})
-def gimp_2_10_dither(red_levels: int, green_levels: int, blue_levels: int, alpha_levels: int, matrix: str) -> str:
+def gimp_2_10_dither(red_levels: int, green_levels: int, blue_levels: int, alpha_levels: int, matrix: str) -> dict[str, str]:
     r"""Reduces color levels per channel of the open image with dithering. Returns the visible text afterwards.
 
     Args:
@@ -314,11 +315,11 @@ def gimp_2_10_dither(red_levels: int, green_levels: int, blue_levels: int, alpha
 
     Returns: visible text after dither applied
     """
-    return rt.run_tool(APP, SPECS["gimp_2_10_dither"], {"red_levels": red_levels, "green_levels": green_levels, "blue_levels": blue_levels, "alpha_levels": alpha_levels, "matrix": matrix})
+    return rt.call_tool(APP, SPECS["gimp_2_10_dither"], {"red_levels": red_levels, "green_levels": green_levels, "blue_levels": blue_levels, "alpha_levels": alpha_levels, "matrix": matrix})
 
 
 @mcp.tool(annotations={'readOnlyHint': False, 'openWorldHint': False, 'destructiveHint': False})
-def gimp_2_10_gaussian_blur(std_dev_x: float, std_dev_y: float) -> str:
+def gimp_2_10_gaussian_blur(std_dev_x: float, std_dev_y: float) -> dict[str, str]:
     r"""Applies a Gaussian blur to the active layer of the open image. Returns the window title after the filter is applied.
 
     Args:
@@ -327,11 +328,11 @@ def gimp_2_10_gaussian_blur(std_dev_x: float, std_dev_y: float) -> str:
 
     Returns: Window title of the image after applying the blur.
     """
-    return rt.run_tool(APP, SPECS["gimp_2_10_gaussian_blur"], {"std_dev_x": std_dev_x, "std_dev_y": std_dev_y})
+    return rt.call_tool(APP, SPECS["gimp_2_10_gaussian_blur"], {"std_dev_x": std_dev_x, "std_dev_y": std_dev_y})
 
 
 @mcp.tool(annotations={'readOnlyHint': False, 'openWorldHint': False, 'destructiveHint': False})
-def gimp_2_10_mean_curvature_blur(iterations: int) -> str:
+def gimp_2_10_mean_curvature_blur(iterations: int) -> dict[str, str]:
     r"""Applies a mean curvature blur to the active layer, smoothing while preserving edges. Returns the window title after applying.
 
     Args:
@@ -339,11 +340,11 @@ def gimp_2_10_mean_curvature_blur(iterations: int) -> str:
 
     Returns: Window title of the image after applying the blur.
     """
-    return rt.run_tool(APP, SPECS["gimp_2_10_mean_curvature_blur"], {"iterations": iterations})
+    return rt.call_tool(APP, SPECS["gimp_2_10_mean_curvature_blur"], {"iterations": iterations})
 
 
 @mcp.tool(annotations={'readOnlyHint': False, 'openWorldHint': False, 'destructiveHint': False})
-def gimp_2_10_pixelize(block_width: int, block_height: int) -> str:
+def gimp_2_10_pixelize(block_width: int, block_height: int) -> dict[str, str]:
     r"""Pixelizes the active layer into square blocks of a given size. Returns the window title after applying.
 
     Args:
@@ -352,11 +353,11 @@ def gimp_2_10_pixelize(block_width: int, block_height: int) -> str:
 
     Returns: Window title of the image after applying the filter.
     """
-    return rt.run_tool(APP, SPECS["gimp_2_10_pixelize"], {"block_width": block_width, "block_height": block_height})
+    return rt.call_tool(APP, SPECS["gimp_2_10_pixelize"], {"block_width": block_width, "block_height": block_height})
 
 
 @mcp.tool(annotations={'readOnlyHint': False, 'openWorldHint': False, 'destructiveHint': False})
-def gimp_2_10_selective_gaussian_blur(radius: float, max_delta: float) -> str:
+def gimp_2_10_selective_gaussian_blur(radius: float, max_delta: float) -> dict[str, str]:
     r"""Blurs the active layer while preserving edges, using a radius and a maximum colour delta. Returns the visible text after applying.
 
     Args:
@@ -365,11 +366,11 @@ def gimp_2_10_selective_gaussian_blur(radius: float, max_delta: float) -> str:
 
     Returns: Visible text after the blur is applied
     """
-    return rt.run_tool(APP, SPECS["gimp_2_10_selective_gaussian_blur"], {"radius": radius, "max_delta": max_delta})
+    return rt.call_tool(APP, SPECS["gimp_2_10_selective_gaussian_blur"], {"radius": radius, "max_delta": max_delta})
 
 
 @mcp.tool(annotations={'readOnlyHint': False, 'openWorldHint': False, 'destructiveHint': False})
-def gimp_2_10_circular_motion_blur(rotation_angle: float) -> str:
+def gimp_2_10_circular_motion_blur(rotation_angle: float) -> dict[str, str]:
     r"""Blurs the active layer in a circular arc around a centre point. Returns the visible text after applying.
 
     Args:
@@ -377,11 +378,11 @@ def gimp_2_10_circular_motion_blur(rotation_angle: float) -> str:
 
     Returns: Visible text after the blur is applied
     """
-    return rt.run_tool(APP, SPECS["gimp_2_10_circular_motion_blur"], {"rotation_angle": rotation_angle})
+    return rt.call_tool(APP, SPECS["gimp_2_10_circular_motion_blur"], {"rotation_angle": rotation_angle})
 
 
 @mcp.tool(annotations={'readOnlyHint': False, 'openWorldHint': False, 'destructiveHint': False})
-def gimp_2_10_linear_motion_blur(length: float, angle: float) -> str:
+def gimp_2_10_linear_motion_blur(length: float, angle: float) -> dict[str, str]:
     r"""Blurs the active layer in a straight direction to simulate movement. Returns the visible text after applying.
 
     Args:
@@ -390,20 +391,20 @@ def gimp_2_10_linear_motion_blur(length: float, angle: float) -> str:
 
     Returns: Visible text after the blur is applied
     """
-    return rt.run_tool(APP, SPECS["gimp_2_10_linear_motion_blur"], {"length": length, "angle": angle})
+    return rt.call_tool(APP, SPECS["gimp_2_10_linear_motion_blur"], {"length": length, "angle": angle})
 
 
 @mcp.tool(annotations={'readOnlyHint': False, 'openWorldHint': False, 'destructiveHint': False})
-def gimp_2_10_zoom_motion_blur() -> str:
+def gimp_2_10_zoom_motion_blur() -> dict[str, str]:
     r"""Blurs the active layer radially toward a centre point like a zoom shot. Returns the visible text after applying.
 
     Returns: Visible text after the blur is applied
     """
-    return rt.run_tool(APP, SPECS["gimp_2_10_zoom_motion_blur"], {})
+    return rt.call_tool(APP, SPECS["gimp_2_10_zoom_motion_blur"], {})
 
 
 @mcp.tool(annotations={'readOnlyHint': False, 'openWorldHint': False, 'destructiveHint': False})
-def gimp_2_10_deinterlace(field: str, direction: Literal['Horizontal', 'Vertical'], block_size: int) -> str:
+def gimp_2_10_deinterlace(field: str, direction: Literal['Horizontal', 'Vertical'], block_size: int) -> dict[str, str]:
     r"""Removes interlacing artifacts from the active layer by interpolating one field. Returns the visible text after applying.
 
     Args:
@@ -413,11 +414,11 @@ def gimp_2_10_deinterlace(field: str, direction: Literal['Horizontal', 'Vertical
 
     Returns: visible text after applying
     """
-    return rt.run_tool(APP, SPECS["gimp_2_10_deinterlace"], {"field": field, "direction": direction, "block_size": block_size})
+    return rt.call_tool(APP, SPECS["gimp_2_10_deinterlace"], {"field": field, "direction": direction, "block_size": block_size})
 
 
 @mcp.tool(annotations={'readOnlyHint': False, 'openWorldHint': False, 'destructiveHint': False})
-def gimp_2_10_high_pass(standard_deviation: float, contrast: float) -> str:
+def gimp_2_10_high_pass(standard_deviation: float, contrast: float) -> dict[str, str]:
     r"""Sharpens fine detail of the active layer with a high-pass filter. Returns the visible text after applying.
 
     Args:
@@ -426,11 +427,11 @@ def gimp_2_10_high_pass(standard_deviation: float, contrast: float) -> str:
 
     Returns: visible text after applying
     """
-    return rt.run_tool(APP, SPECS["gimp_2_10_high_pass"], {"standard_deviation": standard_deviation, "contrast": contrast})
+    return rt.call_tool(APP, SPECS["gimp_2_10_high_pass"], {"standard_deviation": standard_deviation, "contrast": contrast})
 
 
 @mcp.tool(annotations={'readOnlyHint': False, 'openWorldHint': False, 'destructiveHint': False})
-def gimp_2_10_reduce_noise(iterations: int) -> str:
+def gimp_2_10_reduce_noise(iterations: int) -> dict[str, str]:
     r"""Reduces noise in the active layer. Returns the visible text after applying.
 
     Args:
@@ -438,11 +439,11 @@ def gimp_2_10_reduce_noise(iterations: int) -> str:
 
     Returns: visible text after applying
     """
-    return rt.run_tool(APP, SPECS["gimp_2_10_reduce_noise"], {"iterations": iterations})
+    return rt.call_tool(APP, SPECS["gimp_2_10_reduce_noise"], {"iterations": iterations})
 
 
 @mcp.tool(annotations={'readOnlyHint': False, 'openWorldHint': False, 'destructiveHint': True})
-def gimp_2_10_remove_red_eye(red_eye_threshold: float) -> str:
+def gimp_2_10_remove_red_eye(red_eye_threshold: float) -> dict[str, str]:
     r"""Removes red eye from the active layer or selection. Returns the visible text after applying.
 
     Args:
@@ -452,11 +453,11 @@ def gimp_2_10_remove_red_eye(red_eye_threshold: float) -> str:
 
     Destructive: its name says it removes data (gimp_2_10_remove_red_eye). Call it when the user asked for it.
     """
-    return rt.run_tool(APP, SPECS["gimp_2_10_remove_red_eye"], {"red_eye_threshold": red_eye_threshold})
+    return rt.call_tool(APP, SPECS["gimp_2_10_remove_red_eye"], {"red_eye_threshold": red_eye_threshold})
 
 
 @mcp.tool(annotations={'readOnlyHint': False, 'openWorldHint': False, 'destructiveHint': False})
-def gimp_2_10_smooth_keep_edges(radius: int, pairs: int) -> str:
+def gimp_2_10_smooth_keep_edges(radius: int, pairs: int) -> dict[str, str]:
     r"""Smooths the active layer while preserving edges with Symmetric Nearest Neighbor. Returns the visible text after applying.
 
     Args:
@@ -465,11 +466,11 @@ def gimp_2_10_smooth_keep_edges(radius: int, pairs: int) -> str:
 
     Returns: visible text after applying
     """
-    return rt.run_tool(APP, SPECS["gimp_2_10_smooth_keep_edges"], {"radius": radius, "pairs": pairs})
+    return rt.call_tool(APP, SPECS["gimp_2_10_smooth_keep_edges"], {"radius": radius, "pairs": pairs})
 
 
 @mcp.tool(annotations={'readOnlyHint': False, 'openWorldHint': False, 'destructiveHint': False})
-def gimp_2_10_unsharp_mask(standard_deviation: float, scaling_factor: float) -> str:
+def gimp_2_10_unsharp_mask(standard_deviation: float, scaling_factor: float) -> dict[str, str]:
     r"""Sharpens the active layer with an unsharp mask. Returns the visible text after applying.
 
     Args:
@@ -478,11 +479,11 @@ def gimp_2_10_unsharp_mask(standard_deviation: float, scaling_factor: float) -> 
 
     Returns: visible text after applying
     """
-    return rt.run_tool(APP, SPECS["gimp_2_10_unsharp_mask"], {"standard_deviation": standard_deviation, "scaling_factor": scaling_factor})
+    return rt.call_tool(APP, SPECS["gimp_2_10_unsharp_mask"], {"standard_deviation": standard_deviation, "scaling_factor": scaling_factor})
 
 
 @mcp.tool(annotations={'readOnlyHint': False, 'openWorldHint': False, 'destructiveHint': False})
-def gimp_2_10_destripe(width: int) -> str:
+def gimp_2_10_destripe(width: int) -> dict[str, str]:
     r"""Removes vertical streaks from the active layer with the Destripe filter. Returns the window title after applying.
 
     Args:
@@ -490,11 +491,11 @@ def gimp_2_10_destripe(width: int) -> str:
 
     Returns: Window title after applying
     """
-    return rt.run_tool(APP, SPECS["gimp_2_10_destripe"], {"width": width})
+    return rt.call_tool(APP, SPECS["gimp_2_10_destripe"], {"width": width})
 
 
 @mcp.tool(annotations={'readOnlyHint': False, 'openWorldHint': False, 'destructiveHint': False})
-def gimp_2_10_nl_filter(method: Literal['Alpha trimmed mean', 'Optimal estimation', 'Edge enhancement'], radius: float, alpha: float) -> str:
+def gimp_2_10_nl_filter(method: Literal['Alpha trimmed mean', 'Optimal estimation', 'Edge enhancement'], radius: float, alpha: float) -> dict[str, str]:
     r"""Reduces noise on the active layer with the NL Filter. Returns the window title after applying.
 
     Args:
@@ -504,11 +505,11 @@ def gimp_2_10_nl_filter(method: Literal['Alpha trimmed mean', 'Optimal estimatio
 
     Returns: Window title after applying
     """
-    return rt.run_tool(APP, SPECS["gimp_2_10_nl_filter"], {"method": method, "radius": radius, "alpha": alpha})
+    return rt.call_tool(APP, SPECS["gimp_2_10_nl_filter"], {"method": method, "radius": radius, "alpha": alpha})
 
 
 @mcp.tool(annotations={'readOnlyHint': False, 'openWorldHint': False, 'destructiveHint': False})
-def gimp_2_10_wavelet_decompose(scales: int) -> str:
+def gimp_2_10_wavelet_decompose(scales: int) -> dict[str, str]:
     r"""Splits the image into wavelet scale layers. Returns the window title with the layer count.
 
     Args:
@@ -516,11 +517,11 @@ def gimp_2_10_wavelet_decompose(scales: int) -> str:
 
     Returns: Window title with layer count
     """
-    return rt.run_tool(APP, SPECS["gimp_2_10_wavelet_decompose"], {"scales": scales})
+    return rt.call_tool(APP, SPECS["gimp_2_10_wavelet_decompose"], {"scales": scales})
 
 
 @mcp.tool(annotations={'readOnlyHint': False, 'openWorldHint': False, 'destructiveHint': False})
-def gimp_2_10_apply_lens(refraction_index: float) -> str:
+def gimp_2_10_apply_lens(refraction_index: float) -> dict[str, str]:
     r"""Applies the Apply Lens distortion to the active layer. Returns the window title after applying.
 
     Args:
@@ -528,11 +529,11 @@ def gimp_2_10_apply_lens(refraction_index: float) -> str:
 
     Returns: Window title after applying
     """
-    return rt.run_tool(APP, SPECS["gimp_2_10_apply_lens"], {"refraction_index": refraction_index})
+    return rt.call_tool(APP, SPECS["gimp_2_10_apply_lens"], {"refraction_index": refraction_index})
 
 
 @mcp.tool(annotations={'readOnlyHint': False, 'openWorldHint': False, 'destructiveHint': False})
-def gimp_2_10_apply_engrave(resolution: int) -> str:
+def gimp_2_10_apply_engrave(resolution: int) -> dict[str, str]:
     r"""Gives the active layer an engraved line-art look with a chosen line resolution. Returns the window title after applying.
 
     Args:
@@ -540,11 +541,11 @@ def gimp_2_10_apply_engrave(resolution: int) -> str:
 
     Returns: window title after the engrave effect
     """
-    return rt.run_tool(APP, SPECS["gimp_2_10_apply_engrave"], {"resolution": resolution})
+    return rt.call_tool(APP, SPECS["gimp_2_10_apply_engrave"], {"resolution": resolution})
 
 
 @mcp.tool(annotations={'readOnlyHint': False, 'openWorldHint': False, 'destructiveHint': False})
-def gimp_2_10_apply_lens_distortion(second_order_distortion: float, fourth_order_distortion: float) -> str:
+def gimp_2_10_apply_lens_distortion(second_order_distortion: float, fourth_order_distortion: float) -> dict[str, str]:
     r"""Corrects barrel or pincushion lens distortion on the active layer. Returns the window title after applying.
 
     Args:
@@ -553,11 +554,11 @@ def gimp_2_10_apply_lens_distortion(second_order_distortion: float, fourth_order
 
     Returns: window title after the effect
     """
-    return rt.run_tool(APP, SPECS["gimp_2_10_apply_lens_distortion"], {"second_order_distortion": second_order_distortion, "fourth_order_distortion": fourth_order_distortion})
+    return rt.call_tool(APP, SPECS["gimp_2_10_apply_lens_distortion"], {"second_order_distortion": second_order_distortion, "fourth_order_distortion": fourth_order_distortion})
 
 
 @mcp.tool(annotations={'readOnlyHint': False, 'openWorldHint': False, 'destructiveHint': False})
-def gimp_2_10_apply_kaleidoscope(mirror_count: int, mirror_rotation: float) -> str:
+def gimp_2_10_apply_kaleidoscope(mirror_count: int, mirror_rotation: float) -> dict[str, str]:
     r"""Mirrors the active layer into a symmetric kaleidoscope pattern. Returns the window title after applying.
 
     Args:
@@ -566,11 +567,11 @@ def gimp_2_10_apply_kaleidoscope(mirror_count: int, mirror_rotation: float) -> s
 
     Returns: window title after the effect
     """
-    return rt.run_tool(APP, SPECS["gimp_2_10_apply_kaleidoscope"], {"mirror_count": mirror_count, "mirror_rotation": mirror_rotation})
+    return rt.call_tool(APP, SPECS["gimp_2_10_apply_kaleidoscope"], {"mirror_count": mirror_count, "mirror_rotation": mirror_rotation})
 
 
 @mcp.tool(annotations={'readOnlyHint': False, 'openWorldHint': False, 'destructiveHint': False})
-def gimp_2_10_apply_mosaic(tile_type: str, tile_size: float) -> str:
+def gimp_2_10_apply_mosaic(tile_type: str, tile_size: float) -> dict[str, str]:
     r"""Turns the active layer into a mosaic of tiles of a chosen shape and size. Returns the window title after applying.
 
     Args:
@@ -579,11 +580,11 @@ def gimp_2_10_apply_mosaic(tile_type: str, tile_size: float) -> str:
 
     Returns: window title after the effect
     """
-    return rt.run_tool(APP, SPECS["gimp_2_10_apply_mosaic"], {"tile_type": tile_type, "tile_size": tile_size})
+    return rt.call_tool(APP, SPECS["gimp_2_10_apply_mosaic"], {"tile_type": tile_type, "tile_size": tile_size})
 
 
 @mcp.tool(annotations={'readOnlyHint': False, 'openWorldHint': False, 'destructiveHint': False})
-def gimp_2_10_apply_newsprint(pattern: str, pattern_size: float) -> str:
+def gimp_2_10_apply_newsprint(pattern: str, pattern_size: float) -> dict[str, str]:
     r"""Renders the active layer as a halftone newsprint effect. Returns the window title after applying.
 
     Args:
@@ -592,11 +593,11 @@ def gimp_2_10_apply_newsprint(pattern: str, pattern_size: float) -> str:
 
     Returns: window title after the effect
     """
-    return rt.run_tool(APP, SPECS["gimp_2_10_apply_newsprint"], {"pattern": pattern, "pattern_size": pattern_size})
+    return rt.call_tool(APP, SPECS["gimp_2_10_apply_newsprint"], {"pattern": pattern, "pattern_size": pattern_size})
 
 
 @mcp.tool(annotations={'readOnlyHint': False, 'openWorldHint': False, 'destructiveHint': False})
-def gimp_2_10_apply_shift(direction: Literal['Horizontal', 'Vertical']) -> str:
+def gimp_2_10_apply_shift(direction: Literal['Horizontal', 'Vertical']) -> dict[str, str]:
     r"""Shifts the active layer's pixels randomly along a direction for a jittered look. Returns the visible text after the filter is applied.
 
     Args:
@@ -604,11 +605,11 @@ def gimp_2_10_apply_shift(direction: Literal['Horizontal', 'Vertical']) -> str:
 
     Returns: Visible text after applying the shift filter
     """
-    return rt.run_tool(APP, SPECS["gimp_2_10_apply_shift"], {"direction": direction})
+    return rt.call_tool(APP, SPECS["gimp_2_10_apply_shift"], {"direction": direction})
 
 
 @mcp.tool(annotations={'readOnlyHint': False, 'openWorldHint': False, 'destructiveHint': False})
-def gimp_2_10_apply_spherize(mode: Literal['Radial', 'Horizontal', 'Vertical']) -> str:
+def gimp_2_10_apply_spherize(mode: Literal['Radial', 'Horizontal', 'Vertical']) -> dict[str, str]:
     r"""Bulges the active layer into a sphere-like shape with the Spherize filter. Returns the visible text after the filter is applied.
 
     Args:
@@ -616,11 +617,11 @@ def gimp_2_10_apply_spherize(mode: Literal['Radial', 'Horizontal', 'Vertical']) 
 
     Returns: Visible text after applying the spherize filter
     """
-    return rt.run_tool(APP, SPECS["gimp_2_10_apply_spherize"], {"mode": mode})
+    return rt.call_tool(APP, SPECS["gimp_2_10_apply_spherize"], {"mode": mode})
 
 
 @mcp.tool(annotations={'readOnlyHint': False, 'openWorldHint': False, 'destructiveHint': False})
-def gimp_2_10_value_propagate(propagate_direction: str) -> str:
+def gimp_2_10_value_propagate(propagate_direction: str) -> dict[str, str]:
     r"""Propagates bright or dark values across the active layer with the Value Propagate filter. Returns the visible text after the filter is applied.
 
     Args:
@@ -628,11 +629,11 @@ def gimp_2_10_value_propagate(propagate_direction: str) -> str:
 
     Returns: Visible text after applying the filter
     """
-    return rt.run_tool(APP, SPECS["gimp_2_10_value_propagate"], {"propagate_direction": propagate_direction})
+    return rt.call_tool(APP, SPECS["gimp_2_10_value_propagate"], {"propagate_direction": propagate_direction})
 
 
 @mcp.tool(annotations={'readOnlyHint': False, 'openWorldHint': False, 'destructiveHint': False})
-def gimp_2_10_apply_waves(amplitude: float, period: float) -> str:
+def gimp_2_10_apply_waves(amplitude: float, period: float) -> dict[str, str]:
     r"""Applies a wave distortion to the active layer with a chosen amplitude and period. Returns the visible text after the filter is applied.
 
     Args:
@@ -641,11 +642,11 @@ def gimp_2_10_apply_waves(amplitude: float, period: float) -> str:
 
     Returns: Visible text after applying the filter
     """
-    return rt.run_tool(APP, SPECS["gimp_2_10_apply_waves"], {"amplitude": amplitude, "period": period})
+    return rt.call_tool(APP, SPECS["gimp_2_10_apply_waves"], {"amplitude": amplitude, "period": period})
 
 
 @mcp.tool(annotations={'readOnlyHint': False, 'openWorldHint': False, 'destructiveHint': False})
-def gimp_2_10_slur(amount: str) -> str:
+def gimp_2_10_slur(amount: str) -> dict[str, str]:
     r"""Applies the Slur noise filter to the active layer with a given amount. Returns the visible text after applying.
 
     Args:
@@ -653,11 +654,11 @@ def gimp_2_10_slur(amount: str) -> str:
 
     Returns: visible text after applying the filter
     """
-    return rt.run_tool(APP, SPECS["gimp_2_10_slur"], {"amount": amount})
+    return rt.call_tool(APP, SPECS["gimp_2_10_slur"], {"amount": amount})
 
 
 @mcp.tool(annotations={'readOnlyHint': False, 'openWorldHint': False, 'destructiveHint': False})
-def gimp_2_10_spread(horizontal_spread: int, vertical_spread: int) -> str:
+def gimp_2_10_spread(horizontal_spread: int, vertical_spread: int) -> dict[str, str]:
     r"""Spreads the layer's pixels randomly within horizontal and vertical radii. Returns the visible text after applying.
 
     Args:
@@ -666,11 +667,11 @@ def gimp_2_10_spread(horizontal_spread: int, vertical_spread: int) -> str:
 
     Returns: visible text after applying the filter
     """
-    return rt.run_tool(APP, SPECS["gimp_2_10_spread"], {"horizontal_spread": horizontal_spread, "vertical_spread": vertical_spread})
+    return rt.call_tool(APP, SPECS["gimp_2_10_spread"], {"horizontal_spread": horizontal_spread, "vertical_spread": vertical_spread})
 
 
 @mcp.tool(annotations={'readOnlyHint': False, 'openWorldHint': False, 'destructiveHint': False})
-def gimp_2_10_neon(radius: str, strength: str) -> str:
+def gimp_2_10_neon(radius: str, strength: str) -> dict[str, str]:
     r"""Adds a neon glow edge effect to the layer. Returns the visible text after applying.
 
     Args:
@@ -679,11 +680,11 @@ def gimp_2_10_neon(radius: str, strength: str) -> str:
 
     Returns: visible text after applying the filter
     """
-    return rt.run_tool(APP, SPECS["gimp_2_10_neon"], {"radius": radius, "strength": strength})
+    return rt.call_tool(APP, SPECS["gimp_2_10_neon"], {"radius": radius, "strength": strength})
 
 
 @mcp.tool(annotations={'readOnlyHint': False, 'openWorldHint': False, 'destructiveHint': False})
-def gimp_2_10_image_gradient(output: str) -> str:
+def gimp_2_10_image_gradient(output: str) -> dict[str, str]:
     r"""Visualizes the gradient magnitude or direction of the active layer with the Image Gradient filter. Returns the window title after it is applied.
 
     Args:
@@ -691,20 +692,20 @@ def gimp_2_10_image_gradient(output: str) -> str:
 
     Returns: window title after applying Image Gradient
     """
-    return rt.run_tool(APP, SPECS["gimp_2_10_image_gradient"], {"output": output})
+    return rt.call_tool(APP, SPECS["gimp_2_10_image_gradient"], {"output": output})
 
 
 @mcp.tool(annotations={'readOnlyHint': False, 'openWorldHint': False, 'destructiveHint': False})
-def gimp_2_10_gegl_graph() -> str:
+def gimp_2_10_gegl_graph() -> dict[str, str]:
     r"""Applies the GEGL graph filter with its default graph to the active layer. Returns the window title after it is applied.
 
     Returns: window title after applying GEGL graph
     """
-    return rt.run_tool(APP, SPECS["gimp_2_10_gegl_graph"], {})
+    return rt.call_tool(APP, SPECS["gimp_2_10_gegl_graph"], {})
 
 
 @mcp.tool(annotations={'readOnlyHint': False, 'openWorldHint': False, 'destructiveHint': False})
-def gimp_2_10_cubism(tile_size: float, tile_expansion: float) -> str:
+def gimp_2_10_cubism(tile_size: float, tile_expansion: float) -> dict[str, str]:
     r"""Applies the Cubism filter to the active layer with tile size and expansion. Returns the visible text after applying.
 
     Args:
@@ -713,11 +714,11 @@ def gimp_2_10_cubism(tile_size: float, tile_expansion: float) -> str:
 
     Returns: Visible text after the filter is applied
     """
-    return rt.run_tool(APP, SPECS["gimp_2_10_cubism"], {"tile_size": tile_size, "tile_expansion": tile_expansion})
+    return rt.call_tool(APP, SPECS["gimp_2_10_cubism"], {"tile_size": tile_size, "tile_expansion": tile_expansion})
 
 
 @mcp.tool(annotations={'readOnlyHint': False, 'openWorldHint': False, 'destructiveHint': False})
-def gimp_2_10_glass_tile(tile_width: int) -> str:
+def gimp_2_10_glass_tile(tile_width: int) -> dict[str, str]:
     r"""Applies the Glass Tile filter to the active layer. Returns the visible text after applying.
 
     Args:
@@ -725,11 +726,11 @@ def gimp_2_10_glass_tile(tile_width: int) -> str:
 
     Returns: Visible text after the filter is applied
     """
-    return rt.run_tool(APP, SPECS["gimp_2_10_glass_tile"], {"tile_width": tile_width})
+    return rt.call_tool(APP, SPECS["gimp_2_10_glass_tile"], {"tile_width": tile_width})
 
 
 @mcp.tool(annotations={'readOnlyHint': False, 'openWorldHint': False, 'destructiveHint': False})
-def gimp_2_10_filmstrip(height: int, start_index: int) -> str:
+def gimp_2_10_filmstrip(height: int, start_index: int) -> dict[str, str]:
     r"""Combines open images into a filmstrip image with height and start index. Returns the window title.
 
     Args:
@@ -738,11 +739,11 @@ def gimp_2_10_filmstrip(height: int, start_index: int) -> str:
 
     Returns: Window title
     """
-    return rt.run_tool(APP, SPECS["gimp_2_10_filmstrip"], {"height": height, "start_index": start_index})
+    return rt.call_tool(APP, SPECS["gimp_2_10_filmstrip"], {"height": height, "start_index": start_index})
 
 
 @mcp.tool(annotations={'readOnlyHint': False, 'openWorldHint': False, 'destructiveHint': False})
-def gimp_2_10_lens_blur(blur_radius: float, highlight_strength: float) -> str:
+def gimp_2_10_lens_blur(blur_radius: float, highlight_strength: float) -> dict[str, str]:
     r"""Applies a Lens Blur to the active layer with a blur radius and highlight strength. Returns the window title after applying.
 
     Args:
@@ -751,11 +752,11 @@ def gimp_2_10_lens_blur(blur_radius: float, highlight_strength: float) -> str:
 
     Returns: Window title after the blur is applied
     """
-    return rt.run_tool(APP, SPECS["gimp_2_10_lens_blur"], {"blur_radius": blur_radius, "highlight_strength": highlight_strength})
+    return rt.call_tool(APP, SPECS["gimp_2_10_lens_blur"], {"blur_radius": blur_radius, "highlight_strength": highlight_strength})
 
 
 @mcp.tool(annotations={'readOnlyHint': False, 'openWorldHint': False, 'destructiveHint': False})
-def gimp_2_10_median_blur(shape: Literal['Circle', 'Square'], neighborhood_radius: int) -> str:
+def gimp_2_10_median_blur(shape: Literal['Circle', 'Square'], neighborhood_radius: int) -> dict[str, str]:
     r"""Applies a Median Blur to the active layer to reduce noise while keeping edges. Returns the window title after applying.
 
     Args:
@@ -764,11 +765,11 @@ def gimp_2_10_median_blur(shape: Literal['Circle', 'Square'], neighborhood_radiu
 
     Returns: Window title after the blur is applied
     """
-    return rt.run_tool(APP, SPECS["gimp_2_10_median_blur"], {"shape": shape, "neighborhood_radius": neighborhood_radius})
+    return rt.call_tool(APP, SPECS["gimp_2_10_median_blur"], {"shape": shape, "neighborhood_radius": neighborhood_radius})
 
 
 @mcp.tool(annotations={'readOnlyHint': False, 'openWorldHint': False, 'destructiveHint': False})
-def gimp_2_10_superpixel_clusters(region_size: int, cluster_size: int, iterations: int) -> str:
+def gimp_2_10_superpixel_clusters(region_size: int, cluster_size: int, iterations: int) -> dict[str, str]:
     r"""Segments the active layer into superpixel clusters with Simple Linear Iterative Clustering. Returns the visible text after applying.
 
     Args:
@@ -778,11 +779,11 @@ def gimp_2_10_superpixel_clusters(region_size: int, cluster_size: int, iteration
 
     Returns: Visible text after the filter is applied
     """
-    return rt.run_tool(APP, SPECS["gimp_2_10_superpixel_clusters"], {"region_size": region_size, "cluster_size": cluster_size, "iterations": iterations})
+    return rt.call_tool(APP, SPECS["gimp_2_10_superpixel_clusters"], {"region_size": region_size, "cluster_size": cluster_size, "iterations": iterations})
 
 
 @mcp.tool(annotations={'readOnlyHint': False, 'openWorldHint': False, 'destructiveHint': False})
-def gimp_2_10_softglow(glow_radius: float, brightness: float, sharpness: float) -> str:
+def gimp_2_10_softglow(glow_radius: float, brightness: float, sharpness: float) -> dict[str, str]:
     r"""Adds a soft glow to the active layer with the Softglow filter. Returns the visible text after applying.
 
     Args:
@@ -792,11 +793,11 @@ def gimp_2_10_softglow(glow_radius: float, brightness: float, sharpness: float) 
 
     Returns: Visible text after the filter is applied
     """
-    return rt.run_tool(APP, SPECS["gimp_2_10_softglow"], {"glow_radius": glow_radius, "brightness": brightness, "sharpness": sharpness})
+    return rt.call_tool(APP, SPECS["gimp_2_10_softglow"], {"glow_radius": glow_radius, "brightness": brightness, "sharpness": sharpness})
 
 
 @mcp.tool(annotations={'readOnlyHint': False, 'openWorldHint': False, 'destructiveHint': False})
-def gimp_2_10_waterpixels(superpixel_size: int, regularity: float, color_mode: str) -> str:
+def gimp_2_10_waterpixels(superpixel_size: int, regularity: float, color_mode: str) -> dict[str, str]:
     r"""Splits the active layer into superpixel regions with the Waterpixels filter. Returns the visible text after applying.
 
     Args:
@@ -806,11 +807,11 @@ def gimp_2_10_waterpixels(superpixel_size: int, regularity: float, color_mode: s
 
     Returns: Visible text after the filter is applied
     """
-    return rt.run_tool(APP, SPECS["gimp_2_10_waterpixels"], {"superpixel_size": superpixel_size, "regularity": regularity, "color_mode": color_mode})
+    return rt.call_tool(APP, SPECS["gimp_2_10_waterpixels"], {"superpixel_size": superpixel_size, "regularity": regularity, "color_mode": color_mode})
 
 
 @mcp.tool(annotations={'readOnlyHint': False, 'openWorldHint': False, 'destructiveHint': False})
-def gimp_2_10_whirl_pinch(whirl_angle: float, pinch_amount: float, radius: float) -> str:
+def gimp_2_10_whirl_pinch(whirl_angle: float, pinch_amount: float, radius: float) -> dict[str, str]:
     r"""Applies the Whirl and Pinch distort filter to the open image's layer with the given angle, pinch and radius. Returns the window title, which gains an asterisk once the image is modified.
 
     Args:
@@ -820,11 +821,11 @@ def gimp_2_10_whirl_pinch(whirl_angle: float, pinch_amount: float, radius: float
 
     Returns: window title of the edited image
     """
-    return rt.run_tool(APP, SPECS["gimp_2_10_whirl_pinch"], {"whirl_angle": whirl_angle, "pinch_amount": pinch_amount, "radius": radius})
+    return rt.call_tool(APP, SPECS["gimp_2_10_whirl_pinch"], {"whirl_angle": whirl_angle, "pinch_amount": pinch_amount, "radius": radius})
 
 
 @mcp.tool(annotations={'readOnlyHint': False, 'openWorldHint': False, 'destructiveHint': False})
-def gimp_2_10_wind_effect(style: str, direction: str, edge_mode: str, threshold: float, strength: float) -> str:
+def gimp_2_10_wind_effect(style: str, direction: str, edge_mode: str, threshold: float, strength: float) -> dict[str, str]:
     r"""Applies the Wind filter to the open image's layer with the chosen style, direction and edge. Returns the window title, which gains an asterisk once the image is modified.
 
     Args:
@@ -836,11 +837,11 @@ def gimp_2_10_wind_effect(style: str, direction: str, edge_mode: str, threshold:
 
     Returns: window title of the edited image
     """
-    return rt.run_tool(APP, SPECS["gimp_2_10_wind_effect"], {"style": style, "direction": direction, "edge_mode": edge_mode, "threshold": threshold, "strength": strength})
+    return rt.call_tool(APP, SPECS["gimp_2_10_wind_effect"], {"style": style, "direction": direction, "edge_mode": edge_mode, "threshold": threshold, "strength": strength})
 
 
 @mcp.tool(annotations={'readOnlyHint': False, 'openWorldHint': False, 'destructiveHint': False})
-def gimp_2_10_emboss_legacy(mode: Literal['Bumpmap', 'Emboss'], depth: float, elevation: float, azimuth: float) -> str:
+def gimp_2_10_emboss_legacy(mode: Literal['Bumpmap', 'Emboss'], depth: float, elevation: float, azimuth: float) -> dict[str, str]:
     r"""Applies the legacy Emboss filter to the open image's layer in bumpmap or emboss mode. Returns the window title, which gains an asterisk once the image is modified.
 
     Args:
@@ -851,11 +852,11 @@ def gimp_2_10_emboss_legacy(mode: Literal['Bumpmap', 'Emboss'], depth: float, el
 
     Returns: window title of the edited image
     """
-    return rt.run_tool(APP, SPECS["gimp_2_10_emboss_legacy"], {"mode": mode, "depth": depth, "elevation": elevation, "azimuth": azimuth})
+    return rt.call_tool(APP, SPECS["gimp_2_10_emboss_legacy"], {"mode": mode, "depth": depth, "elevation": elevation, "azimuth": azimuth})
 
 
 @mcp.tool(annotations={'readOnlyHint': False, 'openWorldHint': False, 'destructiveHint': False})
-def gimp_2_10_bloom(glow_strength: float, glow_radius: float, threshold: float, softness: float) -> str:
+def gimp_2_10_bloom(glow_strength: float, glow_radius: float, threshold: float, softness: float) -> dict[str, str]:
     r"""Adds a soft glow to the bright areas of the open image's layer using the Bloom filter. Returns the window title, which gains an asterisk once the image is modified.
 
     Args:
@@ -866,11 +867,11 @@ def gimp_2_10_bloom(glow_strength: float, glow_radius: float, threshold: float, 
 
     Returns: window title of the edited image
     """
-    return rt.run_tool(APP, SPECS["gimp_2_10_bloom"], {"glow_strength": glow_strength, "glow_radius": glow_radius, "threshold": threshold, "softness": softness})
+    return rt.call_tool(APP, SPECS["gimp_2_10_bloom"], {"glow_strength": glow_strength, "glow_radius": glow_radius, "threshold": threshold, "softness": softness})
 
 
 @mcp.tool(annotations={'readOnlyHint': False, 'openWorldHint': False, 'destructiveHint': True})
-def gimp_2_10_drop_shadow(path: str) -> str:
+def gimp_2_10_drop_shadow(path: str) -> dict[str, str]:
     r"""Opens an image file from a full path in a new GIMP window so other tools can act on it. Returns the window title with the image size.
 
     Args:
@@ -880,11 +881,11 @@ def gimp_2_10_drop_shadow(path: str) -> str:
 
     Destructive: its name says it removes data (gimp_2_10_drop_shadow). Call it when the user asked for it.
     """
-    return rt.run_tool(APP, SPECS["gimp_2_10_drop_shadow"], {"path": path})
+    return rt.call_tool(APP, SPECS["gimp_2_10_drop_shadow"], {"path": path})
 
 
 @mcp.tool(annotations={'readOnlyHint': False, 'openWorldHint': False, 'destructiveHint': False})
-def gimp_2_10_convolution_matrix(center_value: str) -> str:
+def gimp_2_10_convolution_matrix(center_value: str) -> dict[str, str]:
     r"""Applies the Convolution Matrix filter to the open image, setting the centre weight of the 5x5 kernel (the other weights stay 0). Returns the window title after applying.
 
     Args:
@@ -892,11 +893,11 @@ def gimp_2_10_convolution_matrix(center_value: str) -> str:
 
     Returns: window title of the edited image
     """
-    return rt.run_tool(APP, SPECS["gimp_2_10_convolution_matrix"], {"center_value": center_value})
+    return rt.call_tool(APP, SPECS["gimp_2_10_convolution_matrix"], {"center_value": center_value})
 
 
 @mcp.tool(annotations={'readOnlyHint': False, 'openWorldHint': False, 'destructiveHint': False})
-def gimp_2_10_normal_map(height_scale: str) -> str:
+def gimp_2_10_normal_map(height_scale: str) -> dict[str, str]:
     r"""Creates a normal map from the image brightness with a height scale. Returns the window title after applying.
 
     Args:
@@ -904,11 +905,11 @@ def gimp_2_10_normal_map(height_scale: str) -> str:
 
     Returns: window title of the edited image
     """
-    return rt.run_tool(APP, SPECS["gimp_2_10_normal_map"], {"height_scale": height_scale})
+    return rt.call_tool(APP, SPECS["gimp_2_10_normal_map"], {"height_scale": height_scale})
 
 
 @mcp.tool(annotations={'readOnlyHint': False, 'openWorldHint': False, 'destructiveHint': False})
-def gimp_2_10_apply_canvas(light_direction: str) -> str:
+def gimp_2_10_apply_canvas(light_direction: str) -> dict[str, str]:
     r"""Gives the image a canvas texture with a chosen light direction. Returns the window title after applying.
 
     Args:
@@ -916,11 +917,11 @@ def gimp_2_10_apply_canvas(light_direction: str) -> str:
 
     Returns: window title of the edited image
     """
-    return rt.run_tool(APP, SPECS["gimp_2_10_apply_canvas"], {"light_direction": light_direction})
+    return rt.call_tool(APP, SPECS["gimp_2_10_apply_canvas"], {"light_direction": light_direction})
 
 
 @mcp.tool(annotations={'readOnlyHint': False, 'openWorldHint': False, 'destructiveHint': False})
-def gimp_2_10_photocopy_legacy(percent_white: float, percent_black: float, sharpness: float, mask_radius: float) -> str:
+def gimp_2_10_photocopy_legacy(percent_white: float, percent_black: float, sharpness: float, mask_radius: float) -> dict[str, str]:
     r"""Applies the legacy Photocopy filter to the open image so it looks like a black-and-white photocopy. Returns the window title of the image after the filter, which shows the unsaved-change asterisk.
 
     Args:
@@ -931,11 +932,11 @@ def gimp_2_10_photocopy_legacy(percent_white: float, percent_black: float, sharp
 
     Returns: Window title of the edited image
     """
-    return rt.run_tool(APP, SPECS["gimp_2_10_photocopy_legacy"], {"percent_white": percent_white, "percent_black": percent_black, "sharpness": sharpness, "mask_radius": mask_radius})
+    return rt.call_tool(APP, SPECS["gimp_2_10_photocopy_legacy"], {"percent_white": percent_white, "percent_black": percent_black, "sharpness": sharpness, "mask_radius": mask_radius})
 
 
 @mcp.tool(annotations={'readOnlyHint': False, 'openWorldHint': False, 'destructiveHint': False})
-def gimp_2_10_add_layer_mask(mask_type: Literal['White (full opacity)', 'Black (full transparency)']) -> str:
+def gimp_2_10_add_layer_mask(mask_type: Literal['White (full opacity)', 'Black (full transparency)']) -> dict[str, str]:
     r"""Adds a layer mask of the chosen initial type to the active layer of the open image. Returns the window title after the mask is added.
 
     Args:
@@ -943,49 +944,49 @@ def gimp_2_10_add_layer_mask(mask_type: Literal['White (full opacity)', 'Black (
 
     Returns: Window title of the image after adding the mask
     """
-    return rt.run_tool(APP, SPECS["gimp_2_10_add_layer_mask"], {"mask_type": mask_type})
+    return rt.call_tool(APP, SPECS["gimp_2_10_add_layer_mask"], {"mask_type": mask_type})
 
 
 @mcp.tool(annotations={'readOnlyHint': False, 'openWorldHint': False, 'destructiveHint': False})
-def gimp_2_10_flatten_image() -> str:
+def gimp_2_10_flatten_image() -> dict[str, str]:
     r"""Flattens all layers of the open image into a single layer. Returns the window title with the layer count.
 
     Returns: Window title with the layer count
     """
-    return rt.run_tool(APP, SPECS["gimp_2_10_flatten_image"], {})
+    return rt.call_tool(APP, SPECS["gimp_2_10_flatten_image"], {})
 
 
 @mcp.tool(annotations={'readOnlyHint': False, 'openWorldHint': False, 'destructiveHint': False})
-def gimp_2_10_new_layer_from_visible() -> str:
+def gimp_2_10_new_layer_from_visible() -> dict[str, str]:
     r"""Creates a new layer from the visible image content. Returns the window title with the layer count.
 
     Returns: Window title with the layer count
     """
-    return rt.run_tool(APP, SPECS["gimp_2_10_new_layer_from_visible"], {})
+    return rt.call_tool(APP, SPECS["gimp_2_10_new_layer_from_visible"], {})
 
 
 @mcp.tool(annotations={'readOnlyHint': False, 'openWorldHint': False, 'destructiveHint': True})
-def gimp_2_10_delete_layer() -> str:
+def gimp_2_10_delete_layer() -> dict[str, str]:
     r"""Deletes the active layer of the open image. Returns the window title with the layer count.
 
     Returns: Window title with the layer count
 
     Destructive: clicks menu item 'Delete Layer'. Call it when the user asked for it.
     """
-    return rt.run_tool(APP, SPECS["gimp_2_10_delete_layer"], {})
+    return rt.call_tool(APP, SPECS["gimp_2_10_delete_layer"], {})
 
 
 @mcp.tool(annotations={'readOnlyHint': False, 'openWorldHint': False, 'destructiveHint': False})
-def gimp_2_10_zealous_crop() -> str:
+def gimp_2_10_zealous_crop() -> dict[str, str]:
     r"""Crops away borders of uniform colour from the open image with Zealous Crop. Returns the window title with the new image size.
 
     Returns: Window title showing the new image size.
     """
-    return rt.run_tool(APP, SPECS["gimp_2_10_zealous_crop"], {})
+    return rt.call_tool(APP, SPECS["gimp_2_10_zealous_crop"], {})
 
 
 @mcp.tool(annotations={'readOnlyHint': False, 'openWorldHint': False, 'destructiveHint': False})
-def gimp_2_10_open_image_file(file_name: str) -> str:
+def gimp_2_10_open_image_file(file_name: str) -> dict[str, str]:
     r"""Opens an existing image file from disk by its full path in a new GIMP window. Returns the window title showing the image size and layer count.
 
     Args:
@@ -993,11 +994,11 @@ def gimp_2_10_open_image_file(file_name: str) -> str:
 
     Returns: Window title with image size and layer count
     """
-    return rt.run_tool(APP, SPECS["gimp_2_10_open_image_file"], {"file_name": file_name})
+    return rt.call_tool(APP, SPECS["gimp_2_10_open_image_file"], {"file_name": file_name})
 
 
 @mcp.tool(annotations={'readOnlyHint': False, 'openWorldHint': False, 'destructiveHint': False})
-def gimp_2_10_color_balance(range: Literal['Shadows', 'Midtones', 'Highlights'], yellow_blue: float, magenta_green: float, cyan_red: float) -> str:
+def gimp_2_10_color_balance(range: Literal['Shadows', 'Midtones', 'Highlights'], yellow_blue: float, magenta_green: float, cyan_red: float) -> dict[str, str]:
     r"""Shifts shadows, midtones or highlights of the active layer toward cyan-red, magenta-green or yellow-blue. Returns the visible text after applying.
 
     Args:
@@ -1008,11 +1009,11 @@ def gimp_2_10_color_balance(range: Literal['Shadows', 'Midtones', 'Highlights'],
 
     Returns: Visible text after applying
     """
-    return rt.run_tool(APP, SPECS["gimp_2_10_color_balance"], {"range": range, "yellow_blue": yellow_blue, "magenta_green": magenta_green, "cyan_red": cyan_red})
+    return rt.call_tool(APP, SPECS["gimp_2_10_color_balance"], {"range": range, "yellow_blue": yellow_blue, "magenta_green": magenta_green, "cyan_red": cyan_red})
 
 
 @mcp.tool(annotations={'readOnlyHint': False, 'openWorldHint': False, 'destructiveHint': False})
-def gimp_2_10_distort_selection(smooth: int, granularity: int, spread: int, threshold: int) -> str:
+def gimp_2_10_distort_selection(smooth: int, granularity: int, spread: int, threshold: int) -> dict[str, str]:
     r"""Applies the Script-Fu Select > Distort effect to the open image with the given smoothing, granularity, spread and threshold. Returns the window title, which gains an asterisk once the image is modified.
 
     Args:
@@ -1023,11 +1024,11 @@ def gimp_2_10_distort_selection(smooth: int, granularity: int, spread: int, thre
 
     Returns: The window title of the image after the distort filter ran.
     """
-    return rt.run_tool(APP, SPECS["gimp_2_10_distort_selection"], {"smooth": smooth, "granularity": granularity, "spread": spread, "threshold": threshold})
+    return rt.call_tool(APP, SPECS["gimp_2_10_distort_selection"], {"smooth": smooth, "granularity": granularity, "spread": spread, "threshold": threshold})
 
 
 @mcp.tool(annotations={'readOnlyHint': False, 'openWorldHint': False, 'destructiveHint': False})
-def gimp_2_10_round_corners(radius_percent: int) -> str:
+def gimp_2_10_round_corners(radius_percent: int) -> dict[str, str]:
     r"""Applies the Script-Fu Select > Rounded Rectangle effect to the open image with the given radius percentage. Returns the window title, which gains an asterisk once the image is modified.
 
     Args:
@@ -1035,11 +1036,11 @@ def gimp_2_10_round_corners(radius_percent: int) -> str:
 
     Returns: The window title of the image after the selection was rounded.
     """
-    return rt.run_tool(APP, SPECS["gimp_2_10_round_corners"], {"radius_percent": radius_percent})
+    return rt.call_tool(APP, SPECS["gimp_2_10_round_corners"], {"radius_percent": radius_percent})
 
 
 @mcp.tool(annotations={'readOnlyHint': False, 'openWorldHint': False, 'destructiveHint': False})
-def gimp_2_10_canvas_size(width: int, height: int, x_offset: int, y_offset: int) -> str:
+def gimp_2_10_canvas_size(width: int, height: int, x_offset: int, y_offset: int) -> dict[str, str]:
     r"""Changes the canvas size of the open image without scaling its content, with an optional offset of the content. Returns the window title showing the new size.
 
     Args:
@@ -1050,11 +1051,11 @@ def gimp_2_10_canvas_size(width: int, height: int, x_offset: int, y_offset: int)
 
     Returns: The window title of the image including its new dimensions.
     """
-    return rt.run_tool(APP, SPECS["gimp_2_10_canvas_size"], {"width": width, "height": height, "x_offset": x_offset, "y_offset": y_offset})
+    return rt.call_tool(APP, SPECS["gimp_2_10_canvas_size"], {"width": width, "height": height, "x_offset": x_offset, "y_offset": y_offset})
 
 
 @mcp.tool(annotations={'readOnlyHint': False, 'openWorldHint': False, 'destructiveHint': False})
-def gimp_2_10_merge_visible(merge_type: Literal['Expanded as necessary', 'Clipped to image', 'Clipped to bottom layer']) -> str:
+def gimp_2_10_merge_visible(merge_type: Literal['Expanded as necessary', 'Clipped to image', 'Clipped to bottom layer']) -> dict[str, str]:
     r"""Merges all visible layers of the open image into one layer, choosing how the result is sized. Returns the window title showing the layer count.
 
     Args:
@@ -1062,11 +1063,11 @@ def gimp_2_10_merge_visible(merge_type: Literal['Expanded as necessary', 'Clippe
 
     Returns: The window title of the image including its layer count.
     """
-    return rt.run_tool(APP, SPECS["gimp_2_10_merge_visible"], {"merge_type": merge_type})
+    return rt.call_tool(APP, SPECS["gimp_2_10_merge_visible"], {"merge_type": merge_type})
 
 
 @mcp.tool(annotations={'readOnlyHint': False, 'openWorldHint': False, 'destructiveHint': False})
-def gimp_2_10_border_average(thickness: str) -> str:
+def gimp_2_10_border_average(thickness: str) -> dict[str, str]:
     r"""Computes the average colour along the border of the open image with a chosen border thickness. Returns the visible text after the dialog is confirmed.
 
     Args:
@@ -1074,11 +1075,11 @@ def gimp_2_10_border_average(thickness: str) -> str:
 
     Returns: visible text after computing the border average
     """
-    return rt.run_tool(APP, SPECS["gimp_2_10_border_average"], {"thickness": thickness})
+    return rt.call_tool(APP, SPECS["gimp_2_10_border_average"], {"thickness": thickness})
 
 
 @mcp.tool(annotations={'readOnlyHint': False, 'openWorldHint': False, 'destructiveHint': False})
-def gimp_2_10_sepia(strength: str) -> str:
+def gimp_2_10_sepia(strength: str) -> dict[str, str]:
     r"""Gives the active layer a sepia tone with a chosen strength. Returns the window title after applying.
 
     Args:
@@ -1086,11 +1087,11 @@ def gimp_2_10_sepia(strength: str) -> str:
 
     Returns: window title after the sepia filter
     """
-    return rt.run_tool(APP, SPECS["gimp_2_10_sepia"], {"strength": strength})
+    return rt.call_tool(APP, SPECS["gimp_2_10_sepia"], {"strength": strength})
 
 
 @mcp.tool(annotations={'readOnlyHint': False, 'openWorldHint': False, 'destructiveHint': False})
-def gimp_2_10_export_image(name: str) -> str:
+def gimp_2_10_export_image(name: str) -> dict[str, str]:
     r"""Exports the open image to a file such as PNG at a full path. Returns the window title after exporting.
 
     Args:
@@ -1098,29 +1099,29 @@ def gimp_2_10_export_image(name: str) -> str:
 
     Returns: window title after export
     """
-    return rt.run_tool(APP, SPECS["gimp_2_10_export_image"], {"name": name})
+    return rt.call_tool(APP, SPECS["gimp_2_10_export_image"], {"name": name})
 
 
 @mcp.tool(annotations={'readOnlyHint': False, 'openWorldHint': False, 'destructiveHint': False})
-def gimp_2_10_invert_colors() -> str:
+def gimp_2_10_invert_colors() -> dict[str, str]:
     r"""Inverts the colors of the active layer of the open image. Returns the window title after applying.
 
     Returns: Window title of the image
     """
-    return rt.run_tool(APP, SPECS["gimp_2_10_invert_colors"], {})
+    return rt.call_tool(APP, SPECS["gimp_2_10_invert_colors"], {})
 
 
 @mcp.tool(annotations={'readOnlyHint': False, 'openWorldHint': False, 'destructiveHint': False})
-def gimp_2_10_threshold() -> str:
+def gimp_2_10_threshold() -> dict[str, str]:
     r"""Opens Threshold on the active layer and confirms it with defaults, turning the image to black and white. Returns the window title after applying.
 
     Returns: Window title of the image
     """
-    return rt.run_tool(APP, SPECS["gimp_2_10_threshold"], {})
+    return rt.call_tool(APP, SPECS["gimp_2_10_threshold"], {})
 
 
 @mcp.tool(annotations={'readOnlyHint': False, 'openWorldHint': False, 'destructiveHint': False})
-def gimp_2_10_save_copy(name: str) -> str:
+def gimp_2_10_save_copy(name: str) -> dict[str, str]:
     r"""Saves a copy of the open image under a new name while keeping the current image open. Returns the status text visible after saving.
 
     Args:
@@ -1128,11 +1129,11 @@ def gimp_2_10_save_copy(name: str) -> str:
 
     Returns: visible text including the status confirming the copy was saved
     """
-    return rt.run_tool(APP, SPECS["gimp_2_10_save_copy"], {"name": name})
+    return rt.call_tool(APP, SPECS["gimp_2_10_save_copy"], {"name": name})
 
 
 @mcp.tool(annotations={'readOnlyHint': False, 'openWorldHint': False, 'destructiveHint': False})
-def gimp_2_10_create_template(template_name: str) -> str:
+def gimp_2_10_create_template(template_name: str) -> dict[str, str]:
     r"""Saves the open image's settings as a new image template with a given name. Returns the visible text after the dialog closes.
 
     Args:
@@ -1140,11 +1141,11 @@ def gimp_2_10_create_template(template_name: str) -> str:
 
     Returns: visible text after the template is created
     """
-    return rt.run_tool(APP, SPECS["gimp_2_10_create_template"], {"template_name": template_name})
+    return rt.call_tool(APP, SPECS["gimp_2_10_create_template"], {"template_name": template_name})
 
 
 @mcp.tool(annotations={'readOnlyHint': False, 'openWorldHint': False, 'destructiveHint': False})
-def gimp_2_10_scale_layer(width: int, height: int) -> str:
+def gimp_2_10_scale_layer(width: int, height: int) -> dict[str, str]:
     r"""Scales only the current layer to new pixel dimensions. Returns the window title.
 
     Args:
@@ -1153,11 +1154,11 @@ def gimp_2_10_scale_layer(width: int, height: int) -> str:
 
     Returns: window title of the image
     """
-    return rt.run_tool(APP, SPECS["gimp_2_10_scale_layer"], {"width": width, "height": height})
+    return rt.call_tool(APP, SPECS["gimp_2_10_scale_layer"], {"width": width, "height": height})
 
 
 @mcp.tool(annotations={'readOnlyHint': False, 'openWorldHint': False, 'destructiveHint': False})
-def gimp_2_10_layer_boundary_size(width: int, height: int, x_offset: int, y_offset: int) -> str:
+def gimp_2_10_layer_boundary_size(width: int, height: int, x_offset: int, y_offset: int) -> dict[str, str]:
     r"""Resizes or moves the layer boundary without scaling content. Returns the window title.
 
     Args:
@@ -1168,11 +1169,11 @@ def gimp_2_10_layer_boundary_size(width: int, height: int, x_offset: int, y_offs
 
     Returns: window title of the image
     """
-    return rt.run_tool(APP, SPECS["gimp_2_10_layer_boundary_size"], {"width": width, "height": height, "x_offset": x_offset, "y_offset": y_offset})
+    return rt.call_tool(APP, SPECS["gimp_2_10_layer_boundary_size"], {"width": width, "height": height, "x_offset": x_offset, "y_offset": y_offset})
 
 
 @mcp.tool(annotations={'readOnlyHint': False, 'openWorldHint': False, 'destructiveHint': False})
-def gimp_2_10_configure_grid(style: str, vertical_spacing: float, horizontal_spacing: float) -> str:
+def gimp_2_10_configure_grid(style: str, vertical_spacing: float, horizontal_spacing: float) -> dict[str, str]:
     r"""Sets the image grid line style, spacing and offsets in GIMP. Returns the window title after the grid dialog closes.
 
     Args:
@@ -1182,11 +1183,11 @@ def gimp_2_10_configure_grid(style: str, vertical_spacing: float, horizontal_spa
 
     Returns: window title
     """
-    return rt.run_tool(APP, SPECS["gimp_2_10_configure_grid"], {"style": style, "vertical_spacing": vertical_spacing, "horizontal_spacing": horizontal_spacing})
+    return rt.call_tool(APP, SPECS["gimp_2_10_configure_grid"], {"style": style, "vertical_spacing": vertical_spacing, "horizontal_spacing": horizontal_spacing})
 
 
 @mcp.tool(annotations={'readOnlyHint': False, 'openWorldHint': False, 'destructiveHint': False})
-def gimp_2_10_adjust_curves(channel: Literal['Value', 'Red', 'Green', 'Blue', 'Alpha']) -> str:
+def gimp_2_10_adjust_curves(channel: Literal['Value', 'Red', 'Green', 'Blue', 'Alpha']) -> dict[str, str]:
     r"""Opens the Curves dialog, picks the channel and curve type, and applies. Returns the window title.
 
     Args:
@@ -1194,11 +1195,11 @@ def gimp_2_10_adjust_curves(channel: Literal['Value', 'Red', 'Green', 'Blue', 'A
 
     Returns: window title
     """
-    return rt.run_tool(APP, SPECS["gimp_2_10_adjust_curves"], {"channel": channel})
+    return rt.call_tool(APP, SPECS["gimp_2_10_adjust_curves"], {"channel": channel})
 
 
 @mcp.tool(annotations={'readOnlyHint': False, 'openWorldHint': False, 'destructiveHint': False})
-def gimp_2_10_apply_ripple(wave_type: str) -> str:
+def gimp_2_10_apply_ripple(wave_type: str) -> dict[str, str]:
     r"""Applies the Ripple distortion filter with a chosen wave type. Returns the window title.
 
     Args:
@@ -1206,20 +1207,20 @@ def gimp_2_10_apply_ripple(wave_type: str) -> str:
 
     Returns: window title
     """
-    return rt.run_tool(APP, SPECS["gimp_2_10_apply_ripple"], {"wave_type": wave_type})
+    return rt.call_tool(APP, SPECS["gimp_2_10_apply_ripple"], {"wave_type": wave_type})
 
 
 @mcp.tool(annotations={'readOnlyHint': False, 'openWorldHint': False, 'destructiveHint': False})
-def gimp_2_10_video_degradation() -> str:
+def gimp_2_10_video_degradation() -> dict[str, str]:
     r"""Applies the Video Degradation filter. Returns the window title.
 
     Returns: window title
     """
-    return rt.run_tool(APP, SPECS["gimp_2_10_video_degradation"], {})
+    return rt.call_tool(APP, SPECS["gimp_2_10_video_degradation"], {})
 
 
 @mcp.tool(annotations={'readOnlyHint': False, 'openWorldHint': False, 'destructiveHint': False})
-def gimp_2_10_add_supernova(radius: int, spokes: int) -> str:
+def gimp_2_10_add_supernova(radius: int, spokes: int) -> dict[str, str]:
     r"""Adds a supernova starburst to the layer with given radius and spokes. Returns the window title.
 
     Args:
@@ -1228,11 +1229,11 @@ def gimp_2_10_add_supernova(radius: int, spokes: int) -> str:
 
     Returns: window title
     """
-    return rt.run_tool(APP, SPECS["gimp_2_10_add_supernova"], {"radius": radius, "spokes": spokes})
+    return rt.call_tool(APP, SPECS["gimp_2_10_add_supernova"], {"radius": radius, "spokes": spokes})
 
 
 @mcp.tool(annotations={'readOnlyHint': False, 'openWorldHint': False, 'destructiveHint': False})
-def gimp_2_10_add_lens_flare(flare_center_x: float, flare_center_y: float) -> str:
+def gimp_2_10_add_lens_flare(flare_center_x: float, flare_center_y: float) -> dict[str, str]:
     r"""Adds a lens flare at given coordinates. Returns the window title.
 
     Args:
@@ -1241,11 +1242,11 @@ def gimp_2_10_add_lens_flare(flare_center_x: float, flare_center_y: float) -> st
 
     Returns: window title
     """
-    return rt.run_tool(APP, SPECS["gimp_2_10_add_lens_flare"], {"flare_center_x": flare_center_x, "flare_center_y": flare_center_y})
+    return rt.call_tool(APP, SPECS["gimp_2_10_add_lens_flare"], {"flare_center_x": flare_center_x, "flare_center_y": flare_center_y})
 
 
 @mcp.tool(annotations={'readOnlyHint': False, 'openWorldHint': False, 'destructiveHint': False})
-def gimp_2_10_add_gradient_flare(gradient: Literal['Bright_Star', 'Classic', 'Default', 'Distant_Sun', 'GFlare_101', 'GFlare_102', 'Hidden_Planet']) -> str:
+def gimp_2_10_add_gradient_flare(gradient: Literal['Bright_Star', 'Classic', 'Default', 'Distant_Sun', 'GFlare_101', 'GFlare_102', 'Hidden_Planet']) -> dict[str, str]:
     r"""Adds a gradient flare to the open image using a chosen flare gradient. Returns the window title after applying, which gains an asterisk.
 
     Args:
@@ -1253,11 +1254,11 @@ def gimp_2_10_add_gradient_flare(gradient: Literal['Bright_Star', 'Classic', 'De
 
     Returns: Window title of the edited image
     """
-    return rt.run_tool(APP, SPECS["gimp_2_10_add_gradient_flare"], {"gradient": gradient})
+    return rt.call_tool(APP, SPECS["gimp_2_10_add_gradient_flare"], {"gradient": gradient})
 
 
 @mcp.tool(annotations={'readOnlyHint': False, 'openWorldHint': False, 'destructiveHint': False})
-def gimp_2_10_apply_lighting_effects(distance: float) -> str:
+def gimp_2_10_apply_lighting_effects(distance: float) -> dict[str, str]:
     r"""Applies 3D Lighting Effects to the open image with a chosen observer distance. Returns the window title after applying.
 
     Args:
@@ -1265,11 +1266,11 @@ def gimp_2_10_apply_lighting_effects(distance: float) -> str:
 
     Returns: Window title of the edited image
     """
-    return rt.run_tool(APP, SPECS["gimp_2_10_apply_lighting_effects"], {"distance": distance})
+    return rt.call_tool(APP, SPECS["gimp_2_10_apply_lighting_effects"], {"distance": distance})
 
 
 @mcp.tool(annotations={'readOnlyHint': False, 'openWorldHint': False, 'destructiveHint': False})
-def gimp_2_10_add_sparkle(spike_points: int, spike_length: int, flare_intensity: float) -> str:
+def gimp_2_10_add_sparkle(spike_points: int, spike_length: int, flare_intensity: float) -> dict[str, str]:
     r"""Adds star-like sparkles to bright points of the open image. Returns the window title after applying.
 
     Args:
@@ -1279,11 +1280,11 @@ def gimp_2_10_add_sparkle(spike_points: int, spike_length: int, flare_intensity:
 
     Returns: Window title of the edited image
     """
-    return rt.run_tool(APP, SPECS["gimp_2_10_add_sparkle"], {"spike_points": spike_points, "spike_length": spike_length, "flare_intensity": flare_intensity})
+    return rt.call_tool(APP, SPECS["gimp_2_10_add_sparkle"], {"spike_points": spike_points, "spike_length": spike_length, "flare_intensity": flare_intensity})
 
 
 @mcp.tool(annotations={'readOnlyHint': False, 'openWorldHint': False, 'destructiveHint': False})
-def gimp_2_10_add_vignette(vignette_radius: float, falloff_linearity: float) -> str:
+def gimp_2_10_add_vignette(vignette_radius: float, falloff_linearity: float) -> dict[str, str]:
     r"""Adds a vignette to the open image with a chosen radius and falloff. Returns the window title after applying.
 
     Args:
@@ -1292,11 +1293,11 @@ def gimp_2_10_add_vignette(vignette_radius: float, falloff_linearity: float) -> 
 
     Returns: Window title of the edited image
     """
-    return rt.run_tool(APP, SPECS["gimp_2_10_add_vignette"], {"vignette_radius": vignette_radius, "falloff_linearity": falloff_linearity})
+    return rt.call_tool(APP, SPECS["gimp_2_10_add_vignette"], {"vignette_radius": vignette_radius, "falloff_linearity": falloff_linearity})
 
 
 @mcp.tool(annotations={'readOnlyHint': False, 'openWorldHint': False, 'destructiveHint': False})
-def gimp_2_10_perspective_shadow(opacity: int, blur_radius: int, angle: float) -> str:
+def gimp_2_10_perspective_shadow(opacity: int, blur_radius: int, angle: float) -> dict[str, str]:
     r"""Adds a perspective shadow to the open image. Returns the window title after applying.
 
     Args:
@@ -1306,11 +1307,11 @@ def gimp_2_10_perspective_shadow(opacity: int, blur_radius: int, angle: float) -
 
     Returns: Window title of the edited image
     """
-    return rt.run_tool(APP, SPECS["gimp_2_10_perspective_shadow"], {"opacity": opacity, "blur_radius": blur_radius, "angle": angle})
+    return rt.call_tool(APP, SPECS["gimp_2_10_perspective_shadow"], {"opacity": opacity, "blur_radius": blur_radius, "angle": angle})
 
 
 @mcp.tool(annotations={'readOnlyHint': False, 'openWorldHint': False, 'destructiveHint': False})
-def gimp_2_10_xach_effect(drop_shadow_blur_radius: int, drop_shadow_opacity: int) -> str:
+def gimp_2_10_xach_effect(drop_shadow_blur_radius: int, drop_shadow_opacity: int) -> dict[str, str]:
     r"""Applies the Xach-Effect drop shadow and highlight to the open image. Returns the window title after applying.
 
     Args:
@@ -1319,11 +1320,11 @@ def gimp_2_10_xach_effect(drop_shadow_blur_radius: int, drop_shadow_opacity: int
 
     Returns: Window title of the edited image
     """
-    return rt.run_tool(APP, SPECS["gimp_2_10_xach_effect"], {"drop_shadow_blur_radius": drop_shadow_blur_radius, "drop_shadow_opacity": drop_shadow_opacity})
+    return rt.call_tool(APP, SPECS["gimp_2_10_xach_effect"], {"drop_shadow_blur_radius": drop_shadow_blur_radius, "drop_shadow_opacity": drop_shadow_opacity})
 
 
 @mcp.tool(annotations={'readOnlyHint': False, 'openWorldHint': False, 'destructiveHint': False})
-def gimp_2_10_edge_detect(algorithm: str, edge_detection_amount: str) -> str:
+def gimp_2_10_edge_detect(algorithm: str, edge_detection_amount: str) -> dict[str, str]:
     r"""Detects edges in the open image with the Edge filter using a chosen algorithm. Returns the window title showing the image was modified.
 
     Args:
@@ -1332,11 +1333,11 @@ def gimp_2_10_edge_detect(algorithm: str, edge_detection_amount: str) -> str:
 
     Returns: Window title of the edited image (with asterisk).
     """
-    return rt.run_tool(APP, SPECS["gimp_2_10_edge_detect"], {"algorithm": algorithm, "edge_detection_amount": edge_detection_amount})
+    return rt.call_tool(APP, SPECS["gimp_2_10_edge_detect"], {"algorithm": algorithm, "edge_detection_amount": edge_detection_amount})
 
 
 @mcp.tool(annotations={'readOnlyHint': False, 'openWorldHint': False, 'destructiveHint': False})
-def gimp_2_10_cartoon_legacy(percent_black: str, mask_radius: str) -> str:
+def gimp_2_10_cartoon_legacy(percent_black: str, mask_radius: str) -> dict[str, str]:
     r"""Applies the legacy Cartoon filter to the open image. Returns the window title of the edited image.
 
     Args:
@@ -1345,11 +1346,11 @@ def gimp_2_10_cartoon_legacy(percent_black: str, mask_radius: str) -> str:
 
     Returns: Window title with asterisk after editing.
     """
-    return rt.run_tool(APP, SPECS["gimp_2_10_cartoon_legacy"], {"percent_black": percent_black, "mask_radius": mask_radius})
+    return rt.call_tool(APP, SPECS["gimp_2_10_cartoon_legacy"], {"percent_black": percent_black, "mask_radius": mask_radius})
 
 
 @mcp.tool(annotations={'readOnlyHint': False, 'openWorldHint': False, 'destructiveHint': False})
-def gimp_2_10_clothify(depth: int, elevation: str, azimuth: str, blur_y: int, blur_x: int) -> str:
+def gimp_2_10_clothify(depth: int, elevation: str, azimuth: str, blur_y: int, blur_x: int) -> dict[str, str]:
     r"""Applies the Clothify cloth texture filter to the open image. Returns the window title of the edited image.
 
     Args:
@@ -1361,11 +1362,11 @@ def gimp_2_10_clothify(depth: int, elevation: str, azimuth: str, blur_y: int, bl
 
     Returns: Window title with asterisk after editing.
     """
-    return rt.run_tool(APP, SPECS["gimp_2_10_clothify"], {"depth": depth, "elevation": elevation, "azimuth": azimuth, "blur_y": blur_y, "blur_x": blur_x})
+    return rt.call_tool(APP, SPECS["gimp_2_10_clothify"], {"depth": depth, "elevation": elevation, "azimuth": azimuth, "blur_y": blur_y, "blur_x": blur_x})
 
 
 @mcp.tool(annotations={'readOnlyHint': False, 'openWorldHint': False, 'destructiveHint': False})
-def gimp_2_10_gimpressionist(preset: Literal['<Factory defaults>', 'ApplyCanvas', 'Ballpark', 'Canvas', 'Crosshatch', 'Cubism', 'Dotify', 'Embroidery', 'Feathers', 'Felt-marker']) -> str:
+def gimp_2_10_gimpressionist(preset: Literal['<Factory defaults>', 'ApplyCanvas', 'Ballpark', 'Canvas', 'Crosshatch', 'Cubism', 'Dotify', 'Embroidery', 'Feathers', 'Felt-marker']) -> dict[str, str]:
     r"""Repaints the open image with a GIMPressionist preset. Returns the window title of the edited image.
 
     Args:
@@ -1373,11 +1374,11 @@ def gimp_2_10_gimpressionist(preset: Literal['<Factory defaults>', 'ApplyCanvas'
 
     Returns: Window title with asterisk after editing.
     """
-    return rt.run_tool(APP, SPECS["gimp_2_10_gimpressionist"], {"preset": preset})
+    return rt.call_tool(APP, SPECS["gimp_2_10_gimpressionist"], {"preset": preset})
 
 
 @mcp.tool(annotations={'readOnlyHint': False, 'openWorldHint': False, 'destructiveHint': False})
-def gimp_2_10_weave(thread_intensity: str, thread_density: str, thread_length: str, shadow_depth: str, shadow_darkness: str, ribbon_spacing: str, ribbon_width: str) -> str:
+def gimp_2_10_weave(thread_intensity: str, thread_density: str, thread_length: str, shadow_depth: str, shadow_darkness: str, ribbon_spacing: str, ribbon_width: str) -> dict[str, str]:
     r"""Applies the Weave woven ribbon texture to the open image. Returns the window title of the edited image.
 
     Args:
@@ -1391,11 +1392,11 @@ def gimp_2_10_weave(thread_intensity: str, thread_density: str, thread_length: s
 
     Returns: Window title with asterisk after editing.
     """
-    return rt.run_tool(APP, SPECS["gimp_2_10_weave"], {"thread_intensity": thread_intensity, "thread_density": thread_density, "thread_length": thread_length, "shadow_depth": shadow_depth, "shadow_darkness": shadow_darkness, "ribbon_spacing": ribbon_spacing, "ribbon_width": ribbon_width})
+    return rt.call_tool(APP, SPECS["gimp_2_10_weave"], {"thread_intensity": thread_intensity, "thread_density": thread_density, "thread_length": thread_length, "shadow_depth": shadow_depth, "shadow_darkness": shadow_darkness, "ribbon_spacing": ribbon_spacing, "ribbon_width": ribbon_width})
 
 
 @mcp.tool(annotations={'readOnlyHint': False, 'openWorldHint': False, 'destructiveHint': False})
-def gimp_2_10_focus_blur(blur_type: Literal['Circle', 'Square', 'Diamond', 'Horizontal', 'Vertical'], blur_radius: float) -> str:
+def gimp_2_10_focus_blur(blur_type: Literal['Circle', 'Square', 'Diamond', 'Horizontal', 'Vertical'], blur_radius: float) -> dict[str, str]:
     r"""Applies a Focus Blur to the current layer with a chosen blur shape, method and radius. Returns the window title after applying.
 
     Args:
@@ -1404,20 +1405,20 @@ def gimp_2_10_focus_blur(blur_type: Literal['Circle', 'Square', 'Diamond', 'Hori
 
     Returns: Window title of the edited image (gains an asterisk).
     """
-    return rt.run_tool(APP, SPECS["gimp_2_10_focus_blur"], {"blur_type": blur_type, "blur_radius": blur_radius})
+    return rt.call_tool(APP, SPECS["gimp_2_10_focus_blur"], {"blur_type": blur_type, "blur_radius": blur_radius})
 
 
 @mcp.tool(annotations={'readOnlyHint': False, 'openWorldHint': False, 'destructiveHint': False})
-def gimp_2_10_rotate_image() -> str:
+def gimp_2_10_rotate_image() -> dict[str, str]:
     r"""Rotates the open image 90 degrees clockwise. Returns the window title with the swapped size.
 
     Returns: Window title with the rotated size
     """
-    return rt.run_tool(APP, SPECS["gimp_2_10_rotate_image"], {})
+    return rt.call_tool(APP, SPECS["gimp_2_10_rotate_image"], {})
 
 
 @mcp.tool(annotations={'readOnlyHint': False, 'openWorldHint': False, 'destructiveHint': False})
-def gimp_2_10_adjust_brightness(brightness: int) -> str:
+def gimp_2_10_adjust_brightness(brightness: int) -> dict[str, str]:
     r"""Changes the brightness of the open image via Colors > Brightness-Contrast. Returns the window title, which gains an asterisk.
 
     Args:
@@ -1425,65 +1426,65 @@ def gimp_2_10_adjust_brightness(brightness: int) -> str:
 
     Returns: Window title of the edited image
     """
-    return rt.run_tool(APP, SPECS["gimp_2_10_adjust_brightness"], {"brightness": brightness})
+    return rt.call_tool(APP, SPECS["gimp_2_10_adjust_brightness"], {"brightness": brightness})
 
 
 @mcp.tool(annotations={'readOnlyHint': False, 'openWorldHint': False, 'destructiveHint': False})
-def gimp_2_10_undo() -> str:
+def gimp_2_10_undo() -> dict[str, str]:
     r"""Undoes the last change to the open image. Returns the window title after the undo.
 
     Returns: Window title after undo
     """
-    return rt.run_tool(APP, SPECS["gimp_2_10_undo"], {})
+    return rt.call_tool(APP, SPECS["gimp_2_10_undo"], {})
 
 
 @mcp.tool(annotations={'readOnlyHint': False, 'openWorldHint': False, 'destructiveHint': False})
-def gimp_2_10_new_image_zoom_fit() -> str:
+def gimp_2_10_new_image_zoom_fit() -> dict[str, str]:
     r"""Creates a blank image and turns on zoom-to-fit so the image fits the window. Returns the window title with the image size.
 
     Returns: Window title with the image size
     """
-    return rt.run_tool(APP, SPECS["gimp_2_10_new_image_zoom_fit"], {})
+    return rt.call_tool(APP, SPECS["gimp_2_10_new_image_zoom_fit"], {})
 
 
 @mcp.tool(annotations={'readOnlyHint': False, 'openWorldHint': False, 'destructiveHint': False})
-def gimp_2_10_duplicate_image() -> str:
+def gimp_2_10_duplicate_image() -> dict[str, str]:
     r"""Makes a copy of the open image as a new untitled image window, leaving the original untouched. Returns the window title of the new image.
 
     Returns: Window title of the duplicated image
     """
-    return rt.run_tool(APP, SPECS["gimp_2_10_duplicate_image"], {})
+    return rt.call_tool(APP, SPECS["gimp_2_10_duplicate_image"], {})
 
 
 @mcp.tool(annotations={'readOnlyHint': False, 'openWorldHint': False, 'destructiveHint': False})
-def gimp_2_10_new_image_from_visible() -> str:
+def gimp_2_10_new_image_from_visible() -> dict[str, str]:
     r"""Creates a new single-layer image from the visible layers without changing the original. Returns the window title.
 
     Returns: Window title of the image
     """
-    return rt.run_tool(APP, SPECS["gimp_2_10_new_image_from_visible"], {})
+    return rt.call_tool(APP, SPECS["gimp_2_10_new_image_from_visible"], {})
 
 
 @mcp.tool(annotations={'readOnlyHint': False, 'openWorldHint': False, 'destructiveHint': False})
-def gimp_2_10_save_to_channel() -> str:
+def gimp_2_10_save_to_channel() -> dict[str, str]:
     r"""Saves the current selection of the open image as a channel for later reuse. Returns the window title of the image.
 
     Returns: the image window title
     """
-    return rt.run_tool(APP, SPECS["gimp_2_10_save_to_channel"], {})
+    return rt.call_tool(APP, SPECS["gimp_2_10_save_to_channel"], {})
 
 
 @mcp.tool(annotations={'readOnlyHint': False, 'openWorldHint': False, 'destructiveHint': False})
-def gimp_2_10_fit_canvas_to_layers() -> str:
+def gimp_2_10_fit_canvas_to_layers() -> dict[str, str]:
     r"""Resizes the canvas of the open image to fit its layers exactly. Returns the window title with the image size.
 
     Returns: the image window title with size
     """
-    return rt.run_tool(APP, SPECS["gimp_2_10_fit_canvas_to_layers"], {})
+    return rt.call_tool(APP, SPECS["gimp_2_10_fit_canvas_to_layers"], {})
 
 
 @mcp.tool(annotations={'readOnlyHint': False, 'openWorldHint': False, 'destructiveHint': False})
-def gimp_2_10_set_canvas_size(width: int, height: int, x_offset: int, y_offset: int, fill: str) -> str:
+def gimp_2_10_set_canvas_size(width: int, height: int, x_offset: int, y_offset: int, fill: str) -> dict[str, str]:
     r"""Changes the canvas width, height and offset of the open image and chooses how the new area is filled. Returns the window title with the new size.
 
     Args:
@@ -1495,29 +1496,29 @@ def gimp_2_10_set_canvas_size(width: int, height: int, x_offset: int, y_offset: 
 
     Returns: the image window title with new size
     """
-    return rt.run_tool(APP, SPECS["gimp_2_10_set_canvas_size"], {"width": width, "height": height, "x_offset": x_offset, "y_offset": y_offset, "fill": fill})
+    return rt.call_tool(APP, SPECS["gimp_2_10_set_canvas_size"], {"width": width, "height": height, "x_offset": x_offset, "y_offset": y_offset, "fill": fill})
 
 
 @mcp.tool(annotations={'readOnlyHint': False, 'openWorldHint': False, 'destructiveHint': False})
-def gimp_2_10_lock_layer_pixels() -> str:
+def gimp_2_10_lock_layer_pixels() -> dict[str, str]:
     r"""Turns the pixel lock of the active layer on or off. Returns whether the lock is on.
 
     Returns: checked when the pixel lock is on
     """
-    return rt.run_tool(APP, SPECS["gimp_2_10_lock_layer_pixels"], {})
+    return rt.call_tool(APP, SPECS["gimp_2_10_lock_layer_pixels"], {})
 
 
 @mcp.tool(annotations={'readOnlyHint': False, 'openWorldHint': False, 'destructiveHint': False})
-def gimp_2_10_lock_layer_position() -> str:
+def gimp_2_10_lock_layer_position() -> dict[str, str]:
     r"""Turns the position and size lock of the active layer on. Returns whether the lock is on.
 
     Returns: checked when the lock is on
     """
-    return rt.run_tool(APP, SPECS["gimp_2_10_lock_layer_position"], {})
+    return rt.call_tool(APP, SPECS["gimp_2_10_lock_layer_position"], {})
 
 
 @mcp.tool(annotations={'readOnlyHint': False, 'openWorldHint': False, 'destructiveHint': False})
-def gimp_2_10_choose_text_color(html_notation: str) -> str:
+def gimp_2_10_choose_text_color(html_notation: str) -> dict[str, str]:
     r"""Sets the text tool color from an HTML notation value such as ff0000 in the Text Color dialog. Returns the HTML notation shown in the dialog before it is confirmed.
 
     Args:
@@ -1525,83 +1526,83 @@ def gimp_2_10_choose_text_color(html_notation: str) -> str:
 
     Returns: HTML notation value chosen
     """
-    return rt.run_tool(APP, SPECS["gimp_2_10_choose_text_color"], {"html_notation": html_notation})
+    return rt.call_tool(APP, SPECS["gimp_2_10_choose_text_color"], {"html_notation": html_notation})
 
 
 @mcp.tool(annotations={'readOnlyHint': False, 'openWorldHint': False, 'destructiveHint': False})
-def gimp_2_10_flip_horizontal() -> str:
+def gimp_2_10_flip_horizontal() -> dict[str, str]:
     r"""Flips the open image horizontally via Image > Transform. Returns the window title, which gains an asterisk.
 
     Returns: The image window title
     """
-    return rt.run_tool(APP, SPECS["gimp_2_10_flip_horizontal"], {})
+    return rt.call_tool(APP, SPECS["gimp_2_10_flip_horizontal"], {})
 
 
 @mcp.tool(annotations={'readOnlyHint': False, 'openWorldHint': False, 'destructiveHint': False})
-def gimp_2_10_flip_vertical() -> str:
+def gimp_2_10_flip_vertical() -> dict[str, str]:
     r"""Flips the open image vertically via Image > Transform. Returns the window title, which gains an asterisk.
 
     Returns: Window title of the image
     """
-    return rt.run_tool(APP, SPECS["gimp_2_10_flip_vertical"], {})
+    return rt.call_tool(APP, SPECS["gimp_2_10_flip_vertical"], {})
 
 
 @mcp.tool(annotations={'readOnlyHint': False, 'openWorldHint': False, 'destructiveHint': False})
-def gimp_2_10_rotate_180() -> str:
+def gimp_2_10_rotate_180() -> dict[str, str]:
     r"""Rotates the open image 180 degrees via Image > Transform. Returns the window title, which gains an asterisk.
 
     Returns: Window title of the image
     """
-    return rt.run_tool(APP, SPECS["gimp_2_10_rotate_180"], {})
+    return rt.call_tool(APP, SPECS["gimp_2_10_rotate_180"], {})
 
 
 @mcp.tool(annotations={'readOnlyHint': False, 'openWorldHint': False, 'destructiveHint': False})
-def gimp_2_10_add_layer_group() -> str:
+def gimp_2_10_add_layer_group() -> dict[str, str]:
     r"""Adds a new layer group to the open image and returns the image window title, which shows the new layer count.
 
     Returns: The image window title, which includes the layer count (e.g. '2 layers').
     """
-    return rt.run_tool(APP, SPECS["gimp_2_10_add_layer_group"], {})
+    return rt.call_tool(APP, SPECS["gimp_2_10_add_layer_group"], {})
 
 
 @mcp.tool(annotations={'readOnlyHint': False, 'openWorldHint': False, 'destructiveHint': False})
-def gimp_2_10_convert_grayscale() -> str:
+def gimp_2_10_convert_grayscale() -> dict[str, str]:
     r"""Converts the open image to Grayscale mode. Returns the image window title, which shows the Grayscale mode.
 
     Returns: window title with the image mode, e.g. Grayscale 8-bit
     """
-    return rt.run_tool(APP, SPECS["gimp_2_10_convert_grayscale"], {})
+    return rt.call_tool(APP, SPECS["gimp_2_10_convert_grayscale"], {})
 
 
 @mcp.tool(annotations={'readOnlyHint': False, 'openWorldHint': False, 'destructiveHint': False})
-def gimp_2_10_lower_layer() -> str:
+def gimp_2_10_lower_layer() -> dict[str, str]:
     r"""Moves the active layer one step down in the layer stack. Returns the layer names in stack order.
 
     Returns: layer names in stack order
     """
-    return rt.run_tool(APP, SPECS["gimp_2_10_lower_layer"], {})
+    return rt.call_tool(APP, SPECS["gimp_2_10_lower_layer"], {})
 
 
 @mcp.tool(annotations={'readOnlyHint': False, 'openWorldHint': False, 'destructiveHint': False})
-def gimp_2_10_raise_layer() -> str:
+def gimp_2_10_raise_layer() -> dict[str, str]:
     r"""Moves the active layer one step up in the layer stack. Returns the layer names in stack order.
 
     Returns: layer names in stack order
     """
-    return rt.run_tool(APP, SPECS["gimp_2_10_raise_layer"], {})
+    return rt.call_tool(APP, SPECS["gimp_2_10_raise_layer"], {})
 
 
 @mcp.tool(annotations={'readOnlyHint': False, 'openWorldHint': False, 'destructiveHint': False})
-def gimp_2_10_revert_image() -> str:
+def gimp_2_10_revert_image() -> dict[str, str]:
     r"""Reverts the open image to its saved state, discarding unsaved edits. Returns the window title afterwards.
 
     Returns: the image window title after reverting
     """
-    return rt.run_tool(APP, SPECS["gimp_2_10_revert_image"], {})
+    return rt.call_tool(APP, SPECS["gimp_2_10_revert_image"], {})
 
 
 @mcp.tool(annotations={'readOnlyHint': False, 'openWorldHint': False, 'destructiveHint': False})
-def gimp_2_10_paint_stroke(size: float, points: str) -> str:
+def gimp_2_10_paint_stroke(size: float, points: str) -> dict[str, str]:
     r"""Paint brush strokes of a given size through points in image pixels with the current foreground color. Returns how much of the canvas changed.
 
     Args:
@@ -1610,11 +1611,11 @@ def gimp_2_10_paint_stroke(size: float, points: str) -> str:
 
     Returns: the draw result saying how much of the canvas changed
     """
-    return rt.run_tool(APP, SPECS["gimp_2_10_paint_stroke"], {"size": size, "points": points})
+    return rt.call_tool(APP, SPECS["gimp_2_10_paint_stroke"], {"size": size, "points": points})
 
 
 @mcp.tool(annotations={'readOnlyHint': False, 'openWorldHint': False, 'destructiveHint': False})
-def gimp_2_10_fill_polygon(points: str) -> str:
+def gimp_2_10_fill_polygon(points: str) -> dict[str, str]:
     r"""Fill a free-form shape given by corner points in image pixels with the foreground color. Returns how much of the canvas changed.
 
     Args:
@@ -1622,11 +1623,11 @@ def gimp_2_10_fill_polygon(points: str) -> str:
 
     Returns: the result of the last step
     """
-    return rt.run_tool(APP, SPECS["gimp_2_10_fill_polygon"], {"points": points})
+    return rt.call_tool(APP, SPECS["gimp_2_10_fill_polygon"], {"points": points})
 
 
 @mcp.tool(annotations={'readOnlyHint': False, 'openWorldHint': False, 'destructiveHint': False})
-def gimp_2_10_fill_ellipse(box: str) -> str:
+def gimp_2_10_fill_ellipse(box: str) -> dict[str, str]:
     r"""Fill an ellipse given by two box corners with the foreground color. Returns the draw result.
 
     Args:
@@ -1634,11 +1635,11 @@ def gimp_2_10_fill_ellipse(box: str) -> str:
 
     Returns: the result of the last step
     """
-    return rt.run_tool(APP, SPECS["gimp_2_10_fill_ellipse"], {"box": box})
+    return rt.call_tool(APP, SPECS["gimp_2_10_fill_ellipse"], {"box": box})
 
 
 @mcp.tool(annotations={'readOnlyHint': False, 'openWorldHint': False, 'destructiveHint': False})
-def gimp_2_10_set_fg_color(color: str) -> str:
+def gimp_2_10_set_fg_color(color: str) -> dict[str, str]:
     r"""Set the foreground paint color of the open image to a hex code. Returns the hex value shown in the Colors dock.
 
     Args:
@@ -1646,11 +1647,11 @@ def gimp_2_10_set_fg_color(color: str) -> str:
 
     Returns: the hex value in the Colors dock
     """
-    return rt.run_tool(APP, SPECS["gimp_2_10_set_fg_color"], {"color": color})
+    return rt.call_tool(APP, SPECS["gimp_2_10_set_fg_color"], {"color": color})
 
 
 @mcp.tool(annotations={'readOnlyHint': False, 'openWorldHint': False, 'destructiveHint': False})
-def gimp_2_10_draw_gradient(points: str) -> str:
+def gimp_2_10_draw_gradient(points: str) -> dict[str, str]:
     r"""Draw a linear gradient from foreground to background color between two points of the open image. Returns the canvas change report.
 
     Args:
@@ -1658,25 +1659,25 @@ def gimp_2_10_draw_gradient(points: str) -> str:
 
     Returns: the canvas change report
     """
-    return rt.run_tool(APP, SPECS["gimp_2_10_draw_gradient"], {"points": points})
+    return rt.call_tool(APP, SPECS["gimp_2_10_draw_gradient"], {"points": points})
 
 
 @mcp.tool(annotations={'readOnlyHint': False, 'openWorldHint': False, 'destructiveHint': False})
-def gimp_2_10_default_colors() -> str:
+def gimp_2_10_default_colors() -> dict[str, str]:
     r"""Reset the foreground and background colors to black and white. Returns the visible status text.
 
     Returns: visible text of the window after reset
     """
-    return rt.run_tool(APP, SPECS["gimp_2_10_default_colors"], {})
+    return rt.call_tool(APP, SPECS["gimp_2_10_default_colors"], {})
 
 
 @mcp.tool(annotations={'readOnlyHint': True, 'openWorldHint': False})
-def gimp_2_10_read_image_size() -> str:
+def gimp_2_10_read_image_size() -> dict[str, str]:
     r"""Reads the open image's size in pixels. Returns the window title containing width x height.
 
     Returns: window title containing the size, e.g. 400x300
     """
-    return rt.run_tool(APP, SPECS["gimp_2_10_read_image_size"], {})
+    return rt.call_tool(APP, SPECS["gimp_2_10_read_image_size"], {})
 
 
 if __name__ == "__main__":
