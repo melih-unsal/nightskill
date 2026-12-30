@@ -13,6 +13,7 @@ A row must not be entered twice. So a note is written to a journal beside the ta
 
 from __future__ import annotations
 
+import contextlib
 import csv
 import hashlib
 import io
@@ -308,6 +309,8 @@ class Worker:
         try:
             return json.loads(line)
         except ValueError:
+            with contextlib.suppress(subprocess.TimeoutExpired):  # its output closes a moment before it is gone
+                self.proc.wait(timeout=5)
             return {"status": "unsure", "detail": f"the tool's process ended (exit code {self.proc.poll()})"}
 
     @property
