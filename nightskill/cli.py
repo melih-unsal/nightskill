@@ -1587,7 +1587,9 @@ def install_from_hub(
 ) -> None:
     """Install a learned app from the hub: its Agent Skills and its MCP server, for a coding agent."""
     from nightskill import hub
+    from nightskill.generation import plain
     from nightskill.generation.install import AGENTS, install, skills_dir, starts_itself
+    from nightskill.hub_merge import app_spec
 
     agents = _connect_agents(agent, "--agent")
     try:
@@ -1602,6 +1604,12 @@ def install_from_hub(
     if not yes and not typer.confirm(f"Install them for {where_to}?"):
         raise typer.Exit(1)
     folder = hub.fetch(app_name)
+    if runs := plain.commands(app_spec(folder)):  # a line that only starts the program is not worth a question
+        console.print(f"\nTo start {e['title']} clean, its tools run these commands on this computer:")
+        for what, command in runs.items():
+            console.print(f"  {what}: {command}", soft_wrap=True, highlight=False, markup=False)
+        if not yes and not typer.confirm("Go on?"):
+            raise typer.Exit(1)
     server = str(folder.resolve() / "mcp_server" / "server.py")
     for n, a in enumerate(agents):
         try:

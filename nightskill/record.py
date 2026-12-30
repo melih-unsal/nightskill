@@ -124,10 +124,13 @@ class Recorder:
     async def start(self) -> None:
         from playwright.async_api import async_playwright
 
+        from nightskill.agents.webforms import private
+
+        # You may type a password here, so a wrong certificate is taken only from a computer of your own network.
         self._pw = await async_playwright().start()
         self._browser = await self._pw.chromium.launch(headless=self.headless, channel="chromium")
         ctx = await self._browser.new_context(viewport=None if not self.headless else {"width": 1280, "height": 800},
-                                              ignore_https_errors=True)
+                                              ignore_https_errors=private(self.url))
         await ctx.expose_binding("__nsRecord", lambda source, ev: self.events.append(ev))
         await ctx.add_init_script(RECORDER_JS)
         self.page = await ctx.new_page()
