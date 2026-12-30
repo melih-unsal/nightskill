@@ -231,8 +231,10 @@ recognized as The Starry Night. nightskill is slower here: its tools still click
 
 nightskill learned OpenRocket, a model rocket simulator. Then Claude made a rocket fly 61% higher with the same motor.
 
-<video class="ns-video" src="../videos/rocket.mp4" poster="../videos/posters/rocket.jpg" controls muted loop playsinline preload="none"
-       aria-label="nightskill learns OpenRocket, then Claude Code tunes a model rocket from 317 m to 510 m"></video>
+<video class="ns-video" src="../videos/rocket-short.mp4" poster="../videos/posters/rocket-short.jpg" controls muted loop playsinline preload="none"
+       aria-label="17 simulated flights in OpenRocket in 28 seconds: Claude Code takes a model rocket from 317 m to 510 m with the same motor, and flight 9 does not count because it is unstable"></video>
+
+The 17 flights in 28 seconds, one of them thrown out. [The longer video](videos/rocket.mp4) also shows nightskill learning the app.
 
 | OpenRocket, one recorded run each | Time | Model cost | Result |
 | --- | ---: | ---: | --- |

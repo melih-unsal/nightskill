@@ -109,8 +109,8 @@ Every video is a real run, sped up where the agents work.
 
 === ":material-rocket: A rocket simulator"
 
-    <video class="ns-video" src="../videos/rocket.mp4" poster="../videos/posters/rocket.jpg" controls muted loop playsinline preload="none"
-           aria-label="nightskill learns OpenRocket, then Claude Code tunes a model rocket from 317 m to 510 m in 17 simulated flights for $0.20"></video>
+    <video class="ns-video" src="../videos/rocket-short.mp4" poster="../videos/posters/rocket-short.jpg" controls muted loop playsinline preload="none"
+           aria-label="Claude Code tunes a model rocket from 317 m to 510 m in 17 simulated flights for $0.20"></video>
 
     nightskill learned OpenRocket: 420 settings found, 132 proven. Claude Code with Haiku 5.5 then took a rocket from
     317 m to 510 m in simulation, with the same motor, for $0.20.
