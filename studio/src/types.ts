@@ -17,6 +17,10 @@ export type Look = Repair & { host: string; width: number; height: number; pictu
 // What a saved record looked like when it was opened again (nightskill/reopen.py): of one run, and of the rows of a table. `is` is null when the text is not there at all.
 export type Reopened = { same: string[]; unseen: string[]; wrong: { key: string; label: string; typed: string; is: string | null }[] };
 export type ReopenedRows = { same: number; unseen: number; wrong: number; fields: Record<string, string>; rows?: { row: number; name: string; wrong: Reopened['wrong'] }[] };
+// Which payment of a bank list is for which open invoice (nightskill/studio/match.py). `others`: what it could be, each a list of invoices.
+export type Payment = { row: number; amount: number; payer: string; text: string; date: string; why: string; pays: string[]; others: string[][] };
+export type Matched = Record<'bank' | 'invoices', { path: string; name: string; columns: string[]; used: Record<string, string> }> & {
+  missing: string[]; sure: Payment[]; ask: Payment[]; open: { number: string; customer: string; due: number }[]; none: number; before: number; taken: number };
 export type Mended = { was: string; now: string; front: boolean };
 export type Run = {
   id: string; flow: string; title: string; at: string; by: string; status: string; answer?: string; problem?: string; detail?: string; what?: string; card?: string; seconds?: number;

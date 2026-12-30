@@ -22,6 +22,7 @@ from nightskill.browsers import NoBrowser
 from nightskill.studio import columns as C
 from nightskill.studio import flow as F
 from nightskill.studio import home, practice, repair
+from nightskill.studio import match as M
 
 KEEP = 2000  # runs in the history
 IDLE_S = 60  # so long the hidden browser stays for the next run
@@ -211,6 +212,8 @@ class Runner:
                                  "table": str(path), "status": "done"}
         practice.wanted(job.steps[0] if job.steps else "")
         browser = W.Browser(headless=not show, one_window=True)
+        if job.acts:
+            M.watch(path, rows, journal)
         _before(ready, [n < skip or was and not again for n, was in enumerate(table_of(path)[2])], journal)
         if there:
             with journal:
@@ -284,6 +287,7 @@ class Runner:
                     missed.append({"row": r.line, "name": next((v for v in rows[r.line - 1].values() if v), "")[:120], "detail": detail[:300], **({"unsure": True} if status == "unsure" else {}),
                                    **({"empty": r.problem.removesuffix(" is empty")} if r.problem.endswith(" is empty") else {"problem": kind_of(W.WebJobError(detail)), **what_of(detail)})})
             entry |= {"rows": counts, "now": report.ran, "result": str(result)}
+            M.same(path, result)
             if missed:
                 entry["missed"] = missed
             if any(compared.values()):  # rows that differ are in the result file, the first of them also here

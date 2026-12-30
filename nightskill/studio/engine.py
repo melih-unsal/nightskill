@@ -20,7 +20,7 @@ from typing import Any
 
 from nightskill import web_job as W
 from nightskill.studio import flow as F
-from nightskill.studio import columns, home, practice, repair, runs, schedule, shown
+from nightskill.studio import columns, home, match, practice, repair, runs, schedule, shown
 
 EXPECTED = (ValueError, KeyError, OSError)  # what a person can do something about
 
@@ -234,6 +234,14 @@ class Engine:
 
     def do_table_look(self, q: dict[str, Any]) -> dict[str, Any]:
         return runs.look(self._job(q), Path(q["path"]))
+
+    def do_match_look(self, q: dict[str, Any]) -> dict[str, Any]:
+        """Which payment of a bank list is for which open invoice. Nothing is asked of a model."""
+        return match.look(Path(q["bank"]), Path(q["invoices"]), q.get("used"))
+
+    def do_match_make(self, q: dict[str, Any]) -> dict[str, Any]:
+        """The table of those that are sure and of those that the person chose."""
+        return match.make(Path(q["bank"]), Path(q["invoices"]), q.get("used"), dict(q.get("chosen") or {}), list(q.get("without") or []))
 
     async def do_table_guess(self, q: dict[str, Any]) -> dict[str, str]:
         """The inputs without a column yet, asked of a small model with the person's own key. It sees names, and no row of the table."""

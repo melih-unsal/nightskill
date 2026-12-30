@@ -13,12 +13,39 @@ import { linkCode } from './pages/Open';
 import { bareRun } from './cloud';
 import { Ended } from './pages/Flow';
 import { saved } from './pages/Home';
+import { Match } from './pages/Match';
 import { Get, onPhone } from './pages/Web';
 import type { Flow } from './types';
 import { Problem } from './types';
 
 const files = readdirSync(__dirname, { recursive: true, encoding: 'utf8' }).filter(f => /\.tsx?$/.test(f) && !f.includes('.test.'));
 const source = files.map(f => readFileSync(`${__dirname}/${f}`, 'utf8')).join('\n');
+
+describe('payments and invoices', () => {
+  afterEach(() => { cleanup(); delete (window as any).nightskill; });
+  const pay = (row: number, payer: string, amount: number, why: string, pays: string[], others: string[][] = [pays]) => ({ row, payer, amount, why, pays, others, text: 'thanks', date: '2026-12-21' });
+  const list = (used: Record<string, string>) => ({ path: '/x/a.csv', name: 'a.csv', columns: Object.values(used), used });
+  const seen = { bank: list({ amount: 'Amount' }), invoices: list({ number: 'No', amount: 'Due' }), missing: [], none: 0, before: 2, taken: 0,
+    sure: [pay(1, 'Ada Park', 240, 'number', ['INV-1']), pay(2, 'Bo Lee', 120, 'amount', ['INV-2'])], ask: [pay(3, 'M. Holm', 890, 'nobody', ['INV-3'], [['INV-3']]), pay(4, 'City Water', 31, 'nobody', [], [])],
+    open: [['INV-1', 'Ada Park', 240], ['INV-2', 'Bo Lee', 120], ['INV-3', 'Holm Dental', 890]].map(([number, customer, due]) => ({ number, customer, due })) };
+
+  it('enters what is sure and what the person chose, and nothing else', async () => {
+    change({ lang: 'en' });
+    const files = ['/x/bank.csv', '/x/open.csv'], asked: [string, any][] = [], done = vi.fn();
+    (window as any).nightskill = { pickTable: async () => files.shift(), settings: async () => ({}), update: async () => ({ state: 'off', version: '' }) };
+    const bridge = { ...demoBridge(0), surface: 'desktop' as const, ask: async (what: string, q: any) => { asked.push([what, q]); return what === 'match.look' ? seen : what === 'match.make' ? { path: '/x/m.csv', rows: 2 } : []; } };
+    render(<StoreProvider bridge={bridge as any}><Match done={done} back={() => {}} /></StoreProvider>);
+    fireEvent.click(screen.getByText('Payments from your bank')); await screen.findByText('bank.csv');
+    expect(asked.some(([what]) => what === 'match.look')).toBe(false);
+    fireEvent.click(screen.getByText('Open invoices'));
+    await screen.findByRole('button', { name: 'Make the table: 2 payments' });
+    fireEvent.click(screen.getAllByRole('checkbox', { hidden: true })[1]);
+    fireEvent.click(screen.getByRole('button', { name: /INV-3.*Holm Dental/ }));
+    fireEvent.click(await screen.findByRole('button', { name: 'Make the table: 2 payments' }));
+    await waitFor(() => expect(done).toHaveBeenCalledWith('/x/m.csv'));
+    expect(asked.find(([what]) => what === 'match.make')![1]).toMatchObject({ bank: '/x/bank.csv', invoices: '/x/open.csv', chosen: { 3: ['INV-3'] }, without: [2] });
+  });
+});
 
 describe('words', () => {
   it('has every text that the app asks for, in both languages', () => {
