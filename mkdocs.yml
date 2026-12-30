@@ -1,8 +1,8 @@
 site_name: nightskill
 site_url: https://nightskill.web.app/docs/
 site_description: >-
-  Show a boring job on a website once, and nightskill does it again without AI: once, for a whole table, or every morning. For
-  developers: any app, learned once, becomes tested tools for Claude Code, Codex, Cursor or any MCP client.
+  Turn any app into tools for your AI agent, with no API and no source code: tested MCP tools for Claude Code, Codex, Cursor or any
+  MCP client. And a desktop app that repeats a job on a website you showed it once.
 site_author: Melih Ünsal
 repo_url: https://github.com/melih-unsal/nightskill
 repo_name: melih-unsal/nightskill
@@ -108,14 +108,15 @@ plugins:
 
 nav:
   - Home: index.md
-  - The app:
-      - app.md
-      - Privacy: privacy.md
   - For developers:
       - developers.md
       - Quick start: getting-started.md
+      - A tour: tour.md
       - Real runs: examples.md
       - FAQ: faq.md
+  - The app:
+      - app.md
+      - Privacy: privacy.md
   - Guides:
       - guides/index.md
       - "Web forms, tables and logins":
