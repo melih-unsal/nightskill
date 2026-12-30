@@ -5,7 +5,7 @@ description: "What the nightskill app keeps on your computer, what an account ho
 
 # Privacy
 
-This page is about the nightskill app and its web app. It was last changed on December 29, 2026. [Turkish version below](#turkce)
+This page is about the nightskill app, its web app and the command line. It was last changed on December 30, 2026. [Turkish version below](#turkce)
 
 ## On your computer, and nowhere else
 
@@ -17,6 +17,12 @@ This page is about the nightskill app and its web app. It was last changed on De
   again. The answers that you pointed at can be taken back, so the last such page is kept until the flow is changed or removed.
 
 The app opens the sites in your flows from your computer, just as you would. Those sites see a visit from you.
+
+## The command line
+
+`nightskill` in a terminal, and the tools it makes for your agent, count nothing and send nothing about you. There is no switch for it, because there is nothing to
+switch off. [This list](https://github.com/melih-unsal/nightskill/blob/main/SECURITY.md#what-it-sends) names every place it talks to, such as the provider of
+your AI key while it learns.
 
 ## Looking for a new version
 
@@ -91,6 +97,9 @@ your country. Write to [melihunsal.ai@gmail.com](mailto:melihunsal.ai@gmail.com)
 
 **Yalnızca bilgisayarında kalanlar:** sitelerin şifreleri ve oturumları, yapay zekâ anahtarın, tabloların ve sonuç dosyaların, bir akışı öğretirken ilk
 yazdıkların ve bir adımın düğmesini ya da cevabı bulamadığı sayfanın resmi ve yazısı (bu onarılınca ya da akış yeniden çalışınca silinir). Anahtarın yalnızca ait olduğu sağlayıcıya gider.
+
+**Komut satırı:** terminaldeki `nightskill` ve yapay zekâ asistanın için yaptığı araçlar hiçbir şey saymaz ve seninle ilgili hiçbir şey göndermez. Bağlandığı bütün adresler
+[bu listede](https://github.com/melih-unsal/nightskill/blob/main/SECURITY.md#what-it-sends).
 
 **Yeni sürüme bakarken:** uygulama birkaç saatte bir nightskill.web.app'teki, en yeni sürümü yazan küçük bir dosyayı okur. Seninle ya da akışlarınla ilgili hiçbir şey
 ve seni gösteren bir numara göndermez. Yeni sürümün kendisi sen Güncelle'ye basınca GitHub'dan gelir. İkisi de her site gibi internet bağlantının adresini görür.

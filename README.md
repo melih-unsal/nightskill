@@ -110,7 +110,7 @@ nightskill run homebank_add_transaction --from bank.csv account="Cheque account"
 
 [A tour with videos](https://nightskill.web.app/docs/tour/) | [Quick start](https://nightskill.web.app/docs/getting-started/) |
 [Real runs](https://nightskill.web.app/docs/examples/) | [Command line](https://nightskill.web.app/docs/cli/) |
-[Safety](https://nightskill.web.app/docs/safety/) | [How it works](https://nightskill.web.app/docs/how-it-works/)
+[Safety](https://nightskill.web.app/docs/safety/) | [Security](SECURITY.md) (the command line has no telemetry) | [How it works](https://nightskill.web.app/docs/how-it-works/)
 
 ## Not a developer? There is a desktop app
 
