@@ -102,6 +102,15 @@ claude mcp add nightskill-teach -- nightskill teach --mcp
 - **Codex does not give up on the tests.** It waits 60 seconds for a tool; `save_tool` now answers after 40 at the
   latest, and the new `test_result` brings the rest.
 
+## 0.9.44: which payment is for which invoice
+
+Give the app the list from your bank and your open invoices. It finds the invoice of each payment, also when the reference is wrong or only a part was
+paid, and enters them with the flow that you taught once. No AI is asked, and both lists stay on your computer.
+
+Tried with made-up data in Odoo Community: 38 lines of a bank list and 47 open invoices. 17 lines were sure, and all 17 were right. For 18 more the right invoice
+was one of the buttons. Three stayed out: two payers are not on the list, and one could be for either of two invoices with the same amount. We stopped the app in the middle of entering them and started it again: at the end all 36 entries
+were in the right invoice with the right amount, and none was there twice. How it works is in [the app](../app.md#bank-payments-and-open-invoices).
+
 ## 0.9.43: payments and emails, once
 
 Tried on made-up invoices in Odoo Community: 18 payments from a table, each in the right invoice with its amount and date.

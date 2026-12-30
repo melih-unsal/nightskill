@@ -40,20 +40,20 @@ A real run on a demo expense page with made-up receipts. The waiting is cut out,
 
 | Your computer | Download |
 | --- | --- |
-| Windows | [nightskill for Windows](https://github.com/melih-unsal/nightskill/releases/download/app-v1.0.18/nightskill-1.0.18-win-x64.exe) |
-| Mac with an Apple chip (M1 or newer) | [nightskill for Apple chips](https://github.com/melih-unsal/nightskill/releases/download/app-v1.0.18/nightskill-1.0.18-mac-arm64.dmg) |
-| Mac with an Intel chip | [nightskill for Intel](https://github.com/melih-unsal/nightskill/releases/download/app-v1.0.18/nightskill-1.0.18-mac-x64.dmg) |
-| Ubuntu | [nightskill for Ubuntu](https://github.com/melih-unsal/nightskill/releases/download/app-v1.0.18/nightskill-1.0.18-linux-amd64.deb) |
-| Another Linux | [nightskill as an AppImage](https://github.com/melih-unsal/nightskill/releases/download/app-v1.0.18/nightskill-1.0.18-linux-x86_64.AppImage) |
+| Windows | [nightskill for Windows](https://github.com/melih-unsal/nightskill/releases/download/app-v1.0.19/nightskill-1.0.19-win-x64.exe) |
+| Mac with an Apple chip (M1 or newer) | [nightskill for Apple chips](https://github.com/melih-unsal/nightskill/releases/download/app-v1.0.19/nightskill-1.0.19-mac-arm64.dmg) |
+| Mac with an Intel chip | [nightskill for Intel](https://github.com/melih-unsal/nightskill/releases/download/app-v1.0.19/nightskill-1.0.19-mac-x64.dmg) |
+| Ubuntu | [nightskill for Ubuntu](https://github.com/melih-unsal/nightskill/releases/download/app-v1.0.19/nightskill-1.0.19-linux-amd64.deb) |
+| Another Linux | [nightskill as an AppImage](https://github.com/melih-unsal/nightskill/releases/download/app-v1.0.19/nightskill-1.0.19-linux-x86_64.AppImage) |
 
 It needs Chrome or Edge, which most computers have. This first version is not signed by Microsoft or Apple yet, so the computer asks once if you trust it:
 
 - **Windows:** choose "More info", then "Run anyway".
 - **Mac:** open it once and close the message. Then go to System Settings, Privacy & Security, scroll down and choose "Open Anyway".
 - **Ubuntu:** open the file and choose "Install". If nothing opens, type this in a terminal:
-  `cp ~/Downloads/nightskill-1.0.18-linux-amd64.deb /tmp && sudo apt install /tmp/nightskill-1.0.18-linux-amd64.deb`
+  `cp ~/Downloads/nightskill-1.0.19-linux-amd64.deb /tmp && sudo apt install /tmp/nightskill-1.0.19-linux-amd64.deb`
 
-[All files and their checksums](https://github.com/melih-unsal/nightskill/releases/tag/app-v1.0.18)
+[All files and their checksums](https://github.com/melih-unsal/nightskill/releases/tag/app-v1.0.19)
 
 ## New versions
 
@@ -120,6 +120,25 @@ A guess is marked, so that you can look at it before anything runs. When two col
 - **Any table.** A CSV may come from any Excel, with commas or semicolons, and a title above the table is passed over.
 - **Empty cells.** The app says before the run which columns have some, and you choose whether these rows are run with the field left empty.
 - **Rows that did not work.** The result file says why. Correct them there and drop the result file in: the rows that are done are not done again.
+
+## Bank payments and open invoices
+
+Payments come in with a wrong invoice number, with none, or with only a part of the amount. Teach the app once how to enter one payment in your invoice
+program. Then press **Bank payments? Find their invoices first** under **Table**, and give it two lists: the account movements from your bank and the open
+invoices from your program, as CSV or Excel.
+
+![Payments that a person looks at: each has the invoices that it can be for as buttons](screenshots/app-match.png)
+
+- **Sure:** two things agree, such as the number and the amount, or the name and the amount, and nothing speaks against it. You can open the list and take some out.
+- **Please look at these:** the number is of another invoice, two invoices have the same amount, or only a part was paid. You see the invoices that fit and click on the right one, or leave the payment out.
+- **One payment for several invoices** becomes one row for each of them.
+
+It makes a normal table of it. You see it, try the first row, and run the rest. A payment that was entered is not offered again when next week's bank list
+has it too, and one that was being entered when the computer went off is asked about. Who pays for whom is kept: choose the invoice of an unknown payer once,
+and the app knows that customer the next time.
+
+Both lists stay on your computer, and no AI sees them. Sure is not always right: when a customer writes the number of another invoice that has the same amount, no list
+can tell. A payment that is more than an invoice, one in another currency, and a discount are left to you.
 
 ## Is it really saved?
 
