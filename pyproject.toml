@@ -5,7 +5,7 @@ build-backend = "hatchling.build"
 [project]
 name = "nightskill"
 version = "0.9.49"
-description = "Your agents learn any app overnight, while you sleep: verified Agent Skills and MCP servers for any desktop or web app."
+description = "Turn any app into tools for your AI agent. No API. No source code."
 readme = { file = "docs/pypi.md", content-type = "text/markdown" }
 license = "Apache-2.0"
 license-files = ["LICENSE"]

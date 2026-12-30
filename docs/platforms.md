@@ -4,7 +4,18 @@ description: "Learn Linux, Windows, macOS and web apps through their accessibili
 
 # Operating systems
 
-nightskill learns desktop apps on Linux, Windows and macOS. Each one is read through its own
+## What is proven
+
+| System | Status |
+| --- | --- |
+| Web apps | proven: published learning runs, each with its report ([real runs](examples.md)) |
+| Linux desktop apps | proven: published learning runs, each with its report ([real runs](examples.md)) |
+| Windows desktop apps | **not proven**: the driver is tested against a simulated accessibility tree only |
+| macOS desktop apps | **not proven**: the driver is tested against a simulated accessibility tree only |
+
+## How each system is read
+
+nightskill has a driver for desktop apps on Linux, Windows and macOS. Each one reads the app through the system's own
 accessibility API, and the agent falls back to a vision model (VLM) on any of them when the
 accessibility tree is missing or not useful for a screen.
 

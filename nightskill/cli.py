@@ -34,7 +34,7 @@ from nightskill.errors import Problem, api_unreachable, explain, http_problem, m
 from nightskill.sessions import with_session
 
 # Never print local variables in tracebacks: they can hold API keys.
-app = typer.Typer(help="nightskill: your agents learn any app overnight, while you sleep.", no_args_is_help=True,
+app = typer.Typer(help="nightskill: turn any app into tools for your AI agent.", no_args_is_help=True,
                   add_completion=False, pretty_exceptions_show_locals=False)
 memory_app = typer.Typer(help="Inspect and maintain the hierarchical memory.", no_args_is_help=True)
 app.add_typer(memory_app, name="memory")
@@ -111,7 +111,7 @@ def _print_version(value: bool) -> None:
 @app.callback()
 def _main(show_version: bool = typer.Option(False, "--version", "-V", is_eager=True, callback=_print_version,
                                             help="Print the version and exit.")) -> None:
-    """nightskill: your agents learn any app overnight, while you sleep."""
+    """nightskill: turn any app into tools for your AI agent. No API. No source code."""
     from nightskill.generation.install import update_learned_apps
 
     try:

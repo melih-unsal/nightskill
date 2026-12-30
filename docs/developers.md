@@ -1,8 +1,8 @@
 ---
 title: For developers
 description: >-
-  Open source agent that learns any desktop or web app overnight in a sandbox, then writes verified Agent
-  Skills and an MCP server your coding agents can call. Linux, Windows, macOS and web apps.
+  Turn any app into tools for your AI agent, with no API and no source code. nightskill explores a web or desktop app through its
+  screen and writes a tested MCP server and Agent Skills for it.
 hide:
   - navigation
   - toc
@@ -10,10 +10,9 @@ hide:
 
 <div class="ns-hero" markdown>
 
-# Turn any app into verified MCP tools and Agent Skills
+# Turn any app into tools for your AI agent. No API. No source code.
 
-<p class="ns-lead">Point nightskill at a web app, or a desktop app on <b>Linux, Windows or macOS</b>, even one with
-no API. Agents explore it once in a sandbox and write an <b>MCP server</b> and <b>Agent Skills</b> for it, and every
+<p class="ns-lead">Point nightskill at a web app or a Linux desktop app. Agents explore it once through its screen and write an <b>MCP server</b> and <b>Agent Skills</b> for it, and every
 tool is <b>tested on the real app</b> before it ships. Claude Code, Codex, Cursor, Gemini CLI, Copilot CLI, OpenClaw or any MCP client
 then uses the app with one tool call per task.</p>
 
@@ -39,7 +38,7 @@ uv tool install "nightskill[lite]" && nightskill learn https://your.app --lite -
   <div><b>20</b><span>apps in the hub, ready to install</span></div>
   <div><b>337</b><span>verified tools across those apps</span></div>
   <div><b>under $0.40</b><span>to learn 15 of those 20 apps</span></div>
-  <div><b>4</b><span>desktops: Linux, Windows, macOS, web</span></div>
+  <div><b>$0</b><span>model cost when a learned tool runs by itself</span></div>
 </div>
 
 [32 guides](guides/index.md) on automating apps, with tested code and our own measurements: web forms from a CSV, Playwright errors, what browser agents cost, desktop apps without an API.
@@ -156,13 +155,13 @@ Every video is a real run, sped up where the agents work.
 Computer use agents are slow and expensive because they rediscover the same app every time: take a
 screenshot, think, click, take another screenshot, for every step of every task, forever.
 
-nightskill does the discovery **once**, overnight, and writes the result down as code that is tested
-against the real app. The next morning your agent does not look at the screen at all. It calls a tool:
+nightskill does the discovery **once** and writes the result down as code that is tested
+against the real app. After that your agent does not look at the screen at all. It calls a tool:
 
 ```text
 > Which of our customers are still leads? Mark Barbara Liskov as active.
 
-  admin_panel_filter_customers_by_status(status="Lead")       # one MCP call, generated and verified overnight
+  admin_panel_filter_customers_by_status(status="Lead")       # one MCP call
   -> [{"name": "Barbara Liskov", "email": "barbara@clu.example", "company": "CLU Systems", "city": "Boston", "status": "Lead"},
       {"name": "Hedy Lamarr", "email": "hedy@spread.example", "company": "Spread Spectrum", "city": "Vienna", "status": "Lead"},
       {"name": "Linus Torvalds", "email": "linus@kernel.example", "company": "Kernel Co", "city": "Portland", "status": "Lead"}]
@@ -196,11 +195,23 @@ Compared with the other ways an agent can use an app:
 
 Those agents fit one-off tasks. nightskill is for the apps your agents use every day.
 
+And with the projects that give agents access to apps, as their READMEs said on 2026-12-30:
+
+| | [CLI-Anything](https://github.com/HKUDS/CLI-Anything) | [OpenCLI](https://github.com/jackwener/OpenCLI) | [agent-desktop](https://github.com/vercel-labs/agent-desktop) | nightskill |
+| --- | --- | --- | --- | --- |
+| Reaches the app through | its source code | your logged-in Chrome | the accessibility tree | the accessibility tree or the DOM |
+| Needs the source code | yes ("Relies on available source code") | no | no | no |
+| Apps | software with source code | websites | desktop apps on macOS, Windows and Linux | web apps and Linux desktop apps; Windows and macOS not proven yet |
+| Your agent gets | a command line tool for the app | commands for 170+ sites, and browser control | live control of the screen | MCP tools and Agent Skills, each tested on the app |
+| Who decides the steps of a task | nobody, the command is written once | nobody for a ready command, your agent for the rest | your agent, each time | nobody, the tool is written once |
+| Choose it when | you have the source and want the app's real backend | the site is on their list | the task is new each time, or the app runs on Windows or macOS | you use the same app often, without an API or its source |
+
 ## Everything it can do
 
-- **Learns any app, API or not.** Web apps, internal back offices and desktop programs on Linux, Windows and macOS.
+- **Learns any app, API or not.** Web apps, internal back offices and Linux desktop programs. There are drivers for Windows and
+  macOS, [not proven on real apps yet](platforms.md#what-is-proven).
   Give it a link, a name ("gimp") or a description ("a paint program").
-- **Tested, not guessed.** A tool ships only when its test passed twice in a row on a fresh copy of the app. The
+- **Tested, not guessed.** A tool ships only when its generated test passed on the real app: a fresh copy of a desktop app, or the site itself. The
   rest are listed in the run's report with the reason.
 - **One tool call instead of a screenshot loop.** Tools return data like an API would: table rows keyed by their
   column headers, form fields, the message the app showed. Choices the app offers are enums in the schema.
@@ -234,8 +245,8 @@ Those agents fit one-off tasks. nightskill is for the apps your agents use every
 
     ---
 
-    Linux, Windows and macOS apps are read through each system's own accessibility API (AT-SPI2, UI
-    Automation, the macOS Accessibility API), web apps through the browser's.
+    Linux apps are read through AT-SPI2 and web apps through the DOM. Windows (UI Automation) and macOS (Accessibility API)
+    have drivers that are not proven on real apps yet.
 
     [:octicons-arrow-right-24: Operating systems](platforms.md)
 
@@ -261,7 +272,7 @@ Those agents fit one-off tasks. nightskill is for the apps your agents use every
 
     ---
 
-    A tool ships only when its generated test passes against a fresh instance of the app. Everything else
+    A tool ships only when its generated test passes against the real app. Everything else
     is reported as failed, with the reason.
 
     [:octicons-arrow-right-24: Outputs](outputs.md)
