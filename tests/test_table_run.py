@@ -296,3 +296,19 @@ def test_a_window_that_was_only_read_is_closed_at_once_the_second_time(monkeypat
     monkeypatch.setattr(rt, "close_opened", lambda before: False)
     with pytest.raises(rt.ToolError, match="Really add"):  # another window is not closed unseen
         rt.check_done(spec, (["Main"], "Main"), {})
+
+
+def test_a_new_document_is_what_the_tool_was_asked_for(monkeypatch) -> None:
+    """New in Gnumeric and LibreOffice opens a second window: it has menus of its own, so it is no question that waits."""
+    from nightskill.runtime import ns_runtime as rt
+
+    menus = [{"role": "menu", "name": n, "window": "Book2"} for n in ("File", "Edit", "View")]
+    look = {"windows": ["Book1", "Book2"], "window_title": "Book2", "elements": menus}
+    monkeypatch.setattr(rt, "snapshot", lambda: look)
+    monkeypatch.setattr(rt, "_seen", None)
+    monkeypatch.setattr(rt, "WINDOW_WAIT", 0.1)
+    spec = {"name": "sheet_new", "steps": [{"op": "click", "name": "New"}, {"op": "read", "source": "window"}]}
+    assert rt.check_done(spec, (["Book1"], "Book1"), {}) is False
+    look["elements"] = [{"role": "push button", "name": "OK", "window": "Book2"}]
+    with pytest.raises(rt.ToolError, match="did not finish"):
+        rt.check_done(spec, (["Book1"], "Book1"), {})
