@@ -31,7 +31,7 @@ new capabilities from the catalog are added. Acme CRM and Todo were regenerated 
 
 - **Screens mapped**: distinct screens in the app graph (a screen is identified by its structure, not its content).
 - **Actions seen (dangerous)**: actions tried or found, and how many were marked dangerous and never pressed.
-- **Verified tools**: tools whose generated test passed against a fresh instance of the app, twice in a row. Only those ship.
+- **Verified tools**: tools whose generated test passed on the real app: a fresh copy of a desktop app, or the site itself for a web app. Only those ship.
 
 More tools were taught later, one task at a time, with `nightskill teach` on Claude Haiku 5.5. A lesson cost less than one
 cent, and each tool passed its tests on a fresh copy of the app:

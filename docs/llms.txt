@@ -1,6 +1,6 @@
 # nightskill
 
-> Open source program that learns to operate a web or desktop app from its window, also one with no API, and turns that into tested tools: an MCP server, Agent Skills, or a command that runs without a model. Apache 2.0, Python.
+> Turn any app into tools for your AI agent. No API. No source code. nightskill explores a web or desktop app through its screen and writes tested tools for it: an MCP server, Agent Skills, or a command that runs without a model. Apache 2.0, Python.
 
 Install: `pip install "nightskill[lite]"`. Source: https://github.com/melih-unsal/nightskill
 

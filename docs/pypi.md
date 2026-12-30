@@ -1,14 +1,14 @@
-<p align="center">
-  <img src="https://raw.githubusercontent.com/melih-unsal/nightskill/main/docs/social-preview.png" alt="nightskill: your agents learn any app overnight, while you sleep" width="100%">
-</p>
-
 # nightskill
 
-**Your agents learn any app overnight, while you sleep.**
+**Turn any app into tools for your AI agent. No API. No source code.**
 
-Point nightskill at a desktop app on **Linux, Windows or macOS**, or at a web app. A team of agents explores
-it in a sandbox desktop, remembers what works, and turns that knowledge into **verified Agent Skills** and a
-ready to use **MCP server** for Claude Code, Codex, Cursor, Gemini CLI, Copilot CLI, OpenClaw or any MCP client.
+<p align="center">
+  <img src="https://raw.githubusercontent.com/melih-unsal/nightskill/main/docs/videos/learn-then-use.gif" alt="Two real runs, sped up and cut: nightskill learns Sweet Home 3D from its window, then Claude Code furnishes an empty flat with the tools" width="100%">
+</p>
+
+Point nightskill at a web app or a Linux desktop app. Agents explore it through its screen, write an **MCP server** and
+**Agent Skills** for it, and test every tool on the real app. The tools work in Claude Code, Codex, Cursor, Gemini CLI, Copilot CLI, OpenClaw and any MCP client.
+Windows and macOS have drivers too, which are not proven on real apps yet.
 
 - **Documentation:** https://nightskill.web.app/docs/
 - **Source and demo videos:** https://github.com/melih-unsal/nightskill
@@ -17,13 +17,13 @@ ready to use **MCP server** for Claude Code, Codex, Cursor, Gemini CLI, Copilot 
 ## Why
 
 Computer use agents rediscover the same app on every task: screenshot, think, click, repeat. nightskill does
-the discovery **once** and writes it down as code tested against the real app. The next morning your agent
+the discovery **once** and writes it down as code tested against the real app. After that your agent
 calls a tool instead:
 
 ```text
 > Which of our customers are still leads? Mark Barbara Liskov as active.
 
-  admin_panel_filter_customers_by_status(status="Lead")       # one MCP call, generated and verified overnight
+  admin_panel_filter_customers_by_status(status="Lead")       # one MCP call
   -> [{"name": "Barbara Liskov", "email": "barbara@clu.example", "company": "CLU Systems", "city": "Boston", "status": "Lead"},
       {"name": "Hedy Lamarr", "email": "hedy@spread.example", "company": "Spread Spectrum", "city": "Vienna", "status": "Lead"},
       {"name": "Linus Torvalds", "email": "linus@kernel.example", "company": "Kernel Co", "city": "Portland", "status": "Lead"}]

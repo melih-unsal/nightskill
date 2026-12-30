@@ -1,8 +1,8 @@
 ---
 title: nightskill
 description: >-
-  Show a boring job on a website once, and nightskill does it again: once, for a whole table, or every morning. Help for the app, and
-  the docs for developers and their agents.
+  Turn any app into tools for your AI agent, with no API and no source code. The docs for developers and their agents, and help for
+  the desktop app that repeats a job you showed it once.
 hide:
   - navigation
   - toc
@@ -10,44 +10,48 @@ hide:
 
 <div class="ns-hero" markdown>
 
-# Show it once. Never do it again.
+# Turn any app into tools for your AI agent. No API. No source code.
 
-<p class="ns-lead">For everyone who types the same things into the same websites. Do it once yourself, let Claude, Codex or Cursor do
-it, or just say it. nightskill then does the rest of the list.</p>
+<p class="ns-lead">nightskill explores an app through its screen, writes an MCP server and Agent Skills for it, and tests every tool on the
+real app. For Claude Code, Codex, Cursor and any MCP client.</p>
 
-[Get the app](app.md#get-it){ .md-button .md-button--primary }
-[Try the demo](https://nightskill.web.app/#demo){ .md-button }
+[Start in a terminal](getting-started.md){ .md-button .md-button--primary }
+[What it does](developers.md){ .md-button }
+[Get the desktop app](app.md#get-it){ .md-button }
 
 </div>
-
-![Your flows in the app: what each one does, and how it went the last time](screenshots/app-home.png){ .ns-shot }
 
 <div class="ns-doors" markdown>
 
 <div markdown>
 
-## I use the app
-
-No terminal and no code.
-
-- [See it work: two real runs](app.md#see-it-work)
-- [Teach the first job](app.md#three-ways-to-teach)
-- [Run it for a whole table](app.md#what-you-can-do-with-a-flow)
-- [Use it on the web and on your phone](app.md#on-the-web-and-on-your-phone)
-- [What stays on your computer](privacy.md)
-
-</div>
-
-<div markdown>
-
 ## I work with code or agents
 
-One command, or verified tools for Claude Code, Codex, Cursor and any MCP client.
+Tested tools for Claude Code, Codex, Cursor and any MCP client, and jobs that run again without a model.
 
 - [What nightskill does for developers](developers.md)
 - [Quick start in a terminal](getting-started.md)
 - [Let Claude do it once, then run it without a model](jobs.md)
 - [The hub: apps that are already learned](hub.md)
+- [A tour, with videos](tour.md)
+
+</div>
+
+<div markdown>
+
+## I use the app
+
+For everyone who types the same things into the same websites: show it once, and nightskill does the rest of the list. No terminal and
+no code.
+
+![Your flows in the app: what each one does, and how it went the last time](screenshots/app-home.png){ .ns-shot }
+
+- [Try the demo in your browser](https://nightskill.web.app/#demo)
+- [See it work: two real runs](app.md#see-it-work)
+- [Teach the first job](app.md#three-ways-to-teach)
+- [Run it for a whole table](app.md#what-you-can-do-with-a-flow)
+- [Use it on the web and on your phone](app.md#on-the-web-and-on-your-phone)
+- [What stays on your computer](privacy.md)
 
 </div>
 
