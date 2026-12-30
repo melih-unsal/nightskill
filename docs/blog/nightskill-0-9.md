@@ -102,6 +102,19 @@ claude mcp add nightskill-teach -- nightskill teach --mcp
 - **Codex does not give up on the tests.** It waits 60 seconds for a tool; `save_tool` now answers after 40 at the
   latest, and the new `test_result` brings the rest.
 
+## 0.9.47: the right row, and the wrong price
+
+A row can belong to the right product and still have a wrong price: a comma in the wrong place, or the price of a whole pack. The app now compares the new
+price with the price now. From 40% more or less it does not enter the row by itself, and asks you. You can change the number or switch it off, and for a stock or for hours
+you can switch it on.
+
+- **Each choice says what it does:** "New price: 297.00 becomes 3086.20 (+939.1%)".
+- **The rows that wait are in groups:** which one it is, whether the new value is right, whether it is in already, and what is not in your second list.
+- **Rows that nobody looks at are said again** after two days, and the flow shows since when they wait.
+
+Tried with made-up data in Odoo Community, with a price of 308.62 written as 3086.20 in the list. The app entered the 26 other new prices by itself, all of them right, and left that
+one to a person. The ideas came from people who answered a question on Reddit. How it works is in [the app](../app.md#two-lists-what-belongs-together).
+
 ## 0.9.46: two lists, each day
 
 Match two lists once, then give it a time under **Schedule**. The app reads both files again at that time, enters what is new and sure, and leaves the rest to you:
