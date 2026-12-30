@@ -21,7 +21,7 @@ from fastmcp import FastMCP
 sys.path.insert(0, str(Path(__file__).parent))
 import ns_runtime as rt  # noqa: E402
 
-APP = json.loads("{\"name\": \"homebank\", \"title\": \"HomeBank\", \"kind\": \"desktop\", \"launch\": \"mkdir -p \\\"$HOME/.config/homebank\\\" \\\"$HOME/Documents\\\"; printf \\\"[General]\\\\nShowSplash=false\\\\nShowWelcome=false\\\\nLoadLast=false\\\\n\\\" \u003e \\\"$HOME/.config/homebank/preferences\\\"; cp /usr/share/homebank/datas/example.xhb \\\"$HOME/Documents/household.xhb\\\"; homebank \\\"$HOME/Documents/household.xhb\\\"\", \"process\": \"homebank\", \"wm_class\": \"homebank\", \"reset\": \"rm -rf \\\"$HOME/.config/homebank\\\" \\\"$HOME/Documents/\\\"*\", \"startup_timeout\": 30}")
+APP = json.loads("{\"name\": \"homebank\", \"title\": \"HomeBank\", \"kind\": \"desktop\", \"launch\": \"mkdir -p \\\"$HOME/.config/homebank\\\" \\\"$HOME/Documents\\\"; [ -e \\\"$HOME/.config/homebank/preferences\\\" ] || printf \\\"[General]\\\\nShowSplash=false\\\\nShowWelcome=false\\\\nLoadLast=false\\\\n\\\" \u003e \\\"$HOME/.config/homebank/preferences\\\"; cp -n /usr/share/homebank/datas/example.xhb \\\"$HOME/Documents/household.xhb\\\"; homebank \\\"$HOME/Documents/household.xhb\\\"\", \"process\": \"homebank\", \"wm_class\": \"homebank\", \"reset\": \"rm -rf \\\"$HOME/.config/homebank\\\" \\\"$HOME/Documents/\\\"*\", \"startup_timeout\": 30}")
 SPECS = json.loads((Path(__file__).parent / "tool_specs.json").read_text())
 
 mcp = FastMCP(
