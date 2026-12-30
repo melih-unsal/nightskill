@@ -142,6 +142,27 @@ def test_payments_that_were_left_out_are_not_shown_again(home) -> None:  # noqa:
     assert [p["row"] for p in seen["sure"]] == [2] and [p["row"] for p in seen["ask"]] == [3]
 
 
+def test_a_big_jump_waits_and_one_that_a_person_took_is_not_asked_again(home) -> None:  # noqa: F811
+    a, b = files(home, NEW, MINE)
+    made, into = first(a, b, without=[]), []
+    a.write_text(NEW.replace("41.00", "410.00"))
+    out = goes(a, b, made, into)
+    assert into == [("TB-PIN-003", "91.00")] and len(out["wait"]) == 1
+    M.wait("price", out["wait"])
+    plan = {"lists": made, "columns": COLUMNS}
+    assert {p["row"]: p["why"] for p in L.look(a, b, made["used"], "lists", "price", False, plan)["ask"]} == {1: "jump"}
+    table = Path(L.make(a, b, made["used"], {"1": ["0"]}, [], "lists", "price", False, plan)["path"])
+    _, rows, _ = runs.table_of(table)
+    journal = runs.T.Journal(table, "price")
+    M.watch(table, rows, journal, "price", COLUMNS)
+    with journal:
+        journal.note(runs.T.Row(1, {}, key="1"), "done")
+    assert M.waiting("price") == 0
+    a.write_text(a.read_text().replace("open", "sent"))
+    out = goes(a, b, made, into)
+    assert out["path"] == "" and [p["row"] for p in L.look(a, b, made["used"], "lists", "price", False, plan)["ask"]] == [3], "row 1 is in, also when the list of the program is still the old one"
+
+
 def test_one_that_may_be_in_waits(home) -> None:  # noqa: F811
     a, b = files(home, NEW, MINE)
     made, into = first(a, b, without=[]), []

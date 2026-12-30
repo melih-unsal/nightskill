@@ -5,7 +5,7 @@ import { useText } from '../text';
 import { Button, Field, Switch, problemText } from '../ui';
 import type { Matched, Schedule, Value } from '../types';
 
-const PARTS = { bank: ['amount', 'payer', 'text', 'date'], invoices: ['number', 'customer', 'amount'] } as const, OPTIONAL = ['payer', 'text', 'date', 'customer'];
+const PARTS = { bank: ['amount', 'payer', 'text', 'date'], invoices: ['number', 'customer', 'amount'] } as const, OPTIONAL = ['payer', 'text', 'date', 'customer'], JUMPS = [10, 20, 40, 100, 0];
 type Ask = { used?: unknown; kind?: string; again?: boolean };
 type Shown = { row: number; title: string; side: string; more: string; why: string; pays: string[]; others: string[][]; news?: Value[] };
 
@@ -22,7 +22,8 @@ export function Match({ flow, done, back, start }: { flow: string; done: (path: 
     try { setSeen(await bridge.ask<Matched>('match.look', { ...now, flow, again, schedule: start?.id, ...more })); setChosen({}); setWithout([]); setAdds(null); } catch (e) { setError(problemText(e, t)); if (!more.used) setSeen(null); } finally { setBusy(false); }
   };
   useEffect(() => { const of = start?.lists; if (of?.first && of.second) void look({ first: of.first, second: of.second }, { kind: of.kind, used: of.used }); }, []);  // the lists of a schedule that left something to look at
-  const used = seen && (seen.kind === 'payments' ? { bank: seen.bank.used, invoices: seen.invoices.used } : { pairs: seen.pairs });
+  const listed = (pairs: [string, string][]) => ({ pairs, ...(seen?.kind === 'lists' && seen.watched?.length ? { jump: seen.jump } : {}) });
+  const used = seen && (seen.kind === 'payments' ? { bank: seen.bank.used, invoices: seen.invoices.used } : listed(seen.pairs));
   const change = (more: Ask) => void look(files, { kind: seen!.kind, used, ...more });
   const take = (what: 'first' | 'second', path: string) => { if (path) { setAgain(false); void look({ ...files, [what]: path }, { again: false }); } };
   const make = async () => {
@@ -65,12 +66,14 @@ export function Match({ flow, done, back, start }: { flow: string; done: (path: 
       {seen?.kind === 'lists' && <details open={seen.missing.length > 0 || undefined}><summary>{t('match.pairs')}</summary>
         {seen.missing.length > 0 && <p>{t('match.pairs.none')}</p>}
         {[...seen.pairs, ...(adds || !seen.pairs.length ? [adds || ['', '']] : [])].map(([a, b], n) => {
-          const set = (pair: [string, string]) => { if (!pair[0] || !pair[1]) return setAdds(pair); change({ used: { pairs: n < seen.pairs.length ? seen.pairs.map((p, m) => m === n ? pair : p) : [...seen.pairs, pair] } }); };
+          const set = (pair: [string, string]) => { if (!pair[0] || !pair[1]) return setAdds(pair); change({ used: listed(n < seen.pairs.length ? seen.pairs.map((p, m) => m === n ? pair : p) : [...seen.pairs, pair]) }); };
           return <div className="twins" key={`${n}${a}${b}`}>{pick(t('match.first'), a, seen.first.columns, c => set([c, b]))}<span>=</span>{pick(t('match.second'), b, seen.second.columns, c => set([a, c]))}
-            <button type="button" className="icon" aria-label={t('match.pairs.drop')} title={t('match.pairs.drop')} disabled={busy || n >= seen.pairs.length} onClick={() => change({ used: { pairs: seen.pairs.filter((_, m) => m !== n) } })}><X size={16} /></button></div>;
+            <button type="button" className="icon" aria-label={t('match.pairs.drop')} title={t('match.pairs.drop')} disabled={busy || n >= seen.pairs.length} onClick={() => change({ used: listed(seen.pairs.filter((_, m) => m !== n)) })}><X size={16} /></button></div>;
         })}
         {!adds && seen.pairs.length > 0 && <button type="button" className="link" onClick={() => setAdds(['', ''])}><Plus size={15} />{t('match.pairs.add')}</button>}</details>}
       {seen && !seen.missing.length && <>
+        {seen.kind === 'lists' && !!seen.watched?.length && <Field label={t('match.jump', { what: what(seen.watched) })}><select value={seen.jump} disabled={busy} onChange={e => change({ used: { pairs: seen.pairs, jump: Number(e.target.value) } })}>
+          {[...new Set([...JUMPS, seen.jump || 0])].map(n => <option key={n} value={n}>{t(n ? 'match.jump.from' : 'match.jump.never', { n })}</option>)}</select></Field>}
         {payments && payments.taken > 0 && <p className="quiet">{t('match.taken', { n: payments.taken })}</p>}
         {payments && payments.before > 0 && <p className="quiet">{t('match.before', { n: payments.before })}</p>}
         {payments && payments.none > 0 && <p className="quiet">{t('match.none', { n: payments.none })}</p>}

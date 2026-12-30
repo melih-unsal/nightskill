@@ -181,3 +181,22 @@ def test_what_a_row_changes_is_shown_for_every_choice(home) -> None:  # noqa: F8
     a, b = files(home, "Tracking,Order\nT1,1001\nT2,1002\n", ORDERS)
     seen = L.look(a, b)
     assert seen["changes"] == [] and list(seen["sure"][0]["news"]) == []
+
+
+def test_a_price_that_jumps_is_asked_about(home) -> None:  # noqa: F811
+    a, b = files(home, "Article,Price\nCH-OAK-001,410.00\nCH-OAK-002,46.00\nTB-PIN-003,54.00\nLP-GLS-004,34.99\n", PRODUCTS)
+    seen = L.look(a, b)
+    assert seen["jump"] == 40 and seen["watched"] == ["Price"] and found(seen) == {1: "jump", 2: "CH-OAK-002", 3: "jump", 4: "LP-GLS-004"}
+    one = seen["ask"][0]
+    assert one["differs"] == ["Price"] and one["others"] == [["0"]] and list(one["news"]) == [("410.00", 410.0)]
+    pairs = {"pairs": seen["pairs"]}
+    assert len(L.look(a, b, pairs | {"jump": 0})["ask"]) == 0 and found(L.look(a, b, pairs | {"jump": 2}))[2] == "jump"
+    made = Path(L.make(a, b, pairs | {"jump": 20}, {"1": ["0"]}, flow="price")["path"])
+    assert [r["Price"] for r in runs.table_of(made)[1]] == ["410.00", "46.00"] and M.origin(made)["used"]["jump"] == 20
+
+
+def test_a_stock_goes_up_and_down(home) -> None:  # noqa: F811
+    a, b = files(home, "SKU,Stock\nCH-OAK-001,100\nTB-PIN-003,2\n", "SKU,Product name,Stock\nCH-OAK-001,Oak chair L,4\nTB-PIN-003,Pine table,0\n")
+    seen = L.look(a, b)
+    assert (seen["jump"], seen["watched"], len(seen["sure"])) == (0, ["Stock"], 2)
+    assert found(L.look(a, b, {"pairs": seen["pairs"], "jump": 100})) == {1: "jump", 2: "TB-PIN-003"}, "from nothing there is no per cent"

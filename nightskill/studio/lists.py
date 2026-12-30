@@ -28,6 +28,7 @@ CODES = frozenset("code invoice order siparis bestellung pedido id nr reference 
 INVOICE = re.compile(r"\b(?:invoices?|fatura\w*|rechnung\w*|factur\w*)\b|\b(?:open|due|residual|outstanding|kalan|offen)\b.*\b(?:amount|balance|tutar|betrag)|\b(?:amount|balance)\b.*\b(?:due|open)\b")
 OLD = re.compile(r"\b(?:old|previous|current|before|eski|mevcut|onceki|alt|alter|altes|bisher\w*|ancien\w*|anterior)\b")
 KEYS, TELL, MANY = ("code", "inside", "email", "phone", "link"), 6, 200
+JUMP = 40  # per cent more or less, and a person looks at the new price: a comma at the wrong place, or the price of a whole pack
 
 
 @dataclass
@@ -215,6 +216,26 @@ def changes(names: tuple[list[str], list[str]], left: list[dict[str, str]], righ
     return out
 
 
+def _watched(all_: list[tuple[str, str]], used: dict[str, Any]) -> tuple[list[tuple[str, str]], float]:
+    """The columns whose change is looked at, and from how many per cent on. Prices and amounts by themselves. A stock or the hours go up and down, so there it is only when a person says so."""
+    money = [(a, b) for a, b in all_ if (C.about(a) | C.about(b)) & {"price", "amount"}]
+    said = used.get("jump")
+    return money or all_, max(0.0, float(said)) if isinstance(said, (int, float)) else JUMP if money else 0
+
+
+def _jumps(lines: list[Row], w: dict[str, Any]) -> list[Row]:
+    """The right row, but the new value is far from the one now: nobody enters it by itself."""
+    if not w["limit"]:
+        return lines
+    for a, b in w["watched"]:
+        x, y = M.amounts([r[a] for r in w["left"]]), M.amounts([r[b] for r in w["right"]])
+        for r in lines:
+            new, old = x[r.row - 1], {y[i] for i in r.pays}
+            if (r.sure or r.why == "jump") and new is not None and len(old) == 1 and (was := old.pop()) and abs(new - was) / abs(was) * 100 >= w["limit"] - 1e-9:
+                r.sure, r.why, r.others, r.differs = False, "jump", [[r.pays[0]]], [*(r.differs if r.why == "jump" else []), a]
+    return lines
+
+
 # Matching ----------------------------------------------------------------------------------------------------------------
 
 
@@ -362,15 +383,17 @@ def _work(first: Path, second: Path, used: dict[str, Any] | None, flow: str, aga
     went = M.entered(flow, keys)
     done, maybe = ({e["line"] for e in went if e["status"] == is_} for is_ in ("done", "unsure"))
     lines = match(ra, rb, found, keys, home.read_json(_known(), {}))
-    out["changes"] = changes((na, nb), ra, rb, found, lines)
+    out |= {"left": ra, "right": rb, "changes": changes((na, nb), ra, rb, found, lines)}
+    out["watched"], out["limit"] = _watched(out["changes"], used or {})
+    _jumps(lines, out)
     before = [n for n in lines if n.key in done]
     for n in lines:
         if n.key in maybe:
             n.sure, n.why, n.others = False, "maybe", n.others or ([n.pays[:1]] if n.pays else [])
     if plan:
-        w = out | {"left": ra, "right": rb, "lines": match(ra, rb, found, keys, home.read_json(_known(), {}))}
+        w = out | {"lines": _jumps(match(ra, rb, found, keys, home.read_json(_known(), {})), out)}
         return w | {"lines": _new(w, plan, flow), "before": 0}
-    return out | {"left": ra, "right": rb, "lines": lines if again else [n for n in lines if n.key not in done], "before": len(before)}
+    return out | {"lines": lines if again else [n for n in lines if n.key not in done], "before": len(before)}
 
 
 def _shows(names: list[str], rows: list[dict[str, str]], first: list[str]) -> list[str]:
@@ -397,7 +420,7 @@ def look(first: Path, second: Path, used: dict[str, Any] | None = None, kind: st
     out = {"kind": "lists", "can": can, "missing": w["missing"], "pairs": [[p.a, p.b] for p in w["pairs"]],
            **{k: {"path": str(p), "name": p.name, "columns": w["names"][n]} for n, (k, p) in enumerate((("first", first), ("second", second)))}}
     if w["missing"]:
-        return out | {"sure": [], "ask": [], "open": [], "before": 0, "changes": []}
+        return out | {"sure": [], "ask": [], "open": [], "before": 0, "changes": [], "jump": 0, "watched": []}
     keyed = sorted(w["pairs"], key=lambda p: p.kind not in KEYS)
     shows = _shows(*w["a"], [p.a for p in sorted(w["pairs"], key=lambda p: p.kind != "name")]), _shows(*w["b"], [p.b for p in keyed])
 
@@ -409,7 +432,7 @@ def look(first: Path, second: Path, used: dict[str, Any] | None = None, kind: st
                 "news": new[n.row - 1] if len(n.pays) < 2 else []}
     new, was = (list(zip(*(zip([r[c].strip() for r in rows], M.amounts([r[c] for r in rows])) for c in columns))) or [()] * len(rows)
                 for rows, columns in ((w["left"], [a for a, _ in w["changes"]]), (w["right"], [b for _, b in w["changes"]])))
-    return out | {"sure": [told(n) for n in w["lines"] if n.sure], "ask": [told(n) for n in w["lines"] if not n.sure], "before": w["before"], "changes": [a for a, _ in w["changes"]],
+    return out | {"sure": [told(n) for n in w["lines"] if n.sure], "ask": [told(n) for n in w["lines"] if not n.sure], "before": w["before"], "changes": [a for a, _ in w["changes"]], "jump": w["limit"], "watched": [a for a, _ in w["watched"]],
                   "open": [{"number": str(i), "says": say(r, shows[1]), "was": was[i]} for i, r in enumerate(w["right"])]}
 
 
@@ -459,7 +482,7 @@ def make(first: Path, second: Path, used: dict[str, Any] | None = None, chosen: 
     out, text = M._out(first, alone), io.StringIO()
     csv.writer(text, lineterminator="\r\n").writerows([says, *rows])
     out.write_text(text.getvalue(), encoding="utf-8-sig", newline="")
-    origin = {"first": str(first), "second": str(second), "kind": "lists", "used": {"pairs": [[p.a, p.b] for p in w["pairs"]]}, "heads": [[t, c, h] for (t, c), h in zip(comes, says)]}
+    origin = {"first": str(first), "second": str(second), "kind": "lists", "used": {"pairs": [[p.a, p.b] for p in w["pairs"]], **({"jump": w["limit"]} if "jump" in (used or {}) else {})}, "heads": [[t, c, h] for (t, c), h in zip(comes, says)]}
     home.write(M._about(out), json.dumps({"kind": "lists", "list": "", "lines": keys, "rows": rows, "to": to, "aside": aside, "after": M.noted(), "again": again, "from": origin}, ensure_ascii=False))
     if not alone:
         home.write(_known(), json.dumps(names, ensure_ascii=False, indent=1))
