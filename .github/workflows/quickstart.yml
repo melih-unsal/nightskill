@@ -1,0 +1,59 @@
+name: Quickstart
+
+# The two commands of the README on machines that have never seen nightskill: a bare Ubuntu container, a bare Python
+# container and GitHub's own Ubuntu. No key. The log has the times and the megabytes.
+on:
+  pull_request:
+    paths: &paths
+      - "nightskill/demo/**"
+      - "pyproject.toml"
+      - "scripts/quickstart.sh"
+      - ".github/workflows/quickstart.yml"
+  push:
+    branches: [main]
+    paths: *paths
+  schedule:
+    - cron: "23 5 * * 1"
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  wheel:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - run: pipx run build --wheel
+      - uses: actions/upload-artifact@v4
+        with:
+          name: wheel
+          path: |
+            dist
+            scripts/quickstart.sh
+
+  quickstart:
+    needs: wheel
+    name: ${{ matrix.image || 'ubuntu-latest' }}, ${{ matrix.what }}
+    runs-on: ubuntu-latest
+    container: ${{ matrix.image }}
+    timeout-minutes: 15
+    strategy:
+      fail-fast: false
+      matrix:
+        image: ["", "ubuntu:24.04", "python:3.12-slim"]
+        # The released version is looked at once a week and by hand: a pull request cannot change it.
+        what: ${{ fromJSON(contains(fromJSON('["schedule", "workflow_dispatch"]'), github.event_name) && '["this version", "the released one"]' || '["this version"]') }}
+    steps:
+      - uses: actions/download-artifact@v4
+        with:
+          name: wheel
+      - name: The tools that a bare container lacks and the page of uv asks for
+        if: matrix.image
+        run: apt-get update -qq && apt-get install -y -qq curl ca-certificates >/dev/null
+      - name: The quickstart
+        shell: bash
+        run: |
+          what="nightskill[demo]"
+          if [ "${{ matrix.what }}" = "this version" ]; then what="$(ls "$PWD"/dist/*.whl)[demo]"; fi
+          bash scripts/quickstart.sh "$what"
