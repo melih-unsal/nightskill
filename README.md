@@ -30,9 +30,15 @@
 - **Teach it.** Do the job once in the window that opens, let your AI assistant do it, or say it in a sentence.
 - **See it.** The job becomes a row of cards. Click one to change it.
 - **Let it run.** Once, for every row of an Excel file, or each morning at eight.
+- **Match two lists.** New prices and products, tracking numbers and orders, payments and invoices: the app finds what belongs together, asks when it is not sure, and enters the rest.
 
 <p align="center">
   <img src="docs/screenshots/app-home.png" alt="The nightskill app with three flows: add a customer, today's euro rate and a leave request, and a field for the website of the next job" width="100%">
+</p>
+
+<p align="center">
+  <img src="docs/videos/two-lists.gif" alt="A real run of the app in Odoo: a list of bank payments and a list of open invoices are given to it; 17 payments are sure, 18 take one click, and 3 stay out; one payment was entered by hand to show the steps, and the app enters the other 36 in 109 seconds without AI and opens each one again to compare it" width="440">
+  <br><sub>Two lists, bank payments and open invoices: 17 were sure, 18 took one click, and the app made the 36 entries in 109 seconds, without AI.<br>A real run in Odoo Community with a made-up company, cut, and sped up where it says so. <a href="docs/videos/two-lists.mp4">The 33 second video</a>, <a href="https://nightskill.web.app/docs/app/#two-lists-what-belongs-together">how it works</a></sub>
 </p>
 
 <p align="center">

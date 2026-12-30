@@ -149,6 +149,12 @@ A payment can be only a part of an invoice, or for several. When the lists are f
 for it: two things have to agree, such as the number and the amount, or the name and the amount. An invoice never gets more than is open on it, and a payment for
 several invoices becomes one row for each. The switch **These are payments for open invoices** turns these rules on and off. A payment that is more than an invoice, one in another currency, and a discount are left to you.
 
+In this run 17 payments were sure and 18 took one click. Three stayed out, because nobody can tell from the lists. The app made the 36 entries in 109 seconds. It is real, in Odoo Community with a
+made-up company, cut, and sped up where it says so.
+
+<video class="ns-video" src="../videos/two-lists.mp4" poster="../videos/posters/two-lists.jpg" controls muted loop playsinline preload="none"
+       aria-label="A real run of the app in Odoo: a list of bank payments and a list of open invoices are given to it; 17 payments are sure, 18 take one click, and 3 stay out; one payment was entered by hand to show the steps, and the app enters the other 36 in 109 seconds without AI and opens each one again to compare it"></video>
+
 ## Is it really saved?
 
 A site can say "Saved" and lose a field. So after a flow saved something, nightskill opens the record again in a new tab, fresh from the site, and compares each value
