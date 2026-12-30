@@ -1,4 +1,4 @@
-import { useEffect, useState } from 'react';
+import { Fragment, useEffect, useState } from 'react';
 import { ArrowLeft, Check, ChevronDown, FileSpreadsheet, Plus, X } from 'lucide-react';
 import { useStore } from '../store';
 import { useText } from '../text';
@@ -6,8 +6,10 @@ import { Button, Field, Switch, problemText } from '../ui';
 import type { Matched, Schedule, Value } from '../types';
 
 const PARTS = { bank: ['amount', 'payer', 'text', 'date'], invoices: ['number', 'customer', 'amount'] } as const, OPTIONAL = ['payer', 'text', 'date', 'customer'], JUMPS = [10, 20, 40, 100, 0];
+// What a person does about a row: choose one, look at the value, look in the program first, or make something that is not there yet.
+const KIND: Record<string, string> = { jump: 'value', maybe: 'maybe', nobody: 'none', none: 'none' }, GROUPS = ['which', 'value', 'maybe', 'none'];
 type Ask = { used?: unknown; kind?: string; again?: boolean };
-type Shown = { row: number; title: string; side: string; more: string; why: string; pays: string[]; others: string[][]; news?: Value[] };
+type Shown = { row: number; title: string; side: string; more: string; why: string; pays: string[]; others: string[][]; news?: Value[]; kind: string };
 
 /** Two lists become one table: each row of the first with what it belongs to in the second. What is sure is on, and the rest waits for a person. */
 export function Match({ flow, done, back, start }: { flow: string; done: (path: string) => void; back: () => void; start?: Schedule | null }) {
@@ -36,9 +38,10 @@ export function Match({ flow, done, back, start }: { flow: string; done: (path: 
   if (payments) for (const i of payments.open) open[i.number] = { name: `${i.number} (${money(i.due)})`, who: i.customer, full: `${i.number}, ${i.customer}, ${money(i.due)}`, due: i.due };
   else if (seen?.kind === 'lists') for (const i of seen.open) open[i.number] = { name: i.says.slice(0, 2).join(', '), who: i.says.slice(2, 4).join(', '), full: i.says.join(', '), due: Infinity };
   const rows = (which: 'sure' | 'ask'): Shown[] => !seen ? [] : seen.kind === 'payments'
-    ? seen[which].map(p => ({ ...p, title: p.payer || t('match.nobody'), side: `${money(p.amount)}${p.date && `, ${p.date}`}`, more: p.text, why: t(`match.${which}.${p.why}`) }))
-    : seen[which].map(p => ({ ...p, title: p.says[0] || '', side: p.says[1] || '', more: p.says.slice(2).join(', '), why: which === 'ask' ? t(`match.rows.${p.why}`, { what: what(p.differs) }) : p.why === 'before' ? t('match.rows.before') : t('match.rows.same', { what: what(p.same) }) }));
+    ? seen[which].map(p => ({ ...p, kind: KIND[p.why] || 'which', title: p.payer || t('match.nobody'), side: `${money(p.amount)}${p.date && `, ${p.date}`}`, more: p.text, why: t(`match.${which}.${p.why}`) }))
+    : seen[which].map(p => ({ ...p, kind: KIND[p.why] || 'which', title: p.says[0] || '', side: p.says[1] || '', more: p.says.slice(2).join(', '), why: which === 'ask' ? t(`match.rows.${p.why}`, { what: what(p.differs) }) : p.why === 'before' ? t('match.rows.before') : t('match.rows.same', { what: what(p.same) }) }));
   const sure = rows('sure'), ask = rows('ask'), all = sure.length - without.length + Object.values(chosen).filter(c => c.length).length;
+  const groups = GROUPS.map(g => [g, ask.filter(p => p.kind === g)] as const).filter(([, some]) => some.length);
   const name = (numbers: string[]) => numbers.map(n => open[n]?.name).join(' + '), whose = (p: Shown, numbers: string[]) => [...new Set(numbers.map(n => open[n]?.who))].filter(c => c && c.toLowerCase() !== p.title.toLowerCase()).join(', ');
   // What a choice does to the numbers of its row: the price now and the new one.
   const becomes = (p: Shown, [n]: string[]) => seen?.kind !== 'lists' || !n ? '' : (p.news || []).map(([now, x], c) => {
@@ -82,13 +85,13 @@ export function Match({ flow, done, back, start }: { flow: string; done: (path: 
           {sure.map(p => <label key={p.row}><input type="checkbox" checked={!without.includes(p.row)} onChange={e => setWithout(e.target.checked ? without.filter(r => r !== p.row) : [...without, p.row])} />
             <span className="pay">{about(p)}<i>{name(p.pays)}{whose(p, p.pays) && `, ${whose(p, p.pays)}`}</i>{becomes(p, p.pays) && <small className="becomes">{becomes(p, p.pays)}</small>}<small>{p.why}</small></span></label>)}</details>}
         {ask.length > 0 && <section className="pays"><h3>{t('match.ask', { n: ask.length })}</h3>
-          {ask.map(p => {
+          {groups.map(([group, some]) => <Fragment key={group}>{groups.length > 1 && <h4>{t(`match.group.${group}`, { n: some.length })}</h4>}{some.map(p => {
             const ways = p.others.slice(0, 3), now = chosen[p.row] || [], set = (to: string[]) => setChosen({ ...chosen, [p.row]: to }), own = now.length === 1 && !ways.some(w => w.join() === now.join()), least = payments ? payments.ask.find(q => q.row === p.row)!.amount - .005 : 0;
             return <div className="pay" key={p.row}>{about(p)}<small>{p.why}</small>
               {ways.length > 0 && <div className="chips">{ways.map(w => <button key={w.join()} type="button" aria-pressed={now.join() === w.join()} onClick={() => set(now.join() === w.join() ? [] : w)}>{name(w)}{whose(p, w) && <small>{whose(p, w)}</small>}{becomes(p, w) && <small className="becomes">{becomes(p, w)}</small>}</button>)}</div>}
               <select aria-label={t('match.another', { who: p.title || String(p.row) })} value={own ? now[0] : ''} onPointerDown={() => setWide(p.row)} onFocus={() => setWide(p.row)} onChange={e => set(e.target.value ? [e.target.value] : [])}>
                 <option value="">{t(now.length && !own ? 'match.other' : 'match.leave')}</option>{Object.entries(open).filter(([n, i]) => wide === p.row ? i.due >= least : own && n === now[0]).map(([n, i]) => <option key={n} value={n}>{i.full}</option>)}</select>{own && becomes(p, now) && <small className="becomes">{becomes(p, now)}</small>}</div>;
-          })}</section>}
+          })}</Fragment>)}</section>}
         {!sure.length && !ask.length && <p>{t('match.empty')}</p>}
         <Button look="main" className="wide" disabled={busy || !all} onClick={() => void make()}><FileSpreadsheet size={17} />{t('match.make', { n: all })}</Button>
         <p className="quiet">{t('match.next')}</p></>}
