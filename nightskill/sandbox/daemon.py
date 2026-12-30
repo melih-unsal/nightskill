@@ -190,6 +190,8 @@ def create_app(slot: int, web_only: bool = False) -> FastAPI:
     lock = asyncio.Lock()
     token = os.environ.get("NIGHTSKILL_DAEMON_TOKEN", "")
 
+    from nightskill.local_only import LocalOnly
+
     @api.exception_handler(Exception)
     async def report_errors(request: Request, exc: Exception) -> JSONResponse:
         # The worker shows this text in the run: a bare "Internal Server Error" tells nobody anything.
@@ -212,6 +214,8 @@ def create_app(slot: int, web_only: bool = False) -> FastAPI:
         finally:
             if request.url.path != "/health":
                 state["used"] = time.time()
+
+    api.add_middleware(LocalOnly)  # added last, so it is asked first
 
     def driver() -> UIDriver:
         if state["driver"] is None:
@@ -478,14 +482,14 @@ def main() -> None:
     parser = argparse.ArgumentParser()
     parser.add_argument("--slot", type=int, required=True)
     parser.add_argument("--port", type=int, required=True)
-    parser.add_argument("--host", default="0.0.0.0")
+    parser.add_argument("--host", default="127.0.0.1")
     parser.add_argument("--web-only", action="store_true", help="a browser slot: web apps only, no desktop needed")
     parser.add_argument("--idle", type=float, default=0, help="stop after this many minutes without a call (0: never)")
     args = parser.parse_args()
     serve(args.slot, args.port, args.host, web_only=args.web_only, idle_minutes=args.idle)
 
 
-def serve(slot: int, port: int, host: str = "0.0.0.0", web_only: bool = False, idle_minutes: float = 0) -> None:
+def serve(slot: int, port: int, host: str = "127.0.0.1", web_only: bool = False, idle_minutes: float = 0) -> None:
     if not web_only and host_platform() == "linux":
         from nightskill.drivers.system_gi import ensure_pyatspi
 

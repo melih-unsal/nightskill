@@ -124,7 +124,8 @@ def _main(show_version: bool = typer.Option(False, "--version", "-V", is_eager=T
 
 
 @app.command()
-def serve(host: str = "0.0.0.0", port: int = 8000) -> None:
+def serve(host: str = typer.Option("127.0.0.1", help="0.0.0.0 accepts connections from other computers. The API has no login"),
+          port: int = 8000) -> None:
     """Run the API (REST + WebSocket)."""
     import uvicorn
 

@@ -7,6 +7,7 @@ import json
 from contextlib import asynccontextmanager
 from pathlib import Path
 from typing import Any, AsyncIterator
+from urllib.parse import urlsplit
 
 import httpx
 from fastapi import FastAPI, HTTPException, Query, WebSocket, WebSocketDisconnect
@@ -22,6 +23,7 @@ from nightskill.config import EDITABLE_SETTINGS, get_settings, load_apps_config,
 from nightskill.db.engine import get_engine, init_db
 from nightskill.db.tables import cost_entries, events, memory_l2, memory_l3, runs, skills, task_groups
 from nightskill.events import GLOBAL_CHANNEL, channel, emit, get_redis
+from nightskill.local_only import LocalOnly
 from nightskill.log import configure_logging, get_logger
 
 log = get_logger(__name__)
@@ -66,6 +68,8 @@ async def lifespan(app: FastAPI) -> AsyncIterator[None]:
 
 app = FastAPI(title="nightskill", version=__version__, lifespan=lifespan)
 app.add_middleware(CORSMiddleware, allow_origins=["*"], allow_methods=["*"], allow_headers=["*"])
+# Any origin may ask, and LocalOnly, asked first, lets only this computer's pages and the UI through.
+app.add_middleware(LocalOnly, more={urlsplit(get_settings().ui_url).hostname or ""} - {""})
 app.include_router(tools_router)
 
 
