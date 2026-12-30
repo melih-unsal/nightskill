@@ -492,6 +492,9 @@ def name_apart(elements: list[Element], groups: dict[str, str]) -> None:
             e.attrs["plain"], e.name = e.name, f"{e.name} ({group})"
 
 
+KEYS_AFTER = re.compile(r"\s+(?:(?:ctrl|control|shift|alt|meta|super|cmd)\s?[+-]\s?)+\S+(?: \S+)?$|\s+F\d{1,2}$", re.I)
+
+
 def resolve_selector(elements: list[Element], selector: dict[str, Any]) -> Element | None:
     """Find an element by path first, then by role and name. Used by every driver."""
     if not selector:
@@ -519,6 +522,12 @@ def resolve_selector(elements: list[Element], selector: dict[str, Any]) -> Eleme
         label = str(name).strip().rstrip(": ").lower()
         if colon := [e for e in elements if e.role == role and label and e.name.strip().rstrip(": ").lower() == label]:
             return colon[0]
+        # A Java menu shows the keys of an item in its name, or does not, by the version of its accessibility library:
+        # "Debug log" is "Debug log Ctrl+Shift+D".
+        if "menu item" in str(role) and (bare := KEYS_AFTER.sub("", str(name)).strip().lower()):
+            keyed = [e for e in elements if e.role == role and KEYS_AFTER.sub("", e.name).strip().lower() == bare]
+            if len({e.name for e in keyed}) == 1:
+                return keyed[0]
         if role == "table row":  # by the cell a person calls it by: "Cheque account" is the row "1 | Cheque account".
             # Before a row of another list with just that name: a catalog holds the "Double bed" that was added too.
             mine = [e for e in elements if e.role == role and (e.attrs.get("first") or "").strip().lower() == str(name).strip().lower()]
