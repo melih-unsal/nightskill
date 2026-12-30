@@ -11,8 +11,11 @@ from __future__ import annotations
 
 import os
 import re
+import shutil
+import subprocess
 import time
 from abc import ABC, abstractmethod
+from pathlib import Path
 from typing import Any, Literal
 
 from pydantic import BaseModel, Field
@@ -60,6 +63,23 @@ TEXT_ROLES = {"label", "status bar", "heading", "paragraph", "static", "staticte
 ActionKind = Literal["click", "double_click", "type", "key", "select", "scroll", "click_xy", "focus", "wait", "navigate", "drag",
                      "draw", "canvas_change", "upload"]
 DRAG_DEFAULT = (0.35, 0.35, 0.65, 0.65)
+
+
+def own_home() -> bool:
+    """Whether the apps run with a HOME of nightskill's (a private desktop, the sandbox container), not yours."""
+    home = Path.home()
+    return os.environ.get("NIGHTSKILL_OWN_HOME") == str(home) or "private-desktop" in home.parts or "DESKTOP_SLOTS" in os.environ
+
+
+def clean_up(app: dict[str, Any]) -> bool:
+    """Runs the command that clears what an app keeps (`reset`), so it starts as new. Only in a HOME of nightskill's: the
+    command empties Documents too, and on your own screen those are your files. Whether it ran."""
+    command = app.get("reset")
+    if not command or not own_home():
+        return False
+    shell: Any = ["bash", "-lc", command] if shutil.which("bash") else command
+    subprocess.run(shell, shell=isinstance(shell, str), capture_output=True, timeout=30, errors="ignore")  # noqa: S602
+    return True
 
 
 def drag_fractions(text: str | None) -> tuple[float, float, float, float]:

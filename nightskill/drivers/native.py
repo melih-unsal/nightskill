@@ -18,7 +18,6 @@ from __future__ import annotations
 
 import asyncio
 import io
-import subprocess
 import time
 from abc import abstractmethod
 from concurrent.futures import ThreadPoolExecutor
@@ -26,6 +25,7 @@ from dataclasses import dataclass, field
 from typing import Any, Callable
 
 from nightskill.drivers.base import (
+    clean_up,
     ACTIONABLE_ROLES,
     TEXT_ROLES,
     Action,
@@ -255,8 +255,7 @@ class NativeDriver(UIDriver):
     def _reset_sync(self) -> None:
         self._stop_app()
         time.sleep(0.8)
-        if self.app.get("reset"):
-            subprocess.run(self.app["reset"], shell=True, capture_output=True, timeout=30)  # noqa: S602
+        clean_up(self.app)
         self._launch_sync()
 
     async def close(self) -> None:

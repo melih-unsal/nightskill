@@ -26,6 +26,8 @@ from pathlib import Path
 from typing import Any
 
 from nightskill.drivers.base import (
+    clean_up,
+    own_home,
     ACTIONABLE_ROLES,
     TEXT_ROLES,
     Action,
@@ -436,11 +438,6 @@ def type_in_cells(text: str) -> None:
             xdotool("key", "--clearmodifiers", "Delete", "Tab" if n < len(cells) - 1 else "Return")
 
 
-def own_home() -> bool:
-    """Whether the apps run with a HOME of nightskill's (a private desktop, the sandbox container), not yours."""
-    return "private-desktop" in Path.home().parts or "DESKTOP_SLOTS" in os.environ
-
-
 def settings_of(app: dict[str, Any]) -> str:
     """The command that writes the settings an app starts with (`prepare` in config/apps.yaml). Tools that were rendered
     before the app had one bring none: then it is the one of the app of that name with the same command."""
@@ -617,8 +614,7 @@ class LinuxAtspiDriver(UIDriver):
                 pass
         time.sleep(0.8)
         _wait_gone(stopped)  # OBS writes its scenes when it ends: after the reset they would be back
-        if self.app.get("reset"):
-            _run(["bash", "-lc", self.app["reset"]], timeout=30)
+        clean_up(self.app)
         self._launch_sync()
 
     async def close(self) -> None:

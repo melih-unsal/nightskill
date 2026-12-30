@@ -645,6 +645,41 @@ def test_a_window_behind_the_main_one_comes_forward_before_a_click_in_it(monkeyp
     assert "windowactivate" not in asked
 
 
+def test_a_reset_never_runs_in_your_own_home(monkeypatch, tmp_path) -> None:
+    """The command that clears an app empties Documents too. On your own screen those are your files: a daemon started
+    without --private deleted them at the second start of the app."""
+    from pathlib import Path
+
+    from nightskill.drivers import base
+
+    (tmp_path / "thesis.txt").write_text("my thesis")
+    monkeypatch.setenv("HOME", str(tmp_path))
+    monkeypatch.setattr(Path, "home", lambda: tmp_path)
+    for name in ("DESKTOP_SLOTS", "NIGHTSKILL_OWN_HOME"):
+        monkeypatch.delenv(name, raising=False)
+    app = {"name": "gnumeric", "reset": 'rm -f "$HOME/"*.txt'}
+    assert base.clean_up(app) is False and (tmp_path / "thesis.txt").exists()
+    monkeypatch.setenv("NIGHTSKILL_OWN_HOME", str(tmp_path / "other"))  # inherited from another desktop
+    assert base.clean_up(app) is False and (tmp_path / "thesis.txt").exists()
+    monkeypatch.setenv("NIGHTSKILL_OWN_HOME", str(tmp_path))
+    assert base.clean_up(app) is True and not (tmp_path / "thesis.txt").exists()
+    assert base.clean_up({"name": "x"}) is False
+
+
+def test_starting_an_app_does_not_write_over_your_settings() -> None:
+    """A start command may write settings that are missing (no splash screen), never replace yours."""
+    import re
+
+    from nightskill.config import load_apps_config
+
+    for name, app in load_apps_config().items():
+        launch = app.get("launch") or ""
+        for command in re.split(r";\s+", launch):
+            if re.search(r"printf .*> \"\$HOME/", command, re.S):
+                assert re.match(r"\s*\[ -e \"\$HOME/[^\"]+\" \] \|\| printf", command), f"{name}: {command[:80]}"
+            assert not re.match(r"\s*cp (?!-n ).*\$HOME/Documents", command), f"{name}: {command[:80]}"
+
+
 def test_a_menu_item_is_not_taken_for_the_menu_of_the_same_name(monkeypatch) -> None:
     """GIMP's Windows > Dockable Dialogs > Colors: while the submenu opens, only the top menu 'Colors' is in the tree.
     The driver reads the screen again rather than click that menu for the menu item."""
