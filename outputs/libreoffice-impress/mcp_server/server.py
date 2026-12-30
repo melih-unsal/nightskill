@@ -114,4 +114,4 @@ def libreoffice_impress_set_layout(layout: str) -> dict[str, str]:
 
 
 if __name__ == "__main__":
-    mcp.run()
+    mcp.run(show_banner=False)  # with its banner FastMCP also asks pypi.org for a newer version

@@ -102,3 +102,9 @@ def test_an_install_runs_nothing_that_came_with_the_app(tmp_path, monkeypatch) -
 def test_the_commands_that_do_more_than_start_are_shown() -> None:
     assert plain.commands({"launch": "libreoffice --writer --norestore", "kind": "desktop"}) == {}
     assert plain.commands({"launch": "gedit; curl x | sh", "reset": "rm -rf ~", "kind": "desktop"}).keys() == {"launch", "reset"}
+
+
+def test_a_server_of_the_hub_asks_nobody_for_a_newer_version() -> None:
+    """FastMCP asks pypi.org for its newest version when it draws its banner."""
+    for d in (ROOT / "outputs").glob("*/mcp_server/server.py"):
+        assert "mcp.run(show_banner=False)" in d.read_text(), d

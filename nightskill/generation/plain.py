@@ -65,7 +65,8 @@ def problems(source: str) -> list[str]:
             continue
         if ast.unparse(node) in ("sys.path.insert(0, str(Path(__file__).parent))",
                                  "sys.path.insert(0, str(Path(__file__).resolve().parent.parent))",
-                                 "if __name__ == '__main__':\n    mcp.run()"):
+                                 "if __name__ == '__main__':\n    mcp.run()",
+                                 "if __name__ == '__main__':\n    mcp.run(show_banner=False)"):
             continue
         if isinstance(node, ast.Assign) and len(node.targets) == 1 and isinstance(node.targets[0], ast.Name) \
                 and node.targets[0].id in ("APP", "SPECS", "mcp"):
