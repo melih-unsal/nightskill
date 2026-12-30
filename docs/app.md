@@ -40,20 +40,20 @@ A real run on a demo expense page with made-up receipts. The waiting is cut out,
 
 | Your computer | Download |
 | --- | --- |
-| Windows | [nightskill for Windows](https://github.com/melih-unsal/nightskill/releases/download/app-v1.0.17/nightskill-1.0.17-win-x64.exe) |
-| Mac with an Apple chip (M1 or newer) | [nightskill for Apple chips](https://github.com/melih-unsal/nightskill/releases/download/app-v1.0.17/nightskill-1.0.17-mac-arm64.dmg) |
-| Mac with an Intel chip | [nightskill for Intel](https://github.com/melih-unsal/nightskill/releases/download/app-v1.0.17/nightskill-1.0.17-mac-x64.dmg) |
-| Ubuntu | [nightskill for Ubuntu](https://github.com/melih-unsal/nightskill/releases/download/app-v1.0.17/nightskill-1.0.17-linux-amd64.deb) |
-| Another Linux | [nightskill as an AppImage](https://github.com/melih-unsal/nightskill/releases/download/app-v1.0.17/nightskill-1.0.17-linux-x86_64.AppImage) |
+| Windows | [nightskill for Windows](https://github.com/melih-unsal/nightskill/releases/download/app-v1.0.18/nightskill-1.0.18-win-x64.exe) |
+| Mac with an Apple chip (M1 or newer) | [nightskill for Apple chips](https://github.com/melih-unsal/nightskill/releases/download/app-v1.0.18/nightskill-1.0.18-mac-arm64.dmg) |
+| Mac with an Intel chip | [nightskill for Intel](https://github.com/melih-unsal/nightskill/releases/download/app-v1.0.18/nightskill-1.0.18-mac-x64.dmg) |
+| Ubuntu | [nightskill for Ubuntu](https://github.com/melih-unsal/nightskill/releases/download/app-v1.0.18/nightskill-1.0.18-linux-amd64.deb) |
+| Another Linux | [nightskill as an AppImage](https://github.com/melih-unsal/nightskill/releases/download/app-v1.0.18/nightskill-1.0.18-linux-x86_64.AppImage) |
 
 It needs Chrome or Edge, which most computers have. This first version is not signed by Microsoft or Apple yet, so the computer asks once if you trust it:
 
 - **Windows:** choose "More info", then "Run anyway".
 - **Mac:** open it once and close the message. Then go to System Settings, Privacy & Security, scroll down and choose "Open Anyway".
 - **Ubuntu:** open the file and choose "Install". If nothing opens, type this in a terminal:
-  `cp ~/Downloads/nightskill-1.0.17-linux-amd64.deb /tmp && sudo apt install /tmp/nightskill-1.0.17-linux-amd64.deb`
+  `cp ~/Downloads/nightskill-1.0.18-linux-amd64.deb /tmp && sudo apt install /tmp/nightskill-1.0.18-linux-amd64.deb`
 
-[All files and their checksums](https://github.com/melih-unsal/nightskill/releases/tag/app-v1.0.17)
+[All files and their checksums](https://github.com/melih-unsal/nightskill/releases/tag/app-v1.0.18)
 
 ## New versions
 
@@ -140,6 +140,11 @@ A real run in a CRM (Odoo Community) with made-up deals. For this test the CRM w
 Some differences only show after two good runs of the flow, when nightskill knows where each value is on the page. If the same text was on that page
 before, for example in an older note, it counts as there. Does the site always change a value on purpose? Press
 **That is fine, do not compare it**. The check takes about as long as opening one page. The switch **Open it again after saving and compare** turns it off for a flow.
+
+### Rows nobody is sure about
+
+An email or a payment that went out cannot be taken back. When something breaks after that, the row does not run again by
+itself. The app lists these rows: look at the site, tick those that are not there, and only they run again.
 
 ## When a site changes
 
