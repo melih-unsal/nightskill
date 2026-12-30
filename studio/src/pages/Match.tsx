@@ -36,7 +36,7 @@ export function Match({ flow, done, back, start }: { flow: string; done: (path: 
   // Both kinds of lists, as the same few texts.
   const payments = seen?.kind === 'payments' ? seen : null, open: Record<string, { name: string; who: string; full: string; due: number }> = {}, what = (columns: string[]) => columns.join(', ');
   if (payments) for (const i of payments.open) open[i.number] = { name: `${i.number} (${money(i.due)})`, who: i.customer, full: `${i.number}, ${i.customer}, ${money(i.due)}`, due: i.due };
-  else if (seen?.kind === 'lists') for (const i of seen.open) open[i.number] = { name: i.says.slice(0, 2).join(', '), who: i.says.slice(2, 4).join(', '), full: i.says.join(', '), due: Infinity };
+  else if (seen?.kind === 'lists') for (const i of seen.open) open[i.number] = { name: i.says.slice(0, 2).join(', '), who: i.says.slice(2, 4).filter(v => !i.was?.some(([now]) => now === v)).join(', '), full: i.says.join(', '), due: Infinity };
   const rows = (which: 'sure' | 'ask'): Shown[] => !seen ? [] : seen.kind === 'payments'
     ? seen[which].map(p => ({ ...p, kind: KIND[p.why] || 'which', title: p.payer || t('match.nobody'), side: `${money(p.amount)}${p.date && `, ${p.date}`}`, more: p.text, why: t(`match.${which}.${p.why}`) }))
     : seen[which].map(p => ({ ...p, kind: KIND[p.why] || 'which', title: p.says[0] || '', side: p.says[1] || '', more: p.says.slice(2).join(', '), why: which === 'ask' ? t(`match.rows.${p.why}`, { what: what(p.differs) }) : p.why === 'before' ? t('match.rows.before') : t('match.rows.same', { what: what(p.same) }) }));
