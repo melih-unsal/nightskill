@@ -280,15 +280,16 @@ def _about(out: Path) -> Path:
     return _folder() / f"{hashlib.sha256(str(out.resolve()).encode()).hexdigest()[:16]}.json"
 
 
-def _out(bank: Path) -> Path:
+def _out(bank: Path, alone: bool = False) -> Path:
+    """Next to the first list. What a schedule makes each day does not fill up that folder."""
     import os
 
-    folder = bank.parent if os.access(bank.parent, os.W_OK) else home.folder() / "results"
+    folder = bank.parent if os.access(bank.parent, os.W_OK) and not alone else home.folder() / "results"
     folder.mkdir(parents=True, exist_ok=True)
     begun = {e["table"] for e in home.lines(_folder() / "entered.jsonl")}
     for n in count(1):  # one that ran stays as it is: what is noted about its rows is not true for others
         out = folder / f"{bank.stem} - matched{f' {n}' if n > 1 else ''}.csv"
-        if str(out.resolve()) not in begun:
+        if str(out.resolve()) not in begun and not (alone and out.exists()):
             return out
     raise AssertionError
 
@@ -297,7 +298,8 @@ def _list(path: Path) -> str:
     return hashlib.sha256(path.read_bytes()).hexdigest()[:20]
 
 
-def _work(bank: Path, invoices: Path, used: dict[str, dict[str, str]] | None) -> dict[str, Any]:
+def _work(bank: Path, invoices: Path, used: dict[str, dict[str, str]] | None, gone: set[str] | None = None) -> dict[str, Any]:
+    """`gone`: payments that a person left out."""
     used = used or {}
     b, i = _table(bank, used.get("bank"), "bank"), _table(invoices, used.get("invoices"), "invoices")
     out: dict[str, Any] = {"bank": b, "invoices": i, "missing": [f"{w}.{p}" for w, t in (("bank", b), ("invoices", i)) for p in NEEDS[w] if p not in t[2]]}
@@ -308,7 +310,7 @@ def _work(bank: Path, invoices: Path, used: dict[str, dict[str, str]] | None) ->
     for v in open_:  # the list was made before these went in
         v.due = round(v.due - paid.get(v.number, 0), 2)
     open_ = [v for v in open_ if v.due > CENT]
-    new = [n for n in lines if n.key not in entered]
+    new = [n for n in lines if n.key not in entered and n.key not in (gone or ())]
     match(new, open_, home.read_json(_folder() / "payers.json", {}))
     for n in new:
         if n.key in maybe:  # it may be there already: a person looks before it is entered once more
@@ -316,9 +318,9 @@ def _work(bank: Path, invoices: Path, used: dict[str, dict[str, str]] | None) ->
     return out | {"open": open_, "lines": new, "none": none, "before": len(lines) - len(new), "taken": len(paid)}
 
 
-def look(bank: Path, invoices: Path, used: dict[str, dict[str, str]] | None = None) -> dict[str, Any]:
+def look(bank: Path, invoices: Path, used: dict[str, dict[str, str]] | None = None, gone: set[str] | None = None) -> dict[str, Any]:
     """What the app shows. `taken`: from so many invoices a payment is taken off that went in since this list was made."""
-    w = _work(bank, invoices, used)
+    w = _work(bank, invoices, used, gone)
     out = {k: {"path": str(p), "name": p.name, "columns": w[k][0], "used": w[k][2]} for k, p in (("bank", bank), ("invoices", invoices))} | {"missing": w["missing"]}
     if w["missing"]:
         return out | {"sure": [], "ask": [], "open": [], "none": 0, "before": 0, "taken": 0}
@@ -334,10 +336,10 @@ def _safe(text: str) -> str:
     return f"'{text}" if text[:1] in tuple("=+-@\t\r") else text
 
 
-def make(bank: Path, invoices: Path, used: dict[str, dict[str, str]] | None, chosen: dict[str, list[str]], without: list[int] | None = None) -> dict[str, Any]:
+def make(bank: Path, invoices: Path, used: dict[str, dict[str, str]] | None, chosen: dict[str, list[str]], without: list[int] | None = None, flow: str = "", alone: bool = False, gone: set[str] | None = None) -> dict[str, Any]:
     """Writes the table: one row for each invoice that a payment pays. `chosen`: {row of the bank list: invoices} for those that a person looked at,
-    `without`: sure ones that they do not want."""
-    w = _work(bank, invoices, used)
+    `without`: sure ones that they do not want. `alone`: a schedule makes it, and nobody looked."""
+    w = _work(bank, invoices, used, gone)
     if w["missing"]:
         raise MatchError(f"no column for {', '.join(w['missing'])}", "columns")
     open_, gets, rows, keys, payers = {i.number: i for i in w["open"]}, Counter[str](), [], [], home.read_json(_folder() / "payers.json", {})
@@ -363,15 +365,23 @@ def make(bank: Path, invoices: Path, used: dict[str, dict[str, str]] | None, cho
             payers[_payer(line)] = [*(c for c in before if c != to), to]
     if not rows:
         raise MatchError("nothing was chosen", "matchnone")
-    out, text = _out(bank), io.StringIO()
+    out, text = _out(bank, alone), io.StringIO()
     csv.writer(text, lineterminator="\r\n").writerows([heads, *rows])
     out.write_text(text.getvalue(), encoding="utf-8-sig", newline="")
-    home.write(_about(out), json.dumps({"list": _list(invoices), "lines": keys, "rows": rows}, ensure_ascii=False))
-    home.write(_folder() / "payers.json", json.dumps(payers, ensure_ascii=False, indent=1))
+    origin = {"first": str(bank), "second": str(invoices), "kind": "payments", "used": {"bank": b, "invoices": i}}
+    home.write(_about(out), json.dumps({"list": _list(invoices), "lines": keys, "rows": rows, "after": noted(), "from": origin}, ensure_ascii=False))
+    if not alone:
+        home.write(_folder() / "payers.json", json.dumps(payers, ensure_ascii=False, indent=1))
+        looked(flow, [n.key for n in w["lines"]], keys)
     return {"path": str(out), "rows": len(rows)}
 
 
-def watch(path: Path, rows: list[dict[str, str]], journal: T.Journal, flow: str = "") -> None:
+def typed(row: dict[str, str], columns: dict[str, str]) -> str:
+    """What a row types into the site. A list can come again with another status in a column that nobody uses."""
+    return hashlib.sha256(json.dumps(sorted((n, " ".join(" ".join(row.get(p, "") for p in c.split(C.PLUS)).split())) for n, c in columns.items() if c), ensure_ascii=False).encode()).hexdigest()[:20] if columns else ""
+
+
+def watch(path: Path, rows: list[dict[str, str]], journal: T.Journal, flow: str = "", columns: dict[str, str] | None = None) -> None:
     """Notes each row of a table that `make` wrote in the moment it goes in, so that the next list does not bring it again, also when the
     computer goes off in between. A payment is entered once; a row of other lists once by each flow. One that was begun and has no end may be in: a person is asked about it."""
     if not (about := home.read_json(_about(path), None)):
@@ -384,7 +394,7 @@ def watch(path: Path, rows: list[dict[str, str]], journal: T.Journal, flow: str 
         if n < len(about["lines"]) and list(rows[n].values())[:2] == about["rows"][n][:2]:
             key = about["lines"][n]
             home.add_line(_folder() / "entered.jsonl", {"line": key, "part": about["rows"][n][0], "of": about["lines"].count(key), "list": about["list"], "table": str(path.resolve()),
-                                                        **({"flow": flow} if lists else {"amount": float(about["rows"][n][1])}), "status": "unsure" if status == "started" else status})
+                                                        **({"flow": flow, "to": about.get("to", [""] * (n + 1))[n], "typed": typed(rows[n], columns or {})} if lists else {"amount": float(about["rows"][n][1])}), "status": "unsure" if status == "started" else status})
     journal.note = both  # type: ignore[method-assign]
 
 
@@ -393,21 +403,95 @@ def aside(path: Path) -> frozenset[str]:
     return frozenset(home.read_json(_about(path), {}).get("aside", []))
 
 
+def origin(path: Path) -> dict[str, Any]:
+    """The two lists that a table was made of, and how. Nothing for any other table."""
+    return dict(home.read_json(_about(path), {}).get("from") or {})
+
+
+def noted() -> int:
+    return len(home.lines(_folder() / "entered.jsonl"))
+
+
+def elsewhere(path: Path, flow: str) -> list[bool]:
+    """Which rows of a table that `make` wrote went in with another table since it was made."""
+    about = home.read_json(_about(path), {})
+    lines, lists = about.get("lines", []), about.get("kind") == "lists"
+    if about.get("again"):
+        return [False] * len(lines)
+    last = {(e["line"], e["part"]): e["status"] for e in home.lines(_folder() / "entered.jsonl")[about.get("after", 0):] if e.get("flow") == (flow if lists else None) and e["table"] != str(path.resolve())}
+    return [last.get((k, r[0])) == "done" for k, r in zip(lines, about.get("rows", []))]
+
+
+# What waits for a person after a schedule matched two lists by itself ----------------------------------------------------
+
+
+def _waits() -> Path:
+    return _folder() / "waiting.json"
+
+
+def left(flow: str) -> set[str]:
+    """The rows that a person looked at and left out. A schedule does not enter them, and does not ask about them again."""
+    return set(home.read_json(_waits(), {}).get(flow, {}).get("left", []))
+
+
+def looked(flow: str, all_: list[str], took: list[str]) -> None:
+    """A person saw all of these rows and took some of them."""
+    every = home.read_json(_waits(), {})
+    now = every.get(flow, {})
+    every[flow] = {"wait": [k for k in now.get("wait", []) if k not in all_], "left": [*(k for k in now.get("left", []) if k not in all_), *(k for k in dict.fromkeys(all_) if k not in took)]}
+    home.write(_waits(), json.dumps(every))
+
+
+def wait(flow: str, keys: list[str]) -> int:
+    """Keeps which rows wait, and says how many of them are new."""
+    every = home.read_json(_waits(), {})
+    now = every.get(flow, {})
+    every[flow] = {"left": now.get("left", []), "wait": keys}
+    home.write(_waits(), json.dumps(every))
+    return len(set(keys) - set(now.get("wait", [])))
+
+
+def leave(flow: str) -> None:
+    looked(flow, home.read_json(_waits(), {}).get(flow, {}).get("wait", []), [])
+
+
+def waiting(flow: str) -> int:
+    return len(home.read_json(_waits(), {}).get(flow, {}).get("wait", []))
+
+
 def same(path: Path, result: Path) -> None:
     """The result file can be given again as a table, with what was missing filled in."""
     if about := home.read_json(_about(path), None):
         home.write(_about(result), json.dumps(about, ensure_ascii=False))
 
 
-def _entered(list_: str, flow: str | None = None) -> tuple[set[str], set[str], dict[str, float]]:
-    """(payments that are in, those that may be in, {invoice: what went in for it since this list of invoices was made}), or with a flow the rows that it entered"""
+def entered(flow: str, keys: list[str], types: frozenset[str] = frozenset()) -> list[dict[str, Any]]:
+    """What a flow entered of rows of lists, the last note of each. `keys` and `types`: what is in the list now. When a price went from 10 to 12 and is 10
+    again, the first 10 does not count any more: something else went to the same record later, and the list does not have that now."""
+    last: dict[str, dict[str, Any]] = {}
+    for e in home.lines(_folder() / "entered.jsonl"):
+        if e.get("flow") == flow:
+            last.pop(e["line"], None)
+            last[e["line"]] = e
+    out, over, here = [], set(), set(keys)
+    for e in reversed(last.values()):
+        if e["status"] in ("done", "unsure"):
+            if e.get("to") not in over:
+                out.append(e)
+            if e.get("to") and e["line"] not in here and e.get("typed") not in types:
+                over.add(e["to"])
+    return out
+
+
+def _entered(list_: str) -> tuple[set[str], set[str], dict[str, float]]:
+    """(payments that are in, those that may be in, {invoice: what went in for it since this list of invoices was made})"""
     parts: dict[str, dict[str, dict[str, Any]]] = {}
     for e in home.lines(_folder() / "entered.jsonl"):
-        if e.get("flow") != flow:
+        if "flow" in e:
             continue
         parts.setdefault(e["line"], {})[e["part"]] = e
     done = {k for k, p in parts.items() if sum(e["status"] == "done" for e in p.values()) >= next(iter(p.values()))["of"]}
     paid: dict[str, float] = {}
-    for e in (e for p in parts.values() for e in p.values() if e["status"] == "done" and e["list"] == list_ and flow is None):
+    for e in (e for p in parts.values() for e in p.values() if e["status"] == "done" and e["list"] == list_):
         paid[e["part"]] = paid.get(e["part"], 0) + e["amount"]
     return done, {k for k, p in parts.items() if k not in done and any(e["status"] in ("done", "unsure") for e in p.values())}, paid

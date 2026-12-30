@@ -5,7 +5,7 @@ import { useText, type T } from '../text';
 import { go } from '../route';
 import { Canvas, type Lit, type Trigger } from '../Canvas';
 import { Answer, Button, Dialog, Field, Switch, Tabs, problemText } from '../ui';
-import { about, cardTitle, duration, plain, secretItem, when } from '../words';
+import { about, cardTitle, duration, fileName, plain, secretItem, when } from '../words';
 import { count } from '../analytics';
 import { Match } from './Match';
 import { show as showRepair, plainLabel } from './Repair';
@@ -18,21 +18,22 @@ const text = (value: string | string[]) => Array.isArray(value) ? value.join('\n
 export function Flow({ name }: { name: string }) {
   const t = useText(), { bridge, flows, load, going, tell, live } = useStore();
   const [flow, setFlow] = useState<FlowType | null | undefined>(undefined), [panel, setPanel] = useState<Panel>('once'), [chosen, choose] = useState('');
-  const [schedules, setSchedules] = useState<Schedule[]>([]), [table, setTable] = useState<Table | null>(null), [naming, setNaming] = useState(false), [removing, setRemoving] = useState(false);
+  const [schedules, setSchedules] = useState<Schedule[]>([]), [table, setTable] = useState<Table | null>(null), [naming, setNaming] = useState(false), [removing, setRemoving] = useState(false), [lists, setLists] = useState<Schedule | null>(null);
   const listed = flows?.find(f => f.name === name);
-  useEffect(() => { choose(''); setTable(null); setPanel('once'); }, [name]);
+  useEffect(() => { choose(''); setTable(null); setPanel('once'); setLists(null); }, [name]);
+  const plan = () => bridge.ask<Schedule[]>('schedule').then(all => setSchedules(all.filter(s => s.flow === name)), () => {});
   useEffect(() => {
     let here = true;
     bridge.ask<FlowType>('flow', { flow: name }).then(f => here && setFlow(f), () => here && setFlow(null));
     bridge.ask<Schedule[]>('schedule').then(all => here && setSchedules(all.filter(s => s.flow === name)), () => {});
     return () => { here = false; };
-  }, [bridge, name, listed?.changed, listed?.title, listed?.repair?.id, t.lang]);
+  }, [bridge, name, listed?.changed, listed?.title, listed?.repair?.id, t.lang, listed?.last?.at]);
 
   const now: Going | undefined = going[name], mine = bridge.surface !== 'web';
   const lit: Lit = !now ? { card: '', state: '' } : now.ended
     ? now.ended.status === 'done' || now.ended.status === 'partly' ? { card: '', state: 'done' } : { card: now.ended.card || now.card, state: ['failed', 'unsure'].includes(now.ended.status) && (now.ended.card || now.card) ? 'failed' : '' }
     : { card: now.card, state: 'running' };
-  const next = schedules.find(s => s.on);
+  const next = schedules.find(s => s.on), waits = schedules.find(s => !!s.waiting);
   const trigger: Trigger = panel === 'table' && table ? { kind: 'table', text: t('flow.start.table', { name: table.name }) }
     : next && panel === 'schedule' ? { kind: 'time', text: t('flow.start.time', { days: days(next.days, t), time: next.at }) } : { kind: 'run', text: t('flow.start.run') };
 
@@ -56,13 +57,16 @@ export function Flow({ name }: { name: string }) {
         <span className="tools">{mine && <button type="button" className="icon" title={t('flow.copy')} aria-label={t('flow.copy')} onClick={async () => { const made = await bridge.ask<FlowType>('copy', { flow: name, title: `${flow.title} 2` }); await load(); go(`flow/${made.name}`); }}><Copy size={18} /></button>}
           <button type="button" className="icon" title={t('flow.remove')} aria-label={t('flow.remove')} onClick={() => setRemoving(true)}><Trash2 size={18} /></button></span>
       </header>
+      {waits && !lists && <div className="note waits" role="status"><p><b>{t('wait.title', { n: waits.waiting! })}</b><span>{t(waits.lists?.first ? 'wait.sub' : 'wait.there')}</span></p>
+        {waits.lists?.first && <><Button look="main" onClick={() => { choose(''); setTable(null); setLists(waits); setPanel('table'); }}>{t('wait.look')}</Button>
+          <Button look="quiet" onClick={async () => { try { await bridge.ask('match.leave', { flow: name }); } catch (e) { tell(problemText(e, t)); } void plan(); }}>{t('wait.leave')}</Button></>}</div>}
       <div className="work">
         <Canvas flow={flow} trigger={trigger} lit={lit} chosen={chosen} choose={mine ? choose : undefined} />
         <aside>
           {card ? <Edit key={card.id + flow.changed} card={card} flow={flow} change={change} close={() => choose('')} /> : <>
             <Tabs all={panels} now={panel} set={setPanel} label={flow.title} />
             {panel === 'once' && <Once flow={flow} now={now?.how === 'once' ? now : undefined} busy={!!now && !now.ended} />}
-            {panel === 'table' && <Rows flow={flow} now={now?.how === 'table' ? now : undefined} busy={!!now && !now.ended} table={table} setTable={setTable} />}
+            {panel === 'table' && <Rows flow={flow} now={now?.how === 'table' ? now : undefined} busy={!!now && !now.ended} table={table} setTable={setTable} lists={lists} looked={() => { setLists(null); void plan(); }} />}
             {panel === 'schedule' && <Times flow={flow} all={schedules} set={setSchedules} table={table} />}
             {panel === 'share' && <Share flow={flow} />}
             {panel === 'history' && <Past flow={flow} key={live.length + (now?.ended?.at || '')} />}
@@ -97,7 +101,9 @@ export function Ended({ run, flow, clear }: { run: Run; flow: FlowType; clear?: 
       {run.answer && good && clear && flow.placed && <button type="button" className="link" onClick={async () => { try { await bridge.ask('repair.undo', { flow: flow.name }); count('step_repaired', { how: 'taken_back' }); clear(); await load(); } catch (e) { tell(problemText(e, t)); } }}>{t('answer.undo')}</button>}
       {run.repaired?.map((m, n) => <p key={n}>{t(m.front ? 'repair.did.front' : 'repair.did', { was: plainLabel(m.was, flow, t), now: m.now })}</p>)}
       {!!run.repaired?.length && clear && <button type="button" className="link" onClick={async () => { try { await bridge.ask('repair.undo', { flow: flow.name }); count('step_repaired', { how: 'taken_back' }); clear(); await load(); } catch (e) { tell(problemText(e, t)); } }}>{t('repair.undo')}</button>}
-      {rows && (!wrong || (rows.done || 0) + wrong !== all) && <p>{t('run.rows', { done: rows.done || 0, all })}</p>}
+      {rows && !all && <p>{t('run.nothing')}</p>}
+      {rows && all > 0 && (!wrong || (rows.done || 0) + wrong !== all) && <p>{t('run.rows', { done: rows.done || 0, all })}</p>}
+      {!!run.waiting && <p>{t('wait.title', { n: run.waiting })}</p>}
       {again && <Compared of={again} flow={flow} clear={clear} />}
       {unsure > 0 && <p>{t('table.unsure', { n: unsure })}</p>}
       {asked && <Unsure run={run} flow={flow} how={last.more} />}
@@ -207,7 +213,7 @@ function Once({ flow, now, busy }: { flow: FlowType; now?: Going; busy: boolean 
 /** What is still to fill in, by name. Of many only the first ones. */
 const names = (of: FlowType['inputs']) => of.slice(0, 4).map(i => i.label || plain(i.name)).join(', ') + (of.length > 4 ? ` +${of.length - 4}` : '');
 
-function Rows({ flow, now, busy, table, setTable }: { flow: FlowType; now?: Going; busy: boolean; table: Table | null; setTable: (t: Table | null) => void }) {
+function Rows({ flow, now, busy, table, setTable, lists, looked }: { flow: FlowType; now?: Going; busy: boolean; table: Table | null; setTable: (t: Table | null) => void; lists: Schedule | null; looked: () => void }) {
   const t = useText(), { bridge, table: run, stop, clear } = useStore(), [error, setError] = useState(''), [columns, setColumns] = useState<Record<string, string>>({ ...table?.guess, ...table?.match }), [fixed, setFixed] = useState<Record<string, string>>(table?.fixed || {});
   const [guessed, setGuessed] = useState<Record<string, string>>(table?.guess || {}), [thinking, setThinking] = useState(false), asked = useRef(0);
   const [again, setAgain] = useState(false), [blanks, setBlanks] = useState(!!table?.blanks), [same, setSame] = useState<string[]>(Object.keys(table?.fixed || {})), [over, setOver] = useState(false), [matching, setMatching] = useState(false);
@@ -232,7 +238,7 @@ function Rows({ flow, now, busy, table, setTable }: { flow: FlowType; now?: Goin
     bridge.ask<Table>('table.look', { flow: flow.name, path: table.path }).then(seen => setTable({ ...table, done: seen.done, ...(now.ended!.status === 'done' ? { match: { ...table.guess, ...table.match } } : {}) }), () => {});  // a guess that all rows went well with is none any more
   }, [now?.ended?.id]);
   const pick = async () => look(bridge.surface === 'desktop' ? await window.nightskill!.pickTable() : 'leads.csv');
-  if (!table && matching) return <div className="panel"><Match flow={flow.name} back={() => setMatching(false)} done={path => { setMatching(false); void look(path); }} />{error && <p className="wrong" role="alert">{error}</p>}</div>;
+  if (!table && (matching || lists)) return <div className="panel"><Match key={lists?.id} flow={flow.name} start={lists} back={() => { setMatching(false); looked(); }} done={path => { setMatching(false); looked(); void look(path); }} />{error && <p className="wrong" role="alert">{error}</p>}</div>;
   if (!table) return (
     <div className="panel">
       <button type="button" className={`drop ${over ? 'over' : ''}`} onClick={pick} onDragOver={e => { e.preventDefault(); setOver(true); }} onDragLeave={() => setOver(false)}
@@ -284,15 +290,15 @@ function Times({ flow, all, set, table }: { flow: FlowType; all: Schedule[]; set
   };
   return (
     <div className="panel">
-      {all.map(s => <div className="time" key={s.id}><b>{s.at}</b><span>{days(s.days, t)}{about(s) && <small>{s.table ? t('schedule.table', { name: about(s) }) : about(s)}</small>}<small>{s.on ? t('schedule.next', { when: when(s.next, t.lang) }) : t('schedule.off')}</small>{s.missed && <small>{t('schedule.missed', { when: when(s.missed, t.lang) })}</small>}</span>
+      {all.map(s => <div className="time" key={s.id}><b>{s.at}</b><span>{days(s.days, t)}{about(s) && <small>{s.lists?.second ? t('schedule.lists', { first: about(s), second: fileName(s.lists.second) }) : s.table ? t('schedule.table', { name: about(s) }) : about(s)}</small>}<small>{s.on ? t('schedule.next', { when: when(s.next, t.lang) }) : t('schedule.off')}</small>{s.missed && <small>{t('schedule.missed', { when: when(s.missed, t.lang) })}</small>}</span>
         <input type="checkbox" role="switch" aria-label={`${s.at} ${days(s.days, t)}`} checked={s.on} onChange={e => send('schedule.put', { ...s, schedule: s.id, on: e.target.checked })} />
         <button type="button" className="icon" aria-label={t('schedule.remove')} onClick={() => send('schedule.remove', { schedule: s.id })}><Trash2 size={16} /></button></div>)}
       <h3>{t('schedule.add')}</h3>
       <Field label={t('schedule.at')}><input id="time" type="time" value={at} onChange={e => setAt(e.target.value)} /></Field>
       <div className="days">{t.days.map((d, n) => <button key={d} type="button" aria-pressed={on.includes(n)} onClick={() => setOn(on.includes(n) ? on.filter(x => x !== n) : [...on, n].sort())}>{d}</button>)}</div>
       {flow.inputs.length > 0 && <h3>{t('schedule.values')}</h3>}
-      {table && <Tabs label={t('schedule.values')} all={[['rows', t('schedule.table', { name: table.name })], ['same', t('schedule.same')]]} now={rows ? 'rows' : 'same'} set={k => setRows(k === 'rows')} />}
-      {flow.inputs.length > 0 && <p className="quiet">{t(!table ? 'schedule.pick' : !rows ? 'schedule.same' : ready ? 'schedule.table.sub' : 'problem.columns')}</p>}
+      {table && <Tabs label={t('schedule.values')} all={[['rows', table.lists?.length ? t('schedule.lists.both') : t('schedule.table', { name: table.name })], ['same', t('schedule.same')]]} now={rows ? 'rows' : 'same'} set={k => setRows(k === 'rows')} />}
+      {flow.inputs.length > 0 && <p className="quiet">{table?.lists?.length && rows && ready ? t('schedule.lists.sub', { first: table.lists[0], second: table.lists[1] }) : t(!table ? 'schedule.pick' : !rows ? 'schedule.same' : ready ? 'schedule.table.sub' : 'problem.columns')}</p>}
       {!rows && flow.inputs.map(i => <Field key={i.name} label={i.label || plain(i.name)}><Answer id={`at-${i.name}`} value={given[i.name] || ''} options={i.options} hint="" set={v => setGiven({ ...given, [i.name]: v })} /></Field>)}
       {(!on.length || (!rows && open.length > 0)) && <p className="note">{!on.length ? t('schedule.days') : t('flow.fill', { fields: names(open) })}</p>}
       <Button look="main" className="wide" disabled={!at || !on.length || (rows ? !ready : open.length > 0)} onClick={async () => { if (await send('schedule.put', { at, days: on, ...(rows ? { table: table!.path, columns: Object.fromEntries(Object.entries(matched).filter(([, c]) => c)), given: table!.fixed || {}, blanks: !!table!.blanks } : { given }) })) count('schedule_set', { days: on.length }); }}>{t('schedule.add')}</Button>

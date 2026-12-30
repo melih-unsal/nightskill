@@ -49,12 +49,15 @@ export async function removeAccount(cloud: Cloud, token?: () => Promise<string>)
 /** A flow as the account gets it: without the values of the first time, which are often about a person. */
 export const bare = (flow: Flow): Flow => ({ ...flow, last: null, inputs: flow.inputs.map(i => ({ ...i, example: '', options: i.options?.join() === 'yes,no' ? i.options : [] })), repair: flow.repair ? { ...flow.repair, names: [], ...(flow.repair.kind === 'answer' && { guess: '' }) } : null, cards: flow.cards.map(c => ({ ...c, items: c.items.map(({ options: _, ...i }) => (i.input ? { ...i, value: `<<${i.input}>>` } : i)) })) });
 export function bareRun(run: Run, answers: boolean): Run {
-  const { id, flow, title, at, by, status, seconds, problem, rows, card, answer, repaired, reopened: r } = run;
+  const { id, flow, title, at, by, status, seconds, problem, rows, card, answer, repaired, waiting, reopened: r } = run;
   // What was typed stays on the computer: only the names of the fields go along.
   const bareWrong = (all: Reopened['wrong']) => all.map(w => ({ key: w.key, label: w.label, typed: '', is: w.is ? '...' : w.is }));
   const reopened = !r ? undefined : typeof r.same === 'number' ? { ...r, rows: (r as ReopenedRows).rows?.map(x => ({ row: x.row, name: '', wrong: bareWrong(x.wrong) })) } : { ...r, wrong: bareWrong((r as Reopened).wrong) };
-  return JSON.parse(JSON.stringify({ id, flow, title, at, by, status, seconds, problem, rows, card, repaired, reopened, answer: answers ? answer?.slice(0, 2000) : undefined }));
+  return JSON.parse(JSON.stringify({ id, flow, title, at, by, status, seconds, problem, rows, card, repaired, waiting, reopened, answer: answers ? answer?.slice(0, 2000) : undefined }));
 }
+
+/** A schedule without the values, the files and the names of their columns. */
+export const barePlan = (s: Schedule): Schedule => ({ ...s, given: {}, table: s.table ? 'x' : '', columns: undefined, lists: undefined });
 
 /** On the computer: keeps its document up to date, and does what the web asks for. */
 export function shareComputer(cloud: Cloud, bridge: Bridge, me: { id: string; name: string; version: string }, answers: () => boolean, after = PUBLISH_AFTER) {
@@ -66,7 +69,7 @@ export function shareComputer(cloud: Cloud, bridge: Bridge, me: { id: string; na
     const fit: Flow[] = [];
     let size = 0;
     for (const flow of flows.map(bare)) { size += JSON.stringify(flow).length; if (size < 600_000) fit.push(flow); }
-    const now = { flows: JSON.stringify(fit), runs: JSON.stringify(runs.map(r => bareRun(r, answers()))), schedules: JSON.stringify(schedules.map(s => ({ ...s, given: {}, table: s.table ? 'x' : '' }))), auto: !!set.auto_repair }, text = JSON.stringify(now);
+    const now = { flows: JSON.stringify(fit), runs: JSON.stringify(runs.map(r => bareRun(r, answers()))), schedules: JSON.stringify(schedules.map(barePlan)), auto: !!set.auto_repair }, text = JSON.stringify(now);
     if (!always && text === said) return;
     said = text;
     await setDoc(mine, { name: me.name.slice(0, 80), version: me.version, seen: serverTimestamp(), open, ...now });

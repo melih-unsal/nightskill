@@ -112,6 +112,7 @@ class Runner:
     def __init__(self, tell: Tell = lambda e: None) -> None:
         self.tell, self._browser, self._users, self._ends = tell, None, 0, None
         self.now: dict[str, asyncio.Task[Any] | threading.Event] = {}
+        self._matched: dict[str, asyncio.Lock] = {}
 
     async def _hidden(self) -> W.Browser:
         if self._ends:
@@ -193,9 +194,16 @@ class Runner:
         self.tell({"event": "run", **entry, "run": run, "status": entry["status"], "ended": True, "repair": bool(eye.seen)})
         return entry
 
-    async def table(self, job: W.WebJob, path: Path, columns: dict[str, str], fixed: dict[str, str], blanks: bool = False, again: bool = False,
-                    unsure: bool = False, by: str = "you", show: bool = False, run: str = "", limit: int = 0, skip: int = 0,
-                    only: list[int] | None = None, there: list[int] | None = None) -> dict[str, Any]:
+    async def table(self, job: W.WebJob, path: Path, *how: Any, **more: Any) -> dict[str, Any]:
+        """Tables that were made of the same two lists can have the same rows: one flow does them one after the other, and the second leaves out what the first did."""
+        if not M.origin(path):
+            return await self._table(job, path, *how, **more)
+        async with self._matched.setdefault(job.name, asyncio.Lock()):
+            return await self._table(job, path, *how, **more)
+
+    async def _table(self, job: W.WebJob, path: Path, columns: dict[str, str], fixed: dict[str, str], blanks: bool = False, again: bool = False,
+                     unsure: bool = False, by: str = "you", show: bool = False, run: str = "", limit: int = 0, skip: int = 0,
+                     only: list[int] | None = None, there: list[int] | None = None, waits: dict[str, int] | None = None) -> dict[str, Any]:
         """Once for each row. `columns`: {input: column}. A row that is done stays done when the table runs again, unless `again`.
         `skip`: so many rows at the top were done before in another way. For the rows that nobody was sure about, after a person looked at
         the site: those of `there` are done, and of the table only those of `only` run."""
@@ -209,12 +217,13 @@ class Runner:
             journal.last = {}
         loop, stop, began = asyncio.get_running_loop(), threading.Event(), time.monotonic()
         entry: dict[str, Any] = {"id": run, "flow": job.name, "title": F.shown(job)["title"], "at": datetime.now().isoformat(timespec="seconds"), "by": by,
-                                 "table": str(path), "status": "done"}
+                                 "table": str(path), "status": "done", **(waits or {})}
         practice.wanted(job.steps[0] if job.steps else "")
         browser = W.Browser(headless=not show, one_window=True)
         if job.acts:
-            M.watch(path, rows, journal, job.name)
-        _before(ready, [n < skip or was and not again for n, was in enumerate(table_of(path)[2])], journal)
+            M.watch(path, rows, journal, job.name, columns)
+        went = [] if again or not job.acts else M.elsewhere(path, job.name)
+        _before(ready, [n < skip or was and not again or n < len(went) and went[n] for n, was in enumerate(table_of(path)[2])], journal)
         if there:
             with journal:
                 for r in ready:
@@ -361,7 +370,8 @@ def look(job: W.WebJob, path: Path) -> dict[str, Any]:
         done = sum(journal.status(r) == "done" or was for r, was in zip(ready, early))
     except T.TableError:
         pass
-    return {"path": str(path), "name": path.name, "columns": names, "joined": C.pairs(names), "rows": rows[:5], "count": len(rows), "match": match, "guess": guess, "done": done,
+    lists = [Path(made[w]).name for w in ("first", "second")] if (made := M.origin(path)) else []
+    return {"path": str(path), "name": path.name, "lists": lists, "columns": names, "joined": C.pairs(names), "rows": rows[:5], "count": len(rows), "match": match, "guess": guess, "done": done,
             "empty": {c: n for c in names if (n := sum(not r[c] for r in rows))}}
 
 

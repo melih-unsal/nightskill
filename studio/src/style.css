@@ -16,6 +16,7 @@ h1 { font-size: clamp(27px, 3.4vw, 38px); line-height: 1.1; letter-spacing: -.02
 p { margin: 0; max-width: 66ch } small { font-size: 13.5px; color: var(--soft) } a { color: var(--blue) }
 .quiet { color: var(--soft); font-size: 14.5px } .wrong { color: var(--bad); background: var(--bad-bg); padding: 10px 14px; border-radius: 10px }
 .note { background: var(--tint); padding: 10px 14px; border-radius: 10px }
+.waits { display: flex; flex-wrap: wrap; align-items: center; gap: 10px; margin-bottom: 14px } .waits p { flex: 1 1 260px; display: flex; flex-direction: column; gap: 2px; margin: 0 }
 
 .app { display: grid; grid-template-columns: 212px minmax(0, 1fr); min-height: 100% }
 nav { background: var(--side); padding: 18px 12px; display: flex; flex-direction: column; gap: 3px; position: sticky; top: 0; height: 100vh }

@@ -1,5 +1,5 @@
 import { useEffect, useState } from 'react';
-import { Check, ChevronRight, Clock, Link as LinkIcon, MessageSquareText, Plus, Bot, Wrench } from 'lucide-react';
+import { Check, ChevronRight, Clock, Eye, Link as LinkIcon, MessageSquareText, Plus, Bot, Wrench } from 'lucide-react';
 import { useStore } from '../store';
 import { useText } from '../text';
 import { go } from '../route';
@@ -33,14 +33,14 @@ export function Practice() {
   return <div className="empty"><div><b>{t('home.none')}</b><p>{t('home.practice.sub')}</p></div><Button onClick={() => go('teach/show/practice')}>{t('home.practice')}</Button></div>;
 }
 
-export function FlowCard({ flow, next = '' }: { flow: Flow; next?: string }) {
+export function FlowCard({ flow, next = '', waits = 0 }: { flow: Flow; next?: string; waits?: number }) {
   const t = useText(), { going } = useStore(), now = going[flow.name], busy = now && !now.ended;
   return (
     <button type="button" className="flow" onClick={() => go(`flow/${encodeURIComponent(flow.name)}`)}>
       <Strip flow={flow} /><b>{flow.title}</b><small>{siteName(flow.site)}</small>{next && <small className="planned"><Clock size={14} />{t('schedule.next', { when: when(next, t.lang) })}</small>}
       <span className={`last ${busy ? 'running' : flow.last?.status || ''}`}>
         {busy ? (now.how === 'table' ? t('table.progress', { at: now.at, of: now.of || '...' }) : t('run.running'))
-          : flow.repair ? <b className="look"><Wrench size={15} />{t(flow.repair.kind === 'answer' ? 'answer.card' : 'repair.card')}</b> : flow.last ? <>{flow.last.answer && flow.last.status === 'done' ? <span className="short">{flow.last.answer}</span> : t(`run.${flow.last.status}`)}<small>{when(flow.last.at || '', t.lang)}</small></> : <small>{t('flow.never')}</small>}
+          : flow.repair ? <b className="look"><Wrench size={15} />{t(flow.repair.kind === 'answer' ? 'answer.card' : 'repair.card')}</b> : waits ? <b className="look"><Eye size={15} />{t('wait.title', { n: waits })}</b> : flow.last ? <>{flow.last.answer && flow.last.status === 'done' ? <span className="short">{flow.last.answer}</span> : t(`run.${flow.last.status}`)}<small>{when(flow.last.at || '', t.lang)}</small></> : <small>{t('flow.never')}</small>}
         <ChevronRight size={18} className="go" /></span>
     </button>
   );
@@ -79,7 +79,7 @@ export function Home() {
       <header className="top"><div><h1>{t(web ? 'web.title' : some ? 'home.flows' : 'home.title')}</h1>
         {web ? <p>{t('web.sub')}</p> : some ? all.times > 0 && <p className="saved">{t('home.runs', { n: all.times })}{all.seconds > 60 && <>, <b>{t('home.saved', { time: duration(all.seconds, t) })}</b></>}</p> : <p>{t('home.sub')}</p>}</div>{web && !some && <Mascot size={130} />}</header>
       {web && <Computers />}
-      {!flows ? <p className="quiet">{t('loading')}</p> : some && <div className="flows">{flows.map(f => <FlowCard key={f.name} flow={f} next={nextOf(f)} />)}</div>}
+      {!flows ? <p className="quiet">{t('loading')}</p> : some && <div className="flows">{flows.map(f => <FlowCard key={f.name} flow={f} next={nextOf(f)} waits={planned.find(s => s.flow === f.name && !!s.waiting)?.waiting} />)}</div>}
       {!web && flows && <section>{some && <h2>{t('home.new')}</h2>}<Ways /></section>}
       {!web && flows && !some && <Practice />}
       {samples.length > 0 && <section><div className="bar"><h2>{t('home.gallery')}</h2><p>{t('home.gallery.sub')}</p></div>

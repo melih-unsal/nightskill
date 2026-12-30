@@ -327,19 +327,24 @@ def _known() -> Path:
     return home.folder() / "matches" / "names.json"
 
 
-def _work(first: Path, second: Path, used: dict[str, Any] | None, flow: str, again: bool) -> dict[str, Any]:
+def _work(first: Path, second: Path, used: dict[str, Any] | None, flow: str, again: bool, plan: dict[str, Any] | None = None) -> dict[str, Any]:
+    """`plan`: the entry of a schedule that matches these lists. Then only what is new for it counts."""
     a, b = T.read_table(first, guess=True), T.read_table(second, guess=True)
     keys, (na, ra), (nb, rb) = _keys(a[1]), _both(*a), _both(*b)
     found = pairs((na, ra), (nb, rb), (used or {}).get("pairs"))
     out: dict[str, Any] = {"a": a, "b": b, "names": (na, nb), "pairs": found, "missing": [] if any(p.kind in (*KEYS, "name") for p in found) else ["pairs"]}
     if out["missing"]:
         return out
-    done, maybe, _ = M._entered("", flow)
+    went = M.entered(flow, keys)
+    done, maybe = ({e["line"] for e in went if e["status"] == is_} for is_ in ("done", "unsure"))
     lines = match(ra, rb, found, keys, home.read_json(_known(), {}))
     before = [n for n in lines if n.key in done]
     for n in lines:
         if n.key in maybe:
             n.sure, n.why, n.others = False, "maybe", n.others or ([n.pays[:1]] if n.pays else [])
+    if plan:
+        w = out | {"left": ra, "right": rb, "lines": match(ra, rb, found, keys, home.read_json(_known(), {}))}
+        return w | {"lines": _new(w, plan, flow), "before": 0}
     return out | {"left": ra, "right": rb, "lines": lines if again else [n for n in lines if n.key not in done], "before": len(before)}
 
 
@@ -357,12 +362,13 @@ def _payments(first: Path, second: Path) -> tuple[bool, bool]:
     return can and (says or "date" in a[2]), can and says and "customer" in b[2] and not any(INVOICE.search(T.fold(c)) for c in a[0])
 
 
-def look(first: Path, second: Path, used: dict[str, Any] | None = None, kind: str = "", flow: str = "", again: bool = False) -> dict[str, Any]:
-    """What the app shows. `kind`: "payments" or "lists", when a person said it."""
+def look(first: Path, second: Path, used: dict[str, Any] | None = None, kind: str = "", flow: str = "", again: bool = False,
+         plan: dict[str, Any] | None = None) -> dict[str, Any]:
+    """What the app shows. `kind`: "payments" or "lists", when a person said it. `plan`: a schedule left something to look at."""
     can, meant = _payments(first, second)
     if kind == "payments" or not kind and meant:
-        return M.look(first, second, used) | {"kind": "payments", "can": can}
-    w = _work(first, second, used, flow, again)
+        return M.look(first, second, used, M.left(flow) if plan else None) | {"kind": "payments", "can": can}
+    w = _work(first, second, used, flow, again, plan)
     out = {"kind": "lists", "can": can, "missing": w["missing"], "pairs": [[p.a, p.b] for p in w["pairs"]],
            **{k: {"path": str(p), "name": p.name, "columns": w["names"][n]} for n, (k, p) in enumerate((("first", first), ("second", second)))}}
     if w["missing"]:
@@ -385,11 +391,12 @@ def _safe(text: str) -> str:
 
 
 def make(first: Path, second: Path, used: dict[str, Any] | None = None, chosen: dict[str, list[str]] | None = None, without: list[int] | None = None, kind: str = "", flow: str = "",
-         again: bool = False) -> dict[str, Any]:
-    """Writes the table: each row of the first list with the row of the second that it belongs to."""
+         again: bool = False, plan: dict[str, Any] | None = None, alone: bool = False) -> dict[str, Any]:
+    """Writes the table: each row of the first list with the row of the second that it belongs to. `plan`: the entry of a schedule, and the columns keep the
+    names that they had when a person said where they go. `alone`: nobody looked."""
     if kind == "payments" or not kind and _payments(first, second)[1]:
-        return M.make(first, second, used, chosen or {}, without)
-    w = _work(first, second, used, flow, again)
+        return M.make(first, second, used, chosen or {}, without, flow, alone, M.left(flow) if plan else None)
+    w = _work(first, second, used, flow, again, plan)
     if w["missing"]:
         raise M.MatchError("no column is in both lists", "nopairs")
     (na, _), (nb, _) = w["a"], w["b"]
@@ -401,10 +408,12 @@ def make(first: Path, second: Path, used: dict[str, Any] | None = None, chosen: 
     # stands under the name of its file, and no field takes it by itself.
     who = {c for p in front for c in p.split(C.PLUS)}
     who |= {c for c in nb if c not in na and len(set(all_ := _values(w["b"][1], c))) == len(w["b"][1]) and all(C._form(v) for v in all_)}  # a code of its own, such as C-7, can be nothing else
-    heads = [*[c if c in who else f"{c} ({second.stem})" for c in nb], *[c if c not in mine or not any(T._key(c) == T._key(w) for w in who) else f"{c} ({first.stem})" for c in na]]
-    heads = [h if h not in heads[:n] else f"{h} ({n + 1})" for n, h in enumerate(heads)]
-    aside = [h for h, c, theirs in zip(heads, [*nb, *na], [True] * len(nb) + [False] * len(na)) if (c not in who if theirs else c in mine)]
-    rows, keys, names = [], [], home.read_json(_known(), {})
+    says = [*[c if c in who else f"{c} ({second.stem})" for c in nb], *[c if c not in mine or not any(T._key(c) == T._key(w) for w in who) else f"{c} ({first.stem})" for c in na]]
+    had, comes = {(bool(t), c): h for t, c, h in (plan["lists"].get("heads") or [] if plan else [])}, [*((True, c) for c in nb), *((False, c) for c in na)]
+    says = [had.get(of, h) for of, h in zip(comes, says)]
+    says = [h if h not in says[:n] else f"{h} ({n + 1})" for n, h in enumerate(says)]
+    aside = [h for h, (theirs, c) in zip(says, comes) if (c not in who if theirs else c in mine)]
+    rows, keys, to, names = [], [], [], home.read_json(_known(), {})
     for line in w["lines"]:
         pick = line.pays if line.sure and line.row not in (without or []) else [int(i) for i in (chosen or {}).get(str(line.row), []) if int(i) < len(w["right"])] if not line.sure else []
         if not pick:
@@ -412,15 +421,62 @@ def make(first: Path, second: Path, used: dict[str, Any] | None = None, chosen: 
         a, b = w["left"][line.row - 1], [w["right"][i] for i in pick]
         rows.append([_safe(v) for v in [*[b[0][c] if len({r[c] for r in b}) == 1 else "" for c in nb], *[a[c] for c in na]]])
         keys.append(line.key)
+        to.append(hashlib.sha256(json.dumps([b[0][c] for c in front], ensure_ascii=False).encode()).hexdigest()[:20])
         if not line.sure:
             for p in (p for p in w["pairs"] if p.kind == "name" and not _own(p.a + p.b)):  # one name for another is the same the next time
                 if (x := _key("name", a[p.a])) and _key("name", b[0][p.b]) not in (None, x):
                     names[" ".join(x)] = [*(n for n in M.several(names.get(" ".join(x))) if n != b[0][p.b]), b[0][p.b]]
     if not rows:
         raise M.MatchError("nothing was chosen", "matchnone")
-    out, text = M._out(first), io.StringIO()
-    csv.writer(text, lineterminator="\r\n").writerows([heads, *rows])
+    out, text = M._out(first, alone), io.StringIO()
+    csv.writer(text, lineterminator="\r\n").writerows([says, *rows])
     out.write_text(text.getvalue(), encoding="utf-8-sig", newline="")
-    home.write(M._about(out), json.dumps({"kind": "lists", "list": "", "lines": keys, "rows": rows, "aside": aside}, ensure_ascii=False))
-    home.write(_known(), json.dumps(names, ensure_ascii=False, indent=1))
+    origin = {"first": str(first), "second": str(second), "kind": "lists", "used": {"pairs": [[p.a, p.b] for p in w["pairs"]]}, "heads": [[t, c, h] for (t, c), h in zip(comes, says)]}
+    home.write(M._about(out), json.dumps({"kind": "lists", "list": "", "lines": keys, "rows": rows, "to": to, "aside": aside, "after": M.noted(), "again": again, "from": origin}, ensure_ascii=False))
+    if not alone:
+        home.write(_known(), json.dumps(names, ensure_ascii=False, indent=1))
+        M.looked(flow, [n.key for n in w["lines"]], keys)
     return {"path": str(out), "rows": len(rows)}
+
+
+def alone(plan: dict[str, Any], flow: str) -> dict[str, Any]:
+    """What a schedule enters when nobody looks: the rows that are sure and new. `wait`: those that a person has to look at."""
+    made = plan["lists"]
+    first, second, used = Path(made["first"]), Path(made["second"]), made["used"]
+    w = M._work(first, second, used, M.left(flow)) if made["kind"] == "payments" else _work(first, second, used, flow, False, plan)
+    if w["missing"]:
+        raise M.MatchError(f"no column for {', '.join(w['missing'])}", "columns")
+    wait = [n.key for n in w["lines"] if not n.sure]
+    if len(wait) == len(w["lines"]):
+        return {"path": "", "rows": 0, "wait": wait}
+    return make(first, second, used, {}, [], made["kind"], flow, False, plan, True) | {"wait": wait}
+
+
+def _new(w: dict[str, Any], plan: dict[str, Any], flow: str) -> list[Row]:
+    """The rows that this schedule did not enter and that nobody left out."""
+    (before, doubt), gone = _typed(w, plan["lists"].get("heads") or [], dict(plan.get("columns") or {}), flow), M.left(flow)
+    for n in w["lines"]:
+        if n.row in doubt:
+            n.sure, n.why, n.others = False, "maybe", n.others or ([n.pays[:1]] if n.pays else [])
+    return [n for n in w["lines"] if n.row not in before and n.key not in gone]
+
+
+def _typed(w: dict[str, Any], heads: list[list[Any]], columns: dict[str, str], flow: str) -> tuple[set[int], set[int]]:
+    """(the rows that went in before, those that may have), also when a column that the flow does not type is another one now."""
+    said = {}
+    for line in w["lines"]:
+        both = [w["right"][line.pays[0]] if line.sure else {}, w["left"][line.row - 1]]
+        said[line.row] = M.typed({h: _safe(both[0 if theirs else 1].get(c, "")) for theirs, c, h in heads}, columns) if line.sure else ""
+    went = M.entered(flow, [n.key for n in w["lines"]], frozenset(said.values()) - {""})
+    done, maybe = ({e["line"] for e in went if e["status"] == is_} for is_ in ("done", "unsure"))
+    room, asked = Counter(said.values()), {n.key for n in w["lines"] if not n.sure}
+    room.subtract(e["typed"] for e in went if e["status"] == "done" and e.get("typed") and e["line"] not in asked)
+    before, doubt = {n.row for n in w["lines"] if n.key in done}, {n.row for n in w["lines"] if n.key in maybe}
+    for n in w["lines"]:
+        if n.sure and n.row not in before | doubt:
+            if room[said[n.row]] <= 0:
+                before.add(n.row)
+            elif any(e["status"] == "unsure" and e.get("typed") == said[n.row] for e in went):
+                doubt.add(n.row)
+            room[said[n.row]] -= 1
+    return before, doubt
