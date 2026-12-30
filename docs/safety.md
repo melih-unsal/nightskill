@@ -114,3 +114,8 @@ Next to each server, in `outputs/APP/mcp_server/`:
 None of them is shared when you publish an app to the hub. `NIGHTSKILL_POLICY_FILE` points a server at another
 policy, for example one kept for a whole team. `NIGHTSKILL_POLICY=off` turns the layer off: nightskill does this
 for its own tool checks, and the generated tests run without it.
+
+## Who it trusts
+
+[SECURITY.md](https://github.com/melih-unsal/nightskill/blob/main/SECURITY.md) says what happens with a hub app, a shared job, a saved login and a web page
+that would like to use nightskill, what is still open, and what the command line sends (no telemetry).
