@@ -10,6 +10,7 @@ import csv
 import hashlib
 import io
 import json
+import math
 import re
 from collections import Counter, defaultdict
 from dataclasses import dataclass, field
@@ -25,6 +26,7 @@ WHO = frozenset("name surname customer company product email phone title address
 MONEY = frozenset("price amount quantity tax stock size".split())
 CODES = frozenset("code invoice order siparis bestellung pedido id nr reference ref barcode barkod ean isbn tracking".split()) | {"no", "number", "numara", "numarasi"}
 INVOICE = re.compile(r"\b(?:invoices?|fatura\w*|rechnung\w*|factur\w*)\b|\b(?:open|due|residual|outstanding|kalan|offen)\b.*\b(?:amount|balance|tutar|betrag)|\b(?:amount|balance)\b.*\b(?:due|open)\b")
+OLD = re.compile(r"\b(?:old|previous|current|before|eski|mevcut|onceki|alt|alter|altes|bisher\w*|ancien\w*|anterior)\b")
 KEYS, TELL, MANY = ("code", "inside", "email", "phone", "link"), 6, 200
 
 
@@ -191,6 +193,28 @@ class _Inside:
         return list(dict.fromkeys(out))
 
 
+def changes(names: tuple[list[str], list[str]], left: list[dict[str, str]], right: list[dict[str, str]], found: list[Pair], lines: list[Row]) -> list[tuple[str, str]]:
+    """The columns with a number that is new in the first list and that the second list has too: a new price and the price now. With two that fit, such as what
+    you pay and what you ask, it is the one whose numbers are nearer."""
+    keys, holds = [p for p in found if p.kind in (*KEYS, "name")], (C.kinds(names[0], left), C.kinds(names[1], right))
+    mine, theirs = {p.a for p in keys}, {p.b for p in keys}
+
+    def far(a: str, b: str) -> float:
+        x, y = M.amounts([r[a] for r in left]), M.amounts([r[b] for r in right])
+        all_ = sorted(abs(math.log(n / o)) for r in lines if r.sure and (n := x[r.row - 1]) and (o := y[r.pays[0]]) and n / o > 0)
+        return all_[len(all_) // 2] if all_ else math.inf
+    out = []
+    for a in names[0]:
+        if holds[0].get(a) != "number" or a in mine or OLD.search(T.fold(a)):
+            continue
+        fits = [(2 if C._plain(a) == C._plain(b) or C.about(a) == C.about(b) != frozenset() else 1 if C.about(a) & C.about(b) & MONEY else 0, b)
+                for b in names[1] if holds[1].get(b) == "number" and b not in theirs]
+        best = [b for s, b in fits if s and s == max(fits)[0]]
+        if best:
+            out.append((a, min(best, key=lambda b: far(a, b)) if len(best) > 1 else best[0]))
+    return out
+
+
 # Matching ----------------------------------------------------------------------------------------------------------------
 
 
@@ -338,6 +362,7 @@ def _work(first: Path, second: Path, used: dict[str, Any] | None, flow: str, aga
     went = M.entered(flow, keys)
     done, maybe = ({e["line"] for e in went if e["status"] == is_} for is_ in ("done", "unsure"))
     lines = match(ra, rb, found, keys, home.read_json(_known(), {}))
+    out["changes"] = changes((na, nb), ra, rb, found, lines)
     before = [n for n in lines if n.key in done]
     for n in lines:
         if n.key in maybe:
@@ -372,7 +397,7 @@ def look(first: Path, second: Path, used: dict[str, Any] | None = None, kind: st
     out = {"kind": "lists", "can": can, "missing": w["missing"], "pairs": [[p.a, p.b] for p in w["pairs"]],
            **{k: {"path": str(p), "name": p.name, "columns": w["names"][n]} for n, (k, p) in enumerate((("first", first), ("second", second)))}}
     if w["missing"]:
-        return out | {"sure": [], "ask": [], "open": [], "before": 0}
+        return out | {"sure": [], "ask": [], "open": [], "before": 0, "changes": []}
     keyed = sorted(w["pairs"], key=lambda p: p.kind not in KEYS)
     shows = _shows(*w["a"], [p.a for p in sorted(w["pairs"], key=lambda p: p.kind != "name")]), _shows(*w["b"], [p.b for p in keyed])
 
@@ -380,9 +405,12 @@ def look(first: Path, second: Path, used: dict[str, Any] | None = None, kind: st
         return [v[:120] for c in columns if (v := row[c].strip())] or [v[:120] for v in row.values() if v.strip()][:3]
 
     def told(n: Row) -> dict[str, Any]:
-        return {"row": n.row, "says": say(w["left"][n.row - 1], shows[0]), "why": n.why, "same": n.same, "differs": n.differs, "pays": [str(i) for i in n.pays[:1]], "others": [[str(i) for i in o] for o in n.others]}
-    return out | {"sure": [told(n) for n in w["lines"] if n.sure], "ask": [told(n) for n in w["lines"] if not n.sure], "before": w["before"],
-                  "open": [{"number": str(i), "says": say(r, shows[1])} for i, r in enumerate(w["right"])]}
+        return {"row": n.row, "says": say(w["left"][n.row - 1], shows[0]), "why": n.why, "same": n.same, "differs": n.differs, "pays": [str(i) for i in n.pays[:1]], "others": [[str(i) for i in o] for o in n.others],
+                "news": new[n.row - 1] if len(n.pays) < 2 else []}
+    new, was = (list(zip(*(zip([r[c].strip() for r in rows], M.amounts([r[c] for r in rows])) for c in columns))) or [()] * len(rows)
+                for rows, columns in ((w["left"], [a for a, _ in w["changes"]]), (w["right"], [b for _, b in w["changes"]])))
+    return out | {"sure": [told(n) for n in w["lines"] if n.sure], "ask": [told(n) for n in w["lines"] if not n.sure], "before": w["before"], "changes": [a for a, _ in w["changes"]],
+                  "open": [{"number": str(i), "says": say(r, shows[1]), "was": was[i]} for i, r in enumerate(w["right"])]}
 
 
 def _safe(text: str) -> str:

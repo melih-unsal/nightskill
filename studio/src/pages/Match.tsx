@@ -3,11 +3,11 @@ import { ArrowLeft, Check, ChevronDown, FileSpreadsheet, Plus, X } from 'lucide-
 import { useStore } from '../store';
 import { useText } from '../text';
 import { Button, Field, Switch, problemText } from '../ui';
-import type { Matched, Schedule } from '../types';
+import type { Matched, Schedule, Value } from '../types';
 
 const PARTS = { bank: ['amount', 'payer', 'text', 'date'], invoices: ['number', 'customer', 'amount'] } as const, OPTIONAL = ['payer', 'text', 'date', 'customer'];
 type Ask = { used?: unknown; kind?: string; again?: boolean };
-type Shown = { row: number; title: string; side: string; more: string; why: string; pays: string[]; others: string[][] };
+type Shown = { row: number; title: string; side: string; more: string; why: string; pays: string[]; others: string[][]; news?: Value[] };
 
 /** Two lists become one table: each row of the first with what it belongs to in the second. What is sure is on, and the rest waits for a person. */
 export function Match({ flow, done, back, start }: { flow: string; done: (path: string) => void; back: () => void; start?: Schedule | null }) {
@@ -39,6 +39,11 @@ export function Match({ flow, done, back, start }: { flow: string; done: (path: 
     : seen[which].map(p => ({ ...p, title: p.says[0] || '', side: p.says[1] || '', more: p.says.slice(2).join(', '), why: which === 'ask' ? t(`match.rows.${p.why}`, { what: what(p.differs) }) : p.why === 'before' ? t('match.rows.before') : t('match.rows.same', { what: what(p.same) }) }));
   const sure = rows('sure'), ask = rows('ask'), all = sure.length - without.length + Object.values(chosen).filter(c => c.length).length;
   const name = (numbers: string[]) => numbers.map(n => open[n]?.name).join(' + '), whose = (p: Shown, numbers: string[]) => [...new Set(numbers.map(n => open[n]?.who))].filter(c => c && c.toLowerCase() !== p.title.toLowerCase()).join(', ');
+  // What a choice does to the numbers of its row: the price now and the new one.
+  const becomes = (p: Shown, [n]: string[]) => seen?.kind !== 'lists' || !n ? '' : (p.news || []).map(([now, x], c) => {
+    const [was, y] = seen.open[Number(n)]?.was?.[c] || ['', null];
+    return x === null || y === null || x === y ? '' : t('match.becomes', { what: seen.changes![c], was, now }) + (y ? ` (${x > y ? '+' : ''}${((x - y) / Math.abs(y) * 100).toLocaleString(t.lang, { maximumFractionDigits: 1 })}%)` : '');
+  }).filter(Boolean).join(', ');
   const about = (p: Shown) => <><b>{p.title}</b><span>{p.side}</span>{p.more && <small>{p.more}</small>}</>;
   const pick = (label: string, value: string, columns: string[], set: (c: string) => void) => <select aria-label={label} value={value} disabled={busy} onChange={e => set(e.target.value)}><option value="" disabled>{t('table.choose')}</option>{columns.map(c => <option key={c}>{c}</option>)}</select>;
   return (
@@ -72,14 +77,14 @@ export function Match({ flow, done, back, start }: { flow: string; done: (path: 
         {!payments && seen.before > 0 && <Switch id="again" on={again} set={on => { setAgain(on); change({ again: on }); }} label={t('match.again')} hint={t('match.again.sub', { n: seen.before })} />}
         {sure.length > 0 && <details className="pays sure"><summary><Check size={17} />{t('match.sure', { n: sure.length })}<ChevronDown size={17} /></summary>
           {sure.map(p => <label key={p.row}><input type="checkbox" checked={!without.includes(p.row)} onChange={e => setWithout(e.target.checked ? without.filter(r => r !== p.row) : [...without, p.row])} />
-            <span className="pay">{about(p)}<i>{name(p.pays)}{whose(p, p.pays) && `, ${whose(p, p.pays)}`}</i><small>{p.why}</small></span></label>)}</details>}
+            <span className="pay">{about(p)}<i>{name(p.pays)}{whose(p, p.pays) && `, ${whose(p, p.pays)}`}</i>{becomes(p, p.pays) && <small className="becomes">{becomes(p, p.pays)}</small>}<small>{p.why}</small></span></label>)}</details>}
         {ask.length > 0 && <section className="pays"><h3>{t('match.ask', { n: ask.length })}</h3>
           {ask.map(p => {
             const ways = p.others.slice(0, 3), now = chosen[p.row] || [], set = (to: string[]) => setChosen({ ...chosen, [p.row]: to }), own = now.length === 1 && !ways.some(w => w.join() === now.join()), least = payments ? payments.ask.find(q => q.row === p.row)!.amount - .005 : 0;
             return <div className="pay" key={p.row}>{about(p)}<small>{p.why}</small>
-              {ways.length > 0 && <div className="chips">{ways.map(w => <button key={w.join()} type="button" aria-pressed={now.join() === w.join()} onClick={() => set(now.join() === w.join() ? [] : w)}>{name(w)}{whose(p, w) && <small>{whose(p, w)}</small>}</button>)}</div>}
+              {ways.length > 0 && <div className="chips">{ways.map(w => <button key={w.join()} type="button" aria-pressed={now.join() === w.join()} onClick={() => set(now.join() === w.join() ? [] : w)}>{name(w)}{whose(p, w) && <small>{whose(p, w)}</small>}{becomes(p, w) && <small className="becomes">{becomes(p, w)}</small>}</button>)}</div>}
               <select aria-label={t('match.another', { who: p.title || String(p.row) })} value={own ? now[0] : ''} onPointerDown={() => setWide(p.row)} onFocus={() => setWide(p.row)} onChange={e => set(e.target.value ? [e.target.value] : [])}>
-                <option value="">{t(now.length && !own ? 'match.other' : 'match.leave')}</option>{Object.entries(open).filter(([n, i]) => wide === p.row ? i.due >= least : own && n === now[0]).map(([n, i]) => <option key={n} value={n}>{i.full}</option>)}</select></div>;
+                <option value="">{t(now.length && !own ? 'match.other' : 'match.leave')}</option>{Object.entries(open).filter(([n, i]) => wide === p.row ? i.due >= least : own && n === now[0]).map(([n, i]) => <option key={n} value={n}>{i.full}</option>)}</select>{own && becomes(p, now) && <small className="becomes">{becomes(p, now)}</small>}</div>;
           })}</section>}
         {!sure.length && !ask.length && <p>{t('match.empty')}</p>}
         <Button look="main" className="wide" disabled={busy || !all} onClick={() => void make()}><FileSpreadsheet size={17} />{t('match.make', { n: all })}</Button>

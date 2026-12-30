@@ -48,9 +48,9 @@ describe('two lists', () => {
 
   it('shows what is the same, what is not, and lets the person choose the columns', async () => {
     change({ lang: 'en' });
-    const files = ['/x/new.csv', '/x/mine.csv'], asked: [string, any][] = [], done = vi.fn(), row = (n: number, says: string[], why: string, pays: string[], others: string[][] = [pays]) => ({ row: n, says, why, pays, others, same: ['Reference'], differs: ['Recipient'] });
+    const files = ['/x/new.csv', '/x/mine.csv'], asked: [string, any][] = [], done = vi.fn(), row = (n: number, says: string[], why: string, pays: string[], others: string[][] = [pays]) => ({ row: n, says, why, pays, others, same: ['Reference'], differs: ['Recipient'], news: [['30', 30]] });
     const two = (more: object) => ({ kind: 'lists', can: false, missing: [], before: 3, first: { path: '/x/new.csv', name: 'new.csv', columns: ['Reference', 'Recipient'] }, second: { path: '/x/mine.csv', name: 'mine.csv', columns: ['Order', 'Customer'] },
-      pairs: [['Reference', 'Order']], sure: [row(1, ['Ada Park', '1001'], 'same', ['0'])], ask: [row(2, ['Bo Lee', '1003'], 'differs', [], [['2'], ['1']])], open: [['1001', 'Ada Park'], ['1002', 'Bo Lee'], ['1003', 'Cem Kaya']].map((says, n) => ({ number: String(n), says })), ...more });
+      pairs: [['Reference', 'Order']], sure: [row(1, ['Ada Park', '1001'], 'same', ['0'])], ask: [row(2, ['Bo Lee', '1003'], 'differs', [], [['2'], ['1']])], open: [['1001', 'Ada Park'], ['1002', 'Bo Lee'], ['1003', 'Cem Kaya']].map((says, n) => ({ number: String(n), says, was: [[`${n * 20}.00`, n * 20]] })), changes: ['Price'], ...more });
     (window as any).nightskill = { pickTable: async () => files.shift(), settings: async () => ({}), update: async () => ({ state: 'off', version: '' }) };
     const bridge = { ...demoBridge(0), surface: 'desktop' as const, ask: async (what: string, q: any) => { asked.push([what, q]); return what === 'match.make' ? { path: '/x/m.csv', rows: 2 } : what !== 'match.look' ? [] : q.used ? two({}) : two({ missing: ['pairs'], pairs: [], sure: [], ask: [], open: [] }); } };
     render(<StoreProvider bridge={bridge as any}><Match flow="track" done={done} back={() => {}} /></StoreProvider>);
@@ -60,7 +60,7 @@ describe('two lists', () => {
     await screen.findByText('The first one fits best, but this is different: Recipient');
     expect(asked.filter(([what]) => what === 'match.look').at(-1)![1]).toMatchObject({ used: { pairs: [['Reference', 'Order']] }, kind: 'lists', flow: 'track' });
     screen.getByText('The same in both: Reference'); screen.getByText('Rows that this flow entered before and that are left out: 3');
-    fireEvent.click(screen.getByRole('button', { name: '1002, Bo Lee' }));
+    fireEvent.click(screen.getByRole('button', { name: /^1002, Bo Lee ?Price: 20.00 becomes 30 .\+50%.$/ }));
     fireEvent.click(await screen.findByRole('button', { name: 'Make the table: 2' }));
     await waitFor(() => expect(done).toHaveBeenCalledWith('/x/m.csv'));
     expect(asked.find(([what]) => what === 'match.make')![1]).toMatchObject({ first: '/x/new.csv', second: '/x/mine.csv', chosen: { 2: ['1'] }, used: { pairs: [['Reference', 'Order']] }, again: false });

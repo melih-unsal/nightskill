@@ -170,3 +170,14 @@ def test_a_name_that_was_two_people_is_asked(home) -> None:  # noqa: F811
     M.home.write(M._folder() / "names.json", M.json.dumps({k: [*v, "Martin Holm"] for k, v in names.items()}))
     seen = L.look(a, b)
     assert [p["row"] for p in seen["sure"]] == [2] and sorted(seen["ask"][0]["others"]) == [["0"], ["1"]]
+
+
+def test_what_a_row_changes_is_shown_for_every_choice(home) -> None:  # noqa: F811
+    shop = PRODUCTS.replace("Price", "Cost price,Sales price,Weight").replace("40.00", "21.00,40.00,4").replace("45.00", "22.00,45.00,5").replace("90.00", "50.00,90.00,9").replace("25.00", "11.00,25.00,2").replace("60.00", "30.00,60.00,8")
+    a, b = files(home, "Article,Description,Old price,New price\nCH-OAK-001,Oak chair L,\"40,00\",\"41,50\"\nTB-PIN-003,Pine table,\"90,00\",\"95,00\"\n,Glas lamp,\"25,00\",\"26,00\"\n", shop)
+    seen = L.look(a, b)
+    assert seen["changes"] == ["New price"], "not the old one, and not what it costs me"
+    assert [list(p["news"]) for p in seen["sure"] + seen["ask"]] == [[("41,50", 41.5)], [("95,00", 95.0)], [("26,00", 26.0)]] and list(seen["open"][3]["was"]) == [("25.00", 25.0)]
+    a, b = files(home, "Tracking,Order\nT1,1001\nT2,1002\n", ORDERS)
+    seen = L.look(a, b)
+    assert seen["changes"] == [] and list(seen["sure"][0]["news"]) == []
