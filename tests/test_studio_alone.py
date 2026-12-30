@@ -107,6 +107,28 @@ def test_the_person_sees_only_what_is_new_for_the_schedule(home) -> None:  # noq
     assert [p for sku, p in into if sku == "CH-OAK-001"] == ["41.00", "43.00", "41.00"], "what went in is not the same as what was left out"
 
 
+def test_what_a_person_answered_is_not_asked_again(home) -> None:  # noqa: F811
+    text = NEW + "SH-STL-005,Glass lamp,61.00,open\n"
+    a, b = files(home, text, MINE)
+    table = Path(L.make(a, b, chosen={"4": ["3"]}, flow="price")["path"])
+    made, (_, rows, _) = M.origin(table), runs.table_of(table)
+    journal = runs.T.Journal(table, "price")
+    M.watch(table, rows, journal, "price", COLUMNS)
+    with journal:
+        for n in range(1, len(rows) + 1):
+            journal.note(runs.T.Row(n, {}, key=str(n)), "done")
+    plan = {"lists": made, "columns": COLUMNS}
+    a.write_text(text.replace("open", "sent"))
+    out = L.alone(plan, "price")
+    assert out["path"] == "" and len(out["wait"]) == 1, "only the third row, which nobody answered"
+    M.wait("price", out["wait"])
+    a.write_text(text.replace("open", "paid"))  # another file by the time that the person looks
+    L.make(a, b, made["used"], {"3": ["2"]}, [], "lists", "price", False, plan)
+    assert M.waiting("price") == 0
+    a.write_text(text.replace("61.00,open", "62.00,sent"))
+    assert [p["row"] for p in L.look(a, b, made["used"], "lists", "price", False, plan)["ask"]] == [4], "another price for it is new"
+
+
 def test_payments_that_were_left_out_are_not_shown_again(home) -> None:  # noqa: F811
     a, b = home / "bank.csv", home / "open.csv"
     a.write_text("Date,Payer,Text,Amount\n2026-12-21,Ada Park,INV-1,240\n2026-12-22,Bo Lee,INV-2,300\n")
