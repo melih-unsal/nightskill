@@ -35,3 +35,6 @@ DATABASE_ROUTERS = ["crm.sessiondb.SessionRouter"]
 STATIC_URL = "static/"
 USE_TZ = True
 DEFAULT_AUTO_FIELD = "django.db.models.BigAutoField"
+# The reason of a server error goes to the log: with DEBUG off, Django would only mail it
+LOGGING = {"version": 1, "disable_existing_loggers": False, "handlers": {"console": {"class": "logging.StreamHandler"}},
+           "loggers": {"django.request": {"handlers": ["console"], "level": "ERROR"}}}
