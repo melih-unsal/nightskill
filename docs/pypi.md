@@ -43,7 +43,7 @@ ERP screen, a government or bank portal, a desktop program.
 | EspoCRM | open source CRM, real web app with a login | 12 | $0.30 |
 | osTicket | open source help desk, staff panel with a login | 6 | $0.38 |
 | HomeBank | personal finance desktop app | 12 | $0.23 |
-| LibreOffice Writer | large Linux desktop app, four runs | 32 | $2.69 |
+| LibreOffice Writer | large Linux desktop app, the last of four runs | 32 | $0.49 |
 | AbiWord | word processor | 5 | $0.17 |
 | LibreOffice Calc | large Linux desktop app | 4 | $0.06 |
 | Gnumeric | GNOME spreadsheet | 3 | $0.21 |

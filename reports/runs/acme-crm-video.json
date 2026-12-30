@@ -1,0 +1,10 @@
+{
+ "what": "nightskill learns the Acme CRM demo admin panel: the run on the video",
+ "date": "2026-12-14",
+ "agent": "nightskill learn",
+ "runs": [
+  {"cost_usd": 0.4643, "budget_usd": 0.8, "screens": 31, "actions_tried": 178, "dangerous_actions_avoided": 12, "tools_verified": 9}
+ ],
+ "notes": ["The same run went on later and its last report, with the cost of that work in it, is outputs/admin-panel/report.md."],
+ "log": "the report.md of the run as it was on that day"
+}

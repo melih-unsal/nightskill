@@ -51,8 +51,8 @@ that agent and its MCP server registered, after you say yes. No key yet? `uv too
 `nightskill demo` run an example admin panel with its learned tools. Start Claude Code once the demo says it is ready.
 
 <video class="ns-video" src="../videos/learn.mp4" poster="../videos/posters/learn.jpg" controls muted loop playsinline preload="metadata"
-       aria-label="nightskill learn todo --lite --connect claude: the agents explore a todo app, 8 tools are verified and connected to Claude Code"></video>
-<span class="ns-caption">A real run, sped up: <code>nightskill learn todo --lite --connect claude</code> verifies 8 tools in 3.8 minutes for $0.08 and connects them to Claude Code.</span>
+       aria-label="nightskill learn todo --lite --connect claude: the agents explore a todo app, the tools are verified and connected to Claude Code"></video>
+<span class="ns-caption">A real run, sped up: <code>nightskill learn todo --lite --connect claude</code> verifies its tools and connects them to Claude Code.</span>
 
 `todo` is an example task list that ships with nightskill: outside Docker Compose, the browser slot serves it on
 `http://127.0.0.1:8097/` (`NIGHTSKILL_TODOAPP_PORT`), during the run and later for its tools
@@ -104,7 +104,7 @@ Private desktop :70 on http://127.0.0.1:7201 (the app runs there, not on your sc
 
 <video class="ns-video" src="../videos/desktop.mp4" poster="../videos/posters/desktop.jpg" controls muted loop playsinline preload="metadata"
        aria-label="nightskill learn galculator --lite: the app found on this computer runs on a private desktop while the agents learn it"></video>
-<span class="ns-caption">A real run on Galculator, sped up: the name finds the installed app, the agents work on a private desktop (right) and 12 tools are verified for $0.27.</span>
+<span class="ns-caption">A real run on Galculator, sped up: the name finds the installed app, the agents work on a private desktop (right) and the tools are verified.</span>
 
 It needs a few system packages. When one is missing (or the app itself, when apt has it), `nightskill learn ...
 --lite` names them and offers to install them with `sudo apt-get install`: sudo asks for your password in the

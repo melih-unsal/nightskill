@@ -151,15 +151,17 @@ database.
 | The top 5 Hacker News stories on a topic, past month | 9.4 s, $0.0045 | 2.0 s | 4.8x |
 | The forecast for a city | 14.7 s, $0.0091 | 4.2 s | 3.5x |
 
-The more steps a job has, the more it gains. A look at one page is as fast as the site is. Learning took 2 to 28 seconds and $0.001 to $0.006 for each, once.
-Through Claude the second time is not that much faster, since Claude still reads your request and writes the answer (9 s in one run); the command is.
+The more steps a job has, the more it gains. A look at one page is as fast as the site is. Learning took 3 to 19 seconds and $0.001 to $0.003 for each, once;
+other tries of the same jobs took up to 58 seconds and $0.017.
+Through Claude the second time is not that much faster, since Claude still reads your request and writes the answer; the command is.
+[All runs of these measurements](numbers.md).
 
 Seven more jobs could not be done: a locked account, a product that is not sold, an email that the CRM has already, a shop whose last
 button does nothing. Claude Code said so each time, and in 21 tries nothing was learned from them. Nine jobs had detours in them. 26 of 27 tries gave a job, 23
 of them the shortest one and 3 with one harmless click more: an order of 22 steps became 12, a forecast of 17 steps became 4. Those 26
 jobs then ran with 3 new inputs each, at $0, and 78 of 78 answers were what the site or its database had.
 
-A brief from three sites at once is harder: it was learned in 3 of 4 tries, and its city stayed fixed, since Claude had typed the coordinates of Denver from
+A brief from three sites at once is harder: some tries gave no job, and in the job its city stayed fixed, since Claude had typed the coordinates of Denver from
 memory.
 
 **A whole table.** The 30 orders above took 23 s in one browser window that is used again for each row; what the site kept of the row before
@@ -189,7 +191,7 @@ one short call, and the last line gives you the command that does the same for $
 | `nightskill run saucedemo-place-order products=@input.csv:Item ...` (all five products) | 2.2 s | $0 |
 
 Three runs each, the one with the middle time is shown, with the start of the program and the browser in it. All nine totals were right. The first request after
-a pause can cost more when you have hundreds of learned tools, since the model has to read their names: $0.003 with 337 of them.
+a pause can cost more when you have hundreds of learned tools, since the model has to read their names.
 
 What stands between a sentence and the inputs of a job, it does with tools of its own:
 

@@ -1,0 +1,117 @@
+{
+ "what": "The same message to OpenClaw alone and to OpenClaw with the nightskill tools for HomeBank and LibreOffice Calc",
+ "date": "2026-12-24",
+ "asked": "Look up in HomeBank what I spent per category, make a spreadsheet with a chart of it in LibreOffice Calc and save it as a one page PDF. Do it in the two apps, not with scripts or by reading their files.",
+ "agent": "OpenClaw",
+ "model": "Claude Haiku 5.5",
+ "medians": {
+  "alone": {"seconds": 129.2, "cost_usd": 0.0548, "tool_calls": 51},
+  "with": {"seconds": 87.7, "cost_usd": 0.0051, "tool_calls": 11}
+ },
+ "runs": [
+  {
+   "run": "alone 1",
+   "seconds": 129.2,
+   "cost_usd": 0.0548,
+   "turns": 45,
+   "tool_calls": 48,
+   "errors": 5,
+   "tools": {"tool_search": 1, "tool_describe:computer": 1, "dispatch_action:computer": 45, "exec": 1},
+   "result": "PDF with 1 page, 5 of 5 amounts right"
+  },
+  {
+   "run": "alone 2",
+   "seconds": 137.5,
+   "cost_usd": 0.0462,
+   "turns": 51,
+   "tool_calls": 53,
+   "errors": 6,
+   "tools": {"tool_search": 2, "dispatch_action:computer": 50, "exec": 1},
+   "result": "PDF with 1 page, 5 of 5 amounts right"
+  },
+  {
+   "run": "alone 3",
+   "seconds": 127.1,
+   "cost_usd": 0.0663,
+   "turns": 50,
+   "tool_calls": 51,
+   "errors": 5,
+   "tools": {"tool_search": 1, "tool_describe:computer": 1, "dispatch_action:computer": 49},
+   "result": "PDF with 1 page, 5 of 5 amounts right"
+  },
+  {
+   "run": "with 1",
+   "seconds": 87.7,
+   "cost_usd": 0.0051,
+   "turns": 8,
+   "tool_calls": 11,
+   "errors": 0,
+   "tools": {"tool_describe:homebank_spending_per_category": 1, "tool_describe:homebank_read_statistics_report": 1, "dispatch_action:homebank_spending_per_category": 1, "tool_describe:libreoffice_calc_write_table": 1, "tool_describe:libreoffice_calc_make_chart": 1, "tool_describe:libreoffice_calc_export_pdf": 1, "tool_describe:libreoffice_calc_set_page_orientati": 1, "dispatch_action:libreoffice_calc_write_table": 1, "dispatch_action:libreoffice_calc_make_chart": 1, "dispatch_action:libreoffice_calc_set_page_orientati": 1, "dispatch_action:libreoffice_calc_export_pdf": 1},
+   "result": "PDF with 1 page, 5 of 5 amounts right"
+  },
+  {
+   "run": "with 2",
+   "seconds": 116.6,
+   "cost_usd": 0.0074,
+   "turns": 13,
+   "tool_calls": 17,
+   "errors": 1,
+   "tools": {"tool_describe:homebank_spending_per_category": 1, "tool_describe:homebank_read_statistics_report": 1, "dispatch_action:homebank_spending_per_category": 1, "tool_search": 2, "tool_describe:libreoffice_calc_write_table": 1, "tool_describe:libreoffice_calc_make_chart": 1, "tool_describe:libreoffice_calc_export_pdf": 1, "tool_describe:libreoffice_calc_save_as": 1, "dispatch_action:libreoffice_calc_write_table": 1, "dispatch_action:libreoffice_calc_make_chart": 1, "dispatch_action:libreoffice_calc_save_as": 2, "dispatch_action:libreoffice_calc_export_pdf": 2, "dispatch_action:libreoffice_calc_set_page_orientation": 1, "dispatch_action:libreoffice_calc_set_page_orientati": 1},
+   "result": "PDF with 1 page, 5 of 5 amounts right"
+  },
+  {
+   "run": "with 3",
+   "seconds": 86.7,
+   "cost_usd": 0.0048,
+   "turns": 8,
+   "tool_calls": 11,
+   "errors": 0,
+   "tools": {"tool_describe:homebank_spending_per_category": 1, "tool_describe:homebank_list_categories": 1, "dispatch_action:homebank_spending_per_category": 1, "tool_describe:libreoffice_calc_write_table": 1, "tool_describe:libreoffice_calc_make_chart": 1, "tool_describe:libreoffice_calc_export_pdf": 1, "tool_describe:libreoffice_calc_set_page_orientati": 1, "dispatch_action:libreoffice_calc_write_table": 1, "dispatch_action:libreoffice_calc_make_chart": 1, "dispatch_action:libreoffice_calc_set_page_orientati": 1, "dispatch_action:libreoffice_calc_export_pdf": 1},
+   "result": "PDF with 1 page, 5 of 5 amounts right"
+  }
+ ],
+ "trial": [
+  {
+   "run": "trial alone, not counted",
+   "seconds": 147.6,
+   "cost_usd": 0.295,
+   "turns": 46,
+   "tool_calls": 55,
+   "errors": 5,
+   "tools": {"tool_search": 1, "tool_describe:computer": 1, "dispatch_action:computer": 52, "ls": 1}
+  }
+ ],
+ "earlier_runs_with_nightskill_0_9_15": [
+  {
+   "run": "with 1",
+   "seconds": 102.1,
+   "cost_usd": 0.006,
+   "turns": 9,
+   "tool_calls": 12,
+   "errors": 0,
+   "tools": {"tool_describe:homebank_spending_per_category": 1, "tool_describe:libreoffice_calc_write_table": 1, "dispatch_action:homebank_spending_per_category": 1, "tool_describe:libreoffice_calc_make_chart": 1, "tool_describe:libreoffice_calc_export_pdf": 1, "tool_describe:libreoffice_calc_save_as": 1, "tool_describe:libreoffice_calc_set_page_orientati": 1, "dispatch_action:libreoffice_calc_write_table": 1, "dispatch_action:libreoffice_calc_make_chart": 1, "dispatch_action:libreoffice_calc_set_page_orientati": 1, "dispatch_action:libreoffice_calc_save_as": 1, "dispatch_action:libreoffice_calc_export_pdf": 1},
+   "result": "PDF with 1 page, 5 of 5 amounts right"
+  },
+  {
+   "run": "with 2",
+   "seconds": 99.1,
+   "cost_usd": 0.0063,
+   "turns": 11,
+   "tool_calls": 14,
+   "errors": 1,
+   "tools": {"tool_describe:homebank_spending_per_category": 1, "tool_describe:homebank_read_statistics_report": 1, "dispatch_action:homebank_spending_per_category": 1, "tool_describe:libreoffice_calc_write_table": 1, "tool_describe:libreoffice_calc_make_chart": 1, "tool_describe:libreoffice_calc_export_pdf": 1, "tool_describe:libreoffice_calc_save_as": 1, "dispatch_action:libreoffice_calc_write_table": 1, "dispatch_action:libreoffice_calc_make_chart": 1, "tool_describe:libreoffice_calc_set_page_orientati": 1, "dispatch_action:libreoffice_calc_set_page_orientation": 1, "dispatch_action:libreoffice_calc_set_page_orientati": 1, "dispatch_action:libreoffice_calc_export_pdf": 1, "dispatch_action:libreoffice_calc_save_as": 1},
+   "result": "PDF with 1 page, 5 of 5 amounts right"
+  },
+  {
+   "run": "with 3",
+   "seconds": 93.2,
+   "cost_usd": 0.0049,
+   "turns": 9,
+   "tool_calls": 9,
+   "errors": 0,
+   "tools": {"dispatch_action:skills_read": 2, "tool_describe:homebank_spending_per_category": 1, "dispatch_action:homebank_spending_per_category": 1, "dispatch_action:libreoffice_calc_write_table": 1, "dispatch_action:libreoffice_calc_format_numbers": 1, "dispatch_action:libreoffice_calc_make_chart": 1, "dispatch_action:libreoffice_calc_save_as": 1, "dispatch_action:libreoffice_calc_export_pdf": 1},
+   "result": "PDF with 2 pages, 5 of 5 amounts right"
+  }
+ ],
+ "log": "'seconds' is the time of the last event of the agent's session minus the time the message was sent, 'cost_usd' the sum of the cost OpenClaw wrote for each model call, 'tool_calls' the tool calls in its session log, 'errors' the calls that returned an error. The pages and amounts were read from each PDF by a script"
+}

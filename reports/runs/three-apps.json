@@ -1,0 +1,72 @@
+{
+ "what": "One message each for OBS Studio, Inkscape and Audacity",
+ "date": "2026-12-24",
+ "agent": "a small loop around the Claude API with only the tools of the app",
+ "model": "Claude Haiku 5.5",
+ "runs": [
+  {
+   "app": "OBS Studio",
+   "run": 1,
+   "in_the_video": false,
+   "asked": "Set up OBS for my podcast: a profile called Podcast and a scene collection called Season 2. Make a scene Intro with the text \"Season 2 starts now\" and a scene Interview with the text \"Our guest today\". Then turn on studio mode.",
+   "seconds": 30.7,
+   "cost_usd": 0.00232,
+   "tool_calls": 7,
+   "tools": {"obs_create_profile": 1, "obs_create_scene_collection": 1, "obs_add_scene": 2, "obs_add_text_source": 2, "obs_turn_on_studio_mode": 1}
+  },
+  {
+   "app": "OBS Studio",
+   "run": 2,
+   "in_the_video": true,
+   "asked": "Set up OBS for my podcast: a profile called Podcast and a scene collection called Season 2. Make a scene Intro with the text \"Season 2\" and a scene Interview with the text \"Q and A\". Then turn on studio mode.",
+   "seconds": 30.2,
+   "cost_usd": 0.00224,
+   "tool_calls": 7,
+   "tools": {"obs_create_profile": 1, "obs_create_scene_collection": 1, "obs_add_scene": 2, "obs_add_text_source": 2, "obs_turn_on_studio_mode": 1},
+   "result": "both scenes with their titles, studio mode on"
+  },
+  {
+   "app": "Inkscape",
+   "run": 1,
+   "in_the_video": true,
+   "asked": "Make a square sticker, 90 x 90 mm, with a QR code for https://github.com/melih-unsal/nightskill in the middle, 74 mm wide. Export it as /tmp/sticker.png.",
+   "seconds": 46.4,
+   "cost_usd": 0.00215,
+   "tool_calls": 5,
+   "tools": {"inkscape_set_page_size": 1, "inkscape_make_qr_code": 1, "inkscape_set_size": 1, "inkscape_move_to": 1, "inkscape_export_png": 1},
+   "result": "a QR reader reads the link from the PNG"
+  },
+  {
+   "app": "Inkscape",
+   "run": 2,
+   "in_the_video": false,
+   "asked": "Make a square sticker, 90 x 90 mm, with a QR code for https://github.com/melih-unsal/nightskill in the middle, 74 mm wide. Export it as /tmp/sticker.png.",
+   "seconds": 47.0,
+   "cost_usd": 0.00219,
+   "tool_calls": 6,
+   "tools": {"inkscape_set_page_size": 2, "inkscape_make_qr_code": 1, "inkscape_set_size": 1, "inkscape_move_to": 1, "inkscape_export_png": 1}
+  },
+  {
+   "app": "Audacity",
+   "run": 1,
+   "in_the_video": false,
+   "asked": "I need a test tone for my speakers: a 440 Hz sine with its peak at exactly -6 dB. Save it as tone-440.wav in the folder /tmp.",
+   "seconds": 21.8,
+   "cost_usd": 0.00079,
+   "tool_calls": 3,
+   "tools": {"audacity_generate_sine_tone": 1, "audacity_normalize": 1, "audacity_export_wav": 1}
+  },
+  {
+   "app": "Audacity",
+   "run": 2,
+   "in_the_video": true,
+   "asked": "I need a test tone for my speakers: a 440 Hz sine with its peak at exactly -6 dB. Save it as tone-440.wav in the folder /tmp.",
+   "seconds": 20.5,
+   "cost_usd": 0.00081,
+   "tool_calls": 3,
+   "tools": {"audacity_generate_sine_tone": 1, "audacity_normalize": 1, "audacity_export_wav": 1},
+   "result": "440 Hz, peak -6.0 dB in the WAV file"
+  }
+ ],
+ "log": "the log of the recorder: the time from the message to the answer, the cost of the tokens at list price and each tool call"
+}

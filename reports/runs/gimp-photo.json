@@ -1,0 +1,56 @@
+{
+ "what": "Mirror, rotate, scale, brighten and export a photo in GIMP with the nightskill tools",
+ "date": "2026-12-21",
+ "asked": "The prompt is in scripts/bench/gimp.py (task 1)",
+ "agent": "the loop of scripts/bench/gimp.py",
+ "model": "Claude Sonnet 5.5",
+ "medians": {"seconds": 52.3, "cost_usd": 0.0732, "tool_calls": 6},
+ "runs": [
+  {
+   "run": 1,
+   "seconds": 53.0,
+   "cost_usd": 0.0732,
+   "turns": 5,
+   "tool_calls": 6,
+   "tokens": {"input": 12, "output": 548, "cache_read": 91034, "cache_write": 23428},
+   "export_right": true
+  },
+  {
+   "run": 2,
+   "seconds": 52.9,
+   "cost_usd": 0.0759,
+   "turns": 6,
+   "tool_calls": 6,
+   "tokens": {"input": 14, "output": 604, "cache_read": 114035, "cache_write": 23389},
+   "export_right": true
+  },
+  {
+   "run": 3,
+   "seconds": 52.3,
+   "cost_usd": 0.0711,
+   "turns": 4,
+   "tool_calls": 6,
+   "tokens": {"input": 10, "output": 559, "cache_read": 67881, "cache_write": 23476},
+   "export_right": true
+  },
+  {
+   "run": 4,
+   "seconds": 52.1,
+   "cost_usd": 0.0735,
+   "turns": 5,
+   "tool_calls": 6,
+   "tokens": {"input": 12, "output": 579, "cache_read": 91056, "cache_write": 23438},
+   "export_right": true
+  },
+  {
+   "run": 5,
+   "seconds": 52.3,
+   "cost_usd": 0.0713,
+   "turns": 4,
+   "tool_calls": 6,
+   "tokens": {"input": 10, "output": 580, "cache_read": 67872, "cache_write": 23473},
+   "export_right": true
+  }
+ ],
+ "log": "the results file of scripts/bench/gimp.py. The runs of the computer use side are not in it any more"
+}

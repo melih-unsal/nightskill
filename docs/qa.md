@@ -14,7 +14,7 @@ nightskill qa crm --pages 50 --fail-on medium      # a configured or learned web
 
 <video class="ns-video" src="../videos/qa.mp4" poster="../videos/posters/qa.jpg" controls muted loop playsinline preload="metadata"
        aria-label="nightskill qa on a small shop with planted bugs: a table of high, medium and low findings"></video>
-<span class="ns-caption">A sweep of a small shop with planted bugs: 5 pages, 4 high, 5 medium and 5 low findings in 4.3 seconds, with no model.</span>
+<span class="ns-caption">A sweep of a small shop with planted bugs: its findings from high to low, with no model.</span>
 
 It needs no model and costs nothing. A headless Chromium visits the app's pages (same site, breadth first, up to
 `--pages`), clicks each button that is safe to click once, from a fresh load of the page, and writes down:

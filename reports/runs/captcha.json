@@ -1,0 +1,9 @@
+{
+ "what": "Pictures of the CAPTCHA lab (nightskill/demo/captcha_lab.py) read by the small model",
+ "date": "2026-12-23",
+ "model": "Claude Haiku 5.5",
+ "runs": [
+  {"pictures": 20, "right": 19, "cost_usd": 0.0014, "wrong": "4CY6F for ACY6F"}
+ ],
+ "log": "the output of the check as printed: how many were read right on the first try and the cost of all twenty"
+}

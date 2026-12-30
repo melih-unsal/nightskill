@@ -1,0 +1,27 @@
+{
+ "what": "25 leads into a demo CRM at once",
+ "date": "2026-12-25",
+ "asked": "Use the browser. Add these 25 customers as leads in the CRM (a list of names, emails and companies).",
+ "model": "Claude Haiku 5.5",
+ "runs": [
+  {
+   "run": "Claude Code 1",
+   "seconds": 66.3,
+   "cost_usd": 0.02907,
+   "turns": 60,
+   "tokens": {"input": 64, "output": 9042, "cache_read": 1515088, "cache_write": 46945},
+   "result": "25 right"
+  },
+  {
+   "run": "Claude Code 2, it wrote a small script for most of them",
+   "seconds": 55.6,
+   "cost_usd": 0.01521,
+   "turns": 14,
+   "tokens": {"input": 24, "output": 9716, "cache_read": 415296, "cache_write": 30997},
+   "seconds_from_sent_to_answer": 59.5,
+   "result": "25 right"
+  },
+  {"run": "nightskill run add-crm-customer --from leads.csv", "seconds": 12.7, "cost_usd": 0, "result": "25 right"}
+ ],
+ "log": "'seconds' is duration_ms, 'cost_usd' total_cost_usd, 'turns' num_turns and 'tokens' the usage of the result that Claude Code prints with --output-format json. The command was timed with the shell's time"
+}

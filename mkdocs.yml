@@ -113,6 +113,7 @@ nav:
       - Quick start: getting-started.md
       - A tour: tour.md
       - Real runs: examples.md
+      - Where the numbers come from: numbers.md
       - FAQ: faq.md
   - The app:
       - app.md

@@ -1,0 +1,33 @@
+{
+ "what": "Claude Code orders one backpack in a demo web shop, nightskill makes a command of it, the command orders 30 more",
+ "date": "2026-12-25",
+ "asked": "Use the browser. On https://www.saucedemo.com (its public demo login) order the Sauce Labs Backpack for Ada Park, zip 80202, and tell me the total.",
+ "agent": "Claude Code with Playwright MCP",
+ "model": "Claude Haiku 5.5",
+ "runs": [
+  {
+   "run": "Claude Code",
+   "seconds": 20.2,
+   "cost_usd": 0.01093,
+   "turns": 18,
+   "tokens": {"input": 28, "output": 1883, "cache_read": 486756, "cache_write": 25597},
+   "tool_calls": 17,
+   "tools": {"ToolSearch": 2, "browser_navigate": 1, "browser_snapshot": 6, "browser_fill_form": 2, "browser_click": 6},
+   "seconds_from_sent_to_answer": 22.1,
+   "result": "1 order, $32.39"
+  },
+  {"run": "nightskill makes the command", "job": "saucedemo-place-order", "seconds": 21.0, "cost_usd": 0.00461},
+  {"run": "nightskill run saucedemo-place-order --from orders.csv", "seconds": 23.4, "cost_usd": 0, "result": "30 orders, each total right"}
+ ],
+ "other_takes": [
+  {
+   "run": "Claude Code, an earlier take",
+   "seconds": 20.4,
+   "cost_usd": 0.01016,
+   "turns": 18,
+   "tokens": {"input": 30, "output": 1938, "cache_read": 474897, "cache_write": 22171}
+  },
+  {"run": "an earlier table", "seconds": 21.4, "result": "20 orders"}
+ ],
+ "log": "'seconds' is duration_ms, 'cost_usd' total_cost_usd, 'turns' num_turns and 'tokens' the usage of the result that Claude Code prints with --output-format json. The time of the command is from its start to its last line, as recorded"
+}
