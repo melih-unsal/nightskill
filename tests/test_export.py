@@ -127,10 +127,10 @@ def test_the_cli_has_a_subcommand_per_tool(todo, tmp_path) -> None:
     assert "--title" in res.stdout
     res = subprocess.run([sys.executable, str(tmp_path / "todo_cli.py"), "todo_add"], capture_output=True, text=True)
     assert res.returncode == 2 and "--title" in res.stderr
-    # the sandbox is not running: the call fails and says so
+    # no daemon is running, and none may be started: the call fails and says so
     res = subprocess.run([sys.executable, str(tmp_path / "todo_cli.py"), "todo_add", "--title", "x"],
                          capture_output=True, text=True, env={"NIGHTSKILL_SANDBOX_URL": "http://127.0.0.1:9",
-                                                              "PATH": "/usr/bin:/bin", "NIGHTSKILL_POLICY": "off"})
+                                                              "PATH": "/usr/bin:/bin", "NIGHTSKILL_POLICY": "off", "NIGHTSKILL_AUTOSTART": "0"})
     assert res.returncode == 1 and "cannot reach the nightskill sandbox" in res.stderr, res.stderr
 
 
