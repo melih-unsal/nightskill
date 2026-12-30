@@ -166,8 +166,9 @@ def test_a_name_that_was_two_people_is_asked(home) -> None:  # noqa: F811
     a.write_text("Employee,Hours\nM. Holm,11\nAda Park,20\n")
     assert [p["row"] for p in L.look(a, b)["sure"]] == [1, 2]
     L.make(a, b, chosen={}, flow="x", without=[1])
-    names = M.home.read_json(M._folder() / "names.json", {})
-    M.home.write(M._folder() / "names.json", M.json.dumps({k: [*v, "Martin Holm"] for k, v in names.items()}))
+    names = L.Names(a)
+    names.learn("Employee", "holm m", "Martin Holm", [])
+    names.keep()
     seen = L.look(a, b)
     assert [p["row"] for p in seen["sure"]] == [2] and sorted(seen["ask"][0]["others"]) == [["0"], ["1"]]
 
@@ -200,3 +201,36 @@ def test_a_stock_goes_up_and_down(home) -> None:  # noqa: F811
     seen = L.look(a, b)
     assert (seen["jump"], seen["watched"], len(seen["sure"])) == (0, ["Stock"], 2)
     assert found(L.look(a, b, {"pairs": seen["pairs"], "jump": 100})) == {1: "jump", 2: "TB-PIN-003"}, "from nothing there is no per cent"
+
+
+def test_a_name_counts_for_the_list_that_it_was_said_for(home) -> None:  # noqa: F811
+    _, b = files(home, "", PRODUCTS)
+
+    def of(name: str, column: str = "Description", price: str = "26.00") -> tuple[Path, dict]:
+        a = home / name
+        a.write_text(f"{column},Price\nLamp big,{price}\nPine table,91.00\n")
+        return a, L.look(a, b)
+    a, seen = of("Acme prices December 2026.csv")
+    assert found(seen) == {1: "nobody", 2: "Pine table"}
+    L.make(a, b, chosen={"1": ["3"]})
+    _, seen = of("Acme prices January 2027 (1).csv", price="27.00")
+    one = seen["sure"][0]
+    assert one["row"] == 1 and one["why"] == "before" and one["pays"] == ["3"]
+    assert one["learned"]["list"] == "Acme prices December 2026.csv" and one["learned"]["row"] == "Lamp big, 26.00" and one["learned"]["at"][:2] == "20"
+    for other in (of("Globex prices January 2027.csv"), of("Acme prices December 2026.csv", "Packaging")):
+        one = other[1]["ask"][0]
+        assert one["row"] == 1 and one["why"] == "elsewhere" and one["others"][0] == ["3"] and one["learned"]["row"] == "Lamp big, 26.00", "told, and not done"
+    a, seen = of("Globex prices January 2027.csv")
+    L.make(a, b, chosen={"1": ["4"]})
+    assert found(of("Globex prices.csv", price="61.00")[1])[1] == "Steel shelf" and found(of("Acme prices.csv")[1])[1] == "Glass lamp", "two suppliers, two meanings"
+    L.forget(a, one["learned"]["name"], of("Acme prices.csv")[1]["sure"][0]["learned"]["of"])
+    assert of("Acme prices.csv")[1]["ask"][0]["why"] == "elsewhere" and found(of("Globex prices.csv", price="61.00")[1])[1] == "Steel shelf"
+
+
+def test_names_from_before_still_count_for_every_list(home) -> None:  # noqa: F811
+    a, b = files(home, "Description,Price\nLamp big,26.00\nPine table,91.00\n", PRODUCTS)
+    M.home.write(M._folder() / "names.json", M.json.dumps({"big lamp": ["Glass lamp"]}))
+    one = L.look(a, b)["sure"][0]
+    assert one["why"] == "before" and one["pays"] == ["3"] and one["learned"] == {"to": "Glass lamp", "of": "", "name": "big lamp"}
+    L.forget(a, "big lamp", "")
+    assert [p["row"] for p in L.look(a, b)["sure"]] == [2]
