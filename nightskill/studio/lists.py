@@ -435,7 +435,7 @@ def make(first: Path, second: Path, used: dict[str, Any] | None = None, chosen: 
     home.write(M._about(out), json.dumps({"kind": "lists", "list": "", "lines": keys, "rows": rows, "to": to, "aside": aside, "after": M.noted(), "again": again, "from": origin}, ensure_ascii=False))
     if not alone:
         home.write(_known(), json.dumps(names, ensure_ascii=False, indent=1))
-        M.looked(flow, [n.key for n in w["lines"]], keys)
+        M.looked(flow, [n.key for n in w["lines"]], keys, bool(plan))
     return {"path": str(out), "rows": len(rows)}
 
 
@@ -463,11 +463,11 @@ def _new(w: dict[str, Any], plan: dict[str, Any], flow: str) -> list[Row]:
 
 def _typed(w: dict[str, Any], heads: list[list[Any]], columns: dict[str, str], flow: str) -> tuple[set[int], set[int]]:
     """(the rows that went in before, those that may have), also when a column that the flow does not type is another one now."""
-    said = {}
-    for line in w["lines"]:
-        both = [w["right"][line.pays[0]] if line.sure else {}, w["left"][line.row - 1]]
-        said[line.row] = M.typed({h: _safe(both[0 if theirs else 1].get(c, "")) for theirs, c, h in heads}, columns) if line.sure else ""
-    went = M.entered(flow, [n.key for n in w["lines"]], frozenset(said.values()) - {""})
+    def typed(line: Row, i: int) -> str:
+        return M.typed({h: _safe((w["right"][i] if theirs else w["left"][line.row - 1]).get(c, "")) for theirs, c, h in heads}, columns)
+    said, here = {n.row: typed(n, n.pays[0]) if n.sure else "" for n in w["lines"]}, {n.key for n in w["lines"]}
+    ways = {n.row: {typed(n, o[0]) for o in n.others} - {""} for n in w["lines"] if not n.sure}
+    went = M.entered(flow, list(here), frozenset(said.values()).union(*ways.values()) - {""})
     done, maybe = ({e["line"] for e in went if e["status"] == is_} for is_ in ("done", "unsure"))
     room, asked = Counter(said.values()), {n.key for n in w["lines"] if not n.sure}
     room.subtract(e["typed"] for e in went if e["status"] == "done" and e.get("typed") and e["line"] not in asked)
@@ -479,4 +479,6 @@ def _typed(w: dict[str, Any], heads: list[list[Any]], columns: dict[str, str], f
             elif any(e["status"] == "unsure" and e.get("typed") == said[n.row] for e in went):
                 doubt.add(n.row)
             room[said[n.row]] -= 1
-    return before, doubt
+    # One that a person answered, and that is written in another way now: the same values went into one of those that fit.
+    old = {e["typed"] for e in went if e["status"] == "done" and e.get("typed") and e["line"] not in here}
+    return before | {row for row, of in ways.items() if of & old and row not in doubt}, doubt

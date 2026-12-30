@@ -372,7 +372,7 @@ def make(bank: Path, invoices: Path, used: dict[str, dict[str, str]] | None, cho
     home.write(_about(out), json.dumps({"list": _list(invoices), "lines": keys, "rows": rows, "after": noted(), "from": origin}, ensure_ascii=False))
     if not alone:
         home.write(_folder() / "payers.json", json.dumps(payers, ensure_ascii=False, indent=1))
-        looked(flow, [n.key for n in w["lines"]], keys)
+        looked(flow, [n.key for n in w["lines"]], keys, gone is not None)
     return {"path": str(out), "rows": len(rows)}
 
 
@@ -434,11 +434,11 @@ def left(flow: str) -> set[str]:
     return set(home.read_json(_waits(), {}).get(flow, {}).get("left", []))
 
 
-def looked(flow: str, all_: list[str], took: list[str]) -> None:
-    """A person saw all of these rows and took some of them."""
+def looked(flow: str, all_: list[str], took: list[str], none: bool = False) -> None:
+    """A person saw all of these rows and took some of them. `none`: it was all that waited, also when the list is another one by now."""
     every = home.read_json(_waits(), {})
     now = every.get(flow, {})
-    every[flow] = {"wait": [k for k in now.get("wait", []) if k not in all_], "left": [*(k for k in now.get("left", []) if k not in all_), *(k for k in dict.fromkeys(all_) if k not in took)]}
+    every[flow] = {"wait": [k for k in now.get("wait", []) if k not in all_ and not none], "left": [*(k for k in now.get("left", []) if k not in all_), *(k for k in dict.fromkeys(all_) if k not in took)]}
     home.write(_waits(), json.dumps(every))
 
 
