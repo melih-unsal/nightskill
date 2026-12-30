@@ -39,4 +39,4 @@ x11vnc -display "$DISPLAY" -rfbport $((5900 + i)) -shared -forever -nopw -quiet 
 websockify --web /usr/share/novnc $((6080 + i)) "localhost:$((5900 + i))" >/tmp/novnc$i.log 2>&1 &
 
 cd /opt/nightskill
-exec /opt/venv/bin/python -m nightskill.sandbox.daemon --slot "$i" --port $((7000 + i))
+exec /opt/venv/bin/python -m nightskill.sandbox.daemon --slot "$i" --host 0.0.0.0 --port $((7000 + i))

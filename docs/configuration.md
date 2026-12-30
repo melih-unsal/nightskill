@@ -13,6 +13,8 @@ Everything is documented in [`.env.example`](https://github.com/melih-unsal/nigh
 | `NIGHTSKILL_DESKTOP_SLOTS` | `2` | desktops in the sandbox container |
 | `NIGHTSKILL_EXTRA_SLOTS` | empty | Windows and macOS daemons, `name=url` pairs separated by commas |
 | `NIGHTSKILL_DAEMON_TOKEN` | empty | shared token for those daemons (`X-Nightskill-Token`) |
+| `NIGHTSKILL_ALLOWED_HOSTS` | empty | names by which the daemon and the API may be asked, besides an address, `localhost` and names of your own network. For a server behind a domain name |
+| `NIGHTSKILL_BIND` | `127.0.0.1` | the address on which `docker compose` serves the UI, the API, Langfuse and Grafana. They have no login of their own, so `0.0.0.0` is for a network you trust |
 | `NIGHTSKILL_AUTOSTART` | `1` | `0`: the learned tools never start a daemon themselves (set it in the MCP server's environment) |
 | `NIGHTSKILL_AUTO_UPDATE` | `1` | `0`: learned apps keep the runtime they were made with after an update of nightskill |
 | `NIGHTSKILL_MAX_RUN_USD` | `0.50` | budget per run |
