@@ -145,8 +145,13 @@ change the number, or switch it off, under **Ask me about a big change of**. Pri
 
 It makes a normal table of it. You see it, try the first row, and run the rest. What was there before, such as the old price, is in the table under the name of
 its file, and the app never chooses it for a field by itself. A row that this flow entered is left out when next week's list has it too, unless you switch on **Enter them once more**. One that
-was being entered when the computer went off is asked about. When you choose once who "M. Holm" is, the app knows it the next time, in payments too. If you choose somebody
-else for the same name later, it can mean both, and you are asked each time.
+was being entered when the computer went off is asked about.
+
+**Names you chose.** When you choose once who "M. Holm" is, the app knows it the next time that this list comes. It counts for lists with the same file name but for the
+date in it, such as `Acme prices December.csv` and `Acme prices January.csv`, and for the same column. In the list of another supplier the app shows you that choice and asks, because
+the same words can mean another thing there. Under **Sure**, each such row says which choice it comes from: the day, the file and the row. **Forget this name** takes it back. If you choose
+somebody else for the same name in the same list later, it can mean both, and you are asked each time. Give the lists of two suppliers different file names. What you chose before version 1.0.23 counts for every list until you forget it, and so does who paid for whom
+among payments.
 
 Both lists stay on your computer, and no AI sees them. Sure is not always right: when a list has the number of another row, and nothing else in it says so, nobody can tell.
 
@@ -156,6 +161,7 @@ Match the lists once and make the table. Then open **Schedule** and choose the t
 that are new and sure, and leaves the others to you:
 
 - **Rows that wait for you** stands on the flow, and the computer shows a message when there are new ones. **Look at them** opens the two lists where a person has to choose. **Leave them out** and the app does not ask about these rows again.
+- **It stops when a list looks strange.** When more than 20% of the new rows do not fit, and at least 5 of them, nothing of the list goes in, not even the rows that are sure: maybe a column moved, or the prices are for a whole pack. You see how many rows it was. Look at them and make the table yourself, leave them out, or save a better list: then the app goes on by itself. Rows that your second list does not have do not count for this.
 - When nobody looks for two days, the computer says it again, and then every two days. The flow shows since when the first row waits.
 - Save the new lists under the same names in the same folder. A file that is not there, or that has lost a column, is told as a run that did not work.
 - What went in before does not go in again, also when a column that the flow does not use, such as a status, has changed. A price that changed goes in. Rows that you took out stay out.
