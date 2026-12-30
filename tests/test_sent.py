@@ -176,3 +176,16 @@ async def test_a_payment_that_did_not_arrive_is_never_called_done(optimist, amou
         await s.stop()
         await runner.close()
         server.shutdown()
+
+
+def test_a_job_without_a_description_is_read_again_and_a_damaged_file_stops_no_other(tmp_path, monkeypatch) -> None:
+    from nightskill import jobs
+    monkeypatch.setattr(jobs, "path", lambda name: tmp_path / f"{name}.yaml")
+    monkeypatch.setattr(jobs, "names", lambda: sorted(f.stem for f in tmp_path.glob("*.yaml")))
+    job = web_job.WebJob("mail", "", "a.test", ["await page.goto('http://a.test/');"])
+    web_job.save(job)
+    assert web_job.load("mail") == job
+    (tmp_path / "broken.yaml").write_text("kind: web\nname: broken\n", encoding="utf-8")
+    assert web_job.names() == ["mail"]
+    with pytest.raises(web_job.WebJobError, match="is not a job"):
+        web_job.load("broken")

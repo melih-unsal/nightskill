@@ -90,7 +90,8 @@ class WebJob:
 
 
 def from_dict(data: dict[str, Any]) -> WebJob:
-    return WebJob(**{k: v for k, v in data.items() if k in WebJob.__dataclass_fields__})
+    # `as_dict` leaves out what is empty, and a description may be.
+    return WebJob(**{"description": "", **{k: v for k, v in data.items() if k in WebJob.__dataclass_fields__}})
 
 
 def items(value: Any, name: str = "") -> list[str]:
@@ -949,7 +950,11 @@ def rows(headless: bool = True, model: bool = False, compare: bool = False) -> N
 def names() -> list[str]:
     from nightskill import jobs
 
-    return [n for n in jobs.names() if load(n)]
+    out = []
+    for n in jobs.names():
+        with contextlib.suppress(WebJobError):  # one damaged file does not stop the others; `load` says what is wrong with it
+            out += [n] if load(n) else []
+    return out
 
 
 def command(job: WebJob, given: dict[str, Any] | None = None) -> str:
