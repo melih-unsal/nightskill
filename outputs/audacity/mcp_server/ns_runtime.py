@@ -2022,6 +2022,16 @@ def sets_at_once(window: str) -> bool:
     return bool(fields) and not any("button" in e["role"] and _WAITS.match((e.get("name") or "").strip()) for e in controls)
 
 
+def is_a_document(window: str) -> bool:
+    """Whether a new window is another document and no question: it has menus of its own (File, Edit), which no dialog has.
+    "New" in Gnumeric and LibreOffice opens one, and it is what the tool was asked for."""
+    try:
+        menus = {e.get("name") for e in snapshot().get("elements", []) if e.get("window") == window and e["role"] == "menu"}
+    except Exception:  # noqa: BLE001 - then it counts as one that waits
+        return False
+    return len(menus - {None, ""}) >= 3
+
+
 def _said(window: str, spec: dict[str, Any]) -> str:
     """What the message box a tool that acts ended at says, else "". HomeBank answers a payee that is there already with
     an "Error" box: it was closed as if it were the list the tool had opened, and the call reported success."""
@@ -2234,6 +2244,8 @@ def check_done(spec: dict[str, Any], before: tuple[list[str], str] | None, files
     deadline = time.monotonic() + WINDOW_WAIT
     window = waited = left_open(before)
     if window and _bare(window) in _closed_by and not files and only_looked(spec) and not _said(window, spec) and close_opened(before):
+        return False
+    if window and is_a_document(window):
         return False
     while window and time.monotonic() < deadline:
         time.sleep(0.3)

@@ -6,7 +6,7 @@ none is running on this computer. Run it with:
 
     python server.py
 
-Generated from run taught-run_simulations on 2026-12-24. Do not edit by hand: re-run
+Generated from run openrocket-12212330-fa1c on 2026-12-24. Do not edit by hand: re-run
 `nightskill generate openrocket` instead.
 """
 

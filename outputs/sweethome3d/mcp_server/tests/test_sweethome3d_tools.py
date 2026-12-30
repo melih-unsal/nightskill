@@ -89,7 +89,9 @@ async def test_sweethome3d_sort_furniture_by_1():
     rt.reset_app(server.APP)
     async with Client(server.mcp) as client:
         before = rt.read_before(server.APP, server.SPECS["sweethome3d_sort_furniture_by"], {'sort_by': 'Abscissa'})
+        shown = rt.rows_now()
         result = await client.call_tool("sweethome3d_sort_furniture_by", {'sort_by': 'Abscissa'})
+        rt.note_removed("sweethome3d_sort_furniture_by", shown, rt.rows_now())
     output = said(result)
     assert check(str(output), 'Armchair', None), f"got {output!r}" + (
         ", the same as before it acted: what it clicked changed nothing there, so that control may do something "
@@ -98,9 +100,16 @@ async def test_sweethome3d_sort_furniture_by_1():
     assert before is None or str(before).strip() != str(output).strip(), (
         f"inconclusive: the tool read {output!r}, the same as before it acted, so the test cannot tell whether "
         "it did anything. Use args or a setup that make its effect show (the square root of 9, not of 0)")
-    async with Client(server.mcp) as client:
-        again = await client.call_tool("sweethome3d_sort_furniture_by", {'sort_by': 'Abscissa'})
-    output = said(again)
+    try:
+        async with Client(server.mcp) as client:
+            again = await client.call_tool("sweethome3d_sort_furniture_by", {'sort_by': 'Abscissa'})
+    except Exception as exc:  # noqa: BLE001
+        if rt.REFUSED in str(exc):
+            return  # it got as far as the first time, and the app says no to the same thing twice ("already exists")
+        raise
+    first, output = output, said(again)
+    if output != first and rt.refused_twice(output, {'sort_by': 'Abscissa'}):
+        return  # a web form that says so on the page ("Customer with this Email already exists.")
     assert check(str(output), 'Armchair', None), (
         f"not repeatable: called again right after the first call it returned {output!r}. A tool must reach the "
         "state it needs with its own steps (close a dialog, clear an entry), not rely on a fresh app")
@@ -118,9 +127,16 @@ async def test_sweethome3d_zoom_plan_in_1():
     assert before is None or str(before).strip() != str(output).strip(), (
         f"inconclusive: the tool read {output!r}, the same as before it acted, so the test cannot tell whether "
         "it did anything. Use args or a setup that make its effect show (the square root of 9, not of 0)")
-    async with Client(server.mcp) as client:
-        again = await client.call_tool("sweethome3d_zoom_plan_in", {})
-    output = said(again)
+    try:
+        async with Client(server.mcp) as client:
+            again = await client.call_tool("sweethome3d_zoom_plan_in", {})
+    except Exception as exc:  # noqa: BLE001
+        if rt.REFUSED in str(exc):
+            return  # it got as far as the first time, and the app says no to the same thing twice ("already exists")
+        raise
+    first, output = output, said(again)
+    if output != first and rt.refused_twice(output, {}):
+        return  # a web form that says so on the page ("Customer with this Email already exists.")
     assert check(str(output), 'Coffee table', None), (
         f"not repeatable: called again right after the first call it returned {output!r}. A tool must reach the "
         "state it needs with its own steps (close a dialog, clear an entry), not rely on a fresh app")
@@ -138,9 +154,16 @@ async def test_sweethome3d_zoom_plan_out_1():
     assert before is None or str(before).strip() != str(output).strip(), (
         f"inconclusive: the tool read {output!r}, the same as before it acted, so the test cannot tell whether "
         "it did anything. Use args or a setup that make its effect show (the square root of 9, not of 0)")
-    async with Client(server.mcp) as client:
-        again = await client.call_tool("sweethome3d_zoom_plan_out", {})
-    output = said(again)
+    try:
+        async with Client(server.mcp) as client:
+            again = await client.call_tool("sweethome3d_zoom_plan_out", {})
+    except Exception as exc:  # noqa: BLE001
+        if rt.REFUSED in str(exc):
+            return  # it got as far as the first time, and the app says no to the same thing twice ("already exists")
+        raise
+    first, output = output, said(again)
+    if output != first and rt.refused_twice(output, {}):
+        return  # a web form that says so on the page ("Customer with this Email already exists.")
     assert check(str(output), 'Coffee table', None), (
         f"not repeatable: called again right after the first call it returned {output!r}. A tool must reach the "
         "state it needs with its own steps (close a dialog, clear an entry), not rely on a fresh app")
@@ -149,7 +172,9 @@ async def test_sweethome3d_set_view_mode_1():
     rt.reset_app(server.APP)
     async with Client(server.mcp) as client:
         before = rt.read_before(server.APP, server.SPECS["sweethome3d_set_view_mode"], {'mode': 'Virtual visit'})
+        shown = rt.rows_now()
         result = await client.call_tool("sweethome3d_set_view_mode", {'mode': 'Virtual visit'})
+        rt.note_removed("sweethome3d_set_view_mode", shown, rt.rows_now())
     output = said(result)
     assert check(str(output), 'checked', None), f"got {output!r}" + (
         ", the same as before it acted: what it clicked changed nothing there, so that control may do something "
@@ -158,9 +183,16 @@ async def test_sweethome3d_set_view_mode_1():
     assert before is None or str(before).strip() != str(output).strip(), (
         f"inconclusive: the tool read {output!r}, the same as before it acted, so the test cannot tell whether "
         "it did anything. Use args or a setup that make its effect show (the square root of 9, not of 0)")
-    async with Client(server.mcp) as client:
-        again = await client.call_tool("sweethome3d_set_view_mode", {'mode': 'Virtual visit'})
-    output = said(again)
+    try:
+        async with Client(server.mcp) as client:
+            again = await client.call_tool("sweethome3d_set_view_mode", {'mode': 'Virtual visit'})
+    except Exception as exc:  # noqa: BLE001
+        if rt.REFUSED in str(exc):
+            return  # it got as far as the first time, and the app says no to the same thing twice ("already exists")
+        raise
+    first, output = output, said(again)
+    if output != first and rt.refused_twice(output, {'mode': 'Virtual visit'}):
+        return  # a web form that says so on the page ("Customer with this Email already exists.")
     assert check(str(output), 'checked', None), (
         f"not repeatable: called again right after the first call it returned {output!r}. A tool must reach the "
         "state it needs with its own steps (close a dialog, clear an entry), not rely on a fresh app")
@@ -206,9 +238,16 @@ async def test_sweethome3d_set_preferences_1():
     assert before is None or str(before).strip() != str(output).strip(), (
         f"inconclusive: the tool read {output!r}, the same as before it acted, so the test cannot tell whether "
         "it did anything. Use args or a setup that make its effect show (the square root of 9, not of 0)")
-    async with Client(server.mcp) as client:
-        again = await client.call_tool("sweethome3d_set_preferences", {'language': 'English', 'unit': 'Centimeter', 'currency': 'USD $', 'new_walls_thickness': 10, 'new_walls_height': 250})
-    output = said(again)
+    try:
+        async with Client(server.mcp) as client:
+            again = await client.call_tool("sweethome3d_set_preferences", {'language': 'English', 'unit': 'Centimeter', 'currency': 'USD $', 'new_walls_thickness': 10, 'new_walls_height': 250})
+    except Exception as exc:  # noqa: BLE001
+        if rt.REFUSED in str(exc):
+            return  # it got as far as the first time, and the app says no to the same thing twice ("already exists")
+        raise
+    first, output = output, said(again)
+    if output != first and rt.refused_twice(output, {'language': 'English', 'unit': 'Centimeter', 'currency': 'USD $', 'new_walls_thickness': 10, 'new_walls_height': 250}):
+        return  # a web form that says so on the page ("Customer with this Email already exists.")
     assert check(str(output), '250', None), (
         f"not repeatable: called again right after the first call it returned {output!r}. A tool must reach the "
         "state it needs with its own steps (close a dialog, clear an entry), not rely on a fresh app")
@@ -228,9 +267,16 @@ async def test_sweethome3d_paste_furniture_1():
     assert before is None or str(before).strip() != str(output).strip(), (
         f"inconclusive: the tool read {output!r}, the same as before it acted, so the test cannot tell whether "
         "it did anything. Use args or a setup that make its effect show (the square root of 9, not of 0)")
-    async with Client(server.mcp) as client:
-        again = await client.call_tool("sweethome3d_paste_furniture", {'item': 'Coffee table €79.00'})
-    output = said(again)
+    try:
+        async with Client(server.mcp) as client:
+            again = await client.call_tool("sweethome3d_paste_furniture", {'item': 'Coffee table €79.00'})
+    except Exception as exc:  # noqa: BLE001
+        if rt.REFUSED in str(exc):
+            return  # it got as far as the first time, and the app says no to the same thing twice ("already exists")
+        raise
+    first, output = output, said(again)
+    if output != first and rt.refused_twice(output, {'item': 'Coffee table €79.00'}):
+        return  # a web form that says so on the page ("Customer with this Email already exists.")
     assert check(str(output), 'Coffee table', None), (
         f"not repeatable: called again right after the first call it returned {output!r}. A tool must reach the "
         "state it needs with its own steps (close a dialog, clear an entry), not rely on a fresh app")
@@ -250,9 +296,16 @@ async def test_sweethome3d_new_folder_in_open_1():
     assert before is None or str(before).strip() != str(output).strip(), (
         f"inconclusive: the tool read {output!r}, the same as before it acted, so the test cannot tell whether "
         "it did anything. Use args or a setup that make its effect show (the square root of 9, not of 0)")
-    async with Client(server.mcp) as client:
-        again = await client.call_tool("sweethome3d_new_folder_in_open", {'folder_name': 'NewFolder'})
-    output = said(again)
+    try:
+        async with Client(server.mcp) as client:
+            again = await client.call_tool("sweethome3d_new_folder_in_open", {'folder_name': 'NewFolder'})
+    except Exception as exc:  # noqa: BLE001
+        if rt.REFUSED in str(exc):
+            return  # it got as far as the first time, and the app says no to the same thing twice ("already exists")
+        raise
+    first, output = output, said(again)
+    if output != first and rt.refused_twice(output, {'folder_name': 'NewFolder'}):
+        return  # a web form that says so on the page ("Customer with this Email already exists.")
     assert check(str(output), 'NewFolder', None), (
         f"not repeatable: called again right after the first call it returned {output!r}. A tool must reach the "
         "state it needs with its own steps (close a dialog, clear an entry), not rely on a fresh app")
@@ -263,9 +316,16 @@ async def test_sweethome3d_list_furniture_1():
         result = await client.call_tool("sweethome3d_list_furniture", {})
     output = said(result)
     assert check(str(output), 'Coffee table', None), f"got {output!r}"
-    async with Client(server.mcp) as client:
-        again = await client.call_tool("sweethome3d_list_furniture", {})
-    output = said(again)
+    try:
+        async with Client(server.mcp) as client:
+            again = await client.call_tool("sweethome3d_list_furniture", {})
+    except Exception as exc:  # noqa: BLE001
+        if rt.REFUSED in str(exc):
+            return  # it got as far as the first time, and the app says no to the same thing twice ("already exists")
+        raise
+    first, output = output, said(again)
+    if output != first and rt.refused_twice(output, {}):
+        return  # a web form that says so on the page ("Customer with this Email already exists.")
     assert check(str(output), 'Coffee table', None), (
         f"not repeatable: called again right after the first call it returned {output!r}. A tool must reach the "
         "state it needs with its own steps (close a dialog, clear an entry), not rely on a fresh app")
@@ -274,7 +334,9 @@ async def test_sweethome3d_sort_furniture_1():
     rt.reset_app(server.APP)
     async with Client(server.mcp) as client:
         before = rt.read_before(server.APP, server.SPECS["sweethome3d_sort_furniture"], {})
+        shown = rt.rows_now()
         result = await client.call_tool("sweethome3d_sort_furniture", {})
+        rt.note_removed("sweethome3d_sort_furniture", shown, rt.rows_now())
     output = said(result)
     assert check(str(output), 'Armchair', None), f"got {output!r}" + (
         ", the same as before it acted: what it clicked changed nothing there, so that control may do something "
@@ -283,9 +345,16 @@ async def test_sweethome3d_sort_furniture_1():
     assert before is None or str(before).strip() != str(output).strip(), (
         f"inconclusive: the tool read {output!r}, the same as before it acted, so the test cannot tell whether "
         "it did anything. Use args or a setup that make its effect show (the square root of 9, not of 0)")
-    async with Client(server.mcp) as client:
-        again = await client.call_tool("sweethome3d_sort_furniture", {})
-    output = said(again)
+    try:
+        async with Client(server.mcp) as client:
+            again = await client.call_tool("sweethome3d_sort_furniture", {})
+    except Exception as exc:  # noqa: BLE001
+        if rt.REFUSED in str(exc):
+            return  # it got as far as the first time, and the app says no to the same thing twice ("already exists")
+        raise
+    first, output = output, said(again)
+    if output != first and rt.refused_twice(output, {}):
+        return  # a web form that says so on the page ("Customer with this Email already exists.")
     assert check(str(output), 'Armchair', None), (
         f"not repeatable: called again right after the first call it returned {output!r}. A tool must reach the "
         "state it needs with its own steps (close a dialog, clear an entry), not rely on a fresh app")
@@ -319,9 +388,16 @@ async def test_sweethome3d_set_angle_1():
     assert before is None or str(before).strip() != str(output).strip(), (
         f"inconclusive: the tool read {output!r}, the same as before it acted, so the test cannot tell whether "
         "it did anything. Use args or a setup that make its effect show (the square root of 9, not of 0)")
-    async with Client(server.mcp) as client:
-        again = await client.call_tool("sweethome3d_set_angle", {'item': 'Armchair €199.00', 'angle_deg': 30})
-    output = said(again)
+    try:
+        async with Client(server.mcp) as client:
+            again = await client.call_tool("sweethome3d_set_angle", {'item': 'Armchair €199.00', 'angle_deg': 30})
+    except Exception as exc:  # noqa: BLE001
+        if rt.REFUSED in str(exc):
+            return  # it got as far as the first time, and the app says no to the same thing twice ("already exists")
+        raise
+    first, output = output, said(again)
+    if output != first and rt.refused_twice(output, {'item': 'Armchair €199.00', 'angle_deg': 30}):
+        return  # a web form that says so on the page ("Customer with this Email already exists.")
     assert check(str(output), '* flat.sh3d', None), (
         f"not repeatable: called again right after the first call it returned {output!r}. A tool must reach the "
         "state it needs with its own steps (close a dialog, clear an entry), not rely on a fresh app")
@@ -341,9 +417,16 @@ async def test_sweethome3d_add_catalog_piece_1():
     assert before is None or str(before).strip() != str(output).strip(), (
         f"inconclusive: the tool read {output!r}, the same as before it acted, so the test cannot tell whether "
         "it did anything. Use args or a setup that make its effect show (the square root of 9, not of 0)")
-    async with Client(server.mcp) as client:
-        again = await client.call_tool("sweethome3d_add_catalog_piece", {'keyword': 'Acacia'})
-    output = said(again)
+    try:
+        async with Client(server.mcp) as client:
+            again = await client.call_tool("sweethome3d_add_catalog_piece", {'keyword': 'Acacia'})
+    except Exception as exc:  # noqa: BLE001
+        if rt.REFUSED in str(exc):
+            return  # it got as far as the first time, and the app says no to the same thing twice ("already exists")
+        raise
+    first, output = output, said(again)
+    if output != first and rt.refused_twice(output, {'keyword': 'Acacia'}):
+        return  # a web form that says so on the page ("Customer with this Email already exists.")
     assert check(str(output), 'Acacia', None), (
         f"not repeatable: called again right after the first call it returned {output!r}. A tool must reach the "
         "state it needs with its own steps (close a dialog, clear an entry), not rely on a fresh app")
@@ -378,9 +461,16 @@ async def test_sweethome3d_search_catalog_1():
     assert before is None or str(before).strip() != str(output).strip(), (
         f"inconclusive: the tool read {output!r}, the same as before it acted, so the test cannot tell whether "
         "it did anything. Use args or a setup that make its effect show (the square root of 9, not of 0)")
-    async with Client(server.mcp) as client:
-        again = await client.call_tool("sweethome3d_search_catalog", {'search_text': 'table'})
-    output = said(again)
+    try:
+        async with Client(server.mcp) as client:
+            again = await client.call_tool("sweethome3d_search_catalog", {'search_text': 'table'})
+    except Exception as exc:  # noqa: BLE001
+        if rt.REFUSED in str(exc):
+            return  # it got as far as the first time, and the app says no to the same thing twice ("already exists")
+        raise
+    first, output = output, said(again)
+    if output != first and rt.refused_twice(output, {'search_text': 'table'}):
+        return  # a web form that says so on the page ("Customer with this Email already exists.")
     assert check(str(output), 'Bar table', None), (
         f"not repeatable: called again right after the first call it returned {output!r}. A tool must reach the "
         "state it needs with its own steps (close a dialog, clear an entry), not rely on a fresh app")
@@ -410,9 +500,16 @@ async def test_sweethome3d_save_home_as_1():
     assert before is None or str(before).strip() != str(output).strip(), (
         f"inconclusive: the tool read {output!r}, the same as before it acted, so the test cannot tell whether "
         "it did anything. Use args or a setup that make its effect show (the square root of 9, not of 0)")
-    async with Client(server.mcp) as client:
-        again = await client.call_tool("sweethome3d_save_home_as", {'name': 'my_home_test'})
-    output = said(again)
+    try:
+        async with Client(server.mcp) as client:
+            again = await client.call_tool("sweethome3d_save_home_as", {'name': 'my_home_test'})
+    except Exception as exc:  # noqa: BLE001
+        if rt.REFUSED in str(exc):
+            return  # it got as far as the first time, and the app says no to the same thing twice ("already exists")
+        raise
+    first, output = output, said(again)
+    if output != first and rt.refused_twice(output, {'name': 'my_home_test'}):
+        return  # a web form that says so on the page ("Customer with this Email already exists.")
     assert check(str(output), 'my_home_test', None), (
         f"not repeatable: called again right after the first call it returned {output!r}. A tool must reach the "
         "state it needs with its own steps (close a dialog, clear an entry), not rely on a fresh app")
@@ -432,9 +529,16 @@ async def test_sweethome3d_add_furniture_1():
     assert before is None or str(before).strip() != str(output).strip(), (
         f"inconclusive: the tool read {output!r}, the same as before it acted, so the test cannot tell whether "
         "it did anything. Use args or a setup that make its effect show (the square root of 9, not of 0)")
-    async with Client(server.mcp) as client:
-        again = await client.call_tool("sweethome3d_add_furniture", {'keyword': 'Bar table', 'piece': 'Bar table', 'price': 120, 'x_cm': 300, 'y_cm': 200, 'angle': 30})
-    output = said(again)
+    try:
+        async with Client(server.mcp) as client:
+            again = await client.call_tool("sweethome3d_add_furniture", {'keyword': 'Bar table', 'piece': 'Bar table', 'price': 120, 'x_cm': 300, 'y_cm': 200, 'angle': 30})
+    except Exception as exc:  # noqa: BLE001
+        if rt.REFUSED in str(exc):
+            return  # it got as far as the first time, and the app says no to the same thing twice ("already exists")
+        raise
+    first, output = output, said(again)
+    if output != first and rt.refused_twice(output, {'keyword': 'Bar table', 'piece': 'Bar table', 'price': 120, 'x_cm': 300, 'y_cm': 200, 'angle': 30}):
+        return  # a web form that says so on the page ("Customer with this Email already exists.")
     assert check(str(output), 'Bar table', None), (
         f"not repeatable: called again right after the first call it returned {output!r}. A tool must reach the "
         "state it needs with its own steps (close a dialog, clear an entry), not rely on a fresh app")

@@ -6,7 +6,7 @@ none is running on this computer. Run it with:
 
     python server.py
 
-Generated from run taught-set_layout on 2026-12-24. Do not edit by hand: re-run
+Generated from run libreoffice-impress on 2026-12-24. Do not edit by hand: re-run
 `nightskill generate libreoffice-impress` instead.
 """
 

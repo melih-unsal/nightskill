@@ -583,7 +583,9 @@ async def test_openrocket_set_motor_1():
     rt.reset_app(server.APP)
     async with Client(server.mcp) as client:
         before = rt.read_before(server.APP, server.SPECS["openrocket_set_motor"], {'motor': '[B4-4]'})
+        shown = rt.rows_now()
         result = await client.call_tool("openrocket_set_motor", {'motor': '[B4-4]'})
+        rt.note_removed("openrocket_set_motor", shown, rt.rows_now())
     output = said(result)
     assert check(str(output), 'B4-4', None), f"got {output!r}" + (
         ", the same as before it acted: what it clicked changed nothing there, so that control may do something "

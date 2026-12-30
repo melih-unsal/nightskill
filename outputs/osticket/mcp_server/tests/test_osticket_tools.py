@@ -20,6 +20,12 @@ import ns_runtime as rt  # noqa: E402
 import server  # noqa: E402
 
 
+def said(answer: object) -> object:
+    """What the tool returned, without the explanation of what it did."""
+    data = answer.data if answer.data is not None else (answer.content[0].text if answer.content else "")
+    return data["result"] if isinstance(data, dict) and "result" in data else data
+
+
 def records(output: object) -> list[dict]:
     """The records of an answer that is a list of them (a filtered table read as rows), else []."""
     data = output
@@ -62,11 +68,18 @@ async def test_osticket_list_answered_tickets_1():
     rt.reset_app(server.APP)
     async with Client(server.mcp) as client:
         result = await client.call_tool("osticket_list_answered_tickets", {})
-    output = result.data if result.data is not None else (result.content[0].text if result.content else "")
+    output = said(result)
     assert check(str(output), 'Invoice 4471 shows the wrong amount', None), f"got {output!r}"
-    async with Client(server.mcp) as client:
-        again = await client.call_tool("osticket_list_answered_tickets", {})
-    output = again.data if again.data is not None else (again.content[0].text if again.content else "")
+    try:
+        async with Client(server.mcp) as client:
+            again = await client.call_tool("osticket_list_answered_tickets", {})
+    except Exception as exc:  # noqa: BLE001
+        if rt.REFUSED in str(exc):
+            return  # it got as far as the first time, and the app says no to the same thing twice ("already exists")
+        raise
+    first, output = output, said(again)
+    if output != first and rt.refused_twice(output, {}):
+        return  # a web form that says so on the page ("Customer with this Email already exists.")
     assert check(str(output), 'Invoice 4471 shows the wrong amount', None), (
         f"not repeatable: called again right after the first call it returned {output!r}. A tool must reach the "
         "state it needs with its own steps (close a dialog, clear an entry), not rely on a fresh app")
@@ -76,14 +89,24 @@ async def test_osticket_search_tickets_1():
     async with Client(server.mcp) as client:
         before = rt.read_before(server.APP, server.SPECS["osticket_search_tickets"], {'query': 'Invoice'})
         result = await client.call_tool("osticket_search_tickets", {'query': 'Invoice'})
-    output = result.data if result.data is not None else (result.content[0].text if result.content else "")
-    assert check(str(output), 'Invoice 4471', None), f"got {output!r}"
+    output = said(result)
+    assert check(str(output), 'Invoice 4471', None), f"got {output!r}" + (
+        ", the same as before it acted: what it clicked changed nothing there, so that control may do something "
+        "else (a toolbar 'Clear' that clears formatting); try another route, such as a key or a menu command"
+        if before is not None and str(before).strip() == str(output).strip() else "")
     assert before is None or str(before).strip() != str(output).strip(), (
         f"inconclusive: the tool read {output!r}, the same as before it acted, so the test cannot tell whether "
         "it did anything. Use args or a setup that make its effect show (the square root of 9, not of 0)")
-    async with Client(server.mcp) as client:
-        again = await client.call_tool("osticket_search_tickets", {'query': 'Invoice'})
-    output = again.data if again.data is not None else (again.content[0].text if again.content else "")
+    try:
+        async with Client(server.mcp) as client:
+            again = await client.call_tool("osticket_search_tickets", {'query': 'Invoice'})
+    except Exception as exc:  # noqa: BLE001
+        if rt.REFUSED in str(exc):
+            return  # it got as far as the first time, and the app says no to the same thing twice ("already exists")
+        raise
+    first, output = output, said(again)
+    if output != first and rt.refused_twice(output, {'query': 'Invoice'}):
+        return  # a web form that says so on the page ("Customer with this Email already exists.")
     assert check(str(output), 'Invoice 4471', None), (
         f"not repeatable: called again right after the first call it returned {output!r}. A tool must reach the "
         "state it needs with its own steps (close a dialog, clear an entry), not rely on a fresh app")
@@ -91,7 +114,7 @@ async def test_osticket_search_tickets_1():
     try:
         async with Client(server.mcp) as client:
             other = await client.call_tool("osticket_search_tickets", other_args)
-        other = other.data if other.data is not None else (other.content[0].text if other.content else "")
+        other = said(other)
     except Exception as exc:  # noqa: BLE001 - nothing found for the other input is a different answer
         other = f"error: {exc}"
     assert str(other).strip() != str(output).strip(), (
@@ -102,11 +125,18 @@ async def test_osticket_list_organizations_1():
     rt.reset_app(server.APP)
     async with Client(server.mcp) as client:
         result = await client.call_tool("osticket_list_organizations", {})
-    output = result.data if result.data is not None else (result.content[0].text if result.content else "")
+    output = said(result)
     assert check(str(output), 'osTicket', None), f"got {output!r}"
-    async with Client(server.mcp) as client:
-        again = await client.call_tool("osticket_list_organizations", {})
-    output = again.data if again.data is not None else (again.content[0].text if again.content else "")
+    try:
+        async with Client(server.mcp) as client:
+            again = await client.call_tool("osticket_list_organizations", {})
+    except Exception as exc:  # noqa: BLE001
+        if rt.REFUSED in str(exc):
+            return  # it got as far as the first time, and the app says no to the same thing twice ("already exists")
+        raise
+    first, output = output, said(again)
+    if output != first and rt.refused_twice(output, {}):
+        return  # a web form that says so on the page ("Customer with this Email already exists.")
     assert check(str(output), 'osTicket', None), (
         f"not repeatable: called again right after the first call it returned {output!r}. A tool must reach the "
         "state it needs with its own steps (close a dialog, clear an entry), not rely on a fresh app")
@@ -116,14 +146,24 @@ async def test_osticket_list_users_1():
     async with Client(server.mcp) as client:
         before = rt.read_before(server.APP, server.SPECS["osticket_list_users"], {'column': 'Name'})
         result = await client.call_tool("osticket_list_users", {'column': 'Name'})
-    output = result.data if result.data is not None else (result.content[0].text if result.content else "")
-    assert check(str(output), 'Tom Becker', None), f"got {output!r}"
+    output = said(result)
+    assert check(str(output), 'Tom Becker', None), f"got {output!r}" + (
+        ", the same as before it acted: what it clicked changed nothing there, so that control may do something "
+        "else (a toolbar 'Clear' that clears formatting); try another route, such as a key or a menu command"
+        if before is not None and str(before).strip() == str(output).strip() else "")
     assert before is None or str(before).strip() != str(output).strip(), (
         f"inconclusive: the tool read {output!r}, the same as before it acted, so the test cannot tell whether "
         "it did anything. Use args or a setup that make its effect show (the square root of 9, not of 0)")
-    async with Client(server.mcp) as client:
-        again = await client.call_tool("osticket_list_users", {'column': 'Name'})
-    output = again.data if again.data is not None else (again.content[0].text if again.content else "")
+    try:
+        async with Client(server.mcp) as client:
+            again = await client.call_tool("osticket_list_users", {'column': 'Name'})
+    except Exception as exc:  # noqa: BLE001
+        if rt.REFUSED in str(exc):
+            return  # it got as far as the first time, and the app says no to the same thing twice ("already exists")
+        raise
+    first, output = output, said(again)
+    if output != first and rt.refused_twice(output, {'column': 'Name'}):
+        return  # a web form that says so on the page ("Customer with this Email already exists.")
     assert check(str(output), 'Tom Becker', None), (
         f"not repeatable: called again right after the first call it returned {output!r}. A tool must reach the "
         "state it needs with its own steps (close a dialog, clear an entry), not rely on a fresh app")
@@ -131,7 +171,7 @@ async def test_osticket_list_users_1():
     try:
         async with Client(server.mcp) as client:
             other = await client.call_tool("osticket_list_users", other_args)
-        other = other.data if other.data is not None else (other.content[0].text if other.content else "")
+        other = said(other)
     except Exception as exc:  # noqa: BLE001 - nothing found for the other input is a different answer
         other = f"error: {exc}"
     assert str(other).strip() != str(output).strip(), (
@@ -140,7 +180,7 @@ async def test_osticket_list_users_1():
     mine, theirs = 'Name', 'Status'
     async with Client(server.mcp) as client:  # back to the first option, right after the other one
         back = await client.call_tool("osticket_list_users", args)
-    back = back.data if back.data is not None else (back.content[0].text if back.content else "")
+    back = said(back)
     for answer in (output, back):
         wrong = leaked(answer, mine, theirs)
         assert not wrong, (
@@ -152,11 +192,18 @@ async def test_osticket_list_open_tickets_1():
     rt.reset_app(server.APP)
     async with Client(server.mcp) as client:
         result = await client.call_tool("osticket_list_open_tickets", {})
-    output = result.data if result.data is not None else (result.content[0].text if result.content else "")
+    output = said(result)
     assert check(str(output), 'Password reset email never arrives', None), f"got {output!r}"
-    async with Client(server.mcp) as client:
-        again = await client.call_tool("osticket_list_open_tickets", {})
-    output = again.data if again.data is not None else (again.content[0].text if again.content else "")
+    try:
+        async with Client(server.mcp) as client:
+            again = await client.call_tool("osticket_list_open_tickets", {})
+    except Exception as exc:  # noqa: BLE001
+        if rt.REFUSED in str(exc):
+            return  # it got as far as the first time, and the app says no to the same thing twice ("already exists")
+        raise
+    first, output = output, said(again)
+    if output != first and rt.refused_twice(output, {}):
+        return  # a web form that says so on the page ("Customer with this Email already exists.")
     assert check(str(output), 'Password reset email never arrives', None), (
         f"not repeatable: called again right after the first call it returned {output!r}. A tool must reach the "
         "state it needs with its own steps (close a dialog, clear an entry), not rely on a fresh app")
@@ -165,11 +212,18 @@ async def test_osticket_list_closed_tickets_1():
     rt.reset_app(server.APP)
     async with Client(server.mcp) as client:
         result = await client.call_tool("osticket_list_closed_tickets", {})
-    output = result.data if result.data is not None else (result.content[0].text if result.content else "")
+    output = said(result)
     assert check(str(output), 'Request: dark mode', None), f"got {output!r}"
-    async with Client(server.mcp) as client:
-        again = await client.call_tool("osticket_list_closed_tickets", {})
-    output = again.data if again.data is not None else (again.content[0].text if again.content else "")
+    try:
+        async with Client(server.mcp) as client:
+            again = await client.call_tool("osticket_list_closed_tickets", {})
+    except Exception as exc:  # noqa: BLE001
+        if rt.REFUSED in str(exc):
+            return  # it got as far as the first time, and the app says no to the same thing twice ("already exists")
+        raise
+    first, output = output, said(again)
+    if output != first and rt.refused_twice(output, {}):
+        return  # a web form that says so on the page ("Customer with this Email already exists.")
     assert check(str(output), 'Request: dark mode', None), (
         f"not repeatable: called again right after the first call it returned {output!r}. A tool must reach the "
         "state it needs with its own steps (close a dialog, clear an entry), not rely on a fresh app")

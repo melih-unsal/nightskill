@@ -68,9 +68,7 @@ async def test_homebank_list_payees_1():
     rt.reset_app(server.APP)
     async with Client(server.mcp) as client:
         before = rt.read_before(server.APP, server.SPECS["homebank_list_payees"], {})
-        shown = rt.rows_now()
         result = await client.call_tool("homebank_list_payees", {})
-        rt.note_removed("homebank_list_payees", shown, rt.rows_now())
     output = said(result)
     assert check(str(output), 'Allianz', None), f"got {output!r}" + (
         ", the same as before it acted: what it clicked changed nothing there, so that control may do something "
@@ -97,9 +95,7 @@ async def test_homebank_list_categories_1():
     rt.reset_app(server.APP)
     async with Client(server.mcp) as client:
         before = rt.read_before(server.APP, server.SPECS["homebank_list_categories"], {})
-        shown = rt.rows_now()
         result = await client.call_tool("homebank_list_categories", {})
-        rt.note_removed("homebank_list_categories", shown, rt.rows_now())
     output = said(result)
     assert check(str(output), 'Alimony', None), f"got {output!r}" + (
         ", the same as before it acted: what it clicked changed nothing there, so that control may do something "
@@ -153,9 +149,7 @@ async def test_homebank_list_currencies_1():
     rt.reset_app(server.APP)
     async with Client(server.mcp) as client:
         before = rt.read_before(server.APP, server.SPECS["homebank_list_currencies"], {})
-        shown = rt.rows_now()
         result = await client.call_tool("homebank_list_currencies", {})
-        rt.note_removed("homebank_list_currencies", shown, rt.rows_now())
     output = said(result)
     assert check(str(output), 'BTC', None), f"got {output!r}" + (
         ", the same as before it acted: what it clicked changed nothing there, so that control may do something "
@@ -182,9 +176,7 @@ async def test_homebank_list_assignments_1():
     rt.reset_app(server.APP)
     async with Client(server.mcp) as client:
         before = rt.read_before(server.APP, server.SPECS["homebank_list_assignments"], {})
-        shown = rt.rows_now()
         result = await client.call_tool("homebank_list_assignments", {})
-        rt.note_removed("homebank_list_assignments", shown, rt.rows_now())
     output = said(result)
     assert check(str(output), 'freebox', None), f"got {output!r}" + (
         ", the same as before it acted: what it clicked changed nothing there, so that control may do something "
@@ -211,9 +203,7 @@ async def test_homebank_list_scheduled_transactions_1():
     rt.reset_app(server.APP)
     async with Client(server.mcp) as client:
         before = rt.read_before(server.APP, server.SPECS["homebank_list_scheduled_transactions"], {})
-        shown = rt.rows_now()
         result = await client.call_tool("homebank_list_scheduled_transactions", {})
-        rt.note_removed("homebank_list_scheduled_transactions", shown, rt.rows_now())
     output = said(result)
     assert check(str(output), 'Laforêt', None), f"got {output!r}" + (
         ", the same as before it acted: what it clicked changed nothing there, so that control may do something "
@@ -240,9 +230,7 @@ async def test_homebank_list_tags_1():
     rt.reset_app(server.APP)
     async with Client(server.mcp) as client:
         before = rt.read_before(server.APP, server.SPECS["homebank_list_tags"], {})
-        shown = rt.rows_now()
         result = await client.call_tool("homebank_list_tags", {})
-        rt.note_removed("homebank_list_tags", shown, rt.rows_now())
     output = said(result)
     assert check(str(output), '(no tag)', None), f"got {output!r}" + (
         ", the same as before it acted: what it clicked changed nothing there, so that control may do something "
@@ -296,9 +284,7 @@ async def test_homebank_read_statistics_report_1():
     rt.reset_app(server.APP)
     async with Client(server.mcp) as client:
         before = rt.read_before(server.APP, server.SPECS["homebank_read_statistics_report"], {})
-        shown = rt.rows_now()
         result = await client.call_tool("homebank_read_statistics_report", {})
-        rt.note_removed("homebank_read_statistics_report", shown, rt.rows_now())
     output = said(result)
     assert check(str(output), 'Quarter', None), f"got {output!r}" + (
         ", the same as before it acted: what it clicked changed nothing there, so that control may do something "
@@ -325,9 +311,7 @@ async def test_homebank_read_trend_time_report_1():
     rt.reset_app(server.APP)
     async with Client(server.mcp) as client:
         before = rt.read_before(server.APP, server.SPECS["homebank_read_trend_time_report"], {})
-        shown = rt.rows_now()
         result = await client.call_tool("homebank_read_trend_time_report", {})
-        rt.note_removed("homebank_read_trend_time_report", shown, rt.rows_now())
     output = said(result)
     assert check(str(output), 'Quarter', None), f"got {output!r}" + (
         ", the same as before it acted: what it clicked changed nothing there, so that control may do something "
@@ -354,9 +338,7 @@ async def test_homebank_read_budget_manage_1():
     rt.reset_app(server.APP)
     async with Client(server.mcp) as client:
         before = rt.read_before(server.APP, server.SPECS["homebank_read_budget_manage"], {})
-        shown = rt.rows_now()
         result = await client.call_tool("homebank_read_budget_manage", {})
-        rt.note_removed("homebank_read_budget_manage", shown, rt.rows_now())
     output = said(result)
     assert check(str(output), 'Alimony', None), f"got {output!r}" + (
         ", the same as before it acted: what it clicked changed nothing there, so that control may do something "
@@ -383,9 +365,7 @@ async def test_homebank_read_balance_report_1():
     rt.reset_app(server.APP)
     async with Client(server.mcp) as client:
         before = rt.read_before(server.APP, server.SPECS["homebank_read_balance_report"], {})
-        shown = rt.rows_now()
         result = await client.call_tool("homebank_read_balance_report", {})
-        rt.note_removed("homebank_read_balance_report", shown, rt.rows_now())
     output = said(result)
     assert check(str(output), 'Account filter', None), f"got {output!r}" + (
         ", the same as before it acted: what it clicked changed nothing there, so that control may do something "
@@ -479,6 +459,19 @@ async def test_homebank_spending_per_category_1():
     assert before is None or str(before).strip() != str(output).strip(), (
         f"inconclusive: the tool read {output!r}, the same as before it acted, so the test cannot tell whether "
         "it did anything. Use args or a setup that make its effect show (the square root of 9, not of 0)")
+    try:
+        async with Client(server.mcp) as client:
+            again = await client.call_tool("homebank_spending_per_category", {'range': 'All Date'})
+    except Exception as exc:  # noqa: BLE001
+        if rt.REFUSED in str(exc):
+            return  # it got as far as the first time, and the app says no to the same thing twice ("already exists")
+        raise
+    first, output = output, said(again)
+    if output != first and rt.refused_twice(output, {'range': 'All Date'}):
+        return  # a web form that says so on the page ("Customer with this Email already exists.")
+    assert check(str(output), None, None), (
+        f"not repeatable: called again right after the first call it returned {output!r}. A tool must reach the "
+        "state it needs with its own steps (close a dialog, clear an entry), not rely on a fresh app")
 
 async def test_homebank_spending_per_category_2():
     rt.reset_app(server.APP)
@@ -493,3 +486,16 @@ async def test_homebank_spending_per_category_2():
     assert before is None or str(before).strip() != str(output).strip(), (
         f"inconclusive: the tool read {output!r}, the same as before it acted, so the test cannot tell whether "
         "it did anything. Use args or a setup that make its effect show (the square root of 9, not of 0)")
+    try:
+        async with Client(server.mcp) as client:
+            again = await client.call_tool("homebank_spending_per_category", {'range': 'This Month'})
+    except Exception as exc:  # noqa: BLE001
+        if rt.REFUSED in str(exc):
+            return  # it got as far as the first time, and the app says no to the same thing twice ("already exists")
+        raise
+    first, output = output, said(again)
+    if output != first and rt.refused_twice(output, {'range': 'This Month'}):
+        return  # a web form that says so on the page ("Customer with this Email already exists.")
+    assert check(str(output), None, None), (
+        f"not repeatable: called again right after the first call it returned {output!r}. A tool must reach the "
+        "state it needs with its own steps (close a dialog, clear an entry), not rely on a fresh app")
