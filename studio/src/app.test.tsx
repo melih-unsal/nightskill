@@ -235,8 +235,9 @@ describe('the app', () => {
   const plan = { id: 's9', flow: 'add-a-customer', at: '08:30', days: [0], on: true, given: {}, table: '/x/new.csv', next: '2026-12-31T08:30:00', lists: { first: '/x/new.csv', second: '/x/mine.csv', kind: 'payments', used: { bank: {} } } };
 
   it('does not tell the web which files a schedule reads', () => {
-    const told = JSON.stringify(barePlan({ ...plan, waiting: 2, columns: { Name: 'Customer' }, given: { a: 'secret' } } as any));
+    const told = JSON.stringify(barePlan({ ...plan, waiting: 2, strange: [3, 10, 3, 12.5], columns: { Name: 'Customer' }, given: { a: 'secret' } } as any));
     expect(told).toContain('"waiting":2');
+    expect(told).toContain('"strange":[3,10]');
     for (const kept of ['new.csv', 'mine.csv', 'Customer', 'secret']) expect(told).not.toContain(kept);
   });
   it('can be matched again by a schedule', async () => {
@@ -253,8 +254,8 @@ describe('the app', () => {
     expect(asked.find(([what]) => what === 'schedule.put')![1]).toMatchObject({ table: '/x/new - matched.csv', at: '08:30' });
   });
   it('says that nothing of a strange list was entered', async () => {
-    withLists((what) => what === 'schedule' ? [{ ...plan, waiting: 20, since: '2026-01-02T08:30:00', strange: [6, 20] }] : undefined);
-    await screen.findByText(/^I stopped: 6 of 20 new rows do not fit.*waiting since Jan 2/);
+    withLists((what) => what === 'schedule' ? [{ ...plan, waiting: 20, since: '2026-01-02T08:30:00', strange: [3, 10, 3, 12.5] }] : undefined);
+    await screen.findByText(/^I stopped: 3 of 10 new rows do not fit.*3 of them changed by about the same factor: the new value is about 12.5 times the one now.*waiting since Jan 2/);
   });
   it('shows the rows that a schedule left to the person', async () => {
     let waiting = 2;

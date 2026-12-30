@@ -187,9 +187,9 @@ def test_the_columns_keep_their_names(home) -> None:  # noqa: F811
 SHOP = "SKU,Product name,Price\n" + "".join(f"AB-{n:03},Thing {chr(65 + n)}{chr(65 + n)}{chr(65 + n)},{n}0.00\n" for n in range(1, 21))
 
 
-def supplier(odd: int = 0, more: str = "", up: float = 1.05, of: int = 20, pack: int = 12) -> str:
-    """A price list: the first `odd` rows have the price of a whole pack."""
-    return "Article,New price,Status\n" + "".join(f"AB-{n:03},{n * 10 * (pack if n <= odd else up):.2f},open\n" for n in range(1, of + 1)) + more
+def supplier(odd: int = 0, more: str = "", up: float = 1.05, of: int = 20, pack: float = 0) -> str:
+    """A price list: the first `odd` rows have the price of a whole pack, or prices that are wrong each in another way."""
+    return "Article,New price,Status\n" + "".join(f"AB-{n:03},{n * 10 * ((pack or 1.5 ** n * 2) if n <= odd else up):.2f},open\n" for n in range(1, of + 1)) + more
 
 
 def plan_of(home: Path) -> tuple[Path, Path, dict]:  # noqa: F811
@@ -238,10 +238,47 @@ def test_a_better_list_after_a_strange_one(home) -> None:  # noqa: F811
     out = run(a, b, made, into)
     assert len(into) == 20 and out["wait"] == [], "also the rows that were the same in both"
     a.write_text(supplier(odd=8, up=1.1, pack=6))
-    assert run(a, b, made, into)["strange"] == [8, 20]
+    assert run(a, b, made, into)["strange"] == [8, 20, 8, 6.0]
     a.write_text(supplier(up=1.1))
     run(a, b, made, into)
     assert len(into) == 40 and M.waiting("price")["strange"] is None, "nobody has to say anything when the better one just comes"
+
+
+def test_a_few_rows_with_the_same_factor_are_enough(home) -> None:  # noqa: F811
+    a, b, made = plan_of(home)
+    into: list = []
+    a.write_text(supplier(odd=2, of=10, pack=12))
+    out = run(a, b, made, into)
+    assert len(into) == 8 and out["strange"] is None, "two can be chance"
+    a.write_text(supplier(odd=3, of=10, up=1.06))
+    out = run(a, b, made, into)
+    assert len(into) == 15 and out["strange"] is None, "three that are wrong each in another way"
+    a.write_text(supplier(odd=3, of=10, up=1.07, pack=6).replace("120.00", "138.00"))  # one of them also went up by 15%
+    out = run(a, b, made, into)
+    assert len(into) == 15 and out["strange"] == [3, 10, 3, 6.0] and len(out["held"]["sure"]) == 7
+    run(a, b, made, into)
+    assert len(into) == 15 and M.waiting("price")["strange"] == [3, 10, 3, 6.0], "and not the next day either"
+    seen = L.look(a, b, made["used"], "lists", "price", False, {"lists": made, "columns": COLUMNS})
+    assert seen["strange"] == [3, 10, 3, 6.0]
+    M.leave("price")
+    assert run(a, b, made, into)["wait"] == [] and len(into) == 15, "the strange one stays out"
+    a.write_text(supplier(of=10, up=1.07))
+    out = run(a, b, made, into)
+    assert len(into) == 25 and out["wait"] == [], "and the right one goes in"
+
+
+def test_what_is_no_common_factor(home) -> None:  # noqa: F811
+    a, b, made = plan_of(home)
+    into: list = []
+    a.write_text(supplier(odd=3, of=10, pack=0.5))
+    assert run(a, b, made, into)["strange"] == [3, 10, 3, 0.5] and into == [], "half as much is one, too"
+    a.write_text(supplier(of=10, up=0.95).replace("AB-001,9.50", "AB-001,0.00").replace("AB-002,19.00", "AB-002,0.00").replace("AB-003,28.50", "AB-003,0.00"))
+    out = run(a, b, made, into)
+    assert out["strange"] is None and len(out["wait"]) == 3 and len(into) == 7, "nothing is no factor"
+    a.write_text(supplier(odd=4, of=20, pack=1.15, up=1.02))
+    made["used"]["jump"] = 10
+    out = run(a, b, made, into)
+    assert out["strange"] is None and len(out["wait"]) == 4 and len(into) == 23, "a normal rise, also when a person wants to be asked about it"
 
 
 def test_rows_that_nobody_looks_at_are_said_again(home) -> None:  # noqa: F811

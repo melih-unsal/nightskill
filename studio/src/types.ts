@@ -23,8 +23,8 @@ export type Paired = { row: number; says: string[]; why: string; same: string[];
 // What a person once said that a name means, for lists like that one (`of`), and the row that taught it.
 export type Learned = { name: string; of: string; to: string; list?: string; row?: string; at?: string };
 // A number as it is written, and what it is. `changes`: the columns that have one in both lists, `news`: those of a row of the first list, `was`: those of a row of the second. `jump`: from so many per cent on, a change in the `watched` columns is asked about. 0 is never.
-// So many rows of a list do not fit, and of how many: too many for chance, so nothing of it is entered by itself.
-export type Strange = [number, number] | null;
+// So many rows of a list do not fit, and of how many: too many for chance, so nothing of it is entered by itself. Then how many of them changed by about the same factor, and which.
+export type Strange = [number, number, number?, number?] | null;
 export type Value = [string, number | null];
 type List = { path: string; name: string; columns: string[] };
 export type Matched = { can: boolean; missing: string[]; before: number } & (

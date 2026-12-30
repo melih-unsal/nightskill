@@ -1,4 +1,4 @@
-import type { Card, Flow, Item } from './types';
+import type { Card, Flow, Item, Strange } from './types';
 import type { T } from './text';
 
 /** A card in a person's words: a short title, and the thing it is about. */
@@ -42,6 +42,10 @@ export function duration(seconds: number, t: T): string {
   if (seconds < 5400) return t('time.minutes', { n: Math.round(seconds / 60) });
   return t('time.hours', { n: Math.round(seconds / 360) / 10 });
 }
+
+/** Why nothing of a list went in: how many rows do not fit, and the factor when they changed by the same one. `text`: how that is said where it stands. */
+export const oddly = ([n, m, same, times]: NonNullable<Strange>, text: 'wait.strange' | 'match.strange', t: T): string =>
+  t(text, { n, m }) + (same && times ? ` ${t('match.same', { n: same, times: times.toLocaleString(t.lang, { maximumSignificantDigits: 3 }) })}` : '');
 
 export function when(iso: string, lang: string): string {
   const at = new Date(iso), now = new Date();
