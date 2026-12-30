@@ -131,7 +131,8 @@ def test_the_cli_has_a_subcommand_per_tool(todo, tmp_path) -> None:
     res = subprocess.run([sys.executable, str(tmp_path / "todo_cli.py"), "todo_add", "--title", "x"],
                          capture_output=True, text=True, env={"NIGHTSKILL_SANDBOX_URL": "http://127.0.0.1:9",
                                                               "PATH": "/usr/bin:/bin", "NIGHTSKILL_POLICY": "off", "NIGHTSKILL_AUTOSTART": "0"})
-    assert res.returncode == 1 and "cannot reach the nightskill sandbox" in res.stderr, res.stderr
+    assert res.returncode == 1 and "is not running: no nightskill daemon answers at http://127.0.0.1:9" in res.stderr, res.stderr
+    assert "nightskill daemon --web-only --port 9" in res.stderr  # and the command that starts it
 
 
 def test_the_rest_server_runs_tools_and_reports_refusals(todo, tmp_path, monkeypatch) -> None:
