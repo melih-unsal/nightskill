@@ -48,6 +48,9 @@ generated tests add checks the model does not write and cannot argue with:
 - **The result is the expected one**, read from the real app after a fresh start.
 - **The tool did something**: a tool that acts must read something other than what was there before it acted.
 - **It is repeatable**: a tool that needs no setup is called a second time and must give the same result.
+- **It passes twice** (desktop apps): when all tools are done, every test runs again, each on another fresh start of
+  the app. A tool that fails the second time does not ship. A site has no fresh copy and its tests would add their
+  records again, so the tests of a web app run once.
 - **It uses its input**: a lookup (a filter, a search, opening a record) is called again with another input
   that the app really showed next to the tested one while it was explored (the "Paid" filter next to "Shipped",
   another order), or with a search that matches nothing. If both answers are the same, the tool ignores its input
