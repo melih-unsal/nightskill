@@ -10,8 +10,8 @@ description: "Learn Linux, Windows, macOS and web apps through their accessibili
 | --- | --- |
 | Web apps | proven: published learning runs, each with its report ([real runs](examples.md)) |
 | Linux desktop apps | proven: published learning runs, each with its report ([real runs](examples.md)) |
-| Windows desktop apps | **not proven**: the driver is tested against a simulated accessibility tree only |
-| macOS desktop apps | **not proven**: the driver is tested against a simulated accessibility tree only |
+| Windows desktop apps | **experimental**: the driver reads, clicks and types in the real Notepad, Calculator and Paint in every change of it, on GitHub's Windows Server ([the job](https://github.com/melih-unsal/nightskill/actions/workflows/windows.yml), [what it checks](https://github.com/melih-unsal/nightskill/blob/main/scripts/windows/real_apps.py)). No learning run on Windows is published yet |
+| macOS desktop apps | **experimental**: the driver is tested against a simulated accessibility tree only |
 
 ## How each system is read
 
@@ -99,5 +99,9 @@ The daemon moves the mouse and types on the desktop it runs on, so keep it on a 
 always set the token when it listens beyond `localhost`.
 
 Status: the Linux driver is the reference and is exercised by real learning runs. The Windows and macOS
-drivers share all of their logic with it and are covered by unit tests against a simulated
-accessibility tree; reports from runs on real Windows and macOS apps are very welcome.
+drivers are experimental. Both have unit tests against a simulated accessibility tree. The Windows one also drives
+real apps in CI, without a model: it types and replaces text in Notepad, adds two numbers in Calculator and runs one tool
+spec there, and turns on the gridlines in Paint. Reports from learning runs on Windows and macOS are very welcome.
+
+To look at it yourself on a Windows computer or VM: `pip install "nightskill[windows]"`, then
+`python scripts/windows/real_apps.py --out shots` in a clone of the repository. It prints each check and saves the screenshots.

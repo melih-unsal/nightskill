@@ -94,8 +94,8 @@ nightskill run homebank_add_transaction --from bank.csv account="Cheque account"
 
 ## Limitations
 
-- **Windows and macOS are not proven.** Published learning runs are on Linux and the web. The Windows and macOS drivers are only
-  tested against a simulated accessibility tree.
+- **Windows and macOS are experimental.** Published learning runs are on Linux and the web. The Windows driver works on
+  [Notepad, Calculator and Paint in CI](docs/platforms.md#what-is-proven), the macOS one is only tested against a simulated tree.
 - **The desktop apps in the hub are open source.** nightskill does not read their code, but it has not been proven on a
   closed-source desktop app yet.
 - **Learning costs time and money.** GIMP took 2 h 16 min and $2.94. Small apps cost under $0.40. A run stops at its budget,
