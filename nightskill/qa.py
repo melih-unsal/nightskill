@@ -33,6 +33,7 @@ from urllib.parse import urldefrag, urlparse
 
 from nightskill.agents.safety import DANGER_RX, OUTSIDE_RX
 from nightskill.agents.webforms import private
+from nightskill.drivers.browser import QUIET_ARGS
 
 SEVERITY = {"js-exception": "high", "http-error": "medium", "request-failed": "medium", "error-text": "high",
             "console-error": "medium", "slow-page": "low", "a11y": "low", "gap": "medium"}
@@ -190,7 +191,7 @@ async def crawl(start: str, max_pages: int = 30, click: bool = True, max_clicks:
     seen, queue = {start}, deque([(start, [f"open {start}"])])
     context_steps: list[str] = []
     async with async_playwright() as pw:
-        browser = await pw.chromium.launch(headless=headless, channel="chromium")
+        browser = await pw.chromium.launch(headless=headless, channel="chromium", args=QUIET_ARGS)
         ctx = await browser.new_context(viewport={"width": 1280, "height": 800}, ignore_https_errors=private(start))
         page = await ctx.new_page()
 

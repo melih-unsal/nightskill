@@ -86,6 +86,9 @@ QUIET_FOR_JS = "() => window.__nsLastMutation === undefined ? 1e9 : performance.
 # Only the Blink feature: a second --disable-features would replace the list Playwright passes (the last one wins),
 # and the browser would then run with features turned back on that the sign-in window had off.
 STEALTH_ARGS = ["--disable-blink-features=AutomationControlled"]
+# Chromium asks a server of Google what the fields of each form are, by a number made from their names. Here it asks nobody:
+# nothing answers at that address. (Not --disable-features, for the reason above.)
+QUIET_ARGS = ["--autofill-server-url=http://127.0.0.1:9/"]
 STEALTH_IGNORED_DEFAULT_ARGS = ["--enable-automation"]
 STEALTH_JS = """
 (() => {
@@ -600,7 +603,7 @@ def _env(name: str) -> str:
 def window_launch_args(extra: list[str] | None = None) -> dict[str, Any]:
     """The browser flags of every window nightskill opens: the run's browser and the --account sign-in window use
     the same ones, so a site meets the same browser after you signed in as while you did."""
-    return {"args": [*(extra or []), "--no-first-run", "--test-type", *STEALTH_ARGS],
+    return {"args": [*(extra or []), "--no-first-run", "--test-type", *STEALTH_ARGS, *QUIET_ARGS],
             "ignore_default_args": STEALTH_IGNORED_DEFAULT_ARGS}
 
 
