@@ -202,7 +202,7 @@ def check(data: Any) -> W.WebJob:
     _need(re.fullmatch(r"[A-Za-z0-9][A-Za-z0-9_-]{0,63}", job.name), "its name")
     _need(re.fullmatch(r"[\w.-]+(:\d+)?", job.site), "its site")
     _need(0 < len(job.steps) <= MAX_STEPS and all(isinstance(s, str) for s in job.steps), "its steps")
-    _need(all(isinstance(getattr(job, k), bool) for k in ("acts", "slow")), "acts or slow")
+    _need(all(isinstance(getattr(job, k), bool) for k in ("acts", "slow", "closes")), "acts, slow or closes")
     _inputs(job)
     # In one line each: a text with several could look like more lines of what is shown before the first run.
     job = replace(job, description=" ".join(job.description.split()), title=" ".join(job.title.split())[:120], inputs={

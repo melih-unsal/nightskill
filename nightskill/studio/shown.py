@@ -372,6 +372,9 @@ def job_from(events: list[dict[str, Any]], title: str, last_text: str = "", sent
     job.acts = changes(job) or sent
     if job.acts and last_text and (said := R.proof(last_text, values)):
         job.reads.append({"step": len(steps) - 1, "pattern": said})
+    elif job.acts and last_text and (end := W.parse(steps[-1]))[-1][0] == "click":  # no word of the site says that it is done, but its window closed
+        about = F.control(end)
+        job.closes = bool(about.get("role") and about.get("label")) and f'{about["role"]} "{W.fill(about["label"], values)}"' not in last_text
     return job, {**login, "notes": sorted(set(notes))}
 
 

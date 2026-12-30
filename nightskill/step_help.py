@@ -59,6 +59,7 @@ class Helper:
     found: list[dict[str, Any]] = field(default_factory=list)  # what to keep when the run ends well
     lost: set[str] = field(default_factory=set)  # steps it could not help with: not asked again
     left: int = MAX_ASKS
+    went: Any = None  # what the run has sent (sent.Went)
     kept: bool = False  # what helped is in the job now
     turn: asyncio.Lock = field(default_factory=asyncio.Lock)
 

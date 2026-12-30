@@ -72,6 +72,7 @@ class Eye:
 
     left = 0
     kept = False
+    went: Any = None  # what the run has sent (sent.Went)
 
     def __init__(self, job: W.WebJob, given: dict[str, Any]) -> None:
         self.first, self.job, self.given, self.found = copy(job), copy(job), given, []
