@@ -1,0 +1,180 @@
+"""Two lists that a schedule matches when nobody looks: what is sure and new goes in once, and the rest waits for a person."""
+
+from __future__ import annotations
+
+import asyncio
+from datetime import datetime
+from pathlib import Path
+
+import pytest
+
+from nightskill.studio import lists as L
+from nightskill.studio import match as M
+from nightskill.studio import runs, schedule
+from test_studio_engine import app, home, saved, site  # noqa: F401 - fixtures
+from test_studio_lists import files
+from test_watch import chromium  # noqa: F401 - a fixture
+
+MINE = "SKU,Product name,Price\nCH-OAK-001,Oak chair L,40.00\nTB-PIN-003,Pine table,90.00\nLP-GLS-004,Glass lamp,25.00\nSH-STL-005,Steel shelf,60.00\n"
+NEW = "Article,Description,New price,Status\nCH-OAK-001,Oak chair L,41.00,open\nTB-PIN-003,Pine table,91.00,open\n,Glas lamp,26.00,open\n"
+COLUMNS = {"name": "SKU", "email": "New price"}
+
+
+def goes(a: Path, b: Path, made: dict, into: list, status: str = "done", columns: dict = COLUMNS, kept: list | None = None) -> dict:  # noqa: B006
+    """What a schedule would enter now, written down as entered."""
+    out = L.alone({"lists": made, "columns": columns}, "price")
+    if out["path"]:
+        path = Path(out["path"])
+        _, rows, _ = runs.table_of(path)
+        journal = runs.T.Journal(path, "price")
+        M.watch(path, rows, journal, "price", columns)
+        with journal:
+            for n, r in enumerate(rows, 1):
+                into.append(tuple(r[c] for c in columns.values()))
+                journal.note(runs.T.Row(n, {}, key=str(n)), "started")
+                journal.note(runs.T.Row(n, {}, key=str(n)), status)
+    return out
+
+
+def first(a: Path, b: Path, **more) -> dict:
+    return M.origin(Path(L.make(a, b, flow="price", **more)["path"]))
+
+
+def test_what_is_sure_goes_in_once_and_the_rest_waits(home) -> None:  # noqa: F811
+    a, b = files(home, NEW, MINE)
+    made, into = first(a, b, chosen={"3": ["2"]}), []
+    assert made["kind"] == "lists" and made["used"] == {"pairs": [["Article", "SKU"], ["Description", "Product name"]]}
+    a.write_text(NEW + "SH-STL-005,Glass lamp,61.00,open\n")
+    out = goes(a, b, made, into)
+    assert into == [("CH-OAK-001", "41.00"), ("TB-PIN-003", "91.00"), ("LP-GLS-004", "26.00")], "the name that the person chose once is known"
+    assert len(out["wait"]) == 1 and Path(out["path"]).parent != a.parent
+    assert goes(a, b, made, into)["path"] == "" and len(into) == 3
+    a.write_text(a.read_text().replace("41.00", "42.00"))
+    goes(a, b, made, into)
+    assert into[3:] == [("CH-OAK-001", "42.00")]
+
+
+def test_a_column_that_is_not_typed_makes_no_new_row(home) -> None:  # noqa: F811
+    a, b = files(home, NEW, MINE)
+    made, into = first(a, b), []
+    goes(a, b, made, into)
+    a.write_text(a.read_text().replace("open", "sent"))
+    assert goes(a, b, made, into)["path"] == "" and len(into) == 2
+    a.write_text(a.read_text() + "TB-PIN-003,Pine table,91.00,sent\n")  # and one more of the same is a second one, which a person has to say
+    assert goes(a, b, made, into)["path"] == "" and len(into) == 2
+
+
+def test_a_price_that_goes_back_is_entered_again(home) -> None:  # noqa: F811
+    a, b = files(home, NEW, MINE)
+    made, into = first(a, b), []
+    for price in ("41.00", "43.00", "41.00", "41.00"):
+        a.write_text(NEW.replace("41.00", price))
+        goes(a, b, made, into)
+    assert [p for sku, p in into if sku == "CH-OAK-001"] == ["41.00", "43.00", "41.00"]
+    a.write_text(NEW + "CH-OAK-001,Oak chair L,44.00,open\n")  # a list that only grows has both, and the first one is not entered once more
+    goes(a, b, made, into)
+    a.write_text(a.read_text().replace("open", "sent"))
+    goes(a, b, made, into)
+    assert [p for sku, p in into if sku == "CH-OAK-001"] == ["41.00", "43.00", "41.00", "44.00"]
+
+
+def test_what_a_person_left_out_stays_out(home) -> None:  # noqa: F811
+    a, b = files(home, NEW, MINE)
+    made, into = first(a, b, without=[2]), []
+    out = goes(a, b, made, into)
+    assert into == [("CH-OAK-001", "41.00")] and out["wait"] == []
+    a.write_text(NEW + ",Zinc door,5.00,open\n")
+    out = L.alone({"lists": made, "columns": COLUMNS}, "price")
+    assert len(out["wait"]) == 1 and M.wait("price", out["wait"]) == 1 and M.wait("price", out["wait"]) == 0 and M.waiting("price") == 1
+    M.leave("price")
+    assert M.waiting("price") == 0 and L.alone({"lists": made, "columns": COLUMNS}, "price")["wait"] == []
+
+
+def test_the_person_sees_only_what_is_new_for_the_schedule(home) -> None:  # noqa: F811
+    a, b = files(home, NEW, MINE)
+    made, into = first(a, b, without=[2]), []
+    goes(a, b, made, into)
+    a.write_text(NEW.replace("41.00,open", "41.00,sent") + ",Zinc door,5.00,open\n")
+    plan = {"lists": made, "columns": COLUMNS}
+    seen = L.look(a, b, made["used"], "lists", "price", False, plan)
+    assert [p["row"] for p in seen["sure"]] == [] and [p["row"] for p in seen["ask"]] == [4] and seen["before"] == 0
+    table = Path(L.make(a, b, made["used"], {"4": ["3"]}, [], "lists", "price", False, plan)["path"])
+    assert [r["New price"] for r in runs.table_of(table)[1]] == ["5.00"] and M.origin(table)["heads"] == made["heads"]
+    a.write_text(NEW.replace("41.00", "43.00"))
+    goes(a, b, made, into)
+    a.write_text(NEW)
+    goes(a, b, made, into)
+    assert [p for sku, p in into if sku == "CH-OAK-001"] == ["41.00", "43.00", "41.00"], "what went in is not the same as what was left out"
+
+
+def test_payments_that_were_left_out_are_not_shown_again(home) -> None:  # noqa: F811
+    a, b = home / "bank.csv", home / "open.csv"
+    a.write_text("Date,Payer,Text,Amount\n2026-12-21,Ada Park,INV-1,240\n2026-12-22,Bo Lee,INV-2,300\n")
+    b.write_text("Invoice,Customer,Amount Due\nINV-1,Ada Park,240\nINV-2,Bo Lee,300\nINV-3,Cem Kaya,55\n")
+    made = M.origin(Path(M.make(a, b, None, {}, [1], "pay")["path"]))
+    a.write_text(a.read_text() + "2026-12-23,Nobody Known,thanks,55\n")
+    plan = {"lists": made, "columns": {}}
+    out = L.alone(plan, "pay")
+    assert out["rows"] == 1 and len(out["wait"]) == 1
+    seen = L.look(a, b, made["used"], "payments", "pay", False, plan)
+    assert [p["row"] for p in seen["sure"]] == [2] and [p["row"] for p in seen["ask"]] == [3]
+
+
+def test_one_that_may_be_in_waits(home) -> None:  # noqa: F811
+    a, b = files(home, NEW, MINE)
+    made, into = first(a, b, without=[]), []
+    goes(a, b, made, into, "unsure")
+    a.write_text(a.read_text().replace("CH-OAK-001,Oak chair L,41.00,open", "CH-OAK-001,Oak chair L,41.00,sent"))
+    out = goes(a, b, made, into)
+    assert out["path"] == "" and len(out["wait"]) == 2 and len(into) == 2
+
+
+def test_the_columns_keep_their_names(home) -> None:  # noqa: F811
+    """A code that is missing once in the second list, or a column more, does not change where a column goes."""
+    a, b = files(home, "Name,New price\nOak chair L,41.00\nPine table,91.00\n", MINE.replace("Product name", "Name"))
+    made, into = first(a, b), []
+    assert "SKU" in [h for _, _, h in made["heads"]]
+    b.write_text(b.read_text() + ",Zinc door,5.00\n")
+    a.write_text("Name,New price,SKU\nOak chair L,41.00,x\nPine table,91.00,y\n")
+    goes(a, b, made, into)
+    assert into == [("CH-OAK-001", "41.00"), ("TB-PIN-003", "91.00")]
+
+
+async def comes(app) -> dict:  # noqa: F811
+    before = len(runs.history())
+    schedule._keep([{**e, "at": datetime.now().strftime("%H:%M"), "last": "2020-01-01T00:00:00"} for e in schedule.every()])
+    await app.engine.tick()
+    for _ in range(200):
+        if len(runs.history()) > before:
+            break
+        await asyncio.sleep(0.1)
+    return runs.history()[0]
+
+
+@pytest.mark.usefixtures("chromium")
+async def test_a_schedule_matches_the_two_lists_again(app, site, home) -> None:  # noqa: F811
+    job = saved(site)
+    a, b = files(home, "Employee,Hours\nAda Park,16\nBo Lee,12\n", "Id,Name,Mail\n1,Ada Park,ada@example.com\n2,Bo Lee,bo@example.com\n3,Cy Roe,cy@example.com\n")
+    made = await app.ask("match.make", first=str(a), second=str(b), flow=job.name)
+    columns = {"name": "Name", "email": "Mail (mine)"}
+    assert (await app.ask("table.look", flow=job.name, path=made["path"]))["lists"] == ["new.csv", "mine.csv"]
+    ran = await app.ask("table.run", flow=job.name, path=made["path"], columns=columns, limit=1)
+    assert ran["rows"]["done"] == 1
+    entry, = await app.ask("schedule.put", flow=job.name, at="08:30", table=made["path"], columns=columns)
+    assert entry["table"] == str(a) and entry["lists"]["second"] == str(b) and entry["waiting"] == 0
+    a.write_text("Employee,Hours\nAda Park,16\nBo Lee,12\nCy Roe,8\nC. Row,9\n")
+    ran = await comes(app)
+    assert (ran["status"], ran["now"], ran["waiting"], ran["fresh"], ran["by"]) == ("done", 2, 1, 1, "schedule") and [c["name"] for c in site.saved] == ["Ada Park", "Bo Lee", "Cy Roe"]
+    assert app.events("table")[-1]["fresh"] == 1
+    ran = await comes(app)
+    assert (ran["status"], ran["rows"], ran["waiting"], ran["fresh"]) == ("done", {}, 1, 0) and len(site.saved) == 3
+    ran = await app.ask("table.run", flow=job.name, path=made["path"], columns=columns)  # the table of the first day still has Bo Lee
+    assert ran["rows"] == {"done": 2} and len(site.saved) == 3, "nobody goes in twice"
+    (entry,) = await app.ask("schedule")
+    assert entry["waiting"] == 1
+    (entry,) = await app.ask("schedule.put", **{**entry, "schedule": entry["id"], "on": False})
+    assert entry["lists"]["first"] == str(a) and entry["on"] is False
+    assert [e["waiting"] for e in await app.ask("match.leave", flow=job.name)] == [0]
+    await app.ask("schedule.put", **{**entry, "schedule": entry["id"], "on": True})
+    b.unlink()
+    assert (await comes(app))["problem"] == "nofile"

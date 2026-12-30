@@ -237,11 +237,15 @@ class Engine:
 
     def do_match_look(self, q: dict[str, Any]) -> dict[str, Any]:
         """Which row of one list belongs to which of another. Nothing is asked of a model."""
-        return lists.look(Path(q["first"]), Path(q["second"]), q.get("used"), str(q.get("kind") or ""), str(q.get("flow") or ""), bool(q.get("again")))
+        return lists.look(Path(q["first"]), Path(q["second"]), q.get("used"), str(q.get("kind") or ""), str(q.get("flow") or ""), bool(q.get("again")), self._plan(q))
+
+    def _plan(self, q: dict[str, Any]) -> dict[str, Any] | None:
+        """The schedule that left the rows to a person, when it reads these two lists."""
+        return next((e for e in schedule.every() if e["id"] == q.get("schedule") and (at := e.get("lists")) and (at["first"], at["second"]) == (q["first"], q["second"])), None)
 
     def do_match_make(self, q: dict[str, Any]) -> dict[str, Any]:
         """The table of those that are sure and of those that the person chose."""
-        return lists.make(Path(q["first"]), Path(q["second"]), q.get("used"), dict(q.get("chosen") or {}), list(q.get("without") or []), str(q.get("kind") or ""), str(q.get("flow") or ""), bool(q.get("again")))
+        return lists.make(Path(q["first"]), Path(q["second"]), q.get("used"), dict(q.get("chosen") or {}), list(q.get("without") or []), str(q.get("kind") or ""), str(q.get("flow") or ""), bool(q.get("again")), self._plan(q))
 
     async def do_table_guess(self, q: dict[str, Any]) -> dict[str, str]:
         """The inputs without a column yet, asked of a small model with the person's own key. It sees names, and no row of the table."""
@@ -284,26 +288,49 @@ class Engine:
     # By itself
 
     def do_schedule(self, q: dict[str, Any]) -> list[dict[str, Any]]:
-        return schedule.shown()
+        return [{**e, "waiting": match.waiting(e["flow"])} if e.get("lists") else e for e in schedule.shown()]
 
     def do_schedule_put(self, q: dict[str, Any]) -> list[dict[str, Any]]:
+        """`table`: one that was made of two lists stands for these lists. They are matched again each time."""
         self._job(q)
-        schedule.put({**q, "id": q.get("schedule")})  # `id` is the one of the question
-        return schedule.shown()
+        made = q.get("lists") or match.origin(Path(q["table"])) if q.get("table") else {}
+        schedule.put({**q, "id": q.get("schedule"), "lists": made, "table": made["first"] if made else q.get("table")})  # `id` is the one of the question
+        return self.do_schedule(q)
 
     def do_schedule_remove(self, q: dict[str, Any]) -> list[dict[str, Any]]:
         schedule.delete(str(q["schedule"]))
-        return schedule.shown()
+        return self.do_schedule(q)
+
+    def do_match_leave(self, q: dict[str, Any]) -> list[dict[str, Any]]:
+        """A person does not want the rows that wait."""
+        match.leave(str(q["flow"]))
+        return self.do_schedule(q)
 
     async def tick(self) -> None:
         for e in schedule.due(datetime.now()):
             job = W.load(e["flow"])
             if job is None:
                 schedule.delete(e["id"])
+            elif e.get("lists"):
+                asyncio.ensure_future(self._by_itself(job, e, self._matched(job, e)))
             elif e.get("table"):
                 asyncio.ensure_future(self._by_itself(job, e, self.runner.table(job, Path(e["table"]), dict(e.get("columns") or {}), e["given"], bool(e.get("blanks")), by="schedule")))
             else:
                 asyncio.ensure_future(self._by_itself(job, e, self.runner.once(job, e["given"], "schedule")))
+
+    async def _matched(self, job: W.WebJob, e: dict[str, Any]) -> None:
+        """Matches the two lists again and enters what is sure and new. The rest waits for a person."""
+        columns = dict(e.get("columns") or {})
+        made = await asyncio.to_thread(lists.alone, e, job.name)
+        fresh = match.wait(job.name, made["wait"])
+        waits = {"waiting": len(made["wait"]), "fresh": fresh}
+        if made["path"]:
+            await self.runner.table(job, Path(made["path"]), columns, e["given"], bool(e.get("blanks")), by="schedule", waits=waits)
+            return
+        entry = {"id": uuid.uuid4().hex[:12], "flow": job.name, "title": F.shown(job)["title"], "at": datetime.now().isoformat(timespec="seconds"), "by": "schedule", "status": "done",
+                 "table": e["table"], "rows": {}, "now": 0, **waits}
+        runs.note(entry)
+        self.send({"event": "table", **entry, "run": entry["id"], "ended": True})
 
     async def _by_itself(self, job: W.WebJob, e: dict[str, Any], work: Any) -> None:
         """Nobody looks when it runs. What stops it before the first step is in the history too, and the app tells it."""

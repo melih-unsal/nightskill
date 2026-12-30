@@ -1,16 +1,16 @@
-import { useState } from 'react';
+import { useEffect, useState } from 'react';
 import { ArrowLeft, Check, ChevronDown, FileSpreadsheet, Plus, X } from 'lucide-react';
 import { useStore } from '../store';
 import { useText } from '../text';
 import { Button, Field, Switch, problemText } from '../ui';
-import type { Matched } from '../types';
+import type { Matched, Schedule } from '../types';
 
 const PARTS = { bank: ['amount', 'payer', 'text', 'date'], invoices: ['number', 'customer', 'amount'] } as const, OPTIONAL = ['payer', 'text', 'date', 'customer'];
 type Ask = { used?: unknown; kind?: string; again?: boolean };
 type Shown = { row: number; title: string; side: string; more: string; why: string; pays: string[]; others: string[][] };
 
 /** Two lists become one table: each row of the first with what it belongs to in the second. What is sure is on, and the rest waits for a person. */
-export function Match({ flow, done, back }: { flow: string; done: (path: string) => void; back: () => void }) {
+export function Match({ flow, done, back, start }: { flow: string; done: (path: string) => void; back: () => void; start?: Schedule | null }) {
   const t = useText(), { bridge } = useStore(), [files, setFiles] = useState({ first: '', second: '' }), [seen, setSeen] = useState<Matched | null>(null), [error, setError] = useState(''), [busy, setBusy] = useState(false);
   const [chosen, setChosen] = useState<Record<number, string[]>>({}), [without, setWithout] = useState<number[]>([]), [wide, setWide] = useState(0);  // `wide`: the row whose list of all choices is open. All of them at once are too many for a page.
   const [again, setAgain] = useState(false), [adds, setAdds] = useState<[string, string] | null>(null);
@@ -19,14 +19,15 @@ export function Match({ flow, done, back }: { flow: string; done: (path: string)
     setFiles(now); setError('');
     if (!now.first || !now.second) return;
     setBusy(true);
-    try { setSeen(await bridge.ask<Matched>('match.look', { ...now, flow, again, ...more })); setChosen({}); setWithout([]); setAdds(null); } catch (e) { setError(problemText(e, t)); if (!more.used) setSeen(null); } finally { setBusy(false); }
+    try { setSeen(await bridge.ask<Matched>('match.look', { ...now, flow, again, schedule: start?.id, ...more })); setChosen({}); setWithout([]); setAdds(null); } catch (e) { setError(problemText(e, t)); if (!more.used) setSeen(null); } finally { setBusy(false); }
   };
+  useEffect(() => { const of = start?.lists; if (of?.first && of.second) void look({ first: of.first, second: of.second }, { kind: of.kind, used: of.used }); }, []);  // the lists of a schedule that left something to look at
   const used = seen && (seen.kind === 'payments' ? { bank: seen.bank.used, invoices: seen.invoices.used } : { pairs: seen.pairs });
   const change = (more: Ask) => void look(files, { kind: seen!.kind, used, ...more });
   const take = (what: 'first' | 'second', path: string) => { if (path) { setAgain(false); void look({ ...files, [what]: path }, { again: false }); } };
   const make = async () => {
     setBusy(true); setError('');
-    try { done((await bridge.ask<{ path: string }>('match.make', { ...files, flow, again, kind: seen!.kind, used, chosen, without })).path); } catch (e) { setError(problemText(e, t)); setBusy(false); }
+    try { done((await bridge.ask<{ path: string }>('match.make', { ...files, flow, again, schedule: start?.id, kind: seen!.kind, used, chosen, without })).path); } catch (e) { setError(problemText(e, t)); setBusy(false); }
   };
 
   // Both kinds of lists, as the same few texts.

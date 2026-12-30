@@ -10,7 +10,7 @@ import { demoBridge } from './demo';
 import { StoreProvider } from './store';
 import { App } from './App';
 import { linkCode } from './pages/Open';
-import { bareRun } from './cloud';
+import { barePlan, bareRun } from './cloud';
 import { Ended } from './pages/Flow';
 import { saved } from './pages/Home';
 import { Match } from './pages/Match';
@@ -21,14 +21,14 @@ import { Problem } from './types';
 const files = readdirSync(__dirname, { recursive: true, encoding: 'utf8' }).filter(f => /\.tsx?$/.test(f) && !f.includes('.test.'));
 const source = files.map(f => readFileSync(`${__dirname}/${f}`, 'utf8')).join('\n');
 
+const pay = (row: number, payer: string, amount: number, why: string, pays: string[], others: string[][] = [pays]) => ({ row, payer, amount, why, pays, others, text: 'thanks', date: '2026-12-21' });
+const list = (used: Record<string, string>) => ({ path: '/x/a.csv', name: 'a.csv', columns: Object.values(used), used });
+const seen = { kind: 'payments', can: true, bank: list({ amount: 'Amount' }), invoices: list({ number: 'No', amount: 'Due' }), missing: [], none: 0, before: 2, taken: 0,
+  sure: [pay(1, 'Ada Park', 240, 'number', ['INV-1']), pay(2, 'Bo Lee', 120, 'amount', ['INV-2'])], ask: [pay(3, 'M. Holm', 890, 'nobody', ['INV-3'], [['INV-3']]), pay(4, 'City Water', 31, 'nobody', [], [])],
+  open: [['INV-1', 'Ada Park', 240], ['INV-2', 'Bo Lee', 120], ['INV-3', 'Holm Dental', 890]].map(([number, customer, due]) => ({ number, customer, due })) };
+
 describe('two lists', () => {
   afterEach(() => { cleanup(); delete (window as any).nightskill; });
-  const pay = (row: number, payer: string, amount: number, why: string, pays: string[], others: string[][] = [pays]) => ({ row, payer, amount, why, pays, others, text: 'thanks', date: '2026-12-21' });
-  const list = (used: Record<string, string>) => ({ path: '/x/a.csv', name: 'a.csv', columns: Object.values(used), used });
-  const seen = { kind: 'payments', can: true, bank: list({ amount: 'Amount' }), invoices: list({ number: 'No', amount: 'Due' }), missing: [], none: 0, before: 2, taken: 0,
-    sure: [pay(1, 'Ada Park', 240, 'number', ['INV-1']), pay(2, 'Bo Lee', 120, 'amount', ['INV-2'])], ask: [pay(3, 'M. Holm', 890, 'nobody', ['INV-3'], [['INV-3']]), pay(4, 'City Water', 31, 'nobody', [], [])],
-    open: [['INV-1', 'Ada Park', 240], ['INV-2', 'Bo Lee', 120], ['INV-3', 'Holm Dental', 890]].map(([number, customer, due]) => ({ number, customer, due })) };
-
   it('enters what is sure and what the person chose, and nothing else', async () => {
     change({ lang: 'en' });
     const files = ['/x/bank.csv', '/x/open.csv'], asked: [string, any][] = [], done = vi.fn();
@@ -139,7 +139,7 @@ describe('the app', () => {
     HTMLDialogElement.prototype.showModal = function () { this.open = true; };
     change({ lang: 'en', welcomed: true });
   });
-  afterEach(() => { cleanup(); location.hash = ''; });
+  afterEach(() => { cleanup(); location.hash = ''; delete (window as any).nightskill; });
   const start = (hash: string, wrap = (b: ReturnType<typeof demoBridge>) => b) => { location.hash = hash; render(<StoreProvider bridge={wrap(demoBridge(.01))}><App /></StoreProvider>); };
 
   it('takes the new password where the flow stopped, inside the form of the run', async () => {
@@ -215,6 +215,45 @@ describe('the app', () => {
       fireEvent.click(screen.getByRole('button', { name: 'Back' }));
       await screen.findByRole('heading', { name: 'How do you want to teach it?' });
     }
+  });
+  const withLists = (more: (what: string, q: any) => unknown, file = '') => {
+    change({ lang: 'en' });
+    const demo = demoBridge(0), asked: [string, any][] = [];
+    (window as any).nightskill = { pickTable: async () => file, settings: async () => ({}), update: async () => ({ state: 'off', version: '' }) };
+    location.hash = '#/flow/add-a-customer';
+    render(<StoreProvider bridge={{ ...demo, surface: 'desktop' as const, ask: async (what: string, q: any = {}) => { asked.push([what, q]); return more(what, q) ?? demo.ask(what as any, q); } } as any}><App /></StoreProvider>);
+    return asked;
+  };
+  const plan = { id: 's9', flow: 'add-a-customer', at: '08:30', days: [0], on: true, given: {}, table: '/x/new.csv', next: '2026-12-31T08:30:00', lists: { first: '/x/new.csv', second: '/x/mine.csv', kind: 'payments', used: { bank: {} } } };
+
+  it('does not tell the web which files a schedule reads', () => {
+    const told = JSON.stringify(barePlan({ ...plan, waiting: 2, columns: { Name: 'Customer' }, given: { a: 'secret' } } as any));
+    expect(told).toContain('"waiting":2');
+    for (const kept of ['new.csv', 'mine.csv', 'Customer', 'secret']) expect(told).not.toContain(kept);
+  });
+  it('can be matched again by a schedule', async () => {
+    const table: any = await demoBridge(0).ask('table.look', { flow: 'add-a-customer', path: '' });
+    const asked = withLists((what) => what === 'schedule' ? [] : what === 'schedule.put' ? [plan] : what === 'table.look' ? { ...table, path: '/x/new - matched.csv', name: 'new - matched.csv', lists: ['new.csv', 'mine.csv'] } : undefined, '/x/new - matched.csv');
+    fireEvent.click(await screen.findByRole('tab', { name: 'Table' }));
+    fireEvent.click(await screen.findByText('Choose a CSV or Excel file'));
+    await screen.findByRole('button', { name: /^Run all/ });
+    fireEvent.click(screen.getByRole('tab', { name: 'Schedule' }));
+    expect(screen.getByRole('tab', { name: 'The two lists' }).getAttribute('aria-selected')).toBe('true');
+    screen.getByText(/I read new.csv and mine.csv again each time/);
+    fireEvent.click(screen.getByRole('button', { name: 'Run it by itself' }));
+    await screen.findByText('What is new in new.csv, matched with mine.csv');
+    expect(asked.find(([what]) => what === 'schedule.put')![1]).toMatchObject({ table: '/x/new - matched.csv', at: '08:30' });
+  });
+  it('shows the rows that a schedule left to the person', async () => {
+    let waiting = 2;
+    const asked = withLists((what, q) => what === 'schedule' ? [{ ...plan, waiting }] : what === 'match.leave' ? (waiting = 0, []) : what === 'match.look' ? seen : undefined);
+    await screen.findByText('Rows that wait for you: 2');
+    fireEvent.click(screen.getByRole('button', { name: 'Look at them' }));
+    await screen.findByText('new.csv');
+    expect(asked.find(([what]) => what === 'match.look')![1]).toMatchObject({ first: '/x/new.csv', second: '/x/mine.csv', kind: 'payments', used: { bank: {} }, flow: 'add-a-customer', schedule: 's9' });
+    fireEvent.click(await screen.findByRole('button', { name: 'Back' }));
+    fireEvent.click(await screen.findByRole('button', { name: 'Leave them out' }));
+    await waitFor(() => expect(screen.queryByText('Rows that wait for you: 2')).toBeNull());
   });
   it('runs a table', async () => {
     start('#/flow/add-a-customer');

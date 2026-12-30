@@ -51,6 +51,8 @@ test('the system only says something about a flow that ran by itself and did not
   assert.match(notice(ended, 'tr').title, /durdu$/);
   for (const bad of [{ status: 'failed' }, { status: 'unsure' }, { status: 'partly', missed: [{ row: 2, detail: 'x' }] }]) assert.match(notice({ ...ended, repair: false, ...bad }, 'en').body, /did not work/);
   for (const fine of [{ status: 'done' }, { status: 'partly', missed: [{ row: 2, detail: 'x', empty: 'Note' }] }]) assert.equal(notice({ ...ended, repair: false, ...fine }, 'en'), null);
+  assert.deepEqual(notice({ ...ended, repair: false, status: 'done', fresh: 3 }, 'en'), { title: 'Rate $& now: rows wait for you', body: 'Not sure what they belong to: 3. Click to look at them.', at: '#/flow/a%20b' });
+  assert.equal(notice({ ...ended, repair: false, status: 'done', waiting: 3, fresh: 0 }, 'en'), null);
   for (const other of [{ by: 'you' }, { repair: false, status: 'done' }, { ended: undefined }, { event: 'flows' }]) assert.equal(notice({ ...ended, ...other }, 'en'), null);
 });
 
