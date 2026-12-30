@@ -197,7 +197,7 @@ class _Inside:
 class _Side:
     """One pair of columns: which rows of the second list have the value of a row of the first."""
 
-    def __init__(self, p: Pair, left: list[dict[str, str]], right: list[dict[str, str]], known: dict[str, str]) -> None:
+    def __init__(self, p: Pair, left: list[dict[str, str]], right: list[dict[str, str]], known: dict[str, Any]) -> None:
         self.p, self.left, self.right, self.known = p, [r[p.a].strip() for r in left], [r[p.b].strip() for r in right], known
         self.at: dict[Any, set[int]] = defaultdict(set)
         self.word: dict[str, set[int]] = defaultdict(set)
@@ -222,9 +222,8 @@ class _Side:
             return {i for k in self.inside.of(self.left[n]) for i in self.at[k]}
         found = self.at.get(self.a[n], set())
         if self.p.kind == "name":
-            if not found and (to := self.known.get(" ".join(self.a[n]))) and (k := _key("name", to)):
-                found = self.at.get(k, set())
-                return set(found)
+            if not found and (to := self.known.get(" ".join(self.a[n]))):
+                return {i for name in M.several(to) if (k := _key("name", name)) for i in self.at.get(k, set())}
             mine = set(_tokens(self.left[n])) & M.FIRM
             found = {i for i in found if not mine or not (is_ := set(_tokens(self.right[i])) & M.FIRM) or is_ <= mine or mine <= is_}  # Weber AG is not Weber KG
         if len(found) > 1 and self.p.kind in ("name", "code") and (same := {i for i in found if T.fold(self.right[i]) == T.fold(self.left[n])}):
@@ -262,7 +261,7 @@ def _against(sides: list[_Side], many: int) -> None:
         s.p.against = who if len(votes) < 4 else sum(votes) / len(votes) >= (0.5 if who else 0.7)
 
 
-def match(left: list[dict[str, str]], right: list[dict[str, str]], found: list[Pair], keys: list[str], known: dict[str, str] | None = None) -> list[Row]:
+def match(left: list[dict[str, str]], right: list[dict[str, str]], found: list[Pair], keys: list[str], known: dict[str, Any] | None = None) -> list[Row]:
     sides = [_Side(p, left, right, known or {}) for p in found]
     who, helps = [s for s in sides if s.p.kind in (*KEYS, "name")], [s for s in sides if s.p.kind not in (*KEYS, "name")]
     tells = {id(s) for s in helps if len({b for b in s.b if b is not None}) >= 0.5 * sum(b is not None for b in s.b)}  # a day or an amount says more than a colour
@@ -405,7 +404,7 @@ def make(first: Path, second: Path, used: dict[str, Any] | None = None, chosen: 
     heads = [*[c if c in who else f"{c} ({second.stem})" for c in nb], *[c if c not in mine or not any(T._key(c) == T._key(w) for w in who) else f"{c} ({first.stem})" for c in na]]
     heads = [h if h not in heads[:n] else f"{h} ({n + 1})" for n, h in enumerate(heads)]
     aside = [h for h, c, theirs in zip(heads, [*nb, *na], [True] * len(nb) + [False] * len(na)) if (c not in who if theirs else c in mine)]
-    rows, keys, names = [], [], {}
+    rows, keys, names = [], [], home.read_json(_known(), {})
     for line in w["lines"]:
         pick = line.pays if line.sure and line.row not in (without or []) else [int(i) for i in (chosen or {}).get(str(line.row), []) if int(i) < len(w["right"])] if not line.sure else []
         if not pick:
@@ -416,13 +415,12 @@ def make(first: Path, second: Path, used: dict[str, Any] | None = None, chosen: 
         if not line.sure:
             for p in (p for p in w["pairs"] if p.kind == "name" and not _own(p.a + p.b)):  # one name for another is the same the next time
                 if (x := _key("name", a[p.a])) and _key("name", b[0][p.b]) not in (None, x):
-                    names[" ".join(x)] = b[0][p.b]
+                    names[" ".join(x)] = [*(n for n in M.several(names.get(" ".join(x))) if n != b[0][p.b]), b[0][p.b]]
     if not rows:
         raise M.MatchError("nothing was chosen", "matchnone")
     out, text = M._out(first), io.StringIO()
     csv.writer(text, lineterminator="\r\n").writerows([heads, *rows])
     out.write_text(text.getvalue(), encoding="utf-8-sig", newline="")
     home.write(M._about(out), json.dumps({"kind": "lists", "list": "", "lines": keys, "rows": rows, "aside": aside}, ensure_ascii=False))
-    if names:
-        home.write(_known(), json.dumps({**home.read_json(_known(), {}), **names}, ensure_ascii=False, indent=1))
+    home.write(_known(), json.dumps(names, ensure_ascii=False, indent=1))
     return {"path": str(out), "rows": len(rows)}

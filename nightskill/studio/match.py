@@ -181,11 +181,11 @@ def _tail(number: str) -> str:
     return (re.findall(r"\d+", number) or [""])[-1].lstrip("0")
 
 
-def _whose(line: Line, open_: list[Invoice], known: dict[str, str]) -> set[str]:
+def _whose(line: Line, open_: list[Invoice], known: dict[str, Any]) -> set[str]:
     """The customers that the payer can be. More than one: nobody can say which."""
     payer, all_ = words(line.payer), words(f"{line.payer} {line.text}")
-    if chosen := known.get(_payer(line)):
-        return {chosen} & {i.customer for i in open_}
+    if chosen := known.get(_payer(line)) or known.get(" ".join(sorted(payer))):  # the second is how 0.9.45 wrote it
+        return set(several(chosen)) & {i.customer for i in open_}
     names = {i.customer: i.words for i in open_ if i.words}
     if exact := {c for c, w in names.items() if w == payer}:
         return exact
@@ -194,10 +194,15 @@ def _whose(line: Line, open_: list[Invoice], known: dict[str, str]) -> set[str]:
 
 
 def _payer(line: Line) -> str:
-    return " ".join(sorted(words(line.payer)))
+    """With its legal form: what was chosen for Weber AG says nothing about Weber KG."""
+    return "= " + " ".join(sorted(re.findall(r"[^\W_]+", T.fold(line.payer)))) if words(line.payer) else ""
 
 
-def _one(line: Line, open_: list[Invoice], seen: dict[str, re.Pattern[str]], tails: Counter[str], known: dict[str, str]) -> None:
+def several(chosen: Any) -> list[str]:
+    return [chosen] if isinstance(chosen, str) else list(chosen or [])
+
+
+def _one(line: Line, open_: list[Invoice], seen: dict[str, re.Pattern[str]], tails: Counter[str], known: dict[str, Any]) -> None:
     said, whose = T.fold(line.text), _whose(line, open_, known)
     named = [i for i in open_ if seen[i.number].search(said)]
     rest = said
@@ -248,7 +253,7 @@ def _sure(line: Line, pays: list[Invoice], why: str) -> None:
     line.sure, line.pays, line.others, line.why = True, pays, [pays], why
 
 
-def match(lines: list[Line], open_: list[Invoice], known: dict[str, str] | None = None) -> list[Line]:
+def match(lines: list[Line], open_: list[Invoice], known: dict[str, Any] | None = None) -> list[Line]:
     """Says for each payment what it is for. An invoice that would get more than is open on it is left to the person, with all that go to it."""
     seen, tails = {i.number: _pattern(i.number) for i in open_}, Counter(_tail(i.number) for i in open_)
     for line in lines:
@@ -335,7 +340,7 @@ def make(bank: Path, invoices: Path, used: dict[str, dict[str, str]] | None, cho
     w = _work(bank, invoices, used)
     if w["missing"]:
         raise MatchError(f"no column for {', '.join(w['missing'])}", "columns")
-    open_, gets, rows, keys, payers = {i.number: i for i in w["open"]}, Counter[str](), [], [], {}
+    open_, gets, rows, keys, payers = {i.number: i for i in w["open"]}, Counter[str](), [], [], home.read_json(_folder() / "payers.json", {})
     b, i = w["bank"][2], w["invoices"][2]
     heads = ["Invoice" if "number" not in i else i["number"], "Amount", b.get("date", "Date"), i.get("customer", "Customer"), "Payer", "Text"]
     heads = [h if h not in heads[:n] else f"{h} ({n + 1})" for n, h in enumerate(heads)]
@@ -352,16 +357,17 @@ def make(bank: Path, invoices: Path, used: dict[str, dict[str, str]] | None, cho
                 raise MatchError(f"{p.number} would get {gets[p.number] / 100:.2f}, but only {p.due:.2f} is open on it", "matchmore")
             rows.append([p.number, f"{amount:.2f}", line.date, _safe(p.customer), _safe(line.payer), _safe(line.text)])
             keys.append(line.key)
-        if not line.sure and words(line.payer) and len({p.customer for p in pays}) == 1 and pays[0].customer and not _whose(line, w["open"], {}):
-            payers[_payer(line)] = pays[0].customer  # who pays for whom is the same the next time
+        if not line.sure and words(line.payer) and len({p.customer for p in pays}) == 1 and (to := pays[0].customer) and (by_name := _whose(line, w["open"], {})) != {to}:
+            # Who pays for whom is the same the next time. One who paid for another before can mean both of them, and then a person is asked.
+            before = several(payers.get(_payer(line)) or payers.get(" ".join(sorted(words(line.payer))))) or (list(by_name) if len(by_name) == 1 else [])
+            payers[_payer(line)] = [*(c for c in before if c != to), to]
     if not rows:
         raise MatchError("nothing was chosen", "matchnone")
     out, text = _out(bank), io.StringIO()
     csv.writer(text, lineterminator="\r\n").writerows([heads, *rows])
     out.write_text(text.getvalue(), encoding="utf-8-sig", newline="")
     home.write(_about(out), json.dumps({"list": _list(invoices), "lines": keys, "rows": rows}, ensure_ascii=False))
-    if payers:
-        home.write(_folder() / "payers.json", json.dumps({**home.read_json(_folder() / "payers.json", {}), **payers}, ensure_ascii=False, indent=1))
+    home.write(_folder() / "payers.json", json.dumps(payers, ensure_ascii=False, indent=1))
     return {"path": str(out), "rows": len(rows)}
 
 
