@@ -365,21 +365,26 @@ def make(bank: Path, invoices: Path, used: dict[str, dict[str, str]] | None, cho
     return {"path": str(out), "rows": len(rows)}
 
 
-def watch(path: Path, rows: list[dict[str, str]], journal: T.Journal) -> None:
-    """Notes each payment of a table that `make` wrote in the moment it goes in, so that the next bank list does not bring it again, also when the
-    computer goes off in between. One that was begun and has no end may be in: a person is asked about it."""
+def watch(path: Path, rows: list[dict[str, str]], journal: T.Journal, flow: str = "") -> None:
+    """Notes each row of a table that `make` wrote in the moment it goes in, so that the next list does not bring it again, also when the
+    computer goes off in between. A payment is entered once; a row of other lists once by each flow. One that was begun and has no end may be in: a person is asked about it."""
     if not (about := home.read_json(_about(path), None)):
         return
     note = journal.note
 
     def both(row: T.Row, status: str, detail: str = "", result: str = "") -> None:
         note(row, status, detail, result)
-        n = row.line - 1
+        n, lists = row.line - 1, about.get("kind") == "lists"
         if n < len(about["lines"]) and list(rows[n].values())[:2] == about["rows"][n][:2]:
             key = about["lines"][n]
-            home.add_line(_folder() / "entered.jsonl", {"line": key, "part": about["rows"][n][0], "amount": float(about["rows"][n][1]), "of": about["lines"].count(key), "list": about["list"], "table": str(path.resolve()),
-                                                        "status": "unsure" if status == "started" else status})
+            home.add_line(_folder() / "entered.jsonl", {"line": key, "part": about["rows"][n][0], "of": about["lines"].count(key), "list": about["list"], "table": str(path.resolve()),
+                                                        **({"flow": flow} if lists else {"amount": float(about["rows"][n][1])}), "status": "unsure" if status == "started" else status})
     journal.note = both  # type: ignore[method-assign]
+
+
+def aside(path: Path) -> frozenset[str]:
+    """The columns of a table that `make` wrote which hold what was there before, such as the old price. Nobody but a person chooses one of these."""
+    return frozenset(home.read_json(_about(path), {}).get("aside", []))
 
 
 def same(path: Path, result: Path) -> None:
@@ -388,13 +393,15 @@ def same(path: Path, result: Path) -> None:
         home.write(_about(result), json.dumps(about, ensure_ascii=False))
 
 
-def _entered(list_: str) -> tuple[set[str], set[str], dict[str, float]]:
-    """(payments that are in, those that may be in, {invoice: what went in for it since this list of invoices was made})"""
+def _entered(list_: str, flow: str | None = None) -> tuple[set[str], set[str], dict[str, float]]:
+    """(payments that are in, those that may be in, {invoice: what went in for it since this list of invoices was made}), or with a flow the rows that it entered"""
     parts: dict[str, dict[str, dict[str, Any]]] = {}
     for e in home.lines(_folder() / "entered.jsonl"):
+        if e.get("flow") != flow:
+            continue
         parts.setdefault(e["line"], {})[e["part"]] = e
     done = {k for k, p in parts.items() if sum(e["status"] == "done" for e in p.values()) >= next(iter(p.values()))["of"]}
     paid: dict[str, float] = {}
-    for e in (e for p in parts.values() for e in p.values() if e["status"] == "done" and e["list"] == list_):
+    for e in (e for p in parts.values() for e in p.values() if e["status"] == "done" and e["list"] == list_ and flow is None):
         paid[e["part"]] = paid.get(e["part"], 0) + e["amount"]
     return done, {k for k, p in parts.items() if k not in done and any(e["status"] in ("done", "unsure") for e in p.values())}, paid

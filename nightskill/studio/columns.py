@@ -26,12 +26,13 @@ def kind(text: str) -> str:
     return next((k for k, pattern in KINDS if re.fullmatch(pattern, text)), "text") if text else ""
 
 
-def _form(text: str) -> str:
-    """How a code is made up, such as "aaa/9/9". Nothing for what is no code."""
+def _form(text: str, letters: bool = True) -> str:
+    """How a code is made up, such as "inv/9/9", or "a/9/9" without its letters. Nothing for what is no code."""
     text = text.strip()
     if kind(text) != "text" or " " in text or not re.search(r"\d", text) or not re.search(r"[^\W\d_]", text):
         return ""
-    return re.sub(r"\d+", "9", text.casefold())
+    said = re.sub(r"\d+", "9", text.casefold())
+    return said if letters else re.sub(r"[^\W\d_]+", "a", said)
 
 
 def _plain(name: str) -> str:
@@ -102,9 +103,10 @@ def gone(flow: str) -> None:
         home.write(_file(), json.dumps(all_, ensure_ascii=False, indent=1))
 
 
-def known(job: W.WebJob, names: list[str]) -> dict[str, str]:
-    """{input: column} that is sure: chosen by you before, or of the same name."""
+def known(job: W.WebJob, names: list[str], aside: frozenset[str] = frozenset()) -> dict[str, str]:
+    """{input: column} that is sure: chosen by you before, or of the same name. `aside`: columns that only a person chooses."""
     match = {n: c for n, c in home.read_json(_file(), {}).get(job.name, {}).items() if n in job.inputs and parts(c, names)}
+    names = [c for c in names if c not in aside]
     keys = {T._key(c): c for c in names}
     match |= {n: c for n in job.inputs if n not in match and (c := keys.get(T._key(n)) or keys.get(T._key(_label(job, n))))}
     plain: dict[str, list[str]] = {}  # `Amount (USD)` is `Amount`, when nothing else is
@@ -146,6 +148,7 @@ def guess(job: W.WebJob, names: list[str], rows: list[dict[str, str]], match: di
     take([(n, c) for n, e in wants.items() if len(e) >= 3 and kind(e) not in ("number", "date") for c in holds if T.fold(e.strip()) in said[c]])
     # INV/2026/00032 for a field that was taught with INV/2026/00007. A field that finds a record is often just called "Search".
     take([(n, c) for n, e in wants.items() if _form(e) for c in holds if {_form(r[c]) for r in rows[:LOOK] if r[c].strip()} == {_form(e)}])
+    take([(n, c) for n, e in wants.items() if _form(e) for c in holds if {_form(r[c], False) for r in rows[:LOOK] if r[c].strip()} == {_form(e, False)}])  # TB-PIN-003 for one taught with CH-OAK-001
     take([(n, c) for n, e in wants.items() for c, k in holds.items() if kind(e) == k != "text"])
     says, heads = {n: about(_label(job, n)) for n in wants}, {c: about(c) for c in names if c in holds or not any(r[c] for r in rows[:LOOK])}
     holds |= {c: "" for c in heads if c not in holds and c not in match.values() and c not in out.values()}  # a column of notes can be empty

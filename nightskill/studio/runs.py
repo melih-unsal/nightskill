@@ -213,7 +213,7 @@ class Runner:
         practice.wanted(job.steps[0] if job.steps else "")
         browser = W.Browser(headless=not show, one_window=True)
         if job.acts:
-            M.watch(path, rows, journal)
+            M.watch(path, rows, journal, job.name)
         _before(ready, [n < skip or was and not again for n, was in enumerate(table_of(path)[2])], journal)
         if there:
             with journal:
@@ -333,7 +333,7 @@ def plan(job: W.WebJob, path: Path, columns: dict[str, str], fixed: dict[str, st
     """What a table would do: (its columns, its rows, the runs they make, what is done of them already)."""
     names, rows, _ = table_of(path)
     tool = T_tool(job, blanks)
-    used = dict(columns) or {n: c for n, c in C.known(job, names).items() if n not in fixed}
+    used = dict(columns) or {n: c for n, c in C.known(job, names, M.aside(path)).items() if n not in fixed}
     if wrong := [c for n, c in used.items() if not C.parts(c, names) or n not in job.inputs]:
         raise T.TableError(f"the table has no column {', '.join(wrong)}", "columns")
     if missing := [v.get("label") or n for n, v in job.inputs.items() if n not in used and n not in fixed and not blanks]:
@@ -347,9 +347,14 @@ def plan(job: W.WebJob, path: Path, columns: dict[str, str], fixed: dict[str, st
 def look(job: W.WebJob, path: Path) -> dict[str, Any]:
     """A table for the app: its columns, a few rows, which input takes which column (`guess`: to be looked at by a person), and how many rows are done already."""
     names, rows, early = table_of(path)
-    whole = C.whole_names(job, names)
-    match = {n: c for n, c in C.known(job, names).items() if n not in whole}
-    guess = {**C.guess(job, [c for c in names if not any(c in C.parts(w, names) for w in whole.values())], rows, {**match, **whole}), **whole}
+    aside = M.aside(path)
+    whole = C.whole_names(job, [c for c in names if c not in aside])
+    match = {n: c for n, c in C.known(job, names, aside).items() if n not in whole}
+    left = [c for c in names if not any(c in C.parts(w, names) for w in whole.values())]
+    guess = {**C.guess(job, [c for c in left if c not in aside], rows, {**match, **whole}), **whole}
+    if aside:  # an email that only the list of people has
+        there = set(C.kinds([c for c in names if c not in aside], rows).values())
+        guess |= {n: c for n, c in C.guess(job, [c for c in left if c in aside], rows, {**match, **guess}).items() if n not in guess and C.kind(str(job.inputs[n].get("example") or "")) not in {"", "text", *there}}
     done = 0
     try:
         _, _, ready, journal = plan(job, path, {**guess, **match}, {})

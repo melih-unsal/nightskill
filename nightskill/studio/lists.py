@@ -1,0 +1,428 @@
+"""Which row of one list belongs to which row of another: tracking numbers and orders, new prices and products, hours and people, payments and invoices.
+
+Only rules, no model: nothing leaves the computer. The columns that both lists share are found by their names and by what is in them. `sure` is what a number,
+an email, a phone or a whole name says when only one row has it and nothing else speaks against it. All else is shown to a person. What comes out is a table,
+and a flow enters it like any other. Payments have rules of their own (match.py): one can be a part of an invoice, or for several."""
+
+from __future__ import annotations
+
+import csv
+import hashlib
+import io
+import json
+import re
+from collections import Counter, defaultdict
+from dataclasses import dataclass, field
+from pathlib import Path
+from typing import Any
+
+from nightskill import table_run as T
+from nightskill.studio import columns as C
+from nightskill.studio import home
+from nightskill.studio import match as M
+
+WHO = frozenset("name surname customer company product email phone title address".split())  # what these columns say is who or what a row is
+MONEY = frozenset("price amount quantity tax stock size".split())
+CODES = frozenset("code invoice order siparis bestellung pedido id nr reference ref barcode barkod ean isbn tracking".split()) | {"no", "number", "numara", "numarasi"}
+INVOICE = re.compile(r"\b(?:invoices?|fatura\w*|rechnung\w*|factur\w*)\b|\b(?:open|due|residual|outstanding|kalan|offen)\b.*\b(?:amount|balance|tutar|betrag)|\b(?:amount|balance)\b.*\b(?:due|open)\b")
+KEYS, TELL, MANY = ("code", "inside", "email", "phone", "link"), 6, 200
+
+
+@dataclass
+class Pair:
+    """Two columns that say the same. `kind`: a key, a name, or something that only helps to choose. `against`: another value there speaks against a row."""
+    a: str
+    b: str
+    kind: str
+    against: bool = False
+
+
+@dataclass
+class Row:
+    row: int
+    key: str
+    sure: bool = False
+    pays: list[int] = field(default_factory=list)
+    others: list[list[int]] = field(default_factory=list)
+    why: str = ""
+    same: list[str] = field(default_factory=list)
+    differs: list[str] = field(default_factory=list)
+
+
+def _tokens(text: str) -> tuple[str, ...]:
+    """The words of a name. Their order does not matter ("Park, Ada"), but with a number among them it does ("2 tables 4 chairs")."""
+    all_ = re.findall(r"\d+|[^\W\d_]+", T.fold(text))
+    return tuple(all_ if any(w.isdigit() for w in all_) else sorted(all_))
+
+
+def _core(text: str) -> tuple[str, ...]:
+    all_ = _tokens(text)
+    return tuple(w for w in all_ if w not in M.FIRM) or all_
+
+
+def _chunks(text: str) -> tuple[str, ...]:
+    """INV/2026/00032 is also inv-2026-32."""
+    return tuple(w.lstrip("0") or "0" if w.isdigit() else w for w in re.findall(r"\d+|[^\W\d_]+", T.fold(text)))
+
+
+def _key(kind: str, text: str) -> Any:
+    text = text.strip()
+    if not text:
+        return None
+    if kind == "inside":
+        return _chunks(text) or None
+    if kind == "code":  # AB-CD-0012 is also ABCD12
+        return re.sub(r"(?<=[^\W\d_])/(?=[^\W\d_])", "", "/".join(_chunks(text))) or None
+    if kind == "phone":
+        digits = re.sub(r"\D", "", text)
+        return digits[-9:] if len(digits) >= 7 else None
+    if kind == "name":
+        return _core(text) or None
+    if kind == "link":
+        return re.sub(r"^https?://(?:www\.)?|/+$", "", text.casefold())
+    return T.fold(text)
+
+
+def _less(word: str) -> set[str]:
+    """The word, and the word without each of its letters: two that share one of these differ in one letter."""
+    return {word} | ({word[:i] + word[i + 1:] for i in range(len(word))} if len(word) >= 4 and not word.isdigit() else set())
+
+
+def _alike(a: tuple[str, ...], b: tuple[str, ...], letter: bool = False) -> float:
+    """1 when the shorter name is in the longer one, also with a first letter alone or one wrong letter. Else how much of both is the same.
+    `letter`: a first letter and nothing else is enough. It finds nobody, but it does not speak against anybody."""
+    left, hits, whole = list(b), 0, 0
+    for w in a:
+        for v in left:
+            if w == v or (len(w) == 1 or len(v) == 1) and not (w + v).isdigit() and w[0] == v[0] or _less(w) & _less(v):
+                left.remove(v)
+                hits += 1
+                whole += min(len(w), len(v)) > 1
+                break
+    return 0 if not (whole or letter and hits) else 1 if hits == min(len(a), len(b)) else hits / (len(a) + len(b) - hits)
+
+
+# Which columns -----------------------------------------------------------------------------------------------------------
+
+
+def _own(column: str) -> bool:
+    return C.PLUS in column
+
+
+def _both(names: list[str], rows: list[dict[str, str]]) -> tuple[list[str], list[dict[str, str]]]:
+    """With a name and a surname also as one."""
+    more = C.pairs(names)
+    return [*names, *more], C.joined(rows, more, names)
+
+
+def _values(rows: list[dict[str, str]], column: str) -> list[str]:
+    return [r[column] for r in rows if r[column].strip()]
+
+
+def _coded(values: list[str]) -> bool:
+    return bool(values) and sum(bool(re.search(r"\d", v)) and " " not in v.strip() for v in values) >= 0.9 * len(values)
+
+
+def _pair(a: str, b: str, left: list[dict[str, str]], right: list[dict[str, str]], holds: tuple[dict[str, str], dict[str, str]], chosen: bool = False) -> tuple[float, Pair] | None:
+    """How well two columns go together, and as what. A person can choose any two: then there is always an answer."""
+    x, y, ka, kb = _values(left, a), _values(right, b), holds[0].get(a, ""), holds[1].get(b, "")
+    if not x or not y:
+        return None
+    says = C.about(a) & C.about(b)
+    named = 1.0 if C._plain(a) == C._plain(b) or C.about(a) == C.about(b) and says else 0.5 if says else 0.0
+
+    def shared(kind: str, of: list[str] = x) -> float:
+        there, mine = {_key(kind, v) for v in y} - {None}, {_key(kind, v) for v in of} - {None}
+        return len(mine & there) / len(mine) if mine else 0
+    head = C.about(a) | C.about(b)
+    for kind in ("email", "link", "phone"):
+        if ka == kb == kind or kind == "phone" and "phone" in C.about(a) & C.about(b):
+            part = shared(kind)
+            return (3 + named + part, Pair(a, b, kind)) if part >= 0.1 or named == 1 or chosen else None
+    money = head & MONEY and not head & CODES or any(re.search(rf"[.,]\d{{1,2}}$|{C.MONEY}", v.strip()) for v in x[:C.LOOK] + y[:C.LOOK]) and ka == kb == "number"
+    if _coded(x) and _coded(y) and not money and "date" not in (ka, kb):
+        part, plain = shared("code"), ka == kb == "number"
+        long = sorted(len(re.sub(r"\D", "", v)) for v in y)[len(y) // 2] >= 4 and len(set(y)) >= 0.9 * len(y)
+        if chosen or named and (part or not plain) or part >= (0.5 if plain else 0.2) and (long or not plain):
+            return 4 + named + part, Pair(a, b, "code")
+    if ka == kb == "number" or ka == kb == "date":
+        return (named, Pair(a, b, ka)) if named == 1 or chosen else None
+    if _coded(y) and not _coded(x) and not money and kb != "date":  # the number of a record inside a longer text
+        there = _Inside(y)
+        part = sum(bool(there.of(v)) for v in x) / len(x)
+        if part >= 0.2 or chosen and part:
+            return 2 + part, Pair(a, b, "inside")
+    if "number" in (ka, kb) or "date" in (ka, kb):
+        return (0, Pair(a, b, "text")) if chosen else None
+    part = shared("name")
+    if not chosen and part < 0.2 and not (named and {w for v in x for w in _core(v)} & {w for v in y for w in _core(v)}):
+        return None
+    many = bool(head & WHO) or max(len(set(x)) / len(x), len(set(y)) / len(y)) >= 0.5
+    return (1 if many else 0) + named + part, Pair(a, b, "name" if many else "text")
+
+
+def pairs(left: tuple[list[str], list[dict[str, str]]], right: tuple[list[str], list[dict[str, str]]], chosen: list[list[str]] | None = None) -> list[Pair]:
+    holds = C.kinds(*left), C.kinds(*right)
+    if chosen is not None:
+        found = [_pair(a, b, left[1], right[1], holds, True) for a, b in chosen if a in left[0] and b in right[0]]
+        return [p for _, p in filter(None, found)]
+    all_ = sorted(filter(None, (_pair(a, b, left[1], right[1], holds) for a in left[0] for b in right[0])), key=lambda p: -p[0])
+    out: list[Pair] = []
+    for _, p in all_:
+        if not any(p.b == o.b or p.a == o.a and "inside" not in (p.kind, o.kind) or _own(p.a + p.b) and {*p.a.split(C.PLUS), *p.b.split(C.PLUS)} & {o.a, o.b} for o in out):
+            out.append(p)
+    return out
+
+
+class _Inside:
+    """Finds the numbers of a list in a longer text. One without a letter has four digits or more, or it could be anything."""
+
+    def __init__(self, codes: list[str]) -> None:
+        self.at = {k: c for c in codes if (k := _chunks(c)) and len("".join(k)) >= 4 and (len(k) > 1 or k[0].isdigit())}
+        self.longest = min(8, max(map(len, self.at), default=0))
+
+    def of(self, text: str) -> list[tuple[str, ...]]:
+        words, out, n = _chunks(text), [], 0
+        while n < len(words):
+            size = next((s for s in range(self.longest, 0, -1) if words[n:n + s] in self.at and n + s <= len(words)), 0)
+            if size:
+                out.append(words[n:n + size])
+            n += size or 1
+        return list(dict.fromkeys(out))
+
+
+# Matching ----------------------------------------------------------------------------------------------------------------
+
+
+class _Side:
+    """One pair of columns: which rows of the second list have the value of a row of the first."""
+
+    def __init__(self, p: Pair, left: list[dict[str, str]], right: list[dict[str, str]], known: dict[str, str]) -> None:
+        self.p, self.left, self.right, self.known = p, [r[p.a].strip() for r in left], [r[p.b].strip() for r in right], known
+        self.at: dict[Any, set[int]] = defaultdict(set)
+        self.word: dict[str, set[int]] = defaultdict(set)
+        if p.kind in ("number", "date"):
+            read = (lambda v: [f"{n:.4f}" if n is not None else None for n in M.amounts(v)]) if p.kind == "number" else (lambda v: [d or None for d in M.dates(v)])
+            self.a, self.b = read(self.left), read(self.right)
+        else:
+            self.a, self.b = [_key(p.kind, v) for v in self.left], [_key(p.kind, v) for v in self.right]
+        for n, k in enumerate(self.b):
+            if k is not None:
+                self.at[k].add(n)
+                if p.kind == "name":
+                    for w in {v for w in k for v in _less(w)}:
+                        self.word[w].add(n)
+        self.inside = _Inside(self.right) if p.kind == "inside" else None
+
+    def hits(self, n: int) -> set[int]:
+        """The rows that say exactly this. With more than one, those that are written the same."""
+        if self.a[n] is None:
+            return set()
+        if self.inside:
+            return {i for k in self.inside.of(self.left[n]) for i in self.at[k]}
+        found = self.at.get(self.a[n], set())
+        if self.p.kind == "name":
+            if not found and (to := self.known.get(" ".join(self.a[n]))) and (k := _key("name", to)):
+                found = self.at.get(k, set())
+                return set(found)
+            mine = set(_tokens(self.left[n])) & M.FIRM
+            found = {i for i in found if not mine or not (is_ := set(_tokens(self.right[i])) & M.FIRM) or is_ <= mine or mine <= is_}  # Weber AG is not Weber KG
+        if len(found) > 1 and self.p.kind in ("name", "code") and (same := {i for i in found if T.fold(self.right[i]) == T.fold(self.left[n])}):
+            return same
+        return set(found)
+
+    def near(self, n: int) -> list[int]:
+        """Those that are almost the same, the nearest first."""
+        if self.p.kind != "name" or self.a[n] is None:
+            return []
+        some = {i for w in self.a[n] for v in _less(w) if len(at := self.word.get(v, set())) <= MANY for i in at}
+        scored = [(s, i) for i in some if (s := _alike(self.a[n], self.b[i])) >= 0.5]
+        return [i for s, i in sorted(scored, key=lambda x: (-x[0], x[1])) if s == 1 or not any(t == 1 for t, _ in scored)]
+
+    def agrees(self, n: int, i: int) -> bool | None:
+        """None: one of the two says nothing."""
+        if self.a[n] is None or self.b[i] is None or self.inside and not self.inside.of(self.left[n]):
+            return None
+        return i in self.hits(n) or self.p.kind == "name" and _alike(self.a[n], self.b[i], True) == 1
+
+    def said_before(self, n: int) -> bool:
+        return self.p.kind == "name" and self.a[n] is not None and self.a[n] not in self.at and bool(self.hits(n))
+
+
+def _against(sides: list[_Side], many: int) -> None:
+    """Whether another value in a pair of columns means something is learned from the rows that the other columns are clear about: a price that changed is no
+    doubt, and a customer who changed is one."""
+    for s in sides:
+        votes = []
+        for n in range(many):
+            found = next((h for o in sorted(sides, key=lambda o: o.p.kind not in KEYS) if o is not s and o.p.kind in (*KEYS, "name") and (h := o.hits(n))), set())
+            if len(found) == 1 and (vote := s.agrees(n, next(iter(found)))) is not None:
+                votes.append(vote)
+        who = s.p.kind in (*KEYS, "name")
+        s.p.against = who if len(votes) < 4 else sum(votes) / len(votes) >= (0.5 if who else 0.7)
+
+
+def match(left: list[dict[str, str]], right: list[dict[str, str]], found: list[Pair], keys: list[str], known: dict[str, str] | None = None) -> list[Row]:
+    sides = [_Side(p, left, right, known or {}) for p in found]
+    who, helps = [s for s in sides if s.p.kind in (*KEYS, "name")], [s for s in sides if s.p.kind not in (*KEYS, "name")]
+    tells = {id(s) for s in helps if len({b for b in s.b if b is not None}) >= 0.5 * sum(b is not None for b in s.b)}  # a day or an amount says more than a colour
+    _against(sides, len(left))
+    out = []
+    for n in range(len(left)):
+        r = Row(n + 1, keys[n])
+        out.append(r)
+        hits = [(s, s.hits(n)) for s in who]
+        score = Counter[int]()
+        for s, h in hits:
+            for i in h:
+                score[i] += 2 if s.p.kind in KEYS else 1
+        top = {i for i, v in score.items() if v == max(score.values())}
+        weak = False
+        for s in helps:
+            some = {i for i in top if s.agrees(n, i)}
+            if some and len(some) < len(top):
+                weak |= id(s) not in tells
+                top = some
+        best = min(top, default=-1)
+        whole = len(top) > 1 and any(s.p.kind in ("code", "inside") and h >= top for s, h in hits) and all(len({s.b[i] for i in top}) == 1 for s in who)  # one order with a row for each product
+        said = [(s, s.agrees(n, best)) for s in sides] if top else []
+        r.differs = [s.p.a for s, yes in said if yes is False and s.p.against or not yes and s.p.kind in KEYS and s.hits(n)]
+        r.same = [s.p.a for s, yes in said if yes and (s in who or not r.differs)]
+        if (len(top) == 1 or whole) and not r.differs and not weak:
+            r.sure, r.pays, r.why = True, sorted(top), "before" if all(s.said_before(n) for s, h in hits if h) else "same"
+            continue
+        near = [i for s, h in hits if not h for i in s.near(n)]
+        ways = [*sorted(top), *[i for i, _ in score.most_common()], *near]
+        r.others = [[i] for i in dict.fromkeys(ways)][:TELL]
+        r.why = "nobody" if not ways else "near" if not top else "differs" if r.differs else "alike"
+    # Two rows that name it in different ways went to the same one. The same number twice is meant so: an order can have two parcels.
+    goes: dict[int, list[Row]] = defaultdict(list)
+    for r in out:
+        if r.sure:
+            goes[r.pays[0]].append(r)
+    for all_ in goes.values():
+        if len(all_) > 1 and any(len({s.a[r.row - 1] for r in all_} - {None}) > 1 and not s.inside for s in who):
+            for r in all_:
+                r.sure, r.why, r.others = False, "twice", [[r.pays[0]]]
+    twice = Counter[str]()
+    for r in out:
+        if twice[one := json.dumps(list(left[r.row - 1].values()))] and r.why not in ("nobody",):
+            r.sure, r.why, r.others = False, "again", r.others or [[r.pays[0]]]
+        twice[one] += 1
+    return out
+
+
+# For the app -------------------------------------------------------------------------------------------------------------
+
+
+def _keys(rows: list[dict[str, str]]) -> list[str]:
+    seen, out = Counter[str](), []
+    for r in rows:
+        same = json.dumps(sorted((k, " ".join(v.split())) for k, v in r.items()), ensure_ascii=False)
+        seen[same] += 1
+        out.append(hashlib.sha256(f"{same}#{seen[same]}".encode()).hexdigest()[:20])
+    return out
+
+
+def _known() -> Path:
+    return home.folder() / "matches" / "names.json"
+
+
+def _work(first: Path, second: Path, used: dict[str, Any] | None, flow: str, again: bool) -> dict[str, Any]:
+    a, b = T.read_table(first, guess=True), T.read_table(second, guess=True)
+    keys, (na, ra), (nb, rb) = _keys(a[1]), _both(*a), _both(*b)
+    found = pairs((na, ra), (nb, rb), (used or {}).get("pairs"))
+    out: dict[str, Any] = {"a": a, "b": b, "names": (na, nb), "pairs": found, "missing": [] if any(p.kind in (*KEYS, "name") for p in found) else ["pairs"]}
+    if out["missing"]:
+        return out
+    done, maybe, _ = M._entered("", flow)
+    lines = match(ra, rb, found, keys, home.read_json(_known(), {}))
+    before = [n for n in lines if n.key in done]
+    for n in lines:
+        if n.key in maybe:
+            n.sure, n.why, n.others = False, "maybe", n.others or ([n.pays[:1]] if n.pays else [])
+    return out | {"left": ra, "right": rb, "lines": lines if again else [n for n in lines if n.key not in done], "before": len(before)}
+
+
+def _shows(names: list[str], rows: list[dict[str, str]], first: list[str]) -> list[str]:
+    """The columns that tell a person which row it is: those that both lists share, then the others that say something."""
+    said = [c for c in names if len({r[c] for r in rows[:C.LOOK]}) > 1 and not _own(c)]
+    return list(dict.fromkeys([*[p for c in first for p in c.split(C.PLUS)], *said]))[:4]
+
+
+def _payments(first: Path, second: Path) -> tuple[bool, bool]:
+    """(whether the rules for payments can be used, whether they are meant)"""
+    a, b = M._table(first, None, "bank"), M._table(second, None, "invoices")
+    can = all(p in a[2] for p in M.NEEDS["bank"]) and all(p in b[2] for p in M.NEEDS["invoices"]) and bool({"payer", "text"} & {*a[2]})
+    says = any(INVOICE.search(T.fold(c)) for c in b[0])
+    return can and (says or "date" in a[2]), can and says and "customer" in b[2] and not any(INVOICE.search(T.fold(c)) for c in a[0])
+
+
+def look(first: Path, second: Path, used: dict[str, Any] | None = None, kind: str = "", flow: str = "", again: bool = False) -> dict[str, Any]:
+    """What the app shows. `kind`: "payments" or "lists", when a person said it."""
+    can, meant = _payments(first, second)
+    if kind == "payments" or not kind and meant:
+        return M.look(first, second, used) | {"kind": "payments", "can": can}
+    w = _work(first, second, used, flow, again)
+    out = {"kind": "lists", "can": can, "missing": w["missing"], "pairs": [[p.a, p.b] for p in w["pairs"]],
+           **{k: {"path": str(p), "name": p.name, "columns": w["names"][n]} for n, (k, p) in enumerate((("first", first), ("second", second)))}}
+    if w["missing"]:
+        return out | {"sure": [], "ask": [], "open": [], "before": 0}
+    keyed = sorted(w["pairs"], key=lambda p: p.kind not in KEYS)
+    shows = _shows(*w["a"], [p.a for p in sorted(w["pairs"], key=lambda p: p.kind != "name")]), _shows(*w["b"], [p.b for p in keyed])
+
+    def say(row: dict[str, str], columns: list[str]) -> list[str]:
+        return [v[:120] for c in columns if (v := row[c].strip())] or [v[:120] for v in row.values() if v.strip()][:3]
+
+    def told(n: Row) -> dict[str, Any]:
+        return {"row": n.row, "says": say(w["left"][n.row - 1], shows[0]), "why": n.why, "same": n.same, "differs": n.differs, "pays": [str(i) for i in n.pays[:1]], "others": [[str(i) for i in o] for o in n.others]}
+    return out | {"sure": [told(n) for n in w["lines"] if n.sure], "ask": [told(n) for n in w["lines"] if not n.sure], "before": w["before"],
+                  "open": [{"number": str(i), "says": say(r, shows[1])} for i, r in enumerate(w["right"])]}
+
+
+def _safe(text: str) -> str:
+    """What a table program would run is made harmless. All else stays as it is, because it is typed as it is: "-5", "@ada", "+90 532"."""
+    return f"'{text}" if re.match(r"[=+\-@]\s*[\w.]+\(|[=+\-@].*\|.*!", text) else text
+
+
+def make(first: Path, second: Path, used: dict[str, Any] | None = None, chosen: dict[str, list[str]] | None = None, without: list[int] | None = None, kind: str = "", flow: str = "",
+         again: bool = False) -> dict[str, Any]:
+    """Writes the table: each row of the first list with the row of the second that it belongs to."""
+    if kind == "payments" or not kind and _payments(first, second)[1]:
+        return M.make(first, second, used, chosen or {}, without)
+    w = _work(first, second, used, flow, again)
+    if w["missing"]:
+        raise M.MatchError("no column is in both lists", "nopairs")
+    (na, _), (nb, _) = w["a"], w["b"]
+    front = [p.b for p in sorted(w["pairs"], key=lambda p: p.kind not in KEYS) if p.kind in (*KEYS, "name")]
+    nb = list(dict.fromkeys([*[c for p in front for c in p.split(C.PLUS)], *nb]))
+    mine = {c for p in w["pairs"] if p.kind in (*KEYS, "name") and p.kind != "inside" for c in p.a.split(C.PLUS)}
+
+    # What says which record it is comes from the second list, and what is new from the first. All else is what is there now, such as the old price: it
+    # stands under the name of its file, and no field takes it by itself.
+    who = {c for p in front for c in p.split(C.PLUS)}
+    who |= {c for c in nb if c not in na and len(set(all_ := _values(w["b"][1], c))) == len(w["b"][1]) and all(C._form(v) for v in all_)}  # a code of its own, such as C-7, can be nothing else
+    heads = [*[c if c in who else f"{c} ({second.stem})" for c in nb], *[c if c not in mine or not any(T._key(c) == T._key(w) for w in who) else f"{c} ({first.stem})" for c in na]]
+    heads = [h if h not in heads[:n] else f"{h} ({n + 1})" for n, h in enumerate(heads)]
+    aside = [h for h, c, theirs in zip(heads, [*nb, *na], [True] * len(nb) + [False] * len(na)) if (c not in who if theirs else c in mine)]
+    rows, keys, names = [], [], {}
+    for line in w["lines"]:
+        pick = line.pays if line.sure and line.row not in (without or []) else [int(i) for i in (chosen or {}).get(str(line.row), []) if int(i) < len(w["right"])] if not line.sure else []
+        if not pick:
+            continue
+        a, b = w["left"][line.row - 1], [w["right"][i] for i in pick]
+        rows.append([_safe(v) for v in [*[b[0][c] if len({r[c] for r in b}) == 1 else "" for c in nb], *[a[c] for c in na]]])
+        keys.append(line.key)
+        if not line.sure:
+            for p in (p for p in w["pairs"] if p.kind == "name" and not _own(p.a + p.b)):  # one name for another is the same the next time
+                if (x := _key("name", a[p.a])) and _key("name", b[0][p.b]) not in (None, x):
+                    names[" ".join(x)] = b[0][p.b]
+    if not rows:
+        raise M.MatchError("nothing was chosen", "matchnone")
+    out, text = M._out(first), io.StringIO()
+    csv.writer(text, lineterminator="\r\n").writerows([heads, *rows])
+    out.write_text(text.getvalue(), encoding="utf-8-sig", newline="")
+    home.write(M._about(out), json.dumps({"kind": "lists", "list": "", "lines": keys, "rows": rows, "aside": aside}, ensure_ascii=False))
+    if names:
+        home.write(_known(), json.dumps({**home.read_json(_known(), {}), **names}, ensure_ascii=False, indent=1))
+    return {"path": str(out), "rows": len(rows)}
