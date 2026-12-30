@@ -102,6 +102,17 @@ claude mcp add nightskill-teach -- nightskill teach --mcp
 - **Codex does not give up on the tests.** It waits 60 seconds for a tool; `save_tool` now answers after 40 at the
   latest, and the new `test_result` brings the rest.
 
+## 0.9.46: two lists, each day
+
+Match two lists once, then give it a time under **Schedule**. The app reads both files again at that time, enters what is new and sure, and leaves the rest to you:
+the flow says how many rows wait, and one click opens them. Nothing goes in twice, also when the list of yesterday comes again with a few lines more.
+
+It also remembers more of what you chose. When a payer can be two of your customers and you say which one, it knows the next time. When the same payer
+paid for two of them, it asks.
+
+Tried with made-up data in Odoo Community: 12 lines of a price list were entered with a person, and a minute later the file had 42. The app entered 27 more by itself, all of them
+right, and left 3: one with the number of another product, and two that the shop does not have. How it works is in [the app](../app.md#the-same-two-lists-each-day).
+
 ## 0.9.45: two lists, any two
 
 The matching of payments and invoices now works for any two lists: new prices and products, tracking numbers and orders, hours and people. Give the app the
