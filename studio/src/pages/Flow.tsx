@@ -7,6 +7,7 @@ import { Canvas, type Lit, type Trigger } from '../Canvas';
 import { Answer, Button, Dialog, Field, Switch, Tabs, problemText } from '../ui';
 import { about, cardTitle, duration, plain, secretItem, when } from '../words';
 import { count } from '../analytics';
+import { Match } from './Match';
 import { show as showRepair, plainLabel } from './Repair';
 import { Problem, type Card, type Flow as FlowType, type Item, type Login, type Reopened, type ReopenedRows, type Run, type Schedule, type Table } from '../types';
 
@@ -209,7 +210,7 @@ const names = (of: FlowType['inputs']) => of.slice(0, 4).map(i => i.label || pla
 function Rows({ flow, now, busy, table, setTable }: { flow: FlowType; now?: Going; busy: boolean; table: Table | null; setTable: (t: Table | null) => void }) {
   const t = useText(), { bridge, table: run, stop, clear } = useStore(), [error, setError] = useState(''), [columns, setColumns] = useState<Record<string, string>>({ ...table?.guess, ...table?.match }), [fixed, setFixed] = useState<Record<string, string>>(table?.fixed || {});
   const [guessed, setGuessed] = useState<Record<string, string>>(table?.guess || {}), [thinking, setThinking] = useState(false), asked = useRef(0);
-  const [again, setAgain] = useState(false), [blanks, setBlanks] = useState(!!table?.blanks), [same, setSame] = useState<string[]>(Object.keys(table?.fixed || {})), [over, setOver] = useState(false);
+  const [again, setAgain] = useState(false), [blanks, setBlanks] = useState(!!table?.blanks), [same, setSame] = useState<string[]>(Object.keys(table?.fixed || {})), [over, setOver] = useState(false), [matching, setMatching] = useState(false);
   /** What the names and the values leave open is asked of a small model, when there is a key. A choice that the person made in the meantime stays. */
   const think = async (seen: Table) => {
     const mine = ++asked.current, have = { ...seen.guess, ...seen.match };
@@ -231,12 +232,14 @@ function Rows({ flow, now, busy, table, setTable }: { flow: FlowType; now?: Goin
     bridge.ask<Table>('table.look', { flow: flow.name, path: table.path }).then(seen => setTable({ ...table, done: seen.done, ...(now.ended!.status === 'done' ? { match: { ...table.guess, ...table.match } } : {}) }), () => {});  // a guess that all rows went well with is none any more
   }, [now?.ended?.id]);
   const pick = async () => look(bridge.surface === 'desktop' ? await window.nightskill!.pickTable() : 'leads.csv');
+  if (!table && matching) return <div className="panel"><Match back={() => setMatching(false)} done={path => { setMatching(false); void look(path); }} />{error && <p className="wrong" role="alert">{error}</p>}</div>;
   if (!table) return (
     <div className="panel">
       <button type="button" className={`drop ${over ? 'over' : ''}`} onClick={pick} onDragOver={e => { e.preventDefault(); setOver(true); }} onDragLeave={() => setOver(false)}
         onDrop={e => { e.preventDefault(); setOver(false); const file = e.dataTransfer.files[0]; if (file) void look(window.nightskill ? window.nightskill.pathOf(file) : 'leads.csv'); }}>
         <FileSpreadsheet size={30} /><b>{t('table.pick')}</b><span>{t('table.drop')}</span></button>
       {error && <p className="wrong" role="alert">{error}</p>}
+      {bridge.surface === 'desktop' && flow.acts && <button type="button" className="link" onClick={() => { setError(''); setMatching(true); }}>{t('match.link')}</button>}
       {now?.ended && <Ended run={now.ended} flow={flow} clear={() => clear(flow.name)} />}
     </div>);
   const isGuess = (name: string) => !!columns[name] && guessed[name] === columns[name] && !table.match[name];
