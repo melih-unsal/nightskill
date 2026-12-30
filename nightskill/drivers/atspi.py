@@ -875,6 +875,7 @@ class LinuxAtspiDriver(UIDriver):
         told_in: dict[str, list[str]] = {}  # what each message box says ("The payee already exists")
         blind: list[tuple[Any, str, str, str, tuple[int, int]]] = []  # lists that do not tell their rows (_drawn_rows)
         reported: dict[str, tuple[str, tuple[int, int, int, int]]] = {}  # name and place as the app tells them (_in_place)
+        self._show_question(frames)
         for fi, frame in enumerate(frames):
             try:
                 title = frame.name or ""
@@ -1714,8 +1715,28 @@ class LinuxAtspiDriver(UIDriver):
     def _bring_forward(self, title: str) -> None:
         """The window a control is in, in front of the app's other windows. A question the app did not tie to its main
         window is covered as soon as the main window is clicked, and a click on its button lands on what covers it."""
-        if not title or not self._front or title == self._front:
+        if title and self._front and title != self._front:
+            self._to_front(title)
+
+    def _show_question(self, frames: list[Any]) -> None:
+        """A question that blocks the app (a modal window), when another window of the app covers it: comes forward, since
+        that other window takes no click until it is answered. Bygfoot's weekly news covers its warnings."""
+        import pyatspi
+
+        def has(frame: Any, state: Any) -> bool:
+            try:
+                return bool(frame.getState().contains(state))
+            except Exception:  # noqa: BLE001 - it closed
+                return False
+        modal = getattr(pyatspi, "STATE_MODAL", None)
+        front = [f for f in frames if _active(f)]
+        if modal is None or len(front) != 1 or has(front[0], modal):
             return
+        waiting = [f for f in frames if has(f, modal) and has(f, pyatspi.STATE_SHOWING)]
+        if waiting and (title := getattr(waiting[-1], "name", "")):
+            self._to_front(title)
+
+    def _to_front(self, title: str) -> None:
         wm_class = self.app.get("wm_class") or self.app.get("process")
         if not wm_class:
             return
