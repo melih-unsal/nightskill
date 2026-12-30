@@ -32,8 +32,8 @@ export type Run = {
   rows?: Record<string, number>; result?: string; sent?: boolean; now?: number; waiting?: number; fresh?: number; table?: string; given?: Record<string, unknown>; missed?: { row: number; name: string; detail: string; unsure?: boolean; empty?: string; problem?: string; what?: string }[]; repaired?: Mended[]; reopened?: Reopened | ReopenedRows;
 };
 export type Agent = { id: string; label: string; there: boolean; connected: boolean; seen: number; restart: boolean };
-export type Schedule = { id: string; flow: string; at: string; days: number[]; on: boolean; given: Record<string, string>; table: string; columns?: Record<string, string>; next: string; missed?: string; lists?: Lists; waiting?: number };
-// Two lists that a schedule matches again each time (nightskill/studio/lists.py). `waiting` in a schedule: so many rows that a person has to look at.
+export type Schedule = { id: string; flow: string; at: string; days: number[]; on: boolean; given: Record<string, string>; table: string; columns?: Record<string, string>; next: string; missed?: string; lists?: Lists; waiting?: number; since?: string };
+// Two lists that a schedule matches again each time (nightskill/studio/lists.py). `waiting` in a schedule: so many rows that a person has to look at, and `since` when the first of them does.
 export type Lists = { first?: string; second?: string; kind?: string; used?: unknown };
 export type Table = { path: string; name: string; lists?: string[]; columns: string[]; joined?: string[]; rows: Record<string, string>[]; count: number; match: Record<string, string>; guess?: Record<string, string>; done: number; empty?: Record<string, number>; fixed?: Record<string, string>; blanks?: boolean };
 export type Login = { site: string; how: 'password' | 'session'; user: string; at: number };

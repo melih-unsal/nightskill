@@ -12,6 +12,7 @@ import json
 import re
 from collections import Counter
 from dataclasses import dataclass, field
+from datetime import datetime, timedelta
 from itertools import combinations, count
 from pathlib import Path
 from typing import Any
@@ -21,6 +22,7 @@ from nightskill.studio import columns as C
 from nightskill.studio import home
 
 BANK, OPEN = ("amount", "payer", "text", "date"), ("number", "customer", "amount")  # what is looked for in each of the two lists
+LATE = timedelta(hours=44)  # two days, also when a run begins a little earlier in the day than the one before
 NEEDS = {"bank": ("amount",), "invoices": ("number", "amount")}
 FIRM = frozenset("gmbh ag kg ohg ug mbh ltd limited llc inc corp corporation co company plc sa sas sarl srl spa bv nv ab as aps oy sti san tic ve and und et the mr mrs ms".split())
 HEADS = {  # words of a column's name, the best first
@@ -434,29 +436,43 @@ def left(flow: str) -> set[str]:
     return set(home.read_json(_waits(), {}).get(flow, {}).get("left", []))
 
 
+def _keep(flow: str, now: dict[str, Any], keys: list[str], left_: list[str], told: str = "") -> None:
+    """`since`: when each row began to wait. `told`: when the app last said that some wait for long."""
+    at, since = datetime.now().isoformat(timespec="seconds"), now.get("since", {})
+    home.write(_waits(), json.dumps({**home.read_json(_waits(), {}), flow: {"wait": keys, "left": left_, "since": {k: since.get(k, at) for k in keys}, "told": told or now.get("told", "") if keys else ""}}))
+
+
 def looked(flow: str, all_: list[str], took: list[str], none: bool = False) -> None:
     """A person saw all of these rows and took some of them. `none`: it was all that waited, also when the list is another one by now."""
-    every = home.read_json(_waits(), {})
-    now = every.get(flow, {})
-    every[flow] = {"wait": [k for k in now.get("wait", []) if k not in all_ and not none], "left": [*(k for k in now.get("left", []) if k not in all_), *(k for k in dict.fromkeys(all_) if k not in took)]}
-    home.write(_waits(), json.dumps(every))
+    now = home.read_json(_waits(), {}).get(flow, {})
+    _keep(flow, now, [k for k in now.get("wait", []) if k not in all_ and not none], [*(k for k in now.get("left", []) if k not in all_), *(k for k in dict.fromkeys(all_) if k not in took)])
 
 
 def wait(flow: str, keys: list[str]) -> int:
     """Keeps which rows wait, and says how many of them are new."""
-    every = home.read_json(_waits(), {})
-    now = every.get(flow, {})
-    every[flow] = {"left": now.get("left", []), "wait": keys}
-    home.write(_waits(), json.dumps(every))
+    now = home.read_json(_waits(), {}).get(flow, {})
+    _keep(flow, now, keys, now.get("left", []))
     return len(set(keys) - set(now.get("wait", [])))
+
+
+def late(flow: str) -> int:
+    """How many rows wait for two days or more. 0 when the app said so less than two days ago: a list that nobody opens is said again, but not each day."""
+    now, then = home.read_json(_waits(), {}).get(flow, {}), (datetime.now() - LATE).isoformat(timespec="seconds")
+    n = sum(at <= then for at in now.get("since", {}).values())
+    if not n or now.get("told", "") > then:
+        return 0
+    _keep(flow, now, now["wait"], now.get("left", []), datetime.now().isoformat(timespec="seconds"))
+    return n
 
 
 def leave(flow: str) -> None:
     looked(flow, home.read_json(_waits(), {}).get(flow, {}).get("wait", []), [])
 
 
-def waiting(flow: str) -> int:
-    return len(home.read_json(_waits(), {}).get(flow, {}).get("wait", []))
+def waiting(flow: str) -> dict[str, Any]:
+    """{"waiting": how many rows, "since": when the first of them came}"""
+    now = home.read_json(_waits(), {}).get(flow, {})
+    return {"waiting": len(now.get("wait", [])), "since": min(now.get("since", {}).values(), default="")}
 
 
 def same(path: Path, result: Path) -> None:

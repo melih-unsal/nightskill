@@ -57,7 +57,7 @@ export function Flow({ name }: { name: string }) {
         <span className="tools">{mine && <button type="button" className="icon" title={t('flow.copy')} aria-label={t('flow.copy')} onClick={async () => { const made = await bridge.ask<FlowType>('copy', { flow: name, title: `${flow.title} 2` }); await load(); go(`flow/${made.name}`); }}><Copy size={18} /></button>}
           <button type="button" className="icon" title={t('flow.remove')} aria-label={t('flow.remove')} onClick={() => setRemoving(true)}><Trash2 size={18} /></button></span>
       </header>
-      {waits && !lists && <div className="note waits" role="status"><p><b>{t('wait.title', { n: waits.waiting! })}</b><span>{t(waits.lists?.first ? 'wait.sub' : 'wait.there')}</span></p>
+      {waits && !lists && <div className="note waits" role="status"><p><b>{t('wait.title', { n: waits.waiting! })}</b><span>{t(waits.lists?.first ? 'wait.sub' : 'wait.there')}{waits.since && ` ${t('wait.since', { when: when(waits.since, t.lang) })}`}</span></p>
         {waits.lists?.first && <><Button look="main" onClick={() => { choose(''); setTable(null); setLists(waits); setPanel('table'); }}>{t('wait.look')}</Button>
           <Button look="quiet" onClick={async () => { try { await bridge.ask('match.leave', { flow: name }); } catch (e) { tell(problemText(e, t)); } void plan(); }}>{t('wait.leave')}</Button></>}</div>}
       <div className="work">

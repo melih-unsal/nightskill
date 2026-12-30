@@ -288,7 +288,7 @@ class Engine:
     # By itself
 
     def do_schedule(self, q: dict[str, Any]) -> list[dict[str, Any]]:
-        return [{**e, "waiting": match.waiting(e["flow"])} if e.get("lists") else e for e in schedule.shown()]
+        return [{**e, **match.waiting(e["flow"])} if e.get("lists") else e for e in schedule.shown()]
 
     def do_schedule_put(self, q: dict[str, Any]) -> list[dict[str, Any]]:
         """`table`: one that was made of two lists stands for these lists. They are matched again each time."""
@@ -323,7 +323,7 @@ class Engine:
         columns = dict(e.get("columns") or {})
         made = await asyncio.to_thread(lists.alone, e, job.name)
         fresh = match.wait(job.name, made["wait"])
-        waits = {"waiting": len(made["wait"]), "fresh": fresh}
+        waits = {"waiting": len(made["wait"]), "fresh": fresh, "late": 0 if fresh else match.late(job.name)}
         if made["path"]:
             await self.runner.table(job, Path(made["path"]), columns, e["given"], bool(e.get("blanks")), by="schedule", waits=waits)
             return
