@@ -3,13 +3,14 @@ import { ArrowLeft, Check, ChevronDown, FileSpreadsheet, Plus, X } from 'lucide-
 import { useStore } from '../store';
 import { useText } from '../text';
 import { Button, Field, Switch, problemText } from '../ui';
-import type { Matched, Schedule, Value } from '../types';
+import { when } from '../words';
+import type { Learned, Matched, Schedule, Value } from '../types';
 
 const PARTS = { bank: ['amount', 'payer', 'text', 'date'], invoices: ['number', 'customer', 'amount'] } as const, OPTIONAL = ['payer', 'text', 'date', 'customer'], JUMPS = [10, 20, 40, 100, 0];
 // What a person does about a row: choose one, look at the value, look in the program first, or make something that is not there yet.
 const KIND: Record<string, string> = { jump: 'value', maybe: 'maybe', nobody: 'none', none: 'none' }, GROUPS = ['which', 'value', 'maybe', 'none'];
 type Ask = { used?: unknown; kind?: string; again?: boolean };
-type Shown = { row: number; title: string; side: string; more: string; why: string; pays: string[]; others: string[][]; news?: Value[]; kind: string };
+type Shown = { row: number; title: string; side: string; more: string; why: string; pays: string[]; others: string[][]; news?: Value[]; learned?: Learned; kind: string };
 
 /** Two lists become one table: each row of the first with what it belongs to in the second. What is sure is on, and the rest waits for a person. */
 export function Match({ flow, done, back, start }: { flow: string; done: (path: string) => void; back: () => void; start?: Schedule | null }) {
@@ -48,6 +49,9 @@ export function Match({ flow, done, back, start }: { flow: string; done: (path: 
     const [was, y] = seen.open[Number(n)]?.was?.[c] || ['', null];
     return x === null || y === null || x === y ? '' : t('match.becomes', { what: seen.changes![c], was, now }) + (y ? ` (${x > y ? '+' : ''}${((x - y) / Math.abs(y) * 100).toLocaleString(t.lang, { maximumFractionDigits: 1 })}%)` : '');
   }).filter(Boolean).join(', ');
+  // Where a name was learned, for the day on which it looks wrong. Without it the row is asked about like any other.
+  const forget = async (l: Learned) => { try { await bridge.ask('match.forget', { first: files.first, name: l.name, of: l.of }); change({}); } catch (e) { setError(problemText(e, t)); } };
+  const learned = (l?: Learned) => l && <small className="learned">{!!l.row && `${t('match.learned', { when: when(l.at!, t.lang), row: l.row, list: l.list!, to: l.to })} `}<button type="button" className="link" disabled={busy} onClick={() => void forget(l)}>{t('match.forget')}</button></small>;
   const about = (p: Shown) => <><b>{p.title}</b><span>{p.side}</span>{p.more && <small>{p.more}</small>}</>;
   const pick = (label: string, value: string, columns: string[], set: (c: string) => void) => <select aria-label={label} value={value} disabled={busy} onChange={e => set(e.target.value)}><option value="" disabled>{t('table.choose')}</option>{columns.map(c => <option key={c}>{c}</option>)}</select>;
   return (
@@ -83,11 +87,11 @@ export function Match({ flow, done, back, start }: { flow: string; done: (path: 
         {!payments && seen.before > 0 && <Switch id="again" on={again} set={on => { setAgain(on); change({ again: on }); }} label={t('match.again')} hint={t('match.again.sub', { n: seen.before })} />}
         {sure.length > 0 && <details className="pays sure"><summary><Check size={17} />{t('match.sure', { n: sure.length })}<ChevronDown size={17} /></summary>
           {sure.map(p => <label key={p.row}><input type="checkbox" checked={!without.includes(p.row)} onChange={e => setWithout(e.target.checked ? without.filter(r => r !== p.row) : [...without, p.row])} />
-            <span className="pay">{about(p)}<i>{name(p.pays)}{whose(p, p.pays) && `, ${whose(p, p.pays)}`}</i>{becomes(p, p.pays) && <small className="becomes">{becomes(p, p.pays)}</small>}<small>{p.why}</small></span></label>)}</details>}
+            <span className="pay">{about(p)}<i>{name(p.pays)}{whose(p, p.pays) && `, ${whose(p, p.pays)}`}</i>{becomes(p, p.pays) && <small className="becomes">{becomes(p, p.pays)}</small>}<small>{p.why}</small>{learned(p.learned)}</span></label>)}</details>}
         {ask.length > 0 && <section className="pays"><h3>{t('match.ask', { n: ask.length })}</h3>
           {groups.map(([group, some]) => <Fragment key={group}>{groups.length > 1 && <h4>{t(`match.group.${group}`, { n: some.length })}</h4>}{some.map(p => {
             const ways = p.others.slice(0, 3), now = chosen[p.row] || [], set = (to: string[]) => setChosen({ ...chosen, [p.row]: to }), own = now.length === 1 && !ways.some(w => w.join() === now.join()), least = payments ? payments.ask.find(q => q.row === p.row)!.amount - .005 : 0;
-            return <div className="pay" key={p.row}>{about(p)}<small>{p.why}</small>
+            return <div className="pay" key={p.row}>{about(p)}<small>{p.why}</small>{learned(p.learned)}
               {ways.length > 0 && <div className="chips">{ways.map(w => <button key={w.join()} type="button" aria-pressed={now.join() === w.join()} onClick={() => set(now.join() === w.join() ? [] : w)}>{name(w)}{whose(p, w) && <small>{whose(p, w)}</small>}{becomes(p, w) && <small className="becomes">{becomes(p, w)}</small>}</button>)}</div>}
               <select aria-label={t('match.another', { who: p.title || String(p.row) })} value={own ? now[0] : ''} onPointerDown={() => setWide(p.row)} onFocus={() => setWide(p.row)} onChange={e => set(e.target.value ? [e.target.value] : [])}>
                 <option value="">{t(now.length && !own ? 'match.other' : 'match.leave')}</option>{Object.entries(open).filter(([n, i]) => wide === p.row ? i.due >= least : own && n === now[0]).map(([n, i]) => <option key={n} value={n}>{i.full}</option>)}</select>{own && becomes(p, now) && <small className="becomes">{becomes(p, now)}</small>}</div>;

@@ -239,6 +239,11 @@ class Engine:
         """Which row of one list belongs to which of another. Nothing is asked of a model."""
         return lists.look(Path(q["first"]), Path(q["second"]), q.get("used"), str(q.get("kind") or ""), str(q.get("flow") or ""), bool(q.get("again")), self._plan(q))
 
+    def do_match_forget(self, q: dict[str, Any]) -> bool:
+        """What a name means was learned from a choice that was wrong, or is not right any more."""
+        lists.forget(Path(q["first"]), str(q["name"]), str(q.get("of") or ""))
+        return True
+
     def _plan(self, q: dict[str, Any]) -> dict[str, Any] | None:
         """The schedule that left the rows to a person, when it reads these two lists."""
         return next((e for e in schedule.every() if e["id"] == q.get("schedule") and (at := e.get("lists")) and (at["first"], at["second"]) == (q["first"], q["second"])), None)

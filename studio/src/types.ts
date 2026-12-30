@@ -19,7 +19,9 @@ export type Reopened = { same: string[]; unseen: string[]; wrong: { key: string;
 export type ReopenedRows = { same: number; unseen: number; wrong: number; fields: Record<string, string>; rows?: { row: number; name: string; wrong: Reopened['wrong'] }[] };
 // Which row of one list belongs to which of another (nightskill/studio/lists.py), and for payments which open invoice (match.py). `others`: what it could be. `open`: all of the second list.
 export type Payment = { row: number; amount: number; payer: string; text: string; date: string; why: string; pays: string[]; others: string[][] };
-export type Paired = { row: number; says: string[]; why: string; same: string[]; differs: string[]; pays: string[]; others: string[][]; news?: Value[] };
+export type Paired = { row: number; says: string[]; why: string; same: string[]; differs: string[]; pays: string[]; others: string[][]; news?: Value[]; learned?: Learned };
+// What a person once said that a name means, for lists like that one (`of`), and the row that taught it.
+export type Learned = { name: string; of: string; to: string; list?: string; row?: string; at?: string };
 // A number as it is written, and what it is. `changes`: the columns that have one in both lists, `news`: those of a row of the first list, `was`: those of a row of the second. `jump`: from so many per cent on, a change in the `watched` columns is asked about. 0 is never.
 export type Value = [string, number | null];
 type List = { path: string; name: string; columns: string[] };

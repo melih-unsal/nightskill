@@ -14,6 +14,7 @@ import math
 import re
 from collections import Counter, defaultdict
 from dataclasses import dataclass, field
+from datetime import datetime
 from pathlib import Path
 from typing import Any
 
@@ -27,6 +28,8 @@ MONEY = frozenset("price amount quantity tax stock size".split())
 CODES = frozenset("code invoice order siparis bestellung pedido id nr reference ref barcode barkod ean isbn tracking".split()) | {"no", "number", "numara", "numarasi"}
 INVOICE = re.compile(r"\b(?:invoices?|fatura\w*|rechnung\w*|factur\w*)\b|\b(?:open|due|residual|outstanding|kalan|offen)\b.*\b(?:amount|balance|tutar|betrag)|\b(?:amount|balance)\b.*\b(?:due|open)\b")
 OLD = re.compile(r"\b(?:old|previous|current|before|eski|mevcut|onceki|alt|alter|altes|bisher\w*|ancien\w*|anterior)\b")
+MONTHS = frozenset(T.fold(m) for m in ("january february march april may june july august september october november december jan feb mar apr jun jul aug sep sept oct nov dec "
+                                      "ocak subat mart nisan mayis haziran temmuz agustos eylul ekim kasim aralik januar februar marz mai juni juli oktober dezember").split())
 KEYS, TELL, MANY = ("code", "inside", "email", "phone", "link"), 6, 200
 JUMP = 40  # per cent more or less, and a person looks at the new price: a comma at the wrong place, or the price of a whole pack
 
@@ -50,6 +53,7 @@ class Row:
     why: str = ""
     same: list[str] = field(default_factory=list)
     differs: list[str] = field(default_factory=list)
+    learned: dict[str, str] = field(default_factory=dict)  # the choice of a person that says so: which list and row it was, and when
 
 
 def _tokens(text: str) -> tuple[str, ...]:
@@ -239,10 +243,45 @@ def _jumps(lines: list[Row], w: dict[str, Any]) -> list[Row]:
 # Matching ----------------------------------------------------------------------------------------------------------------
 
 
+class Names:
+    """What a person said that a name means. It counts for the lists it was said for, such as the ones of one supplier: they have the same name but for the
+    date in it, and the same column. `row`, `list` and `at`: what taught it, for the day on which it looks wrong."""
+
+    def __init__(self, first: Path) -> None:
+        self.file, self.old = home.folder() / "matches" / "chosen.json", home.folder() / "matches" / "names.json"  # `old`: until 0.9.47, for every list
+        self.list, self.all, self.every = first.name, home.read_json(self.file, {}), home.read_json(self.old, {})
+        self.stem = " ".join(w for w in re.findall(r"[^\W\d_]+", T.fold(first.stem)) if w not in MONTHS)
+
+    def _of(self, column: str) -> str:
+        return f"{self.stem}/{C._plain(column)}"
+
+    def here(self, column: str, name: str) -> list[dict[str, str]]:
+        mine = [c for c in self.all.get(name, []) if c["of"] == self._of(column)]
+        return mine or [{"to": to, "of": "", "name": name} for to in M.several(self.every.get(name))]
+
+    def elsewhere(self, column: str, name: str) -> list[dict[str, str]]:
+        return [c for c in self.all.get(name, []) if c["of"] != self._of(column)]
+
+    def learn(self, column: str, name: str, to: str, row: list[str]) -> None:
+        if not any(c["of"] == self._of(column) and c["to"] == to for c in self.all.get(name, [])):
+            self.all.setdefault(name, []).append({"to": to, "of": self._of(column), "name": name, "list": self.list, "row": ", ".join(row)[:200], "at": datetime.now().isoformat(timespec="minutes")})
+
+    def forget(self, name: str, of: str) -> None:
+        if of:
+            self.all[name] = [c for c in self.all.get(name, []) if c["of"] != of]
+        else:
+            self.every.pop(name, None)
+            home.write(self.old, json.dumps(self.every, ensure_ascii=False, indent=1))
+        self.keep()
+
+    def keep(self) -> None:
+        home.write(self.file, json.dumps({n: c for n, c in self.all.items() if c}, ensure_ascii=False, indent=1))
+
+
 class _Side:
     """One pair of columns: which rows of the second list have the value of a row of the first."""
 
-    def __init__(self, p: Pair, left: list[dict[str, str]], right: list[dict[str, str]], known: dict[str, Any]) -> None:
+    def __init__(self, p: Pair, left: list[dict[str, str]], right: list[dict[str, str]], known: Names) -> None:
         self.p, self.left, self.right, self.known = p, [r[p.a].strip() for r in left], [r[p.b].strip() for r in right], known
         self.at: dict[Any, set[int]] = defaultdict(set)
         self.word: dict[str, set[int]] = defaultdict(set)
@@ -267,13 +306,23 @@ class _Side:
             return {i for k in self.inside.of(self.left[n]) for i in self.at[k]}
         found = self.at.get(self.a[n], set())
         if self.p.kind == "name":
-            if not found and (to := self.known.get(" ".join(self.a[n]))):
-                return {i for name in M.several(to) if (k := _key("name", name)) for i in self.at.get(k, set())}
+            if not found and (to := self.known.here(self.p.a, " ".join(self.a[n]))):
+                return self._those(to)
             mine = set(_tokens(self.left[n])) & M.FIRM
             found = {i for i in found if not mine or not (is_ := set(_tokens(self.right[i])) & M.FIRM) or is_ <= mine or mine <= is_}  # Weber AG is not Weber KG
         if len(found) > 1 and self.p.kind in ("name", "code") and (same := {i for i in found if T.fold(self.right[i]) == T.fold(self.left[n])}):
             return same
         return set(found)
+
+    def _those(self, chosen: list[dict[str, str]]) -> set[int]:
+        return {i for c in chosen if (k := _key("name", c["to"])) for i in self.at.get(k, set())}
+
+    def elsewhere(self, n: int) -> tuple[list[int], dict[str, str]]:
+        """What a person chose for this name in another list. Another supplier can call another thing the same, so it is only told."""
+        if self.p.kind != "name" or self.a[n] is None or self.hits(n):
+            return [], {}
+        chosen = self.known.elsewhere(self.p.a, " ".join(self.a[n]))
+        return sorted(self._those(chosen)), chosen[-1] if chosen else {}
 
     def near(self, n: int) -> list[int]:
         """Those that are almost the same, the nearest first."""
@@ -306,8 +355,8 @@ def _against(sides: list[_Side], many: int) -> None:
         s.p.against = who if len(votes) < 4 else sum(votes) / len(votes) >= (0.5 if who else 0.7)
 
 
-def match(left: list[dict[str, str]], right: list[dict[str, str]], found: list[Pair], keys: list[str], known: dict[str, Any] | None = None) -> list[Row]:
-    sides = [_Side(p, left, right, known or {}) for p in found]
+def match(left: list[dict[str, str]], right: list[dict[str, str]], found: list[Pair], keys: list[str], known: Names) -> list[Row]:
+    sides = [_Side(p, left, right, known) for p in found]
     who, helps = [s for s in sides if s.p.kind in (*KEYS, "name")], [s for s in sides if s.p.kind not in (*KEYS, "name")]
     tells = {id(s) for s in helps if len({b for b in s.b if b is not None}) >= 0.5 * sum(b is not None for b in s.b)}  # a day or an amount says more than a colour
     _against(sides, len(left))
@@ -334,11 +383,15 @@ def match(left: list[dict[str, str]], right: list[dict[str, str]], found: list[P
         r.same = [s.p.a for s, yes in said if yes and (s in who or not r.differs)]
         if (len(top) == 1 or whole) and not r.differs and not weak:
             r.sure, r.pays, r.why = True, sorted(top), "before" if all(s.said_before(n) for s, h in hits if h) else "same"
+            if r.why == "before":
+                r.learned = next(c[-1] for s, h in hits if h and (c := s.known.here(s.p.a, " ".join(s.a[n]))))
             continue
-        near = [i for s, h in hits if not h for i in s.near(n)]
-        ways = [*sorted(top), *[i for i, _ in score.most_common()], *near]
+        near, told = [i for s, h in hits if not h for i in s.near(n)], [(some, by) for s, h in hits if not h for some, by in [s.elsewhere(n)] if some]
+        if told and not top:
+            r.learned = told[0][1]
+        ways = [*sorted(top), *[i for some, _ in told for i in some], *[i for i, _ in score.most_common()], *near]
         r.others = [[i] for i in dict.fromkeys(ways)][:TELL]
-        r.why = "nobody" if not ways else "near" if not top else "differs" if r.differs else "alike"
+        r.why = "nobody" if not ways else "elsewhere" if r.learned else "near" if not top else "differs" if r.differs else "alike"
     # Two rows that name it in different ways went to the same one. The same number twice is meant so: an order can have two parcels.
     goes: dict[int, list[Row]] = defaultdict(list)
     for r in out:
@@ -368,10 +421,6 @@ def _keys(rows: list[dict[str, str]]) -> list[str]:
     return out
 
 
-def _known() -> Path:
-    return home.folder() / "matches" / "names.json"
-
-
 def _work(first: Path, second: Path, used: dict[str, Any] | None, flow: str, again: bool, plan: dict[str, Any] | None = None) -> dict[str, Any]:
     """`plan`: the entry of a schedule that matches these lists. Then only what is new for it counts."""
     a, b = T.read_table(first, guess=True), T.read_table(second, guess=True)
@@ -382,7 +431,7 @@ def _work(first: Path, second: Path, used: dict[str, Any] | None, flow: str, aga
         return out
     went = M.entered(flow, keys)
     done, maybe = ({e["line"] for e in went if e["status"] == is_} for is_ in ("done", "unsure"))
-    lines = match(ra, rb, found, keys, home.read_json(_known(), {}))
+    lines = match(ra, rb, found, keys, Names(first))
     out |= {"left": ra, "right": rb, "changes": changes((na, nb), ra, rb, found, lines)}
     out["watched"], out["limit"] = _watched(out["changes"], used or {})
     _jumps(lines, out)
@@ -391,7 +440,7 @@ def _work(first: Path, second: Path, used: dict[str, Any] | None, flow: str, aga
         if n.key in maybe:
             n.sure, n.why, n.others = False, "maybe", n.others or ([n.pays[:1]] if n.pays else [])
     if plan:
-        w = out | {"lines": _jumps(match(ra, rb, found, keys, home.read_json(_known(), {})), out)}
+        w = out | {"lines": _jumps(match(ra, rb, found, keys, Names(first)), out)}
         return w | {"lines": _new(w, plan, flow), "before": 0}
     return out | {"lines": lines if again else [n for n in lines if n.key not in done], "before": len(before)}
 
@@ -408,6 +457,11 @@ def _payments(first: Path, second: Path) -> tuple[bool, bool]:
     can = all(p in a[2] for p in M.NEEDS["bank"]) and all(p in b[2] for p in M.NEEDS["invoices"]) and bool({"payer", "text"} & {*a[2]})
     says = any(INVOICE.search(T.fold(c)) for c in b[0])
     return can and (says or "date" in a[2]), can and says and "customer" in b[2] and not any(INVOICE.search(T.fold(c)) for c in a[0])
+
+
+def forget(first: Path, name: str, of: str) -> None:
+    """A person does not want what they once said about this name. `of`: the lists it was said for."""
+    Names(first).forget(name, of)
 
 
 def look(first: Path, second: Path, used: dict[str, Any] | None = None, kind: str = "", flow: str = "", again: bool = False,
@@ -429,7 +483,7 @@ def look(first: Path, second: Path, used: dict[str, Any] | None = None, kind: st
 
     def told(n: Row) -> dict[str, Any]:
         return {"row": n.row, "says": say(w["left"][n.row - 1], shows[0]), "why": n.why, "same": n.same, "differs": n.differs, "pays": [str(i) for i in n.pays[:1]], "others": [[str(i) for i in o] for o in n.others],
-                "news": new[n.row - 1] if len(n.pays) < 2 else []}
+                "news": new[n.row - 1] if len(n.pays) < 2 else [], **({"learned": n.learned} if n.learned else {})}
     new, was = (list(zip(*(zip([r[c].strip() for r in rows], M.amounts([r[c] for r in rows])) for c in columns))) or [()] * len(rows)
                 for rows, columns in ((w["left"], [a for a, _ in w["changes"]]), (w["right"], [b for _, b in w["changes"]])))
     return out | {"sure": [told(n) for n in w["lines"] if n.sure], "ask": [told(n) for n in w["lines"] if not n.sure], "before": w["before"], "changes": [a for a, _ in w["changes"]], "jump": w["limit"], "watched": [a for a, _ in w["watched"]],
@@ -464,7 +518,7 @@ def make(first: Path, second: Path, used: dict[str, Any] | None = None, chosen: 
     says = [had.get(of, h) for of, h in zip(comes, says)]
     says = [h if h not in says[:n] else f"{h} ({n + 1})" for n, h in enumerate(says)]
     aside = [h for h, (theirs, c) in zip(says, comes) if (c not in who if theirs else c in mine)]
-    rows, keys, to, names = [], [], [], home.read_json(_known(), {})
+    rows, keys, to, names = [], [], [], Names(first)
     for line in w["lines"]:
         pick = line.pays if line.sure and line.row not in (without or []) else [int(i) for i in (chosen or {}).get(str(line.row), []) if int(i) < len(w["right"])] if not line.sure else []
         if not pick:
@@ -476,7 +530,7 @@ def make(first: Path, second: Path, used: dict[str, Any] | None = None, chosen: 
         if not line.sure:
             for p in (p for p in w["pairs"] if p.kind == "name" and not _own(p.a + p.b)):  # one name for another is the same the next time
                 if (x := _key("name", a[p.a])) and _key("name", b[0][p.b]) not in (None, x):
-                    names[" ".join(x)] = [*(n for n in M.several(names.get(" ".join(x))) if n != b[0][p.b]), b[0][p.b]]
+                    names.learn(p.a, " ".join(x), b[0][p.b], [v for c in na if (v := a[c].strip())][:4])
     if not rows:
         raise M.MatchError("nothing was chosen", "matchnone")
     out, text = M._out(first, alone), io.StringIO()
@@ -485,7 +539,7 @@ def make(first: Path, second: Path, used: dict[str, Any] | None = None, chosen: 
     origin = {"first": str(first), "second": str(second), "kind": "lists", "used": {"pairs": [[p.a, p.b] for p in w["pairs"]], **({"jump": w["limit"]} if "jump" in (used or {}) else {})}, "heads": [[t, c, h] for (t, c), h in zip(comes, says)]}
     home.write(M._about(out), json.dumps({"kind": "lists", "list": "", "lines": keys, "rows": rows, "to": to, "aside": aside, "after": M.noted(), "again": again, "from": origin}, ensure_ascii=False))
     if not alone:
-        home.write(_known(), json.dumps(names, ensure_ascii=False, indent=1))
+        names.keep()
         M.looked(flow, [n.key for n in w["lines"]], keys, bool(plan))
     return {"path": str(out), "rows": len(rows)}
 
