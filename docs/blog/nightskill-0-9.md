@@ -102,6 +102,15 @@ claude mcp add nightskill-teach -- nightskill teach --mcp
 - **Codex does not give up on the tests.** It waits 60 seconds for a tool; `save_tool` now answers after 40 at the
   latest, and the new `test_result` brings the rest.
 
+## 0.9.49: three rows with the same factor
+
+In a short list, three prices for a whole pack are too few for the rule of 0.9.48: at least 5 rows, and more than 20%. But they have something in common. When at least 3 new rows
+changed by about the same factor, such as 12 times or half, the app now enters nothing of the list by itself, and says the factor. It looks at changes from 40% more or less, so a normal
+rise does not stop it, and a small change of all prices, such as another currency, is not seen.
+
+Tried with made-up data in Odoo Community. 3 of 10 new rows had the price of a pack of twelve, and nothing went in. After the right list was saved under the same name, all 10 went in by
+themselves, with the right prices. The idea came from a reader on Reddit. How it works is in [the app](../app.md#the-same-two-lists-each-day).
+
 ## 0.9.48: it stops when a list looks strange
 
 One wrong price can be a slip. Many of them mean that something is wrong with the list: a column moved, or the prices are for a whole pack. Then the rows that look right can be
