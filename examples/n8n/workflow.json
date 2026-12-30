@@ -1,0 +1,282 @@
+{
+  "name": "Type a price list into a site without an API",
+  "nodes": [
+    {
+      "id": "a1",
+      "name": "Every morning",
+      "type": "n8n-nodes-base.scheduleTrigger",
+      "typeVersion": 1.2,
+      "position": [
+        0,
+        0
+      ],
+      "parameters": {
+        "rule": {
+          "interval": [
+            {
+              "field": "cronExpression",
+              "expression": "14 8 * * 1-5"
+            }
+          ]
+        }
+      }
+    },
+    {
+      "id": "a2",
+      "name": "New price list",
+      "type": "n8n-nodes-base.readWriteFile",
+      "typeVersion": 1,
+      "position": [
+        220,
+        0
+      ],
+      "parameters": {
+        "operation": "read",
+        "fileSelector": "/files/new-prices.csv",
+        "options": {}
+      }
+    },
+    {
+      "id": "a3",
+      "name": "Rows",
+      "type": "n8n-nodes-base.extractFromFile",
+      "typeVersion": 1,
+      "position": [
+        440,
+        0
+      ],
+      "parameters": {
+        "operation": "csv",
+        "options": {}
+      }
+    },
+    {
+      "id": "a4",
+      "name": "Has a number?",
+      "type": "n8n-nodes-base.if",
+      "typeVersion": 2.2,
+      "position": [
+        660,
+        0
+      ],
+      "parameters": {
+        "conditions": {
+          "options": {
+            "caseSensitive": true,
+            "leftValue": "",
+            "typeValidation": "loose",
+            "version": 2
+          },
+          "conditions": [
+            {
+              "id": "c1",
+              "leftValue": "={{ $json.Product }}",
+              "rightValue": "",
+              "operator": {
+                "type": "string",
+                "operation": "notEmpty",
+                "singleValue": true
+              }
+            }
+          ],
+          "combinator": "and"
+        },
+        "options": {}
+      }
+    },
+    {
+      "id": "a5",
+      "name": "Search and price",
+      "type": "n8n-nodes-base.set",
+      "typeVersion": 3.4,
+      "position": [
+        900,
+        -120
+      ],
+      "parameters": {
+        "assignments": {
+          "assignments": [
+            {
+              "id": "s1",
+              "name": "Search",
+              "value": "={{ $json.Product }}",
+              "type": "string"
+            },
+            {
+              "id": "s2",
+              "name": "Sales Price?",
+              "value": "={{ $json['New price'] }}",
+              "type": "string"
+            }
+          ]
+        },
+        "options": {}
+      }
+    },
+    {
+      "id": "a6",
+      "name": "To a file",
+      "type": "n8n-nodes-base.convertToFile",
+      "typeVersion": 1.1,
+      "position": [
+        1120,
+        -120
+      ],
+      "parameters": {
+        "options": {}
+      }
+    },
+    {
+      "id": "a7",
+      "name": "Save",
+      "type": "n8n-nodes-base.readWriteFile",
+      "typeVersion": 1,
+      "position": [
+        1340,
+        -120
+      ],
+      "parameters": {
+        "operation": "write",
+        "fileName": "/files/to-enter.csv",
+        "options": {}
+      }
+    },
+    {
+      "id": "a8",
+      "name": "nightskill",
+      "type": "n8n-nodes-base.executeCommand",
+      "typeVersion": 1,
+      "position": [
+        1560,
+        -120
+      ],
+      "parameters": {
+        "command": "python nightskill_table.py change-a-price /files/to-enter.csv"
+      }
+    },
+    {
+      "id": "a9",
+      "name": "What became of each row",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        1780,
+        -120
+      ],
+      "parameters": {
+        "jsCode": "return JSON.parse($input.first().json.stdout).rows.map(r => ({ json: r }));"
+      }
+    },
+    {
+      "id": "b1",
+      "name": "No number: a person looks",
+      "type": "n8n-nodes-base.noOp",
+      "typeVersion": 1,
+      "position": [
+        900,
+        120
+      ],
+      "parameters": {}
+    }
+  ],
+  "connections": {
+    "Every morning": {
+      "main": [
+        [
+          {
+            "node": "New price list",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "New price list": {
+      "main": [
+        [
+          {
+            "node": "Rows",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Rows": {
+      "main": [
+        [
+          {
+            "node": "Has a number?",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Has a number?": {
+      "main": [
+        [
+          {
+            "node": "Search and price",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "No number: a person looks",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Search and price": {
+      "main": [
+        [
+          {
+            "node": "To a file",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "To a file": {
+      "main": [
+        [
+          {
+            "node": "Save",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Save": {
+      "main": [
+        [
+          {
+            "node": "nightskill",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "nightskill": {
+      "main": [
+        [
+          {
+            "node": "What became of each row",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    }
+  },
+  "settings": {
+    "executionOrder": "v1"
+  }
+}
