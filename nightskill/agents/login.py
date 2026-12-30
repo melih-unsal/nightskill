@@ -68,6 +68,8 @@ async def _state(driver: Any) -> dict[str, Any]:
 def _one_site(a: str, b: str) -> bool:
     """accounts.shop.example and www.shop.example are one site. shop.co.uk and other.co.uk are two."""
     a, b = a.removeprefix("www."), b.removeprefix("www.")
+    if {a, b} <= {"localhost", "127.0.0.1", "::1"}:
+        return True
     if a == b or a.endswith("." + b) or b.endswith("." + a):
         return True
     x, y = a.split("."), b.split(".")
@@ -131,10 +133,15 @@ async def login(driver: Any, url: str, ask: Ask | None, note: Callable[[str, dic
             st = await _state(driver)
             if st.get("stage") not in ("login", "user"):
                 return await login(driver, url, ask, note, found=st, solve=solve)
-    cred = credentials.lookup(url)
     reason = "The first page of the app asks to log in."
+    cred = credentials.lookup(url)
     codes = refused = 0
     while refused < MAX_LOGIN_TRIES:
+        form = str(st.get("url") or "")
+        if form.startswith("http") and not _one_site(sessions.host_of(form), host):
+            # The app sent the browser to another site. A login goes only to the site it was saved for, so this app's stays here.
+            reason = f"{host} leads to a login page on another site: {sessions.host_of(form)}."
+            host, cred = sessions.host_of(form), credentials.lookup(form)
         if cred is None:
             if ask is None:
                 return {"ok": False, "status": "failed", "note": reason.rstrip(".") if refused else
