@@ -283,3 +283,15 @@ def test_daemon_reports_driver_errors(monkeypatch: pytest.MonkeyPatch) -> None:
     client = TestClient(daemon.create_app(101), raise_server_exceptions=False)
     r = client.post("/launch", json={"app": {"name": "x", "kind": "web"}})
     assert r.status_code == 500 and "did not appear" in r.json()["detail"]
+
+
+def test_a_windows_menu_item_is_named_without_its_keys(monkeypatch) -> None:
+    """Notepad's menu says "Replace...", a tab and "Ctrl+H", as a real run on Windows showed."""
+    from types import SimpleNamespace as NS
+
+    node = NS(ControlTypeName="MenuItemControl", IsOffscreen=False, Name="Replace...\tCtrl+H", IsEnabled=True, HasKeyboardFocus=False,
+              GetParentControl=lambda: NS(ControlTypeName="MenuControl"), BoundingRectangle=NS(left=0, top=0, right=9, bottom=9))
+    drv = windows_uia.WindowsUIADriver(input_factory=FakeInput)
+    monkeypatch.setattr(drv, "_auto", lambda: NS())
+    monkeypatch.setattr(drv, "_pattern", lambda node, name: None)
+    assert (drv._info(node).role, drv._info(node).name) == ("menu item", "Replace...")

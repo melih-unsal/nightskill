@@ -227,7 +227,8 @@ class WindowsUIADriver(NativeDriver):
             expanded=(exp.ExpandCollapseState == auto.ExpandCollapseState.Expanded) if exp is not None else None,
             editable=editable,
         )
-        return NodeInfo(role=role, name=node.Name or "", value=value, states=states, bbox=bbox)
+        # A menu item of a classic app has its keys behind a tab: "Replace...\tCtrl+H" is "Replace...".
+        return NodeInfo(role=role, name=(node.Name or "").split("\t")[0], value=value, states=states, bbox=bbox)
 
     def _press(self, node: Any) -> bool:
         for name, call in (("InvokePattern", "Invoke"), ("TogglePattern", "Toggle"),
