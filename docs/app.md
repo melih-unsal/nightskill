@@ -156,6 +156,13 @@ that are new and sure, and leaves the others to you:
 
 ![Three rows of a price list wait for a person after the app entered the others by itself](screenshots/app-waiting.png)
 
+In this run the first list had 12 prices. It grew to 42 lines, and at 08:14 the app entered 27 new prices by itself in 110 seconds and asked about 3. One of these had the number of another
+desk and took one click, and two are not in the shop. All 40 prices were compared with the database, and all are right. It is real, in Odoo Community with a made-up company, cut, and sped up
+where it says so.
+
+<video class="ns-video" src="../videos/two-lists-daily.mp4" poster="../videos/posters/two-lists-daily.jpg" controls muted loop playsinline preload="none"
+       aria-label="A real run of the app in Odoo: a price is changed once by hand, two lists are matched, and the flow gets a time; the list grows from 12 to 42 lines, and at 08:14 the app enters 27 new prices by itself without AI; it asks about 3 rows, and one of them is right after one click"></video>
+
 ### Payments and open invoices
 
 A payment can be only a part of an invoice, or for several. When the lists are from your bank and from your invoice program, the app sees that and uses rules
