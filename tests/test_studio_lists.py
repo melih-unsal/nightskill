@@ -157,3 +157,16 @@ def test_a_row_that_may_have_arrived_is_asked_about(home) -> None:  # noqa: F811
         journal.note(runs.T.Row(1, {}, key="1"), "started")  # and here the computer goes off
     seen = L.look(a, b, flow="hours")
     assert found(seen)[1] == "maybe" and [p["row"] for p in seen["sure"]] == [2]
+
+
+def test_a_name_that_was_two_people_is_asked(home) -> None:  # noqa: F811
+    people = "No,Name\n1,Maria Holm\n2,Martin Holm\n3,Ada Park\n"
+    a, b = files(home, "Employee,Hours\nM. Holm,10\nAda Park,20\n", people)
+    L.make(a, b, chosen={"1": ["0"]}, flow="x")
+    a.write_text("Employee,Hours\nM. Holm,11\nAda Park,20\n")
+    assert [p["row"] for p in L.look(a, b)["sure"]] == [1, 2]
+    L.make(a, b, chosen={}, flow="x", without=[1])
+    names = M.home.read_json(M._folder() / "names.json", {})
+    M.home.write(M._folder() / "names.json", M.json.dumps({k: [*v, "Martin Holm"] for k, v in names.items()}))
+    seen = L.look(a, b)
+    assert [p["row"] for p in seen["sure"]] == [2] and sorted(seen["ask"][0]["others"]) == [["0"], ["1"]]

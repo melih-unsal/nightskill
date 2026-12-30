@@ -177,3 +177,23 @@ def test_a_payment_that_may_have_arrived_is_asked_about(home) -> None:  # noqa: 
     assert not seen["ask"] and [p["row"] for p in seen["sure"]] == [2] and (seen["before"], seen["taken"]) == (1, 2)
     again = Path(M.make(a, b, None, {})["path"])
     assert (made.name, again.name) == ("bank - matched.csv", "bank - matched 2.csv") and M.make(a, b, None, {})["path"] == str(again)
+
+
+BANK = "2026-12-21,Weber,rent,240\n2026-12-22,Weber KG,rent,300\n2026-12-23,Holm Motors,INV-9,890\n"
+
+
+def test_a_payer_who_can_be_two_customers_is_remembered_and_one_who_pays_for_two_is_asked(home) -> None:  # noqa: F811
+    a, b = home / "bank.csv", home / "open.csv"
+    a.write_text("Date,Payer,Text,Amount\n" + BANK)
+    b.write_text("Invoice,Customer,Amount Due\nINV-1,Weber AG,240\nINV-2,Weber KG,240\nINV-3,Weber AG,300\nINV-4,Weber KG,300\nINV-5,Holm Motors,890\nINV-6,Holm Dental,890\n")
+    assert [p["row"] for p in M.look(a, b)["ask"]] == [1, 2, 3]
+    M.make(a, b, None, {"1": ["INV-1"]})
+    seen = M.look(a, b)
+    assert [(p["row"], p["pays"]) for p in seen["sure"]] == [(1, ["INV-1"])] and [p["row"] for p in seen["ask"]] == [2, 3], "Weber is Weber AG, and Weber KG is still asked"
+    a.write_text("Date,Payer,Text,Amount\n2026-12-24,Holm Motors,december,890\n")
+    assert [p["pays"] for p in M.look(a, b)["sure"]] == [["INV-5"]]
+    a.write_text("Date,Payer,Text,Amount\n" + BANK)
+    M.make(a, b, None, {"3": ["INV-6"]})  # once they paid for the other company
+    a.write_text("Date,Payer,Text,Amount\n2026-12-24,Holm Motors,december,890\n")
+    seen = M.look(a, b)
+    assert not seen["sure"] and sorted(seen["ask"][0]["others"]) == [["INV-5"], ["INV-6"]]
