@@ -1123,6 +1123,29 @@ async def generate_for_run(run_id: str, app_name: str, only: list[str] | None = 
                     await emit(run_id, "app_restart", {"slot": slot_name, "reason": "test", "detail": tool}, agent_id="verifier")
                 return on_test
 
+            async def run_tests(names: list[str], share_all: bool = False) -> dict[str, dict[str, Any]]:
+                """The tests of these tools on every slot at once, each on a fresh start of the app."""
+                assert server_dir is not None
+                shards = [names[i::len(slots)] for i in range(len(slots))]
+                trace_file(server_dir).unlink(missing_ok=True)  # an earlier generation's calls are not this round's
+                if app.get("kind") == "web":
+                    for d in drivers:
+                        if hasattr(d, "watch_ticks"):
+                            await d.watch_ticks()
+                parts = await asyncio.gather(*(
+                    run_pytest(server_dir, s.api_url, on_test=on_test_in(s.name), only=None if share_all else share,
+                               timeout=max(900.0, 90.0 * len(share)))
+                    for s, share in zip(slots, shards) if share))
+                for s, d in zip(slots, drivers):  # the next round finds each box as this one did
+                    await put_back(R.app_runtime_spec(app), d, s.api_url, run_id)
+                ran: dict[str, dict[str, Any]] = {}
+                for part in parts:
+                    for k, v in part.items():
+                        if k.startswith("__") and k in ran:
+                            v = {**v, "message": f"{ran[k]['message']} | {v['message']}"}
+                        ran[k] = v
+                return ran
+
             pending = list(candidates)
             fix_rounds = FIX_ROUNDS + bool(app.get("focused"))  # a task you asked for gets one more try
             for round_ in range(fix_rounds + 1):
@@ -1151,24 +1174,7 @@ async def generate_for_run(run_id: str, app_name: str, only: list[str] | None = 
                 names = [t.name for t in (pending if round_ else testable)]
                 example_values += [a.value for t in (pending if round_ else testable) for case in t.tests
                                    for a in [*case.args, *(x for call in case.setup for x in call.args)]]
-                shards = [names[i::len(slots)] for i in range(len(slots))]
-                trace_file(server_dir).unlink(missing_ok=True)  # an earlier generation's calls are not this round's
-                if app.get("kind") == "web":
-                    for d in drivers:
-                        if hasattr(d, "watch_ticks"):
-                            await d.watch_ticks()
-                parts = await asyncio.gather(*(
-                    run_pytest(server_dir, s.api_url, on_test=on_test_in(s.name), only=share if round_ or len(slots) > 1 else None,
-                               timeout=max(900.0, 90.0 * len(share)))
-                    for s, share in zip(slots, shards) if share))
-                for s, d in zip(slots, drivers):  # the next round finds each box as this one did
-                    await put_back(R.app_runtime_spec(app), d, s.api_url, run_id)
-                ran = {}
-                for part in parts:
-                    for k, v in part.items():
-                        if k.startswith("__") and k in ran:
-                            v = {**v, "message": f"{ran[k]['message']} | {v['message']}"}
-                        ran[k] = v
+                ran = await run_tests(names, share_all=not round_ and len(slots) == 1)
                 test_results.update(ran)
                 for v in ran.values():
                     saw_buttons(seen_ui, str(v.get("message") or ""))
@@ -1236,6 +1242,21 @@ async def generate_for_run(run_id: str, app_name: str, only: list[str] | None = 
                 fixed_by_test += [f.name for f in fixed if f.name not in fixed_by_test]
                 fixed_names = {f.name for f in fixed}
                 pending = fixed + [t for t in candidates if waiting.get(t.name) in fixed_names and t.name not in fixed_names]
+            # Once can be luck: every test runs again on another fresh start, with no model. A site has no fresh copy, and
+            # its tests would add their records a second time, so a web app's tests run once.
+            passed = [t for t in candidates if status.get(t.name) == "verified" and t.name not in kept]
+            if passed and app.get("kind") != "web":
+                await emit(run_id, "generation", {"phase": "confirming", "tools": [t.name for t in passed]})
+                server_dir = R.render_server(app, reads_first(list({**kept, **{t.name: t for t in passed}}.values())), run_id)
+                again = await run_tests([t.name for t in passed])
+                for t in passed:
+                    mine = {k: v for k, v in again.items() if is_test_of(t.name, k)}
+                    test_results.update(mine)
+                    if not mine or not all(v["passed"] for v in mine.values()):
+                        general = again.get("__error__") or again.get("__timeout__") or {}
+                        why = next((v["message"] for v in mine.values() if not v["passed"]), general.get("message", "test did not run"))
+                        status[t.name] = "failed"
+                        reasons[t.name] = f"its test passed once and failed the second time: {why}"[:600]
             # A test whose setup tool failed proves nothing about the tool itself.
             for t in candidates:
                 needs = called_by_tests(t)

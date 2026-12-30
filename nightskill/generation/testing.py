@@ -79,13 +79,23 @@ def step_traces(server_dir: Path) -> dict[str, list[dict[str, Any]]]:
     return out
 
 
-async def run_pytest(server_dir: Path, sandbox_url: str, timeout: float = 900,
+def time_for(server_dir: Path, only: list[str] | None = None) -> float:
+    """How long the tests of these tools may take: GIMP's 135 tools need far more than the 15 minutes of a small app."""
+    try:
+        n = len(only) if only else len(json.loads((server_dir / "tool_specs.json").read_text()))
+    except (OSError, ValueError):
+        n = 0
+    return max(900.0, 90.0 * n)
+
+
+async def run_pytest(server_dir: Path, sandbox_url: str, timeout: float | None = None,
                      on_test: Callable[[str], Awaitable[None]] | None = None,
                      only: list[str] | None = None) -> dict[str, dict[str, Any]]:
     """Returns {test_name: {"passed": bool, "message": str}}. `on_test(name)` is awaited when a test starts.
     `only` runs just the tests of these tools (after a fix, the others need not run again)."""
     from nightskill.generation.pytest_progress import MARKER
 
+    timeout = timeout or time_for(server_dir, only)
     tests = server_dir / "tests"
     with tempfile.TemporaryDirectory() as tmp:
         junit = Path(tmp) / "junit.xml"

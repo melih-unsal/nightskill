@@ -714,7 +714,7 @@ async def test_a_tool_whose_test_failed_is_fixed_from_the_test_output(db, tmp_pa
         has_setup = "apple banana apple" in code.split("def test_texteditor_count_1")[1]
         out = {"test_texteditor_count_1": {"passed": has_setup, "message": "" if has_setup else
                                            "AssertionError: got 'Search for: | 0 occurrences'"}}
-        if not only:
+        if only != ["texteditor_count"]:
             out["test_texteditor_write_text_1"] = {"passed": True, "message": ""}
             out["test_texteditor_replace_all_1"] = {"passed": True, "message": ""}
         return out
@@ -731,7 +731,9 @@ async def test_a_tool_whose_test_failed_is_fixed_from_the_test_output(db, tmp_pa
 
     assert {t["name"]: t["status"] for t in result["tools"]} == {
         "texteditor_write_text": "verified", "texteditor_count": "verified", "texteditor_replace_all": "verified"}, result["tools"]
-    assert result["fixed_by_test"] == ["texteditor_count"] and runs == [None, ["texteditor_count"]]
+    assert result["fixed_by_test"] == ["texteditor_count"]
+    assert runs[:2] == [None, ["texteditor_count"]]  # then every tool that passed, a second time
+    assert [sorted(r or []) for r in runs[2:]] == [["texteditor_count", "texteditor_replace_all", "texteditor_write_text"]]
     assert "replace all: risky" in prompts[1] and result["missing"] == []  # the second look built what was left out
     more = [p for p in prompts if "These tools are built already" in p]
     assert more and "texteditor_write_text(text)" in more[0]  # one "more tools" round, which brought nothing new
@@ -806,7 +808,7 @@ async def test_a_tool_verified_on_a_setup_tool_that_then_failed_does_not_break_t
 
     status = {t["name"]: t["status"] for t in result["tools"]}
     assert status == {"gnumeric_enter_formula": "failed", "gnumeric_bold_formula": "failed", "gnumeric_clear": "verified"}
-    assert runs == [None, ["gnumeric_clear"]]
+    assert runs == [None, ["gnumeric_clear"], ["gnumeric_clear"]]  # the last one is its second pass
 
 
 @pytest.mark.db
@@ -1266,6 +1268,67 @@ async def test_tools_verified_by_an_earlier_run_are_tested_again_and_kept(db, tm
     assert "test_texteditor_undo_1" in tested  # tested again, not shipped on trust
     assert sorted(t["name"] for t in result["tools"] if t["status"] == "verified") == ["texteditor_undo",
                                                                                         "texteditor_write_text"]
+
+
+@pytest.mark.db
+@pytest.mark.parametrize("kind", ["desktop", "web"])
+async def test_a_tool_is_verified_only_when_its_test_passes_twice(db, tmp_path, monkeypatch, kind):
+    """Each time on a fresh start of the app. A site has no fresh copy: its tests run once, on the site itself."""
+    from contextlib import asynccontextmanager
+
+    import nightskill.generation.pipeline as P
+    from nightskill.config import get_settings
+    from nightskill.memory import l2
+    from nightskill.memory.embeddings import embed_documents
+    from nightskill.sandbox.pool import Slot
+
+    monkeypatch.setattr(type(get_settings()), "outputs_dir", tmp_path, raising=False)
+    app = f"twice{kind}"
+    vec = (await embed_documents(["Text"]))[0]
+    l2_id, _ = await l2.store_inference(l2.Inference(kind="fact", title="Text", confidence=0.95, sources=[], text="t"),
+                                        app, "run-twice", vec)
+    tools = [{"name": f"{app}_{n}", "description": f"Writes, the {n} one.", "returns": "text", "evidence": [l2_id],
+              "params": [{"name": "text", "type": "string", "description": "t"}],
+              "steps": [{"op": "type", "role": "text", "name": n, "text": "{text}"}, {"op": "read", "source": "texts"}],
+              "tests": [{"args": [{"name": "text", "value": "hello"}], "expect_contains": "hello"}]} for n in ("steady", "lucky")]
+    runs: list[list[str] | None] = []
+
+    async def fake_invoke(ctx, messages, *, schema=None, **kw):  # noqa: ANN001, ARG001
+        return None, S.CodegenOutput.model_validate({"tools": tools})
+
+    async def fake_pytest(server_dir, url, timeout=900, on_test=None, only=None):  # noqa: ANN001, ARG001
+        runs.append(only)
+        lucky = {"passed": len(runs) == 1, "message": "" if len(runs) == 1 else "AssertionError: got ''"}
+        return {f"test_{app}_steady_1": {"passed": True, "message": ""}, f"test_{app}_lucky_1": lucky}
+
+    async def caps(*a, **kw):  # noqa: ANN002, ANN003
+        return []
+
+    class Pool:
+        @asynccontextmanager
+        async def acquire(self, **kw):  # noqa: ANN003, ARG002
+            yield Slot(name="slot1", index=1, api_url="http://fake", vnc_url=""), None
+
+    async def no_login(*a):  # noqa: ANN002
+        return {"status": "not_needed"}
+
+    monkeypatch.setattr(P, "invoke", fake_invoke)
+    monkeypatch.setattr(P, "run_pytest", fake_pytest)
+    monkeypatch.setattr(P, "get_pool", lambda: Pool())
+    monkeypatch.setattr(P, "grounding_problem", lambda *a: None)
+    monkeypatch.setattr(P, "refresh_login", no_login)
+    monkeypatch.setattr(P.capcat, "update_catalog", caps)
+    monkeypatch.setattr(P.capcat, "capabilities", caps)
+    monkeypatch.setattr(P, "get_app", lambda name: {"name": name, "title": "Twice", "kind": kind, "url": "http://localhost",
+                                                    "goal": "", "tool_hint": ""})
+    result = await P.generate_for_run("run-twice", app, e2e=False)
+    got = {t["name"]: (t["status"], t["reason"] or "") for t in result["tools"]}
+    assert got[f"{app}_steady"][0] == "verified"
+    if kind == "web":
+        assert got[f"{app}_lucky"][0] == "verified" and len(runs) == 1
+    else:
+        assert got[f"{app}_lucky"][0] == "failed" and "failed the second time: AssertionError: got ''" in got[f"{app}_lucky"][1]
+        assert len(runs) == 2 and sorted(runs[1]) == [f"{app}_lucky", f"{app}_steady"]
 
 
 def test_a_parameter_no_step_uses_is_rejected():
@@ -2101,7 +2164,7 @@ async def test_a_test_that_failed_in_the_setup_tool_runs_again_once_that_tool_is
     result = await P.generate_for_run("run-wait", "abiword", e2e=False)
 
     assert {t["name"]: t["status"] for t in result["tools"]} == {"abiword_open_image": "verified", "abiword_rotate": "verified"}
-    assert runs == [None, ["abiword_open_image", "abiword_rotate"]]
+    assert runs[0] is None and [sorted(r or []) for r in runs[1:]] == [["abiword_open_image", "abiword_rotate"]] * 2  # fixed, then a second pass
     fix = next(p for p in prompts if "Only produce specs for these tools" in p)
     assert "abiword_open_image" in fix.split("\n")[0] or "these tools: abiword_open_image" in fix
     assert "these tools: abiword_open_image, abiword_rotate" not in fix  # rotate itself has nothing to fix
@@ -2514,7 +2577,7 @@ async def test_codegen_sees_the_first_screen_and_what_the_failed_steps_did(db, t
         code = (server_dir / "tests" / f"test_{app}_tools.py").read_text()
         orders.append(re.findall(r"async def test_(\w+)_\d+", code))
         if only:
-            return {"test_rocket_open_design_1": {"passed": True, "message": ""}}
+            return {f"test_{n}_1": {"passed": True, "message": ""} for n in only}
         trace = {"tool": "rocket_open_design", "test": "test_rocket_open_design_1", "error": "", "done": 5,
                  "steps": [{"n": n, "step": s, "ran": True} for n, s in enumerate(
                      ["click menu 'File'", "click menu item 'Open...'", "type text 'File Name:'",
