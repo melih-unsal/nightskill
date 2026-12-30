@@ -31,7 +31,7 @@ assistant such as Claude or Cursor teaches a flow, it sees the pages it works on
 When you choose a table and the app cannot tell which column belongs to a field, it asks that provider, if you saved a key. It sends the name of the flow, the names
 of the open fields and of the columns that are left, and what kind of value they hold, such as "date". No row of the table is sent. Without a key nothing is asked.
 
-When you match a bank list with open invoices, both files are read on your computer. Nothing of them is sent, with or without a key.
+When you match two lists, such as payments and open invoices, both files are read on your computer. Nothing of them is sent, with or without a key.
 
 When a flow does not find its answer on a page and cannot tell where it is, the app can ask that provider, if you saved a key. It sends what the flow does, what
 you typed for that run and the text of that page. It does so by itself only for a flow that you made with "Say it". For all others it asks when you press the button.
