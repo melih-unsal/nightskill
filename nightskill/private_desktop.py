@@ -196,7 +196,7 @@ class PrivateDesktop:
                                                                  "AT_SPI_BUS_ADDRESS", "XDG_SESSION_TYPE")}
         env.update(DISPLAY=self.display, XDG_RUNTIME_DIR=str(runtime), XDG_SESSION_TYPE="x11", **A11Y_ENV)
         if not self.own_home:
-            env.update(HOME=str(home), XDG_CONFIG_HOME=str(home / ".config"))
+            env.update(HOME=str(home), XDG_CONFIG_HOME=str(home / ".config"), NIGHTSKILL_OWN_HOME=str(home))
         out = subprocess.run(["dbus-launch", "--sh-syntax", "--exit-with-x11"], env=env, capture_output=True, text=True, timeout=20).stdout
         addr = re.search(r"DBUS_SESSION_BUS_ADDRESS='([^']+)'", out)
         pid = re.search(r"DBUS_SESSION_BUS_PID=(\d+)", out)
