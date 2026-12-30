@@ -617,6 +617,34 @@ def test_a_question_the_app_asks_as_it_opens_gets_escape(monkeypatch):
     assert keys == []
 
 
+def test_a_window_behind_the_main_one_comes_forward_before_a_click_in_it(monkeypatch) -> None:
+    """A question the app did not tie to its main window is covered once the main window is clicked: its button is pressed
+    in its own window, not on what covers it. A click in the window in front asks the window manager nothing."""
+    from nightskill.drivers import atspi
+
+    titles, active, asked = {"11": "Football Manager", "12": "Sponsorship offers"}, ["11"], []
+
+    def xdotool(*args: str) -> str:
+        asked.append(args[0])
+        if args[0] == "windowactivate":
+            active[0] = args[-1]
+        return {"search": "11\n12", "getwindowname": titles.get(args[-1], ""), "getactivewindow": active[0]}.get(args[0], "")
+
+    monkeypatch.setattr(atspi, "xdotool", xdotool)
+    monkeypatch.setattr(atspi.time, "sleep", lambda s: None)
+    d = atspi.LinuxAtspiDriver()
+    d.app = {"name": "bygfoot", "wm_class": "bygfoot"}
+    d._front = "Football Manager"
+    d._bring_forward("Football Manager")
+    assert asked == []
+    d._bring_forward("Sponsorship offers")
+    assert active == ["12"]
+    asked.clear()
+    d._bring_forward("Sponsorship offers")  # it is in front already: an open menu keeps the keyboard
+    d._bring_forward("closed by now")
+    assert "windowactivate" not in asked
+
+
 def test_a_menu_item_is_not_taken_for_the_menu_of_the_same_name(monkeypatch) -> None:
     """GIMP's Windows > Dockable Dialogs > Colors: while the submenu opens, only the top menu 'Colors' is in the tree.
     The driver reads the screen again rather than click that menu for the menu item."""

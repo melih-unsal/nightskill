@@ -1715,8 +1715,24 @@ class LinuxAtspiDriver(UIDriver):
                 return True
         return False
 
+    def _bring_forward(self, title: str) -> None:
+        """The window a control is in, in front of the app's other windows. A question the app did not tie to its main
+        window is covered as soon as the main window is clicked, and a click on its button lands on what covers it."""
+        if not title or not self._front or title == self._front:
+            return
+        wm_class = self.app.get("wm_class") or self.app.get("process")
+        if not wm_class:
+            return
+        with contextlib.suppress(Exception):  # no such window for the window manager: the click goes where it is
+            ids = xdotool("search", "--onlyvisible", "--class", wm_class).split()
+            its = [i for i in ids if xdotool("getwindowname", i).strip() == title]
+            if its and xdotool("getactivewindow") not in its:
+                xdotool("windowactivate", "--sync", its[-1])
+                time.sleep(0.1)
+
     def _click(self, el: Element, acc: Any, double: bool = False) -> None:
         center = el.center
+        self._bring_forward(el.window)
         self._close_suggestions(center)
         if isinstance(acc, _RowRef):
             box = acc.box()
