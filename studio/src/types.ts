@@ -17,10 +17,13 @@ export type Look = Repair & { host: string; width: number; height: number; pictu
 // What a saved record looked like when it was opened again (nightskill/reopen.py): of one run, and of the rows of a table. `is` is null when the text is not there at all.
 export type Reopened = { same: string[]; unseen: string[]; wrong: { key: string; label: string; typed: string; is: string | null }[] };
 export type ReopenedRows = { same: number; unseen: number; wrong: number; fields: Record<string, string>; rows?: { row: number; name: string; wrong: Reopened['wrong'] }[] };
-// Which payment of a bank list is for which open invoice (nightskill/studio/match.py). `others`: what it could be, each a list of invoices.
+// Which row of one list belongs to which of another (nightskill/studio/lists.py), and for payments which open invoice (match.py). `others`: what it could be. `open`: all of the second list.
 export type Payment = { row: number; amount: number; payer: string; text: string; date: string; why: string; pays: string[]; others: string[][] };
-export type Matched = Record<'bank' | 'invoices', { path: string; name: string; columns: string[]; used: Record<string, string> }> & {
-  missing: string[]; sure: Payment[]; ask: Payment[]; open: { number: string; customer: string; due: number }[]; none: number; before: number; taken: number };
+export type Paired = { row: number; says: string[]; why: string; same: string[]; differs: string[]; pays: string[]; others: string[][] };
+type List = { path: string; name: string; columns: string[] };
+export type Matched = { can: boolean; missing: string[]; before: number } & (
+  | { kind: 'payments'; bank: List & { used: Record<string, string> }; invoices: List & { used: Record<string, string> }; sure: Payment[]; ask: Payment[]; open: { number: string; customer: string; due: number }[]; none: number; taken: number }
+  | { kind: 'lists'; first: List; second: List; pairs: [string, string][]; sure: Paired[]; ask: Paired[]; open: { number: string; says: string[] }[] });
 export type Mended = { was: string; now: string; front: boolean };
 export type Run = {
   id: string; flow: string; title: string; at: string; by: string; status: string; answer?: string; problem?: string; detail?: string; what?: string; card?: string; seconds?: number;

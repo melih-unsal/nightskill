@@ -1,64 +1,86 @@
 import { useState } from 'react';
-import { ArrowLeft, Check, ChevronDown, FileSpreadsheet } from 'lucide-react';
+import { ArrowLeft, Check, ChevronDown, FileSpreadsheet, Plus, X } from 'lucide-react';
 import { useStore } from '../store';
 import { useText } from '../text';
-import { Button, Field, problemText } from '../ui';
-import type { Matched, Payment } from '../types';
+import { Button, Field, Switch, problemText } from '../ui';
+import type { Matched } from '../types';
 
-type Used = Record<'bank' | 'invoices', Record<string, string>>;
 const PARTS = { bank: ['amount', 'payer', 'text', 'date'], invoices: ['number', 'customer', 'amount'] } as const, OPTIONAL = ['payer', 'text', 'date', 'customer'];
+type Ask = { used?: unknown; kind?: string; again?: boolean };
+type Shown = { row: number; title: string; side: string; more: string; why: string; pays: string[]; others: string[][] };
 
-/** A bank list and a list of open invoices become one table. What is sure is on, and the rest waits for a person. */
-export function Match({ done, back }: { done: (path: string) => void; back: () => void }) {
-  const t = useText(), { bridge } = useStore(), [files, setFiles] = useState({ bank: '', invoices: '' }), [seen, setSeen] = useState<Matched | null>(null), [error, setError] = useState(''), [busy, setBusy] = useState(false);
-  const [chosen, setChosen] = useState<Record<number, string[]>>({}), [without, setWithout] = useState<number[]>([]), [wide, setWide] = useState(0);  // `wide`: the payment whose list of all invoices is open. All of them at once are too many for a page.
+/** Two lists become one table: each row of the first with what it belongs to in the second. What is sure is on, and the rest waits for a person. */
+export function Match({ flow, done, back }: { flow: string; done: (path: string) => void; back: () => void }) {
+  const t = useText(), { bridge } = useStore(), [files, setFiles] = useState({ first: '', second: '' }), [seen, setSeen] = useState<Matched | null>(null), [error, setError] = useState(''), [busy, setBusy] = useState(false);
+  const [chosen, setChosen] = useState<Record<number, string[]>>({}), [without, setWithout] = useState<number[]>([]), [wide, setWide] = useState(0);  // `wide`: the row whose list of all choices is open. All of them at once are too many for a page.
+  const [again, setAgain] = useState(false), [adds, setAdds] = useState<[string, string] | null>(null);
   const money = (n: number) => n.toLocaleString(t.lang, { minimumFractionDigits: 2, maximumFractionDigits: 2 });
-  const look = async (now: typeof files, used?: Used) => {
+  const look = async (now: typeof files, more: Ask = {}) => {
     setFiles(now); setError('');
-    if (!now.bank || !now.invoices) return;
+    if (!now.first || !now.second) return;
     setBusy(true);
-    try { setSeen(await bridge.ask<Matched>('match.look', { ...now, used })); setChosen({}); setWithout([]); } catch (e) { setError(problemText(e, t)); if (!used) setSeen(null); } finally { setBusy(false); }
+    try { setSeen(await bridge.ask<Matched>('match.look', { ...now, flow, again, ...more })); setChosen({}); setWithout([]); setAdds(null); } catch (e) { setError(problemText(e, t)); if (!more.used) setSeen(null); } finally { setBusy(false); }
   };
-  const take = (what: 'bank' | 'invoices', path: string) => { if (path) void look({ ...files, [what]: path }); };
+  const used = seen && (seen.kind === 'payments' ? { bank: seen.bank.used, invoices: seen.invoices.used } : { pairs: seen.pairs });
+  const change = (more: Ask) => void look(files, { kind: seen!.kind, used, ...more });
+  const take = (what: 'first' | 'second', path: string) => { if (path) { setAgain(false); void look({ ...files, [what]: path }, { again: false }); } };
   const make = async () => {
     setBusy(true); setError('');
-    try { done((await bridge.ask<{ path: string }>('match.make', { ...files, used: { bank: seen!.bank.used, invoices: seen!.invoices.used }, chosen, without })).path); } catch (e) { setError(problemText(e, t)); setBusy(false); }
+    try { done((await bridge.ask<{ path: string }>('match.make', { ...files, flow, again, kind: seen!.kind, used, chosen, without })).path); } catch (e) { setError(problemText(e, t)); setBusy(false); }
   };
-  const open = Object.fromEntries((seen?.open || []).map(i => [i.number, i])), all = seen ? seen.sure.length - without.length + Object.values(chosen).filter(c => c.length).length : 0;
-  const name = (numbers: string[]) => numbers.map(n => `${n} (${money(open[n]?.due || 0)})`).join(' + ');
-  const whose = (p: Payment, numbers: string[]) => [...new Set(numbers.map(n => open[n]?.customer))].filter(c => c && c.toLowerCase() !== p.payer.toLowerCase()).join(', ');
-  const about = (p: Payment) => <><b>{p.payer || t('match.nobody')}</b><span>{money(p.amount)}{p.date && `, ${p.date}`}</span>{p.text && <small>{p.text}</small>}</>;
+
+  // Both kinds of lists, as the same few texts.
+  const payments = seen?.kind === 'payments' ? seen : null, open: Record<string, { name: string; who: string; full: string; due: number }> = {}, what = (columns: string[]) => columns.join(', ');
+  if (payments) for (const i of payments.open) open[i.number] = { name: `${i.number} (${money(i.due)})`, who: i.customer, full: `${i.number}, ${i.customer}, ${money(i.due)}`, due: i.due };
+  else if (seen?.kind === 'lists') for (const i of seen.open) open[i.number] = { name: i.says.slice(0, 2).join(', '), who: i.says.slice(2, 4).join(', '), full: i.says.join(', '), due: Infinity };
+  const rows = (which: 'sure' | 'ask'): Shown[] => !seen ? [] : seen.kind === 'payments'
+    ? seen[which].map(p => ({ ...p, title: p.payer || t('match.nobody'), side: `${money(p.amount)}${p.date && `, ${p.date}`}`, more: p.text, why: t(`match.${which}.${p.why}`) }))
+    : seen[which].map(p => ({ ...p, title: p.says[0] || '', side: p.says[1] || '', more: p.says.slice(2).join(', '), why: which === 'ask' ? t(`match.rows.${p.why}`, { what: what(p.differs) }) : p.why === 'before' ? t('match.rows.before') : t('match.rows.same', { what: what(p.same) }) }));
+  const sure = rows('sure'), ask = rows('ask'), all = sure.length - without.length + Object.values(chosen).filter(c => c.length).length;
+  const name = (numbers: string[]) => numbers.map(n => open[n]?.name).join(' + '), whose = (p: Shown, numbers: string[]) => [...new Set(numbers.map(n => open[n]?.who))].filter(c => c && c.toLowerCase() !== p.title.toLowerCase()).join(', ');
+  const about = (p: Shown) => <><b>{p.title}</b><span>{p.side}</span>{p.more && <small>{p.more}</small>}</>;
+  const pick = (label: string, value: string, columns: string[], set: (c: string) => void) => <select aria-label={label} value={value} disabled={busy} onChange={e => set(e.target.value)}><option value="" disabled>{t('table.choose')}</option>{columns.map(c => <option key={c}>{c}</option>)}</select>;
   return (
     <div className="matching">
       <button type="button" className="link" onClick={back}><ArrowLeft size={15} />{t('nav.back')}</button>
       <h3>{t('match.title')}</h3><p className="quiet">{t('match.sub')}</p>
-      {(['bank', 'invoices'] as const).map(what => <button key={what} type="button" className="drop small" disabled={busy} onClick={async () => take(what, await window.nightskill!.pickTable())}
+      {(['first', 'second'] as const).map(what => <button key={what} type="button" className="drop small" disabled={busy} onClick={async () => take(what, await window.nightskill!.pickTable())}
         onDragOver={e => e.preventDefault()} onDrop={e => { e.preventDefault(); const file = e.dataTransfer.files[0]; if (file) take(what, window.nightskill!.pathOf(file)); }}>
         <FileSpreadsheet size={20} /><b>{t(`match.${what}`)}</b><span>{files[what].split(/[\\/]/).pop() || t(`match.${what}.sub`)}</span></button>)}
       {error && <p className="wrong" role="alert">{error}</p>}
-      {seen && <details open={seen.missing.length > 0 || undefined}><summary>{t('table.match')}</summary>
-        {(['bank', 'invoices'] as const).map(what => <section key={what}><b>{seen[what].name}</b>{PARTS[what].map(part => <Field key={part} label={t(`match.part.${what}.${part}`)}>
-          <select value={seen[what].used[part] || ''} disabled={busy} onChange={e => {
-            const used = { bank: { ...seen.bank.used }, invoices: { ...seen.invoices.used } };
-            if (e.target.value) used[what][part] = e.target.value; else delete used[what][part];
-            void look(files, used);
-          }}><option value="" disabled={!OPTIONAL.includes(part)}>{t(OPTIONAL.includes(part) ? 'match.column.none' : 'table.choose')}</option>{seen[what].columns.map(c => <option key={c}>{c}</option>)}</select></Field>)}</section>)}</details>}
+      {seen?.can && <Switch id="payments" on={!!payments} set={on => void look(files, { kind: on ? 'payments' : 'lists' })} label={t('match.payments')} hint={t('match.payments.sub')} />}
+      {payments && <details open={payments.missing.length > 0 || undefined}><summary>{t('table.match')}</summary>
+        {(['bank', 'invoices'] as const).map(what => <section key={what}><b>{payments[what].name}</b>{PARTS[what].map(part => <Field key={part} label={t(`match.part.${what}.${part}`)}>
+          <select value={payments[what].used[part] || ''} disabled={busy} onChange={e => {
+            const next = { bank: { ...payments.bank.used }, invoices: { ...payments.invoices.used } };
+            if (e.target.value) next[what][part] = e.target.value; else delete next[what][part];
+            change({ used: next });
+          }}><option value="" disabled={!OPTIONAL.includes(part)}>{t(OPTIONAL.includes(part) ? 'match.column.none' : 'table.choose')}</option>{payments[what].columns.map(c => <option key={c}>{c}</option>)}</select></Field>)}</section>)}</details>}
+      {seen?.kind === 'lists' && <details open={seen.missing.length > 0 || undefined}><summary>{t('match.pairs')}</summary>
+        {seen.missing.length > 0 && <p>{t('match.pairs.none')}</p>}
+        {[...seen.pairs, ...(adds || !seen.pairs.length ? [adds || ['', '']] : [])].map(([a, b], n) => {
+          const set = (pair: [string, string]) => { if (!pair[0] || !pair[1]) return setAdds(pair); change({ used: { pairs: n < seen.pairs.length ? seen.pairs.map((p, m) => m === n ? pair : p) : [...seen.pairs, pair] } }); };
+          return <div className="twins" key={`${n}${a}${b}`}>{pick(t('match.first'), a, seen.first.columns, c => set([c, b]))}<span>=</span>{pick(t('match.second'), b, seen.second.columns, c => set([a, c]))}
+            <button type="button" className="icon" aria-label={t('match.pairs.drop')} title={t('match.pairs.drop')} disabled={busy || n >= seen.pairs.length} onClick={() => change({ used: { pairs: seen.pairs.filter((_, m) => m !== n) } })}><X size={16} /></button></div>;
+        })}
+        {!adds && seen.pairs.length > 0 && <button type="button" className="link" onClick={() => setAdds(['', ''])}><Plus size={15} />{t('match.pairs.add')}</button>}</details>}
       {seen && !seen.missing.length && <>
-        {seen.taken > 0 && <p className="quiet">{t('match.taken', { n: seen.taken })}</p>}
-        {seen.before > 0 && <p className="quiet">{t('match.before', { n: seen.before })}</p>}
-        {seen.none > 0 && <p className="quiet">{t('match.none', { n: seen.none })}</p>}
-        {seen.sure.length > 0 && <details className="pays sure"><summary><Check size={17} />{t('match.sure', { n: seen.sure.length })}<ChevronDown size={17} /></summary>
-          {seen.sure.map(p => <label key={p.row}><input type="checkbox" checked={!without.includes(p.row)} onChange={e => setWithout(e.target.checked ? without.filter(r => r !== p.row) : [...without, p.row])} />
-            <span className="pay">{about(p)}<i>{name(p.pays)}{whose(p, p.pays) && `, ${whose(p, p.pays)}`}</i><small>{t(`match.sure.${p.why}`)}</small></span></label>)}</details>}
-        {seen.ask.length > 0 && <section className="pays"><h3>{t('match.ask', { n: seen.ask.length })}</h3>
-          {seen.ask.map(p => {
-            const ways = p.others.slice(0, 3), now = chosen[p.row] || [], set = (to: string[]) => setChosen({ ...chosen, [p.row]: to }), own = now.length === 1 && !ways.some(w => w.join() === now.join());
-            return <div className="pay" key={p.row}>{about(p)}<small>{t(`match.ask.${p.why}`)}</small>
+        {payments && payments.taken > 0 && <p className="quiet">{t('match.taken', { n: payments.taken })}</p>}
+        {payments && payments.before > 0 && <p className="quiet">{t('match.before', { n: payments.before })}</p>}
+        {payments && payments.none > 0 && <p className="quiet">{t('match.none', { n: payments.none })}</p>}
+        {!payments && seen.before > 0 && <Switch id="again" on={again} set={on => { setAgain(on); change({ again: on }); }} label={t('match.again')} hint={t('match.again.sub', { n: seen.before })} />}
+        {sure.length > 0 && <details className="pays sure"><summary><Check size={17} />{t('match.sure', { n: sure.length })}<ChevronDown size={17} /></summary>
+          {sure.map(p => <label key={p.row}><input type="checkbox" checked={!without.includes(p.row)} onChange={e => setWithout(e.target.checked ? without.filter(r => r !== p.row) : [...without, p.row])} />
+            <span className="pay">{about(p)}<i>{name(p.pays)}{whose(p, p.pays) && `, ${whose(p, p.pays)}`}</i><small>{p.why}</small></span></label>)}</details>}
+        {ask.length > 0 && <section className="pays"><h3>{t('match.ask', { n: ask.length })}</h3>
+          {ask.map(p => {
+            const ways = p.others.slice(0, 3), now = chosen[p.row] || [], set = (to: string[]) => setChosen({ ...chosen, [p.row]: to }), own = now.length === 1 && !ways.some(w => w.join() === now.join()), least = payments ? payments.ask.find(q => q.row === p.row)!.amount - .005 : 0;
+            return <div className="pay" key={p.row}>{about(p)}<small>{p.why}</small>
               {ways.length > 0 && <div className="chips">{ways.map(w => <button key={w.join()} type="button" aria-pressed={now.join() === w.join()} onClick={() => set(now.join() === w.join() ? [] : w)}>{name(w)}{whose(p, w) && <small>{whose(p, w)}</small>}</button>)}</div>}
-              <select aria-label={t('match.another', { who: p.payer || String(p.row) })} value={own ? now[0] : ''} onPointerDown={() => setWide(p.row)} onFocus={() => setWide(p.row)} onChange={e => set(e.target.value ? [e.target.value] : [])}>
-                <option value="">{t(now.length && !own ? 'match.other' : 'match.leave')}</option>{seen.open.filter(i => wide === p.row ? i.due >= p.amount - .005 : own && i.number === now[0]).map(i => <option key={i.number} value={i.number}>{`${i.number}, ${i.customer}, ${money(i.due)}`}</option>)}</select></div>;
+              <select aria-label={t('match.another', { who: p.title || String(p.row) })} value={own ? now[0] : ''} onPointerDown={() => setWide(p.row)} onFocus={() => setWide(p.row)} onChange={e => set(e.target.value ? [e.target.value] : [])}>
+                <option value="">{t(now.length && !own ? 'match.other' : 'match.leave')}</option>{Object.entries(open).filter(([n, i]) => wide === p.row ? i.due >= least : own && n === now[0]).map(([n, i]) => <option key={n} value={n}>{i.full}</option>)}</select></div>;
           })}</section>}
-        {!seen.sure.length && !seen.ask.length && <p>{t('match.empty')}</p>}
+        {!sure.length && !ask.length && <p>{t('match.empty')}</p>}
         <Button look="main" className="wide" disabled={busy || !all} onClick={() => void make()}><FileSpreadsheet size={17} />{t('match.make', { n: all })}</Button>
         <p className="quiet">{t('match.next')}</p></>}
     </div>);

@@ -132,7 +132,7 @@ def test_lists_that_do_not_fit_say_why(home) -> None:  # noqa: F811
 async def test_a_payment_that_was_entered_is_not_offered_again(app, site, home) -> None:  # noqa: F811
     saved(site)
     a, b = files(home, "2026-12-21,Ada Park,INV-1,240\n2026-12-22,Holm Dental,INV-3,890\n")
-    lists = {"bank": str(a), "invoices": str(b)}
+    lists = {"first": str(a), "second": str(b)}
     made = await app.ask("match.make", **lists, chosen={}, without=[2])
     ran = await app.ask("table.run", flow="add-a-customer", path=made["path"], columns={"name": "Invoice"}, fixed={"email": "a@example.com"})
     assert ran["status"] == "done", ran
@@ -148,14 +148,14 @@ async def test_a_payment_that_was_entered_is_not_offered_again(app, site, home) 
 async def test_a_row_that_was_not_run_is_offered_again(app, site, home) -> None:  # noqa: F811
     saved(site)
     a, b = files(home, "2026-12-21,,INV-1,240\n2026-12-22,Holm Dental,INV-3,890\n")
-    made = await app.ask("match.make", bank=str(a), invoices=str(b))
+    made = await app.ask("match.make", first=str(a), second=str(b))
     ran = await app.ask("table.run", flow="add-a-customer", path=made["path"], columns={"name": "Payer"}, fixed={"email": "a@example.com"})
     assert ran["rows"] == {"not run": 1, "done": 1}
-    assert [p["row"] for p in (await app.ask("match.look", bank=str(a), invoices=str(b)))["sure"]] == [1]
+    assert [p["row"] for p in (await app.ask("match.look", first=str(a), second=str(b)))["sure"]] == [1]
     result = Path(ran["result"])
     result.write_text(result.read_text(encoding="utf-8-sig").replace("Ada Park,,INV-1", "Ada Park,Ada,INV-1"), encoding="utf-8-sig")
     ran = await app.ask("table.run", flow="add-a-customer", path=str(result), columns={"name": "Payer"}, fixed={"email": "a@example.com"})
-    assert ran["status"] == "done" and (await app.ask("match.look", bank=str(a), invoices=str(b)))["before"] == 2
+    assert ran["status"] == "done" and (await app.ask("match.look", first=str(a), second=str(b)))["before"] == 2
 
 
 def test_a_payment_that_may_have_arrived_is_asked_about(home) -> None:  # noqa: F811

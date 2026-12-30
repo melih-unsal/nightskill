@@ -20,7 +20,7 @@ from typing import Any
 
 from nightskill import web_job as W
 from nightskill.studio import flow as F
-from nightskill.studio import columns, home, match, practice, repair, runs, schedule, shown
+from nightskill.studio import columns, home, lists, match, practice, repair, runs, schedule, shown
 
 EXPECTED = (ValueError, KeyError, OSError)  # what a person can do something about
 
@@ -236,19 +236,20 @@ class Engine:
         return runs.look(self._job(q), Path(q["path"]))
 
     def do_match_look(self, q: dict[str, Any]) -> dict[str, Any]:
-        """Which payment of a bank list is for which open invoice. Nothing is asked of a model."""
-        return match.look(Path(q["bank"]), Path(q["invoices"]), q.get("used"))
+        """Which row of one list belongs to which of another. Nothing is asked of a model."""
+        return lists.look(Path(q["first"]), Path(q["second"]), q.get("used"), str(q.get("kind") or ""), str(q.get("flow") or ""), bool(q.get("again")))
 
     def do_match_make(self, q: dict[str, Any]) -> dict[str, Any]:
         """The table of those that are sure and of those that the person chose."""
-        return match.make(Path(q["bank"]), Path(q["invoices"]), q.get("used"), dict(q.get("chosen") or {}), list(q.get("without") or []))
+        return lists.make(Path(q["first"]), Path(q["second"]), q.get("used"), dict(q.get("chosen") or {}), list(q.get("without") or []), str(q.get("kind") or ""), str(q.get("flow") or ""), bool(q.get("again")))
 
     async def do_table_guess(self, q: dict[str, Any]) -> dict[str, str]:
         """The inputs without a column yet, asked of a small model with the person's own key. It sees names, and no row of the table."""
         from nightskill.studio import ask
 
         job, (names, rows, _) = self._job(q), runs.table_of(Path(q["path"]))
-        used = dict(q.get("columns") or {})
+        used, aside = dict(q.get("columns") or {}), match.aside(Path(q["path"]))
+        names = [c for c in names if c not in aside]
         return await ask.columns(job, names, columns.kinds(names, rows), used, str(q["key"]), str(q.get("provider") or ""), str(q.get("model") or ""))
 
     def do_run_stop(self, q: dict[str, Any]) -> bool:

@@ -21,11 +21,11 @@ import { Problem } from './types';
 const files = readdirSync(__dirname, { recursive: true, encoding: 'utf8' }).filter(f => /\.tsx?$/.test(f) && !f.includes('.test.'));
 const source = files.map(f => readFileSync(`${__dirname}/${f}`, 'utf8')).join('\n');
 
-describe('payments and invoices', () => {
+describe('two lists', () => {
   afterEach(() => { cleanup(); delete (window as any).nightskill; });
   const pay = (row: number, payer: string, amount: number, why: string, pays: string[], others: string[][] = [pays]) => ({ row, payer, amount, why, pays, others, text: 'thanks', date: '2026-12-21' });
   const list = (used: Record<string, string>) => ({ path: '/x/a.csv', name: 'a.csv', columns: Object.values(used), used });
-  const seen = { bank: list({ amount: 'Amount' }), invoices: list({ number: 'No', amount: 'Due' }), missing: [], none: 0, before: 2, taken: 0,
+  const seen = { kind: 'payments', can: true, bank: list({ amount: 'Amount' }), invoices: list({ number: 'No', amount: 'Due' }), missing: [], none: 0, before: 2, taken: 0,
     sure: [pay(1, 'Ada Park', 240, 'number', ['INV-1']), pay(2, 'Bo Lee', 120, 'amount', ['INV-2'])], ask: [pay(3, 'M. Holm', 890, 'nobody', ['INV-3'], [['INV-3']]), pay(4, 'City Water', 31, 'nobody', [], [])],
     open: [['INV-1', 'Ada Park', 240], ['INV-2', 'Bo Lee', 120], ['INV-3', 'Holm Dental', 890]].map(([number, customer, due]) => ({ number, customer, due })) };
 
@@ -34,16 +34,36 @@ describe('payments and invoices', () => {
     const files = ['/x/bank.csv', '/x/open.csv'], asked: [string, any][] = [], done = vi.fn();
     (window as any).nightskill = { pickTable: async () => files.shift(), settings: async () => ({}), update: async () => ({ state: 'off', version: '' }) };
     const bridge = { ...demoBridge(0), surface: 'desktop' as const, ask: async (what: string, q: any) => { asked.push([what, q]); return what === 'match.look' ? seen : what === 'match.make' ? { path: '/x/m.csv', rows: 2 } : []; } };
-    render(<StoreProvider bridge={bridge as any}><Match done={done} back={() => {}} /></StoreProvider>);
-    fireEvent.click(screen.getByText('Payments from your bank')); await screen.findByText('bank.csv');
+    render(<StoreProvider bridge={bridge as any}><Match flow="pay" done={done} back={() => {}} /></StoreProvider>);
+    fireEvent.click(screen.getByText('What you want to enter')); await screen.findByText('bank.csv');
     expect(asked.some(([what]) => what === 'match.look')).toBe(false);
-    fireEvent.click(screen.getByText('Open invoices'));
-    await screen.findByRole('button', { name: 'Make the table: 2 payments' });
+    fireEvent.click(screen.getByText('Where it belongs'));
+    await screen.findByRole('button', { name: 'Make the table: 2' });
     fireEvent.click(screen.getAllByRole('checkbox', { hidden: true })[1]);
     fireEvent.click(screen.getByRole('button', { name: /INV-3.*Holm Dental/ }));
-    fireEvent.click(await screen.findByRole('button', { name: 'Make the table: 2 payments' }));
+    fireEvent.click(await screen.findByRole('button', { name: 'Make the table: 2' }));
     await waitFor(() => expect(done).toHaveBeenCalledWith('/x/m.csv'));
-    expect(asked.find(([what]) => what === 'match.make')![1]).toMatchObject({ bank: '/x/bank.csv', invoices: '/x/open.csv', chosen: { 3: ['INV-3'] }, without: [2] });
+    expect(asked.find(([what]) => what === 'match.make')![1]).toMatchObject({ first: '/x/bank.csv', second: '/x/open.csv', flow: 'pay', kind: 'payments', chosen: { 3: ['INV-3'] }, without: [2] });
+  });
+
+  it('shows what is the same, what is not, and lets the person choose the columns', async () => {
+    change({ lang: 'en' });
+    const files = ['/x/new.csv', '/x/mine.csv'], asked: [string, any][] = [], done = vi.fn(), row = (n: number, says: string[], why: string, pays: string[], others: string[][] = [pays]) => ({ row: n, says, why, pays, others, same: ['Reference'], differs: ['Recipient'] });
+    const two = (more: object) => ({ kind: 'lists', can: false, missing: [], before: 3, first: { path: '/x/new.csv', name: 'new.csv', columns: ['Reference', 'Recipient'] }, second: { path: '/x/mine.csv', name: 'mine.csv', columns: ['Order', 'Customer'] },
+      pairs: [['Reference', 'Order']], sure: [row(1, ['Ada Park', '1001'], 'same', ['0'])], ask: [row(2, ['Bo Lee', '1003'], 'differs', [], [['2'], ['1']])], open: [['1001', 'Ada Park'], ['1002', 'Bo Lee'], ['1003', 'Cem Kaya']].map((says, n) => ({ number: String(n), says })), ...more });
+    (window as any).nightskill = { pickTable: async () => files.shift(), settings: async () => ({}), update: async () => ({ state: 'off', version: '' }) };
+    const bridge = { ...demoBridge(0), surface: 'desktop' as const, ask: async (what: string, q: any) => { asked.push([what, q]); return what === 'match.make' ? { path: '/x/m.csv', rows: 2 } : what !== 'match.look' ? [] : q.used ? two({}) : two({ missing: ['pairs'], pairs: [], sure: [], ask: [], open: [] }); } };
+    render(<StoreProvider bridge={bridge as any}><Match flow="track" done={done} back={() => {}} /></StoreProvider>);
+    fireEvent.click(screen.getByText('What you want to enter')); await screen.findByText('new.csv'); fireEvent.click(screen.getByText('Where it belongs'));
+    fireEvent.change(await screen.findByRole('combobox', { name: 'What you want to enter' }), { target: { value: 'Reference' } });
+    fireEvent.change(screen.getByRole('combobox', { name: 'Where it belongs' }), { target: { value: 'Order' } });
+    await screen.findByText('The first one fits best, but this is different: Recipient');
+    expect(asked.filter(([what]) => what === 'match.look').at(-1)![1]).toMatchObject({ used: { pairs: [['Reference', 'Order']] }, kind: 'lists', flow: 'track' });
+    screen.getByText('The same in both: Reference'); screen.getByText('Rows that this flow entered before and that are left out: 3');
+    fireEvent.click(screen.getByRole('button', { name: '1002, Bo Lee' }));
+    fireEvent.click(await screen.findByRole('button', { name: 'Make the table: 2' }));
+    await waitFor(() => expect(done).toHaveBeenCalledWith('/x/m.csv'));
+    expect(asked.find(([what]) => what === 'match.make')![1]).toMatchObject({ first: '/x/new.csv', second: '/x/mine.csv', chosen: { 2: ['1'] }, used: { pairs: [['Reference', 'Order']] }, again: false });
   });
 });
 

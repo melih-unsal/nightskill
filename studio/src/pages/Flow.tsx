@@ -232,7 +232,7 @@ function Rows({ flow, now, busy, table, setTable }: { flow: FlowType; now?: Goin
     bridge.ask<Table>('table.look', { flow: flow.name, path: table.path }).then(seen => setTable({ ...table, done: seen.done, ...(now.ended!.status === 'done' ? { match: { ...table.guess, ...table.match } } : {}) }), () => {});  // a guess that all rows went well with is none any more
   }, [now?.ended?.id]);
   const pick = async () => look(bridge.surface === 'desktop' ? await window.nightskill!.pickTable() : 'leads.csv');
-  if (!table && matching) return <div className="panel"><Match back={() => setMatching(false)} done={path => { setMatching(false); void look(path); }} />{error && <p className="wrong" role="alert">{error}</p>}</div>;
+  if (!table && matching) return <div className="panel"><Match flow={flow.name} back={() => setMatching(false)} done={path => { setMatching(false); void look(path); }} />{error && <p className="wrong" role="alert">{error}</p>}</div>;
   if (!table) return (
     <div className="panel">
       <button type="button" className={`drop ${over ? 'over' : ''}`} onClick={pick} onDragOver={e => { e.preventDefault(); setOver(true); }} onDragLeave={() => setOver(false)}
