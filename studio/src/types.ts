@@ -19,11 +19,13 @@ export type Reopened = { same: string[]; unseen: string[]; wrong: { key: string;
 export type ReopenedRows = { same: number; unseen: number; wrong: number; fields: Record<string, string>; rows?: { row: number; name: string; wrong: Reopened['wrong'] }[] };
 // Which row of one list belongs to which of another (nightskill/studio/lists.py), and for payments which open invoice (match.py). `others`: what it could be. `open`: all of the second list.
 export type Payment = { row: number; amount: number; payer: string; text: string; date: string; why: string; pays: string[]; others: string[][] };
-export type Paired = { row: number; says: string[]; why: string; same: string[]; differs: string[]; pays: string[]; others: string[][] };
+export type Paired = { row: number; says: string[]; why: string; same: string[]; differs: string[]; pays: string[]; others: string[][]; news?: Value[] };
+// A number as it is written, and what it is. `changes`: the columns that have one in both lists, `news`: those of a row of the first list, `was`: those of a row of the second.
+export type Value = [string, number | null];
 type List = { path: string; name: string; columns: string[] };
 export type Matched = { can: boolean; missing: string[]; before: number } & (
   | { kind: 'payments'; bank: List & { used: Record<string, string> }; invoices: List & { used: Record<string, string> }; sure: Payment[]; ask: Payment[]; open: { number: string; customer: string; due: number }[]; none: number; taken: number }
-  | { kind: 'lists'; first: List; second: List; pairs: [string, string][]; sure: Paired[]; ask: Paired[]; open: { number: string; says: string[] }[] });
+  | { kind: 'lists'; first: List; second: List; pairs: [string, string][]; sure: Paired[]; ask: Paired[]; open: { number: string; says: string[]; was?: Value[] }[]; changes?: string[] });
 export type Mended = { was: string; now: string; front: boolean };
 export type Run = {
   id: string; flow: string; title: string; at: string; by: string; status: string; answer?: string; problem?: string; detail?: string; what?: string; card?: string; seconds?: number;
