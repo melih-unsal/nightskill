@@ -249,11 +249,32 @@ def _table_grid(table: Any) -> dict[str, Any] | None:
     return grid
 
 
+VIEW_HOPS = 10  # ancestors of a table that are asked whether they scroll
 ROW_ELEMENTS = 30  # rows of a table offered as controls, from the top
 ROW_NAME_CELLS = 2  # a row is named by its first cells that hold a value ("Estes D12", "Simulation 4 [C6-5]")
 
 
 NOWHERE = -(2**30)  # GTK places what it does not draw (a hidden column) at the smallest number there is
+
+
+def _view(table: Any) -> tuple[int, int, int, int] | tuple[()]:
+    """The part of the screen a table can show in (x, y, width, height), () when nothing it is in scrolls. The table is
+    not always right inside what scrolls: it can be on a tab of a tab list that is wider than its half of the window."""
+    import pyatspi
+
+    boxes, up = [], table.parent
+    for _ in range(VIEW_HOPS):
+        if up is None or up.getRoleName() in ("frame", "dialog", "window", "application"):
+            break
+        if up.getRoleName() in ("viewport", "scroll pane"):
+            v = up.queryComponent().getExtents(pyatspi.DESKTOP_COORDS)
+            if v.width > 0 and v.height > 0:
+                boxes.append((v.x, v.y, v.x + v.width, v.y + v.height))
+        up = up.parent
+    if not boxes:
+        return ()
+    x, y = max(b[0] for b in boxes), max(b[1] for b in boxes)
+    return x, y, min(b[2] for b in boxes) - x, min(b[3] for b in boxes) - y
 
 
 class _RowRef:
@@ -264,51 +285,46 @@ class _RowRef:
     def __init__(self, table: Any, row: int, shift: tuple[int, int] = (0, 0)) -> None:
         self.table, self.row, self.shift = table, row, shift
 
-    def _places(self) -> tuple[Any, Any] | None:
-        """(the box of its last cell that can be seen, the box of the view the table scrolls in or None). HomeBank hides
+    def _places(self, view: tuple[int, ...] | None = None) -> tuple[Any, tuple[int, ...]] | None:
+        """(the box of its last cell that can be seen, the box of the view the table scrolls in or ()). HomeBank hides
         its last columns: they have a size and no place. A table wider than its view has its last columns beside it: a
         click there would land in another part of the app, or outside its window."""
         import pyatspi
 
         try:
             t = self.table.queryTable()
-            view, v = self.table.parent, None
-            if view is not None and view.getRoleName() in ("viewport", "scroll pane"):
-                v = view.queryComponent().getExtents(pyatspi.DESKTOP_COORDS)
-                v = v if v.width > 0 and v.height > 0 else None
+            v = _view(self.table) if view is None else view
             drawn = None
             for col in range(max(t.nColumns - 1, 0), -1, -1):
                 ext = t.getAccessibleAt(self.row, col).queryComponent().getExtents(pyatspi.DESKTOP_COORDS)
                 if ext.width > 0 and ext.height > 0 and ext.x > NOWHERE:
-                    if v is None or v.x <= ext.x + ext.width / 2 < v.x + v.width:
+                    if not v or v[0] <= ext.x + ext.width / 2 < v[0] + v[2]:
                         return ext, v
                     drawn = drawn or (ext, v)
             return drawn
         except Exception:  # noqa: BLE001
             return None
 
-    def box(self) -> tuple[int, int, int, int] | None:
+    def box(self, view: tuple[int, ...] | None = None) -> tuple[int, int, int, int] | None:
         """Where it is on the screen, None while it is out of the table's view: a Java table tells a cell's place also
         when it is scrolled away (under the buttons below the table)."""
-        places = self._places()
+        places = self._places(view)
         if places is None:
             return None
         ext, v = places
-        if v is not None and not v.y <= ext.y + ext.height / 2 <= v.y + v.height:
+        if v and not v[1] <= ext.y + ext.height / 2 <= v[1] + v[3]:
             return None
         return int(ext.x + self.shift[0]), int(ext.y + self.shift[1]), int(ext.width), int(ext.height)
 
     def wheel(self) -> None:
         """Brings it into view with the mouse wheel over its table, as a person does: a GTK list does not follow a
         selection that was not made with the mouse or the keys."""
-        import pyatspi
-
         try:
             rows = self.table.queryTable().nRows
-            v = self.table.parent.queryComponent().getExtents(pyatspi.DESKTOP_COORDS)
+            v = _view(self.table)
         except Exception:  # noqa: BLE001
             return
-        if v.width <= 0 or v.height <= 0:
+        if not v or v[2] <= 0 or v[3] <= 0:
             return
         still, was = 0, None
         for _ in range(60):
@@ -320,7 +336,7 @@ class _RowRef:
             if top is None or still > 3:
                 return  # nothing to go by, or the end of the list
             was = top
-            xdotool("mousemove", str(int(v.x + v.width / 2 + self.shift[0])), str(int(v.y + v.height / 2 + self.shift[1])))
+            xdotool("mousemove", str(int(v[0] + v[2] / 2 + self.shift[0])), str(int(v[1] + v[3] / 2 + self.shift[1])))
             xdotool("click", "5" if self.row > top else "4")
             time.sleep(0.12)
 
@@ -333,7 +349,7 @@ class _RowRef:
 
 
 def _row_elements(table: Any, rows: list[list[str]], at: list[int], window: str, shift: tuple[int, int],
-                  screen: tuple[int, int], table_path: str = "0") -> list[tuple[Element, Any]]:
+                  screen: tuple[int, int], table_path: str = "0", view: tuple[int, ...] | None = None) -> list[tuple[Element, Any]]:
     """The rows of a table read as a grid, as controls: 'table row' named by its first cells, the rest of the
     row as what it shows, its place that of its last cell."""
     try:
@@ -346,7 +362,7 @@ def _row_elements(table: Any, rows: list[list[str]], at: list[int], window: str,
         filled = [c for c in cells if c]
         name = " ".join(filled[:ROW_NAME_CELLS])
         ref = _RowRef(table, r, shift)
-        bbox = ref.box()
+        bbox = ref.box(view)
         if bbox is not None and not (bbox[0] < screen[0] and bbox[1] < screen[1]):
             bbox = None
         el = Element(id="", role="table row", name=name, states=_row_states(t, r), bbox=bbox, actions=["click"],
@@ -873,6 +889,7 @@ class LinuxAtspiDriver(UIDriver):
         menu_paths: set[str] = set()
         window_keys: dict[int, tuple] = {}
         told_in: dict[str, list[str]] = {}  # what each message box says ("The payee already exists")
+        views: dict[str, tuple[int, ...]] = {}  # the part of the screen each table shows in, by its path
         blind: list[tuple[Any, str, str, str, tuple[int, int]]] = []  # lists that do not tell their rows (_drawn_rows)
         reported: dict[str, tuple[str, tuple[int, int, int, int]]] = {}  # name and place as the app tells them (_in_place)
         self._show_question(frames)
@@ -948,6 +965,9 @@ class LinuxAtspiDriver(UIDriver):
                 if in_tree and role == "panel" and not name and (row := _tooltip_title(acc)):
                     role, name = "tree item", row  # a Java tree row: its renderer is a nameless panel (see _tooltip_title)
                 el = self._element(acc, role, name, state_set, path, title, w, h, shift)
+                if el is not None and el.bbox and role == "table cell" and (v := views.get(path.rpartition(".")[0])) and not (
+                        v[0] <= el.bbox[0] - shift[0] + el.bbox[2] / 2 < v[0] + v[2]):
+                    el.bbox = None  # beside its view: another part of the app is drawn at that place
                 if role == "panel" and name and parent_role == SLIDE_ROLE and (words := _box_text(acc)) is not None:
                     # A box of a slide: written into like a field, once a double click has opened it.
                     el = self._element(acc, "text", name, state_set, path, title, w, h, shift)
@@ -998,7 +1018,11 @@ class LinuxAtspiDriver(UIDriver):
                     at = grid.pop("_at")
                     grid["window"] = title
                     grids.append(grid)
-                    for el_row in _row_elements(acc, grid["rows"], at, title, shift, (w, h), path):
+                    try:
+                        views[path] = _view(acc)  # asked once for all its rows and cells
+                    except Exception:  # noqa: BLE001
+                        views[path] = ()
+                    for el_row in _row_elements(acc, grid["rows"], at, title, shift, (w, h), path, views[path]):
                         counter += 1
                         el_row[0].id = f"e{counter}"
                         pairs.append(el_row)
