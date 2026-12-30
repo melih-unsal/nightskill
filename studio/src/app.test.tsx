@@ -183,6 +183,26 @@ describe('the app', () => {
     fireEvent.click(screen.getByRole('button', { name: 'Run all 24 rows' }));
     await waitFor(() => expect(screen.getByText('24 of 24 rows done')).toBeTruthy(), { timeout: 4000 });
   });
+  it('runs only those of the unsure rows again that a person missed on the site', async () => {
+    const demo = demoBridge(.01), asked: any[] = [], ears = new Set<(e: any) => void>();
+    const missed = [3, 5].map(row => ({ row, name: row === 3 ? 'Cy Roe' : 'Di Fox', detail: 'it broke off', unsure: true, problem: 'missing' }));
+    const bridge = { ...demo, on: (l: any) => { ears.add(l); return () => ears.delete(l); }, ask: async (what: string, q: any) => {
+      if (what !== 'table.run') return demo.ask(what, q);
+      asked.push(q);
+      const ended = { id: q.run, flow: q.flow, title: '', at: '', by: 'you', status: asked.length < 2 ? 'partly' : 'done', rows: asked.length < 2 ? { done: 22, unsure: 2 } : { done: 24 }, missed: asked.length < 2 ? missed : [] };
+      ears.forEach(l => l({ event: 'table', ...ended, run: q.run, ended: true }));
+      return ended;
+    } } as ReturnType<typeof demoBridge>;
+    location.hash = '#/flow/add-a-customer'; render(<StoreProvider bridge={bridge}><App /></StoreProvider>);
+    fireEvent.click(await screen.findByRole('tab', { name: 'Table' }));
+    fireEvent.click(screen.getByText('Choose a CSV or Excel file'));
+    fireEvent.click(await screen.findByRole('button', { name: 'Run all 24 rows' }));
+    await screen.findByRole('button', { name: 'All of them are there' });
+    fireEvent.click(screen.getByRole('checkbox', { name: 'Di Fox Row 5' }));
+    fireEvent.click(screen.getByRole('button', { name: 'Run the ticked rows again: 1. The others are there' }));
+    await waitFor(() => expect(asked[1]).toMatchObject({ only: [5], there: [3], again: false, limit: 0 }));
+    await waitFor(() => expect(screen.queryByText(/tick the rows/)).toBeNull());
+  });
   it('says what the site kept, and does not compare what the person calls right', async () => {
     const demo = demoBridge(.01), asked: any[] = [];
     const bridge = { ...demo, ask: async (what: string, q: any) => { if (what === 'change') asked.push(q.changes); return demo.ask(what, q); } } as ReturnType<typeof demoBridge>;

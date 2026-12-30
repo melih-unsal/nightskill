@@ -75,7 +75,7 @@ export function StoreProvider({ bridge, children }: { bridge: Bridge; children: 
       const last = goingNow.current[flow.name], how = ['failed', 'partly'].includes(last?.ended?.status || '') ? last.again : undefined;
       if ((last?.ended?.status || flow.last?.status) === 'unsure') return false;
       if (!really) return !!(how || given);
-      if (how) void start(how.command, flow, { ...how.more, again: false }); else if (given) void start('run', flow, { given }); else return false;
+      if (how) void start(how.command, flow, { ...how.more, again: false, only: undefined, there: undefined }); else if (given) void start('run', flow, { given }); else return false;
       return true;
     },
     clear: flow => setGoing(all => { const { [flow]: _, ...rest } = all; return rest; }), stop: run => { void bridge.ask('run.stop', { run }).catch(() => {}); },
