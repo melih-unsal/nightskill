@@ -264,8 +264,15 @@ class Snapshot(BaseModel):
             lines.append("open windows: " + ", ".join(repr(w) for w in self.windows))
         if self.texts:
             lines.append("visible text: " + " | ".join(t[:60] for t in self.texts[:20]))
+        # A desktop table as its rows. Cell by cell, the first table on the screen filled the list and hid the one that an
+        # action had just opened beside it.
+        tables = [t for t in self.tables if t.get("rows")][:4] if self.platform != "web" else []
+        for t in tables:
+            lines.append(table_text(t))
         acts = self.actionable()
         lines.append(f"actionable elements ({len(acts)}):")
+        if tables and len(acts) > max_elements:
+            acts = sorted(acts, key=lambda e: e.role == "table cell")
         if len(acts) > max_elements:
             # What does not fit is what says nothing: 91 nameless swatches of a color palette hid Inkscape's menus.
             acts = sorted(acts, key=lambda e: not (e.name or e.value or e.attrs))
@@ -285,6 +292,18 @@ class Snapshot(BaseModel):
         if len(acts) > max_elements:
             lines.append(f"  ... {len(acts) - max_elements} more")
         return "\n".join(lines)
+
+
+def table_text(table: dict[str, Any], most: int = 14) -> str:
+    """A data table for a prompt: its size, its columns and its first rows."""
+    def line(cells: list[Any]) -> str:
+        return " | ".join(str(c or "")[:28] for c in cells[:16])
+
+    rows = table["rows"]
+    named = [c for c in table.get("columns") or [] if c]
+    head = f"table, {len(rows)} rows" + (f", columns: {line(table['columns'])}" if named else "") + ":"
+    more = [f"    ... {len(rows) - most} more rows"] if len(rows) > most else []
+    return "\n".join([head, *("    " + line(r) for r in rows[:most]), *more])
 
 
 class Action(BaseModel):

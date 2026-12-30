@@ -853,3 +853,32 @@ def test_a_label_in_a_box_of_its_own_names_the_field_beside_it(monkeypatch):
 
 def test_the_tooltip_explains_a_name_of_one_letter():
     assert Element(id="e1", role="spin button", name="O", attrs={"hint": "Opacity (%)"}).short().endswith("hint=Opacity (%)")
+
+
+def _manager(right: list[list[str]], squad: list[str], tip: str = "") -> Snapshot:
+    """A window with the squad on the left and another table on the right, as in many old desktop apps."""
+    left = [[str(i), name, "D", "40"] for i, name in enumerate(squad, 1)]
+    cells = [Element(id=f"e{n}", role="table cell", name=c, value=c, path=f"0.{n}")
+             for n, c in enumerate(c for row in [*left, *right] for c in row)]
+    menus = [Element(id="m1", role="menu", name="Figures", path="1.0")]
+    return Snapshot(app="manager", driver="atspi", screen=(1, 1), window_title="Manager", elements=[*menus, *cells],
+                    texts=[*([tip] if tip else []), "Season", "Week", "Money"],
+                    tables=[{"columns": ["", "Name", "Pos", "Sk"], "rows": left}, {"columns": ["", ""], "rows": right}])
+
+
+def test_a_table_that_an_action_opens_beside_another_is_seen() -> None:
+    squad = [f"Player {i}" for i in range(30)]
+    before = _manager([["Next opponent", "Reykjavik"]], squad, tip="Left click to show")
+    after = _manager([["League", "PTS"], ["1 Reykjavik", "9"], ["12 Hafnar", "0"]], squad)
+    text = after.compact(20)
+    assert "1 Reykjavik | 9" in text and "12 Hafnar | 0" in text and "... 16 more rows" in text
+    said = effect_text(describe_effect(volatile_view(before), volatile_view(after)))
+    # The tooltip that went moved every text by one: that is not what the action did.
+    assert "now shows a table [League] with 3 rows" in said and "Season" not in said and "Money" not in said
+
+
+def test_two_rows_that_change_places_are_a_change() -> None:
+    names = [f"Player {i}" for i in range(17)]
+    swapped = [*names[:9], names[15], *names[10:15], names[9], names[16]]
+    said = effect_text(describe_effect(volatile_view(_manager([["a", "b"]], names)), volatile_view(_manager([["a", "b"]], swapped))))
+    assert "2 rows changed" in said and "row 10: '10 | Player 9 | D | 40' -> '10 | Player 15 | D | 40'" in said

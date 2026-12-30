@@ -153,10 +153,15 @@ def volatile_view(snapshot: Snapshot) -> dict[str, str]:
         if e.value and e.role in ("text", "textbox", "entry", "spin button", "combo box", "label"):
             view[f"{e.role}:{e.name or e.path}"] = e.value[:200]
     # A spreadsheet's cells: a value that appears in a cell is what an action did ("table cell:A3" = "12").
-    cells = [e for e in snapshot.elements if e.role == "table cell" and e.value and e.name]
+    # A list view's cells are named by what they hold: its rows below say the same, in order.
+    tables = [t for t in snapshot.tables if t.get("rows")][:4] if snapshot.platform != "web" else []
+    cells = [e for e in snapshot.elements if e.role == "table cell" and e.value and e.name and not (tables and e.name == e.value)]
     for e in cells[:MAX_CELLS_VIEWED]:
         view[f"table cell:{e.name}"] = e.value[:200]
     # A spreadsheet names its cells by address (A1): that they are listed is not content, their values are.
+    for t in tables:
+        columns = " | ".join(str(c) for c in t.get("columns") or [] if c)
+        view[f"table:{columns or t['rows'][0][0]}"] = "\n".join(" | ".join(str(c or "") for c in r)[:160] for r in t["rows"][:60])
     items = [e.name for e in snapshot.elements if is_item(e) and e.name and not (e.role == "table cell" and _ADDRESS.match(e.name))]
     if items:
         view["items"] = " | ".join(items[:10])[:300]
@@ -164,14 +169,35 @@ def volatile_view(snapshot: Snapshot) -> dict[str, str]:
 
 
 def describe_effect(before: dict[str, str], after: dict[str, str]) -> dict:
-    changed = {k: {"from": before.get(k), "to": v} for k, v in after.items() if before.get(k) != v}
+    # A line of text that only moved (a tooltip came or went above it) did not change.
+    shown = {v for k, v in before.items() if k.startswith("text")}
+    changed = {k: {"from": before.get(k), "to": v} for k, v in after.items()
+               if before.get(k) != v and not (k.startswith("text") and k[4:].isdigit() and v in shown)}
     removed = [k for k in before if k not in after]
     return {"changed": changed, "removed": removed}
 
 
+def _table_change(columns: str, before: str | None, after: str) -> str:
+    """What an action did to a table: it came, or some of its rows are others now."""
+    new = after.split("\n")
+    if before is None:
+        return f"now shows a table [{columns[:120]}] with {len(new)} rows: " + "; ".join(new[:2])
+    old = before.split("\n")
+    if len(old) != len(new):
+        gone, came = [r for r in old if r not in new], [r for r in new if r not in old]
+        return (f"the table [{columns[:80]}] went from {len(old)} to {len(new)} rows"
+                + (f", new: {came[0]!r}" if came else "") + (f", gone: {gone[0]!r}" if gone else ""))
+    rows = [f"row {i}: {a!r} -> {b!r}" for i, (a, b) in enumerate(zip(old, new, strict=True), 1) if a != b]
+    return f"in the table [{columns[:80]}] {len(rows)} rows changed, " + "; ".join(rows[:2])
+
+
 def effect_text(effect: dict) -> str:
     parts = []
-    for k, v in list(effect.get("changed", {}).items())[:4]:
+    # A table that came first: it is the most that an action can show.
+    for k, v in sorted(effect.get("changed", {}).items(), key=lambda kv: not kv[0].startswith("table:"))[:4]:
         label = "display/text" if k.startswith("text") else k
-        parts.append(f"{label}: {v['from']!r} -> {v['to']!r}")
+        if k.startswith("table:"):
+            parts.append(_table_change(k[6:], v["from"], v["to"]))
+        else:
+            parts.append(f"{label}: {v['from']!r} -> {v['to']!r}")
     return "; ".join(parts) if parts else "no visible change"
