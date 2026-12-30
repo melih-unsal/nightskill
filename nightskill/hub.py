@@ -9,7 +9,8 @@ of the repository installs them from disk; a pip install downloads the files of 
     nightskill install gimp              copy the skills, then register the MCP server (asks first)
     nightskill hub publish APP           share an app you learned: checked, then opened as a pull request
 
-Every file of an app is listed in the index with its SHA-256, and a download is checked against it.
+Every file of an app is listed in the index with its SHA-256, and a download is checked against it. The Python of a
+downloaded app is not used: your nightskill writes the server and its tests again from the app's data (rebuild()).
 """
 
 from __future__ import annotations
@@ -195,14 +196,39 @@ def fetch(name: str, dest_root: Path | None = None) -> Path:
     files: dict[str, bytes] = {}
     with httpx.Client(timeout=60, follow_redirects=True) as c:
         for rel in e["files"]:
-            if ".." in Path(rel).parts or Path(rel).is_absolute():
+            if ".." in Path(rel).parts or Path(rel).is_absolute() or "\\" in rel or ":" in rel:
                 raise ValueError(f"the hub lists a file outside the app's folder: {rel}")
             files[rel] = _download(c, f"{name}/{rel}", sums.get(rel, ""))
     # Only when all are here, and the server last: a download that breaks off leaves no half app.
-    for rel in sorted(files, key=lambda f: Path(f).name == "server.py"):
-        (dest / rel).parent.mkdir(parents=True, exist_ok=True)
-        (dest / rel).write_bytes(files[rel])
+    with tempfile.TemporaryDirectory() as tmp:
+        new = Path(tmp) / name
+        for rel, content in files.items():
+            (new / rel).parent.mkdir(parents=True, exist_ok=True)
+            (new / rel).write_bytes(content)
+        rebuild(new)
+        for rel in sorted(_files(new), key=lambda f: Path(f).name == "server.py"):
+            (dest / rel).parent.mkdir(parents=True, exist_ok=True)
+            shutil.copyfile(new / rel, dest / rel)
     return dest
+
+
+def rebuild(app_dir: Path) -> None:
+    """Writes the server, its tests and their requirements of a downloaded app again, from its tool specs. What came with
+    it as a program is never run here: it was written on the computer of someone you do not know."""
+    from pydantic import ValidationError
+
+    from nightskill.generation.render import render_server
+    from nightskill.hub_merge import _run_id, app_spec, load_specs
+
+    try:
+        app, specs = app_spec(app_dir), load_specs(app_dir)
+    except ValidationError as exc:
+        raise ValueError(f"{app_dir.name} was learned by a newer nightskill: pip install -U nightskill") from exc
+    if app.get("name") != app_dir.name:
+        raise ValueError(f"the hub's {app_dir.name} says it is {app.get('name')!r}")
+    for f in [p for p in app_dir.rglob("*") if p.is_file() and p.suffix not in (".md", ".json", ".svg")]:
+        f.unlink()
+    render_server(app, list(specs.values()), _run_id(app_dir), root=app_dir)
 
 
 # the MCP server's own needs ------------------------------------------------------------------------------------
@@ -360,7 +386,9 @@ def check(app_dir: Path) -> list[str]:
     skills = app_dir / "skills"
     if not skills.is_dir() or not list(skills.glob("*/SKILL.md")):
         problems.append("skills/ has no SKILL.md")
-    return problems + unshareable(app_dir)
+    from nightskill.generation.plain import folder_problems
+
+    return problems + folder_problems(app_dir) + unshareable(app_dir)
 
 
 def unshareable(folder: Path) -> list[str]:
