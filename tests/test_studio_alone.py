@@ -3,7 +3,8 @@
 from __future__ import annotations
 
 import asyncio
-from datetime import datetime
+import json
+from datetime import datetime, timedelta
 from pathlib import Path
 
 import pytest
@@ -85,9 +86,9 @@ def test_what_a_person_left_out_stays_out(home) -> None:  # noqa: F811
     assert into == [("CH-OAK-001", "41.00")] and out["wait"] == []
     a.write_text(NEW + ",Zinc door,5.00,open\n")
     out = L.alone({"lists": made, "columns": COLUMNS}, "price")
-    assert len(out["wait"]) == 1 and M.wait("price", out["wait"]) == 1 and M.wait("price", out["wait"]) == 0 and M.waiting("price") == 1
+    assert len(out["wait"]) == 1 and M.wait("price", out["wait"]) == 1 and M.wait("price", out["wait"]) == 0 and M.waiting("price")["waiting"] == 1
     M.leave("price")
-    assert M.waiting("price") == 0 and L.alone({"lists": made, "columns": COLUMNS}, "price")["wait"] == []
+    assert M.waiting("price")["waiting"] == 0 and L.alone({"lists": made, "columns": COLUMNS}, "price")["wait"] == []
 
 
 def test_the_person_sees_only_what_is_new_for_the_schedule(home) -> None:  # noqa: F811
@@ -124,7 +125,7 @@ def test_what_a_person_answered_is_not_asked_again(home) -> None:  # noqa: F811
     M.wait("price", out["wait"])
     a.write_text(text.replace("open", "paid"))  # another file by the time that the person looks
     L.make(a, b, made["used"], {"3": ["2"]}, [], "lists", "price", False, plan)
-    assert M.waiting("price") == 0
+    assert M.waiting("price")["waiting"] == 0
     a.write_text(text.replace("61.00,open", "62.00,sent"))
     assert [p["row"] for p in L.look(a, b, made["used"], "lists", "price", False, plan)["ask"]] == [4], "another price for it is new"
 
@@ -157,7 +158,7 @@ def test_a_big_jump_waits_and_one_that_a_person_took_is_not_asked_again(home) ->
     M.watch(table, rows, journal, "price", COLUMNS)
     with journal:
         journal.note(runs.T.Row(1, {}, key="1"), "done")
-    assert M.waiting("price") == 0
+    assert M.waiting("price")["waiting"] == 0
     a.write_text(a.read_text().replace("open", "sent"))
     out = goes(a, b, made, into)
     assert out["path"] == "" and [p["row"] for p in L.look(a, b, made["used"], "lists", "price", False, plan)["ask"]] == [3], "row 1 is in, also when the list of the program is still the old one"
@@ -181,6 +182,26 @@ def test_the_columns_keep_their_names(home) -> None:  # noqa: F811
     a.write_text("Name,New price,SKU\nOak chair L,41.00,x\nPine table,91.00,y\n")
     goes(a, b, made, into)
     assert into == [("CH-OAK-001", "41.00"), ("TB-PIN-003", "91.00")]
+
+
+def test_rows_that_nobody_looks_at_are_said_again(home) -> None:  # noqa: F811
+    def ago(hours: int, told: int | None = None) -> None:
+        at = lambda h: (datetime.now() - timedelta(hours=h)).isoformat(timespec="seconds")  # noqa: E731
+        all_ = json.loads(M._waits().read_text())
+        all_["price"]["since"]["a"] = at(hours)
+        all_["price"]["told"] = at(told) if told is not None else all_["price"]["told"]
+        M._waits().write_text(json.dumps(all_))
+    assert M.wait("price", ["a", "b"]) == 2 and M.late("price") == 0
+    ago(48)
+    assert M.wait("price", ["a", "b"]) == 0 and M.late("price") == 1 and M.late("price") == 0, "once, and not each day"
+    ago(96, told=48)
+    assert M.late("price") == 1 and M.waiting("price")["waiting"] == 2 and M.waiting("price")["since"] < datetime.now().isoformat()[:10]
+    M.looked("price", ["a"], ["a"])
+    assert M.waiting("price")["waiting"] == 1 and M.waiting("price")["since"] > (datetime.now() - timedelta(hours=1)).isoformat(), "the other one came later"
+    M.leave("price")
+    assert M.waiting("price") == {"waiting": 0, "since": ""} and M.late("price") == 0
+    M._waits().write_text(json.dumps({"price": {"wait": ["a"], "left": []}}))  # written before rows had an age
+    assert M.late("price") == 0 and M.wait("price", ["a"]) == 0 and M.waiting("price")["since"]
 
 
 async def comes(app) -> dict:  # noqa: F811
@@ -208,7 +229,7 @@ async def test_a_schedule_matches_the_two_lists_again(app, site, home) -> None: 
     a.write_text("Employee,Hours\nAda Park,16\nBo Lee,12\nCy Roe,8\nC. Row,9\n")
     ran = await comes(app)
     assert (ran["status"], ran["now"], ran["waiting"], ran["fresh"], ran["by"]) == ("done", 2, 1, 1, "schedule") and [c["name"] for c in site.saved] == ["Ada Park", "Bo Lee", "Cy Roe"]
-    assert app.events("table")[-1]["fresh"] == 1
+    assert app.events("table")[-1]["fresh"] == 1 and app.events("table")[-1]["late"] == 0
     ran = await comes(app)
     assert (ran["status"], ran["rows"], ran["waiting"], ran["fresh"]) == ("done", {}, 1, 0) and len(site.saved) == 3
     ran = await app.ask("table.run", flow=job.name, path=made["path"], columns=columns)  # the table of the first day still has Bo Lee
