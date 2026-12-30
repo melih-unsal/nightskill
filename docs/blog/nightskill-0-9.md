@@ -102,6 +102,16 @@ claude mcp add nightskill-teach -- nightskill teach --mcp
 - **Codex does not give up on the tests.** It waits 60 seconds for a tool; `save_tool` now answers after 40 at the
   latest, and the new `test_result` brings the rest.
 
+## 0.9.45: two lists, any two
+
+The matching of payments and invoices now works for any two lists: new prices and products, tracking numbers and orders, hours and people. Give the app the
+list with the new values and the list from your program. It finds the columns that both share, says which rows belong together, and asks about those it is not sure of.
+Then the flow that you taught once enters them. No AI is asked, and both lists stay on your computer.
+
+Tried with made-up data in Odoo Community: 42 lines of a supplier's price list and 60 products. Some lines had no number, one written in another way, or the number of
+another product. 37 lines were sure, and all 37 were right. For 3 more the right product was one of the buttons, and 2 were products that the shop does not have. All 40 new prices
+are in the right product, and the other 20 products are as they were. How it works is in [the app](../app.md#two-lists-what-belongs-together).
+
 ## 0.9.44: which payment is for which invoice
 
 Give the app the list from your bank and your open invoices. It finds the invoice of each payment, also when the reference is wrong or only a part was
@@ -109,7 +119,7 @@ paid, and enters them with the flow that you taught once. No AI is asked, and bo
 
 Tried with made-up data in Odoo Community: 38 lines of a bank list and 47 open invoices. 17 lines were sure, and all 17 were right. For 18 more the right invoice
 was one of the buttons. Three stayed out: two payers are not on the list, and one could be for either of two invoices with the same amount. We stopped the app in the middle of entering them and started it again: at the end all 36 entries
-were in the right invoice with the right amount, and none was there twice. How it works is in [the app](../app.md#bank-payments-and-open-invoices).
+were in the right invoice with the right amount, and none was there twice. How it works is in [the app](../app.md#payments-and-open-invoices).
 
 ## 0.9.43: payments and emails, once
 

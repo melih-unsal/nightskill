@@ -40,20 +40,20 @@ A real run on a demo expense page with made-up receipts. The waiting is cut out,
 
 | Your computer | Download |
 | --- | --- |
-| Windows | [nightskill for Windows](https://github.com/melih-unsal/nightskill/releases/download/app-v1.0.19/nightskill-1.0.19-win-x64.exe) |
-| Mac with an Apple chip (M1 or newer) | [nightskill for Apple chips](https://github.com/melih-unsal/nightskill/releases/download/app-v1.0.19/nightskill-1.0.19-mac-arm64.dmg) |
-| Mac with an Intel chip | [nightskill for Intel](https://github.com/melih-unsal/nightskill/releases/download/app-v1.0.19/nightskill-1.0.19-mac-x64.dmg) |
-| Ubuntu | [nightskill for Ubuntu](https://github.com/melih-unsal/nightskill/releases/download/app-v1.0.19/nightskill-1.0.19-linux-amd64.deb) |
-| Another Linux | [nightskill as an AppImage](https://github.com/melih-unsal/nightskill/releases/download/app-v1.0.19/nightskill-1.0.19-linux-x86_64.AppImage) |
+| Windows | [nightskill for Windows](https://github.com/melih-unsal/nightskill/releases/download/app-v1.0.20/nightskill-1.0.20-win-x64.exe) |
+| Mac with an Apple chip (M1 or newer) | [nightskill for Apple chips](https://github.com/melih-unsal/nightskill/releases/download/app-v1.0.20/nightskill-1.0.20-mac-arm64.dmg) |
+| Mac with an Intel chip | [nightskill for Intel](https://github.com/melih-unsal/nightskill/releases/download/app-v1.0.20/nightskill-1.0.20-mac-x64.dmg) |
+| Ubuntu | [nightskill for Ubuntu](https://github.com/melih-unsal/nightskill/releases/download/app-v1.0.20/nightskill-1.0.20-linux-amd64.deb) |
+| Another Linux | [nightskill as an AppImage](https://github.com/melih-unsal/nightskill/releases/download/app-v1.0.20/nightskill-1.0.20-linux-x86_64.AppImage) |
 
 It needs Chrome or Edge, which most computers have. This first version is not signed by Microsoft or Apple yet, so the computer asks once if you trust it:
 
 - **Windows:** choose "More info", then "Run anyway".
 - **Mac:** open it once and close the message. Then go to System Settings, Privacy & Security, scroll down and choose "Open Anyway".
 - **Ubuntu:** open the file and choose "Install". If nothing opens, type this in a terminal:
-  `cp ~/Downloads/nightskill-1.0.19-linux-amd64.deb /tmp && sudo apt install /tmp/nightskill-1.0.19-linux-amd64.deb`
+  `cp ~/Downloads/nightskill-1.0.20-linux-amd64.deb /tmp && sudo apt install /tmp/nightskill-1.0.20-linux-amd64.deb`
 
-[All files and their checksums](https://github.com/melih-unsal/nightskill/releases/tag/app-v1.0.19)
+[All files and their checksums](https://github.com/melih-unsal/nightskill/releases/tag/app-v1.0.20)
 
 ## New versions
 
@@ -121,24 +121,33 @@ A guess is marked, so that you can look at it before anything runs. When two col
 - **Empty cells.** The app says before the run which columns have some, and you choose whether these rows are run with the field left empty.
 - **Rows that did not work.** The result file says why. Correct them there and drop the result file in: the rows that are done are not done again.
 
-## Bank payments and open invoices
+## Two lists: what belongs together
 
-Payments come in with a wrong invoice number, with none, or with only a part of the amount. Teach the app once how to enter one payment in your invoice
-program. Then press **Bank payments? Find their invoices first** under **Table**, and give it two lists: the account movements from your bank and the open
-invoices from your program, as CSV or Excel.
+Often the new values are in one list, and what they belong to is in another: new prices from a supplier and the products of your shop, tracking numbers and
+orders, hours and people, payments and invoices. Teach the app once how to enter one of them on the site. Then press **Two lists? Match them first** under
+**Table**, and give it both lists, as CSV or Excel:
 
-![Payments that a person looks at: each has the invoices that it can be for as buttons](screenshots/app-match.png)
+- **What you want to enter:** the list with the new values.
+- **Where it belongs:** the list that you exported from your program or your site.
 
-- **Sure:** two things agree, such as the number and the amount, or the name and the amount, and nothing speaks against it. You can open the list and take some out.
-- **Please look at these:** the number is of another invoice, two invoices have the same amount, or only a part was paid. You see the invoices that fit and click on the right one, or leave the payment out.
-- **One payment for several invoices** becomes one row for each of them.
+![Rows that a person looks at: each has the products that it can be for as buttons](screenshots/app-match.png)
 
-It makes a normal table of it. You see it, try the first row, and run the rest. A payment that was entered is not offered again when next week's bank list
-has it too, and one that was being entered when the computer went off is asked about. Who pays for whom is kept: choose the invoice of an unknown payer once,
-and the app knows that customer the next time.
+The app finds the columns that both lists share, by their names and by what is in them. You can change them under **Columns that say the same**. Then it goes through the rows:
 
-Both lists stay on your computer, and no AI sees them. Sure is not always right: when a customer writes the number of another invoice that has the same amount, no list
-can tell. A payment that is more than an invoice, one in another currency, and a discount are left to you.
+- **Sure:** a number, an email, a phone number or a whole name is the same, only one row has it, and nothing else speaks against it. `CHOAK001` is also `CH-OAK-001`, and "Park, Ada" is also "Ada Park". You can open the list and take some out.
+- **Please look at these:** the number is of one row and the name of another, two rows fit, or a name is almost the same. You see what fits and click on the right one, or leave the row out.
+
+It makes a normal table of it. You see it, try the first row, and run the rest. What was there before, such as the old price, is in the table under the name of
+its file, and the app never chooses it for a field by itself. A row that this flow entered is left out when next week's list has it too, unless you switch on **Enter them once more**. One that
+was being entered when the computer went off is asked about. When you choose once who "M. Holm" is, the app knows it the next time.
+
+Both lists stay on your computer, and no AI sees them. Sure is not always right: when a list has the number of another row, and nothing else in it says so, nobody can tell.
+
+### Payments and open invoices
+
+A payment can be only a part of an invoice, or for several. When the lists are from your bank and from your invoice program, the app sees that and uses rules
+for it: two things have to agree, such as the number and the amount, or the name and the amount. An invoice never gets more than is open on it, and a payment for
+several invoices becomes one row for each. The switch **These are payments for open invoices** turns these rules on and off. A payment that is more than an invoice, one in another currency, and a discount are left to you.
 
 ## Is it really saved?
 
