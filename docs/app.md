@@ -139,9 +139,22 @@ The app finds the columns that both lists share, by their names and by what is i
 
 It makes a normal table of it. You see it, try the first row, and run the rest. What was there before, such as the old price, is in the table under the name of
 its file, and the app never chooses it for a field by itself. A row that this flow entered is left out when next week's list has it too, unless you switch on **Enter them once more**. One that
-was being entered when the computer went off is asked about. When you choose once who "M. Holm" is, the app knows it the next time.
+was being entered when the computer went off is asked about. When you choose once who "M. Holm" is, the app knows it the next time, in payments too. If you choose somebody
+else for the same name later, it can mean both, and you are asked each time.
 
 Both lists stay on your computer, and no AI sees them. Sure is not always right: when a list has the number of another row, and nothing else in it says so, nobody can tell.
+
+### The same two lists each day
+
+Match the lists once and make the table. Then open **Schedule** and choose the time and the days. At that time the app reads both files again, enters the rows
+that are new and sure, and leaves the others to you:
+
+- **Rows that wait for you** stands on the flow, and the computer shows a message when there are new ones. **Look at them** opens the two lists where a person has to choose. **Leave them out** and the app does not ask about these rows again.
+- Save the new lists under the same names in the same folder. A file that is not there, or that has lost a column, is told as a run that did not work.
+- What went in before does not go in again, also when a column that the flow does not use, such as a status, has changed. A price that changed goes in. Rows that you took out stay out.
+- What this app did not enter itself, it does not know. If you also enter some rows by hand, take them out of the list.
+
+![Three rows of a price list wait for a person after the app entered the others by itself](screenshots/app-waiting.png)
 
 ### Payments and open invoices
 
