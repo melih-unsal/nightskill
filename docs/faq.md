@@ -26,7 +26,7 @@ the clicking. See the comparison on the [home page](developers.md#why).
 ## How much does a run cost?
 
 Of the 20 apps in the hub, 15 cost under $0.40 each to learn. Large ones cost more: GIMP, with 108 tools, took 2 h 16 min
-and $2.94 ([real runs](examples.md)).
+and $2.94 ([real runs](examples.md), [where the numbers come from](numbers.md)).
 Every run has a hard USD budget (default `0.50`), and a global cap guards all runs. Local models cost nothing.
 See [Cost and observability](cost.md).
 
@@ -46,8 +46,8 @@ Langfuse and Grafana, and the ready made Linux desktop with the example apps.
 ## Does it get past CAPTCHAs and bot checks?
 
 Mostly, on ordinary sites. A vision model reads text CAPTCHAs and picks the tiles of image puzzles, "I am not a
-robot" boxes are ticked like a person, and checks that pass by themselves are waited for. On a CAPTCHA lab whose
-server checks the answer, every reading was right on the first try (10 of 10, about $0.0014 each). Image puzzles
+robot" boxes are ticked like a person, and checks that pass by themselves are waited for. Of 20 pictures
+of our own CAPTCHA lab, Claude Haiku 5.5 read 19 right on the first try, for $0.0014 together. Image puzzles
 are another matter: on a "hard" reCAPTCHA, from a headless browser on a cloud IP, the model picked the right tiles
 and reCAPTCHA still refused every round, because it did not trust the browser.
 

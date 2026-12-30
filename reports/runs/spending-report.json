@@ -1,0 +1,21 @@
+{
+ "what": "A spending report made once by an agent, then again by a saved job after one new expense",
+ "date": "2026-12-24",
+ "asked": "The same request as in openclaw.json; then nightskill job save, a new expense of 1999.90 in a new category, and nightskill run spending-report",
+ "agent": "OpenClaw",
+ "model": "Claude Haiku 5.5",
+ "runs": [
+  {
+   "run": "the agent",
+   "seconds": 88.4,
+   "cost_usd": 0.007,
+   "turns": 8,
+   "tool_calls": 11,
+   "errors": 0,
+   "tools": {"tool_describe:homebank_spending_per_category": 1, "tool_describe:homebank_read_statistics_report": 1, "dispatch_action:homebank_spending_per_category": 1, "tool_describe:libreoffice_calc_write_table": 1, "tool_describe:libreoffice_calc_make_chart": 1, "tool_describe:libreoffice_calc_export_pdf": 1, "tool_describe:libreoffice_calc_set_page_orientati": 1, "dispatch_action:libreoffice_calc_write_table": 1, "dispatch_action:libreoffice_calc_make_chart": 1, "dispatch_action:libreoffice_calc_set_page_orientati": 1, "dispatch_action:libreoffice_calc_export_pdf": 1},
+   "result": "total 16337.30, 5 categories"
+  },
+  {"run": "nightskill run spending-report", "seconds": 48, "cost_usd": 0, "tool_calls": 5, "result": "total 18337.20, 6 categories"}
+ ],
+ "log": "'seconds' is the time of the last event of the agent's session minus the time the message was sent, 'cost_usd' the sum of the cost OpenClaw wrote for each model call, 'tool_calls' the tool calls in its session log, 'errors' the calls that returned an error. The pages and amounts were read from each PDF by a script. The second run is the line the command printed: '5 calls in 48 s'. The totals were read from both PDFs"
+}

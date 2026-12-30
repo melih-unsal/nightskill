@@ -1,0 +1,32 @@
+{
+ "what": "nightskill learns Sweet Home 3D, then Claude Code furnishes an empty flat",
+ "date": "2026-12-22",
+ "asked": "You have tools for Sweet Home 3D, an interior design app. The empty flat \"flat.sh3d\" is open: 45 m2, for a couple who both work from home.\n\nFurnish it with at most 3000 euro, so that they can move in tomorrow.\n\nThe flat, in centimeters. X grows to the right (east), Y grows down (south):\n- Living room: X 0 to 520, Y 0 to 500. Windows in the north wall. The entrance door is in the south wall (X 387 to 473) and opens into the room.\n- Bedroom: X 530 to 900, Y 0 to 310. Window in the north wall. Its door is at X 525, Y 220 to 305.\n- Bathroom: X 530 to 900, Y 320 to 500. Its door is at X 525, Y 378 to 463.\n- Both inner doors open into the living room. Keep free: X 387 to 473 with Y 415 to 500, and X 435 to 590 with Y 220 to 305 and with Y 378 to 463.\n\nThey need: a double bed and storage in the bedroom; two desks, each with a chair; a sofa; a dining table with two more chairs; a kitchen along a wall of the living room (fridge, sink, stove); a shower, a toilet and a washbasin in the bathroom. Spend what is left on what makes it a home.\n\nThe shop's price list (width x depth in cm; the names are the ones in the app's catalog):\n- Double bed: 299 euro, 152 x 207\n- Iron bed: 199 euro, 132 x 215\n- Cupboard: 149 euro, 101 x 39\n- Dressing table: 89 euro, 86 x 47\n- Sofa 2 seats: 349 euro, 159 x 74\n- Sofa 3 seats: 549 euro, 223 x 74\n- Modern armchair: 129 euro, 63 x 53\n- TV stand: 89 euro, 135 x 47\n- Full bookcase: 119 euro, 90 x 35\n- Oriental rug: 129 euro, 186 x 258\n- Indoor plant: 29 euro, 73 x 77\n- Little plant: 12 euro, 27 x 27\n- Black table: 189 euro, 170 x 90\n- Oak table: 249 euro, 124 x 124\n- Plastic chair: 19 euro, 48 x 56\n- Oak chair: 49 euro, 49 x 61\n- Wooden desk: 119 euro, 100 x 62\n- Desk table: 149 euro, 112 x 61\n- Filing cabinet: 79 euro, 39 x 53\n- Fridge & Freezer: 349 euro, 60 x 66\n- Sink cabinet: 149 euro, 60 x 61\n- Propane stove: 229 euro, 60 x 60\n- Dishwasher: 329 euro, 60 x 65\n- High cabinet: 129 euro, 60 x 61\n- Washing machine: 299 euro, 60 x 62\n- Shower stall: 349 euro, 93 x 112\n- Toilet unit: 129 euro, 40 x 80\n- Washbasin with cabinet: 149 euro, 62 x 57\n\nRules:\n- X and Y of a piece are its center. The angle turns it clockwise. Its back is to the north at 0, to the east at 90, to the south at 180, to the west at 270; its front looks the other way. At 90 and 270 its width runs along Y and its depth along X.\n- Beds, sofas, desks, cupboards, kitchen and bathroom pieces stand with their back to a wall. A chair looks at its table or desk.\n- Every piece stays inside its room, and nothing overlaps (a chair may go half under its table, things may stand on a rug).\n- Set the price of every piece from the list, so that the total price in the app is right. Never go over 3000 euro.\n\nPlan the whole layout first, in a few lines, with the numbers. Then add the pieces one by one, one tool call at a time, with one short sentence before each piece on why it goes there. Then read the furniture list, check positions and the total, and fix what is wrong. Save the home as our-flat.sh3d. At the end give the number of pieces, the total price, and one sentence for the couple.",
+ "agent": "Claude Code",
+ "model": "Claude Haiku 5.5",
+ "learning": {
+  "first_run": {"tools": 17, "seconds": 7971, "cost_usd": 2.3436},
+  "with_two_repair_runs": {"tools": 20, "seconds": 9698, "cost_usd": 2.9263}
+ },
+ "runs": [
+  {
+   "run": "1",
+   "result": "18 pieces, 2,992 euro, but the kitchen faced the wall",
+   "seconds": 395.8,
+   "cost_usd": 0.0281,
+   "turns": 21,
+   "tool_calls": 20,
+   "tools": {"sweethome3d_add_furniture": 18, "sweethome3d_list_furniture": 1, "sweethome3d_save_home_as": 1}
+  },
+  {
+   "run": "2, the one in the video",
+   "result": "18 pieces, 2,992 euro, every rule kept (checked by a script)",
+   "seconds": 390.3,
+   "cost_usd": 0.021,
+   "turns": 21,
+   "tool_calls": 20,
+   "tools": {"sweethome3d_add_furniture": 18, "sweethome3d_list_furniture": 1, "sweethome3d_save_home_as": 1}
+  }
+ ],
+ "log": "'seconds', 'cost_usd', 'turns' and 'tool_calls' are from the result file of the recorder: the time from the start of Claude Code to its end, and the cost Claude Code reports"
+}

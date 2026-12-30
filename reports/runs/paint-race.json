@@ -1,0 +1,45 @@
+{
+ "what": "Paint The Starry Night from scratch in GIMP: computer use against the nightskill tools",
+ "date": "2026-12-21",
+ "asked": "The prompt is in scripts/bench/gimp.py (--task paint)",
+ "agent": "Claude Code",
+ "judge": "Claude Opus 5.5, blind, in a random order",
+ "sets": [
+  {
+   "model": "Claude Sonnet 5.5",
+   "recording_for_the_video": false,
+   "runs": [
+    {"repeat": 1, "side": "nightskill", "seconds": 279.1, "cost_usd": 0.0927, "tool_calls": 30, "judge_score": 3, "recognized": true},
+    {"repeat": 1, "side": "computer use", "seconds": 126.5, "cost_usd": 0.3616, "tool_calls": 170, "judge_score": 5, "recognized": true},
+    {"repeat": 2, "side": "computer use", "seconds": 97.4, "cost_usd": 0.2932, "tool_calls": 136, "judge_score": 3, "recognized": true},
+    {"repeat": 2, "side": "nightskill", "seconds": 494.9, "cost_usd": 0.1324, "tool_calls": 52, "judge_score": 4, "recognized": true},
+    {"repeat": 3, "side": "nightskill", "seconds": 273.6, "cost_usd": 0.1093, "tool_calls": 31, "judge_score": 5, "recognized": true},
+    {"repeat": 3, "side": "computer use", "seconds": 100.7, "cost_usd": 0.3161, "tool_calls": 161, "judge_score": 4, "recognized": true}
+   ],
+   "closer_to_the_original": ["computer use", "nightskill", "nightskill"]
+  },
+  {
+   "model": "Claude Haiku 5.5",
+   "recording_for_the_video": false,
+   "runs": [
+    {"repeat": 1, "side": "nightskill", "seconds": 235.4, "cost_usd": 0.0084, "tool_calls": 30, "judge_score": 5, "recognized": true},
+    {"repeat": 1, "side": "computer use", "seconds": 141.5, "cost_usd": 0.0315, "tool_calls": 227, "judge_score": 3, "recognized": true},
+    {"repeat": 2, "side": "computer use", "seconds": 106.8, "cost_usd": 0.0225, "tool_calls": 156, "judge_score": 2, "recognized": true},
+    {"repeat": 2, "side": "nightskill", "seconds": 304.6, "cost_usd": 0.0113, "tool_calls": 38, "judge_score": 5, "recognized": true},
+    {"repeat": 3, "side": "nightskill", "seconds": 309.7, "cost_usd": 0.0118, "tool_calls": 39, "judge_score": 4, "recognized": true},
+    {"repeat": 3, "side": "computer use", "seconds": 141.1, "cost_usd": 0.0269, "tool_calls": 218, "judge_score": 5, "recognized": true}
+   ],
+   "closer_to_the_original": ["nightskill", "nightskill", "computer use"]
+  },
+  {
+   "model": "Claude Haiku 5.5",
+   "recording_for_the_video": true,
+   "runs": [
+    {"repeat": 1, "side": "nightskill", "seconds": 302.0, "cost_usd": 0.0186, "tool_calls": 36, "judge_score": null, "recognized": true},
+    {"repeat": 1, "side": "computer use", "seconds": 138.6, "cost_usd": 0.0315, "tool_calls": 181, "judge_score": null, "recognized": true}
+   ],
+   "closer_to_the_original": ["nightskill"]
+  }
+ ],
+ "log": "the results file of scripts/bench/gimp.py, one line for each run and one for each judgement"
+}

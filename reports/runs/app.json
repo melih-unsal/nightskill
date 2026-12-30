@@ -1,0 +1,70 @@
+{
+ "what": "Tables that the desktop app worked through",
+ "date": "2026-12-27 to 2026-12-30",
+ "cost_usd": "0 for each table, no model is asked. Showing the receipt flow with an own API key cost 0.0013",
+ "runs": [
+  {
+   "job": "Submit 40 expense receipts from a table on a demo page",
+   "runs": [
+    {"take": "r1", "started": "2026-12-27", "by": "a person", "rows": 40, "seconds": 11.9},
+    {"take": "r2", "started": "2026-12-27", "by": "a person", "rows": 40, "seconds": 11.5}
+   ]
+  },
+  {
+   "job": "Hand over deals in Odoo",
+   "runs": [
+    {"take": "p1 (video)", "started": "2026-12-28", "by": "a person", "rows": 28, "seconds": 109.8, "reopened_and_same": 28, "not_seen_again": 0, "wrong": 0},
+    {"take": "r1", "started": "2026-12-28", "by": "a person", "rows": 29, "seconds": 92.6},
+    {"take": "r2 (video)", "started": "2026-12-28", "by": "a person", "rows": 29, "seconds": 72.5},
+    {"take": "s2", "started": "2026-12-28", "by": "a person", "rows": 24, "seconds": 115.8, "reopened_and_same": 24, "not_seen_again": 0, "wrong": 3},
+    {"take": "s3 (video)", "started": "2026-12-28", "by": "a person", "rows": 24, "seconds": 124.6, "reopened_and_same": 24, "not_seen_again": 0, "wrong": 3}
+   ]
+  },
+  {
+   "job": "Enter 36 matched payments in Odoo",
+   "runs": [
+    {"take": "r2", "started": "2026-12-30", "by": "a person", "rows": 36, "seconds": 166.2, "reopened_and_same": 36, "not_seen_again": 0, "wrong": 0},
+    {"take": "r3", "started": "2026-12-30", "by": "a person", "rows": 36, "seconds": 106.5, "reopened_and_same": 36, "not_seen_again": 0, "wrong": 0},
+    {"take": "t1", "started": "2026-12-30", "by": "a person", "rows": 36, "seconds": 86.7, "reopened_and_same": 36, "not_seen_again": 0, "wrong": 0},
+    {"take": "t45", "started": "2026-12-30", "by": "a person", "rows": 36, "seconds": 110.0, "reopened_and_same": 36, "not_seen_again": 0, "wrong": 0},
+    {"take": "v45 (video)", "started": "2026-12-30", "by": "a person", "rows": 36, "seconds": 109.3, "reopened_and_same": 36, "not_seen_again": 0, "wrong": 0}
+   ]
+  },
+  {
+   "job": "Enter new prices from a daily price list in Odoo",
+   "runs": [
+    {"take": "d1", "started": "2026-12-30", "by": "a person", "rows": 12, "seconds": 41.3, "reopened_and_same": 10, "not_seen_again": 2, "wrong": 0},
+    {"take": "d1", "started": "2026-12-30", "by": "schedule", "rows": 27, "seconds": 90.4, "reopened_and_same": 20, "not_seen_again": 7, "wrong": 0, "waiting_for_a_person": 3},
+    {"take": "d1", "started": "2026-12-30", "by": "a person", "rows": 1, "seconds": 2.6, "reopened_and_same": 1, "not_seen_again": 0, "wrong": 0},
+    {"take": "f1 (video)", "started": "2026-12-30", "by": "a person", "rows": 12, "seconds": 45.0, "reopened_and_same": 10, "not_seen_again": 2, "wrong": 0},
+    {"take": "f1 (video)", "started": "2026-12-30", "by": "schedule", "rows": 27, "seconds": 109.8, "reopened_and_same": 20, "not_seen_again": 7, "wrong": 0, "waiting_for_a_person": 3},
+    {"take": "f1 (video)", "started": "2026-12-30", "by": "a person", "rows": 1, "seconds": 2.6, "reopened_and_same": 1, "not_seen_again": 0, "wrong": 0},
+    {"take": "p1", "started": "2026-12-30", "by": "a person", "rows": 12, "seconds": 40.7, "reopened_and_same": 10, "not_seen_again": 2, "wrong": 0},
+    {"take": "p1", "started": "2026-12-30", "by": "schedule", "rows": 27, "seconds": 86.0, "reopened_and_same": 20, "not_seen_again": 7, "wrong": 0, "waiting_for_a_person": 3},
+    {"take": "p1", "started": "2026-12-30", "by": "a person", "rows": 1, "seconds": 2.3, "reopened_and_same": 1, "not_seen_again": 0, "wrong": 0},
+    {"take": "p2", "started": "2026-12-30", "by": "a person", "rows": 12, "seconds": 31.9, "reopened_and_same": 10, "not_seen_again": 2, "wrong": 0},
+    {"take": "p2", "started": "2026-12-30", "by": "schedule", "rows": 27, "seconds": 92.3, "reopened_and_same": 20, "not_seen_again": 7, "wrong": 0, "waiting_for_a_person": 3},
+    {"take": "p2", "started": "2026-12-30", "by": "a person", "rows": 1, "seconds": 2.3, "reopened_and_same": 1, "not_seen_again": 0, "wrong": 0},
+    {"take": "p3", "started": "2026-12-30", "by": "a person", "rows": 12, "seconds": 40.0, "reopened_and_same": 10, "not_seen_again": 2, "wrong": 0},
+    {"take": "p3", "started": "2026-12-30", "by": "schedule", "rows": 27, "seconds": 97.6, "reopened_and_same": 20, "not_seen_again": 7, "wrong": 0, "waiting_for_a_person": 3},
+    {"take": "p3", "started": "2026-12-30", "by": "a person", "rows": 1, "seconds": 2.3, "reopened_and_same": 1, "not_seen_again": 0, "wrong": 0},
+    {"take": "p47", "started": "2026-12-30", "by": "a person", "rows": 12, "seconds": 45.1, "reopened_and_same": 10, "not_seen_again": 2, "wrong": 0},
+    {"take": "p47", "started": "2026-12-30", "by": "schedule", "rows": 26, "seconds": 100.0, "reopened_and_same": 19, "not_seen_again": 7, "wrong": 0, "waiting_for_a_person": 4},
+    {"take": "p47", "started": "2026-12-30", "by": "a person", "rows": 2, "seconds": 4.6, "reopened_and_same": 2, "not_seen_again": 0, "wrong": 0},
+    {"take": "p48", "started": "2026-12-30", "by": "a person", "rows": 12, "seconds": 46.1, "reopened_and_same": 10, "not_seen_again": 2, "wrong": 0},
+    {"take": "p48", "started": "2026-12-30", "by": "schedule", "rows": 26, "seconds": 101.6, "reopened_and_same": 19, "not_seen_again": 7, "wrong": 0, "waiting_for_a_person": 4},
+    {"take": "p48", "started": "2026-12-30", "by": "a person", "rows": 2, "seconds": 6.3, "reopened_and_same": 2, "not_seen_again": 0, "wrong": 0},
+    {"take": "p49b", "started": "2026-12-30", "by": "a person", "rows": 12, "seconds": 46.0, "reopened_and_same": 10, "not_seen_again": 2, "wrong": 0},
+    {"take": "p49b", "started": "2026-12-30", "by": "schedule", "rows": 0, "waiting_for_a_person": 30},
+    {"take": "p49c", "started": "2026-12-30", "by": "a person", "rows": 12, "seconds": 41.2, "reopened_and_same": 10, "not_seen_again": 2, "wrong": 0},
+    {"take": "p49c", "started": "2026-12-30", "by": "schedule", "rows": 0, "waiting_for_a_person": 30},
+    {"take": "p49c", "started": "2026-12-30", "by": "schedule", "rows": 27, "seconds": 102.2, "reopened_and_same": 20, "not_seen_again": 7, "wrong": 0, "waiting_for_a_person": 3},
+    {"take": "p50b", "started": "2026-12-30", "by": "a person", "rows": 12, "seconds": 46.0, "reopened_and_same": 10, "not_seen_again": 2, "wrong": 0},
+    {"take": "p50b", "started": "2026-12-30", "by": "schedule", "rows": 0, "waiting_for_a_person": 10},
+    {"take": "p50b", "started": "2026-12-30", "by": "schedule", "rows": 10, "seconds": 41.5, "reopened_and_same": 8, "not_seen_again": 2, "wrong": 0},
+    {"take": "r4", "started": "2026-12-30", "by": "a person", "rows": 40, "seconds": 135.3, "reopened_and_same": 31, "not_seen_again": 9, "wrong": 0}
+   ]
+  }
+ ],
+ "log": "the run history of the app: 'rows' are the rows it entered, 'seconds' the time of the whole table, 'reopened_and_same' the records it opened again and found as in the table"
+}

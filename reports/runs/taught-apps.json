@@ -1,0 +1,15 @@
+{
+ "what": "Tools that were taught one at a time with nightskill teach",
+ "date": "2026-12-24",
+ "model": "Claude Haiku 5.5",
+ "apps": [
+  {"app": "LibreOffice Calc", "tools_now": 13, "cost_usd_together": 0.043},
+  {"app": "Inkscape", "tools_now": 10, "cost_usd_together": 0.03},
+  {"app": "LibreOffice Impress", "tools_now": 6, "cost_usd_together": 0.021},
+  {"app": "HomeBank", "tools_now": 14, "cost_usd_together": 0.008},
+  {"app": "OBS Studio", "tools_now": 5, "cost_usd_together": 0.007},
+  {"app": "Audacity", "tools_now": 4, "cost_usd_together": 0.002}
+ ],
+ "notes": ["About a dozen lessons that failed or were interrupted wrote no cost, so the real sums are a little higher.", "For LibreOffice Calc and HomeBank this is only the cost of the tools taught later."],
+ "log": "the costs that each lesson printed, added up in the notes of that day"
+}

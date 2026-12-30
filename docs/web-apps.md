@@ -163,7 +163,7 @@ with Claude Sonnet:
 
 - On the CAPTCHA lab
   ([`nightskill/demo/captcha_lab.py`](https://github.com/melih-unsal/nightskill/blob/main/nightskill/demo/captcha_lab.py)),
-  a members area whose server checks the answer, 10 of 10 readings were right on the first try, at about $0.0014 each.
+  a members area whose server checks the answer, 19 of 20 pictures were read right with Haiku 5.5, for $0.0014 together ([the run](numbers.md)).
 - On the [nopecha.com text demo](https://nopecha.com/demo/textcaptcha), which mixes many styles and checks nothing,
   most readings match the picture and the hardest ones do not.
 

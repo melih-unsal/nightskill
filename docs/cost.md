@@ -13,7 +13,7 @@ description: "Hard USD budgets per run, a cost entry for every model call, and t
   trace. The Cost page shows the totals by model, role, agent, group and run.
 
 <p align="center">
-  <img class="ns-shot" src="../screenshots/cost.png" alt="Cost page: 286 model calls over six runs for about 16 cents, split by model, role, agent and task group" width="85%">
+  <img class="ns-shot" src="../screenshots/cost.png" alt="Cost page: 286 model calls for about 16 cents, split by model, role, agent and task group" width="85%">
   <br>
   <sub>All the real runs behind these screenshots: 286 model calls for about $0.16 on the small tier.
   Local models (vLLM, Ollama) show up at $0.</sub>

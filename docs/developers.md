@@ -50,11 +50,11 @@ Every video is a real run, sped up where the agents work.
 === ":material-web: Learn without Docker"
 
     <video class="ns-video" src="../videos/learn.mp4" poster="../videos/posters/learn.jpg" controls muted loop playsinline preload="none"
-           aria-label="nightskill learn todo --lite --connect claude: 8 tools verified and connected to Claude Code"></video>
+           aria-label="nightskill learn todo --lite --connect claude: the tools are verified and connected to Claude Code"></video>
 
     `uv tool install "nightskill[lite]"` runs everything in one process: no Docker, no database to set up. A link or a
-    name is enough, and `--connect claude` ends with the tools in your agent. Here: 8 verified tools in 3.8 minutes
-    for $0.08. [Quick start :octicons-arrow-right-24:](getting-started.md#try-it-without-docker)
+    name is enough, and `--connect claude` ends with the tools in your agent.
+    [Quick start :octicons-arrow-right-24:](getting-started.md#try-it-without-docker)
 
 === ":material-message-text: OpenClaw, 10x cheaper"
 
@@ -121,7 +121,7 @@ Every video is a real run, sped up where the agents work.
            aria-label="nightskill learn galculator --lite: the installed app is found by its name and learned on a private desktop"></video>
 
     `nightskill learn galculator --lite` finds the app installed on this computer by its name and runs it on a
-    private desktop, so the agents never touch your screen. Here: 12 verified tools for $0.27.
+    private desktop, so the agents never touch your screen.
     [Desktop apps without Docker :octicons-arrow-right-24:](getting-started.md#desktop-apps-without-docker)
 
 === ":material-gesture-tap: Teach by showing"
@@ -138,7 +138,7 @@ Every video is a real run, sped up where the agents work.
            aria-label="nightskill heal: three tools broken by an app update are relearned"></video>
 
     The app renamed its controls and three tools broke. `nightskill heal todo --lite` tested every tool, relearned
-    only those three and shipped them again for $0.03. Schedule it nightly with `nightskill schedule`.
+    only those three and shipped them again. Schedule it nightly with `nightskill schedule`.
     [When the app changes :octicons-arrow-right-24:](outputs.md#when-the-app-changes)
 
 === ":material-bug-check: QA"
@@ -147,7 +147,7 @@ Every video is a real run, sped up where the agents work.
            aria-label="nightskill qa lists the bugs of a small shop"></video>
 
     `nightskill qa URL` walks a site and lists its bugs: errors on the page, failed requests, broken links and
-    accessibility issues, with JUnit XML for CI. No model, no cost. Here: 14 findings in 4.3 seconds.
+    accessibility issues, with JUnit XML for CI. No model, no cost.
     [QA mode :octicons-arrow-right-24:](qa.md)
 
 ## Why
@@ -383,7 +383,7 @@ And with the projects that give agents access to apps, as their READMEs said on 
 
 ## Real runs, real numbers
 
-Each row is a real run (LibreOffice Writer: four), straight from its `report.md`. The explorers ran on Claude
+Each row is a real run, straight from its `report.md` (LibreOffice Writer: four runs, with the cost of the last one). The explorers ran on Claude
 Haiku and the code generator on Claude Sonnet, as they still do when a whole app is learned.
 
 | App | What it is | Screens mapped | Actions seen (dangerous) | Verified tools | Cost of the run |
@@ -391,11 +391,13 @@ Haiku and the code generator on Claude Sonnet, as they still do when a whole app
 | [Acme CRM](https://github.com/melih-unsal/nightskill/blob/main/outputs/admin-panel/report.md) | internal admin panel, no API | 33 | 187 (12) | **9** | $1.29 |
 | [EspoCRM](https://github.com/melih-unsal/nightskill/blob/main/outputs/espocrm/report.md) | open source CRM, real web app with a login | 67 | 181 (13) | **12** | $0.30 |
 | [HomeBank](https://github.com/melih-unsal/nightskill/blob/main/outputs/homebank/report.md) | personal finance desktop app | 50 | 165 (2) | **12** | $0.23 |
-| [LibreOffice Writer](https://github.com/melih-unsal/nightskill/blob/main/outputs/libreoffice-writer/report.md) | large Linux desktop app, four runs | 511 | 1589 (5) | **32** | $2.69 |
+| [LibreOffice Writer](https://github.com/melih-unsal/nightskill/blob/main/outputs/libreoffice-writer/report.md) | large Linux desktop app, four runs | 511 | 1589 (5) | **32** | $0.49 |
 | [regex101.com](https://github.com/melih-unsal/nightskill/blob/main/outputs/regex101/report.md) | public web app | 94 | 482 (205) | 3 | $0.23 |
 | [Galculator](https://github.com/melih-unsal/nightskill/blob/main/outputs/calculator/report.md) | Linux desktop calculator | 31 | 144 (2) | 12 | $0.16 |
 
 [More about these runs, with a web app video :octicons-arrow-right-24:](examples.md)
+
+[Where every number comes from :octicons-arrow-right-24:](numbers.md)
 
 ## Three commands
 

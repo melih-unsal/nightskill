@@ -177,13 +177,14 @@ A row that was entered is never entered again, also after Ctrl-C or a crash. `ni
 
 ## Compared with screenshots and clicks
 
-| Mirror, rotate, scale, brighten and export a photo in GIMP | Time | Cost | Actions |
-| --- | ---: | ---: | ---: |
-| Computer use: screenshots and clicks | 82 s | $0.138 | 69 screenshots, clicks and keys |
-| **nightskill: tested tools** | **52 s** | **$0.073** | **6 tool calls** |
+| Paint The Starry Night from scratch in GIMP | Judge score | Cost | Tool calls | Time |
+| --- | ---: | ---: | ---: | ---: |
+| Computer use: screenshots and clicks | 3/10 | $0.027 | 218 | **141 s** |
+| **nightskill: tested tools** | **5/10** | **$0.011** | **38** | 305 s |
 
-<sub>Median of 5 runs each with Claude Sonnet 5.5, the same prompt, and every export checked pixel by pixel: all 10
-passed. nightskill's time includes starting GIMP; its server has 128 tools, from two learning runs. [The script](https://github.com/melih-unsal/nightskill/blob/main/scripts/bench/gimp.py).</sub>
+<sub>Median of 3 runs each with Claude Haiku 5.5 and the same prompt; a blind judge gave the scores. nightskill is slower here,
+since its tools still click through GIMP's menus. A shorter job, to mirror, rotate, scale, brighten and export a photo, took it 52 s, $0.073 and 6 tool calls
+(median of 5 runs with Claude Sonnet 5.5, all 5 exports right). [The script](https://github.com/melih-unsal/nightskill/blob/main/scripts/bench/gimp.py), [the runs](numbers.md).</sub>
 
 Computer use, browser-use and Playwright MCP have a model decide the steps while the task runs. That is the better choice
 for something you do once. nightskill is for the apps your agent uses again and again.

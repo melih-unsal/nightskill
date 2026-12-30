@@ -15,7 +15,7 @@ generated code before installing anything.
 | [EspoCRM](https://github.com/melih-unsal/nightskill/blob/main/outputs/espocrm/report.md) | open source CRM, real web app with a login | 67 | 181 (13) | **12** | $0.30 |
 | [osTicket](https://github.com/melih-unsal/nightskill/blob/main/outputs/osticket/report.md) | open source help desk, staff panel with a login | 95 | 339 (65) | 6 | $0.38 |
 | [HomeBank](https://github.com/melih-unsal/nightskill/blob/main/outputs/homebank/report.md) | personal finance desktop app | 50 | 165 (2) | **12** | $0.23 |
-| [LibreOffice Writer](https://github.com/melih-unsal/nightskill/blob/main/outputs/libreoffice-writer/report.md) | large Linux desktop app, four runs | 511 | 1589 (5) | **32** | $2.69 |
+| [LibreOffice Writer](https://github.com/melih-unsal/nightskill/blob/main/outputs/libreoffice-writer/report.md) | large Linux desktop app, four runs | 511 | 1589 (5) | **32** | $0.49 |
 | [AbiWord](https://github.com/melih-unsal/nightskill/blob/main/outputs/abiword/report.md) | word processor | 49 | 152 (2) | 5 | $0.17 |
 | [LibreOffice Calc](https://github.com/melih-unsal/nightskill/blob/main/outputs/libreoffice-calc/report.md) | large Linux desktop app | 58 | 277 (86) | 4 | $0.06 |
 | [Gnumeric](https://github.com/melih-unsal/nightskill/blob/main/outputs/gnumeric/report.md) | GNOME spreadsheet | 25 | 120 (2) | 3 | $0.21 |
@@ -25,9 +25,11 @@ generated code before installing anything.
 | [Galculator](https://github.com/melih-unsal/nightskill/blob/main/outputs/calculator/report.md) | Linux desktop calculator | 31 | 144 (2) | 12 | $0.16 |
 | [Todo](https://github.com/melih-unsal/nightskill/blob/main/outputs/todo/report.md) | small web app | 4 | 34 (1) | 6 | $0.21 |
 
-LibreOffice Writer is four runs on one database, each starting from what the last one learned, and its cost is the
-sum: the first run shipped 11 tools and the last 32, because tools verified before are tested again and kept, and
-new capabilities from the catalog are added. Acme CRM and Todo were regenerated with structured (JSON) outputs, and their cost includes those regenerations. The AbiWord end to end check failed (Claude read its word count dialog as empty); its tools passed their tests.
+Where the other numbers on this page come from: [the logs of the runs](numbers.md).
+
+LibreOffice Writer is four runs on one database, each starting from what the last one learned. Its screens, actions and
+tools are those of all four, because tools verified before are tested again and kept. The cost is that of the last run
+alone. Acme CRM and Todo were regenerated with structured (JSON) outputs, and their cost includes those regenerations. The AbiWord end to end check failed (Claude read its word count dialog as empty); its tools passed their tests.
 
 - **Screens mapped**: distinct screens in the app graph (a screen is identified by its structure, not its content).
 - **Actions seen (dangerous)**: actions tried or found, and how many were marked dangerous and never pressed.
@@ -45,12 +47,7 @@ cent, and each tool passed its tests on a fresh copy of the app:
 | [OBS Studio](https://github.com/melih-unsal/nightskill/blob/main/outputs/obs/report.md) | **5** | scene, text source, scene collection, profile, studio mode |
 | [Audacity](https://github.com/melih-unsal/nightskill/blob/main/outputs/audacity/report.md) | **4** | tone, noise, normalize, export to WAV |
 
-The runs in the 0.7 videos are newer, in lite mode with no Docker: Todo gave 8 verified tools for $0.08 and
-Galculator 12 for $0.27.
-
-In 0.8, runs learn what you ask for. [GIMP 2.10](research.md) with four targets (flip, rotate 90 degrees, scale,
-export as PNG): 5 verified tools, nothing skipped, 10.3 minutes, $0.16. Excalidraw with four targets (draw a
-rectangle, add a text label, change the stroke color, export as PNG): 4 verified tools, 6 minutes, $0.10.
+A run can also learn [only what you ask for](research.md): name the tasks with `-t`.
 
 Every generated tool comes with an
 [Agent Skill](https://github.com/melih-unsal/nightskill/blob/main/outputs/calculator/skills/calculator-add/SKILL.md)
@@ -242,7 +239,7 @@ The 17 flights in 28 seconds, one of them thrown out. [The longer video](videos/
 | Claude Code with Haiku 5.5 tunes the rocket | 15 min | $0.20 | 317 m to **510 m** in 17 flights, same motor |
 
 Simulated flights. Finding and proving the settings made no model call. Claude had 31 tools: 4 more passed when all
-were tested again after a fix in the checker. The final design has 1.31 calibers of stability in OpenRocket, which also
+were tested again after a fix in the checker. The final design has 1.10 calibers of stability in OpenRocket, which also
 warns that its parachute opens at 26 m/s. [The tools and the report](https://github.com/melih-unsal/nightskill/blob/main/outputs/openrocket/report.md).
 
 ## An admin panel with no API: Acme CRM
@@ -258,7 +255,7 @@ two tool calls.
 ## A desktop app: Mousepad
 
 Asked for "a text editor" in plain words. The app finder picks Mousepad, two agents explore its menus and
-dialogs in parallel sandbox desktops, and the verified tools come out (five in the run on the video, eight in
+dialogs in parallel sandbox desktops, and the verified tools come out (eight in
 the latest run).
 
 <video class="ns-video" src="../demo.mp4" poster="../videos/posters/demo.jpg" controls muted loop playsinline preload="metadata"
@@ -266,7 +263,7 @@ the latest run).
 
 ## A web app: regex101.com
 
-The same flow on a public web site, sped up about 47 times: 17 minutes of exploring in 22 seconds. The
+The same flow on a public web site, sped up. The
 agents type patterns, switch the regex flavor, open the substitution and unit test pages, and avoid Save &
 Share, sign in and the Pro upsells. Three tools came out verified: count matches, substitute and switch flavor.
 

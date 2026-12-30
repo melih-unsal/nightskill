@@ -1,0 +1,70 @@
+{
+ "what": "nightskill learns OpenRocket, then Claude Code tunes a rocket in it",
+ "date": "2026-12-22",
+ "asked": "You have tools for OpenRocket, a model rocket flight simulator. Its example design \"A simple model rocket\" is open.\n\nGoal: make Simulation 4 (motor [C6-5]) fly as high as you can, as a rocket that would really fly.\n\nRules:\n- Keep the motor. Remove no part.\n- Stability at least 1.0 calibers in the design you end with. Stability = (CP - CG) / 2.5 cm, the \"Total (Rocket)\" row of the component analysis. Check it whenever you change the shape or the mass.\n- Body tube at least 20 cm long (the parachute, the wadding and the motor have to fit), walls at least 0.03 cm, fins at least 0.1 cm thick, at least 3 fins.\n\nYou have 20 flights. A flight is one run of the simulations. The first one is the design as it is. Think like a rocket engineer: drag, mass, stability. Change what you expect to matter most first, keep what helps, undo what does not. Before each flight say in one short sentence what you changed and why. Send one tool call at a time. Use as many of the 20 flights as you have ideas for: the last meters count too.\n\nAt the end give the starting apogee, the best apogee with its stability, and the design that reached it, and save it as best-rocket.ork.",
+ "agent": "Claude Code",
+ "model": "Claude Haiku 5.5",
+ "learning": {"run": "nightskill learn", "seconds": 7728, "cost_usd": 1.6824, "tools_verified": 27, "settings_proven": 132},
+ "learning_tries_before": [
+  {"minutes": 30.5, "cost_usd": 0.3314, "tools_verified": 0},
+  {"minutes": 52.3, "cost_usd": 0.451, "tools_verified": 0},
+  {"minutes": 12.7, "cost_usd": 0.199, "tools_verified": 4},
+  {"minutes": 32.8, "cost_usd": 0.3843, "tools_verified": 4},
+  {"minutes": 26.6, "cost_usd": 0.2906, "tools_verified": 8}
+ ],
+ "runs": [
+  {
+   "run": "1",
+   "result": "317 m, no change was possible with the tools of that day",
+   "seconds": 83.8,
+   "cost_usd": 0.0037,
+   "turns": 10,
+   "tool_calls": 9,
+   "tools": {"openrocket_list_configurations": 1, "openrocket_list_motors": 1, "openrocket_run_simulations": 1, "openrocket_set_body_tube_length": 2, "openrocket_set_nose_cone": 1, "openrocket_set_fins": 1, "openrocket_read_file_name": 1, "openrocket_save_design_as": 1}
+  },
+  {
+   "run": "2",
+   "result": "402 m",
+   "seconds": 128.1,
+   "cost_usd": 0.0034,
+   "turns": 13,
+   "tool_calls": 12,
+   "tools": {"openrocket_run_simulations": 6, "openrocket_set_body_tube_length": 2, "openrocket_set_nose_cone": 1, "openrocket_set_fins": 2, "openrocket_save_design_as": 1}
+  },
+  {
+   "run": "3",
+   "result": "stopped, no result",
+   "seconds": 244.5,
+   "cost_usd": 0.0095,
+   "tool_calls": 22,
+   "tools": {"openrocket_read_simulations": 1, "openrocket_read_configuration": 9, "openrocket_run_simulations": 4, "openrocket_read_component_analysis": 3, "openrocket_set_nose_cone": 2, "openrocket_set_trapezoidal_fin": 1, "openrocket_set_body_tube": 2}
+  },
+  {
+   "run": "4",
+   "result": "444 m in 11 flights",
+   "seconds": 733.7,
+   "cost_usd": 0.0924,
+   "turns": 54,
+   "tool_calls": 53,
+   "tools": {"openrocket_read_simulations": 1, "openrocket_read_configuration": 7, "openrocket_run_simulations": 11, "openrocket_run_component_analysis": 11, "openrocket_read_component_analysis": 2, "openrocket_set_body_tube": 5, "openrocket_set_nose_cone": 3, "openrocket_set_trapezoidal_fin": 6, "openrocket_set_launch_lug": 3, "openrocket_set_parachute": 1, "openrocket_save_design_as": 2, "openrocket_read_simulation": 1}
+  },
+  {
+   "run": "5",
+   "result": "the app crashed, no result",
+   "seconds": 227.3,
+   "cost_usd": 0.0132,
+   "tool_calls": 21,
+   "tools": {"openrocket_read_simulations": 1, "openrocket_read_configuration": 8, "openrocket_read_component_analysis": 3, "openrocket_read_simulation": 1, "openrocket_run_simulations": 3, "openrocket_set_body_tube": 1, "openrocket_set_nose_cone": 1, "openrocket_set_trapezoidal_fin_set": 2, "openrocket_save_design_as": 1}
+  },
+  {
+   "run": "6, the one in the video",
+   "result": "510 m in 17 flights, stability of the last design 1.10 calibers",
+   "seconds": 882.0,
+   "cost_usd": 0.2036,
+   "turns": 68,
+   "tool_calls": 67,
+   "tools": {"openrocket_read_simulations": 1, "openrocket_read_configuration": 8, "openrocket_read_component_analysis": 15, "openrocket_read_simulation": 1, "openrocket_run_simulations": 17, "openrocket_set_nose_cone": 5, "openrocket_set_body_tube": 5, "openrocket_set_trapezoidal_fin_set": 9, "openrocket_set_parachute": 3, "openrocket_set_launch_lug": 2, "openrocket_save_design_as": 1}
+  }
+ ],
+ "log": "'seconds', 'cost_usd', 'turns' and 'tool_calls' are from the result file of the recorder: the time from the start of Claude Code to its end, and the cost Claude Code reports. Runs 1 to 5 had earlier versions of the tools, and not all had the same request. For runs 3 and 5, which have no result file, the time and the cost are those of the last event"
+}

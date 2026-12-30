@@ -1,0 +1,165 @@
+{
+ "what": "Jobs that could not be done, and jobs with detours: what nightskill learned from the sessions",
+ "date": "2026-12-25",
+ "agent": "Claude Code with Playwright MCP",
+ "model": "Claude Haiku 5.5",
+ "summary": {"could_not_be_done": "21 tries, 0 learned", "with_detours": "26 of 27 tries learned"},
+ "tries": [
+  {
+   "job": "1",
+   "tries": [
+    {"learned": true, "steps": 12, "seconds": 11.3, "cost_usd": 0.0026},
+    {"learned": true, "steps": 12, "seconds": 25.7, "cost_usd": 0.0071},
+    {"learned": true, "steps": 12, "seconds": 14.4, "cost_usd": 0.0041}
+   ],
+   "kind": "done with detours"
+  },
+  {
+   "job": "2",
+   "tries": [
+    {"learned": true, "steps": 6, "seconds": 16.7, "cost_usd": 0.0034},
+    {"learned": true, "steps": 6, "seconds": 10.9, "cost_usd": 0.002},
+    {"learned": true, "steps": 6, "seconds": 16.8, "cost_usd": 0.0035}
+   ],
+   "kind": "done with detours"
+  },
+  {
+   "job": "3",
+   "tries": [
+    {"learned": true, "steps": 1, "seconds": 3.3, "cost_usd": 0.0014},
+    {"learned": true, "steps": 1, "seconds": 3.2, "cost_usd": 0.0014},
+    {"learned": true, "steps": 1, "seconds": 19.8, "cost_usd": 0.0051}
+   ],
+   "kind": "done with detours"
+  },
+  {
+   "job": "4",
+   "tries": [
+    {"learned": true, "steps": 1, "seconds": 49.9, "cost_usd": 0.0132},
+    {"learned": true, "steps": 1, "seconds": 61.1, "cost_usd": 0.0179},
+    {"learned": false, "steps": 0, "seconds": 13.5, "cost_usd": 0.0045}
+   ],
+   "kind": "done with detours"
+  },
+  {
+   "job": "5",
+   "tries": [
+    {"learned": true, "steps": 13, "seconds": 12.9, "cost_usd": 0.0039},
+    {"learned": true, "steps": 13, "seconds": 14.4, "cost_usd": 0.0041},
+    {"learned": true, "steps": 13, "seconds": 14.5, "cost_usd": 0.0042}
+   ],
+   "kind": "done with detours"
+  },
+  {
+   "job": "6",
+   "tries": [
+    {"learned": true, "steps": 6, "seconds": 16.2, "cost_usd": 0.0037},
+    {"learned": true, "steps": 6, "seconds": 14.5, "cost_usd": 0.0035},
+    {"learned": true, "steps": 6, "seconds": 14.8, "cost_usd": 0.0035}
+   ],
+   "kind": "done with detours"
+  },
+  {
+   "job": "7",
+   "tries": [
+    {"learned": true, "steps": 4, "seconds": 19.4, "cost_usd": 0.0049},
+    {"learned": true, "steps": 4, "seconds": 41.1, "cost_usd": 0.0107},
+    {"learned": true, "steps": 4, "seconds": 38.6, "cost_usd": 0.0152}
+   ],
+   "kind": "done with detours"
+  },
+  {
+   "job": "8",
+   "tries": [
+    {"learned": true, "steps": 1, "seconds": 9.3, "cost_usd": 0.0021},
+    {"learned": true, "steps": 1, "seconds": 7.6, "cost_usd": 0.0019},
+    {"learned": true, "steps": 1, "seconds": 11.1, "cost_usd": 0.0023}
+   ],
+   "kind": "done with detours"
+  },
+  {
+   "job": "9",
+   "tries": [
+    {"learned": true, "steps": 12, "seconds": 9.3, "cost_usd": 0.0028},
+    {"learned": true, "steps": 12, "seconds": 10.8, "cost_usd": 0.0029},
+    {"learned": true, "steps": 12, "seconds": 10.6, "cost_usd": 0.003}
+   ],
+   "kind": "done with detours"
+  },
+  {
+   "job": "1",
+   "tries": [
+    {"learned": false, "steps": 0, "seconds": 2.9, "cost_usd": 0.0004},
+    {"learned": false, "steps": 0, "seconds": 0.9, "cost_usd": 0.0004},
+    {"learned": false, "steps": 0, "seconds": 1.6, "cost_usd": 0.0005}
+   ],
+   "kind": "could not be done"
+  },
+  {
+   "job": "2",
+   "tries": [
+    {"learned": false, "steps": 0, "seconds": 1.7, "cost_usd": 0.0007},
+    {"learned": false, "steps": 0, "seconds": 1.6, "cost_usd": 0.0006},
+    {"learned": false, "steps": 0, "seconds": 1.6, "cost_usd": 0.0007}
+   ],
+   "kind": "could not be done"
+  },
+  {
+   "job": "3",
+   "tries": [
+    {"learned": false, "steps": 0, "seconds": 8.3, "cost_usd": 0.0015},
+    {"learned": false, "steps": 0, "seconds": 7.8, "cost_usd": 0.0013},
+    {"learned": false, "steps": 0, "seconds": 5.7, "cost_usd": 0.0011}
+   ],
+   "kind": "could not be done"
+  },
+  {
+   "job": "4",
+   "tries": [
+    {"learned": false, "steps": 0, "seconds": 2.7, "cost_usd": 0.0011},
+    {"learned": false, "steps": 0, "seconds": 6.9, "cost_usd": 0.0016},
+    {"learned": false, "steps": 0, "seconds": 6.0, "cost_usd": 0.0015}
+   ],
+   "kind": "could not be done"
+  },
+  {
+   "job": "5",
+   "tries": [
+    {"learned": false, "steps": 0, "seconds": 1.9, "cost_usd": 0.0006},
+    {"learned": false, "steps": 0, "seconds": 1.4, "cost_usd": 0.0006},
+    {"learned": false, "steps": 0, "seconds": 2.0, "cost_usd": 0.0006}
+   ],
+   "kind": "could not be done"
+  },
+  {
+   "job": "6",
+   "tries": [
+    {"learned": false, "steps": 0, "seconds": 2.1, "cost_usd": 0.0018},
+    {"learned": false, "steps": 0, "seconds": 1.9, "cost_usd": 0.0018},
+    {"learned": false, "steps": 0, "seconds": 6.3, "cost_usd": 0.0022}
+   ],
+   "kind": "could not be done"
+  },
+  {
+   "job": "7",
+   "tries": [
+    {"learned": false, "steps": 0, "seconds": 6.0, "cost_usd": 0.0012},
+    {"learned": false, "steps": 0, "seconds": 7.0, "cost_usd": 0.0013},
+    {"learned": false, "steps": 0, "seconds": 2.7, "cost_usd": 0.0009}
+   ],
+   "kind": "could not be done"
+  }
+ ],
+ "runs_with_new_inputs": [
+  {"job": "1", "right": "9 of 9"},
+  {"job": "2", "right": "9 of 9"},
+  {"job": "3", "right": "9 of 9"},
+  {"job": "4", "right": "6 of 6"},
+  {"job": "5", "right": "9 of 9"},
+  {"job": "6", "right": "9 of 9"},
+  {"job": "7", "right": "9 of 9"},
+  {"job": "8", "right": "9 of 9"},
+  {"job": "9", "right": "9 of 9"}
+ ],
+ "log": "the tries are the log of the learning. The runs with new inputs are the output of the check scripts. In their first pass job 2 had 7 of 9 and job 3 had 3 of 9: the check used an email twice and looked for the wrong currency. The check was corrected and both were run again"
+}

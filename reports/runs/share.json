@@ -1,0 +1,54 @@
+{
+ "what": "A forecast on weather.gov: Claude Code once, then a second install runs it from a link",
+ "date": "2026-12-25",
+ "asked": "Use the browser. On https://www.weather.gov look up Denver, CO with the search box and tell me the forecast.",
+ "agent": "Claude Code with Playwright MCP",
+ "model": "Claude Haiku 5.5",
+ "runs": [
+  {
+   "run": "Claude Code",
+   "seconds": 15.1,
+   "cost_usd": 0.00901,
+   "turns": 8,
+   "tokens": {"input": 14, "output": 1693, "cache_read": 203369, "cache_write": 30629},
+   "tool_calls": 7,
+   "tools": {"ToolSearch": 2, "browser_navigate": 1, "browser_snapshot": 2, "browser_type": 1, "browser_click": 1}
+  },
+  {"run": "nightskill makes the command", "job": "weather-gov-city-forecast", "seconds": 20.9, "cost_usd": 0.00439},
+  {"run": "from the link, one city, on a clean install", "seconds": 5.0, "seconds_with_the_question": 7.9, "cost_usd": 0},
+  {"run": "from the link, 10 cities of trip.csv", "seconds": 31.3, "cost_usd": 0, "result": "10 done"},
+  {"run": "from a QR code, one city", "seconds": 5.9, "cost_usd": 0},
+  {"run": "from a QR code, 10 cities", "seconds": 30.4, "cost_usd": 0, "result": "10 done"}
+ ],
+ "other_takes": [
+  {
+   "run": "earlier take a",
+   "seconds": 16.2,
+   "cost_usd": 0.00832,
+   "turns": 5,
+   "tokens": {"input": 8, "output": 2602, "cache_read": 103030, "cache_write": 29929}
+  },
+  {
+   "run": "earlier take b",
+   "seconds": 29.6,
+   "cost_usd": 0.0103,
+   "turns": 8,
+   "tokens": {"input": 12, "output": 1342, "cache_read": 176297, "cache_write": 39314}
+  },
+  {
+   "run": "earlier take c",
+   "seconds": 9.9,
+   "cost_usd": 0.00571,
+   "turns": 4,
+   "tokens": {"input": 8, "output": 1168, "cache_read": 95205, "cache_write": 20884}
+  },
+  {
+   "run": "earlier take d",
+   "seconds": 15.3,
+   "cost_usd": 0.00957,
+   "turns": 8,
+   "tokens": {"input": 14, "output": 1564, "cache_read": 209915, "cache_write": 33426}
+  }
+ ],
+ "log": "'seconds' is duration_ms, 'cost_usd' total_cost_usd, 'turns' num_turns and 'tokens' the usage of the result that Claude Code prints with --output-format json. For nightskill the time is the line it prints, or the recorded time of the command"
+}

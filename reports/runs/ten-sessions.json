@@ -1,0 +1,99 @@
+{
+ "what": "Ten sessions of Claude Code add one customer each to a demo CRM, then one command adds the same ten",
+ "date": "2026-12-27",
+ "asked": "Add NAME (EMAIL) from COMPANY in CITY as a lead in the CRM (a demo login).",
+ "agent": "Claude Code with Playwright MCP",
+ "model": "Claude Haiku 5.5",
+ "together": {"seconds": 96.9, "tokens": 2133242, "cache_reads": "88%"},
+ "runs": [
+  {
+   "run": 1,
+   "seconds": 9.1,
+   "tool_calls": 8,
+   "tools": {"ToolSearch": 1, "browser_navigate": 2, "browser_snapshot": 3, "browser_fill_form": 1, "browser_click": 1},
+   "tokens": {"input": 12, "output": 1093, "cache_read": 170717, "cache_write": 23046},
+   "tokens_together": 194868
+  },
+  {
+   "run": 2,
+   "seconds": 9.1,
+   "tool_calls": 8,
+   "tools": {"ToolSearch": 1, "browser_navigate": 2, "browser_snapshot": 3, "browser_fill_form": 1, "browser_click": 1},
+   "tokens": {"input": 12, "output": 1112, "cache_read": 170178, "cache_write": 24071},
+   "tokens_together": 195373
+  },
+  {
+   "run": 3,
+   "seconds": 9.1,
+   "tool_calls": 8,
+   "tools": {"ToolSearch": 1, "browser_navigate": 2, "browser_snapshot": 3, "browser_fill_form": 1, "browser_click": 1},
+   "tokens": {"input": 12, "output": 1160, "cache_read": 171766, "cache_write": 24839},
+   "tokens_together": 197777
+  },
+  {
+   "run": 4,
+   "seconds": 11.5,
+   "tool_calls": 12,
+   "tools": {"ToolSearch": 1, "browser_navigate": 3, "browser_snapshot": 5, "browser_fill_form": 1, "browser_click": 2},
+   "tokens": {"input": 16, "output": 1435, "cache_read": 254273, "cache_write": 26427},
+   "tokens_together": 282151
+  },
+  {
+   "run": 5,
+   "seconds": 9.0,
+   "tool_calls": 8,
+   "tools": {"ToolSearch": 1, "browser_navigate": 2, "browser_snapshot": 3, "browser_fill_form": 1, "browser_click": 1},
+   "tokens": {"input": 12, "output": 1152, "cache_read": 171833, "cache_write": 25090},
+   "tokens_together": 198087
+  },
+  {
+   "run": 6,
+   "seconds": 10.3,
+   "tool_calls": 9,
+   "tools": {"ToolSearch": 1, "browser_navigate": 2, "browser_snapshot": 3, "browser_fill_form": 2, "browser_click": 1},
+   "tokens": {"input": 14, "output": 1356, "cache_read": 205753, "cache_write": 25593},
+   "tokens_together": 232716
+  },
+  {
+   "run": 7,
+   "seconds": 9.1,
+   "tool_calls": 8,
+   "tools": {"ToolSearch": 1, "browser_navigate": 2, "browser_snapshot": 3, "browser_fill_form": 1, "browser_click": 1},
+   "tokens": {"input": 12, "output": 1146, "cache_read": 169433, "cache_write": 25041},
+   "tokens_together": 195632
+  },
+  {
+   "run": 8,
+   "seconds": 10.9,
+   "tool_calls": 9,
+   "tools": {"ToolSearch": 1, "browser_navigate": 2, "browser_snapshot": 3, "browser_fill_form": 2, "browser_click": 1},
+   "tokens": {"input": 14, "output": 1441, "cache_read": 207812, "cache_write": 26568},
+   "tokens_together": 235835
+  },
+  {
+   "run": 9,
+   "seconds": 9.1,
+   "tool_calls": 8,
+   "tools": {"ToolSearch": 1, "browser_navigate": 2, "browser_snapshot": 3, "browser_fill_form": 1, "browser_click": 1},
+   "tokens": {"input": 12, "output": 1103, "cache_read": 174319, "cache_write": 25987},
+   "tokens_together": 201421
+  },
+  {
+   "run": 10,
+   "seconds": 9.7,
+   "tool_calls": 8,
+   "tools": {"ToolSearch": 1, "browser_navigate": 2, "browser_snapshot": 3, "browser_fill_form": 1, "browser_click": 1},
+   "tokens": {"input": 12, "output": 1181, "cache_read": 171941, "cache_write": 26248},
+   "tokens_together": 199382
+  }
+ ],
+ "nightskill": [
+  {"run": "makes the command of one session", "seconds": 21.0, "cost_usd": 0.00342},
+  {"run": "the same ten customers", "seconds": 8.9, "tokens": 0},
+  {"run": "one customer after a field was renamed", "seconds": 16.2, "model_calls": 1, "cost_usd": 0.0011},
+  {"run": "the next customer", "seconds": 0.9, "model_calls": 0},
+  {"run": "200 customers", "seconds": 119.0, "tokens": 0, "result": "200 exactly right, none twice"}
+ ],
+ "notes": ["Two sessions were started again because they stopped to ask for a permission."],
+ "log": "'seconds' is from the moment the request was sent to the last line of the answer, the tokens are the usage of every model call in the session log of Claude Code, added up"
+}
