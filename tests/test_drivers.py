@@ -645,6 +645,34 @@ def test_a_window_behind_the_main_one_comes_forward_before_a_click_in_it(monkeyp
     assert "windowactivate" not in asked
 
 
+def test_a_question_that_blocks_the_app_comes_forward_when_another_window_covers_it(monkeypatch) -> None:
+    import sys
+    import types
+
+    from nightskill.drivers import atspi
+
+    monkeypatch.setitem(sys.modules, "pyatspi", types.SimpleNamespace(
+        STATE_MODAL="modal", STATE_ACTIVE="active", STATE_SHOWING="showing"))
+
+    class Frame:
+        def __init__(self, name: str, *states: str) -> None:
+            self.name, self.states = name, states
+
+        def getState(self):  # noqa: ANN202, N802
+            return types.SimpleNamespace(contains=lambda s: s in self.states)
+
+    raised: list[str] = []
+    d = atspi.LinuxAtspiDriver()
+    monkeypatch.setattr(d, "_to_front", raised.append)
+    main, news = Frame("Manager", "showing"), Frame("News", "showing", "active")
+    d._show_question([main, news, Frame("Not enough players", "showing", "modal")])
+    assert raised == ["Not enough players"]
+    d._show_question([main, news])  # nothing asks
+    d._show_question([main, Frame("Save as", "showing", "modal"), Frame("Overwrite?", "showing", "modal", "active")])
+    d._show_question([main, Frame("Closed", "modal"), news])
+    assert raised == ["Not enough players"]
+
+
 def test_a_reset_never_runs_in_your_own_home(monkeypatch, tmp_path) -> None:
     """The command that clears an app empties Documents too. On your own screen those are your files: a daemon started
     without --private deleted them at the second start of the app."""
