@@ -148,6 +148,18 @@ async def test_a_table_runs_each_row_once(app, site, home):
 
 
 @pytest.mark.usefixtures("chromium")
+async def test_the_first_row_alone_is_one_row(app, site, home):
+    saved(site)
+    table = home / "leads.csv"
+    table.write_text("Name,E-mail\nBo Lee,bo@example.com\nCy Roe,cy@example.com\nDi Fox,di@example.com\n")
+    how = {"flow": "add-a-customer", "path": str(table), "columns": {"name": "Name", "email": "E-mail"}}
+    ran = await app.ask("table.run", **how, limit=1)
+    assert ran["now"] == 1 and [c["name"] for c in site.saved] == ["Bo Lee"]
+    ran = await app.ask("table.run", **how)
+    assert ran["now"] == 2 and [c["name"] for c in site.saved] == ["Bo Lee", "Cy Roe", "Di Fox"]
+
+
+@pytest.mark.usefixtures("chromium")
 async def test_the_columns_of_the_last_table_are_the_ones_of_the_next(app, site, home, monkeypatch):
     saved(site)
     first, second = home / "a.csv", home / "b.csv"
