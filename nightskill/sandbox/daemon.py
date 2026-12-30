@@ -108,7 +108,8 @@ def display_alive(display: str | None) -> bool:
 
 
 # Words that start a command but are not the program to look for.
-_SHELL_WORDS = {"cd", "export", "true", ":", "set", "unset", "source", ".", "echo"}
+_SHELL_WORDS = {"cd", "export", "true", ":", "set", "unset", "source", ".", "echo", "[", "[[", "test", "fi", "done", "}"}
+_SHELL_LEADS = {"if", "then", "elif", "else", "while", "until", "do", "!", "{"}  # the command is the next word
 _LAUNCHERS = {"exec", "start", "nohup", "env", "setsid", "command"}  # the program is the next word
 
 
@@ -124,7 +125,7 @@ def missing_programs(launch: str) -> list[str]:
             words = shlex.split(part, posix=host_platform() != "windows")
         except ValueError:
             continue
-        while words and re.match(r"^[A-Za-z_][A-Za-z0-9_]*=", words[0]):  # FOO=bar cmd
+        while words and (words[0] in _SHELL_LEADS or re.match(r"^[A-Za-z_][A-Za-z0-9_]*=", words[0])):  # FOO=bar cmd
             words.pop(0)
         while words and words[0] in _LAUNCHERS:
             words.pop(0)

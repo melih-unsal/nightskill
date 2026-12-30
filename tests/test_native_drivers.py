@@ -225,6 +225,8 @@ def test_daemon_checks_that_an_app_can_start(monkeypatch: pytest.MonkeyPatch) ->
     monkeypatch.setattr(daemon.shutil, "which", lambda prog: f"/usr/bin/{prog}" if prog in have else None)
     assert daemon.missing_programs("gsettings set a b never; mousepad") == []
     assert daemon.missing_programs("FOO=1 exec libreoffice --calc && true") == ["libreoffice"]
+    launch = 'if [ -e /opt/game/save ]; then cd /opt/game; mousepad -l; else libreoffice; fi'
+    assert daemon.missing_programs(launch) == ["libreoffice"]
     assert daemon.check_app({"kind": "desktop", "launch": "galculator"})["available"]
     no = daemon.check_app({"kind": "desktop", "launch": "libreoffice --calc"})
     assert not no["available"] and "libreoffice not found" in no["reason"]
