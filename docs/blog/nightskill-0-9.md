@@ -102,6 +102,18 @@ claude mcp add nightskill-teach -- nightskill teach --mcp
 - **Codex does not give up on the tests.** It waits 60 seconds for a tool; `save_tool` now answers after 40 at the
   latest, and the new `test_result` brings the rest.
 
+## 0.9.43: payments and emails, once
+
+Tried on made-up invoices in Odoo Community: 18 payments from a table, each in the right invoice with its amount and date.
+
+- **Nothing goes out twice.** Emails and payments cannot be taken back when a later step does not work. nightskill now looks at
+  what the browser sent, whatever the button is called, and such a row waits for you.
+- **What did not arrive is not called done.** When the connection breaks while a payment is sent, or the window of the site stays
+  open, the row is unsure.
+- **Tick what is missing.** The app lists the unsure rows. You look at the site, tick those that are not there, and only they run.
+- **An amount that is typed is one of the row**, also when the site had filled in the same number.
+- **Try the first row** runs one row, and not the whole table.
+
 ## 0.9.42: twenty rounds as a person who types data every day
 
 We used the app like somebody who enters data for a living, on shops, forms, an encyclopedia and a CRM, and changed what got in the way. The app has it from version 1.0.17.

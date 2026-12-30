@@ -45,6 +45,10 @@ where it stopped, also after Ctrl-C, a crash or a power cut.
 | failed | Nothing was entered, and the reason is in the result. | tries it again |
 | unsure | It may be in the app: nightskill or the app stopped in the middle of it. | leaves it out, until you looked and say `--retry-unsure` |
 
+An email, a payment or an order cannot be taken back when a later step does not work. In a job on a website nightskill
+looks at what the browser really sent, not at the words of the button. Once something went out, the row is unsure and never
+sent a second time by itself. The same when the connection breaks while it is sent, or the window of the site does not close.
+
 A row counts as another row when you change one of its values. After five failures in a row the run stops by itself.
 
 Ctrl-C ends the run after the current row. Pressed twice it ends at once, and that row is unsure.
