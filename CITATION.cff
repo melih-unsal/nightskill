@@ -1,0 +1,10 @@
+cff-version: 1.2.0
+message: If you use nightskill in your research or your work, please cite it.
+title: "nightskill: Turn Any App into Tested MCP Tools and Agent Skills"
+type: software
+authors:
+  - family-names: Unsal
+    given-names: Melih
+url: https://github.com/melih-unsal/nightskill
+repository-code: https://github.com/melih-unsal/nightskill
+license: Apache-2.0
