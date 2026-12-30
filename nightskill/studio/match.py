@@ -22,6 +22,7 @@ from nightskill.studio import columns as C
 from nightskill.studio import home
 
 BANK, OPEN = ("amount", "payer", "text", "date"), ("number", "customer", "amount")  # what is looked for in each of the two lists
+ODD, SAME = 5, 3  # so many rows that do not fit, or that changed by the same factor, make a list strange
 LATE = timedelta(hours=44)  # two days, also when a run begins a little earlier in the day than the one before
 NEEDS = {"bank": ("amount",), "invoices": ("number", "amount")}
 FIRM = frozenset("gmbh ag kg ohg ug mbh ltd limited llc inc corp corporation co company plc sa sas sarl srl spa bv nv ab as aps oy sti san tic ve and und et the mr mrs ms".split())
@@ -438,7 +439,7 @@ def left(flow: str) -> set[str]:
 
 def _keep(flow: str, now: dict[str, Any], keys: list[str], left_: list[str], told: str = "") -> None:
     """`since`: when each row began to wait. `told`: when the app last said that some wait for long. `held`: of a list that looks
-    strange, the rows that are `sure` and the `odd` ones. `strange`: how many are odd, and of how many."""
+    strange, the rows that are `sure`, the `odd` ones, and of these the ones that changed by the `same` factor. `strange`: what `lists.strange` said."""
     held = now.get("held") if {*(now.get("held") or {}).get("sure", [])} & {*keys} else None
     at, since = datetime.now().isoformat(timespec="seconds"), now.get("since", {})
     home.write(_waits(), json.dumps({**home.read_json(_waits(), {}), flow: {"wait": keys, "left": left_, "since": {k: since.get(k, at) for k in keys}, "told": told or now.get("told", "") if keys else "",
@@ -454,10 +455,10 @@ def looked(flow: str, all_: list[str], took: list[str], none: bool = False) -> N
 def held(flow: str) -> tuple[set[str], dict[str, list[str]]]:
     """(the rows that wait, the list that looks strange and was not entered)"""
     now = home.read_json(_waits(), {}).get(flow, {})
-    return set(now.get("wait", [])), now.get("held") or {"sure": [], "odd": []}
+    return set(now.get("wait", [])), now.get("held") or {"sure": [], "odd": [], "same": []}
 
 
-def wait(flow: str, keys: list[str], held: dict[str, list[str]] | None = None, strange: list[int] | None = None) -> int:
+def wait(flow: str, keys: list[str], held: dict[str, list[str]] | None = None, strange: list[float] | None = None) -> int:
     """Keeps which rows wait, and says how many of them are new."""
     now = home.read_json(_waits(), {}).get(flow, {})
     _keep(flow, {**now, "held": held, "strange": strange or now.get("strange")}, keys, now.get("left", []))
@@ -482,15 +483,20 @@ def leave(flow: str) -> None:
     looked(flow, now.get("wait", []), [])
 
 
-def better(flow: str, here: set[str], least: int) -> None:
+def still(held: dict[str, list[str]], here: set[str]) -> bool:
+    """Whether a list is the strange one from before: enough of the rows that made it strange are in it."""
+    return len(here & {*held["odd"]}) >= ODD or len(here & {*held.get("same", [])}) >= SAME
+
+
+def better(flow: str, here: set[str]) -> None:
     """Whether this list is the strange one that a person left out. When the rows that did not fit are gone, the others count again."""
     now = home.read_json(_waits(), {}).get(flow, {})
-    if (aside := now.get("aside")) and len(here & set(aside["odd"])) < least:
+    if (aside := now.get("aside")) and not still(aside, here):
         _keep(flow, {**now, "aside": None}, now.get("wait", []), [k for k in now.get("left", []) if k not in aside["sure"]])
 
 
 def waiting(flow: str) -> dict[str, Any]:
-    """{"waiting": how many rows, "since": when the first of them came, "strange": [rows, of how many] when nothing of a list went in because of them}"""
+    """{"waiting": how many rows, "since": when the first of them came, "strange": [rows, of how many, ...] when nothing of a list went in because of them}"""
     now = home.read_json(_waits(), {}).get(flow, {})
     return {"waiting": len(now.get("wait", [])), "since": min(now.get("since", {}).values(), default=""), "strange": now.get("strange")}
 

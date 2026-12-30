@@ -53,11 +53,11 @@ export function bareRun(run: Run, answers: boolean): Run {
   // What was typed stays on the computer: only the names of the fields go along.
   const bareWrong = (all: Reopened['wrong']) => all.map(w => ({ key: w.key, label: w.label, typed: '', is: w.is ? '...' : w.is }));
   const reopened = !r ? undefined : typeof r.same === 'number' ? { ...r, rows: (r as ReopenedRows).rows?.map(x => ({ row: x.row, name: '', wrong: bareWrong(x.wrong) })) } : { ...r, wrong: bareWrong((r as Reopened).wrong) };
-  return JSON.parse(JSON.stringify({ id, flow, title, at, by, status, seconds, problem, rows, card, repaired, waiting, strange, reopened, answer: answers ? answer?.slice(0, 2000) : undefined }));
+  return JSON.parse(JSON.stringify({ id, flow, title, at, by, status, seconds, problem, rows, card, repaired, waiting, strange: strange?.slice(0, 2), reopened, answer: answers ? answer?.slice(0, 2000) : undefined }));
 }
 
-/** A schedule without the values, the files and the names of their columns. */
-export const barePlan = (s: Schedule): Schedule => ({ ...s, given: {}, table: s.table ? 'x' : '', columns: undefined, lists: undefined });
+/** A schedule without the values, by how much they changed, the files and the names of their columns. */
+export const barePlan = (s: Schedule): Schedule => ({ ...s, given: {}, table: s.table ? 'x' : '', columns: undefined, lists: undefined, strange: s.strange && [s.strange[0], s.strange[1]] });
 
 /** On the computer: keeps its document up to date, and does what the web asks for. */
 export function shareComputer(cloud: Cloud, bridge: Bridge, me: { id: string; name: string; version: string }, answers: () => boolean, after = PUBLISH_AFTER) {

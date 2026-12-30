@@ -30,7 +30,7 @@ INVOICE = re.compile(r"\b(?:invoices?|fatura\w*|rechnung\w*|factur\w*)\b|\b(?:op
 OLD = re.compile(r"\b(?:old|previous|current|before|eski|mevcut|onceki|alt|alter|altes|bisher\w*|ancien\w*|anterior)\b")
 MONTHS = frozenset(T.fold(m) for m in ("january february march april may june july august september october november december jan feb mar apr jun jul aug sep sept oct nov dec "
                                       "ocak subat mart nisan mayis haziran temmuz agustos eylul ekim kasim aralik januar februar marz mai juni juli oktober dezember").split())
-ODD, STRANGE = 5, 0.2  # so many rows, and more than this part of a list
+STRANGE, CLOSE = 0.2, 1.25  # more than this part of a list. Two factors are the same up to this: packs of twelve whose prices also went up a little
 KEYS, TELL, MANY = ("code", "inside", "email", "phone", "link"), 6, 200
 JUMP = 40  # per cent more or less, and a person looks at the new price: a comma at the wrong place, or the price of a whole pack
 
@@ -54,6 +54,7 @@ class Row:
     why: str = ""
     same: list[str] = field(default_factory=list)
     differs: list[str] = field(default_factory=list)
+    times: dict[str, float] = field(default_factory=dict)  # {column: the new value is so many times the one now}, for a big change
     learned: dict[str, str] = field(default_factory=dict)  # the choice of a person that says so: which list and row it was, and when
 
 
@@ -238,6 +239,7 @@ def _jumps(lines: list[Row], w: dict[str, Any]) -> list[Row]:
             new, old = x[r.row - 1], {y[i] for i in r.pays}
             if (r.sure or r.why == "jump") and new is not None and len(old) == 1 and (was := old.pop()) and abs(new - was) / abs(was) * 100 >= w["limit"] - 1e-9:
                 r.sure, r.why, r.others, r.differs = False, "jump", [[r.pays[0]]], [*(r.differs if r.why == "jump" else []), a]
+                r.times[a] = new / was
     return lines
 
 
@@ -413,12 +415,30 @@ def match(left: list[dict[str, str]], right: list[dict[str, str]], found: list[P
 # For the app -------------------------------------------------------------------------------------------------------------
 
 
-def strange(lines: list[Row]) -> list[int] | None:
+def _same(lines: list[Row]) -> list[tuple[Row, float]]:
+    """The most rows whose value changed by about the same factor, such as 12 when the prices are for a pack of twelve. A few per cent are a normal rise,
+    also when a person wants to be asked about them, and a value that is 0 now is sold out or free."""
+    best: list[tuple[Row, float]] = []
+    for column in dict.fromkeys(c for n in lines for c in n.times):
+        by = sorted(((n, t) for n in lines if n.why == "jump" and (t := n.times.get(column, 0)) > 0 and abs(t - 1) * 100 >= JUMP - 1e-9), key=lambda x: x[1])
+        start = 0
+        for end, (_, t) in enumerate(by):
+            while t > by[start][1] * CLOSE:
+                start += 1
+            if end + 1 - start > len(best):
+                best = by[start:end + 1]
+    return best if len(best) >= M.SAME else []
+
+
+def strange(lines: list[Row]) -> list[float] | None:
     """[rows that do not fit, of how many] when they are too many for chance: a column moved, or the prices are for a whole pack. Then the rows that do fit
-    can be wrong too. What the second list does not have says nothing, as a supplier can sell more than a shop buys."""
+    can be wrong too. What the second list does not have says nothing, as a supplier can sell more than a shop buys. A few are enough when they changed by
+    the same factor. Then it also says [.., how many of them, the factor]."""
     of = [n for n in lines if n.why not in ("nobody", "maybe")]
     odd = sum(not n.sure for n in of)
-    return [odd, len(of)] if odd >= ODD and odd > STRANGE * len(of) else None
+    if same := _same(of):
+        return [odd, len(of), len(same), float(f"{same[len(same) // 2][1]:.3g}")]
+    return [odd, len(of)] if odd >= M.ODD and odd > STRANGE * len(of) else None
 
 
 def _keys(rows: list[dict[str, str]]) -> list[str]:
@@ -562,14 +582,15 @@ def alone(plan: dict[str, Any], flow: str) -> dict[str, Any]:
     if w["missing"]:
         raise M.MatchError(f"no column for {', '.join(w['missing'])}", "columns")
     (waits, old), here = M.held(flow), {n.key for n in w["lines"]}
-    if len(here & {*old["odd"]}) < ODD:  # another list came, without the rows that did not fit: all of it counts from the beginning
-        waits, old = waits - {*old["sure"]}, {"sure": [], "odd": []}
+    if not M.still(old, here):  # another list came, without the rows that did not fit: all of it counts from the beginning
+        waits, old = waits - {*old["sure"]}, {"sure": [], "odd": [], "same": []}
     fresh = [n for n in w["lines"] if n.key not in waits]
     odd = strange(fresh) if made["kind"] == "lists" else None
     held = [n for n in w["lines"] if n.sure and (n.key in old["sure"] or odd and n.key not in waits)]
     stay = {n.key for n in held}
     out = {"wait": [n.key for n in w["lines"] if not n.sure or n.key in stay], "strange": odd,
-           "held": {"sure": [*stay], "odd": [*old["odd"], *(n.key for n in fresh if odd and not n.sure)]} if held else None}
+           "held": {"sure": [*stay], "odd": [*old["odd"], *(n.key for n in fresh if odd and not n.sure)],
+                    "same": [*old.get("same", []), *(n.key for n, _ in _same(fresh) if odd)]} if held else None}
     if len(out["wait"]) == len(w["lines"]):
         return {"path": "", "rows": 0, **out}
     return make(first, second, used, {}, [n.row for n in held], made["kind"], flow, False, plan, True) | out
@@ -577,7 +598,7 @@ def alone(plan: dict[str, Any], flow: str) -> dict[str, Any]:
 
 def _new(w: dict[str, Any], plan: dict[str, Any], flow: str) -> list[Row]:
     """The rows that this schedule did not enter and that nobody left out."""
-    M.better(flow, {n.key for n in w["lines"]}, ODD)
+    M.better(flow, {n.key for n in w["lines"]})
     (before, doubt), gone = _typed(w, plan["lists"].get("heads") or [], dict(plan.get("columns") or {}), flow), M.left(flow)
     for n in w["lines"]:
         if n.row in doubt:
