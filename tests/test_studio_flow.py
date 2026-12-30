@@ -124,6 +124,21 @@ async def test_a_form_that_was_filled_in_once_is_filled_in_again(site, show):
 
 
 @pytest.mark.usefixtures("chromium")
+async def test_a_value_that_was_there_already_and_is_typed_again_is_one_of_the_row(site, show):
+    """An amount that the site filled in is right for this row. Left out of the flow, each row would get the one that its site fills in."""
+    s = await show(site.url)
+    await s.page.evaluate("document.body.innerHTML = '<label>Amount <input value=240></label><label>Memo <input value=INV7></label><button>Create payment</button>'")
+    p, k = s.page, s.page.keyboard
+    await p.get_by_label("Amount").click()
+    await k.press("Control+a")
+    await k.type("240")
+    await p.get_by_label("Memo").click()
+    await p.get_by_role("button").click()
+    await s.settle()
+    assert [(e["op"], e.get("value")) for e in s.events if e["op"] in ("type", "click")] == [("type", "240"), ("click", None)]
+
+
+@pytest.mark.usefixtures("chromium")
 async def test_a_button_that_does_not_say_so_sends_too(site, show):
     site.form = site.form.replace("Save", "Return gift")
     window = await show(f"{site.url}/add")

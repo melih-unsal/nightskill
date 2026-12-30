@@ -136,13 +136,14 @@
   // The elements in a box that hold a short text themselves.
   const pieces = box => [...box.querySelectorAll('*')].filter(x => visible(x) && [...x.childNodes].some(n => n.nodeType === 3 && n.data.trim()) && text(x) && text(x).length <= 160);
 
-  const said = new WeakMap();
+  const said = new WeakMap(), keyed = new WeakSet();  // keyed: typed into since it was told. An amount that was there already and is typed again is one of the row, too
   let enter = 0, last = null, reading = false;
   function typed(el) {
     if (!el || !isField(el)) return;
     const value = el.isContentEditable ? el.innerText : el.value;
-    if ((said.get(el) || '') === value) return;
+    if ((said.get(el) || '') === value && !(value && keyed.has(el))) return;
     said.set(el, value);
+    keyed.delete(el);
     send({ op: 'type', value, label: label(el), ...about(el) });
   }
 
@@ -179,6 +180,7 @@
   document.addEventListener('focusin', e => { const now = e.composedPath()[0]; if (last && last !== now) typed(last); last = now;
     if (isField(now) && kind(now) !== 'password' && !said.has(now)) said.set(now, now.isContentEditable ? now.innerText : now.value);  // what the site put there was not typed
   }, true);
+  document.addEventListener('input', e => { if (e.isTrusted) keyed.add(e.composedPath()[0]); }, true);
   document.addEventListener('change', e => {
     const el = e.composedPath()[0];
     if (el.tagName !== 'SELECT') return typed(el);
