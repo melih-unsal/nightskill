@@ -33,7 +33,7 @@ See [Cost and observability](cost.md).
 ## Which apps and systems are supported?
 
 Linux desktop apps (AT-SPI2) and web apps (the DOM). There are drivers for Windows (UI Automation) and macOS
-(Accessibility API) too, which are [not proven on real apps yet](platforms.md#what-is-proven). A vision model is the fallback for screens without a useful accessibility tree, such as a canvas. See
+(Accessibility API) too, which are [experimental](platforms.md#what-is-proven). A vision model is the fallback for screens without a useful accessibility tree, such as a canvas. See
 [Operating systems](platforms.md).
 
 ## Do I need Docker?

@@ -201,7 +201,7 @@ And with the projects that give agents access to apps, as their READMEs said on 
 | --- | --- | --- | --- | --- |
 | Reaches the app through | its source code | your logged-in Chrome | the accessibility tree | the accessibility tree or the DOM |
 | Needs the source code | yes ("Relies on available source code") | no | no | no |
-| Apps | software with source code | websites | desktop apps on macOS, Windows and Linux | web apps and Linux desktop apps; Windows and macOS not proven yet |
+| Apps | software with source code | websites | desktop apps on macOS, Windows and Linux | web apps and Linux desktop apps; Windows and macOS are experimental |
 | Your agent gets | a command line tool for the app | commands for 170+ sites, and browser control | live control of the screen | MCP tools and Agent Skills, each tested on the app |
 | Who decides the steps of a task | nobody, the command is written once | nobody for a ready command, your agent for the rest | your agent, each time | nobody, the tool is written once |
 | Choose it when | you have the source and want the app's real backend | the site is on their list | the task is new each time, or the app runs on Windows or macOS | you use the same app often, without an API or its source |
@@ -209,7 +209,7 @@ And with the projects that give agents access to apps, as their READMEs said on 
 ## Everything it can do
 
 - **Learns any app, API or not.** Web apps, internal back offices and Linux desktop programs. There are drivers for Windows and
-  macOS, [not proven on real apps yet](platforms.md#what-is-proven).
+  macOS, [both experimental](platforms.md#what-is-proven).
   Give it a link, a name ("gimp") or a description ("a paint program").
 - **Tested, not guessed.** A tool ships only when its generated test passed on the real app: a fresh copy of a desktop app, or the site itself. The
   rest are listed in the run's report with the reason.
@@ -246,7 +246,7 @@ And with the projects that give agents access to apps, as their READMEs said on 
     ---
 
     Linux apps are read through AT-SPI2 and web apps through the DOM. Windows (UI Automation) and macOS (Accessibility API)
-    have drivers that are not proven on real apps yet.
+    have drivers that are experimental.
 
     [:octicons-arrow-right-24: Operating systems](platforms.md)
 

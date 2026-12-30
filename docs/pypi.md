@@ -8,7 +8,7 @@
 
 Point nightskill at a web app or a Linux desktop app. Agents explore it through its screen, write an **MCP server** and
 **Agent Skills** for it, and test every tool on the real app. The tools work in Claude Code, Codex, Cursor, Gemini CLI, Copilot CLI, OpenClaw and any MCP client.
-Windows and macOS have drivers too, which are not proven on real apps yet.
+Windows and macOS have drivers too, which are experimental.
 
 - **Documentation:** https://nightskill.web.app/docs/
 - **Source and demo videos:** https://github.com/melih-unsal/nightskill

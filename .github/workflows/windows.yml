@@ -1,0 +1,46 @@
+name: Windows apps
+
+# Notepad, Calculator and Paint, driven for real through nightskill/drivers/windows_uia.py. No model and no key.
+on:
+  pull_request:
+    paths: &paths
+      - "nightskill/drivers/**"
+      - "nightskill/sandbox/daemon.py"
+      - "nightskill/runtime/**"
+      - "scripts/windows/**"
+      - ".github/workflows/windows.yml"
+  push:
+    branches: [main]
+    paths: *paths
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  apps:
+    name: Real apps on windows-latest
+    runs-on: windows-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+
+      - name: Install nightskill with its Windows driver
+        run: python -m pip install --quiet ".[windows]"
+
+      - name: Drive the apps
+        env:
+          PYTHONIOENCODING: utf-8
+        run: python scripts/windows/real_apps.py --out shots
+
+      - name: Keep the screenshots
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: windows-apps
+          path: shots
+          retention-days: 30
