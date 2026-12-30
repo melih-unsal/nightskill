@@ -157,6 +157,15 @@ def _base(key: str) -> str:
     return re.sub(r"\.\d+$", "", key)
 
 
+async def quiet(page: Any, went: Any) -> None:
+    """Waits until what the last step sent has an answer."""
+    with contextlib.suppress(Exception):
+        await page.wait_for_timeout(120)  # a click may send a moment later
+        until = time.monotonic() + SENT_S
+        while went.waits() and time.monotonic() < until:
+            await page.wait_for_timeout(50)
+
+
 class Sent:
     """Waits until the site has answered what a run sent to it."""
 
@@ -401,11 +410,13 @@ async def check(page: Any, job: WebJob, values: dict[str, str], sent: Sent, firs
     items = [i for i in typed(job, values) if _base(i["key"]) not in mine.get("fine", [])]
     if not any("on" not in i and kind(i["want"]) == "text" and _names_one(i["want"]) for i in items):
         return None
+    if all(i["finds"] for i in items):
+        return None  # that it is there was known before
     known = {k: v for k, v in mine.get("by", {}).items() if k not in mine.get("fine", [])}
     await sent.taken(page)
     for attempt in range(2):
         view, way = await _find(page, items, first, mine.get("way", ""), known)
-        out = _judge(items, view, {**mine, "by": known})
+        out = _judge([i for i in items if not i["finds"]], view, {**mine, "by": known})
         if not out["wrong"]:
             break
         if not attempt:

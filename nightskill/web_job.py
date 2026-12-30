@@ -50,6 +50,7 @@ class WebJobError(ValueError):
 
     page = log = other = ""
     at = read = -1
+    sent = False  # the site was sent something before it stopped
     unreached = False  # the control was not there or something was in front of it: this step did nothing, and nothing was sent before
 
 
@@ -71,6 +72,7 @@ class WebJob:
     inputs: dict[str, dict[str, Any]] = field(default_factory=dict)  # name -> {"description", "example"}, a list: {"list": True}
     repeat: list[dict[str, Any]] = field(default_factory=list)  # {"input", "first", "last"}: steps done for each entry of a list
     acts: bool = False  # it changes something on the site
+    closes: bool = False  # the button of its last step was gone when it was done, as in a window that closes (studio/shown.py)
     slow: bool = False  # the site needs a moment after a page opens and between typing and Enter
     tried: bool = False  # it gave the agent's own answer when it was run
     was: dict[str, Any] = field(default_factory=dict)  # what the agent took: {"seconds", "usd"}
@@ -506,6 +508,7 @@ async def run(job: WebJob, given: dict[str, Any], browser: Browser, tell: Callab
     `reopened` a record that was saved is opened again and compared, and what came of it is put there (reopen.py)."""
     from nightskill import reopen
     from nightskill.by_keys import noticed
+    from nightskill.sent import Went
 
     if unknown := [k for k in given if k not in job.inputs]:
         raise WebJobError(f"{job.name} has no input {', '.join(unknown)}: {', '.join(job.inputs) or 'it takes none'}")
@@ -533,6 +536,9 @@ async def run(job: WebJob, given: dict[str, Any], browser: Browser, tell: Callab
                 said_no[response.frame.page] = response.status
     context.on("response", came)
     watch(context)
+    went = Went(context, job)
+    if helper is not None:
+        helper.went = went
 
     async def branch(steps: list[int]) -> None:
         async with at_once:
@@ -554,6 +560,7 @@ async def run(job: WebJob, given: dict[str, Any], browser: Browser, tell: Callab
                     fresh, opened = does == "click", False
                 typed.extend(await noticed(page, job, n, values))
                 was = await _there(page, [r for r in job.reads if r["step"] == n], values) if does not in ("goto", "goBack", "reload", "evaluate") else None
+                went.step(n, does)
                 try:
                     got = await _step_or_help(page, job, n, values, needless if needless is not None else set(), helper)
                 except WebJobError as exc:
@@ -575,6 +582,8 @@ async def run(job: WebJob, given: dict[str, Any], browser: Browser, tell: Callab
         async with asyncio.TaskGroup() as tasks:
             for steps in branches(job):
                 tasks.create_task(branch(steps))
+        if job.acts and at[0] is not None:
+            await _sure(at[0], job, values, went)
         said = say(job, reads, values)
         if missed is not None:
             missed += gone
@@ -591,10 +600,11 @@ async def run(job: WebJob, given: dict[str, Any], browser: Browser, tell: Callab
             helper.kept = True
         return said
     except* WebJobError as many:
-        many.exceptions[0].at = now[0]
+        many.exceptions[0].at, many.exceptions[0].sent = now[0], bool(went)
         raise many.exceptions[0] from None
     finally:
         context.remove_listener("response", came)
+        went.end()
         if sent:
             sent.end()
         await browser.leave(context, well)
@@ -639,6 +649,31 @@ def _learned(job: WebJob, fixes: list[dict[str, Any]], reads: list[list[dict[str
         save(saved)
         return True
     return False
+
+
+async def _sure(page: Any, job: WebJob, values: dict[str, str], went: Any) -> None:
+    """Stops a run whose last step sent something that did not arrive, or whose window did not close as it did before. No step fails then,
+    and a row that is called done would never be looked at again."""
+    from nightskill import reopen
+    from nightskill.still import Still
+
+    n, last = len(job.steps) - 1, filled(job.steps[-1], values)
+    await reopen.quiet(page, went)
+    why = went.undone()
+    if not why and job.closes and last[-1][0] in ("click", "dblclick"):
+        until, still, button = time.monotonic() + WAIT_S, Still(page), control(page, last)
+        with contextlib.suppress(Exception):  # the page was left, or it was closed
+            while await button.count() and await button.first.is_visible():
+                if time.monotonic() > until or await still.enough():
+                    why = "it is still open"
+                    break
+                await page.wait_for_timeout(100)
+    if why:
+        exc = WebJobError(why)
+        with contextlib.suppress(Exception):
+            exc.page = plain(await page.aria_snapshot(mode="ai"))
+        done = _undone(job, n, exc)
+        raise _stopped(f"{done} ({why})" if done is not exc else why, exc.page)
 
 
 def _undone(job: WebJob, n: int, exc: WebJobError) -> WebJobError:
@@ -876,7 +911,9 @@ def as_tool(job: WebJob) -> Any:
 
 
 def row_failed(job: WebJob, exc: WebJobError) -> str:
-    """"failed" when nothing can have changed on the site yet, else "unsure"."""
+    """"failed" when nothing can have changed on the site yet, else "unsure". What was sent counts, whatever the buttons say."""
+    if exc.sent:
+        return "unsure"
     if exc.unreached and not any(n < exc.at for n in sending(job)):
         return "failed"
     first = min(sending(job), default=0)
