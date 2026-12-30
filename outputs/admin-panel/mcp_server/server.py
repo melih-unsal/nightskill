@@ -147,4 +147,4 @@ def admin_panel_filter_customers_by_status(status: Literal['Lead', 'Active', 'Ch
 
 
 if __name__ == "__main__":
-    mcp.run()
+    mcp.run(show_banner=False)  # with its banner FastMCP also asks pypi.org for a newer version

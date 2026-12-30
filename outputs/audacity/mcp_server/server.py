@@ -86,4 +86,4 @@ def audacity_generate_white_noise(amplitude: str) -> dict[str, str]:
 
 
 if __name__ == "__main__":
-    mcp.run()
+    mcp.run(show_banner=False)  # with its banner FastMCP also asks pypi.org for a newer version

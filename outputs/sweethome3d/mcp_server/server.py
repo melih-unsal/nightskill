@@ -279,4 +279,4 @@ def sweethome3d_add_furniture(keyword: str, piece: str, price: float, x_cm: floa
 
 
 if __name__ == "__main__":
-    mcp.run()
+    mcp.run(show_banner=False)  # with its banner FastMCP also asks pypi.org for a newer version
