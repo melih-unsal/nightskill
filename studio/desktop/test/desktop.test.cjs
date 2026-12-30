@@ -54,6 +54,8 @@ test('the system only says something about a flow that ran by itself and did not
   assert.deepEqual(notice({ ...ended, repair: false, status: 'done', fresh: 3 }, 'en'), { title: 'Rate $& now: rows wait for you', body: 'Not sure about: 3. Click to look at them.', at: '#/flow/a%20b' });
   assert.equal(notice({ ...ended, repair: false, status: 'done', waiting: 3, fresh: 0, late: 0 }, 'en'), null);
   assert.deepEqual(notice({ ...ended, repair: false, status: 'done', waiting: 3, fresh: 0, late: 2 }, 'en'), { title: 'Rate $& now: rows still wait for you', body: 'Waiting for two days or more: 2. They are not entered until you look at them.', at: '#/flow/a%20b' });
+  assert.deepEqual(notice({ ...ended, repair: false, status: 'done', waiting: 30, fresh: 30, late: 0, strange: [9, 30] }, 'en'), { title: 'Rate $& now: nothing was entered', body: 'Too many rows of the new list do not fit: 9 of 30. Click to look at it.', at: '#/flow/a%20b' });
+  assert.match(notice({ ...ended, repair: false, status: 'done', waiting: 30, fresh: 0, late: 30, strange: [9, 30] }, 'en').title, /still wait/);
   for (const other of [{ by: 'you' }, { repair: false, status: 'done' }, { ended: undefined }, { event: 'flows' }]) assert.equal(notice({ ...ended, ...other }, 'en'), null);
 });
 

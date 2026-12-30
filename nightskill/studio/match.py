@@ -437,9 +437,12 @@ def left(flow: str) -> set[str]:
 
 
 def _keep(flow: str, now: dict[str, Any], keys: list[str], left_: list[str], told: str = "") -> None:
-    """`since`: when each row began to wait. `told`: when the app last said that some wait for long."""
+    """`since`: when each row began to wait. `told`: when the app last said that some wait for long. `held`: of a list that looks
+    strange, the rows that are `sure` and the `odd` ones. `strange`: how many are odd, and of how many."""
+    held = now.get("held") if {*(now.get("held") or {}).get("sure", [])} & {*keys} else None
     at, since = datetime.now().isoformat(timespec="seconds"), now.get("since", {})
-    home.write(_waits(), json.dumps({**home.read_json(_waits(), {}), flow: {"wait": keys, "left": left_, "since": {k: since.get(k, at) for k in keys}, "told": told or now.get("told", "") if keys else ""}}))
+    home.write(_waits(), json.dumps({**home.read_json(_waits(), {}), flow: {"wait": keys, "left": left_, "since": {k: since.get(k, at) for k in keys}, "told": told or now.get("told", "") if keys else "",
+                                                                                         "held": held, "strange": now.get("strange") if held else None, "aside": now.get("aside")}}))
 
 
 def looked(flow: str, all_: list[str], took: list[str], none: bool = False) -> None:
@@ -448,10 +451,16 @@ def looked(flow: str, all_: list[str], took: list[str], none: bool = False) -> N
     _keep(flow, now, [k for k in now.get("wait", []) if k not in all_ and not none], [*(k for k in now.get("left", []) if k not in all_), *(k for k in dict.fromkeys(all_) if k not in took)])
 
 
-def wait(flow: str, keys: list[str]) -> int:
+def held(flow: str) -> tuple[set[str], dict[str, list[str]]]:
+    """(the rows that wait, the list that looks strange and was not entered)"""
+    now = home.read_json(_waits(), {}).get(flow, {})
+    return set(now.get("wait", [])), now.get("held") or {"sure": [], "odd": []}
+
+
+def wait(flow: str, keys: list[str], held: dict[str, list[str]] | None = None, strange: list[int] | None = None) -> int:
     """Keeps which rows wait, and says how many of them are new."""
     now = home.read_json(_waits(), {}).get(flow, {})
-    _keep(flow, now, keys, now.get("left", []))
+    _keep(flow, {**now, "held": held, "strange": strange or now.get("strange")}, keys, now.get("left", []))
     return len(set(keys) - set(now.get("wait", [])))
 
 
@@ -466,13 +475,24 @@ def late(flow: str) -> int:
 
 
 def leave(flow: str) -> None:
-    looked(flow, home.read_json(_waits(), {}).get(flow, {}).get("wait", []), [])
+    """All that waits stays out. In a list that looked strange nobody said so of the rows that did fit: they are `aside` until a better list comes."""
+    now = home.read_json(_waits(), {}).get(flow, {})
+    if now.get("held"):
+        home.write(_waits(), json.dumps({**home.read_json(_waits(), {}), flow: {**now, "aside": now["held"]}}))
+    looked(flow, now.get("wait", []), [])
+
+
+def better(flow: str, here: set[str], least: int) -> None:
+    """Whether this list is the strange one that a person left out. When the rows that did not fit are gone, the others count again."""
+    now = home.read_json(_waits(), {}).get(flow, {})
+    if (aside := now.get("aside")) and len(here & set(aside["odd"])) < least:
+        _keep(flow, {**now, "aside": None}, now.get("wait", []), [k for k in now.get("left", []) if k not in aside["sure"]])
 
 
 def waiting(flow: str) -> dict[str, Any]:
-    """{"waiting": how many rows, "since": when the first of them came}"""
+    """{"waiting": how many rows, "since": when the first of them came, "strange": [rows, of how many] when nothing of a list went in because of them}"""
     now = home.read_json(_waits(), {}).get(flow, {})
-    return {"waiting": len(now.get("wait", [])), "since": min(now.get("since", {}).values(), default="")}
+    return {"waiting": len(now.get("wait", [])), "since": min(now.get("since", {}).values(), default=""), "strange": now.get("strange")}
 
 
 def same(path: Path, result: Path) -> None:

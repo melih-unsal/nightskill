@@ -30,6 +30,7 @@ INVOICE = re.compile(r"\b(?:invoices?|fatura\w*|rechnung\w*|factur\w*)\b|\b(?:op
 OLD = re.compile(r"\b(?:old|previous|current|before|eski|mevcut|onceki|alt|alter|altes|bisher\w*|ancien\w*|anterior)\b")
 MONTHS = frozenset(T.fold(m) for m in ("january february march april may june july august september october november december jan feb mar apr jun jul aug sep sept oct nov dec "
                                       "ocak subat mart nisan mayis haziran temmuz agustos eylul ekim kasim aralik januar februar marz mai juni juli oktober dezember").split())
+ODD, STRANGE = 5, 0.2  # so many rows, and more than this part of a list
 KEYS, TELL, MANY = ("code", "inside", "email", "phone", "link"), 6, 200
 JUMP = 40  # per cent more or less, and a person looks at the new price: a comma at the wrong place, or the price of a whole pack
 
@@ -412,6 +413,14 @@ def match(left: list[dict[str, str]], right: list[dict[str, str]], found: list[P
 # For the app -------------------------------------------------------------------------------------------------------------
 
 
+def strange(lines: list[Row]) -> list[int] | None:
+    """[rows that do not fit, of how many] when they are too many for chance: a column moved, or the prices are for a whole pack. Then the rows that do fit
+    can be wrong too. What the second list does not have says nothing, as a supplier can sell more than a shop buys."""
+    of = [n for n in lines if n.why not in ("nobody", "maybe")]
+    odd = sum(not n.sure for n in of)
+    return [odd, len(of)] if odd >= ODD and odd > STRANGE * len(of) else None
+
+
 def _keys(rows: list[dict[str, str]]) -> list[str]:
     seen, out = Counter[str](), []
     for r in rows:
@@ -435,13 +444,13 @@ def _work(first: Path, second: Path, used: dict[str, Any] | None, flow: str, aga
     out |= {"left": ra, "right": rb, "changes": changes((na, nb), ra, rb, found, lines)}
     out["watched"], out["limit"] = _watched(out["changes"], used or {})
     _jumps(lines, out)
-    before = [n for n in lines if n.key in done]
+    before, out["strange"] = [n for n in lines if n.key in done], strange(lines)
     for n in lines:
         if n.key in maybe:
             n.sure, n.why, n.others = False, "maybe", n.others or ([n.pays[:1]] if n.pays else [])
     if plan:
         w = out | {"lines": _jumps(match(ra, rb, found, keys, Names(first)), out)}
-        return w | {"lines": _new(w, plan, flow), "before": 0}
+        return w | {"lines": _new(w, plan, flow), "before": 0, "strange": M.waiting(flow)["strange"]}
     return out | {"lines": lines if again else [n for n in lines if n.key not in done], "before": len(before)}
 
 
@@ -474,7 +483,7 @@ def look(first: Path, second: Path, used: dict[str, Any] | None = None, kind: st
     out = {"kind": "lists", "can": can, "missing": w["missing"], "pairs": [[p.a, p.b] for p in w["pairs"]],
            **{k: {"path": str(p), "name": p.name, "columns": w["names"][n]} for n, (k, p) in enumerate((("first", first), ("second", second)))}}
     if w["missing"]:
-        return out | {"sure": [], "ask": [], "open": [], "before": 0, "changes": [], "jump": 0, "watched": []}
+        return out | {"sure": [], "ask": [], "open": [], "before": 0, "changes": [], "jump": 0, "watched": [], "strange": None}
     keyed = sorted(w["pairs"], key=lambda p: p.kind not in KEYS)
     shows = _shows(*w["a"], [p.a for p in sorted(w["pairs"], key=lambda p: p.kind != "name")]), _shows(*w["b"], [p.b for p in keyed])
 
@@ -486,7 +495,7 @@ def look(first: Path, second: Path, used: dict[str, Any] | None = None, kind: st
                 "news": new[n.row - 1] if len(n.pays) < 2 else [], **({"learned": n.learned} if n.learned else {})}
     new, was = (list(zip(*(zip([r[c].strip() for r in rows], M.amounts([r[c] for r in rows])) for c in columns))) or [()] * len(rows)
                 for rows, columns in ((w["left"], [a for a, _ in w["changes"]]), (w["right"], [b for _, b in w["changes"]])))
-    return out | {"sure": [told(n) for n in w["lines"] if n.sure], "ask": [told(n) for n in w["lines"] if not n.sure], "before": w["before"], "changes": [a for a, _ in w["changes"]], "jump": w["limit"], "watched": [a for a, _ in w["watched"]],
+    return out | {"sure": [told(n) for n in w["lines"] if n.sure], "ask": [told(n) for n in w["lines"] if not n.sure], "before": w["before"], "changes": [a for a, _ in w["changes"]], "jump": w["limit"], "watched": [a for a, _ in w["watched"]], "strange": w["strange"],
                   "open": [{"number": str(i), "says": say(r, shows[1]), "was": was[i]} for i, r in enumerate(w["right"])]}
 
 
@@ -545,20 +554,30 @@ def make(first: Path, second: Path, used: dict[str, Any] | None = None, chosen: 
 
 
 def alone(plan: dict[str, Any], flow: str) -> dict[str, Any]:
-    """What a schedule enters when nobody looks: the rows that are sure and new. `wait`: those that a person has to look at."""
+    """What a schedule enters when nobody looks: the rows that are sure and new. `wait`: those that a person has to look at. When much of what is new looks
+    `strange`, nothing of it goes in, and what is sure is `held` until a person looked. Among payments a doubt is nothing strange: there two things always have to agree."""
     made = plan["lists"]
     first, second, used = Path(made["first"]), Path(made["second"]), made["used"]
     w = M._work(first, second, used, M.left(flow)) if made["kind"] == "payments" else _work(first, second, used, flow, False, plan)
     if w["missing"]:
         raise M.MatchError(f"no column for {', '.join(w['missing'])}", "columns")
-    wait = [n.key for n in w["lines"] if not n.sure]
-    if len(wait) == len(w["lines"]):
-        return {"path": "", "rows": 0, "wait": wait}
-    return make(first, second, used, {}, [], made["kind"], flow, False, plan, True) | {"wait": wait}
+    (waits, old), here = M.held(flow), {n.key for n in w["lines"]}
+    if len(here & {*old["odd"]}) < ODD:  # another list came, without the rows that did not fit: all of it counts from the beginning
+        waits, old = waits - {*old["sure"]}, {"sure": [], "odd": []}
+    fresh = [n for n in w["lines"] if n.key not in waits]
+    odd = strange(fresh) if made["kind"] == "lists" else None
+    held = [n for n in w["lines"] if n.sure and (n.key in old["sure"] or odd and n.key not in waits)]
+    stay = {n.key for n in held}
+    out = {"wait": [n.key for n in w["lines"] if not n.sure or n.key in stay], "strange": odd,
+           "held": {"sure": [*stay], "odd": [*old["odd"], *(n.key for n in fresh if odd and not n.sure)]} if held else None}
+    if len(out["wait"]) == len(w["lines"]):
+        return {"path": "", "rows": 0, **out}
+    return make(first, second, used, {}, [n.row for n in held], made["kind"], flow, False, plan, True) | out
 
 
 def _new(w: dict[str, Any], plan: dict[str, Any], flow: str) -> list[Row]:
     """The rows that this schedule did not enter and that nobody left out."""
+    M.better(flow, {n.key for n in w["lines"]}, ODD)
     (before, doubt), gone = _typed(w, plan["lists"].get("heads") or [], dict(plan.get("columns") or {}), flow), M.left(flow)
     for n in w["lines"]:
         if n.row in doubt:

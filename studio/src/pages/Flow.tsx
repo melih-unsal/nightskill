@@ -57,7 +57,7 @@ export function Flow({ name }: { name: string }) {
         <span className="tools">{mine && <button type="button" className="icon" title={t('flow.copy')} aria-label={t('flow.copy')} onClick={async () => { const made = await bridge.ask<FlowType>('copy', { flow: name, title: `${flow.title} 2` }); await load(); go(`flow/${made.name}`); }}><Copy size={18} /></button>}
           <button type="button" className="icon" title={t('flow.remove')} aria-label={t('flow.remove')} onClick={() => setRemoving(true)}><Trash2 size={18} /></button></span>
       </header>
-      {waits && !lists && <div className="note waits" role="status"><p><b>{t('wait.title', { n: waits.waiting! })}</b><span>{t(waits.lists?.first ? 'wait.sub' : 'wait.there')}{waits.since && ` ${t('wait.since', { when: when(waits.since, t.lang) })}`}</span></p>
+      {waits && !lists && <div className="note waits" role="status"><p><b>{t('wait.title', { n: waits.waiting! })}</b><span>{waits.strange && `${t('wait.strange', { n: waits.strange[0], m: waits.strange[1] })} `}{(!waits.strange || !waits.lists?.first) && t(waits.lists?.first ? 'wait.sub' : 'wait.there')}{waits.since && ` ${t('wait.since', { when: when(waits.since, t.lang) })}`}</span></p>
         {waits.lists?.first && <><Button look="main" onClick={() => { choose(''); setTable(null); setLists(waits); setPanel('table'); }}>{t('wait.look')}</Button>
           <Button look="quiet" onClick={async () => { try { await bridge.ask('match.leave', { flow: name }); } catch (e) { tell(problemText(e, t)); } void plan(); }}>{t('wait.leave')}</Button></>}</div>}
       <div className="work">
@@ -101,7 +101,8 @@ export function Ended({ run, flow, clear }: { run: Run; flow: FlowType; clear?: 
       {run.answer && good && clear && flow.placed && <button type="button" className="link" onClick={async () => { try { await bridge.ask('repair.undo', { flow: flow.name }); count('step_repaired', { how: 'taken_back' }); clear(); await load(); } catch (e) { tell(problemText(e, t)); } }}>{t('answer.undo')}</button>}
       {run.repaired?.map((m, n) => <p key={n}>{t(m.front ? 'repair.did.front' : 'repair.did', { was: plainLabel(m.was, flow, t), now: m.now })}</p>)}
       {!!run.repaired?.length && clear && <button type="button" className="link" onClick={async () => { try { await bridge.ask('repair.undo', { flow: flow.name }); count('step_repaired', { how: 'taken_back' }); clear(); await load(); } catch (e) { tell(problemText(e, t)); } }}>{t('repair.undo')}</button>}
-      {rows && !all && <p>{t('run.nothing')}</p>}
+      {run.strange && <p>{t('wait.strange', { n: run.strange[0], m: run.strange[1] })}</p>}
+      {rows && !all && !run.strange && <p>{t('run.nothing')}</p>}
       {rows && all > 0 && (!wrong || (rows.done || 0) + wrong !== all) && <p>{t('run.rows', { done: rows.done || 0, all })}</p>}
       {!!run.waiting && <p>{t('wait.title', { n: run.waiting })}</p>}
       {again && <Compared of={again} flow={flow} clear={clear} />}

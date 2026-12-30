@@ -79,6 +79,7 @@ export function Match({ flow, done, back, start }: { flow: string; done: (path: 
         })}
         {!adds && seen.pairs.length > 0 && <button type="button" className="link" onClick={() => setAdds(['', ''])}><Plus size={15} />{t('match.pairs.add')}</button>}</details>}
       {seen && !seen.missing.length && <>
+        {seen.kind === 'lists' && seen.strange && <p className="note" role="alert">{t('match.strange', { n: seen.strange[0], m: seen.strange[1] })}</p>}
         {seen.kind === 'lists' && !!seen.watched?.length && <Field label={t('match.jump', { what: what(seen.watched) })}><select value={seen.jump} disabled={busy} onChange={e => change({ used: { pairs: seen.pairs, jump: Number(e.target.value) } })}>
           {[...new Set([...JUMPS, seen.jump || 0])].map(n => <option key={n} value={n}>{t(n ? 'match.jump.from' : 'match.jump.never', { n })}</option>)}</select></Field>}
         {payments && payments.taken > 0 && <p className="quiet">{t('match.taken', { n: payments.taken })}</p>}
