@@ -49,11 +49,11 @@ export async function removeAccount(cloud: Cloud, token?: () => Promise<string>)
 /** A flow as the account gets it: without the values of the first time, which are often about a person. */
 export const bare = (flow: Flow): Flow => ({ ...flow, last: null, inputs: flow.inputs.map(i => ({ ...i, example: '', options: i.options?.join() === 'yes,no' ? i.options : [] })), repair: flow.repair ? { ...flow.repair, names: [], ...(flow.repair.kind === 'answer' && { guess: '' }) } : null, cards: flow.cards.map(c => ({ ...c, items: c.items.map(({ options: _, ...i }) => (i.input ? { ...i, value: `<<${i.input}>>` } : i)) })) });
 export function bareRun(run: Run, answers: boolean): Run {
-  const { id, flow, title, at, by, status, seconds, problem, rows, card, answer, repaired, waiting, reopened: r } = run;
+  const { id, flow, title, at, by, status, seconds, problem, rows, card, answer, repaired, waiting, strange, reopened: r } = run;
   // What was typed stays on the computer: only the names of the fields go along.
   const bareWrong = (all: Reopened['wrong']) => all.map(w => ({ key: w.key, label: w.label, typed: '', is: w.is ? '...' : w.is }));
   const reopened = !r ? undefined : typeof r.same === 'number' ? { ...r, rows: (r as ReopenedRows).rows?.map(x => ({ row: x.row, name: '', wrong: bareWrong(x.wrong) })) } : { ...r, wrong: bareWrong((r as Reopened).wrong) };
-  return JSON.parse(JSON.stringify({ id, flow, title, at, by, status, seconds, problem, rows, card, repaired, waiting, reopened, answer: answers ? answer?.slice(0, 2000) : undefined }));
+  return JSON.parse(JSON.stringify({ id, flow, title, at, by, status, seconds, problem, rows, card, repaired, waiting, strange, reopened, answer: answers ? answer?.slice(0, 2000) : undefined }));
 }
 
 /** A schedule without the values, the files and the names of their columns. */

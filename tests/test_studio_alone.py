@@ -184,6 +184,66 @@ def test_the_columns_keep_their_names(home) -> None:  # noqa: F811
     assert into == [("CH-OAK-001", "41.00"), ("TB-PIN-003", "91.00")]
 
 
+SHOP = "SKU,Product name,Price\n" + "".join(f"AB-{n:03},Thing {chr(65 + n)}{chr(65 + n)}{chr(65 + n)},{n}0.00\n" for n in range(1, 21))
+
+
+def supplier(odd: int = 0, more: str = "", up: float = 1.05, of: int = 20, pack: int = 12) -> str:
+    """A price list: the first `odd` rows have the price of a whole pack."""
+    return "Article,New price,Status\n" + "".join(f"AB-{n:03},{n * 10 * (pack if n <= odd else up):.2f},open\n" for n in range(1, of + 1)) + more
+
+
+def plan_of(home: Path) -> tuple[Path, Path, dict]:  # noqa: F811
+    a, b = files(home, supplier(of=1), SHOP)
+    return a, b, first(a, b)
+
+
+def run(a: Path, b: Path, made: dict, into: list) -> dict:
+    out = goes(a, b, made, into)
+    M.wait("price", out["wait"], out["held"], out["strange"])
+    return out
+
+
+def test_nothing_of_a_strange_list_goes_in(home) -> None:  # noqa: F811
+    a, b, made = plan_of(home)
+    into: list = []
+    a.write_text(supplier(odd=4))
+    out = run(a, b, made, into)
+    assert len(into) == 16 and len(out["wait"]) == 4 and out["strange"] is None, "four of twenty can be chance"
+    a.write_text(supplier(odd=4, up=1.06, more="ZZ-1,9.00,open\nZZ-2,9.00,open\nZZ-3,9.00,open\n"))
+    out = run(a, b, made, into)
+    assert len(into) == 32 and len(out["wait"]) == 7 and out["strange"] is None, "what waited before is not counted again, and what the shop does not have is nothing strange"
+    a.write_text(supplier(odd=6, up=1.07))
+    out = run(a, b, made, into)
+    assert len(into) == 46, "two more are not many"
+    a.write_text(supplier(odd=6, up=1.09).replace("open", "new"))
+    out = run(a, b, made, into)
+    assert len(into) == 46 and out["path"] == "" and out["strange"] == [6, 20] and len(out["wait"]) == 20 and len(out["held"]["sure"]) == 14
+    assert M.waiting("price")["strange"] == [6, 20]
+    out = run(a, b, made, into)
+    assert len(into) == 46 and out["strange"] is None and len(out["held"]["sure"]) == 14 and M.waiting("price")["strange"] == [6, 20], "and not the next day either"
+    seen = L.look(a, b, made["used"], "lists", "price", False, {"lists": made, "columns": COLUMNS})
+    assert seen["strange"] == [6, 20] and len(seen["sure"]) == 14 and len(seen["ask"]) == 6
+    table = L.make(a, b, made["used"], {}, [], "lists", "price", False, {"lists": made, "columns": COLUMNS})
+    assert table["rows"] == 14 and M.waiting("price") == {"waiting": 0, "since": "", "strange": None}, "a person looked, and it is as they say"
+
+
+def test_a_better_list_after_a_strange_one(home) -> None:  # noqa: F811
+    a, b, made = plan_of(home)
+    into: list = []
+    a.write_text(supplier(odd=8))
+    assert run(a, b, made, into)["strange"] == [8, 20]
+    M.leave("price")
+    assert M.waiting("price")["waiting"] == 0 and run(a, b, made, into)["wait"] == [] and into == [], "the strange one stays out"
+    a.write_text(supplier())
+    out = run(a, b, made, into)
+    assert len(into) == 20 and out["wait"] == [], "also the rows that were the same in both"
+    a.write_text(supplier(odd=8, up=1.1, pack=6))
+    assert run(a, b, made, into)["strange"] == [8, 20]
+    a.write_text(supplier(up=1.1))
+    run(a, b, made, into)
+    assert len(into) == 40 and M.waiting("price")["strange"] is None, "nobody has to say anything when the better one just comes"
+
+
 def test_rows_that_nobody_looks_at_are_said_again(home) -> None:  # noqa: F811
     def ago(hours: int, told: int | None = None) -> None:
         at = lambda h: (datetime.now() - timedelta(hours=h)).isoformat(timespec="seconds")  # noqa: E731
@@ -199,7 +259,7 @@ def test_rows_that_nobody_looks_at_are_said_again(home) -> None:  # noqa: F811
     M.looked("price", ["a"], ["a"])
     assert M.waiting("price")["waiting"] == 1 and M.waiting("price")["since"] > (datetime.now() - timedelta(hours=1)).isoformat(), "the other one came later"
     M.leave("price")
-    assert M.waiting("price") == {"waiting": 0, "since": ""} and M.late("price") == 0
+    assert M.waiting("price") == {"waiting": 0, "since": "", "strange": None} and M.late("price") == 0
     M._waits().write_text(json.dumps({"price": {"wait": ["a"], "left": []}}))  # written before rows had an age
     assert M.late("price") == 0 and M.wait("price", ["a"]) == 0 and M.waiting("price")["since"]
 

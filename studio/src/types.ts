@@ -23,18 +23,20 @@ export type Paired = { row: number; says: string[]; why: string; same: string[];
 // What a person once said that a name means, for lists like that one (`of`), and the row that taught it.
 export type Learned = { name: string; of: string; to: string; list?: string; row?: string; at?: string };
 // A number as it is written, and what it is. `changes`: the columns that have one in both lists, `news`: those of a row of the first list, `was`: those of a row of the second. `jump`: from so many per cent on, a change in the `watched` columns is asked about. 0 is never.
+// So many rows of a list do not fit, and of how many: too many for chance, so nothing of it is entered by itself.
+export type Strange = [number, number] | null;
 export type Value = [string, number | null];
 type List = { path: string; name: string; columns: string[] };
 export type Matched = { can: boolean; missing: string[]; before: number } & (
   | { kind: 'payments'; bank: List & { used: Record<string, string> }; invoices: List & { used: Record<string, string> }; sure: Payment[]; ask: Payment[]; open: { number: string; customer: string; due: number }[]; none: number; taken: number }
-  | { kind: 'lists'; first: List; second: List; pairs: [string, string][]; sure: Paired[]; ask: Paired[]; open: { number: string; says: string[]; was?: Value[] }[]; changes?: string[]; jump?: number; watched?: string[] });
+  | { kind: 'lists'; first: List; second: List; pairs: [string, string][]; sure: Paired[]; ask: Paired[]; open: { number: string; says: string[]; was?: Value[] }[]; strange?: Strange; changes?: string[]; jump?: number; watched?: string[] });
 export type Mended = { was: string; now: string; front: boolean };
 export type Run = {
   id: string; flow: string; title: string; at: string; by: string; status: string; answer?: string; problem?: string; detail?: string; what?: string; card?: string; seconds?: number;
-  rows?: Record<string, number>; result?: string; sent?: boolean; now?: number; waiting?: number; fresh?: number; table?: string; given?: Record<string, unknown>; missed?: { row: number; name: string; detail: string; unsure?: boolean; empty?: string; problem?: string; what?: string }[]; repaired?: Mended[]; reopened?: Reopened | ReopenedRows;
+  rows?: Record<string, number>; result?: string; sent?: boolean; now?: number; waiting?: number; fresh?: number; strange?: Strange; table?: string; given?: Record<string, unknown>; missed?: { row: number; name: string; detail: string; unsure?: boolean; empty?: string; problem?: string; what?: string }[]; repaired?: Mended[]; reopened?: Reopened | ReopenedRows;
 };
 export type Agent = { id: string; label: string; there: boolean; connected: boolean; seen: number; restart: boolean };
-export type Schedule = { id: string; flow: string; at: string; days: number[]; on: boolean; given: Record<string, string>; table: string; columns?: Record<string, string>; next: string; missed?: string; lists?: Lists; waiting?: number; since?: string };
+export type Schedule = { id: string; flow: string; at: string; days: number[]; on: boolean; given: Record<string, string>; table: string; columns?: Record<string, string>; next: string; missed?: string; lists?: Lists; waiting?: number; since?: string; strange?: Strange };
 // Two lists that a schedule matches again each time (nightskill/studio/lists.py). `waiting` in a schedule: so many rows that a person has to look at, and `since` when the first of them does.
 export type Lists = { first?: string; second?: string; kind?: string; used?: unknown };
 export type Table = { path: string; name: string; lists?: string[]; columns: string[]; joined?: string[]; rows: Record<string, string>[]; count: number; match: Record<string, string>; guess?: Record<string, string>; done: number; empty?: Record<string, number>; fixed?: Record<string, string>; blanks?: boolean };

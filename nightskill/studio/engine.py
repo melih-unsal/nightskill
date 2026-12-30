@@ -327,8 +327,8 @@ class Engine:
         """Matches the two lists again and enters what is sure and new. The rest waits for a person."""
         columns = dict(e.get("columns") or {})
         made = await asyncio.to_thread(lists.alone, e, job.name)
-        fresh = match.wait(job.name, made["wait"])
-        waits = {"waiting": len(made["wait"]), "fresh": fresh, "late": 0 if fresh else match.late(job.name)}
+        fresh = match.wait(job.name, made["wait"], made["held"], made["strange"])
+        waits = {"waiting": len(made["wait"]), "fresh": fresh, "late": 0 if fresh else match.late(job.name), "strange": match.waiting(job.name)["strange"]}
         if made["path"]:
             await self.runner.table(job, Path(made["path"]), columns, e["given"], bool(e.get("blanks")), by="schedule", waits=waits)
             return

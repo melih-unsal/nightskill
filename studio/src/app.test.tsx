@@ -49,7 +49,7 @@ describe('two lists', () => {
   it('shows what is the same, what is not, and lets the person choose the columns', async () => {
     change({ lang: 'en' });
     const files = ['/x/new.csv', '/x/mine.csv'], asked: [string, any][] = [], done = vi.fn(), row = (n: number, says: string[], why: string, pays: string[], others: string[][] = [pays]) => ({ row: n, says, why, pays, others, same: ['Reference'], differs: ['Recipient'], news: [['30', 30]] });
-    const two = (more: object) => ({ kind: 'lists', can: false, missing: [], before: 3, first: { path: '/x/new.csv', name: 'new.csv', columns: ['Reference', 'Recipient'] }, second: { path: '/x/mine.csv', name: 'mine.csv', columns: ['Order', 'Customer'] },
+    const two = (more: object) => ({ kind: 'lists', can: false, missing: [], before: 3, first: { path: '/x/new.csv', name: 'new.csv', columns: ['Reference', 'Recipient'] }, second: { path: '/x/mine.csv', name: 'mine.csv', columns: ['Order', 'Customer'] }, strange: [5, 9],
       pairs: [['Reference', 'Order']], sure: [row(1, ['Ada Park', '1001'], 'same', ['0']), { ...row(4, ['A. Park', '7'], 'before', ['0']), learned: { name: 'a park', of: 'new/who', to: 'Ada Park', list: 'old.csv', row: 'A. Park, 6', at: '2026-01-02T08:30' } }], ask: [row(3, ['Di Fox', '1009'], 'nobody', [], []), row(2, ['Bo Lee', '1003'], 'differs', [], [['2'], ['1']])], open: [['1001', 'Ada Park'], ['1002', 'Bo Lee'], ['1003', 'Cem Kaya']].map((says, n) => ({ number: String(n), says, was: [[`${n * 20}.00`, n * 20]] })), changes: ['Price'], ...more });
     (window as any).nightskill = { pickTable: async () => files.shift(), settings: async () => ({}), update: async () => ({ state: 'off', version: '' }) };
     const bridge = { ...demoBridge(0), surface: 'desktop' as const, ask: async (what: string, q: any) => { asked.push([what, q]); return what === 'match.make' ? { path: '/x/m.csv', rows: 2 } : what !== 'match.look' ? [] : q.used ? two({}) : two({ missing: ['pairs'], pairs: [], sure: [], ask: [], open: [] }); } };
@@ -60,6 +60,7 @@ describe('two lists', () => {
     await screen.findByText('The first one fits best, but this is different: Recipient');
     expect(asked.filter(([what]) => what === 'match.look').at(-1)![1]).toMatchObject({ used: { pairs: [['Reference', 'Order']] }, kind: 'lists', flow: 'track' });
     expect(screen.getAllByRole('heading', { level: 4 }).map(h => h.textContent)).toEqual(['Which one is it? 1', 'Not in the second list: 1']);
+    expect(screen.getByRole('alert').textContent).toMatch(/^Look at the list first: 5 of 9 rows do not fit/);
     screen.getByText('The same in both: Reference'); screen.getByText('Rows that this flow entered before and that are left out: 3');
     screen.getByText(/^Your choice of Jan 2.*, in old.csv: A. Park, 6 is Ada Park\.$/);
     const looks = asked.filter(([what]) => what === 'match.look').length;
@@ -250,6 +251,10 @@ describe('the app', () => {
     fireEvent.click(screen.getByRole('button', { name: 'Run it by itself' }));
     await screen.findByText('What is new in new.csv, matched with mine.csv');
     expect(asked.find(([what]) => what === 'schedule.put')![1]).toMatchObject({ table: '/x/new - matched.csv', at: '08:30' });
+  });
+  it('says that nothing of a strange list was entered', async () => {
+    withLists((what) => what === 'schedule' ? [{ ...plan, waiting: 20, since: '2026-01-02T08:30:00', strange: [6, 20] }] : undefined);
+    await screen.findByText(/^I stopped: 6 of 20 new rows do not fit.*waiting since Jan 2/);
   });
   it('shows the rows that a schedule left to the person', async () => {
     let waiting = 2;
