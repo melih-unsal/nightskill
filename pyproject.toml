@@ -115,6 +115,7 @@ lite = [
 demo = [
   "nightskill[sandbox]",
   "django>=5,<6",
+  "tzdata",  # Django needs a time zone database, and a bare container has none
   "fastmcp>=2.10",
 ]
 dev = ["pytest>=8", "pytest-asyncio>=0.23", "respx>=0.21", "fakeredis>=2.26"]
