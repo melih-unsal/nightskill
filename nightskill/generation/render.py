@@ -13,11 +13,13 @@ from jinja2 import Environment, FileSystemLoader, StrictUndefined
 
 from nightskill import __version__
 from nightskill.config import get_settings
+from nightskill.generation import plain
 from nightskill.generation.specs import ToolSpec, mcp_annotations, py_type, signature
 
 TEMPLATES = Path(__file__).parent / "templates"
 _env = Environment(loader=FileSystemLoader(TEMPLATES), undefined=StrictUndefined, trim_blocks=True, lstrip_blocks=True,
                    keep_trailing_newline=True)
+_env.filters["doc"], _env.filters["title"] = plain.text, plain.title
 _env.filters["py"] = repr  # Python literals in generated code (None, not JSON null)
 
 
@@ -95,6 +97,8 @@ def acts(t: ToolSpec) -> bool:
 
 
 def render_server(app: dict[str, Any], tools: list[ToolSpec], run_id: str, root: Path | None = None) -> Path:
+    if wrong := plain.names_problem(app, tools):
+        raise ValueError(f"no server can be written with {wrong}")
     d = (Path(root) if root is not None else out_dir(app["name"])) / "mcp_server"
     (d / "tests").mkdir(parents=True, exist_ok=True)
     annotations = {t.name: mcp_annotations(t) for t in tools}
@@ -115,6 +119,8 @@ def render_server(app: dict[str, Any], tools: list[ToolSpec], run_id: str, root:
         literal=any(p.options for t in tools for p in t.params),
         date=date, version=__version__, annotations=annotations,
     )
+    if found := plain.problems(server):
+        raise ValueError(f"the server of {app['name']} would hold more than its tools: {'; '.join(found[:3])}")
     (d / "server.py").write_text(server)
     (d / "requirements.txt").write_text("fastmcp>=2.10\nhttpx>=0.27\npytest>=8\npytest-asyncio>=0.23\n")
     cases = []
@@ -152,9 +158,10 @@ def render_server(app: dict[str, Any], tools: list[ToolSpec], run_id: str, root:
                 # A writing tool not known to be destructive: its test watches whether rows disappear.
                 "watch": not t.read_only and not t.destructive,
             })
-    (d / "tests" / f"test_{app['name'].replace('-', '_')}_tools.py").write_text(
-        _env.get_template("test_tools.py.j2").render(app=app, cases=cases)
-    )
+    tests = _env.get_template("test_tools.py.j2").render(app=app, cases=cases)
+    if found := plain.problems(tests):
+        raise ValueError(f"the tests of {app['name']} would hold more than calls of its tools: {'; '.join(found[:3])}")
+    (d / "tests" / f"test_{app['name'].replace('-', '_')}_tools.py").write_text(tests)
     (d / "tests" / "pytest.ini").write_text("[pytest]\nasyncio_mode = auto\nasyncio_default_test_loop_scope = session\n")
     return d
 

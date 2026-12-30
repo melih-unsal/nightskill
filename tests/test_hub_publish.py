@@ -42,12 +42,14 @@ def test_every_file_has_a_checksum_in_the_index() -> None:
 
 
 def test_a_download_that_does_not_match_its_checksum_is_refused(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:
-    index = {"apps": [{"name": "todo", "files": ["report.md"], "sha256": {"report.md": "0" * 64}}]}
+    files = ["report.md", "mcp_server/server.py", "mcp_server/tool_specs.json"]
+    index = {"apps": [{"name": "todo", "files": files, "sha256": {"report.md": "0" * 64}}]}
     monkeypatch.setattr(hub, "repo_outputs", lambda: None)
     monkeypatch.setattr(hub, "load_index", lambda: index)
 
     def transport(req: httpx.Request) -> httpx.Response:
-        return httpx.Response(200, content=b"changed on the way")
+        rel = req.url.path.split("/todo/", 1)[1]
+        return httpx.Response(200, content=b"changed on the way" if rel == "report.md" else (ROOT / "outputs/todo" / rel).read_bytes())
 
     real = httpx.Client
     monkeypatch.setattr(hub.httpx, "Client", lambda **kw: real(transport=httpx.MockTransport(transport), **kw))
@@ -216,7 +218,8 @@ def test_a_download_waits_when_github_is_busy_and_leaves_no_half_app(tmp_path, m
             return httpx.Response(404)
         if len(asked) == 1:
             return httpx.Response(429, headers={"retry-after": "7"})
-        return httpx.Response(503) if len(asked) == 2 else httpx.Response(200, content=b"x")
+        return httpx.Response(503) if len(asked) == 2 else httpx.Response(
+            200, content=(ROOT / "outputs/todo" / request.url.path.split("/todo/", 1)[1]).read_bytes())
 
     files = ["mcp_server/server.py", "mcp_server/tool_specs.json"]
     monkeypatch.setattr(hub, "repo_outputs", lambda: None)
@@ -224,7 +227,7 @@ def test_a_download_waits_when_github_is_busy_and_leaves_no_half_app(tmp_path, m
     monkeypatch.setattr(hub.time, "sleep", waited.append)
     monkeypatch.setattr(hub.httpx, "Client", lambda **kw: real(transport=httpx.MockTransport(answer), **kw))
     out = hub.fetch("todo", tmp_path / "one")
-    assert waited == [7, 2] and all((out / f).read_bytes() == b"x" for f in files)
+    assert waited == [7, 2] and all((out / f).exists() for f in files)
     broken.append(True)
     with pytest.raises(httpx.HTTPStatusError):
         hub.fetch("todo", tmp_path / "two")
