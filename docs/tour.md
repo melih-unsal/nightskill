@@ -276,7 +276,7 @@ A lesson takes one to three minutes, most of it testing, and costs less than a c
 - **GIMP**, learned by itself in 2 h 16 min for $2.94: 108 tools. Claude then made five remixes of the Mona Lisa.
   [Video](videos/gimp-short.mp4), [numbers](examples.md#remix-the-mona-lisa-gimp)
 - **OpenRocket**, a rocket simulator: Claude made a model rocket fly 61% higher, in simulation.
-  [Video](videos/rocket.mp4), [numbers](examples.md#tune-a-rocket-openrocket)
+  [28 seconds](videos/rocket-short.mp4), [the longer video](videos/rocket.mp4), [numbers](examples.md#tune-a-rocket-openrocket)
 - **The Starry Night**, painted from scratch in GIMP: tools against screenshots and clicks.
   [Video](videos/starry-night-race.mp4), [numbers](examples.md#paint-the-starry-night-gimp)
 
