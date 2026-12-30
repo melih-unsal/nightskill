@@ -102,6 +102,18 @@ claude mcp add nightskill-teach -- nightskill teach --mcp
 - **Codex does not give up on the tests.** It waits 60 seconds for a tool; `save_tool` now answers after 40 at the
   latest, and the new `test_result` brings the rest.
 
+## 0.9.48: it stops when a list looks strange
+
+One wrong price can be a slip. Many of them mean that something is wrong with the list: a column moved, or the prices are for a whole pack. Then the rows that look right can be
+wrong too. When more than 20% of the new rows do not fit, and at least 5, the app enters nothing of the list by itself, says how many rows it was, and asks you. When a better
+list comes, it goes on by itself.
+
+- **A name you chose counts for that list only.** "Lamp big" can be one thing for one supplier and another for the next. In the list of another supplier the app shows your choice and asks.
+- **You see where it knows a name from:** the day, the file and the row. **Forget this name** takes it back. What you chose in an older version counts for every list until you forget it.
+
+Tried with made-up data in Odoo Community. In a list of 42 lines, 8 of the 28 new rows had the price of a pack of twelve, and nothing went in. After the right list was saved
+under the same name, the app entered 27 new prices, all of them right, and left 3 rows to a person. How it works is in [the app](../app.md#the-same-two-lists-each-day).
+
 ## 0.9.47: the right row, and the wrong price
 
 A row can belong to the right product and still have a wrong price: a comma in the wrong place, or the price of a whole pack. The app now compares the new
