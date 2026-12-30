@@ -139,3 +139,20 @@ def test_a_browser_that_does_not_start_stops_with_the_command_that_repairs_it(mo
     with pytest.raises(lite.LiteError, match="libnss3.so is missing") as err:
         lite.ensure_chromium(demo.Console(quiet=True))
     assert len(ran) == 1 and "install-deps chromium" in err.value.fix
+
+
+def test_a_bare_container_hears_which_package_it_lacks(monkeypatch) -> None:
+    """Playwright's own Node.js needs libatomic, which ubuntu:24.04 and python:3.12-slim do not have."""
+    from types import SimpleNamespace
+
+    from nightskill import lite
+
+    said = "node: error while loading shared libraries: libatomic.so.1: cannot open shared object file: No such file or directory"
+    monkeypatch.setattr(lite.subprocess, "run", lambda cmd, **kw: SimpleNamespace(returncode=127, stdout="", stderr=said))
+    monkeypatch.setattr(lite.os, "geteuid", lambda: 0, raising=False)
+    with pytest.raises(lite.LiteError) as err:
+        lite.chromium_installed()
+    assert "libatomic.so.1 is missing" in str(err.value)
+    assert "`apt-get update && apt-get install -y libatomic1 && " in err.value.fix and "install-deps chromium`" in err.value.fix
+    monkeypatch.setattr(lite.os, "geteuid", lambda: 1000, raising=False)
+    assert lite.system_packages("libatomic1").count("sudo ") == 3  # a container has no sudo, a person has one

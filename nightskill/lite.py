@@ -287,8 +287,33 @@ def chromium_installed() -> bool:
         from playwright.sync_api import sync_playwright
     except ImportError as exc:
         raise LiteError("lite mode needs Playwright, which is not installed", 'pip install "nightskill[lite]"') from exc
+    if lib := playwright_lacks():
+        raise LiteError(f"Playwright does not start here: {lib} is missing", "on Linux the browser needs some system packages: "
+                        f"`{system_packages('libatomic1' if 'atomic' in lib else '')}`")
     with sync_playwright() as p:
         return Path(p.chromium.executable_path).exists()
+
+
+def playwright_lacks() -> str:
+    """The system library that Playwright's own Node.js cannot find, "" when it starts. A bare container has no libatomic,
+    and Playwright only says "Connection closed while reading from the driver" then."""
+    import playwright
+
+    node = os.environ.get("PLAYWRIGHT_NODEJS_PATH") or str(Path(playwright.__file__).parent / "driver" / "node")
+    try:
+        res = subprocess.run([node, "--version"], capture_output=True, text=True, timeout=60)
+    except (OSError, subprocess.TimeoutExpired):
+        return ""  # Playwright says what it is
+    lib = re.search(r"error while loading shared libraries: ([^:\s]+)", res.stderr)
+    return lib[1] if lib else ""
+
+
+def system_packages(first: str = "") -> str:
+    """The command that installs what the browser needs on Linux, for a user or for root (a container has no sudo).
+    `first` is a package that Playwright's own installer needs before it can run."""
+    deps = shlex.join([sys.executable, "-m", "playwright", "install-deps", "chromium"])
+    sudo = "" if hasattr(os, "geteuid") and os.geteuid() == 0 else "sudo "
+    return (f"{sudo}apt-get update && {sudo}apt-get install -y {first} && " if first else "") + sudo + deps
 
 
 def ensure_chromium(console: Console) -> None:
@@ -301,7 +326,7 @@ def ensure_chromium(console: Console) -> None:
             raise LiteError("could not install Chromium", f"run `{shlex.join([sys.executable, *args])}` and try again")
     if why := chromium_problem():
         raise LiteError(f"Chromium does not start here: {why}", "on Linux it needs some system packages: "
-                        f"`sudo {shlex.join([sys.executable, '-m', 'playwright', 'install-deps', 'chromium'])}`")
+                        f"`{system_packages()}`")
 
 
 def chromium_problem() -> str:
