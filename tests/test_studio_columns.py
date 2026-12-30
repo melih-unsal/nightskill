@@ -166,3 +166,8 @@ def test_a_name_in_two_columns_goes_into_one_field(look, tmp_path) -> None:
     assert look("Name,Surname,Email\n" + rows, english) == ({"name": "Name + Surname", "mail": "Email"}, {})
     C.gone("t")
     assert look("Name,Surname,Email\n" + rows, {"name": ("Name", "Ada"), "last": ("Surname", "Park")}) == ({"name": "Name", "last": "Surname"}, {}), "two fields take two columns"
+
+
+def test_a_code_goes_to_the_field_that_was_taught_with_one_of_the_same_form() -> None:
+    names, rows = ["Invoice", "Customer", "Order"], [{"Invoice": "INV/2026/00032", "Customer": "Ada Park", "Order": "SO-12"}, {"Invoice": "INV/2026/00033", "Customer": "Bo Lee", "Order": "SO-13"}]
+    assert C.guess(_job({"search": ("Search", "INV/2026/00007"), "note": ("Memo", "Thank you")}), names, rows, {}) == {"search": "Invoice"}
