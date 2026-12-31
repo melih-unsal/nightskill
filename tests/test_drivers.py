@@ -911,3 +911,26 @@ def test_a_menu_item_with_a_mark_says_that_it_is_the_one_now(monkeypatch) -> Non
     assert item("check menu item", before=("checked",), always=()) == ""
     assert item("check menu item", "defunct", before=("checked",)) == ""
     assert item("menu item", "checked") == ""
+
+
+def test_a_box_with_a_short_text_is_a_button_of_an_electron_app(monkeypatch) -> None:
+    from nightskill.drivers import atspi as A
+
+    monkeypatch.setitem(sys.modules, "pyatspi", SimpleNamespace(STATE_EDITABLE="editable", DESKTOP_COORDS=0))
+
+    def node(role: str, name: str, w: int, h: int, *children, states: tuple[str, ...] = ()):  # noqa: ANN002, ANN202
+        place = SimpleNamespace(getExtents=lambda _kind: SimpleNamespace(x=0, y=0, width=w, height=h))
+        return SimpleNamespace(name=name, childCount=len(children), getChildAtIndex=lambda i: children[i], getRoleName=lambda: role,
+                               queryComponent=lambda: place, states=SimpleNamespace(contains=states.__contains__))
+
+    def button(box) -> str:  # noqa: ANN001
+        return A._plain_button(box, box.name, box.states)
+
+    # The sizes are the ones of Typora's find bar.
+    assert button(node("section", "", 54, 27, node("static", "All", 14, 18))) == "All"
+    assert button(node("section", "Whole Word", 24, 19, node("image", "", 20, 14))) == "Whole Word"
+    assert button(node("section", "", 24, 19, node("image", "", 20, 14))) == ""  # nothing to call it by
+    assert button(node("section", "", 28, 28, node("static", "\uf126", 11, 13))) == ""  # a sign of an icon font
+    assert button(node("section", "", 700, 26, node("static", "Faster search", 100, 23))) == ""  # a line of text
+    assert button(node("section", "", 46, 18, node("static", "Replace", 44, 18))) == ""  # no room around it: a text
+    assert button(node("section", "", 54, 27, node("static", "All", 14, 18), states=("editable",))) == ""
