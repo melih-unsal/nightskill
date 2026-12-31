@@ -631,7 +631,8 @@ def _act(action: dict[str, Any], wait: float | None = None) -> dict[str, Any]:
     # Pages that draw themselves after they load (single page apps) show a control a moment after the click
     # that opened them: a control not found yet is looked for again, for a few seconds.
     global _entered
-    deadline = time.monotonic() + (float(os.environ.get("NIGHTSKILL_FIND_WAIT", "6")) if wait is None else wait)
+    patience = float(os.environ.get("NIGHTSKILL_FIND_WAIT", "6")) if wait is None else wait
+    deadline, look = time.monotonic() + patience, time.monotonic() + min(1.2, patience)
     while True:
         was, _entered = _entered, _entered or action.get("kind") not in ("type", "focus", "scroll", "navigate", "wait")
         with _client() as c:
@@ -649,7 +650,27 @@ def _act(action: dict[str, Any], wait: float | None = None) -> dict[str, Any]:
             return res
         if not (action.get("selector") and "not found" in str(res.get("error"))) or time.monotonic() > deadline:
             raise ToolError(f"{action.get('kind')} failed: {res.get('error')}")
+        if time.monotonic() > look:
+            look = deadline + 1  # once
+            if _close_news():
+                deadline = time.monotonic() + patience
+                continue
         time.sleep(0.5)
+
+
+def _close_news() -> bool:
+    """Whether a window that only tells something was in front, and is closed now: PDF Studio Viewer lists no toolbar button
+    while its news is open, so the next step found nothing."""
+    try:
+        snap = snapshot()
+        front = snap.get("window_title") or ""
+        if snap.get("platform") == "web" or len(snap.get("windows") or []) < 2 or not only_tells(front):
+            return False
+        button = next(e for e in snap["elements"] if e.get("window") == front and "button" in e["role"] and e.get("name"))
+        with _client() as c:
+            return bool(c.post("/act", json=_this_one(button)).json().get("ok"))
+    except Exception:  # noqa: BLE001 - then it is not closed, and the step says what it did not find
+        return False
 
 
 # The question an app asks before it deletes ("Delete this task?" with Cancel and Yes, delete), answered with yes. A tool
@@ -917,7 +938,9 @@ def _read(step: dict[str, Any], params: dict[str, Any]) -> str:
     if source == "texts":
         text = " | ".join(snap.get("texts") or [])
         if snap.get("platform") != "web":  # a desktop table's cells are not in the texts: its rows follow them
-            text = "\n".join(x for x in [text, *(_grid_text(t) for t in snap.get("tables") or [])] if x)
+            marks = [f"{e['name']}: on" if "checked" in (e.get("states") or []) else e["name"] for e in snap.get("elements") or []
+                     if e.get("role") in ("radio menu item", "check menu item") and e.get("name")]  # the choices of an open menu
+            text = "\n".join(x for x in [text, " | ".join(marks), *(_grid_text(t) for t in snap.get("tables") or [])] if x)
         return text
     if source == "window":
         return snap.get("window_title", "")
@@ -2063,16 +2086,23 @@ def sets_at_once(window: str) -> bool:
     return bool(fields) and not any("button" in e["role"] and _WAITS.match((e.get("name") or "").strip()) for e in controls)
 
 
+_WRONG_WORDS = re.compile(r"\b(error|failed|failure|couldn'?t|could not|cannot|can'?t|unable to|went wrong|warning)\b", re.I)
+_NOT_AGAIN = re.compile(r"(don'?t|do not|never) (show|display|tell|remind)|show (this )?(again|at start)", re.I)
+
+
 def only_tells(window: str) -> bool:
     """Whether a window that is still open only says something: its one button is Close, and it has nothing to fill in or
     choose (the news after a match in Bygfoot). The tool is done and closes it. An OK alone may be an error's."""
     try:
-        controls = [e for e in snapshot().get("elements", []) if e.get("window") == window]
+        snap = snapshot()
+        controls, texts = [e for e in snap.get("elements", []) if e.get("window") == window], [str(t) for t in snap.get("texts") or []]
     except Exception:  # noqa: BLE001 - then it counts as one that waits
         return False
     buttons = [(e.get("name") or "").strip().lstrip("_").lower() for e in controls if "button" in e["role"]]
     asks = [e for e in controls if e["role"] in (*_VALUE_ROLES, "check box", "checkbox", "radio button", "radio", "slider")
             and "editable" in (e.get("states") or ["editable"])]
+    if set(buttons) == {"ok"} and asks and all("check" in e["role"] and _NOT_AGAIN.search(e.get("name") or "") for e in asks):
+        return not _WRONG_WORDS.search(" ".join([window, *texts]))  # an OK beside "Don't show again": an advertisement, a tip
     return set(buttons) == {"close"} and not asks
 
 
@@ -2434,6 +2464,37 @@ def read_before(app: dict[str, Any], spec: dict[str, Any], params: dict[str, Any
         return _read(reads[-1], params)
     except Exception:  # noqa: BLE001 - the control appears only after the tool acts
         return None
+
+
+def _pieces(said: str) -> list[str]:
+    """An answer in its rows, lines and texts."""
+    try:
+        data = json.loads(said)
+    except ValueError:
+        return [x.strip() for x in re.split(r"\n| \| ", said)]
+    if isinstance(data, dict) and len(data) == 1:
+        data = next(iter(data.values()))
+    if isinstance(data, dict):
+        return [f"{k}: {v}" for k, v in data.items()]
+    return [_json(x) if isinstance(x, (dict, list)) else str(x) for x in data] if isinstance(data, list) else [said]
+
+
+def newly_said(before: str, after: str, expected: str) -> bool:
+    """Whether what a test expects is in a part of the answer that the tool brought about. It may have been on the screen
+    before, somewhere else: two players that changed places are both in the table all the time, in other rows."""
+    want = " ".join(expected.split()).lower()
+    if want not in " ".join(before.split()).lower():
+        return True
+    import difflib
+
+    old, new = _pieces(before), _pieces(after)
+    span = len(_pieces(expected))
+    for op, _, _, start, end in difflib.SequenceMatcher(None, old, new, autojunk=False).get_opcodes():
+        if op in ("insert", "replace") and any(
+                want in " ".join(sep.join(new[i:i + span]).split()).lower()
+                for i in range(max(0, start - span + 1), end) for sep in (" | ", " ")):
+            return True
+    return False
 
 
 def _shot() -> bytes | None:

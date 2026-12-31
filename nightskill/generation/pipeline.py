@@ -32,7 +32,7 @@ from nightskill.generation.specs import (QUERY_ROLES, SEARCH_NAME, CodegenOutput
                                          fix_row_names, fix_table_reads, grounding_problem, mark_untested, name_the_contact,
                                          simplify_batch,
                                          seen_controls, repeats_other_tool, same_steps, setup_problem,
-                                         add_contrast, expect_new_words, ground_options, seen_toggles, validate_spec)
+                                         add_contrast, expect_new_words, fix_reads, ground_options, seen_toggles, validate_spec)
 from nightskill.drivers.base import account_mode
 from nightskill.generation.testing import claude_e2e, e2e_case, removed_rows, run_pytest, step_traces, trace_file
 from nightskill.log import get_logger
@@ -503,7 +503,7 @@ def _test_fix_notes(failing: list[ToolSpec], ran: dict[str, Any], results: list[
         label = [n for n in names if any(f"got {n!r}" in (v or {}).get("message", "") for v in ran.values())]
         hint = f"\n  The read returned {label[0]!r}, the name of a control: the result is not in that control." if label else ""
         mine = " ".join((ran.get(f"test_{t.name}_{i}") or {}).get("message", "") for i in range(1, len(t.tests) + 1))
-        if "got 'unchecked'" in mine and any(st.state for st in t.steps):
+        if "got 'unchecked'" in mine and any(st.state or st.source == "state" for st in t.steps):
             hint += ("\n  The button stayed 'unchecked' after the click: it shows no checked state, so read its effect "
                      "where it shows instead (a cell, a menu item, a dialog field), or what the click opened.")
         hint += "".join(f"\n  {h}" for key, h in (routes or {}).items() if f"page: {key}" in mine or f"screen: {key}" in mine)
@@ -997,6 +997,7 @@ async def generate_for_run(run_id: str, app_name: str, only: list[str] | None = 
         # pass, so what a run learns adds up night after night instead of being written again from scratch.
         for t in await _previous_verified(app_name):
             if not web:
+                fix_reads(t)
                 expect_new_words(t)
             twin = {same_steps(t)}
             candidates = [c for c in candidates if c.name != t.name and same_steps(c) not in twin] + [annotate(t, flagged)]
@@ -1275,7 +1276,8 @@ async def generate_for_run(run_id: str, app_name: str, only: list[str] | None = 
                 failing = reads_first([t for t in pending if status[t.name] == "failed"])  # read tools fixed first
                 for t in failing:
                     if "got 'unchecked'" in reasons.get(t.name, ""):
-                        stateless.update((st.role, st.name) for st in t.steps if st.state)
+                        stateless.update((st.role, st.name) for st in t.steps if (st.state or st.source == "state")
+                                         and st.role not in ("radio menu item", "check menu item", "check box", "radio button"))
                 # A form tool is written from what the app was seen to do: a model has nothing better to go by.
                 failing = [t for t in failing if not t.form]
                 if not failing or round_ == fix_rounds:
@@ -1339,8 +1341,21 @@ async def generate_for_run(run_id: str, app_name: str, only: list[str] | None = 
                 fixed_by_test += [f.name for f in fixed if f.name not in fixed_by_test]
                 fixed_names = {f.name for f in fixed}
                 pending = fixed + [t for t in candidates if waiting.get(t.name) in fixed_names and t.name not in fixed_names]
+            def fail_with_setup() -> None:
+                """A test whose setup tool failed proves nothing about the tool itself. Until nothing changes: a tool that
+                fails so may be the setup of another one."""
+                found = True
+                while found:
+                    found = False
+                    for t in candidates:
+                        broken = [n for n in called_by_tests(t) if n not in kept and status.get(n) != "verified"]
+                        if status.get(t.name) == "verified" and broken:
+                            status[t.name], found = "failed", True
+                            reasons[t.name] = f"its test setup or check uses {', '.join(broken)}, which failed"
+
             # Once can be luck: every test runs again on another fresh start, with no model. A site has no fresh copy, and
             # its tests would add their records a second time, so a web app's tests run once.
+            fail_with_setup()
             passed = [t for t in candidates if status.get(t.name) == "verified" and t.name not in kept]
             if passed and app.get("kind") != "web":
                 await emit(run_id, "generation", {"phase": "confirming", "tools": [t.name for t in passed]})
@@ -1354,13 +1369,7 @@ async def generate_for_run(run_id: str, app_name: str, only: list[str] | None = 
                         why = next((v["message"] for v in mine.values() if not v["passed"]), general.get("message", "test did not run"))
                         status[t.name] = "failed"
                         reasons[t.name] = f"its test passed once and failed the second time: {why}"[:600]
-            # A test whose setup tool failed proves nothing about the tool itself.
-            for t in candidates:
-                needs = called_by_tests(t)
-                broken = [n for n in needs if n not in kept and status.get(n) != "verified"]
-                if status[t.name] == "verified" and broken:
-                    status[t.name] = "failed"
-                    reasons[t.name] = f"its test setup or check uses {', '.join(broken)}, which failed"
+            fail_with_setup()
             new_verified = [t for t in candidates if status[t.name] == "verified"]
             for t in new_verified:
                 if t.capability:

@@ -16,7 +16,7 @@ from typing import Any
 
 APP_NAME = re.compile(r"[A-Za-z0-9][A-Za-z0-9_.-]{0,63}")
 IMPORTS = {"__future__", "asyncio", "json", "sys", "pathlib", "typing", "pytest", "fastmcp", "ns_runtime", "server"}
-RUNTIME = {"call_tool", "run_tool", "reset_app", "read_before", "note_removed", "rows_now", "picture", "drew", "refused_twice",
+RUNTIME = {"call_tool", "run_tool", "reset_app", "read_before", "note_removed", "rows_now", "picture", "drew", "newly_said", "refused_twice",
            "CHECK_FAILED", "REFUSED"}
 CALLS = {"FastMCP", "Client", "Path", "str", "float", "abs", "bool", "len", "any", "set", "next", "iter", "isinstance",
          "AssertionError", "said", "records", "leaked", "check", "values"}
