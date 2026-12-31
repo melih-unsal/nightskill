@@ -481,6 +481,26 @@ def test_a_question_that_was_cancelled_is_told_with_its_words(app, monkeypatch) 
     assert "Week 11" not in told and "relearn" not in told and told.endswith("Settle what it asks about, then call the tool again.")
 
 
+def test_boxes_that_only_tell_something_are_closed_one_after_the_other_and_told(app) -> None:
+    says = ["Ann's contract expires in 1 year.", "Bo's contract expires in 1 year.", "Cem will be too old for the academy soon.",
+            "Dee's contract expires in 1 year.", "Eva's contract expires in 1 year."]
+    app.controls = [{"role": "push button", "name": "Play"}]
+    app.texts = ["Week 16"]
+
+    def show(fake: FakeApp, n: int) -> None:
+        fake.texts = ["Week 16", *says[n:n + 1]]
+        fake.windows = ["photo - Paint", *(["Erm..."] if n < len(says) else [])]
+        fake.front = fake.windows[-1]
+        fake.controls = [{"role": "push button", "name": "Close" if n < len(says) else "Play"}]
+        fake.n = n
+    app.on_click = lambda fake, action: show(fake, 0 if action["selector"]["name"] == "Play" else fake.n + 1)
+    spec = {"name": "paint_play", "params": [], "steps": [{"op": "click", "role": "push button", "name": "Play"},
+                                                          {"op": "read", "source": "window"}]}
+    out = rt.run_tool(APP, spec, {})
+    assert app.windows == ["photo - Paint"] and "The app also said: " + " ".join(says) in out
+    assert not [a for a in app.actions if a["kind"] == "key"]
+
+
 def test_items_of_a_drawn_list_are_read_beside_a_table(app, monkeypatch) -> None:
     snap = {"windows": ["w"], "window_title": "w", "texts": [], "tables": [
                 {"headers": ["Name", "Price"], "rows": [["Armchair", "199"]]}],
