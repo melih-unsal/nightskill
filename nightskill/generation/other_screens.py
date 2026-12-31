@@ -1,0 +1,101 @@
+"""Every generated test starts the app anew, but an agent calls a tool on the screen the last tool left. In a football manager
+a click on a player picks them for the line-up, and while the transfer list is on the screen the same click puts them up for
+sale. So the tools that click rows are tested again on the screens the reading tools of the same app leave (a read changes no
+data, so the same answer is right). A tool that fails there first goes to a screen it works from, by the steps of the tool that
+shows that screen. No model is asked.
+"""
+
+from __future__ import annotations
+
+from collections.abc import Awaitable, Callable
+from typing import Any
+
+from nightskill.agents.catalog import ITEM_ROLES
+from nightskill.generation.specs import Step, ToolSpec, test_args
+
+CLICKS = ("click", "double_click", "select")
+MAX_SCREENS = 6
+MAX_WAYS = 3
+
+Results = dict[str, dict[str, Any]]
+Run = Callable[[list[str], dict[str, Any] | None], Awaitable[tuple[Results, dict[str, list[dict[str, Any]]]]]]
+
+
+def clicks_rows(spec: ToolSpec) -> bool:
+    return any(st.op in CLICKS and st.role in ITEM_ROLES for st in spec.steps)
+
+
+def way_to(spec: ToolSpec) -> list[Step]:
+    """The steps that bring up the screen a tool reads, without its reads."""
+    return [st for st in spec.steps if st.op != "read"]
+
+
+def screens(tools: list[ToolSpec], reads: Callable[[str], bool]) -> list[ToolSpec]:
+    """The reading tools that take the app to another screen, without arguments and without a click on a row."""
+    return [t for t in tools if reads(t.name) and not t.params and not t.destructive and not clicks_rows(t)
+            and any(st.op in CLICKS for st in t.steps)][:MAX_SCREENS]
+
+
+def after(spec: ToolSpec) -> dict[str, Any]:
+    """What a test does before it starts, for NIGHTSKILL_TEST_AFTER."""
+    return {"steps": [st.model_dump() for st in spec.steps], "params": test_args(spec, spec.tests[0]) if spec.tests else {}}
+
+
+def windows_left(calls: list[dict[str, Any]], tool: str) -> set[str]:
+    """The windows on the screen when the first call of a tool ended."""
+    seen = next((c.get("seen") or [] for c in calls if c.get("tool") == tool), [])
+    return {w.strip() for w in seen[-1].get("windows") or []} if seen else set()
+
+
+def own_tests(tool: str, names: Any) -> list[str]:
+    return [n for n in names if n.startswith(f"test_{tool}_") and n[len(f"test_{tool}_"):].isdigit()]
+
+
+async def settle(tools: list[ToolSpec], reads: Callable[[str], bool], run: Run) -> dict[str, str]:
+    """Tests the tools that click rows after each reading tool and mends their steps. `run(names, after)` renders the server of
+    these specs and runs the tests of `names`. Returns why a tool cannot be used from every screen: {} when all can."""
+    rows, views = [t for t in tools if clicks_rows(t)], screens(tools, reads)
+    if not rows or not views:
+        return {}
+    normal, traces = await run([t.name for t in rows], None)
+    left = {n: windows_left(traces.get(n, []), t.name) for t in rows for n in own_tests(t.name, normal)}
+
+    async def problems(names: list[str], view: ToolSpec | None) -> dict[str, str]:
+        ran, calls = await run(names, after(view) if view else None)
+        out: dict[str, str] = {}
+        for tool in names:
+            mine = own_tests(tool, ran)
+            if not mine:
+                out[tool] = "its test did not run"
+            for n in mine:
+                gone = left.get(n, set()) - windows_left(calls.get(n, []), tool)
+                if not ran[n]["passed"]:
+                    out[tool] = ran[n]["message"][:300]
+                elif gone and calls.get(n):
+                    out[tool] = f"the window {sorted(gone)[0]!r} did not open"
+        return out
+
+    # A test that fails on a fresh start now is no news about other screens.
+    rows = [t for t in rows if (mine := own_tests(t.name, normal)) and all(normal[n]["passed"] for n in mine)]
+    bad: dict[str, dict[str, str]] = {t.name: {} for t in rows}
+    for view in views:
+        for tool, why in (await problems([t.name for t in rows], view)).items():
+            bad[tool][view.name] = why
+    lost: dict[str, str] = {}
+    for t in rows:
+        if not bad[t.name]:
+            continue
+        steps, wrong = t.steps, [v for v in views if v.name in bad[t.name]]
+        ways = [[Step(op="key", keys="Escape")], *sorted((way_to(v) for v in views if v.name not in bad[t.name]), key=len)[:MAX_WAYS]]
+        for way in ways:
+            t.steps = [*[st.model_copy() for st in way], *steps]
+            for view in [*wrong, None]:
+                if await problems([t.name], view):
+                    break
+            else:
+                break
+        else:
+            t.steps = steps
+            name, why = next(iter(bad[t.name].items()))
+            lost[t.name] = f"it works on a fresh start and not on the screen {name} leaves: {why}"
+    return lost

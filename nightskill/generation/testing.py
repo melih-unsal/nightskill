@@ -90,9 +90,10 @@ def time_for(server_dir: Path, only: list[str] | None = None) -> float:
 
 async def run_pytest(server_dir: Path, sandbox_url: str, timeout: float | None = None,
                      on_test: Callable[[str], Awaitable[None]] | None = None,
-                     only: list[str] | None = None) -> dict[str, dict[str, Any]]:
+                     only: list[str] | None = None, after: dict[str, Any] | None = None) -> dict[str, dict[str, Any]]:
     """Returns {test_name: {"passed": bool, "message": str}}. `on_test(name)` is awaited when a test starts.
-    `only` runs just the tests of these tools (after a fix, the others need not run again)."""
+    `only` runs just the tests of these tools (after a fix, the others need not run again). `after` is what each test does
+    with the app before it starts (generation/other_screens.py)."""
     from nightskill.generation.pytest_progress import MARKER
 
     timeout = timeout or time_for(server_dir, only)
@@ -102,7 +103,8 @@ async def run_pytest(server_dir: Path, sandbox_url: str, timeout: float | None =
         env = {**os.environ, "NIGHTSKILL_SANDBOX_URL": sandbox_url, "PYTHONDONTWRITEBYTECODE": "1",
                "PYTHONUNBUFFERED": "1", "NIGHTSKILL_DIRECT": "0",  # the tests are about the screen, which every tool can go back to
                "NIGHTSKILL_EFFECTS_FILE": str(effects_file(server_dir)),
-               "NIGHTSKILL_TRACE_FILE": str(trace_file(server_dir))}
+               "NIGHTSKILL_TRACE_FILE": str(trace_file(server_dir)),
+               "NIGHTSKILL_TEST_AFTER": json.dumps(after) if after else ""}
         proc = await asyncio.create_subprocess_exec(
             sys.executable, "-m", "pytest", "-q", "-p", "no:cacheprovider", "-p", "nightskill.generation.pytest_progress",
             f"--junitxml={junit}", str(tests), *(["-k", " or ".join(f"test_{n}_{i}" for n in only for i in (1, 2))] if only else []),

@@ -18,6 +18,7 @@ Environment:
                              folder of the nightskill checkout this server was generated in)
     NIGHTSKILL_BROWSER_SESSIONS=0   open web apps without the saved login
     NIGHTSKILL_EFFECTS_FILE  where generated tests note a tool that made rows disappear (set by nightskill)
+    NIGHTSKILL_TEST_AFTER    the steps a generated test runs before it starts (set by nightskill)
     NIGHTSKILL_TRACE_FILE    where generated tests note what each step of a call did (set by nightskill)
     NIGHTSKILL_POLICY_FILE   the policy that decides which tools run, which never
                              run (default: policy.json next to this file; see `nightskill policy`)
@@ -447,6 +448,9 @@ def sign_in(app: dict[str, Any]) -> bool:
 
 def reset_app(app: dict[str, Any]) -> None:
     launch(app, force=True)
+    if first := os.environ.get("NIGHTSKILL_TEST_AFTER"):  # a test that starts on the screen another tool leaves
+        data = json.loads(first)
+        run_steps(data["steps"], data["params"])
 
 
 def close_app(app: dict[str, Any]) -> bool:
