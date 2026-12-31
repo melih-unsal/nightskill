@@ -117,6 +117,9 @@ about how to do them. What it could not learn at first was fixed in nightskill i
 - **A description promises only what the test saw.** The game's command "Rearrange team" was described as "the best line-up". It only puts the players in order, and an agent that
   believed it left better players on the bench. Now the descriptions of the tools that act are read once more, next to what changed in their tests.
 - **Rows keep the number the app gives them**, so an agent sees who starts and who sits on the bench. When a value was entered and nothing on the screen followed, the answer says so.
+- **A refused value is not reported as done.** The game takes back a new formation while a banned player starts, and the answer read "442 -> 433". Now it also says that the line-up is
+  the same as before, when other rows of the screen changed, too.
+- **A tool that swaps two rows is not marked as read-only.** It was, so its answer kept quiet about what the swap changed, and a client could have run it without asking.
 - **Saving is proved on the disk.** Ctrl+S shows nothing on the screen. A tool that saves the file the app was started with now looks at the file and says that it was written.
 - **A message in front of the app is told, not hidden.** "Element not found" was all an agent heard when a file opened with a warning. Now it hears the warning. An app whose first window
   is such a message is found, too.
