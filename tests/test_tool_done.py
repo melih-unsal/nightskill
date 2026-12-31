@@ -5,7 +5,9 @@ that picked "LoHalo" once still finds the box the next time (GIMP's Scale Image 
 from __future__ import annotations
 
 import socket
+import sys
 from pathlib import Path
+from types import SimpleNamespace
 from typing import Any
 
 import pytest
@@ -505,7 +507,7 @@ def _asks_after(fake: FakeApp, question: list[str]) -> dict[str, Any]:
 def test_an_agent_answers_the_question_an_app_asks(app, monkeypatch) -> None:
     """A club accepted the offer and the game asked "Do you still want to buy the player?". The tool cancelled it each time, no
     tool could say yes, and the season stood still."""
-    monkeypatch.setattr(rt, "_answer_tool", lambda: "paint_answer_question")
+    monkeypatch.setitem(sys.modules, "server", SimpleNamespace(APP=APP, paint_answer_question=None))
     broken = []
     monkeypatch.setattr(rt, "record_failure", lambda *a: broken.append(a))
     question = ["Do you still want to buy the player?"]
@@ -519,6 +521,13 @@ def test_an_agent_answers_the_question_an_app_asks(app, monkeypatch) -> None:
     assert "Money 10" in answer["result"] and app.windows == ["photo - Paint"]
     with pytest.raises(rt.ToolError, match="did not end with a question"):
         rt.answer_question(APP, "Yes")
+
+
+def test_the_answer_tool_of_another_app_is_not_named(app, monkeypatch) -> None:
+    monkeypatch.setitem(sys.modules, "server", SimpleNamespace(APP={"name": "calculator"}, calculator_answer_question=None))
+    with pytest.raises(rt.ToolError) as failed:
+        rt.call_tool(APP, _asks_after(app, ["Do you still want to buy the player?"]), {})
+    assert "answer_question" not in str(failed.value) and "Settle what it asks about" in str(failed.value)
 
 
 def test_a_question_that_changed_is_not_answered(app, monkeypatch) -> None:
