@@ -75,6 +75,7 @@ class Shown:
     after: str = ""
     shot: bytes = b""
     was_shot: bytes = b""  # the picture before the action
+    column: str = ""  # a cell of a table where a click chooses one: its column
 
     def drew(self, last: Shown | None = None) -> bool:
         """Whether the picture changed from before this action to after `last` (this one): a turned shape or a page on its
@@ -376,7 +377,7 @@ def build(app: str, notes: Notes, shown: list[Shown], skip: set[int], source: st
         if name != s.name and s.role in {*ENTRY_ROLES, *ROW_ROLES}:
             # An entry is named after all it shows ("Cheque account 66,93 €"): the input alone finds it, whatever it holds.
             only = re.findall(r"\{\w+\}", name or "")
-            name = only[0] if len(only) == 1 else name
+            name = only[0] if len(only) == 1 and not s.column else name
         # A name that holds an argument finds the control of that row; a selector would always find the shown one.
         after_it = next((k for m, k in kept if m > n), None)
         any_row = s.op == "click" and s.role in ROW_ROLES and after_it is not None and after_it.op == "key" and \
@@ -905,16 +906,31 @@ class Lesson:
         if el is not None and el.role == "table row" and firsts.count(el.attrs.get("first")) == 1:
             # A row is called by what a person calls it: "Cheque account", not "Cheque account 66,93 €".
             name, same = el.attrs["first"], [f for f in firsts if f]
+        if el is not None and el.role == "table row":
+            name, same = self.called(el, alike) or (name, same)
         if action == "select" and el is not None:
             same = [o.strip() for o in re.split(r"\s*\|\s*", el.attrs.get("options", "")) if o.strip()]
         self.shown.append(Shown(op=action, role=el.role if el else None, name=name,
                                 css=(el.attrs.get("css") or _which_link(el, before.get("elements") or [])) if el else None,
                                 text=text or None, keys=keys or None, why=why.strip(),
                                 changed=changed[:12], others=list(dict.fromkeys(same))[:400], before=was,
-                                after=signature(self.raw), shot=self.picture(), was_shot=pictured))
+                                after=signature(self.raw), shot=self.picture(), was_shot=pictured,
+                                column=(el.attrs.get("column") or "") if el else ""))
         if changed:
             return "; ".join(changed)[:600]
         return "the screen is the same as before" if self.shown[-1].after == was else "the screen changed"
+
+    def called(self, el: Any, rows: list[dict[str, Any]]) -> tuple[str, list[str]] | None:
+        """(the cell of a row that the task names or that was typed to find it, the same cell of the other rows): a part is
+        picked by its number, not by its maker, who makes a hundred of them. None when the task names no cell."""
+        cells = (el.attrs.get("cells") or "").split("\n")
+        told = [self.task, *(s.text for s in self.shown if s.op == "type" and s.text)]
+        at = next((n for n, c in enumerate(cells) if len(c) >= MIN_VALUE and any(_within(c, t) for t in told)), None)
+        if at is None:
+            return None
+        others = [((r.get("attrs") or {}).get("cells") or "").split("\n") for r in rows]
+        same = [o[at] for o in others if len(o) > at and o[at]]
+        return (cells[at], same) if same.count(cells[at]) <= 1 else None
 
     def without_typed(self, el: Any) -> Any:
         """The control without the words that were typed in this lesson: "Mark Buy milk as done" buys nothing."""
