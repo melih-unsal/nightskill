@@ -46,7 +46,7 @@ but costs fitness and brings injuries and cards. Players can be bought from the 
 Rules: never start a new game, load a game or quit. Never save. There is no way back after a result.
 Before every decision that changes something, call `decide` with the decision and one sentence of reasoning. Playing the week
 without a change is a decision too. When you learned something that helps you in the weeks to come, call `write_notes`: you
-start every week with an empty memory, your notes and your last decisions."""
+start every week with an empty memory, your notes, your last decisions and the answer to your last call."""
 
 OWN = [
     {"name": "decide", "description": "Write down a decision before you carry it out.", "input_schema": {
@@ -172,7 +172,7 @@ async def play(args: argparse.Namespace) -> None:
     price = PRICE[args.model]
 
     spent = 0.0
-    notes, decided, why_end, last_table, stuck, forgiven, owed = "", [], "", None, 0, 0, True
+    notes, decided, last_answer, why_end, last_table, stuck, forgiven, owed = "", [], "", "", None, 0, 0, True
 
     def record() -> None:
         """The table of the week that has begun, as soon as the game shows no question."""
@@ -197,6 +197,7 @@ async def play(args: argparse.Namespace) -> None:
                 here = now
                 brief = (f"It is season {now[0]}, week {now[1]}, round {now[2]}.\n\nYour notes:\n{notes or '(none yet)'}\n\nYour last decisions:\n"
                          + ("\n".join(f"- week {d['week']}: {d['decision']} ({d['reason']})" for d in decided[-8:]) or "(none yet)")
+                         + (f"\n\nThe answer to your last call, which ended the round before:\n{last_answer}" if last_answer else "")
                          + "\n\nManage the club for this round, then play the next week.")
                 messages: list[dict[str, Any]] = [{"role": "user", "content": brief}]
                 for step in range(args.steps):
@@ -243,6 +244,10 @@ async def play(args: argparse.Namespace) -> None:
                                 content = content or "OK"
                             except Exception as exc:  # noqa: BLE001 - the model hears it, as with any MCP client
                                 bad, content = True, str(exc)[:1500]
+                        if b.name not in ("decide", "write_notes"):
+                            # The week ends with this call, and the next one starts with an empty memory: the result of the
+                            # match and what the club said to an offer stand in this answer and nowhere else.
+                            last_answer = "\n".join([content] if isinstance(content, str) else [c["text"] for c in content if c["type"] == "text"])[:4000]
                         write("steps", t=t, week=here, step=step, tool=b.name, input=b.input, error=bad, text=said,
                               answer=content if isinstance(content, str) else [c.get("text", "(image)")[:3000] for c in content])
                         said = ""
