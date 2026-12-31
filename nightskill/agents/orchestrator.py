@@ -111,6 +111,7 @@ class HomeLook(BaseModel):
     document: str = Field("", description="What people keep their work in here, as a file they save and open again, in one or two "
                           "words: 'notebook', 'password database', 'drawing'; '' for an app without such files (a calculator, "
                           "a game, a clock)")
+    ending: str = Field("", description="With `document`: the ending of such a file, with its dot: '.kdbx', '.ods'")
     example: str = Field("", description="With `document`: what a small example of it holds, so that every menu has something to "
                          "work on, in one sentence: 'two notes, one below the other, each with a line of text'")
 
@@ -371,7 +372,7 @@ async def make_working_file(run_id: str, app_spec: dict[str, Any], home: HomeLoo
         async with get_pool().acquire(run_id=run_id, agent_id="working", platform=app_platform(app_spec)) as (slot, _):
             made = await working_file.make(app_spec, home.document.strip(), home.example.strip(), slot.api_url, Path(folder),
                                            Ask(working_file.MAX_USD), say=say,
-                                           how=working_file.how_lines(brief.targets) if brief else "")
+                                           how=working_file.how_lines(brief.targets) if brief else "", ending=home.ending)
     except control.StopRequested:
         raise
     except Exception as exc:  # noqa: BLE001 - without it the app is learned as it opens
@@ -863,7 +864,7 @@ async def plan(state: RunState, config: RunnableConfig) -> dict[str, Any]:
         caps_count=len(untried), caps_open="\n".join(f"- {capcat.describe(c, with_route=False)}" for c in untried[:25]),
         brief=state.get("brief") or "", home=state.get("home") or "", targets=wanted, unreached=unreached,
         reached=reached, account=account_mode(), support=[t for t in wanted if t in (state.get("support") or [])],
-        samples=samples.describe() if app.get("kind") != "web" else "",
+        samples=samples.describe(app["name"]) if app.get("kind") != "web" else "",
     )
     _, parsed = await invoke(
         CallContext(role="orchestrator", run_id=run_id, agent_id="orchestrator", tags=["plan"]),

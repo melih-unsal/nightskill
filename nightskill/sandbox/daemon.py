@@ -299,12 +299,12 @@ def create_app(slot: int, web_only: bool = False) -> FastAPI:
         async with lock:
             return await asyncio.to_thread(la.probe, body.launch, body.timeout)
 
-    async def fresh_samples() -> None:
+    async def fresh_samples(app: dict[str, Any]) -> None:
         """The files the app opens while it is learned and tested (samples.py), as new: a photo, a text file."""
         try:
             from nightskill import samples
 
-            await asyncio.to_thread(samples.ensure)
+            await asyncio.to_thread(samples.ensure, app.get("name") or "")
         except Exception:  # noqa: BLE001, S110 - an app that opens no file does not need them
             pass
 
@@ -361,7 +361,7 @@ def create_app(slot: int, web_only: bool = False) -> FastAPI:
                 drv.app = body.app
                 return {"ok": True, "app": body.app.get("name"), "kept": True}
             if body.app.get("kind") != "web":
-                await fresh_samples()
+                await fresh_samples(body.app)
             if body.app.get("kind") == "web":
                 if body.keep:
                     await drv.launch(body.app, keep=True)
@@ -395,7 +395,7 @@ def create_app(slot: int, web_only: bool = False) -> FastAPI:
     async def reset(body: ResetBody) -> dict[str, Any]:
         async with lock:
             if state["app"] and state["app"].get("kind") != "web":
-                await fresh_samples()
+                await fresh_samples(state["app"])
                 app = await asyncio.to_thread(with_working_file, state["app"])
                 driver().app = app
                 await driver().reset(hard=body.hard)

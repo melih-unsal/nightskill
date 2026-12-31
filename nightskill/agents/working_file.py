@@ -32,6 +32,7 @@ MAX_BYTES = 20_000_000
 class Working(BaseModel):
     name: str  # the file's name, with the ending the app gave it
     holds: list[str] = []  # what was typed into it
+    in_view: bool = True  # whether that is on the first screen when the app opens with it
 
 
 def simple_launch(app: dict[str, Any]) -> bool:
@@ -74,9 +75,15 @@ def saved_file(home: Path, since: float) -> Path | None:
     return max(found, key=lambda p: (p.name.startswith(samples.EXAMPLE), p.stat().st_mtime), default=None)
 
 
+def file_name(ending: str) -> str:
+    """Some apps add the ending of their files on their own, and some then no longer know the file by its name."""
+    return samples.EXAMPLE + (ending.strip().lower() if re.fullmatch(r"\.[A-Za-z0-9]{1,8}", ending.strip()) else "")
+
+
 def task_text(document: str, example: str, path: Path) -> str:
     return (f"Make a small example {document} with content, and save it. Create it as a new file if the app starts without one. "
-            f"Put in: {example or 'two or three items, each with a name and some text'}. Name what you add 'Example one', "
+            f"Put in: {example or 'two or three items, each with a name and some text'}. Put it where the file opens, in no group, folder or "
+            f"page of its own unless there is no other way, so that it is in view when the file is opened again. Name what you add 'Example one', "
             f"'Example two' and so on; it need not be exact. If a password is asked for, use {samples.PASSWORD} each time, and accept the suggested "
             f"settings. Put the content in first and save it last (some apps refuse to save an empty one), with the full path {path} (keep the ending the app adds), and do not close it. "
             "It is done when the content is there and the file with it is on the disk: that is said after the action that saved "
@@ -96,7 +103,7 @@ def shows(text: str, holds: list[str], name: str) -> bool:
     return any(h.lower() in low for h in holds) or Path(name).stem.lower() in low
 
 
-async def make(app: dict[str, Any], document: str, example: str, api_url: str, home: Path, ask: Any, *, how: str = "",
+async def make(app: dict[str, Any], document: str, example: str, api_url: str, home: Path, ask: Any, *, how: str = "", ending: str = "",
                say: Callable[[str], None] = lambda _m: None) -> Working | None:
     """Makes the file on the desktop at `api_url`, whose home folder is `home`, and keeps it for the runs of this app.
     None when the app would not save one, or does not show it when it is opened with it: then it is learned as it opens."""
@@ -106,7 +113,7 @@ async def make(app: dict[str, Any], document: str, example: str, api_url: str, h
     folder = home / samples.WORKING
     shutil.rmtree(folder, ignore_errors=True)
     folder.mkdir(parents=True)
-    lesson = Lesson(dict(app), task_text(document, example, folder / samples.EXAMPLE), home)
+    lesson = Lesson(dict(app), task_text(document, example, folder / file_name(ending)), home)
     lesson.dummy = samples.PASSWORD
     started, told = time.time(), [""]
 
@@ -146,6 +153,7 @@ async def make(app: dict[str, Any], document: str, example: str, api_url: str, h
             snap = await driver.snapshot()
             text = "\n".join([*snap.windows, *snap.texts, *(f"{e.name} {e.value or ''}" for e in snap.elements)])
             if shows(text, made.holds, made.name):
+                made.in_view = any(h.lower() in text.lower() for h in made.holds)
                 say(f"the app opens with {made.name} from now on")
                 return made
             await asyncio.sleep(0.5)
@@ -161,5 +169,6 @@ async def make(app: dict[str, Any], document: str, example: str, api_url: str, h
 def note(w: Working) -> str:
     """What the planner and the explorers are told instead of "first create a document"."""
     inside = "; ".join(repr(h[:40]) for h in w.holds[:6])
+    away = "" if w.in_view or not w.holds else " It is not on the first screen: open the group, folder or page it is in first."
     return (f"The app opens with an example file, {w.name}" + (f", that holds {inside}" if inside else "")
-            + ". It is a scratch copy, as new at every start: work in it, change it and delete from it freely.")
+            + "." + away + " It is a scratch copy, as new at every start: work in it, change it and delete from it freely.")

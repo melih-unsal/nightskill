@@ -94,7 +94,7 @@ def photo() -> bytes:
     return buf.getvalue()
 
 
-def ensure() -> Path:
+def ensure(app: str = "") -> Path:
     """Writes the sample files when they are missing or changed (an export over the photo), removes everything else
     in the folder, and returns it. A file an earlier test exported would make the next export ask "Replace?", and
     the tool that never saw that question would stop at it. The second private desktop of a run removes nothing: the
@@ -102,6 +102,8 @@ def ensure() -> Path:
     d = samples_dir()
     d.mkdir(parents=True, exist_ok=True)
     want = {PHOTO: photo(), NOTES: NOTES_TEXT.encode()}
+    if own := working_file(app):
+        want[own.name] = own.read_bytes()
     for p in d.iterdir():
         if p.name not in want and not os.environ.get("NIGHTSKILL_SECOND_DESKTOP"):
             shutil.rmtree(p, ignore_errors=True) if p.is_dir() and not p.is_symlink() else p.unlink(missing_ok=True)
@@ -112,10 +114,12 @@ def ensure() -> Path:
     return d
 
 
-def describe() -> str:
+def describe(app: str = "") -> str:
     """The sample files for a prompt: where they are and what they hold."""
     d = samples_dir()
     w, h = PHOTO_SIZE
     return (f"- {d / PHOTO}: a {w}x{h} PNG picture (a sky, a yellow sun, a green hill, a red house)\n"
             f"- {d / NOTES}: a short text file (a shopping list)\n"
+            + (f"- {d / own.name}: a file of this app, the same as the one it opens with: use it to open, import or merge one"
+               + (f" (its password: {PASSWORD})" if locked(app) else "") + "\n" if (own := working_file(app)) else "") +
             f"Save or export results under a new name in the same folder, such as {d / 'result.png'}.")

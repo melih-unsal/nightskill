@@ -44,7 +44,7 @@ from nightskill.runtime.ns_runtime import PICTURE_CHANGED
 from nightskill.memory import lessons as lesson_store
 from nightskill.memory.l2 import consolidate_all
 from nightskill.models.llm import BudgetExceeded, CallContext, invoke, run_budget
-from nightskill.models.router import get_router
+from nightskill.models.router import NoProviderAvailable, get_router
 from nightskill.prompts import render
 from nightskill.runtime.ns_runtime import CHECK_FAILED
 from nightskill.sandbox.pool import app_platform, get_pool
@@ -367,7 +367,10 @@ def affordable_role(context: str, spent: float, budget: float) -> str:
     from nightskill.models.pricing import Usage, compute_cost
 
     router, tokens = get_router(), len(context) // 3
-    model, small = router.resolve("codegen"), router.resolve("task_codegen")
+    try:
+        model, small = router.resolve("codegen"), router.resolve("task_codegen")
+    except NoProviderAvailable:  # said by the call itself
+        return "codegen"
     if model.model_id == small.model_id:
         return "codegen"
     need = compute_cost(router.pricing, model.model_id, model.kind, Usage(
@@ -909,7 +912,7 @@ async def generate_for_run(run_id: str, app_name: str, only: list[str] | None = 
         knowledge=knowledge, skills=skill_text, screens=screens, edges=edges, app_prefix=prefix,
         results=render_results(results), outward=app.get("outward") or [], account=account_mode(),
         no_delete=app.get("kind") == "web" and bool(forbidden_by_rules("Delete", app_rules(app))),
-        support=app.get("support") or [], samples=samples.describe() if app.get("kind") != "web" else "",
+        support=app.get("support") or [], samples=samples.describe(app_name) if app.get("kind") != "web" else "",
         start=start[:300], lessons=lesson_store.render(await lesson_store.app_toolkit(app), "build"),
         first_screen=first, forms=describe_forms([t for t in forms_of(run_settings, prefix) if not only or t.name in kept],
                                            survey_forms(run_settings)),

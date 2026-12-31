@@ -92,3 +92,25 @@ def test_the_lesson_gets_what_the_web_said_about_creating_and_saving() -> None:
     said = wf.how_lines([Target(name="create a node", how="Tree > Add Node"), Target(name="print the tree", how="File > Print"),
                          Target(name="save a document", how="")])
     assert said == "- create a node: Tree > Add Node"
+
+
+def test_open_and_import_have_a_real_file_to_work_on(kept, monkeypatch) -> None:
+    monkeypatch.setattr(samples, "samples_dir", lambda: kept / "samples")
+    (kept / "example.kdbx").write_text("a vault")
+    assert "file of this app" not in samples.describe("vault")
+    samples.keep_working("vault", kept / "example.kdbx", password=True)
+    samples.ensure("vault")
+    assert (kept / "samples" / "example.kdbx").read_text() == "a vault"
+    assert "example.kdbx: a file of this app" in samples.describe("vault") and samples.PASSWORD in samples.describe("vault")
+    samples.ensure("other")
+    assert not (kept / "samples" / "example.kdbx").exists() and "file of this app" not in samples.describe("other")
+
+
+def test_the_example_is_saved_with_the_ending_of_the_app() -> None:
+    assert [wf.file_name(e) for e in (".KDBX", "", "a file", "../x")] == ["example.kdbx", "example", "example", "example"]
+    assert "in no group" in wf.task_text("password database", "", Path("/x/example.kdbx"))
+
+
+def test_the_explorers_hear_when_the_example_is_not_in_view() -> None:
+    seen, away = (wf.note(wf.Working(name="a.kdbx", holds=["Example one"], in_view=v)) for v in (True, False))
+    assert "not on the first screen" in away and "not on the first screen" not in seen
