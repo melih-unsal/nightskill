@@ -1430,6 +1430,10 @@ class LinuxAtspiDriver(UIDriver):
                 xdotool("mousemove", str(action.x), str(action.y))
                 click_mouse()
                 time.sleep(0.15)
+                if holder := self._not_a_field():
+                    return ActionResult(ok=False, point=(action.x, action.y or 0), error=(
+                        f"nothing was typed: there is no text field at that place, the keyboard is on {holder}, where letters are "
+                        "shortcuts"))
                 self._screen().before()
                 xdotool("type", "--delay", "25", "--", action.text or "")
                 self._done(0.35)
@@ -1745,6 +1749,15 @@ class LinuxAtspiDriver(UIDriver):
             while time.monotonic() < until and _Popups(shown.wm_class, shown.types).rects():
                 time.sleep(0.02)
 
+    def _not_a_field(self) -> str:
+        """The control that has the keyboard when it is one that takes no text, else "". A field that was only seen on the
+        screenshot may not be there: the letters typed at Bygfoot's "search field" opened its transfer list."""
+        self._snapshot_sync()
+        held = [(e, a) for e, a in self._last if _has_focus(a)]
+        if len(held) != 1 or held[0][0].role not in NO_TEXT_ROLES:
+            return ""
+        return held[0][0].label()
+
     def _out_of_menu(self, el: Element, acc: Any) -> tuple[Element | None, Any]:
         """The control to act on, with every open menu it is not in closed. While a menu is open the toolkit takes a click
         anywhere else as "close the menu" and nothing more: the tab a learner clicked in Bygfoot never came forward, and it
@@ -1901,6 +1914,7 @@ SHIFT_RECHECK_S = 30.0
 SECOND_LOOK_S = 0.3
 
 
+NO_TEXT_ROLES = ("push button", "toggle button", "check box", "radio button", "page tab", "menu", "table row", "slider")
 MENU_ITEM_ROLES = ("menu item", "check menu item", "radio menu item")
 
 
