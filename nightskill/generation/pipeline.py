@@ -29,7 +29,7 @@ from nightskill.generation.cleanup import clean_up, delete_tools, example_names,
 from nightskill.generation.specs import (QUERY_ROLES, SEARCH_NAME, CodegenOutput, ToolSpec, acts_for_real, annotate, bulk_nobody_asked,
                                          clean_name,
                                          called_by_tests, name_the_row, no_item_named, confidence_from_evidence, reads_first, reads_only,
-                                         grounding_problem, mark_untested, name_the_contact,
+                                         fix_table_reads, grounding_problem, mark_untested, name_the_contact,
                                          simplify_batch,
                                          seen_controls, repeats_other_tool, same_steps, setup_problem,
                                          add_contrast, ground_options, seen_toggles, validate_spec)
@@ -221,7 +221,7 @@ async def _screens_and_edges(app: str) -> tuple[str, str]:
     screens = []
     for s in sorted(states, key=lambda x: -x["visits"])[:22]:
         els = "; ".join(e for e in (s["elements"] or [])[:60])
-        screens.append(f"### {s['name'] or s['window']} (window '{s['window']}')\n{els}")
+        screens.append(f"### {s['name'] or s['window']} (window '{s['window']}')\n{els}{describe_tables(_saved_tables(s['hash']))}")
     ed = []
     # Actions that changed something say the most about how the app works: they go first.
     edges = sorted(edges, key=lambda e: not (e["effect"] or {}).get("changed"))
@@ -246,15 +246,36 @@ def describe_screen(window: str, elements: list[str], texts: list[str], controls
     return "\n".join(lines)
 
 
-def _saved_texts(state_hash: str) -> list[str]:
-    """The visible texts of a screen, from the snapshot an explorer saved of it (the graph keeps only controls)."""
+def _saved(state_hash: str, part: str) -> list[Any]:
+    """The texts or the tables of a screen, from the snapshot an explorer saved of it (the graph keeps only controls)."""
     root = get_settings().runs_dir
     for path in sorted(root.glob(f"*/snapshots/{state_hash}.json")) if root.is_dir() else []:
         try:
-            return [str(t) for t in json.loads(path.read_text()).get("texts") or []]
-        except (OSError, ValueError, AttributeError):
+            return list(json.loads(path.read_text()).get(part) or [])
+        except (OSError, ValueError, AttributeError, TypeError):
             continue
     return []
+
+
+def _saved_texts(state_hash: str) -> list[str]:
+    return [str(t) for t in _saved(state_hash, "texts")]
+
+
+def _saved_tables(state_hash: str) -> list[dict[str, Any]]:
+    return [t for t in _saved(state_hash, "tables") if isinstance(t, dict)]
+
+
+def describe_tables(tables: list[dict[str, Any]]) -> str:
+    """The tables of a screen that shows several, longest first, so codegen can say which one a tool reads."""
+    if len(tables) < 2:
+        return ""
+    lines = []
+    for t in sorted(tables, key=lambda t: -len(t.get("rows") or [])):
+        rows = t.get("rows") or []
+        names = [str(c).strip() for c in t.get("columns") or [] if str(c).strip()]
+        first = " | ".join(str(v).strip()[:24] for v in (rows[0] if rows else []) if str(v).strip())[:120]
+        lines.append(f"- table with the columns {', '.join(names) or '(none named)'}: {len(rows)} rows, first {first!r}")
+    return "\n" + "\n".join(lines)
 
 
 async def first_screen(app: str) -> str:
@@ -781,6 +802,7 @@ async def generate_for_run(run_id: str, app_name: str, only: list[str] | None = 
     cap_ids = {c["id"] for c in caps}
     lines = [line for st in await graph_store.all_states(app_name) for line in st["elements"] or []]
     seen_ui = seen_controls(lines)
+    screens_tables = [t for st in await graph_store.all_states(app_name) if (t := _saved_tables(st["hash"]))]
     toggles = seen_toggles(lines)
     stateless: set[tuple[str, str]] = set()  # buttons a test saw stay unchecked after a state click
 
@@ -842,6 +864,8 @@ async def generate_for_run(run_id: str, app_name: str, only: list[str] | None = 
         for t in batch:
             if web:
                 name_the_row(t, seen_ui)
+            else:
+                fix_table_reads(t, screens_tables)
             outward = bool(t.untested or acts_for_real(t, rules))
             # A tool that acts for real never runs its test, so only its steps are checked, not how strong its test is.
             steps_only = t.model_copy(update={"tests": []}) if outward else t
