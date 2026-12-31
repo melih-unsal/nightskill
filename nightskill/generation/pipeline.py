@@ -26,7 +26,7 @@ from nightskill.agents.safety import app_rules, forbidden_by_rules
 from nightskill.generation import render as R
 from nightskill.generation.direct import find_direct
 from nightskill.generation.cleanup import clean_up, delete_tools, example_names, mark_examples, put_back, still_ticked
-from nightskill.generation.specs import (QUERY_ROLES, SEARCH_NAME, CodegenOutput, ToolSpec, acts_for_real, annotate, bulk_nobody_asked,
+from nightskill.generation.specs import (QUERY_ROLES, SEARCH_NAME, CodegenOutput, Step, ToolSpec, acts_for_real, annotate, bulk_nobody_asked,
                                          clean_name,
                                          called_by_tests, name_the_row, no_item_named, confidence_from_evidence, reads_first, reads_only,
                                          fix_row_names, fix_table_reads, grounding_problem, mark_untested, name_the_contact,
@@ -180,6 +180,16 @@ def render_caps(caps: list[dict[str, Any]]) -> str:
                 text += f"\n      it opened: {'; '.join(other['controls'][:30])}"
         out.append(text)
     return "\n".join(out)
+
+
+def open_its_tab(tool: ToolSpec, caps: list[dict[str, Any]]) -> None:
+    """A tool that clicks a row opens the tab its route opens first: the model leaves that step out, since the test starts on
+    that tab, and after a tool that read another tab the same click did something else."""
+    path = next((c.get("path") or [] for c in caps if c["id"] == tool.capability), [])
+    tab = next((st for st in path if st.get("role") == "page tab"), None)
+    at = next((i for i, st in enumerate(tool.steps) if st.op in ("click", "double_click", "drag") and st.role in capcat.PICK_ROLES), None)
+    if tab and at is not None and not any(st.role == "page tab" for st in tool.steps):
+        tool.steps.insert(at, Step(op="click", role="page tab", name=tab["name"]))
 
 
 def describe_tools(tools: Any) -> str:
@@ -906,6 +916,7 @@ async def generate_for_run(run_id: str, app_name: str, only: list[str] | None = 
             else:
                 fix_table_reads(t, screens_tables)
                 fix_row_names(t, screens_tables)
+                open_its_tab(t, caps)
             outward = bool(t.untested or acts_for_real(t, rules))
             # A tool that acts for real never runs its test, so only its steps are checked, not how strong its test is.
             steps_only = t.model_copy(update={"tests": []}) if outward else t

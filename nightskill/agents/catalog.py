@@ -191,6 +191,29 @@ def _tab_of_items(edge: dict[str, Any], rest: list[dict[str, Any]]) -> bool:
     return selector_of(edge.get("action"))[0].lower() == "page tab" and any(_on_item(e) for e in rest)
 
 
+def tab_of(state: dict[str, Any] | None, role: str, name: str) -> str:
+    """The tab a row or an entry is under, when there is another one: "Player list 1" next to "Player list 2"."""
+    tab = ""
+    for line in (state or {}).get("elements") or []:
+        r, n = parse_line(line)
+        if r == "page tab":
+            tab = n if line.rstrip().endswith("]") and "selected" in line.rsplit("[", 1)[-1] else ""
+        elif (r, n) == (role, name):
+            others = any(parse_line(x)[0] == "page tab" and parse_line(x)[1] != tab for x in state["elements"])
+            return tab if others and not re.fullmatch(r"[A-Z]{1,3}\d+", name) else ""
+    return ""
+
+
+def on_its_tab(steps: list[dict[str, Any]], state: dict[str, Any] | None) -> list[dict[str, Any]]:
+    """The route with the tab of its row opened first. While exploring it was open already, and another tool may leave
+    another one open: there the same click does something else."""
+    if any(st.get("role") == "page tab" for st in steps):
+        return steps
+    at = next((i for i, st in enumerate(steps) if (st.get("role") or "").lower() in PICK_ROLES), None)
+    tab = tab_of(state, steps[at]["role"], steps[at].get("name") or "") if at is not None else ""
+    return [*steps[:at], {"op": "click", "role": "page tab", "name": tab}, *steps[at:]] if tab else steps
+
+
 def with_pick(chain: list[dict[str, Any]]) -> list[dict[str, Any]]:
     """The route in tool steps, with the row its last action worked on clicked before it, and before the menus the action
     is in: the shortest way to a command knows nothing of the click that said what the command is about."""
@@ -285,7 +308,7 @@ def candidate_paths(states: list[dict[str, Any]], edges: list[dict[str, Any]], k
             continue
         best[k] = {
             "key": k, "length": length, "rank": rank, "edge": e,
-            "path": with_pick(chain),
+            "path": on_its_tab(with_pick(chain), by_hash.get(e["from_hash"])),
             "screen": by_hash.get(e["to_hash"], {}).get("window") or by_hash.get(e["from_hash"], {}).get("window", ""),
             "controls": controls_of(by_hash.get(e["to_hash"]), before=by_hash.get(e["from_hash"]))
             if e["to_hash"] != e["from_hash"] else [],
