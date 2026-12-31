@@ -3354,3 +3354,13 @@ def test_the_title_of_the_window_is_no_effect_of_a_tool(monkeypatch):
     spec = {"steps": [{"op": "read", "source": "texts"}]}
     assert not rt.newly_said(rt.read_before({"kind": "desktop"}, spec, {}), "invoice.pdf\nof 3", "invoice.pdf")
     assert rt.read_before({"kind": "web"}, spec, {}) == "of 3"
+
+
+def test_the_examples_of_a_task_do_not_make_it_a_missing_one() -> None:
+    from nightskill.generation.pipeline import without_tool
+
+    theme = "switch the theme by its name, for example Github, Newsprint, Night, Pixyll or Whitey"
+    app = {"name": "typora", "title": "Typora", "targets": [theme, "count the words of the document"]}
+    tools = [{"name": "typora_switch_theme", "description": "Switches Typora to a named theme and returns 'checked' when it is on."}]
+    for strict in (False, True):
+        assert without_tool(app["targets"], app, tools, strict=strict) == ["count the words of the document"]

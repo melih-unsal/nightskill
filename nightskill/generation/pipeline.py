@@ -1581,11 +1581,15 @@ def without_tool(tasks: list[str], app: dict[str, Any], tools: Iterable[ToolSpec
         # Without the other tools a description names: "the title to pass to todo_delete_task" does not delete.
         return name.replace("_", " "), re.sub(r"\b[a-z0-9]+(?:_[a-z0-9]+)+\b", " ", description or "")
 
+    def plainly(task: str) -> str:
+        # The examples of a task are values, not what it is about: "switch the theme by its name, for example Night or Whitey".
+        return re.split(r"[,;(]?\s*\b(?:for example|for instance|such as|e\.g\.)", task, maxsplit=1)[0].strip() or task
+
     tools = list(tools)
     ships, lost = [about(t) for t in tools], [about(t) for t in failed]
     reading = {s for s in ships if only_reads(s[0], app)}
     acting = {s for s in ships if first_word(s[0], app) in ACTS}
-    every = app.get("targets") or tasks
+    every = [plainly(t) for t in app.get("targets") or tasks]
 
     def share(task: str, tool: tuple[str, str]) -> float:
         return fits(task, tool) / max(1, len(words(task)))
@@ -1605,7 +1609,7 @@ def without_tool(tasks: list[str], app: dict[str, Any], tools: Iterable[ToolSpec
         best = max(fits(task, t) for t in does)
         return any(fits(task, t) > best and (words(task) & words(t[0])) - named for t in lost)
 
-    return [g for g in tasks if missing(g)]
+    return [g for g in tasks if missing(plainly(g))]
 
 
 def not_learned(tasks: list[str], app: dict[str, Any], tools: list[dict[str, Any]]) -> list[dict[str, str]]:
