@@ -15,7 +15,7 @@ from __future__ import annotations
 import json
 import sys
 from pathlib import Path
-from typing import Literal
+from typing import Any, Literal
 
 from fastmcp import FastMCP
 
@@ -33,7 +33,7 @@ mcp = FastMCP(
     "They operate a live app instance, so call them one at a time. A request often takes several in a row: find or "
     "open what the user means first (how a person is saved, a file at a path, what is open and its size), then act, "
     "then read what changed. The result of a tool that acts comes with an explanation: what it set, with the value "
-    "before, and what changed on the app's screen. Never guess a name the user did not give exactly: look it up with these tools.",
+    "before, and what changed on the app's screen. To find the best value of a setting, call pdf_studio_viewer_try_values with several values: it is one call. Never guess a name the user did not give exactly: look it up with these tools.",
 )
 
 
@@ -110,6 +110,22 @@ def pdf_studio_viewer_set_page_layout(layout: Literal['Single', 'Single Continuo
     Returns: 'checked' when the chosen layout is set in the Layout menu, 'unchecked' otherwise.
     """
     return rt.call_tool(APP, SPECS["pdf_studio_viewer_set_page_layout"], {"layout": layout})
+
+
+@mcp.tool(annotations={'readOnlyHint': False, 'openWorldHint': False, 'destructiveHint': False})
+def pdf_studio_viewer_try_values(tool: str, tries: list[dict[str, Any]], read: str, column: str, keep: str = "highest") -> dict[str, str]:
+    r"""Finds the best setting in one call: calls one of these tools with each set of inputs, reads the result after each, and leaves the best one set. Much faster than one call for each value.
+
+    Args:
+        tool: the tool that sets something
+        tries: its inputs for each try, 4 to 8 of them, for example [{"length": 10}, {"length": 20}]
+        read: the tool that says what came of it, one that needs no inputs
+        column: the column or field of its answer to compare
+        keep: which one stays set: highest, lowest or last
+
+    Returns: The result of each try as JSON records, with what is set now and what it was before.
+    """
+    return rt.try_values(APP, SPECS, tool, tries, read, column, keep)
 
 
 @mcp.tool(annotations={'readOnlyHint': False, 'openWorldHint': False, 'destructiveHint': True})

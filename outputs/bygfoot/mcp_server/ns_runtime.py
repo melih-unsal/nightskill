@@ -3470,6 +3470,92 @@ def call_tool(app: dict[str, Any], spec: dict[str, Any], params: dict[str, Any])
                 **({"warning": _warning} if _warning else {})}
 
 
+TRY_SECONDS = 50  # how long one call of try_values goes on: many MCP clients give up on an answer after a minute
+
+
+def _first_number(text: Any) -> float | None:
+    """"21,956 m" is 21956. None for "N/A"."""
+    m = re.search(r"-?\d[\d,]*(?:\.\d+)?(?:e[+-]?\d+)?", str(text), re.I)
+    return float(m[0].replace(",", "")) if m else None
+
+
+def _column_of(out: str, column: str) -> str | None:
+    """What a tool's answer says in one of its columns or fields, of the first row that has it. None when none has."""
+    try:
+        rows = json.loads(out)
+    except ValueError:
+        return None
+    want = _key(column, 0, set())
+    for row in rows if isinstance(rows, list) else [rows]:
+        for k, v in row.items() if isinstance(row, dict) else ():
+            if not isinstance(v, (dict, list)) and _key(k, 0, set()) == want:
+                return str(v)
+    return None
+
+
+def try_values(app: dict[str, Any], specs: dict[str, Any], tool: str, tries: list[dict[str, Any]], read: str, column: str,
+               keep: str = "highest") -> dict[str, str]:
+    """Calls one tool with each set of inputs, reads the result after each and leaves the best one set. The agent thinks
+    once and gets a table: a setting that is tried at eight values is one turn of the model and not sixteen."""
+    for name, why in ((tool, "tool"), (read, "read")):
+        if name not in specs:
+            raise ToolError(f"nothing was done: {why} is the name of a tool of this server, and {name!r} is none")
+        if hints(specs[name])[1] or specs[name].get("untested"):
+            raise ToolError(f"nothing was done: {name} deletes, sends or posts something, so it is called on its own")
+    if keep not in ("highest", "lowest", "last"):
+        raise ToolError(f"nothing was done: keep is highest, lowest or last, and not {keep!r}")
+    inputs = {p["name"]: p for p in specs[tool].get("params") or []}
+    if not tries:
+        raise ToolError("nothing was done: tries is empty")
+    for t in tries:
+        if wrong := [k for k in t if k not in inputs]:
+            raise ToolError(f"nothing was done: {tool} has no input {wrong[0]!r}, only {', '.join(inputs)}")
+        if missing := [n for n, p in inputs.items() if n not in t and not p.get("optional") and p.get("default") is None]:
+            raise ToolError(f"nothing was done: {tool} also needs {', '.join(missing)}, in each of the tries")
+    began, rows, best, errors, slowest = time.monotonic(), [], None, 0, 0.0
+    with _turns:
+        def look() -> str:
+            for _ in range(3):  # an empty cell is one that the app has not filled in yet
+                said = _column_of(run_tool(app, specs[read], {}), column)
+                if said is None:
+                    raise ToolError(f"{read} does not say {column!r}")
+                if said.strip():
+                    break
+            return said or "(empty)"
+
+        before = look()
+        for i, t in enumerate(tries):
+            # The best one is set once more at the end, so there is time left for it.
+            if rows and time.monotonic() - began + 2 * slowest > TRY_SECONDS or errors == 2:
+                break
+            at = time.monotonic()
+            try:
+                run_tool(app, specs[tool], dict(t))
+                said, errors = look(), 0
+            except ToolError as exc:
+                said, errors = f"error: {str(exc)[:200]}", errors + 1
+            slowest = max(slowest, time.monotonic() - at)
+            rows.append({**t, column: said})
+            n = None if said.startswith("error: ") else _first_number(said)
+            if n is not None and (best is None or (n > best[0] if keep == "highest" else n < best[0])):
+                best = (n, i)
+        note = f"Before: {column} {before}."
+        if keep != "last" and best is not None:
+            if best[1] != len(rows) - 1:
+                run_tool(app, specs[tool], dict(tries[best[1]]))
+                note += f" Set now: {json.dumps(tries[best[1]], ensure_ascii=False)}, the {keep}: {column} {look()}."
+            else:
+                note += f" Set now: the last one, the {keep}."
+            was = _first_number(before)
+            if was is not None and (best[0] <= was if keep == "highest" else best[0] >= was):
+                note += " None of them is better than before: set the values from before again."
+        elif rows:
+            note += " Set now: the last one."
+        if len(rows) < len(tries):
+            note += f" Not tried yet: {json.dumps(tries[len(rows):], ensure_ascii=False)}."
+    return {"result": _json(rows), "explanation": note}
+
+
 def run_tool(app: dict[str, Any], spec: dict[str, Any], params: dict[str, Any], keep: bool = True) -> str:
     """What a tool returns, as text. Servers that an older nightskill wrote call this one, so the call is kept here."""
     global _trace, _explanation, _warning, _sure, _answer, _opened, _changed
