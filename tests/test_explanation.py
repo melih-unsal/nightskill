@@ -195,7 +195,28 @@ def test_a_value_the_screen_shows_no_trace_of_is_told_as_that_before_the_rows(ca
     assert rt.nothing_else(was, was)
     assert not rt.nothing_else(was, {**was, "texts": ["ok", "Your offer will be considered next week."]})
     assert not rt.nothing_else(was, _snap(["Rocket"], [_el("spin button", "Length", "5")]))
+    rt._changes[:] = ["Structure: 442 -> 343"]
+    other = {**was, "texts": ["Team structure", "343"]}  # the next opponent plays what was asked for
+    assert rt.nothing_else(other, other)
+    assert not rt.nothing_else(was, _snap(["Rocket"], [_el("table cell", "343")]))
     rt._changes.clear()
+
+
+def test_a_table_that_stayed_is_told_when_other_rows_changed(monkeypatch):
+    """The game refused the new formation because a banned player starts. A new week had begun on the same screen, so
+    "Structure: 442 -> 433; new row 'Week 4'" was all the answer said."""
+    def screen(week, cpos="M", columns=("Name", "CPos")):
+        return _snap(["Game"], tables=[{"columns": ["", ""], "rows": [[week, "Away"]]},
+                                       {"columns": list(columns), "rows": [["Ada", cpos], ["Ben", "D"]]}])
+
+    spec = {"steps": [{"op": "type", "text": "{formation}"}, {"op": "read", "source": "rows"}]}
+    monkeypatch.setattr(rt, "_changes", ["Structure: 442 -> 433"])
+    assert rt.same_table(spec, screen("Week 3"), screen("Week 4"))
+    assert not rt.same_table(spec, screen("Week 3"), screen("Week 4", "F"))
+    assert not rt.same_table(spec, screen("Week 3", columns=("Name", "Age")), screen("Week 4"))
+    assert not rt.same_table({"steps": [{"op": "read", "source": "window"}]}, screen("Week 3"), screen("Week 4"))
+    monkeypatch.setattr(rt, "_changes", ["Structure was 442 already"])
+    assert not rt.same_table(spec, screen("Week 3"), screen("Week 4"))
 
 
 def test_what_the_app_said_is_not_hidden_behind_a_list_of_changes(monkeypatch):
