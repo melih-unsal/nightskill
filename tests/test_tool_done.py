@@ -458,6 +458,28 @@ def test_a_question_left_open_names_its_buttons(app) -> None:
         rt.run_tool(APP, spec, {})
 
 
+def test_a_question_that_was_cancelled_is_told_with_its_words(app) -> None:
+    app.controls = [{"role": "push button", "name": "Play"}]
+    app.texts = ["Money", "Week 11 of 35"]
+
+    def on_click(fake: FakeApp, action: dict[str, Any]) -> None:
+        fake.windows.append("???")
+        fake.front = "???"
+        fake.controls = [{"role": "push button", "name": "Yes"}, {"role": "push button", "name": "No"}]
+        fake.texts.append("There are injured players in one of the teams. Continue?")
+
+    def on_key(fake: FakeApp, keys: str) -> None:
+        fake.windows, fake.front, fake.texts = ["photo - Paint"], "photo - Paint", fake.texts[:2]
+    app.on_click, app.on_key = on_click, on_key
+    spec = {"name": "paint_play", "params": [], "steps": [{"op": "click", "role": "push button", "name": "Play"},
+                                                          {"op": "read", "source": "window"}]}
+    with pytest.raises(rt.ToolError) as failed:
+        rt.run_tool(APP, spec, {})
+    told = str(failed.value)
+    assert "with the buttons 'Yes', 'No'" in told and "said 'There are injured players in one of the teams. Continue?' and was cancelled" in told
+    assert "Week 11" not in told
+
+
 def test_items_of_a_drawn_list_are_read_beside_a_table(app, monkeypatch) -> None:
     snap = {"windows": ["w"], "window_title": "w", "texts": [], "tables": [
                 {"headers": ["Name", "Price"], "rows": [["Armchair", "199"]]}],

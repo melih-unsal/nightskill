@@ -2182,6 +2182,13 @@ def close_opened(before: tuple[list[str], str] | None) -> bool:
     return False
 
 
+def asked_in(texts: list[Any], after: list[Any]) -> str:
+    """What a window said that is closed now: the texts that went away with it. An agent that hears "There are injured
+    players in your team. Continue?" can change the team; one that only hears of a window tries the same again."""
+    gone = [t for t in dict.fromkeys(" ".join(str(x).split()) for x in texts) if t and t not in {" ".join(str(x).split()) for x in after}]
+    return " ".join(t for t in gone if len(re.findall(r"[^\W\d_]{2,}", t)) >= 2)[:300]
+
+
 _CLOSES = re.compile(r"^_?(close|cancel|dismiss|done)$", re.I)
 
 
@@ -3401,7 +3408,10 @@ def _run_tool(app: dict[str, Any], spec: dict[str, Any], params: dict[str, Any])
         # The sandbox answered, the app did not do what the tool expects: the app may have changed.
         if _trace is not None:
             _trace["frozen"] = True  # the screen as the tool left it, not as the clean up below leaves it
+        asked = (_look() or {}).get("texts") or [] if left_open(before) else []
         closed = " The window it left open was cancelled." if close_opened(before) else ""
+        if closed and (said := asked_in(asked, (_look() or {}).get("texts") or [])) and said[:60] not in str(exc):
+            closed = f" The window it left open said {said!r} and was cancelled."
         record_failure(app, spec, params, str(exc))
         audit(app, spec, params, verdict, False, str(exc), time.monotonic() - started)
         told = "" if _acted else _nothing_done(app)
