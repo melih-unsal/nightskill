@@ -1775,6 +1775,8 @@ class LinuxAtspiDriver(UIDriver):
                 return ActionResult(ok=True, target=el, point=point)
             if action.kind == "type":
                 cell = el.role == "table cell"
+                if cell and not any(el.path.startswith(path + ".") for _, path, _ in self._tables):
+                    return self._type_in_row(el, acc, action.text or "", point)
                 if not _has_focus(acc):  # a click would drop the selection the agent just made (ctrl+a)
                     if not self._take_focus(el, acc):
                         return ActionResult(ok=False, error=f"nothing was typed: a click on {el.name!r} did not move the keyboard "
@@ -1798,6 +1800,31 @@ class LinuxAtspiDriver(UIDriver):
             return ActionResult(ok=False, error=f"unsupported action {action.kind}")
         except Exception as exc:  # noqa: BLE001
             return ActionResult(ok=False, error=f"{type(exc).__name__}: {exc}")
+
+    def _type_in_row(self, el: Element, acc: Any, text: str, point: Any) -> ActionResult:
+        """Writes a cell of a list with columns, which is no spreadsheet: its text can only change in the small field that a
+        click opens in it, the second one where the first only selects the row. Without that field the letters went to the
+        list itself: Planner searched its rows for "Example", took the space for "edit this row", and wrote "four"."""
+        if not el.bbox:
+            return ActionResult(ok=False, error=f"nothing was typed: {el.name!r} is not on the screen", target=el, point=point)
+        found = _field_in_cell(el.bbox)
+        for _ in range(2):
+            if found:
+                break
+            self._click(el, acc)
+            time.sleep(0.5)  # a second click that comes too fast is a double click: it opens the row
+            found = _field_in_cell(el.bbox)
+        if not found:
+            return ActionResult(ok=False, error=f"nothing was typed: no field opened in this cell ({el.name!r}). Its column may only show a "
+                                "value: use the cell of another column, or the window that edits the row", target=el, point=point)
+        self._screen().before()
+        self._typed, self._may_suggest = None, 0.0
+        # not ctrl+a: an app may have that key for all of its rows, and the text then went into the middle of the old one
+        xdotool("key", "--clearmodifiers", "Home", "shift+End", "BackSpace")
+        xdotool("type", "--delay", "25", "--", text)
+        xdotool("key", "--clearmodifiers", "Return")
+        self._done(0.35)
+        return ActionResult(ok=True, target=el, point=point, waited=self._screen().since())
 
     def _menu_opened(self, menu: Element, timeout: float = 1.5) -> None:
         """A menu's items show a moment after the click (a submenu slides open): wait until items other than the
@@ -2966,6 +2993,23 @@ class _Popups:
 
     def contain(self, x: float, y: float) -> bool:
         return any(rx <= x < rx + rw and ry <= y < ry + rh for rx, ry, rw, rh in self.rects())
+
+
+def _field_in_cell(box: tuple[int, int, int, int]) -> bool:
+    """Whether a cell of a selected row has a field open in it: the field has a ground of its own, where the row next to it has
+    the colour of the selection. Toolkits leave this field out of the accessibility tree (GTK) or name it as they like."""
+    x, y, w, h = box
+    left = max(0, x - 60)
+    image = _grab(left, y + h // 4, w + (x - left) + 60, max(1, h // 2))
+    if image is None:
+        return False
+
+    def ground(part: Any) -> tuple[int, ...]:
+        return max(part.getcolors(part.width * part.height) or [(0, (0, 0, 0))])[1]
+    inside = image.crop((x - left + w // 3, 0, x - left + w - 2, image.height))
+    sides = [image.crop(c) for c in ((0, 0, max(1, x - left - 12), image.height), (x - left + w + 12, 0, image.width, image.height)) if c[2] - c[0] > 4]
+    own = ground(inside)
+    return bool(sides) and all(sum(abs(a - b) for a, b in zip(own, ground(s), strict=True)) > 60 for s in sides)
 
 
 def own_tmp() -> dict[str, str]:
