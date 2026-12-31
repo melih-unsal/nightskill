@@ -2661,14 +2661,18 @@ def _single_line(acc: Any) -> bool:
 
 def _name_fields(elements: list[Element], said: list[tuple[str, tuple[int, int, int, int]]]) -> None:
     """Names the fields nothing in the tree names after the text a person reads beside them on the same line: "Columns" and
-    "Rows" of Typora's Insert Table, both nameless, so no tool could say which one it types in."""
+    "Rows" of Typora's Insert Table, both nameless, so no tool could say which one it types in. With nothing beside them, after
+    the text right above ("Fee" and "Wage" over the two fields of an offer: a tool typed the wage over the fee)."""
     for el in elements:
         if el.name or not el.bbox or el.role not in FORM_FIELD_ROLES or "editable" not in el.states or not 12 <= el.bbox[3] <= 45:
             continue
         x, y, _, h = el.bbox
         beside = [(x - (b[0] + b[2]), text) for text, b in said if abs((b[1] + b[3] / 2) - (y + h / 2)) <= 6 and 0 <= x - (b[0] + b[2]) <= 40]
-        if beside and re.search(r"[^\W\d_]{2,}", name := min(beside)[1].strip().rstrip(": ")):
+        above = [(y - (b[1] + b[3]), text) for text, b in said if x - 2 <= b[0] and b[0] + b[2] <= x + el.bbox[2] + 2 and -2 <= y - (b[1] + b[3]) <= 16]
+        near = min(beside or above, default=None)
+        if near and re.search(r"[^\W\d_]{2,}", name := near[1].strip().rstrip(": ")):
             el.name = name
+            el.attrs["nameless"] = "1"  # a tool learned before knows it as the field without a name
 
 
 def _entries(labels: list[tuple[Element, Any]], controls: list[Element]) -> list[tuple[Element, Any]]:

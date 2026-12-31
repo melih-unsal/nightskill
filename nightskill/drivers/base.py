@@ -605,7 +605,7 @@ def resolve_selector(elements: list[Element], selector: dict[str, Any]) -> Eleme
                 return e
     if role and not name and not path:
         # Unnamed element (e.g. the main text area): the first one with that role.
-        same = [e for e in elements if e.role == role and not e.name]
+        same = [e for e in elements if e.role == role and (not e.name or e.attrs.get("nameless"))]
         if same:
             return same[0]
     return None
