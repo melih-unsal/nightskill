@@ -1,0 +1,165 @@
+"""Toolbars, menus and texts that an app only draws, and what lies over a control."""
+import shutil
+from types import SimpleNamespace
+
+import pytest
+
+from nightskill.drivers import drawn_labels
+from nightskill.drivers.base import Element
+from nightskill.drivers.position_check import Word
+
+
+def picture(captions, size=(700, 120), dark=()):
+    from PIL import Image, ImageDraw, ImageFont
+
+    font = ImageFont.load_default(size=14)
+    img = Image.new("RGB", size, "#f2f2f2")
+    d = ImageDraw.Draw(img)
+    for text, x, y in captions:
+        if text in dark:
+            d.rectangle((x - 12, y - 6, x + 50, y + 22), fill="#4a7fb5")
+        d.text((x, y), text, font=font, fill="white" if text in dark else "black")
+    return img
+
+
+needs_ocr = pytest.mark.skipif(shutil.which("tesseract") is None, reason="needs tesseract")
+
+
+@needs_ocr
+def test_the_captions_of_a_drawn_toolbar_are_read_with_their_places():
+    img = picture([("Home", 80, 10), ("View", 180, 10), ("Layout", 80, 50), ("Rotate left", 200, 50), ("Search", 340, 50)])
+    got = dict(drawn_labels.read_labels(img, (100, 20)))
+    assert list(got) == ["Home", "View", "Layout", "Rotate left", "Search"]
+    x, y, w, h = got["Layout"]
+    assert 178 <= x <= 184 and 70 <= y <= 78 and w < 60 and h < 20
+
+
+@needs_ocr
+def test_a_title_alone_is_no_toolbar():
+    assert drawn_labels.read_labels(picture([("Untitled", 80, 10)]), (0, 0)) == []
+
+
+def test_the_strip_ends_at_the_first_control_the_tree_knows():
+    assert drawn_labels.strip((0, 20, 1280, 780), [(3, 189, 20, 18), (28, 214, 20, 20)]) == (0, 20, 1280, 169)
+    assert drawn_labels.strip((0, 20, 1280, 780), [(3, 25, 40, 20)]) is None  # a menu bar at the top
+    assert drawn_labels.strip((0, 20, 1280, 780), [(3, 700, 40, 20)]) is None  # most of the window: a document, not a toolbar
+    assert drawn_labels.strip((0, 20, 1280, 780), []) is None
+
+
+def test_two_words_are_one_caption_and_a_second_line_goes_on_under_the_first():
+    words = [Word("Fit", (10, 10, 20, 11)), Word("To", (35, 10, 16, 11)), Word("Width", (12, 27, 38, 11)), Word("Left", (120, 10, 24, 11))]
+    assert [t for t, _ in drawn_labels._two_lines(drawn_labels._lines(words))] == ["Fit To Width", "Left"]
+
+
+@needs_ocr
+def test_only_text_the_tree_does_not_tell_is_read_as_drawn():
+    img = picture([("Release notes", 40, 10), ("12 Words", 40, 50), ("Print", 400, 50)])
+    assert drawn_labels.read_lines(img, ["Release notes"], [(380, 40, 80, 30)]) == ["12 Words"]
+
+
+# The driver, without a screen
+
+
+class Acc:
+    def __init__(self, role, parent=None):
+        self.role, self.parent = role, parent
+
+    def getRoleName(self):
+        return self.role
+
+
+def driver(monkeypatch, screens):
+    from nightskill.drivers import atspi
+
+    d = atspi.LinuxAtspiDriver.__new__(atspi.LinuxAtspiDriver)
+    d._last, keys = screens[0], []
+    left = iter(screens[1:])
+    d._snapshot_sync = lambda: setattr(d, "_last", next(left))
+    monkeypatch.setattr(atspi, "xdotool", lambda *a: keys.append(a) or "")
+    monkeypatch.setattr(atspi.time, "sleep", lambda s: None)
+    return d, keys
+
+
+def el(role, name, path, **k):
+    return Element(id="e1", role=role, name=name, path=path, bbox=k.pop("bbox", (0, 0, 10, 10)), **k)
+
+
+def test_an_open_menu_is_closed_before_a_click_outside_it(monkeypatch):
+    bar = Acc("menu bar")
+    menu = Acc("menu", bar)
+    tab, item = el("page tab", "Player list 1", "0.4.0"), el("menu item", "Show last match", "0.0.5.1")
+    d, keys = driver(monkeypatch, [[(tab, Acc("page tab")), (item, Acc("menu item", menu))], [(tab, Acc("page tab"))]])
+    assert d._out_of_menu(tab, None)[0].name == "Player list 1"
+    assert len(keys) == 1 and "Escape" in keys[0]
+
+
+def test_an_entry_of_the_menu_and_an_entry_that_is_always_there_leave_it_alone(monkeypatch):
+    bar = Acc("menu bar")
+    tab, item = el("page tab", "Home", "0.4.0"), el("menu item", "Search", "0.0.5")
+    d, keys = driver(monkeypatch, [[(tab, Acc("page tab")), (item, Acc("menu item", bar))]])
+    assert d._out_of_menu(item, None)[0] is item and d._out_of_menu(tab, None)[0] is tab and keys == []
+
+
+def test_news_over_a_control_is_closed_and_a_question_is_not(monkeypatch):
+    from nightskill.drivers import atspi
+
+    target = el("push button", "Zoom In", "0.1", window="invoice.pdf", bbox=(60, 200, 20, 20))
+    ok = el("push button", "OK", "1.1", window="News")
+    d, _ = driver(monkeypatch, [[(target, None), (ok, None)], [(target, None)]])
+    d._front, clicked = "News", []
+    d._bring_forward = lambda title: None
+    d._click = lambda e, a, double=False: (clicked.append(e.name), setattr(d, "_front", "invoice.pdf"))
+    monkeypatch.setattr(atspi, "_front_window", lambda: ("News", (0, 0, 450, 800)))
+    assert d._covered(target) == "" and clicked == ["OK"]
+    ask = [(target, None), (el("push button", "Yes", "1.1", window="Save?"), None), (el("push button", "No", "1.2", window="Save?"), None)]
+    d._last, d._front = ask, "Save?"
+    monkeypatch.setattr(atspi, "_front_window", lambda: ("Save?", (0, 0, 450, 800)))
+    assert "asks a question" in d._covered(target) and clicked == ["OK"]
+
+
+def test_a_nameless_field_is_called_what_stands_beside_it():
+    from nightskill.drivers.atspi import _name_fields
+
+    first = el("entry", "", "0.1", bbox=(367, 231, 121, 35), states=["editable"])
+    second = el("entry", "", "0.2", bbox=(540, 231, 142, 35), states=["editable"])
+    page = el("text", "", "0.3", bbox=(130, 300, 700, 400), states=["editable"])
+    _name_fields([first, second, page], [("Columns", (306, 240, 54, 17)), ("Rows:", (500, 240, 32, 17)), ("Release notes", (100, 490, 25, 20))])
+    assert (first.name, second.name, page.name) == ("Columns", "Rows", "")
+
+
+def test_a_column_of_labels_is_a_side_menu_and_a_form_is_not():
+    from nightskill.drivers.atspi import _entries
+
+    menu = [(el("label", n, f"0.{i}", window="w", bbox=(26, 95 + 43 * i, 80, 21)), None) for i, n in enumerate(["Properties", "Open", "Save", "Save As", "Print"])]
+    form = [(el("label", n, f"1.{i}", window="w", bbox=(400, 95 + 28 * i, 60, 20)), None) for i, n in enumerate(["Title:", "Author:", "Subject:", "Path:", "Version:"])]
+    assert [e.name for e, _ in _entries(menu + form, [])] == ["Properties", "Open", "Save", "Save As", "Print"]
+
+
+def test_a_tool_reads_what_is_only_drawn(monkeypatch):
+    from nightskill.runtime import ns_runtime as rt
+
+    monkeypatch.setattr(rt, "snapshot", lambda: {"elements": [{"role": "label"}], "texts": ["x"]})
+    monkeypatch.setattr(rt, "_act", lambda action, wait=None: {"note": "12 Words"} if action == {"kind": "read_drawn"} else {})
+    assert rt._read({"op": "read", "source": "drawn"}, {}) == "12 Words"
+
+
+def test_letters_do_not_go_to_a_control_that_takes_none(monkeypatch):
+    from nightskill.drivers import atspi
+
+    table = SimpleNamespace(held=True)
+    d, _ = driver(monkeypatch, [[], [(el("table row", "1 Ada", "0.1"), table)], [(el("entry", "Name", "0.2"), table)]])
+    monkeypatch.setattr(atspi, "_has_focus", lambda acc: bool(acc and acc.held))
+    assert "table row" in d._not_a_field() and d._not_a_field() == ""
+
+
+@pytest.mark.parametrize("controls,tells", [
+    ([("push button", "Close", []), ("text", "", ["focused"])], True),
+    ([("push button", "Close", []), ("entry", "Name", ["editable"])], False),
+    ([("push button", "OK", [])], False),
+    ([("push button", "Close", []), ("push button", "Save", [])], False),
+])
+def test_a_window_that_only_tells_something(monkeypatch, controls, tells):
+    from nightskill.runtime import ns_runtime as rt
+
+    monkeypatch.setattr(rt, "snapshot", lambda: {"elements": [{"role": r, "name": n, "states": s, "window": "News"} for r, n, s in controls]})
+    assert rt.only_tells("News") is tells

@@ -921,6 +921,8 @@ def _read(step: dict[str, Any], params: dict[str, Any]) -> str:
         return text
     if source == "window":
         return snap.get("window_title", "")
+    if source == "drawn":
+        return _act({"kind": "read_drawn"}, wait=0).get("note") or ""
     if source in ("items", "rows"):
         snap = _in_front(snap)
         # A list the app draws itself (a catalog of pictures) beside a table: its items are asked for, not the rows.
@@ -2035,6 +2037,19 @@ def sets_at_once(window: str) -> bool:
     return bool(fields) and not any("button" in e["role"] and _WAITS.match((e.get("name") or "").strip()) for e in controls)
 
 
+def only_tells(window: str) -> bool:
+    """Whether a window that is still open only says something: its one button is Close, and it has nothing to fill in or
+    choose (the news after a match in Bygfoot). The tool is done and closes it. An OK alone may be an error's."""
+    try:
+        controls = [e for e in snapshot().get("elements", []) if e.get("window") == window]
+    except Exception:  # noqa: BLE001 - then it counts as one that waits
+        return False
+    buttons = [(e.get("name") or "").strip().lstrip("_").lower() for e in controls if "button" in e["role"]]
+    asks = [e for e in controls if e["role"] in (*_VALUE_ROLES, "check box", "checkbox", "radio button", "radio", "slider")
+            and "editable" in (e.get("states") or ["editable"])]
+    return set(buttons) == {"close"} and not asks
+
+
 def is_a_document(window: str) -> bool:
     """Whether a new window is another document and no question: it has menus of its own (File, Edit), which no dialog has.
     "New" in Gnumeric and LibreOffice opens one, and it is what the tool was asked for."""
@@ -2267,7 +2282,7 @@ def check_done(spec: dict[str, Any], before: tuple[list[str], str] | None, files
         raise ToolError(f"{REFUSED}, {window!r}: {said[:300]}")
     if window and not files and only_looked(spec) and close_opened(before):
         return False
-    if window and sets_at_once(window) and close_opened(before):
+    if window and (sets_at_once(window) or only_tells(window)) and close_opened(before):
         return False
     if window:
         raise ToolError(f"every step ran, but the window {window!r} is still open{_asks(window)}: the app did not finish")

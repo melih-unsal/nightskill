@@ -61,7 +61,9 @@ evidence. Never guess control names: copy role and name exactly from the screens
   one, so put in `name` a column header that only the wanted table has, and use texts when that table has no headers),
   fields (the labeled fields on screen and their values as
   one JSON record: a detail page, a form), page (the page as JSON: its confirmation or error messages, its fields and
-  its table rows), window (window title). Return data, not page text: a tool that lists or searches records ends
+  its table rows), window (window title), drawn (desktop: the text that is only drawn in the window in front, read from the
+  screen: use it only where an effect below says that a text is drawn on the screen, such as a page of a PDF or a count in
+  a panel). Return data, not page text: a tool that lists or searches records ends
   with rows, one that shows one record with fields, one that changes something on a web page with page (it holds the
   confirmation), state (whether the control role + name is on: "checked" or "unchecked"). form (desktop: every field of the open dialog, each of its tabs opened in turn, as one JSON record: read a settings
   dialog with it, then close it with Cancel). Use text0 or texts only for a value that is plain text on screen (a calculator display), never for a
