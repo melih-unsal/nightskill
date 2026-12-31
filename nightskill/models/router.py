@@ -28,7 +28,7 @@ BUILTIN_ROLES: dict[str, dict[str, Any]] = {
     "researcher": {"model": "ANTHROPIC.SMALL", "max_tokens": 8000, "effort": "low", "thinking": "disabled"},
     "home_reader": {"model": "ANTHROPIC.SMALL", "max_tokens": 3000, "effort": "low", "thinking": "disabled"},
     "task_planner": {"model": "ANTHROPIC.SMALL", "max_tokens": 3000, "effort": "low"},
-    "task_codegen": {"model": "ANTHROPIC.SMALL", "max_tokens": 8000, "effort": "low"},
+    "task_codegen": {"model": "ANTHROPIC.SMALL", "max_tokens": 16000, "effort": "low"},
     "demonstrator": {"model": "ANTHROPIC.SMALL", "max_tokens": 3000, "effort": "low"},
     "teacher": {"model": "ANTHROPIC.SMALL", "max_tokens": 4000, "effort": "low"},
     "assistant": {"model": "ANTHROPIC.SMALL", "max_tokens": 3000, "effort": "low"},
@@ -278,7 +278,7 @@ class ModelRouter:
                 "api_key": creds["api_key"],
                 "max_tokens": max_tokens,
                 "max_retries": 3,
-                "timeout": 90,
+                "timeout": max(90, max_tokens // 80),  # a long answer needs the time to be written
             }
             if params.get("thinking") == "disabled":
                 kwargs["thinking"] = {"type": "disabled"}

@@ -120,6 +120,15 @@ def _with_prompt_cache(messages: Sequence[BaseMessage], kind: str) -> list[BaseM
     return out
 
 
+MOST_TOKENS = 20000  # an answer that may be longer has to be streamed
+
+
+def was_cut(raw: AIMessage) -> bool:
+    """Whether the answer ended because its room was used up."""
+    said = raw.response_metadata or {}
+    return (said.get("stop_reason") or said.get("finish_reason") or "") in ("max_tokens", "length")
+
+
 def _structured_method(kind: str) -> str:
     return "function_calling" if kind == "openai_compatible" else "json_schema"
 
@@ -227,6 +236,16 @@ async def invoke(
             )
 
     await _record_cost(ctx, resolved, usage, cost.total, latency_ms, trace_id)
+    if schema is not None and was_cut(raw):
+        room = int({**resolved.params, **overrides}.get("max_tokens") or 0)
+        if 0 < room < MOST_TOKENS:
+            # The end of the JSON is missing: the whole answer is lost, or its last entries (seven tools at once in one
+            # run). The room was too small, not the model wrong: asked again with twice the room.
+            log.warning("answer_cut", role=ctx.role, max_tokens=room, asked_again_with=min(2 * room, MOST_TOKENS))
+            again = await invoke(ctx, messages, tools=tools, schema=schema, router=router,
+                                 **{**overrides, "max_tokens": min(2 * room, MOST_TOKENS)})
+            if again[1] is not None:
+                return again
     raw.response_metadata["nightskill"] = {"cost_usd": cost.total, "model": resolved.alias,
                                            "trace_url": lfc.trace_url(trace_id)}
     return raw, parsed
