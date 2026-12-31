@@ -520,6 +520,48 @@ def openrocket_run_simulations() -> dict[str, str]:
     return rt.call_tool(APP, SPECS["openrocket_run_simulations"], {})
 
 
+@mcp.tool(annotations={'readOnlyHint': True, 'openWorldHint': False})
+def openrocket_find_motors(search_text: str, tube: str, configuration: str) -> dict[str, str]:
+    r"""Searches the motor list for a text and shows the motors that match, with their size, without choosing one. The list is that of one tube in one motor configuration.
+
+    Args:
+        search_text: text to find in the motor name (for example O8000)
+        tube: the tube that holds the motor, by its column in the table (for example Inner Tube)
+        configuration: the motor configuration, as its row in Motors & Configuration names it (for example [B4-4])
+
+    Returns: what the app shows after the last step
+    """
+    return rt.call_tool(APP, SPECS["openrocket_find_motors"], {"search_text": search_text, "tube": tube, "configuration": configuration})
+
+
+@mcp.tool(annotations={'readOnlyHint': False, 'openWorldHint': False, 'destructiveHint': False})
+def openrocket_choose_motor(motor: str, tube: str, configuration: str) -> dict[str, str]:
+    r"""Puts a motor, found by its name, into a tube of the rocket for one motor configuration. Returns the table of the motor configurations.
+
+    Args:
+        motor: the motor name to search for in the motor list (for example J350W)
+        tube: the tube that holds the motor, by its column in the table (for example Inner Tube)
+        configuration: the motor configuration, as its row in Motors & Configuration names it (for example [B4-4])
+
+    Returns: what the app shows after the last step
+    """
+    return rt.call_tool(APP, SPECS["openrocket_choose_motor"], {"motor": motor, "tube": tube, "configuration": configuration})
+
+
+@mcp.tool(annotations={'readOnlyHint': False, 'openWorldHint': False, 'destructiveHint': False})
+def openrocket_set_ignition_delay(delay_seconds: str, tube: str, configuration: str) -> dict[str, str]:
+    r"""Sets how many seconds a motor waits after its ignition event before it ignites (for an upper stage that event is the burnout of the stage below), for one motor configuration. Returns the table of the motor configurations.
+
+    Args:
+        delay_seconds: seconds to wait after the ignition event (for example 5)
+        tube: the tube that holds the motor, by its column in the table (for example Inner Tube)
+        configuration: the motor configuration, as its row in Motors & Configuration names it (for example [B4-4])
+
+    Returns: what the app shows after the last step
+    """
+    return rt.call_tool(APP, SPECS["openrocket_set_ignition_delay"], {"delay_seconds": delay_seconds, "tube": tube, "configuration": configuration})
+
+
 @mcp.tool(annotations={'readOnlyHint': False, 'openWorldHint': False, 'destructiveHint': False})
 def openrocket_try_values(tool: str, tries: list[dict[str, Any]], read: str, column: str, keep: str = "highest") -> dict[str, str]:
     r"""Finds the best setting in one call: calls one of these tools with each set of inputs, reads the result after each, and leaves the best one set. Much faster than one call for each value.

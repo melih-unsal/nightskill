@@ -85,7 +85,11 @@ f"inconclusive: the tool read {output!r}, the same as before it acted, so the te
     except Exception as exc:  # noqa: BLE001
         if rt.REFUSED in str(exc):
             return  # it got as far as the first time, and the app says no to the same thing twice ("already exists")
-        raise
+        args = rt.renamed(result.data, {'text': 'https://example.com'})
+        if args is None:
+            raise
+        async with Client(server.mcp) as client:  # the first call gave the row another name: again with that one
+            again = await client.call_tool("inkscape_make_qr_code", args)
     first, output = output, said(again)
     if output != first and rt.refused_twice(output, {'text': 'https://example.com'}):
         return  # a web form that says so on the page ("Customer with this Email already exists.")
@@ -114,7 +118,11 @@ f"inconclusive: the tool read {output!r}, the same as before it acted, so the te
     except Exception as exc:  # noqa: BLE001
         if rt.REFUSED in str(exc):
             return  # it got as far as the first time, and the app says no to the same thing twice ("already exists")
-        raise
+        args = rt.renamed(result.data, {'text': 'https://inkscape.org'})
+        if args is None:
+            raise
+        async with Client(server.mcp) as client:  # the first call gave the row another name: again with that one
+            again = await client.call_tool("inkscape_make_qr_code", args)
     first, output = output, said(again)
     if output != first and rt.refused_twice(output, {'text': 'https://inkscape.org'}):
         return  # a web form that says so on the page ("Customer with this Email already exists.")
@@ -211,7 +219,11 @@ f"inconclusive: the tool read {output!r}, the same as before it acted, so the te
     except Exception as exc:  # noqa: BLE001
         if rt.REFUSED in str(exc):
             return  # it got as far as the first time, and the app says no to the same thing twice ("already exists")
-        raise
+        args = rt.renamed(result.data, {'year': '2027', 'month': '3'})
+        if args is None:
+            raise
+        async with Client(server.mcp) as client:  # the first call gave the row another name: again with that one
+            again = await client.call_tool("inkscape_make_calendar", args)
     first, output = output, said(again)
     if output != first and rt.refused_twice(output, {'year': '2027', 'month': '3'}):
         return  # a web form that says so on the page ("Customer with this Email already exists.")
@@ -240,7 +252,11 @@ f"inconclusive: the tool read {output!r}, the same as before it acted, so the te
     except Exception as exc:  # noqa: BLE001
         if rt.REFUSED in str(exc):
             return  # it got as far as the first time, and the app says no to the same thing twice ("already exists")
-        raise
+        args = rt.renamed(result.data, {'year': '2028', 'month': '7'})
+        if args is None:
+            raise
+        async with Client(server.mcp) as client:  # the first call gave the row another name: again with that one
+            again = await client.call_tool("inkscape_make_calendar", args)
     first, output = output, said(again)
     if output != first and rt.refused_twice(output, {'year': '2028', 'month': '7'}):
         return  # a web form that says so on the page ("Customer with this Email already exists.")
@@ -371,7 +387,11 @@ f"inconclusive: the tool read {output!r}, the same as before it acted, so the te
     except Exception as exc:  # noqa: BLE001
         if rt.REFUSED in str(exc):
             return  # it got as far as the first time, and the app says no to the same thing twice ("already exists")
-        raise
+        args = rt.renamed(result.data, {'width': '120', 'height': '80'})
+        if args is None:
+            raise
+        async with Client(server.mcp) as client:  # the first call gave the row another name: again with that one
+            again = await client.call_tool("inkscape_set_page_size", args)
     first, output = output, said(again)
     if output != first and rt.refused_twice(output, {'width': '120', 'height': '80'}):
         return  # a web form that says so on the page ("Customer with this Email already exists.")
@@ -400,7 +420,11 @@ f"inconclusive: the tool read {output!r}, the same as before it acted, so the te
     except Exception as exc:  # noqa: BLE001
         if rt.REFUSED in str(exc):
             return  # it got as far as the first time, and the app says no to the same thing twice ("already exists")
-        raise
+        args = rt.renamed(result.data, {'width': '210', 'height': '297'})
+        if args is None:
+            raise
+        async with Client(server.mcp) as client:  # the first call gave the row another name: again with that one
+            again = await client.call_tool("inkscape_set_page_size", args)
     first, output = output, said(again)
     if output != first and rt.refused_twice(output, {'width': '210', 'height': '297'}):
         return  # a web form that says so on the page ("Customer with this Email already exists.")

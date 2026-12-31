@@ -76,7 +76,11 @@ async def test_osticket_list_answered_tickets_1():
     except Exception as exc:  # noqa: BLE001
         if rt.REFUSED in str(exc):
             return  # it got as far as the first time, and the app says no to the same thing twice ("already exists")
-        raise
+        args = rt.renamed(result.data, {})
+        if args is None:
+            raise
+        async with Client(server.mcp) as client:  # the first call gave the row another name: again with that one
+            again = await client.call_tool("osticket_list_answered_tickets", args)
     first, output = output, said(again)
     if output != first and rt.refused_twice(output, {}):
         return  # a web form that says so on the page ("Customer with this Email already exists.")
@@ -103,7 +107,11 @@ f"inconclusive: the tool read {output!r}, the same as before it acted, so the te
     except Exception as exc:  # noqa: BLE001
         if rt.REFUSED in str(exc):
             return  # it got as far as the first time, and the app says no to the same thing twice ("already exists")
-        raise
+        args = rt.renamed(result.data, {'query': 'Invoice'})
+        if args is None:
+            raise
+        async with Client(server.mcp) as client:  # the first call gave the row another name: again with that one
+            again = await client.call_tool("osticket_search_tickets", args)
     first, output = output, said(again)
     if output != first and rt.refused_twice(output, {'query': 'Invoice'}):
         return  # a web form that says so on the page ("Customer with this Email already exists.")
@@ -133,7 +141,11 @@ async def test_osticket_list_organizations_1():
     except Exception as exc:  # noqa: BLE001
         if rt.REFUSED in str(exc):
             return  # it got as far as the first time, and the app says no to the same thing twice ("already exists")
-        raise
+        args = rt.renamed(result.data, {})
+        if args is None:
+            raise
+        async with Client(server.mcp) as client:  # the first call gave the row another name: again with that one
+            again = await client.call_tool("osticket_list_organizations", args)
     first, output = output, said(again)
     if output != first and rt.refused_twice(output, {}):
         return  # a web form that says so on the page ("Customer with this Email already exists.")
@@ -160,7 +172,11 @@ f"inconclusive: the tool read {output!r}, the same as before it acted, so the te
     except Exception as exc:  # noqa: BLE001
         if rt.REFUSED in str(exc):
             return  # it got as far as the first time, and the app says no to the same thing twice ("already exists")
-        raise
+        args = rt.renamed(result.data, {'column': 'Name'})
+        if args is None:
+            raise
+        async with Client(server.mcp) as client:  # the first call gave the row another name: again with that one
+            again = await client.call_tool("osticket_list_users", args)
     first, output = output, said(again)
     if output != first and rt.refused_twice(output, {'column': 'Name'}):
         return  # a web form that says so on the page ("Customer with this Email already exists.")
@@ -200,7 +216,11 @@ async def test_osticket_list_open_tickets_1():
     except Exception as exc:  # noqa: BLE001
         if rt.REFUSED in str(exc):
             return  # it got as far as the first time, and the app says no to the same thing twice ("already exists")
-        raise
+        args = rt.renamed(result.data, {})
+        if args is None:
+            raise
+        async with Client(server.mcp) as client:  # the first call gave the row another name: again with that one
+            again = await client.call_tool("osticket_list_open_tickets", args)
     first, output = output, said(again)
     if output != first and rt.refused_twice(output, {}):
         return  # a web form that says so on the page ("Customer with this Email already exists.")
@@ -220,7 +240,11 @@ async def test_osticket_list_closed_tickets_1():
     except Exception as exc:  # noqa: BLE001
         if rt.REFUSED in str(exc):
             return  # it got as far as the first time, and the app says no to the same thing twice ("already exists")
-        raise
+        args = rt.renamed(result.data, {})
+        if args is None:
+            raise
+        async with Client(server.mcp) as client:  # the first call gave the row another name: again with that one
+            again = await client.call_tool("osticket_list_closed_tickets", args)
     first, output = output, said(again)
     if output != first and rt.refused_twice(output, {}):
         return  # a web form that says so on the page ("Customer with this Email already exists.")

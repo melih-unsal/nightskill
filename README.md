@@ -71,7 +71,7 @@ If the app has a good API or MCP server, use that. [More on this comparison](htt
 
 ## The hub
 
-23 apps are already learned, with 369 tools: GIMP, LibreOffice, Inkscape, HomeBank, OBS and [more](https://nightskill.web.app/docs/hub/).
+23 apps are already learned, with 372 tools: GIMP, LibreOffice, Inkscape, HomeBank, OBS and [more](https://nightskill.web.app/docs/hub/).
 
 ```bash
 nightskill install homebank --agent codex

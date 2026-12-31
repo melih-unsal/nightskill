@@ -85,7 +85,11 @@ f"inconclusive: the tool read {output!r}, the same as before it acted, so the te
     except Exception as exc:  # noqa: BLE001
         if rt.REFUSED in str(exc):
             return  # it got as far as the first time, and the app says no to the same thing twice ("already exists")
-        raise
+        args = rt.renamed(result.data, {'source_name': 'Title', 'text': 'Hello world'})
+        if args is None:
+            raise
+        async with Client(server.mcp) as client:  # the first call gave the row another name: again with that one
+            again = await client.call_tool("obs_add_text_source", args)
     first, output = output, said(again)
     if output != first and rt.refused_twice(output, {'source_name': 'Title', 'text': 'Hello world'}):
         return  # a web form that says so on the page ("Customer with this Email already exists.")
@@ -114,7 +118,11 @@ f"inconclusive: the tool read {output!r}, the same as before it acted, so the te
     except Exception as exc:  # noqa: BLE001
         if rt.REFUSED in str(exc):
             return  # it got as far as the first time, and the app says no to the same thing twice ("already exists")
-        raise
+        args = rt.renamed(result.data, {'source_name': 'Subtitle', 'text': 'Good morning'})
+        if args is None:
+            raise
+        async with Client(server.mcp) as client:  # the first call gave the row another name: again with that one
+            again = await client.call_tool("obs_add_text_source", args)
     first, output = output, said(again)
     if output != first and rt.refused_twice(output, {'source_name': 'Subtitle', 'text': 'Good morning'}):
         return  # a web form that says so on the page ("Customer with this Email already exists.")
@@ -143,7 +151,11 @@ f"inconclusive: the tool read {output!r}, the same as before it acted, so the te
     except Exception as exc:  # noqa: BLE001
         if rt.REFUSED in str(exc):
             return  # it got as far as the first time, and the app says no to the same thing twice ("already exists")
-        raise
+        args = rt.renamed(result.data, {'collection_name': 'Interviews'})
+        if args is None:
+            raise
+        async with Client(server.mcp) as client:  # the first call gave the row another name: again with that one
+            again = await client.call_tool("obs_create_scene_collection", args)
     first, output = output, said(again)
     if output != first and rt.refused_twice(output, {'collection_name': 'Interviews'}):
         return  # a web form that says so on the page ("Customer with this Email already exists.")
@@ -172,7 +184,11 @@ f"inconclusive: the tool read {output!r}, the same as before it acted, so the te
     except Exception as exc:  # noqa: BLE001
         if rt.REFUSED in str(exc):
             return  # it got as far as the first time, and the app says no to the same thing twice ("already exists")
-        raise
+        args = rt.renamed(result.data, {'collection_name': 'Podcasts'})
+        if args is None:
+            raise
+        async with Client(server.mcp) as client:  # the first call gave the row another name: again with that one
+            again = await client.call_tool("obs_create_scene_collection", args)
     first, output = output, said(again)
     if output != first and rt.refused_twice(output, {'collection_name': 'Podcasts'}):
         return  # a web form that says so on the page ("Customer with this Email already exists.")
@@ -201,7 +217,11 @@ f"inconclusive: the tool read {output!r}, the same as before it acted, so the te
     except Exception as exc:  # noqa: BLE001
         if rt.REFUSED in str(exc):
             return  # it got as far as the first time, and the app says no to the same thing twice ("already exists")
-        raise
+        args = rt.renamed(result.data, {'scene_name': 'Intro'})
+        if args is None:
+            raise
+        async with Client(server.mcp) as client:  # the first call gave the row another name: again with that one
+            again = await client.call_tool("obs_add_scene", args)
     first, output = output, said(again)
     if output != first and rt.refused_twice(output, {'scene_name': 'Intro'}):
         return  # a web form that says so on the page ("Customer with this Email already exists.")
@@ -230,7 +250,11 @@ f"inconclusive: the tool read {output!r}, the same as before it acted, so the te
     except Exception as exc:  # noqa: BLE001
         if rt.REFUSED in str(exc):
             return  # it got as far as the first time, and the app says no to the same thing twice ("already exists")
-        raise
+        args = rt.renamed(result.data, {'scene_name': 'Gameplay'})
+        if args is None:
+            raise
+        async with Client(server.mcp) as client:  # the first call gave the row another name: again with that one
+            again = await client.call_tool("obs_add_scene", args)
     first, output = output, said(again)
     if output != first and rt.refused_twice(output, {'scene_name': 'Gameplay'}):
         return  # a web form that says so on the page ("Customer with this Email already exists.")
@@ -259,7 +283,11 @@ f"inconclusive: the tool read {output!r}, the same as before it acted, so the te
     except Exception as exc:  # noqa: BLE001
         if rt.REFUSED in str(exc):
             return  # it got as far as the first time, and the app says no to the same thing twice ("already exists")
-        raise
+        args = rt.renamed(result.data, {})
+        if args is None:
+            raise
+        async with Client(server.mcp) as client:  # the first call gave the row another name: again with that one
+            again = await client.call_tool("obs_turn_on_studio_mode", args)
     first, output = output, said(again)
     if output != first and rt.refused_twice(output, {}):
         return  # a web form that says so on the page ("Customer with this Email already exists.")
@@ -288,7 +316,11 @@ f"inconclusive: the tool read {output!r}, the same as before it acted, so the te
     except Exception as exc:  # noqa: BLE001
         if rt.REFUSED in str(exc):
             return  # it got as far as the first time, and the app says no to the same thing twice ("already exists")
-        raise
+        args = rt.renamed(result.data, {'profile_name': 'Podcast'})
+        if args is None:
+            raise
+        async with Client(server.mcp) as client:  # the first call gave the row another name: again with that one
+            again = await client.call_tool("obs_create_profile", args)
     first, output = output, said(again)
     if output != first and rt.refused_twice(output, {'profile_name': 'Podcast'}):
         return  # a web form that says so on the page ("Customer with this Email already exists.")
@@ -317,7 +349,11 @@ f"inconclusive: the tool read {output!r}, the same as before it acted, so the te
     except Exception as exc:  # noqa: BLE001
         if rt.REFUSED in str(exc):
             return  # it got as far as the first time, and the app says no to the same thing twice ("already exists")
-        raise
+        args = rt.renamed(result.data, {'profile_name': 'Streaming'})
+        if args is None:
+            raise
+        async with Client(server.mcp) as client:  # the first call gave the row another name: again with that one
+            again = await client.call_tool("obs_create_profile", args)
     first, output = output, said(again)
     if output != first and rt.refused_twice(output, {'profile_name': 'Streaming'}):
         return  # a web form that says so on the page ("Customer with this Email already exists.")

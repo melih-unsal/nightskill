@@ -85,7 +85,11 @@ f"inconclusive: the tool read {output!r}, the same as before it acted, so the te
     except Exception as exc:  # noqa: BLE001
         if rt.REFUSED in str(exc):
             return  # it got as far as the first time, and the app says no to the same thing twice ("already exists")
-        raise
+        args = rt.renamed(result.data, {'windspeed': '3', 'altitude': '100'})
+        if args is None:
+            raise
+        async with Client(server.mcp) as client:  # the first call gave the row another name: again with that one
+            again = await client.call_tool("openrocket_add_simulation", args)
     first, output = output, said(again)
     if output != first and rt.refused_twice(output, {'windspeed': '3', 'altitude': '100'}):
         return  # a web form that says so on the page ("Customer with this Email already exists.")
@@ -128,7 +132,11 @@ f"inconclusive: the tool read {output!r}, the same as before it acted, so the te
     except Exception as exc:  # noqa: BLE001
         if rt.REFUSED in str(exc):
             return  # it got as far as the first time, and the app says no to the same thing twice ("already exists")
-        raise
+        args = rt.renamed(result.data, {'component': 'Trapezoidal fin set'})
+        if args is None:
+            raise
+        async with Client(server.mcp) as client:  # the first call gave the row another name: again with that one
+            again = await client.call_tool("openrocket_duplicate_component", args)
     first, output = output, said(again)
     if output != first and rt.refused_twice(output, {'component': 'Trapezoidal fin set'}):
         return  # a web form that says so on the page ("Customer with this Email already exists.")
@@ -157,7 +165,11 @@ f"inconclusive: the tool read {output!r}, the same as before it acted, so the te
     except Exception as exc:  # noqa: BLE001
         if rt.REFUSED in str(exc):
             return  # it got as far as the first time, and the app says no to the same thing twice ("already exists")
-        raise
+        args = rt.renamed(result.data, {})
+        if args is None:
+            raise
+        async with Client(server.mcp) as client:  # the first call gave the row another name: again with that one
+            again = await client.call_tool("openrocket_duplicate_configuration", args)
     first, output = output, said(again)
     if output != first and rt.refused_twice(output, {}):
         return  # a web form that says so on the page ("Customer with this Email already exists.")
@@ -186,7 +198,11 @@ f"inconclusive: the tool read {output!r}, the same as before it acted, so the te
     except Exception as exc:  # noqa: BLE001
         if rt.REFUSED in str(exc):
             return  # it got as far as the first time, and the app says no to the same thing twice ("already exists")
-        raise
+        args = rt.renamed(result.data, {'simulation': 'Simulation 2 [B4-4]', 'name': 'Renamed Sim', 'average_windspeed': '3', 'altitude': '10'})
+        if args is None:
+            raise
+        async with Client(server.mcp) as client:  # the first call gave the row another name: again with that one
+            again = await client.call_tool("openrocket_edit_simulation", args)
     first, output = output, said(again)
     if output != first and rt.refused_twice(output, {'simulation': 'Simulation 2 [B4-4]', 'name': 'Renamed Sim', 'average_windspeed': '3', 'altitude': '10'}):
         return  # a web form that says so on the page ("Customer with this Email already exists.")
@@ -215,7 +231,11 @@ f"inconclusive: the tool read {output!r}, the same as before it acted, so the te
     except Exception as exc:  # noqa: BLE001
         if rt.REFUSED in str(exc):
             return  # it got as far as the first time, and the app says no to the same thing twice ("already exists")
-        raise
+        args = rt.renamed(result.data, {'component': 'Nose cone'})
+        if args is None:
+            raise
+        async with Client(server.mcp) as client:  # the first call gave the row another name: again with that one
+            again = await client.call_tool("openrocket_move_component_down", args)
     first, output = output, said(again)
     if output != first and rt.refused_twice(output, {'component': 'Nose cone'}):
         return  # a web form that says so on the page ("Customer with this Email already exists.")
@@ -291,7 +311,11 @@ async def test_openrocket_read_simulations_1():
     except Exception as exc:  # noqa: BLE001
         if rt.REFUSED in str(exc):
             return  # it got as far as the first time, and the app says no to the same thing twice ("already exists")
-        raise
+        args = rt.renamed(result.data, {})
+        if args is None:
+            raise
+        async with Client(server.mcp) as client:  # the first call gave the row another name: again with that one
+            again = await client.call_tool("openrocket_read_simulations", args)
     first, output = output, said(again)
     if output != first and rt.refused_twice(output, {}):
         return  # a web form that says so on the page ("Customer with this Email already exists.")
@@ -334,7 +358,11 @@ f"inconclusive: the tool read {output!r}, the same as before it acted, so the te
     except Exception as exc:  # noqa: BLE001
         if rt.REFUSED in str(exc):
             return  # it got as far as the first time, and the app says no to the same thing twice ("already exists")
-        raise
+        args = rt.renamed(result.data, {'filename': 'simple-rocket-copy2.ork'})
+        if args is None:
+            raise
+        async with Client(server.mcp) as client:  # the first call gave the row another name: again with that one
+            again = await client.call_tool("openrocket_save_as_overwrite", args)
     first, output = output, said(again)
     if output != first and rt.refused_twice(output, {'filename': 'simple-rocket-copy2.ork'}):
         return  # a web form that says so on the page ("Customer with this Email already exists.")
@@ -380,7 +408,11 @@ f"inconclusive: the tool read {output!r}, the same as before it acted, so the te
     except Exception as exc:  # noqa: BLE001
         if rt.REFUSED in str(exc):
             return  # it got as far as the first time, and the app says no to the same thing twice ("already exists")
-        raise
+        args = rt.renamed(result.data, {})
+        if args is None:
+            raise
+        async with Client(server.mcp) as client:  # the first call gave the row another name: again with that one
+            again = await client.call_tool("openrocket_save_default_launch_conditions", args)
     first, output = output, said(again)
     if output != first and rt.refused_twice(output, {}):
         return  # a web form that says so on the page ("Customer with this Email already exists.")
@@ -409,7 +441,11 @@ f"inconclusive: the tool read {output!r}, the same as before it acted, so the te
     except Exception as exc:  # noqa: BLE001
         if rt.REFUSED in str(exc):
             return  # it got as far as the first time, and the app says no to the same thing twice ("already exists")
-        raise
+        args = rt.renamed(result.data, {'filename': 'result.ork'})
+        if args is None:
+            raise
+        async with Client(server.mcp) as client:  # the first call gave the row another name: again with that one
+            again = await client.call_tool("openrocket_save_design_as", args)
     first, output = output, said(again)
     if output != first and rt.refused_twice(output, {'filename': 'result.ork'}):
         return  # a web form that says so on the page ("Customer with this Email already exists.")
@@ -438,7 +474,11 @@ f"inconclusive: the tool read {output!r}, the same as before it acted, so the te
     except Exception as exc:  # noqa: BLE001
         if rt.REFUSED in str(exc):
             return  # it got as far as the first time, and the app says no to the same thing twice ("already exists")
-        raise
+        args = rt.renamed(result.data, {'scale_target': 'Entire rocket', 'scaling_percent': '150'})
+        if args is None:
+            raise
+        async with Client(server.mcp) as client:  # the first call gave the row another name: again with that one
+            again = await client.call_tool("openrocket_scale_design", args)
     first, output = output, said(again)
     if output != first and rt.refused_twice(output, {'scale_target': 'Entire rocket', 'scaling_percent': '150'}):
         return  # a web form that says so on the page ("Customer with this Email already exists.")
@@ -519,7 +559,11 @@ f"inconclusive: the tool read {output!r}, the same as before it acted, so the te
     except Exception as exc:  # noqa: BLE001
         if rt.REFUSED in str(exc):
             return  # it got as far as the first time, and the app says no to the same thing twice ("already exists")
-        raise
+        args = rt.renamed(result.data, {'configuration': '[B4-4]', 'ignition_at': 'Launch'})
+        if args is None:
+            raise
+        async with Client(server.mcp) as client:  # the first call gave the row another name: again with that one
+            again = await client.call_tool("openrocket_set_ignition", args)
     first, output = output, said(again)
     if output != first and rt.refused_twice(output, {'configuration': '[B4-4]', 'ignition_at': 'Launch'}):
         return  # a web form that says so on the page ("Customer with this Email already exists.")
@@ -600,7 +644,11 @@ f"inconclusive: the tool read {output!r}, the same as before it acted, so the te
     except Exception as exc:  # noqa: BLE001
         if rt.REFUSED in str(exc):
             return  # it got as far as the first time, and the app says no to the same thing twice ("already exists")
-        raise
+        args = rt.renamed(result.data, {'motor': '[B4-4]'})
+        if args is None:
+            raise
+        async with Client(server.mcp) as client:  # the first call gave the row another name: again with that one
+            again = await client.call_tool("openrocket_set_motor", args)
     first, output = output, said(again)
     if output != first and rt.refused_twice(output, {'motor': '[B4-4]'}):
         return  # a web form that says so on the page ("Customer with this Email already exists.")
@@ -774,3 +822,197 @@ async def test_openrocket_run_simulations_1():
     assert before is None or str(before).strip() != str(output).strip(), (
 f"inconclusive: the tool read {output!r}, the same as before it acted, so the test cannot tell whether "
         "it did anything. Use args or a setup that make its effect show (the square root of 9, not of 0)")
+
+async def test_openrocket_find_motors_1():
+    rt.reset_app(server.APP)
+    async with Client(server.mcp) as client:
+        before = rt.read_before(server.APP, server.SPECS["openrocket_find_motors"], {'search_text': 'C6', 'tube': 'Inner Tube', 'configuration': '[B4-4]'})
+        result = await client.call_tool("openrocket_find_motors", {'search_text': 'C6', 'tube': 'Inner Tube', 'configuration': '[B4-4]'})
+    output = said(result)
+    assert check(str(output), 'C6', None), f"got {output!r}" + (
+        ", the same as before it acted: what it clicked changed nothing there, so that control may do something "
+        "else (a toolbar 'Clear' that clears formatting); try another route, such as a key or a menu command"
+        if before is not None and str(before).strip() == str(output).strip() else "")
+    assert before is None or str(before).strip() != str(output).strip(), (
+f"inconclusive: the tool read {output!r}, the same as before it acted, so the test cannot tell whether "
+        "it did anything. Use args or a setup that make its effect show (the square root of 9, not of 0)")
+    try:
+        async with Client(server.mcp) as client:
+            again = await client.call_tool("openrocket_find_motors", {'search_text': 'C6', 'tube': 'Inner Tube', 'configuration': '[B4-4]'})
+    except Exception as exc:  # noqa: BLE001
+        if rt.REFUSED in str(exc):
+            return  # it got as far as the first time, and the app says no to the same thing twice ("already exists")
+        args = rt.renamed(result.data, {'search_text': 'C6', 'tube': 'Inner Tube', 'configuration': '[B4-4]'})
+        if args is None:
+            raise
+        async with Client(server.mcp) as client:  # the first call gave the row another name: again with that one
+            again = await client.call_tool("openrocket_find_motors", args)
+    first, output = output, said(again)
+    if output != first and rt.refused_twice(output, {'search_text': 'C6', 'tube': 'Inner Tube', 'configuration': '[B4-4]'}):
+        return  # a web form that says so on the page ("Customer with this Email already exists.")
+    assert check(str(output), 'C6', None), (
+        f"not repeatable: called again right after the first call it returned {output!r}. A tool must reach the "
+        "state it needs with its own steps (close a dialog, clear an entry), not rely on a fresh app")
+
+async def test_openrocket_find_motors_2():
+    rt.reset_app(server.APP)
+    async with Client(server.mcp) as client:
+        before = rt.read_before(server.APP, server.SPECS["openrocket_find_motors"], {'search_text': 'D12', 'tube': 'Inner Tube', 'configuration': '[C6-5]'})
+        result = await client.call_tool("openrocket_find_motors", {'search_text': 'D12', 'tube': 'Inner Tube', 'configuration': '[C6-5]'})
+    output = said(result)
+    assert check(str(output), 'D12', None), f"got {output!r}" + (
+        ", the same as before it acted: what it clicked changed nothing there, so that control may do something "
+        "else (a toolbar 'Clear' that clears formatting); try another route, such as a key or a menu command"
+        if before is not None and str(before).strip() == str(output).strip() else "")
+    assert before is None or str(before).strip() != str(output).strip(), (
+f"inconclusive: the tool read {output!r}, the same as before it acted, so the test cannot tell whether "
+        "it did anything. Use args or a setup that make its effect show (the square root of 9, not of 0)")
+    try:
+        async with Client(server.mcp) as client:
+            again = await client.call_tool("openrocket_find_motors", {'search_text': 'D12', 'tube': 'Inner Tube', 'configuration': '[C6-5]'})
+    except Exception as exc:  # noqa: BLE001
+        if rt.REFUSED in str(exc):
+            return  # it got as far as the first time, and the app says no to the same thing twice ("already exists")
+        args = rt.renamed(result.data, {'search_text': 'D12', 'tube': 'Inner Tube', 'configuration': '[C6-5]'})
+        if args is None:
+            raise
+        async with Client(server.mcp) as client:  # the first call gave the row another name: again with that one
+            again = await client.call_tool("openrocket_find_motors", args)
+    first, output = output, said(again)
+    if output != first and rt.refused_twice(output, {'search_text': 'D12', 'tube': 'Inner Tube', 'configuration': '[C6-5]'}):
+        return  # a web form that says so on the page ("Customer with this Email already exists.")
+    assert check(str(output), 'D12', None), (
+        f"not repeatable: called again right after the first call it returned {output!r}. A tool must reach the "
+        "state it needs with its own steps (close a dialog, clear an entry), not rely on a fresh app")
+
+async def test_openrocket_choose_motor_1():
+    rt.reset_app(server.APP)
+    async with Client(server.mcp) as client:
+        before = rt.read_before(server.APP, server.SPECS["openrocket_choose_motor"], {'motor': 'B6', 'tube': 'Inner Tube', 'configuration': '[B4-4]'})
+        shown = rt.rows_now()
+        result = await client.call_tool("openrocket_choose_motor", {'motor': 'B6', 'tube': 'Inner Tube', 'configuration': '[B4-4]'})
+        rt.note_removed("openrocket_choose_motor", shown, rt.rows_now())
+    output = said(result)
+    assert check(str(output), 'B6-4', None), f"got {output!r}" + (
+        ", the same as before it acted: what it clicked changed nothing there, so that control may do something "
+        "else (a toolbar 'Clear' that clears formatting); try another route, such as a key or a menu command"
+        if before is not None and str(before).strip() == str(output).strip() else "")
+    assert before is None or str(before).strip() != str(output).strip(), (
+f"inconclusive: the tool read {output!r}, the same as before it acted, so the test cannot tell whether "
+        "it did anything. Use args or a setup that make its effect show (the square root of 9, not of 0)")
+    try:
+        async with Client(server.mcp) as client:
+            again = await client.call_tool("openrocket_choose_motor", {'motor': 'B6', 'tube': 'Inner Tube', 'configuration': '[B4-4]'})
+    except Exception as exc:  # noqa: BLE001
+        if rt.REFUSED in str(exc):
+            return  # it got as far as the first time, and the app says no to the same thing twice ("already exists")
+        args = rt.renamed(result.data, {'motor': 'B6', 'tube': 'Inner Tube', 'configuration': '[B4-4]'})
+        if args is None:
+            raise
+        async with Client(server.mcp) as client:  # the first call gave the row another name: again with that one
+            again = await client.call_tool("openrocket_choose_motor", args)
+    first, output = output, said(again)
+    if output != first and rt.refused_twice(output, {'motor': 'B6', 'tube': 'Inner Tube', 'configuration': '[B4-4]'}):
+        return  # a web form that says so on the page ("Customer with this Email already exists.")
+    assert check(str(output), 'B6-4', None), (
+        f"not repeatable: called again right after the first call it returned {output!r}. A tool must reach the "
+        "state it needs with its own steps (close a dialog, clear an entry), not rely on a fresh app")
+
+async def test_openrocket_choose_motor_2():
+    rt.reset_app(server.APP)
+    async with Client(server.mcp) as client:
+        before = rt.read_before(server.APP, server.SPECS["openrocket_choose_motor"], {'motor': 'C11', 'tube': 'Inner Tube', 'configuration': '[A8-3]'})
+        shown = rt.rows_now()
+        result = await client.call_tool("openrocket_choose_motor", {'motor': 'C11', 'tube': 'Inner Tube', 'configuration': '[A8-3]'})
+        rt.note_removed("openrocket_choose_motor", shown, rt.rows_now())
+    output = said(result)
+    assert check(str(output), 'C11', None), f"got {output!r}" + (
+        ", the same as before it acted: what it clicked changed nothing there, so that control may do something "
+        "else (a toolbar 'Clear' that clears formatting); try another route, such as a key or a menu command"
+        if before is not None and str(before).strip() == str(output).strip() else "")
+    assert before is None or str(before).strip() != str(output).strip(), (
+f"inconclusive: the tool read {output!r}, the same as before it acted, so the test cannot tell whether "
+        "it did anything. Use args or a setup that make its effect show (the square root of 9, not of 0)")
+    try:
+        async with Client(server.mcp) as client:
+            again = await client.call_tool("openrocket_choose_motor", {'motor': 'C11', 'tube': 'Inner Tube', 'configuration': '[A8-3]'})
+    except Exception as exc:  # noqa: BLE001
+        if rt.REFUSED in str(exc):
+            return  # it got as far as the first time, and the app says no to the same thing twice ("already exists")
+        args = rt.renamed(result.data, {'motor': 'C11', 'tube': 'Inner Tube', 'configuration': '[A8-3]'})
+        if args is None:
+            raise
+        async with Client(server.mcp) as client:  # the first call gave the row another name: again with that one
+            again = await client.call_tool("openrocket_choose_motor", args)
+    first, output = output, said(again)
+    if output != first and rt.refused_twice(output, {'motor': 'C11', 'tube': 'Inner Tube', 'configuration': '[A8-3]'}):
+        return  # a web form that says so on the page ("Customer with this Email already exists.")
+    assert check(str(output), 'C11', None), (
+        f"not repeatable: called again right after the first call it returned {output!r}. A tool must reach the "
+        "state it needs with its own steps (close a dialog, clear an entry), not rely on a fresh app")
+
+async def test_openrocket_set_ignition_delay_1():
+    rt.reset_app(server.APP)
+    async with Client(server.mcp) as client:
+        before = rt.read_before(server.APP, server.SPECS["openrocket_set_ignition_delay"], {'delay_seconds': '5', 'tube': 'Inner Tube', 'configuration': '[B4-4]'})
+        shown = rt.rows_now()
+        result = await client.call_tool("openrocket_set_ignition_delay", {'delay_seconds': '5', 'tube': 'Inner Tube', 'configuration': '[B4-4]'})
+        rt.note_removed("openrocket_set_ignition_delay", shown, rt.rows_now())
+    output = said(result)
+    assert check(str(output), '+ 5 s', None), f"got {output!r}" + (
+        ", the same as before it acted: what it clicked changed nothing there, so that control may do something "
+        "else (a toolbar 'Clear' that clears formatting); try another route, such as a key or a menu command"
+        if before is not None and str(before).strip() == str(output).strip() else "")
+    assert before is None or str(before).strip() != str(output).strip(), (
+f"inconclusive: the tool read {output!r}, the same as before it acted, so the test cannot tell whether "
+        "it did anything. Use args or a setup that make its effect show (the square root of 9, not of 0)")
+    try:
+        async with Client(server.mcp) as client:
+            again = await client.call_tool("openrocket_set_ignition_delay", {'delay_seconds': '5', 'tube': 'Inner Tube', 'configuration': '[B4-4]'})
+    except Exception as exc:  # noqa: BLE001
+        if rt.REFUSED in str(exc):
+            return  # it got as far as the first time, and the app says no to the same thing twice ("already exists")
+        args = rt.renamed(result.data, {'delay_seconds': '5', 'tube': 'Inner Tube', 'configuration': '[B4-4]'})
+        if args is None:
+            raise
+        async with Client(server.mcp) as client:  # the first call gave the row another name: again with that one
+            again = await client.call_tool("openrocket_set_ignition_delay", args)
+    first, output = output, said(again)
+    if output != first and rt.refused_twice(output, {'delay_seconds': '5', 'tube': 'Inner Tube', 'configuration': '[B4-4]'}):
+        return  # a web form that says so on the page ("Customer with this Email already exists.")
+    assert check(str(output), '+ 5 s', None), (
+        f"not repeatable: called again right after the first call it returned {output!r}. A tool must reach the "
+        "state it needs with its own steps (close a dialog, clear an entry), not rely on a fresh app")
+
+async def test_openrocket_set_ignition_delay_2():
+    rt.reset_app(server.APP)
+    async with Client(server.mcp) as client:
+        before = rt.read_before(server.APP, server.SPECS["openrocket_set_ignition_delay"], {'delay_seconds': '12', 'tube': 'Inner Tube', 'configuration': '[C6-5]'})
+        shown = rt.rows_now()
+        result = await client.call_tool("openrocket_set_ignition_delay", {'delay_seconds': '12', 'tube': 'Inner Tube', 'configuration': '[C6-5]'})
+        rt.note_removed("openrocket_set_ignition_delay", shown, rt.rows_now())
+    output = said(result)
+    assert check(str(output), '+ 12 s', None), f"got {output!r}" + (
+        ", the same as before it acted: what it clicked changed nothing there, so that control may do something "
+        "else (a toolbar 'Clear' that clears formatting); try another route, such as a key or a menu command"
+        if before is not None and str(before).strip() == str(output).strip() else "")
+    assert before is None or str(before).strip() != str(output).strip(), (
+f"inconclusive: the tool read {output!r}, the same as before it acted, so the test cannot tell whether "
+        "it did anything. Use args or a setup that make its effect show (the square root of 9, not of 0)")
+    try:
+        async with Client(server.mcp) as client:
+            again = await client.call_tool("openrocket_set_ignition_delay", {'delay_seconds': '12', 'tube': 'Inner Tube', 'configuration': '[C6-5]'})
+    except Exception as exc:  # noqa: BLE001
+        if rt.REFUSED in str(exc):
+            return  # it got as far as the first time, and the app says no to the same thing twice ("already exists")
+        args = rt.renamed(result.data, {'delay_seconds': '12', 'tube': 'Inner Tube', 'configuration': '[C6-5]'})
+        if args is None:
+            raise
+        async with Client(server.mcp) as client:  # the first call gave the row another name: again with that one
+            again = await client.call_tool("openrocket_set_ignition_delay", args)
+    first, output = output, said(again)
+    if output != first and rt.refused_twice(output, {'delay_seconds': '12', 'tube': 'Inner Tube', 'configuration': '[C6-5]'}):
+        return  # a web form that says so on the page ("Customer with this Email already exists.")
+    assert check(str(output), '+ 12 s', None), (
+        f"not repeatable: called again right after the first call it returned {output!r}. A tool must reach the "
+        "state it needs with its own steps (close a dialog, clear an entry), not rely on a fresh app")

@@ -36,7 +36,7 @@ uv tool install "nightskill[lite]" && nightskill learn https://your.app --lite -
 
 <div class="ns-stats">
   <div><b>23</b><span>apps in the hub, ready to install</span></div>
-  <div><b>369</b><span>verified tools across those apps</span></div>
+  <div><b>372</b><span>verified tools across those apps</span></div>
   <div><b>under $0.40</b><span>to learn 17 of those 23 apps</span></div>
   <div><b>$0</b><span>model cost when a learned tool runs by itself</span></div>
 </div>

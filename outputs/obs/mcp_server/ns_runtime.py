@@ -1779,6 +1779,8 @@ def _run_steps(steps: list[dict[str, Any]], params: dict[str, Any]) -> str:
                 if op != "click" or "not found" not in str(exc) or not _open_already(steps, i, params):
                     raise
                 res = {"ok": True}
+            if op == "click" and step.get("role") == "table row" and "{" in (step.get("name") or ""):
+                _keep_tables()
             if asks:
                 _see_it_through(shown, sel["name"], _item_of(steps[:i], params))
             if op == "select" or step.get("state"):
@@ -2513,6 +2515,14 @@ def screen_changes(before: dict[str, Any], after: dict[str, Any]) -> list[str]:
 _tables_seen: dict[tuple, dict[str, Any]] = {}  # headers -> the table as an earlier call of this session left it
 
 
+def _keep_tables() -> None:
+    """Keeps the tables as they are now, once a tool chose one of their rows: they may be on another page than the one the
+    call began on, and the answer could not say that the row has another name after it."""
+    if explaining():
+        for t in (_look() or {}).get("tables") or []:
+            _tables_seen[tuple(str(c) for c in t.get("columns") or [])] = t
+
+
 def _with_known_tables(before: dict[str, Any], after: dict[str, Any]) -> dict[str, Any]:
     """The screen before the call, with the tables only the screen after it shows as they were seen last: "run the
     simulations" goes to their page itself, and what changed there is the table of the run before."""
@@ -2724,6 +2734,18 @@ def refused_twice(output: str, params: dict[str, Any]) -> bool:
     held = {_plain(str(v)) for v in page["fields"].values()}
     typed = [_plain(_fmt(v)) for v in params.values() if v not in (None, "")]
     return bool(typed) and all(v in held for v in typed)
+
+
+def renamed(answer: Any, params: dict[str, Any]) -> dict[str, Any] | None:
+    """The arguments for the same call again when the first one gave the row they name another name ("[B4-4]" is "[B6-4]"
+    once its motor is another one), or None when it did not."""
+    told = str(answer.get("explanation") or "") if isinstance(answer, dict) else ""
+    parts = [re.fullmatch(r"(new )?row (['\"])(.*)\2( is gone)?", x.strip()) for x in told.split("; ")]
+    new = [m[3] for m in parts if m and m[1] and not m[4]]
+    gone = [m[3] for m in parts if m and m[4] and not m[1]]
+    if len(new) != 1 or len(gone) != 1 or new[0] == gone[0] or gone[0] not in params.values():
+        return None
+    return {k: new[0] if v == gone[0] else v for k, v in params.items()}
 
 
 def read_before(app: dict[str, Any], spec: dict[str, Any], params: dict[str, Any]) -> str | None:
