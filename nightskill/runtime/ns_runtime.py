@@ -3410,12 +3410,16 @@ def _run_tool(app: dict[str, Any], spec: dict[str, Any], params: dict[str, Any])
             _trace["frozen"] = True  # the screen as the tool left it, not as the clean up below leaves it
         asked = (_look() or {}).get("texts") or [] if left_open(before) else []
         closed = " The window it left open was cancelled." if close_opened(before) else ""
-        if closed and (said := asked_in(asked, (_look() or {}).get("texts") or [])) and said[:60] not in str(exc):
+        said = asked_in(asked, (_look() or {}).get("texts") or []) if closed else ""
+        if said and said[:60] not in str(exc):
             closed = f" The window it left open said {said!r} and was cancelled."
         record_failure(app, spec, params, str(exc))
         audit(app, spec, params, verdict, False, str(exc), time.monotonic() - started)
         told = "" if _acted else _nothing_done(app)
-        raise ToolError(f"{exc}.{closed}{told}{self_repair(app, spec, str(exc))}") from exc
+        repair = self_repair(app, spec, str(exc))
+        if said.endswith("?") and " To relearn this tool" in repair:  # the app wants to know something first: no broken tool
+            repair = " Settle what it asks about, then call the tool again."
+        raise ToolError(f"{exc}.{closed}{told}{repair}") from exc
     except Exception as exc:  # the sandbox is down, a timeout: the audit log still says the call was tried
         audit(app, spec, params, verdict, False, str(exc), time.monotonic() - started)
         raise
