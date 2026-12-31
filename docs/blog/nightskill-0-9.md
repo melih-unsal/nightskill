@@ -117,6 +117,10 @@ about how to do them. What it could not learn at first was fixed in nightskill i
 - **A description promises only what the test saw.** The game's command "Rearrange team" was described as "the best line-up". It only puts the players in order, and an agent that
   believed it left better players on the bench. Now the descriptions of the tools that act are read once more, next to what changed in their tests.
 - **Rows keep the number the app gives them**, so an agent sees who starts and who sits on the bench. When a value was entered and nothing on the screen followed, the answer says so.
+- **Saving is proved on the disk.** Ctrl+S shows nothing on the screen. A tool that saves the file the app was started with now looks at the file and says that it was written.
+- **A message in front of the app is told, not hidden.** "Element not found" was all an agent heard when a file opened with a warning. Now it hears the warning. An app whose first window
+  is such a message is found, too.
+- **`nightskill run TOOL --fresh`** opens the desktop app anew first. In a script that builds one version of an app after the other, each run has to see the version just built.
 
 All three are in the hub: `nightskill install typora`, `pdf-studio-viewer` or `bygfoot`. The app itself has to be on your computer. [What the runs cost](../numbers.md#learning-an-app).
 
