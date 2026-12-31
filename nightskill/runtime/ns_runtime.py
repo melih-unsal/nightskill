@@ -2145,6 +2145,16 @@ def _asks(window: str) -> str:
     return f", with the buttons {', '.join(map(repr, buttons))}" if 0 < len(buttons) <= 6 else ""
 
 
+def message_in_front(seen: dict[str, Any] | None) -> str:
+    """What a message box on the screen says: a window with text and a button or two, and nothing to fill in or choose."""
+    seen = seen or {}
+    controls = [e for e in seen.get("elements") or [] if e.get("role") not in ("icon", "image", "label", "static")]
+    texts = [str(t).strip() for t in seen.get("texts") or [] if str(t).strip()]
+    if not texts or not 0 < len(controls) <= 3 or any(e["role"] not in ("push button", "button") for e in controls):
+        return ""
+    return f"{seen.get('window_title') or 'A window'}: {' '.join(texts)[:600]}"
+
+
 _WAITS = re.compile(r"^_?(ok|apply|save|cancel|dismiss|yes|no|continue|next(?!\s+\w)|finish|discard|replace|overwrite|open|create|"
                     r"insert|import|export|add|delete|print|submit|send|run|start|go|rename|convert)\b", re.I)
 
@@ -3533,6 +3543,11 @@ def _run_tool(app: dict[str, Any], spec: dict[str, Any], params: dict[str, Any])
         said = asked_in(asked, (_look() or {}).get("texts") or []) if closed else ""
         if said and said[:60] not in str(exc):
             closed = f" The window it left open said {said!r} and was cancelled."
+        # A message that was there before the tool began (a warning about the file that was opened) is no broken tool.
+        if app.get("kind") != "web" and not _acted and not closed and (front := message_in_front(_look())):
+            why = f"nothing was done: a message is in front of the app. {front}"
+            audit(app, spec, params, verdict, False, why, time.monotonic() - started)
+            raise ToolError(f"{why}\nClose it in the app, then call the tool again.") from exc
         record_failure(app, spec, params, str(exc))
         audit(app, spec, params, verdict, False, str(exc), time.monotonic() - started)
         told = "" if _acted else _nothing_done(app)

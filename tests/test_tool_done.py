@@ -618,3 +618,22 @@ def test_saving_the_open_file_is_seen_on_the_disk(app, tmp_path) -> None:
     finally:
         opened.kill()
         opened.wait()
+
+
+def test_a_message_that_was_there_before_is_told_and_no_broken_tool(app, monkeypatch) -> None:
+    """A design opened with a warning in front. The tool said "element not found" and offered to learn it again, and the
+    warning said what was wrong with the file."""
+    failures: list[str] = []
+    monkeypatch.setattr(rt, "record_failure", lambda app, spec, params, why: failures.append(why))
+    app.windows, app.front = ["Warnings while opening file"], "Warnings while opening file"
+    app.controls = [{"role": "icon", "name": ""}, {"role": "push button", "name": "OK"}]
+    app.texts = ["No motor with designation 'C11' found."]
+    spec = {"name": "read_motors", "params": [], "returns": "", "steps": [
+        {"op": "click", "role": "page tab", "name": "Motors"}, {"op": "read", "source": "items"}]}
+    with pytest.raises(rt.ToolError, match=r"(?s)message is in front.*No motor with designation 'C11' found.*Close it") as told:
+        rt.call_tool(APP, spec, {})
+    assert "relearn" not in str(told.value) and not failures
+    app.controls = [{"role": "text", "name": "Name"}, {"role": "push button", "name": "OK"}]  # a form is no message
+    with pytest.raises(rt.ToolError, match="not found"):
+        rt.call_tool(APP, spec, {})
+    assert failures
