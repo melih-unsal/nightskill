@@ -1,11 +1,11 @@
 ---
 name: bygfoot-set-boost
-description: Sets the boost of your own team to On, Off or Anti through the Team menu. Returns 'checked' when the chosen boost is set. Works on Bygfoot Football Manager; returns 'checked' when the chosen boost is set, 'unchecked' otherwise.
+description: Sets the boost of your own team to On, Off or Anti through the Team menu. Returns 'checked' when the boost radio menu item is checked after the choice, 'unchecked' otherwise. Works on Bygfoot Football Manager; returns 'checked' when the chosen boost radio menu item is checked, 'unchecked' otherwise.
 ---
 
 # Bygfoot Set Boost
 
-Sets the boost of your own team to On, Off or Anti through the Team menu. Returns 'checked' when the chosen boost is set.
+Sets the boost of your own team to On, Off or Anti through the Team menu. Returns 'checked' when the boost radio menu item is checked after the choice, 'unchecked' otherwise.
 
 Learned automatically by nightskill from Bygfoot Football Manager (run `bygfoot-12310509-0397`, 2026-12-31).
 Status: **verified** (generated tests passed against a fresh app instance).
@@ -14,7 +14,7 @@ Status: **verified** (generated tests passed against a fresh app instance).
 
 Call `bygfoot_set_boost` on the `nightskill-bygfoot` MCP server
 (`boost`: the boost to set: On, Off or Anti).
-It returns: 'checked' when the chosen boost is set, 'unchecked' otherwise
+It returns: 'checked' when the chosen boost radio menu item is checked, 'unchecked' otherwise
 
 ## Steps (what the tool does in the app)
 

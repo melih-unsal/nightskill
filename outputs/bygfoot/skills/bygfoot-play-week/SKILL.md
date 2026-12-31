@@ -1,11 +1,11 @@
 ---
 name: bygfoot-play-week
-description: Plays the next week of the season by pressing Begin a new week and returns the Manager message and the week's result. Works on Bygfoot Football Manager; returns The visible texts after the week was played, including the Manager message about the result of our match.
+description: Plays the next week of the season by pressing Begin a new week and returns the visible texts after the week was played, including the Manager message about the result of our match. Works on Bygfoot Football Manager; returns The visible texts after the week was played, including the Manager message about the result of our match.
 ---
 
 # Bygfoot Play Week
 
-Plays the next week of the season by pressing Begin a new week and returns the Manager message and the week's result.
+Plays the next week of the season by pressing Begin a new week and returns the visible texts after the week was played, including the Manager message about the result of our match.
 
 Learned automatically by nightskill from Bygfoot Football Manager (run `bygfoot-12310509-0397`, 2026-12-31).
 Status: **verified** (generated tests passed against a fresh app instance).
