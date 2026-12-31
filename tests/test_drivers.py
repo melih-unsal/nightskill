@@ -1,3 +1,4 @@
+import sys
 from types import SimpleNamespace
 
 import pytest
@@ -881,4 +882,25 @@ def test_two_rows_that_change_places_are_a_change() -> None:
     names = [f"Player {i}" for i in range(17)]
     swapped = [*names[:9], names[15], *names[10:15], names[9], names[16]]
     said = effect_text(describe_effect(volatile_view(_manager([["a", "b"]], names)), volatile_view(_manager([["a", "b"]], swapped))))
-    assert "2 rows changed" in said and "row 10: '10 | Player 9 | D | 40' -> '10 | Player 15 | D | 40'" in said
+    assert said == "in the table [Name | Pos | Sk] 'Player 9' (row 10) and 'Player 15' (row 16) changed places"
+
+
+def test_a_cell_that_changed_is_told_with_its_row_and_its_column() -> None:
+    before = _manager([["a", "b"]], ["Ann", "Bob", "Cem"])
+    after = before.model_copy(deep=True)
+    after.tables[0]["rows"][1][2] = "F"
+    said = effect_text(describe_effect(volatile_view(before), volatile_view(after)))
+    assert said == "in the table [Name | Pos | Sk] 1 row changed, row 2 'Bob': Pos 'D' -> 'F'"
+
+
+def test_a_menu_item_with_a_mark_says_that_it_is_the_one_now(monkeypatch) -> None:
+    from nightskill.drivers import atspi as A
+
+    monkeypatch.setitem(sys.modules, "pyatspi", SimpleNamespace(STATE_CHECKED="checked"))
+
+    def item(role: str, *states: str) -> str:
+        return A._ticked(Element(id="e1", role=role, name="Attack"), SimpleNamespace(getState=lambda: SimpleNamespace(contains=states.__contains__)))
+    assert item("radio menu item", "checked") == "it is the one chosen in its menu now"
+    assert item("radio menu item") == ""
+    assert item("check menu item") == "it is not ticked now"
+    assert item("menu item", "checked") == ""

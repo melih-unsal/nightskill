@@ -257,6 +257,23 @@ ROW_NAME_CELLS = 2  # a row is named by its first cells that hold a value ("Este
 NOWHERE = -(2**30)  # GTK places what it does not draw (a hidden column) at the smallest number there is
 
 
+def _ticked(el: Element, acc: Any) -> str:
+    """What a menu item with a mark says once it was clicked: its menu closes with the click, so the next screen does not
+    show that "Attack" is the playing style now. Empty for everything else."""
+    if el.role not in ("radio menu item", "check menu item"):
+        return ""
+    import pyatspi
+
+    try:
+        time.sleep(0.1)
+        on = acc.getState().contains(pyatspi.STATE_CHECKED)
+    except Exception:  # noqa: BLE001 - its menu is gone
+        return ""
+    if el.role == "radio menu item":
+        return "it is the one chosen in its menu now" if on else ""
+    return "it is ticked now" if on else "it is not ticked now"
+
+
 def _view(table: Any) -> tuple[int, int, int, int] | tuple[()]:
     """The part of the screen a table can show in (x, y, width, height), () when nothing it is in scrolls. The table is
     not always right inside what scrolls: it can be on a tab of a tab list that is wider than its half of the window."""
@@ -1463,7 +1480,7 @@ class LinuxAtspiDriver(UIDriver):
                     self._opened()
                 if el.role == "menu" and action.kind == "click":
                     self._menu_opened(el)
-                return ActionResult(ok=True, target=el, point=point, waited=self._screen().since())
+                return ActionResult(ok=True, target=el, point=point, waited=self._screen().since(), note=_ticked(el, acc))
             if action.kind == "drag":
                 if not el.bbox:
                     return ActionResult(ok=False, error="the element has no box to drag in", target=el)

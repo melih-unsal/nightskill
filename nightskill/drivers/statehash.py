@@ -160,7 +160,7 @@ def volatile_view(snapshot: Snapshot) -> dict[str, str]:
         view[f"table cell:{e.name}"] = e.value[:200]
     # A spreadsheet names its cells by address (A1): that they are listed is not content, their values are.
     for t in tables:
-        columns = " | ".join(str(c) for c in t.get("columns") or [] if c)
+        columns = " | ".join(str(c or "") for c in t.get("columns") or []) if any(t.get("columns") or []) else ""
         view[f"table:{columns or t['rows'][0][0]}"] = "\n".join(" | ".join(str(c or "") for c in r)[:160] for r in t["rows"][:60])
     items = [e.name for e in snapshot.elements if is_item(e) and e.name and not (e.role == "table cell" and _ADDRESS.match(e.name))]
     if items:
@@ -177,18 +177,43 @@ def describe_effect(before: dict[str, str], after: dict[str, str]) -> dict:
     return {"changed": changed, "removed": removed}
 
 
+def _row_name(cells: list[str]) -> str:
+    """What a person calls the row: its first cell with words, else its first cell."""
+    return next((c for c in cells if sum(ch.isalpha() for ch in c) > 2), cells[0] if cells else "")
+
+
 def _table_change(columns: str, before: str | None, after: str) -> str:
-    """What an action did to a table: it came, or some of its rows are others now."""
+    """What an action did to a table: it came, or some of its rows are others now, or stand in other places."""
+    heads = columns.split(" | ")
+    title = " | ".join(h for h in heads if h)
     new = after.split("\n")
     if before is None:
-        return f"now shows a table [{columns[:120]}] with {len(new)} rows: " + "; ".join(new[:2])
+        more = f"; and {len(new) - 3} more rows, all of them read" if len(new) > 3 else ""
+        return f"now shows a table [{title[:120]}] with {len(new)} rows: " + "; ".join(new[:3]) + more
     old = before.split("\n")
     if len(old) != len(new):
         gone, came = [r for r in old if r not in new], [r for r in new if r not in old]
-        return (f"the table [{columns[:80]}] went from {len(old)} to {len(new)} rows"
+        return (f"the table [{title[:80]}] went from {len(old)} to {len(new)} rows"
                 + (f", new: {came[0]!r}" if came else "") + (f", gone: {gone[0]!r}" if gone else ""))
-    rows = [f"row {i}: {a!r} -> {b!r}" for i, (a, b) in enumerate(zip(old, new, strict=True), 1) if a != b]
-    return f"in the table [{columns[:80]}] {len(rows)} rows changed, " + "; ".join(rows[:2])
+    was, now = [r.split(" | ") for r in old], [r.split(" | ") for r in new]
+    names, names_now = [_row_name(r) for r in was], [_row_name(r) for r in now]
+    moved = [i for i, (x, y) in enumerate(zip(names, names_now, strict=True)) if x != y]
+    if moved and sorted(names) == sorted(names_now):
+        # Two players that changed places: told cell by cell, it read as two rows with other numbers.
+        if len(moved) == 2:
+            i, j = moved
+            return f"in the table [{title[:80]}] {names[i]!r} (row {i + 1}) and {names[j]!r} (row {j + 1}) changed places"
+        return f"the table [{title[:80]}] is in another order, now first: " + ", ".join(names_now[:4])
+    rows = []
+    for i, (x, y) in enumerate(zip(was, now, strict=True)):
+        if x == y:
+            continue
+        if len(x) == len(y) == len(heads) and names[i] == names_now[i]:
+            cells = [f"{h or 'cell'} {c!r} -> {d!r}" for h, c, d in zip(heads, x, y, strict=True) if c != d]
+            rows.append(f"row {i + 1} {names[i]!r}: " + ", ".join(cells[:4]))
+        else:
+            rows.append(f"row {i + 1}: {old[i]!r} -> {new[i]!r}")
+    return f"in the table [{title[:80]}] {len(rows)} row{'s' * (len(rows) != 1)} changed, " + "; ".join(rows[:3])
 
 
 def effect_text(effect: dict) -> str:
