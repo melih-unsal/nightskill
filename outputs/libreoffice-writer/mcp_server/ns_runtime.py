@@ -926,7 +926,7 @@ def _read(step: dict[str, Any], params: dict[str, Any]) -> str:
         # A list the app draws itself (a catalog of pictures) beside a table: its items are asked for, not the rows.
         if source == "items" and any((e.get("attrs") or {}).get("drawn") for e in snap.get("elements", [])):
             return _json(_items(snap))
-        records = _records(snap)
+        records = _records(snap, (step.get("name") or "") if snap.get("platform") != "web" else "")
         if not snap.get("tables") and (sheet := sheet_rows(snap)):  # its entries are the cells' addresses: no answer
             return _json(_with_headers(sheet))
         return _json(records if records or (records is not None and not _items(snap)) else _items(snap))
@@ -1077,11 +1077,17 @@ def _grid_text(table: dict[str, Any]) -> str:
     return "\n".join(lines)
 
 
-def _records(snap: dict[str, Any]) -> list[dict[str, str]] | None:
+def _records(snap: dict[str, Any], column: str = "") -> list[dict[str, str]] | None:
     """The rows of the page's main data table as records keyed by its column headers, or None without one
     (a list drawn as a table without headers, such as GIMP's layers, is read by its entries).
-    A column with no header (the row's select box) says nothing and is left out."""
+    A column with no header (the row's select box) says nothing and is left out.
+    With `column` it is the table that has this column: a game shows the squad beside every list it opens, and the
+    longest table of the screen is then always the squad."""
     tables = [t for t in snap.get("tables") or [] if any(str(c).strip() for c in t.get("columns") or [])]
+    if column:
+        tables = [t for t in tables if column.strip().lower() in {str(c).strip().lower() for c in t["columns"]}]
+        if not tables:
+            raise ToolError(f"no table with a column '{column}' is on the screen to read")
     if not tables:
         return None
     table = max(tables, key=lambda t: len(t.get("rows") or []))
