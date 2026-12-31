@@ -89,3 +89,10 @@ def test_the_test_starts_after_the_other_tool(monkeypatch):
     monkeypatch.setenv("NIGHTSKILL_TEST_AFTER", json.dumps(O.after(_tools()[0])))
     rt.reset_app({"name": "g"})
     assert done == ["launch", "launch", ("Market", {})]
+
+
+def test_a_test_that_proves_nothing_on_another_screen_is_no_failure():
+    changed = f"AssertionError: {O.PICTURE_CHANGED} inconclusive: the tool read the same as before it acted"
+    assert O.only_unproven(changed)
+    assert not O.only_unproven("AssertionError: got 'nothing'")
+    assert not O.only_unproven("inconclusive: the picture of the app is the same as before it acted")

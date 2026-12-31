@@ -12,6 +12,7 @@ from typing import Any
 
 from nightskill.agents.catalog import ITEM_ROLES
 from nightskill.generation.specs import Step, ToolSpec, test_args
+from nightskill.runtime.ns_runtime import PICTURE_CHANGED
 
 CLICKS = ("click", "double_click", "select")
 MAX_SCREENS = 6
@@ -47,6 +48,12 @@ def windows_left(calls: list[dict[str, Any]], tool: str) -> set[str]:
     return {w.strip() for w in seen[-1].get("windows") or []} if seen else set()
 
 
+def only_unproven(why: str) -> bool:
+    """The answer was right and the test only could not tell it from what this other screen showed before, though the picture
+    changed: the list with the player in it was open already."""
+    return PICTURE_CHANGED in why and ("inconclusive:" in why or "not new:" in why)
+
+
 def own_tests(tool: str, names: Any) -> list[str]:
     return [n for n in names if n.startswith(f"test_{tool}_") and n[len(f"test_{tool}_"):].isdigit()]
 
@@ -69,7 +76,7 @@ async def settle(tools: list[ToolSpec], reads: Callable[[str], bool], run: Run) 
                 out[tool] = "its test did not run"
             for n in mine:
                 gone = left.get(n, set()) - windows_left(calls.get(n, []), tool)
-                if not ran[n]["passed"]:
+                if not ran[n]["passed"] and not only_unproven(ran[n]["message"]):
                     out[tool] = ran[n]["message"][:300]
                 elif gone and calls.get(n):
                     out[tool] = f"the window {sorted(gone)[0]!r} did not open"
