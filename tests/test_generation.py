@@ -3080,6 +3080,9 @@ def test_what_a_test_expects_is_new_when_its_row_changed():
     assert newly_said(before, after, "Bob") and newly_said(before, after, "Ann")
     assert not newly_said(before, after, "Cid")  # it stayed where it was
     assert not newly_said("Pages | 8 in | of 3 | 134%", "Pages | 8 in | of 3 | 90%", "of 3")
+    saved = "Vault\nSaved /tmp/a.html: 3,272 bytes, written just now (checked by nightskill)."
+    assert newly_said("Vault", saved, "Vault")  # the export wrote its file: the window looks as it did, and that is fine
+    assert not newly_said(saved, saved, "Vault")
     assert newly_said("Week | 9 | Rank | 10", "Week | 10 | Rank | 10", "Week | 10")
     assert not newly_said("Week | 9 | Rank | 10", "Week | 9 | Rank | 10", "Rank | 10")
     assert newly_said("nothing", "done", "done")
