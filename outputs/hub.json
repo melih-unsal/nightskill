@@ -1,5 +1,5 @@
 {
-  "generated": "2026-12-31T10:20:07+00:00",
+  "generated": "2026-12-31T10:27:21+00:00",
   "apps": [
     {
       "name": "abiword",
@@ -469,10 +469,10 @@
         "contributors.json": "69edd1c61bd454477e71d9242906b1ab8da6728a79e3d95a65530b9ee7368528",
         "mcp_server/ns_runtime.py": "65f54c0e5207bfecce67ed37316803ded6bc0a1e11e483a70c863002a0a0833f",
         "mcp_server/requirements.txt": "92ec64cdffd761d398228fee785a418c7bd39a1ab24e7e0b61457ebb9e57c30d",
-        "mcp_server/server.py": "33123a8f65a4f3f8ca2cd42057a24ef071e9b899ec02d828aa7ff01befe9a907",
+        "mcp_server/server.py": "60770753bb71744d225f0f743aab2c4643925868a78613f62d2d99ea87018060",
         "mcp_server/tests/pytest.ini": "cebdc9ab7501b884aefd675a8312e9c55e7d4c92d6fe930b72b5c60aa92edd44",
         "mcp_server/tests/test_bygfoot_tools.py": "8cff3ef017fb098c48bbb53de28f6023401b60dbd1ba2d629e4f62498f147ff8",
-        "mcp_server/tool_specs.json": "7e3afa079798de57045ed578115f056e97ead7b056b011457dca9d5f12af5bb5",
+        "mcp_server/tool_specs.json": "a97b357bacecb6c63dbd7da35196500a45db6decd69674c677fa6756ec28d0de",
         "report.md": "d2e8122be635c3f1f31d39fd810bd33e3b03424beb8b9ff0e3e9c2b1e9562448",
         "skills/bygfoot-make-transfer-offer/SKILL.md": "264ffdfc69c594691a72b26b22ee1830460ad8ada538dc5ae98339d6e78700c3",
         "skills/bygfoot-offer-new-contract/SKILL.md": "2eb19733f77e6f0b604b9f5d58c3ba7e020fd0c55d155a88bfca82db9fc90678",
