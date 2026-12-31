@@ -2743,9 +2743,11 @@ def renamed(answer: Any, params: dict[str, Any]) -> dict[str, Any] | None:
     parts = [re.fullmatch(r"(new )?row (['\"])(.*)\2( is gone)?", x.strip()) for x in told.split("; ")]
     new = [m[3] for m in parts if m and m[1] and not m[4]]
     gone = [m[3] for m in parts if m and m[4] and not m[1]]
-    if len(new) != 1 or len(gone) != 1 or new[0] == gone[0] or gone[0] not in params.values():
+    if len(new) != 1 or len(gone) != 1 or new[0] == gone[0]:
         return None
-    return {k: new[0] if v == gone[0] else v for k, v in params.items()}
+    # The row can be called with more of its cells than the answer names it by: "Simulation 2 [B4-4]" for 'Simulation 2'.
+    out = {k: new[0] + v[len(gone[0]):] if isinstance(v, str) and f"{v} ".startswith(f"{gone[0]} ") else v for k, v in params.items()}
+    return out if out != params else None
 
 
 def read_before(app: dict[str, Any], spec: dict[str, Any], params: dict[str, Any]) -> str | None:

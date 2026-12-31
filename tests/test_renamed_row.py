@@ -47,3 +47,10 @@ def test_a_row_of_another_page_is_told_when_its_name_changes(monkeypatch: pytest
     told = rt.explain(page, table("B6-4"))
     assert "new row '[B6-4]'" in told and "row '[B4-4]' is gone" in told
     assert rt.renamed({"explanation": told}, ARGS) == {"motor": "B6", "configuration": "[B6-4]"}
+
+
+def test_a_row_called_with_more_of_its_cells_is_found_again() -> None:
+    told = "Name: Simulation 2 -> Windy; new row 'Windy'; row 'Simulation 2' is gone"
+    args = {"simulation": "Simulation 2 [B4-4]", "name": "Windy"}
+    assert rt.renamed({"explanation": told}, args) == {"simulation": "Windy [B4-4]", "name": "Windy"}
+    assert rt.renamed({"explanation": told}, {"simulation": "Simulation 21", "name": "Windy"}) is None
