@@ -7,6 +7,7 @@ shows that screen. No model is asked.
 
 from __future__ import annotations
 
+import re
 from collections.abc import Awaitable, Callable
 from typing import Any
 
@@ -58,33 +59,52 @@ def own_tests(tool: str, names: Any) -> list[str]:
     return [n for n in names if n.startswith(f"test_{tool}_") and n[len(f"test_{tool}_"):].isdigit()]
 
 
+def news(calls: list[dict[str, Any]], tool: str) -> tuple[set[str], set[str]]:
+    """What the app said before the first call of a tool, and the sentences it said only after it."""
+    old, new = next((c["said"] for c in calls if c.get("tool") == tool and c.get("said")), ([], []))
+    before = {" ".join(str(t).split()) for t in old}
+    after_it = {" ".join(str(t).split()) for t in new}
+    return before, {t for t in after_it - before if len(re.findall(r"[^\W\d_]{2,}", t)) >= 3}
+
+
 async def settle(tools: list[ToolSpec], reads: Callable[[str], bool], run: Run) -> dict[str, str]:
     """Tests the tools that click rows after each reading tool and mends their steps. `run(names, after)` renders the server of
-    these specs and runs the tests of `names`. Returns why a tool cannot be used from every screen: {} when all can."""
+    these specs and runs the tests of `names`. Returns why a tool cannot be used from every screen: {} when all can.
+
+    A test may pass while the app did something else ("You haven't selected a player."), so what the app says after the call is
+    compared too. That alone sends a tool to another screen first, but never takes it away."""
     rows, views = [t for t in tools if clicks_rows(t)], screens(tools, reads)
     if not rows or not views:
         return {}
     normal, traces = await run([t.name for t in rows], None)
-    left = {n: windows_left(traces.get(n, []), t.name) for t in rows for n in own_tests(t.name, normal)}
+    tests = {n: t.name for t in rows for n in own_tests(t.name, normal)}
+    left = {n: windows_left(traces.get(n, []), tool) for n, tool in tests.items()}
+    said = {n: news(traces.get(n, []), tool) for n, tool in tests.items()}
 
-    async def problems(names: list[str], view: ToolSpec | None) -> dict[str, str]:
+    async def problems(names: list[str], view: ToolSpec | None) -> dict[str, tuple[bool, str]]:
+        """Why each tool has a problem on this screen, and whether its test failed."""
         ran, calls = await run(names, after(view) if view else None)
-        out: dict[str, str] = {}
+        out: dict[str, tuple[bool, str]] = {}
         for tool in names:
             mine = own_tests(tool, ran)
             if not mine:
-                out[tool] = "its test did not run"
+                out[tool] = (True, "its test did not run")
             for n in mine:
                 gone = left.get(n, set()) - windows_left(calls.get(n, []), tool)
+                before, now = news(calls.get(n, []), tool)
+                was, then = said.get(n, (set(), set()))
+                other = (now - then - was) or (then - now - before)
                 if not ran[n]["passed"] and not only_unproven(ran[n]["message"]):
-                    out[tool] = ran[n]["message"][:300]
+                    out[tool] = (True, ran[n]["message"][:300])
                 elif gone and calls.get(n):
-                    out[tool] = f"the window {sorted(gone)[0]!r} did not open"
+                    out[tool] = (True, f"the window {sorted(gone)[0]!r} did not open")
+                elif other and calls.get(n):
+                    out.setdefault(tool, (False, f"the app answers differently: {sorted(other)[0][:120]!r}"))
         return out
 
     # A test that fails on a fresh start now is no news about other screens.
     rows = [t for t in rows if (mine := own_tests(t.name, normal)) and all(normal[n]["passed"] for n in mine)]
-    bad: dict[str, dict[str, str]] = {t.name: {} for t in rows}
+    bad: dict[str, dict[str, tuple[bool, str]]] = {t.name: {} for t in rows}
     for view in views:
         for tool, why in (await problems([t.name for t in rows], view)).items():
             bad[tool][view.name] = why
@@ -103,6 +123,7 @@ async def settle(tools: list[ToolSpec], reads: Callable[[str], bool], run: Run) 
                 break
         else:
             t.steps = steps
-            name, why = next(iter(bad[t.name].items()))
-            lost[t.name] = f"it works on a fresh start and not on the screen {name} leaves: {why}"
+            failed = next(((v, why) for v, (hard, why) in bad[t.name].items() if hard), None)
+            if failed:
+                lost[t.name] = f"it works on a fresh start and not on the screen {failed[0]} leaves: {failed[1]}"
     return lost

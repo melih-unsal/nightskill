@@ -3363,6 +3363,8 @@ def _run_tool(app: dict[str, Any], spec: dict[str, Any], params: dict[str, Any])
         params = full_paths(spec, {**defaults, **{k: v for k, v in params.items() if v is not None}})
         first = _just_seen() or _look()
         before = (list(first.get("windows") or []), first.get("window_title") or "") if first else None
+        if _trace is not None:  # what the app says before and after, for a test on another screen
+            _trace["said"] = [list((first or {}).get("texts") or []), []]
         files = files_to_write(spec, params)
         _replaces[:] = [p for p, was in files.items() if was is not None]
         _files.clear()
@@ -3378,6 +3380,8 @@ def _run_tool(app: dict[str, Any], spec: dict[str, Any], params: dict[str, Any])
             out = with_window(out)
         if files:
             out = f"{out}\n{saved_note(files)}"
+        if _trace is not None:
+            _trace["said"][1] = list((_look() or {}).get("texts") or [])
         if tell:
             # The look for a window left open was a moment ago, and nothing was done since: the same screen.
             _explanation = explain(first, _seen[1] if _seen and time.monotonic() - _seen[0] < 0.5 else _look())

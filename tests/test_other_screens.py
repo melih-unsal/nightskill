@@ -24,7 +24,7 @@ def _tools():
             _tool("g_save", [_button("Save"), READ])]
 
 
-def _app(tools, works, windows=lambda tool, screen: ["Game"]):
+def _app(tools, works, windows=lambda tool, screen: ["Game"], says=lambda screen: "Ann and Bo changed places"):
     """A run of the tests on an app where a click on a row does what it should only on the screens in `works`."""
     asked = []
 
@@ -39,7 +39,8 @@ def _app(tools, works, windows=lambda tool, screen: ["Game"]):
         asked.append((tuple(names), screen))
         passed = {"passed": screen in works, "message": "" if screen in works else "put up for sale"}
         return ({f"test_{n}_1": passed for n in names},
-                {f"test_{n}_1": [{"tool": n, "seen": [{"windows": windows(n, screen)}]}] for n in names})
+                {f"test_{n}_1": [{"tool": n, "seen": [{"windows": windows(n, screen)}], "said": [["Money 500"], ["Money 500", says(screen)]]}]
+                 for n in names})
 
     return run, asked
 
@@ -96,3 +97,13 @@ def test_a_test_that_proves_nothing_on_another_screen_is_no_failure():
     assert O.only_unproven(changed)
     assert not O.only_unproven("AssertionError: got 'nothing'")
     assert not O.only_unproven("inconclusive: the picture of the app is the same as before it acted")
+
+
+def test_a_passed_test_is_not_enough_when_the_app_says_something_else():
+    tools = _tools()
+    everywhere = {"start", "Table", "Market"}
+    run, _ = _app(tools, everywhere, says=lambda screen: "You have not selected a player" if screen == "Market" else "Ann and Bo changed places")
+    assert _settle(tools, run) == {} and tools[2].steps[0].name == "Table"
+    tools = _tools()  # it says so everywhere but at the start: no way mends it, and the tool stays as it was
+    run, _ = _app(tools, everywhere, says=lambda screen: f"You see the {screen} now" if screen != "start" else "Ann and Bo changed places")
+    assert _settle(tools, run) == {} and len(tools[2].steps) == 3
