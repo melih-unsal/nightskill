@@ -433,6 +433,9 @@ def expect_new_words(spec: ToolSpec) -> None:
     """Marks the tests whose expected words have to be new on the screen. Not with a setup (the other task is still there after
     one was deleted), nor for a lookup: its row was on the screen before, and a second input shows that it is chosen."""
     for case in spec.tests:
+        if spec.again and any(st.op == "read" for st in spec.steps) and [st for st in spec.steps if st.op == "read"][-1].source == "drawn":
+            # A page that was turned is only another picture: what can be read of it is there by chance.
+            case.drawn, case.expect_contains, case.expect_equals = True, None, None
         case.fresh = bool(case.expect_contains and not case.setup and not case.contrast and not case.check and not spec.destructive)
 
 
@@ -644,6 +647,12 @@ def fix_reads(spec: ToolSpec) -> str | None:
     and a dialog that was read, closed, and followed by a read of the main window, the only one that is returned."""
     acted = [st for st in spec.steps if st.op in ("click", "double_click", "select", "type")]
     reads = [st for st in spec.steps if st.op == "read"]
+    fields = [st for st in acted if st.op == "type" and re.fullmatch(r"\{\w+\}", st.text or "") and st.role not in QUERY_ROLES]
+    if not reads and len(fields) == 1 and (fields[0].role or "") in WRITTEN_ROLES and spec.tests and all(
+            (c.expect_equals or c.expect_contains or "").strip().lower() == _filled(fields[0].text, c) for c in spec.tests):
+        # It expects the value it set and reads nothing: the field shows whether the app took it.
+        spec.steps.append(Step(op="read", source="element", role=fields[0].role, name=fields[0].name))
+        reads = spec.steps[-1:]
     if not acted or not reads or spec.steps[-1] is not reads[-1] and spec.steps[-1].op not in ("key", "click", "wait"):
         return None
     last = acted[-1]
@@ -652,10 +661,17 @@ def fix_reads(spec: ToolSpec) -> str | None:
         reads[-1].source, reads[-1].role, reads[-1].name = "state", last.role, last.name
         for case in spec.tests:
             case.expect_contains, case.expect_equals = "checked", None
-    typed = [st for st in acted if st.op == "type" and re.fullmatch(r"\{\w+\}", st.text or "") and st.role not in QUERY_ROLES]
-    if reads[-1].source == "element" and reads[-1].role in WRITTEN_ROLES and len(typed) == 1 and typed[0].name != reads[-1].name and spec.tests \
-            and all((c.expect_equals or c.expect_contains or "").strip().lower() == _filled(typed[0].text, c) for c in spec.tests):
-        reads[-1].role, reads[-1].name = typed[0].role, typed[0].name
+    if reads[-1].source == "state" and reads[-1].role in MARKED:
+        chosen = next((n for n, st in enumerate(spec.steps) if st.op == "click" and (st.role, st.name) == (reads[-1].role, reads[-1].name)), None)
+        at = spec.steps.index(reads[-1])
+        if chosen is not None and chosen < at and all(
+                st.op == "wait" or st.op == "key" or (st.op == "click" and (st.role or "") in ("menu", "push button")) for st in spec.steps[chosen + 1:at]):
+            del spec.steps[chosen + 1:at]  # the runtime opens the menu again to read the mark
+        if reads[-1].role == "radio menu item" and chosen is not None:
+            spec.steps[chosen].state = None  # chosen twice it is chosen still
+    if reads[-1].source == "element" and reads[-1].role in WRITTEN_ROLES and len(fields) == 1 and fields[0].name != reads[-1].name and spec.tests \
+            and all((c.expect_equals or c.expect_contains or "").strip().lower() == _filled(fields[0].text, c) for c in spec.tests):
+        reads[-1].role, reads[-1].name = fields[0].role, fields[0].name
     if len(reads) > 1:
         first = spec.steps.index(reads[-2])
         between = [st for st in spec.steps[first + 1:spec.steps.index(reads[-1])] if st.op != "wait"]
@@ -887,6 +903,9 @@ def validate_spec(spec: ToolSpec, allowed_evidence: set[int], results: list[dict
         if st.state and (st.op != "click" or NOT_A_TOGGLE.search(st.name or "")):
             st.state = None  # "on" is how a click leaves a toggle: on a read, or on an OK or Finish, it means nothing
     fix_toggle_steps(spec, toggles or set(), stateless)
+    if spec.steps[-1].op == "read" and spec.steps[-1].source == "state" and (spec.steps[-1].role, spec.steps[-1].name) in (stateless or set()):
+        return (f"the {spec.steps[-1].role} '{spec.steps[-1].name}' shows no checked state, before and after the click: read its effect where "
+                "it shows (a field, a text, or the picture's texts with source drawn)")
     # A tool built from a catalog capability is grounded in the recorded path it names, and one that only uses
     # controls the screens showed (a toolbar's Underline next to the Bold an explorer clicked) in those controls:
     # its test in the real app decides the rest.

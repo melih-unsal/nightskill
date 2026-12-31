@@ -130,10 +130,13 @@ async def test_{{ case.test_name }}():
         "it did anything. Use args or a setup that make its effect show (the square root of 9, not of 0)")
 {% endif %}
 {% if case.fresh and case.acts %}
-    assert before is None or not check(str(before), {{ case.contains | py }}, None), (
+    assert before is None or rt.newly_said(str(before), str(output), {{ case.contains | py }}), (
         "not new: what the test expects was on the screen before the tool acted, so it does not show that the tool did anything")
 {% endif %}
 {% if case.repeat %}
+{% if case.again and case.drawn %}
+    blank = rt.picture()
+{% endif %}
     try:
         async with Client(server.mcp) as client:
             again = await client.call_tool("{{ case.tool }}", {{ case.args | py }})
@@ -144,7 +147,9 @@ async def test_{{ case.test_name }}():
     first, output = output, said(again)
     if output != first and rt.refused_twice(output, {{ case.args | py }}):
         return  # a web form that says so on the page ("Customer with this Email already exists.")
-{% if case.again %}
+{% if case.again and case.drawn %}
+    assert rt.drew(blank, rt.picture()), "called again it left the same picture, but every call of this tool should act once more"
+{% elif case.again %}
     assert str(output).strip() != str(first).strip(), (
         f"called again it returned the same {output!r}, but every call of this tool should act once more")
 {% else %}

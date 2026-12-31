@@ -2955,7 +2955,9 @@ async def _run_rendered(tmp_path, monkeypatch, spec, screens):  # noqa: ANN001, 
     d = R.render_server(app, [spec], "r1")
     text = (d / "tests" / "test_pdf_tools.py").read_text()
     left = list(screens)
-    rt = SimpleNamespace(reset_app=lambda app: None, read_before=lambda *a: left.pop(0), rows_now=lambda: None, note_removed=lambda *a: None,
+    from nightskill.runtime import ns_runtime as runtime
+
+    rt = SimpleNamespace(newly_said=runtime.newly_said, reset_app=lambda app: None, read_before=lambda *a: left.pop(0), rows_now=lambda: None, note_removed=lambda *a: None,
                          refused_twice=lambda *a: False, REFUSED="refused")
 
     class Client:
@@ -3067,3 +3069,70 @@ def test_two_values_do_not_go_into_one_field():
     assert S.writes_over(_reader([fee, {**wage, "name": "Wage"}, read], "Offer")) is None
     add = {"op": "click", "role": "push button", "name": "Add"}
     assert S.writes_over(_reader([fee, add, wage, add, read], "Offer")) is None  # two entries, each stored
+
+
+def test_what_a_test_expects_is_new_when_its_row_changed():
+    from nightskill.runtime.ns_runtime import newly_said
+
+    before = '[{"name": "Ann", "pos": "D"}, {"name": "Cid", "pos": "D"}, {"name": "Dan", "pos": "D"}, {"name": "Bob", "pos": "D"}]'
+    after = '[{"name": "Bob", "pos": "D"}, {"name": "Cid", "pos": "D"}, {"name": "Dan", "pos": "D"}, {"name": "Ann", "pos": "D"}]'
+    assert newly_said(before, after, "Bob") and newly_said(before, after, "Ann")
+    assert not newly_said(before, after, "Cid")  # it stayed where it was
+    assert not newly_said("Pages | 8 in | of 3 | 134%", "Pages | 8 in | of 3 | 90%", "of 3")
+    assert newly_said("Week | 9 | Rank | 10", "Week | 10 | Rank | 10", "Week | 10")
+    assert not newly_said("Week | 9 | Rank | 10", "Week | 9 | Rank | 10", "Rank | 10")
+    assert newly_said("nothing", "done", "done")
+
+
+def test_the_choices_of_an_open_menu_are_among_the_texts(monkeypatch):
+    from nightskill.runtime import ns_runtime as rt
+
+    monkeypatch.setenv("NIGHTSKILL_READ_SETTLE", "0")
+    monkeypatch.setattr(rt, "snapshot", lambda: {"texts": ["Rank"], "elements": [
+        {"role": "menu", "name": "Style"}, {"role": "radio menu item", "name": "Attack", "states": ["checked"]},
+        {"role": "radio menu item", "name": "Defend", "states": []}]})
+    assert rt._read({"op": "read", "source": "texts"}, {}) == "Rank\nAttack: on | Defend"
+
+
+def test_an_advertisement_that_offers_to_stay_away_only_tells(monkeypatch):
+    from nightskill.runtime import ns_runtime as rt
+
+    shown = {"texts": ["New version with more features"], "elements": [
+        {"role": "push button", "name": "OK", "window": "News"}, {"role": "check box", "name": "Don't show again", "window": "News"}]}
+    monkeypatch.setattr(rt, "snapshot", lambda: shown)
+    assert rt.only_tells("News")
+    shown["texts"] = ["The file could not be saved"]
+    assert not rt.only_tells("News")
+    shown["texts"], shown["elements"][1]["name"] = ["Page range"], "All pages"
+    assert not rt.only_tells("News")
+
+
+def test_the_menu_is_not_opened_again_by_the_steps_of_a_tool():
+    item = {"role": "radio menu item", "name": "{style}"}
+    way = [{"op": "key", "keys": "alt+t"}, {"op": "wait"}, {"op": "click", "role": "menu", "name": "Playing style"}]
+    spec = _reader([*way, {"op": "click", **item, "state": "on"}, *way, {"op": "wait"}, {"op": "read", "source": "state", **item}],
+                   "checked", [{"name": "style", "value": "Attack"}])
+    assert S.fix_reads(spec) is None
+    assert [st.op for st in spec.steps] == ["key", "wait", "click", "click", "read"] and spec.steps[3].state is None
+
+
+def test_a_tool_that_sets_a_field_and_reads_nothing_reads_the_field():
+    spec = _reader([{"op": "type", "role": "text", "name": "Page Number", "text": "{page}"}, {"op": "key", "keys": "Return"}], "2",
+                   [{"name": "page", "value": "2"}])
+    assert S.fix_reads(spec) is None
+    assert (spec.steps[-1].op, spec.steps[-1].source, spec.steps[-1].name) == ("read", "element", "Page Number")
+
+
+def test_a_turned_page_is_tested_by_its_picture():
+    spec = _reader([{"op": "click", "role": "push button", "name": "Right"}, {"op": "read", "source": "drawn"}], "Invoice 2041")
+    S.expect_new_words(spec)
+    assert spec.tests[0].fresh and not spec.tests[0].drawn  # an OCR text may be what a tool is about
+    spec.again = True
+    S.expect_new_words(spec)
+    assert spec.tests[0].drawn and spec.tests[0].expect_contains is None and not spec.tests[0].fresh
+
+
+def test_a_mark_that_never_showed_is_not_read_again():
+    spec = _reader([{"op": "click", "role": "menu item", "name": "Facing"}, {"op": "read", "source": "state", "role": "menu item", "name": "Facing"}], "checked")
+    why = S.validate_spec(spec, {1}, [], stateless={("menu item", "Facing")}, desktop=True)
+    assert "no checked state" in (why or "")
