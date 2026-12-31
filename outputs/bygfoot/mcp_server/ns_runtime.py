@@ -3008,8 +3008,8 @@ _LOOKS = set("list show get find search read view count lookup check filter open
 _CHANGES = set("""accept add append apply approve archive assign attach book buy cancel change clear close complete
     configure connect convert copy create crop cut delete disable discard draw duplicate edit enable enter erase export
     fill flip format generate highlight import insert install invite join make mark merge move new order paste pay place
-    post publish put record redo reject remove rename replace reply reset resize resolve restore rotate run save scale send
-    set share split start stop submit subscribe switch toggle turn type undo uninstall update upload write""".split())
+    post publish put rearrange record redo reject remove rename reorder replace reply reset resize resolve restore rotate run save
+    scale send set share shuffle split start stop submit subscribe swap switch toggle turn type undo uninstall update upload write""".split())
 # Those that are as often a thing: "read_order", "post_list".
 _THINGS = set("book copy format order place post record share type".split())
 # The same words at the start of a control's name, and the buttons that confirm something.
@@ -3070,6 +3070,8 @@ def only_reads(spec: dict[str, Any]) -> bool:
         return False
     opened = {a for st in steps if st.get("op") in ("click", "double_click")
               for a in re.findall(r"^\s*\{(\w+)\}\s*$", st.get("name") or "")}
+    if says is None and len(opened) > 1:  # one entry is opened to look at it, two do something to each other
+        return False
     presses_search = any(st.get("op") == "click" and _SEARCHES.search(st.get("name") or "") for st in steps)
     finds = bool(says) and bool({"search", "find", "filter", "lookup", "count"} & set((spec.get("name") or "").lower().split("_")))
     typed = False
