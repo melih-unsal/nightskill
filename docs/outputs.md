@@ -63,6 +63,21 @@ generated tests add checks the model does not write and cannot argue with:
 
 Tools that change the app (save, add, delete) are not called with a second input.
 
+### The best value in one call
+
+A server that has a tool that sets a number, and one that says what came of it, also gets `<app>_try_values`. It calls the
+first tool with each set of inputs, reads the result after each, and leaves the best one set:
+
+```json
+{"tool": "openrocket_set_ignition_delay", "read": "openrocket_run_simulations", "column": "apogee",
+ "tries": [{"mount": "Sustainer tube", "delay_seconds": "0"}, {"mount": "Sustainer tube", "delay_seconds": "8"},
+           {"mount": "Sustainer tube", "delay_seconds": "16"}]}
+```
+
+Your agent gets one table back, so eight values are one turn of its model and not sixteen. `keep` is `highest`, `lowest` or
+`last`. One call goes on for about 50 seconds and then names the values it did not come to. A tool that deletes, sends or posts
+is never called this way. It is in the servers of desktop apps.
+
 ### What a tool answers
 
 A tool that acts returns its result and an `explanation`: what it set, with the value before, and what changed on the
