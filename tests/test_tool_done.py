@@ -463,7 +463,7 @@ def test_items_of_a_drawn_list_are_read_beside_a_table(app, monkeypatch) -> None
                 {"headers": ["Name", "Price"], "rows": [["Armchair", "199"]]}],
             "elements": [{"role": "list item", "name": "Bar table", "attrs": {"drawn": "1"}, "window": "w"}]}
     monkeypatch.setattr(rt, "snapshot", lambda: snap)
-    monkeypatch.setattr(rt, "_records", lambda s: [{"name": "Armchair", "price": "199"}])
+    monkeypatch.setattr(rt, "_records", lambda s, column="": [{"name": "Armchair", "price": "199"}])
     assert rt._read({"op": "read", "source": "items"}, {}) == '["Bar table"]'
     assert "Armchair" in rt._read({"op": "read", "source": "rows"}, {})
 
