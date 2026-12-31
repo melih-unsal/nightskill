@@ -955,7 +955,10 @@ def _read(step: dict[str, Any], params: dict[str, Any]) -> str:
         # A list the app draws itself (a catalog of pictures) beside a table: its items are asked for, not the rows.
         if source == "items" and any((e.get("attrs") or {}).get("drawn") for e in snap.get("elements", [])):
             return _json(_items(snap))
-        records = _records(snap, (step.get("name") or "") if snap.get("platform") != "web" else "")
+        column = (step.get("name") or "") if snap.get("platform") != "web" else ""
+        records = _records(snap, column)
+        if column and records == []:  # its own table is there and empty: the rows beside it are another table's
+            return "[]"
         if not snap.get("tables") and (sheet := sheet_rows(snap)):  # its entries are the cells' addresses: no answer
             return _json(_with_headers(sheet))
         return _json(records if records or (records is not None and not _items(snap)) else _items(snap))

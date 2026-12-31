@@ -501,6 +501,16 @@ def test_boxes_that_only_tell_something_are_closed_one_after_the_other_and_told(
     assert not [a for a in app.actions if a["kind"] == "key"]
 
 
+def test_an_empty_table_is_not_answered_with_the_rows_of_the_one_beside_it(monkeypatch) -> None:
+    squad = {"columns": ["Name", "Skill"], "rows": [["Ann", "30"], ["Bo", "28"]]}
+    market = {"columns": ["Name", "Team"], "rows": []}
+    snap = {"windows": ["w"], "window_title": "w", "texts": [], "tables": [squad, market],
+            "elements": [{"role": "table row", "name": "1 Ann 30", "window": "w"}]}
+    monkeypatch.setattr(rt, "snapshot", lambda: snap)
+    assert rt._read({"op": "read", "source": "rows", "name": "Team"}, {}) == "[]"
+    assert "Ann" in rt._read({"op": "read", "source": "rows", "name": "Skill"}, {})
+
+
 def test_items_of_a_drawn_list_are_read_beside_a_table(app, monkeypatch) -> None:
     snap = {"windows": ["w"], "window_title": "w", "texts": [], "tables": [
                 {"headers": ["Name", "Price"], "rows": [["Armchair", "199"]]}],
