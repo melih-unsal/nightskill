@@ -117,6 +117,24 @@ def test_news_over_a_control_is_closed_and_a_question_is_not(monkeypatch):
     assert "asks a question" in d._covered(target) and clicked == ["OK"]
 
 
+def test_an_advertisement_is_closed_before_the_screen_is_read(monkeypatch):
+    zoom = el("push button", "Zoom In", "0.1", window="invoice.pdf")
+    ok, box = el("push button", "OK", "1.1", window="News"), el("check box", "Don't show again", "1.2", window="News")
+    d, _ = driver(monkeypatch, [[(zoom, None)], [(zoom, None)], [(zoom, None)]])
+    d._rest, clicked = lambda: None, []
+    d._last = [(zoom, None), (ok, None), (box, None)]
+    look, first = d._snapshot_sync, [1]
+    d._snapshot_sync = lambda: None if first and first.pop() else look()  # the first look finds the news
+    d._click = lambda e, a, double=False: clicked.append(e.name)
+    d._look_sync()
+    assert clicked == ["OK"] and d._advert() == ""
+    asks = [(zoom, None), (el("push button", "Yes", "1.1", window="Quit?"), None), (el("push button", "No", "1.3", window="Quit?"), None),
+            (el("check box", "Do not show again", "1.2", window="Quit?"), None)]
+    d._last, d._snapshot_sync = asks, lambda: None
+    d._look_sync()
+    assert clicked == ["OK"]  # a question stays for whoever is asked
+
+
 def test_a_nameless_field_is_called_what_stands_beside_it():
     from nightskill.drivers.atspi import _name_fields
 

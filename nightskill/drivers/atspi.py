@@ -792,7 +792,20 @@ class LinuxAtspiDriver(UIDriver):
 
     def _look_sync(self) -> Snapshot:
         self._rest()
-        return self._snapshot_sync()
+        snap = self._snapshot_sync()
+        # An advertisement or a tip of the day comes up at any time, is nothing anybody asked for, and hides what the last
+        # action did: whoever learned PDF Studio Viewer took its news for the answer of a search.
+        for _ in range(in_the_way.MAX_POPUPS):
+            if not (window := self._advert()) or self._close_news(window):
+                break
+            snap = self._snapshot_sync()
+        return snap
+
+    def _advert(self) -> str:
+        """The window of the app that offers not to be shown again, "" without one."""
+        shown = self.__dict__.get("_last") or []
+        return next((e.window for e, _ in shown if e.role == "check box" and e.window and in_the_way.NOT_AGAIN.search(e.name)
+                     and any(o.window != e.window for o, _ in shown)), "")
 
     # Waiting for the app ---------------------------------------------------
     def _screen(self) -> Still:
@@ -1700,8 +1713,7 @@ class LinuxAtspiDriver(UIDriver):
         for _ in range(4):
             self._snapshot_sync()
             front, box = _front_window()
-            if any(e.window == front and e.role == "check box" and in_the_way.NOT_AGAIN.search(e.name) for e, _ in self._last) \
-                    and not self._close_news(front):
+            if (advert := self._advert()) and not self._close_news(advert):
                 continue
             if box:
                 break
