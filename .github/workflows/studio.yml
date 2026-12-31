@@ -43,10 +43,10 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        # Macs with an Apple chip are scarce at GitHub: a job that gets none in 15 minutes is cancelled. Branches build for
-        # the other three, main and a release for all four.
+        # Macs with an Apple chip are scarce at GitHub: a job that gets none in 15 minutes is cancelled. A push builds for
+        # the other three, a release (started by hand) for all four.
         include: >-
-          ${{ fromJSON((github.ref == 'refs/heads/main' || github.event_name == 'workflow_dispatch') && '[
+          ${{ fromJSON(github.event_name == 'workflow_dispatch' && '[
           {"on": "windows-latest", "name": "windows", "program": "out/win-unpacked/nightskill.exe"},
           {"on": "macos-15-intel", "name": "mac-intel", "program": "out/mac/nightskill.app/Contents/MacOS/nightskill"},
           {"on": "ubuntu-latest", "name": "linux", "program": "/opt/nightskill/nightskill-desktop"},
