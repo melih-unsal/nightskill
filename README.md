@@ -78,7 +78,7 @@ nightskill install homebank --agent codex
 nightskill hub publish my-app --dry-run    # checks yours
 ```
 
-[How to add an app](CONTRIBUTING.md#sharing-an-app-you-learned).
+[How to add an app](CONTRIBUTING.md#teach-nightskill-an-app).
 
 ## Once learned, no model
 
