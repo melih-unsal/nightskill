@@ -32,7 +32,7 @@ from nightskill.generation.specs import (QUERY_ROLES, SEARCH_NAME, CodegenOutput
                                          fix_row_names, fix_table_reads, grounding_problem, mark_untested, name_the_contact,
                                          simplify_batch,
                                          seen_controls, repeats_other_tool, same_steps, setup_problem,
-                                         add_contrast, expect_new_words, fix_reads, ground_options, test_by_picture, seen_toggles, validate_spec)
+                                         add_contrast, expect_new_words, fix_reads, ground_options, read_own_number, test_by_picture, seen_toggles, validate_spec)
 from nightskill.drivers.base import account_mode
 from nightskill.generation.testing import claude_e2e, e2e_case, removed_rows, run_pytest, step_traces, trace_file
 from nightskill.log import get_logger
@@ -836,6 +836,7 @@ async def generate_for_run(run_id: str, app_name: str, only: list[str] | None = 
         except Exception as exc:  # noqa: BLE001 - without the catalog codegen still has the knowledge
             log.warning("catalog_update_failed", run_id=run_id, error=str(exc)[:300])
     caps = [] if only else await capcat.capabilities(app_name)
+    by_cap = {c["id"]: c for c in caps}
     if app.get("focused"):  # a run for the user's targets builds tools for those tasks only
         from nightskill.agents.research import generic_words, relevant
 
@@ -922,7 +923,7 @@ async def generate_for_run(run_id: str, app_name: str, only: list[str] | None = 
             # A tool that acts for real never runs its test, so only its steps are checked, not how strong its test is.
             steps_only = t.model_copy(update={"tests": []}) if outward else t
             reason = (validate_spec(steps_only, allowed, results, cap_ids, toggles, seen_ui, stateless, not web)
-                      or grounding_problem(steps_only, seen_ui) or (NO_TEST if not t.tests and not outward else None))
+                      or grounding_problem(steps_only, seen_ui) or expects_a_heading(steps_only, app, screens_tables) or (NO_TEST if not t.tests and not outward else None))
             if reason:
                 bad[t.name] = reason
             else:
@@ -1032,8 +1033,8 @@ async def generate_for_run(run_id: str, app_name: str, only: list[str] | None = 
         from nightskill.agents.research import generic_words, relevant
 
         generic = generic_words(app["targets"], app.get("title") or app_name)
-        built_text = [f"{t.name.replace('_', ' ')} {t.description}" for t in [*kept.values(), *candidates]]
-        covered = [g for g in app["targets"] if any(relevant(b, [g], strong=True, ignore=generic) for b in built_text)]
+        open_still = without_tool(app["targets"], app, [*kept.values(), *candidates])
+        covered = [g for g in app["targets"] if g not in open_still]
         caps = [c for c in caps
                 if not any(relevant(c.get("title", ""), [g], strong=True, ignore=generic) for g in covered)]
     if caps and not only:
@@ -1281,7 +1282,8 @@ async def generate_for_run(run_id: str, app_name: str, only: list[str] | None = 
                                          and st.role not in ("radio menu item", "check menu item", "check box", "radio button"))
                 # A form tool is written from what the app was seen to do: a model has nothing better to go by.
                 failing = [t for t in failing if not t.form]
-                shown = [t for t in failing if PICTURE_CHANGED in reasons.get(t.name, "") and test_by_picture(t)]
+                shown = [t for t in failing if PICTURE_CHANGED in reasons.get(t.name, "") and test_by_picture(t)
+                         or "got '" in reasons.get(t.name, "") and read_own_number(t)]
                 failing = [t for t in failing if t not in shown]
                 if not (failing or shown) or (round_ >= fix_rounds and not shown):
                     break
@@ -1381,7 +1383,7 @@ async def generate_for_run(run_id: str, app_name: str, only: list[str] | None = 
             fail_with_setup()
             new_verified = [t for t in candidates if status[t.name] == "verified"]
             for t in new_verified:
-                if t.capability:
+                if t.capability and uses_route(t, by_cap.get(t.capability)):
                     await capcat.mark_tool(app_name, t.capability, t.name)
             verified = list({**kept, **{t.name: t for t in new_verified}}.values())
             for t in verified:  # tools kept from earlier runs too: exploration may have flagged more since
@@ -1481,6 +1483,56 @@ async def generate_for_run(run_id: str, app_name: str, only: list[str] | None = 
     return result
 
 
+READS = {"read", "list", "show", "get", "find", "search", "view", "see", "check", "count", "look", "is", "has"}
+ACTS = {"accept", "add", "apply", "assign", "book", "buy", "cancel", "change", "clear", "copy", "create", "delete", "do", "draw", "edit",
+        "enter", "fill", "give", "go", "insert", "invite", "let", "make", "mark", "move", "offer", "order", "pay", "place", "play", "put",
+        "remove", "rename", "replace", "reply", "resize", "rotate", "run", "save", "sell", "send", "set", "start", "stop", "submit", "swap",
+        "switch", "take", "turn", "type", "undo", "update", "write"}
+
+
+def words_of(text: str) -> list[str]:
+    return re.findall(r"[^\W_]+", text.lower())
+
+
+def only_reads(name: str, app: dict[str, Any]) -> bool:
+    """Whether a tool says in its name that it only reads: game_read_fixtures, not mail_mark_as_read."""
+    prefix, own = words_of(app.get("name") or ""), words_of(name)
+    if own[:len(prefix)] == prefix:
+        own = own[len(prefix):]
+    return bool(own) and own[0] in READS
+
+
+def expects_a_heading(spec: ToolSpec, app: dict[str, Any], tables: list[Any]) -> str | None:
+    """A tool that changes something and whose test expects only the name of a column: the table shows it whether the tool did
+    anything or not. A tool that reads may expect it, since then the table is there."""
+    if app.get("kind") == "web" or only_reads(spec.name, app) or not spec.tests:
+        return None
+    flat = [t for x in tables for t in (x if isinstance(x, list) else [x])]
+    columns = {str(c).strip().lower() for t in flat for c in t.get("columns") or [] if str(c).strip()}
+    wants = [(c.expect_equals or c.expect_contains or "").strip().lower() for c in spec.tests]
+    if not all(w in columns for w in wants):
+        return None
+    return (f"its test expects {wants[0]!r}, the heading of a column, which is shown whatever the tool did: expect what the tool "
+            "changed (a value of the row, a message of the app), after a setup that makes the change possible")
+
+
+def uses_route(spec: ToolSpec, cap: dict[str, Any] | None) -> bool:
+    """Whether a tool does what the capability it names was recorded doing: it uses the control its route ends with, or it
+    is about the same thing by its words (Bold by ctrl+b). A model gives the wrong number now and then, and "Play the next
+    week" was marked as done by the tool that swaps two players, so nobody asked for it again."""
+    from nightskill.agents.research import relevant
+
+    end = ((cap or {}).get("path") or [{}])[-1]
+    if not cap or not end:
+        return cap is None
+    for st in spec.steps:
+        if end.get("op") == "key" and st.op == "key" and (st.keys or "").lower() == (end.get("keys") or "").lower():
+            return True
+        if end.get("name") and st.op != "read" and st.role == end.get("role") and ("{" in (st.name or "") or st.name == end.get("name")):
+            return True
+    return relevant(f"{spec.name.replace('_', ' ')} {spec.description}", [cap.get("title") or ""], strong=True)
+
+
 def without_tool(tasks: list[str], app: dict[str, Any], tools: Iterable[ToolSpec | dict[str, Any]],
                  failed: Iterable[ToolSpec | dict[str, Any]] = ()) -> list[str]:
     """The tasks that none of the tools is about, by the words of their names and descriptions. A tool that failed and
@@ -1494,16 +1546,20 @@ def without_tool(tasks: list[str], app: dict[str, Any], tools: Iterable[ToolSpec
         # Without the other tools a description names: "the title to pass to todo_delete_task" does not delete.
         return name.replace("_", " "), re.sub(r"\b[a-z0-9]+(?:_[a-z0-9]+)+\b", " ", description or "")
 
+    tools = list(tools)
     ships, lost = [about(t) for t in tools], [about(t) for t in failed]
+    reading = {s for s in ships if only_reads(s[0], app)}
     named = {w for name, _ in ships for w in words(name)}
 
     def fits(task: str, tool: tuple[str, str]) -> int:
         return len(words(task) & words(" ".join(tool)))
 
     def missing(task: str) -> bool:
-        if not any(relevant(" ".join(t), [task], strong=True, ignore=ignore) for t in ships):
+        # "play the next week and read the result of our match" is not done by a tool that reads the next match.
+        does = [t for t in ships if t not in reading] if words_of(task)[:1] and words_of(task)[0] in ACTS else ships
+        if not any(relevant(" ".join(t), [task], strong=True, ignore=ignore) for t in does):
             return True
-        best = max(fits(task, t) for t in ships)
+        best = max(fits(task, t) for t in does)
         return any(fits(task, t) > best and (words(task) & words(t[0])) - named for t in lost)
 
     return [g for g in tasks if missing(g)]
