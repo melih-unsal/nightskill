@@ -890,7 +890,7 @@ class LinuxAtspiDriver(UIDriver):
         self._rest()
         snap = self._snapshot_sync()
         for _ in range(BUSY_LOOKS):
-            if snap.windows or (proc := self.__dict__.get("proc")) is None or proc.poll() is not None:
+            if (proc := self.__dict__.get("proc")) is None or proc.poll() is not None or snap.windows:
                 break
             time.sleep(0.5)  # an app that fills a long list as its window opens answers nothing, not even its name
             snap = self._snapshot_sync()
