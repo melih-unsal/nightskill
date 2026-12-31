@@ -59,6 +59,11 @@ Return one decision for the current screen:
 - In dialogs, look at every tab and control. A dialog that changes the document or its data (Character, Paragraph,
   Insert Table, Find and Replace, a form) is learned by using it: set one option or type a value, confirm with OK,
   and say what changed. Leave program-wide settings (Options, Preferences) with Cancel, Close or Escape.
+- A job on two things of a list or a drawing (change their places, move one, link or compare them) often has no button:
+  click the one and then the other, look whether something changed, then try dragging the one onto the other. Only after
+  both say that the app cannot do it.
+- A setting is kept when the place where you set it shows it again: the mark in its menu, the value in its dialog. The
+  same words in another table or panel can be about something else (another person, another file): read its heading first.
 - A prompt left by an earlier session of the app (Image Recovery, Document Recovery, "Restore pages?", a
   "what's new" tour): dismiss it without restoring (Discard, Don't Restore, Close, Skip), so you start from a clean
   app and not from someone else's files.
