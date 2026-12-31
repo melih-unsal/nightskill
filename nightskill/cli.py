@@ -306,6 +306,8 @@ def learn(
                                                 "per line"),
     no_research: bool = typer.Option(False, "--no-research", help="Do not read about the app on the web and "
                                      "look at its first screen before exploring"),
+    desktops: int = typer.Option(0, "--desktops", min=0, max=8, help="--lite with a desktop app on Linux: on how many private "
+                                 "desktops the agents work at the same time (0: as many as this computer has room for, at most 3)"),
     no_browser: bool = typer.Option(False, "--no-browser", help="Do not open the control room"),
     follow: bool = typer.Option(True, "--follow/--detach", "-f/-d", help="Follow the run with a live progress line "
                                 "and its cost until it ends (default), or start it and return"),
@@ -369,7 +371,7 @@ def learn(
 
         opts = LiteOptions(**_lite_ports(api_port, daemon_port), budget_usd=budget, goal=goal,
                            keep_open=keep_open, show_browser=show_browser, new_run=new, sandbox=sandbox,
-                           targets=targets, research=not no_research, account=use_account,
+                           targets=targets, research=not no_research, account=use_account, desktops=desktops,
                            open_browser=not no_browser and not os.environ.get("NIGHTSKILL_NO_BROWSER"))
         if not sandbox:
             _host_ready(app_name, yes)

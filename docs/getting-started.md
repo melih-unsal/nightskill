@@ -102,6 +102,9 @@ alike. The terminal says where it runs:
 Private desktop :70 on http://127.0.0.1:7201 (the app runs there, not on your screen)
 ```
 
+With processors and memory to spare, the run starts up to three private desktops, and the agents learn different tasks, and
+test the tools, at the same time. `--desktops 1` keeps it to one. An app that runs only once on a computer stays on one.
+
 <video class="ns-video" src="../videos/desktop.mp4" poster="../videos/posters/desktop.jpg" controls muted loop playsinline preload="metadata"
        aria-label="nightskill learn galculator --lite: the app found on this computer runs on a private desktop while the agents learn it"></video>
 <span class="ns-caption">A real run on Galculator, sped up: the name finds the installed app, the agents work on a private desktop (right) and the tools are verified.</span>
