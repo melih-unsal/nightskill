@@ -1,0 +1,86 @@
+"""The example file an app opens with while it is learned."""
+
+import os
+import time
+from pathlib import Path
+
+import pytest
+
+from nightskill import samples
+from nightskill.agents import working_file as wf
+
+
+@pytest.fixture
+def kept(tmp_path, monkeypatch) -> Path:
+    monkeypatch.setenv("NIGHTSKILL_WORKING_FILES", str(tmp_path / "working"))
+    return tmp_path
+
+
+def test_every_start_gets_a_new_copy_of_the_example_file(kept) -> None:
+    home = kept / "home"
+    home.mkdir()
+    assert samples.fresh_working("notes", home) is None
+    (home / "example.ctb").write_text("two notes")
+    samples.keep_working("notes", home / "example.ctb")
+    first = samples.fresh_working("notes", home)
+    assert first == home / "nightskill" / "example.ctb" and not samples.locked("notes")
+    first.write_text("what a test did to it")
+    (first.parent / "example.ctb~").write_text("a backup")
+    again = samples.fresh_working("notes", home)
+    assert again.read_text() == "two notes" and [p.name for p in again.parent.iterdir()] == ["example.ctb"]
+    samples.keep_working("vault", again, password=True)
+    assert samples.locked("vault") and samples.working_file("vault").name == "example.ctb"
+
+
+def test_outside_a_learning_run_no_app_opens_an_example_file(tmp_path, monkeypatch) -> None:
+    monkeypatch.delenv("NIGHTSKILL_WORKING_FILES", raising=False)
+    assert samples.fresh_working("notes", tmp_path) is None and samples.working_file("notes") is None
+
+
+def test_the_saved_file_is_found_where_the_app_put_it(tmp_path) -> None:
+    now = time.time()
+    (tmp_path / ".config").mkdir()
+    (tmp_path / ".config" / "settings").write_text("x")
+    assert wf.saved_file(tmp_path, now) is None
+    old = tmp_path / "old.txt"
+    old.write_text("x")
+    os.utime(old, (now - 100, now - 100))
+    (tmp_path / "Documents").mkdir()
+    (tmp_path / "Documents" / "example.kdbx").write_text("x")
+    assert wf.saved_file(tmp_path, now).name == "example.kdbx"
+    (tmp_path / samples.WORKING).mkdir()
+    (tmp_path / samples.WORKING / "example").write_text("x")
+    assert wf.saved_file(tmp_path, now).parent.name == samples.WORKING
+
+
+def test_only_a_plain_start_gets_an_example_file() -> None:
+    assert wf.simple_launch({"launch": "cherrytree --new_window"})
+    for launch in ("", "cp /a/b.xhb ~/b.xhb && homebank ~/b.xhb", "app /usr/share/doc/demo.xhb"):
+        assert not wf.simple_launch({"launch": launch})
+
+
+def test_a_scratch_copy_may_delete_what_your_own_app_may_not(kept, monkeypatch) -> None:
+    from nightskill import config
+    from nightskill.agents.safety import DEFAULT_RULE, app_rules
+
+    goal = f"Learn Notes. {DEFAULT_RULE}."
+    monkeypatch.setattr(config, "load_apps_config", lambda: {"notes": {"goal": goal}, "site": {"kind": "web", "goal": goal}})
+    assert app_rules(config.get_app("notes")) == [] and any("delete" in r for r in app_rules(config.get_app("site")))
+    monkeypatch.delenv("NIGHTSKILL_WORKING_FILES")
+    assert app_rules(config.get_app("notes")) == [DEFAULT_RULE]
+
+
+def test_two_desktops_do_not_take_each_others_files(tmp_path, monkeypatch) -> None:
+    from nightskill.generation.pipeline import shares
+
+    names = ["a", "save", "b", "c", "export", "d"]
+    assert shares(names, 2, {"save", "export"}) == [["save", "export", "c"], ["a", "b", "d"]]
+    assert shares(names, 1, {"save"}) == [["save", "a", "b", "c", "export", "d"]]
+    monkeypatch.setattr(samples, "samples_dir", lambda: tmp_path)
+    (tmp_path / "result.png").write_text("an export")
+    monkeypatch.setenv("NIGHTSKILL_SECOND_DESKTOP", "1")
+    samples.ensure()
+    assert (tmp_path / "result.png").exists() and (tmp_path / samples.NOTES).exists()
+    monkeypatch.delenv("NIGHTSKILL_SECOND_DESKTOP")
+    samples.ensure()
+    assert not (tmp_path / "result.png").exists()

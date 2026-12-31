@@ -103,6 +103,8 @@ QUOTED_RX = re.compile(r"[\"\u201c]([^\"\u201d]{2,60})[\"\u201d]")
 
 # The rule nightskill itself gives an app it was only told the name of (agents/app_finder.py).
 DEFAULT_RULE = "Do not change settings and do not delete data"
+# What takes its place where the app is a scratch copy with example data.
+SCRATCH = "This is a scratch copy with example data: add, change and delete what is in it freely, and keep the app's language"
 
 
 def undoes(text: str) -> bool:

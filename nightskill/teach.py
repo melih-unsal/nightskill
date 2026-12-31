@@ -686,19 +686,20 @@ class Lesson:
         self.tell: Callable[[str], None] = lambda _: None  # says something to the person who watches
         self.patience = PERSON_WAIT_S
         self.answer = ""  # what the tool should read at the end, as the demonstration left it
+        self.dummy = ""  # a password of nightskill's own that may be typed: no tool is made from that lesson
         self.replace = False  # the new tool takes the place of the learned one with its name
         self.ask: Any = None  # asks you for a 2FA code, or for a login that the site refused (agents/login.py: Ask)
         self.spent: Spent | None = None  # the lesson's budget, when nightskill's own agent does the task
         self.captcha_tries: dict[str, int] = {}  # page address -> how often in a row the CAPTCHA solver failed on it
 
-    def start(self) -> str:
+    def start(self, slot: Any = None) -> str:
         if self.app.get("kind") == "web":
             from nightskill import accounts
 
             if profile := accounts.profile_for(self.app.get("url") or ""):  # you signed in to this site before
                 accounts.release(profile)  # a tool may have its window open, and a profile opens once at a time
                 self.app["account"] = True
-        self.slot = Slot(self.app)
+        self.slot = slot or Slot(self.app)
         self.rt._signs_in = False  # the lesson logs in itself: it can ask you, and says what it does
         try:
             self.rt.reset_app(self.app)
@@ -913,7 +914,7 @@ class Lesson:
         act, el, problem = _in_sheet(item, self.snap) or _to_action(item, self.snap)
         if act is None:
             raise TeachError(problem or f"{action} is not possible here")
-        if el is not None and (el.attrs.get("type") == "password" or "password" in el.role):
+        if el is not None and (el.attrs.get("type") == "password" or "password" in el.role) and not (self.dummy and text == self.dummy):
             raise TeachError("a password would be kept in the tool: save the login first (nightskill credentials set SITE), "
                              "or sign in yourself in a window (nightskill teach URL --account), then show the task")
         if action == "upload" and not (text.strip() and text.strip() in self.task):
@@ -1316,8 +1317,9 @@ def warm_up() -> None:
         pass
 
 
-async def show(lesson: Lesson, spent: Spent, say: Callable[[str], None], max_steps: int = 30, how: str = "") -> None:
-    """nightskill's own agent does the task once."""
+async def show(lesson: Lesson, spent: Spent, say: Callable[[str], None], max_steps: int = 30, how: str = "",
+               news: Callable[[], str] = lambda: "") -> None:
+    """nightskill's own agent does the task once. `news`: what else the model should know after an action."""
     from nightskill.prompts import render
 
     system = render("teach_do", app=lesson.app.get("title") or lesson.app["name"])
@@ -1336,7 +1338,7 @@ async def show(lesson: Lesson, spent: Spent, say: Callable[[str], None], max_ste
             try:
                 changed = await asyncio.to_thread(lesson.do, move.action, move.element, move.text, move.keys, move.why)
                 failed = 0
-                done.append(f"{len(lesson.shown)}. {lesson.shown[-1].says()} -> {changed}")
+                done.append(f"{len(lesson.shown)}. {lesson.shown[-1].says()} -> {changed}" + (f" ({more})" if (more := news()) else ""))
                 say(f"{len(lesson.shown)}. {lesson.shown[-1].says()}" + (f": {move.why}" if move.why else ""))
             except TeachError as exc:
                 failed += 1

@@ -124,6 +124,9 @@ def lite_env(opts: LiteOptions, database_url: str, data_dir: Path, ui: bool) -> 
         "NIGHTSKILL_MAX_PARALLEL_AGENTS": "1",
         "NIGHTSKILL_LOG_FILE": str(lite_dir(data_dir) / "nightskill.log"),
         "NIGHTSKILL_DATA_DIR": str(data_dir),
+        # The example file an app opens with while it is learned (agents/working_file.py), and the home it is made in.
+        "NIGHTSKILL_WORKING_FILES": "" if opts.account or opts.sandbox or opts.use_screen else str(lite_dir(data_dir) / "working"),
+        "NIGHTSKILL_DESKTOP_HOME": str(lite_dir(data_dir) / "desktop" / "home"),
     }
     defaults = {
         # The local embedding model is a large download; the hash embedder needs none (see memory/embeddings.py).
@@ -358,7 +361,7 @@ def start_daemon(opts: LiteOptions, log_path: Path, desktop_env: dict[str, str] 
            "--port", str(opts.daemon_port), "--host", opts.host]
     if not desktop and desktop_env is None:
         cmd.append("--web-only")
-    env = {**os.environ, **(desktop_env or {})}
+    env = {**os.environ, **(desktop_env or {}), **({"NIGHTSKILL_SECOND_DESKTOP": "1"} if index != LITE_SLOT_INDEX else {})}
     from nightskill.private_desktop import die_with_parent
 
     try:

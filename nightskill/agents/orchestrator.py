@@ -27,8 +27,10 @@ last checkpoint; finished groups are read back from the database.
 from __future__ import annotations
 
 import asyncio
+import os
 import time
 import uuid
+from pathlib import Path
 from typing import Any, TypedDict
 
 from langchain_core.messages import HumanMessage, SystemMessage
@@ -39,7 +41,7 @@ from sqlalchemy import insert, select, update
 
 from nightskill import control, samples
 from nightskill.agents import catalog as capcat
-from nightskill.agents import graph_store, todo
+from nightskill.agents import graph_store, todo, working_file
 from nightskill.agents.access import ensure_run_access
 from nightskill.agents.login import ensure_run_login
 from nightskill.agents.subagent import Runtime, build_graph as build_explorer, initial_state
@@ -106,6 +108,11 @@ class HomeLook(BaseModel):
     first: str = Field("", description="What every group must do first on this screen before the tasks can be done, "
                        "in the app itself: 'close the Tip of the Day dialog', 'create a blank image with File > New, "
                        "then OK' when no document is open; '' when the tasks can start here")
+    document: str = Field("", description="What people keep their work in here, as a file they save and open again, in one or two "
+                          "words: 'notebook', 'password database', 'drawing'; '' for an app without such files (a calculator, "
+                          "a game, a clock)")
+    example: str = Field("", description="With `document`: what a small example of it holds, so that every menu has something to "
+                         "work on, in one sentence: 'two notes, one below the other, each with a line of text'")
 
 
 class SupportTask(BaseModel):
@@ -334,6 +341,45 @@ async def look_at_home(run_id: str, app_spec: dict[str, Any], brief: str, target
     return parsed
 
 
+async def make_working_file(run_id: str, app_spec: dict[str, Any], home: HomeLook) -> working_file.Working | None:
+    """The example file the app opens with while it is learned (agents/working_file.py), for an app that keeps its work in
+    files. An image editor has the sample picture, and an app started with a file has its content already."""
+    from nightskill.agents import survey
+    from nightskill.teach import Spent
+
+    folder, name = os.environ.get("NIGHTSKILL_DESKTOP_HOME", ""), app_spec["name"]
+    if not home.document.strip() or app_spec.get("kind") == "web" or not os.environ.get("NIGHTSKILL_WORKING_FILES") \
+            or not Path(folder).is_dir() or not working_file.simple_launch(app_spec) \
+            or survey.sample_for(app_spec, home.document).endswith(samples.PHOTO):
+        return None
+    if kept := samples.working_file(name):
+        return working_file.Working(name=kept.name)
+
+    class Ask(Spent):
+        async def ask(self, role: str, system: str, content: Any, schema: Any) -> Any:
+            if self.usd >= self.budget:
+                raise BudgetExceeded(f"${self.budget:.2f} for the example file is spent")
+            raw, parsed = await invoke(CallContext(role=role, run_id=run_id, agent_id="working", vision=not isinstance(content, str)),
+                                       [SystemMessage(content=system), HumanMessage(content=content)], schema=schema)
+            self.usd += float((raw.response_metadata.get("nightskill") or {}).get("cost_usd") or 0)
+            return parsed
+
+    loop = asyncio.get_running_loop()
+    say = lambda m: asyncio.run_coroutine_threadsafe(  # noqa: E731
+        emit(run_id, "survey", {"phase": "step", "message": f"example file: {m}"}, agent_id="working", persist=False), loop)
+    try:
+        async with get_pool().acquire(run_id=run_id, agent_id="working", platform=app_platform(app_spec)) as (slot, _):
+            made = await working_file.make(app_spec, home.document.strip(), home.example.strip(), slot.api_url, Path(folder),
+                                           Ask(working_file.MAX_USD), say=say)
+    except control.StopRequested:
+        raise
+    except Exception as exc:  # noqa: BLE001 - without it the app is learned as it opens
+        log.warning("working_file_failed", run_id=run_id, error=error_text(exc)[:300])
+        return None
+    log.info("working_file", run_id=run_id, app=name, made=made.model_dump() if made else None)
+    return made
+
+
 async def survey_app(run_id: str, app_spec: dict[str, Any], research: Any = None) -> dict[str, Any] | None:
     """Opens every menu of the app once, then the dialog of every entry that opens one, and puts every entry, and
     every task of the research and the screen the menus do not cover, on the app's todo list, each once
@@ -371,7 +417,8 @@ async def survey_app(run_id: str, app_spec: dict[str, Any], research: Any = None
             png = await driver.screenshot()
             controls = _controls_text(home)
             greyed = survey.greyed_menus(found)
-            sample = survey.sample_for(app_spec, brief) if any(not m.enabled for m in found.menus) else ""
+            sample = (survey.sample_for(app_spec, brief)
+                      if any(not m.enabled for m in found.menus) and not samples.working_file(app_name) else "")
             opened_with = survey.with_file(app_spec, sample) if sample else app_spec
             if sample:  # GIMP greys out Filters with no image: open the sample picture for the rest
                 on_step(f"opening {sample}: {sum(not m.enabled for m in found.menus)} entries are greyed out without it")
@@ -387,7 +434,7 @@ async def survey_app(run_id: str, app_spec: dict[str, Any], research: Any = None
                 found.dialogs, found.dialog_failed = await survey.sweep(driver, entries, record=record,
                                                                         on_step=on_step, relaunch=relaunch)
                 found.dialog_seconds = round(time.monotonic() - started, 1)
-            known_forms = (await _learn_forms(run_id, driver, app_spec, record, on_step, found.menus)
+            known_forms = (await _learn_forms(run_id, driver, app_spec, record, on_step, found.menus, found.dialogs)
                            if get_settings().forms else [])
             await driver.launch(app_spec)  # the next group starts from the app as it opens
     except (control.StopRequested, BudgetExceeded, AppShowsError):
@@ -471,7 +518,7 @@ async def survey_web(run_id: str, app_spec: dict[str, Any]) -> dict[str, Any] | 
 
 
 async def _learn_forms(run_id: str, driver: Any, app_spec: dict[str, Any], record: Any, on_step: Any,
-                       menus: list[Any]) -> list[Any]:
+                       menus: list[Any], dialogs: list[Any] | None = None) -> list[Any]:
     """The forms behind the rows and the menus of the app, found and proven without a model (agents/forms.py). A failure costs the
     forms not learned yet, never the survey."""
     from nightskill.agents import forms as fm, survey
@@ -491,7 +538,7 @@ async def _learn_forms(run_id: str, driver: Any, app_spec: dict[str, Any], recor
             found = await fm.discover(driver, relaunch=relaunch, rules=rules, record=record, on_step=on_step)
             await relaunch()
             found += await fm.discover_menus(driver, menus, relaunch=relaunch, known=found, rules=rules, record=record,
-                                             on_step=on_step)
+                                             on_step=on_step, dialogs=dialogs)
             kept.save(found)
             on_step(f"forms: {len(found)} with {sum(len(f.fields) for f in found)} fields found in "
                     f"{time.monotonic() - started:.0f} s; trying each field")
@@ -669,6 +716,13 @@ async def _research(state: RunState) -> dict[str, Any]:
     home = await look_at_home(run_id, app, brief, targets or r.target_names()[:20])
     if home is not None:
         await _merge_run_settings(run_id, home=home.model_dump())
+    start = ((home.first if home is not None else "") or r.brief.start).strip()
+    working = await make_working_file(run_id, app, home) if home is not None else None
+    if working is not None:  # nothing to create first any more
+        start = ""
+        await _merge_run_settings(run_id, home={**home.model_dump(), "first": ""}, working=working.model_dump(),
+                                  research=rs.as_json(r.model_copy(update={"brief": r.brief.model_copy(update={"start": ""})})))
+        brief = f"{brief}\n\n{working_file.note(working)}"
     if not targets and get_settings().survey:  # a focused run learns its tasks; a whole app gets surveyed first
         seen = await survey_app(run_id, app, r)
         if seen:
@@ -676,7 +730,6 @@ async def _research(state: RunState) -> dict[str, Any]:
             if learned := forms_text(seen):
                 brief = f"{brief}\n\n{learned}"
     await set_run_status(run_id, "running")
-    start = ((home.first if home is not None else "") or r.brief.start).strip()
     return {"brief": brief, "home": home_text(home), "avoid": list(r.brief.avoid), "start": start[:300]}
 
 

@@ -8,6 +8,9 @@ as example values, and the generated tests of an "open" or "export" tool use the
 
 from __future__ import annotations
 
+import os
+import re
+import shutil
 import tempfile
 from pathlib import Path
 
@@ -15,6 +18,53 @@ PHOTO = "photo.png"
 NOTES = "notes.txt"
 PHOTO_SIZE = (640, 400)
 NOTES_TEXT = "Shopping list\napples\nbread\nmilk\n"
+
+
+# The app's own example file (agents/working_file.py): kept in the run's data, and copied into this folder of the app's home
+# before every start, so what a tool or a test did to it is gone.
+WORKING = "nightskill"
+EXAMPLE = "example"
+LOCKED = ".locked"
+PASSWORD = "nightskill-example-1"  # noqa: S105 - of an example file with nothing in it
+
+
+def _kept(app: str) -> Path | None:
+    top = os.environ.get("NIGHTSKILL_WORKING_FILES", "")
+    return Path(top) / re.sub(r"[^\w.-]", "_", app) if top and app else None
+
+
+def working_file(app: str) -> Path | None:
+    """The example file kept for the app; None when there is none, or when this is no learning run."""
+    folder = _kept(app)
+    return next((p for p in sorted(folder.iterdir()) if p.is_file() and p.name != LOCKED), None) if folder and folder.is_dir() else None
+
+
+def locked(app: str) -> bool:
+    """Whether the example file asks for PASSWORD when it is opened."""
+    folder = _kept(app)
+    return bool(folder and (folder / LOCKED).exists())
+
+
+def keep_working(app: str, path: Path, password: bool = False) -> Path:
+    folder = _kept(app)
+    if folder is None:
+        raise ValueError("NIGHTSKILL_WORKING_FILES is not set")
+    shutil.rmtree(folder, ignore_errors=True)
+    folder.mkdir(parents=True)
+    if password:
+        (folder / LOCKED).touch()
+    return Path(shutil.copy2(path, folder / path.name))
+
+
+def fresh_working(app: str, home: Path) -> Path | None:
+    """Puts a new copy of the example file into the app's home and says where it is."""
+    kept = working_file(app)
+    if kept is None:
+        return None
+    folder = home / WORKING
+    shutil.rmtree(folder, ignore_errors=True)
+    folder.mkdir(parents=True)
+    return Path(shutil.copy2(kept, folder / kept.name))
 
 
 def samples_dir() -> Path:
@@ -47,14 +97,13 @@ def photo() -> bytes:
 def ensure() -> Path:
     """Writes the sample files when they are missing or changed (an export over the photo), removes everything else
     in the folder, and returns it. A file an earlier test exported would make the next export ask "Replace?", and
-    the tool that never saw that question would stop at it."""
-    import shutil
-
+    the tool that never saw that question would stop at it. The second private desktop of a run removes nothing: the
+    first one may be testing an export there right now."""
     d = samples_dir()
     d.mkdir(parents=True, exist_ok=True)
     want = {PHOTO: photo(), NOTES: NOTES_TEXT.encode()}
     for p in d.iterdir():
-        if p.name not in want:
+        if p.name not in want and not os.environ.get("NIGHTSKILL_SECOND_DESKTOP"):
             shutil.rmtree(p, ignore_errors=True) if p.is_dir() and not p.is_symlink() else p.unlink(missing_ok=True)
     for name, data in want.items():
         p = d / name

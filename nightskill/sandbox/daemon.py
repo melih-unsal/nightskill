@@ -308,6 +308,34 @@ def create_app(slot: int, web_only: bool = False) -> FastAPI:
         except Exception:  # noqa: BLE001, S110 - an app that opens no file does not need them
             pass
 
+    def with_working_file(app: dict[str, Any]) -> dict[str, Any]:
+        """The app with its own example file open, as new, while it is learned and tested (agents/working_file.py)."""
+        from nightskill import samples
+        from nightskill.agents.survey import with_file
+        from nightskill.drivers.base import own_home
+
+        if app.get("kind") == "web" or not own_home():
+            return app
+        path = samples.fresh_working(str(app.get("name") or ""), Path.home())
+        return with_file(app, str(path)) if path else app
+
+    async def unlock(drv: Any) -> None:
+        """An example file with a password asks for it at every start: it is nightskill's own."""
+        from nightskill import samples
+
+        if not samples.locked(str((drv.app or {}).get("name") or "")):
+            return
+        for _ in range(12):  # the window shows its field a moment after it opens, and takes the keyboard later still
+            snap = await drv.snapshot()
+            fields = [e for e in snap.actionable() if e.role == "password text"]
+            if fields:
+                await drv.act(Action(kind="type", element_id=fields[0].id, selector=fields[0].selector(), text=samples.PASSWORD, clear=True))
+                await drv.act(Action(kind="key", keys="Return"))
+                await asyncio.sleep(1.0)
+                if not any(e.role == "password text" for e in (await drv.snapshot()).actionable()):
+                    return
+            await asyncio.sleep(0.3)
+
     @api.post("/launch")
     async def launch(body: LaunchBody) -> dict[str, Any]:
         async with lock:
@@ -343,11 +371,15 @@ def create_app(slot: int, web_only: bool = False) -> FastAPI:
                 # A previous instance is killed so every launch starts from a clean, known state.
                 # One that has ended left its settings behind (OBS keeps the scenes a test made): those go too, when
                 # they are this slot's own.
-                drv.app = body.app
-                if await _running(drv, body.app) or (body.app.get("reset") and not body.keep and _own_home()):
+                running = await _running(drv, body.app)
+                app = await asyncio.to_thread(with_working_file, body.app)
+                drv.app = app
+                if running or (body.app.get("reset") and not body.keep and _own_home()):
                     await drv.reset()
                 else:
-                    await drv.launch(body.app)
+                    await drv.launch(app)
+                if app is not body.app:
+                    await unlock(drv)
             return {"ok": True, "app": body.app.get("name")}
 
     @api.post("/close")
@@ -364,6 +396,12 @@ def create_app(slot: int, web_only: bool = False) -> FastAPI:
         async with lock:
             if state["app"] and state["app"].get("kind") != "web":
                 await fresh_samples()
+                app = await asyncio.to_thread(with_working_file, state["app"])
+                driver().app = app
+                await driver().reset(hard=body.hard)
+                if app is not state["app"]:
+                    await unlock(driver())
+                return {"ok": True}
             await driver().reset(hard=body.hard)
             return {"ok": True}
 
