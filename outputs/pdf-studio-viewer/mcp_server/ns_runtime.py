@@ -2361,6 +2361,19 @@ def answer_question(app: dict[str, Any], button: str) -> dict[str, str]:
 _CLOSES = re.compile(r"^_?(close|cancel|dismiss|done)$", re.I)
 
 
+def promised(spec: dict[str, Any]) -> str:
+    """The label a tool that only reads says it reads ("Your next opponent"), "" when there is none to check. It is in the
+    tool's description, and its tests found it in the answer each time, so an answer without it is of another page."""
+    if not hints(spec)[0] or spec.get("params"):
+        return ""
+    says = f"{spec.get('description', '')} {spec.get('returns', '')}"
+    labels = {(t.get("expect_contains") or "").strip() for t in spec.get("tests") or []}
+    label = labels.pop() if len(labels) == 1 else ""
+    # Quoted, so it is a label of the app and not a word of the sentence. With a digit it is a value that changes.
+    quoted = any(f"{q}{label}{q}" in says for q in ("'", '"', "`"))
+    return label if len(label) >= 5 and quoted and not re.search(r"\d", label) else ""
+
+
 def only_looked(spec: dict[str, Any]) -> bool:
     """Whether the window a tool left open was only there to be read: the tool has its answer, then tried to leave
     (Escape, Close), or it changes nothing at all. A form that did not take its OK is not that."""
@@ -3593,6 +3606,14 @@ def _run_tool(app: dict[str, Any], spec: dict[str, Any], params: dict[str, Any])
         drawn = desktop and any(t.get("drawn") for t in spec.get("tests") or [])
         blank = _shot() if desktop else None
         out = (run_outward if spec.get("untested") else run_steps)(chosen(spec, prepared(spec), params), params)
+        if app.get("kind") != "web" and (label := promised(spec)) and label.lower() not in str(out).lower():
+            # Another tool left another page open. Escape goes back in many apps, then the tool looks once more.
+            with contextlib.suppress(ToolError):
+                _act({"kind": "key", "keys": "Escape"}, 0)
+                time.sleep(0.3)
+                out = run_steps(chosen(spec, prepared(spec), params), params)
+            if label.lower() not in str(out).lower():
+                _warning = f"{label!r}, which this tool reads, is not on the screen now: the answer is only what the app shows instead."
         reads = [st for st in spec["steps"] if st.get("op") == "read"]
         if check_done(spec, before, files) and reads and (reads[-1].get("source") or "text0") in ("window", "text0"):
             out = _read(reads[-1], params)  # the window title now, not the dialog's that was closing

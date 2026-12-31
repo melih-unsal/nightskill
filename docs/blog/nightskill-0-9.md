@@ -114,6 +114,8 @@ about how to do them. What it could not learn at first was fixed in nightskill i
   settle it. Boxes that only tell something are closed one after the other, and the answer starts with what they said.
 - **And it is answered.** Each desktop server has one more tool, `<app>_answer_question`. When an app asks something in the middle of a call ("Do you still want to buy the player?"), the
   agent gets the question and its buttons, and chooses one. The button is pressed only when the same question comes up again. A read-only policy does not allow it.
+- **A tool that reads goes back to its page first.** A tool that reads the panel "Your next opponent" gave back the league table when another tool had opened that. It now sees that its label is
+  missing, goes back and looks again. If the label is still not there, the answer says so.
 - **Texts and menus an app only draws** are read from the screen, and a tool whose effect no text tells is tested by the picture.
 - **A task without a tool is asked for again** when a tool for something near it only looked like it.
 - **A description promises only what the test saw.** The game's command "Rearrange team" was described as "the best line-up". It only puts the players in order, and an agent that
