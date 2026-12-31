@@ -11,6 +11,7 @@ from __future__ import annotations
 
 import asyncio
 import os
+import re
 import shlex
 import shutil
 import time
@@ -77,9 +78,17 @@ def task_text(document: str, example: str, path: Path) -> str:
     return (f"Make a small example {document} with content, and save it. Create it as a new file if the app starts without one. "
             f"Put in: {example or 'two or three items, each with a name and some text'}. Name what you add 'Example one', "
             f"'Example two' and so on; it need not be exact. If a password is asked for, use {samples.PASSWORD} each time, and accept the suggested "
-            f"settings. Save it with the full path {path} (keep the ending the app adds), and do not close it. "
+            f"settings. Put the content in first and save it last (some apps refuse to save an empty one), with the full path {path} (keep the ending the app adds), and do not close it. "
             "It is done when the content is there and the file with it is on the disk: that is said after the action that saved "
             "it. An app that saves on its own needs no other save.")
+
+
+MAKES_RX = re.compile(r"\b(?:create|new|add|insert|save)\b", re.I)
+
+
+def how_lines(targets: list[Any], most: int = 10) -> str:
+    """What the research found about creating, adding and saving in this app: the tasks that say how they are done."""
+    return "\n".join(f"- {t.name}: {t.how.strip()[:200]}" for t in [t for t in targets if t.how.strip() and MAKES_RX.search(t.name)][:most])
 
 
 def shows(text: str, holds: list[str], name: str) -> bool:
@@ -87,7 +96,7 @@ def shows(text: str, holds: list[str], name: str) -> bool:
     return any(h.lower() in low for h in holds) or Path(name).stem.lower() in low
 
 
-async def make(app: dict[str, Any], document: str, example: str, api_url: str, home: Path, ask: Any, *,
+async def make(app: dict[str, Any], document: str, example: str, api_url: str, home: Path, ask: Any, *, how: str = "",
                say: Callable[[str], None] = lambda _m: None) -> Working | None:
     """Makes the file on the desktop at `api_url`, whose home folder is `home`, and keeps it for the runs of this app.
     None when the app would not save one, or does not show it when it is opened with it: then it is learned as it opens."""
@@ -116,9 +125,10 @@ async def make(app: dict[str, Any], document: str, example: str, api_url: str, h
     try:
         try:
             await asyncio.to_thread(lesson.start, _Slot(api_url))
-            await show(lesson, ask, say, max_steps=MAX_STEPS, news=news)
+            await show(lesson, ask, say, max_steps=MAX_STEPS, how=how, news=news)
         except Exception as exc:  # noqa: BLE001 - a lesson that ended early may have saved the file all the same
-            say(f"the example file: {str(exc)[:160]}")
+            if saved_file(home, started) is None:
+                say(f"{str(exc)[:160]}")
         path = saved_file(home, started)
         if path is None:
             return None
@@ -136,6 +146,7 @@ async def make(app: dict[str, Any], document: str, example: str, api_url: str, h
             snap = await driver.snapshot()
             text = "\n".join([*snap.windows, *snap.texts, *(f"{e.name} {e.value or ''}" for e in snap.elements)])
             if shows(text, made.holds, made.name):
+                say(f"the app opens with {made.name} from now on")
                 return made
             await asyncio.sleep(0.5)
         say("the app does not show the example file it was opened with")

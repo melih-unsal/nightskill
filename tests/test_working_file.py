@@ -84,3 +84,11 @@ def test_two_desktops_do_not_take_each_others_files(tmp_path, monkeypatch) -> No
     monkeypatch.delenv("NIGHTSKILL_SECOND_DESKTOP")
     samples.ensure()
     assert not (tmp_path / "result.png").exists()
+
+
+def test_the_lesson_gets_what_the_web_said_about_creating_and_saving() -> None:
+    from nightskill.agents.research import Target
+
+    said = wf.how_lines([Target(name="create a node", how="Tree > Add Node"), Target(name="print the tree", how="File > Print"),
+                         Target(name="save a document", how="")])
+    assert said == "- create a node: Tree > Add Node"
