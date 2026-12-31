@@ -161,7 +161,8 @@ def routes(states: list[dict[str, Any]], edges: list[dict[str, Any]]) -> dict[st
 
 
 # Clicks that pick content (a cell, a row) matter to what comes after them even when the window stays the same.
-ITEM_ROLES = {"table cell", "list item", "listitem", "tree item", "treeitem", "row", "option", "icon"}
+ITEM_ROLES = {"table cell", "table row", "list item", "listitem", "tree item", "treeitem", "row", "option", "icon"}
+PICK_ROLES = ITEM_ROLES - {"option"}
 
 
 def _window(state: dict[str, Any] | None) -> str | None:
@@ -176,6 +177,31 @@ def _skippable(edge: dict[str, Any]) -> bool:
         return False
     role, _ = selector_of(action)
     return role.lower() not in ITEM_ROLES
+
+
+def _on_item(edge: dict[str, Any]) -> bool:
+    """Whether a step works on a row or an entry: it clicks one, or one was picked for it."""
+    action = edge.get("action") or {}
+    return bool(action.get("picked")) or selector_of(action)[0].lower() in ITEM_ROLES
+
+
+def _tab_of_items(edge: dict[str, Any], rest: list[dict[str, Any]]) -> bool:
+    """A tab before a click on a row stays: the same row can be on the screen under another tab, where the click does
+    something else."""
+    return selector_of(edge.get("action"))[0].lower() == "page tab" and any(_on_item(e) for e in rest)
+
+
+def with_pick(chain: list[dict[str, Any]]) -> list[dict[str, Any]]:
+    """The route in tool steps, with the row its last action worked on clicked before it, and before the menus the action
+    is in: the shortest way to a command knows nothing of the click that said what the command is about."""
+    steps = [step_of(e) for e in chain]
+    picked = (chain[-1].get("action") or {}).get("picked") if chain else None
+    if not picked or any(st.get("role") == picked["role"] and st.get("name") == picked["name"] for st in steps[:-1]):
+        return steps
+    at = len(steps) - 1
+    while at and steps[at - 1].get("role") in ("menu", "menu item"):
+        at -= 1
+    return [*steps[:at], {"op": "click", "role": picked["role"], "name": picked["name"]}, *steps[at:]]
 
 
 def _in_reach(edge: dict[str, Any], here: dict[str, Any] | None, by_hash: dict[str, dict[str, Any]]) -> bool:
@@ -202,7 +228,7 @@ def refine(chain: list[dict[str, Any]], root: str, by_hash: dict[str, dict[str, 
     while i < len(chain):
         j = i
         for k in range(i + 1, len(chain)):
-            if not _skippable(chain[k - 1]):
+            if not _skippable(chain[k - 1]) or _tab_of_items(chain[k - 1], chain[k:]):
                 break
             if _in_reach(chain[k], here, by_hash):
                 j = k
@@ -253,12 +279,13 @@ def candidate_paths(states: list[dict[str, Any]], edges: list[dict[str, Any]], k
         length = len(chain) if before is not None else 99
         # Equal routes: the one whose action showed something (Sort that opened its dialog, not Sort clicked
         # behind a message box with no visible change).
-        rank = (length, not _informative(e.get("description") or ""))
+        # Before both: one that worked on a picked row, since the command does nothing without it.
+        rank = (not (e.get("action") or {}).get("picked"), length, not _informative(e.get("description") or ""))
         if k in best and best[k]["rank"] <= rank:
             continue
         best[k] = {
             "key": k, "length": length, "rank": rank, "edge": e,
-            "path": [step_of(x) for x in chain],
+            "path": with_pick(chain),
             "screen": by_hash.get(e["to_hash"], {}).get("window") or by_hash.get(e["from_hash"], {}).get("window", ""),
             "controls": controls_of(by_hash.get(e["to_hash"]), before=by_hash.get(e["from_hash"]))
             if e["to_hash"] != e["from_hash"] else [],

@@ -119,6 +119,7 @@ async def add_edge(
             index_elements=[app_edges.c.app, app_edges.c.from_hash, app_edges.c.action_key],
             set_={
                 "count": app_edges.c.count + 1,
+                **({"action": action} if action.get("picked") else {}),
                 "to_hash": to_hash,
                 "effect": effect,
                 "description": description[:500],
