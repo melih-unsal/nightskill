@@ -14,6 +14,7 @@ nightskill find QUERY                            the apps QUERY may mean, withou
 nightskill research APP [-t TASK] [--json]       what a run reads about the app first: its tasks, what never to do
 nightskill learn URL --lite [--show-browser]     web apps without Docker, all in this process
 nightskill learn NAME --lite                     a name: the web app, or the app installed on this computer
+nightskill learn NAME --lite --desktops 2        a desktop app on Linux, on this many private desktops at the same time
 nightskill learn NAME --sandbox                  lite mode with the app in a Docker container, not on this computer
 nightskill learn NAME --lite --account           signed in as you, in a separate window on this computer
 # The tools of apps learned with --lite start their own daemon in the background. By hand, to keep one up:

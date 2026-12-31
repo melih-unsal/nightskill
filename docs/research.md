@@ -86,6 +86,7 @@ copy needs (an image open in GIMP), and the tests of an edit, an open or an expo
 research   web search, the brief                  nightskill research APP shows the same
 first look the app is opened once, after its splash screen; a vision model reads its first screen with the
            brief: where each task starts, what to handle first (a dialog, a login wall, a tour)
+example    an app that keeps its work in files gets a small file of its own, made and saved in the app itself
 survey     (a whole app, no targets) every menu and submenu is opened once and written down; the menus, the
            screen and the brief's tasks go on the todo list, each once
 plan       groups for the tasks, then exploring and generating as before
@@ -102,7 +103,27 @@ A real run on GIMP 2.10 with four targets (flip horizontally, rotate 90 degrees,
 verified tools, those four and the blank image they start from, with nothing skipped, in 10.3 minutes for $0.16.
 A full run of an app without targets takes about 15 minutes and $0.24.
 
-`--no-research` (or `NIGHTSKILL_RESEARCH=false`) skips all three and explores as before.
+`--no-research` (or `NIGHTSKILL_RESEARCH=false`) skips all four and explores as before.
+
+## The example file
+
+Many programs open empty: a notebook without a note, a password manager without a database. Their menus then only say
+"select a note first", and a run learns little. So with `--lite` on Linux, a run first does what a person does with a new
+program: it makes a small file with two or three things in it, saves it, and checks that the app shows it when it is opened
+with it. A small model does this in the app itself, as in [`nightskill teach`](record.md), with at most 26 actions and $0.04.
+
+| App | What was made | Time | Cost |
+|---|---|---|---|
+| CherryTree 1.1 | a notebook with two notes | 57 s | $0.006 |
+| KeePassXC 2.7 | a password database with two entries | 59 s | $0.006 |
+| Planner 0.14 | a project with two tasks and a resource | 46 s | $0.004 |
+
+From then on the app opens with a new copy of that file at every start: for the survey, for each group and for each test. So
+the run may also learn to delete and change things. The file is kept in `<data_dir>/lite/working/` for the next run of the app.
+The tools you get start the app as always, without it.
+
+It is skipped for an app without files (a calculator), for an image editor (it has the sample picture), when the app's
+command in `apps.yaml` already opens a file, on a Mac, with `--account` and with `--sandbox`.
 
 ## How it searches
 
