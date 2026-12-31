@@ -16,6 +16,7 @@ import html
 import ipaddress
 import os
 import re
+from concurrent.futures import ThreadPoolExecutor
 from dataclasses import dataclass
 from typing import Any, Protocol
 from urllib.parse import parse_qs, unquote, urlparse
@@ -27,7 +28,7 @@ from nightskill.log import get_logger
 log = get_logger(__name__)
 
 TIMEOUT = 20.0
-PAGE_CHARS = 6000
+PAGE_CHARS = 120000   # a manual can be one long page: who reads it takes it in parts
 USER_AGENT = "Mozilla/5.0 (X11; Linux x86_64) AppleWebKit/537.36 (KHTML, like Gecko) nightskill-research"
 
 # name -> what `nightskill init` shows and the variables that can hold the key (the first is the one it writes)
@@ -224,8 +225,9 @@ class Brave:
 
 
 class DuckDuckGo:
-    """No key. Uses the ddgs package when it is installed (it tries several engines), else DuckDuckGo's HTML page.
-    From servers and some networks DuckDuckGo answers with a bot check: then this raises SearchError."""
+    """No key. DuckDuckGo's HTML page, which answers in a second; when it gives nothing, the ddgs package (it tries several
+    engines, about ten seconds a search) when that is installed. From servers and some networks DuckDuckGo answers with a
+    bot check: then this raises SearchError."""
 
     name = "duckduckgo"
     URL = "https://html.duckduckgo.com/html/"
@@ -235,17 +237,24 @@ class DuckDuckGo:
 
     def search(self, query: str, max_results: int = 5) -> list[Result]:
         try:
+            return self._html(query, max_results)
+        except SearchError:
+            if out := self._ddgs(query, max_results):
+                return out
+            raise
+
+    def _ddgs(self, query: str, max_results: int) -> list[Result]:
+        try:
             from ddgs import DDGS  # type: ignore[import-not-found]
         except ImportError:
-            return self._html(query, max_results)
+            return []
         try:
             found = DDGS(timeout=int(TIMEOUT)).text(query, max_results=max_results)
         except Exception as exc:  # noqa: BLE001 - ddgs raises its own errors for "no results" and rate limits
             log.info("ddgs_failed", error=str(exc)[:200])
-            return self._html(query, max_results)
+            return []
         out = [Result(_text(x.get("title")), x.get("href", ""), _text(x.get("body"))) for x in found or []]
-        out = [r for r in out if r.url.startswith("http")]
-        return out or self._html(query, max_results)
+        return [r for r in out if r.url.startswith("http")]
 
     def _html(self, query: str, max_results: int) -> list[Result]:
         try:
@@ -280,20 +289,23 @@ def parse_ddg_html(page: str) -> list[Result]:
     return out
 
 
-def fetch_pages(urls: list[str], client: httpx.Client | None = None, limit: int = 3) -> list[Page]:
-    """The text of up to `limit` pages, each cut to PAGE_CHARS. A page that fails is skipped."""
+def fetch_pages(urls: list[str], client: httpx.Client | None = None, limit: int = 5) -> list[Page]:
+    """The text of up to `limit` pages, each cut to PAGE_CHARS, read at the same time. A page that fails is skipped."""
     c = _client(client)
-    out = []
-    for url in [u for u in urls if safe_url(u)][:limit]:
+
+    def one(url: str) -> Page | None:
         try:
             r = c.get(url, headers={"User-Agent": USER_AGENT})
         except httpx.HTTPError:
-            continue
+            return None
         if r.status_code != 200 or "html" not in r.headers.get("content-type", "html"):
-            continue
+            return None
         title = re.search(r"<title[^>]*>(.*?)</title>", r.text, re.S | re.I)
-        out.append(Page(str(r.url), _text(title.group(1) if title else ""), html_to_text(r.text)[:PAGE_CHARS]))
-    return out
+        return Page(str(r.url), _text(title.group(1) if title else ""), html_to_text(r.text)[:PAGE_CHARS])
+
+    urls = [u for u in urls if safe_url(u)][:limit]
+    with ThreadPoolExecutor(max_workers=max(1, len(urls))) as pool:
+        return [p for p in pool.map(one, urls) if p is not None]
 
 
 def html_to_text(page: str) -> str:

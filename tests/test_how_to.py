@@ -119,3 +119,10 @@ def test_the_agent_reads_it_in_every_step() -> None:
     with_it = render("teach_step", task="Add a payee", how="1. Manage > Payees", done="", screen="")
     assert "1. Manage > Payees" in with_it and "the screen counts" in with_it
     assert "web says" not in render("teach_step", task="Add a payee", how="", done="", screen="")
+
+
+def test_the_part_of_a_long_manual_that_is_about_the_task() -> None:
+    long = "\n".join([f"Chapter {n} about other things" for n in range(900)] + ["Press Add to add a payee", "Name the payee"]
+                     + [f"Appendix {n}" for n in range(900)])
+    part = H.about_task(long, "Add a payee")
+    assert "Press Add to add a payee\nName the payee" in part and len(part) <= H.PART and H.about_task("short", "x") == "short"

@@ -445,3 +445,16 @@ def test_init_with_duckduckgo_saves_the_choice(env_file: Path) -> None:
     res = CliRunner().invoke(cli.app, ["init"], input="3\n")
     assert res.exit_code == 0, res.output
     assert "NIGHTSKILL_SEARCH_PROVIDER=duckduckgo" in env_file.read_text() and "bot check" in res.output
+
+
+def test_a_long_page_is_read_to_its_end_in_parts() -> None:
+    text = "".join(f"line {n}\n" for n in range(9000))
+    parts = rs.parts_of(text)
+    assert "".join(parts) == text and all(len(p) <= rs.PAGE_CHARS for p in parts) and len(parts) > 4
+    assert len(rs.parts_of(text * 9)) == rs.PAGE_PARTS and rs.parts_of("x" * 30000) == ["x" * 14000, "x" * 14000, "x" * 2000]
+    a = rs.PageNotes(about_app=False, why="contents")
+    b = rs.PageNotes(about_app=True, version="match", why="manual", tasks=[rs.Target(name="add a group")], facts=["f"])
+    c = rs.PageNotes(about_app=True, tasks=[rs.Target(name="lock the database")], facts=["f", "g"])
+    n = rs.joined([a, b, c])
+    assert [t.name for t in n.tasks] == ["add a group", "lock the database"] and n.version == "match" and n.facts == ["f", "g"]
+    assert rs.joined([a]) is a and rs.joined([]) is None
