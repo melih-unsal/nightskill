@@ -708,3 +708,31 @@ def test_a_message_that_was_there_before_is_told_and_no_broken_tool(app, monkeyp
     with pytest.raises(rt.ToolError, match="not found"):
         rt.call_tool(APP, spec, {})
     assert failures
+
+
+def test_a_reading_tool_that_meets_another_page_goes_back_and_looks_again(app) -> None:
+    """The panel "Your next opponent" is on the first page of a game. After the league table was opened, the tool gave the
+    table back and said nothing: 24 of 32 answers were not of the next opponent."""
+    app.controls, app.texts = [{"role": "page tab", "name": "Players"}], ["Money 300", "League table"]
+    app.on_key = lambda fake, keys: setattr(fake, "texts", ["Money 300", "Your next opponent", "Grindavik"])
+    spec = {"name": "paint_read_next_opponent", "description": "Reads the 'Your next opponent' panel.", "params": [],
+            "tests": [{"args": [], "expect_contains": "Your next opponent"}],
+            "steps": [{"op": "click", "role": "page tab", "name": "Players"}, {"op": "read", "source": "texts"}]}
+    answer = rt.call_tool(APP, spec, {})
+    assert "Grindavik" in answer["result"] and "warning" not in answer
+    pressed = len([a for a in app.actions if a["kind"] == "key"])
+    assert "Grindavik" in rt.call_tool(APP, spec, {})["result"] and len([a for a in app.actions if a["kind"] == "key"]) == pressed
+    app.texts, app.on_key = ["League table"], None  # an app where Escape does not go back
+    answer = rt.call_tool(APP, spec, {})
+    assert "'Your next opponent', which this tool reads, is not on the screen now" in answer["warning"]
+
+
+@pytest.mark.parametrize(("change", "label"), [
+    ({}, "Your next opponent"),
+    ({"params": [{"name": "team"}]}, ""),  # what it reads depends on the call
+    ({"tests": [{"expect_contains": "Week 6 of 'x'"}]}, ""),  # a value that changes
+    ({"description": "Reads Your next opponent."}, "")])  # not said to be a label
+def test_a_promise_is_a_quoted_label_that_does_not_change(change, label) -> None:
+    spec = {"name": "paint_read_next_opponent", "description": "Reads the 'Your next opponent' panel.", "params": [],
+            "tests": [{"expect_contains": "Your next opponent"}], "steps": [{"op": "read", "source": "texts"}]}
+    assert rt.promised({**spec, **change}) == label
