@@ -1227,7 +1227,7 @@ async def generate_for_run(run_id: str, app_name: str, only: list[str] | None = 
             pending = list(candidates)
             answered: dict[str, str] = {}  # the last failed answer of each tool
             fix_rounds = FIX_ROUNDS + bool(app.get("focused"))  # a task you asked for gets one more try
-            for round_ in range(fix_rounds + 1):
+            for round_ in range(fix_rounds + 2):  # the last one only for tests that were turned into a look at the picture
                 # Tools verified earlier ship with the test server too: tests use them to set up data.
                 ready = {t.name: t for t in candidates if status.get(t.name) == "verified"}
                 testable = reads_first(pending + [t for n, t in {**kept, **ready}.items() if n not in {p.name for p in pending}])
@@ -1283,8 +1283,11 @@ async def generate_for_run(run_id: str, app_name: str, only: list[str] | None = 
                 failing = [t for t in failing if not t.form]
                 shown = [t for t in failing if PICTURE_CHANGED in reasons.get(t.name, "") and test_by_picture(t)]
                 failing = [t for t in failing if t not in shown]
-                if not (failing or shown) or round_ == fix_rounds:
+                if not (failing or shown) or (round_ >= fix_rounds and not shown):
                     break
+                if round_ >= fix_rounds:
+                    pending = shown
+                    continue
                 # A test that failed in its setup, calling another tool that failed too (GIMP's open_image), never ran
                 # its own tool: it waits for that tool's fix and runs again unchanged. When that tool fails again
                 # after its fix, the waiting test is fixed too, to a setup without it where it can: in a real

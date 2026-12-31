@@ -3150,3 +3150,26 @@ def test_a_layout_nobody_can_read_is_tested_by_its_picture():
     assert not S.test_by_picture(spec)  # once: it did not change the picture either
     typed = _reader([{"op": "type", "role": "text", "name": "Zoom", "text": "{zoom}"}, {"op": "read", "source": "texts"}], "of 3")
     assert not S.test_by_picture(typed)
+
+
+def test_the_mark_is_read_from_the_chosen_entry_and_not_from_its_menu():
+    choose = [{"op": "double_click", "role": "menu", "name": "Team"}, {"op": "click", "role": "menu", "name": "Boost"},
+              {"op": "click", "role": "radio menu item", "name": "{mode}"}, {"op": "double_click", "role": "menu", "name": "Team"},
+              {"op": "click", "role": "menu", "name": "Boost"}, {"op": "read", "source": "state", "role": "menu", "name": "Boost"}]
+    spec = _reader(choose, "checked", [{"name": "mode", "value": "Anti"}])
+    assert S.fix_reads(spec) is None
+    assert (spec.steps[-1].role, spec.steps[-1].name) == ("radio menu item", "{mode}")
+    assert [st.name for st in spec.steps] == ["Team", "Boost", "{mode}", "{mode}"]
+
+
+def test_the_fields_behind_a_dialog_are_no_answer(monkeypatch):
+    from nightskill.runtime import ns_runtime as rt
+
+    zoom = {"role": "text", "name": "Zoom To", "value": "150%", "window": "invoice.pdf"}
+    close = {"role": "push button", "name": "Close", "window": "Document Properties"}
+    snap = {"window_title": "Document Properties", "elements": [zoom, close], "texts": ["Number of Pages:", "3"]}
+    monkeypatch.setattr(rt, "snapshot", lambda: snap)
+    monkeypatch.setenv("NIGHTSKILL_READ_SETTLE", "0")
+    assert "Number of Pages:" in rt._read({"op": "read", "source": "fields"}, {})
+    snap = {**snap, "window_title": "invoice.pdf"}
+    assert rt._read({"op": "read", "source": "fields"}, {}) == '{"Zoom To": "150%"}'

@@ -673,11 +673,14 @@ def fix_reads(spec: ToolSpec) -> str | None:
         reads[-1].source, reads[-1].role, reads[-1].name = "state", last.role, last.name
         for case in spec.tests:
             case.expect_contains, case.expect_equals = "checked", None
+    entry = next((st for st in reversed(acted) if st.role in MARKED), None)
+    if reads[-1].source == "state" and reads[-1].role == "menu" and entry:
+        reads[-1].role, reads[-1].name = entry.role, entry.name  # a menu has no mark: the entry chosen in it has
     if reads[-1].source == "state" and reads[-1].role in MARKED:
         chosen = next((n for n, st in enumerate(spec.steps) if st.op == "click" and (st.role, st.name) == (reads[-1].role, reads[-1].name)), None)
         at = spec.steps.index(reads[-1])
         if chosen is not None and chosen < at and all(
-                st.op == "wait" or st.op == "key" or (st.op == "click" and (st.role or "") in ("menu", "push button")) for st in spec.steps[chosen + 1:at]):
+                st.op == "wait" or st.op == "key" or (st.op in ("click", "double_click") and (st.role or "") in ("menu", "push button")) for st in spec.steps[chosen + 1:at]):
             del spec.steps[chosen + 1:at]  # the runtime opens the menu again to read the mark
         if reads[-1].role == "radio menu item" and chosen is not None:
             spec.steps[chosen].state = None  # chosen twice it is chosen still

@@ -957,7 +957,7 @@ def _read(step: dict[str, Any], params: dict[str, Any]) -> str:
         return _json(records if records or (records is not None and not _items(snap)) else _items(snap))
     if source == "fields":
         fields = _fields(snap)
-        if any(v not in ("", None, False) for v in fields.values()):
+        if any(v not in ("", None, False) for v in fields.values()) and not _only_behind(snap):
             return _json(fields)
         # A detail page shows its values as text next to their labels, not in fields (a comment box is all
         # that holds a value): what the page says is the record.
@@ -1019,6 +1019,15 @@ def _in_front(snap: dict[str, Any]) -> dict[str, Any]:
     front = {**snap, "elements": [e for e in snap.get("elements") or [] if e.get("window") == window],
              "tables": [t for t in snap.get("tables") or [] if t.get("window") == window]}
     return front if front["tables"] or _items(front) else snap
+
+
+def _only_behind(snap: dict[str, Any]) -> bool:
+    """Whether every field is in a window behind the one in front (desktop): a properties dialog says what it knows as
+    text, and the fields of the main window behind it are no answer."""
+    window = snap.get("window_title") or ""
+    where = {e.get("window") for e in snap.get("elements") or []}
+    return (snap.get("platform") != "web" and window in where and len(where) > 1
+            and not any(e["role"] in FIELD_ROLES and e.get("window") == window for e in snap["elements"]))
 
 
 _CELL = re.compile(r"([A-Z]{1,3})([1-9]\d{0,6})")
