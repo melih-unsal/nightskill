@@ -659,13 +659,31 @@ def _act(action: dict[str, Any], wait: float | None = None) -> dict[str, Any]:
             _acted = _acted or action.get("kind") != "key" or str(action.get("keys")).lower() != "escape"
             return res
         if not (action.get("selector") and "not found" in str(res.get("error"))) or time.monotonic() > deadline:
-            raise ToolError(f"{action.get('kind')} failed: {res.get('error')}")
+            sel, told = action.get("selector") or {}, str(res.get("error"))
+            if "not found" in told and sel.get("name") and str(sel["name"]) not in told:
+                told += f": {sel.get('role')} {str(sel['name'])!r}"
+            if "not found" in told:
+                told += _others_there(sel)
+            raise ToolError(f"{action.get('kind')} failed: {told}")
         if time.monotonic() > look:
             look = deadline + 1  # once
             if _close_news():
                 deadline = time.monotonic() + patience
                 continue
         time.sleep(0.5)
+
+
+def _others_there(sel: dict[str, Any], most: int = 20) -> str:
+    """The rows that are there in place of one that is not: whoever calls the tool then takes the right name the next time.
+    The tool was learned with one document open and knows only that one's names."""
+    if sel.get("role") not in ("tree item", "list item", "table row") or not sel.get("name"):
+        return ""
+    try:
+        there = [str(e["name"])[:60] for e in snapshot().get("elements") or [] if e.get("role") == sel["role"] and e.get("name")]
+    except Exception:  # noqa: BLE001 - only a hint
+        return ""
+    there = list(dict.fromkeys(there))
+    return f". There are: {', '.join(map(repr, there[:most]))}{f' and {len(there) - most} more' if len(there) > most else ''}" if there else ""
 
 
 def _close_news() -> bool:
@@ -1139,6 +1157,7 @@ def _records(snap: dict[str, Any], column: str = "") -> list[dict[str, str]] | N
     players of a squad start and which sit on the bench.
     With `column` it is the table that has this column: a game shows the squad beside every list it opens, and the
     longest table of the screen is then always the squad."""
+    global _warning
     tables = [t for t in snap.get("tables") or [] if any(str(c).strip() for c in t.get("columns") or [])]
     if column:
         tables = [t for t in tables if column.strip().lower() in {str(c).strip().lower() for c in t["columns"]}]
@@ -1147,6 +1166,12 @@ def _records(snap: dict[str, Any], column: str = "") -> list[dict[str, str]] | N
     if not tables:
         return None
     table = max(tables, key=lambda t: len(t.get("rows") or []))
+    if (whole := int(table.get("of") or 0)) > len(table.get("rows") or []):
+        first = int(table.get("first") or 1)
+        said = (f"These are rows {first} to {first + len(table['rows']) - 1} of a list of {whole}: only what is in view is read. "
+                "Narrow the list with a search or a filter to see the others.")
+        if said not in _warning:
+            _warning = f"{_warning} {said}".strip()
     cols, seen = table["columns"], set()
     keys = [_key(c, i, seen) if c.strip() else None for i, c in enumerate(cols)]
     if keys and keys[0] is None and _numbered(table.get("rows") or []):
