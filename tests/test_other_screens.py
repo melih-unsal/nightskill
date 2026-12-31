@@ -107,3 +107,39 @@ def test_a_passed_test_is_not_enough_when_the_app_says_something_else():
     tools = _tools()  # it says so everywhere but at the start: no way mends it, and the tool stays as it was
     run, _ = _app(tools, everywhere, says=lambda screen: f"You see the {screen} now" if screen != "start" else "Ann and Bo changed places")
     assert _settle(tools, run) == {} and len(tools[2].steps) == 3
+
+
+def test_a_tool_that_answers_with_other_columns_goes_to_its_own_table_first():
+    rows = {"op": "read", "source": "rows"}
+    tools = [_tool("g_read_market", [_button("Market"), READ]), _tool("g_read_table", [_button("Table"), READ]),
+             _tool("g_arrange", [_button("Arrange"), rows])]
+
+    async def run(names, after):
+        steps = [*(after or {"steps": []})["steps"], *[s.model_dump() for s in next(t for t in tools if t.name == names[0]).steps]]
+        screen = next((st["name"] for st in reversed(steps) if st["name"] in ("Market", "Table")), "Table")
+        cols = ["name", "position"] if screen == "Table" else ["name", "wage"]
+        return ({f"test_{n}_1": {"passed": True, "message": ""} for n in names},
+                {f"test_{n}_1": [{"tool": n, "seen": [{"windows": ["Game"]}], "columns": cols}] for n in names})
+
+    assert _settle(tools, run) == {}
+    assert [s.name for s in tools[2].steps] == ["Table", "Arrange", None]
+
+
+def test_rows_that_the_app_numbers_keep_their_number():
+    from nightskill.runtime.ns_runtime import _records
+    squad = {"columns": ["", "Name"], "rows": [["1", "Ann"], ["2", "Bo"], ["", ""], ["3", "Cy"]]}
+    assert _records({"tables": [squad]}) == [{"#": "1", "name": "Ann"}, {"#": "2", "name": "Bo"}, {"#": "3", "name": "Cy"}]
+    boxes = {"columns": ["", "Name"], "rows": [["", "Ann"], ["x", "Bo"]]}
+    assert _records({"tables": [boxes]}) == [{"name": "Ann"}, {"name": "Bo"}]
+
+
+def test_what_a_call_changed_comes_before_its_rows(monkeypatch):
+    from nightskill.runtime import ns_runtime as rt
+
+    def ran(app, spec, params):
+        rt._explanation = rt.SAME
+        return "[...]"
+
+    monkeypatch.setattr(rt, "run_tool", ran)
+    monkeypatch.setattr(rt, "_explanation", "")
+    assert list(rt.call_tool({}, {}, {})) == ["explanation", "result"]

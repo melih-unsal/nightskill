@@ -1,6 +1,6 @@
 """Every generated test starts the app anew, but an agent calls a tool on the screen the last tool left. In a football manager
 a click on a player picks them for the line-up, and while the transfer list is on the screen the same click puts them up for
-sale. So the tools that click rows are tested again on the screens the reading tools of the same app leave (a read changes no
+sale. So the tools that click rows, or answer with them, are tested again on the screens the reading tools of the same app leave (a read changes no
 data, so the same answer is right). A tool that fails there first goes to a screen it works from, by the steps of the tool that
 shows that screen. No model is asked.
 """
@@ -25,6 +25,12 @@ Run = Callable[[list[str], dict[str, Any] | None], Awaitable[tuple[Results, dict
 
 def clicks_rows(spec: ToolSpec) -> bool:
     return any(st.op in CLICKS and st.role in ITEM_ROLES for st in spec.steps)
+
+
+def answers_rows(spec: ToolSpec) -> bool:
+    """Whether a tool answers with the table on the screen, whichever that is."""
+    last = next((st for st in reversed(spec.steps) if st.op == "read"), None)
+    return last is not None and last.source == "rows" and not last.name
 
 
 def way_to(spec: ToolSpec) -> list[Step]:
@@ -55,6 +61,11 @@ def only_unproven(why: str) -> bool:
     return PICTURE_CHANGED in why and ("inconclusive:" in why or "not new:" in why)
 
 
+def columns(calls: list[dict[str, Any]], tool: str) -> list[str]:
+    """The columns of the rows the first call of a tool answered with."""
+    return next((c["columns"] for c in calls if c.get("tool") == tool and c.get("columns")), [])
+
+
 def own_tests(tool: str, names: Any) -> list[str]:
     return [n for n in names if n.startswith(f"test_{tool}_") and n[len(f"test_{tool}_"):].isdigit()]
 
@@ -72,13 +83,15 @@ async def settle(tools: list[ToolSpec], reads: Callable[[str], bool], run: Run) 
     these specs and runs the tests of `names`. Returns why a tool cannot be used from every screen: {} when all can.
 
     A test may pass while the app did something else ("You haven't selected a player."), so what the app says after the call is
-    compared too. That alone sends a tool to another screen first, but never takes it away."""
-    rows, views = [t for t in tools if clicks_rows(t)], screens(tools, reads)
+    compared too, and so are the columns of its rows: with another tab open the squad came back without the positions. That
+    alone sends a tool to another screen first, but never takes it away."""
+    rows, views = [t for t in tools if clicks_rows(t) or answers_rows(t) and not reads(t.name)], screens(tools, reads)
     if not rows or not views:
         return {}
     normal, traces = await run([t.name for t in rows], None)
     tests = {n: t.name for t in rows for n in own_tests(t.name, normal)}
     left = {n: windows_left(traces.get(n, []), tool) for n, tool in tests.items()}
+    cols = {n: columns(traces.get(n, []), tool) for n, tool in tests.items()}
     said = {n: news(traces.get(n, []), tool) for n, tool in tests.items()}
 
     async def problems(names: list[str], view: ToolSpec | None) -> dict[str, tuple[bool, str]]:
@@ -100,6 +113,8 @@ async def settle(tools: list[ToolSpec], reads: Callable[[str], bool], run: Run) 
                     out[tool] = (True, f"the window {sorted(gone)[0]!r} did not open")
                 elif other and calls.get(n):
                     out.setdefault(tool, (False, f"the app answers differently: {sorted(other)[0][:120]!r}"))
+                elif cols.get(n) and (here := columns(calls.get(n, []), tool)) and here != cols[n]:
+                    out.setdefault(tool, (False, f"its rows have other columns there: {', '.join(here)[:120]}"))
         return out
 
     # A test that fails on a fresh start now is no news about other screens.
