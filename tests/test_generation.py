@@ -3248,7 +3248,7 @@ def test_the_button_that_opens_a_menu_does_not_tell_which_entry_was_chosen():
              {"op": "click", "role": "push button", "name": "Layout"}, {"op": "read", "source": "state", "role": "push button", "name": "Layout"}]
     spec = _reader(steps, "checked", [{"name": "layout", "value": "Facing"}])
     spec.params = [S.Param(name="layout", type="string", description="d")]
-    assert S.fix_reads(spec) is None
+    S.leave_the_opener(spec)
     assert [st.name for st in spec.steps] == ["Layout", "{layout}", None] and spec.steps[-1].source == "texts" and spec.tests[0].drawn
 
 
