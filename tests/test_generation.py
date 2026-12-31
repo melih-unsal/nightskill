@@ -3291,7 +3291,7 @@ def test_a_window_that_cannot_be_read_a_second_time_is_left_open():
     spec = _reader(steps, "1 Text", [{"name": "word", "value": "Total"}])
     assert not S.leave_open(spec, "AssertionError: got ''")
     assert S.leave_open(spec, "ToolError: type failed: element not found in the current screen")
-    assert [st.name for st in spec.steps] == ["Advanced Search", "Word", "Search", None]
+    assert [st.name for st in spec.steps] == ["Advanced Search", "Word", "Search", None] and spec.leaves_open
     assert not S.leave_open(spec, "ToolError: type failed: element not found in the current screen")
 
 
@@ -3319,3 +3319,38 @@ def test_a_window_that_covers_its_own_button_is_open_already(monkeypatch):
     screen["elements"] = []
     with pytest.raises(rt.ToolError):
         rt.run_steps([opener, word], {"word": "Total"})
+
+
+@pytest.mark.parametrize("button,waits", [("Next Occurrence", False), ("Next", True), ("Next >", True), ("_Next", True), ("Close", False)])
+def test_a_search_window_does_not_wait_like_a_wizard(monkeypatch, button, waits):
+    from nightskill.runtime import ns_runtime as rt
+
+    monkeypatch.setattr(rt, "snapshot", lambda: {"elements": [{"role": "text", "name": "Word", "window": "Search"},
+                                                              {"role": "push button", "name": button, "window": "Search"}]})
+    assert rt.sets_at_once("Search") is not waits
+
+
+def test_a_window_that_stays_open_is_not_closed_after_the_call(monkeypatch):
+    from nightskill.runtime import ns_runtime as rt
+
+    closed = []
+    monkeypatch.setattr(rt, "left_open", lambda before: "Search")
+    monkeypatch.setattr(rt, "WINDOW_WAIT", 0)
+    monkeypatch.setattr(rt, "is_a_document", lambda window: False)
+    monkeypatch.setattr(rt, "sets_at_once", lambda window: True)
+    monkeypatch.setattr(rt, "close_opened", lambda before: closed.append(1) or True)
+    monkeypatch.setattr(rt, "_said", lambda window, spec: "")
+    spec = {"steps": [{"op": "click", "name": "Find"}, {"op": "read", "source": "texts"}]}
+    assert rt.check_done({**spec, "leaves_open": True}, ([], ""), {}) is False and not closed
+    assert rt.check_done(spec, ([], ""), {}) is False and closed
+
+
+def test_the_title_of_the_window_is_no_effect_of_a_tool(monkeypatch):
+    from nightskill.runtime import ns_runtime as rt
+
+    monkeypatch.setattr(rt, "launch", lambda app: None)
+    monkeypatch.setattr(rt, "_read", lambda step, params: "of 3")
+    monkeypatch.setattr(rt, "with_window", lambda out: f"invoice.pdf\n{out}")
+    spec = {"steps": [{"op": "read", "source": "texts"}]}
+    assert not rt.newly_said(rt.read_before({"kind": "desktop"}, spec, {}), "invoice.pdf\nof 3", "invoice.pdf")
+    assert rt.read_before({"kind": "web"}, spec, {}) == "of 3"

@@ -155,6 +155,8 @@ class ToolSpec(Lean):
     plan: SkipJsonSchema[list[str] | None] = None
     # Web: the page the lesson began on. The tool goes back to it when another one is open (nightskill teach).
     first_page: SkipJsonSchema[str | None] = None
+    # Set by nightskill: the window it opens stays open after a call, since the app does not report it again once closed.
+    leaves_open: SkipJsonSchema[bool | None] = None
 
 
 class CodegenOutput(Lean):
@@ -470,7 +472,7 @@ def read_own_number(spec: ToolSpec, failure: str = "") -> bool:
         return False
     spec.steps = [st for st in spec.steps if st.op != "read"] + [Step(op="read", source="element", role=typed[0].role, name=typed[0].name)]
     for case, value in zip(spec.tests, values):
-        case.expect_contains, case.expect_equals = None, value
+        case.expect_contains, case.expect_equals, case.fresh = None, value, False
     return True
 
 
@@ -484,9 +486,9 @@ def leave_open(spec: ToolSpec, failure: str = "") -> bool:
     def closes(st: Step) -> bool:
         return st.op == "key" and (st.keys or "").lower() == "escape" or st.op == "click" and (st.name or "").lower() == "close"
     kept = [st for st in spec.steps if not closes(st)]
-    if len(kept) == len(spec.steps):
+    if len(kept) == len(spec.steps) and spec.leaves_open:
         return False
-    spec.steps = kept
+    spec.steps, spec.leaves_open = kept, True
     return True
 
 
