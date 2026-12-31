@@ -448,9 +448,15 @@ def sign_in(app: dict[str, Any]) -> bool:
 
 def reset_app(app: dict[str, Any]) -> None:
     launch(app, force=True)
-    if first := os.environ.get("NIGHTSKILL_TEST_AFTER"):  # a test that starts on the screen another tool leaves
+    _go_to_other_screen(late=False)
+
+
+def _go_to_other_screen(late: bool) -> None:
+    """A test that starts on the screen another tool leaves goes there: before its setup, or after it (`late`)."""
+    if first := os.environ.get("NIGHTSKILL_TEST_AFTER"):
         data = json.loads(first)
-        run_steps(data["steps"], data["params"])
+        if bool(data.get("late")) is late:
+            run_steps(data["steps"], data["params"])
 
 
 def close_app(app: dict[str, Any]) -> bool:
@@ -2546,6 +2552,7 @@ def read_before(app: dict[str, Any], spec: dict[str, Any], params: dict[str, Any
     """What the tool's last read shows before the tool acts, or None when it cannot be read yet (a dialog the
     tool opens). A test uses it to tell a tool that did something from one whose result was there already."""
     launch(app)
+    _go_to_other_screen(late=True)
     reads = [st for st in spec["steps"] if st["op"] == "read"]
     if not reads:
         return None
