@@ -39,6 +39,9 @@ Model cost: $0.002
 
 `nightskill teach` needs `pip install "nightskill[lite]"`, also with your own agent.
 
+- **It reads first.** While the app opens, nightskill searches the web for how the task is done there and reads up to three
+  pages: the menu, the fields, what must be selected before. The searches are in general words, without the names and
+  texts of your task. An app on your own network is not searched for, and `--no-research` turns it off.
 - **Description, arguments and plan** are written from the actions and from pictures of the screens: what the tool
   does for any input, what differs the next time, and why each step is done, in order. The plan is in the tool's skill.
 - **Detours are left out.** A wrong menu, or a dialog opened and cancelled, is not a step of the tool. When the tool
@@ -132,6 +135,9 @@ claude "Use nightskill-teach: open https://your.app, add the contact Ada Lovelac
 codex mcp add nightskill-teach -- nightskill teach --mcp
 codex "Use nightskill-teach: open https://your.app, add the contact Ada Lovelace, and save that as a tool"
 ```
+
+`open_app` takes `look_up`, a web search in general words ("sort rows by a column"): your agent gets the matching parts of
+the pages with the first screen, and still no model is called.
 
 The server has five tools: `open_app`, `act`, `see` (a picture of the screen), `save_tool` and `test_result`. The tests
 take longer than some agents wait for one answer (Codex: 60 seconds), so `save_tool` answers after 40 seconds at the
