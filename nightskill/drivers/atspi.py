@@ -971,6 +971,9 @@ class LinuxAtspiDriver(UIDriver):
                     if parent_role != "menu" or not _open_menu_item(acc, state_set, popups):
                         continue
                 told = name
+                plain = _plain_button(acc, name, state_set) if role == "section" and kit == "Chromium" else ""
+                if plain:
+                    role, name = "push button", plain
                 if role == DOCUMENT_ROLE:
                     name = "Document"  # its name is the file name, which changes on save: one stable name
                 drop_down = _drop_down(acc) if role == "toggle button" and not name else None
@@ -1062,7 +1065,7 @@ class LinuxAtspiDriver(UIDriver):
                         counter += 1
                         el_row[0].id = f"e{counter}"
                         pairs.append(el_row)
-                if depth < MAX_DEPTH:
+                if depth < MAX_DEPTH and not plain:  # its caption is its name now, no text of its own
                     try:
                         n = acc.childCount
                     except Exception:  # noqa: BLE001
@@ -2159,6 +2162,30 @@ def toolkit_name(acc: Any) -> str:
         return str(acc.getApplication().get_toolkit_name() or "")
     except Exception:  # noqa: BLE001
         return ""
+
+
+def _plain_button(acc: Any, name: str, state_set: Any) -> str:
+    """The caption of a button that a web page inside a desktop app (Electron) made of a plain box, or "". The app tells
+    neither its role nor that it can be clicked: Typora's "Replace" and "All" are texts like the ones of the document. What
+    tells them apart is the shape: a small box with room around one short text or picture, outside what can be edited."""
+    import pyatspi
+
+    try:
+        if state_set.contains(pyatspi.STATE_EDITABLE) or acc.childCount != 1:
+            return ""
+        inside = acc.getChildAtIndex(0)
+        role = inside.getRoleName()
+        box, held = _extents(acc), _extents(inside)
+        if not box or not held or not 18 <= box[3] <= 44 or not 18 <= box[2] <= 160:
+            return ""
+        if role in ("image", "icon"):  # a picture says nothing: the box has to have a name of its own
+            return name if name and box[2] <= 48 else ""
+        caption = (inside.name or "").strip()
+    except Exception:  # noqa: BLE001 - it went while it was read
+        return ""
+    if role != "static" or not 2 <= len(caption) <= 24 or not any(c.isalpha() and not "\ue000" <= c <= "\uf8ff" for c in caption):
+        return ""
+    return caption if box[2] - held[2] >= 12 and box[3] - held[3] >= 6 else ""
 
 
 def _is_java(acc: Any, kit: str | None = None) -> bool:
