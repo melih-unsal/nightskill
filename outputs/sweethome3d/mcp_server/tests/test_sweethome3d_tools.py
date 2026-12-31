@@ -98,7 +98,7 @@ async def test_sweethome3d_sort_furniture_by_1():
         "else (a toolbar 'Clear' that clears formatting); try another route, such as a key or a menu command"
         if before is not None and str(before).strip() == str(output).strip() else "")
     assert before is None or str(before).strip() != str(output).strip(), (
-        f"inconclusive: the tool read {output!r}, the same as before it acted, so the test cannot tell whether "
+f"inconclusive: the tool read {output!r}, the same as before it acted, so the test cannot tell whether "
         "it did anything. Use args or a setup that make its effect show (the square root of 9, not of 0)")
     try:
         async with Client(server.mcp) as client:
@@ -125,7 +125,7 @@ async def test_sweethome3d_zoom_plan_in_1():
         "else (a toolbar 'Clear' that clears formatting); try another route, such as a key or a menu command"
         if before is not None and str(before).strip() == str(output).strip() else "")
     assert before is None or str(before).strip() != str(output).strip(), (
-        f"inconclusive: the tool read {output!r}, the same as before it acted, so the test cannot tell whether "
+f"inconclusive: the tool read {output!r}, the same as before it acted, so the test cannot tell whether "
         "it did anything. Use args or a setup that make its effect show (the square root of 9, not of 0)")
     try:
         async with Client(server.mcp) as client:
@@ -152,7 +152,7 @@ async def test_sweethome3d_zoom_plan_out_1():
         "else (a toolbar 'Clear' that clears formatting); try another route, such as a key or a menu command"
         if before is not None and str(before).strip() == str(output).strip() else "")
     assert before is None or str(before).strip() != str(output).strip(), (
-        f"inconclusive: the tool read {output!r}, the same as before it acted, so the test cannot tell whether "
+f"inconclusive: the tool read {output!r}, the same as before it acted, so the test cannot tell whether "
         "it did anything. Use args or a setup that make its effect show (the square root of 9, not of 0)")
     try:
         async with Client(server.mcp) as client:
@@ -181,7 +181,7 @@ async def test_sweethome3d_set_view_mode_1():
         "else (a toolbar 'Clear' that clears formatting); try another route, such as a key or a menu command"
         if before is not None and str(before).strip() == str(output).strip() else "")
     assert before is None or str(before).strip() != str(output).strip(), (
-        f"inconclusive: the tool read {output!r}, the same as before it acted, so the test cannot tell whether "
+f"inconclusive: the tool read {output!r}, the same as before it acted, so the test cannot tell whether "
         "it did anything. Use args or a setup that make its effect show (the square root of 9, not of 0)")
     try:
         async with Client(server.mcp) as client:
@@ -236,7 +236,7 @@ async def test_sweethome3d_set_preferences_1():
         "else (a toolbar 'Clear' that clears formatting); try another route, such as a key or a menu command"
         if before is not None and str(before).strip() == str(output).strip() else "")
     assert before is None or str(before).strip() != str(output).strip(), (
-        f"inconclusive: the tool read {output!r}, the same as before it acted, so the test cannot tell whether "
+f"inconclusive: the tool read {output!r}, the same as before it acted, so the test cannot tell whether "
         "it did anything. Use args or a setup that make its effect show (the square root of 9, not of 0)")
     try:
         async with Client(server.mcp) as client:
@@ -265,7 +265,7 @@ async def test_sweethome3d_paste_furniture_1():
         "else (a toolbar 'Clear' that clears formatting); try another route, such as a key or a menu command"
         if before is not None and str(before).strip() == str(output).strip() else "")
     assert before is None or str(before).strip() != str(output).strip(), (
-        f"inconclusive: the tool read {output!r}, the same as before it acted, so the test cannot tell whether "
+f"inconclusive: the tool read {output!r}, the same as before it acted, so the test cannot tell whether "
         "it did anything. Use args or a setup that make its effect show (the square root of 9, not of 0)")
     try:
         async with Client(server.mcp) as client:
@@ -294,7 +294,7 @@ async def test_sweethome3d_new_folder_in_open_1():
         "else (a toolbar 'Clear' that clears formatting); try another route, such as a key or a menu command"
         if before is not None and str(before).strip() == str(output).strip() else "")
     assert before is None or str(before).strip() != str(output).strip(), (
-        f"inconclusive: the tool read {output!r}, the same as before it acted, so the test cannot tell whether "
+f"inconclusive: the tool read {output!r}, the same as before it acted, so the test cannot tell whether "
         "it did anything. Use args or a setup that make its effect show (the square root of 9, not of 0)")
     try:
         async with Client(server.mcp) as client:
@@ -343,7 +343,7 @@ async def test_sweethome3d_sort_furniture_1():
         "else (a toolbar 'Clear' that clears formatting); try another route, such as a key or a menu command"
         if before is not None and str(before).strip() == str(output).strip() else "")
     assert before is None or str(before).strip() != str(output).strip(), (
-        f"inconclusive: the tool read {output!r}, the same as before it acted, so the test cannot tell whether "
+f"inconclusive: the tool read {output!r}, the same as before it acted, so the test cannot tell whether "
         "it did anything. Use args or a setup that make its effect show (the square root of 9, not of 0)")
     try:
         async with Client(server.mcp) as client:
@@ -370,7 +370,7 @@ async def test_sweethome3d_redo_reset_elevation_1():
         "else (a toolbar 'Clear' that clears formatting); try another route, such as a key or a menu command"
         if before is not None and str(before).strip() == str(output).strip() else "")
     assert before is None or str(before).strip() != str(output).strip(), (
-        f"inconclusive: the tool read {output!r}, the same as before it acted, so the test cannot tell whether "
+f"inconclusive: the tool read {output!r}, the same as before it acted, so the test cannot tell whether "
         "it did anything. Use args or a setup that make its effect show (the square root of 9, not of 0)")
 
 async def test_sweethome3d_set_angle_1():
@@ -386,7 +386,7 @@ async def test_sweethome3d_set_angle_1():
         "else (a toolbar 'Clear' that clears formatting); try another route, such as a key or a menu command"
         if before is not None and str(before).strip() == str(output).strip() else "")
     assert before is None or str(before).strip() != str(output).strip(), (
-        f"inconclusive: the tool read {output!r}, the same as before it acted, so the test cannot tell whether "
+f"inconclusive: the tool read {output!r}, the same as before it acted, so the test cannot tell whether "
         "it did anything. Use args or a setup that make its effect show (the square root of 9, not of 0)")
     try:
         async with Client(server.mcp) as client:
@@ -415,7 +415,7 @@ async def test_sweethome3d_add_catalog_piece_1():
         "else (a toolbar 'Clear' that clears formatting); try another route, such as a key or a menu command"
         if before is not None and str(before).strip() == str(output).strip() else "")
     assert before is None or str(before).strip() != str(output).strip(), (
-        f"inconclusive: the tool read {output!r}, the same as before it acted, so the test cannot tell whether "
+f"inconclusive: the tool read {output!r}, the same as before it acted, so the test cannot tell whether "
         "it did anything. Use args or a setup that make its effect show (the square root of 9, not of 0)")
     try:
         async with Client(server.mcp) as client:
@@ -445,7 +445,7 @@ async def test_sweethome3d_save_compressed_1():
         "else (a toolbar 'Clear' that clears formatting); try another route, such as a key or a menu command"
         if before is not None and str(before).strip() == str(output).strip() else "")
     assert before is None or str(before).strip() != str(output).strip(), (
-        f"inconclusive: the tool read {output!r}, the same as before it acted, so the test cannot tell whether "
+f"inconclusive: the tool read {output!r}, the same as before it acted, so the test cannot tell whether "
         "it did anything. Use args or a setup that make its effect show (the square root of 9, not of 0)")
 
 async def test_sweethome3d_search_catalog_1():
@@ -459,7 +459,7 @@ async def test_sweethome3d_search_catalog_1():
         "else (a toolbar 'Clear' that clears formatting); try another route, such as a key or a menu command"
         if before is not None and str(before).strip() == str(output).strip() else "")
     assert before is None or str(before).strip() != str(output).strip(), (
-        f"inconclusive: the tool read {output!r}, the same as before it acted, so the test cannot tell whether "
+f"inconclusive: the tool read {output!r}, the same as before it acted, so the test cannot tell whether "
         "it did anything. Use args or a setup that make its effect show (the square root of 9, not of 0)")
     try:
         async with Client(server.mcp) as client:
@@ -498,7 +498,7 @@ async def test_sweethome3d_save_home_as_1():
         "else (a toolbar 'Clear' that clears formatting); try another route, such as a key or a menu command"
         if before is not None and str(before).strip() == str(output).strip() else "")
     assert before is None or str(before).strip() != str(output).strip(), (
-        f"inconclusive: the tool read {output!r}, the same as before it acted, so the test cannot tell whether "
+f"inconclusive: the tool read {output!r}, the same as before it acted, so the test cannot tell whether "
         "it did anything. Use args or a setup that make its effect show (the square root of 9, not of 0)")
     try:
         async with Client(server.mcp) as client:
@@ -527,7 +527,7 @@ async def test_sweethome3d_add_furniture_1():
         "else (a toolbar 'Clear' that clears formatting); try another route, such as a key or a menu command"
         if before is not None and str(before).strip() == str(output).strip() else "")
     assert before is None or str(before).strip() != str(output).strip(), (
-        f"inconclusive: the tool read {output!r}, the same as before it acted, so the test cannot tell whether "
+f"inconclusive: the tool read {output!r}, the same as before it acted, so the test cannot tell whether "
         "it did anything. Use args or a setup that make its effect show (the square root of 9, not of 0)")
     try:
         async with Client(server.mcp) as client:

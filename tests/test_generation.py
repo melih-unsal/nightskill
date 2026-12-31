@@ -2957,7 +2957,8 @@ async def _run_rendered(tmp_path, monkeypatch, spec, screens):  # noqa: ANN001, 
     left = list(screens)
     from nightskill.runtime import ns_runtime as runtime
 
-    rt = SimpleNamespace(newly_said=runtime.newly_said, reset_app=lambda app: None, read_before=lambda *a: left.pop(0), rows_now=lambda: None, note_removed=lambda *a: None,
+    rt = SimpleNamespace(newly_said=runtime.newly_said, picture=lambda: b"", picture_note=lambda blank: runtime.PICTURE_CHANGED,
+                         reset_app=lambda app: None, read_before=lambda *a: left.pop(0), rows_now=lambda: None, note_removed=lambda *a: None,
                          refused_twice=lambda *a: False, REFUSED="refused")
 
     class Client:
@@ -3136,3 +3137,16 @@ def test_a_mark_that_never_showed_is_not_read_again():
     spec = _reader([{"op": "click", "role": "menu item", "name": "Facing"}, {"op": "read", "source": "state", "role": "menu item", "name": "Facing"}], "checked")
     why = S.validate_spec(spec, {1}, [], stateless={("menu item", "Facing")}, desktop=True)
     assert "no checked state" in (why or "")
+
+
+def test_a_layout_nobody_can_read_is_tested_by_its_picture():
+    item = {"op": "click", "role": "menu item", "name": "{layout}"}
+    spec = _reader([{"op": "click", "role": "push button", "name": "Layout"}, item, {"op": "read", "source": "texts"}], "of 3",
+                   [{"name": "layout", "value": "Facing"}])
+    spec.params = [S.Param(name="layout", type="string", description="d")]
+    S.expect_new_words(spec)
+    assert S.test_by_picture(spec)
+    assert spec.tests[0].drawn and not spec.tests[0].fresh and spec.tests[0].expect_contains is None
+    assert not S.test_by_picture(spec)  # once: it did not change the picture either
+    typed = _reader([{"op": "type", "role": "text", "name": "Zoom", "text": "{zoom}"}, {"op": "read", "source": "texts"}], "of 3")
+    assert not S.test_by_picture(typed)

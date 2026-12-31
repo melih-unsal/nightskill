@@ -2556,6 +2556,14 @@ def drew(one: bytes, two: bytes, least: int = DRAWN) -> bool:
     return changed.histogram()[255] >= least
 
 
+PICTURE_CHANGED = "The picture of the app did change. "
+
+
+def picture_note(blank: bytes) -> str:
+    """For a test that found no words of an effect: whether the picture shows one (a page layout, a colour)."""
+    return PICTURE_CHANGED if drew(blank, picture()) else ""
+
+
 FAILURES = Path(__file__).resolve().parent / "failures.jsonl"
 
 

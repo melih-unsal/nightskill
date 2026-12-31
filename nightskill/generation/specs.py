@@ -439,6 +439,18 @@ def expect_new_words(spec: ToolSpec) -> None:
         case.fresh = bool(case.expect_contains and not case.setup and not case.contrast and not case.check and not spec.destructive)
 
 
+def test_by_picture(spec: ToolSpec) -> bool:
+    """Has the tests of a tool ask for another picture, when no text of the app tells what it did (a page layout). Not for a
+    tool that types: whether the app took the text has to be read. A name it is given has to be the name of a control."""
+    named = {p for st in spec.steps if st.op == "click" for p in re.findall(r"\{(\w+)\}", st.name or "")}
+    if any(st.op == "type" for st in spec.steps) or {p.name for p in spec.params} - named or any(
+            c.drawn or c.setup or c.contrast or c.check for c in spec.tests):
+        return False
+    for case in spec.tests:
+        case.drawn, case.fresh, case.expect_contains, case.expect_equals = True, False, None, None
+    return bool(spec.tests)
+
+
 def clean_name(name: str, prefix: str) -> str:
     n = re.sub(r"[^a-z0-9_]+", "_", name.lower()).strip("_")
     if not n.startswith(prefix + "_"):
