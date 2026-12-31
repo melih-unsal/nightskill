@@ -497,6 +497,9 @@ def _test_fix_notes(failing: list[ToolSpec], ran: dict[str, Any], results: list[
                      "where it shows instead (a cell, a menu item, a dialog field), or what the click opened.")
         hint += "".join(f"\n  {h}" for key, h in (routes or {}).items() if f"page: {key}" in mine or f"screen: {key}" in mine)
         hint += _QUESTION if asked_buttons(mine) else ""
+        if "not repeatable: called again right after the first call it returned" in mine:
+            hint += ("\n  The second call worked too and answered in other words (\"updated\" where the first said \"made\"). Expect a "
+                     "text both answers hold, such as the row or the value the call is about.")
         if "inconclusive" in mine:
             hint += ("\n  The test read the same before and after the tool: the fresh app already shows what it expected. "
                      "Choose args whose result differs from how the app starts: for a tool that opens, selects or "
