@@ -3011,3 +3011,46 @@ def test_a_read_that_names_a_button_reads_the_field_the_tool_filled_in_last():
     zoom = [{"role": "text", "name": "Zoom To", "count": 9, "examples": []}]
     assert S.validate_spec(spec, {1}, zoom, desktop=True) is None
     assert (spec.steps[-1].role, spec.steps[-1].name) == ("text", "Page Number")
+
+
+def _reader(steps: list[dict], expect: str, args: list[dict] | None = None) -> S.ToolSpec:
+    return S.ToolSpec.model_validate({"name": "ed_do", "description": "Use to do it.", "returns": "text", "params": [], "steps": steps,
+                                      "tests": [{"args": args or [], "expect_contains": expect}], "evidence": [1]})
+
+
+def test_the_chosen_menu_item_is_read_by_its_mark_and_not_by_its_name():
+    choose = [{"op": "click", "role": "menu", "name": "Boost"}, {"op": "click", "role": "radio menu item", "name": "{mode}"}, {"op": "read", "source": "texts"}]
+    spec = _reader(choose, "Anti", [{"name": "mode", "value": "Anti"}])
+    assert S.fix_reads(spec) is None
+    assert (spec.steps[-1].source, spec.steps[-1].role, spec.steps[-1].name) == ("state", "radio menu item", "{mode}")
+    assert spec.tests[0].expect_contains == "checked"
+    other = _reader(choose, "Team boost is on", [{"name": "mode", "value": "Anti"}])  # a text the app shows then
+    assert S.fix_reads(other) is None and other.steps[-1].source == "texts"
+
+
+def test_a_tool_reads_the_field_it_filled_in():
+    steps = [{"op": "type", "role": "text", "name": "Page Number", "text": "{page}"}, {"op": "key", "keys": "Return"},
+             {"op": "read", "source": "element", "role": "text", "name": "Zoom To"}]
+    spec = _reader(steps, "2", [{"name": "page", "value": "2"}])
+    assert S.fix_reads(spec) is None and spec.steps[-1].name == "Page Number"
+    result = _reader(steps, "7 pages", [{"name": "page", "value": "2"}])  # another field shows the result
+    assert S.fix_reads(result) is None and result.steps[-1].name == "Zoom To"
+
+
+def test_what_a_dialog_said_is_returned_and_not_the_window_behind_it():
+    dialog = [{"op": "click", "role": "label", "name": "Properties"}, {"op": "read", "source": "form"}]
+    spec = _reader([*dialog, {"op": "click", "role": "push button", "name": "Close"}, {"op": "read", "source": "texts"}], "Author")
+    assert S.fix_reads(spec) is None
+    assert [st.op for st in spec.steps] == ["click", "read", "click"]
+    two = _reader([*dialog, {"op": "click", "role": "push button", "name": "Next"}, {"op": "read", "source": "texts"}], "Author")
+    assert "reads twice" in (S.fix_reads(two) or "")
+
+
+def test_the_title_of_a_file_a_tool_opens_needs_no_other_tool():
+    find = _reader([{"op": "read", "source": "texts"}], "Invoice 2041", [{"name": "word", "value": "invoice"}])
+    find.name = "ed_find"
+    opened = _reader([{"op": "key", "keys": "ctrl+o"}, {"op": "read", "source": "window"}], "invoice.pdf - Viewer",
+                     [{"name": "path", "value": "/tmp/samples/invoice.pdf"}])
+    assert S.setup_problem(opened, {"ed_find": find}) is None
+    other = _reader([{"op": "read", "source": "window"}], "invoice.pdf - Viewer")
+    assert "only exists after another tool" in (S.setup_problem(other, {"ed_find": find}) or "")

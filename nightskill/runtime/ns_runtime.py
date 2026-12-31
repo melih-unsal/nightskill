@@ -2429,6 +2429,8 @@ def read_before(app: dict[str, Any], spec: dict[str, Any], params: dict[str, Any
     if not reads:
         return None
     try:
+        if reads[-1].get("source") == "state" and "menu item" in (reads[-1].get("role") or ""):
+            return _menu_mark(spec["steps"][:spec["steps"].index(reads[-1]) + 1], params)
         return _read(reads[-1], params)
     except Exception:  # noqa: BLE001 - the control appears only after the tool acts
         return None

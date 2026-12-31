@@ -264,7 +264,8 @@ def setup_problem(spec: ToolSpec, available: dict[str, "ToolSpec"],
     for case in spec.tests:
         expected = (case.expect_contains or case.expect_equals or "").strip().lower()
         if not case.setup and expected and any(v in expected or expected in v for v in sample) \
-                and not any(expected in a.value.lower() or a.value.lower() in expected for a in case.args if a.value) \
+                and not any(expected in v or v in expected or v.rsplit("/", 1)[-1] in expected  # "invoice.pdf" of a path
+                            for v in (a.value.strip().lower().rstrip("/") for a in case.args) if v) \
                 and not (existing and existing(expected)):
             return (f"its test expects {expected!r}, which only exists after another tool created it, but every test "
                     "starts from an empty app: add `setup` calls to the TEST that create it")
@@ -610,6 +611,44 @@ def fix_cell_steps(spec: ToolSpec) -> None:
     spec.steps = steps
 
 
+WRITTEN_ROLES = {"text", "entry", "spin button", "password text", "textbox"}
+MARKED = {"radio menu item", "check menu item"}
+CLOSES = re.compile(r"^(ok|close|cancel|done|back|dismiss)\b", re.I)
+
+
+def _filled(text: str | None, case: TestCase) -> str:
+    return re.sub(r"\{(\w+)\}", lambda m: next((a.value for a in case.args if a.name == m[1]), m[0]), text or "").strip().lower()
+
+
+def fix_reads(spec: ToolSpec) -> str | None:
+    """The read of a tool returns what it did, not something that is there anyway (desktop). Three slips, each seen in tools
+    that passed: the name of the chosen menu item looked for in the whole screen, another field read than the one filled in,
+    and a dialog that was read, closed, and followed by a read of the main window, the only one that is returned."""
+    acted = [st for st in spec.steps if st.op in ("click", "double_click", "select", "type")]
+    reads = [st for st in spec.steps if st.op == "read"]
+    if not acted or not reads or spec.steps[-1] is not reads[-1] and spec.steps[-1].op not in ("key", "click", "wait"):
+        return None
+    last = acted[-1]
+    if last.role in MARKED and reads[-1].source in ("texts", "window", "element", "drawn") and spec.tests and all(
+            c.expect_contains and _filled(c.expect_contains, c) == _filled(last.name, c) for c in spec.tests):
+        reads[-1].source, reads[-1].role, reads[-1].name = "state", last.role, last.name
+        for case in spec.tests:
+            case.expect_contains, case.expect_equals = "checked", None
+    typed = [st for st in acted if st.op == "type" and re.fullmatch(r"\{\w+\}", st.text or "") and st.role not in QUERY_ROLES]
+    if reads[-1].source == "element" and reads[-1].role in WRITTEN_ROLES and len(typed) == 1 and typed[0].name != reads[-1].name and spec.tests \
+            and all((c.expect_equals or c.expect_contains or "").strip().lower() == _filled(typed[0].text, c) for c in spec.tests):
+        reads[-1].role, reads[-1].name = typed[0].role, typed[0].name
+    if len(reads) > 1:
+        first = spec.steps.index(reads[-2])
+        between = [st for st in spec.steps[first + 1:spec.steps.index(reads[-1])] if st.op != "wait"]
+        if between and all((st.op == "key" and (st.keys or "").lower() == "escape") or (st.op == "click" and CLOSES.match(st.name or "")) for st in between):
+            spec.steps.remove(reads[-1])  # what follows the first read only closes what it read
+        else:
+            return ("it reads twice and returns only the last read: make one tool for each place it reads, or end with the read "
+                    "that matters")
+    return None
+
+
 TOGGLE_LIKE = {"push button", "toggle button", "check box", "checkbox"}
 CHECKABLE = {"check box", "checkbox", "radio button", "radio", "switch"}
 # Buttons that confirm, close or open something: what they did is elsewhere, never their own state.
@@ -836,6 +875,8 @@ def validate_spec(spec: ToolSpec, allowed_evidence: set[int], results: list[dict
     if not any(e in allowed_evidence for e in spec.evidence) and not (capabilities and spec.capability in capabilities) \
             and not uses_seen_controls(spec, seen):
         return "no supporting evidence from confident knowledge"
+    if desktop and (problem := fix_reads(spec)):
+        return problem
     params = {p.name for p in spec.params}
     last_target = None
     for st in spec.steps:
@@ -1325,14 +1366,16 @@ def grounding_problem(spec: ToolSpec, seen: dict[str, set[str]]) -> str | None:
         if st.name in every:
             roles = sorted(r for r, ns in seen.items() if st.name in ns)
             return f"'{st.name}' was seen as {' / '.join(roles)}, not as {st.role}: use the role the screen shows"
-        if st.op == "type" and "" in names and not _close(st.name, names):
-            st.name = ""  # one of these fields has no name: the label is the model's own
+        written = st.op == "type" or st.role.lower() in WRITTEN_ROLES
+        if written and names == {""}:
+            st.name = ""  # none of these fields has a name: the label is the model's own
             continue
         near = _close(st.name, names or every)
         if not near and len(names - {""}) <= 8:
             near = sorted(names - {""})
         return (f"the exploration never saw a {st.role} named '{st.name}'"
-                + (f"; close names it saw: {near}" if near else "") + ". Copy names exactly from the route and the screens")
+                + (f"; close names it saw: {near}" if near else "") + ". Copy names exactly from the route and the screens"
+                + (f". One {st.role} has no name: for that one leave the name empty" if written and "" in names else ""))
     by_param = _by_param(spec)
     for case in spec.tests:
         if case.setup:

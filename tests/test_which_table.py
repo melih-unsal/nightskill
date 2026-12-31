@@ -93,6 +93,7 @@ def test_a_field_without_a_name_is_not_given_one():
     assert grounding_problem(t, {"spin button": {""}}) is None and t.steps[0].name == ""
     t = spec([Step(op="type", role="spin button", name="Structure", text="433")])
     assert "never saw" in str(grounding_problem(t, {"spin button": {"", "Width"}}))
+    assert "leave the name empty" in str(grounding_problem(t, {"spin button": {"", "Width"}}))
 
 
 def test_what_two_different_answers_have_in_common():
