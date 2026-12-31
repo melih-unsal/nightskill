@@ -105,6 +105,22 @@ async def test_every_path_gets_a_verdict_and_copies_are_dropped(monkeypatch):
 OTHER = "writer-never-judged"
 
 
+def test_a_command_on_a_picked_row_keeps_the_click_that_picked_it():
+    states = [{"hash": "root", "window": "Club", "name": "Club", "elements": ["e1 menu 'Player'", "e2 table row '9 Ann'", "e3 table row '17 Bob'"]},
+              {"hash": "menu", "window": "Club", "name": "Player menu", "elements": ["e4 menu item 'Put on list'"]}]
+    ann = {"role": "table row", "name": "9 Ann"}
+    edges = [
+        {"from_hash": "root", "to_hash": "menu", "action": click("menu", "Player"), "description": "opened"},
+        {"from_hash": "menu", "to_hash": "root", "action": click("menu item", "Put on list"), "description": "no visible change"},
+        {"from_hash": "menu", "to_hash": "root", "action": {**click("menu item", "Put on list"), "picked": ann}, "description": "9 Ann: listed"},
+        {"from_hash": "root", "to_hash": "root", "action": {**click("table row", "17 Bob"), "picked": ann},
+         "description": "'Ann' (row 9) and 'Bob' (row 17) changed places"},
+    ]
+    paths = {p["key"]: [s["name"] for s in p["path"]] for p in C.candidate_paths(states, edges, set())}
+    assert paths["menu item|Put on list"] == ["9 Ann", "Player", "Put on list"]
+    assert paths["table row|17 Bob"] == ["9 Ann", "17 Bob"]
+
+
 @pytest.mark.usefixtures("db")
 async def test_a_path_the_model_never_judged_is_asked_again_later(monkeypatch):
     await graph_store.upsert_state(OTHER, "r", window="Writer", elements=["e1 push button 'Save'"], run_id="r1",
@@ -208,6 +224,12 @@ def test_a_route_leaves_out_the_detours_of_the_exploration():
     sort = {"from_hash": "main", "to_hash": "dlg", "action": click("push button", "Sort"), "description": "opened"}
     ok = {"from_hash": "dlg", "to_hash": "main", "action": click("push button", "OK"), "description": "sorted"}
     assert [e["description"] for e in C.refine([sort, ok], "main", {s["hash"]: s for s in states})] == ["opened", "sorted"]
+    # A tab stays before a click on a row, though the row is on the first screen too: there the click does something else.
+    squad = [{"hash": h, "window": "Club", "elements": ["e1 page tab 'Players'", "e2 table row '9 Ann'"]} for h in ("a", "b")]
+    tab = {"from_hash": "a", "to_hash": "b", "action": click("page tab", "Players"), "description": "tab"}
+    row = {"from_hash": "b", "to_hash": "b", "action": click("table row", "9 Ann"), "description": "row"}
+    screens = {s["hash"]: s for s in squad}
+    assert [e["description"] for e in C.refine([tab, row], "a", screens)] == ["tab", "row"]
     # A dialog opened and closed again with Escape on the way is a detour too.
     esc = {"from_hash": "dlg", "to_hash": "main", "action": {"kind": "key", "keys": "Escape"}, "description": "closed"}
     undo = {"from_hash": "main", "to_hash": "main", "action": click("push button", "Undo"), "description": "undone"}

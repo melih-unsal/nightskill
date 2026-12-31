@@ -40,6 +40,7 @@ from nightskill import control
 from nightskill.agents import expect as expectation
 from nightskill.agents import graph_store, todo
 from nightskill.agents.actions import _is_dangerous, _to_action
+from nightskill.agents.catalog import PICK_ROLES
 from nightskill.agents.safety import (
     DANGER_KEYS,
     can_be_dangerous,
@@ -159,6 +160,7 @@ class ExplorerState(TypedDict, total=False):
     llm_calls: int
     vision_calls: int
     prev_shot: str  # the screenshot before the last action, under the data folder
+    picked: dict[str, str] | None  # the row or list entry clicked last, which a command after it may work on (works_on)
     change_looks: int  # pairs of screenshots a vision model compared (see _unseen_change)
     resets: int
     todo: list[dict[str, Any]]
@@ -420,6 +422,7 @@ async def observe(state: ExplorerState, config: RunnableConfig) -> dict[str, Any
     trace = list(state.get("trace", []))
     effect: dict[str, Any] = {}
     last = state.get("last_action")
+    picked = state.get("picked")
     opened = False
     unmet = False
     if last and state.get("cur_hash"):
@@ -431,6 +434,10 @@ async def observe(state: ExplorerState, config: RunnableConfig) -> dict[str, Any
         if etxt == NO_CHANGE and prior is not None:
             etxt = await _unseen_change(state, prior, snap, png, last["describe"])
         line = f"{last['describe']} -> {etxt}"
+        picked = state.get("picked")
+        if picked and works_on(picked, last["action"], etxt):
+            last["action"] = {**last["action"], "picked": picked}
+        picked = picked_after(picked, last["action"])
         if last.get("expect"):
             own = ((last.get("action") or {}).get("selector") or {}).get("name") or ""
             unmet = expectation.check(last["expect"], window=snap.window_title, moved=moved, effect=effect,
@@ -470,7 +477,7 @@ async def observe(state: ExplorerState, config: RunnableConfig) -> dict[str, Any
     out = {
         "prev_hash": state.get("cur_hash"), "cur_hash": h, "cur_raw": raw, "prev_view": view, "recent": recent, "trace": trace,
         "start_hash": state.get("start_hash") or h, "last_action": None, "vision_calls": vision_calls,
-        "prev_controls": controls, "prev_shot": shot, "change_looks": int(state.get("change_looks") or 0), "opened": opened, "access_runs": state.get("access_runs", 0), "captcha_tries": captcha_tries,
+        "prev_controls": controls, "prev_shot": shot, "picked": picked, "change_looks": int(state.get("change_looks") or 0), "opened": opened, "access_runs": state.get("access_runs", 0), "captcha_tries": captcha_tries,
         "toolkit": lessons.toolkit_key(snap.toolkit, "web" if snap.platform == "web" else state["app_spec"].get("kind", "")),
     }
     if unmet:
@@ -573,6 +580,26 @@ def going_round(trace: list[str]) -> str | None:
     if len(kinds) > 2 or all(a.startswith("press ") for a in kinds):
         return None
     return " and ".join(kinds)
+
+
+def picked_after(picked: dict[str, str] | None, action: dict[str, Any]) -> dict[str, str] | None:
+    """The row that is picked once the action is done. Opening a menu keeps it, another list or a dialog does not."""
+    role, name = selector_of(action)
+    if role.lower() in PICK_ROLES and name and action.get("kind") in ("click", "double_click"):
+        return {"role": role, "name": name}
+    keeps = action.get("kind") == "key" or role.lower() in ("menu", "menu item", "push button", "button")
+    return picked if keeps else None
+
+
+def works_on(picked: dict[str, str], action: dict[str, Any], effect: str) -> bool:
+    """Whether an action did something to the row that was clicked before it: what changed names that row. "Put on transfer
+    list" and a second player's row say nothing of the first click, and without it the route does something else."""
+    role, name = selector_of(action)
+    if (role, name) == (picked["role"], picked["name"]) or role.lower() in ("menu", "page tab"):
+        return False
+    called = re.sub(r"^\d+\s+", "", picked["name"]).strip()
+    said = re.sub(r"now shows a table .*?all of them read|showed .*?(?=; |$)", "", effect)
+    return len(called) >= 3 and called in said
 
 
 def _effect_line(window: str, moved: bool, changes: str, before: list[str], after: list[str]) -> str:
