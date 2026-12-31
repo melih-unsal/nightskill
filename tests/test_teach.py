@@ -939,3 +939,25 @@ def test_the_picture_is_taken_once_the_app_stands_still(monkeypatch) -> None:
     monkeypatch.setattr(rt, "_client", Client)
     monkeypatch.setattr(rt.time, "sleep", lambda _: None)
     assert rt.picture() == _picture(True) and len(taken) == 1
+
+
+def test_a_row_is_called_by_the_cell_the_task_names(monkeypatch) -> None:
+    """A part is picked by its number, not by its maker, who makes a hundred of them."""
+    me = lesson([])
+    me.task = "Choose the part P-7 for the pump"
+    monkeypatch.setattr(me.rt, "_act", lambda a, wait=None: None)
+    monkeypatch.setattr(me, "look", lambda: me.snap)
+    monkeypatch.setattr(me, "picture", lambda: b"")
+    monkeypatch.setattr(T.time, "sleep", lambda _: None)
+    on_screen(me, button("Acme P-7", role="table row", attrs={"first": "Acme", "cells": "Acme\nP-7\n40"}),
+              button("Bolt P-8", 2, role="table row", attrs={"first": "Bolt", "cells": "Bolt\nP-8\n60"}))
+    me.do("click", "e1")
+    assert me.shown[0].name == "P-7" and me.shown[0].others == ["P-7", "P-8"]
+
+
+def test_a_cell_keeps_its_column_when_only_that_is_an_input() -> None:
+    cell = S("click", "table row", "Order 7, Invoice")
+    cell.column = "Invoice"
+    notes = T.Notes(name="open_cell", description="Opens a cell.", inputs=[T.Input(name="column", value="Invoice", other="Delivery")])
+    spec = T.build("shop", notes, [cell], set(), "rows", None)
+    assert spec.steps[0].name == "Order 7, {column}"
