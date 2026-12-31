@@ -62,6 +62,8 @@ def test_a_lookup_only_reads(name, steps) -> None:
     ("crm_open_case", [click("link", "{case}"), click("button", "Archive {case}"), READ]),
     ("calc_sort_table", [click("menu item", "Sort..."), click("push button", "OK"), READ]),
     ("crm_list_leads", [{"op": "navigate", "path": "/leads/delete/3"}, READ]),
+    ("football_swap_players", [click("table row", "{first_player}"), click("table row", "{second_player}"), READ]),
+    ("football_players", [click("table row", "{first_player}"), click("table row", "{second_player}"), READ]),
     ("crm_read_lead", [READ, key("alt+F4")]),  # it opened no window, so this closes the app
 ])
 def test_a_tool_that_may_change_something_does_not(name, steps) -> None:

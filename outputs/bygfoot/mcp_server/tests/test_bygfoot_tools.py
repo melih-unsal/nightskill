@@ -209,7 +209,9 @@ async def test_bygfoot_swap_players_1():
     async with Client(server.mcp) as client:
         before = rt.read_before(server.APP, server.SPECS["bygfoot_swap_players"], {'first_player': 'Ladislao Akam', 'second_player': 'Kazimir Denness'})
         blank = rt.picture()
+        shown = rt.rows_now()
         result = await client.call_tool("bygfoot_swap_players", {'first_player': 'Ladislao Akam', 'second_player': 'Kazimir Denness'})
+        rt.note_removed("bygfoot_swap_players", shown, rt.rows_now())
     output = said(result)
     assert check(str(output), 'Ladislao Akam', None), f"got {output!r}" + (
         ", the same as before it acted: what it clicked changed nothing there, so that control may do something "

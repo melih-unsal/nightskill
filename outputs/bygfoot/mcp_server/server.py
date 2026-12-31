@@ -82,7 +82,7 @@ def bygfoot_read_squad() -> dict[str, str]:
     return rt.call_tool(APP, SPECS["bygfoot_read_squad"], {})
 
 
-@mcp.tool(annotations={'readOnlyHint': True, 'openWorldHint': False})
+@mcp.tool(annotations={'readOnlyHint': False, 'openWorldHint': False, 'destructiveHint': False})
 def bygfoot_swap_players(first_player: str, second_player: str) -> dict[str, str]:
     r"""Swaps two players of our squad by their names, for example a first-eleven player with a substitute. Returns the squad rows after the swap; call bygfoot_read_squad to see the full squad first.
 
