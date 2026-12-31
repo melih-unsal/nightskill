@@ -3093,6 +3093,8 @@ def run_tool(app: dict[str, Any], spec: dict[str, Any], params: dict[str, Any], 
         error = str(exc)
         raise
     finally:
+        if _trace is not None:
+            _trace["changed"] = _explanation
         _write_trace(error)
         _trace, _sure, _answer = None, False, False  # what a deleting tool may say yes to ends with it
 
