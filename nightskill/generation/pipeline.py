@@ -637,7 +637,10 @@ async def _held_data(app: str) -> Callable[[str], bool]:
 
     A value the explorer typed still counts when a screen showed it before it was first typed: a seeded record
     ("Ada Lovelace" in a CRM) that an agent also typed into a search box or a form."""
-    states = [(s.get("created_at"), "\n".join(s["elements"] or []).lower()) for s in await graph_store.all_states(app)]
+    # The graph keeps a part of a long table; its rows are all in the snapshot.
+    states = [(s.get("created_at"), "\n".join([*(s["elements"] or []), *(" ".join(map(str, r)) for t in _saved_tables(s["hash"])
+                                                                         for r in t.get("rows") or [])]).lower())
+              for s in await graph_store.all_states(app)]
     shown = "\n".join(text for _, text in states)
     typed: dict[str, Any] = {}
     for e in await graph_store.all_edges(app):
@@ -833,6 +836,8 @@ async def generate_for_run(run_id: str, app_name: str, only: list[str] | None = 
     toggles = seen_toggles(lines)
     stateless: set[tuple[str, str]] = set()  # buttons a test saw stay unchecked after a state click
 
+    if "table cell" in seen_ui:
+        seen_ui["table cell"] |= {c for tables in screens_tables for t in tables for r in t.get("rows") or [] for v in r if (c := str(v).strip())}
     missing: list[str] = []
 
     # Everything codegen knows about the app is the same for every call of this generation: it goes in the
