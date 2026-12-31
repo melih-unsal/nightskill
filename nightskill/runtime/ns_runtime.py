@@ -2416,7 +2416,7 @@ def _with_known_tables(before: dict[str, Any], after: dict[str, Any]) -> dict[st
 
 
 SAME = "no control, table or window the app shows is different after the call"
-NOTHING_ELSE = "nothing else the app shows is different after the call"
+NOTHING_ELSE = "nothing else the app shows is different after the call: the app may not have kept this"
 
 
 def nothing_else(before: dict[str, Any] | None, after: dict[str, Any] | None) -> bool:
@@ -2425,12 +2425,29 @@ def nothing_else(before: dict[str, Any] | None, after: dict[str, Any] | None) ->
     if not _changes or before is None or after is None or any(" was " in c or ": " not in c for c in _changes):
         return False
     held = {str(e.get("name") or "").strip().rstrip(":") for e in after.get("elements") or [] if e.get("role") in _VALUE_ROLES}
-    if any(c.partition(": ")[0] in held or _shows(after, c.rsplit(" -> ", 1)[-1]) for c in _changes):
+    # A value that stood somewhere before the call too is no trace of it: the other team played the formation asked for.
+    if any(c.partition(": ")[0] in held or _shows(after, v) > _shows(before, v) for c in _changes for v in [c.rsplit(" -> ", 1)[-1]]):
         return False
     cols = [t.get("columns") for t in before.get("tables") or []]
     return (not any(t.get("columns") not in cols for t in after.get("tables") or [])
             and not {str(t) for t in after.get("texts") or []} - {str(t) for t in before.get("texts") or []}
             and not [c for c in screen_changes(before, after) if not any(c in p or p in c for p in _changes)])
+
+
+SAME_TABLE = "the table in this answer is the same as before the call"
+
+
+def same_table(spec: dict[str, Any], before: dict[str, Any] | None, after: dict[str, Any] | None) -> bool:
+    """Whether a value was changed and the table the tool answers with stayed: a new week had begun, so other rows of the
+    screen came and went, and nothing said that the line-up was the old one."""
+    read = next((st for st in reversed(spec.get("steps") or []) if st.get("op") == "read"), {})
+    if read.get("source") != "rows" or not before or not after or not any(" -> " in c for c in _changes):
+        return False
+    try:
+        was, now = (_records(s, read.get("row") or "") for s in (before, after))
+    except ToolError:
+        return False
+    return bool(now) and was == now
 
 
 def explain(before: dict[str, Any] | None, after: dict[str, Any] | None) -> str:
@@ -3338,7 +3355,7 @@ def call_tool(app: dict[str, Any], spec: dict[str, Any], params: dict[str, Any])
     with _turns:
         out = run_tool(app, spec, params)
         why = {"explanation": _explanation} if _explanation else {}
-        first = _explanation == SAME or _explanation.endswith(NOTHING_ELSE)
+        first = _explanation == SAME or _explanation.endswith((NOTHING_ELSE, SAME_TABLE))
         return {**(why if first else {}), "result": out, **why,
                 **({"warning": _warning} if _warning else {})}
 
@@ -3528,6 +3545,8 @@ def _run_tool(app: dict[str, Any], spec: dict[str, Any], params: dict[str, Any])
                 _explanation = note  # a page that was resized: no text says so, and "nothing is different" was wrong
             elif unseen and "same" in drawn_note(blank, 0, PICTURE):
                 _explanation = f"{_explanation}; {NOTHING_ELSE}"
+            elif desktop and same_table(spec, first, now):
+                _explanation = f"{_explanation}; {SAME_TABLE}"
     except ToolError as exc:
         if closed_now(app):
             _launched.discard(app["name"])  # told here: the next call opens it and does its work
