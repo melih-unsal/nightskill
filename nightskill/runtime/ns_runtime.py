@@ -2380,6 +2380,21 @@ def _with_known_tables(before: dict[str, Any], after: dict[str, Any]) -> dict[st
 
 
 SAME = "no control, table or window the app shows is different after the call"
+NOTHING_ELSE = "nothing else the app shows is different after the call"
+
+
+def nothing_else(before: dict[str, Any] | None, after: dict[str, Any] | None) -> bool:
+    """Whether a value was entered and the screen shows no trace of it: a dialog took the new formation and closed, and the
+    line-up stayed. "343 -> 532" alone read as if it was done."""
+    if not _changes or before is None or after is None or any(" was " in c or ": " not in c for c in _changes):
+        return False
+    held = {str(e.get("name") or "").strip().rstrip(":") for e in after.get("elements") or [] if e.get("role") in _VALUE_ROLES}
+    if any(c.partition(": ")[0] in held or _shows(after, c.rsplit(" -> ", 1)[-1]) for c in _changes):
+        return False
+    cols = [t.get("columns") for t in before.get("tables") or []]
+    return (not any(t.get("columns") not in cols for t in after.get("tables") or [])
+            and not {str(t) for t in after.get("texts") or []} - {str(t) for t in before.get("texts") or []}
+            and not [c for c in screen_changes(before, after) if not any(c in p or p in c for p in _changes)])
 
 
 def explain(before: dict[str, Any] | None, after: dict[str, Any] | None) -> str:
@@ -3279,11 +3294,14 @@ _turns = _Turns()
 
 
 def call_tool(app: dict[str, Any], spec: dict[str, Any], params: dict[str, Any]) -> dict[str, str]:
-    """run_tool as an agent gets it: {"result": what the tool returns} and, for a tool that acts, "explanation" before it:
-    under twenty rows an agent did not see that nothing had changed. "warning" when the app had to be started again."""
+    """run_tool as an agent gets it: {"result": what the tool returns} and, for a tool that acts, "explanation"; "warning"
+    when the app had to be started again. An agent reads the first lines best, so "nothing changed" stands before the
+    rows, and a list of changes after them: it hid what the app itself had said ("your offer was rejected")."""
     with _turns:
         out = run_tool(app, spec, params)
-        return {**({"explanation": _explanation} if _explanation else {}), "result": out,
+        why = {"explanation": _explanation} if _explanation else {}
+        first = _explanation == SAME or _explanation.endswith(NOTHING_ELSE)
+        return {**(why if first else {}), "result": out, **why,
                 **({"warning": _warning} if _warning else {})}
 
 
@@ -3459,11 +3477,15 @@ def _run_tool(app: dict[str, Any], spec: dict[str, Any], params: dict[str, Any])
             _trace["said"][1] = list((_look() or {}).get("texts") or [])
         if tell:
             # The look for a window left open was a moment ago, and nothing was done since: the same screen.
-            _explanation = explain(first, _seen[1] if _seen and time.monotonic() - _seen[0] < 0.5 else _look())
+            now = _seen[1] if _seen and time.monotonic() - _seen[0] < 0.5 else _look()
+            unseen = desktop and nothing_else(first, now)
+            _explanation = explain(first, now)
             if drawn and (note := drawn_note(blank)):
                 _explanation = note if _explanation == SAME else f"{_explanation}; {note}"
             elif _explanation == SAME and (note := drawn_note(blank, 0, PICTURE)) and "same" not in note:
                 _explanation = note  # a page that was resized: no text says so, and "nothing is different" was wrong
+            elif unseen and "same" in drawn_note(blank, 0, PICTURE):
+                _explanation = f"{_explanation}; {NOTHING_ELSE}"
     except ToolError as exc:
         if closed_now(app):
             _launched.discard(app["name"])  # told here: the next call opens it and does its work

@@ -180,3 +180,29 @@ def test_a_tool_whose_effect_is_only_drawn_says_whether_the_picture_changed(call
     assert call(**drawn)[0]["explanation"] == "the picture in the window changed (compared by nightskill)"
     assert rt.drawn_note(b"wave", wait=0) == "the picture in the window is the same as before the call"
     assert rt.drawn_note(None) == ""
+
+
+def test_a_value_the_screen_shows_no_trace_of_is_told_as_that_before_the_rows(call, monkeypatch):
+    """A dialog took the new formation and closed, the line-up stayed, and "343 -> 532" alone read as if it was done."""
+    monkeypatch.setattr(rt, "_shot", lambda: b"same")
+    monkeypatch.setattr(rt, "drew", lambda *a: False)
+    answer = call()[0]
+    assert answer["explanation"] == f"Length: 10 -> 5 cm; {rt.NOTHING_ELSE}" and list(answer) == ["explanation", "result"]
+    monkeypatch.setattr(rt, "drew", lambda *a: True)
+    assert call(value="7")[0]["explanation"] == "Length: 5 -> 7 cm"
+    rt._changes[:] = ["Length: 10 -> 5 cm"]
+    was = _snap(["Rocket"])
+    assert rt.nothing_else(was, was)
+    assert not rt.nothing_else(was, {**was, "texts": ["ok", "Your offer will be considered next week."]})
+    assert not rt.nothing_else(was, _snap(["Rocket"], [_el("spin button", "Length", "5")]))
+    rt._changes.clear()
+
+
+def test_what_the_app_said_is_not_hidden_behind_a_list_of_changes(monkeypatch):
+    def ran(app, spec, params):
+        rt._explanation = "4: Status OK -> BAN(1); 5: Contract 1.9 -> 1.8"
+        return "The app said: your offer was rejected."
+
+    monkeypatch.setattr(rt, "run_tool", ran)
+    monkeypatch.setattr(rt, "_explanation", "")
+    assert list(rt.call_tool({}, {}, {})) == ["result", "explanation"]
