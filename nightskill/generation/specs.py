@@ -620,6 +620,24 @@ def _filled(text: str | None, case: TestCase) -> str:
     return re.sub(r"\{(\w+)\}", lambda m: next((a.value for a in case.args if a.name == m[1]), m[0]), text or "").strip().lower()
 
 
+def writes_over(spec: ToolSpec) -> str | None:
+    """Two values typed into one field, one after the other: only the last one stays. Seen in a tool that makes an offer: the
+    fee and the wage, both in "the spin button without a name", so the club was offered 1,200 for a player."""
+    held: dict[tuple[str, str, str], str] = {}
+    for st in spec.steps:
+        if st.op in ("type", "select") and st.text:
+            field = ((st.role or "").lower(), st.name or "", st.css or "")
+            before = held.get(field)
+            if before and before != st.text and "{" in before and "{" in st.text:
+                called = f"the {st.role} '{st.name}'" if st.name else f"the {st.role or 'field'} without a name"
+                return (f"it types {before} and then {st.text} into {called}, which is one field: the second replaces the first. "
+                        "Name each field as the screens show it, or press Tab between them")
+            held[field] = st.text
+        elif st.op == "key" or (st.op == "click" and (st.role or "").lower() not in WRITTEN_ROLES):
+            held = {}  # Tab went on to the next field, or a button stored what was typed
+    return None
+
+
 def fix_reads(spec: ToolSpec) -> str | None:
     """The read of a tool returns what it did, not something that is there anyway (desktop). Three slips, each seen in tools
     that passed: the name of the chosen menu item looked for in the whole screen, another field read than the one filled in,
@@ -875,7 +893,7 @@ def validate_spec(spec: ToolSpec, allowed_evidence: set[int], results: list[dict
     if not any(e in allowed_evidence for e in spec.evidence) and not (capabilities and spec.capability in capabilities) \
             and not uses_seen_controls(spec, seen):
         return "no supporting evidence from confident knowledge"
-    if desktop and (problem := fix_reads(spec)):
+    if problem := writes_over(spec) or (fix_reads(spec) if desktop else None):
         return problem
     params = {p.name for p in spec.params}
     last_target = None

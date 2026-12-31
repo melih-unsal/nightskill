@@ -3054,3 +3054,16 @@ def test_the_title_of_a_file_a_tool_opens_needs_no_other_tool():
     assert S.setup_problem(opened, {"ed_find": find}) is None
     other = _reader([{"op": "read", "source": "window"}], "invoice.pdf - Viewer")
     assert "only exists after another tool" in (S.setup_problem(other, {"ed_find": find}) or "")
+
+
+def test_two_values_do_not_go_into_one_field():
+    fee = {"op": "type", "role": "spin button", "name": "", "text": "{fee}"}
+    wage = {"op": "type", "role": "spin button", "name": "", "text": "{wage}"}
+    touch = {"op": "double_click", "role": "spin button", "name": ""}
+    read = {"op": "read", "source": "texts"}
+    assert "one field" in (S.writes_over(_reader([touch, fee, touch, wage, read], "Offer")) or "")
+    assert "one field" in (S.validate_spec(_reader([touch, fee, touch, wage, read], "Offer"), {1}, [], desktop=True) or "")
+    assert S.writes_over(_reader([fee, {"op": "key", "keys": "Tab"}, wage, read], "Offer")) is None
+    assert S.writes_over(_reader([fee, {**wage, "name": "Wage"}, read], "Offer")) is None
+    add = {"op": "click", "role": "push button", "name": "Add"}
+    assert S.writes_over(_reader([fee, add, wage, add, read], "Offer")) is None  # two entries, each stored
