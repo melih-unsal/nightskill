@@ -91,8 +91,13 @@ async def settle(tools: list[ToolSpec], reads: Callable[[str], bool], run: Run) 
     normal, traces = await run([t.name for t in rows], None)
     tests = {n: t.name for t in rows for n in own_tests(t.name, normal)}
     left = {n: windows_left(traces.get(n, []), tool) for n, tool in tests.items()}
+    by_name = {t.name: t for t in rows}
     cols = {n: columns(traces.get(n, []), tool) for n, tool in tests.items()}
     said = {n: news(traces.get(n, []), tool) for n, tool in tests.items()}
+
+    def other_columns(tool: str, n: str, calls: dict[str, list[dict[str, Any]]], out: dict[str, tuple[bool, str]]) -> None:
+        if cols.get(n) and (here := columns(calls.get(n, []), tool)) and here != cols[n]:
+            out.setdefault(tool, (False, f"its rows have other columns there: {', '.join(here)[:120]}"))
 
     async def problems(names: list[str], view: ToolSpec | None) -> dict[str, tuple[bool, str]]:
         """Why each tool has a problem on this screen, and whether its test failed."""
@@ -113,8 +118,15 @@ async def settle(tools: list[ToolSpec], reads: Callable[[str], bool], run: Run) 
                     out[tool] = (True, f"the window {sorted(gone)[0]!r} did not open")
                 elif other and calls.get(n):
                     out.setdefault(tool, (False, f"the app answers differently: {sorted(other)[0][:120]!r}"))
-                elif cols.get(n) and (here := columns(calls.get(n, []), tool)) and here != cols[n]:
-                    out.setdefault(tool, (False, f"its rows have other columns there: {', '.join(here)[:120]}"))
+                else:
+                    other_columns(tool, n, calls, out)
+        # The setup of a test may bring up the tool's own table. These are asked for their rows on the other screen itself.
+        late = [n for n in names if view and n not in out and by_name[n].tests[0].setup and answers_rows(by_name[n])]
+        if late:
+            ran, calls = await run(late, {**after(view), "late": True})
+            for tool in late:
+                for n in own_tests(tool, ran):
+                    other_columns(tool, n, calls, out)
         return out
 
     # A test that fails on a fresh start now is no news about other screens.

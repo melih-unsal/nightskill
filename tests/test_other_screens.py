@@ -143,3 +143,24 @@ def test_what_a_call_changed_comes_before_its_rows(monkeypatch):
     monkeypatch.setattr(rt, "run_tool", ran)
     monkeypatch.setattr(rt, "_explanation", "")
     assert list(rt.call_tool({}, {}, {})) == ["explanation", "result"]
+
+
+def test_the_other_screen_comes_after_a_setup_that_would_hide_it():
+    rows = {"op": "read", "source": "rows"}
+    tools = [_tool("g_read_market", [_button("Market"), READ]), _tool("g_read_table", [_button("Table"), READ]),
+             _tool("g_arrange", [_button("Arrange"), rows],
+                   tests=[{"args": [], "expect_contains": "x", "setup": [{"tool": "g_swap", "args": []}]}])]
+    late = []
+
+    async def run(names, after):
+        after = after or {"steps": []}
+        late.append(bool(after.get("late")))
+        steps = [st.model_dump() for st in tools[2].steps]
+        steps = [*after["steps"], *steps] if after.get("late") else steps  # else the setup shows the table again
+        screen = next((st["name"] for st in reversed(steps) if st["name"] in ("Market", "Table")), "Table")
+        cols = ["name", "position"] if screen == "Table" else ["name", "wage"]
+        return ({"test_g_arrange_1": {"passed": True, "message": ""}},
+                {"test_g_arrange_1": [{"tool": "g_arrange", "seen": [{"windows": ["Game"]}], "columns": cols}]})
+
+    assert _settle(tools, run) == {}
+    assert any(late) and [s.name for s in tools[2].steps] == ["Table", "Arrange", None]
