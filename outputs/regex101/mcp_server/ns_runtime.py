@@ -2327,9 +2327,10 @@ def _press_reply(app: dict[str, Any], before: tuple[list[str], str] | None, firs
     return f"The app said: {' '.join(dict.fromkeys(_told))[:1200]}\n{out}" if _told else out
 
 
-def _answer_tool() -> str:
-    """The name of the tool that answers a question, in a server that has one."""
+def _answer_tool(app: dict[str, Any]) -> str:
+    """The name of the tool that answers a question, in the server of this app. A server of another app has one of its own."""
     here = [vars(m) for m in (sys.modules.get("__main__"), sys.modules.get("server")) if m]
+    here = [names for names in here if isinstance(names.get("APP"), dict) and names["APP"].get("name") == app.get("name")]
     return next((n for names in here for n in names if n.endswith("_answer_question")), "")
 
 
@@ -2340,7 +2341,7 @@ def answer_question(app: dict[str, Any], button: str) -> dict[str, str]:
         if _question is None:
             raise ToolError("nothing was done: the last call did not end with a question of the app")
         names = [b["name"] for b in _question["buttons"]]
-        verdict, why = decide({"name": _answer_tool() or "answer_question", "read_only": False, "destructive": True})
+        verdict, why = decide({"name": _answer_tool(app) or "answer_question", "read_only": False, "destructive": True})
         if verdict == "deny":
             raise ToolError(f"nothing was done: {why}")
         plain = {n.strip().strip("_").lower(): n for n in names}
@@ -3657,7 +3658,7 @@ def _run_tool(app: dict[str, Any], spec: dict[str, Any], params: dict[str, Any])
         repair = "" if _question else self_repair(app, spec, str(exc))
         if _question or (said.endswith("?") and " To relearn this tool" in repair):  # the app wants to know something first
             repair = " Settle what it asks about, then call the tool again."
-        if _question and (tool := _answer_tool()):
+        if _question and (tool := _answer_tool(app)):
             repair = (f"{repair[:-1]}, or answer it: {tool} with one of its buttons, "
                       f"{' or '.join(repr(b['name']) for b in _question['buttons'])}.")
         raise ToolError(f"{exc}.{closed}{told}{repair}") from exc
