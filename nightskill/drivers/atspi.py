@@ -1697,9 +1697,18 @@ class LinuxAtspiDriver(UIDriver):
 
     def _read_drawn(self) -> ActionResult:
         """The text of the window in front that is only drawn: a page of a PDF, a count in a panel the tree leaves out."""
-        self._snapshot_sync()
-        front, box = _front_window()
-        image = _grab(*box) if box else None
+        for _ in range(4):
+            self._snapshot_sync()
+            front, box = _front_window()
+            if any(e.window == front and e.role == "check box" and in_the_way.NOT_AGAIN.search(e.name) for e, _ in self._last) \
+                    and not self._close_news(front):
+                continue
+            if box:
+                break
+            time.sleep(0.4)  # a menu of a Java app that is still closing has the screen
+        if box is None:  # no window has the keyboard: the screen holds nothing but this app
+            front, box = self._front, (0, 0, *_screen_size())
+        image = _grab(*box) or _grab(*(box := (0, 0, *_screen_size())))  # a window half off the screen gives no picture
         if image is None or shutil.which("tesseract") is None:
             return ActionResult(ok=False, error="the screen could not be read: that takes tesseract and xwininfo")
         shown = [e for e, _ in self._last if e.window in (front, "")]
