@@ -35,6 +35,7 @@ from nightskill.agents.safety import EDITS_RX, forbidden_by_rules, is_hard_dange
 from nightskill.agents.survey import (
     ITEM_ROLES,
     NO_SWEEP,
+    Dialog,
     MenuEntry,
     Record,
     _wait,
@@ -289,7 +290,9 @@ async def open_form(driver: Any, form: Form, window: str, record: Record | None 
     return after, opened
 
 
-async def _open_menu_form(driver: Any, route: list[str], record: Record | None = None) -> tuple[Snapshot, str] | None:
+async def _open_menu_form(driver: Any, route: list[str], record: Record | None = None,
+                          wait: float = OPEN_WAIT_S, took: list[float] | None = None) -> tuple[Snapshot, str] | None:
+    """`took` gets the seconds from the click to the window."""
     opened = await open_route(driver, route[:-1], record=record, fast=True)
     if opened is None:
         return None
@@ -299,11 +302,14 @@ async def _open_menu_form(driver: Any, route: list[str], record: Record | None =
         await close_menus(driver, snap)
         return None
     base, act = list(snap.windows), _click(el)
+    started = time.monotonic()
     await driver.act(act)
-    after = await _wait(driver, lambda s: bool(_new_window(base, s)), OPEN_WAIT_S)
+    after = await _wait(driver, lambda s: bool(_new_window(base, s)), wait)
     if after is None:
         await close_menus(driver)
         return None
+    if took is not None:
+        took.append(time.monotonic() - started)
     await asyncio.sleep(0.4)
     after = await driver.snapshot()
     opened_window = _new_window(base, after)
@@ -449,27 +455,43 @@ async def _host_forms(driver: Any, route: list[str], snap: Snapshot, host: str, 
     return out
 
 
+_WORTH = ("text", "entry", "password", "combo box", "spin button", "check box", "radio button", "slider", "list", "table", "tree",
+          "page tab", "document")  # what a window has that can be set or read
 CREATES = re.compile(r"^(add|new|create|insert|import|export|open|save)\b", re.I)
 HOST_ROWS = 2  # rows looked at in a window a menu opens: its rows are data, alike
 
 
 async def discover_menus(driver: Any, menus: list[MenuEntry], *, relaunch: Relaunch, rules: list[str] | None = None,
                          record: Record | None = None, on_step: Callable[[str], None] | None = None,
-                         known: list[Form] | None = None, seconds: float = FIND_SECONDS) -> list[Form]:
+                         known: list[Form] | None = None, seconds: float = FIND_SECONDS,
+                         dialogs: list[Dialog] | None = None) -> list[Form]:
     """Every window a menu entry opens, read tab by tab and closed again, except the ones a row's button opens too
-    (`known`: Edit > Edit opens the form of the selected part)."""
+    (`known`: Edit > Edit opens the form of the selected part). `dialogs`: what the sweep of the menus saw: the ones that only
+    say something are not opened again."""
     step = on_step or (lambda _m: None)
     deadline = time.monotonic() + seconds
     home = await close_menus(driver)
     out: list[Form] = []
+    empty = {tuple(d.route) for d in dialogs or [] if d.controls and not any(c.startswith(_WORTH) for c in d.controls)}
+    took: list[float] = []
+    stuck = 0
     for m in window_entries(menus):
         if time.monotonic() > deadline:
             step("windows of the menus: time is up")
             break
-        if forbidden_by_rules(m.route[-1], rules or []):
+        if forbidden_by_rules(m.route[-1], rules or []) or tuple(m.route) in empty:
             continue
         form = Form(menu=m.route)
-        got = await _open_menu_form(driver, m.route, record)
+        # An entry without "..." is most often a command. How long the app takes for a window is known by then, so the wait
+        # for one that will not come is short: 30 commands took CherryTree's survey two and a half minutes.
+        sure = opens_dialog(m.route[-1])
+        wait = OPEN_WAIT_S if sure or not took else min(OPEN_WAIT_S, max(1.0, 2 * max(took)))
+        got = await _open_menu_form(driver, m.route, record, wait=wait, took=took)
+        if got is None and sure and stuck < 3:
+            # A window nobody sees (a list that popped up) can hold all input: every later entry then opens nothing.
+            stuck += 1
+            home = await relaunch()
+            got = await _open_menu_form(driver, m.route, record, wait=wait, took=took)
         if got is None:
             snap = await driver.snapshot()
             if _windows(snap) != _windows(home):
