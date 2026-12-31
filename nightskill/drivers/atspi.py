@@ -597,7 +597,7 @@ class LinuxAtspiDriver(UIDriver):
     def _launch_sync(self) -> None:
         self._last, self._last_ts = [], 0.0
         cmd = self.app["launch"]
-        env = {**os.environ, "GTK_MODULES": "gail:atk-bridge", "NO_AT_BRIDGE": "0", "GTK_A11Y": "atspi"}
+        env = {**os.environ, "GTK_MODULES": "gail:atk-bridge", "NO_AT_BRIDGE": "0", "GTK_A11Y": "atspi", **own_tmp()}
         if (prepare := settings_of(self.app)) and own_home():
             # Settings the app starts with. A failure leaves its defaults, so the app still opens.
             with contextlib.suppress(subprocess.SubprocessError, OSError):
@@ -2966,6 +2966,19 @@ class _Popups:
 
     def contain(self, x: float, y: float) -> bool:
         return any(rx <= x < rx + rw and ry <= y < ry + rh for rx, ry, rw, rh in self.rects())
+
+
+def own_tmp() -> dict[str, str]:
+    """The folder for temporary files of an app on a private desktop. Apps that open only once keep a lock and a socket in
+    /tmp: with your own copy open, or another private desktop, KeePassXC only told that one to come to the front."""
+    folder = os.environ.get("XDG_RUNTIME_DIR", "")
+    if not own_home() or not folder or len(folder) > 70:  # a socket's path has at most 107 characters
+        return {}
+    try:
+        os.makedirs(f"{folder}/tmp", mode=0o700, exist_ok=True)
+    except OSError:
+        return {}
+    return {"TMPDIR": f"{folder}/tmp"}
 
 
 def _has_submenu(acc: Any) -> bool:

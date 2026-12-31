@@ -32,7 +32,7 @@ import subprocess
 import sys
 import time
 import warnings
-from dataclasses import dataclass, field
+from dataclasses import dataclass, field, replace
 from pathlib import Path
 from typing import Any
 
@@ -40,7 +40,9 @@ import httpx
 from rich.console import Console
 
 from nightskill.errors import Problem
+from nightskill.log import get_logger
 
+log = get_logger(__name__)
 LITE_SLOT = "lite1"
 LITE_SLOT_INDEX = 201
 DONE = ("done", "failed", "stopped")
@@ -80,6 +82,8 @@ class LiteOptions:
     # --target: the tasks to learn; the run ends when they are reached. Empty: learn everything.
     targets: list[str] = field(default_factory=list)
     research: bool = True  # --no-research: no web research and no first look before exploring
+    # Linux: on how many private desktops of their own the agents learn a desktop app at the same time (0: by processors).
+    desktops: int = 0
     # --account: the app signed in as you, in a separate window on this computer (see nightskill/accounts.py)
     account: bool = False
 
@@ -345,12 +349,12 @@ def chromium_problem() -> str:
 
 
 def start_daemon(opts: LiteOptions, log_path: Path, desktop_env: dict[str, str] | None = None,
-                 desktop: bool = False) -> subprocess.Popen:
+                 desktop: bool = False, index: int = LITE_SLOT_INDEX) -> subprocess.Popen:
     """The slot daemon as a child process (Playwright gets its own process and event loop): a browser slot
     (`--web-only`), or a desktop slot on the private desktop whose environment is `desktop_env`."""
     log_path.parent.mkdir(parents=True, exist_ok=True)
     out = log_path.open("ab")
-    cmd = [sys.executable, "-m", "nightskill.sandbox.daemon", "--slot", str(LITE_SLOT_INDEX),
+    cmd = [sys.executable, "-m", "nightskill.sandbox.daemon", "--slot", str(index),
            "--port", str(opts.daemon_port), "--host", opts.host]
     if not desktop and desktop_env is None:
         cmd.append("--web-only")
@@ -890,9 +894,10 @@ def check_slot(target: str, opts: LiteOptions) -> bool:
 
 
 def start_slot(opts: LiteOptions, folder: Path, desktop: bool, log_name: str = "daemon.log",
-               target: str | None = None, say: Any = print) -> tuple[subprocess.Popen, Any, str]:
+               target: str | None = None, say: Any = print, number: int = 1) -> tuple[subprocess.Popen, Any, str]:
     """The sandbox slot of a lite run: a browser, or for a desktop app a private desktop on Linux (this screen on a
-    Mac). Returns (daemon, private desktop or None, where it runs); stop both with stop_slot."""
+    Mac). Returns (daemon, private desktop or None, where it runs); stop both with stop_slot. `number`: which of the run's
+    private desktops it is, each with a home of its own."""
     desk: Any = None
     desk_env = None
     daemon: subprocess.Popen | None = None
@@ -903,8 +908,9 @@ def start_slot(opts: LiteOptions, folder: Path, desktop: bool, log_name: str = "
             from nightskill.private_desktop import PrivateDesktop
 
             desk = PrivateDesktop(visible=opts.account, own_home=opts.account, title=f"nightskill: {target or 'app'}")
-            desk_env = desk.start(Path.home() if opts.account else folder / "desktop" / "home", folder / "desktop")
-        daemon = start_daemon(opts, folder / log_name, desk_env, desktop=desktop)
+            place = folder / ("desktop" if number == 1 else f"desktop{number}")
+            desk_env = desk.start(Path.home() if opts.account else place / "home", place)
+        daemon = start_daemon(opts, folder / log_name, desk_env, desktop=desktop, index=LITE_SLOT_INDEX + number - 1)
         asyncio.run(wait_http(f"{opts.daemon_url}/health", daemon))
     except BaseException:
         stop_slot(daemon, desk)
@@ -915,6 +921,59 @@ def start_slot(opts: LiteOptions, folder: Path, desktop: bool, log_name: str = "
              else f"Desktop slot (this screen) on {opts.daemon_url}" if desktop
              else f"Browser slot {LITE_SLOT} on {opts.daemon_url}")
     return daemon, desk, where
+
+
+def desktops_for(opts: LiteOptions, desktop: bool) -> int:
+    """How many private desktops learn the app at the same time. One when it is your own copy, a container or a repair; else
+    at most three, with a processor left for this computer and memory for each copy of the app."""
+    if not desktop or host_platform() != "linux" or opts.account or opts.sandbox or opts.repair:
+        return 1
+    if opts.desktops:
+        return max(1, opts.desktops)
+    try:
+        free = int(re.search(r"MemAvailable:\s+(\d+)", Path("/proc/meminfo").read_text())[1]) // 1024  # type: ignore[index]
+    except (OSError, TypeError):
+        free = 0
+    return max(1, min(3, (os.cpu_count() or 1) - 1, 1 + free // 2048))
+
+
+def more_slots(opts: LiteOptions, folder: Path, target: str, many: int) -> list[tuple[Any, Any, str]]:
+    """The private desktops after the first one, as (daemon, desktop, address). Each opens the app once while the first one
+    has it open too: an app that runs only once on a computer is learned on one desktop, as before."""
+    from nightskill.config import get_app
+    from nightskill.drivers.remote import RemoteDriver
+
+    out: list[tuple[Any, Any, str]] = []
+    ports = {opts.api_port, opts.daemon_port}
+    app = get_app(target)
+
+    async def opens(url: str) -> bool:
+        driver = RemoteDriver(url)
+        try:
+            await driver.launch(app)
+            return bool((await driver.snapshot()).elements)
+        except Exception as exc:  # noqa: BLE001
+            log.info("second_copy_failed", app=target, error=str(exc)[:200])
+            return False
+        finally:
+            await driver.close()
+
+    if many < 2 or not asyncio.run(opens(opts.daemon_url)):
+        return out
+    for number in range(2, many + 1):
+        sub = replace(opts, daemon_port=next_free_port(opts.host, opts.daemon_port, ports))
+        ports.add(sub.daemon_port)
+        daemon = desk = None
+        try:
+            daemon, desk, _ = start_slot(sub, folder, True, f"daemon{number}.log", target=target, number=number)
+            if asyncio.run(opens(sub.daemon_url)):
+                out.append((daemon, desk, sub.daemon_url))
+                continue
+        except Exception as exc:  # noqa: BLE001 - the run goes on with the desktops it has
+            log.info("second_desktop_failed", app=target, error=str(exc)[:200])
+        stop_slot(daemon, desk)
+        break
+    return out
 
 
 def start_sandbox(opts: LiteOptions, target: str | None = None, say: Any = print) -> tuple[Any, str]:
@@ -1073,13 +1132,22 @@ def run_lite(target: str, opts: LiteOptions, console: Console | None = None) -> 
     pg, db_url = start_postgres(folder / "pgdata")
     daemon: subprocess.Popen | None = None
     desk: Any = None
+    more: list[tuple[Any, Any, str]] = []
     try:
         apply_env(*lite_env(opts, db_url, data_dir, ui is not None))
         daemon, desk, where = start_slot(opts, folder, desktop, target=target, say=console.print)
         console.print(f"{where}, API on {opts.api_url}"
                       + ("" if ui else " (no control room build found: `npm run build` in frontend/ to get one)"))
+        more = more_slots(opts, folder, target, desktops_for(opts, desktop))
+        if more:
+            slots = [opts.daemon_url, *(url for _, _, url in more)]
+            apply_env({"NIGHTSKILL_EXTRA_SLOTS": ",".join(f"lite{n}={url}" for n, url in enumerate(slots, 1)),
+                       "NIGHTSKILL_MAX_PARALLEL_AGENTS": str(len(slots))}, {})
+            console.print(f"{len(slots)} private desktops: the agents learn different tasks at the same time")
         return asyncio.run(_run(target, opts, console, ui))
     finally:
+        for its_daemon, its_desk, _ in more:
+            stop_slot(its_daemon, its_desk)
         stop_slot(daemon, desk)
         with contextlib.suppress(Exception):
             pg.cleanup()
