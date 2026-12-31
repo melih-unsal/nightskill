@@ -164,7 +164,8 @@ app may end with `check`, a call to one of them with its args and the text its a
 when the tool's own read cannot show the effect.
 An action whose effect does not show by itself (copy to the clipboard) is built with the step that shows it: a copy
 tool takes the place to copy to as well, pastes there (ctrl+v) and reads that place.
-A tool must also work when it is called twice in a row, and after any other tool: a test without setup calls it a
+A tool whose every call is meant to act once more (rotate by 90 degrees, next page, undo) gets "again": true.
+Every other tool must also work when it is called twice in a row, and after any other tool: a test without setup calls it a
 second time and expects the same result. So a tool starts by reaching the state it needs with its own steps (press
 Escape to close a dialog another tool left open, clear an entry it types into when the app keeps old values), and a
 tool that opens a dialog to read it closes it again before it ends.
