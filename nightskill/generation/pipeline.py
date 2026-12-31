@@ -1288,7 +1288,7 @@ async def generate_for_run(run_id: str, app_name: str, only: list[str] | None = 
                 # A form tool is written from what the app was seen to do: a model has nothing better to go by.
                 failing = [t for t in failing if not t.form]
                 shown = [t for t in failing if PICTURE_CHANGED in reasons.get(t.name, "") and test_by_picture(t)
-                         or "got '" in reasons.get(t.name, "") and read_own_number(t)
+                         or re.search("got '|not new:", reasons.get(t.name, "")) and read_own_number(t, reasons[t.name])
                          or words_of_both(t, reasons.get(t.name, ""))]
                 failing = [t for t in failing if t not in shown]
                 if round_ == fix_rounds and not closer and any("the check with " in reasons.get(t.name, "") for t in failing):
