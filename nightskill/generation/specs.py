@@ -646,17 +646,64 @@ def fix_toggle_steps(spec: ToolSpec, toggles: set[tuple[str, str]],
         spec.tests = [TestCase(args=[], expect_equals=want)]
 
 
+CONFIRMS = re.compile(r"_?(ok|yes|no|cancel|close|apply|save|open|done|finish|next|back|continue|accept|confirm)", re.I)
+
+
 def fix_roles(spec: ToolSpec, seen: dict[str, set[str]] | None) -> None:
     """A control named with a role the screens never gave it ('Align Center' as a toggle button when it was seen as a
-    push button) gets the one role it was seen with: the name says which control is meant."""
+    push button) gets the one role it was seen with: the name says which control is meant.
+    A cell or a row is data: 'OK' is the button of the dialog, not the status of the players in the table behind it."""
     if not seen:
         return
     for st in spec.steps:
-        if not st.role or not st.name or "{" in st.name or st.name in seen.get(st.role.lower(), set()):
+        if not st.role or not st.name or "{" in st.name:
             continue
-        roles = [r for r, names in seen.items() if st.name in names]
+        if st.name in seen.get(st.role.lower(), set()):
+            buttons = [r for r in ("push button", "button") if st.name in seen.get(r, set())]
+            if st.op == "click" and st.role.lower() in DATA_ROLES and buttons and CONFIRMS.fullmatch(st.name):
+                st.role = buttons[0]
+            continue
+        roles = [r for r, names in seen.items() if st.name in names and r not in DATA_ROLES] \
+            or [r for r, names in seen.items() if st.name in names]
         if len(roles) == 1:
             st.role = roles[0]
+
+
+DATA_ROLES = {"table cell", "table row", "list item", "tree item"}
+
+
+def _headers(table: dict[str, Any]) -> list[str]:
+    return [str(c).strip() for c in table.get("columns") or [] if str(c).strip()]
+
+
+def fix_table_reads(spec: ToolSpec, screens: list[list[dict[str, Any]]]) -> None:
+    """Point a tool that reads rows at its table when the app shows several at once. `screens` are the tables of the
+    screens the exploration saw. A column no table has is dropped. Without one, what the test expects says which table
+    is meant: when the longest table of the screen never holds it and a shorter one does, the read is given a column
+    only that one has."""
+    every = {h.lower() for tables in screens for t in tables for h in _headers(t)}
+    wants = [c.expect_contains.strip().lower() for c in spec.tests if c.expect_contains and len(c.expect_contains.strip()) > 2]
+    for st in spec.steps:
+        if st.op != "read" or st.source not in ("rows", "items"):
+            continue
+        st.role = None
+        if st.name and st.name.strip().lower() not in every:
+            st.name = None
+        if st.name or len(wants) != 1 or len(spec.tests) != 1:
+            continue
+        columns: list[str] = []
+        for tables in screens:
+            named = sorted((t for t in tables if _headers(t)), key=lambda t: -len(t.get("rows") or []))
+            holds = [t for t in named if any(wants[0] in str(v).lower() for r in t.get("rows") or [] for v in r)]
+            if not holds:
+                continue
+            if holds[0] is named[0]:
+                columns = []
+                break
+            others = {h for t in named if t is not holds[0] for h in _headers(t)}
+            columns += [h for h in _headers(holds[0]) if h not in others]
+        if columns:
+            st.name = max(dict.fromkeys(columns), key=columns.count)
 
 
 def uses_seen_controls(spec: ToolSpec, seen: dict[str, set[str]] | None) -> bool:
@@ -1240,8 +1287,9 @@ def grounding_problem(spec: ToolSpec, seen: dict[str, set[str]]) -> str | None:
             role = by_param.get(a.name)
             if role == CELL and CELL_ADDRESS.fullmatch(a.value.strip().upper()):
                 continue  # any address is a cell of the sheet
-            if role == "table row" and any(n.lower().startswith(a.value.strip().lower() + " ") for n in seen.get(role, ())):
-                continue  # a row by its first cell alone, "Armchair" for "Armchair 120": the driver finds it so too
+            if role == "table row" and a.value.strip() and any(
+                    f" {a.value.strip().lower()} " in f" {n.lower()} " for n in seen.get(role, ())):
+                continue  # a row by the cell a person calls it by, "Armchair" for "Armchair 120": the driver finds it so too
             if role and seen.get(role) and a.value.strip() not in seen[role] \
                     and fold(a.value) not in {fold(n) for n in seen[role]}:
                 near = _close(a.value.strip(), seen[role])

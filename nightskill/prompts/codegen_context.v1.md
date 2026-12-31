@@ -57,7 +57,9 @@ evidence. Never guess control names: copy role and name exactly from the screens
   text), element (value of the control role + name, e.g. a document text area or a code editor), items (names of list
   items, and of entries marked "(one of N alike entries)": results, references; on a page with a data table it
   returns the table rows as records), rows (the rows of the page's data table as JSON records keyed by its column
-  headers: [{"name": ..., "email": ..., "status": ...}]), fields (the labeled fields on screen and their values as
+  headers: [{"name": ..., "email": ..., "status": ...}]; a desktop screen that shows several tables gives the longest
+  one, so put in `name` a column header that only the wanted table has, and use texts when that table has no headers),
+  fields (the labeled fields on screen and their values as
   one JSON record: a detail page, a form), page (the page as JSON: its confirmation or error messages, its fields and
   its table rows), window (window title). Return data, not page text: a tool that lists or searches records ends
   with rows, one that shows one record with fields, one that changes something on a web page with page (it holds the
