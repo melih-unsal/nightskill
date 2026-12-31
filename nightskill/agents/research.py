@@ -59,7 +59,8 @@ MAX_QUERIES = 24
 MAX_ROUNDS = 3
 PAGES_PER_ROUND = 6
 MAX_PAGES = 15
-PAGE_CHARS = 14000      # a manual page with a whole menu is long: notes are taken from each page on its own
+PAGE_CHARS = 14000      # what the notes of one call are taken from
+PAGE_PARTS = 8          # a manual that is one long page is read in parts of that size, up to this many
 READ_AT_ONCE = 4        # pages whose notes are taken at the same time
 CACHE_VERSION = 2
 
@@ -380,6 +381,30 @@ def _notes_block(notes: list[tuple[Source, PageNotes]], limit: int = 60000) -> s
     return text[:limit]
 
 
+def parts_of(text: str, size: int = PAGE_CHARS, most: int = PAGE_PARTS) -> list[str]:
+    """A long page in parts, cut between lines. Only the first part of a manual that is one page was its table of contents."""
+    out, now = [], ""
+    for line in text.splitlines(keepends=True):
+        while len(line) > size:  # one line without a break
+            out, now, line = [*out, now + line[:size - len(now)]], "", line[size - len(now):]
+        if len(now) + len(line) > size:
+            out, now = [*out, now], ""
+        now += line
+    return [t for t in [*out, now] if t.strip()][:most]
+
+
+def joined(notes: list[PageNotes]) -> PageNotes | None:
+    """The notes of the parts of one page as the notes of the page. A part with nothing about the app does not count."""
+    about = [n for n in notes if n.about_app]
+    if len(notes) < 2 or not about:
+        return notes[0] if notes else None
+    said = [n.version for n in about if n.version != "unknown"]
+    return PageNotes(about_app=True, version="match" if "match" in said else said[0] if said else "unknown", why=about[0].why,
+                     features=_unique([f for n in about for f in n.features]), tasks=[t for n in about for t in n.tasks],
+                     menus=[m for n in about for m in n.menus], ui_terms=_unique([u for n in about for u in n.ui_terms]),
+                     facts=_unique([f for n in about for f in n.facts]))
+
+
 def merged_menus(notes: list[tuple[Source, PageNotes]], extra: list[MenuNote] | None = None) -> list[MenuNote]:
     """Every menu the pages listed, one per path, its items in the order first seen. Done here, not by the model:
     asked to merge them, a small model kept 8 of the menus its own notes held and left out the Colors menu."""
@@ -530,13 +555,14 @@ async def research_app(
         gate = asyncio.Semaphore(READ_AT_ONCE)
 
         async def take_notes(page: search.Page) -> None:
-            text = page.text[:PAGE_CHARS]
-            if len(text.strip()) < 200:
+            if len(page.text.strip()) < 200:
                 dropped.append(Source(url=page.url, title=page.title, why="the page had no text to read", used=False))
                 return
-            async with gate:
-                n = await s.ask("research_page", f"<page url=\"{page.url}\" title=\"{page.title}\">\n{text}\n</page>",
-                                "Take notes from this page.", PageNotes)
+            async def part(text: str) -> PageNotes | None:
+                async with gate:
+                    return await s.ask("research_page", f"<page url=\"{page.url}\" title=\"{page.title}\">\n{text}\n</page>",
+                                       "Take notes from this page.", PageNotes)
+            n = joined([x for x in await asyncio.gather(*(part(t) for t in parts_of(page.text))) if x is not None])
             src = Source(url=page.url, title=page.title or titles.get(page.url, ""))
             if n is None:
                 return

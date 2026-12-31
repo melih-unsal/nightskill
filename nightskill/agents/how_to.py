@@ -33,6 +33,7 @@ PAGES = 3
 RESULTS = 6
 SECONDS = 30.0        # the task is done without it when the web takes longer
 PASSAGES = 2400       # characters of the pages for an agent that reads them itself
+PART = 6000           # characters of each page for the model: the part that is about the task
 Ask = Callable[[str, str, Any, type[BaseModel]], Awaitable[Any]]
 
 
@@ -83,6 +84,22 @@ def from_learned(app: str, task: str) -> HowTo | None:
     if best is None or len(want & rs.words(best.name)) * 3 < len(rs.words(best.name)) * 2 or not rs.words(best.name):
         return None
     return HowTo(steps=[f"{best.name}: {best.how}"], sources=r.brief.sources[:3])
+
+
+def about_task(text: str, about: str, size: int = PART) -> str:
+    """The part of a page that says most about the task: the task can be anywhere in a manual that is one long page."""
+    if len(text) <= size:
+        return text
+    want, lines = rs.words(about), text.splitlines()
+    score = [len(want & rs.words(ln)) for ln in lines]
+    best, start, chars, points = (0, 0, 0), 0, 0, 0
+    for end, line in enumerate(lines):
+        chars, points = chars + len(line) + 1, points + score[end]
+        while chars > size and start < end:
+            chars, points, start = chars - len(lines[start]) - 1, points - score[start], start + 1
+        if points > best[0]:
+            best = (points, start, end + 1)
+    return "\n".join(lines[best[1]:best[2] or len(lines)])[:size]
 
 
 def passages(pages: list[search.Page], about: str, limit: int = PASSAGES) -> str:
@@ -150,7 +167,7 @@ async def look_up(app: dict[str, Any], task: str, ask: Ask, say: Callable[[str],
         pages, note = await _read(queries)
         if not pages:
             return HowTo(note=note)
-        block = "\n\n".join(f"[{n}] {p.title} ({p.url})\n{p.text}" for n, p in enumerate(pages, 1))
+        block = "\n\n".join(f"[{n}] {p.title} ({p.url})\n{about_task(p.text, task)}" for n, p in enumerate(pages, 1))
         got = await ask("researcher", render("teach_how", app=title), f"<pages>\n{block}\n</pages>\n\nThe task: {task}", Steps)
         if got is None or not (got.steps or got.facts):
             return HowTo(note="no page says how")
