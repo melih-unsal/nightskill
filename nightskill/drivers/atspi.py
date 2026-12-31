@@ -181,10 +181,14 @@ def canvas_words(before: Any, after: Any, box: tuple[int, int, int, int], to_scr
 
 
 MAX_SHOWN_CELLS = 300
+BUSY_LOOKS = 6  # looks at an app that is open and shows no window, half a second apart
 
 
 MAX_TABLES = 6
 GRID_ROWS, GRID_COLS = 100, 40  # a bigger table is a sheet: its cells stay single elements (see _shown_cells)
+LIST_COLS = 20  # a long table with named columns and at most this many is a list: its rows in view are read
+SEARCHED_ROWS = 5000  # rows of a long list that are looked through for one that is not in view
+CELLS_OFFERED = 60  # cells offered as controls in a table where a click chooses a cell, not a row
 
 
 def _cell_text(cell: Any) -> str:
@@ -216,7 +220,7 @@ def _table_grid_at(table: Any) -> dict[str, Any] | None:
         nrows, ncols = t.nRows, t.nColumns
     except Exception:  # noqa: BLE001
         return None
-    if not 0 <= nrows <= GRID_ROWS or not 0 < ncols <= GRID_COLS:
+    if nrows < 0 or not 0 < ncols <= GRID_COLS or (nrows > GRID_ROWS and ncols > LIST_COLS):
         return None
     cols = []
     for c in range(ncols):
@@ -225,8 +229,11 @@ def _table_grid_at(table: Any) -> dict[str, Any] | None:
             cols.append(((head.name if head is not None else "") or t.getColumnDescription(c) or "").strip())
         except Exception:  # noqa: BLE001
             cols.append("")
+    if nrows > GRID_ROWS and not any(c and not re.fullmatch(r"[A-Z]{1,2}|\d+", c) for c in cols):
+        return None  # a sheet: its columns are A, B, C or have no names
     rows, at = [], []
-    for r in range(nrows):
+    shown = range(nrows) if nrows <= GRID_ROWS else _rows_in_view(table, nrows, ncols)
+    for r in shown:
         row = []
         for c in range(ncols):
             try:
@@ -237,7 +244,26 @@ def _table_grid_at(table: Any) -> dict[str, Any] | None:
             rows.append(row)
             at.append(r)
     # A list that opened with nothing in it is told too, by its headers: else the one behind it is taken for it.
-    return {"columns": cols, "rows": rows, "_at": at} if rows or (nrows == 0 and any(cols)) else None
+    grid = {"columns": cols, "rows": rows, "_at": at} if rows or (nrows == 0 and any(cols)) else None
+    if grid and nrows > GRID_ROWS:
+        grid["first"], grid["of"] = shown[0] + 1, nrows
+    return grid
+
+
+def _rows_in_view(table: Any, nrows: int, ncols: int) -> range:
+    """The rows of a long list that are on the screen: the cells at the top and at the bottom of its view tell which.
+    The first ones where the toolkit does not say."""
+    import pyatspi
+
+    try:
+        x, y, _, h = _view(table)
+        at = [table.queryComponent().getAccessibleAtPoint(x + 5, yy, pyatspi.DESKTOP_COORDS) for yy in (y + 5, y + h - 5)]
+        top, last = (c.getIndexInParent() // ncols if c is not None else -1 for c in at)
+    except Exception:  # noqa: BLE001
+        return range(GRID_ROWS)
+    if not 0 <= top < nrows:
+        return range(GRID_ROWS)
+    return range(top, min(nrows, top + GRID_ROWS, last + 1 if last >= top else nrows))
 
 
 def _table_grid(table: Any) -> dict[str, Any] | None:
@@ -306,8 +332,8 @@ class _RowRef:
     act only on a click (OpenRocket enables "Select motor" when the cell under a motor mount is clicked, not when
     it is selected). A row out of view is selected first, which scrolls it into view."""
 
-    def __init__(self, table: Any, row: int, shift: tuple[int, int] = (0, 0)) -> None:
-        self.table, self.row, self.shift = table, row, shift
+    def __init__(self, table: Any, row: int, shift: tuple[int, int] = (0, 0), col: int | None = None) -> None:
+        self.table, self.row, self.shift, self.col = table, row, shift, col  # col: a cell of the row, not the row
 
     def _places(self, view: tuple[int, ...] | None = None) -> tuple[Any, tuple[int, ...]] | None:
         """(the box of its last cell that can be seen, the box of the view the table scrolls in or ()). HomeBank hides
@@ -319,7 +345,7 @@ class _RowRef:
             t = self.table.queryTable()
             v = _view(self.table) if view is None else view
             drawn = None
-            for col in range(max(t.nColumns - 1, 0), -1, -1):
+            for col in range(max(t.nColumns - 1, 0), -1, -1) if self.col is None else (self.col,):
                 ext = t.getAccessibleAt(self.row, col).queryComponent().getExtents(pyatspi.DESKTOP_COORDS)
                 if ext.width > 0 and ext.height > 0 and ext.x > NOWHERE:
                     if not v or v[0] <= ext.x + ext.width / 2 < v[0] + v[2]:
@@ -367,7 +393,8 @@ class _RowRef:
     def select(self) -> bool:
         try:
             t = self.table.queryTable()
-            return bool(self.table.querySelection().selectChild(t.getIndexAt(self.row, max(t.nColumns - 1, 0))))
+            col = max(t.nColumns - 1, 0) if self.col is None else self.col
+            return bool(self.table.querySelection().selectChild(t.getIndexAt(self.row, col)))
         except Exception:  # noqa: BLE001
             return False
 
@@ -390,8 +417,48 @@ def _row_elements(table: Any, rows: list[list[str]], at: list[int], window: str,
         if bbox is not None and not (bbox[0] < screen[0] and bbox[1] < screen[1]):
             bbox = None
         el = Element(id="", role="table row", name=name, states=_row_states(t, r), bbox=bbox, actions=["click"],
-                     path=f"{table_path}.row{r}", window=window, attrs={"detail": " | ".join(filled[ROW_NAME_CELLS:])[:200], "first": next((c for c in filled if re.search(r"[^\W\d_]", c)), filled[0])})
+                     path=f"{table_path}.row{r}", window=window, attrs={"detail": " | ".join(filled[ROW_NAME_CELLS:])[:200], "first": next((c for c in filled if re.search(r"[^\W\d_]", c)), filled[0]),
+                            "cells": "\n".join(c[:80] for c in filled)})
         out.append((el, ref))
+    return out
+
+
+def _takes_cells(table: Any, at: list[int]) -> bool:
+    """Whether a click chooses a cell of this table and not a whole row: the chosen row has cells that are not chosen.
+    A table of motors has a row for each configuration and a column for each engine."""
+    try:
+        t = table.queryTable()
+        row = next((r for r in at if t.isRowSelected(r)), None)
+        if row is None or t.nColumns < 2:
+            return False
+        chosen = [t.isSelected(row, c) for c in range(t.nColumns)]
+    except Exception:  # noqa: BLE001 - a table that does not tell
+        return False
+    return any(chosen) and not all(chosen)
+
+
+def _cell_elements(table: Any, grid: dict[str, Any], at: list[int], window: str, shift: tuple[int, int],
+                   screen: tuple[int, int], table_path: str, view: tuple[int, ...] | None) -> list[tuple[Element, Any]]:
+    """The cells of a table where a click chooses a cell, as controls: "Order 7, Invoice" is the cell of that row under
+    that column. Not those of its first column, which names the row."""
+    if not _takes_cells(table, at):
+        return []
+    named = next((i for i, c in enumerate(grid["columns"]) if c), 0)
+    out = []
+    t = table.queryTable()
+    for cells, r in zip(grid["rows"], at, strict=False):
+        for c, column in enumerate(grid["columns"]):
+            if not column or c == named or not cells[named] or len(out) >= CELLS_OFFERED:
+                continue
+            ref = _RowRef(table, r, shift, c)
+            bbox = ref.box(view)
+            if bbox is not None and not (bbox[0] < screen[0] and bbox[1] < screen[1]):
+                bbox = None
+            name = f"{cells[named]}, {column}"
+            el = Element(id="", role="table row", name=name, states=["selected"] if t.isSelected(r, c) else [], bbox=bbox,
+                         actions=["click"], path=f"{table_path}.row{r}.col{c}", window=window,
+                         attrs={"detail": cells[c][:200] or "(empty)", "first": name, "column": column})
+            out.append((el, ref))
     return out
 
 
@@ -819,6 +886,11 @@ class LinuxAtspiDriver(UIDriver):
     def _look_sync(self) -> Snapshot:
         self._rest()
         snap = self._snapshot_sync()
+        for _ in range(BUSY_LOOKS):
+            if snap.windows or self.__dict__.get("proc") is None or not self.is_open or self._find_app() is None:
+                break
+            time.sleep(0.5)  # an app that fills a long list as its window opens answers nothing until it is done
+            snap = self._snapshot_sync()
         # An advertisement or a tip of the day comes up at any time, is nothing anybody asked for, and hides what the last
         # action did: whoever learned PDF Studio Viewer took its news for the answer of a search.
         for _ in range(in_the_way.MAX_POPUPS):
@@ -956,6 +1028,7 @@ class LinuxAtspiDriver(UIDriver):
         window_keys: dict[int, tuple] = {}
         told_in: dict[str, list[str]] = {}  # what each message box says ("The payee already exists")
         views: dict[str, tuple[int, ...]] = {}  # the part of the screen each table shows in, by its path
+        long: list[tuple[Any, str, str, tuple[int, int]]] = []  # lists that show some of their rows (_row_out_of_view)
         blind: list[tuple[Any, str, str, str, tuple[int, int]]] = []  # lists that do not tell their rows (_drawn_rows)
         reported: dict[str, tuple[str, tuple[int, int, int, int]]] = {}  # name and place as the app tells them (_in_place)
         self._show_question(frames)
@@ -1100,7 +1173,11 @@ class LinuxAtspiDriver(UIDriver):
                         views[path] = _view(acc)  # asked once for all its rows and cells
                     except Exception:  # noqa: BLE001
                         views[path] = ()
-                    for el_row in _row_elements(acc, grid["rows"], at, title, shift, (w, h), path, views[path]):
+                    if "of" in grid:
+                        long.append((acc, path, title, shift))
+                        texts.append(f"{grid['of']} rows in the list, {grid['first']} to {grid['first'] + len(at) - 1} are shown")
+                    for el_row in [*_row_elements(acc, grid["rows"], at, title, shift, (w, h), path, views[path]),
+                                   *_cell_elements(acc, grid, at, title, shift, (w, h), path, views[path])]:
                         counter += 1
                         el_row[0].id = f"e{counter}"
                         pairs.append(el_row)
@@ -1111,7 +1188,9 @@ class LinuxAtspiDriver(UIDriver):
                         n = 0
                     # Large tables and lists: cap children so a 10k row view cannot blow up the snapshot.
                     children = list(range(min(n, 200)))
-                    if role == "table" and n > 200:
+                    if role == "table" and n > 200 and grid:
+                        children = []  # a long list: its rows in view are read already
+                    elif role == "table" and n > 200:
                         tables.append((acc, path, title))
                         # A spreadsheet's table has a child for every cell of the sheet: the first 200 are its first
                         # row. The cells on screen that hold a value, and the cursor's cell, are read too: they are
@@ -1163,7 +1242,7 @@ class LinuxAtspiDriver(UIDriver):
         self._last, self._last_ts = pairs, time.time()
         self._acted = False
         self._reported, self._windows_seen = reported, self._windows_now(frames)
-        self._tables = tables
+        self._tables, self._long = tables, long
         return snap
 
     def _drawn_labels(self, elements: list[Element], named: list[tuple[int, int, int, int]], window: str) -> list[Element]:
@@ -1480,6 +1559,10 @@ class LinuxAtspiDriver(UIDriver):
                 el = self._find(action.selector)
         if el is None and action.selector and action.selector.get("role") == "table cell":
             return self._cell(str(action.selector.get("name") or ""))
+        if el is None and action.selector and action.selector.get("role") == "table row":
+            el, acc = self._row_out_of_view(str(action.selector.get("name") or ""))
+            if el is not None:
+                return el, acc
         if el is None and action.selector:
             el = self._scroll_to(action.selector)
         if el is None and action.selector and (asked := action.selector.get("window")) and self._front and asked != self._front and any(
@@ -1489,6 +1572,28 @@ class LinuxAtspiDriver(UIDriver):
             return None, None
         acc = next((p[1] for p in self._last if p[0] is el), None)
         return el, acc
+
+    def _row_out_of_view(self, name: str) -> tuple[Element | None, Any]:
+        """The row of a long list with this name, or with this text in exactly one row, when it is not in view."""
+        want = name.strip().lower()
+        for table, path, window, shift in self.__dict__.get("_long", []) if want else []:
+            try:
+                t = table.queryTable()
+                n, by_cell = t.nRows, []
+                for r in range(min(n, SEARCHED_ROWS)):
+                    cells = [c for c in (_cell_text(t.getAccessibleAt(r, i)) for i in range(min(t.nColumns, 3))) if c]
+                    if " ".join(cells[:ROW_NAME_CELLS]).lower() == want:
+                        by_cell = [(r, cells)]
+                        break
+                    if any(c.lower() == want for c in cells):
+                        by_cell.append((r, cells))
+            except Exception:  # noqa: BLE001 - it closed
+                continue
+            if len(by_cell) == 1:
+                r, cells = by_cell[0]
+                return Element(id="", role="table row", name=" ".join(cells[:ROW_NAME_CELLS]), actions=["click"], path=f"{path}.row{r}",
+                               window=window, attrs={"first": name}), _RowRef(table, r, shift)
+        return None, None
 
     def _scroll_to(self, selector: dict[str, Any]) -> Element | None:
         """A row of a tree or a list that is not in view, found by turning the wheel over its list, as a person looks
