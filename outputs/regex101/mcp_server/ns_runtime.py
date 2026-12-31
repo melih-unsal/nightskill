@@ -18,6 +18,7 @@ Environment:
                              folder of the nightskill checkout this server was generated in)
     NIGHTSKILL_BROWSER_SESSIONS=0   open web apps without the saved login
     NIGHTSKILL_EFFECTS_FILE  where generated tests note a tool that made rows disappear (set by nightskill)
+    NIGHTSKILL_TEST_AFTER    the steps a generated test runs before it starts (set by nightskill)
     NIGHTSKILL_TRACE_FILE    where generated tests note what each step of a call did (set by nightskill)
     NIGHTSKILL_POLICY_FILE   the policy that decides which tools run, which never
                              run (default: policy.json next to this file; see `nightskill policy`)
@@ -447,6 +448,9 @@ def sign_in(app: dict[str, Any]) -> bool:
 
 def reset_app(app: dict[str, Any]) -> None:
     launch(app, force=True)
+    if first := os.environ.get("NIGHTSKILL_TEST_AFTER"):  # a test that starts on the screen another tool leaves
+        data = json.loads(first)
+        run_steps(data["steps"], data["params"])
 
 
 def close_app(app: dict[str, Any]) -> bool:
@@ -1661,6 +1665,16 @@ def _answers(steps: list[dict[str, Any]]) -> bool:
     return after.get("op") == "click" and bool(_REPLACE_RX.match(str(after.get("name") or "")))
 
 
+def _open_already(steps: list[dict[str, Any]], i: int, params: dict[str, Any]) -> bool:
+    """The button that opens a window cannot be reached, and the field the tool fills in next is there: the window is still
+    open from the last call and covers its own button (the search window of a PDF viewer). Only for the first click of a tool."""
+    after = next((st for st in steps[i:] if st.get("op") != "wait"), {})
+    if after.get("op") != "type" or not after.get("name") or any(st.get("op") not in ("wait", "key") for st in steps[:i - 1]):
+        return False
+    want = _selector(after, params)
+    return sum(e.get("role") == want.get("role") and e.get("name") == want.get("name") for e in snapshot().get("elements") or []) == 1
+
+
 def _run_steps(steps: list[dict[str, Any]], params: dict[str, Any]) -> str:
     output = "ok"
     global _uploading
@@ -1714,7 +1728,12 @@ def _run_steps(steps: list[dict[str, Any]], params: dict[str, Any]) -> str:
                 sel = _shown_as(sel, step["choices"])
             asks = _answer and op == "click" and not any(st.get("op") == "click" for st in steps[i:])
             shown = snapshot() if asks else {}
-            res = _dialog_answer(step, {"kind": op, "selector": sel, "text": _fill(step.get("text"), params)})
+            try:
+                res = _dialog_answer(step, {"kind": op, "selector": sel, "text": _fill(step.get("text"), params)})
+            except ToolError as exc:
+                if op != "click" or "not found" not in str(exc) or not _open_already(steps, i, params):
+                    raise
+                res = {"ok": True}
             if asks:
                 _see_it_through(shown, sel["name"], _item_of(steps[:i], params))
             if op == "select" or step.get("state"):
