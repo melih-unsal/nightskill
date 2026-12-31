@@ -507,7 +507,7 @@ def _in_a_thread(run: Callable[[], Any]) -> Any:
 
 
 def app_for(target: str) -> dict[str, Any]:
-    """The app to show the task in: a link, a configured app or a learned one."""
+    """The app to show the task in: a link, a configured app, a learned one, or any other app installed here."""
     from nightskill.config import get_settings, load_apps_config
     from nightskill.record import app_name_for
     from nightskill.resolve import is_url
@@ -524,7 +524,17 @@ def app_for(target: str) -> dict[str, Any]:
         return load(folder)[0]
     if target in apps:
         return {"kind": "desktop", "title": target, **apps[target], "name": target}
-    raise TeachError(f"unknown app {target!r}: pass a link (https://...) or a name from `nightskill apps`")
+    from nightskill.app_lookup import desktop_candidates, desktop_spec, save_desktop
+
+    # Only the app that is called so: a lesson acts in it at once, and nobody is asked which one was meant.
+    found = [c["entry"] for c in desktop_candidates(target) if c["score"] >= 0.95]
+    try:
+        if found:
+            return {**desktop_spec(found[0]), "name": save_desktop(found[0])}
+    except ValueError as exc:
+        raise TeachError(str(exc)) from exc
+    raise TeachError(f"unknown app {target!r}: pass a link (https://...), a name from `nightskill apps`, or the name of an app "
+                     "that is installed here")
 
 
 def own_slot(first: int = 121, many: int = 20) -> tuple[int, Any]:
