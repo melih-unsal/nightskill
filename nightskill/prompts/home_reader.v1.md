@@ -25,3 +25,6 @@ In "first", say what every group must do on this screen before the tasks can be 
 dialog, or create a blank document when none is open (an image editor whose Image menu needs an image: "create a
 blank image with File > New, then OK"). Leave it empty when the tasks can start right here. If the screen is still
 a splash or loading screen, say so in "screen" and leave "first" to the research brief.
+
+Fill in "document" and "example" for an app that people open their own files with: one that starts empty, or with its last
+file. A calculator, a clock or a game has no such file. A small example with two or three things in it is enough.
