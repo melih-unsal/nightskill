@@ -36,7 +36,9 @@ right tool, and that check is fixed. `nightskill teach` runs on the small tier t
 
 When a whole app is learned, the code generator is called a handful of times per run, reads what was learned from the
 prompt cache, and decides which tools ship: on the same exploration of galculator it built 12 verified tools against 9
-on the small tier (two of those proved nothing), for about $0.08 instead of $0.006. For better
+on the small tier (two of those proved nothing), for about $0.08 instead of $0.006. What was learned
+about a big app is long, and then the medium tier can take most of a small budget ($0.22 on KeePassXC). So when what is left
+of the budget does not pay for a whole generation with it, the small tier writes the tools. For better
 plans too, route the planner to a bigger tier, without editing files:
 
 ```bash
