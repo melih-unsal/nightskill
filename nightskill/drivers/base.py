@@ -563,6 +563,12 @@ def resolve_selector(elements: list[Element], selector: dict[str, Any]) -> Eleme
             under = [e for e in elements if e.role == role and (c := e.attrs.get("column")) and str(name).lower().endswith(f", {c}".lower())]
             if len(under) == 1:
                 return under[0]
+            # The one row that holds this text: a search for "O8000" left the single motor "40960O8000-P" in the list,
+            # and the row is called by its whole name. Only one row, so nothing is guessed between.
+            part = str(name).strip().lower()
+            holds = [e for e in elements if e.role == role and len(part) > 2 and part in f"{e.name} {e.attrs.get('cells', '')}".lower()]
+            if len(holds) == 1:
+                return holds[0]
         # Another case, or another role (a control learned as one role and read as another). The same role
         # first; a disabled control of another role never: the 'Body Tube' button that adds a part is not the
         # 'Body tube' row of a parts tree, and clicking it does nothing while the step seems to have worked.
