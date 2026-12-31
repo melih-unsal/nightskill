@@ -118,9 +118,9 @@ def bygfoot_put_on_transfer_list(player: str) -> dict[str, str]:
 
 @mcp.tool(annotations={'readOnlyHint': False, 'openWorldHint': False, 'destructiveHint': False})
 def bygfoot_rearrange_team() -> dict[str, str]:
-    r"""Lets the game rearrange our team's players into its best lineup, changing the starting eleven and the substitutes. Returns the squad rows after the rearrangement, so read them to see who now starts.
+    r"""Uses the Rearrange team menu command of the game to rearrange our team's players, which changes the starting eleven and the substitutes. Returns the squad rows after the rearrangement, so read them to see who now starts.
 
-    Returns: The rows of the Player list 1 table (Name, CPos, Pos, CSk, Sk, Fit, Status, Age, Etal) after the team was rearranged, as JSON records.
+    Returns: The rows of the Player list 1 table (Name, CPos, Pos, CSk, Sk, Fit, Status, Age, Etal) after the rearrangement, as JSON records.
     """
     return rt.call_tool(APP, SPECS["bygfoot_rearrange_team"], {})
 
@@ -139,7 +139,7 @@ def bygfoot_set_formation(formation: str) -> dict[str, str]:
 
 @mcp.tool(annotations={'readOnlyHint': False, 'openWorldHint': False, 'destructiveHint': False})
 def bygfoot_set_playing_style(style: Literal['All Out Defend', 'Defend', 'Balanced', 'Attack', 'All Out Attack']) -> dict[str, str]:
-    r"""Sets the playing style of our own team by its name: All Out Defend, Defend, Balanced, Attack or All Out Attack. Returns the style the team table shows afterwards.
+    r"""Sets the playing style of our own team by its name: All Out Defend, Defend, Balanced, Attack or All Out Attack. Returns the visible text after the style was chosen.
 
     Args:
         style: the playing style to choose
@@ -151,7 +151,7 @@ def bygfoot_set_playing_style(style: Literal['All Out Defend', 'Defend', 'Balanc
 
 @mcp.tool(annotations={'readOnlyHint': False, 'openWorldHint': False, 'destructiveHint': False})
 def bygfoot_play_week() -> dict[str, str]:
-    r"""Plays the next week of the season by pressing Begin a new week and returns the Manager message and the week's result.
+    r"""Plays the next week of the season by pressing Begin a new week and returns the visible texts after the week was played, including the Manager message about the result of our match.
 
     Returns: The visible texts after the week was played, including the Manager message about the result of our match.
     """
@@ -160,7 +160,7 @@ def bygfoot_play_week() -> dict[str, str]:
 
 @mcp.tool(annotations={'readOnlyHint': False, 'openWorldHint': False, 'destructiveHint': False})
 def bygfoot_make_transfer_offer(player: str, fee: int, wage: int) -> dict[str, str]:
-    r"""Makes a transfer offer for a player on the transfer list, with the given fee and wage, and confirms it. Returns the Manager message the game shows after the offer.
+    r"""Makes a transfer offer for a player on the transfer list, with the given fee and wage, and presses OK. Returns the visible texts of the main window after the offer, including the Manager message the game shows after the offer.
 
     Args:
         player: Name of the player on the transfer list, for example Jody Fulford
@@ -188,24 +188,24 @@ def bygfoot_remove_from_transfer_list(player: str) -> dict[str, str]:
 
 @mcp.tool(annotations={'readOnlyHint': False, 'openWorldHint': False, 'destructiveHint': False})
 def bygfoot_offer_new_contract(player_row: str) -> dict[str, str]:
-    r"""Offers a new contract to one of our players, chosen by the row of the squad list that holds the player's name, such as '15 Luke Rainerio'. Returns the screen text after the offer, which names the player the offer was made for.
+    r"""Offers a new contract to one of our players, chosen by the row of the squad list that holds the player's name, such as '15 Luke Rainerio'. Returns the screen text after the offer.
 
     Args:
         player_row: the squad list row of the player, number and name as shown, e.g. '15 Luke Rainerio'
 
-    Returns: the visible text after the offer, which holds the name of the player the offer was made for
+    Returns: the visible text after the offer
     """
     return rt.call_tool(APP, SPECS["bygfoot_offer_new_contract"], {"player_row": player_row})
 
 
 @mcp.tool(annotations={'readOnlyHint': False, 'openWorldHint': False, 'destructiveHint': False})
 def bygfoot_set_boost(boost: Literal['On', 'Off', 'Anti']) -> dict[str, str]:
-    r"""Sets the boost of your own team to On, Off or Anti through the Team menu. Returns 'checked' when the chosen boost is set.
+    r"""Sets the boost of your own team to On, Off or Anti through the Team menu. Returns 'checked' when the boost radio menu item is checked after the choice, 'unchecked' otherwise.
 
     Args:
         boost: the boost to set: On, Off or Anti
 
-    Returns: 'checked' when the chosen boost is set, 'unchecked' otherwise
+    Returns: 'checked' when the chosen boost radio menu item is checked, 'unchecked' otherwise
     """
     return rt.call_tool(APP, SPECS["bygfoot_set_boost"], {"boost": boost})
 

@@ -945,7 +945,7 @@
   },
   "bygfoot_rearrange_team": {
     "name": "bygfoot_rearrange_team",
-    "description": "Lets the game rearrange our team's players into its best lineup, changing the starting eleven and the substitutes. Returns the squad rows after the rearrangement, so read them to see who now starts.",
+    "description": "Uses the Rearrange team menu command of the game to rearrange our team's players, which changes the starting eleven and the substitutes. Returns the squad rows after the rearrangement, so read them to see who now starts.",
     "params": [],
     "steps": [
       {
@@ -1025,7 +1025,7 @@
         "any_row": null
       }
     ],
-    "returns": "The rows of the Player list 1 table (Name, CPos, Pos, CSk, Sk, Fit, Status, Age, Etal) after the team was rearranged, as JSON records.",
+    "returns": "The rows of the Player list 1 table (Name, CPos, Pos, CSk, Sk, Fit, Status, Age, Etal) after the rearrangement, as JSON records.",
     "tests": [
       {
         "args": [],
@@ -1243,7 +1243,7 @@
   },
   "bygfoot_set_playing_style": {
     "name": "bygfoot_set_playing_style",
-    "description": "Sets the playing style of our own team by its name: All Out Defend, Defend, Balanced, Attack or All Out Attack. Returns the style the team table shows afterwards.",
+    "description": "Sets the playing style of our own team by its name: All Out Defend, Defend, Balanced, Attack or All Out Attack. Returns the visible text after the style was chosen.",
     "params": [
       {
         "name": "style",
@@ -1381,7 +1381,7 @@
   },
   "bygfoot_play_week": {
     "name": "bygfoot_play_week",
-    "description": "Plays the next week of the season by pressing Begin a new week and returns the Manager message and the week's result.",
+    "description": "Plays the next week of the season by pressing Begin a new week and returns the visible texts after the week was played, including the Manager message about the result of our match.",
     "params": [],
     "steps": [
       {
@@ -1470,7 +1470,7 @@
   },
   "bygfoot_make_transfer_offer": {
     "name": "bygfoot_make_transfer_offer",
-    "description": "Makes a transfer offer for a player on the transfer list, with the given fee and wage, and confirms it. Returns the Manager message the game shows after the offer.",
+    "description": "Makes a transfer offer for a player on the transfer list, with the given fee and wage, and presses OK. Returns the visible texts of the main window after the offer, including the Manager message the game shows after the offer.",
     "params": [
       {
         "name": "player",
@@ -1910,7 +1910,7 @@
   },
   "bygfoot_offer_new_contract": {
     "name": "bygfoot_offer_new_contract",
-    "description": "Offers a new contract to one of our players, chosen by the row of the squad list that holds the player's name, such as '15 Luke Rainerio'. Returns the screen text after the offer, which names the player the offer was made for.",
+    "description": "Offers a new contract to one of our players, chosen by the row of the squad list that holds the player's name, such as '15 Luke Rainerio'. Returns the screen text after the offer.",
     "params": [
       {
         "name": "player_row",
@@ -2018,7 +2018,7 @@
         "any_row": null
       }
     ],
-    "returns": "the visible text after the offer, which holds the name of the player the offer was made for",
+    "returns": "the visible text after the offer",
     "tests": [
       {
         "args": [
@@ -2060,7 +2060,7 @@
   },
   "bygfoot_set_boost": {
     "name": "bygfoot_set_boost",
-    "description": "Sets the boost of your own team to On, Off or Anti through the Team menu. Returns 'checked' when the chosen boost is set.",
+    "description": "Sets the boost of your own team to On, Off or Anti through the Team menu. Returns 'checked' when the boost radio menu item is checked after the choice, 'unchecked' otherwise.",
     "params": [
       {
         "name": "boost",
@@ -2153,7 +2153,7 @@
         "any_row": null
       }
     ],
-    "returns": "'checked' when the chosen boost is set, 'unchecked' otherwise",
+    "returns": "'checked' when the chosen boost radio menu item is checked, 'unchecked' otherwise",
     "tests": [
       {
         "args": [
