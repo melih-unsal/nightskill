@@ -463,10 +463,11 @@ def test_a_long_page_is_read_to_its_end_in_parts() -> None:
 def test_work_around_the_app_is_no_task_of_a_run() -> None:
     out = ["download cherrytree", "install cherrytree on Fedora 31 and later", "install CherryTree on Ubuntu via Ubuntu Software",
            "export a tree to HTML, TXT or PDF from the command line", "check for a newer version", "run from source",
-           "install KeePassXC on Windows", "check for updates", "build from source", "report a bug"]
+           "install KeePassXC on Windows", "check for updates", "build from source", "report a bug",
+           "generate a password in the browser"]
     stay = ["export a document", "build a node hierarchy", "install a plug-in", "download a theme", "check the spelling", "insert a table",
             "create a source file", "open a file from the source list", "build the project", "compile the document",
             "update a customer", "run a simulation", "install an extension"]
     title = {t: "KeePassXC" if "KeePassXC" in t else "CherryTree" for t in out}
     assert [t for t in out if rs.in_the_app(t, title[t])] == [] and [t for t in stay if not rs.in_the_app(t, "CherryTree")] == []
-    assert rs.in_the_app("run a program in the terminal", "GNOME Terminal")
+    assert rs.in_the_app("run a program in the terminal", "GNOME Terminal") and rs.in_the_app("open a page in the browser", "GNOME Web Browser")
