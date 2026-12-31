@@ -554,6 +554,15 @@ def resolve_selector(elements: list[Element], selector: dict[str, Any]) -> Eleme
             mine = [e for e in elements if e.role == role and (e.attrs.get("first") or "").strip().lower() == str(name).strip().lower()]
             if mine:
                 return _selected_first(mine)
+            # Or by another cell that only this row has: an order by its number, not by the customer before it.
+            cell = [e for e in elements if e.role == role and str(name).strip().lower() in (e.attrs.get("cells") or "").lower().split("\n")]
+            if len(cell) == 1:
+                return cell[0]
+            # A cell under a column of a table with one row, whatever that row is called by now: a row named after what is in
+            # its cells has another name as soon as one of them was changed.
+            under = [e for e in elements if e.role == role and (c := e.attrs.get("column")) and str(name).lower().endswith(f", {c}".lower())]
+            if len(under) == 1:
+                return under[0]
         # Another case, or another role (a control learned as one role and read as another). The same role
         # first; a disabled control of another role never: the 'Body Tube' button that adds a part is not the
         # 'Body tube' row of a parts tree, and clicking it does nothing while the step seems to have worked.
