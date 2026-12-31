@@ -2170,7 +2170,11 @@ class LinuxAtspiDriver(UIDriver):
             ids = xdotool("search", "--onlyvisible", "--class", wm_class).split()
             its = [i for i in ids if xdotool("getwindowname", i).strip() == title]
             if its and xdotool("getactivewindow") not in its:
-                xdotool("windowactivate", "--sync", its[-1])
+                # Not --sync: a window behind one that waits for an answer never comes forward, and that waited 10 s for it.
+                xdotool("windowactivate", its[-1])
+                until = time.monotonic() + 0.6
+                while time.monotonic() < until and xdotool("getactivewindow") not in its:
+                    time.sleep(0.03)
                 time.sleep(0.1)
 
     def _click(self, el: Element, acc: Any, double: bool = False) -> None:
@@ -2981,7 +2985,7 @@ class _Popups:
                     ids = xdotool("search", "--onlyvisible", "--class", self.wm_class).split()
                     for wid in ids[:30]:
                         kind = _run(["xprop", "-id", wid, "_NET_WM_WINDOW_TYPE"]).stdout
-                        if any(t in kind for t in self.types):
+                        if any(t in kind for t in self.types) or (self.types == self.LIST_TYPES and self._unmanaged(wid, kind)):
                             geo = xdotool("getwindowgeometry", wid)
                             pos = re.search(r"Position: (-?\d+),(-?\d+)", geo)
                             size = re.search(r"Geometry: (\d+)x(\d+)", geo)
@@ -2990,6 +2994,12 @@ class _Popups:
                 except Exception:  # noqa: BLE001 - no X tools: such items stay hidden, as before
                     pass
         return self._rects
+
+    @staticmethod
+    def _unmanaged(wid: str, kind: str) -> bool:
+        """Qt 5 opens its list of suggestions as a normal window that the window manager is told to leave alone. The first click
+        on "Save" then only closed the list, and a file that was there already was never saved over."""
+        return "_TOOLTIP" not in kind and "_NORMAL" in kind and "Override Redirect State: yes" in _run(["xwininfo", "-id", wid]).stdout
 
     def contain(self, x: float, y: float) -> bool:
         return any(rx <= x < rx + rw and ry <= y < ry + rh for rx, ry, rw, rh in self.rects())
