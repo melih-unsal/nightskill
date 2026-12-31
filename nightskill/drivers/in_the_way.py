@@ -95,6 +95,10 @@ BINDS = re.compile(r"\b(terms|conditions|agree\w*|consent|pay(ment)?|purchase|su
                    r"conditions d'utilisation|términos|termos|termini)\b", re.I)
 
 
+# The box of an advertisement or a tip of the day. A window with it is never what a tool opened to read.
+NOT_AGAIN = re.compile(r"(don'?t|do not|never) (show|display|tell|remind)|show (this )?(again|at start)", re.I)
+
+
 class InTheWay(Exception):
     """Something lies over the control, and it is not for a tool to remove."""
 

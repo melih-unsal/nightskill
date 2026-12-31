@@ -31,6 +31,7 @@ from nightskill.agents import graph_store
 from nightskill.agents.safety import edge_blocked, selector_of
 from nightskill.db.engine import get_engine
 from nightskill.db.tables import app_capabilities
+from nightskill.drivers import in_the_way
 from nightskill.drivers.base import parse_short
 from nightskill.events import emit
 from nightskill.log import get_logger
@@ -281,6 +282,31 @@ def controls_of(state: dict[str, Any] | None, limit: int = 40, before: dict[str,
     return now[:limit]
 
 
+def pops_up_alone(edges: list[dict[str, Any]], by_hash: dict[str, dict[str, Any]]) -> set[str]:
+    """Windows that came up after different actions, and not each time after the same one (the news of PDF Studio Viewer, a tip
+    of the day). Closing one is no part of a route: next time it comes up elsewhere, or not at all, and a tool closes it by
+    itself. A dialog that a button opens every time is not one of them."""
+    after: dict[str, set[str]] = {}
+    led_to: dict[str, set[str]] = {}
+    for e in edges:
+        was, now = _window(by_hash.get(e["from_hash"])), _window(by_hash.get(e["to_hash"]))
+        if now and was:
+            led_to.setdefault(action_key(e), set()).add(now)
+            if now != was:
+                after.setdefault(now, set()).add(action_key(e))
+    closed = {_window(by_hash.get(e["from_hash"])) for e in edges if _way_out(e) and by_hash.get(e["from_hash"])}
+    return {w for w, keys in after.items() if len(keys) > 1 and w in closed and any(led_to[k] - {w} for k in keys)}
+
+
+def _way_out(edge: dict[str, Any]) -> bool:
+    role, name = selector_of(edge.get("action") or {})
+    return (role or "") in ("push button", "button") and bool(in_the_way.CLOSE.fullmatch(name or "") or in_the_way.NOTED.fullmatch(name or ""))
+
+
+def _closes(edge: dict[str, Any], news: set[str], by_hash: dict[str, dict[str, Any]]) -> bool:
+    return _way_out(edge) and _window(by_hash.get(edge["from_hash"])) in news
+
+
 def candidate_paths(states: list[dict[str, Any]], edges: list[dict[str, Any]], known: set[str]) -> list[dict[str, Any]]:
     """One path per action not in the catalog yet: the shortest route to the screen it was done on, then it,
     without the exploration's detours (see refine). The same toolbar button seen on every screen is one path."""
@@ -288,8 +314,9 @@ def candidate_paths(states: list[dict[str, Any]], edges: list[dict[str, Any]], k
     route = routes(states, edges)
     root = states[0]["hash"] if states else ""
     best: dict[str, dict[str, Any]] = {}
+    news = pops_up_alone(edges, by_hash)
     for e in edges:
-        if e["to_hash"] == "?" or edge_blocked(e) or is_navigation(e):
+        if e["to_hash"] == "?" or edge_blocked(e) or is_navigation(e) or _closes(e, news, by_hash):
             continue
         k = action_key(e)
         if not k or k.endswith("|") or k in known:
@@ -299,6 +326,7 @@ def candidate_paths(states: list[dict[str, Any]], edges: list[dict[str, Any]], k
         # spell check question was open has a longer cleaned route than Sort clicked on the sheet.
         start = (before[0]["from_hash"] if before else e["from_hash"]) if before is not None else root
         chain = refine([*(before or []), e], start, by_hash) if before is not None else [e]
+        chain = [x for x in chain if not _closes(x, news, by_hash)]
         length = len(chain) if before is not None else 99
         # Equal routes: the one whose action showed something (Sort that opened its dialog, not Sort clicked
         # behind a message box with no visible change).

@@ -2,6 +2,8 @@
 
 from __future__ import annotations
 
+from typing import Any
+
 import pytest
 
 from nightskill.agents import catalog as C
@@ -332,7 +334,7 @@ async def test_a_checker_cannot_drop_a_command_whose_effect_was_not_seen(monkeyp
 def test_a_part_of_the_graph_the_first_screen_does_not_reach_gets_routes_from_its_own_first_screen():
     """The survey reads GIMP's dialogs with a picture open: those screens hang off the picture's screen, which no
     recorded action reaches from GIMP as it opens. Their paths start there, with every menu on the way."""
-    from nightskill.agents.catalog import candidate_paths, routes
+    from nightskill.agents.catalog import routes
 
     def click(role, name):  # noqa: ANN001, ANN202
         return {"kind": "click", "selector": {"role": role, "name": name, "path": "0"}}
@@ -349,7 +351,31 @@ def test_a_part_of_the_graph_the_first_screen_does_not_reach_gets_routes_from_it
     ]
     r = routes(states, edges)
     assert [x["id"] for x in r["dialog"]] == [2, 3, 4] and r["pic"] == []
-    paths = {p["key"]: p for p in candidate_paths(states, edges, set())}
+    paths = {p["key"]: p for p in C.candidate_paths(states, edges, set())}
     gauss = paths["menu item|Gaussian Blur..."]
     assert [s["name"] for s in gauss["path"]] == ["Filters", "Blur", "Gaussian Blur..."] and gauss["length"] == 3
     assert gauss["controls"] == ["spin button 'Size X'"]
+
+
+def _seen(*rows: tuple[str, str]) -> list[dict[str, Any]]:
+    return [{"hash": h, "window": w, "elements": ["e1 push button 'OK'", "e2 push button 'Right'", "e3 push button 'Left'"]} for h, w in rows]
+
+
+def _did(a: str, b: str, name: str) -> dict[str, Any]:
+    return {"from_hash": a, "to_hash": b, "description": f"click {name} -> changed", "effect": None,
+            "action": {"kind": "click", "selector": {"role": "push button", "name": name}}}
+
+
+def test_closing_a_window_that_pops_up_by_itself_is_no_part_of_a_route():
+    states = _seen(("a", "doc"), ("n", "News"), ("n2", "News"), ("b", "doc"), ("c", "doc"))
+    edges = [_did("a", "n", "Right"), _did("n", "b", "OK"), _did("b", "c", "Left"), _did("b", "n2", "Left"), _did("c", "a", "Right")]
+    by_hash = {s["hash"]: s for s in states}
+    assert C.pops_up_alone(edges, by_hash) == {"News"}
+    paths = C.candidate_paths(states, edges, set())
+    assert paths and not any(st.get("name") == "OK" for p in paths for st in p["path"])
+
+
+def test_a_dialog_that_a_button_opens_every_time_is_part_of_the_route():
+    states = _seen(("a", "doc"), ("n", "Count"), ("b", "doc"))
+    edges = [_did("a", "n", "Right"), _did("b", "n", "Left"), _did("n", "b", "OK")]
+    assert C.pops_up_alone(edges, {s["hash"]: s for s in states}) == set()
