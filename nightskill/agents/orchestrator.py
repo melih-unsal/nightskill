@@ -341,7 +341,7 @@ async def look_at_home(run_id: str, app_spec: dict[str, Any], brief: str, target
     return parsed
 
 
-async def make_working_file(run_id: str, app_spec: dict[str, Any], home: HomeLook) -> working_file.Working | None:
+async def make_working_file(run_id: str, app_spec: dict[str, Any], home: HomeLook, brief: Any = None) -> working_file.Working | None:
     """The example file the app opens with while it is learned (agents/working_file.py), for an app that keeps its work in
     files. An image editor has the sample picture, and an app started with a file has its content already."""
     from nightskill.agents import survey
@@ -370,7 +370,8 @@ async def make_working_file(run_id: str, app_spec: dict[str, Any], home: HomeLoo
     try:
         async with get_pool().acquire(run_id=run_id, agent_id="working", platform=app_platform(app_spec)) as (slot, _):
             made = await working_file.make(app_spec, home.document.strip(), home.example.strip(), slot.api_url, Path(folder),
-                                           Ask(working_file.MAX_USD), say=say)
+                                           Ask(working_file.MAX_USD), say=say,
+                                           how=working_file.how_lines(brief.targets) if brief else "")
     except control.StopRequested:
         raise
     except Exception as exc:  # noqa: BLE001 - without it the app is learned as it opens
@@ -717,7 +718,7 @@ async def _research(state: RunState) -> dict[str, Any]:
     if home is not None:
         await _merge_run_settings(run_id, home=home.model_dump())
     start = ((home.first if home is not None else "") or r.brief.start).strip()
-    working = await make_working_file(run_id, app, home) if home is not None else None
+    working = await make_working_file(run_id, app, home, r.brief) if home is not None else None
     if working is not None:  # nothing to create first any more
         start = ""
         await _merge_run_settings(run_id, home={**home.model_dump(), "first": ""}, working=working.model_dump(),
