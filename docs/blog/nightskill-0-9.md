@@ -102,6 +102,21 @@ claude mcp add nightskill-teach -- nightskill teach --mcp
 - **Codex does not give up on the tests.** It waits 60 seconds for a tool; `save_tool` now answers after 40 at the
   latest, and the new `test_result` brings the rest.
 
+## 0.9.50: apps that show two tables at once, and apps you cannot read
+
+nightskill learned three apps it had never seen: Typora and PDF Studio Viewer, which are closed source, and the football manager game Bygfoot. It got the names of the tasks and nothing
+about how to do them. What it could not learn at first was fixed in nightskill itself, not for one app:
+
+- **Several tables on one screen.** Each tool reads its own table, by one of its columns, and an empty table is answered as empty.
+- **A tool is tested where you will use it.** One that clicks rows runs its test on the screens the other tools leave, too. In the game, a tool that swapped two players put both up for
+  sale when the transfer list was open. Now such a tool goes to a screen it works from, or does not ship.
+- **An app that asks something is heard.** "There are injured players in one of the teams. Continue?" used to be cancelled without a word. The agent now gets the sentence and can
+  settle it. Boxes that only tell something are closed one after the other, and the answer starts with what they said.
+- **Texts and menus an app only draws** are read from the screen, and a tool whose effect no text tells is tested by the picture.
+- **A task without a tool is asked for again** when a tool for something near it only looked like it.
+
+All three are in the hub: `nightskill install typora`, `pdf-studio-viewer` or `bygfoot`. The app itself has to be on your computer. [What the runs cost](../numbers.md#learning-an-app).
+
 ## 0.9.49: three rows with the same factor
 
 In a short list, three prices for a whole pack are too few for the rule of 0.9.48: at least 5 rows, and more than 20%. But they have something in common. When at least 3 new rows
